@@ -115,6 +115,7 @@ presets.DEFENSIVES = list({
 
 -- Abilities no group starts with, listed so the ability picker offers them before they are first used.
 list({
+  { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", 10231 },
   { "NECROMANCY_SPLIT_SOUL", "Split Soul", 30706 },
   { "NECROMANCY_CONJURE_UNDEAD_ARMY", "Conjure Undead Army", 32988 },
   { "NECROMANCY_INVOKE_DEATH", "Invoke Death", 30702 },

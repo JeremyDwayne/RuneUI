@@ -87,6 +87,23 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "Instability", 26105 }, { tile.name, tile.icon })
   end)
 
+  it(
+    "counts an Essence of Finality special's cooldown on its own tile, leaving the stored special's unnamed",
+    function()
+      local tracker = cooldowns.tracker()
+      fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", 1000, 50)
+      justUsedChanged(tracker)
+      local learned = tracker.onTick(function()
+        return { key = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", name = "Essence of Finality", icon = 10231 }
+      end)
+      local essence = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+      assert.are.same({ key = essence, name = "Essence of Finality", icon = 10231 }, learned)
+      local tiles = tracker.tiles({ essence, "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70" }, {})
+      assert.are.same({ "Essence of Finality", 29.4, 30 }, { tiles[1].name, tiles[1].remaining, tiles[1].cooldown })
+      assert.are.equal("Necro Underworld Armguard T70", tiles[2].name)
+    end
+  )
+
   it("ignores unchanged values and the global cooldown", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)

@@ -27,6 +27,10 @@ local NO_STACKS = {}
 -- special reports the special attack, whose icon its action bar slot shows.
 local GENERIC_STRUCTS = { CONSTITUTION_SPECIAL_ATTACK = true }
 
+-- The just-used struct key of an Essence of Finality special, which is also its tile's key. It has no cooldown
+-- vars of its own: a stored special with a cooldown starts that special's vars.
+local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
@@ -222,13 +226,20 @@ function cooldowns.tracker()
 
   -- Names a cooldown that started this tick from the just-used ability, read here because its change
   -- can arrive after the _START change. An unchanged just-used var is stale, so a repeat use keeps the
-  -- earlier name. Returns { key, name, icon } when it named one, for saving.
+  -- earlier name. A cooldown an Essence of Finality special started is copied to the Essence of Finality's own
+  -- key, which takes the name in its place. Returns { key, name, icon } when it named one, for saving.
   function tracker.onTick(readJustUsed)
     local info = justUsedChanged and #startedThisTick > 0 and readJustUsed() or nil
     local key = info and startedBy(info)
     local learned = nil
     if key ~= nil then
       local a = abilities[key]
+      if info.key == ESSENCE then
+        local stored = a
+        key = ESSENCE
+        a = ability(ESSENCE)
+        a.start, a.finish = stored.start, stored.finish
+      end
       if not GENERIC_STRUCTS[info.key] then
         a.name = info.name
       end
