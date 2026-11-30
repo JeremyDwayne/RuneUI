@@ -144,10 +144,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
           return
         end
         held = { y = my, scroll = scroll }
-        local w, h = tonumber(home.width), tonumber(home.height)
-        if c == far and w ~= nil and h ~= nil then
+        local screenW, screenH = tonumber(home.width), tonumber(home.height)
+        if c == far and screenW ~= nil and screenH ~= nil then
           draw.pos(c, 0, 0)
-          draw.size(c, w, h)
+          draw.size(c, screenW, screenH)
         else
           draw.pos(c, -GRAB // 2, -GRAB // 2)
           draw.size(c, GRAB, GRAB)
