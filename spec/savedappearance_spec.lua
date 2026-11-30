@@ -47,7 +47,7 @@ describe("savedappearance", function()
       border = "runeui",
       lifepoints = "short",
       frameWidth = 250,
-      frameHeight = 55,
+      frameHeight = 45,
       barWidth = 278,
       barHeight = 20,
       castWidth = 278,
@@ -147,7 +147,7 @@ describe("savedappearance", function()
     }))
     local a = s.appearance()
     assert.are.same({ "blue", "dark", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
-    assert.are.same({ "museo", 0, "shadow", "auto", "runeui", "runeui", "runeui", "short", 250, 55 }, {
+    assert.are.same({ "museo", 0, "shadow", "auto", "runeui", "runeui", "runeui", "short", 250, 45 }, {
       a.font,
       a.textStep,
       a.edge,

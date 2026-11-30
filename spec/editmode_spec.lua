@@ -348,7 +348,7 @@ describe("edit mode", function()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
-      fake.mouse.y = 296
+      fake.mouse.y = 301
       frame()
       fake.hook(tint, "ONRELEASE")
       local bottom = saved.positions().player.y + elements.player.height
