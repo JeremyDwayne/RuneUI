@@ -164,15 +164,15 @@ function controls.radio(parent, x, y, w, h, choices, columns, onChoose)
 end
 
 -- The game's check box, size by size at x, y on parent. onToggle(ticked) runs when the player ticks or unticks
--- it. Returns { check, show(ticked), fade(faded) }: show ticks it or not, writing only when that changes, and
+-- it, with the state the press reports: the box's value can still read its old state inside the hook. Returns { check, show(ticked), fade(faded) }: show ticks it or not, writing only when that changes, and
 -- fade dims it while its setting has no effect.
 function controls.check(parent, x, y, size, onToggle)
   local check = styled(draw.new(ui.Check, parent), "CHECKBOX_DEFAULT")
   draw.pos(check, x, y)
   draw.size(check, size, size)
   local shown = false
-  draw.on(check, "ONBUTTONPRESSED", function(self)
-    local ticked = self.value == true
+  draw.on(check, "ONBUTTONPRESSED", function(_, now)
+    local ticked = now == 1 or now == true
     if ticked == shown then
       return
     end

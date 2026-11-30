@@ -60,6 +60,19 @@ describe("controls", function()
     assert.are.same({ false }, toggled)
   end)
 
+  it("takes a check box's state from its press, whatever its value reads in the hook", function()
+    fake.reset()
+    local reported = {}
+    local box = controls.check(fake.component(), 0, 0, 24, function(ticked)
+      reported[#reported + 1] = ticked
+    end)
+    -- The press reports ticked while value still reads unticked, then unticked while it reads ticked.
+    fake.hook(box.check, "ONBUTTONPRESSED", 1, 0)
+    box.check.value = true
+    fake.hook(box.check, "ONBUTTONPRESSED", 0, 1)
+    assert.are.same({ true, false }, reported)
+  end)
+
   it("unlights a close X when clicked, since its popup closes under the cursor", function()
     fake.reset()
     local closed = false

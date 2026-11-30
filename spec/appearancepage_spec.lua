@@ -17,8 +17,8 @@ local function fakeStore()
   }
 end
 
--- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes
--- and the number of components the page built.
+-- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes,
+-- the number of components the page built and the layer.
 local function open()
   local root = fake.component()
   local saved = settings.load(fakeStore())
@@ -38,7 +38,7 @@ local function open()
     end,
   })
   page.open()
-  return page, saved, refreshed, fake.live(root) - before
+  return page, saved, refreshed, fake.live(root) - before, root
 end
 
 local function label(content)
@@ -236,7 +236,8 @@ describe("appearance page", function()
   end)
 
   it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
-    local page = open()
+    local page, _, _, _, root = open()
+    root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local function grabs()
       local found = {}
@@ -255,6 +256,8 @@ describe("appearance page", function()
     assert.are.same({ grip.x, grip.y, grip.height }, { far.x, far.y, far.height })
     fake.mouse.y = 200
     fake.hook(far, "ONCLICK", 2, 2)
+    -- Held, it covers the screen layer exactly.
+    assert.are.same({ 0, 0, root.width, root.height }, { far.x, far.y, far.width, far.height })
     fake.mouse.y = 260
     page.follow()
     assert.is_true(-content.y > 60)
@@ -438,13 +441,13 @@ describe("appearance page", function()
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
   end)
 
-  it("hides the game's target panel, cast bar and buff bars from the Hidden interfaces page", function()
+  it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
     local saved = openBars(appearancepage.hidden)
     fake.press("Hide default target panel")
     fake.press("Hide game cast bar")
     fake.press("Hide game buff bars")
     local a = saved.appearance()
-    assert.are.same({ true, false, true }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
+    assert.are.same({ false, false, false }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
   end)
 
   it("tints window frames and sets every window's opacity from the Windows page", function()
@@ -454,7 +457,7 @@ describe("appearance page", function()
     local a = saved.appearance()
     assert.are.same({ "steel", 95, 2 }, { a.windowFrameColour, a.windowOpacity, refreshed.count })
     fake.press("Recolour and fade game windows")
-    assert.is_false(saved.appearance().restyleWindows)
+    assert.is_true(saved.appearance().restyleWindows)
   end)
 
   it("gives a window its own opacity from the Add window popup and takes it away with Remove", function()
