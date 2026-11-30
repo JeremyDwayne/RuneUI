@@ -1,4 +1,4 @@
--- The options window and the src/ribbon panel that opens it: a PrettyUI window with a src/pagenav list of pages
+-- The options window and the src/ribbon panel that opens it: a src/popupwindow with a src/pagenav list of pages
 -- down its left side, the src/appearancepage Style and Bars pages, the src/cooldownpage Cooldown manager, the
 -- src/buffspage Buffs page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset
 -- positions and Done.
@@ -11,6 +11,7 @@ local draw = require("src/draw")
 local editmode = require("src/editmode")
 local pagenav = require("src/pagenav")
 local partypage = require("src/partypage")
+local popupwindow = require("src/popupwindow")
 local ribbon = require("src/ribbon")
 local style = require("src/style")
 
@@ -25,10 +26,10 @@ local COLOURS = draw.WINDOW
 local NAV_W = 184
 local WIDTH = 900 + NAV_W
 local HEIGHT = 680
--- The window's content sits inside its 8 px border under its 32 px title bar. The list of pages runs down its
--- left above the footer, and each page fills the rest.
-local CONTENT_X = 8
-local CONTENT_Y = 32
+-- The window's content sits inside its border under its title bar. The list of pages runs down its left above
+-- the footer, and each page fills the rest.
+local CONTENT_X = popupwindow.BORDER
+local CONTENT_Y = popupwindow.TITLE_H
 local CONTENT_W = WIDTH - 2 * CONTENT_X
 local CONTENT_H = HEIGHT - CONTENT_Y - CONTENT_X
 local FOOTER = 46
@@ -287,7 +288,7 @@ function options.create(root, deps)
 
   local function closeConfirm()
     if confirm ~= nil then
-      confirm:Destroy()
+      confirm.destroy()
       confirm = nil
     end
   end
@@ -301,7 +302,7 @@ function options.create(root, deps)
     pages = {}
   end
 
-  -- Runs as the window closes; PrettyUI then destroys it.
+  -- Runs as the window closes, before it is destroyed.
   local function closeWindow()
     closeConfirm()
     if pages.cooldowns ~= nil then
@@ -321,8 +322,8 @@ function options.create(root, deps)
   function resetPositions()
     closePopups()
     closeConfirm()
-    confirm = prettyui.Confirm.new(root, {
-      title = "Reset positions",
+    confirm = popupwindow.confirm(root, {
+      title = "Reset positions?",
       body = "Every frame, bar, ability group and aura row goes back to its default spot. "
         .. "Your groups and settings stay.",
       cancelLabel = "Cancel",
@@ -340,23 +341,9 @@ function options.create(root, deps)
 
   -- Window --------------------------------------------------------------------------------------------
 
-  -- Builds the window, its list of pages, a layer per page, the footer and the Style page. PrettyUI builds the window
-  -- open, and destroys it once closed.
+  -- Builds the window, its list of pages, a layer per page, the footer and the Style page. Closing destroys it.
   local function build()
-    window = prettyui.Window.new(root, {
-      title = "RuneUI",
-      width = WIDTH,
-      height = HEIGHT,
-      x = -WIDTH // 2,
-      y = -HEIGHT // 2,
-      xAnchor = 0.5,
-      yAnchor = 0.5,
-      scrollable = false,
-      destroyOnClose = true,
-      onClose = function()
-        closeWindow()
-      end,
-    })
+    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closeWindow)
 
     local nav = draw.new(ui.Layer, window.content)
     draw.size(nav, NAV_W, PAGE_H)
@@ -381,11 +368,11 @@ function options.create(root, deps)
     -- Edit mode closes the window, which covers the HUD, and its toolbar's Done returns to the window.
     local footerActions = {
       Done = function()
-        window:Close()
+        window.close()
       end,
       ["Reset positions"] = resetPositions,
       ["Edit mode"] = function()
-        window:Close()
+        window.close()
         openEditMode()
       end,
     }
@@ -410,14 +397,14 @@ function options.create(root, deps)
   -- Opens the window on the page whose id is pageID, or on Style.
   function openWindow(pageID)
     if window ~= nil then
-      window:Show()
+      window.raise()
     else
       draw.refused()
       local ok, err = pcall(build)
       if not ok or draw.refused() then
         log("cannot open the options window:", ok and "the plugin layer has no ids left" or err)
         if window ~= nil then
-          window:Destroy()
+          window.destroy()
         end
         forgetWindow()
         return
@@ -436,10 +423,20 @@ function options.create(root, deps)
     for _, page in pairs(pages) do
       page.follow()
     end
+    if window ~= nil then
+      window.follow()
+    end
+    if confirm ~= nil then
+      confirm.follow()
+    end
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)
     if e.gameKey ~= GameKey.ESCAPE or (deps.escape ~= nil and deps.escape()) then
+      return
+    end
+    -- Esc first puts a dragged window back.
+    if (confirm ~= nil and confirm.cancel()) or (window ~= nil and window.cancel()) then
       return
     end
     if confirm ~= nil then
@@ -453,7 +450,7 @@ function options.create(root, deps)
     then
       closePopups()
     elseif windowOpen then
-      window:Close()
+      window.close()
     end
   end)
 
@@ -489,7 +486,7 @@ function options.create(root, deps)
     shutdown = function()
       closeConfirm()
       if window ~= nil then
-        window:Destroy()
+        window.destroy()
         forgetWindow()
       end
       if editMode ~= nil then

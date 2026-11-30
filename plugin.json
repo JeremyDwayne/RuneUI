@@ -2,8 +2,5 @@
   "name": "RuneUI",
   "version": "0.2.1",
   "contactEmailAddress": "jeremy@jeremydwayne.com",
-  "hasRibbonIcon": true,
-  "requiredDependencies": {
-    "prettyui": 6398181
-  }
+  "hasRibbonIcon": true
 }

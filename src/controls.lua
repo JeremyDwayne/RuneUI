@@ -309,7 +309,7 @@ function controls.showOption(o, chosen)
   end
 end
 
--- The game's window close X, as PrettyUI's window draws it: its normal and hovered sprites and its size.
+-- The game's window close X: its normal and hovered sprites and its size.
 local CLOSE =
   { normal = id.Sprite.RS3_BTN_MODAL_WINDOW_1_CLOSE_NML, hover = id.Sprite.RS3_BTN_MODAL_WINDOW_1_CLOSE_OVR }
 controls.CLOSE_SIZE = 20

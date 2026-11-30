@@ -2,22 +2,21 @@
 -- fading, so a player can turn either off, such as while skilling, without opening the options window. src/options
 -- builds it each time the client builds the ribbon's content layer.
 local autohide = require("src/autohide")
+local controls = require("src/controls")
 local draw = require("src/draw")
 
 local ribbon = {}
 
--- The Options button's spot, and the switches under it: each a small label, then a PrettyUI checkbox.
+-- The Options button's spot and size, and the switches under it: each a check box, then its label.
 local OPTIONS_X = 10
 local OPTIONS_Y = 10
-local SWITCHES_Y = 46
-local LABEL_H = 14
+local OPTIONS_W = 100
+local OPTIONS_H = 28
+local SWITCHES_Y = 50
+local CHECK = 18
+local LABEL_GAP = 8
 local LABEL_W = 160
-local CHECKBOX_GAP = 2
-local CHECKBOX_H = 22
-local SWITCH_GAP = 10
-
--- The value of each checkbox's one choice, "Enabled", ticked while the switch is on.
-local ENABLED = "on"
+local SWITCH_GAP = 8
 
 -- The switches top down: each label, whether it is on for an appearance, and set(saved, on) saving it.
 local SWITCHES = {
@@ -40,10 +39,10 @@ local SWITCHES = {
 }
 
 -- Builds the panel on layer, the ribbon's content layer. deps: { saved = src/settings, open = function opening the
--- options window, changed = function run after a switch saves }. Returns show(), which ticks each checkbox from
+-- options window, changed = function run after a switch saves }. Returns show(), which ticks each check box from
 -- the settings.
 function ribbon.create(layer, deps)
-  prettyui.FancyButton.new(layer, "Options", deps.open, { x = OPTIONS_X, y = OPTIONS_Y })
+  controls.gameButton(layer, "Options", OPTIONS_X, OPTIONS_Y, OPTIONS_W, OPTIONS_H, deps.open)
   local boxes = {}
 
   -- Runs after any page change, also while the panel is closed and the client may have destroyed its layer,
@@ -51,23 +50,19 @@ function ribbon.create(layer, deps)
   local function show()
     local appearance = deps.saved.appearance()
     for i, switch in ipairs(SWITCHES) do
-      pcall(boxes[i].SetSelected, boxes[i], ENABLED, switch.on(appearance) == true, false)
+      pcall(boxes[i].show, switch.on(appearance) == true)
     end
   end
 
   for i, switch in ipairs(SWITCHES) do
-    local y = SWITCHES_Y + (i - 1) * (LABEL_H + CHECKBOX_GAP + CHECKBOX_H + SWITCH_GAP)
-    local label = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, y, LABEL_W, LABEL_H)
-    draw.set(label, "rgb", draw.WINDOW.accent)
+    local y = SWITCHES_Y + (i - 1) * (CHECK + SWITCH_GAP)
+    boxes[i] = controls.check(layer, OPTIONS_X, y, CHECK, function(ticked)
+      switch.set(deps.saved, ticked)
+      deps.changed()
+    end)
+    local label =
+      draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X + CHECK + LABEL_GAP, y, LABEL_W, CHECK)
     draw.set(label, "content", switch.label)
-    boxes[i] = prettyui.CheckboxButton.new(layer, { { text = "Enabled", value = ENABLED } }, {
-      x = OPTIONS_X,
-      y = y + LABEL_H + CHECKBOX_GAP,
-      onChange = function(_, _, _, selected)
-        switch.set(deps.saved, selected)
-        deps.changed()
-      end,
-    })
   end
   show()
   return show

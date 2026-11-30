@@ -20,17 +20,14 @@ Hover anything for its name and description. Every element can be moved, anchore
 
 ## Install
 
-RuneUI runs on the RuneScape beta while plugins are in testing, and needs PrettyUI for its options window.
+RuneUI runs on the RuneScape beta while plugins are in testing, and needs no other plugin.
 
-1. In the beta, open the plugin hub and install PrettyUI.
-2. Copy the `runeui` folder into `dev_plugins` next to the beta client: `C:\ProgramData\Jagex\RuneScape-BETA\dev_plugins\runeui` on Windows, or `~/Jagex/RuneScape-BETA/dev_plugins/runeui` on macOS.
-3. Open the console with Alt and the key under Esc, then run `prf` and `pon runeui`.
-
-"Missing dependency 6398181" means PrettyUI is not installed. Install it from the hub or restart the client.
+1. Copy the `runeui` folder into `dev_plugins` next to the beta client: `C:\ProgramData\Jagex\RuneScape-BETA\dev_plugins\runeui` on Windows, or `~/Jagex/RuneScape-BETA/dev_plugins/runeui` on macOS.
+2. Open the console with Alt and the key under Esc, then run `prf` and `pon runeui`.
 
 ## Options
 
-Open the plugin ribbon, choose RuneUI and press **Options**. The list down the left holds the RuneUI HUD pages, then the Game interfaces pages. Under **Options**, the **Out of combat** and **Action bar fading** checkboxes turn out of combat fading and action bar fading on or off in one click, such as while skilling, and keep the rest of your settings for when you turn them back on.
+Open the plugin ribbon, choose RuneUI and press **Options**. Drag the window by its title bar, and press Esc mid-drag to put it back. The list down the left holds the RuneUI HUD pages, then the Game interfaces pages. Under **Options**, the **Out of combat** and **Action bar fading** checkboxes turn out of combat fading and action bar fading on or off in one click, such as while skilling, and keep the rest of your settings for when you turn them back on.
 
 - Style sets fonts, text size and edge, frame colours and sizes, the bar texture, whether each player's name shows over their head, and how the HUD shows out of combat: at full, faded to an opacity you set, or hidden. It comes back at full in combat, while you have a target unless you turn that off, and while the options window or edit mode is open. A preview at the top shows every change.
 - Cooldown manager sets each group's icon size, wrapping and direction, and its abilities per combat style. Drag icons to reorder them, press **+** to add one and click one to remove it.
