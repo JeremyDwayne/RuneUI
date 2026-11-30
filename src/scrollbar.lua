@@ -43,11 +43,11 @@ local function sprite(parent, name, x, y, w, h, tiling)
 end
 
 -- A scrollbar h tall at x, y on parent, for a view h tall. onScroll(y) asks the owner to scroll to y, which the
--- owner does by calling set. Returns { set, wheel, grip, follow, cancel }: set(scroll, contentH) shows scroll
+-- owner does by calling set. Returns { set, wheel, grip, follow, cancel, destroy }: set(scroll, contentH) shows scroll
 -- within content contentH tall and returns scroll clamped to it; wheel(c) scrolls by the wheel over c;
 -- grip(layer, gx, gy) builds the thumb's grab area on layer, where the scrollbar sits at gx, gy, after
 -- everything it must sit above; follow runs every frame to move a held thumb; cancel ends a drag, as when the
--- window closes.
+-- window closes; destroy frees what grip built on the screen layer, which the owner calls as its window goes.
 function scrollbar.create(parent, x, y, h, onScroll)
   local trackY = y + ARROW
   local trackH = h - 2 * ARROW
@@ -63,8 +63,9 @@ function scrollbar.create(parent, x, y, h, onScroll)
   local contentH = 0
   -- The grab area and where the scrollbar sits on its layer, and the drag it holds: { y, scroll }, the cursor's y
   -- and the scroll as the press began, or nil. far is a second grab area over the thumb on the screen layer, which
-  -- no layer clips, so a drag it holds goes on with the cursor outside the window. It is built as the cursor
-  -- comes onto the thumb and destroyed as it leaves, so it never sits where the thumb is not.
+  -- no layer clips, so a drag it holds goes on with the cursor outside the window. It is built with the grab area
+  -- and stays hidden but while the cursor is on the thumb, so it never sits where the thumb is not, and destroy
+  -- frees it, since destroying the window does not reach the screen layer.
   local grip, gx, gy, held, far
 
   local function maxScroll()
@@ -85,8 +86,7 @@ function scrollbar.create(parent, x, y, h, onScroll)
     draw.size(grip, scrollbar.WIDTH, th)
     set(grip, "hidden", maxScroll() == 0)
     if far ~= nil then
-      far:Destroy()
-      far = nil
+      set(far, "hidden", true)
     end
   end
 
@@ -160,20 +160,24 @@ function scrollbar.create(parent, x, y, h, onScroll)
       return c
     end
     grip = grabArea(draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)), layer)
+    local screen = draw.screen(layer)
+    far = draw.hitArea(draw.rect(screen, COLOURS.panel, 0, 0, 0, 0))
+    set(far, "hidden", true)
+    grabArea(far, screen)
+    on(far, "ONMOUSELEAVE", function()
+      if held == nil then
+        set(far, "hidden", true)
+      end
+    end)
     on(grip, "ONMOUSEOVER", function()
       local at = grip.xyGlobal
-      if held ~= nil or far ~= nil or at == nil then
+      if held ~= nil or at == nil or far == nil then
         return
       end
       local _, th = thumbBox()
-      local screen = draw.screen(layer)
-      far = draw.hitArea(draw.rect(screen, COLOURS.panel, at.x, at.y, scrollbar.WIDTH, th))
-      grabArea(far, screen)
-      on(far, "ONMOUSELEAVE", function()
-        if held == nil then
-          placeGrip()
-        end
-      end)
+      draw.pos(far, at.x, at.y)
+      draw.size(far, scrollbar.WIDTH, th)
+      set(far, "hidden", false)
     end)
     placeGrip()
   end
@@ -203,6 +207,12 @@ function scrollbar.create(parent, x, y, h, onScroll)
     cancel = function()
       held = nil
       placeGrip()
+    end,
+    destroy = function()
+      if far ~= nil then
+        far:Destroy()
+        far = nil
+      end
     end,
   }
 end

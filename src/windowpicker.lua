@@ -24,8 +24,9 @@ local BAR_SPACE = scrollbar.WIDTH + 4
 
 -- A w by h popup at x, y on parent, hidden until opened. deps: { windows() returning src/windowskin's windows(),
 -- picked(name) saying whether the window has its own opacity, toggle(name, on) giving it one or taking it away }.
--- Returns { open(top), close, isOpen, follow, cancel }: open shows it with its top at top on parent, follow runs
--- every frame to move a held scrollbar thumb, and cancel ends that drag.
+-- Returns { open(top), close, isOpen, follow, cancel, destroy }: open shows it with its top at top on parent,
+-- follow runs every frame to move a held scrollbar thumb, cancel ends that drag, and destroy frees what the
+-- scrollbar built on the screen layer.
 function windowpicker.create(parent, x, y, w, h, deps)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, x, y)
@@ -177,6 +178,7 @@ function windowpicker.create(parent, x, y, w, h, deps)
     end,
     follow = bar.follow,
     cancel = bar.cancel,
+    destroy = bar.destroy,
   }
 end
 

@@ -45,10 +45,11 @@ local function firstLine(info)
 end
 
 -- A w by h popup at x, y on parent, hidden until opened. deps: { describe(struct) returning a description or
--- nil, choose(row, on) tracking or untracking a src/search row }. Returns { open(view), close, isOpen, follow }:
--- open shows view, { title, empty, kind, rows, tracked(sprite) }, where empty is the field's placeholder, rows
--- the src/search rows, kind the src/search kind listed and tracked says whether the tab shows a sprite now; follow
--- runs every frame to move a held scrollbar thumb.
+-- nil, choose(row, on) tracking or untracking a src/search row }. Returns { open(view), close, isOpen, follow,
+-- destroy }: open shows view, { title, empty, kind, rows, tracked(sprite) }, where empty is the field's
+-- placeholder, rows the src/search rows, kind the src/search kind listed and tracked says whether the tab shows a
+-- sprite now; follow runs every frame to move a held scrollbar thumb; destroy frees what the scrollbars built on
+-- the screen layer.
 function aurasearch.create(parent, x, y, w, h, deps)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, x, y)
@@ -304,6 +305,11 @@ function aurasearch.create(parent, x, y, w, h, deps)
     follow = function()
       for _, col in ipairs(columns) do
         col.bar.follow()
+      end
+    end,
+    destroy = function()
+      for _, col in ipairs(columns) do
+        col.bar.destroy()
       end
     end,
   }

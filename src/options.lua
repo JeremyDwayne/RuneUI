@@ -305,6 +305,12 @@ function options.create(root, deps)
     if buffsTooltip ~= nil then
       buffsTooltip.destroy()
     end
+    -- A page's scrollbars hold a grab area on root, which destroying the window does not reach.
+    for _, page in pairs(pages) do
+      if page.destroy ~= nil then
+        page.destroy()
+      end
+    end
     window, showNav, pageLayers, buffsTooltip = nil, nil, nil, nil
     pages = {}
   end
