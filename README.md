@@ -7,7 +7,7 @@ A combat HUD for RuneScape 3. It draws your frames, bars, cooldowns and buffs in
 ## What it shows
 
 - Player and target frames with name, lifepoints and a prayer bar.
-- The adrenaline bar with two markers you set, and rows of residual souls and necrosis stacks on Necromancy. After each cast a thin gold strip on the side facing your cooldown icons fills across the 1.8 s global cooldown, so you can see when the next ability will go off.
+- The adrenaline bar with two markers you set, and rows of residual souls and necrosis stacks on Necromancy. Necrosis comes 2 stacks at a time, so its row shows 6 blocks for 12 stacks. After each cast a thin gold strip on the side facing your cooldown icons fills across the 1.8 s global cooldown, so you can see when the next ability will go off.
 - A cast bar for channels such as Asphyxiate, with a mark for each hit and the same time as the game's own.
 - Cooldown groups: Major, Rotation, Utility and Defensives. Each icon shows its keybind and seconds left, and Major and Rotation change with your weapon's combat style. The ability you have queued gets a gold border with a light that runs round it once a tick.
 - Aura rows: combat buffs, upkeep buffs, debuffs on you and debuffs on your target. Each icon shows its time or stacks and gets a ring in its last seconds.

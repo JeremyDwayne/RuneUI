@@ -77,7 +77,7 @@ describe("frames.resource", function()
     local model = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 2, [NECROSIS] = 7 } }, MARKERS)
     assert.are.same({
       { key = "souls", count = 2, max = 3, gold = 0 },
-      { key = "necrosis", count = 7, max = 12, gold = 6, notch = 6 },
+      { key = "necrosis", count = 7, max = 12, gold = 6, notch = 6, perBlock = 2 },
     }, model.spenders)
     local empty = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 0, [NECROSIS] = 0 } }, MARKERS)
     assert.are.same({}, empty.spenders)
@@ -87,7 +87,7 @@ describe("frames.resource", function()
     local model = frames.resource({ adrenaline = 0, spenders = {}, necromancy = true }, MARKERS)
     assert.are.same({
       { key = "souls", count = 0, max = 3, gold = 0 },
-      { key = "necrosis", count = 0, max = 12, gold = 0, notch = 6 },
+      { key = "necrosis", count = 0, max = 12, gold = 0, notch = 6, perBlock = 2 },
     }, model.spenders)
   end)
 

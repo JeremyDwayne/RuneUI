@@ -13,8 +13,9 @@ frames.LIFEPOINTS = {
 }
 
 -- Spender resources shown as rows of blocks above the resource bar, read by their VarPlayer name, with the
--- cooldown key of the ability that spends them and the stacks it spends per cast, its cap when nil.
--- Residual souls cap at 3, or 5 with a Soulbound lantern equipped.
+-- cooldown key of the ability that spends them, the stacks it spends per cast, its cap when nil, and the stacks
+-- one block of its row stands for, 1 when nil. Residual souls cap at 3, or 5 with a Soulbound lantern equipped.
+-- Necrosis comes 2 stacks at a time, so its row draws 6 blocks for 12 stacks.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -29,6 +30,7 @@ frames.SPENDERS = {
     max = 12,
     ability = "NECROMANCY_FINGER_OF_DEATH",
     perCast = 6,
+    perBlock = 2,
   },
 }
 
@@ -145,8 +147,9 @@ end
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
 --         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn }
 -- Each spender with stacks gets a row, and every one does while a Necromancy weapon is worn, so the rows and the
--- elements they push stay put between casts. A row's gold counts the stacks in whole casts, and notch marks one
--- cast when a row holds more. byAbility holds every spender's row, shown or not, by its ability's cooldown key.
+-- elements they push stay put between casts. A row's gold counts the stacks in whole casts, notch marks one
+-- cast when a row holds more, and perBlock is the stacks one block of the row stands for, 1 when nil. byAbility
+-- holds every spender's row, shown or not, by its ability's cooldown key.
 -- markers: { threshold = percent, ultimate = percent }
 function frames.resource(reads, markers)
   if reads.adrenaline == nil then
@@ -172,6 +175,7 @@ function frames.resource(reads, markers)
       max = max,
       gold = count // perCast * perCast,
       notch = perCast < max and perCast or nil,
+      perBlock = spender.perBlock,
     }
     model.byAbility[spender.ability] = row
     if count > 0 or reads.necromancy then

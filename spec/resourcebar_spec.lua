@@ -36,15 +36,16 @@ describe("resourcebar", function()
       end
       return n
     end
-    local necrosis = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6 }
+    local necrosis = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6, perBlock = 2 }
     local model = { hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = { necrosis } }
     bar.update(model)
-    assert.are.same({ 6, 2, 1 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
+    -- A block stands for 2 stacks: 12 draw as 6 blocks, 3 of them gold and 1 filled.
+    assert.are.same({ 3, 1, 1, 12 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears, #fills })
     bar.update(model)
     assert.are.equal(1, clears)
     necrosis.gold = 0
     bar.update(model)
-    assert.are.same({ 0, 8, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
+    assert.are.same({ 0, 4, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
   end)
 
   it("draws each adrenaline marker as a faint line across the bar, dark once the fill reaches it", function()
