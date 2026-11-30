@@ -240,9 +240,7 @@ describe("options", function()
   end)
 
   it("lists the pages down the side in their two groups and opens on Style", function()
-    openWindow(nil, "Bars")
-    fake.press("Done")
-    fake.press("Options")
+    openWindow(nil, "Style")
     for _, label in ipairs({
       "RuneUI HUD",
       "Style",
@@ -637,11 +635,51 @@ describe("options", function()
     fake.press("Done")
     assert.are.equal(hud, fake.live(root))
     fake.press("Options")
-    assert.is_true(shows("Font"))
+    -- The window opens on the page it closed on, whose label in the list is the dark, unshadowed one.
+    assert.is_false(fake.find(function(_, d)
+      return d.content == "Party"
+    end).isShadowed)
     fake.writes = 0
     frame()
     fake.fire("Draw", {})
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("opens where it was dragged to, scrolled where its page was left", function()
+    local root = optionsOnRoot()
+    root:SetSize(2000, 1200)
+    fake.press("Options")
+    -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
+    local function grab()
+      return fake.find(function(c, d)
+        return d.parent == root and fake.hasHook(c, "ONRELEASE")
+      end)
+    end
+    -- The newest Font label's row sits on its page's scrolled content, and hides once scrolled out of view.
+    local function scrolled()
+      local font
+      for _, c in ipairs(fake.created) do
+        font = c.content == "Font" and c or font
+      end
+      return font.parent.parent.y
+    end
+    fake.hook(
+      fake.find(function(c)
+        return fake.hasHook(c, "ONSCROLLWHEEL")
+      end),
+      "ONSCROLLWHEEL",
+      2
+    )
+    local at = { grab().x, grab().y, scrolled() }
+    fake.mouse.x, fake.mouse.y = at[1] + 20, at[2] + 10
+    fake.hook(grab(), "ONCLICK", 20, 10)
+    fake.mouse.x = at[1] + 120
+    frame()
+    fake.hook(grab(), "ONRELEASE")
+    fake.press("Done")
+    fake.press("Options")
+    assert.are.same({ at[1] + 100, at[2], -96 }, { grab().x, grab().y, scrolled() })
+    assert.are.equal(-96, at[3])
   end)
 
   it("builds Style as the window opens and each other page once, on its first visit", function()

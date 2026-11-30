@@ -73,6 +73,10 @@ function options.create(root, deps)
   local pages = {}
   local currentPage = nil
   local windowOpen = false
+  -- Where the window last sat, { x, y }, and each settings page's last scroll by id, kept while the plugin runs so
+  -- the window opens as it closed.
+  local windowAt = nil
+  local scrolls = {}
 
   -- What the Appearance and Bars pages take.
   local function settingsDeps()
@@ -207,6 +211,9 @@ function options.create(root, deps)
   local function buildPage(pageID)
     if pages[pageID] == nil then
       pages[pageID] = PAGES[pageID].build(pageLayers[pageID])
+      if scrolls[pageID] ~= nil then
+        pages[pageID].scrollTo(scrolls[pageID])
+      end
     end
   end
 
@@ -311,9 +318,11 @@ function options.create(root, deps)
     for id, page in pairs(pages) do
       if PAGES[id].settings then
         page.cancel()
+        scrolls[id] = page.scroll()
       end
     end
     closePopups()
+    windowAt = window.at()
     forgetWindow()
     windowOpen = false
     configured()
@@ -343,7 +352,7 @@ function options.create(root, deps)
 
   -- Builds the window, its list of pages, a layer per page, the footer and the Style page. Closing destroys it.
   local function build()
-    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closeWindow)
+    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closeWindow, windowAt)
 
     local nav = draw.new(ui.Layer, window.content)
     draw.size(nav, NAV_W, PAGE_H)
@@ -394,7 +403,7 @@ function options.create(root, deps)
     buildPage("appearance")
   end
 
-  -- Opens the window on the page whose id is pageID, or on Style.
+  -- Opens the window on the page whose id is pageID, or on the page it last showed, Style at first.
   function openWindow(pageID)
     if window ~= nil then
       window.raise()
@@ -412,7 +421,7 @@ function options.create(root, deps)
     end
     windowOpen = true
     configured()
-    showPage(PAGES[pageID] and pageID or "appearance")
+    showPage(PAGES[pageID] and pageID or currentPage or "appearance")
   end
 
   -- Ticks ---------------------------------------------------------------------------------------------

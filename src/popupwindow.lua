@@ -52,20 +52,20 @@ local function frame(root, w, h)
   piece(root, "RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
 end
 
--- Builds a w by h window reading title, centred on parent. onClose runs as the X or close() closes it, before it
--- is destroyed. Returns { root, content, raise, close, destroy, follow, cancel }: root is the window's layer,
--- placed by its top left on parent, content the layer inside the frame, raise() brings the window to the front,
--- destroy() frees it without onClose, follow() runs every frame to move a held window and returns before reading
--- the mouse unless its title is held, and cancel() puts a held window back where the drag began, returning
--- whether one was held.
-function popupwindow.create(parent, title, w, h, onClose)
+-- Builds a w by h window reading title, at at = { x, y } on parent, or centred without it. onClose runs as the X
+-- or close() closes it, before it is destroyed. Returns { root, content, at, raise, close, destroy, follow,
+-- cancel }: root is the window's layer, placed by its top left on parent, content the layer inside the frame,
+-- at() returns where the window sits as { x, y }, raise() brings the window to the front, destroy() frees it
+-- without onClose, follow() runs every frame to move a held window and returns before reading the mouse unless
+-- its title is held, and cancel() puts a held window back where the drag began, returning whether one was held.
+function popupwindow.create(parent, title, w, h, onClose, at)
   -- The parent's size, which a window never leaves.
   local function bounds()
     return parent.width or w, parent.height or h
   end
   local pw, ph = bounds()
-  local x = math.max(0, (pw - w) // 2)
-  local y = math.max(0, (ph - h) // 2)
+  local x = math.max(0, math.min(at and at.x or (pw - w) // 2, pw - w))
+  local y = math.max(0, math.min(at and at.y or (ph - h) // 2, ph - h))
   local root = draw.new(ui.Layer, parent)
   draw.pos(root, x, y)
   draw.size(root, w, h)
@@ -117,6 +117,10 @@ function popupwindow.create(parent, title, w, h, onClose)
     x = math.max(0, math.min(math.floor(mx - held.dx), pw - w))
     y = math.max(0, math.min(math.floor(my - held.dy), ph - h))
     draw.pos(root, x, y)
+  end
+
+  function win.at()
+    return { x = x, y = y }
   end
 
   function win.cancel()

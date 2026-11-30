@@ -822,8 +822,8 @@ function appearancepage.hidden(page, width, height, deps)
 end
 
 -- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
--- background, every window's background opacity, and the windows given their own, added from a src/windowpicker popup. deps.windows() is src/windowskin's
--- windows(), read as the popup opens; see settingsPage.
+-- background, every window's background opacity, and the windows given their own, added from a
+-- src/windowpicker popup. deps.windows() is src/windowskin's windows(), read as the popup opens; see settingsPage.
 function appearancepage.windows(page, width, height, deps)
   local saved = deps.saved
   return settingsPage(page, width, height, deps, function(b)
