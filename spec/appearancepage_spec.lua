@@ -106,15 +106,15 @@ local function scrollParts(content)
   end
 end
 
--- Turns the wheel over the viewport by delta, times times. A positive delta scrolls down, as in the game's own
--- lists.
+-- Turns the wheel over the viewport by 8 px, a sixth of a wheel unit, times times. A positive delta scrolls
+-- down, as in the game's own lists.
 local function wheel(delta, times)
   local viewport = scrollParts("Font")
   local bg = fake.find(function(c, d)
     return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
   end)
   for _ = 1, times do
-    fake.hook(bg, "ONSCROLLWHEEL", delta)
+    fake.hook(bg, "ONSCROLLWHEEL", delta / 6)
   end
 end
 
@@ -215,6 +215,8 @@ describe("appearance page", function()
     fake.mouse.x = 690
     fake.mouse.y = 200
     fake.hook(grip, "ONCLICK", 2, 2)
+    -- The held grab covers its whole layer, so the cursor cannot leave it.
+    assert.is_true(grip.x < 0 and grip.width > 4000)
     fake.mouse.y = 260
     page.follow()
     local moved = -content.y
@@ -419,6 +421,8 @@ describe("appearance page", function()
     pressInRow("All windows", "-")
     local a = saved.appearance()
     assert.are.same({ "steel", 95, 2 }, { a.windowFrameColour, a.windowOpacity, refreshed.count })
+    fake.press("Recolour and fade game windows")
+    assert.is_false(saved.appearance().restyleWindows)
   end)
 
   it("gives a window its own opacity from the Add window popup and takes it away with Remove", function()

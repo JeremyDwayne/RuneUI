@@ -575,6 +575,10 @@ local function settingsPage(page, width, height, deps, define, plain)
       showBackdrop()
       scrollTo(scroll)
     end,
+    scroll = function()
+      return scroll
+    end,
+    scrollTo = scrollTo,
     choiceRow = choiceRow,
     checkRow = checkRow,
     follow = function()
@@ -817,13 +821,14 @@ function appearancepage.hidden(page, width, height, deps)
   end, true)
 end
 
--- The Windows page: the tint of every game window's frame and background, every window's background opacity,
--- and the windows given their own, added from a src/windowpicker popup. deps.windows() is src/windowskin's
+-- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
+-- background, every window's background opacity, and the windows given their own, added from a src/windowpicker popup. deps.windows() is src/windowskin's
 -- windows(), read as the popup opens; see settingsPage.
 function appearancepage.windows(page, width, height, deps)
   local saved = deps.saved
   return settingsPage(page, width, height, deps, function(b)
     b.heading("Window frames")
+    b.checkSetting("Recolour and fade game windows", "restyleWindows")
     for _, row in ipairs({
       { "Frame colour", "windowFrameColour", style.WINDOW_FRAME_PRESETS },
       { "Background colour", "windowBackgroundColour", style.WINDOW_BACKGROUND_PRESETS },

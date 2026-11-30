@@ -82,6 +82,7 @@ describe("savedappearance", function()
       targetDebuffsIcon = 26,
       targetDebuffsText = "hud",
       debuffEdge = "orange",
+      restyleWindows = true,
       windowFrameColour = "blue",
       windowBackgroundColour = "dark",
       windowOpacity = 100,
