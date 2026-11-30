@@ -191,7 +191,12 @@ end
 
 -- Loads the appearance and markers from store, reading an unknown or malformed value as its default.
 function savedappearance.load(store)
-  local appearance = readAppearance(store.get("appearance"))
+  local stored = store.get("appearance")
+  local appearance = readAppearance(stored)
+  -- A look saved before the window recolour had a switch keeps it on.
+  if type(stored) == "table" and stored.restyleWindows == nil then
+    appearance.restyleWindows = true
+  end
   local markers = readMarkers(store.get("markers"))
   local appearanceVersion = 0
 

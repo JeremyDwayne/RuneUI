@@ -20,6 +20,14 @@ describe("savedappearance", function()
     )
   end)
 
+  it("keeps the window recolour on for a look saved before it had a switch", function()
+    local older = savedappearance.load(fakeStore({ appearance = { windowFrameColour = "gold" } }))
+    assert.is_true(older.appearance().restyleWindows)
+    local off = savedappearance.load(fakeStore({ appearance = { restyleWindows = false } }))
+    assert.is_false(off.appearance().restyleWindows)
+    assert.is_false(savedappearance.load(fakeStore()).appearance().restyleWindows)
+  end)
+
   it("reads today's look until the new appearance fields are chosen, and saves each one", function()
     local store = fakeStore({
       appearance = {
@@ -84,7 +92,7 @@ describe("savedappearance", function()
       targetDebuffsIcon = 26,
       targetDebuffsText = "hud",
       debuffEdge = "orange",
-      restyleWindows = false,
+      restyleWindows = true,
       windowFrameColour = "blue",
       windowBackgroundColour = "dark",
       windowOpacity = 100,
