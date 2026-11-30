@@ -104,6 +104,30 @@ describe("cooldowns.tracker", function()
     end
   )
 
+  it("keeps an Essence of Finality cooldown to the weapon style it was used in", function()
+    local essence = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+    local function used()
+      return { key = essence, name = "Essence of Finality", icon = 10231 }
+    end
+    local function ready(tracker)
+      return tracker.tiles({ essence }, {})[1].ready
+    end
+    local tracker = cooldowns.tracker()
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 37)
+    fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", 1000, 50)
+    justUsedChanged(tracker)
+    tracker.onTick(used)
+    assert.is_false(ready(tracker))
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 37, 1)
+    assert.is_true(ready(tracker))
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 1, 37)
+    assert.is_false(ready(tracker))
+    -- A use that starts no cooldown shows the amulet worn now has none.
+    justUsedChanged(tracker)
+    tracker.onTick(used)
+    assert.is_true(ready(tracker))
+  end)
+
   it("ignores unchanged values and the global cooldown", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)
