@@ -26,8 +26,8 @@ local ARROW_STEP = 32
 -- the game's own lists.
 local WHEEL_STEP = 48
 local MIN_THUMB = 24
--- Side of the grab area while the thumb is held: it covers its whole layer, since the client releases a press
--- as soon as the cursor leaves the pressed component.
+-- Side of a grab area while the thumb is held: it covers its whole layer, since the client releases a press as
+-- soon as the cursor leaves the pressed component.
 local GRAB = 8192
 
 -- A sprite of the game's named name, w by h at x, y on parent, tiled when tiling is true.
@@ -62,8 +62,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
   local scroll = 0
   local contentH = 0
   -- The grab area and where the scrollbar sits on its layer, and the drag it holds: { y, scroll }, the cursor's y
-  -- and the scroll as the press began, or nil.
-  local grip, gx, gy, held
+  -- and the scroll as the press began, or nil. far is a second grab area over the thumb on the screen layer, which
+  -- no layer clips, so a drag it holds goes on with the cursor outside the window. It is built as the cursor
+  -- comes onto the thumb and destroyed as it leaves, so it never sits where the thumb is not.
+  local grip, gx, gy, held, far
 
   local function maxScroll()
     return math.max(0, contentH - h)
@@ -82,6 +84,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
     draw.pos(grip, gx, gy + ARROW + ty)
     draw.size(grip, scrollbar.WIDTH, th)
     set(grip, "hidden", maxScroll() == 0)
+    if far ~= nil then
+      far:Destroy()
+      far = nil
+    end
   end
 
   local function wheel(c)
@@ -126,22 +132,39 @@ function scrollbar.create(parent, x, y, h, onScroll)
   local function buildGrip(layer, barX, barY)
     gx = barX
     gy = barY
-    grip = draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0))
-    set(grip, "alpha", 0)
-    wheel(grip)
-    on(grip, "ONCLICK", function(_, cx)
-      draw.pressAt(grip, cx)
-      local mx, my = draw.cursor()
-      if mx == nil then
+    -- Makes c a grab area: a press on it holds the thumb and grows it over its layer, and the wheel scrolls.
+    local function grabArea(c)
+      set(c, "alpha", 0)
+      wheel(c)
+      on(c, "ONCLICK", function(_, cx)
+        draw.pressAt(c, cx)
+        local mx, my = draw.cursor()
+        if mx == nil then
+          return
+        end
+        held = { y = my, scroll = scroll }
+        draw.pos(c, -GRAB // 2, -GRAB // 2)
+        draw.size(c, GRAB, GRAB)
+      end)
+      on(c, "ONRELEASE", function()
+        held = nil
+        placeGrip()
+      end)
+      return c
+    end
+    grip = grabArea(draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)))
+    on(grip, "ONMOUSEOVER", function()
+      local at = grip.xyGlobal
+      if held ~= nil or far ~= nil or at == nil then
         return
       end
-      held = { y = my, scroll = scroll }
-      draw.pos(grip, -GRAB // 2, -GRAB // 2)
-      draw.size(grip, GRAB, GRAB)
-    end)
-    on(grip, "ONRELEASE", function()
-      held = nil
-      placeGrip()
+      local _, th = thumbBox()
+      far = grabArea(draw.hitArea(draw.rect(draw.screen(layer), COLOURS.panel, at.x, at.y, scrollbar.WIDTH, th)))
+      on(far, "ONMOUSELEAVE", function()
+        if held == nil then
+          placeGrip()
+        end
+      end)
     end)
     placeGrip()
   end

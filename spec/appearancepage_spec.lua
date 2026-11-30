@@ -235,6 +235,38 @@ describe("appearance page", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
+    local page = open()
+    local viewport, content = scrollParts(LAST_ROW)
+    local function grabs()
+      local found = {}
+      for _, c in ipairs(fake.created) do
+        if fake.shown(c) and c.parent ~= viewport and c.alpha == 0 and fake.hasHook(c, "ONRELEASE") then
+          found[#found + 1] = c
+        end
+      end
+      return found
+    end
+    local grip = grabs()[1]
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.global = false
+    local far = grabs()[2]
+    assert.are.same({ grip.x, grip.y, grip.height }, { far.x, far.y, far.height })
+    fake.mouse.y = 200
+    fake.hook(far, "ONCLICK", 2, 2)
+    fake.mouse.y = 260
+    page.follow()
+    assert.is_true(-content.y > 60)
+    fake.hook(far, "ONRELEASE")
+    assert.are.equal(1, #grabs())
+    -- Leaving the thumb without a press destroys it as well.
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.hook(grabs()[2], "ONMOUSELEAVE")
+    assert.are.equal(1, #grabs())
+  end)
+
   it("takes no click on a swatch's clipped part, and hides a row scrolled out of view", function()
     local _, saved = open()
     -- Down 296 px, 4 px past the top of the Player colour row's first swatches.
