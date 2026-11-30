@@ -17,8 +17,8 @@ local function fakeStore()
   }
 end
 
--- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes
--- and the number of components the page built.
+-- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes,
+-- the number of components the page built and the layer.
 local function open()
   local root = fake.component()
   local saved = settings.load(fakeStore())
@@ -38,7 +38,7 @@ local function open()
     end,
   })
   page.open()
-  return page, saved, refreshed, fake.live(root) - before
+  return page, saved, refreshed, fake.live(root) - before, root
 end
 
 local function label(content)
@@ -233,6 +233,41 @@ describe("appearance page", function()
     fake.mouse.y = 100
     page.follow()
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
+    local page, _, _, _, root = open()
+    root:SetSize(1000, 800)
+    local viewport, content = scrollParts(LAST_ROW)
+    local function grabs()
+      local found = {}
+      for _, c in ipairs(fake.created) do
+        if fake.shown(c) and c.parent ~= viewport and c.alpha == 0 and fake.hasHook(c, "ONRELEASE") then
+          found[#found + 1] = c
+        end
+      end
+      return found
+    end
+    local grip = grabs()[1]
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.global = false
+    local far = grabs()[2]
+    assert.are.same({ grip.x, grip.y, grip.height }, { far.x, far.y, far.height })
+    fake.mouse.y = 200
+    fake.hook(far, "ONCLICK", 2, 2)
+    -- Held, it covers the screen layer exactly.
+    assert.are.same({ 0, 0, root.width, root.height }, { far.x, far.y, far.width, far.height })
+    fake.mouse.y = 260
+    page.follow()
+    assert.is_true(-content.y > 60)
+    fake.hook(far, "ONRELEASE")
+    assert.are.equal(1, #grabs())
+    -- Leaving the thumb without a press destroys it as well.
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.hook(grabs()[2], "ONMOUSELEAVE")
+    assert.are.equal(1, #grabs())
   end)
 
   it("takes no click on a swatch's clipped part, and hides a row scrolled out of view", function()

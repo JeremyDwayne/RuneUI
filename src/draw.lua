@@ -109,6 +109,14 @@ local roots = setmetatable({}, { __mode = "k" })
 local alphas = setmetatable({}, { __mode = "k" })
 local fading = 1
 
+-- The layer everything c sits under was built on: the game's layer RuneUI draws on, which spans the window.
+function draw.screen(c)
+  while parents[c] ~= nil do
+    c = parents[c]
+  end
+  return c
+end
+
 -- The holdable layer obj sits under, or false when it sits under none or under a steady one.
 local function rootOf(obj)
   local root = roots[obj]
