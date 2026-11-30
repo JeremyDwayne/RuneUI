@@ -132,8 +132,9 @@ function scrollbar.create(parent, x, y, h, onScroll)
   local function buildGrip(layer, barX, barY)
     gx = barX
     gy = barY
-    -- Makes c a grab area: a press on it holds the thumb and grows it over its layer, and the wheel scrolls.
-    local function grabArea(c)
+    -- Makes c a grab area on home, its layer: a press on it holds the thumb and grows it over the layer, and the
+    -- wheel scrolls. The screen layer reports its size, and a grab there takes exactly that.
+    local function grabArea(c, home)
       set(c, "alpha", 0)
       wheel(c)
       on(c, "ONCLICK", function(_, cx)
@@ -143,8 +144,14 @@ function scrollbar.create(parent, x, y, h, onScroll)
           return
         end
         held = { y = my, scroll = scroll }
-        draw.pos(c, -GRAB // 2, -GRAB // 2)
-        draw.size(c, GRAB, GRAB)
+        local w, h = tonumber(home.width), tonumber(home.height)
+        if c == far and w ~= nil and h ~= nil then
+          draw.pos(c, 0, 0)
+          draw.size(c, w, h)
+        else
+          draw.pos(c, -GRAB // 2, -GRAB // 2)
+          draw.size(c, GRAB, GRAB)
+        end
       end)
       on(c, "ONRELEASE", function()
         held = nil
@@ -152,14 +159,16 @@ function scrollbar.create(parent, x, y, h, onScroll)
       end)
       return c
     end
-    grip = grabArea(draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)))
+    grip = grabArea(draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)), layer)
     on(grip, "ONMOUSEOVER", function()
       local at = grip.xyGlobal
       if held ~= nil or far ~= nil or at == nil then
         return
       end
       local _, th = thumbBox()
-      far = grabArea(draw.hitArea(draw.rect(draw.screen(layer), COLOURS.panel, at.x, at.y, scrollbar.WIDTH, th)))
+      local screen = draw.screen(layer)
+      far = draw.hitArea(draw.rect(screen, COLOURS.panel, at.x, at.y, scrollbar.WIDTH, th))
+      grabArea(far, screen)
       on(far, "ONMOUSELEAVE", function()
         if held == nil then
           placeGrip()
