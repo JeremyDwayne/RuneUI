@@ -389,6 +389,13 @@ describe("options", function()
     assert.are.equal(300, saved.appearance().barWidth)
   end)
 
+  it("turns each familiar bar off on the Bars page", function()
+    local saved = openWindow(nil, "Bars")
+    fake.press("Lifepoints bar")
+    fake.press("Special move points bar")
+    assert.are.same({ false, false }, { saved.appearance().familiarLife, saved.appearance().familiarPoints })
+  end)
+
   it("makes no writes on a steady tick with a settings page open", function()
     for _, page in ipairs({ "Style", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
       fake.reset()

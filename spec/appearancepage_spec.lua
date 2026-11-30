@@ -508,8 +508,8 @@ describe("appearance page", function()
 
   it("lets the cast bar take the adrenaline bar's width and the HUD's text size, fading each stepper", function()
     local saved = openBars()
-    -- Scrolls 320 px, which shows the cast bar's rows from Width to Text size.
-    wheel(1, 40)
+    -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
+    wheel(1, 50)
     local width = fake.find(function(c, d)
       return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
     end)

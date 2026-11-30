@@ -70,12 +70,12 @@ describe("frames.resource", function()
     assert.is_near(1.0, model.markers[2].at, 1e-9)
   end)
 
-  it("shows the familiar's lifepoints, then its special move points of 60, while a familiar is out", function()
+  it("shows the familiar's lifepoints, then its special move points of 60, as percents while one is out", function()
     local familiar = { life = 5500, lifeMax = 11000, points = 44 }
     local model = frames.resource({ adrenaline = 0, spenders = {}, familiar = familiar }, MARKERS)
     assert.are.same({
-      { key = "life", fill = 0.5, text = "Life 5,500 / 11,000" },
-      { key = "points", fill = 44 / 60, text = "Special 44 / 60" },
+      { key = "life", fill = 0.5, text = "50%" },
+      { key = "points", fill = 44 / 60, text = "73%" },
     }, model.familiar)
     assert.is_nil(frames.resource({ adrenaline = 0, spenders = {} }, MARKERS).familiar)
   end)

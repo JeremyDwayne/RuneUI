@@ -55,13 +55,13 @@ describe("resourcebar", function()
     local h = bar.bounds.h
     local function text()
       return fake.find(function(_, d)
-        return d.content == "Special 30 / 60"
+        return d.content == "50%"
       end)
     end
     assert.is_nil(text())
     model.familiar = {
-      { key = "life", fill = 1, text = "Life 11,000 / 11,000" },
-      { key = "points", fill = 0.5, text = "Special 30 / 60" },
+      { key = "life", fill = 1, text = "100%" },
+      { key = "points", fill = 0.5, text = "50%" },
     }
     assert.is_true(bar.update(model))
     assert.are.equal(h + 32, bar.bounds.h)
@@ -78,6 +78,9 @@ describe("resourcebar", function()
     fake.writes = 0
     assert.is_false(bar.update(model))
     assert.are.equal(0, fake.writes)
+    local lifeY = fill("familiarLife").y
+    assert.is_true(bar.setLook(look({ familiarLife = false })))
+    assert.are.same({ h + 16, nil, lifeY }, { bar.bounds.h, fill("familiarLife"), fill("familiarPoints").y })
     model.familiar = nil
     assert.is_true(bar.update(model))
     assert.are.same({ h, nil }, { bar.bounds.h, text() })

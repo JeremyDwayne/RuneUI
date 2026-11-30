@@ -39,9 +39,9 @@ local BAR_Y = #frames.SPENDERS * SPENDER_STEP + #frames.FAMILIAR_BARS * FAMILIAR
 local PERCENT_ON_FILL = 0.56
 
 -- A look.barWidth by look.barHeight adrenaline bar with its percent and a bar mark at each of its two markers,
--- and spender rows above or below it as look.spenders picks, with the familiar bars beyond them. Its bounds span
--- the bar, the rows and familiar bars it shows and the strip's room. update(model) takes a src/frames resource
--- model and returns whether the bounds changed.
+-- and spender rows above or below it as look.spenders picks, with the familiar bars look.familiar shows beyond
+-- them. Its bounds span the bar, the rows and familiar bars it shows and the strip's room. update(model) takes
+-- a src/frames resource model and returns whether the bounds changed.
 -- faceStrip(side) puts the strip on the bar's "top" or "bottom", and returns whether the bounds changed; strip
 -- is the side it is on.
 -- setGlobal(since, remaining, length) shows the strip for a global cooldown with remaining of its length
@@ -104,18 +104,26 @@ function resourcebar.create(root)
     local familiar = live and last.familiar or NO_BARS
     local w = bounds.w
     local rowsH = #spenders * SPENDER_STEP
-    local familiarH = #familiar * FAMILIAR_STEP
+    local familiarH = 0
+    for _, shownBar in ipairs(familiar) do
+      if shown.familiar[shownBar.key] then
+        familiarH = familiarH + FAMILIAR_STEP
+      end
+    end
     local above = shown.spenders == "above"
     local top = stripSide == "top" and STRIP_ROOM or 0
     local bottom = STRIP_ROOM - top
     local rowsY = above and BAR_Y - top - rowsH or BAR_Y + barH + bottom + 2
     rows.show(spenders, w, rowsY)
     local familiarY = above and rowsY - familiarH or rowsY + rowsH
+    local barY = familiarY
     for i, parts in ipairs(familiarBars) do
       local shownBar = familiar[i]
+      if shownBar ~= nil and not shown.familiar[shownBar.key] then
+        shownBar = nil
+      end
       draw.hideAll(parts, shownBar == nil)
       if shownBar ~= nil then
-        local barY = familiarY + (i - 1) * FAMILIAR_STEP
         pos(parts[1], 0, barY)
         draw.width(parts[1], w)
         pos(parts[2], 1, barY + 1)
@@ -126,6 +134,7 @@ function resourcebar.create(root)
         pos(parts[4], 0, barY)
         draw.size(parts[4], w, FAMILIAR_H)
         set(parts[4], "content", shownBar.text)
+        barY = barY + FAMILIAR_STEP
       end
     end
     local y = BAR_Y - top - (above and rowsH + familiarH or 0)

@@ -152,7 +152,7 @@ end
 --         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn,
 --         familiar = the familiar's { life, lifeMax, points }, nil with none out }
 -- familiar in the model is nil, or a bar per FAMILIAR_BARS key with a number, each { key, fill, text }: its
--- lifepoints, such as "Life 9,500 / 11,000", then its special move points, such as "Special 44 / 60".
+-- lifepoints, then its special move points of FAMILIAR_POINTS, each with its percent as text, such as "73%".
 -- Each spender with stacks gets a row, and every one does while a Necromancy weapon is worn, so the rows and the
 -- elements they push stay put between casts. A row's gold counts the stacks in whole casts, notch marks one
 -- cast when a row holds more, and perBlock is the stacks one block of the row stands for, 1 when nil. byAbility
@@ -173,18 +173,18 @@ function frames.resource(reads, markers)
   }
   if reads.familiar ~= nil then
     local values = {
-      life = { "Life", reads.familiar.life, reads.familiar.lifeMax },
-      points = { "Special", reads.familiar.points, frames.FAMILIAR_POINTS },
+      life = { reads.familiar.life, reads.familiar.lifeMax },
+      points = { reads.familiar.points, frames.FAMILIAR_POINTS },
     }
     model.familiar = {}
     for _, key in ipairs(frames.FAMILIAR_BARS) do
-      local label, value, max = table.unpack(values[key])
+      local value, max = values[key][1], values[key][2]
       if type(value) == "number" and type(max) == "number" and max > 0 then
-        value = util.clamp(value, 0, max)
+        local full = util.clamp(value, 0, max) / max
         model.familiar[#model.familiar + 1] = {
           key = key,
-          fill = value / max,
-          text = label .. " " .. withCommas(value) .. " / " .. withCommas(max),
+          fill = full,
+          text = string.format("%d%%", math.floor(full * 100 + 0.5)),
         }
       end
     end

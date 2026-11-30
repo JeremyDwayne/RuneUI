@@ -57,6 +57,8 @@ describe("savedappearance", function()
       castFont = "hud",
       castTextSize = "hud",
       spenders = "below",
+      familiarLife = true,
+      familiarPoints = true,
       barOpacity1 = 25,
       barOpacity2 = 25,
       barOpacity3 = 25,

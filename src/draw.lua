@@ -20,9 +20,9 @@ draw.COLOURS = {
   text = 0xffffff,
   spender = 0xdfe4ea,
   necrosis = 0x9b59d0,
-  -- The familiar's lifepoints and special move points: the game's green and a deep blue, which white text
+  -- The familiar's lifepoints and special move points: the game's red and a deep blue, which white text
   -- reads on.
-  familiarLife = 0x2b8a1e,
+  familiarLife = 0xc8281c,
   familiarPoints = 0x2f6fb0,
   emptyBlock = 0x22262b,
   tile = 0x141414,

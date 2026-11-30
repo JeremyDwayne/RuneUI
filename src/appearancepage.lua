@@ -79,12 +79,13 @@ local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
 local PREVIEW_GAP = 6
--- The Bars preview: adrenaline at 89% with two souls and six necrosis stacks, and a channel two ticks from its
--- end with two hits ahead.
+-- The Bars preview: adrenaline at 89% with two souls and six necrosis stacks, a familiar short of full
+-- lifepoints and special move points, and a channel two ticks from its end with two hits ahead.
 local SAMPLE_ADRENALINE = {
   adrenaline = 890,
   necromancy = true,
   spenders = { COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2, COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 6 },
+  familiar = { life = 9500, lifeMax = 11000, points = 44 },
 }
 local SAMPLE_CAST = {
   start = 1,
@@ -687,7 +688,8 @@ function appearancepage.create(page, width, height, deps)
   end)
 end
 
--- The Bars page: the adrenaline bar's markers and size, where the spender rows sit, and the cast bar's width,
+-- The Bars page: the adrenaline bar's markers and size, where the spender rows sit, which familiar bars show,
+-- and the cast bar's width,
 -- height, colour, font and text size; see settingsPage.
 function appearancepage.bars(page, width, height, deps)
   local view = deps.view
@@ -714,6 +716,10 @@ function appearancepage.bars(page, width, height, deps)
     b.stepperSetting("Bar width", "barWidth", savedappearance.BAR_WIDTH.min, savedappearance.BAR_WIDTH.max)
     b.stepperSetting("Bar height", "barHeight", savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max)
     b.choiceSetting("Spenders", style.SPENDER_PLACES, "spenders", 150)
+
+    b.heading("Familiar")
+    b.checkSetting("Lifepoints bar", "familiarLife")
+    b.checkSetting("Special move points bar", "familiarPoints")
 
     b.heading("Cast bar")
     b.choiceSetting("Width from", WIDTH_FROM, "castMatchWidth", 180)

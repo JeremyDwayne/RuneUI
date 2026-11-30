@@ -123,6 +123,9 @@ local FIELDS = {
     end,
   },
   spenders = { "below", option(styling.SPENDER_PLACES) },
+  -- Whether a familiar's lifepoints and special move points each get a bar by the adrenaline bar.
+  familiarLife = { true, isBoolean },
+  familiarPoints = { true, isBoolean },
   castTextSize = { "hud", textSize },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
