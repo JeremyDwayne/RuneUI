@@ -109,7 +109,8 @@ function cooldowns.tracker()
   local queuedSlot = 0
 
   -- By weapon style, the cooldown key the last Essence of Finality special used in it started, or false for a
-  -- special that started none. Amulets are swapped with the weapon, so each style keeps its own.
+  -- special that started none. Amulets are swapped with the weapon, so each style keeps its own. A use before
+  -- the style is known is filed under ESSENCE, which a style with no use of its own falls back to.
   local essenceStored = {}
 
   local fired = {}
@@ -334,7 +335,11 @@ function cooldowns.tracker()
       local icon = a.icon
       local timed = a
       if key == ESSENCE then
-        timed = abilities[essenceStored[tracker.style() or ESSENCE]] or NO_COOLDOWN
+        local stored = essenceStored[tracker.style() or ESSENCE]
+        if stored == nil then
+          stored = essenceStored[ESSENCE]
+        end
+        timed = abilities[stored] or NO_COOLDOWN
       end
       local left = ticksTo(timed.finish)
       local cooldown = (timed.start ~= nil and timed.finish ~= nil) and secondsLeft(timed.finish - timed.start) or nil
