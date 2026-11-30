@@ -34,6 +34,9 @@ frames.SPENDERS = {
   },
 }
 
+-- The most special move points a familiar holds.
+frames.FAMILIAR_POINTS = 60
+
 local function oneDecimal(x)
   if x == math.floor(x) then
     return tostring(math.floor(x))
@@ -145,7 +148,9 @@ function frames.target(reads, format)
 end
 
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
---         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn }
+--         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn,
+--         familiar = the familiar's special move points, nil with none out }
+-- familiar in the model is { fill, text }, such as 44 of FAMILIAR_POINTS as "44 / 60", or nil.
 -- Each spender with stacks gets a row, and every one does while a Necromancy weapon is worn, so the rows and the
 -- elements they push stay put between casts. A row's gold counts the stacks in whole casts, notch marks one
 -- cast when a row holds more, and perBlock is the stacks one block of the row stands for, 1 when nil. byAbility
@@ -164,6 +169,13 @@ function frames.resource(reads, markers)
     spenders = {},
     byAbility = {},
   }
+  if type(reads.familiar) == "number" then
+    local points = util.clamp(reads.familiar, 0, frames.FAMILIAR_POINTS)
+    model.familiar = {
+      fill = points / frames.FAMILIAR_POINTS,
+      text = string.format("%d / %d", points, frames.FAMILIAR_POINTS),
+    }
+  end
   for _, spender in ipairs(frames.SPENDERS) do
     local count = reads.spenders[spender.var] or 0
     local max = reads.lantern and spender.lanternMax or spender.max

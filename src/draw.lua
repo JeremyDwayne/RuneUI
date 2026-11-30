@@ -20,6 +20,8 @@ draw.COLOURS = {
   text = 0xffffff,
   spender = 0xdfe4ea,
   necrosis = 0x9b59d0,
+  -- The familiar's special move points: a deep teal that white text reads on.
+  familiar = 0x0a8a70,
   emptyBlock = 0x22262b,
   tile = 0x141414,
   dimText = 0xc7ccd1,

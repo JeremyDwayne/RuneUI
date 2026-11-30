@@ -98,6 +98,7 @@ function adapter.inventoryChanged(e)
 end
 
 -- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
+-- familiar is the familiar's special move points, nil with no familiar out, which reads as no lifepoints.
 function adapter.resourceReads(spenders)
   local counts = {}
   for _, spender in ipairs(spenders) do
@@ -106,7 +107,17 @@ function adapter.resourceReads(spenders)
   if lantern == nil then
     lantern = lanternEquipped()
   end
-  return { adrenaline = varValue("VarPlayer", "SA_ENERGY"), spenders = counts, lantern = lantern }
+  local familiarLife = varValue("VarPlayer", "LORE_FOLLOWER_LIFEPOINTS")
+  local familiar = nil
+  if type(familiarLife) == "number" and familiarLife > 0 then
+    familiar = varValue("VarPlayer", "LORE_SPELL_POINTS")
+  end
+  return {
+    adrenaline = varValue("VarPlayer", "SA_ENERGY"),
+    spenders = counts,
+    lantern = lantern,
+    familiar = familiar,
+  }
 end
 
 -- Target ----------------------------------------------------------------------------------------------------

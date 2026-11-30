@@ -70,6 +70,12 @@ describe("frames.resource", function()
     assert.is_near(1.0, model.markers[2].at, 1e-9)
   end)
 
+  it("shows the familiar's special move points of 60 while a familiar is out", function()
+    local model = frames.resource({ adrenaline = 0, spenders = {}, familiar = 44 }, MARKERS)
+    assert.are.same({ "44 / 60", 44 / 60 }, { model.familiar.text, model.familiar.fill })
+    assert.is_nil(frames.resource({ adrenaline = 0, spenders = {} }, MARKERS).familiar)
+  end)
+
   local SOULS = "COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS"
   local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 

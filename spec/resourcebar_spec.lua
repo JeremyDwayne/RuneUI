@@ -48,6 +48,32 @@ describe("resourcebar", function()
     assert.are.same({ 0, 4, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
   end)
 
+  it("shows the familiar's points as a bar and a number under the spender rows, growing its bounds", function()
+    local bar = view.resourceBar(fake.component())
+    local model = { hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = {} }
+    bar.update(model)
+    local h = bar.bounds.h
+    local function text()
+      return fake.find(function(_, d)
+        return d.content == "30 / 60"
+      end)
+    end
+    assert.is_nil(text())
+    model.familiar = { fill = 0.5, text = "30 / 60" }
+    assert.is_true(bar.update(model))
+    assert.are.equal(h + 16, bar.bounds.h)
+    local fill = fake.find(function(_, d)
+      return d.rgb == draw.COLOURS.familiar
+    end)
+    assert.are.same({ (bar.bounds.w - 2) // 2, text().y + 1 }, { fill.width, fill.y })
+    fake.writes = 0
+    assert.is_false(bar.update(model))
+    assert.are.equal(0, fake.writes)
+    model.familiar = nil
+    assert.is_true(bar.update(model))
+    assert.are.same({ h, nil }, { bar.bounds.h, text() })
+  end)
+
   it("draws each adrenaline marker as a faint line across the bar, dark once the fill reaches it", function()
     local bar = view.resourceBar(fake.component())
     bar.update({ hidden = false, fill = 0.6, text = "60%", markers = { { at = 0.5 }, { at = 1 } }, spenders = {} })
