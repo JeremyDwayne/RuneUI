@@ -254,6 +254,8 @@ describe("appearance page", function()
     fake.global = false
     local far = grabs()[2]
     assert.are.same({ grip.x, grip.y, grip.height }, { far.x, far.y, far.height })
+    -- Shown, it is raised over a window that was raised after it was built.
+    assert.is_true(far.fronted)
     fake.mouse.y = 200
     fake.hook(far, "ONCLICK", 2, 2)
     -- Held, it covers the screen layer exactly.

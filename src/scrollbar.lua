@@ -183,6 +183,8 @@ function scrollbar.create(parent, x, y, h, onScroll)
       draw.pos(far, at.x, at.y)
       draw.size(far, scrollbar.WIDTH, th)
       set(far, "hidden", false)
+      -- A window raised since far was built sits over it, so each show raises it again.
+      far:MoveToFront()
     end)
     placeGrip()
   end
