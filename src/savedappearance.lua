@@ -92,14 +92,14 @@ end
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
   texture = { "flat", oneOf(savedappearance.TEXTURES) },
-  hideTargetPanel = { false, isBoolean },
-  hideBuffBars = { false, isBoolean },
-  -- The game's cast bar is hidden until chosen otherwise, since RuneUI draws one.
+  -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
+  hideTargetPanel = { true, isBoolean },
+  hideBuffBars = { true, isBoolean },
   hideCastBar = { true, isBoolean },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
   -- Draws each player's name over their head.
-  nameplates = { false, isBoolean },
+  nameplates = { true, isBoolean },
   font = { "museo", option(styling.FAMILIES) },
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },
@@ -109,12 +109,12 @@ local FIELDS = {
   border = { "runeui", option(styling.BORDERS) },
   lifepoints = { "short", option(frames.LIFEPOINTS) },
   frameWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
-  frameHeight = { 55, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
+  frameHeight = { 45, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
   barWidth = { 278, range(savedappearance.BAR_WIDTH.min, savedappearance.BAR_WIDTH.max) },
   barHeight = { 20, range(savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max) },
   castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
   castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
-  castMatchWidth = { false, isBoolean },
+  castMatchWidth = { true, isBoolean },
   castColour = { "ability", colour(styling.CAST_PRESETS) },
   castFont = {
     "hud",
@@ -123,9 +123,13 @@ local FIELDS = {
     end,
   },
   spenders = { "below", option(styling.SPENDER_PLACES) },
+  -- Whether a familiar's lifepoints and special move points each get a bar by the adrenaline bar.
+  familiarLife = { true, isBoolean },
+  familiarPoints = { true, isBoolean },
   castTextSize = { "hud", textSize },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
-  -- The tints of every game window's frame and background.
+  -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
+  restyleWindows = { false, isBoolean },
   windowFrameColour = { "blue", colour(styling.WINDOW_FRAME_PRESETS) },
   windowBackgroundColour = { "dark", colour(styling.WINDOW_BACKGROUND_PRESETS) },
   -- Every game window's background opacity in percent, unless src/savedwindows gives the window its own.
@@ -187,7 +191,12 @@ end
 
 -- Loads the appearance and markers from store, reading an unknown or malformed value as its default.
 function savedappearance.load(store)
-  local appearance = readAppearance(store.get("appearance"))
+  local stored = store.get("appearance")
+  local appearance = readAppearance(stored)
+  -- A look saved before the window recolour had a switch keeps it on.
+  if type(stored) == "table" and stored.restyleWindows == nil then
+    appearance.restyleWindows = true
+  end
   local markers = readMarkers(store.get("markers"))
   local appearanceVersion = 0
 
@@ -226,6 +235,17 @@ function savedappearance.load(store)
 
   function s.setMarker(name, percent)
     markers[name] = util.clamp(percent, 0, 100)
+    store.set("markers", markers)
+  end
+
+  -- Puts every appearance field and marker back to its default.
+  function s.resetAppearance()
+    for field, spec in pairs(FIELDS) do
+      appearance[field] = spec[1]
+    end
+    markers = readMarkers(nil)
+    appearanceVersion = appearanceVersion + 1
+    store.set("appearance", appearance)
     store.set("markers", markers)
   end
 

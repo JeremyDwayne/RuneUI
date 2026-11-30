@@ -79,12 +79,13 @@ local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
 local PREVIEW_GAP = 6
--- The Bars preview: adrenaline at 89% with two souls and six necrosis stacks, and a channel two ticks from its
--- end with two hits ahead.
+-- The Bars preview: adrenaline at 89% with two souls and six necrosis stacks, a familiar short of full
+-- lifepoints and special move points, and a channel two ticks from its end with two hits ahead.
 local SAMPLE_ADRENALINE = {
   adrenaline = 890,
   necromancy = true,
   spenders = { COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2, COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 6 },
+  familiar = { life = 9500, lifeMax = 11000, points = 44 },
 }
 local SAMPLE_CAST = {
   start = 1,
@@ -127,11 +128,12 @@ end
 -- callbacks. choose saves a field, changed redraws after a save outside the appearance, and rowRight is the right edge
 -- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back, relayout stacks rows added after
 -- the page built, shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top
--- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel } built
--- on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow, follow, cancel,
--- closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w, label, choices, field,
--- optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a check box on another page,
--- such as the Buffs page's Display tab, follow runs every frame to move a held scrollbar thumb, and cancel ends one.
+-- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel,
+-- destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow,
+-- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w,
+-- label, choices, field, optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a
+-- check box on another page, such as the Buffs page's Display tab, follow runs every frame to move a held
+-- scrollbar thumb, cancel ends one, and destroy frees what the scrollbars built on the screen layer.
 local function settingsPage(page, width, height, deps, define, plain)
   local saved = deps.saved
   local redraw
@@ -575,6 +577,10 @@ local function settingsPage(page, width, height, deps, define, plain)
       showBackdrop()
       scrollTo(scroll)
     end,
+    scroll = function()
+      return scroll
+    end,
+    scrollTo = scrollTo,
     choiceRow = choiceRow,
     checkRow = checkRow,
     follow = function()
@@ -587,6 +593,12 @@ local function settingsPage(page, width, height, deps, define, plain)
       bar.cancel()
       if popup ~= nil then
         popup.cancel()
+      end
+    end,
+    destroy = function()
+      bar.destroy()
+      if popup ~= nil then
+        popup.destroy()
       end
     end,
     closePopup = function()
@@ -676,7 +688,8 @@ function appearancepage.create(page, width, height, deps)
   end)
 end
 
--- The Bars page: the adrenaline bar's markers and size, where the spender rows sit, and the cast bar's width,
+-- The Bars page: the adrenaline bar's markers and size, where the spender rows sit, which familiar bars show,
+-- and the cast bar's width,
 -- height, colour, font and text size; see settingsPage.
 function appearancepage.bars(page, width, height, deps)
   local view = deps.view
@@ -703,6 +716,10 @@ function appearancepage.bars(page, width, height, deps)
     b.stepperSetting("Bar width", "barWidth", savedappearance.BAR_WIDTH.min, savedappearance.BAR_WIDTH.max)
     b.stepperSetting("Bar height", "barHeight", savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max)
     b.choiceSetting("Spenders", style.SPENDER_PLACES, "spenders", 150)
+
+    b.heading("Familiar")
+    b.checkSetting("Lifepoints bar", "familiarLife")
+    b.checkSetting("Special move points bar", "familiarPoints")
 
     b.heading("Cast bar")
     b.choiceSetting("Width from", WIDTH_FROM, "castMatchWidth", 180)
@@ -817,13 +834,14 @@ function appearancepage.hidden(page, width, height, deps)
   end, true)
 end
 
--- The Windows page: the tint of every game window's frame and background, every window's background opacity,
--- and the windows given their own, added from a src/windowpicker popup. deps.windows() is src/windowskin's
--- windows(), read as the popup opens; see settingsPage.
+-- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
+-- background, every window's background opacity, and the windows given their own, added from a
+-- src/windowpicker popup. deps.windows() is src/windowskin's windows(), read as the popup opens; see settingsPage.
 function appearancepage.windows(page, width, height, deps)
   local saved = deps.saved
   return settingsPage(page, width, height, deps, function(b)
     b.heading("Window frames")
+    b.checkSetting("Recolour and fade game windows", "restyleWindows")
     for _, row in ipairs({
       { "Frame colour", "windowFrameColour", style.WINDOW_FRAME_PRESETS },
       { "Background colour", "windowBackgroundColour", style.WINDOW_BACKGROUND_PRESETS },

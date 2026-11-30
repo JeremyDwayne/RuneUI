@@ -17,8 +17,8 @@ local function fakeStore()
   }
 end
 
--- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes
--- and the number of components the page built.
+-- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes,
+-- the number of components the page built and the layer.
 local function open()
   local root = fake.component()
   local saved = settings.load(fakeStore())
@@ -38,7 +38,7 @@ local function open()
     end,
   })
   page.open()
-  return page, saved, refreshed, fake.live(root) - before
+  return page, saved, refreshed, fake.live(root) - before, root
 end
 
 local function label(content)
@@ -106,15 +106,15 @@ local function scrollParts(content)
   end
 end
 
--- Turns the wheel over the viewport by delta, times times. A positive delta scrolls down, as in the game's own
--- lists.
+-- Turns the wheel over the viewport by 8 px, a sixth of a wheel unit, times times. A positive delta scrolls
+-- down, as in the game's own lists.
 local function wheel(delta, times)
   local viewport = scrollParts("Font")
   local bg = fake.find(function(c, d)
     return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
   end)
   for _ = 1, times do
-    fake.hook(bg, "ONSCROLLWHEEL", delta)
+    fake.hook(bg, "ONSCROLLWHEEL", delta / 6)
   end
 end
 
@@ -215,6 +215,8 @@ describe("appearance page", function()
     fake.mouse.x = 690
     fake.mouse.y = 200
     fake.hook(grip, "ONCLICK", 2, 2)
+    -- The held grab covers its whole layer, so the cursor cannot leave it.
+    assert.is_true(grip.x < 0 and grip.width > 4000)
     fake.mouse.y = 260
     page.follow()
     local moved = -content.y
@@ -231,6 +233,49 @@ describe("appearance page", function()
     fake.mouse.y = 100
     page.follow()
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
+    local page, _, _, _, root = open()
+    root:SetSize(1000, 800)
+    local viewport, content = scrollParts(LAST_ROW)
+    local function grabs()
+      local found = {}
+      for _, c in ipairs(fake.created) do
+        if fake.shown(c) and c.parent ~= viewport and c.alpha == 0 and fake.hasHook(c, "ONRELEASE") then
+          found[#found + 1] = c
+        end
+      end
+      return found
+    end
+    local grip = grabs()[1]
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.global = false
+    local far = grabs()[2]
+    assert.are.same({ grip.x, grip.y, grip.height }, { far.x, far.y, far.height })
+    -- Shown, it is raised over a window that was raised after it was built.
+    assert.is_true(far.fronted)
+    fake.mouse.y = 200
+    fake.hook(far, "ONCLICK", 2, 2)
+    -- Held, it covers the screen layer exactly.
+    assert.are.same({ 0, 0, root.width, root.height }, { far.x, far.y, far.width, far.height })
+    fake.mouse.y = 260
+    page.follow()
+    assert.is_true(-content.y > 60)
+    -- The client releases the grab area under the pressed one as the cursor leaves it, which ends nothing.
+    fake.hook(grip, "ONRELEASE")
+    fake.mouse.y = 300
+    local before = content.y
+    page.follow()
+    assert.is_true(content.y < before)
+    fake.hook(far, "ONRELEASE")
+    assert.are.equal(1, #grabs())
+    -- Leaving the thumb without a press destroys it as well.
+    fake.global = true
+    fake.hook(grip, "ONMOUSEOVER")
+    fake.hook(grabs()[2], "ONMOUSELEAVE")
+    assert.are.equal(1, #grabs())
   end)
 
   it("takes no click on a swatch's clipped part, and hides a row scrolled out of view", function()
@@ -404,13 +449,13 @@ describe("appearance page", function()
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
   end)
 
-  it("hides the game's target panel, cast bar and buff bars from the Hidden interfaces page", function()
+  it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
     local saved = openBars(appearancepage.hidden)
     fake.press("Hide default target panel")
     fake.press("Hide game cast bar")
     fake.press("Hide game buff bars")
     local a = saved.appearance()
-    assert.are.same({ true, false, true }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
+    assert.are.same({ false, false, false }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
   end)
 
   it("tints window frames and sets every window's opacity from the Windows page", function()
@@ -419,6 +464,8 @@ describe("appearance page", function()
     pressInRow("All windows", "-")
     local a = saved.appearance()
     assert.are.same({ "steel", 95, 2 }, { a.windowFrameColour, a.windowOpacity, refreshed.count })
+    fake.press("Recolour and fade game windows")
+    assert.is_true(saved.appearance().restyleWindows)
   end)
 
   it("gives a window its own opacity from the Add window popup and takes it away with Remove", function()
@@ -461,27 +508,32 @@ describe("appearance page", function()
     assert.are.equal(35, saved.appearance().barOpacity1)
   end)
 
-  it("lets the cast bar take the adrenaline bar's width and the HUD's text size, fading each stepper", function()
-    local saved = openBars()
-    -- Scrolls 320 px, which shows the cast bar's rows from Width to Text size.
-    wheel(1, 40)
-    local width = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
-    end)
-    assert.are.equal(1, width.alpha)
-    fake.press("Same as adrenaline")
-    assert.is_true(saved.appearance().castMatchWidth)
-    assert.is_true(width.alpha < 1)
-    local size = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
-    end)
-    size.content = "16"
-    assert.is_true(size.alpha < 1)
-    fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
-    assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
-    fake.press("Match HUD", 2)
-    assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
-  end)
+  it(
+    "lets the cast bar take its own width or the adrenaline bar's, and the HUD's text size, fading each stepper",
+    function()
+      local saved = openBars()
+      -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
+      wheel(1, 50)
+      local width = fake.find(function(c, d)
+        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
+      end)
+      assert.is_true(width.alpha < 1)
+      fake.press("Own width")
+      assert.are.same({ false, 1 }, { saved.appearance().castMatchWidth, width.alpha })
+      fake.press("Same as adrenaline")
+      assert.is_true(saved.appearance().castMatchWidth)
+      assert.is_true(width.alpha < 1)
+      local size = fake.find(function(c, d)
+        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
+      end)
+      size.content = "16"
+      assert.is_true(size.alpha < 1)
+      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
+      assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
+      fake.press("Match HUD", 2)
+      assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
+    end
+  )
 
   it("redraws only the hovered option's frame, and nothing on a repeated hover", function()
     open()

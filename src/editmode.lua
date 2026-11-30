@@ -139,8 +139,13 @@ function editmode.create(root, deps)
 
   local function overlay(entry, element)
     local o = { name = entry.name, element = element }
+    -- The clear hit area under the overlay, which takes its hover and its press. While pressed it covers the
+    -- window, since the client releases a press as soon as the cursor leaves the pressed component.
+    o.grab = hitArea(rect(root, COLOURS.accent, 0, 0, 0, 0))
+    set(o.grab, "alpha", 0)
+    set(o.grab, "hidden", true)
     o.layer = draw.new(ui.Layer, root)
-    o.tint = hitArea(rect(o.layer, COLOURS.accent, 0, 0, 0, 0))
+    o.tint = rect(o.layer, COLOURS.accent, 0, 0, 0, 0)
     o.edge = draw.outline(o.layer, COLOURS.accent, 2)
     o.tagBg = rect(o.layer, COLOURS.accent, 2, 2, 0, TAG_H)
     o.tag = text(o.layer, FONTS.small, ui.AlignMode.TOPLEFT, 7, 2, 0, TAG_H)
@@ -152,16 +157,16 @@ function editmode.create(root, deps)
     o.header = { o.tagBg, o.tag, o.button, o.buttonText }
     o.buttonW = #"Anchor" * CHAR_W + 12
     showLabel(o)
-    on(o.tint, "ONCLICK", function(_, x)
+    on(o.grab, "ONCLICK", function(_, x)
       pressOverlay(o, x)
     end)
-    on(o.tint, "ONRELEASE", function()
+    on(o.grab, "ONRELEASE", function()
       releaseOverlay(o)
     end)
-    on(o.tint, "ONMOUSEOVER", function()
+    on(o.grab, "ONMOUSEOVER", function()
       hoverOverlay(o, true)
     end)
-    on(o.tint, "ONMOUSELEAVE", function()
+    on(o.grab, "ONMOUSELEAVE", function()
       hoverOverlay(o, false)
     end)
     on(o.button, "ONCLICK", function()
@@ -252,6 +257,10 @@ function editmode.create(root, deps)
     draw.place(o.layer, pos.x + b.x, pos.y + b.y, pos.anchorX, pos.anchorY)
     draw.size(o.layer, b.w, b.h)
     draw.size(o.tint, b.w, b.h)
+    if move == nil or move.name ~= o.name then
+      draw.place(o.grab, pos.x + b.x, pos.y + b.y, pos.anchorX, pos.anchorY)
+      draw.size(o.grab, b.w, b.h)
+    end
     draw.placeOutline(o.edge, 2, 2, math.max(0, b.w - 4), math.max(0, b.h - 4))
     hideAll(o.header, o.small)
     if o == floatOwner then
@@ -496,7 +505,7 @@ function editmode.create(root, deps)
       choose(o)
       return
     end
-    draw.pressAt(o.tint, x)
+    draw.pressAt(o.grab, x)
     local mx, my = cursor()
     if mx == nil then
       return
@@ -532,6 +541,8 @@ function editmode.create(root, deps)
       bounds = bounds,
       targets = targets,
     }
+    draw.place(o.grab, 0, 0, 0, 0)
+    draw.size(o.grab, screenW, screenH)
   end
 
   -- Ends a move without saving, putting everything back where it was.
@@ -554,6 +565,7 @@ function editmode.create(root, deps)
     move = nil
     showGuides(nil, nil)
     if to == nil then
+      placeOverlay(o, o.at)
       return
     end
     if anchor ~= nil then
@@ -579,6 +591,7 @@ function editmode.create(root, deps)
     editing = true
     for _, o in pairs(overlays) do
       set(o.layer, "hidden", o.element.inUse == false)
+      set(o.grab, "hidden", o.element.inUse == false)
     end
     floatOwner = nil
     placeFloat()
@@ -676,6 +689,7 @@ function editmode.create(root, deps)
     menu.destroy()
     for _, o in pairs(overlays) do
       o.layer:Destroy()
+      o.grab:Destroy()
     end
     Event.Draw.Unsubscribe("runeuiEditMode")
     Event.KeyDown.Unsubscribe("runeuiEditModeShift")

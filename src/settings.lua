@@ -31,6 +31,17 @@ function settings.load(store, windowHeight, windowWidth)
       s[name] = fn
     end
   end
+  -- Puts every setting back to its default: the appearance, positions, cooldown groups, aura choices, party
+  -- layout and window opacities. Party tags, role presets and the names learned for abilities stay.
+  function s.resetDefaults()
+    s.resetAppearance()
+    s.resetPositions()
+    s.resetGroups()
+    s.resetAuras()
+    s.resetPartyLayout()
+    s.resetWindowOpacities()
+  end
+
   return s
 end
 

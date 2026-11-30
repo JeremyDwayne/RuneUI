@@ -1,6 +1,6 @@
 -- The options window's side list of pages: a black column holding each group's name in gold over a button per
 -- page. A button is one hit area under its label. The chosen page's button fills gold inside a white ring with
--- dark text, and the rest stay plain parchment on black. Built once with the window.
+-- dark text and no shadow, and the rest stay plain parchment on black. Built once with the window.
 local draw = require("src/draw")
 
 local pagenav = {}
@@ -59,6 +59,7 @@ function pagenav.create(parent, w, h, groups, choose)
       set(button.ring, "hidden", not on)
       set(button.fill, "rgb", on and COLOURS.accent or COLOURS.sidebar)
       set(button.label, "rgb", on and COLOURS.darkText or COLOURS.text)
+      set(button.label, "isShadowed", not on)
     end
   end
 end

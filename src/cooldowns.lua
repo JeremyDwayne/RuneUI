@@ -27,6 +27,11 @@ local NO_STACKS = {}
 -- special reports the special attack, whose icon its action bar slot shows.
 local GENERIC_STRUCTS = { CONSTITUTION_SPECIAL_ATTACK = true }
 
+-- The just-used struct key of an Essence of Finality special, which is also its tile's key. It has no cooldown
+-- vars of its own: a stored special with a cooldown starts that special's vars, and one without starts none.
+local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+local NO_COOLDOWN = {}
+
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
@@ -102,6 +107,11 @@ function cooldowns.tracker()
   local globalEnd = nil
   local queuedBar = 0
   local queuedSlot = 0
+
+  -- By weapon style, the cooldown key the last Essence of Finality special used in it started, or false for a
+  -- special that started none. Amulets are swapped with the weapon, so each style keeps its own. A use before
+  -- the style is known is filed under ESSENCE, which a style with no use of its own falls back to.
+  local essenceStored = {}
 
   local fired = {}
 
@@ -222,10 +232,18 @@ function cooldowns.tracker()
 
   -- Names a cooldown that started this tick from the just-used ability, read here because its change
   -- can arrive after the _START change. An unchanged just-used var is stale, so a repeat use keeps the
-  -- earlier name. Returns { key, name, icon } when it named one, for saving.
+  -- earlier name. An Essence of Finality special takes the name on its own key, and the cooldown it started,
+  -- if any, becomes its tile's in the worn weapon's style. Returns { key, name, icon } when it named one, for
+  -- saving.
   function tracker.onTick(readJustUsed)
-    local info = justUsedChanged and #startedThisTick > 0 and readJustUsed() or nil
-    local key = info and startedBy(info)
+    local info = justUsedChanged and readJustUsed() or nil
+    local key = info and #startedThisTick > 0 and startedBy(info) or nil
+    if info ~= nil and info.key == ESSENCE then
+      essenceStored[tracker.style() or ESSENCE] = key or false
+      key = ESSENCE
+      ability(ESSENCE)
+      changed = true
+    end
     local learned = nil
     if key ~= nil then
       local a = abilities[key]
@@ -307,6 +325,7 @@ function cooldowns.tracker()
   -- "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
   -- and stacks.
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
+  -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
   function tracker.tiles(keys, slots, stacks, queuedIcon)
     stacks = stacks or NO_STACKS
     local tiles = {}
@@ -314,8 +333,16 @@ function cooldowns.tracker()
       local a = abilities[key] or {}
       local name = a.name or nameFromKey(key)
       local icon = a.icon
-      local left = ticksTo(a.finish)
-      local cooldown = (a.start ~= nil and a.finish ~= nil) and secondsLeft(a.finish - a.start) or nil
+      local timed = a
+      if key == ESSENCE then
+        local stored = essenceStored[tracker.style() or ESSENCE]
+        if stored == nil then
+          stored = essenceStored[ESSENCE]
+        end
+        timed = abilities[stored] or NO_COOLDOWN
+      end
+      local left = ticksTo(timed.finish)
+      local cooldown = (timed.start ~= nil and timed.finish ~= nil) and secondsLeft(timed.finish - timed.start) or nil
       local count = nil
       local charges = nil
       local recharge = nil

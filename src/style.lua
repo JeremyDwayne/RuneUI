@@ -250,10 +250,11 @@ end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, outline, shadow, auto, text, player, target, texture, border, frameWidth,
--- frameHeight, barWidth, barHeight, castWidth, castHeight, castColour, spenders, auras, debuffEdge }. fonts.cast
--- is the cast bar's body font, the HUD's unless the cast bar has its own font or size; castColour is nil for
--- Ability style. auras holds each aura row's { size, points, font, stacksPoints, stacksFont }: its icon size, and
--- its time and stacks text in points and font. debuffEdge is the rgb of debuff icons' edge. Build it only when
+-- frameHeight, barWidth, barHeight, castWidth, castHeight, castColour, spenders, familiar, auras, debuffEdge }.
+-- fonts.cast is the cast bar's body font, the HUD's unless the cast bar has its own font or size; castColour is
+-- nil for Ability style. familiar holds whether each frames.FAMILIAR_BARS key's bar shows. auras holds each aura
+-- row's { size, points, font, stacksPoints, stacksFont }: its icon size, and its time and stacks text in points
+-- and font. debuffEdge is the rgb of debuff icons' edge. Build it only when
 -- one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
@@ -300,6 +301,7 @@ function style.look(appearance, equippedStyle)
     castHeight = appearance.castHeight,
     castColour = castColour(appearance.castColour),
     spenders = appearance.spenders,
+    familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
   }

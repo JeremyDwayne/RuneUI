@@ -204,6 +204,21 @@ function savedparty.load(store)
     saveParty()
   end
 
+  -- Puts every tier's cell size and limits, the grid's fill and growth and the sidebar back to their defaults.
+  -- Tags and role presets stay.
+  function s.resetPartyLayout()
+    for id, default in pairs(party.TIER_DEFAULTS) do
+      for field, value in pairs(default) do
+        tiers[id][field] = value
+      end
+    end
+    for field, choices in pairs(savedparty.GRID_CHOICES) do
+      grid[field] = choices[1]
+    end
+    sidebar.on, sidebar.collapsed = true, false
+    saveParty()
+  end
+
   return s
 end
 

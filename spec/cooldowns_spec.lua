@@ -87,6 +87,59 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "Instability", 26105 }, { tile.name, tile.icon })
   end)
 
+  it(
+    "counts an Essence of Finality special's cooldown on its own tile, leaving the stored special's unnamed",
+    function()
+      local tracker = cooldowns.tracker()
+      fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", 1000, 50)
+      justUsedChanged(tracker)
+      local learned = tracker.onTick(function()
+        return { key = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", name = "Essence of Finality", icon = 10231 }
+      end)
+      local essence = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+      assert.are.same({ key = essence, name = "Essence of Finality", icon = 10231 }, learned)
+      local tiles = tracker.tiles({ essence, "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70" }, {})
+      assert.are.same({ "Essence of Finality", 29.4, 30 }, { tiles[1].name, tiles[1].remaining, tiles[1].cooldown })
+      assert.are.equal("Necro Underworld Armguard T70", tiles[2].name)
+    end
+  )
+
+  it("keeps an Essence of Finality cooldown to the weapon style it was used in", function()
+    local essence = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+    local function used()
+      return { key = essence, name = "Essence of Finality", icon = 10231 }
+    end
+    local function ready(tracker)
+      return tracker.tiles({ essence }, {})[1].ready
+    end
+    local tracker = cooldowns.tracker()
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 37)
+    fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", 1000, 50)
+    justUsedChanged(tracker)
+    tracker.onTick(used)
+    assert.is_false(ready(tracker))
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 37, 1)
+    assert.is_true(ready(tracker))
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 1, 37)
+    assert.is_false(ready(tracker))
+    -- A use that starts no cooldown shows the amulet worn now has none.
+    justUsedChanged(tracker)
+    tracker.onTick(used)
+    assert.is_true(ready(tracker))
+  end)
+
+  it("keeps an Essence of Finality cooldown that started before the weapon style was known", function()
+    local essence = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+    local tracker = cooldowns.tracker()
+    fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", 1000, 50)
+    justUsedChanged(tracker)
+    tracker.onTick(function()
+      return { key = essence, name = "Essence of Finality", icon = 10231 }
+    end)
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 37)
+    assert.is_false(tracker.tiles({ essence }, {})[1].ready)
+  end)
+
   it("ignores unchanged values and the global cooldown", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)

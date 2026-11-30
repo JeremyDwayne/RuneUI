@@ -1,5 +1,4 @@
 local fake = require("spec/support/fake_ui")
-local pretty = require("spec/support/fake_prettyui")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local options = require("src/options")
@@ -68,14 +67,14 @@ local function openOptions()
     configured = function() end,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
-  pretty.button("Options")
+  fake.press("Options")
   return elements, saved, window, root
 end
 
 -- Edit mode entered from the options window, returning as openOptions does.
 local function enterEditMode()
   local elements, saved, window, root = openOptions()
-  pretty.button("Edit mode")
+  fake.press("Edit mode")
   return elements, saved, window, root
 end
 
@@ -142,7 +141,7 @@ local function grab(element)
 end
 
 describe("edit mode", function()
-  before_each(pretty.reset)
+  before_each(fake.reset)
 
   it("resets positions only once the dialog is confirmed", function()
     local elements = enterEditMode()
@@ -154,12 +153,21 @@ describe("edit mode", function()
     fake.hook(tint, "ONRELEASE")
 
     fake.press("Reset positions")
-    pretty.fire(pretty.find("Confirm"), "cancel")
+    fake.press("Cancel")
     assert.are.equal(x + 50, layer.x)
     fake.press("Reset positions")
-    pretty.fire(pretty.find("Confirm"), "confirm")
+    fake.press("Reset positions", 2)
     assert.are.equal(x, layer.x)
-    assert.is_nil(pretty.find("Confirm"))
+    assert.is_false(shows("Cancel"))
+  end)
+
+  it("holds a press with a grab over the whole window, then puts it back over the element", function()
+    local elements = enterEditMode()
+    local tint = grab(elements.player)
+    assert.are.same({ 0, 0, 1710, 1041 }, { tint.x, tint.y, tint.width, tint.height })
+    fake.hook(tint, "ONRELEASE")
+    local b = elements.player.bounds
+    assert.are.same({ b.w, b.h }, { tint.width, tint.height })
   end)
 
   it("puts a moved element back on Esc", function()
@@ -257,7 +265,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     saved.setGroup("utility", "title", "Defensives")
     fake.press("Done")
-    pretty.button("Edit mode")
+    fake.press("Edit mode")
     fake.hook(overlayOf(elements.utility), "ONMOUSEOVER")
     assert.is_true(fake.shown(fake.find(function(_, d)
       return d.content == "Defensives"
@@ -281,7 +289,7 @@ describe("edit mode", function()
       return d.content == "Combat buffs"
     end)
     assert.is_not_nil(tag)
-    assert.are.equal(tag.parent.y + 18, combat.parent.y)
+    assert.are.equal(tag.parent.y + 18, combat.y)
     fake.press("Major, top, center")
     assert.is_nil(saved.anchors().combatBuffs)
 
@@ -335,12 +343,12 @@ describe("edit mode", function()
 
   it("snaps a drop 1 px from the rotation row's bottom edge flush with it, unless Shift is held", function()
     for _, held in ipairs({ false, true }) do
-      pretty.reset()
+      fake.reset()
       local elements, saved = enterEditMode()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
-      fake.mouse.y = 296
+      fake.mouse.y = 301
       frame()
       fake.hook(tint, "ONRELEASE")
       local bottom = saved.positions().player.y + elements.player.height
@@ -387,10 +395,10 @@ describe("edit mode", function()
 
   it("builds edit mode on entering it and destroys it with its handlers on leaving", function()
     local _, _, window, root = openOptions()
-    pretty.button("Done")
+    fake.press("Done")
     local before = fake.live(root)
-    pretty.button("Options")
-    pretty.button("Edit mode")
+    fake.press("Options")
+    fake.press("Edit mode")
     assert.is_true(fake.live(root) > before)
     assert.is_not_nil(fake.handlers.Draw.runeuiEditMode)
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
@@ -405,16 +413,16 @@ describe("edit mode", function()
     window.placeAll()
     local layer = elements.major.layer
     assert.are.same({ 40, -300 }, { layer.x, layer.y })
-    pretty.button("Edit mode")
+    fake.press("Edit mode")
     assert.are.same({ 40, -300 }, { layer.x, layer.y })
   end)
 
   it("puts each overlay over its element on entering, where an anchor places it over a saved position", function()
     local elements, saved = openOptions()
     saved.setPosition("player", { x = 500, y = -100, anchorX = 0.5, anchorY = 1 })
-    pretty.button("Edit mode")
+    fake.press("Edit mode")
     local layer = elements.player.layer
-    local overlay = overlayOf(elements.player).parent
+    local overlay = overlayOf(elements.player)
     assert.are.same({ layer.x, layer.y }, { overlay.x, overlay.y })
   end)
 end)

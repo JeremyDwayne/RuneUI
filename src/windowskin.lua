@@ -28,6 +28,8 @@ local NO_TINT = style.NO_TINT
 -- How far an alpha may read from the one written: the client holds an alpha in a byte.
 local EPSILON = 0.005
 
+-- Settings that leave every window in the game's look.
+local GAME_LOOK = {}
 -- The tints wanted on frames and on backgrounds, NO_TINT for the game's own colours, every window's opacity in
 -- percent, each window's own by name, and whether any window is below 100.
 local frameTint, backgroundTint = NO_TINT, NO_TINT
@@ -201,9 +203,12 @@ local function opacitiesChanged(saved)
 end
 
 -- Runs each server tick with the appearance settings and the windows given their own opacity, { [name] =
--- percent }. A change repaints every frame restyled so far; with nothing to restyle nothing more is read until a
--- setting changes.
+-- percent }. With restyleWindows false every window takes the game's look. A change repaints every frame
+-- restyled so far; with nothing to restyle nothing more is read until a setting changes.
 function windowskin.apply(appearance, saved)
+  if appearance.restyleWindows == false then
+    appearance, saved = GAME_LOOK, GAME_LOOK
+  end
   saved = saved or {}
   local frame = style.windowTint(style.WINDOW_FRAME_PRESETS, appearance.windowFrameColour)
   local background = style.windowTint(style.WINDOW_BACKGROUND_PRESETS, appearance.windowBackgroundColour)
@@ -257,7 +262,7 @@ end
 
 -- Writes the game's look back to every frame restyled, on shutdown.
 function windowskin.restore()
-  windowskin.apply({}, {})
+  windowskin.apply(GAME_LOOK, GAME_LOOK)
 end
 
 return windowskin

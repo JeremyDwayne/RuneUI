@@ -1,5 +1,4 @@
 local fake = require("spec/support/fake_ui")
-local pretty = require("spec/support/fake_prettyui")
 local cooldowns = require("src/cooldowns")
 local options = require("src/options")
 local presets = require("src/presets")
@@ -52,7 +51,7 @@ local function openWindow(mainhand, page)
     configured = function() end,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
-  pretty.button("Options")
+  fake.press("Options")
   fake.press(page or "Cooldown manager")
   return saved
 end
@@ -88,17 +87,21 @@ local function frame()
   fake.fire("Draw", {})
 end
 
+-- Whether c is an ability tile's hit area: the one other component a release ends a press on is the window's
+-- title grab, which sits straight on the root.
+local function isTile(c)
+  return fake.hasHook(c, "ONRELEASE") and c.parent.parent ~= nil
+end
+
 local function editorTile()
-  return fake.find(function(c)
-    return fake.hasHook(c, "ONRELEASE")
-  end)
+  return fake.find(isTile)
 end
 
 -- The number of ability tiles the chosen group shows.
 local function tileCount()
   local count = 0
   for _, c in ipairs(fake.created) do
-    if fake.shown(c) and fake.hasHook(c, "ONRELEASE") then
+    if fake.shown(c) and isTile(c) then
       count = count + 1
     end
   end
@@ -112,7 +115,7 @@ local function shows(content)
 end
 
 describe("options", function()
-  before_each(pretty.reset)
+  before_each(fake.reset)
 
   it("reports the window and edit mode open as configuring, telling main.lua as each opens or closes", function()
     local root = fake.component()
@@ -130,8 +133,8 @@ describe("options", function()
     })
     assert.is_false(window.configuring())
     fake.fire("ContentLayerReady", { component = fake.component() })
-    pretty.button("Options")
-    pretty.button("Edit mode")
+    fake.press("Options")
+    fake.press("Edit mode")
     assert.is_true(window.configuring())
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_false(window.configuring())
@@ -155,7 +158,7 @@ describe("options", function()
       end,
     })
     fake.fire("ContentLayerReady", { component = fake.component() })
-    pretty.button("Options")
+    fake.press("Options")
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_true(window.configuring())
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
@@ -189,32 +192,28 @@ describe("options", function()
     })
     local layer = fake.component()
     fake.fire("ContentLayerReady", { component = layer })
-    -- The checkbox under a switch's label, and whether it is ticked.
-    local function switch(label)
+    -- The check box on a switch's row, and whether it is ticked.
+    local function ticked(label)
       local row = fake.find(function(_, d)
         return d.parent == layer and d.content == label
       end)
-      return pretty.find("CheckboxButton", function(c)
-        return c.root.parent == layer and c.options.y > row.y and c.options.y < row.y + 30
-      end)
-    end
-    local function ticked(label)
-      return switch(label):IsSelected(switch(label).choices[1].value)
+      return fake.find(function(_, d)
+        return d.parent == layer and d.check and d.y == row.y
+      end).value == true
     end
     assert.are.same({ false, true }, { ticked("Out of combat"), ticked("Action bar fading") })
-    assert.are.equal("Enabled", switch("Out of combat").choices[1].text)
-    pretty.fire(switch("Out of combat"))
+    fake.press("Out of combat")
     assert.are.same({ "fade", true, 1 }, { saved.appearance().outOfCombat, ticked("Out of combat"), refreshed })
-    pretty.fire(switch("Action bar fading"))
+    fake.press("Action bar fading")
     assert.are.same({ false, false }, { saved.appearance().fadeBars, ticked("Action bar fading") })
     -- A ribbon built again shows the saved switches.
     layer = fake.component()
     fake.fire("ContentLayerReady", { component = layer })
     assert.are.same({ true, false }, { ticked("Out of combat"), ticked("Action bar fading") })
-    pretty.fire(switch("Out of combat"))
+    fake.press("Out of combat", 2)
     assert.are.equal("show", saved.appearance().outOfCombat)
-    assert.is_not_nil(pretty.find("FancyButton", function(c)
-      return c.options.y == 10
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.parent == layer and d.label == "Options" and d.y == 10
     end))
   end)
 
@@ -232,18 +231,16 @@ describe("options", function()
       configured = function() end,
     })
     assert.are.equal(hud, fake.live(root))
-    assert.is_nil(pretty.find("Window"))
+    assert.is_false(shows("RuneUI"))
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     fake.fire("Draw", {})
     fake.fire("ContentLayerReady", { component = fake.component() })
-    pretty.button("Options")
-    assert.is_not_nil(pretty.find("Window"))
+    fake.press("Options")
+    assert.is_true(shows("RuneUI"))
   end)
 
   it("lists the pages down the side in their two groups and opens on Style", function()
-    openWindow(nil, "Bars")
-    pretty.button("Done")
-    pretty.button("Options")
+    openWindow(nil, "Style")
     for _, label in ipairs({
       "RuneUI HUD",
       "Style",
@@ -260,20 +257,27 @@ describe("options", function()
     end
     assert.is_true(shows("Font"))
     assert.is_false(shows("New group"))
+    -- The chosen page's dark label drops its shadow, which would thicken it.
+    local function shadowed(label)
+      return fake.find(function(_, d)
+        return d.content == label
+      end).isShadowed
+    end
+    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Bars") })
   end)
 
   it("opens on the page asked for", function()
     local _, window = optionsOnRoot()
     window.open("party")
-    assert.is_true(shows("Group sidebar"))
+    assert.is_true(shows("Party frames"))
     assert.is_false(shows("Font"))
   end)
 
   it("draws every page, popup and spare tile again when the window opens a second time", function()
     openWindow()
     openPicker()
-    pretty.button("Done")
-    pretty.button("Options")
+    fake.press("Done")
+    fake.press("Options")
     for _, page in ipairs({ "Style", "Cooldown manager", "Buffs", "Bars", "Party" }) do
       fake.press(page)
     end
@@ -306,13 +310,11 @@ describe("options", function()
 
   it("saves a page change when the closed ribbon's checkboxes no longer take writes", function()
     local saved = openWindow(nil, "Buffs")
-    for _, c in ipairs(pretty.made) do
-      if c.kind == "CheckboxButton" then
-        c.SetSelected = function()
-          error("component destroyed")
-        end
-      end
-    end
+    -- The ribbon's check boxes sit straight on its layer, which has no parent.
+    fake.find(function(_, d)
+      d.dead = d.check and d.parent.parent == nil
+      return false
+    end)
     fake.press("Display")
     fake.press("White")
     assert.are.equal("white", saved.appearance().debuffEdge)
@@ -321,9 +323,9 @@ describe("options", function()
   it("closes the reset confirm on Esc, then the window on a second Esc", function()
     local saved = openWindow()
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
-    pretty.button("Reset positions")
+    fake.press("Reset positions")
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    assert.is_nil(pretty.find("Confirm"))
+    assert.is_false(shows("Cancel"))
     assert.is_true(shows("New group"))
     assert.are.equal(10, saved.positions().player.x)
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
@@ -333,22 +335,47 @@ describe("options", function()
   it("resets positions only once the confirm is accepted", function()
     local saved = openWindow()
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
-    pretty.button("Reset positions")
-    pretty.fire(pretty.find("Confirm"), "cancel")
+    fake.press("Reset positions")
+    fake.press("Cancel")
     assert.are.equal(10, saved.positions().player.x)
-    pretty.button("Reset positions")
-    pretty.fire(pretty.find("Confirm"), "confirm")
+    fake.press("Reset positions")
+    fake.press("Reset positions", 2)
     assert.are_not.equal(10, saved.positions().player.x)
   end)
 
-  it("makes no writes or PrettyUI calls on a steady tick with the window closed", function()
+  it("puts every setting back to its default once Reset defaults is confirmed, leaving the window open", function()
+    local saved = openWindow()
+    saved.setAppearance("frameWidth", 300)
+    saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    saved.setGroup("major", "size", 50)
+    saved.setTracked("target", 123, true)
+    saved.setPartyTier("duo", "w", 200)
+    saved.setWindowOpacity("CHAT_WINDOW", 50)
+    saved.setRole("Someone", "BT")
+    fake.press("Reset defaults")
+    fake.press("Cancel")
+    assert.are.equal(300, saved.appearance().frameWidth)
+    fake.press("Reset defaults")
+    fake.press("Reset defaults", 2)
+    assert.are.same({ 250, 35, nil, 112, nil }, {
+      saved.appearance().frameWidth,
+      saved.group("major").size,
+      saved.tracked("target")["123"],
+      saved.partyTiers().duo.w,
+      saved.windowOpacities().CHAT_WINDOW,
+    })
+    assert.are_not.equal(10, saved.positions().player.x)
+    assert.is_not_nil(next(saved.roles().defaults))
+    assert.is_true(shows("RuneUI"))
+  end)
+
+  it("makes no writes on a steady tick with the window closed", function()
     openWindow()
-    pretty.button("Done")
+    fake.press("Done")
     fake.writes = 0
-    pretty.calls = 0
     fake.fire("Draw", {})
     frame()
-    assert.are.same({ 0, 0 }, { fake.writes, pretty.calls })
+    assert.are.equal(0, fake.writes)
   end)
 
   it("steps the adrenaline bar width by 1 px on the Bars page and takes a typed one", function()
@@ -362,15 +389,21 @@ describe("options", function()
     assert.are.equal(300, saved.appearance().barWidth)
   end)
 
+  it("turns each familiar bar off on the Bars page", function()
+    local saved = openWindow(nil, "Bars")
+    fake.press("Lifepoints bar")
+    fake.press("Special move points bar")
+    assert.are.same({ false, false }, { saved.appearance().familiarLife, saved.appearance().familiarPoints })
+  end)
+
   it("makes no writes on a steady tick with a settings page open", function()
     for _, page in ipairs({ "Style", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
-      pretty.reset()
+      fake.reset()
       openWindow(nil, page)
       fake.writes = 0
-      pretty.calls = 0
       fake.fire("Draw", {})
       frame()
-      assert.are.same({ 0, 0 }, { fake.writes, pretty.calls })
+      assert.are.equal(0, fake.writes)
     end
   end)
 
@@ -483,7 +516,7 @@ describe("options", function()
   it("closes the picker when the reset dialog opens", function()
     openWindow()
     openPicker()
-    pretty.button("Reset positions")
+    fake.press("Reset positions")
     assert.is_nil(fake.find(function(_, d)
       return d.content == "Wild Magic"
     end))
@@ -505,8 +538,13 @@ describe("options", function()
   it("closes the picker by its X, leaving the window open", function()
     openWindow()
     openPicker()
-    local x = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCLICK") and d.sprite == "RS3_BTN_MODAL_WINDOW_1_CLOSE_NML"
+    -- The picker's X is built after the window's.
+    local x
+    fake.find(function(c, d)
+      if fake.hasHook(c, "ONCLICK") and d.sprite == "RS3_BTN_MODAL_WINDOW_1_CLOSE_NML" then
+        x = c
+      end
+      return false
     end)
     fake.hook(x, "ONCLICK")
     assert.is_false(shows("Wild Magic"))
@@ -623,23 +661,63 @@ describe("options", function()
 
   it("destroys the window and its pages on closing, and an idle tick after reopening writes nothing", function()
     local root, _, hud = optionsOnRoot()
-    pretty.button("Options")
+    fake.press("Options")
     for _, page in ipairs({ "Cooldown manager", "Buffs", "Bars", "Party" }) do
       fake.press(page)
     end
-    pretty.button("Done")
+    fake.press("Done")
     assert.are.equal(hud, fake.live(root))
-    pretty.button("Options")
-    assert.is_true(shows("Font"))
+    fake.press("Options")
+    -- The window opens on the page it closed on, whose label in the list is the dark, unshadowed one.
+    assert.is_false(fake.find(function(_, d)
+      return d.content == "Party"
+    end).isShadowed)
     fake.writes = 0
     frame()
     fake.fire("Draw", {})
     assert.are.equal(0, fake.writes)
   end)
 
+  it("opens where it was dragged to, scrolled where its page was left", function()
+    local root = optionsOnRoot()
+    root:SetSize(2000, 1200)
+    fake.press("Options")
+    -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
+    local function grab()
+      return fake.find(function(c, d)
+        return d.parent == root and fake.hasHook(c, "ONRELEASE")
+      end)
+    end
+    -- The newest Font label's row sits on its page's scrolled content, and hides once scrolled out of view.
+    local function scrolled()
+      local font
+      for _, c in ipairs(fake.created) do
+        font = c.content == "Font" and c or font
+      end
+      return font.parent.parent.y
+    end
+    fake.hook(
+      fake.find(function(c)
+        return fake.hasHook(c, "ONSCROLLWHEEL")
+      end),
+      "ONSCROLLWHEEL",
+      2
+    )
+    local at = { grab().x, grab().y, scrolled() }
+    fake.mouse.x, fake.mouse.y = at[1] + 20, at[2] + 10
+    fake.hook(grab(), "ONCLICK", 20, 10)
+    fake.mouse.x = at[1] + 120
+    frame()
+    fake.hook(grab(), "ONRELEASE")
+    fake.press("Done")
+    fake.press("Options")
+    assert.are.same({ at[1] + 100, at[2], -96 }, { grab().x, grab().y, scrolled() })
+    assert.are.equal(-96, at[3])
+  end)
+
   it("builds Style as the window opens and each other page once, on its first visit", function()
     local root = optionsOnRoot()
-    pretty.button("Options")
+    fake.press("Options")
     local opened = fake.live(root)
     fake.press("Cooldown manager")
     local visited = fake.live(root)
@@ -652,11 +730,11 @@ describe("options", function()
   it("leaves nothing on the root and the window closed while the plugin layer is full", function()
     local root, window, hud = optionsOnRoot()
     fake.limit = hud + 40
-    pretty.button("Options")
+    fake.press("Options")
     assert.are.equal(hud, fake.live(root))
     assert.is_false(window.configuring())
     fake.limit = nil
-    pretty.button("Options")
+    fake.press("Options")
     assert.is_true(window.configuring())
     assert.is_true(shows("Font"))
   end)

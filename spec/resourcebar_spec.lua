@@ -36,15 +36,54 @@ describe("resourcebar", function()
       end
       return n
     end
-    local necrosis = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6 }
+    local necrosis = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6, perBlock = 2 }
     local model = { hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = { necrosis } }
     bar.update(model)
-    assert.are.same({ 6, 2, 1 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
+    -- A block stands for 2 stacks: 12 draw as 6 blocks, 3 of them gold and 1 filled.
+    assert.are.same({ 3, 1, 1, 12 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears, #fills })
     bar.update(model)
     assert.are.equal(1, clears)
     necrosis.gold = 0
     bar.update(model)
-    assert.are.same({ 0, 8, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
+    assert.are.same({ 0, 4, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
+  end)
+
+  it("shows a familiar's bars with their numbers under the spender rows, growing its bounds", function()
+    local bar = view.resourceBar(fake.component())
+    local model = { hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = {} }
+    bar.update(model)
+    local h = bar.bounds.h
+    local function text()
+      return fake.find(function(_, d)
+        return d.content == "50%"
+      end)
+    end
+    assert.is_nil(text())
+    model.familiar = {
+      { key = "life", fill = 1, text = "100%" },
+      { key = "points", fill = 0.5, text = "50%" },
+    }
+    assert.is_true(bar.update(model))
+    assert.are.equal(h + 32, bar.bounds.h)
+    local function fill(key)
+      return fake.find(function(_, d)
+        return d.rgb == draw.COLOURS[key]
+      end)
+    end
+    assert.are.same(
+      { (bar.bounds.w - 2) // 2, text().y + 1 },
+      { fill("familiarPoints").width, fill("familiarPoints").y }
+    )
+    assert.are.equal(fill("familiarPoints").y - 16, fill("familiarLife").y)
+    fake.writes = 0
+    assert.is_false(bar.update(model))
+    assert.are.equal(0, fake.writes)
+    local lifeY = fill("familiarLife").y
+    assert.is_true(bar.setLook(look({ familiarLife = false })))
+    assert.are.same({ h + 16, nil, lifeY }, { bar.bounds.h, fill("familiarLife"), fill("familiarPoints").y })
+    model.familiar = nil
+    assert.is_true(bar.update(model))
+    assert.are.same({ h, nil }, { bar.bounds.h, text() })
   end)
 
   it("draws each adrenaline marker as a faint line across the bar, dark once the fill reaches it", function()

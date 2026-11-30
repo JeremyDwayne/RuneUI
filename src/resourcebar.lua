@@ -1,5 +1,6 @@
 -- The adrenaline bar: its fill and percent, a faint mark at each of the two markers, spender rows above or
--- below it as the look picks, and a global cooldown strip on the side that faces the cooldown groups.
+-- below it as the look picks, thin bars of the familiar's lifepoints and special move points beyond them while a
+-- familiar is out, and a global cooldown strip on the side that faces the cooldown groups.
 local resourcebar = {}
 
 local draw = require("src/draw")
@@ -27,14 +28,20 @@ local STRIP_GAP = 2
 local STRIP_ROOM = STRIP_GAP + STRIP + STRIP_GAP
 -- How far turning the strip to the other side moves a bar anchored by its bounds.
 resourcebar.STRIP_ROOM = STRIP_ROOM
--- Room the adrenaline bar's layer keeps above its bar for spender rows and the strip.
-local BAR_Y = #frames.SPENDERS * SPENDER_STEP + STRIP_ROOM
+-- A familiar bar's height, and the room it takes with the gap to what it sits beside.
+local FAMILIAR_H = 14
+local FAMILIAR_STEP = FAMILIAR_H + 2
+local FAMILIAR_COLOURS = { life = COLOURS.familiarLife, points = COLOURS.familiarPoints }
+local NO_BARS = {}
+-- Room the adrenaline bar's layer keeps above its bar for spender rows, the familiar bars and the strip.
+local BAR_Y = #frames.SPENDERS * SPENDER_STEP + #frames.FAMILIAR_BARS * FAMILIAR_STEP + STRIP_ROOM
 -- Fill fraction at which the centred percent label sits entirely on the fill.
 local PERCENT_ON_FILL = 0.56
 
 -- A look.barWidth by look.barHeight adrenaline bar with its percent and a bar mark at each of its two markers,
--- and spender rows above or below it as look.spenders picks. Its bounds span the bar, the rows it shows and the
--- strip's room. update(model) takes a src/frames resource model and returns whether the bounds changed.
+-- and spender rows above or below it as look.spenders picks, with the familiar bars look.familiar shows beyond
+-- them. Its bounds span the bar, the rows and familiar bars it shows and the strip's room. update(model) takes
+-- a src/frames resource model and returns whether the bounds changed.
 -- faceStrip(side) puts the strip on the bar's "top" or "bottom", and returns whether the bounds changed; strip
 -- is the side it is on.
 -- setGlobal(since, remaining, length) shows the strip for a global cooldown with remaining of its length
@@ -50,6 +57,17 @@ function resourcebar.create(root)
   local fill = draw.bar(layer, COLOURS.adrenaline, COLOURS.track, 1, BAR_Y + 1, 0, 0)
   local markers = { barMark(layer, 0, BAR_Y + 1, 0), barMark(layer, 0, BAR_Y + 1, 0) }
   local percent = draw.edgedText(layer, FONTS.body, ui.AlignMode.CENTRE, 0, BAR_Y + 1, 0, 0)
+  -- One bar per familiar bar a model can hold, each { edge, track, fill, text }, hidden.
+  local familiarBars = {}
+  for i = 1, #frames.FAMILIAR_BARS do
+    familiarBars[i] = {
+      rect(layer, COLOURS.border, 0, 0, 0, FAMILIAR_H),
+      rect(layer, COLOURS.track, 1, 0, 0, FAMILIAR_H - 2),
+      rect(layer, COLOURS.track, 1, 0, 0, FAMILIAR_H - 2),
+      draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, FAMILIAR_H),
+    }
+    draw.hideAll(familiarBars[i], true)
+  end
   local stripTrack = rect(layer, COLOURS.border, 0, 0, 0, STRIP)
   local stripFill = rect(layer, GOLD, 0, 0, 0, STRIP - 2)
   local strip = { stripTrack, stripFill }
@@ -70,22 +88,57 @@ function resourcebar.create(root)
 
   local function stylePercent()
     styleText(percent, "body", shown, bright and fillShown >= PERCENT_ON_FILL)
+    for _, parts in ipairs(familiarBars) do
+      styleText(parts[4], "small", shown, false)
+    end
   end
 
-  -- Lays out the spender rows of the shown model and look, and fits the bounds to them; returns whether they moved.
+  -- Lays out the spender rows and the familiar bars of the shown model and look, and fits the bounds to them;
+  -- returns whether they moved.
   local function placeSpenders()
-    local spenders = last and not last.hidden and last.spenders or NO_SPENDERS
+    local live = last ~= nil and not last.hidden
+    local spenders = live and last.spenders or NO_SPENDERS
     if shown.spenders == "player" then
       spenders = NO_SPENDERS
     end
+    local familiar = live and last.familiar or NO_BARS
     local w = bounds.w
     local rowsH = #spenders * SPENDER_STEP
+    local familiarH = 0
+    for _, shownBar in ipairs(familiar) do
+      if shown.familiar[shownBar.key] then
+        familiarH = familiarH + FAMILIAR_STEP
+      end
+    end
     local above = shown.spenders == "above"
     local top = stripSide == "top" and STRIP_ROOM or 0
     local bottom = STRIP_ROOM - top
-    rows.show(spenders, w, above and BAR_Y - top - rowsH or BAR_Y + barH + bottom + 2)
-    local y = BAR_Y - top - (above and rowsH or 0)
-    local h = barH + rowsH + STRIP_ROOM
+    local rowsY = above and BAR_Y - top - rowsH or BAR_Y + barH + bottom + 2
+    rows.show(spenders, w, rowsY)
+    local familiarY = above and rowsY - familiarH or rowsY + rowsH
+    local barY = familiarY
+    for i, parts in ipairs(familiarBars) do
+      local shownBar = familiar[i]
+      if shownBar ~= nil and not shown.familiar[shownBar.key] then
+        shownBar = nil
+      end
+      draw.hideAll(parts, shownBar == nil)
+      if shownBar ~= nil then
+        pos(parts[1], 0, barY)
+        draw.width(parts[1], w)
+        pos(parts[2], 1, barY + 1)
+        draw.width(parts[2], w - 2)
+        pos(parts[3], 1, barY + 1)
+        draw.width(parts[3], math.floor((w - 2) * shownBar.fill + 0.5))
+        set(parts[3], "rgb", FAMILIAR_COLOURS[shownBar.key])
+        pos(parts[4], 0, barY)
+        draw.size(parts[4], w, FAMILIAR_H)
+        set(parts[4], "content", shownBar.text)
+        barY = barY + FAMILIAR_STEP
+      end
+    end
+    local y = BAR_Y - top - (above and rowsH + familiarH or 0)
+    local h = barH + rowsH + familiarH + STRIP_ROOM
     if y == bounds.y and h == bounds.h then
       return false
     end

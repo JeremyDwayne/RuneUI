@@ -70,6 +70,16 @@ describe("frames.resource", function()
     assert.is_near(1.0, model.markers[2].at, 1e-9)
   end)
 
+  it("shows the familiar's lifepoints, then its special move points of 60, as percents while one is out", function()
+    local familiar = { life = 5500, lifeMax = 11000, points = 44 }
+    local model = frames.resource({ adrenaline = 0, spenders = {}, familiar = familiar }, MARKERS)
+    assert.are.same({
+      { key = "life", fill = 0.5, text = "50%" },
+      { key = "points", fill = 44 / 60, text = "73%" },
+    }, model.familiar)
+    assert.is_nil(frames.resource({ adrenaline = 0, spenders = {} }, MARKERS).familiar)
+  end)
+
   local SOULS = "COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS"
   local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 
@@ -77,7 +87,7 @@ describe("frames.resource", function()
     local model = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 2, [NECROSIS] = 7 } }, MARKERS)
     assert.are.same({
       { key = "souls", count = 2, max = 3, gold = 0 },
-      { key = "necrosis", count = 7, max = 12, gold = 6, notch = 6 },
+      { key = "necrosis", count = 7, max = 12, gold = 6, notch = 6, perBlock = 2 },
     }, model.spenders)
     local empty = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 0, [NECROSIS] = 0 } }, MARKERS)
     assert.are.same({}, empty.spenders)
@@ -87,7 +97,7 @@ describe("frames.resource", function()
     local model = frames.resource({ adrenaline = 0, spenders = {}, necromancy = true }, MARKERS)
     assert.are.same({
       { key = "souls", count = 0, max = 3, gold = 0 },
-      { key = "necrosis", count = 0, max = 12, gold = 0, notch = 6 },
+      { key = "necrosis", count = 0, max = 12, gold = 0, notch = 6, perBlock = 2 },
     }, model.spenders)
   end)
 

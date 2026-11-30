@@ -4,7 +4,7 @@ std = "lua54"
 read_globals = {
   "Event", "GameKey", "Inventory", "Mouse", "NPCList", "PersistentDB", "Player", "PlayerList", "ScreenConvert",
   "Vector3", "config", "id", "log",
-  "prettyui", "ui", "var",
+  "ui", "var",
 }
 
 -- Lifecycle hooks the client calls by name.

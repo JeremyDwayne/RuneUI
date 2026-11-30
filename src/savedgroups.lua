@@ -143,14 +143,19 @@ local function readCooldownGroups(saved)
   return groups
 end
 
--- Saved names and icons by ability key.
+local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+local ESSENCE = presets.INFO[ESSENCE_KEY]
+
+-- Saved names and icons by ability key. A stored special saved under the Essence of Finality's name is left
+-- out, as the amulet has its own key.
 local function readKnown(saved)
   local known = {}
   if type(saved) ~= "table" then
     return known
   end
   for key, info in pairs(saved) do
-    if type(key) == "string" and type(info) == "table" then
+    local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ESSENCE_KEY
+    if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
       known[key] = { name = type(info.name) == "string" and info.name or nil, icon = icon }
     end
@@ -185,6 +190,12 @@ function savedgroups.load(store)
   end
 
   local s = {}
+
+  -- Puts every group back to its src/presets lists and display settings, with Defensives the one custom group.
+  function s.resetGroups()
+    groups = readCooldownGroups(nil)
+    saveGroups()
+  end
 
   -- Names of the groups in use, built-in ones first, then custom ones in slot order.
   function s.groupNames()

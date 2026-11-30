@@ -49,6 +49,14 @@ function savedwindows.load(store)
     store.set("windows", opacities)
   end
 
+  -- Drops every window's own opacity.
+  function s.resetWindowOpacities()
+    for name in pairs(opacities) do
+      opacities[name] = nil
+    end
+    store.set("windows", opacities)
+  end
+
   return s
 end
 

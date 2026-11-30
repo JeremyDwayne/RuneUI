@@ -93,12 +93,14 @@ presets.STYLES = {
   },
 }
 
--- The shared Utility group's keys: movement and the weapon special, the same for every style.
+-- The shared Utility group's keys: movement, the weapon special and the Essence of Finality, the same for
+-- every style.
 presets.UTILITY = list({
   { "ATTACK_BLADED_DIVE", "Dive", 23714 },
   { "MAGIC_SURGE", "Surge", 14233 },
   { "RANGED_ESCAPE", "Escape", 14245 },
   { "WEAPON_INSTABILITY", "Weapon Special Attack", 26105 },
+  { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", 10231 },
 })
 
 -- The Defensives group's keys, which a new install's first custom group starts with.

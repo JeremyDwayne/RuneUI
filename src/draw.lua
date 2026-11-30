@@ -20,6 +20,10 @@ draw.COLOURS = {
   text = 0xffffff,
   spender = 0xdfe4ea,
   necrosis = 0x9b59d0,
+  -- The familiar's lifepoints and special move points: the game's red and a deep blue, which white text
+  -- reads on.
+  familiarLife = 0xc8281c,
+  familiarPoints = 0x2f6fb0,
   emptyBlock = 0x22262b,
   tile = 0x141414,
   dimText = 0xc7ccd1,
@@ -108,6 +112,14 @@ local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
 local alphas = setmetatable({}, { __mode = "k" })
 local fading = 1
+
+-- The layer everything c sits under was built on: the game's layer RuneUI draws on, which spans the window.
+function draw.screen(c)
+  while parents[c] ~= nil do
+    c = parents[c]
+  end
+  return c
+end
 
 -- The holdable layer obj sits under, or false when it sits under none or under a steady one.
 local function rootOf(obj)

@@ -70,15 +70,17 @@ function hudparts.spenderRows(layer)
     set(rows[r].canvas, "hidden", true)
   end
 
-  -- Black-edged blocks, gold up to the spender's whole casts and filled up to its count.
+  -- Black-edged blocks, one per perBlock stacks, gold up to the spender's whole casts and filled up to its count.
+  -- A block fills once every stack it stands for is held.
   local function drawBlocks(canvas, spender, w)
     canvas:Clear()
     local edge = draw.opaque(COLOURS.border)
-    for i, span in ipairs(blockSpans(spender.max, w)) do
+    local per = spender.perBlock or 1
+    for i, span in ipairs(blockSpans(spender.max // per, w)) do
       local rgb = COLOURS.emptyBlock
-      if i <= spender.gold then
+      if i * per <= spender.gold then
         rgb = hudparts.GOLD
-      elseif i <= spender.count then
+      elseif i * per <= spender.count then
         rgb = hudparts.SPENDER_COLOURS[spender.key]
       end
       canvas:AddRectangle(span.x, 0, span.w, SPENDER_ROW, edge)
