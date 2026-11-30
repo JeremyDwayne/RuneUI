@@ -34,8 +34,9 @@ frames.SPENDERS = {
   },
 }
 
--- The most special move points a familiar holds.
+-- The most special move points a familiar holds, and the bars a familiar gets, top down.
 frames.FAMILIAR_POINTS = 60
+frames.FAMILIAR_BARS = { "life", "points" }
 
 local function oneDecimal(x)
   if x == math.floor(x) then
@@ -149,8 +150,9 @@ end
 
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
 --         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn,
---         familiar = the familiar's special move points, nil with none out }
--- familiar in the model is { fill, text }, such as 44 of FAMILIAR_POINTS as "44 / 60", or nil.
+--         familiar = the familiar's { life, lifeMax, points }, nil with none out }
+-- familiar in the model is nil, or a bar per FAMILIAR_BARS key with a number, each { key, fill, text }: its
+-- lifepoints, such as "Life 9,500 / 11,000", then its special move points, such as "Special 44 / 60".
 -- Each spender with stacks gets a row, and every one does while a Necromancy weapon is worn, so the rows and the
 -- elements they push stay put between casts. A row's gold counts the stacks in whole casts, notch marks one
 -- cast when a row holds more, and perBlock is the stacks one block of the row stands for, 1 when nil. byAbility
@@ -169,12 +171,23 @@ function frames.resource(reads, markers)
     spenders = {},
     byAbility = {},
   }
-  if type(reads.familiar) == "number" then
-    local points = util.clamp(reads.familiar, 0, frames.FAMILIAR_POINTS)
-    model.familiar = {
-      fill = points / frames.FAMILIAR_POINTS,
-      text = string.format("%d / %d", points, frames.FAMILIAR_POINTS),
+  if reads.familiar ~= nil then
+    local values = {
+      life = { "Life", reads.familiar.life, reads.familiar.lifeMax },
+      points = { "Special", reads.familiar.points, frames.FAMILIAR_POINTS },
     }
+    model.familiar = {}
+    for _, key in ipairs(frames.FAMILIAR_BARS) do
+      local label, value, max = table.unpack(values[key])
+      if type(value) == "number" and type(max) == "number" and max > 0 then
+        value = util.clamp(value, 0, max)
+        model.familiar[#model.familiar + 1] = {
+          key = key,
+          fill = value / max,
+          text = label .. " " .. withCommas(value) .. " / " .. withCommas(max),
+        }
+      end
+    end
   end
   for _, spender in ipairs(frames.SPENDERS) do
     local count = reads.spenders[spender.var] or 0
