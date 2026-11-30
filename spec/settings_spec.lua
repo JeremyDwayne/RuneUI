@@ -24,6 +24,14 @@ describe("settings", function()
     assert.are.same({ name = "Dragon Breath", icon = 14730 }, reloaded.known().MAGIC_DRAGON_BREATH)
   end)
 
+  it("drops a stored special saved under the Essence of Finality's name, keeping the amulet's own entry", function()
+    local essence = { name = "Essence of Finality", icon = 10231 }
+    local s = settings.load(fakeStore({
+      known = { WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70 = essence, CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = essence },
+    }))
+    assert.are.same({ CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = essence }, s.known())
+  end)
+
   it("restores whole numbers that PersistentDB returns as floats as integers", function()
     local s = settings.load(fakeStore({
       layout = { player = { x = -427.0, y = -429.0, anchorX = 0.5, anchorY = 1.0 } },
