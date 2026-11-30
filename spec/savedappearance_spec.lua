@@ -37,7 +37,7 @@ describe("savedappearance", function()
       hideCastBar = false,
       hideBuffBars = true,
       auraBars = true,
-      nameplates = false,
+      nameplates = true,
       font = "museo",
       textStep = 0,
       edge = "shadow",
@@ -82,7 +82,7 @@ describe("savedappearance", function()
       targetDebuffsIcon = 26,
       targetDebuffsText = "hud",
       debuffEdge = "orange",
-      restyleWindows = true,
+      restyleWindows = false,
       windowFrameColour = "blue",
       windowBackgroundColour = "dark",
       windowOpacity = 100,
@@ -237,14 +237,14 @@ describe("savedappearance", function()
     assert.are.equal(start + 2, s.appearanceVersion())
   end)
 
-  it("shows the default target panel until hiding is chosen, keeping the texture beside it", function()
+  it("hides the default target panel until showing it is chosen, keeping the texture beside it", function()
     local store = fakeStore()
-    assert.is_false(savedappearance.load(store).appearance().hideTargetPanel)
+    assert.is_true(savedappearance.load(store).appearance().hideTargetPanel)
     local s = savedappearance.load(store)
     s.setAppearance("texture", "horizontal")
-    s.setAppearance("hideTargetPanel", true)
+    s.setAppearance("hideTargetPanel", false)
     local reloaded = savedappearance.load(store)
-    assert.is_true(reloaded.appearance().hideTargetPanel)
+    assert.is_false(reloaded.appearance().hideTargetPanel)
     assert.are.equal("horizontal", reloaded.appearance().texture)
   end)
 
@@ -255,13 +255,13 @@ describe("savedappearance", function()
     assert.is_false(savedappearance.load(store).appearance().hideCastBar)
   end)
 
-  it("shows the game's buff bars and plain aura icons until chosen otherwise", function()
+  it("hides the game's buff bars and draws plain aura icons until chosen otherwise", function()
     local store = fakeStore()
     local s = savedappearance.load(store)
-    assert.are.same({ false, false }, { s.appearance().hideBuffBars, s.appearance().auraBars })
-    s.setAppearance("hideBuffBars", true)
+    assert.are.same({ true, false }, { s.appearance().hideBuffBars, s.appearance().auraBars })
+    s.setAppearance("hideBuffBars", false)
     s.setAppearance("auraBars", true)
     local reloaded = savedappearance.load(store)
-    assert.are.same({ true, true }, { reloaded.appearance().hideBuffBars, reloaded.appearance().auraBars })
+    assert.are.same({ false, true }, { reloaded.appearance().hideBuffBars, reloaded.appearance().auraBars })
   end)
 end)

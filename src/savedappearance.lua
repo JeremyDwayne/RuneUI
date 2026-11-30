@@ -92,14 +92,14 @@ end
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
   texture = { "flat", oneOf(savedappearance.TEXTURES) },
-  hideTargetPanel = { false, isBoolean },
-  hideBuffBars = { false, isBoolean },
-  -- The game's cast bar is hidden until chosen otherwise, since RuneUI draws one.
+  -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
+  hideTargetPanel = { true, isBoolean },
+  hideBuffBars = { true, isBoolean },
   hideCastBar = { true, isBoolean },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
   -- Draws each player's name over their head.
-  nameplates = { false, isBoolean },
+  nameplates = { true, isBoolean },
   font = { "museo", option(styling.FAMILIES) },
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },
@@ -126,7 +126,7 @@ local FIELDS = {
   castTextSize = { "hud", textSize },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
-  restyleWindows = { true, isBoolean },
+  restyleWindows = { false, isBoolean },
   windowFrameColour = { "blue", colour(styling.WINDOW_FRAME_PRESETS) },
   windowBackgroundColour = { "dark", colour(styling.WINDOW_BACKGROUND_PRESETS) },
   -- Every game window's background opacity in percent, unless src/savedwindows gives the window its own.

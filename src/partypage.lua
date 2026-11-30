@@ -300,7 +300,7 @@ function partypage.create(page, width, height, deps)
     saved.setSidebar("on", ticked)
     changed()
   end)
-  label("Group sidebar", width - MARGIN - 92, top + 8, 92, 24)
+  label("Party frames", width - MARGIN - 92, top + 8, 92, 24)
 
   local blockW = (width - 2 * MARGIN - (#party.TIERS - 1) * MARGIN) // #party.TIERS
   local tierParts = {}

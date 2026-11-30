@@ -269,7 +269,7 @@ describe("options", function()
   it("opens on the page asked for", function()
     local _, window = optionsOnRoot()
     window.open("party")
-    assert.is_true(shows("Group sidebar"))
+    assert.is_true(shows("Party frames"))
     assert.is_false(shows("Font"))
   end)
 

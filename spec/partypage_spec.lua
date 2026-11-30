@@ -81,7 +81,7 @@ describe("partypage", function()
     assert.are.equal(4, saved.partyTiers().party.columns)
     fake.press("Show my frame", 1)
     assert.is_true(saved.partyTiers().duo.showSelf)
-    fake.press("Group sidebar")
+    fake.press("Party frames")
     assert.is_false(saved.sidebar().on)
   end)
 
