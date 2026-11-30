@@ -506,27 +506,32 @@ describe("appearance page", function()
     assert.are.equal(35, saved.appearance().barOpacity1)
   end)
 
-  it("lets the cast bar take the adrenaline bar's width and the HUD's text size, fading each stepper", function()
-    local saved = openBars()
-    -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
-    wheel(1, 50)
-    local width = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
-    end)
-    assert.are.equal(1, width.alpha)
-    fake.press("Same as adrenaline")
-    assert.is_true(saved.appearance().castMatchWidth)
-    assert.is_true(width.alpha < 1)
-    local size = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
-    end)
-    size.content = "16"
-    assert.is_true(size.alpha < 1)
-    fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
-    assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
-    fake.press("Match HUD", 2)
-    assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
-  end)
+  it(
+    "lets the cast bar take its own width or the adrenaline bar's, and the HUD's text size, fading each stepper",
+    function()
+      local saved = openBars()
+      -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
+      wheel(1, 50)
+      local width = fake.find(function(c, d)
+        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
+      end)
+      assert.is_true(width.alpha < 1)
+      fake.press("Own width")
+      assert.are.same({ false, 1 }, { saved.appearance().castMatchWidth, width.alpha })
+      fake.press("Same as adrenaline")
+      assert.is_true(saved.appearance().castMatchWidth)
+      assert.is_true(width.alpha < 1)
+      local size = fake.find(function(c, d)
+        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
+      end)
+      size.content = "16"
+      assert.is_true(size.alpha < 1)
+      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
+      assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
+      fake.press("Match HUD", 2)
+      assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
+    end
+  )
 
   it("redraws only the hovered option's frame, and nothing on a repeated hover", function()
     open()

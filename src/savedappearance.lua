@@ -114,7 +114,7 @@ local FIELDS = {
   barHeight = { 20, range(savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max) },
   castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
   castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
-  castMatchWidth = { false, isBoolean },
+  castMatchWidth = { true, isBoolean },
   castColour = { "ability", colour(styling.CAST_PRESETS) },
   castFont = {
     "hud",

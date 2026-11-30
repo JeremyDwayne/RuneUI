@@ -149,7 +149,7 @@ describe("castbar", function()
   it("resizes the bar, keeping its icon and its backing a square as tall as the bar inside its border", function()
     local bar = view.castBar(fake.component())
     bar.update(asphyxiate())
-    assert.is_true(bar.setLook(look({ castWidth = 400, castHeight = 34 })))
+    assert.is_true(bar.setLook(look({ castMatchWidth = false, castWidth = 400, castHeight = 34 })))
     assert.are.same({ 400, 34, 400, 34 }, { bar.layer.width, bar.layer.height, bar.bounds.w, bar.bounds.h })
     local squares = 0
     for _, c in ipairs(fake.created) do
