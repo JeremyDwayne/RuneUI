@@ -135,6 +135,27 @@ function savedauras.load(store)
     store.set("keepUp", keepUp)
   end
 
+  -- Forgets every aura row, tracking, keep up and order choice, so each icon starts over as it is next seen.
+  -- Each table is emptied in place, since callers hold them.
+  function s.resetAuras()
+    local function empty(t, key)
+      for k in pairs(t) do
+        t[k] = nil
+      end
+      store.set(key, t)
+    end
+    empty(auras, "auras")
+    empty(keepUp, "keepUp")
+    for kind, key in pairs(TRACKED_KEYS) do
+      empty(tracked[kind], key)
+    end
+    for kind, key in pairs(ORDER_KEYS) do
+      orders[kind] = {}
+      store.set(key, orders[kind])
+    end
+    auraVersion = auraVersion + 1
+  end
+
   return s
 end
 

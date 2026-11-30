@@ -186,6 +186,12 @@ function savedgroups.load(store)
 
   local s = {}
 
+  -- Puts every group back to its src/presets lists and display settings, with Defensives the one custom group.
+  function s.resetGroups()
+    groups = readCooldownGroups(nil)
+    saveGroups()
+  end
+
   -- Names of the groups in use, built-in ones first, then custom ones in slot order.
   function s.groupNames()
     local names = {}

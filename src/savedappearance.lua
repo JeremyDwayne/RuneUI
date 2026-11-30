@@ -230,6 +230,17 @@ function savedappearance.load(store)
     store.set("markers", markers)
   end
 
+  -- Puts every appearance field and marker back to its default.
+  function s.resetAppearance()
+    for field, spec in pairs(FIELDS) do
+      appearance[field] = spec[1]
+    end
+    markers = readMarkers(nil)
+    appearanceVersion = appearanceVersion + 1
+    store.set("appearance", appearance)
+    store.set("markers", markers)
+  end
+
   return s
 end
 

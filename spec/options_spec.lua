@@ -343,6 +343,32 @@ describe("options", function()
     assert.are_not.equal(10, saved.positions().player.x)
   end)
 
+  it("puts every setting back to its default once Reset defaults is confirmed, leaving the window open", function()
+    local saved = openWindow()
+    saved.setAppearance("frameWidth", 300)
+    saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    saved.setGroup("major", "size", 50)
+    saved.setTracked("target", 123, true)
+    saved.setPartyTier("duo", "w", 200)
+    saved.setWindowOpacity("CHAT_WINDOW", 50)
+    saved.setRole("Someone", "BT")
+    fake.press("Reset defaults")
+    fake.press("Cancel")
+    assert.are.equal(300, saved.appearance().frameWidth)
+    fake.press("Reset defaults")
+    fake.press("Reset defaults", 2)
+    assert.are.same({ 250, 35, nil, 112, nil }, {
+      saved.appearance().frameWidth,
+      saved.group("major").size,
+      saved.tracked("target")["123"],
+      saved.partyTiers().duo.w,
+      saved.windowOpacities().CHAT_WINDOW,
+    })
+    assert.are_not.equal(10, saved.positions().player.x)
+    assert.is_not_nil(next(saved.roles().defaults))
+    assert.is_true(shows("RuneUI"))
+  end)
+
   it("makes no writes on a steady tick with the window closed", function()
     openWindow()
     fake.press("Done")

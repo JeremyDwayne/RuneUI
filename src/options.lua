@@ -1,7 +1,7 @@
 -- The options window and the src/ribbon panel that opens it: a src/popupwindow with a src/pagenav list of pages
 -- down its left side, the src/appearancepage Style and Bars pages, the src/cooldownpage Cooldown manager, the
 -- src/buffspage Buffs page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset
--- positions and Done.
+-- defaults, Reset positions and Done.
 local appearancepage = require("src/appearancepage")
 local buffspage = require("src/buffspage")
 local catalog = require("src/catalog")
@@ -38,7 +38,7 @@ local PAGE_Y = CONTENT_Y
 local PAGE_W = CONTENT_W - NAV_W
 local PAGE_H = CONTENT_H - FOOTER
 -- Footer game buttons from the right with their widths, and the gap between them and at the window's edge.
-local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Edit mode", 110 } }
+local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Reset defaults", 150 }, { "Edit mode", 110 } }
 local FOOTER_GAP = 12
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
@@ -247,7 +247,7 @@ function options.create(root, deps)
 
   -- Edit mode ----------------------------------------------------------------------------------------
 
-  local resetPositions, openWindow
+  local resetPositions, resetDefaults, openWindow
   -- Edit mode while it is open, nil otherwise.
   local editMode = nil
 
@@ -348,6 +348,30 @@ function options.create(root, deps)
     })
   end
 
+  -- Asks first, then puts every setting back to its default and builds the window again from them.
+  function resetDefaults()
+    closePopups()
+    closeConfirm()
+    confirm = popupwindow.confirm(root, {
+      title = "Reset defaults?",
+      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs and "
+        .. "game windows. Your party tags and role presets stay.",
+      cancelLabel = "Cancel",
+      confirmLabel = "Reset defaults",
+      onConfirm = function()
+        confirm = nil
+        saved.resetDefaults()
+        refresh()
+        placeAll()
+        window.close()
+        openWindow()
+      end,
+      onCancel = function()
+        confirm = nil
+      end,
+    })
+  end
+
   -- Window --------------------------------------------------------------------------------------------
 
   -- Builds the window, its list of pages, a layer per page, the footer and the Style page. Closing destroys it.
@@ -380,6 +404,7 @@ function options.create(root, deps)
         window.close()
       end,
       ["Reset positions"] = resetPositions,
+      ["Reset defaults"] = resetDefaults,
       ["Edit mode"] = function()
         window.close()
         openEditMode()
