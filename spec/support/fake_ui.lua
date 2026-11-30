@@ -10,8 +10,8 @@
 -- and a hidden one undrawn, along with each hidden direct child, as the client stops drawing those for good.
 -- Destroy marks a component destroyed, and with it everything under it; live(root) counts the components under
 -- root not destroyed. Setting limit makes a create raise, as the client's does, once that many live components
--- sit under the create's top root. While global is true a component reads xyGlobal, its place on the screen. A
--- component whose data a spec marks dead raises on a property write, as one the client destroyed does.
+-- sit under the create's top root. A component whose data a spec marks dead raises on a property write, as one
+-- the client destroyed does.
 local fake = { writes = 0, mouse = { x = 0, y = 0 }, created = {}, handlers = {}, limit = nil }
 
 local dataOf = setmetatable({}, { __mode = "k" })
@@ -144,15 +144,6 @@ function fake.component(parent)
       if data[key] ~= nil then
         return data[key]
       end
-      if key == "xyGlobal" and fake.global then
-        local at = { x = 0, y = 0 }
-        local d = data
-        while d ~= nil do
-          at.x, at.y = at.x + d.x, at.y + d.y
-          d = dataOf[d.parent]
-        end
-        return at
-      end
       if type(key) == "string" and key:match("^%u") then
         return call(key)
       end
@@ -176,7 +167,6 @@ function fake.reset()
   fake.created = {}
   fake.handlers = {}
   fake.limit = nil
-  fake.global = false
   fake.mouse.x = 0
   fake.mouse.y = 0
 end

@@ -127,12 +127,11 @@ end
 -- callbacks. choose saves a field, changed redraws after a save outside the appearance, and rowRight is the right edge
 -- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back, relayout stacks rows added after
 -- the page built, shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top
--- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel,
--- destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow,
--- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w,
--- label, choices, field, optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a
--- check box on another page, such as the Buffs page's Display tab, follow runs every frame to move a held
--- scrollbar thumb, cancel ends one, and destroy frees what the scrollbars built on the screen layer.
+-- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel } built
+-- on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow, follow, cancel,
+-- closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w, label, choices, field,
+-- optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a check box on another page,
+-- such as the Buffs page's Display tab, follow runs every frame to move a held scrollbar thumb, and cancel ends one.
 local function settingsPage(page, width, height, deps, define, plain)
   local saved = deps.saved
   local redraw
@@ -592,12 +591,6 @@ local function settingsPage(page, width, height, deps, define, plain)
       bar.cancel()
       if popup ~= nil then
         popup.cancel()
-      end
-    end,
-    destroy = function()
-      bar.destroy()
-      if popup ~= nil then
-        popup.destroy()
       end
     end,
     closePopup = function()
