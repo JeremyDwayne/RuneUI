@@ -61,11 +61,12 @@ function scrollbar.create(parent, x, y, h, onScroll)
   }
   local scroll = 0
   local contentH = 0
-  -- The grab area and where the scrollbar sits on its layer, and the drag it holds: { y, scroll }, the cursor's y
-  -- and the scroll as the press began, or nil. far is a second grab area over the thumb on the screen layer, which
-  -- no layer clips, so a drag it holds goes on with the cursor outside the window. It is built with the grab area
-  -- and stays hidden but while the cursor is on the thumb, so it never sits where the thumb is not, and destroy
-  -- frees it, since destroying the window does not reach the screen layer.
+  -- The grab area and where the scrollbar sits on its layer, and the drag it holds: { y, scroll, on }, the
+  -- cursor's y and the scroll as the press began and the grab area pressed, or nil. far is a second grab area
+  -- over the thumb on the screen layer, which no layer clips, so a drag it holds goes on with the cursor outside
+  -- the window. It is built with the grab area and stays hidden but while the cursor is on the thumb, so it
+  -- never sits where the thumb is not, and destroy frees it, since destroying the window does not reach the
+  -- screen layer.
   local grip, gx, gy, held, far
 
   local function maxScroll()
@@ -143,7 +144,7 @@ function scrollbar.create(parent, x, y, h, onScroll)
         if mx == nil then
           return
         end
-        held = { y = my, scroll = scroll }
+        held = { y = my, scroll = scroll, on = c }
         local screenW, screenH = tonumber(home.width), tonumber(home.height)
         if c == far and screenW ~= nil and screenH ~= nil then
           draw.pos(c, 0, 0)
@@ -153,9 +154,13 @@ function scrollbar.create(parent, x, y, h, onScroll)
           draw.size(c, GRAB, GRAB)
         end
       end)
+      -- The client also releases a component under the pressed one as the cursor leaves it, though it took
+      -- no press, so only the pressed one's release ends the drag.
       on(c, "ONRELEASE", function()
-        held = nil
-        placeGrip()
+        if held ~= nil and held.on == c then
+          held = nil
+          placeGrip()
+        end
       end)
       return c
     end

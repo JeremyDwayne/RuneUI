@@ -261,6 +261,12 @@ describe("appearance page", function()
     fake.mouse.y = 260
     page.follow()
     assert.is_true(-content.y > 60)
+    -- The client releases the grab area under the pressed one as the cursor leaves it, which ends nothing.
+    fake.hook(grip, "ONRELEASE")
+    fake.mouse.y = 300
+    local before = content.y
+    page.follow()
+    assert.is_true(content.y < before)
     fake.hook(far, "ONRELEASE")
     assert.are.equal(1, #grabs())
     -- Leaving the thumb without a press destroys it as well.
