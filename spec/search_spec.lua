@@ -3,14 +3,21 @@ local search = require("src/search")
 -- Catalog rows: Stunned is a General debuff on you that Telos also applies and a debuff you inflict with any
 -- style, and 14235 is the sprite of Flames of Zamorak and Shadow Tear.
 local ROWS = {
-  { sprite = 26103, name = "Stunned", struct = 100, source = "General", kind = "debuff" },
-  { sprite = 26103, name = "Stunned", struct = 100, source = "Telos", kind = "debuff", cause = "Double Tap" },
-  { sprite = 800, name = "Red virus", struct = 33657, source = "Telos", kind = "debuff" },
-  { sprite = 14235, name = "Flames of Zamorak", struct = 41806, source = "Zamorak", kind = "debuff" },
-  { sprite = 14235, name = "Shadow Tear", struct = 51850, source = "Amascut", kind = "debuff" },
-  { sprite = 20000, name = "Soul Split", struct = 200, source = "Curses", kind = "buff" },
-  { sprite = 26103, name = "Stunned", struct = 100, source = "Any style", kind = "target", cause = "Stuns" },
-  { sprite = 14395, name = "Vulnerability", struct = 300, source = "Magic", kind = "target", cause = "Vulnerability" },
+  { sprite = 26103, name = "Stunned", struct = "STRUCT_100", source = "General", kind = "debuff" },
+  { sprite = 26103, name = "Stunned", struct = "STRUCT_100", source = "Telos", kind = "debuff", cause = "Double Tap" },
+  { sprite = 800, name = "Red virus", struct = "STRUCT_33657", source = "Telos", kind = "debuff" },
+  { sprite = 14235, name = "Flames of Zamorak", struct = "STRUCT_41806", source = "Zamorak", kind = "debuff" },
+  { sprite = 14235, name = "Shadow Tear", struct = "STRUCT_51850", source = "Amascut", kind = "debuff" },
+  { sprite = 20000, name = "Soul Split", struct = "STRUCT_200", source = "Curses", kind = "buff" },
+  { sprite = 26103, name = "Stunned", struct = "STRUCT_100", source = "Any style", kind = "target", cause = "Stuns" },
+  {
+    sprite = 14395,
+    name = "Vulnerability",
+    struct = "STRUCT_300",
+    source = "Magic",
+    kind = "target",
+    cause = "Vulnerability",
+  },
 }
 
 local function names(rows)
@@ -87,6 +94,13 @@ describe("search.rows", function()
 end)
 
 describe("search.withSeen", function()
+  it("lists a seen sprite beside a catalogued effect of the same name", function()
+    local rows = search.withSeen(ROWS, "buff", { 23875 }, function()
+      return "Soul Split"
+    end)
+    assert.are.same({ "Soul Split", "Soul Split" }, names(search.rows(rows, "buff", "All", "", none)))
+  end)
+
   it("adds seen sprites the catalog lacks for a kind to General, named by name(sprite)", function()
     local rows = search.withSeen(ROWS, "debuff", { 26103, 30098 }, function(sprite)
       return sprite == 30098 and "Bloated" or nil
