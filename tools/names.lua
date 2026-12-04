@@ -1,14 +1,14 @@
--- Writes spec/support/names.lua: the id of every id.Sprite, id.Interface and id.Component name, and the base var
--- and mask of every varbit name, that the data modules use, so specs resolve them as the client does.
+-- Writes spec/support/names.lua: the id of every id.Sprite, id.Interface, id.Inv and id.Component name, and the
+-- base var and mask of every varbit name, that the data modules use, so specs resolve them as the client does.
 -- Usage, from the repo root: lua5.4 tools/names.lua <folder of the client's name dumps as TSV>
--- The folder holds Sprite.tsv and Interface.tsv (id, name), Component.tsv (interface, component, combined id,
+-- The folder holds Sprite.tsv, Interface.tsv and Inv.tsv (id, name), Component.tsv (interface, component, combined id,
 -- name) and VarPlayer.tsv (id, name, type, base var, mask).
 local dumps = assert(arg[1], "usage: lua5.4 tools/names.lua <name dump folder>")
 
 -- The modules whose names resolve to numbers in specs. Other modules' names stay names in spec/support/fake_ui.
 local DATA = { "auralists", "catalog", "interfaces", "windowframes", "targeteffects", "frames" }
 
-local wanted = { Sprite = {}, Interface = {}, Component = {} }
+local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {} }
 local varbits = {}
 for _, module in ipairs(DATA) do
   local source = assert(io.open("src/" .. module .. ".lua")):read("a")
@@ -43,12 +43,15 @@ local function eachRow(file, row)
   end
 end
 
-local found = { Sprite = {}, Interface = {}, Component = {} }
+local found = { Sprite = {}, Interface = {}, Component = {}, Inv = {} }
 eachRow("Sprite.tsv", function(f)
   found.Sprite[f[2]] = wanted.Sprite[f[2]] and tonumber(f[1]) or nil
 end)
 eachRow("Interface.tsv", function(f)
   found.Interface[f[2]] = wanted.Interface[f[2]] and tonumber(f[1]) or nil
+end)
+eachRow("Inv.tsv", function(f)
+  found.Inv[f[2]] = wanted.Inv[f[2]] and tonumber(f[1]) or nil
 end)
 eachRow("Component.tsv", function(f)
   found.Component[f[4]] = wanted.Component[f[4]] and tonumber(f[3]) or nil
@@ -76,7 +79,7 @@ local out = {
   "return {",
   "  id = {",
 }
-for _, kind in ipairs({ "Component", "Interface", "Sprite" }) do
+for _, kind in ipairs({ "Component", "Interface", "Inv", "Sprite" }) do
   out[#out + 1] = "    " .. kind .. " = {"
   for _, name in ipairs(sorted(found[kind])) do
     out[#out + 1] = string.format("      %s = %d,", name, found[kind][name])
