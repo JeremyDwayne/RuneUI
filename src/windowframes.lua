@@ -78,7 +78,6 @@ local frames = {
   { name = "CLOCK_WINDOW", label = "Clock", window = "CLOCK_WINDOW", background = "CLOCK_WINDOW_BACKGROUND", border = "CLOCK_WINDOW_BORDER" },
   { name = "XP_POPUP_WINDOW", label = "XP popup", window = "XP_POPUP_WINDOW", background = "XP_POPUP_WINDOW_BACKGROUND", border = "XP_POPUP_WINDOW_BORDER" },
   { name = "SLAYER_COUNTER_WINDOW", label = "Slayer counter", window = "SLAYER_COUNTER_WINDOW", background = "SLAYER_COUNTER_WINDOW_BACKGROUND", border = "SLAYER_COUNTER_WINDOW_BORDER" },
-  { name = "MTX91_CHALLENGE_GEM_WINDOW", label = "Challenge gems", window = "MTX91_CHALLENGE_GEM_WINDOW", background = "MTX91_CHALLENGE_GEM_WINDOW_BACKGROUND", border = "MTX91_CHALLENGE_GEM_WINDOW_BORDER" },
   { name = "INFOBOX_PLAYER", label = "Player info", window = "INFOBOX_PLAYER", background = "INFOBOX_PLAYER_BACKGROUND", border = "INFOBOX_PLAYER_BORDER" },
   { name = "CHANNEL_BAR_WINDOW", label = "Channel bar", window = "CHANNEL_BAR_WINDOW", background = "CHANNEL_BAR_WINDOW_BACKGROUND", border = "CHANNEL_BAR_WINDOW_BORDER" },
   { name = "ACTIVITY_PROGRESS_BAR_WINDOW", label = "Activity progress bar", window = "ACTIVITY_PROGRESS_BAR", background = "ACTIVITY_PROGRESS_BAR_WINDOW_BACKGROUND", border = "ACTIVITY_PROGRESS_BAR_WINDOW_BORDER" },
@@ -95,7 +94,6 @@ local frames = {
   { name = "YAK_TRACK", label = "Yak track", window = "YAK_TRACK", background = "YAK_TRACK_BACKGROUND", border = "YAK_TRACK_BORDER" },
   { name = "EVENT_CRAFTING", label = "Event crafting", window = "EVENT_CRAFTING", background = "EVENT_CRAFTING_BACKGROUND", border = "EVENT_CRAFTING_BORDER" },
   { name = "ESCAPE_MENU", label = "Escape menu", window = "ESCAPE_MENU", background = "ESCAPE_MENU_BACKGROUND", border = "ESCAPE_MENU_BORDER" },
-  { name = "SUBSCRIBE_BUTTON_WINDOW", label = "Subscribe button", window = "SUBSCRIBE_BUTTON_WINDOW", background = "SUBSCRIBE_BUTTON_WINDOW_BACKGROUND", border = "SUBSCRIBE_BUTTON_WINDOW_BORDER" },
 }
 
 local PARTS = { "window", "background", "border", "tabs" }
