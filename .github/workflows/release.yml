@@ -25,7 +25,8 @@ jobs:
         run: test "v$(jq -r .version plugin.json)" = "$GITHUB_REF_NAME"
       - name: Zip the plugin, named with its version's digits
         run: |
-          tools/build-zip.sh | tee zip.log
+          tools/build-zip.sh > zip.log
+          cat zip.log
           echo "ZIP=$(tail -n 1 zip.log)" >> "$GITHUB_ENV"
       - name: Publish the release
         env:

@@ -1,4 +1,4 @@
--- Plain data, no logic: the names and icons of the game's buff and debuff structs, as the game's own configs
+-- Data kept by hand: the names and icons of the game's buff and debuff structs, as the game's own configs
 -- give them, grouped by the boss, combat style or ability behind each.
 -- rows lists every combat buff and debuff struct with an icon and a name for the Buffs page search, as { sprite,
 -- name, struct, source, kind, cause, info }: kind is buff or debuff on you, or target for a debuff you

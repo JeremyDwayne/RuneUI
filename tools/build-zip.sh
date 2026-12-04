@@ -12,6 +12,13 @@ if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
   exit 1
 fi
 zip="runeui-${version//./}.zip"
+# Removes the zip and stops with message.
+fail() {
+  rm -f "$zip"
+  echo "$1" >&2
+  exit 1
+}
+
 rm -f "$zip"
 trap 'rm -f "$zip"' ERR
 git archive --format=zip -o "$zip" "$ref" main.lua plugin.json src resources
@@ -19,12 +26,11 @@ git archive --format=zip -o "$zip" "$ref" main.lua plugin.json src resources
 listing=$(unzip -Z1 "$zip")
 stray=$(grep -Ev '^(main\.lua|plugin\.json|src/.*\.lua|src/|resources/.*\.png|resources/)$' <<<"$listing" || true)
 if [[ -n "$stray" ]]; then
-  echo "The zip holds files the client does not load:" >&2
-  echo "$stray" >&2
-  exit 1
+  fail "The zip holds files the client does not load:
+$stray"
 fi
 for required in main.lua plugin.json; do
-  grep -qx "$required" <<<"$listing" || { echo "The zip lacks $required at its top level" >&2; exit 1; }
+  grep -qx "$required" <<<"$listing" || fail "The zip lacks $required at its top level"
 done
 
 echo "$listing"
