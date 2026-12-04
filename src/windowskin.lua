@@ -13,8 +13,11 @@
 -- Dynamic children of a frame static number fewer than this, so static * KEY + dynamic keys a sprite.
 local KEY = 4096
 -- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
-local TAB_SPRITES = { [18029] = true, [18030] = true }
 local interfaces = require("src/interfaces")
+local TAB_SPRITES = {}
+for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
+  TAB_SPRITES[sprite] = true
+end
 local style = require("src/style")
 local windowframes = require("src/windowframes")
 

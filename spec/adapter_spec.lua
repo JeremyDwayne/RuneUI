@@ -294,12 +294,12 @@ describe("adapter.structInfo", function()
         end,
       }
     end
-    local structs = { [1] = struct("Swollen."), [2] = struct(nil) }
-    local function fromID(structID)
-      return structs[structID]
-    end
-    _G.config = { Param = { COMBATV2_ABILITY_INFO = info }, Struct = { FromID = fromID } }
-    assert.are.same({ "Swollen.", nil, nil }, { adapter.structInfo(1), adapter.structInfo(2), adapter.structInfo(9) })
+    local structs = { BLOATED = struct("Swollen."), PLAIN = struct(nil) }
+    _G.config = { Param = { COMBATV2_ABILITY_INFO = info }, Struct = structs }
+    assert.are.same(
+      { "Swollen.", nil, nil },
+      { adapter.structInfo("BLOATED"), adapter.structInfo("PLAIN"), adapter.structInfo("MISSING") }
+    )
   end)
 
   it("falls back to the text after the dash in a struct's name when it has no description", function()
@@ -316,15 +316,11 @@ describe("adapter.structInfo", function()
     }
     _G.config = {
       Param = { COMBATV2_ABILITY_INFO = info, COMBATV2_ABILITY_NAME = name },
-      Struct = {
-        FromID = function()
-          return struct
-        end,
-      },
+      Struct = { DRENCHED = struct },
     }
-    assert.are.equal("Each stack slows you.", adapter.structInfo(1))
+    assert.are.equal("Each stack slows you.", adapter.structInfo("DRENCHED"))
     params[name] = "Stunned"
-    assert.is_nil(adapter.structInfo(1))
+    assert.is_nil(adapter.structInfo("DRENCHED"))
   end)
 end)
 

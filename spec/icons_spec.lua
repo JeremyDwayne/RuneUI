@@ -1,11 +1,11 @@
 local icons = require("src/icons")
 
 local NAMES = {
-  [30098] = { name = "Bloated", struct = 8 },
-  [26104] = { name = "Stun Immune", struct = 3 },
+  { sprite = 30098, name = "Bloated", struct = "COMBATV2_NECROMANCY_BLOAT" },
+  { sprite = 26104, name = "Stun Immune", struct = "COMBATV2_STUN_IMMUNITY" },
 }
 local SPRITES = { [14766] = "BUFF_ICON_INCITE_FEAR", [26104] = "COMBAT_ICON_BUFF_11" }
-local INFOS = { [8] = "Swollen." }
+local INFOS = { COMBATV2_NECROMANCY_BLOAT = "Swollen." }
 local ITEMS = { [49039] = "Elder overload salve (6)" }
 
 -- The client lookups icons.index takes, counting description reads.
@@ -17,9 +17,9 @@ local client = {
   itemName = function(objID)
     return ITEMS[objID]
   end,
-  describe = function(structID)
+  describe = function(struct)
     described = described + 1
-    return INFOS[structID]
+    return INFOS[struct]
   end,
 }
 

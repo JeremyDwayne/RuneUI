@@ -38,6 +38,18 @@ function adapter.playerVar(name)
   return varValue("VarPlayer", name)
 end
 
+local function readVarbit(name)
+  local varbit = var.VarPlayer[name]
+  return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
+end
+
+-- The VarPlayer varbit name as { base, mask }: its base var's name and the bits it covers, or nil when the
+-- client lacks it.
+function adapter.varbit(name)
+  local ok, found = pcall(readVarbit, name)
+  return ok and found or nil
+end
+
 -- Name, old value and new value of an Event.VarTransmit payload.
 function adapter.varChange(e)
   return read(e.var, "configName") or "", e.oldValue, e.newValue
@@ -601,13 +613,13 @@ local function text(fn, arg)
   return ok and type(value) == "string" and value or nil
 end
 
-local function readStructInfo(structID)
-  return describe(config.Struct.FromID(structID))
+local function readStructInfo(name)
+  return describe(config.Struct[name])
 end
 
--- The description of the struct at structID, for src/icons, or nil.
-function adapter.structInfo(structID)
-  return text(readStructInfo, structID)
+-- The description of the struct with config name name, for src/icons, or nil.
+function adapter.structInfo(name)
+  return text(readStructInfo, name)
 end
 
 local function readAbilityInfo(key)

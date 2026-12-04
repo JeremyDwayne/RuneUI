@@ -59,7 +59,7 @@ view.holdable({ elements.party }, true)
 local tracker = cooldowns.tracker()
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
-local effectsTracker = targeteffects.tracker()
+local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- The group's roster and the players in view, which the party grid dims members out of and the nameplates
 -- name.
 local partyTracker = party.tracker()

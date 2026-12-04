@@ -4,7 +4,7 @@
 local interfaces = {}
 
 -- The main action bar, whose stat labels hold the player's maximum lifepoints and prayer.
-interfaces.MAIN_BAR = 1430
+interfaces.MAIN_BAR = id.Interface.TOPLEVEL_V2_COMBAT_BAR
 interfaces.LIFEPOINTS_LABEL = { 9, 0, 8 }
 interfaces.PRAYER_LABEL = { 16, 0, 8 }
 -- The main bar's stat bars, which a window resize rebuilds opaque.
@@ -16,11 +16,11 @@ interfaces.MAIN_LOCK = { 269, 270 }
 -- Slots are SLOT_STRIDE IDs apart, with the button at +1, the icon sprite at +2 and the keybind label at +9.
 -- The client tints the icon SLOT_DIM while its ability can't be cast.
 interfaces.ACTION_BARS = {
-  { id = 1430, first = 64, last = 270 },
-  { id = 1670, first = 19, last = 198 },
-  { id = 1671, first = 17, last = 198 },
-  { id = 1672, first = 14, last = 193 },
-  { id = 1673, first = 14, last = 193 },
+  { id = id.Interface.TOPLEVEL_V2_COMBAT_BAR, first = 64, last = 270 },
+  { id = id.Interface.TOPLEVEL_V2_COMBAT_BAR2, first = 19, last = 198 },
+  { id = id.Interface.TOPLEVEL_V2_COMBAT_BAR3, first = 17, last = 198 },
+  { id = id.Interface.TOPLEVEL_V2_COMBAT_BAR4, first = 14, last = 193 },
+  { id = id.Interface.TOPLEVEL_V2_COMBAT_BAR5, first = 14, last = 193 },
 }
 interfaces.SLOTS_PER_BAR = 14
 interfaces.SLOT_STRIDE = 13
@@ -30,18 +30,21 @@ interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
-interfaces.QUEUED_BARS = { [1003] = 1430 }
+interfaces.QUEUED_BARS = { [1003] = interfaces.MAIN_BAR }
 interfaces.QUEUED_SLOT_OFFSET = -1
 
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
 -- the background two statics before it, the border one before and the settings button one after.
-interfaces.WINDOWS = 1477
+interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
+-- A window tab's background sprites, selected and not.
+interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
+interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
 
 -- The target panel: its highest static ID, its name and lifepoints labels, its background sprite, dynamic
 -- child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon sprites every 3 static IDs
 -- from :38 to :71. A slot is empty when its sprite is -1 or it reads not visibleGlobal: an expired or
 -- switched-away debuff keeps its sprite while invisible.
-interfaces.TARGET_PANEL = 1490
+interfaces.TARGET_PANEL = id.Interface.TOPLEVEL_V2_TARGET_INFO
 interfaces.TARGET_LAST_STATIC = 80
 interfaces.TARGET_NAME = 21
 interfaces.TARGET_LIFEPOINTS = 34
@@ -52,7 +55,7 @@ interfaces.DEBUFF_STEP = 3
 
 -- The game's cast bar: its highest static ID, its time left label and the glow on its spark, whose alpha the
 -- client animates.
-interfaces.CAST_BAR = 764
+interfaces.CAST_BAR = id.Interface.COMBATV2_CHANNEL_BAR
 interfaces.CAST_BAR_LAST_STATIC = 37
 interfaces.CAST_BAR_DURATION = 5
 interfaces.CAST_BAR_GLOW = 19
@@ -63,15 +66,15 @@ interfaces.CAST_BAR_GLOW = 19
 -- the last slot a buff can fill next: src/adapter sets it from the last filled slot each tick, and src/gameui
 -- watches up to it after each tick while the bars are hidden.
 interfaces.BUFF_BARS = {
-  buffs = { id = 284, first = 19, last = 68, lastStatic = 80 },
-  debuffs = { id = 291, first = 2, last = 51, lastStatic = 60 },
+  buffs = { id = id.Interface.BUFF_BAR, first = 19, last = 68, lastStatic = 80 },
+  debuffs = { id = id.Interface.DEBUFF_BAR, first = 2, last = 51, lastStatic = 60 },
 }
 
 -- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then
 -- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, rank sprite and lifepoints
 -- label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window stays
 -- loaded while closed, with every component not visibleGlobal and its rows frozen.
-interfaces.GROUP_WINDOW = 1519
+interfaces.GROUP_WINDOW = id.Interface.GROUP_CHILD
 interfaces.GROUP_LIST = 3
 interfaces.GROUP_TITLE = 0
 interfaces.GROUP_ROW_STRIDE = 23

@@ -59,13 +59,50 @@ local PICKER_SPACE = 12
 -- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling, an aura with its
 -- timer, and the two unit frames.
 local SAMPLE_TILES = {
-  { key = "A", name = "Living Death", initials = "LD", icon = 30078, keybind = "T", ready = true },
-  { key = "B", name = "Death Skulls", initials = "DS", icon = 30074, keybind = "R", ready = true },
-  { key = "C", name = "Split Soul", initials = "SS", icon = 30706, keybind = "V", remaining = 12, ready = false },
-  { key = "D", name = "Touch of Death", initials = "TD", icon = 30076, keybind = "2", ready = true },
-  { key = "E", name = "Soul Sap", initials = "SS", icon = 30080, keybind = "Q", ready = true },
+  {
+    key = "A",
+    name = "Living Death",
+    initials = "LD",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH,
+    keybind = "T",
+    ready = true,
+  },
+  {
+    key = "B",
+    name = "Death Skulls",
+    initials = "DS",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS,
+    keybind = "R",
+    ready = true,
+  },
+  {
+    key = "C",
+    name = "Split Soul",
+    initials = "SS",
+    icon = id.Sprite.SPELL_ICON_NECROMANCY_SPLIT_SOUL,
+    keybind = "V",
+    remaining = 12,
+    ready = false,
+  },
+  {
+    key = "D",
+    name = "Touch of Death",
+    initials = "TD",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_TOUCH,
+    keybind = "2",
+    ready = true,
+  },
+  {
+    key = "E",
+    name = "Soul Sap",
+    initials = "SS",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP,
+    keybind = "Q",
+    ready = true,
+  },
 }
-local SAMPLE_AURAS = { { sprite = 14766, text = "4m", left = 240, full = 300, fill = 0.8 } }
+local SAMPLE_AURAS =
+  { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
 local SAMPLE_PLAYER = {
   available = true,
   name = "Player",
@@ -90,7 +127,7 @@ local SAMPLE_ADRENALINE = {
 local SAMPLE_CAST = {
   start = 1,
   name = "Greater Concentrated Blast",
-  icon = 13310,
+  icon = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER,
   style = "magic",
   duration = 3.6,
   ticksLeft = 2,
