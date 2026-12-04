@@ -428,19 +428,19 @@ local function at(x, y, w, h, fields)
 end
 
 -- The group window in the window frame whose content static is content: its base, set status and hidden invite
--- buttons, selected group tab, size label and Ready button, each shown or not.
--- The group window in the frame whose content static is content, with tabs windows tabbed into that frame, 1
--- when nil.
+-- buttons, selected group tab, size label and Ready button, each shown or not, with tabs windows tabbed into
+-- that frame, 1 when nil, or a tab strip that cannot be walked when false.
 local function groupWindow(content, shown, tabs)
   local frame = { interfaceID = 1477, staticID = content }
-  local tabStrip = {
-    IterateDynamicComponents = function(_, fn)
-      for i = 1, tabs or 1 do
-        fn({ spriteID = i == 1 and 18029 or 18030 })
-        fn({ spriteID = 10999 })
-      end
-    end,
-  }
+  local tabStrip = tabs == false and {}
+    or {
+      IterateDynamicComponents = function(_, fn)
+        for i = 1, tabs or 1 do
+          fn({ spriteID = i == 1 and 18029 or 18030 })
+          fn({ spriteID = 10999 })
+        end
+      end,
+    }
   local statics = {
     [11] = at(104, 220, 257, 231, { parentStatic = { interfaceID = 1519, staticID = 9, parentStatic = frame } }),
     [20] = at(107, 223, 24, 24, { parent = { interfaceID = 1519, staticID = 18 } }),
@@ -487,6 +487,8 @@ describe("adapter.groupButtons", function()
     groupWindow(493, true)
     assert.is_false(adapter.groupFramed())
     groupWindow(525, true, 3)
+    assert.is_false(adapter.groupFramed())
+    groupWindow(525, true, false)
     assert.is_false(adapter.groupFramed())
   end)
 end)
