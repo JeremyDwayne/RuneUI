@@ -2,6 +2,14 @@
 -- over the game. Each server tick reads the client through src/adapter and redraws from the src/frames,
 -- src/cooldowns, src/channel, src/auras and src/party models. The cast bar and cooldown groups also redraw on
 -- the Logic tick after their vars change, and count down on every Logic tick.
+
+-- Checked before any other module loads, since several read the interface map as they load.
+local interfaces = require("src/interfaces")
+if #interfaces.missing > 0 then
+  log("not started, the game lacks:", table.concat(interfaces.missing, ", "))
+  return
+end
+
 local adapter = require("src/adapter")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
@@ -12,7 +20,6 @@ local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
 local icons = require("src/icons")
-local interfaces = require("src/interfaces")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
@@ -24,10 +31,6 @@ local targeteffects = require("src/targeteffects")
 local view = require("src/view")
 local windowskin = require("src/windowskin")
 
-if #interfaces.missing > 0 then
-  log("not started, the game lacks:", table.concat(interfaces.missing, ", "))
-  return
-end
 -- Game interfaces such as the bank draw over the game area, so the HUD sits under them. The options window
 -- goes on the plugin layer above them. Both span the whole window.
 local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
