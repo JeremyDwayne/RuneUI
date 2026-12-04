@@ -36,7 +36,7 @@ local auraNames = icons.index(catalog.names, {
 })
 -- Built first, so the names draw under the rest of the HUD.
 local names = nameplates.create(hud, { position = adapter.headPosition, valid = adapter.entityValid })
-local tooltip = view.tooltip(hud)
+local tooltip = view.tooltip(hud, true)
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
@@ -200,6 +200,18 @@ Event.Logic.Subscribe("hud", function()
     elements[name].step(since)
   end
 end)
+-- HUD tooltips show while Shift is held, tracked from Shift's own key events.
+Event.KeyDown.Subscribe("tooltip", function(e)
+  if e.gameKey == GameKey.SHIFT then
+    tooltip.shift(true)
+  end
+end)
+Event.KeyUp.Subscribe("tooltip", function(e)
+  if e.gameKey == GameKey.SHIFT then
+    tooltip.shift(false)
+  end
+end)
+
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("lantern", adapter.inventoryChanged)
 
