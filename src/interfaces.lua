@@ -101,10 +101,10 @@ interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
 interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
 
--- The target panel: its highest static ID, its name and lifepoints labels, its background sprite, dynamic
--- child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon sprites every 3 static IDs
--- from :38 to :71. A slot is empty when its sprite is -1 or it reads not visibleGlobal: an expired or
--- switched-away debuff keeps its sprite while invisible.
+-- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
+-- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
+-- sprites every 3 static IDs from :38 to :71. A slot is empty when its sprite is -1 or it reads not
+-- visibleGlobal: an expired or switched-away debuff keeps its sprite while invisible.
 interfaces.TARGET_PANEL = id.Interface.TOPLEVEL_V2_TARGET_INFO
 interfaces.TARGET_LAST_STATIC = 80
 interfaces.TARGET_NAME = static(id.Component.TOPLEVEL_V2_TARGET_INFO__NAME)
@@ -123,7 +123,8 @@ interfaces.CAST_BAR_GLOW = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_RIGHT_E
 
 -- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label,
 -- :<n>:0:2 and :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff
--- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID. watchLast is
+-- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID, past the last
+-- one the client names. watchLast is
 -- the last slot a buff can fill next: src/adapter sets it from the last filled slot each tick, and src/gameui
 -- watches up to it after each tick while the bars are hidden.
 interfaces.BUFF_BARS = {

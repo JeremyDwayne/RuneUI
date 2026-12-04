@@ -358,8 +358,8 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset defaults?",
-      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs and "
-        .. "game windows. Your party tags and role presets stay.",
+      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs, "
+        .. "party frames and game windows.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset defaults",
       onConfirm = function()

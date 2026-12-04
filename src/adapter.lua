@@ -252,8 +252,12 @@ local function groupTabs()
   if strip == nil then
     return nil
   end
+  local iterate = read(strip, "IterateDynamicComponents")
+  if iterate == nil then
+    return nil
+  end
   tabCount = 0
-  local ok = pcall(strip.IterateDynamicComponents, strip, countTab)
+  local ok = pcall(iterate, strip, countTab)
   return ok and tabCount or nil
 end
 
