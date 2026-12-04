@@ -429,8 +429,18 @@ end
 
 -- The group window in the window frame whose content static is content: its base, set status and hidden invite
 -- buttons, selected group tab, size label and Ready button, each shown or not.
-local function groupWindow(content, shown)
+-- The group window in the frame whose content static is content, with tabs windows tabbed into that frame, 1
+-- when nil.
+local function groupWindow(content, shown, tabs)
   local frame = { interfaceID = 1477, staticID = content }
+  local tabStrip = {
+    IterateDynamicComponents = function(_, fn)
+      for i = 1, tabs or 1 do
+        fn({ spriteID = i == 1 and 18029 or 18030 })
+        fn({ spriteID = 10999 })
+      end
+    end,
+  }
   local statics = {
     [11] = at(104, 220, 257, 231, { parentStatic = { interfaceID = 1519, staticID = 9, parentStatic = frame } }),
     [20] = at(107, 223, 24, 24, { parent = { interfaceID = 1519, staticID = 18 } }),
@@ -450,6 +460,9 @@ local function groupWindow(content, shown)
   _G.ui = {
     Interfaces = {
       GetComponent = function(_, interfaceID, staticID)
+        if interfaceID == 1477 and staticID == 531 then
+          return tabStrip
+        end
         return interfaceID == 1519 and statics[staticID] or nil
       end,
     },
@@ -468,10 +481,12 @@ describe("adapter.groupButtons", function()
     assert.are.same({}, adapter.groupButtons())
   end)
 
-  it("says whether the window sits in a window frame of its own", function()
+  it("says whether the window sits alone in a window frame of its own", function()
     groupWindow(525, true)
     assert.is_true(adapter.groupFramed())
     groupWindow(493, true)
+    assert.is_false(adapter.groupFramed())
+    groupWindow(525, true, 3)
     assert.is_false(adapter.groupFramed())
   end)
 end)

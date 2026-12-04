@@ -237,8 +237,30 @@ local function box(c)
   end
 end
 
--- Whether the group window sits in the window frame of its own, found by following its base's parents into
--- the window frames. Docked into another window it reads false.
+-- Counts a window tab among a frame's tab strip children, for groupFramed.
+local tabCount = 0
+local function countTab(child)
+  local sprite = read(child, "spriteID")
+  if sprite ~= nil and (sprite == interfaces.TAB_SELECTED or sprite == interfaces.TAB_UNSELECTED) then
+    tabCount = tabCount + 1
+  end
+  return false
+end
+
+-- The number of windows tabbed into the group window's frame, or nil when its tab strip cannot be read.
+local function groupTabs()
+  local strip = component(interfaces.WINDOWS, interfaces.GROUP_FRAME.tabs)
+  if strip == nil then
+    return nil
+  end
+  tabCount = 0
+  local ok = pcall(strip.IterateDynamicComponents, strip, countTab)
+  return ok and tabCount or nil
+end
+
+-- Whether the group window sits alone in the window frame of its own: its base's parents lead into that frame,
+-- and no other window is tabbed beside it. Docked into another window, sharing its frame with another
+-- window's tab, or unread, it reads false.
 function adapter.groupFramed()
   local c = component(GROUP_WINDOW, interfaces.GROUP_BASE)
   for _ = 1, 6 do
@@ -247,7 +269,11 @@ function adapter.groupFramed()
       return false
     end
     if read(c, "interfaceID") == interfaces.WINDOWS then
-      return read(c, "staticID") == interfaces.GROUP_FRAME.content
+      if read(c, "staticID") ~= interfaces.GROUP_FRAME.content then
+        return false
+      end
+      local tabs = groupTabs()
+      return tabs ~= nil and tabs <= 1
     end
   end
   return false

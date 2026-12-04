@@ -252,27 +252,30 @@ local function updateParty(playerReads)
   return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
 end
 
--- Stands the party grid and the sidebar in for the game's group window, while the setting is on and the window
--- sits in a window frame of its own. The window is held transparent and passing clicks, with the layers above
--- its rows sized round the party cells, so each member row's click area sits under that member's cell and the
--- window covers no more of the screen than the cells span. Each button sits under the sidebar's tile for it,
--- and the layers take the sidebar in only while the cursor is on it. The hold outlasts a closed window, so the
--- window is never seen on opening. With the setting off or the world map open, everything goes back.
+-- Stands the party grid and the sidebar in for the game's group window while the setting is on and the window
+-- sits alone in a window frame of its own, so no window tabbed beside it is touched. The window is held
+-- transparent and passing clicks only while the sidebar is unfolded and can draw, so each of its buttons, Leave
+-- Group among them, sits under a tile of the sidebar; folded, the sidebar shows as a thin bar and the window
+-- shows as the game draws it. While held, the layers above its rows are sized round the party cells, so each
+-- member row's click area sits under that member's cell and the window covers no more of the screen than the
+-- cells span, and the layers take the sidebar in only while the cursor is on it. The hold outlasts a closed
+-- window, so the window is never seen on opening. With the setting off or the world map open, everything goes
+-- back.
 local function updateSidebar()
   local state = saved.sidebar()
-  local held = state.on and not mapOpen and adapter.groupFramed()
-  local open = held and groupReads.open
-  local rows = open and #groupReads.rows or 0
-  -- The window's button strips are hidden unless the sidebar draws its tiles over them.
+  local framed = state.on and not mapOpen and adapter.groupFramed()
+  local open = framed and groupReads.open
   local drawn = open and not state.collapsed and groupSidebar.canDraw()
+  local held = framed and not state.collapsed and groupSidebar.canDraw()
+  local rows = held and open and #groupReads.rows or 0
   gameui.holdGroupWindow(held, rows, not drawn, held)
   local column, moved = groupSidebar.update(open, drawn and adapter.groupButtons() or nil)
   if moved then
     optionsWindow.placeAll()
   end
-  local boxes = open and elements.party.rowBoxes() or nil
-  gameui.spreadGroupWindow(boxes, rows, column, groupSidebar.hovered)
-  if column ~= nil then
+  local boxes = held and open and elements.party.rowBoxes() or nil
+  gameui.spreadGroupWindow(boxes, rows, held and column or nil, groupSidebar.hovered)
+  if held and column ~= nil then
     gameui.placeGroupButtons(column)
   end
   gameui.placeGroupRows(boxes, rows)
