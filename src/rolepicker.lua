@@ -6,7 +6,6 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local party = require("src/party")
 local savedparty = require("src/savedparty")
-local util = require("src/util")
 
 local rolepicker = {}
 
@@ -94,7 +93,7 @@ function rolepicker.create(root, deps)
     draw.set(catcher, "alpha", 0)
     draw.on(catcher, "ONCLICK", picker.close)
     local layer = draw.new(ui.Layer, root)
-    draw.pos(layer, util.clamp(x, 0, math.max(0, rootW - layout.w)), util.clamp(y, 0, math.max(0, rootH - layout.h)))
+    draw.pos(layer, clamp(x, 0, math.max(0, rootW - layout.w)), clamp(y, 0, math.max(0, rootH - layout.h)))
     draw.size(layer, layout.w, layout.h)
     shown = { layer = layer, catcher = catcher }
     -- The edge takes the clicks between tiles, so they do not close the picker.

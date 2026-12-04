@@ -97,7 +97,7 @@ local function numberField(parent, x, y, w, h, low, high, onChoose, step)
       return
     end
     if n ~= nil then
-      onChoose(util.clamp((n + step // 2) // step * step, low, high))
+      onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     if shown == nil then
       return
@@ -212,7 +212,7 @@ function controls.stepper(parent, x, y, low, high, step, save)
   local shown = low
   local function move(delta)
     return function()
-      save(util.clamp(shown + delta, low, high))
+      save(util.whole(clamp(shown + delta, low, high)))
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))

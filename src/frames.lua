@@ -1,6 +1,5 @@
 -- Builds display models for the player frame, target frame and resource bar from plain reads.
 -- Pure: no client calls, so specs drive it with fake reads from src/adapter's shape.
-local util = require("src/util")
 
 local frames = {}
 
@@ -54,7 +53,7 @@ frames.withCommas = withCommas
 
 -- Multiplies before dividing so 290 of 1000 reads 29%, not the 28% that 0.29 * 100 floors to.
 local function percentText(part, whole)
-  return math.floor(util.clamp(part, 0, whole) * 100 / whole) .. "%"
+  return math.floor(clamp(part, 0, whole) * 100 / whole) .. "%"
 end
 
 -- The max from a native "current/max" label such as "13,362/16,845", or nil.
@@ -111,7 +110,7 @@ function frames.player(reads, format)
   local max = labelMax(reads.lifepointsLabel)
   local percent
   if max ~= nil and max > 0 then
-    model.fill = util.clamp(reads.lifepoints / max, 0, 1)
+    model.fill = clamp(reads.lifepoints / max, 0, 1)
     percent = percentText(reads.lifepoints, max)
   else
     max = nil
@@ -123,7 +122,7 @@ function frames.player(reads, format)
     local prayerMax = labelMax(reads.prayerLabel)
     model.prayerText = tostring(points)
     if prayerMax ~= nil and prayerMax > 0 then
-      model.prayerFill = util.clamp(points / prayerMax, 0, 1)
+      model.prayerFill = clamp(points / prayerMax, 0, 1)
     end
   end
   return model
@@ -141,7 +140,7 @@ function frames.target(reads, format)
   local lifepoints = reads.lifepointsLabel and tonumber((reads.lifepointsLabel:gsub(",", "")))
   local percent
   if reads.healthPercent ~= nil then
-    model.fill = util.clamp(reads.healthPercent / 100, 0, 1)
+    model.fill = clamp(reads.healthPercent / 100, 0, 1)
     percent = percentText(reads.healthPercent, 100)
   end
   model.valueText = valueText(format, lifepoints, percent, nil)
@@ -162,12 +161,12 @@ function frames.resource(reads, markers)
   if reads.adrenaline == nil then
     return { hidden = true }
   end
-  local fill = util.clamp(reads.adrenaline / 1000, 0, 1)
+  local fill = clamp(reads.adrenaline / 1000, 0, 1)
   local model = {
     hidden = false,
     fill = fill,
     text = percentText(reads.adrenaline, 1000),
-    markers = { { at = util.clamp(markers.threshold / 100, 0, 1) }, { at = util.clamp(markers.ultimate / 100, 0, 1) } },
+    markers = { { at = clamp(markers.threshold / 100, 0, 1) }, { at = clamp(markers.ultimate / 100, 0, 1) } },
     spenders = {},
     byAbility = {},
   }
@@ -180,7 +179,7 @@ function frames.resource(reads, markers)
     for _, key in ipairs(frames.FAMILIAR_BARS) do
       local value, max = values[key][1], values[key][2]
       if type(value) == "number" and type(max) == "number" and max > 0 then
-        local full = util.clamp(value, 0, max) / max
+        local full = clamp(value, 0, max) / max
         model.familiar[#model.familiar + 1] = {
           key = key,
           fill = full,

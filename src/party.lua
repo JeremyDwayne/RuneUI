@@ -1,7 +1,6 @@
 -- Builds the party grid's display model from the game's group window, the players in view and the saved roles
 -- and tier settings. Pure: no client calls, so specs drive it with fake reads from src/adapter's shape.
 local frames = require("src/frames")
-local util = require("src/util")
 
 local party = {}
 
@@ -142,7 +141,7 @@ function party.tracker()
       far = not isSelf and (inView[key] or 0) == 0,
     }
     if known then
-      c.fill = util.clamp(current / max, 0, 1)
+      c.fill = clamp(current / max, 0, 1)
       c.lifepoints = frames.withCommas(current) .. " / " .. frames.withCommas(max)
       c.state = current == 0 and "dead" or current / max < LOW and "low" or nil
     end

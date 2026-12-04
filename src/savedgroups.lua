@@ -7,7 +7,6 @@ local util = require("src/util")
 local savedgroups = {}
 
 local whole = util.whole
-local clamp = util.clamp
 local indexOf = util.indexOf
 
 -- Combat styles a cooldown group keeps a separate ability list for, and the directions a group grows in.
@@ -64,7 +63,7 @@ end
 -- A number clamped from low to high as a setting holds it, or nil when value is not a number.
 local function inRange(value, low, high)
   if type(value) == "number" then
-    return clamp(whole(value), low, high)
+    return whole(clamp(value, low, high))
   end
 end
 
@@ -293,7 +292,7 @@ function savedgroups.load(store)
       return
     end
     table.remove(list, from)
-    table.insert(list, clamp(index, 1, #list + 1), key)
+    table.insert(list, whole(clamp(index, 1, #list + 1)), key)
     saveGroups()
   end
 

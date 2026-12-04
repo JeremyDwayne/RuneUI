@@ -234,7 +234,7 @@ function savedappearance.load(store)
   end
 
   function s.setMarker(name, percent)
-    markers[name] = util.clamp(percent, 0, 100)
+    markers[name] = util.whole(clamp(percent, 0, 100))
     store.set("markers", markers)
   end
 

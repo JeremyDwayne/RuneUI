@@ -411,13 +411,23 @@ _G.Mouse = {
   end,
 }
 _G.GameKey = { ESCAPE = 13, SHIFT = 81 }
--- Each font and sprite id is its name, so specs can read which font a label holds or which sprite shows.
-local byName = {
-  __index = function(_, name)
-    return name
-  end,
+-- Each font and sprite id is its name, so specs can read which font a label holds or which sprite shows, except
+-- the data modules' sprites, which keep the ids spec/support/globals gives them.
+local names = require("spec/support/names").id
+local function byName(ids)
+  return setmetatable({}, {
+    __index = function(_, name)
+      return ids[name] or name
+    end,
+  })
+end
+_G.id = {
+  Font = byName({}),
+  Sprite = byName(names.Sprite),
+  Interface = names.Interface,
+  Component = names.Component,
+  StyleSheet = {},
 }
-_G.id = { Font = setmetatable({}, byName), Sprite = setmetatable({}, byName), StyleSheet = {} }
 _G.log = function() end
 
 return fake
