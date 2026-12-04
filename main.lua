@@ -12,6 +12,7 @@ local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
 local icons = require("src/icons")
+local interfaces = require("src/interfaces")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
@@ -23,10 +24,14 @@ local targeteffects = require("src/targeteffects")
 local view = require("src/view")
 local windowskin = require("src/windowskin")
 
+if #interfaces.missing > 0 then
+  log("not started, the game lacks:", table.concat(interfaces.missing, ", "))
+  return
+end
 -- Game interfaces such as the bank draw over the game area, so the HUD sits under them. The options window
 -- goes on the plugin layer above them. Both span the whole window.
-local hud = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
-local top = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
+local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
+local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
 local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
 local auraNames = icons.index(catalog.names, {
   spriteName = adapter.spriteName,

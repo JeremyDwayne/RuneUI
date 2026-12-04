@@ -68,7 +68,6 @@ local function loadActionBars(...)
   for _, interfaceID in ipairs({ ... }) do
     stub.load(interfaceID)
   end
-  _G.id = { Component = { TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP = "top" } }
   _G.ui = {
     Hook = { ONMOUSEOVER = "ONMOUSEOVER", ONMOUSELEAVE = "ONMOUSELEAVE", ONCLICK = "ONCLICK", ONRESIZE = "ONRESIZE" },
     Interfaces = {
@@ -81,7 +80,7 @@ local function loadActionBars(...)
           end
         end
         local interfaceID, staticID, categoryID, dynamicID = ...
-        if interfaceID == "top" then
+        if interfaceID == require("src/interfaces").PLUGIN_LAYER then
           return stub.top
         end
         local static = (interfaceID == 1477 and stub.window or stub.bars[interfaceID] or {})[staticID]

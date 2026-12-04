@@ -3,6 +3,34 @@
 -- restyle through it.
 local interfaces = {}
 
+-- Each name below the client lacks, such as after a game update renames one. main.lua starts nothing while any is
+-- missing, so no handler reads through a nil id.
+interfaces.missing = {}
+
+-- The client's id table for kind, recording each name it lacks in interfaces.missing.
+local function recorded(kind)
+  return setmetatable({}, {
+    __index = function(_, name)
+      local value = _G.id[kind][name]
+      if value == nil then
+        interfaces.missing[#interfaces.missing + 1] = kind .. "." .. name
+      end
+      return value
+    end,
+  })
+end
+
+local id = {
+  Component = recorded("Component"),
+  Interface = recorded("Interface"),
+  Inv = recorded("Inv"),
+  Sprite = recorded("Sprite"),
+}
+
+-- The game area, which the HUD draws in, and the plugin layer above game interfaces, as combined ids.
+interfaces.GAME_AREA = id.Component.TOPLEVEL_V2__GAME_AREA
+interfaces.PLUGIN_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+
 -- The static id of a component, from its combined id in id.Component, or nil when the client lacks the name.
 local function static(combined)
   return combined and combined & 0xFFFF
