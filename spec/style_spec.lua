@@ -117,7 +117,7 @@ describe("style.look", function()
       smallSeconds = "MUSEO_SANS_15PT_BOLD",
       cast = "MUSEO_SANS_13PT_BOLD",
     }, look.fonts)
-    assert.are.same({ 0x2f63a8, 0xa4511c }, { look.player, look.target })
+    assert.are.same({ 0xb3160c, 0x38a02e }, { look.player, look.target })
     assert.is_true(look.shadow)
     assert.is_false(look.outline)
     assert.is_true(look.auto)
@@ -180,7 +180,7 @@ describe("style.look", function()
     local equipped = style.look(appearance({ playerColour = "equipped", targetColour = "equipped" }), "necromancy")
     assert.are.same({ 0x6b3fa0, 0x6b3fa0 }, { equipped.player, equipped.target })
     local unknown = style.look(appearance({ playerColour = "equipped" }), nil)
-    assert.are.equal(0x2f63a8, unknown.player)
+    assert.are.equal(0xb3160c, unknown.player)
   end)
 
   it("reads the edge and text colour", function()

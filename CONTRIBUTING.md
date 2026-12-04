@@ -73,7 +73,7 @@ Upload that zip to mod.io as a new file with the same version, and never delete 
 ## Style
 
 - StyLua formats everything and luacheck catches unused and shadowed names.
-- Never carry meaning by colour alone, and keep contrast high: light on very dark. Avoid red against green, green against brown, blue against purple, and light green against yellow.
+- Never carry meaning by colour alone, and keep contrast high: light on very dark. Avoid red against green, green against brown, blue against purple, and light green against yellow. The one exception is the defaults players know from the game: player lifepoints red, target lifepoints green, prayer purple and channels blue, which keep their labels and places as cues.
 - Comments say what code does and how it is used, not history.
 - Commits are small with an imperative subject. Say how you tested, with a game screenshot for anything visible.
 

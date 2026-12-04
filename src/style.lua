@@ -64,8 +64,9 @@ style.DARK_EDGE = 0x000000
 
 -- Fill colours by src/cooldowns combat style, shared by the cast bar and the Equipped preset.
 style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0 }
--- Each unit frame's own colour, the RuneUI preset.
-style.FRAME_COLOURS = { player = 0x2f63a8, target = 0xa4511c }
+-- Each unit frame's own colour, the RuneUI preset: the game's red for the player's lifepoints and green for the
+-- target's.
+style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e }
 
 -- The colour presets both the unit frames and the cast bar offer.
 local SHARED_PRESETS = {
@@ -81,8 +82,8 @@ local SHARED_PRESETS = {
 style.PRESETS = { { id = "runeui", label = "RuneUI" }, table.unpack(SHARED_PRESETS) }
 style.PRESETS[#style.PRESETS + 1] = { id = "equipped", label = "Equipped" }
 
--- The cast bar's RuneUI fill, for a channel with no combat style.
-style.CAST_COLOUR = 0x23706a
+-- The cast bar's RuneUI fill: the game's channel bar blue.
+style.CAST_COLOUR = 0x2f6fb0
 
 -- Cast bar colour presets. Ability style has no rgb: the bar takes each channel's combat style colour.
 style.CAST_PRESETS = {

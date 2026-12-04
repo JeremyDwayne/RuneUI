@@ -9,13 +9,13 @@ describe("savedappearance", function()
     assert.are.same({ threshold = 0, ultimate = 100 }, s.markers())
   end)
 
-  it("keeps bars flat until a known texture is chosen, and saves the choice", function()
+  it("shades bars vertically until a known texture is chosen, and saves the choice", function()
     local store = fakeStore()
-    assert.are.equal("flat", savedappearance.load(store).appearance().texture)
-    savedappearance.load(store).setAppearance("texture", "vertical")
     assert.are.equal("vertical", savedappearance.load(store).appearance().texture)
+    savedappearance.load(store).setAppearance("texture", "flat")
+    assert.are.equal("flat", savedappearance.load(store).appearance().texture)
     assert.are.equal(
-      "flat",
+      "vertical",
       savedappearance.load(fakeStore({ appearance = { texture = "plaid" } })).appearance().texture
     )
   end)
@@ -61,7 +61,7 @@ describe("savedappearance", function()
       castWidth = 278,
       castHeight = 22,
       castMatchWidth = true,
-      castColour = "ability",
+      castColour = "runeui",
       castFont = "hud",
       castTextSize = "hud",
       spenders = "below",

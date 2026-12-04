@@ -9,11 +9,18 @@ local marks = samples.marks
 local look = samples.look
 local label = samples.label
 
+-- A cast bar with flat fills coloured by each channel's combat style, so a fill is found by its colour.
+local function castBar()
+  local bar = view.castBar(fake.component())
+  bar.setLook(look({ texture = "flat", castColour = "ability" }))
+  return bar
+end
+
 describe("castbar", function()
   before_each(fake.reset)
 
   it("shows the channel's name and length, hides between channels, and makes no writes when steady", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     assert.is_not_nil(label("Asphyxiate"))
     assert.is_not_nil(label("4.2s"))
@@ -29,7 +36,7 @@ describe("castbar", function()
   end)
 
   it("fills each step up to the next tick, steps its time with the ticks as the game does, and ends at 0", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     local fill = fake.find(function(_, d)
       return d.rgb == style.CAST_COLOUR
@@ -53,7 +60,7 @@ describe("castbar", function()
   end)
 
   it("shows Cancelled for a cancelled channel, then fades the bar out and hides it", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     local name = label("Asphyxiate")
     bar.update({ start = 227269, cancelled = true })
@@ -73,7 +80,7 @@ describe("castbar", function()
   end)
 
   it("colours the fill by the channel's combat style, and teal when it has none", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     local model = asphyxiate()
     model.style = "necromancy"
     bar.update(model)
@@ -90,7 +97,7 @@ describe("castbar", function()
   end)
 
   it("fills in a chosen colour over its ability's colour, and back", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     local function filled(rgb)
       return fake.find(function(c, d)
@@ -98,14 +105,14 @@ describe("castbar", function()
       end) ~= nil
     end
     assert.is_true(filled(style.CAST_COLOUR))
-    bar.setLook(look({ castColour = 0x123456 }))
+    bar.setLook(look({ texture = "flat", castColour = 0x123456 }))
     assert.are.same({ true, false }, { filled(0x123456), filled(style.CAST_COLOUR) })
-    bar.setLook(look({ castColour = "ability" }))
+    bar.setLook(look({ texture = "flat", castColour = "ability" }))
     assert.is_true(filled(style.CAST_COLOUR))
   end)
 
   it("keeps a spark at the fill's edge whose glow flashes on each server tick", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     bar.step(0.3)
     local core = fake.find(function(_, d)
@@ -126,13 +133,13 @@ describe("castbar", function()
   end)
 
   it("ignores a cancelled channel it never showed", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update({ start = 227269, cancelled = true })
     assert.is_true(bar.layer.hidden)
   end)
 
   it("marks each hit inside the cast bar but not at its ends, dark once the fill passes it", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     assert.are.same({ 0, 3 }, marks(bar))
     bar.update(asphyxiate(nil, 5))
@@ -147,7 +154,7 @@ describe("castbar", function()
   end)
 
   it("resizes the bar, keeping its icon and its backing a square as tall as the bar inside its border", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(asphyxiate())
     assert.is_true(bar.setLook(look({ castMatchWidth = false, castWidth = 400, castHeight = 34 })))
     assert.are.same({ 400, 34, 400, 34 }, { bar.layer.width, bar.layer.height, bar.bounds.w, bar.bounds.h })
@@ -161,7 +168,7 @@ describe("castbar", function()
   end)
 
   it("makes no writes stepping between channels", function()
-    local bar = view.castBar(fake.component())
+    local bar = castBar()
     bar.update(nil)
     fake.writes = 0
     bar.step(0.02)

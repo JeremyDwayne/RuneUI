@@ -91,7 +91,7 @@ end
 
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
-  texture = { "flat", oneOf(savedappearance.TEXTURES) },
+  texture = { "vertical", oneOf(savedappearance.TEXTURES) },
   -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
   hideTargetPanel = { true, isBoolean },
   hideBuffBars = { true, isBoolean },
@@ -115,7 +115,7 @@ local FIELDS = {
   castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
   castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
   castMatchWidth = { true, isBoolean },
-  castColour = { "ability", colour(styling.CAST_PRESETS) },
+  castColour = { "runeui", colour(styling.CAST_PRESETS) },
   castFont = {
     "hud",
     function(value)
