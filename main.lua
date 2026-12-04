@@ -277,7 +277,7 @@ local function updateFrames(appearance)
   elements.target.update(target)
   effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
-  reads.necromancy = tracker.style() == "necromancy"
+  reads.style = tracker.style()
   local resource = frames.resource(reads, saved.markers())
   stacks = resource.byAbility
   local moved = elements.resource.update(resource)

@@ -120,7 +120,7 @@ local PREVIEW_GAP = 6
 -- lifepoints and special move points, and a channel two ticks from its end with two hits ahead.
 local SAMPLE_ADRENALINE = {
   adrenaline = 890,
-  necromancy = true,
+  style = "necromancy",
   spenders = { COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2, COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 6 },
   familiar = { life = 9500, lifeMax = 11000, points = 44 },
 }
