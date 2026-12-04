@@ -141,30 +141,6 @@ describe("options", function()
     assert.are.same({ true, false, true, false }, seen)
   end)
 
-  it("leaves Esc to a popup above the window, then closes the window on the next", function()
-    local root = fake.component()
-    local popup = true
-    local window = options.create(root, {
-      saved = settings.load(fakeStore()),
-      tracker = cooldowns.tracker(),
-      elements = { player = view.playerFrame(root) },
-      view = view,
-      refresh = function() end,
-      configured = function() end,
-      escape = function()
-        local open = popup
-        popup = false
-        return open
-      end,
-    })
-    fake.fire("ContentLayerReady", { component = fake.component() })
-    fake.press("Options")
-    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    assert.is_true(window.configuring())
-    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    assert.is_false(window.configuring())
-  end)
-
   it("closes the Windows page's popup on Esc, then the window on the next", function()
     local _, window = optionsOnRoot()
     window.open("windows")
@@ -351,7 +327,6 @@ describe("options", function()
     saved.setTracked("target", 123, true)
     saved.setPartyTier("duo", "w", 200)
     saved.setWindowOpacity("CHAT_WINDOW", 50)
-    saved.setRole("Someone", "BT")
     fake.press("Reset defaults")
     fake.press("Cancel")
     assert.are.equal(300, saved.appearance().frameWidth)
@@ -365,7 +340,6 @@ describe("options", function()
       saved.windowOpacities().CHAT_WINDOW,
     })
     assert.are_not.equal(10, saved.positions().player.x)
-    assert.is_not_nil(next(saved.roles().defaults))
     assert.is_true(shows("RuneUI"))
   end)
 

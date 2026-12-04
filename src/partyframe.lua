@@ -1,6 +1,6 @@
 -- The party grid: one cell per group member from a src/party model, each a lifepoints fill with the member's
--- name, their lifepoints as a number, their tag and the leader's icon. Raid cells are one line of tag, name and
--- icon. Cells take no clicks, and hovering one shows the member's name, lifepoints and role.
+-- name, their lifepoints as a number and the leader's icon. Raid cells are one line of name and icon. Cells take
+-- no clicks, and hovering one shows the member's name and lifepoints.
 local partyframe = {}
 
 local draw = require("src/draw")
@@ -16,14 +16,10 @@ local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
--- The track of a cell whose lifepoints are unknown, the base tank tag's gold, and a dead cell's dashes.
+-- The track of a cell whose lifepoints are unknown, and a dead cell's dashes.
 local IDLE = 0x2c3138
-local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
--- A tag's height, its width at up to two characters in a cell and in a Raid cell, and the leader icon's size.
-local TAG_H = 13
-local TAG_W = 20
-local RAID_TAG_W = 16
+-- The leader icon's size.
 local LEADER = 12
 -- The opacity of a cell whose member is out of view.
 local FAR_ALPHA = 0.45
@@ -31,20 +27,6 @@ local FAR_ALPHA = 0.45
 local NOTE_W = 160
 local NOTE_H = 14
 local NO_CELLS = {}
-
--- The part of a tag a w wide cell shows: as many characters as fit in half its width, and never fewer than two.
--- The hover gives the whole tag.
-local function shownTag(tag, w, raid)
-  return tag:sub(1, math.max(2, (w // 2 - (raid and 2 or 6)) // 7))
-end
-
--- The width of a tag's box: the mock's at up to two characters, wider for more.
-local function tagWidth(tag, raid)
-  if raid then
-    return math.max(RAID_TAG_W, 7 * #tag + 2)
-  end
-  return math.max(TAG_W, 7 * #tag + 6)
-end
 
 -- Gives a label look's font for role, text colour and shadow, with the font's own outline when the look wants
 -- one and the font has it.
@@ -64,25 +46,20 @@ local function buildCell(layer)
   p.dashes = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  p.tagEdge = rect(layer, COLOURS.text, 0, 0, 0, 0)
-  p.tagFace = rect(layer, COLOURS.border, 0, 0, 0, 0)
-  p.tagText = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  set(p.tagText, "isShadowed", false)
   p.leader = draw.new(ui.Sprite, layer)
   size(p.leader, LEADER, LEADER)
   p.edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   set(p.edge, "alpha", 0)
-  p.tag = { p.tagEdge, p.tagFace, p.tagText }
   -- Every part a far cell dims, and every part.
-  p.dimmed = { p.border, p.track, p.fill, p.dashes, p.name, p.number, p.tagEdge, p.tagFace, p.tagText, p.leader }
+  p.dimmed = { p.border, p.track, p.fill, p.dashes, p.name, p.number, p.leader }
   p.all = { p.edge, table.unpack(p.dimmed) }
   draw.hideAll(p.all, true)
   return p
 end
 
--- Fits a cell's parts to a w by h box at x, y. A cell puts the name over the number, the tag bottom left and the
--- leader icon bottom right; a Raid cell puts tag, name and icon on one line.
-local function fit(p, x, y, w, h, raid, tagW, leader)
+-- Fits a cell's parts to a w by h box at x, y. A cell puts the name over the number and the leader icon bottom
+-- right; a Raid cell puts name and icon on one line.
+local function fit(p, x, y, w, h, raid, leader)
   pos(p.border, x, y)
   size(p.border, w, h)
   pos(p.track, x + 1, y + 1)
@@ -92,28 +69,19 @@ local function fit(p, x, y, w, h, raid, tagW, leader)
   size(p.dashes, w, h)
   pos(p.edge, x, y)
   size(p.edge, w, h)
-  local tagY = raid and y + (h - TAG_H) // 2 or y + h - 1 - TAG_H
-  pos(p.tagEdge, x + 1, tagY)
-  size(p.tagEdge, tagW, TAG_H)
-  pos(p.tagFace, x + 2, tagY + 1)
-  size(p.tagFace, tagW - 2, TAG_H - 2)
-  pos(p.tagText, x + 1, tagY)
-  size(p.tagText, tagW, TAG_H)
   if raid then
-    local left = tagW > 0 and tagW + 3 or 3
-    pos(p.name, x + left, y + 1)
-    size(p.name, w - left - (leader and LEADER + 5 or 3), h - 2)
+    pos(p.name, x + 3, y + 1)
+    size(p.name, w - 3 - (leader and LEADER + 5 or 3), h - 2)
     pos(p.leader, x + w - 3 - LEADER, y + (h - LEADER) // 2)
     return
   end
   local half = (h - 2) // 2
   pos(p.name, x + 2, y + 2)
   size(p.name, w - 4, half)
-  -- The number sits between the tag's slot and the icon's, which match unless the tag is a wide one.
-  local left = math.max(TAG_W + 2, tagW + 2)
-  local right = left == TAG_W + 2 and left or LEADER + 6
-  pos(p.number, x + left, y + 1 + half)
-  size(p.number, w - left - right, h - 3 - half)
+  -- The number sits centred, clear of the icon's slot on both sides.
+  local side = LEADER + 6
+  pos(p.number, x + side, y + 1 + half)
+  size(p.number, w - 2 * side, h - 3 - half)
   pos(p.leader, x + w - 3 - LEADER, y + h - 3 - LEADER)
 end
 
@@ -147,7 +115,7 @@ function partyframe.create(root, tooltip)
     end
     local p = cells[i]
     local x, y = hudparts.screenPos(layer, p.x, p.y)
-    tooltip.show({ title = c.name, left = c.role, right = c.lifepoints }, x, y, p.h, p.w)
+    tooltip.show({ title = c.name, right = c.lifepoints }, x, y, p.h, p.w)
   end
 
   local hover = tooltip.hover({}, showTooltip)
@@ -155,8 +123,6 @@ function partyframe.create(root, tooltip)
   -- Draws cell model c of model on parts p. Every write skips an unchanged value.
   local function show(p, c, model)
     local w, h, raid = model.w, model.h, model.raid
-    local tag = c.tag and shownTag(c.tag, w, raid)
-    local tagW = tag and tagWidth(tag, raid) or 0
     local leader = c.leader ~= nil
     if
       p.x ~= c.x
@@ -164,14 +130,12 @@ function partyframe.create(root, tooltip)
       or p.w ~= w
       or p.h ~= h
       or p.raid ~= raid
-      or p.tagW ~= tagW
       or p.hasLeader ~= leader
       or p.tier ~= model.tier
       or p.look ~= lookVersion
     then
-      p.x, p.y, p.w, p.h, p.raid, p.tagW, p.hasLeader, p.tier, p.look =
-        c.x, c.y, w, h, raid, tagW, leader, model.tier, lookVersion
-      fit(p, c.x, c.y, w, h, raid, tagW, leader)
+      p.x, p.y, p.w, p.h, p.raid, p.hasLeader, p.tier, p.look = c.x, c.y, w, h, raid, leader, model.tier, lookVersion
+      fit(p, c.x, c.y, w, h, raid, leader)
       styleLabel(p.name, model.tier == "duo" and "body" or "small", look)
       styleLabel(p.number, "small", look)
       set(p.fill, "rgb", look.player)
@@ -200,14 +164,6 @@ function partyframe.create(root, tooltip)
     set(p.number, "hidden", c.text == nil)
     if c.text ~= nil then
       set(p.number, "content", c.text)
-    end
-    draw.hideAll(p.tag, tag == nil)
-    if tag ~= nil then
-      local gold = c.tag == party.BASE_TANK
-      set(p.tagEdge, "rgb", gold and GOLD or COLOURS.text)
-      set(p.tagFace, "rgb", gold and GOLD or COLOURS.border)
-      set(p.tagText, "rgb", gold and style.DARK_TEXT or COLOURS.text)
-      set(p.tagText, "content", tag)
     end
     set(p.leader, "hidden", not leader)
     if leader then

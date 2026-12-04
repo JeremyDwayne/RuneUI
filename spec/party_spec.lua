@@ -1,7 +1,6 @@
 local party = require("src/party")
 
 local TIERS = party.TIER_DEFAULTS
-local NO_ROLES = { defaults = {} }
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 
 -- A group window read listing names, the first as leader, each at 9400 of 12000 lifepoints with rank sprite 25847.
@@ -20,7 +19,7 @@ local function shown(group, tiers)
     tracker.near(row.name, true)
   end
   tracker.read(group)
-  return tracker.model(ME, tiers or party.withSelf(TIERS), NO_ROLES), tracker
+  return tracker.model(ME, tiers or party.withSelf(TIERS)), tracker
 end
 
 local function names(model)
@@ -58,7 +57,7 @@ describe("party model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
     local grid = { fill = "columns", growX = "left", growY = "up" }
-    local model = tracker.model(ME, party.withSelf(TIERS), NO_ROLES, grid)
+    local model = tracker.model(ME, party.withSelf(TIERS), grid)
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
     assert.are.same({ 326, 130 }, { model.cells[2].x, model.cells[2].y })
@@ -96,7 +95,7 @@ describe("party model", function()
     local model, tracker = shown(reads("Oakhelm", "Mirelle", "Brunt"))
     assert.is_false(model.closed)
     tracker.read({ open = false })
-    model = tracker.model(ME, party.withSelf(TIERS), NO_ROLES)
+    model = tracker.model(ME, party.withSelf(TIERS))
     assert.is_true(model.closed)
     assert.are.same({ "Oakhelm", "Mirelle", "Brunt" }, names(model))
     assert.is_nil(model.cells[1].fill)
@@ -104,7 +103,7 @@ describe("party model", function()
     assert.is_nil(model.cells[1].lifepoints)
     assert.are.equal("9,372", model.cells[2].text)
     tracker.read(reads("Oakhelm", "Mirelle"))
-    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, party.withSelf(TIERS), NO_ROLES)))
+    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, party.withSelf(TIERS))))
   end)
 
   it("marks a cell low under 30%, dead at 0 and far when its member is not in view", function()
@@ -117,7 +116,7 @@ describe("party model", function()
     tracker.near("Ysolde", true)
     tracker.near("Ysolde", false)
     tracker.read(group)
-    local cells = tracker.model(ME, party.withSelf(TIERS), NO_ROLES).cells
+    local cells = tracker.model(ME, party.withSelf(TIERS)).cells
     assert.are.same({ "low", "3,599", false }, { cells[1].state, cells[1].text, cells[1].far })
     assert.are.same({ "dead", "Dead", false }, { cells[2].state, cells[2].text, cells[2].far })
     assert.are.same({ "Far", true }, { cells[3].text, cells[3].far })
@@ -137,16 +136,6 @@ describe("party model", function()
     group.rows[3].rank = 25850
     local cells = shown(group).cells
     assert.are.same({ nil, nil, 25850 }, { cells[1].leader, cells[2].leader, cells[3].leader })
-  end)
-
-  it("tags a name from the active preset, falling back to its default", function()
-    local tracker = party.tracker()
-    tracker.read(reads("Oakhelm", "Mirelle", "Brunt"))
-    local roles = { defaults = { oakhelm = "BT", brunt = "DPS" }, preset = { brunt = "T2" } }
-    local cells = tracker.model(ME, party.withSelf(TIERS), roles).cells
-    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
-    assert.is_nil(cells[2].tag)
-    assert.are.same({ "T2", "T2" }, { cells[3].tag, cells[3].role })
   end)
 
   it("stops at 30 cells", function()

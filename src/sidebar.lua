@@ -39,11 +39,10 @@ local function fit(c, x, y, w, h)
   size(c, w, h)
 end
 
--- Lays src/adapter's groupButtons out as a column whose corner is at left, top on the screen. Returns
--- { x, y, w, h, tiles, bands, roles }: roles is the box of RuneUI's own Roles button, under the game's.
--- tiles holds each button's { x, y, w, h, sprite, text, plain, static }: the labels first, then each strip's
--- buttons in the order the strips come, icons two to a row above that strip's text buttons. bands holds a
--- { strip, x, y, w, h } per click-stopping strip, around its buttons and never over another strip's.
+-- Lays src/adapter's groupButtons out as a column whose corner is at left, top on the screen. Returns { x, y, w, h,
+-- tiles, bands }: tiles holds each button's { x, y, w, h, sprite, text, plain, static }: the labels first, then each
+-- strip's buttons in the order the strips come, icons two to a row above that strip's text buttons. bands holds a {
+-- strip, x, y, w, h } per click-stopping strip, around its buttons and never over another strip's.
 function sidebar.column(buttons, left, top)
   local tiles, bands = {}, {}
   local y = top + PAD
@@ -90,13 +89,11 @@ function sidebar.column(buttons, left, top)
       bands[#bands + 1] = { strip = key, x = left, y = bandTop, w = COLUMN_W, h = y - bandTop }
     end
   end
-  local roles = { x = left + PAD, y = y, w = INNER, h = TEXT_H }
-  return { x = left, y = top, w = COLUMN_W, h = y + TEXT_H + PAD - top, tiles = tiles, bands = bands, roles = roles }
+  return { x = left, y = top, w = COLUMN_W, h = y + PAD - top, tiles = tiles, bands = bands }
 end
 
 -- root is the plugin layer that draws over game windows. deps: { saved = src/settings, blocked = function
--- saying whether the options window or edit mode is open, changed = function redrawing after the tab,
--- openRoles = function run by the Roles button }.
+-- saying whether the options window or edit mode is open, changed = function redrawing after the tab }.
 -- Returns a src/view element, { layer, bounds, inUse, hovered, setLook, update(shown, buttons), canDraw(),
 -- destroy() }. hovered is whether the cursor is on the game's buttons, and changed runs as it changes.
 -- The layer holds nothing but its panel, so it stays for src/view and edit mode to place. update runs each
@@ -138,10 +135,6 @@ function sidebar.create(root, deps)
       saved.setSidebar("collapsed", not saved.sidebar().collapsed)
       deps.changed()
     end)
-    parts.roles = controls.button(panel, "Roles", 0, 0, INNER, TEXT_H, "plain", function()
-      deps.openRoles()
-    end)
-    set(parts.roles.label, "font", FONTS.small)
     parts.arrow = parts.tab.group.add(draw.new(ui.Canvas, panel), 0, 0)
     size(parts.arrow, TAB_W, TAB_H)
     return parts
@@ -253,11 +246,9 @@ function sidebar.create(root, deps)
     fit(p.face, 0, 0, face, h)
     p.tab.group.place(face, (h - TAB_H) // 2)
     pointArrow(folded)
-    p.roles.group.set("hidden", folded)
     set(p.cover, "hidden", folded)
     if column then
-      p.roles.group.place(column.roles.x - left, column.roles.y - top)
-      fit(p.cover, 0, 0, column.w, column.roles.y - top)
+      fit(p.cover, 0, 0, column.w, column.h - PAD)
     else
       s.hovered = false
     end

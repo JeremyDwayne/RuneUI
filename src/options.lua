@@ -43,13 +43,11 @@ local FOOTER_GAP = 12
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
 -- view = src/view, auraInfo(sprite) naming an aura icon, describe(struct) reading a struct's description,
--- members = function returning the group's members as src/party's tracker lists them, windows = function
--- returning the game windows the Windows page lists, each { name, label }, refresh = function
--- redrawing the HUD, configured = function run as the window or edit mode opens or closes, escape = optional
--- function run first on Esc, returning true when a popup above the window took the key }.
+-- windows = function returning the game windows the Windows page lists, each { name, label }, refresh =
+-- function redrawing the HUD, configured = function run as the window or edit mode opens or closes }.
 -- Returns { placeAll, open, redrawPage, configuring, shutdown }; placeAll places the HUD and edit mode's overlays
 -- from the saved positions and anchors, open(pageID) opens the window on that page, redrawPage redraws the Buffs
--- or Party page while it is shown, each server tick, and configuring says whether the window or edit mode is
+-- page while it is shown, each server tick, and configuring says whether the window or edit mode is
 -- open. Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the
 -- Style page, each other page builds on the first visit to it, and closing destroys them all. A window
 -- whose build is refused logs and stays closed.
@@ -157,7 +155,7 @@ function options.create(root, deps)
       id = "party",
       label = "Party",
       build = function(layer)
-        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, members = deps.members, refresh = refresh })
+        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, refresh = refresh })
       end,
       show = open,
     },
@@ -472,7 +470,7 @@ function options.create(root, deps)
   end)
 
   Event.KeyDown.Subscribe("runeuiOptions", function(e)
-    if e.gameKey ~= GameKey.ESCAPE or (deps.escape ~= nil and deps.escape()) then
+    if e.gameKey ~= GameKey.ESCAPE then
       return
     end
     -- Esc first puts a dragged window back.
@@ -516,8 +514,6 @@ function options.create(root, deps)
     redrawPage = function()
       if windowOpen and currentPage == "buffs" then
         pages.buffs.redraw()
-      elseif windowOpen and currentPage == "party" then
-        pages.party.follow()
       end
     end,
     configuring = function()

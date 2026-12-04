@@ -1,13 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
 local party = require("src/party")
 local view = require("src/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 local TIERS = party.withSelf(party.TIER_DEFAULTS)
-local ROLES = { defaults = { oakhelm = "BT" } }
 
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
 local function grid()
@@ -32,7 +30,7 @@ local function draws(element, tracker, group)
     tracker.near(row.name, true)
   end
   tracker.read(group)
-  return element.update(tracker.model(ME, TIERS, ROLES))
+  return element.update(tracker.model(ME, TIERS))
 end
 
 local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
@@ -81,7 +79,7 @@ describe("partyframe", function()
     assert.is_nil(element.rowBoxes())
     element.layer:SetPos(300, 500)
     tracker.read(reads({ "Oakhelm", "Mirelle", "Brunt" }))
-    element.update(tracker.model(ME, party.TIER_DEFAULTS, ROLES))
+    element.update(tracker.model(ME, party.TIER_DEFAULTS))
     assert.are.same(
       { { x = 300, y = 500, w = 84, h = 40 }, false, { x = 386, y = 500, w = 84, h = 40 } },
       element.rowBoxes()
@@ -93,27 +91,18 @@ describe("partyframe", function()
     local grow = { fill = "rows", growX = "left", growY = "up" }
     local function corner(group)
       tracker.read(reads(group))
-      element.update(tracker.model(ME, TIERS, ROLES, grow))
+      element.update(tracker.model(ME, TIERS, grow))
       local b = element.bounds
       return { b.x + b.w, b.y + b.h }
     end
     assert.are.same(corner({ "Oakhelm", "Mirelle" }), corner({ "A", "B", "C", "D", "E", "F", "G", "Mirelle" }))
   end)
 
-  it("cuts a tag to the characters that fit in half the cell's width", function()
-    local element, tracker = grid()
-    tracker.read(reads(PARTY))
-    element.update(tracker.model(ME, TIERS, { defaults = { oakhelm = "Chinner", brunt = "NT" } }))
-    assert.is_truthy(label("Chinn"))
-    assert.is_nil(label("Chinner"))
-    assert.is_truthy(label("NT"))
-  end)
-
-  it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
+  it("shows name, number and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0 }))
     tracker.near("Oakhelm", false)
-    element.update(tracker.model(ME, TIERS, ROLES))
+    element.update(tracker.model(ME, TIERS))
     assert.is_truthy(label("Far"))
     assert.are.equal(0.45, label("Oakhelm").alpha)
     assert.are.equal(1, label("Brunt").alpha)
@@ -124,12 +113,6 @@ describe("partyframe", function()
       fake.find(function(_, d)
         return d.parent == element.layer and (d.clears or 0) > 0
       end).clears
-    )
-    assert.are.equal(
-      draw.COLOURS.adrenaline,
-      fake.find(function(_, d)
-        return d.parent == element.layer and d.width == 20 and d.height == 13 and d.rgb ~= draw.COLOURS.text
-      end).rgb
     )
     assert.are.equal(
       25847,
@@ -144,22 +127,21 @@ describe("partyframe", function()
     draws(element, tracker, reads(PARTY))
     assert.is_nil(label("Group window closed"))
     tracker.read({ open = false })
-    element.update(tracker.model(ME, TIERS, ROLES))
+    element.update(tracker.model(ME, TIERS))
     assert.is_truthy(label("Group window closed"))
     assert.is_nil(label("9,400"))
     assert.is_truthy(label("9,372"))
   end)
 
-  it("shows a member's name, role and lifepoints on hover, and no tooltip once the grid hides", function()
+  it("shows a member's name and lifepoints on hover, and no tooltip once the grid hides", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY))
     local cover = fake.find(function(_, d)
       return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cover, "ONMOUSEOVER")
-    assert.is_truthy(label("Base tank"))
     assert.is_truthy(label("9,400 / 12,000"))
     draws(element, tracker, { open = true, rows = {} })
-    assert.is_nil(label("Base tank"))
+    assert.is_nil(label("9,400 / 12,000"))
   end)
 end)
