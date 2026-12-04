@@ -48,6 +48,15 @@ describe("resourcebar", function()
     assert.are.same({ 0, 4, 2 }, { blocks(draw.WINDOW.accent), blocks(draw.COLOURS.necrosis), clears })
   end)
 
+  it("draws a Bloodlust row", function()
+    local bar = view.resourceBar(fake.component())
+    local bloodlust = { key = "bloodlust", count = 3, max = 4, gold = 0 }
+    bar.update({ hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = { bloodlust } })
+    assert.is_not_nil(fake.find(function(c)
+      return c.parent == bar.layer and c.hidden == false
+    end))
+  end)
+
   it("shows a familiar's bars with their numbers under the spender rows, growing its bounds", function()
     local bar = view.resourceBar(fake.component())
     local model = { hidden = false, fill = 0.4, text = "40%", markers = {}, spenders = {} }

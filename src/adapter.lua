@@ -130,7 +130,6 @@ function adapter.resourceReads(spenders)
   end
   return {
     adrenaline = varValue("VarPlayer", "SA_ENERGY"),
-    boost = varValue("VarPlayer", "ARCH_RELIC_HEIGHTENED_SENSES_BOOST"),
     spenders = counts,
     lantern = lantern,
     familiar = familiar,
