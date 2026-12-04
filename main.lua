@@ -204,7 +204,8 @@ Event.Logic.Subscribe("hud", function()
     elements[name].step(since)
   end
 end)
--- HUD tooltips show while Shift is held, tracked from Shift's own key events.
+-- HUD tooltips show while Shift is held, tracked from Shift's own key events. Losing focus counts as a release,
+-- since Shift's KeyUp then goes to another window.
 Event.KeyDown.Subscribe("tooltip", function(e)
   if e.gameKey == GameKey.SHIFT then
     tooltip.shift(true)
@@ -212,6 +213,11 @@ Event.KeyDown.Subscribe("tooltip", function(e)
 end)
 Event.KeyUp.Subscribe("tooltip", function(e)
   if e.gameKey == GameKey.SHIFT then
+    tooltip.shift(false)
+  end
+end)
+Event.WindowFocusChanged.Subscribe("tooltip", function(e)
+  if not e.hasFocus then
     tooltip.shift(false)
   end
 end)

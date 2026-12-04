@@ -196,6 +196,8 @@ function tooltip.create(root, shiftOnly)
         end
         if hover.index == i then
           hover.index = nil
+        end
+        if shown == entry then
           shown = nil
           tip.hide()
         end
