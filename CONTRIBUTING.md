@@ -58,15 +58,15 @@ The plugin runs inside the game's frame, so its cost is the player's frame rate.
 
 ## Release
 
-The submission zip holds what the client loads and a moderator reads, with `main.lua` and `plugin.json` at its top level, plus the docs the README links. The banner loads from GitHub so the zip stays small; it and the branding images stay in the repository.
+The submission zip holds only what the client loads: `main.lua` and `plugin.json` at its top level, `src/` and `resources/`. Docs, licence and branding stay in the repository, and what players need goes on the mod.io listing. `tools/build-zip.sh` builds the zip from a git ref and fails if anything else gets in; CI runs it on every push.
 
-To release, set `version` in `plugin.json`, merge, then tag that commit on main and push the tag:
+To release, set `version` in `plugin.json`, merge, then run this on an up to date main:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+tools/release.sh
 ```
 
-The release workflow runs the checks, fails if the tag does not match `plugin.json`, and attaches the zip, such as `runeui-010.zip` for 0.1.0, to a GitHub release. It lists the files the zip holds.
+It tags main with the version and pushes the tag. The release workflow runs the checks, builds the zip, such as `runeui-010.zip` for 0.1.0, and attaches it to a GitHub release.
 
 Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. The release notes list changes since the previous tag; when that tag was never approved, list the changes since the last approved one with `gh release view` on each release in between.
 
