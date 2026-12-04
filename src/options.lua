@@ -132,7 +132,7 @@ function options.create(root, deps)
         local appearance = pages.appearance
         local display = page.display
         local auraIcons = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
-        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Aura icons", auraIcons, "auraBars", 120)
+        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Buff icons", auraIcons, "auraBars", 120)
         appearance.choiceRow(display, 24, 68, PAGE_W - 48, "Debuff border", style.DEBUFF_EDGES, "debuffEdge", 96)
         -- The Style page redrew its rows as the window opened, before these were built.
         appearance.open()
@@ -337,7 +337,7 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset positions?",
-      body = "Every frame, bar, ability group and aura row goes back to its default spot. "
+      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot. "
         .. "Your groups and settings stay.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset positions",
