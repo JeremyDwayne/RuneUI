@@ -490,6 +490,44 @@ describe("gameui.spreadGroupWindow", function()
     assert.are.same({ 0, 0, 392, 30 }, boxOf(window[18]))
   end)
 
+  it("sends a button whose tile goes back to the client's row, so none is left under another's tile", function()
+    local moves = { n = 0 }
+    local _, window = loadLayers(moves)
+    local function screen(c)
+      return { c.xyGlobal.x, c.xyGlobal.y, c.width, c.height }
+    end
+    local unfolded = {
+      x = 0,
+      y = 300,
+      w = 64,
+      h = 72,
+      bands = { { strip = 18, x = 0, y = 316, w = 64, h = 56 } },
+      tiles = { { static = 20, x = 34, y = 316, w = 24, h = 24 }, { static = 23, x = 6, y = 344, w = 24, h = 24 } },
+    }
+    -- The folded column: Leave Group's tile alone, where the other button would land as its strip moves.
+    local folded = {
+      x = 0,
+      y = 300,
+      w = 36,
+      h = 40,
+      bands = { { strip = 18, x = 0, y = 306, w = 36, h = 28 } },
+      tiles = { { static = 23, x = 6, y = 306, w = 24, h = 24 } },
+    }
+    gameui.spreadGroupWindow(nil, 0, unfolded)
+    gameui.placeGroupButtons(unfolded)
+    assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
+    gameui.spreadGroupWindow(nil, 0, folded)
+    gameui.placeGroupButtons(folded)
+    assert.are.same({ 6, 306, 24, 24 }, screen(window[23]))
+    assert.is_true(window[20].xyGlobal.x + window[20].width <= window[10].xyGlobal.x)
+    local placed = moves.n
+    gameui.placeGroupButtons(folded)
+    assert.are.equal(placed, moves.n)
+    gameui.placeGroupButtons(unfolded)
+    assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
+    gameui.spreadGroupWindow(nil)
+  end)
+
   it("keeps the icon strip at the game's width with only the band inside strip 10, leaving its row outside", function()
     local moves = { n = 0 }
     local _, window = loadLayers(moves)

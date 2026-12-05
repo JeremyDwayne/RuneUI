@@ -400,6 +400,11 @@ end
 -- window is not spread.
 local groupHomes = nil
 
+-- The statics placeGroupButtons has on a tile, each with the pass that last placed it, and that pass, which
+-- flips each call so a static the column has dropped its tile for is told apart.
+local tiled = {}
+local placePass = false
+
 -- Reads how the client lays out every loaded layer, strip and button, or nil when one does not read.
 local function readGroupHomes()
   local homes = { layers = {}, buttons = {} }
@@ -478,6 +483,7 @@ function gameui.spreadGroupWindow(boxes, rows, column, hovered)
       if c ~= nil and home then
         pcall(setLayout, c, home)
       end
+      tiled[staticID] = nil
     end
     groupHomes = nil
   end
@@ -495,11 +501,14 @@ end
 -- each band's strip onto the band, and each tile's button onto the tile, so a click on the column lands on the
 -- game's own button. The icon strip keeps the width the client shows it at, with its right end on the band and
 -- the rest cut off by the strip that holds it, so the row the client puts the buttons back in lies outside the
--- column. Runs each server tick and writes only a part that is out of place. spreadGroupWindow puts them back.
+-- column. A button whose tile the column no longer has goes back to that row, as it would otherwise move with its
+-- strip under another button's tile. Runs each server tick and writes only a part that is out of place.
+-- spreadGroupWindow puts them back.
 function gameui.placeGroupButtons(column)
   if groupHomes == nil then
     return
   end
+  placePass = not placePass
   local icons = interfaces.GROUP_ICON_STRIP
   for _, band in ipairs(column.bands) do
     if band.strip == icons.strip then
@@ -515,6 +524,17 @@ function gameui.placeGroupButtons(column)
   for _, tile in ipairs(column.tiles) do
     if tile.static ~= nil then
       placeButton(tile.static, tile)
+      tiled[tile.static] = placePass
+    end
+  end
+  for staticID, pass in pairs(tiled) do
+    if pass ~= placePass then
+      local c = component(interfaces.GROUP_WINDOW, staticID)
+      local home = groupHomes.buttons[staticID]
+      if c ~= nil and home then
+        pcall(setLayout, c, home)
+      end
+      tiled[staticID] = nil
     end
   end
 end
