@@ -349,14 +349,17 @@ end
 local function addButton(buttons, staticID, sprite, text)
   local c = component(GROUP_WINDOW, staticID)
   if box(c) ~= nil then
-    buttons[#buttons + 1] = { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c) }
+    local leave = staticID == interfaces.GROUP_LEAVE or nil
+    buttons[#buttons + 1] =
+      { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c), leave = leave }
   end
 end
 
 -- The buttons and labels the group window shows, for src/sidebar's column, in the game's order. A button is
--- { static, sprite, text, strip }: its static id, its icon or its text, and the click-stopping strip that
--- holds it, nil for none. The group size is { text, plain = true }, a label with no button under it. The tabs
--- that swap the member list for the banned list are left out, as the party grid shows members only.
+-- { static, sprite, text, strip, leave }: its static id, its icon or its text, the click-stopping strip that
+-- holds it, nil for none, and leave true for Leave Group. The group size is { text, plain = true }, a label with
+-- no button under it. The tabs that swap the member list for the banned list are left out, as the party grid
+-- shows members only.
 function adapter.groupButtons()
   local buttons = {}
   for _, button in ipairs(interfaces.GROUP_ICON_BUTTONS) do

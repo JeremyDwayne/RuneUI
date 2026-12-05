@@ -6,13 +6,13 @@ local sidebar = require("src/sidebar")
 
 local label = samples.label
 
--- What the group window shows: three icon buttons in strip 18, a tab in no strip, the group size and the Ready
--- button in strip 0.
+-- What the group window shows: three icon buttons in strip 18, the last Leave Group, a tab in no strip, the group
+-- size and the Ready button in strip 0.
 local function buttons()
   return {
     { static = 20, sprite = 25853, strip = 18 },
     { static = 19, sprite = 25851, strip = 18 },
-    { static = 27, sprite = 25860, strip = 18 },
+    { static = 27, sprite = 25860, strip = 18, leave = true },
     { static = 31, sprite = 6028 },
     { text = "2/50", plain = true },
     { static = 6, text = "Ready", strip = 0 },
@@ -83,12 +83,15 @@ describe("sidebar.mode", function()
     })
   end
 
-  it("holds a window alone in its frame behind the full sidebar, and draws row cells once it shows", function()
-    assert.are.same({ held = true, sidebar = "full", cells = false }, mode("alone"))
-    assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { collapsed = true }))
-    assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { canDraw = false }))
-    assert.are.same({ held = true, sidebar = nil, cells = false }, mode("alone", { open = false }))
-  end)
+  it(
+    "holds a window alone in its frame behind the sidebar, folded or not, and draws row cells once it shows",
+    function()
+      assert.are.same({ held = true, sidebar = "full", cells = false }, mode("alone"))
+      assert.are.same({ held = true, sidebar = "full", cells = false }, mode("alone", { collapsed = true }))
+      assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { canDraw = false }))
+      assert.are.same({ held = true, sidebar = nil, cells = false }, mode("alone", { open = false }))
+    end
+  )
 
   it("never holds a window sharing its frame, showing the sidebar's status and row cells", function()
     assert.are.same({ held = false, sidebar = "status", cells = true }, mode("shared"))
@@ -120,7 +123,7 @@ describe("sidebar.column", function()
       { x = 6, y = 306, w = 52, h = 16, text = "2/50", plain = true },
       { x = 6, y = 326, w = 24, h = 24, sprite = 25853, static = 20 },
       { x = 34, y = 326, w = 24, h = 24, sprite = 25851, static = 19 },
-      { x = 6, y = 354, w = 24, h = 24, sprite = 25860, static = 27 },
+      { x = 6, y = 354, w = 24, h = 24, sprite = 25860, static = 27, leave = true },
       { x = 6, y = 382, w = 24, h = 24, sprite = 6028, static = 31 },
       { x = 6, y = 410, w = 52, h = 22, text = "Ready", static = 6 },
     }, column.tiles)
@@ -169,18 +172,21 @@ describe("sidebar", function()
     assert.is_nil(label("Ready"))
   end)
 
-  it("folds to a bar with the tab from a press on it, saves that, gives no column, and unfolds", function()
+  it("folds from a press on the tab to a Leave Group tile alone, or a bar of its own height, and unfolds", function()
     local s, _, saved, state = create()
     s.update(true, buttons())
     pressTab()
     assert.is_true(saved.sidebar().collapsed)
     assert.are.equal(1, state.changes)
-    assert.is_nil(s.update(true, nil))
-    assert.is_nil(label("Ready"))
-    assert.is_nil(icon(25853))
-    assert.are.same({ 8, 53 }, { arrow().x, arrow().y })
+    local column = s.update(true, buttons())
+    assert.are.same({ { x = 6, y = 306, w = 24, h = 24, sprite = 25860, static = 27, leave = true } }, column.tiles)
+    assert.are.same({ { strip = 18, x = 0, y = 306, w = 36, h = 28 } }, column.bands)
+    assert.are.same({ nil, nil, true }, { label("Ready"), icon(25853), icon(25860) ~= nil })
     assert.is_false(pointsLeft())
-    assert.are.same({ x = 0, y = 0, w = 24, h = 142 }, s.bounds)
+    assert.are.same({ x = 0, y = 0, w = 52, h = 40 }, s.bounds)
+    assert.is_nil(s.update(true, nil))
+    assert.are.same({ x = 0, y = 0, w = 24, h = 88 }, s.bounds)
+    assert.are.same({ 8, 26 }, { arrow().x, arrow().y })
     pressTab()
     assert.is_false(saved.sidebar().collapsed)
     assert.is_truthy(s.update(true, buttons()))

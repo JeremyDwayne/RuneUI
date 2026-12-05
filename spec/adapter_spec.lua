@@ -447,6 +447,8 @@ local function groupWindow(content, shown, tabs)
     [57] = { spriteID = 25853 },
     [19] = { visibleGlobal = false, xyGlobal = { x = 134, y = 223 }, width = 24, height = 24 },
     [51] = { spriteID = 25851 },
+    [23] = at(240, 223, 24, 24, { parent = { interfaceID = 1519, staticID = 18 } }),
+    [35] = { spriteID = 25858 },
     [31] = at(322, 227, 17, 17, { spriteID = 6028, parent = { interfaceID = 1519, staticID = 9 } }),
     [29] = at(295, 223, 26, 24, { content = "2/50" }),
     [6] = at(114, 453, 237, 27, { parent = { interfaceID = 1519, staticID = 0 } }),
@@ -470,10 +472,11 @@ local function groupWindow(content, shown, tabs)
 end
 
 describe("adapter.groupButtons", function()
-  it("lists each shown button and label with the strip that holds it, and no list tab", function()
+  it("lists each shown button and label with the strip that holds it, Leave Group marked, and no list tab", function()
     groupWindow(525, true)
     assert.are.same({
       { static = 20, sprite = 25853, strip = 18 },
+      { static = 23, sprite = 25858, strip = 18, leave = true },
       { text = "2/50", plain = true },
       { static = 6, text = "Ready", strip = 0 },
     }, adapter.groupButtons())

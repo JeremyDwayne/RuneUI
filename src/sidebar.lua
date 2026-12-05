@@ -1,7 +1,7 @@
 -- The group sidebar: the game's group window buttons as a two wide column, a HUD element that sits on the
 -- screen's left edge until edit mode moves it. It draws a panel and a tile over each button, and src/gameui
 -- moves the game's own buttons under the tiles. Every part but the tab keeps a plain component's defaults, so a
--- click lands on the game's button. The tab on its right edge folds it to a thin bar and back. A clear cover
+-- click lands on the game's button. The tab on its right edge folds it to Leave Group alone and back. A clear cover
 -- over the game's buttons says when the cursor is on them, which is when src/gameui needs them to take clicks.
 local sidebar = {}
 
@@ -22,9 +22,10 @@ local SLOT = 24
 local GAP = 4
 local INNER = 2 * SLOT + GAP
 local COLUMN_W = INNER + 2 * PAD
+local FOLDED_W = SLOT + 2 * PAD
 local LABEL_H = 16
 local TEXT_H = 22
--- The folded column's bar, the column's height before one has been drawn, and the tab that folds and unfolds.
+-- The bar shown with no column, its height, and the tab that folds and unfolds.
 local BAR_W = 8
 local BAR_H = 88
 local TAB_W = 16
@@ -39,11 +40,22 @@ local function fit(c, x, y, w, h)
   size(c, w, h)
 end
 
--- Lays src/adapter's groupButtons out as a column whose corner is at left, top on the screen. Returns { x, y, w, h,
--- tiles, bands }: tiles holds each button's { x, y, w, h, sprite, text, plain, static }: the labels first, then each
--- strip's buttons in the order the strips come, icons two to a row above that strip's text buttons. bands holds a {
--- strip, x, y, w, h } per click-stopping strip, around its buttons and never over another strip's.
-function sidebar.column(buttons, left, top)
+-- Lays src/adapter's groupButtons out as a column whose corner is at left, top on the screen, or, folded, only
+-- Leave Group in a column one tile wide. Returns { x, y, w, h, tiles, bands }: tiles holds each button's { x, y,
+-- w, h, sprite, text, plain, static, leave }: the labels first, then each strip's buttons in the order the strips
+-- come, icons two to a row above that strip's text buttons. bands holds a { strip, x, y, w, h } per
+-- click-stopping strip, around its buttons and never over another strip's.
+function sidebar.column(buttons, left, top, folded)
+  if folded then
+    local kept = {}
+    for _, b in ipairs(buttons) do
+      if b.leave then
+        kept[#kept + 1] = b
+      end
+    end
+    buttons = kept
+  end
+  local width = folded and FOLDED_W or COLUMN_W
   local tiles, bands = {}, {}
   local y = top + PAD
   for _, b in ipairs(buttons) do
@@ -69,8 +81,9 @@ function sidebar.column(buttons, left, top)
     for _, b in ipairs(groups[key]) do
       if b.text == nil then
         local x = left + PAD + side * (SLOT + GAP)
-        tiles[#tiles + 1] = { x = x, y = y, w = SLOT, h = SLOT, sprite = b.sprite, static = b.static }
-        side = 1 - side
+        tiles[#tiles + 1] = { x = x, y = y, w = SLOT, h = SLOT, sprite = b.sprite, static = b.static, leave = b.leave }
+        -- A folded column is one tile wide, so every icon starts a row.
+        side = folded and 0 or 1 - side
         if side == 0 then
           y = y + SLOT + GAP
         end
@@ -86,15 +99,16 @@ function sidebar.column(buttons, left, top)
       end
     end
     if key then
-      bands[#bands + 1] = { strip = key, x = left, y = bandTop, w = COLUMN_W, h = y - bandTop }
+      bands[#bands + 1] = { strip = key, x = left, y = bandTop, w = width, h = y - bandTop }
     end
   end
-  return { x = left, y = top, w = COLUMN_W, h = y + PAD - top, tiles = tiles, bands = bands }
+  return { x = left, y = top, w = width, h = y + PAD - top, tiles = tiles, bands = bands }
 end
 
 -- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, canDraw },
 -- with on and collapsed the sidebar setting, frame src/adapter's groupFrame and canDraw the sidebar's. Returns
--- { held, sidebar, cells }: held is whether src/gameui holds the window, only ever while it has its frame alone;
+-- { held, sidebar, cells }: held is whether src/gameui holds the window, only ever while it has its frame alone,
+-- folded or not, as the folded sidebar keeps Leave Group;
 -- sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
 -- frame, or nil for none; cells is whether member cells cover the window's rows while it shows.
 function sidebar.mode(state)
@@ -102,7 +116,7 @@ function sidebar.mode(state)
     return { held = false, cells = false }
   end
   if state.frame == "alone" then
-    local held = not state.collapsed and state.canDraw
+    local held = state.canDraw
     return { held = held, sidebar = state.open and "full" or nil, cells = state.open and not held }
   end
   return { held = false, sidebar = state.frame == "shared" and state.open and "status" or nil, cells = state.open }
@@ -263,10 +277,13 @@ function sidebar.create(root, deps)
     end
     p = p or build()
     local left, top = hudparts.screenPos(layer, 0, 0)
-    local folded = state.collapsed or buttons == nil
-    local column = not folded and sidebar.column(buttons, left, top) or nil
-    local face = folded and BAR_W or column.w
-    local w, h = face + TAB_W, column and column.h or bounds.h
+    local folded = state.collapsed
+    local column = buttons and sidebar.column(buttons, left, top, folded) or nil
+    if column ~= nil and #column.tiles == 0 then
+      column = nil
+    end
+    local face = column and column.w or BAR_W
+    local w, h = face + TAB_W, column and column.h or BAR_H
     local moved = bounds.w ~= w or bounds.h ~= h
     bounds.w, bounds.h = w, h
     size(layer, COLUMN_W + TAB_W, h)
@@ -274,7 +291,7 @@ function sidebar.create(root, deps)
     fit(p.face, 0, 0, face, h)
     p.tab.group.place(face, (h - TAB_H) // 2)
     pointArrow(folded)
-    set(p.cover, "hidden", folded)
+    set(p.cover, "hidden", column == nil)
     if column then
       fit(p.cover, 0, 0, column.w, column.h - PAD)
     else

@@ -181,6 +181,8 @@ interfaces.GROUP_ICON_BUTTONS = {
   { static(id.Component.GROUP_CHILD__FIND_CONTENT_LAYER), static(id.Component.GROUP_CHILD__FIND_CONTENT_BUTTON) },
 }
 -- The three strips that hold those buttons, above and below the member list.
+-- Leave Group's layer, which the folded sidebar keeps on screen while the window is held.
+interfaces.GROUP_LEAVE = static(id.Component.GROUP_CHILD__LEAVE_GROUP_LAYER)
 interfaces.GROUP_BUTTON_AREA = static(id.Component.GROUP_CHILD__BUTTON_AREA)
 interfaces.GROUP_FIXED_AREA = static(id.Component.GROUP_CHILD__FIXED_AREA)
 interfaces.GROUP_BUTTON_LAYER = static(id.Component.GROUP_CHILD__GROUP_BUTTON_LAYER)
