@@ -320,7 +320,7 @@ local function updateSidebar()
   groupHeld = held
   local drawn = mode.sidebar == "full" and canDraw
   local rows = held and open and #groupReads.rows or 0
-  gameui.holdGroupWindow(held, rows, not drawn, held)
+  gameui.holdGroupWindow(held, rows, not drawn, held, open)
   local buttons = nil
   if drawn then
     buttons = adapter.groupButtons()

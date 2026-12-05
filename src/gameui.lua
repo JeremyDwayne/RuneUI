@@ -318,10 +318,11 @@ local function passGroupClicks(pass, rows)
 end
 
 -- Runs each server tick with whether the group window and its frame are held transparent, the number of
--- member rows it lists, whether its button strips are hidden too, and whether clicks pass it to the world. Its
--- list tabs and scrollbar and its frame's parts beside the content are hidden throughout. false restores
--- everything.
-function gameui.holdGroupWindow(held, rows, folded, pass)
+-- member rows it lists, whether its button strips are hidden too, whether clicks pass it to the world, and
+-- whether the window is open. Its list tabs and scrollbar are hidden throughout, and its frame's parts beside the
+-- content only while it is open, as the client insets the content by the frame parts it shows when the window
+-- opens. false restores everything.
+function gameui.holdGroupWindow(held, rows, folded, pass, open)
   if held then
     for i = 1, rows do
       local dynamic = (i - 1) * interfaces.GROUP_ROW_STRIDE + interfaces.GROUP_ROW_LIFEPOINTS
@@ -339,7 +340,7 @@ function gameui.holdGroupWindow(held, rows, folded, pass)
   local window = interfaces.GROUP_WINDOW
   stripsWere = hideStatics(window, interfaces.GROUP_BUTTON_STRIPS, stripsWere, held and folded == true)
   partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
-  chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held)
+  chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
   passGroupClicks(held and pass == true, rows)
 end
 
