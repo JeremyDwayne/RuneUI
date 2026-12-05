@@ -318,6 +318,13 @@ local function passGroupClicks(pass, rows)
   end
 end
 
+-- Fades child, a dynamic child of the group window's list, when it reads opaque.
+local function fadeChild(_, child)
+  if opaque(child) then
+    write(child, "alpha", 0)
+  end
+end
+
 -- Runs each server tick. held is whether the group window and its frame are held transparent, with clicks
 -- passing the frame to the world; false restores everything. rows is the number of member rows it lists, open
 -- whether it is open, and tiles which of its buttons the sidebar has tiles over: "all", "leave" for Leave Group
@@ -336,6 +343,12 @@ function gameui.holdGroupWindow(held, rows, open, tiles)
   end
   groupWindow.hide(held)
   groupFrame.hide(held)
+  -- With no member listed there is no row's label to watch, so what the client builds in the list, such as its
+  -- text for a player in no group, is faded here.
+  local list = held and open and rows == 0 and component(interfaces.GROUP_WINDOW, interfaces.GROUP_LIST)
+  if list then
+    interfaces.eachChild(list, "", fadeChild)
+  end
   -- A hidden strip takes no clicks, and alpha 0 does not hold on a button. The list tabs would sit over the
   -- icon buttons wherever strip 10 is put, and the scrollbar and the frame's border, close button and edit block
   -- over the edge of whatever the frame is sized round.

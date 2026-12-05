@@ -70,22 +70,31 @@ local function pressTab()
 end
 
 describe("sidebar.mode", function()
-  -- The mode for a group window open in frame, with the sidebar on and able to draw unless o says.
+  -- The mode for a group window open in frame and listing two members, with the sidebar on, unfolded and able to
+  -- draw unless o says.
   local function mode(frame, o)
     o = o or {}
     return sidebar.mode({
       on = o.on ~= false,
+      collapsed = o.collapsed == true,
       map = o.map == true,
       frame = frame,
       open = o.open ~= false,
+      members = o.members or 2,
       canDraw = o.canDraw ~= false,
     })
   end
 
   it("holds a window alone in its frame while the sidebar can draw, and draws row cells once it shows", function()
-    assert.are.same({ held = true, sidebar = "full", cells = false }, mode("alone"))
+    assert.are.same({ held = true, sidebar = "full", tiles = "all", cells = false }, mode("alone"))
     assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { canDraw = false }))
     assert.are.same({ held = true, sidebar = nil, cells = false }, mode("alone", { open = false }))
+  end)
+
+  it("has a tile over Leave Group alone while folded, and over no button with no one in the group to leave", function()
+    assert.are.equal("leave", mode("alone", { collapsed = true }).tiles)
+    assert.is_nil(mode("alone", { collapsed = true, members = 0 }).tiles)
+    assert.are.equal("all", mode("alone", { members = 0 }).tiles)
   end)
 
   it("never holds a window sharing its frame, showing the sidebar's status and row cells", function()

@@ -612,6 +612,17 @@ describe("gameui.holdGroupWindow", function()
     assert.are.same({ false, false, false }, hidden())
   end)
 
+  it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
+    local _, _, labels = loadGroupWindow()
+    gameui.holdGroupWindow(true, 0, true, "all")
+    -- The client builds its text for a player in no group.
+    labels[0].alpha = 1
+    gameui.holdGroupWindow(true, 0, true, "all")
+    assert.are.equal(0, labels[0].alpha)
+    gameui.holdGroupWindow(false)
+    assert.are.equal(1, labels[0].alpha)
+  end)
+
   it("lets clicks pass the window's frame but not its rows or button strips, and puts each back", function()
     local window, frame, _, _, areas = loadGroupWindow()
     local function writes()

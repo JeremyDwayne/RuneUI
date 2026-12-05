@@ -289,19 +289,22 @@ end
 --   text, and a party cell covers each member row's name, number and bar.
 local function updateSidebar()
   local state = saved.sidebar()
+  local open = groupReads.open
   local mode = sidebar.mode({
     on = state.on,
+    collapsed = state.collapsed,
     map = mapOpen,
     frame = state.on and not mapOpen and adapter.groupFrame() or nil,
-    open = groupReads.open,
+    open = open,
+    members = open and #groupReads.rows or 0,
     canDraw = groupSidebar.canDraw(),
   })
-  local held, open = mode.held, groupReads.open
+  local held = mode.held
   groupHeld = held
   -- The window's buttons and rows are moved only while it is held and open.
   local placed = held and open
   local rows = placed and #groupReads.rows or 0
-  gameui.holdGroupWindow(held, rows, open, placed and (state.collapsed and "leave" or "all") or nil)
+  gameui.holdGroupWindow(held, rows, open, mode.tiles)
   local buttons = nil
   if placed then
     buttons = adapter.groupButtons()

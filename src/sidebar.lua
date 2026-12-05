@@ -106,13 +106,16 @@ function sidebar.column(buttons, left, top, folded)
   return { x = left, y = top, w = width, h = y + PAD - top, tiles = tiles, bands = bands }
 end
 
--- What the party frames do with the game's group window, from state: { on, map, frame, open, canDraw }, with on
--- the sidebar setting, map whether the world map is open, frame src/adapter's groupFrame, open whether the
--- window is open and canDraw the sidebar's. Returns { held, sidebar, cells }:
+-- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, members,
+-- canDraw }, with on and collapsed the sidebar setting, map whether the world map is open, frame src/adapter's
+-- groupFrame, open whether the window is open, members how many it lists and canDraw the sidebar's. Returns
+-- { held, sidebar, tiles, cells }:
 -- - held is whether src/gameui holds the window, only ever while it has its frame alone, with the sidebar
 --   folded or not, as the folded sidebar keeps Leave Group.
 -- - sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
 --   frame, or nil for none.
+-- - tiles is which of a held, open window's buttons the sidebar has tiles over: "all" unfolded, "leave" for
+--   Leave Group alone folded, or nil for none, as while folded with no one in the group to leave.
 -- - cells is whether member cells cover the window's rows.
 function sidebar.mode(state)
   if not state.on or state.map then
@@ -120,7 +123,11 @@ function sidebar.mode(state)
   end
   if state.frame == "alone" then
     local held = state.canDraw
-    return { held = held, sidebar = state.open and "full" or nil, cells = state.open and not held }
+    local tiles = nil
+    if held and state.open then
+      tiles = not state.collapsed and "all" or state.members > 0 and "leave" or nil
+    end
+    return { held = held, sidebar = state.open and "full" or nil, tiles = tiles, cells = state.open and not held }
   end
   return { held = false, sidebar = state.frame == "shared" and state.open and "status" or nil, cells = state.open }
 end
