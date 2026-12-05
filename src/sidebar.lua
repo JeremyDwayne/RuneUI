@@ -1,8 +1,9 @@
 -- The group sidebar: the game's group window buttons as a two wide column, a HUD element that sits on the
 -- screen's left edge until edit mode moves it. It draws a panel and a tile over each button, and src/gameui
 -- moves the game's own buttons under the tiles. Every part but the tab keeps a plain component's defaults, so a
--- click lands on the game's button. The tab on its right edge folds it to Leave Group alone and back. A clear cover
--- over the game's buttons says when the cursor is on them, which is when src/gameui needs them to take clicks.
+-- click lands on the game's button. The tab on its right edge folds it to Leave Group alone and back. A clear
+-- cover over the game's buttons says when the cursor is on them, which is when src/gameui needs them to take
+-- clicks.
 local sidebar = {}
 
 local controls = require("src/controls")
@@ -105,12 +106,14 @@ function sidebar.column(buttons, left, top, folded)
   return { x = left, y = top, w = width, h = y + PAD - top, tiles = tiles, bands = bands }
 end
 
--- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, canDraw },
--- with on and collapsed the sidebar setting, frame src/adapter's groupFrame and canDraw the sidebar's. Returns
--- { held, sidebar, cells }: held is whether src/gameui holds the window, only ever while it has its frame alone,
--- folded or not, as the folded sidebar keeps Leave Group;
--- sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
--- frame, or nil for none; cells is whether member cells cover the window's rows while it shows.
+-- What the party frames do with the game's group window, from state: { on, map, frame, open, canDraw }, with on
+-- the sidebar setting, map whether the world map is open, frame src/adapter's groupFrame, open whether the
+-- window is open and canDraw the sidebar's. Returns { held, sidebar, cells }:
+-- - held is whether src/gameui holds the window, only ever while it has its frame alone, with the sidebar
+--   folded or not, as the folded sidebar keeps Leave Group.
+-- - sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
+--   frame, or nil for none.
+-- - cells is whether member cells cover the window's rows.
 function sidebar.mode(state)
   if not state.on or state.map then
     return { held = false, cells = false }
