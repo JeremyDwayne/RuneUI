@@ -66,7 +66,7 @@ local function percentText(part, whole)
 end
 
 -- Adrenaline's base maximum in tenths of a percent.
-frames.ADRENALINE_BASE = 1000
+local ADRENALINE_BASE = 1000
 
 -- The max from a native "current/max" label such as "13,362/16,845", or nil.
 local function labelMax(label)
@@ -159,12 +159,11 @@ function frames.target(reads, format)
   return model
 end
 
--- reads: { adrenaline = SA_ENERGY in tenths of a percent, boost = the tenths of a percent Heightened Senses adds
---         to the maximum, spenders = { [varName] = count },
+-- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
 --         lantern = whether a Soulbound lantern is equipped, style = the worn weapon's src/cooldowns combat style,
 --         familiar = the familiar's { life, lifeMax, points }, nil with none out }
--- The bar fills against the maximum with the boost added, never less than the adrenaline held, its markers keep
--- their percents along it, and its text is the game's percent, such as "110%".
+-- The bar fills against 100% and stays full above it, as the game's own bar does when effects such as Heightened
+-- Senses raise the maximum, and its text is the game's percent, such as "120%".
 -- familiar in the model is nil, or a bar per FAMILIAR_BARS key with a number, each { key, fill, text }: its
 -- lifepoints, then its special move points of FAMILIAR_POINTS, each with its percent as text, such as "73%".
 -- Each spender gets a row while a weapon of its style is worn, empty or not, so the rows and the elements they
@@ -176,15 +175,13 @@ function frames.resource(reads, markers)
   if reads.adrenaline == nil then
     return { hidden = true }
   end
-  local boost = math.type(reads.boost) == "integer" and reads.boost or 0
-  local most = math.max(frames.ADRENALINE_BASE + boost, reads.adrenaline)
   local model = {
     hidden = false,
-    fill = clamp(reads.adrenaline / most, 0, 1),
+    fill = clamp(reads.adrenaline / ADRENALINE_BASE, 0, 1),
     text = math.max(0, reads.adrenaline) // 10 .. "%",
     markers = {
-      { at = clamp(markers.threshold * 10 / most, 0, 1) },
-      { at = clamp(markers.ultimate * 10 / most, 0, 1) },
+      { at = clamp(markers.threshold / 100, 0, 1) },
+      { at = clamp(markers.ultimate / 100, 0, 1) },
     },
     spenders = {},
     byAbility = {},
