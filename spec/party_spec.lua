@@ -188,16 +188,21 @@ describe("party tags", function()
     assert.is_nil(tracker.tag("Brunt"))
   end)
 
-  it("keeps tags over a closed window and drops a member's tag once they leave, even if they rejoin", function()
+  it("keeps tags over a closed window and a short read, and drops a member's tag once they leave", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Brunt"))
     tracker.setTag("Oakhelm", "BT")
     tracker.setTag("Brunt", "NT")
     tracker.read({ open = false })
     tracker.read(nil)
-    tracker.read({ open = true })
+    for _ = 1, party.LEFT_READS - 1 do
+      tracker.read(reads("Oakhelm"))
+    end
+    tracker.read(reads("Oakhelm", "Brunt"))
     assert.are.same({ "BT", "NT" }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
-    tracker.read(reads("Oakhelm"))
+    for _ = 1, party.LEFT_READS do
+      tracker.read(reads("Oakhelm"))
+    end
     tracker.read(reads("Oakhelm", "Brunt"))
     assert.are.same({ "BT", nil }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
   end)

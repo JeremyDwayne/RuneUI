@@ -30,6 +30,8 @@ party.GAP = 2
 -- The tag that marks the base tank, and the most characters a tag holds.
 party.BASE_TANK = "BT"
 party.MAX_TAG = 10
+-- Open reads in a row a tagged member must be missing from before their tag is dropped, about 1.8 s.
+party.LEFT_READS = 3
 -- A cell under this share of its lifepoints is low.
 local LOW = 0.3
 
@@ -94,6 +96,8 @@ function party.tracker()
   -- How many entities in view carry each name, and each member's tag, by party.key.
   local inView = {}
   local tags = {}
+  -- How many open reads in a row each tagged member has been missing from, by party.key.
+  local missing = {}
 
   function t.near(name, isNear)
     if name == nil then
@@ -121,9 +125,13 @@ function party.tracker()
     if open and type(reads.rows) == "table" then
       rows = reads.rows
       leader = leaderOf(reads.title)
+      -- A list read short for a tick, as while the client rebuilds its rows, keeps the tags; a member missing
+      -- from LEFT_READS reads in a row has left.
       for key in pairs(tags) do
-        if not inRoster(key) then
+        missing[key] = not inRoster(key) and (missing[key] or 0) + 1 or nil
+        if (missing[key] or 0) >= party.LEFT_READS then
           tags[key] = nil
+          missing[key] = nil
         end
       end
     end
@@ -136,6 +144,7 @@ function party.tracker()
     end
     tag = type(tag) == "string" and tag:match("^%s*(.-)%s*$") or ""
     tags[key] = #tag >= 1 and #tag <= party.MAX_TAG and tag or nil
+    missing[key] = nil
   end
 
   function t.tag(name)

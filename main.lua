@@ -459,10 +459,10 @@ local function pickRole(name)
 end
 
 -- The client builds the right click menu again on every rendered frame the mouse rests on something, so this
--- runs for each entry each frame. It makes no client call while the group window is closed, and two reads for
--- an entry that is not on an interface.
+-- runs for each entry each frame. It makes no client call while the group window is closed or lists no one,
+-- and two reads for an entry that is not on an interface.
 Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
-  if not groupReads.open then
+  if not groupReads.open or #groupReads.rows == 0 then
     return
   end
   local row = adapter.groupRowEntry(e)
