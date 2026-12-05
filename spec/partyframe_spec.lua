@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local party = require("src/party")
+local style = require("src/style")
 local view = require("src/view")
 
 local label = samples.label
@@ -37,6 +38,18 @@ local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
 
 describe("partyframe", function()
   before_each(fake.reset)
+
+  it("fills every cell in the game's red whatever colour the player frame takes", function()
+    local element, tracker = grid()
+    element.setLook(samples.look({ playerColour = 0x123456 }))
+    draws(element, tracker, reads(PARTY))
+    assert.is_nil(fake.find(function(_, d)
+      return d.rgb == 0x123456
+    end))
+    assert.is_not_nil(fake.find(function(c, d)
+      return d.rgb == style.FRAME_COLOURS.player and c.parent ~= nil
+    end))
+  end)
 
   it("makes no writes on a tick where nothing changed", function()
     local element, tracker = grid()

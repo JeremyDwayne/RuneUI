@@ -1,6 +1,7 @@
--- The party grid: one cell per group member from a src/party model, each a lifepoints fill with the member's
--- name, their lifepoints as a number and the leader's icon. Raid cells are one line of name and icon. Cells take
--- no clicks, and hovering one shows the member's name and lifepoints.
+-- The party grid: one cell per group member from a src/party model, each a lifepoints fill in the game's red,
+-- whatever colour the player frame takes, with the member's name, their lifepoints as a number and the leader's
+-- icon. Raid cells are one line of name and icon. Cells take no clicks, and hovering one shows the member's name
+-- and lifepoints.
 local partyframe = {}
 
 local draw = require("src/draw")
@@ -138,7 +139,6 @@ function partyframe.create(root, tooltip)
       fit(p, c.x, c.y, w, h, raid, leader)
       styleLabel(p.name, model.tier == "duo" and "body" or "small", look)
       styleLabel(p.number, "small", look)
-      set(p.fill, "rgb", look.player)
     end
     local alpha = c.far and FAR_ALPHA or 1
     for _, part in ipairs(p.dimmed) do
