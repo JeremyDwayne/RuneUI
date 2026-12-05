@@ -31,8 +31,9 @@ local NO_TINT = style.NO_TINT
 -- How far an alpha may read from the one written: the client holds an alpha in a byte.
 local EPSILON = 0.005
 
--- Settings that leave every window in the game's look.
-local GAME_LOOK = {}
+-- Settings that leave every window in the game's look, and no window with an opacity of its own.
+local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game" }
+local NO_OPACITIES = {}
 -- The tints wanted on frames and on backgrounds, NO_TINT for the game's own colours, every window's opacity in
 -- percent, each window's own by name, and whether any window is below 100.
 local frameTint, backgroundTint = NO_TINT, NO_TINT
@@ -210,11 +211,12 @@ end
 -- restyled so far; with nothing to restyle nothing more is read until a setting changes.
 function windowskin.apply(appearance, saved)
   if appearance.restyleWindows == false then
-    appearance, saved = GAME_LOOK, GAME_LOOK
+    appearance, saved = GAME_LOOK, NO_OPACITIES
   end
   saved = saved or {}
-  local frame = style.windowTint(style.WINDOW_FRAME_PRESETS, appearance.windowFrameColour)
-  local background = style.windowTint(style.WINDOW_BACKGROUND_PRESETS, appearance.windowBackgroundColour)
+  local defaults = style.DEFAULT_COLOURS
+  local frame = style.colourRgb(appearance.windowFrameColour, defaults.windowFrameColour)
+  local background = style.colourRgb(appearance.windowBackgroundColour, defaults.windowBackgroundColour)
   local global = appearance.windowOpacity or 100
   if frame ~= frameTint or background ~= backgroundTint or global ~= globalOpacity or opacitiesChanged(saved) then
     frameTint, backgroundTint, globalOpacity = frame, background, global
@@ -265,7 +267,7 @@ end
 
 -- Writes the game's look back to every frame restyled, on shutdown.
 function windowskin.restore()
-  windowskin.apply(GAME_LOOK, GAME_LOOK)
+  windowskin.apply(GAME_LOOK, NO_OPACITIES)
 end
 
 return windowskin

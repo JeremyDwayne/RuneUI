@@ -54,6 +54,8 @@ local SWATCH_GAP = 4
 local HEX_W = 86
 local HEX_H = 24
 local COLOUR_ROW_H = 10 + 2 * OPTION_H + 8 + 10
+-- What the Windows page's Game chip draws in: the game's frame and background browns.
+local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 local PICKER_SPACE = 12
 
 -- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling, an aura with its
@@ -435,10 +437,11 @@ local function settingsPage(page, width, height, deps, define, plain)
   -- Each colour row's redraw, given the appearance.
   local colourRows = {}
 
-  -- A colour row choosing field: a swatch per preset, { id, label }, in presetRgb(id), Custom, and a hex field
-  -- taking "#RRGGBB". shownRgb(look) is the colour the field draws in. Custom opens a shade square and hue strip
+  -- A colour row choosing field: a swatch per choice, { id, label }, Custom, and a hex field taking "#RRGGBB".
+  -- rgbOf(value) is the colour a choice's id or a saved value draws in. Custom opens a shade square and hue strip
   -- under them, built on first open.
-  local function colourRow(label, field, presets, presetRgb, shownRgb)
+  local function colourRow(label, field, presets, rgbOf)
+    local presetRgb = rgbOf
     local row = settingRow(label, COLOUR_ROW_H)
     local function allowed(y)
       return shows(row, y)
@@ -450,7 +453,7 @@ local function settingsPage(page, width, height, deps, define, plain)
     draw.pos(canvas, 0, 0)
     draw.size(canvas, rowRight + 2, lineY[2] + OPTION_H + 2)
     local swatches = {}
-    local perLine = 5
+    local perLine = 6
     for i, preset in ipairs(presets) do
       local line = (i - 1) // perLine + 1
       local slot = (i - 1) % perLine
@@ -541,8 +544,8 @@ local function settingsPage(page, width, height, deps, define, plain)
     wheel(custom.bg)
 
     colourRows[field] = {
-      draw = function(look, appearance)
-        local rgb = shownRgb(look)
+      draw = function(_, appearance)
+        local rgb = rgbOf(appearance[field])
         colourRows[field].rgb = rgb
         local chosen = appearance[field]
         drawSwatches(chosen)
@@ -672,22 +675,13 @@ function appearancepage.create(page, width, height, deps)
 
     b.heading("Unit frames")
     for _, frame in ipairs({ "player", "target" }) do
-      local function presetRgb(presetID)
-        if presetID == "runeui" then
-          return style.FRAME_COLOURS[frame]
-        end
-        if presetID == "equipped" then
-          return style.STYLE_COLOURS[deps.tracker.style()] or style.FRAME_COLOURS[frame]
-        end
-        return style.find(style.PRESETS, presetID).rgb
-      end
+      local own = style.FRAME_COLOURS[frame]
       b.colour(
         frame == "player" and "Player colour" or "Target colour",
         frame .. "Colour",
-        style.PRESETS,
-        presetRgb,
-        function(look)
-          return look[frame]
+        style.BAR_COLOURS,
+        function(value)
+          return style.colourRgb(value, own, style.STYLE_COLOURS[deps.tracker.style()] or own)
         end
       )
     end
@@ -763,14 +757,9 @@ function appearancepage.bars(page, width, height, deps)
     local widthRow =
       b.stepperSetting("Width", "castWidth", savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max)
     b.stepperSetting("Height", "castHeight", savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max)
-    local function presetRgb(presetID)
-      if presetID == "ability" then
-        return style.STYLE_COLOURS[deps.tracker.style()] or style.CAST_COLOUR
-      end
-      return style.find(style.CAST_PRESETS, presetID).rgb
-    end
-    b.colour("Colour", "castColour", style.CAST_PRESETS, presetRgb, function(look)
-      return look.castColour or presetRgb("ability")
+    b.colour("Colour", "castColour", style.BAR_COLOURS, function(value)
+      local castRgb = style.CAST_COLOUR
+      return style.colourRgb(value, castRgb, style.STYLE_COLOURS[deps.tracker.style()] or castRgb)
     end)
     local fontChoices = { MATCH_HUD }
     for _, family in ipairs(style.FAMILIES) do
@@ -880,15 +869,15 @@ function appearancepage.windows(page, width, height, deps)
     b.heading("Window frames")
     b.checkSetting("Recolour and fade game windows", "restyleWindows")
     for _, row in ipairs({
-      { "Frame colour", "windowFrameColour", style.WINDOW_FRAME_PRESETS },
-      { "Background colour", "windowBackgroundColour", style.WINDOW_BACKGROUND_PRESETS },
+      { "Frame colour", "windowFrameColour" },
+      { "Background colour", "windowBackgroundColour" },
     }) do
-      local label, field, presets = row[1], row[2], row[3]
-      b.colour(label, field, presets, function(presetID)
-        local preset = style.find(presets, presetID)
-        return preset.rgb or preset.swatch
-      end, function()
-        return style.windowTint(presets, saved.appearance()[field])
+      local label, field = row[1], row[2]
+      b.colour(label, field, style.WINDOW_COLOURS, function(value)
+        if value == "game" then
+          return GAME_SWATCHES[field]
+        end
+        return style.colourRgb(value, style.DEFAULT_COLOURS[field])
       end)
     end
 

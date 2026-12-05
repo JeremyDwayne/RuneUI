@@ -5,8 +5,8 @@ local DEFAULTS = {
   textStep = 0,
   edge = "shadow",
   textColour = "auto",
-  playerColour = "runeui",
-  targetColour = "runeui",
+  playerColour = "default",
+  targetColour = "default",
   border = "runeui",
   texture = "flat",
   frameWidth = 250,
@@ -16,7 +16,7 @@ local DEFAULTS = {
   castWidth = 278,
   castHeight = 22,
   castMatchWidth = false,
-  castColour = "ability",
+  castColour = "style",
   castFont = "hud",
   castTextSize = "hud",
   spenders = "below",
@@ -134,7 +134,7 @@ describe("style.look", function()
         textStep = 2,
         castFont = "cinzel",
         castTextSize = 18,
-        castColour = "necro",
+        castColour = "purple",
         castMatchWidth = true,
         barWidth = 333,
       }),
@@ -174,13 +174,13 @@ describe("style.look", function()
     )
   end)
 
-  it("colours a frame from a preset, the equipped style or a hex number", function()
-    local look = style.look(appearance({ playerColour = "gameGreen", targetColour = 0x123456 }), nil)
+  it("colours a frame from a fixed colour, the worn combat style, a hex number or its default", function()
+    local look = style.look(appearance({ playerColour = "green", targetColour = 0x123456 }), nil)
     assert.are.same({ 0x2b8a1e, 0x123456 }, { look.player, look.target })
-    local equipped = style.look(appearance({ playerColour = "equipped", targetColour = "equipped" }), "necromancy")
-    assert.are.same({ 0x6b3fa0, 0x6b3fa0 }, { equipped.player, equipped.target })
-    local unknown = style.look(appearance({ playerColour = "equipped" }), nil)
-    assert.are.equal(0xb3160c, unknown.player)
+    local worn = style.look(appearance({ playerColour = "style", targetColour = "style" }), "necromancy")
+    assert.are.same({ 0x6b3fa0, 0x6b3fa0 }, { worn.player, worn.target })
+    local unarmed = style.look(appearance({ playerColour = "style", targetColour = "default" }), nil)
+    assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
   end)
 
   it("reads the edge and text colour", function()

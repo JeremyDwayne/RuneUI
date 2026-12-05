@@ -36,6 +36,8 @@ savedappearance.OPACITY_STEP = 5
 -- The HUD's faded opacity out of combat, in percent. Above 0, since a transparent component still takes clicks.
 savedappearance.HUD_OPACITY = { min = 10, max = 90 }
 local DEFAULT_MARKERS = { threshold = 50, ultimate = 100 }
+-- How many custom colours the colour popup's Recent row keeps.
+savedappearance.RECENT_COLOURS = 5
 
 -- Whether value is a whole number from low to high.
 local function wholeIn(value, low, high)
@@ -104,8 +106,8 @@ local FIELDS = {
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },
   textColour = { "auto", option(styling.TEXT_COLOURS) },
-  playerColour = { "runeui", colour(styling.PRESETS) },
-  targetColour = { "runeui", colour(styling.PRESETS) },
+  playerColour = { "default", colour(styling.BAR_COLOURS) },
+  targetColour = { "default", colour(styling.BAR_COLOURS) },
   border = { "runeui", option(styling.BORDERS) },
   lifepoints = { "short", option(frames.LIFEPOINTS) },
   frameWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
@@ -115,7 +117,7 @@ local FIELDS = {
   castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
   castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
   castMatchWidth = { true, isBoolean },
-  castColour = { "runeui", colour(styling.CAST_PRESETS) },
+  castColour = { "default", colour(styling.BAR_COLOURS) },
   castFont = {
     "hud",
     function(value)
@@ -130,8 +132,8 @@ local FIELDS = {
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },
-  windowFrameColour = { "blue", colour(styling.WINDOW_FRAME_PRESETS) },
-  windowBackgroundColour = { "dark", colour(styling.WINDOW_BACKGROUND_PRESETS) },
+  windowFrameColour = { "default", colour(styling.WINDOW_COLOURS) },
+  windowBackgroundColour = { "default", colour(styling.WINDOW_COLOURS) },
   -- Every game window's background opacity in percent, unless src/savedwindows gives the window its own.
   windowOpacity = { 100, isOpacity },
   hoverAllBars = { false, isBoolean },
@@ -198,6 +200,13 @@ function savedappearance.load(store)
     appearance.restyleWindows = true
   end
   local markers = readMarkers(store.get("markers"))
+  local recent = {}
+  local storedRecent = store.get("recentColours")
+  for _, rgb in ipairs(type(storedRecent) == "table" and storedRecent or {}) do
+    if wholeIn(rgb, 0, 0xFFFFFF) and #recent < savedappearance.RECENT_COLOURS then
+      recent[#recent + 1] = whole(rgb)
+    end
+  end
   local appearanceVersion = 0
 
   local s = {}
@@ -236,6 +245,22 @@ function savedappearance.load(store)
   function s.setMarker(name, percent)
     markers[name] = util.whole(clamp(percent, 0, 100))
     store.set("markers", markers)
+  end
+
+  -- The custom colours set last, newest first. Read-only.
+  function s.recentColours()
+    return recent
+  end
+
+  -- Puts rgb first among the recent colours, once, keeping RECENT_COLOURS.
+  function s.addRecentColour(rgb)
+    if recent[1] == rgb then
+      return
+    end
+    local at = util.indexOf(recent, rgb) or math.min(#recent + 1, savedappearance.RECENT_COLOURS)
+    table.remove(recent, at)
+    table.insert(recent, 1, rgb)
+    store.set("recentColours", recent)
   end
 
   -- Puts every appearance field and marker back to its default.

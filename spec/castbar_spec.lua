@@ -12,7 +12,7 @@ local label = samples.label
 -- A cast bar with flat fills coloured by each channel's combat style, so a fill is found by its colour.
 local function castBar()
   local bar = view.castBar(fake.component())
-  bar.setLook(look({ texture = "flat", castColour = "ability" }))
+  bar.setLook(look({ texture = "flat", castColour = "style" }))
   return bar
 end
 
@@ -107,7 +107,7 @@ describe("castbar", function()
     assert.is_true(filled(style.CAST_COLOUR))
     bar.setLook(look({ texture = "flat", castColour = 0x123456 }))
     assert.are.same({ true, false }, { filled(0x123456), filled(style.CAST_COLOUR) })
-    bar.setLook(look({ texture = "flat", castColour = "ability" }))
+    bar.setLook(look({ texture = "flat", castColour = "style" }))
     assert.is_true(filled(style.CAST_COLOUR))
   end)
 
