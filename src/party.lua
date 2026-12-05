@@ -77,6 +77,7 @@ end
 -- fill, text, state, far, lifepoints }: row is the member's place in the group window's list, fill is nil for a member
 -- whose lifepoints are unknown, text is nil in a Raid cell, state is "low", "dead" or nil, leader is the rank sprite of
 -- the group's leader, and lifepoints is the hover's line. No member is left out: a full row or column starts the next.
+-- rowModel(own, boxes, left, top) gives the same model with a cell over each of the group window's rows.
 function party.tracker()
   local t = {}
   local rows = {}
@@ -181,6 +182,45 @@ function party.tracker()
       y = up and boxH - height or 0,
       width = width,
       height = height,
+      cells = cells,
+    }
+  end
+
+  -- The group window's rows as cells: one per member whose row has a box in boxes, src/adapter's groupRowBoxes,
+  -- at that box less left, top, the layer's place on the screen. The player's own row and a large group's
+  -- numbers are kept, unlike the grid. Returns { hidden } while no row has a box, else a model as model gives,
+  -- each cell the size of the first box.
+  function t.rowModel(own, boxes, left, top)
+    local cells, first = {}, nil
+    for index, row in ipairs(rows) do
+      local box = boxes[index]
+      if box then
+        first = first or box
+        local c = cell(row, own, false)
+        c.row, c.x, c.y = index, box.x - left, box.y - top
+        cells[#cells + 1] = c
+      end
+    end
+    if first == nil then
+      return { hidden = true }
+    end
+    local boxW, boxH = 0, 0
+    for _, c in ipairs(cells) do
+      boxW, boxH = math.max(boxW, c.x + first.w), math.max(boxH, c.y + first.h)
+    end
+    return {
+      hidden = false,
+      tier = "party",
+      raid = false,
+      closed = false,
+      w = first.w,
+      h = first.h,
+      boxW = boxW,
+      boxH = boxH,
+      x = 0,
+      y = 0,
+      width = boxW,
+      height = boxH,
       cells = cells,
     }
   end

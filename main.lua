@@ -19,6 +19,7 @@ local channel = require("src/channel")
 local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
+local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
@@ -44,6 +45,11 @@ local auraNames = icons.index(catalog.names, {
 -- Built first, so the names draw under the rest of the HUD.
 local names = nameplates.create(hud, { position = adapter.headPosition, valid = adapter.entityValid })
 local tooltip = view.tooltip(hud, true)
+-- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
+-- a tooltip of their own there. Not a HUD element: the rows place them.
+local rowTooltip = view.tooltip(top, true)
+local rowCells = view.partyGrid(top, rowTooltip)
+local NO_ROW_CELLS = { hidden = true }
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
@@ -212,16 +218,19 @@ end)
 Event.KeyDown.Subscribe("tooltip", function(e)
   if e.gameKey == GameKey.SHIFT then
     tooltip.shift(true)
+    rowTooltip.shift(true)
   end
 end)
 Event.KeyUp.Subscribe("tooltip", function(e)
   if e.gameKey == GameKey.SHIFT then
     tooltip.shift(false)
+    rowTooltip.shift(false)
   end
 end)
 Event.WindowFocusChanged.Subscribe("tooltip", function(e)
   if not e.hasFocus then
     tooltip.shift(false)
+    rowTooltip.shift(false)
   end
 end)
 
@@ -242,6 +251,7 @@ local function restyle()
   look = styling.look(saved.appearance(), equipped)
   lookVersion = saved.appearanceVersion()
   lookStyle = equipped
+  rowCells.setLook(look)
   return view.setLook(elements, look)
 end
 
@@ -271,7 +281,8 @@ end
 -- frame of its own, so no window tabbed beside it is touched, and while the sidebar is unfolded and can draw, so
 -- each of its buttons, Leave Group among them, sits under a tile of the sidebar. Folded, the sidebar shows as a
 -- thin bar and the window shows as the game draws it; sharing its frame, the sidebar shows only the group's
--- size and Ready text. While held, the layers above its rows are sized round the party cells, so each
+-- size and Ready text. Whenever the window shows, a party cell covers each member row's name, number and
+-- bar. While held, the layers above its rows are sized round the party cells, so each
 -- member row's click area sits under that member's cell and the window covers no more of the screen than the
 -- cells span, and the layers take the sidebar in only while the cursor is on it. The hold outlasts a closed
 -- window, so the window is never seen on opening. With the setting off or the world map open, everything goes
@@ -307,6 +318,13 @@ local function updateSidebar()
     gameui.placeGroupButtons(column)
   end
   gameui.placeGroupRows(boxes, rows)
+  local cellBoxes = mode.cells and open and adapter.groupRowBoxes(#groupReads.rows) or nil
+  local model = NO_ROW_CELLS
+  if cellBoxes ~= nil then
+    local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
+    model = partyTracker.rowModel(own, cellBoxes, left, up)
+  end
+  rowCells.update(model)
 end
 
 -- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
@@ -438,7 +456,9 @@ function PluginShutdown()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end
+  rowCells.layer:Destroy()
   tooltip.destroy()
+  rowTooltip.destroy()
 end
 
 log("loaded")
