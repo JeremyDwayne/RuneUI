@@ -261,6 +261,22 @@ end
 local own = {}
 local groupReads = { open = false }
 local groupHeld = false
+-- Whether row cells cover the group window's rows, and the Draw frames left in which they follow the rows, about
+-- half a second after the window starts showing.
+local cellsWanted = false
+local SETTLE_FRAMES = 15
+local settleFrames = 0
+
+-- Covers each of the group window's member rows with a row cell while cellsWanted, and hides them otherwise.
+local function placeRowCells()
+  local cellBoxes = cellsWanted and adapter.groupRowBoxes(#groupReads.rows) or nil
+  local model = NO_ROW_CELLS
+  if cellBoxes ~= nil then
+    local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
+    model = partyTracker.rowModel(own, cellBoxes, left, up)
+  end
+  rowCells.update(model)
+end
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
@@ -300,6 +316,7 @@ local function updateSidebar()
     canDraw = canDraw,
   })
   local held, open = mode.held, groupReads.open
+  local released = groupHeld and not held
   groupHeld = held
   local drawn = mode.sidebar == "full" and canDraw
   local rows = held and open and #groupReads.rows or 0
@@ -320,14 +337,29 @@ local function updateSidebar()
     gameui.placeGroupButtons(column)
   end
   gameui.placeGroupRows(boxes, rows)
-  local cellBoxes = mode.cells and open and adapter.groupRowBoxes(#groupReads.rows) or nil
-  local model = NO_ROW_CELLS
-  if cellBoxes ~= nil then
-    local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
-    model = partyTracker.rowModel(own, cellBoxes, left, up)
+  -- As the window starts showing, the client lays its rows out over the next frames, and a released window's
+  -- rows are still where the hold put them this tick, so the cells follow the rows on Draw for a while.
+  local wanted = mode.cells and open
+  if wanted and (not cellsWanted or released) then
+    settleFrames = SETTLE_FRAMES
   end
-  rowCells.update(model)
+  cellsWanted = wanted
+  if released then
+    rowCells.update(NO_ROW_CELLS)
+  else
+    placeRowCells()
+  end
 end
+
+-- Follows the group window's rows with the row cells on each rendered frame for a short while after the window
+-- starts showing, so they cover its rows before the next server tick. Returns before any client call otherwise.
+Event.Draw.Subscribe("rowCells", function()
+  if settleFrames == 0 then
+    return
+  end
+  settleFrames = settleFrames - 1
+  placeRowCells()
+end)
 
 -- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
 -- model and whether an element's bounds changed.
