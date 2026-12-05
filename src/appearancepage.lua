@@ -194,12 +194,8 @@ local function settingsPage(page, width, height, deps, define, plain)
   local popups = {}
   local colourPopup = nil
 
-  -- Closes the colour popup, then saves value to the appearance field and redraws, unless the field already
-  -- holds it.
+  -- Saves value to the appearance field and redraws, unless the field already holds it.
   local function choose(field, value)
-    if colourPopup ~= nil then
-      colourPopup.close()
-    end
     if value == saved.appearance()[field] then
       return
     end
@@ -327,13 +323,6 @@ local function settingsPage(page, width, height, deps, define, plain)
   bar = scrollbar.create(viewport, width - scrollbar.WIDTH - 4, 0, viewH, scrollTo)
   local wheel = bar.wheel
   wheel(viewportBg)
-  -- A click on the list's background or a change to another setting closes the colour popup.
-  local function closeColourPopup()
-    if colourPopup ~= nil then
-      colourPopup.close()
-    end
-  end
-  on(viewportBg, "ONCLICK", closeColourPopup)
 
   -- A layer at the content's end, h tall, which hides once scrolled wholly out of view. relayout places it.
   local function addRow(h)
@@ -464,7 +453,8 @@ local function settingsPage(page, width, height, deps, define, plain)
   end
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
-  -- name, or its hex, that opens the colour popup under it, or over it near the page's foot. rgbOf(value) is the
+  -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
+  -- while open. rgbOf(value) is the
   -- colour of a choice's id or a saved value.
   local function colourRow(label, field, choices, rgbOf)
     local row = settingRow(label)
@@ -494,10 +484,6 @@ local function settingsPage(page, width, height, deps, define, plain)
     }
     on(hit, "ONCLICK", function(_, _, y)
       if not shows(row, barY + y) then
-        return
-      end
-      if openField == field then
-        colourPopup.close()
         return
       end
       local h = colourpicker.height(#choices)
@@ -535,6 +521,8 @@ local function settingsPage(page, width, height, deps, define, plain)
     }
     if colourPopup == nil then
       colourPopup = colourpicker.create(page, {
+        w = width,
+        h = height,
         closed = function()
           openField = nil
           redraw()

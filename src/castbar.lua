@@ -51,7 +51,7 @@ local FLASH = 0.2
 local FLASH_LEVELS = { 1, 0.8, 0.65 }
 
 -- look.castWidth by look.castHeight: the channelled ability's icon, its name, and its time left as "1.2s" over a
--- fill of the time spent in look.castColour, or its combat style's colour for Ability style, with a spark at the
+-- fill of the time spent in look.castColour, or its combat style's colour for Combat style, with a spark at the
 -- fill's edge and a bar mark at each hit that lands inside the bar rather than at its ends. A cancelled channel
 -- shows "Cancelled" in place of its time, hides its spark and marks, and fades out, whatever updates arrive
 -- meanwhile.

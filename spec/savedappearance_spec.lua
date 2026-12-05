@@ -284,4 +284,9 @@ describe("savedappearance", function()
     end
     assert.are.same({ 2, 6, 5, 4, 3 }, savedappearance.load(store).recentColours())
   end)
+
+  it("reads a colour saved under a preset id this version lacks as Default", function()
+    local s = savedappearance.load(fakeStore({ appearance = { playerColour = "equipped", castColour = "ability" } }))
+    assert.are.same({ "default", "default" }, { s.appearance().playerColour, s.appearance().castColour })
+  end)
 end)

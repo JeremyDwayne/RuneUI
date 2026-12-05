@@ -75,7 +75,7 @@ function colourpicker.squareAt(px, py)
 end
 
 function colourpicker.hueAt(py)
-  return (1 - clamp(py / SQUARE_H, 0, 1)) * 360 % 360
+  return (1 - clamp(py / SQUARE_H, 0, 1)) * 360
 end
 
 -- A popup on layer, the options page it shows over. Returns { open(x, y, setting), redraw, close, isOpen, follow,
@@ -83,12 +83,15 @@ end
 -- choices lists { id, label }, value() is the setting's value, an id or a 0xRRGGBB number, rgbOf gives a chip's
 -- or a value's colour, preview(value) shows a value on the HUD unsaved, commit(value) saves one and recent()
 -- lists the recent custom colours. open shows the popup with its top left at x, y on layer, closing it first if
--- open, and redraw draws it from the setting's value. deps.closed runs as it closes.
+-- open, and redraw draws it from the setting's value. deps is { w, h, closed }: the page's size, where a click
+-- outside the popup closes it, and a function run as it closes.
 function colourpicker.create(layer, deps)
   local parts = nil
   local setting = nil
   local box = nil
   local before = nil
+  -- The value last saved, so a click that changes nothing saves nothing.
+  local committed = nil
   -- The hue the square is painted in, kept across greys, which have none of their own.
   local hue = 0
   local painted = nil
@@ -161,9 +164,10 @@ function colourpicker.create(layer, deps)
   -- Marks rgb on the square and the strip, repainting the square for a new hue, and shows it in the hex field.
   local function mark(rgb)
     local h, sat, v = style.hsv(rgb)
-    -- A drag in the square keeps its hue, which the colour's rounding to whole channels would drift.
-    local inSquare = press ~= nil and not press.onHue
-    if sat > 0 and v > 0 and not inSquare then
+    -- A press keeps the hue it picked, which the colour's rounding to whole channels would drift, and a hue
+    -- within a degree of the one shown, 360 beside 0 among them, keeps the mark where it is.
+    local apart = math.abs((h - hue + 180) % 360 - 180)
+    if sat > 0 and v > 0 and press == nil and apart > 1 then
       hue = h
     end
     if hue ~= painted then
@@ -192,11 +196,22 @@ function colourpicker.create(layer, deps)
     return style.rgb(hue, sat, v)
   end
 
+  -- Saves value unless it is the value last saved.
+  local function commit(value)
+    if value ~= committed then
+      committed = value
+      setting.commit(value)
+    end
+  end
+
   -- Shows the colour at px, py on the part pressed on the HUD and, through the page's redraw, in the popup,
-  -- unsaved.
+  -- unsaved. A cursor past the part's edge that changes neither colour nor hue shows nothing new.
   local function pickAt(px, py)
     local rgb = colourAt(px, py, press.onHue)
-    press.last = rgb
+    if rgb == press.last and hue == press.hue then
+      return
+    end
+    press.last, press.hue = rgb, hue
     setting.preview(rgb)
   end
 
@@ -214,6 +229,12 @@ function colourpicker.create(layer, deps)
   local function build()
     parts = {}
     local x, y = box.x, box.y
+    -- A transparent catcher over the whole page under the popup: a click anywhere else on the page only closes it.
+    parts.catcher = draw.hitArea(rect(layer, COLOURS.border, 0, 0, deps.w, deps.h))
+    set(parts.catcher, "alpha", 0)
+    draw.on(parts.catcher, "ONCLICK", function()
+      p.close()
+    end)
     parts.bg = rect(layer, COLOURS.border, x, y, colourpicker.W, box.h)
     draw.hitArea(parts.bg)
     parts.panel = rect(layer, COLOURS.popup, x + 1, y + 1, colourpicker.W - 2, box.h - 2)
@@ -226,7 +247,7 @@ function colourpicker.create(layer, deps)
       local hit = draw.hitArea(rect(layer, COLOURS.border, cx, cy, box.chips[i].w, CHIP_H))
       set(hit, "alpha", 0)
       draw.on(hit, "ONCLICK", function()
-        setting.commit(choice.id)
+        commit(choice.id)
       end)
       parts.chipHits[i] = hit
     end
@@ -265,8 +286,7 @@ function colourpicker.create(layer, deps)
         if press == nil or press.hit ~= hit then
           return
         end
-        local held = release()
-        setting.commit(held.last)
+        commit(release().last)
       end)
       parts.hits[onHue] = hit
     end
@@ -283,11 +303,11 @@ function colourpicker.create(layer, deps)
     }
     local fx, fy = at(box.hex)
     parts.hex = controls.inputField(layer, fx, fy, box.hex.w, box.hex.h, 7)
-    -- The field also reports its contents on Enter, Esc and focus loss, so an unchanged colour is skipped.
-    draw.on(parts.hex, "ONCONTENTCHANGED", function(_, _, contents)
+    -- A typed colour saves on Enter. The field may report after the popup has closed.
+    draw.on(parts.hex, "ONCONTENTCHANGED", function(_, reason, contents)
       local rgb = style.parseHex(contents)
-      if rgb ~= nil and rgb ~= setting.rgbOf(setting.value()) then
-        setting.commit(rgb)
+      if setting ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
+        commit(rgb)
       end
     end)
     parts.swatches = draw.new(ui.Canvas, layer)
@@ -297,7 +317,7 @@ function colourpicker.create(layer, deps)
     local beforeHit = draw.hitArea(rect(layer, COLOURS.border, bx, by, SIDE_W, SMALL))
     set(beforeHit, "alpha", 0)
     draw.on(beforeHit, "ONCLICK", function()
-      setting.commit(before)
+      commit(before)
     end)
     parts.recentHits = {}
     local r = box.recent
@@ -308,7 +328,7 @@ function colourpicker.create(layer, deps)
       draw.on(hit, "ONCLICK", function()
         local rgb = setting.recent()[i]
         if rgb ~= nil then
-          setting.commit(rgb)
+          commit(rgb)
         end
       end)
       parts.recentHits[i] = hit
@@ -359,8 +379,11 @@ function colourpicker.create(layer, deps)
     return parts ~= nil
   end
 
+  -- Frees the popup without showing or saving anything, as the options window is destroyed.
   function p.destroy()
-    p.close()
+    press = nil
+    destroyParts()
+    setting = nil
   end
 
   function p.open(x, y, s)
@@ -370,6 +393,7 @@ function colourpicker.create(layer, deps)
     layout.x, layout.y, layout.h = x, y, colourpicker.height(#s.choices)
     box = layout
     before = s.value()
+    committed = before
     build()
     p.redraw()
   end
