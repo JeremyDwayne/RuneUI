@@ -227,6 +227,12 @@ function savedappearance.load(store)
     store.set("appearance", appearance)
   end
 
+  -- Shows value for field until the next save without saving it, as a colour drag does before its release.
+  function s.previewAppearance(field, value)
+    appearance[field] = readField(field, value)
+    appearanceVersion = appearanceVersion + 1
+  end
+
   -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
   function s.setOutOfCombat(on)
     s.setAppearance("outOfCombat", on and appearance.outOfCombatPick or "show")

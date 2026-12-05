@@ -223,9 +223,21 @@ function options.create(root, deps)
     if pages.buffs ~= nil then
       pages.buffs.close()
     end
-    if pages.windows ~= nil then
-      pages.windows.closePopup()
+    for id, page in pairs(pages) do
+      if PAGES[id].settings then
+        page.closePopup()
+      end
     end
+  end
+
+  -- Whether a built settings page shows a popup.
+  local function settingsPopupOpen()
+    for id, page in pairs(pages) do
+      if PAGES[id].settings and page.popupOpen() then
+        return true
+      end
+    end
+    return false
   end
 
   -- Shows page pageID, building it on its first visit, and hides the rest.
@@ -484,7 +496,7 @@ function options.create(root, deps)
     elseif
       (pages.cooldowns ~= nil and pages.cooldowns.popupOpen())
       or (pages.buffs ~= nil and pages.buffs.popupOpen())
-      or (pages.windows ~= nil and pages.windows.popupOpen())
+      or settingsPopupOpen()
     then
       closePopups()
     elseif windowOpen then

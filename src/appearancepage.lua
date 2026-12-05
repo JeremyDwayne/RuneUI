@@ -48,15 +48,12 @@ local OPACITY_COL = 136
 local FADE_COL = 96
 local TOGGLE_W = 72
 local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5" }
--- Colour rows: two lines of swatches and the hex field, and a src/colourpicker under them while Custom is open.
-local SWATCH_W = 84
-local SWATCH_GAP = 4
-local HEX_W = 86
-local HEX_H = 24
-local COLOUR_ROW_H = 10 + 2 * OPTION_H + 8 + 10
+-- A colour row's bar, which opens the src/colourpicker popup, and the gap between the bar and the popup.
+local COLOUR_BAR_W = 240
+local COLOUR_BAR_H = 26
+local POPUP_GAP = 4
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
-local PICKER_SPACE = 12
 
 -- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling, an aura with its
 -- timer, and the two unit frames.
@@ -302,8 +299,14 @@ local function settingsPage(page, width, height, deps, define, plain)
   local contentH = 0
   local scroll = 0
   local bar
+  -- The page's popups, each { close, isOpen, follow, cancel, destroy }, and the colour popup when built.
+  local popups = {}
+  local colourPopup = nil
 
   local function scrollTo(y)
+    if colourPopup ~= nil and y ~= scroll then
+      colourPopup.close()
+    end
     scroll = bar.set(y, contentH)
     draw.pos(content, 0, -scroll)
     for _, row in ipairs(rows) do
@@ -434,133 +437,102 @@ local function settingsPage(page, width, height, deps, define, plain)
     end, step)
   end
 
-  -- Each colour row's redraw, given the appearance.
+  -- Each colour row's redraw, given the appearance, and the field whose popup is open.
   local colourRows = {}
+  local openField = nil
 
-  -- A colour row choosing field: a swatch per choice, { id, label }, Custom, and a hex field taking "#RRGGBB".
-  -- rgbOf(value) is the colour a choice's id or a saved value draws in. Custom opens a shade square and hue strip
-  -- under them, built on first open.
-  local function colourRow(label, field, presets, rgbOf)
-    local presetRgb = rgbOf
-    local row = settingRow(label, COLOUR_ROW_H)
-    local function allowed(y)
-      return shows(row, y)
+  -- Saves a colour field's value, and keeps a hex number among the recent colours.
+  local function commitColour(field, value)
+    saved.setAppearance(field, value)
+    if type(value) == "number" then
+      saved.addRecentColour(value)
     end
-    local lineY = { 10, 10 + OPTION_H + 8 }
-    -- Each preset's swatch draws on one canvas: its colour, its name in white with a black edge, and a white
-    -- ring when chosen. A transparent hit area over each takes its clicks.
-    local canvas = draw.new(ui.Canvas, row.layer)
-    draw.pos(canvas, 0, 0)
-    draw.size(canvas, rowRight + 2, lineY[2] + OPTION_H + 2)
-    local swatches = {}
-    local perLine = 6
-    for i, preset in ipairs(presets) do
-      local line = (i - 1) // perLine + 1
-      local slot = (i - 1) % perLine
-      local sw = {
-        id = preset.id,
-        label = preset.label,
-        x = rowRight - perLine * (SWATCH_W + SWATCH_GAP) + SWATCH_GAP + slot * (SWATCH_W + SWATCH_GAP),
-        y = lineY[line],
-      }
-      sw.bg = hitArea(rect(row.layer, COLOURS.border, sw.x, sw.y, SWATCH_W, OPTION_H))
-      set(sw.bg, "alpha", 0)
-      on(sw.bg, "ONCLICK", function(_, _, cy)
-        if allowed(sw.y + cy) then
-          choose(field, preset.id)
-        end
-      end)
-      wheel(sw.bg)
-      swatches[i] = sw
-    end
-    -- The chosen preset and swatch colours last drawn, so a redraw that changes neither writes nothing.
-    local drawn = nil
-    local function drawSwatches(chosen)
-      local key = tostring(chosen)
-      for _, sw in ipairs(swatches) do
-        key = key .. ":" .. presetRgb(sw.id)
-      end
-      if key == drawn then
-        return
-      end
-      drawn = key
-      canvas:Clear()
-      for _, sw in ipairs(swatches) do
-        if sw.id == chosen then
-          canvas:AddRectangle(sw.x - 2, sw.y - 2, SWATCH_W + 4, OPTION_H + 4, draw.opaque(COLOURS.ring))
-        end
-        canvas:AddRectangle(sw.x, sw.y, SWATCH_W, OPTION_H, draw.opaque(presetRgb(sw.id)))
-        draw.addEdgedText(canvas, sw.x, sw.y, SWATCH_W, OPTION_H, sw.label, FONTS.small, 0xffffff, COLOURS.border)
-      end
-    end
-    local customX = rowRight - 2 * (SWATCH_W + SWATCH_GAP) + SWATCH_GAP
-    local hexX = rowRight - HEX_W
-    local hexY = lineY[2] + (OPTION_H - HEX_H) // 2
-    local hex = controls.inputField(row.layer, hexX, hexY, HEX_W, HEX_H, 7)
-    wheel(hex)
-    local hexClipped = false
-    row.fields[#row.fields + 1] = {
-      y = hexY,
-      h = HEX_H,
-      clip = function(clipped)
-        local rgb = colourRows[field] and colourRows[field].rgb
-        if clipped ~= hexClipped and rgb ~= nil then
-          hex.content = clipped and "" or style.formatHex(rgb)
-        end
-        hexClipped = clipped
-      end,
-    }
-    -- The field also reports its contents on Enter, Esc and focus loss, so an unchanged colour is skipped.
-    on(hex, "ONCONTENTCHANGED", function(_, _, contents)
-      local rgb = style.parseHex(contents)
-      if rgb ~= nil then
-        choose(field, rgb)
-      end
-    end)
-
-    local open = false
-    local picker = colourpicker.create(row.layer, rowRight - colourpicker.W, COLOUR_ROW_H, {
-      allowed = allowed,
-      wheel = wheel,
-      choose = function(rgb)
-        choose(field, rgb)
-      end,
-    })
-
-    local custom = controls.option(row.layer, "Custom", customX, lineY[2], SWATCH_W, OPTION_H, function(_, y)
-      if not allowed(lineY[2] + y) then
-        return
-      end
-      open = not open
-      if open then
-        picker.show(colourRows[field].rgb)
-      else
-        picker.hide()
-      end
-      row.h = COLOUR_ROW_H + (open and colourpicker.H + PICKER_SPACE or 0)
-      draw.size(row.bg, rowW, row.h)
-      relayout()
-    end)
-    wheel(custom.bg)
-
-    colourRows[field] = {
-      draw = function(_, appearance)
-        local rgb = rgbOf(appearance[field])
-        colourRows[field].rgb = rgb
-        local chosen = appearance[field]
-        drawSwatches(chosen)
-        controls.showOption(custom, type(chosen) == "number")
-        if not hexClipped and style.parseHex(hex.content) ~= rgb then
-          hex.content = style.formatHex(rgb)
-        end
-        if open then
-          picker.show(rgb)
-        end
-      end,
-    }
+    redraw()
+    deps.refresh()
   end
 
-  local popup = nil
+  -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
+  -- name, or its hex, that opens the colour popup under it, or over it near the page's foot. rgbOf(value) is the
+  -- colour of a choice's id or a saved value.
+  local function colourRow(label, field, choices, rgbOf)
+    local row = settingRow(label)
+    local barX = rowRight - COLOUR_BAR_W
+    local barY = (ROW_H - COLOUR_BAR_H) // 2
+    local canvas = draw.new(ui.Canvas, row.layer)
+    draw.pos(canvas, barX - 2, barY - 2)
+    draw.size(canvas, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4)
+    local hit = hitArea(rect(row.layer, COLOURS.border, barX, barY, COLOUR_BAR_W, COLOUR_BAR_H))
+    set(hit, "alpha", 0)
+    wheel(hit)
+    local setting = {
+      choices = choices,
+      rgbOf = rgbOf,
+      value = function()
+        return saved.appearance()[field]
+      end,
+      preview = function(value)
+        saved.previewAppearance(field, value)
+        redraw()
+        deps.refresh()
+      end,
+      commit = function(value)
+        commitColour(field, value)
+      end,
+      recent = saved.recentColours,
+    }
+    on(hit, "ONCLICK", function(_, _, y)
+      if not shows(row, barY + y) then
+        return
+      end
+      if openField == field then
+        colourPopup.close()
+        return
+      end
+      local h = colourpicker.height(#choices)
+      local top = viewY + row.y - scroll
+      local popupY = top + barY + COLOUR_BAR_H + POPUP_GAP
+      if popupY + h > height then
+        popupY = math.max(0, top + barY - POPUP_GAP - h)
+      end
+      colourPopup.open(rowRight - colourpicker.W, popupY, setting)
+      openField = field
+      redraw()
+    end)
+    -- The value, colour and ring last drawn, so a redraw that changes none of them writes nothing.
+    local drawn = nil
+    colourRows[field] = {
+      draw = function(_, appearance)
+        local value = appearance[field]
+        local rgb = rgbOf(value)
+        local ring = openField == field
+        local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
+        if key == drawn then
+          return
+        end
+        drawn = key
+        local choice = type(value) == "string" and style.find(choices, value)
+        local name = choice and choice.label or style.formatHex(rgb)
+        canvas:Clear()
+        canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
+        local edge = ring and COLOURS.ring or COLOURS.mutedText
+        canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
+        local inset = ring and 3 or 2
+        canvas:AddRectangle(inset, inset, COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset, draw.opaque(rgb))
+        draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
+      end,
+    }
+    if colourPopup == nil then
+      colourPopup = colourpicker.create(page, {
+        closed = function()
+          openField = nil
+          redraw()
+        end,
+      })
+      popups[#popups + 1] = colourPopup
+    end
+    return row
+  end
+
   local drawPreview = define({
     layer = page,
     preview = preview,
@@ -589,7 +561,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       relayout()
     end,
     popup = function(p)
-      popup = p
+      popups[#popups + 1] = p
     end,
     -- Redraws the page and the HUD after a change saved outside the appearance, such as a marker.
     changed = function()
@@ -608,6 +580,9 @@ local function settingsPage(page, width, height, deps, define, plain)
     for _, row in pairs(colourRows) do
       row.draw(look, appearance)
     end
+    if colourPopup ~= nil then
+      colourPopup.redraw()
+    end
     showChoices()
   end
 
@@ -625,29 +600,34 @@ local function settingsPage(page, width, height, deps, define, plain)
     checkRow = checkRow,
     follow = function()
       bar.follow()
-      if popup ~= nil then
-        popup.follow()
+      for _, p in ipairs(popups) do
+        p.follow()
       end
     end,
     cancel = function()
       bar.cancel()
-      if popup ~= nil then
-        popup.cancel()
+      for _, p in ipairs(popups) do
+        p.cancel()
       end
     end,
     destroy = function()
       bar.destroy()
-      if popup ~= nil then
-        popup.destroy()
+      for _, p in ipairs(popups) do
+        p.destroy()
       end
     end,
     closePopup = function()
-      if popup ~= nil then
-        popup.close()
+      for _, p in ipairs(popups) do
+        p.close()
       end
     end,
     popupOpen = function()
-      return popup ~= nil and popup.isOpen()
+      for _, p in ipairs(popups) do
+        if p.isOpen() then
+          return true
+        end
+      end
+      return false
     end,
   }
 end
