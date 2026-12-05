@@ -190,8 +190,16 @@ local function settingsPage(page, width, height, deps, define, plain)
     end
   end
 
-  -- Saves value to the appearance field and redraws, unless the field already holds it.
+  -- The page's popups, each { close, isOpen, follow, cancel, destroy }, and the colour popup when built.
+  local popups = {}
+  local colourPopup = nil
+
+  -- Closes the colour popup, then saves value to the appearance field and redraws, unless the field already
+  -- holds it.
   local function choose(field, value)
+    if colourPopup ~= nil then
+      colourPopup.close()
+    end
     if value == saved.appearance()[field] then
       return
     end
@@ -299,9 +307,6 @@ local function settingsPage(page, width, height, deps, define, plain)
   local contentH = 0
   local scroll = 0
   local bar
-  -- The page's popups, each { close, isOpen, follow, cancel, destroy }, and the colour popup when built.
-  local popups = {}
-  local colourPopup = nil
 
   local function scrollTo(y)
     if colourPopup ~= nil and y ~= scroll then
@@ -322,6 +327,13 @@ local function settingsPage(page, width, height, deps, define, plain)
   bar = scrollbar.create(viewport, width - scrollbar.WIDTH - 4, 0, viewH, scrollTo)
   local wheel = bar.wheel
   wheel(viewportBg)
+  -- A click on the list's background or a change to another setting closes the colour popup.
+  local function closeColourPopup()
+    if colourPopup ~= nil then
+      colourPopup.close()
+    end
+  end
+  on(viewportBg, "ONCLICK", closeColourPopup)
 
   -- A layer at the content's end, h tall, which hides once scrolled wholly out of view. relayout places it.
   local function addRow(h)
