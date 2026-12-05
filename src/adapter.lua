@@ -236,7 +236,7 @@ local function box(c)
   end
 end
 
--- Counts a window tab among a frame's tab strip children, for groupFramed.
+-- Counts a window tab among a frame's tab strip children, for groupFrame.
 local tabCount = 0
 local function countTab(child)
   local sprite = read(child, "spriteID")
@@ -261,25 +261,28 @@ local function groupTabs()
   return ok and tabCount or nil
 end
 
--- Whether the group window sits alone in the window frame of its own: its base's parents lead into that frame,
--- and no other window is tabbed beside it. Docked into another window, sharing its frame with another
--- window's tab, or unread, it reads false.
-function adapter.groupFramed()
+-- Where the group window sits: "alone" when its base's parents lead into its own window frame and no other
+-- window is tabbed beside it, "shared" when other windows' tabs share that frame, and nil when it is docked
+-- elsewhere or does not read.
+function adapter.groupFrame()
   local c = component(GROUP_WINDOW, interfaces.GROUP_BASE)
   for _ = 1, 6 do
     c = c and read(c, "parentStatic")
     if c == nil then
-      return false
+      return nil
     end
     if read(c, "interfaceID") == interfaces.WINDOWS then
       if read(c, "staticID") ~= interfaces.GROUP_FRAME.content then
-        return false
+        return nil
       end
       local tabs = groupTabs()
-      return tabs ~= nil and tabs <= 1
+      if tabs == nil then
+        return nil
+      end
+      return tabs <= 1 and "alone" or "shared"
     end
   end
-  return false
+  return nil
 end
 
 -- The strip that holds each group window button, by the button's static id, false for one in neither strip. A

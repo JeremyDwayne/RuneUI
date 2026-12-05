@@ -92,6 +92,34 @@ function sidebar.column(buttons, left, top)
   return { x = left, y = top, w = COLUMN_W, h = y + PAD - top, tiles = tiles, bands = bands }
 end
 
+-- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, canDraw },
+-- with on and collapsed the sidebar setting, frame src/adapter's groupFrame and canDraw the sidebar's. Returns
+-- { held, sidebar, cells }: held is whether src/gameui holds the window, only ever while it has its frame alone;
+-- sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
+-- frame, or nil for none; cells is whether member cells cover the window's rows while it shows.
+function sidebar.mode(state)
+  if not state.on or state.map then
+    return { held = false, cells = false }
+  end
+  if state.frame == "alone" then
+    local held = not state.collapsed and state.canDraw
+    return { held = held, sidebar = state.open and "full" or nil, cells = state.open and not held }
+  end
+  return { held = false, sidebar = state.frame == "shared" and state.open and "status" or nil, cells = state.open }
+end
+
+-- The group size and Ready text of src/adapter's groupButtons as plain labels, for the sidebar while the
+-- window shares its frame and the game's buttons cannot sit under its tiles.
+function sidebar.status(buttons)
+  local labels = {}
+  for _, b in ipairs(buttons) do
+    if b.text ~= nil then
+      labels[#labels + 1] = { text = b.text, plain = true }
+    end
+  end
+  return labels
+end
+
 -- root is the plugin layer that draws over game windows. deps: { saved = src/settings, blocked = function
 -- saying whether the options window or edit mode is open, changed = function redrawing after the tab }.
 -- Returns a src/view element, { layer, bounds, inUse, hovered, setLook, update(shown, buttons), canDraw(),

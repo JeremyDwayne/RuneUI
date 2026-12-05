@@ -69,6 +69,49 @@ local function pressTab()
   )
 end
 
+describe("sidebar.mode", function()
+  -- The mode for a group window open in frame, with the sidebar on, unfolded and able to draw unless o says.
+  local function mode(frame, o)
+    o = o or {}
+    return sidebar.mode({
+      on = o.on ~= false,
+      collapsed = o.collapsed == true,
+      map = o.map == true,
+      frame = frame,
+      open = o.open ~= false,
+      canDraw = o.canDraw ~= false,
+    })
+  end
+
+  it("holds a window alone in its frame behind the full sidebar, and draws row cells once it shows", function()
+    assert.are.same({ held = true, sidebar = "full", cells = false }, mode("alone"))
+    assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { collapsed = true }))
+    assert.are.same({ held = false, sidebar = "full", cells = true }, mode("alone", { canDraw = false }))
+    assert.are.same({ held = true, sidebar = nil, cells = false }, mode("alone", { open = false }))
+  end)
+
+  it("never holds a window sharing its frame, showing the sidebar's status and row cells", function()
+    assert.are.same({ held = false, sidebar = "status", cells = true }, mode("shared"))
+    assert.are.same({ held = false, sidebar = nil, cells = false }, mode("shared", { open = false }))
+  end)
+
+  it("draws only row cells for a window in no frame it can read", function()
+    assert.are.same({ held = false, sidebar = nil, cells = true }, mode(nil))
+  end)
+
+  it("does nothing with party frames off or the map open", function()
+    local none = { held = false, sidebar = nil, cells = false }
+    assert.are.same(none, mode("alone", { on = false }))
+    assert.are.same(none, mode("shared", { map = true }))
+  end)
+end)
+
+describe("sidebar.status", function()
+  it("keeps the group size and the Ready text as labels, and no button", function()
+    assert.are.same({ { text = "2/50", plain = true }, { text = "Ready", plain = true } }, sidebar.status(buttons()))
+  end)
+end)
+
 describe("sidebar.column", function()
   it("stacks the label, each strip's buttons two wide and its text buttons with a band per strip", function()
     local column = sidebar.column(buttons(), 0, 300)
