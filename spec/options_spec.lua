@@ -141,6 +141,30 @@ describe("options", function()
     assert.are.same({ true, false, true, false }, seen)
   end)
 
+  it("leaves Esc to a popup above the window, then closes the window on the next", function()
+    local root = fake.component()
+    local popup = true
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+      escape = function()
+        local open = popup
+        popup = false
+        return open
+      end,
+    })
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    fake.press("Options")
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_true(window.configuring())
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_false(window.configuring())
+  end)
+
   it("closes the Windows page's popup on Esc, then the window on the next", function()
     local _, window = optionsOnRoot()
     window.open("windows")

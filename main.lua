@@ -26,6 +26,7 @@ local options = require("src/options")
 local party = require("src/party")
 local presets = require("src/presets")
 local settings = require("src/settings")
+local rolepicker = require("src/rolepicker")
 local sidebar = require("src/sidebar")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
@@ -255,10 +256,11 @@ local function restyle()
   return view.setLook(elements, look)
 end
 
--- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, and the
--- group window as last read.
+-- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, the group
+-- window as last read, and whether src/gameui holds it under the party grid.
 local own = {}
 local groupReads = { open = false }
+local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
@@ -299,6 +301,7 @@ local function updateSidebar()
     canDraw = canDraw,
   })
   local held, open = mode.held, groupReads.open
+  groupHeld = held
   local drawn = mode.sidebar == "full" and not state.collapsed and canDraw
   local rows = held and open and #groupReads.rows or 0
   gameui.holdGroupWindow(held, rows, not drawn, held)
@@ -397,6 +400,15 @@ local function refresh()
   optionsWindow.redrawPage()
 end
 
+-- The role picker, opened from a Set role entry under Set team in a member row's right click menu. Esc closes
+-- it before anything under it.
+local rolePicker = rolepicker.create(top, {
+  tag = partyTracker.tag,
+  setTag = partyTracker.setTag,
+  bosses = require("src/bossroles"),
+  refresh = refresh,
+})
+
 optionsWindow = options.create(top, {
   saved = saved,
   tracker = tracker,
@@ -407,6 +419,11 @@ optionsWindow = options.create(top, {
   windows = windowskin.windows,
   refresh = refresh,
   configured = showHud,
+  escape = function()
+    local open = rolePicker.isOpen()
+    rolePicker.close()
+    return open
+  end,
 })
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
@@ -418,6 +435,49 @@ groupSidebar = sidebar.create(top, {
 })
 elements.sidebar = groupSidebar
 view.holdable({ groupSidebar }, true)
+-- Each member's entry text, by name, kept so the menu's rebuilds allocate nothing.
+local roleLabels = {}
+
+-- Opens the picker for the member called name, found by name as the group can change while the menu is open:
+-- beside their row cell while the group window shows, beside their grid cell while the window is held, and mid
+-- screen otherwise.
+local function pickRole(name)
+  local boxes = groupReads.open and (rowCells.rowBoxes() or groupHeld and elements.party.rowBoxes()) or nil
+  local box = nil
+  if boxes then
+    for row, member in ipairs(groupReads.rows) do
+      if member.name == name then
+        box = boxes[row]
+      end
+    end
+  end
+  if box then
+    rolePicker.open(name, box.x + box.w + 4, box.y)
+  else
+    rolePicker.open(name, (tonumber(top.width) or 0) // 2, (tonumber(top.height) or 0) // 3)
+  end
+end
+
+-- The client builds the right click menu again on every rendered frame the mouse rests on something, so this
+-- runs for each entry each frame. It makes no client call while the group window is closed, and two reads for
+-- an entry that is not on an interface.
+Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
+  if not groupReads.open then
+    return
+  end
+  local row = adapter.groupRowEntry(e)
+  local member = row and groupReads.rows[row]
+  if member == nil then
+    return
+  end
+  local label = roleLabels[member.name]
+  if label == nil then
+    label = "Set role " .. member.name
+    roleLabels[member.name] = label
+  end
+  adapter.addMenuEntry(e, label, pickRole, member.name)
+end)
+
 Event.ServerLogic.Subscribe("refresh", function()
   logicTicks = 0
   channelTracker.onTick()
@@ -434,6 +494,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.setRelations(adapter.relationNames(), adapter.chatColours())
   end
   inPvp = named and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+  rolePicker.tick()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)
@@ -450,6 +511,8 @@ end)
 refresh()
 
 function PluginShutdown()
+  rolePicker.close()
+  rolePicker.tick()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()

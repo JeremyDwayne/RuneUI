@@ -160,6 +160,8 @@ interfaces.GROUP_BASE = static(id.Component.GROUP_CHILD__BASE)
 interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
 -- The layer whose dynamic children are the member rows' click areas, the first row's being child 0.
 interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
+-- The op of a member row's Set team entry, which every row's right click menu holds.
+interfaces.GROUP_ROW_TEAM_OP = 7
 -- The group window's buttons. Icon buttons are a 24px layer static holding an icon sprite static: set status,
 -- invite by name, loot share, leave group, invitation setting, start game, create group, want members and find
 -- content. The group size label and the Ready button's layer and text complete the set. The game shows only
