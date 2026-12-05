@@ -78,7 +78,6 @@ function rolepicker.create(root, deps)
     if shown ~= nil then
       draw.set(shown.layer, "hidden", true)
       draw.set(shown.catcher, "hidden", true)
-      picker.tick()
       closed, shown = shown, nil
     end
   end

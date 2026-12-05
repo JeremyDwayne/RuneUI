@@ -7,7 +7,7 @@ local view = require("src/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
-local TIERS = party.withSelf(party.TIER_DEFAULTS)
+local TIERS = samples.withSelf(party.TIER_DEFAULTS)
 
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
 local function grid()

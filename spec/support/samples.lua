@@ -9,6 +9,15 @@ local view = require("src/view")
 
 local samples = {}
 
+-- Party tiers with every tier showing the player's own cell.
+function samples.withSelf(tiers)
+  local out = {}
+  for id, tier in pairs(tiers) do
+    out[id] = { w = tier.w, h = tier.h, columns = tier.columns, rows = tier.rows, showSelf = true }
+  end
+  return out
+end
+
 -- n ready tiles for a cooldown group.
 function samples.readyTiles(n)
   local out = {}

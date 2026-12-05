@@ -50,15 +50,6 @@ function party.tier(size)
   end
 end
 
--- tiers with every tier showing the player's own cell.
-function party.withSelf(tiers)
-  local out = {}
-  for id, tier in pairs(tiers) do
-    out[id] = { w = tier.w, h = tier.h, columns = tier.columns, rows = tier.rows, showSelf = true }
-  end
-  return out
-end
-
 -- Current and maximum lifepoints from a row's "current/max" text, or nil.
 local function parse(text)
   local current, max = (text or ""):match("^(%d+)/(%d+)$")
@@ -74,20 +65,21 @@ local function leaderOf(title)
   return name and party.key(name)
 end
 
--- Tracks the group between server ticks. near(name, inView) follows a player entering or leaving view, and read(reads)
--- takes each tick's src/adapter groupReads, keeping the last roster while the window is closed. setTag(name, tag)
--- gives a member of that roster a tag of 1 to MAX_TAG characters, or clears it for any other text or nil, and
--- tag(name) reads it back. Tags live only in memory: read drops the tag of each member no longer in an open
--- window's roster. model(own, tiers, grid)
--- returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier id] = { w, h, columns, rows,
--- showSelf } } and grid is as GRID_DEFAULTS, which it is when nil. The model is { hidden } with nothing to show, else {
--- tier, raid, closed, w, h, boxW, boxH, x, y, width, height, cells }: boxW by boxH fits the largest grid any tier can
--- reach, x, y, width and height are the shown grid's box inside it, and cells is a list of { name, row, x, y, tag,
--- role, leader, fill, text, state, far, lifepoints }: row is the member's place in the group window's list, fill is
--- nil for a member whose lifepoints are unknown, text is nil in a Raid cell, state is "low", "dead" or nil, leader is
--- the rank sprite of the group's leader, and role and lifepoints are the hover's lines. No member is left out: a full
--- row or column starts the next.
--- rowModel(own, boxes, left, top) gives the same model with a cell over each of the group window's rows.
+-- Tracks the group between server ticks.
+-- - near(name, isNear) follows a player entering or leaving view.
+-- - read(reads) takes each tick's src/adapter groupReads, keeping the last roster while the window is closed.
+-- - setTag(name, tag) gives a member of that roster a tag of 1 to MAX_TAG characters, or clears it for any other
+--   text or nil, and tag(name) reads it back. Tags live only in memory: read drops the tag of a member missing
+--   from LEFT_READS open reads in a row.
+-- - model(own, tiers, grid) returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier
+--   id] = { w, h, columns, rows, showSelf } } and grid is as GRID_DEFAULTS, which it is when nil. The model is
+--   { hidden } with nothing to show, else { tier, raid, closed, w, h, boxW, boxH, x, y, width, height, cells }:
+--   boxW by boxH fits the largest grid any tier can reach, and x, y, width and height are the shown grid's box
+--   inside it. cells is a list of { name, row, x, y, tag, role, leader, fill, text, state, far, lifepoints }: row
+--   is the member's place in the group window's list, fill is nil for a member whose lifepoints are unknown, text
+--   is nil in a Raid cell, state is "low", "dead" or nil, leader is the rank sprite of the group's leader, and
+--   role and lifepoints are the hover's lines. No member is left out: a full row or column starts the next.
+-- - rowModel(own, boxes, left, top) gives the same model with a cell over each of the group window's rows.
 function party.tracker()
   local t = {}
   local rows = {}
@@ -118,20 +110,20 @@ function party.tracker()
   end
 
   function t.read(reads)
-    if type(reads) ~= "table" then
-      return
-    end
     open = reads.open
-    if open and type(reads.rows) == "table" then
+    if open then
       rows = reads.rows
       leader = leaderOf(reads.title)
       -- A list read short for a tick, as while the client rebuilds its rows, keeps the tags; a member missing
       -- from LEFT_READS reads in a row has left.
       for key in pairs(tags) do
-        missing[key] = not inRoster(key) and (missing[key] or 0) + 1 or nil
-        if (missing[key] or 0) >= party.LEFT_READS then
-          tags[key] = nil
+        local misses = (missing[key] or 0) + 1
+        if inRoster(key) then
           missing[key] = nil
+        elseif misses >= party.LEFT_READS then
+          tags[key], missing[key] = nil, nil
+        else
+          missing[key] = misses
         end
       end
     end

@@ -1,4 +1,5 @@
 local party = require("src/party")
+local samples = require("spec/support/samples")
 
 local TIERS = party.TIER_DEFAULTS
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
@@ -19,7 +20,7 @@ local function shown(group, tiers)
     tracker.near(row.name, true)
   end
   tracker.read(group)
-  return tracker.model(ME, tiers or party.withSelf(TIERS)), tracker
+  return tracker.model(ME, tiers or samples.withSelf(TIERS)), tracker
 end
 
 local function names(model)
@@ -57,7 +58,7 @@ describe("party model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
     local grid = { fill = "columns", growX = "left", growY = "up" }
-    local model = tracker.model(ME, party.withSelf(TIERS), grid)
+    local model = tracker.model(ME, samples.withSelf(TIERS), grid)
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
     assert.are.same({ 326, 130 }, { model.cells[2].x, model.cells[2].y })
@@ -95,7 +96,7 @@ describe("party model", function()
     local model, tracker = shown(reads("Oakhelm", "Mirelle", "Brunt"))
     assert.is_false(model.closed)
     tracker.read({ open = false })
-    model = tracker.model(ME, party.withSelf(TIERS))
+    model = tracker.model(ME, samples.withSelf(TIERS))
     assert.is_true(model.closed)
     assert.are.same({ "Oakhelm", "Mirelle", "Brunt" }, names(model))
     assert.is_nil(model.cells[1].fill)
@@ -103,7 +104,7 @@ describe("party model", function()
     assert.is_nil(model.cells[1].lifepoints)
     assert.are.equal("9,372", model.cells[2].text)
     tracker.read(reads("Oakhelm", "Mirelle"))
-    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, party.withSelf(TIERS))))
+    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, samples.withSelf(TIERS))))
   end)
 
   it("marks a cell low under 30%, dead at 0 and far when its member is not in view", function()
@@ -116,7 +117,7 @@ describe("party model", function()
     tracker.near("Ysolde", true)
     tracker.near("Ysolde", false)
     tracker.read(group)
-    local cells = tracker.model(ME, party.withSelf(TIERS)).cells
+    local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
     assert.are.same({ "low", "3,599", false }, { cells[1].state, cells[1].text, cells[1].far })
     assert.are.same({ "dead", "Dead", false }, { cells[2].state, cells[2].text, cells[2].far })
     assert.are.same({ "Far", true }, { cells[3].text, cells[3].far })
@@ -169,7 +170,7 @@ describe("party tags", function()
     tracker.read(reads("Oakhelm", "Brunt"))
     tracker.setTag("oakhelm", party.BASE_TANK)
     tracker.setTag("Brunt", "  NT ")
-    local cells = tracker.model(ME, party.withSelf(TIERS)).cells
+    local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
     assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
     assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
     assert.are.same({ "BT", "NT" }, {
@@ -194,7 +195,6 @@ describe("party tags", function()
     tracker.setTag("Oakhelm", "BT")
     tracker.setTag("Brunt", "NT")
     tracker.read({ open = false })
-    tracker.read(nil)
     for _ = 1, party.LEFT_READS - 1 do
       tracker.read(reads("Oakhelm"))
     end

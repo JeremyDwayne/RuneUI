@@ -21,10 +21,14 @@ local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
--- A tag's height, its width at up to two characters in a cell and in a Raid cell, and the leader icon's size.
+-- A tag's height, its width at up to two characters in a cell and in a Raid cell, the width of one of its
+-- characters and of the padding round them in a cell and in a Raid cell, and the leader icon's size.
 local TAG_H = 13
 local TAG_W = 20
 local RAID_TAG_W = 16
+local TAG_CHAR_W = 7
+local TAG_PAD = 6
+local RAID_TAG_PAD = 2
 local LEADER = 12
 -- The opacity of a cell whose member is out of view.
 local FAR_ALPHA = 0.45
@@ -36,15 +40,15 @@ local NO_CELLS = {}
 -- The part of a tag a w wide cell shows: as many characters as fit in half its width, and never fewer than two.
 -- The hover gives the whole tag.
 local function shownTag(tag, w, raid)
-  return tag:sub(1, math.max(2, (w // 2 - (raid and 2 or 6)) // 7))
+  return tag:sub(1, math.max(2, (w // 2 - (raid and RAID_TAG_PAD or TAG_PAD)) // TAG_CHAR_W))
 end
 
--- The width of a tag's box: the mock's at up to two characters, wider for more.
+-- The width of a tag's box: TAG_W, or RAID_TAG_W in a Raid cell, at up to two characters, and wider for more.
 local function tagWidth(tag, raid)
   if raid then
-    return math.max(RAID_TAG_W, 7 * #tag + 2)
+    return math.max(RAID_TAG_W, TAG_CHAR_W * #tag + RAID_TAG_PAD)
   end
-  return math.max(TAG_W, 7 * #tag + 6)
+  return math.max(TAG_W, TAG_CHAR_W * #tag + TAG_PAD)
 end
 
 -- Gives a label look's font for role, text colour and shadow, with the font's own outline when the look wants
@@ -73,20 +77,12 @@ local function buildCell(layer)
   size(p.leader, LEADER, LEADER)
   p.edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   set(p.edge, "alpha", 0)
-  p.tag = { p.tagEdge, p.tagFace, p.tagText }
+  p.tagParts = { p.tagEdge, p.tagFace, p.tagText }
   -- Every part a far cell dims, and every part.
-  p.dimmed = {
-    p.border,
-    p.track,
-    p.dashes,
-    p.name,
-    p.number,
-    p.tagEdge,
-    p.tagFace,
-    p.tagText,
-    p.leader,
-    table.unpack(p.fill.parts),
-  }
+  p.dimmed = { p.border, p.track, p.dashes, p.name, p.number, p.leader, table.unpack(p.tagParts) }
+  for _, part in ipairs(p.fill.parts) do
+    p.dimmed[#p.dimmed + 1] = part
+  end
   p.all = { p.edge, table.unpack(p.dimmed) }
   draw.hideAll(p.all, true)
   return p
@@ -123,7 +119,7 @@ local function fit(p, x, y, w, h, raid, tagW, leader)
   size(p.name, w - 4, half)
   -- The number sits between the tag's slot and the icon's, which match unless the tag is a wide one.
   local left = math.max(TAG_W + 2, tagW + 2)
-  local right = left == TAG_W + 2 and left or LEADER + 6
+  local right = tagW > TAG_W and LEADER + 6 or TAG_W + 2
   pos(p.number, x + left, y + 1 + half)
   size(p.number, w - left - right, h - 3 - half)
   pos(p.leader, x + w - 3 - LEADER, y + h - 3 - LEADER)
@@ -132,10 +128,9 @@ end
 -- The grid on root, hidden until a model shows it. tooltip is a src/tooltip. Returns { layer, bounds,
 -- update(model), rowBoxes(), setLook(look) }: update draws a src/party model, building each cell the first time
 -- the group reaches it and hiding the cells past the group's size, and returns whether the bounds changed. bounds
--- is the
--- shown grid's box inside the layer, which is sized to the largest grid so the corner the grid grows from stays
--- put. It is kept from the last group shown so edit mode can place the grid with no group, and is a Party row
--- of five until there is one.
+-- is the shown grid's box inside the layer, which is sized to the largest grid so the corner the grid grows from
+-- stays put. It is kept from the last group shown so edit mode can place the grid with no group, and is a Party
+-- row of five until there is one.
 function partyframe.create(root, tooltip)
   local layer = draw.new(ui.Layer, root)
   local note = draw.text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, NOTE_W, NOTE_H)
@@ -209,7 +204,7 @@ function partyframe.create(root, tooltip)
     if c.text ~= nil then
       set(p.number, "content", c.text)
     end
-    draw.hideAll(p.tag, tag == nil)
+    draw.hideAll(p.tagParts, tag == nil)
     if tag ~= nil then
       local gold = c.tag == party.BASE_TANK
       set(p.tagEdge, "rgb", gold and GOLD or COLOURS.text)
@@ -278,7 +273,7 @@ function partyframe.create(root, tooltip)
     return rowBoxes
   end
 
-  -- Takes a src/style look for the cells' fonts, text and fill colour. The bounds never change with it.
+  -- Takes a src/style look for the cells' fonts, text and fill texture. The bounds never change with it.
   function grid.setLook(newLook)
     if newLook ~= look then
       look = newLook

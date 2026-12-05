@@ -1,7 +1,8 @@
 -- Reads the game client for the rest of RuneUI: vars, the labels and slots of the game's interfaces, ability
 -- and effect structs, worn gear and PersistentDB. Every read goes through pcall and comes back as a plain
 -- table or value that the pure modules take, and any read can be nil: interfaces unload, and vars are nil
--- before login. src/gameui restyles the game's interfaces; this module only reads them.
+-- before login. src/gameui restyles the game's interfaces; this module only reads them, and adds RuneUI's own
+-- Set role entry to a group member's right click menu.
 local icons = require("src/icons")
 local interfaces = require("src/interfaces")
 
@@ -392,7 +393,8 @@ local function addEntry(menu, text, action, arg)
 end
 
 -- Adds an entry reading text to the right click menu, under the entry an Event.MiniMenuEntryAdded payload
--- carries. Picking it runs action(arg).
+-- carries. Picking it runs action(arg), which is RuneUI's own code and sends the game nothing. The client builds
+-- the menu again each frame, so the entry goes with the menu and nothing is restored.
 function adapter.addMenuEntry(e, text, action, arg)
   local menu = read(e, "miniMenu")
   if menu ~= nil then

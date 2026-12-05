@@ -231,10 +231,10 @@ function options.create(root, deps)
     end
   end
 
-  -- Whether a built settings page shows a popup.
-  local function settingsPopupOpen()
-    for id, page in pairs(pages) do
-      if PAGES[id].settings and page.popupOpen() then
+  -- Whether a built page shows a popup.
+  local function popupOpen()
+    for _, page in pairs(pages) do
+      if page.popupOpen ~= nil and page.popupOpen() then
         return true
       end
     end
@@ -494,11 +494,7 @@ function options.create(root, deps)
       closeConfirm()
     elseif editing() then
       editMode.escape()
-    elseif
-      (pages.cooldowns ~= nil and pages.cooldowns.popupOpen())
-      or (pages.buffs ~= nil and pages.buffs.popupOpen())
-      or settingsPopupOpen()
-    then
+    elseif popupOpen() then
       closePopups()
     elseif windowOpen then
       window.close()
