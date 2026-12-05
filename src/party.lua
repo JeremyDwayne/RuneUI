@@ -1,5 +1,6 @@
--- Builds the party grid's display model from the game's group window, the players in view and the saved tier
--- settings. Pure: no client calls, so specs drive it with fake reads from src/adapter's shape.
+-- Builds the party grid's display model from the game's group window, the players in view, the tags the player
+-- gives members and the saved tier settings. Pure: no client calls, so specs drive it with fake reads from
+-- src/adapter's shape.
 local frames = require("src/frames")
 
 local party = {}
@@ -26,11 +27,14 @@ party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
 -- The most cells the grid shows, and the space between two.
 party.MAX_CELLS = 30
 party.GAP = 2
+-- The tag that marks the base tank, and the most characters a tag holds.
+party.BASE_TANK = "BT"
+party.MAX_TAG = 10
 -- A cell under this share of its lifepoints is low.
 local LOW = 0.3
 
--- name as the players in view and the group's leader are matched by: lower case, with the game's other spaces as a
--- space.
+-- name as tags, the players in view and the group's leader are matched by: lower case, with the game's other
+-- spaces as a space.
 function party.key(name)
   return (name:gsub("\u{A0}", " "):gsub("[\xA0_]", " "):lower())
 end
@@ -69,22 +73,27 @@ local function leaderOf(title)
 end
 
 -- Tracks the group between server ticks. near(name, inView) follows a player entering or leaving view, and read(reads)
--- takes each tick's src/adapter groupReads, keeping the last roster while the window is closed. model(own, tiers, grid)
+-- takes each tick's src/adapter groupReads, keeping the last roster while the window is closed. setTag(name, tag)
+-- gives a member of that roster a tag of 1 to MAX_TAG characters, or clears it for any other text or nil, and
+-- tag(name) reads it back. Tags live only in memory: read drops the tag of each member no longer in an open
+-- window's roster. model(own, tiers, grid)
 -- returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier id] = { w, h, columns, rows,
 -- showSelf } } and grid is as GRID_DEFAULTS, which it is when nil. The model is { hidden } with nothing to show, else {
 -- tier, raid, closed, w, h, boxW, boxH, x, y, width, height, cells }: boxW by boxH fits the largest grid any tier can
--- reach, x, y, width and height are the shown grid's box inside it, and cells is a list of { name, row, x, y, leader,
--- fill, text, state, far, lifepoints }: row is the member's place in the group window's list, fill is nil for a member
--- whose lifepoints are unknown, text is nil in a Raid cell, state is "low", "dead" or nil, leader is the rank sprite of
--- the group's leader, and lifepoints is the hover's line. No member is left out: a full row or column starts the next.
+-- reach, x, y, width and height are the shown grid's box inside it, and cells is a list of { name, row, x, y, tag,
+-- role, leader, fill, text, state, far, lifepoints }: row is the member's place in the group window's list, fill is
+-- nil for a member whose lifepoints are unknown, text is nil in a Raid cell, state is "low", "dead" or nil, leader is
+-- the rank sprite of the group's leader, and role and lifepoints are the hover's lines. No member is left out: a full
+-- row or column starts the next.
 -- rowModel(own, boxes, left, top) gives the same model with a cell over each of the group window's rows.
 function party.tracker()
   local t = {}
   local rows = {}
   local leader = nil
   local open = false
-  -- How many entities in view carry each name, by party.key.
+  -- How many entities in view carry each name, and each member's tag, by party.key.
   local inView = {}
+  local tags = {}
 
   function t.near(name, isNear)
     if name == nil then
@@ -94,12 +103,43 @@ function party.tracker()
     inView[key] = math.max(0, (inView[key] or 0) + (isNear and 1 or -1))
   end
 
+  -- Whether the roster holds a member with party.key key.
+  local function inRoster(key)
+    for _, row in ipairs(rows) do
+      if party.key(row.name) == key then
+        return true
+      end
+    end
+    return false
+  end
+
   function t.read(reads)
+    if type(reads) ~= "table" then
+      return
+    end
     open = reads.open
-    if open then
+    if open and type(reads.rows) == "table" then
       rows = reads.rows
       leader = leaderOf(reads.title)
+      for key in pairs(tags) do
+        if not inRoster(key) then
+          tags[key] = nil
+        end
+      end
     end
+  end
+
+  function t.setTag(name, tag)
+    local key = party.key(name)
+    if not inRoster(key) then
+      return
+    end
+    tag = type(tag) == "string" and tag:match("^%s*(.-)%s*$") or ""
+    tags[key] = #tag >= 1 and #tag <= party.MAX_TAG and tag or nil
+  end
+
+  function t.tag(name)
+    return tags[party.key(name)]
   end
 
   local function cell(row, own, raid)
@@ -112,8 +152,11 @@ function party.tracker()
       current = nil
     end
     local known = current ~= nil and max ~= nil
+    local tag = tags[key]
     local c = {
       name = row.name,
+      tag = tag,
+      role = tag == party.BASE_TANK and "Base tank" or tag,
       leader = key == leader and row.rank or nil,
       far = not isSelf and (inView[key] or 0) == 0,
     }

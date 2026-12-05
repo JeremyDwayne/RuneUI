@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local draw = require("src/draw")
 local party = require("src/party")
 local style = require("src/style")
 local view = require("src/view")
@@ -23,7 +24,8 @@ local function reads(names, lifepoints)
   return { open = true, title = names[1] .. "'s group", rows = rows }
 end
 
--- Reads group into tracker with its members in view and draws the model on element. Returns update's result.
+-- Reads group into tracker with its members in view, tags Oakhelm the base tank and draws the model on element.
+-- Returns update's result.
 local function draws(element, tracker, group)
   for _, row in ipairs(group.rows or {}) do
     tracker.near(row.name, true)
@@ -31,6 +33,7 @@ local function draws(element, tracker, group)
     tracker.near(row.name, true)
   end
   tracker.read(group)
+  tracker.setTag("Oakhelm", party.BASE_TANK)
   return element.update(tracker.model(ME, TIERS))
 end
 
@@ -115,7 +118,23 @@ describe("partyframe", function()
     assert.are.same(corner({ "Oakhelm", "Mirelle" }), corner({ "A", "B", "C", "D", "E", "F", "G", "Mirelle" }))
   end)
 
-  it("shows name, number and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
+  it("cuts a tag to the characters that fit in half the cell's width, and shows it whole on hover", function()
+    local element, tracker = grid()
+    tracker.read(reads(PARTY))
+    tracker.setTag("Oakhelm", "Chinner")
+    tracker.setTag("Brunt", "NT")
+    element.update(tracker.model(ME, TIERS))
+    assert.is_truthy(label("Chinn"))
+    assert.is_nil(label("Chinner"))
+    assert.is_truthy(label("NT"))
+    local cover = fake.find(function(_, d)
+      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+    end)
+    fake.hook(cover, "ONMOUSEOVER")
+    assert.is_truthy(label("Chinner"))
+  end)
+
+  it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0 }))
     tracker.near("Oakhelm", false)
@@ -130,6 +149,12 @@ describe("partyframe", function()
       fake.find(function(_, d)
         return d.parent == element.layer and (d.clears or 0) > 0
       end).clears
+    )
+    assert.are.equal(
+      draw.COLOURS.adrenaline,
+      fake.find(function(_, d)
+        return d.parent == element.layer and d.width == 20 and d.height == 13 and d.rgb ~= draw.COLOURS.text
+      end).rgb
     )
     assert.are.equal(
       25847,
@@ -150,15 +175,16 @@ describe("partyframe", function()
     assert.is_truthy(label("9,372"))
   end)
 
-  it("shows a member's name and lifepoints on hover, and no tooltip once the grid hides", function()
+  it("shows a member's name, role and lifepoints on hover, and no tooltip once the grid hides", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY))
     local cover = fake.find(function(_, d)
       return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cover, "ONMOUSEOVER")
+    assert.is_truthy(label("Base tank"))
     assert.is_truthy(label("9,400 / 12,000"))
     draws(element, tracker, { open = true, rows = {} })
-    assert.is_nil(label("9,400 / 12,000"))
+    assert.is_nil(label("Base tank"))
   end)
 end)

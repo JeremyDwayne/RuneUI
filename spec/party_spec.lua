@@ -161,6 +161,48 @@ describe("party row model", function()
   end)
 end)
 
+describe("party tags", function()
+  local BOXES = { { x = 0, y = 0, w = 185, h = 34 }, { x = 0, y = 40, w = 185, h = 34 } }
+
+  it("tags a member on both models, naming Base tank on its hover, and clears on blank text", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.setTag("oakhelm", party.BASE_TANK)
+    tracker.setTag("Brunt", "  NT ")
+    local cells = tracker.model(ME, party.withSelf(TIERS)).cells
+    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
+    assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
+    assert.are.same({ "BT", "NT" }, {
+      tracker.rowModel(ME, BOXES, 0, 0).cells[1].tag,
+      tracker.rowModel(ME, BOXES, 0, 0).cells[2].tag,
+    })
+    tracker.setTag("Brunt", " ")
+    tracker.setTag("Oakhelm", nil)
+    assert.are.same({ nil, nil }, { tracker.tag("Brunt"), tracker.tag("Oakhelm") })
+  end)
+
+  it("tags only a member of the roster", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm"))
+    tracker.setTag("Brunt", "NT")
+    assert.is_nil(tracker.tag("Brunt"))
+  end)
+
+  it("keeps tags over a closed window and drops a member's tag once they leave, even if they rejoin", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.setTag("Oakhelm", "BT")
+    tracker.setTag("Brunt", "NT")
+    tracker.read({ open = false })
+    tracker.read(nil)
+    tracker.read({ open = true })
+    assert.are.same({ "BT", "NT" }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    tracker.read(reads("Oakhelm"))
+    tracker.read(reads("Oakhelm", "Brunt"))
+    assert.are.same({ "BT", nil }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+  end)
+end)
+
 describe("party.key", function()
   it("matches a name whatever its case or kind of space", function()
     assert.are.equal(party.key("Iron Oak"), party.key("iron\u{A0}oak"))
