@@ -1,7 +1,7 @@
--- The party grid: one cell per group member from a src/party model, each a lifepoints fill in the game's red,
--- whatever colour the player frame takes, with the member's name, their lifepoints as a number and the leader's
--- icon. Raid cells are one line of name and icon. Cells take no clicks, and hovering one shows the member's name
--- and lifepoints.
+-- The party grid: one cell per group member from a src/party model, each a lifepoints fill in the game's red and
+-- the HUD's bar texture, whatever colour the player frame takes, with the member's name, their lifepoints as a
+-- number and the leader's icon. Raid cells are one line of name and icon. Cells take no clicks, and hovering one
+-- shows the member's name and lifepoints.
 local partyframe = {}
 
 local draw = require("src/draw")
@@ -43,7 +43,7 @@ local function buildCell(layer)
   local p = {}
   p.border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   p.track = rect(layer, COLOURS.healthTrack, 0, 0, 0, 0)
-  p.fill = rect(layer, style.FRAME_COLOURS.player, 0, 0, 0, 0)
+  p.fill = draw.bar(layer, style.FRAME_COLOURS.player, COLOURS.healthTrack, 0, 0, 0, 0)
   p.dashes = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -52,7 +52,7 @@ local function buildCell(layer)
   p.edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   set(p.edge, "alpha", 0)
   -- Every part a far cell dims, and every part.
-  p.dimmed = { p.border, p.track, p.fill, p.dashes, p.name, p.number, p.leader }
+  p.dimmed = { p.border, p.track, p.dashes, p.name, p.number, p.leader, table.unpack(p.fill.parts) }
   p.all = { p.edge, table.unpack(p.dimmed) }
   draw.hideAll(p.all, true)
   return p
@@ -65,7 +65,7 @@ local function fit(p, x, y, w, h, raid, leader)
   size(p.border, w, h)
   pos(p.track, x + 1, y + 1)
   size(p.track, w - 2, h - 2)
-  pos(p.fill, x + 1, y + 1)
+  p.fill.setBox(x + 1, y + 1, w - 2, h - 2)
   pos(p.dashes, x, y)
   size(p.dashes, w, h)
   pos(p.edge, x, y)
@@ -139,6 +139,7 @@ function partyframe.create(root, tooltip)
       fit(p, c.x, c.y, w, h, raid, leader)
       styleLabel(p.name, model.tier == "duo" and "body" or "small", look)
       styleLabel(p.number, "small", look)
+      p.fill.setTexture(look.texture)
     end
     local alpha = c.far and FAR_ALPHA or 1
     for _, part in ipairs(p.dimmed) do
@@ -149,11 +150,7 @@ function partyframe.create(root, tooltip)
     set(p.border, "rgb", dead and COLOURS.healthTrack or c.state == "low" and COLOURS.highlight or COLOURS.border)
     set(p.track, "hidden", false)
     set(p.track, "rgb", c.fill == nil and IDLE or COLOURS.healthTrack)
-    local filled = c.fill and math.floor((w - 2) * c.fill + 0.5) or 0
-    set(p.fill, "hidden", filled == 0)
-    if filled > 0 then
-      size(p.fill, filled, h - 2)
-    end
+    p.fill.setFill(c.fill)
     set(p.dashes, "hidden", not dead)
     if dead and (p.dashW ~= w or p.dashH ~= h) then
       p.dashW, p.dashH = w, h

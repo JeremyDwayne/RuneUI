@@ -39,16 +39,20 @@ local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
 describe("partyframe", function()
   before_each(fake.reset)
 
-  it("fills every cell in the game's red whatever colour the player frame takes", function()
+  it("fills every cell in the game's red whatever the player frame's colour, in the HUD's bar texture", function()
     local element, tracker = grid()
-    element.setLook(samples.look({ playerColour = 0x123456 }))
+    element.setLook(samples.look({ playerColour = 0x123456, texture = "flat" }))
     draws(element, tracker, reads(PARTY))
-    assert.is_nil(fake.find(function(_, d)
-      return d.rgb == 0x123456
-    end))
-    assert.is_not_nil(fake.find(function(c, d)
-      return d.rgb == style.FRAME_COLOURS.player and c.parent ~= nil
-    end))
+    local function shownRgb(rgb)
+      return fake.find(function(c, d)
+        return d.rgb == rgb and fake.shown(c)
+      end)
+    end
+    assert.are.same({ true, false }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x123456) ~= nil })
+    element.setLook(samples.look({ texture = "vertical" }))
+    draws(element, tracker, reads(PARTY))
+    -- The flat fill gives way to the gradient canvas src/draw's bar paints.
+    assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
   end)
 
   it("makes no writes on a tick where nothing changed", function()
