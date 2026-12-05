@@ -81,7 +81,6 @@ local frames = {
   { name = "INFOBOX_PLAYER", label = "Player info", window = "INFOBOX_PLAYER", background = "INFOBOX_PLAYER_BACKGROUND", border = "INFOBOX_PLAYER_BORDER" },
   { name = "CHANNEL_BAR_WINDOW", label = "Channel bar", window = "CHANNEL_BAR_WINDOW", background = "CHANNEL_BAR_WINDOW_BACKGROUND", border = "CHANNEL_BAR_WINDOW_BORDER" },
   { name = "ACTIVITY_PROGRESS_BAR_WINDOW", label = "Activity progress bar", window = "ACTIVITY_PROGRESS_BAR", background = "ACTIVITY_PROGRESS_BAR_WINDOW_BACKGROUND", border = "ACTIVITY_PROGRESS_BAR_WINDOW_BORDER" },
-  { name = "BANK_WINDOW", label = "Bank", window = "BANK_WINDOW", background = "BANK_WINDOW_BACKGROUND", border = "BANK_WINDOW_BORDER" },
   { name = "PLAYER_INSPECT_WINDOW", label = "Player inspect", window = "PLAYER_INSPECT_WINDOW", background = "PLAYER_INSPECT_WINDOW_BACKGROUND", border = "PLAYER_INSPECT_WINDOW_BORDER" },
   { name = "LOOT_INVENTORY_WINDOW", label = "Loot inventory", window = "LOOT_INVENTORY_WINDOW", background = "LOOT_INVENTORY_WINDOW_BACKGROUND", border = "LOOT_INVENTORY_WINDOW_BORDER" },
   { name = "PARENT_WINDOW", label = "Settings and menus", window = "PARENT_WINDOW_LAYER", background = "PARENT_WINDOW_BACKGROUND", border = "PARENT_WINDOW_BORDER", tabs = "PARENT_WINDOW_TAB_BACKGROUND" },
@@ -91,8 +90,6 @@ local frames = {
   { name = "MODAL_WINDOW", label = "Modal", window = "MODAL_WINDOW", background = "MODAL_WINDOW_BACKGROUND", border = "MODAL_WINDOW_BORDER" },
   { name = "SIDE_MODAL_WINDOW", label = "Side modal", window = "SIDE_MODAL_WINDOW", background = "SIDE_MODAL_WINDOW_BACKGROUND", border = "SIDE_MODAL_WINDOW_BORDER" },
   { name = "MES_WINDOW", label = "Messages", window = "MES_WINDOW", background = "MES_WINDOW_BACKGROUND", border = "MES_WINDOW_BORDER" },
-  { name = "YAK_TRACK", label = "Yak track", window = "YAK_TRACK", background = "YAK_TRACK_BACKGROUND", border = "YAK_TRACK_BORDER" },
-  { name = "EVENT_CRAFTING", label = "Event crafting", window = "EVENT_CRAFTING", background = "EVENT_CRAFTING_BACKGROUND", border = "EVENT_CRAFTING_BORDER" },
   { name = "ESCAPE_MENU", label = "Escape menu", window = "ESCAPE_MENU", background = "ESCAPE_MENU_BACKGROUND", border = "ESCAPE_MENU_BORDER" },
 }
 
