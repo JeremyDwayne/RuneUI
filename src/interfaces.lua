@@ -144,8 +144,8 @@ interfaces.BUFF_BARS = {
 
 -- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then
 -- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, portrait, rank sprite and
--- lifepoints label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window stays
--- loaded while closed, with every component not visibleGlobal and its rows frozen.
+-- lifepoints label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window
+-- stays loaded while closed, with every component not visibleGlobal and its rows frozen.
 interfaces.GROUP_WINDOW = id.Interface.GROUP_CHILD
 interfaces.GROUP_LIST = static(id.Component.GROUP_CHILD__BUILD_AREA)
 interfaces.GROUP_TITLE = 0
@@ -180,14 +180,15 @@ interfaces.GROUP_ICON_BUTTONS = {
   { static(id.Component.GROUP_CHILD__WANT_MEMBERS_LAYER), static(id.Component.GROUP_CHILD__WANT_MEMBERS_BUTTON) },
   { static(id.Component.GROUP_CHILD__FIND_CONTENT_LAYER), static(id.Component.GROUP_CHILD__FIND_CONTENT_BUTTON) },
 }
--- The three strips that hold those buttons, above and below the member list.
 -- Leave Group's layer, which the folded sidebar keeps on screen while the window is held.
 interfaces.GROUP_LEAVE = static(id.Component.GROUP_CHILD__LEAVE_GROUP_LAYER)
+-- The three strips that hold those buttons, above and below the member list: strip 0 with the Ready button, and
+-- strip 10 holding strip 18 with the icon buttons.
 interfaces.GROUP_BUTTON_AREA = static(id.Component.GROUP_CHILD__BUTTON_AREA)
 interfaces.GROUP_FIXED_AREA = static(id.Component.GROUP_CHILD__FIXED_AREA)
 interfaces.GROUP_BUTTON_LAYER = static(id.Component.GROUP_CHILD__GROUP_BUTTON_LAYER)
-interfaces.GROUP_BUTTON_STRIPS =
-  { interfaces.GROUP_BUTTON_AREA, interfaces.GROUP_FIXED_AREA, interfaces.GROUP_BUTTON_LAYER }
+interfaces.GROUP_READY_STRIP = { interfaces.GROUP_BUTTON_AREA }
+interfaces.GROUP_ICON_STRIPS = { interfaces.GROUP_FIXED_AREA, interfaces.GROUP_BUTTON_LAYER }
 -- The two of them that stop a click, each around its own buttons. Strip 10 only holds strip 18.
 interfaces.GROUP_CLICK_STRIPS = { interfaces.GROUP_BUTTON_AREA, interfaces.GROUP_BUTTON_LAYER }
 -- The icon buttons' strip, and the strip that holds it and takes clicks only inside its own box. The client

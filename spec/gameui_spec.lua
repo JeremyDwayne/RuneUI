@@ -527,7 +527,7 @@ end)
 describe("gameui.holdGroupWindow", function()
   it("makes the window, its rows and its frame transparent, and restores each one's alpha", function()
     local window, frame, labels, fill = loadGroupWindow()
-    gameui.holdGroupWindow(true, 2, false, true, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.is_false(window[18].hidden)
     -- The list tabs, which the client places inside strip 10 wherever that is, are hidden throughout, and so
     -- are the frame's border and the parts beside its content.
@@ -535,7 +535,7 @@ describe("gameui.holdGroupWindow", function()
     assert.is_true(frame[528].hidden)
     assert.is_nil(frame[523].hidden)
     assert.is_nil(frame[533].hidden)
-    gameui.holdGroupWindow(true, 2, true, true, true)
+    gameui.holdGroupWindow(true, 2, true)
     assert.are.same({ 0, 0, 0, 0 }, { window[11].alpha, window[20].alpha, labels[0].alpha, labels[46].alpha })
     assert.are.same({ 0, 0, 0, 1 }, { frame[523].alpha, frame[528].alpha, fill.alpha, frame[533].alpha })
     assert.is_true(window[18].hidden)
@@ -549,13 +549,29 @@ describe("gameui.holdGroupWindow", function()
 
   it("leaves a closed window's frame parts shown, transparent only, as the client insets by them on opening", function()
     local _, frame = loadGroupWindow()
-    gameui.holdGroupWindow(true, 0, false, true, false)
+    gameui.holdGroupWindow(true, 0, false)
     assert.are.same({ false, 0 }, { frame[528].hidden == true, frame[528].alpha })
-    gameui.holdGroupWindow(true, 2, false, true, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.is_true(frame[528].hidden)
-    gameui.holdGroupWindow(true, 0, false, true, false)
+    gameui.holdGroupWindow(true, 0, false)
     assert.are.same({ false, 0 }, { frame[528].hidden, frame[528].alpha })
     gameui.holdGroupWindow(false)
+  end)
+
+  it("hides each button strip the sidebar has no tile over: the Ready strip with Leave Group's tile alone", function()
+    local window = loadGroupWindow()
+    window[0], window[10] = { hidden = false }, { hidden = false }
+    local function hidden()
+      return { window[0].hidden, window[10].hidden, window[18].hidden }
+    end
+    gameui.holdGroupWindow(true, 2, true, "leave")
+    assert.are.same({ true, false, false }, hidden())
+    gameui.holdGroupWindow(true, 2, true, "all")
+    assert.are.same({ false, false, false }, hidden())
+    gameui.holdGroupWindow(true, 0, false)
+    assert.are.same({ true, true, true }, hidden())
+    gameui.holdGroupWindow(false)
+    assert.are.same({ false, false, false }, hidden())
   end)
 
   it("lets clicks pass the window's frame but not its rows or button strips, and puts each back", function()
@@ -591,7 +607,7 @@ describe("gameui.holdGroupWindow", function()
     areas[0].clickthrough, areas[1].clickthrough = nil, nil
     counted(areas[0], true)
     counted(areas[1], true)
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.are.same({ true, false, false, false, false }, {
       frame[523].clickthrough,
       window[0].clickthrough,
@@ -601,13 +617,13 @@ describe("gameui.holdGroupWindow", function()
     })
     assert.are.equal(4, writes())
     assert.are.same({ true, 0 }, { window[10].clickthrough, window[10].writes })
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.are.equal(4, writes())
     -- The client puts the frame back, as on a rebuild.
     frame[523].clickthrough = false
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.is_true(frame[523].clickthrough)
-    gameui.holdGroupWindow(true, 2, false, false)
+    gameui.holdGroupWindow(false)
     assert.are.same({ false, true, false, true, true }, {
       frame[523].clickthrough,
       window[0].clickthrough,
@@ -615,7 +631,6 @@ describe("gameui.holdGroupWindow", function()
       areas[0].clickthrough,
       areas[1].clickthrough,
     })
-    gameui.holdGroupWindow(false)
   end)
 
   it("makes a row transparent again on the frame after the client shows it, for any listed member", function()

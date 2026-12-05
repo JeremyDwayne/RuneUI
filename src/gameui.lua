@@ -131,9 +131,10 @@ local castBar = transparency(
 -- keeps in step with the group.
 local groupWatched = { { interfaces.GROUP_BASE } }
 local groupWindow = transparency(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
--- Whether each of the window's button strips was hidden before the fold hid it, and each of its other parts and
--- of its frame's before the hold hid it, by static id. nil while they are as the client has them.
-local stripsWere = nil
+-- Whether the window's Ready strip and its icon strips were hidden before holdGroupWindow hid them, and each of
+-- its other parts and of its frame's, by static id. nil while they are as the client has them.
+local readyStripWas = nil
+local iconStripsWere = nil
 local partsWere = nil
 local chromeWere = nil
 
@@ -317,12 +318,13 @@ local function passGroupClicks(pass, rows)
   end
 end
 
--- Runs each server tick with whether the group window and its frame are held transparent, the number of
--- member rows it lists, whether its button strips are hidden too, whether clicks pass it to the world, and
--- whether the window is open. Its list tabs and scrollbar are hidden throughout, and its frame's parts beside the
--- content only while it is open, as the client insets the content by the frame parts it shows when the window
--- opens. false restores everything.
-function gameui.holdGroupWindow(held, rows, folded, pass, open)
+-- Runs each server tick. held is whether the group window and its frame are held transparent, with clicks
+-- passing the frame to the world; false restores everything. rows is the number of member rows it lists, open
+-- whether it is open, and tiles which of its buttons the sidebar has tiles over: "all", "leave" for Leave Group
+-- alone, or nil for none. A button strip with no tile over it is hidden. The list tabs and scrollbar are hidden
+-- throughout, and the frame's parts beside the content only while the window is open, as the client insets the
+-- content by the frame parts it shows when the window opens.
+function gameui.holdGroupWindow(held, rows, open, tiles)
   if held then
     for i = 1, rows do
       local dynamic = (i - 1) * interfaces.GROUP_ROW_STRIDE + interfaces.GROUP_ROW_LIFEPOINTS
@@ -338,10 +340,11 @@ function gameui.holdGroupWindow(held, rows, folded, pass, open)
   -- icon buttons wherever strip 10 is put, and the scrollbar and the frame's border, close button and edit block
   -- over the edge of whatever the frame is sized round.
   local window = interfaces.GROUP_WINDOW
-  stripsWere = hideStatics(window, interfaces.GROUP_BUTTON_STRIPS, stripsWere, held and folded == true)
+  readyStripWas = hideStatics(window, interfaces.GROUP_READY_STRIP, readyStripWas, held and tiles ~= "all")
+  iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and tiles == nil)
   partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
   chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
-  passGroupClicks(held and pass == true, rows)
+  passGroupClicks(held, rows)
 end
 
 -- Puts game component c at x, y in its parent, sized w by h, unless it is there already.

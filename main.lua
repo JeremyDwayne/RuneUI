@@ -279,33 +279,31 @@ local function updateParty(playerReads)
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
--- src/sidebar's mode. The window is held transparent and passing clicks only while it sits alone in a window
--- frame of its own, so no window tabbed beside it is touched, and while the sidebar can draw, so each of its
--- buttons sits under a tile of the sidebar. Folded, the sidebar keeps only Leave Group's tile, so that button
--- stays on screen. Sharing its frame, the window shows as the game draws it, the sidebar shows only the group's
--- size and Ready text, and a party cell covers each member row's name, number and bar. While held, the layers
--- above its rows are sized round the party cells, so each member row's click area sits under that member's cell
--- and the window covers no more of the screen than the cells span, and the layers take the sidebar in only while
--- the cursor is on it. The hold outlasts a closed window, so the window is never seen on opening. With the setting
--- off or the world map open, everything goes back.
+-- src/sidebar's mode, each server tick. With the setting off or the world map open, everything goes back.
+-- - Alone in a window frame of its own, the window is held transparent, so no window tabbed beside it is
+--   touched. The hold outlasts a closed window, so the window is never seen on opening. While it is open, each
+--   of its buttons sits under a tile of the sidebar, or Leave Group alone under the folded sidebar's one tile,
+--   and the layers above its rows are sized round the party cells, so each member row's click area sits under
+--   that member's cell. The layers take the sidebar in only while the cursor is on it.
+-- - Sharing its frame, the window shows as the game draws it, the sidebar shows only the group's size and Ready
+--   text, and a party cell covers each member row's name, number and bar.
 local function updateSidebar()
   local state = saved.sidebar()
-  local canDraw = groupSidebar.canDraw()
   local mode = sidebar.mode({
     on = state.on,
-    collapsed = state.collapsed,
     map = mapOpen,
     frame = state.on and not mapOpen and adapter.groupFrame() or nil,
     open = groupReads.open,
-    canDraw = canDraw,
+    canDraw = groupSidebar.canDraw(),
   })
   local held, open = mode.held, groupReads.open
   groupHeld = held
-  local drawn = mode.sidebar == "full" and canDraw
-  local rows = held and open and #groupReads.rows or 0
-  gameui.holdGroupWindow(held, rows, not drawn, held, open)
+  -- The window's buttons and rows are moved only while it is held and open.
+  local placed = held and open
+  local rows = placed and #groupReads.rows or 0
+  gameui.holdGroupWindow(held, rows, open, placed and (state.collapsed and "leave" or "all") or nil)
   local buttons = nil
-  if drawn then
+  if placed then
     buttons = adapter.groupButtons()
   elseif mode.sidebar == "status" and not state.collapsed then
     buttons = sidebar.status(adapter.groupButtons())
@@ -314,13 +312,13 @@ local function updateSidebar()
   if moved then
     optionsWindow.placeAll()
   end
-  local boxes = held and open and elements.party.rowBoxes() or nil
+  local boxes = placed and elements.party.rowBoxes() or nil
   gameui.spreadGroupWindow(boxes, rows, held and column or nil, groupSidebar.hovered)
   if held and column ~= nil then
     gameui.placeGroupButtons(column)
   end
   gameui.placeGroupRows(boxes, rows)
-  local cellBoxes = mode.cells and open and adapter.groupRowBoxes(#groupReads.rows) or nil
+  local cellBoxes = mode.cells and adapter.groupRowBoxes(#groupReads.rows) or nil
   local model = NO_ROW_CELLS
   if cellBoxes ~= nil then
     local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
