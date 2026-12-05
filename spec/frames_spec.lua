@@ -64,6 +64,15 @@ describe("frames.resource", function()
     assert.are.equal("29%", frames.resource({ adrenaline = 290, spenders = {} }, MARKERS).text)
   end)
 
+  it(
+    "fills against a maximum Heightened Senses raises by its boost in tenths, markers kept at their percents",
+    function()
+      local raised = frames.resource({ adrenaline = 550, boost = 100, spenders = {} }, MARKERS)
+      assert.are.same({ 0.5, "55%" }, { raised.fill, raised.text })
+      assert.are.same({ { at = 500 / 1100 }, { at = 1000 / 1100 } }, raised.markers)
+    end
+  )
+
   it("spans adrenaline past 100% with the game's percent and its markers kept at their percents", function()
     local over = frames.resource({ adrenaline = 1250, spenders = {} }, MARKERS)
     assert.are.same({ 1, "125%" }, { over.fill, over.text })
