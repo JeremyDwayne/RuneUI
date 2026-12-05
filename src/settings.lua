@@ -1,6 +1,6 @@
 -- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and
 -- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, aura
--- rows, tracking and order from src/savedauras, party roles and tiers from src/savedparty, and window opacities
+-- rows, tracking and order from src/savedauras, party tiers and grid from src/savedparty, and window opacities
 -- from src/savedwindows. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
 -- use a fake.
 local savedappearance = require("src/savedappearance")
@@ -32,7 +32,7 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
   -- Puts every setting back to its default: the appearance, positions, cooldown groups, aura choices, party
-  -- layout and window opacities. Party tags, role presets and the names learned for abilities stay.
+  -- layout and window opacities. The names learned for abilities stay.
   function s.resetDefaults()
     s.resetAppearance()
     s.resetPositions()

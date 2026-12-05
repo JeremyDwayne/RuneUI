@@ -62,33 +62,38 @@ style.DARK_TEXT = 0x111316
 style.LIGHT_EDGE = 0xffffff
 style.DARK_EDGE = 0x000000
 
--- Fill colours by src/cooldowns combat style, shared by the cast bar and the Equipped preset.
+-- Fill colours by src/cooldowns combat style, shared by the cast bar and Combat style.
 style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0 }
--- Each unit frame's own colour, the RuneUI preset.
-style.FRAME_COLOURS = { player = 0x2f63a8, target = 0xa4511c }
+-- Each unit frame's default colour: the game's red for the player's lifepoints and green for the target's.
+style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e }
 
--- The colour presets both the unit frames and the cast bar offer.
-local SHARED_PRESETS = {
-  { id = "gameGreen", label = "Game green", rgb = 0x2b8a1e },
-  { id = "gameRed", label = "Game red", rgb = 0xc8281c },
-  { id = "magic", label = "Magic", rgb = style.STYLE_COLOURS.magic },
-  { id = "ranged", label = "Ranged", rgb = style.STYLE_COLOURS.ranged },
-  { id = "melee", label = "Melee", rgb = style.STYLE_COLOURS.melee },
-  { id = "necro", label = "Necro", rgb = style.STYLE_COLOURS.necromancy },
+-- The cast bar's default fill: the game's channel bar blue.
+style.CAST_COLOUR = 0x2f6fb0
+
+-- The fixed colours every colour setting offers after Default and Combat style or Game.
+style.COLOURS = {
+  { id = "red", label = "Red", rgb = 0xc8281c },
+  { id = "green", label = "Green", rgb = 0x2b8a1e },
+  { id = "blue", label = "Blue", rgb = 0x3a8dde },
+  { id = "purple", label = "Purple", rgb = 0x6b3fa0 },
+  { id = "gold", label = "Gold", rgb = 0xf2c66d },
+  { id = "steel", label = "Steel", rgb = 0x8a96a3 },
+  { id = "charcoal", label = "Charcoal", rgb = 0x3a3a3a },
+  { id = "black", label = "Black", rgb = 0x1a1a1a },
 }
+local DEFAULT = { id = "default", label = "Default" }
+-- Combat style takes the worn style's colour on a unit frame and each channel's style on the cast bar.
+style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- Game leaves a window's sprites untinted.
+style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
 
--- Unit frame colour presets. RuneUI and Equipped have no rgb of their own: look resolves them per frame.
-style.PRESETS = { { id = "runeui", label = "RuneUI" }, table.unpack(SHARED_PRESETS) }
-style.PRESETS[#style.PRESETS + 1] = { id = "equipped", label = "Equipped" }
-
--- The cast bar's RuneUI fill, for a channel with no combat style.
-style.CAST_COLOUR = 0x23706a
-
--- Cast bar colour presets. Ability style has no rgb: the bar takes each channel's combat style colour.
-style.CAST_PRESETS = {
-  { id = "ability", label = "Ability style" },
-  { id = "runeui", label = "RuneUI", rgb = style.CAST_COLOUR },
-  table.unpack(SHARED_PRESETS),
+-- What Default means for each colour field of the appearance.
+style.DEFAULT_COLOURS = {
+  playerColour = style.FRAME_COLOURS.player,
+  targetColour = style.FRAME_COLOURS.target,
+  castColour = style.CAST_COLOUR,
+  windowFrameColour = 0x3a8dde,
+  windowBackgroundColour = 0x404040,
 }
 
 -- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
@@ -98,31 +103,29 @@ style.SPENDER_PLACES = {
   { id = "player", label = "Under player frame" },
 }
 
--- Window frame and background tints in menu order. Game has no rgb: the frame keeps the game's own colours, and
--- swatch is what its swatch draws in.
-style.WINDOW_FRAME_PRESETS = {
-  { id = "blue", label = "Blue", rgb = 0x3a8dde },
-  { id = "steel", label = "Steel", rgb = 0x8a96a3 },
-  { id = "gold", label = "Gold", rgb = 0xf2c66d },
-  { id = "charcoal", label = "Charcoal", rgb = 0x3a3a3a },
-  { id = "game", label = "Game", swatch = 0x8a7448 },
-}
-style.WINDOW_BACKGROUND_PRESETS = {
-  { id = "dark", label = "Dark", rgb = 0x404040 },
-  { id = "black", label = "Black", rgb = 0x1a1a1a },
-  { id = "navy", label = "Navy", rgb = 0x2b3a4f },
-  { id = "game", label = "Game", swatch = 0x3a2f1f },
-}
 -- The tint that leaves a game sprite as drawn.
 style.NO_TINT = 0xffffff
 
--- A saved window tint, a preset id from presets or a hex number, as the rgb to write: NO_TINT for Game.
-function style.windowTint(presets, saved)
+-- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, Game as NO_TINT, a fixed colour's
+-- id as its colour and Default or anything else as default.
+function style.colourRgb(saved, default, styleRgb)
   if type(saved) == "number" then
     return saved
   end
-  local preset = style.find(presets, saved)
-  return preset and preset.rgb or style.NO_TINT
+  if saved == "style" then
+    return styleRgb
+  end
+  if saved == "game" then
+    return style.NO_TINT
+  end
+  local fixed = style.find(style.COLOURS, saved)
+  return fixed and fixed.rgb or default
+end
+
+-- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour.
+function style.barRgb(field, saved, equippedStyle)
+  local default = style.DEFAULT_COLOURS[field]
+  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
 style.BORDERS = {
@@ -227,35 +230,14 @@ function style.dark(rgb)
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > DARK_TEXT_LUMINANCE
 end
 
--- A saved frame colour, a preset id or a hex number, as rgb for frame.
-local function frameColour(saved, frame, equippedStyle)
-  if type(saved) == "number" then
-    return saved
-  end
-  if saved == "equipped" then
-    return style.STYLE_COLOURS[equippedStyle] or style.FRAME_COLOURS[frame]
-  end
-  local preset = style.find(style.PRESETS, saved)
-  return preset and preset.rgb or style.FRAME_COLOURS[frame]
-end
-
--- A saved cast bar colour as rgb, or nil for Ability style.
-local function castColour(saved)
-  if type(saved) == "number" then
-    return saved
-  end
-  local preset = style.find(style.CAST_PRESETS, saved)
-  return preset and preset.rgb
-end
-
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, outline, shadow, auto, text, player, target, texture, border, frameWidth,
 -- frameHeight, barWidth, barHeight, castWidth, castHeight, castColour, spenders, familiar, auras, debuffEdge }.
 -- fonts.cast is the cast bar's body font, the HUD's unless the cast bar has its own font or size; castColour is
--- nil for Ability style. familiar holds whether each frames.FAMILIAR_BARS key's bar shows. auras holds each aura
--- row's { size, points, font, stacksPoints, stacksFont }: its icon size, and its time and stacks text in points
--- and font. debuffEdge is the rgb of debuff icons' edge. Build it only when
--- one of them changes, as setLook skips a look it already shows.
+-- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
+-- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
+-- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
+-- icons' edge. Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
   for role in pairs(style.ROLES) do
@@ -289,8 +271,8 @@ function style.look(appearance, equippedStyle)
     shadow = edge == "shadow" or edge == "outlineShadow",
     auto = textColour.id == "auto",
     text = textColour.rgb,
-    player = frameColour(appearance.playerColour, "player", equippedStyle),
-    target = frameColour(appearance.targetColour, "target", equippedStyle),
+    player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
+    target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
     texture = appearance.texture,
     border = appearance.border,
     frameWidth = appearance.frameWidth,
@@ -299,7 +281,7 @@ function style.look(appearance, equippedStyle)
     barHeight = appearance.barHeight,
     castWidth = appearance.castMatchWidth and appearance.barWidth or appearance.castWidth,
     castHeight = appearance.castHeight,
-    castColour = castColour(appearance.castColour),
+    castColour = style.colourRgb(appearance.castColour, style.DEFAULT_COLOURS.castColour, nil),
     spenders = appearance.spenders,
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,

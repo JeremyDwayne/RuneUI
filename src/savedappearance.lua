@@ -1,7 +1,7 @@
 -- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes,
--- action bar fading, whether the game's target panel, buff bars and cast bar are hidden, how the HUD shows out
--- of combat, and the adrenaline bar's marker percents. Pure: reads and writes go through a store with get(key)
--- and set(key, table), so specs use a fake.
+-- action bar fading, game window colours and opacity, whether the game's target panel, buff bars and cast bar are
+-- hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the recent custom colours.
+-- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local frames = require("src/frames")
 local styling = require("src/style")
@@ -36,6 +36,8 @@ savedappearance.OPACITY_STEP = 5
 -- The HUD's faded opacity out of combat, in percent. Above 0, since a transparent component still takes clicks.
 savedappearance.HUD_OPACITY = { min = 10, max = 90 }
 local DEFAULT_MARKERS = { threshold = 50, ultimate = 100 }
+-- How many custom colours the colour popup's Recent row keeps.
+savedappearance.RECENT_COLOURS = 5
 
 -- Whether value is a whole number from low to high.
 local function wholeIn(value, low, high)
@@ -43,7 +45,7 @@ local function wholeIn(value, low, high)
   return math.type(value) == "integer" and value >= low and value <= high
 end
 
--- Checks a saved colour: an id from presets or a 0xRRGGBB number.
+-- Checks a saved colour: an id from list or a 0xRRGGBB number.
 local function colour(list)
   return function(value)
     if type(value) == "string" then
@@ -91,7 +93,7 @@ end
 
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
-  texture = { "flat", oneOf(savedappearance.TEXTURES) },
+  texture = { "vertical", oneOf(savedappearance.TEXTURES) },
   -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
   hideTargetPanel = { true, isBoolean },
   hideBuffBars = { true, isBoolean },
@@ -104,8 +106,8 @@ local FIELDS = {
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },
   textColour = { "auto", option(styling.TEXT_COLOURS) },
-  playerColour = { "runeui", colour(styling.PRESETS) },
-  targetColour = { "runeui", colour(styling.PRESETS) },
+  playerColour = { "default", colour(styling.BAR_COLOURS) },
+  targetColour = { "default", colour(styling.BAR_COLOURS) },
   border = { "runeui", option(styling.BORDERS) },
   lifepoints = { "short", option(frames.LIFEPOINTS) },
   frameWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
@@ -115,7 +117,7 @@ local FIELDS = {
   castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
   castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
   castMatchWidth = { true, isBoolean },
-  castColour = { "ability", colour(styling.CAST_PRESETS) },
+  castColour = { "default", colour(styling.BAR_COLOURS) },
   castFont = {
     "hud",
     function(value)
@@ -130,8 +132,8 @@ local FIELDS = {
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },
-  windowFrameColour = { "blue", colour(styling.WINDOW_FRAME_PRESETS) },
-  windowBackgroundColour = { "dark", colour(styling.WINDOW_BACKGROUND_PRESETS) },
+  windowFrameColour = { "default", colour(styling.WINDOW_COLOURS) },
+  windowBackgroundColour = { "default", colour(styling.WINDOW_COLOURS) },
   -- Every game window's background opacity in percent, unless src/savedwindows gives the window its own.
   windowOpacity = { 100, isOpacity },
   hoverAllBars = { false, isBoolean },
@@ -189,7 +191,8 @@ function savedappearance.defaults()
   return readAppearance(nil)
 end
 
--- Loads the appearance and markers from store, reading an unknown or malformed value as its default.
+-- Loads the appearance, markers and recent colours from store, reading an unknown or malformed value as its
+-- default and dropping a malformed recent colour.
 function savedappearance.load(store)
   local stored = store.get("appearance")
   local appearance = readAppearance(stored)
@@ -198,6 +201,13 @@ function savedappearance.load(store)
     appearance.restyleWindows = true
   end
   local markers = readMarkers(store.get("markers"))
+  local recent = {}
+  local storedRecent = store.get("recentColours")
+  for _, rgb in ipairs(type(storedRecent) == "table" and storedRecent or {}) do
+    if wholeIn(rgb, 0, 0xFFFFFF) and #recent < savedappearance.RECENT_COLOURS then
+      recent[#recent + 1] = whole(rgb)
+    end
+  end
   local appearanceVersion = 0
 
   local s = {}
@@ -218,6 +228,12 @@ function savedappearance.load(store)
     store.set("appearance", appearance)
   end
 
+  -- Shows value for field until the next save without saving it, as a colour drag does before its release.
+  function s.previewAppearance(field, value)
+    appearance[field] = readField(field, value)
+    appearanceVersion = appearanceVersion + 1
+  end
+
   -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
   function s.setOutOfCombat(on)
     s.setAppearance("outOfCombat", on and appearance.outOfCombatPick or "show")
@@ -234,8 +250,27 @@ function savedappearance.load(store)
   end
 
   function s.setMarker(name, percent)
-    markers[name] = util.clamp(percent, 0, 100)
+    markers[name] = util.whole(clamp(percent, 0, 100))
     store.set("markers", markers)
+  end
+
+  -- The custom colours set last, newest first. Read-only.
+  function s.recentColours()
+    return recent
+  end
+
+  -- Puts rgb first among the recent colours, once, keeping RECENT_COLOURS.
+  function s.addRecentColour(rgb)
+    if recent[1] == rgb then
+      return
+    end
+    local at = util.indexOf(recent, rgb)
+    if at ~= nil then
+      table.remove(recent, at)
+    end
+    table.insert(recent, 1, rgb)
+    recent[savedappearance.RECENT_COLOURS + 1] = nil
+    store.set("recentColours", recent)
   end
 
   -- Puts every appearance field and marker back to its default.

@@ -47,8 +47,9 @@ end
 -- it is not square, its width, and { title, left, right, info, foot }: the name, a status row with left and
 -- right ends when either is given, the description split into paragraphs at <br>, and a last line; hide()
 -- clears it and destroy() removes it. It draws above the HUD
--- from its first show. hover(items, show) wires each item's edge to the tooltip.
-function tooltip.create(root)
+-- from its first show. hover(items, show) wires each item's edge to the tooltip. With shiftOnly, a hovered item
+-- shows its tooltip only while Shift is held, as shift(down) reports, so the HUD stays clear in play.
+function tooltip.create(root, shiftOnly)
   local layer = draw.new(ui.Layer, root)
   local edge = rect(layer, COLOURS.border, 0, 0, TOOLTIP_WIDTH, 0)
   local inner = rect(layer, COLOURS.tooltipEdge, 1, 1, TOOLTIP_WIDTH - 2, 0)
@@ -66,6 +67,16 @@ function tooltip.create(root)
   local height = nil
   local raised = false
   local tip = {}
+  -- The hovered item as { hover, i, show }: shown is the one whose tooltip shows, and waiting the one that
+  -- shows once Shift goes down.
+  local shown, waiting = nil, nil
+  local shiftDown = false
+
+  local function showItem(item)
+    item.hover.index = item.i
+    shown = item
+    item.show(item.i)
+  end
 
   local function setHidden(hidden)
     set(layer, "hidden", hidden)
@@ -136,6 +147,24 @@ function tooltip.create(root)
     setHidden(true)
   end
 
+  -- Shift went down or up: shows the hovered item's tooltip while it is held, with shiftOnly.
+  function tip.shift(down)
+    shiftDown = down
+    if not shiftOnly then
+      return
+    end
+    if down and waiting ~= nil then
+      local item = waiting
+      waiting = nil
+      showItem(item)
+    elseif not down and shown ~= nil and shown.hover.index == shown.i then
+      waiting = shown
+      shown.hover.index = nil
+      shown = nil
+      tip.hide()
+    end
+  end
+
   function tip.destroy()
     layer:Destroy()
     for _, side in ipairs(highlight) do
@@ -153,13 +182,23 @@ function tooltip.create(root)
     function hover.add(item)
       count = count + 1
       local i = count
+      local entry = { hover = hover, i = i, show = show }
       item.edge:Subscribe(ui.Hook.ONMOUSEOVER, function()
-        hover.index = i
-        show(i)
+        if shiftOnly and not shiftDown then
+          waiting = entry
+        else
+          showItem(entry)
+        end
       end)
       item.edge:Subscribe(ui.Hook.ONMOUSELEAVE, function()
+        if waiting == entry then
+          waiting = nil
+        end
         if hover.index == i then
           hover.index = nil
+        end
+        if shown == entry then
+          shown = nil
           tip.hide()
         end
       end)

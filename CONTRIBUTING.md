@@ -38,10 +38,10 @@ A bug fix starts with a spec that fails without it.
 
 ## How the code fits together
 
-- One module reads the game client and three write to its interfaces. Everything else sees plain tables, so it runs in specs without the game.
+- One module reads the game client and adds RuneUI's entry to a group member's right click menu, and three write to its interfaces. Everything else sees plain tables, so it runs in specs without the game.
 - Trackers turn var changes and tick reads into display models. Saved settings load through a small store, which specs replace with a fake.
 - Each HUD element, options page and popup is its own module. All of them draw through one set of primitives that skip unchanged writes.
-- The catalog of every buff and debuff is plain data kept by hand, one row per line, which StyLua leaves alone.
+- The catalog of combat buffs and debuffs is data kept by hand, one row per line, which StyLua leaves alone. Data files name every sprite, interface, component and varbit through the client's `id` and `var` tables, never a bare number; `tools/names.lua` regenerates the names specs resolve them with.
 
 Each module's first comment says what it does and how it is used.
 
@@ -58,22 +58,22 @@ The plugin runs inside the game's frame, so its cost is the player's frame rate.
 
 ## Release
 
-The submission zip holds what the client loads and a moderator reads, with `main.lua` and `plugin.json` at its top level, plus the docs the README links. The banner loads from GitHub so the zip stays small; it and the branding images stay in the repository.
+The submission zip holds only what the client loads: `main.lua` and `plugin.json` at its top level, `src/` and `resources/`. Docs, licence and branding stay in the repository, and what players need goes on the mod.io listing. `tools/build-zip.sh` builds the zip from a git ref and fails if anything else gets in; CI runs it on every pull request and push to main.
 
-To release, set `version` in `plugin.json`, merge, then tag that commit on main and push the tag:
+To release, set `version` in `plugin.json`, merge, then run this on an up to date main:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+tools/release.sh
 ```
 
-The release workflow runs the checks, fails if the tag does not match `plugin.json`, and attaches the zip, such as `runeui-010.zip` for 0.1.0, to a GitHub release. It lists the files the zip holds.
+It tags main with the version and pushes the tag. The release workflow runs the checks, builds the zip, such as `runeui-010.zip` for 0.1.0, and attaches it to a GitHub release.
 
 Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. The release notes list changes since the previous tag; when that tag was never approved, list the changes since the last approved one with `gh release view` on each release in between.
 
 ## Style
 
 - StyLua formats everything and luacheck catches unused and shadowed names.
-- Never carry meaning by colour alone, and keep contrast high: light on very dark. Avoid red against green, green against brown, blue against purple, and light green against yellow.
+- Never carry meaning by colour alone, and keep contrast high: light on very dark. Avoid red against green, green against brown, blue against purple, and light green against yellow. The one exception is the defaults players know from the game: player lifepoints red, target lifepoints green, prayer purple and channels blue, which keep their labels and places as cues.
 - Comments say what code does and how it is used, not history.
 - Commits are small with an imperative subject. Say how you tested, with a game screenshot for anything visible.
 

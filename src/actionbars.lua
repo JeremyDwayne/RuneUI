@@ -297,7 +297,7 @@ end
 -- Keeps the plugin layer's resize hook on while any bar is faded.
 local function resizeHook()
   if next(fades) ~= nil and resizeLayer == nil then
-    resizeLayer = component(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
+    resizeLayer = component(interfaces.PLUGIN_LAYER)
     pcall(function()
       resizeLayer:Subscribe(ui.Hook.ONRESIZE, FADE_HOOK, function()
         resized = true

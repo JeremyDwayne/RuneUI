@@ -1,6 +1,5 @@
 -- Builds display models for the player frame, target frame and resource bar from plain reads.
 -- Pure: no client calls, so specs drive it with fake reads from src/adapter's shape.
-local util = require("src/util")
 
 local frames = {}
 
@@ -12,13 +11,15 @@ frames.LIFEPOINTS = {
   { id = "percent", label = "78%" },
 }
 
--- Spender resources shown as rows of blocks above the resource bar, read by their VarPlayer name, with the
--- cooldown key of the ability that spends them, the stacks it spends per cast, its cap when nil, and the stacks
--- one block of its row stands for, 1 when nil. Residual souls cap at 3, or 5 with a Soulbound lantern equipped.
--- Necrosis comes 2 stacks at a time, so its row draws 6 blocks for 12 stacks.
+-- Spender resources shown as rows of blocks above the resource bar while a weapon of their combat style is worn,
+-- read by their VarPlayer name, with the cooldown key of the ability that spends them when one does, the stacks
+-- it spends per cast, its cap when nil, and the stacks one block of its row stands for, 1 when nil. Residual
+-- souls cap at 3, or 5 with a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its row draws 6
+-- blocks for 12 stacks. Bloodlust builds to 4 stacks and empowers the next Flurry, Hurricane or Assault.
 frames.SPENDERS = {
   {
     key = "souls",
+    style = "necromancy",
     var = "COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS",
     max = 3,
     lanternMax = 5,
@@ -26,11 +27,18 @@ frames.SPENDERS = {
   },
   {
     key = "necrosis",
+    style = "necromancy",
     var = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS",
     max = 12,
     ability = "NECROMANCY_FINGER_OF_DEATH",
     perCast = 6,
     perBlock = 2,
+  },
+  {
+    key = "bloodlust",
+    style = "melee",
+    var = "COMBATV2_BUFF_MELEE_BLOODLUST_STACKS",
+    max = 4,
   },
 }
 
@@ -54,8 +62,11 @@ frames.withCommas = withCommas
 
 -- Multiplies before dividing so 290 of 1000 reads 29%, not the 28% that 0.29 * 100 floors to.
 local function percentText(part, whole)
-  return math.floor(util.clamp(part, 0, whole) * 100 / whole) .. "%"
+  return math.floor(clamp(part, 0, whole) * 100 / whole) .. "%"
 end
+
+-- Adrenaline's base maximum in tenths of a percent.
+local ADRENALINE_BASE = 1000
 
 -- The max from a native "current/max" label such as "13,362/16,845", or nil.
 local function labelMax(label)
@@ -111,7 +122,7 @@ function frames.player(reads, format)
   local max = labelMax(reads.lifepointsLabel)
   local percent
   if max ~= nil and max > 0 then
-    model.fill = util.clamp(reads.lifepoints / max, 0, 1)
+    model.fill = clamp(reads.lifepoints / max, 0, 1)
     percent = percentText(reads.lifepoints, max)
   else
     max = nil
@@ -123,7 +134,7 @@ function frames.player(reads, format)
     local prayerMax = labelMax(reads.prayerLabel)
     model.prayerText = tostring(points)
     if prayerMax ~= nil and prayerMax > 0 then
-      model.prayerFill = util.clamp(points / prayerMax, 0, 1)
+      model.prayerFill = clamp(points / prayerMax, 0, 1)
     end
   end
   return model
@@ -141,7 +152,7 @@ function frames.target(reads, format)
   local lifepoints = reads.lifepointsLabel and tonumber((reads.lifepointsLabel:gsub(",", "")))
   local percent
   if reads.healthPercent ~= nil then
-    model.fill = util.clamp(reads.healthPercent / 100, 0, 1)
+    model.fill = clamp(reads.healthPercent / 100, 0, 1)
     percent = percentText(reads.healthPercent, 100)
   end
   model.valueText = valueText(format, lifepoints, percent, nil)
@@ -149,25 +160,29 @@ function frames.target(reads, format)
 end
 
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
---         lantern = whether a Soulbound lantern is equipped, necromancy = whether a Necromancy weapon is worn,
+--         lantern = whether a Soulbound lantern is equipped, style = the worn weapon's src/cooldowns combat style,
 --         familiar = the familiar's { life, lifeMax, points }, nil with none out }
+-- The bar fills against 100% and stays full above it, as the game's own bar does when effects such as Heightened
+-- Senses raise the maximum, and its text is the game's percent, such as "120%".
 -- familiar in the model is nil, or a bar per FAMILIAR_BARS key with a number, each { key, fill, text }: its
 -- lifepoints, then its special move points of FAMILIAR_POINTS, each with its percent as text, such as "73%".
--- Each spender with stacks gets a row, and every one does while a Necromancy weapon is worn, so the rows and the
--- elements they push stay put between casts. A row's gold counts the stacks in whole casts, notch marks one
--- cast when a row holds more, and perBlock is the stacks one block of the row stands for, 1 when nil. byAbility
--- holds every spender's row, shown or not, by its ability's cooldown key.
+-- Each spender gets a row while a weapon of its style is worn, empty or not, so the rows and the elements they
+-- push stay put between casts, and none shows while another style is worn. A row's gold counts the stacks in
+-- whole casts, notch marks one cast when a row holds more, and perBlock is the stacks one block of the row
+-- stands for, 1 when nil. byAbility holds every spender's row, shown or not, by its ability's cooldown key.
 -- markers: { threshold = percent, ultimate = percent }
 function frames.resource(reads, markers)
   if reads.adrenaline == nil then
     return { hidden = true }
   end
-  local fill = util.clamp(reads.adrenaline / 1000, 0, 1)
   local model = {
     hidden = false,
-    fill = fill,
-    text = percentText(reads.adrenaline, 1000),
-    markers = { { at = util.clamp(markers.threshold / 100, 0, 1) }, { at = util.clamp(markers.ultimate / 100, 0, 1) } },
+    fill = clamp(reads.adrenaline / ADRENALINE_BASE, 0, 1),
+    text = math.max(0, reads.adrenaline) // 10 .. "%",
+    markers = {
+      { at = clamp(markers.threshold / 100, 0, 1) },
+      { at = clamp(markers.ultimate / 100, 0, 1) },
+    },
     spenders = {},
     byAbility = {},
   }
@@ -180,7 +195,7 @@ function frames.resource(reads, markers)
     for _, key in ipairs(frames.FAMILIAR_BARS) do
       local value, max = values[key][1], values[key][2]
       if type(value) == "number" and type(max) == "number" and max > 0 then
-        local full = util.clamp(value, 0, max) / max
+        local full = clamp(value, 0, max) / max
         model.familiar[#model.familiar + 1] = {
           key = key,
           fill = full,
@@ -202,8 +217,10 @@ function frames.resource(reads, markers)
       notch = perCast < max and perCast or nil,
       perBlock = spender.perBlock,
     }
-    model.byAbility[spender.ability] = row
-    if count > 0 or reads.necromancy then
+    if spender.ability ~= nil then
+      model.byAbility[spender.ability] = row
+    end
+    if reads.style == spender.style then
       model.spenders[#model.spenders + 1] = row
     end
   end

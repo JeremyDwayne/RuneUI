@@ -1,7 +1,7 @@
 local party = require("src/party")
+local samples = require("spec/support/samples")
 
 local TIERS = party.TIER_DEFAULTS
-local NO_ROLES = { defaults = {} }
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 
 -- A group window read listing names, the first as leader, each at 9400 of 12000 lifepoints with rank sprite 25847.
@@ -20,7 +20,7 @@ local function shown(group, tiers)
     tracker.near(row.name, true)
   end
   tracker.read(group)
-  return tracker.model(ME, tiers or party.withSelf(TIERS), NO_ROLES), tracker
+  return tracker.model(ME, tiers or samples.withSelf(TIERS)), tracker
 end
 
 local function names(model)
@@ -58,7 +58,7 @@ describe("party model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
     local grid = { fill = "columns", growX = "left", growY = "up" }
-    local model = tracker.model(ME, party.withSelf(TIERS), NO_ROLES, grid)
+    local model = tracker.model(ME, samples.withSelf(TIERS), grid)
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
     assert.are.same({ 326, 130 }, { model.cells[2].x, model.cells[2].y })
@@ -96,7 +96,7 @@ describe("party model", function()
     local model, tracker = shown(reads("Oakhelm", "Mirelle", "Brunt"))
     assert.is_false(model.closed)
     tracker.read({ open = false })
-    model = tracker.model(ME, party.withSelf(TIERS), NO_ROLES)
+    model = tracker.model(ME, samples.withSelf(TIERS))
     assert.is_true(model.closed)
     assert.are.same({ "Oakhelm", "Mirelle", "Brunt" }, names(model))
     assert.is_nil(model.cells[1].fill)
@@ -104,7 +104,7 @@ describe("party model", function()
     assert.is_nil(model.cells[1].lifepoints)
     assert.are.equal("9,372", model.cells[2].text)
     tracker.read(reads("Oakhelm", "Mirelle"))
-    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, party.withSelf(TIERS), NO_ROLES)))
+    assert.are.same({ "Oakhelm", "Mirelle" }, names(tracker.model(ME, samples.withSelf(TIERS))))
   end)
 
   it("marks a cell low under 30%, dead at 0 and far when its member is not in view", function()
@@ -117,7 +117,7 @@ describe("party model", function()
     tracker.near("Ysolde", true)
     tracker.near("Ysolde", false)
     tracker.read(group)
-    local cells = tracker.model(ME, party.withSelf(TIERS), NO_ROLES).cells
+    local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
     assert.are.same({ "low", "3,599", false }, { cells[1].state, cells[1].text, cells[1].far })
     assert.are.same({ "dead", "Dead", false }, { cells[2].state, cells[2].text, cells[2].far })
     assert.are.same({ "Far", true }, { cells[3].text, cells[3].far })
@@ -139,16 +139,6 @@ describe("party model", function()
     assert.are.same({ nil, nil, 25850 }, { cells[1].leader, cells[2].leader, cells[3].leader })
   end)
 
-  it("tags a name from the active preset, falling back to its default", function()
-    local tracker = party.tracker()
-    tracker.read(reads("Oakhelm", "Mirelle", "Brunt"))
-    local roles = { defaults = { oakhelm = "BT", brunt = "DPS" }, preset = { brunt = "T2" } }
-    local cells = tracker.model(ME, party.withSelf(TIERS), roles).cells
-    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
-    assert.is_nil(cells[2].tag)
-    assert.are.same({ "T2", "T2" }, { cells[3].tag, cells[3].role })
-  end)
-
   it("stops at 30 cells", function()
     local list = {}
     for i = 1, 34 do
@@ -157,6 +147,67 @@ describe("party model", function()
     assert.are.equal(30, #shown(reads(table.unpack(list))).cells)
   end)
 end)
+describe("party row model", function()
+  it("puts a cell on each row with a box, the player's own and its number included, in layer places", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Mirelle", "Tamsin"))
+    local boxes = { { x = 70, y = 107, w = 185, h = 34 }, { x = 70, y = 147, w = 185, h = 34 }, false }
+    local model = tracker.rowModel(ME, boxes, 10, 7)
+    assert.are.same({ "Oakhelm", "Mirelle" }, names(model))
+    local other, own = model.cells[1], model.cells[2]
+    assert.are.same({ 60, 100, 1, "Far" }, { other.x, other.y, other.row, other.text })
+    assert.are.same({ 60, 140, 2, "9,372" }, { own.x, own.y, own.row, own.text })
+    assert.are.same({ false, false, 185, 34 }, { model.hidden, model.raid, model.w, model.h })
+    assert.is_true(tracker.rowModel(ME, { false, false }, 0, 0).hidden)
+  end)
+end)
+
+describe("party tags", function()
+  local BOXES = { { x = 0, y = 0, w = 185, h = 34 }, { x = 0, y = 40, w = 185, h = 34 } }
+
+  it("tags a member on both models, naming Base tank on its hover, and clears on blank text", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.setTag("oakhelm", party.BASE_TANK)
+    tracker.setTag("Brunt", "  NT ")
+    local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
+    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
+    assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
+    assert.are.same({ "BT", "NT" }, {
+      tracker.rowModel(ME, BOXES, 0, 0).cells[1].tag,
+      tracker.rowModel(ME, BOXES, 0, 0).cells[2].tag,
+    })
+    tracker.setTag("Brunt", " ")
+    tracker.setTag("Oakhelm", nil)
+    assert.are.same({ nil, nil }, { tracker.tag("Brunt"), tracker.tag("Oakhelm") })
+  end)
+
+  it("tags only a member of the roster", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm"))
+    tracker.setTag("Brunt", "NT")
+    assert.is_nil(tracker.tag("Brunt"))
+  end)
+
+  it("keeps tags over a closed window and a short read, and drops a member's tag once they leave", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.setTag("Oakhelm", "BT")
+    tracker.setTag("Brunt", "NT")
+    tracker.read({ open = false })
+    for _ = 1, party.LEFT_READS - 1 do
+      tracker.read(reads("Oakhelm"))
+    end
+    tracker.read(reads("Oakhelm", "Brunt"))
+    assert.are.same({ "BT", "NT" }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    for _ = 1, party.LEFT_READS do
+      tracker.read(reads("Oakhelm"))
+    end
+    tracker.read(reads("Oakhelm", "Brunt"))
+    assert.are.same({ "BT", nil }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+  end)
+end)
+
 describe("party.key", function()
   it("matches a name whatever its case or kind of space", function()
     assert.are.equal(party.key("Iron Oak"), party.key("iron\u{A0}oak"))

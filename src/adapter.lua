@@ -1,7 +1,8 @@
 -- Reads the game client for the rest of RuneUI: vars, the labels and slots of the game's interfaces, ability
 -- and effect structs, worn gear and PersistentDB. Every read goes through pcall and comes back as a plain
 -- table or value that the pure modules take, and any read can be nil: interfaces unload, and vars are nil
--- before login. src/gameui restyles the game's interfaces; this module only reads them.
+-- before login. src/gameui restyles the game's interfaces; this module only reads them, and adds RuneUI's own
+-- Set role entry to a group member's right click menu.
 local icons = require("src/icons")
 local interfaces = require("src/interfaces")
 
@@ -36,6 +37,18 @@ end
 -- The value of the VarPlayer var name, such as COMBATV2_MAINHAND_STYLE, or nil before login.
 function adapter.playerVar(name)
   return varValue("VarPlayer", name)
+end
+
+local function readVarbit(name)
+  local varbit = var.VarPlayer[name]
+  return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
+end
+
+-- The VarPlayer varbit name as { base, mask }: its base var's name and the bits it covers, or nil when the
+-- client lacks it.
+function adapter.varbit(name)
+  local ok, found = pcall(readVarbit, name)
+  return ok and found or nil
 end
 
 -- Name, old value and new value of an Event.VarTransmit payload.
@@ -224,20 +237,86 @@ local function box(c)
   end
 end
 
--- Whether the group window sits in the window frame of its own, found by following its base's parents into
--- the window frames. Docked into another window it reads false.
-function adapter.groupFramed()
+-- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
+local rowBoxes, rowBoxPool = {}, {}
+
+-- The screen box a cell covering each of the group window's first count member rows takes, as { x, y, w, h }:
+-- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
+-- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
+-- gets false. The list and its boxes are reused between calls.
+function adapter.groupRowBoxes(count)
+  local _, top, _, height = box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
+  for row = count + 1, #rowBoxes do
+    rowBoxes[row] = nil
+  end
+  for row = 1, count do
+    rowBoxes[row] = false
+  end
+  if top == nil then
+    return rowBoxes
+  end
+  for row = 1, count do
+    local first = (row - 1) * interfaces.GROUP_ROW_STRIDE
+    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_PORTRAIT))
+    local ax, ay, aw, ah = box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
+    if px ~= nil and ax ~= nil and ay >= top and ay + ah <= top + height then
+      local b = rowBoxPool[row] or {}
+      rowBoxPool[row] = b
+      b.x, b.y = px + pw + 2, ay + 2
+      b.w, b.h = ax + aw - 2 - b.x, ah - 4
+      rowBoxes[row] = b
+    end
+  end
+  return rowBoxes
+end
+
+-- Counts a window tab among a frame's tab strip children, for groupFrame.
+local tabCount = 0
+local function countTab(child)
+  local sprite = read(child, "spriteID")
+  if sprite ~= nil and (sprite == interfaces.TAB_SELECTED or sprite == interfaces.TAB_UNSELECTED) then
+    tabCount = tabCount + 1
+  end
+  return false
+end
+
+-- The number of windows tabbed into the group window's frame, or nil when its tab strip cannot be read.
+local function groupTabs()
+  local strip = component(interfaces.WINDOWS, interfaces.GROUP_FRAME.tabs)
+  if strip == nil then
+    return nil
+  end
+  local iterate = read(strip, "IterateDynamicComponents")
+  if iterate == nil then
+    return nil
+  end
+  tabCount = 0
+  local ok = pcall(iterate, strip, countTab)
+  return ok and tabCount or nil
+end
+
+-- Where the group window sits: "alone" when its base's parents lead into its own window frame and no other
+-- window is tabbed beside it, "shared" when other windows' tabs share that frame, and nil when it is docked
+-- elsewhere or does not read.
+function adapter.groupFrame()
   local c = component(GROUP_WINDOW, interfaces.GROUP_BASE)
   for _ = 1, 6 do
     c = c and read(c, "parentStatic")
     if c == nil then
-      return false
+      return nil
     end
     if read(c, "interfaceID") == interfaces.WINDOWS then
-      return read(c, "staticID") == interfaces.GROUP_FRAME.content
+      if read(c, "staticID") ~= interfaces.GROUP_FRAME.content then
+        return nil
+      end
+      local tabs = groupTabs()
+      if tabs == nil then
+        return nil
+      end
+      return tabs <= 1 and "alone" or "shared"
     end
   end
-  return false
+  return nil
 end
 
 -- The strip that holds each group window button, by the button's static id, false for one in neither strip. A
@@ -271,14 +350,17 @@ end
 local function addButton(buttons, staticID, sprite, text)
   local c = component(GROUP_WINDOW, staticID)
   if box(c) ~= nil then
-    buttons[#buttons + 1] = { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c) }
+    local leave = staticID == interfaces.GROUP_LEAVE or nil
+    buttons[#buttons + 1] =
+      { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c), leave = leave }
   end
 end
 
 -- The buttons and labels the group window shows, for src/sidebar's column, in the game's order. A button is
--- { static, sprite, text, strip }: its static id, its icon or its text, and the click-stopping strip that
--- holds it, nil for none. The group size is { text, plain = true }, a label with no button under it. The tabs
--- that swap the member list for the banned list are left out, as the party grid shows members only.
+-- { static, sprite, text, strip, leave }: its static id, its icon or its text, the click-stopping strip that
+-- holds it, nil for none, and leave true for Leave Group. The group size is { text, plain = true }, a label with
+-- no button under it. The tabs that swap the member list for the banned list are left out, as the party grid
+-- shows members only.
 function adapter.groupButtons()
   local buttons = {}
   for _, button in ipairs(interfaces.GROUP_ICON_BUTTONS) do
@@ -311,7 +393,8 @@ local function addEntry(menu, text, action, arg)
 end
 
 -- Adds an entry reading text to the right click menu, under the entry an Event.MiniMenuEntryAdded payload
--- carries. Picking it runs action(arg).
+-- carries. Picking it runs action(arg), which is RuneUI's own code and sends the game nothing. The client builds
+-- the menu again each frame, so the entry goes with the menu and nothing is restored.
 function adapter.addMenuEntry(e, text, action, arg)
   local menu = read(e, "miniMenu")
   if menu ~= nil then
@@ -601,13 +684,13 @@ local function text(fn, arg)
   return ok and type(value) == "string" and value or nil
 end
 
-local function readStructInfo(structID)
-  return describe(config.Struct.FromID(structID))
+local function readStructInfo(name)
+  return describe(config.Struct[name])
 end
 
--- The description of the struct at structID, for src/icons, or nil.
-function adapter.structInfo(structID)
-  return text(readStructInfo, structID)
+-- The description of the struct with config name name, for src/icons, or nil.
+function adapter.structInfo(name)
+  return text(readStructInfo, name)
 end
 
 local function readAbilityInfo(key)

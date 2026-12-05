@@ -1,10 +1,8 @@
 local fake = require("spec/support/fake_ui")
-local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local draw = require("src/draw")
 local party = require("src/party")
 local rolepicker = require("src/rolepicker")
-local settings = require("src/settings")
 
 local label = samples.label
 
@@ -13,20 +11,23 @@ local BOSSES = {
   { name = "Raids", tags = { "NT", "CPR" } },
 }
 
--- A picker on a 1000 by 800 root. Returns it, the root, the settings and a table counting HUD redraws.
+-- A picker on a 1000 by 800 root for a group holding Oakhelm. Returns it, the root, the src/party tracker it
+-- tags through and a table counting HUD redraws.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
-  local saved = settings.load(fakeStore())
+  local tracker = party.tracker()
+  tracker.read({ open = true, rows = { { name = "Oakhelm" } } })
   local state = { refreshes = 0 }
   local picker = rolepicker.create(root, {
-    saved = saved,
+    tag = tracker.tag,
+    setTag = tracker.setTag,
     bosses = BOSSES,
     refresh = function()
       state.refreshes = state.refreshes + 1
     end,
   })
-  return picker, root, saved, state
+  return picker, root, tracker, state
 end
 
 -- The open picker's tag field.
@@ -68,8 +69,8 @@ describe("rolepicker", function()
   before_each(fake.reset)
 
   it("opens at the place given, kept on the screen, names the member and marks their tag", function()
-    local picker, _, saved = create()
-    saved.setRole("Oakhelm", "TL5")
+    local picker, _, tracker = create()
+    tracker.setTag("Oakhelm", "TL5")
     picker.open("Oakhelm", 990, 100)
     assert.is_true(picker.isOpen())
     assert.is_truthy(label("Oakhelm"))
@@ -78,11 +79,11 @@ describe("rolepicker", function()
     assert.are.equal(draw.WINDOW.text, label("Bomb").rgb)
   end)
 
-  it("saves a pressed tag as the member's, redraws the HUD and hides, holding nothing after the next tick", function()
-    local picker, root, saved, state = create()
+  it("sets a pressed tag as the member's, redraws the HUD and hides, holding nothing after the next tick", function()
+    local picker, root, tracker, state = create()
     picker.open("Oakhelm", 100, 100)
     fake.press("Bomb")
-    assert.are.equal("Bomb", party.tag(saved.roles(), "Oakhelm"))
+    assert.are.equal("Bomb", tracker.tag("Oakhelm"))
     assert.are.equal(1, state.refreshes)
     assert.is_false(picker.isOpen())
     -- The press runs inside the tile's own hook, so the picker is only hidden until a tick.
@@ -92,28 +93,28 @@ describe("rolepicker", function()
     assert.are.equal(0, fake.live(root))
     picker.open("Oakhelm", 100, 100)
     fake.press("None")
-    assert.is_nil(party.tag(saved.roles(), "Oakhelm"))
+    assert.is_nil(tracker.tag("Oakhelm"))
   end)
 
-  it("saves a tag as it is typed, marking a tile it matches, and closes on Enter", function()
-    local picker, _, saved, state = create()
+  it("sets a tag as it is typed, marking a tile it matches, and closes on Enter", function()
+    local picker, _, tracker, state = create()
     picker.open("Oakhelm", 100, 100)
     local results = ui.InputFieldActionResult
     fake.hook(field(), "ONCONTENTCHANGED", results.CONTENT_CHANGE, "CPR")
-    assert.are.equal("CPR", party.tag(saved.roles(), "Oakhelm"))
+    assert.are.equal("CPR", tracker.tag("Oakhelm"))
     assert.are.equal(1, state.refreshes)
     assert.are.equal(draw.WINDOW.accentText, label("CPR").rgb)
     assert.is_true(picker.isOpen())
     -- Losing focus with nothing typed leaves the tag alone.
     fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT_ON_FOCUS_LOSS, "")
-    assert.are.equal("CPR", party.tag(saved.roles(), "Oakhelm"))
+    assert.are.equal("CPR", tracker.tag("Oakhelm"))
     fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT, "CPR")
     assert.is_false(picker.isOpen())
   end)
 
   it("closes on a click elsewhere on the screen, leaving the tag alone", function()
-    local picker, root, saved = create()
-    saved.setRole("Oakhelm", "NT")
+    local picker, root, tracker = create()
+    tracker.setTag("Oakhelm", "NT")
     picker.open("Oakhelm", 100, 100)
     local catcher = fake.find(function(c, d)
       return d.hooks.ONCLICK ~= nil and c.width == 1000 and c.height == 800
@@ -122,6 +123,6 @@ describe("rolepicker", function()
     assert.is_false(picker.isOpen())
     picker.tick()
     assert.are.equal(0, fake.live(root))
-    assert.are.equal("NT", party.tag(saved.roles(), "Oakhelm"))
+    assert.are.equal("NT", tracker.tag("Oakhelm"))
   end)
 end)

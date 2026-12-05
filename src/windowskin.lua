@@ -1,24 +1,28 @@
 -- Restyles the game's window frames, listed by src/windowframes: every sprite under each open window's frame
--- background, border and tab strip in 1477 takes the appearance's frame or background colour. A window below 100
--- opacity, its own or else the appearance's windowOpacity, draws its background and tab strip sprites at that
--- share of their own alpha and its tabs' backgrounds no lower than half, as the game's own chat transparency
--- does; the tabs' icons and the border stay solid. An alpha the game writes
--- over a faded sprite, such as for that setting, becomes the sprite's own. Locking or unlocking the
--- interface replaces every frame's sprites with new ones in the game's look, and a handle kept from before goes
--- on reading the old values, so every check looks a sprite up again. onFrame reads one restyled sprite and the
--- window layer of each open window with tabs each rendered frame, and restyles every open frame once the sprite
--- reads otherwise or one of those windows hides: a tab switch shows the next window on that same frame, with
--- some of its sprites new. A window that opens otherwise is restyled on the next server tick.
+-- background, border and tab strip in interfaces.WINDOWS takes the appearance's frame or background colour. A
+-- window below 100 opacity, its own or else the appearance's windowOpacity, draws its background and tab strip
+-- sprites at that share of their own alpha and its tabs' backgrounds no lower than half, as the game's own chat
+-- transparency does; the tabs' icons and the border stay solid. An alpha the game writes over a faded sprite,
+-- such as for that setting, becomes the sprite's own. Locking or unlocking the interface replaces every frame's
+-- sprites with new ones in the game's look, and a handle kept from before goes on reading the old values, so
+-- every check looks a sprite up again. onFrame reads one restyled sprite and the window layer of each open
+-- window with tabs each rendered frame, and restyles every open frame once the sprite reads otherwise or one of
+-- those windows hides: a tab switch shows the next window on that same frame, with some of its sprites new. A
+-- window that opens otherwise is restyled on the next server tick.
 -- Game for both colours with every window at 100, or restore on shutdown, writes the game's look back.
--- Dynamic children of a frame static number fewer than this, so static * KEY + dynamic keys a sprite.
-local KEY = 4096
--- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
-local TAB_SPRITES = { [18029] = true, [18030] = true }
 local interfaces = require("src/interfaces")
 local style = require("src/style")
 local windowframes = require("src/windowframes")
 
 local windowskin = {}
+
+-- Dynamic children of a frame static number fewer than this, so static * KEY + dynamic keys a sprite.
+local KEY = 4096
+-- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
+local TAB_SPRITES = {}
+for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
+  TAB_SPRITES[sprite] = true
+end
 
 local read = interfaces.read
 local write = interfaces.write
@@ -28,8 +32,9 @@ local NO_TINT = style.NO_TINT
 -- How far an alpha may read from the one written: the client holds an alpha in a byte.
 local EPSILON = 0.005
 
--- Settings that leave every window in the game's look.
-local GAME_LOOK = {}
+-- Settings that leave every window in the game's look, and no window with an opacity of its own.
+local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game" }
+local NO_OPACITIES = {}
 -- The tints wanted on frames and on backgrounds, NO_TINT for the game's own colours, every window's opacity in
 -- percent, each window's own by name, and whether any window is below 100.
 local frameTint, backgroundTint = NO_TINT, NO_TINT
@@ -207,11 +212,12 @@ end
 -- restyled so far; with nothing to restyle nothing more is read until a setting changes.
 function windowskin.apply(appearance, saved)
   if appearance.restyleWindows == false then
-    appearance, saved = GAME_LOOK, GAME_LOOK
+    appearance, saved = GAME_LOOK, NO_OPACITIES
   end
   saved = saved or {}
-  local frame = style.windowTint(style.WINDOW_FRAME_PRESETS, appearance.windowFrameColour)
-  local background = style.windowTint(style.WINDOW_BACKGROUND_PRESETS, appearance.windowBackgroundColour)
+  local defaults = style.DEFAULT_COLOURS
+  local frame = style.colourRgb(appearance.windowFrameColour, defaults.windowFrameColour)
+  local background = style.colourRgb(appearance.windowBackgroundColour, defaults.windowBackgroundColour)
   local global = appearance.windowOpacity or 100
   if frame ~= frameTint or background ~= backgroundTint or global ~= globalOpacity or opacitiesChanged(saved) then
     frameTint, backgroundTint, globalOpacity = frame, background, global
@@ -262,7 +268,7 @@ end
 
 -- Writes the game's look back to every frame restyled, on shutdown.
 function windowskin.restore()
-  windowskin.apply(GAME_LOOK, GAME_LOOK)
+  windowskin.apply(GAME_LOOK, NO_OPACITIES)
 end
 
 return windowskin

@@ -7,72 +7,84 @@ local auralists = {}
 
 local indexOf = util.indexOf
 
+-- The sprites given, in order, without those the client lacks a name for, which resolve to nil.
+local function sprites(...)
+  local out = {}
+  for i = 1, select("#", ...) do
+    local sprite = select(i, ...)
+    if sprite ~= nil then
+      out[#out + 1] = sprite
+    end
+  end
+  return out
+end
+
 -- Debuffs a player applies to the target and keeps up or times, by sprite, most important first.
-auralists.TARGET_DEFAULTS = {
-  14395, -- Vulnerability
-  30100, -- Death Mark
-  30098, -- Bloated
-  14771, -- Smoke Cloud
-  30212, -- Haunted
-  21239, -- Dismember
-  21362, -- Slaughter
-  14213, -- Slaughter
-  21296, -- Massacre
-  14217, -- Massacre
-  23401, -- Combust
-  19226, -- Corruption Blast
-  17255, -- Corruption Shot
-  30372, -- Soulfire
-  26103, -- Stunned
-  14392, -- Bound
-  33146, -- Shattering bones
-  14266, -- Pulverised
-  14371, -- Enfeeble
-  34998, -- Flamebound Rival
-  15038, -- Greater Chain
-  15037, -- Chain
-  14226, -- Debilitate
-  30097, -- Poisoned
-  19118, -- Evolving Toxin
-  30335, -- Punctured
-}
+auralists.TARGET_DEFAULTS = sprites(
+  id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, -- Vulnerability
+  id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH, -- Death Mark
+  id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, -- Bloated
+  id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD, -- Smoke Cloud
+  id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, -- Haunted
+  id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, -- Dismember
+  id.Sprite.COMBAT_ABILITY_ICON_MELEE_SLAUGHTER, -- Slaughter
+  id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_6, -- Slaughter
+  id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, -- Massacre
+  id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_10, -- Massacre
+  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST, -- Combust
+  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST, -- Corruption Blast
+  id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, -- Corruption Shot
+  id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, -- Soulfire
+  id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
+  id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
+  id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES, -- Shattering bones
+  id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, -- Pulverised
+  id.Sprite.AIF_MAGIC_STANDARD_ICONS_39, -- Enfeeble
+  id.Sprite.DEBUFF_ICON_EGWD_FUL_BOSS_MELEE_SEARED, -- Flamebound Rival
+  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN_GREATER, -- Greater Chain
+  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN, -- Chain
+  id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7, -- Debilitate
+  id.Sprite.DEBUFF_ICON_POISONED, -- Poisoned
+  id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN, -- Evolving Toxin
+  id.Sprite.COMBAT_ICON_BUFF_26 -- Punctured
+)
 
 -- Debuffs on the player that call for a reaction, by sprite, most important first.
-auralists.PLAYER_DEFAULTS = {
-  26103, -- Stunned
-  14392, -- Bound
-  14415, -- Frozen
-  26343, -- Protection prayers disabled
-  33964, -- Enervated
-  30097, -- Poisoned
-  21239, -- Bleeding and NPC bleeds
-  15922, -- Freezing Blood
-  9881, -- Hoary Chill, Frostbite
-  14235, -- Flames of Zamorak, Shadow Tear
-  20293, -- Choking
-  35063, -- Apmeken's Burden
-  30722, -- Corruption, Corrupted
-  800, -- Red virus
-  1084, -- Green virus
-  33040, -- Blue virus
-  9150, -- Telos viruses
-  30024, -- Drenched
-  30721, -- Searing Pain, Soul drained
-  29249, -- Blight
-  29251, -- Withering
-  30096, -- Geothermal Burn
-  9882, -- Corrosion
-  25240, -- Bitten
-  25241, -- Fatigued
-  25831, -- Attack Stat Reduced
-  25832, -- Strength Stat Reduced
-  25833, -- Defence Stat Reduced
-  25834, -- Ranged Stat Reduced
-  25836, -- Magic Stat Reduced
-  25837, -- Stat Reduced
-  30213, -- Necromancy Stat Reduced
-  33976, -- Resurrection Sickness
-}
+auralists.PLAYER_DEFAULTS = sprites(
+  id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
+  id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
+  id.Sprite.AIF_MAGIC_LUNAR_ICONS_13, -- Frozen
+  id.Sprite.INVENTION_ICON_PERKS_ATHEISTS, -- Protection prayers disabled
+  id.Sprite.DEBUFF_ICON_COMBAT_ADRENALINE_REDUCED, -- Enervated
+  id.Sprite.DEBUFF_ICON_POISONED, -- Poisoned
+  id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, -- Bleeding and NPC bleeds
+  id.Sprite.EGWD_ICON_BUFF_WEN_BOSS_FREEZING_STACK, -- Freezing Blood
+  id.Sprite.REXKINGS_BUFF_ICONS_2, -- Hoary Chill, Frostbite
+  id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_4, -- Flames of Zamorak, Shadow Tear
+  id.Sprite.DEBUFF_ICON_EGWD_INFERNUS_CHOKING, -- Choking
+  id.Sprite.BUFF_ICON_AMASCUT_BOSS_APMEKEN, -- Apmeken's Burden
+  id.Sprite.COMBAT_ICON_BUFF_32, -- Corruption, Corrupted
+  id.Sprite.COMBAT_ICON_BUFF_15, -- Red virus
+  id.Sprite.COMBAT_ICON_BUFF_16, -- Green virus
+  id.Sprite.COMBAT_ICON_BUFF_33, -- Blue virus
+  id.Sprite.COMBAT_ICON_BUFF_17, -- Telos viruses
+  id.Sprite.COMBAT_BUFF_ICON_WATER_BOSS_DRENCHED_27PX, -- Drenched
+  id.Sprite.COMBAT_ICON_BUFF_31, -- Searing Pain, Soul drained
+  id.Sprite.COMBAT_BUFF_ICON_PURPLE_40PX, -- Blight
+  id.Sprite.COMBAT_BUFF_ICON_RED_40PX, -- Withering
+  id.Sprite.DEBUFF_ICON_DRAGONFIRE, -- Geothermal Burn
+  id.Sprite.REXKINGS_BUFF_ICONS_3, -- Corrosion
+  id.Sprite.RS3_RAID1_BOSS_ICONS_0, -- Bitten
+  id.Sprite.RS3_RAID1_BOSS_ICONS_1, -- Fatigued
+  id.Sprite.RS3_ICON_SKILL_BUFF_7, -- Attack Stat Reduced
+  id.Sprite.RS3_ICON_SKILL_BUFF_8, -- Strength Stat Reduced
+  id.Sprite.RS3_ICON_SKILL_BUFF_9, -- Defence Stat Reduced
+  id.Sprite.RS3_ICON_SKILL_BUFF_10, -- Ranged Stat Reduced
+  id.Sprite.RS3_ICON_SKILL_BUFF_12, -- Magic Stat Reduced
+  id.Sprite.RS3_ICON_SKILL_BUFF_13, -- Stat Reduced
+  id.Sprite.DEBUFF_ICON_NECROMANCY_SKILL, -- Necromancy Stat Reduced
+  id.Sprite.DEBUFF_ICON_RESURRECTION_SICKNESS -- Resurrection Sickness
+)
 
 -- { [sprite] = position } for a list of sprites.
 local function positions(list)

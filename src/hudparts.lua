@@ -45,7 +45,7 @@ end
 -- Spender rows: each SPENDER_ROW tall, SPENDER_STEP apart, so a host grows SPENDER_STEP per shown row.
 local SPENDER_ROW = 8
 hudparts.SPENDER_STEP = SPENDER_ROW + 2
-hudparts.SPENDER_COLOURS = { souls = COLOURS.spender, necrosis = COLOURS.necrosis }
+hudparts.SPENDER_COLOURS = { souls = COLOURS.spender, necrosis = COLOURS.necrosis, bloodlust = COLOURS.bloodlust }
 -- Stacks that make a whole cast, on spender rows and tile bars.
 hudparts.GOLD = draw.WINDOW.accent
 

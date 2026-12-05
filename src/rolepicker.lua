@@ -5,8 +5,6 @@
 local controls = require("src/controls")
 local draw = require("src/draw")
 local party = require("src/party")
-local savedparty = require("src/savedparty")
-local util = require("src/util")
 
 local rolepicker = {}
 
@@ -49,14 +47,13 @@ function rolepicker.layout(bosses)
   return { w = INNER + 2 * PAD, h = y - GAP + PAD, field = field, tiles = tiles, heads = heads }
 end
 
--- root is the plugin layer that draws over game windows. deps: { saved = src/settings, bosses = the list
--- rolepicker.layout takes, refresh = function redrawing the HUD }. Returns { open(name, x, y), close(), isOpen(),
--- tick() }: open shows the picker for the member called name with its corner at x, y on the screen, moved to
--- stay on it. A click on a tile saves that tag as the Party page does and closes it. A typed tag is saved as it
--- is typed, and Enter closes it, as does its X or a click anywhere else. close hides it, since it runs inside
--- the picker's own hooks, and tick, run each server tick, destroys what close hid.
+-- root is the plugin layer that draws over game windows. deps: { tag(name) and setTag(name, tag) = a src/party
+-- tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. Returns
+-- { open(name, x, y), close(), isOpen(), tick() }: open shows the picker for the member called name with its
+-- corner at x, y on the screen, moved to stay on it. A click on a tile sets that tag and closes it. A typed tag
+-- is set as it is typed, and Enter closes it, as does its X or a click anywhere else. close hides it, since it
+-- runs inside the picker's own hooks, and tick, run each server tick, destroys what close hid.
 function rolepicker.create(root, deps)
-  local saved = deps.saved
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
   -- The open picker's layer and the screen-wide hit area under it, or nil, and the closed one's until a tick
@@ -81,7 +78,6 @@ function rolepicker.create(root, deps)
     if shown ~= nil then
       draw.set(shown.layer, "hidden", true)
       draw.set(shown.catcher, "hidden", true)
-      picker.tick()
       closed, shown = shown, nil
     end
   end
@@ -94,7 +90,7 @@ function rolepicker.create(root, deps)
     draw.set(catcher, "alpha", 0)
     draw.on(catcher, "ONCLICK", picker.close)
     local layer = draw.new(ui.Layer, root)
-    draw.pos(layer, util.clamp(x, 0, math.max(0, rootW - layout.w)), util.clamp(y, 0, math.max(0, rootH - layout.h)))
+    draw.pos(layer, clamp(x, 0, math.max(0, rootW - layout.w)), clamp(y, 0, math.max(0, rootH - layout.h)))
     draw.size(layer, layout.w, layout.h)
     shown = { layer = layer, catcher = catcher }
     -- The edge takes the clicks between tiles, so they do not close the picker.
@@ -112,14 +108,14 @@ function rolepicker.create(root, deps)
     local options = {}
     -- Marks the tiles reading the member's tag, or None when they have none.
     local function mark()
-      local tag = party.tag(saved.roles(), name) or false
+      local tag = deps.tag(name) or false
       for i, tile in ipairs(layout.tiles) do
         controls.showOption(options[i], tile.tag == tag)
       end
     end
     for i, tile in ipairs(layout.tiles) do
       options[i] = controls.option(layer, tile.label, tile.x, tile.y, tile.w, tile.h, function()
-        saved.setRole(name, tile.tag or nil)
+        deps.setTag(name, tile.tag or nil)
         deps.refresh()
         picker.close()
       end, group)
@@ -127,11 +123,11 @@ function rolepicker.create(root, deps)
     mark()
 
     local f = layout.field
-    local field = controls.inputField(layer, f.x, f.y, f.w, f.h, savedparty.MAX_TAG)
+    local field = controls.inputField(layer, f.x, f.y, f.w, f.h, party.MAX_TAG)
     draw.on(field, "ONCONTENTCHANGED", function(_, reason, contents)
       local results = ui.InputFieldActionResult
       if reason == results.CONTENT_CHANGE then
-        saved.setRole(name, contents)
+        deps.setTag(name, contents)
         deps.refresh()
         mark()
       elseif reason == results.SUBMIT then

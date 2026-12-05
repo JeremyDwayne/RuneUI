@@ -294,12 +294,12 @@ describe("adapter.structInfo", function()
         end,
       }
     end
-    local structs = { [1] = struct("Swollen."), [2] = struct(nil) }
-    local function fromID(structID)
-      return structs[structID]
-    end
-    _G.config = { Param = { COMBATV2_ABILITY_INFO = info }, Struct = { FromID = fromID } }
-    assert.are.same({ "Swollen.", nil, nil }, { adapter.structInfo(1), adapter.structInfo(2), adapter.structInfo(9) })
+    local structs = { BLOATED = struct("Swollen."), PLAIN = struct(nil) }
+    _G.config = { Param = { COMBATV2_ABILITY_INFO = info }, Struct = structs }
+    assert.are.same(
+      { "Swollen.", nil, nil },
+      { adapter.structInfo("BLOATED"), adapter.structInfo("PLAIN"), adapter.structInfo("MISSING") }
+    )
   end)
 
   it("falls back to the text after the dash in a struct's name when it has no description", function()
@@ -316,15 +316,11 @@ describe("adapter.structInfo", function()
     }
     _G.config = {
       Param = { COMBATV2_ABILITY_INFO = info, COMBATV2_ABILITY_NAME = name },
-      Struct = {
-        FromID = function()
-          return struct
-        end,
-      },
+      Struct = { DRENCHED = struct },
     }
-    assert.are.equal("Each stack slows you.", adapter.structInfo(1))
+    assert.are.equal("Each stack slows you.", adapter.structInfo("DRENCHED"))
     params[name] = "Stunned"
-    assert.is_nil(adapter.structInfo(1))
+    assert.is_nil(adapter.structInfo("DRENCHED"))
   end)
 end)
 
@@ -432,15 +428,27 @@ local function at(x, y, w, h, fields)
 end
 
 -- The group window in the window frame whose content static is content: its base, set status and hidden invite
--- buttons, selected group tab, size label and Ready button, each shown or not.
-local function groupWindow(content, shown)
+-- buttons, selected group tab, size label and Ready button, each shown or not, with tabs windows tabbed into
+-- that frame, 1 when nil, or a tab strip that cannot be walked when false.
+local function groupWindow(content, shown, tabs)
   local frame = { interfaceID = 1477, staticID = content }
+  local tabStrip = tabs == false and {}
+    or {
+      IterateDynamicComponents = function(_, fn)
+        for i = 1, tabs or 1 do
+          fn({ spriteID = i == 1 and 18029 or 18030 })
+          fn({ spriteID = 10999 })
+        end
+      end,
+    }
   local statics = {
     [11] = at(104, 220, 257, 231, { parentStatic = { interfaceID = 1519, staticID = 9, parentStatic = frame } }),
     [20] = at(107, 223, 24, 24, { parent = { interfaceID = 1519, staticID = 18 } }),
     [57] = { spriteID = 25853 },
     [19] = { visibleGlobal = false, xyGlobal = { x = 134, y = 223 }, width = 24, height = 24 },
     [51] = { spriteID = 25851 },
+    [23] = at(240, 223, 24, 24, { parent = { interfaceID = 1519, staticID = 18 } }),
+    [35] = { spriteID = 25858 },
     [31] = at(322, 227, 17, 17, { spriteID = 6028, parent = { interfaceID = 1519, staticID = 9 } }),
     [29] = at(295, 223, 26, 24, { content = "2/50" }),
     [6] = at(114, 453, 237, 27, { parent = { interfaceID = 1519, staticID = 0 } }),
@@ -454,6 +462,9 @@ local function groupWindow(content, shown)
   _G.ui = {
     Interfaces = {
       GetComponent = function(_, interfaceID, staticID)
+        if interfaceID == 1477 and staticID == 531 then
+          return tabStrip
+        end
         return interfaceID == 1519 and statics[staticID] or nil
       end,
     },
@@ -461,10 +472,11 @@ local function groupWindow(content, shown)
 end
 
 describe("adapter.groupButtons", function()
-  it("lists each shown button and label with the strip that holds it, and no list tab", function()
+  it("lists each shown button and label with the strip that holds it, Leave Group marked, and no list tab", function()
     groupWindow(525, true)
     assert.are.same({
       { static = 20, sprite = 25853, strip = 18 },
+      { static = 23, sprite = 25858, strip = 18, leave = true },
       { text = "2/50", plain = true },
       { static = 6, text = "Ready", strip = 0 },
     }, adapter.groupButtons())
@@ -472,11 +484,49 @@ describe("adapter.groupButtons", function()
     assert.are.same({}, adapter.groupButtons())
   end)
 
-  it("says whether the window sits in a window frame of its own", function()
+  it("says whether the window has its window frame alone or shares it with other windows' tabs", function()
     groupWindow(525, true)
-    assert.is_true(adapter.groupFramed())
+    assert.are.equal("alone", adapter.groupFrame())
+    groupWindow(525, true, 3)
+    assert.are.equal("shared", adapter.groupFrame())
     groupWindow(493, true)
-    assert.is_false(adapter.groupFramed())
+    assert.is_nil(adapter.groupFrame())
+    groupWindow(525, true, false)
+    assert.is_nil(adapter.groupFrame())
+  end)
+end)
+
+describe("adapter.groupRowBoxes", function()
+  -- A group window whose list area spans y 100 to 200, with a member row at each of tops: its portrait at x 40
+  -- and its click area from x 10, 247 wide and 38 tall.
+  local function rows(tops)
+    local parts = { ["5"] = at(10, 100, 247, 100) }
+    for i, top in ipairs(tops) do
+      parts["3:" .. ((i - 1) * 23 + 13)] = at(40, top + 5, 28, 28)
+      parts["1:" .. (i - 1)] = at(10, top, 247, 38)
+    end
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID, _, dynamicID)
+          return interfaceID == 1519 and parts[staticID .. (dynamicID and ":" .. dynamicID or "")] or nil
+        end,
+      },
+    }
+  end
+
+  it("boxes each row from its portrait's right edge to its click area's, inside the row's height", function()
+    rows({ 105, 145 })
+    assert.are.same({
+      { x = 70, y = 107, w = 185, h = 34 },
+      { x = 70, y = 147, w = 185, h = 34 },
+    }, adapter.groupRowBoxes(2))
+  end)
+
+  it("gives false for a row outside the list's visible area or one that does not read", function()
+    rows({ 105, 180 })
+    local boxes = adapter.groupRowBoxes(3)
+    assert.are.same({ x = 70, y = 107, w = 185, h = 34 }, boxes[1])
+    assert.are.same({ false, false }, { boxes[2], boxes[3] })
   end)
 end)
 

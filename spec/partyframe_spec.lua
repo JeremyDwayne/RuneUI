@@ -2,12 +2,12 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/draw")
 local party = require("src/party")
+local style = require("src/style")
 local view = require("src/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
-local TIERS = party.withSelf(party.TIER_DEFAULTS)
-local ROLES = { defaults = { oakhelm = "BT" } }
+local TIERS = samples.withSelf(party.TIER_DEFAULTS)
 
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
 local function grid()
@@ -24,7 +24,8 @@ local function reads(names, lifepoints)
   return { open = true, title = names[1] .. "'s group", rows = rows }
 end
 
--- Reads group into tracker with its members in view and draws the model on element. Returns update's result.
+-- Reads group into tracker with its members in view, tags Oakhelm the base tank and draws the model on element.
+-- Returns update's result.
 local function draws(element, tracker, group)
   for _, row in ipairs(group.rows or {}) do
     tracker.near(row.name, true)
@@ -32,13 +33,30 @@ local function draws(element, tracker, group)
     tracker.near(row.name, true)
   end
   tracker.read(group)
-  return element.update(tracker.model(ME, TIERS, ROLES))
+  tracker.setTag("Oakhelm", party.BASE_TANK)
+  return element.update(tracker.model(ME, TIERS))
 end
 
 local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
 
 describe("partyframe", function()
   before_each(fake.reset)
+
+  it("fills every cell in the game's red whatever the player frame's colour, in the HUD's bar texture", function()
+    local element, tracker = grid()
+    element.setLook(samples.look({ playerColour = 0x123456, texture = "flat" }))
+    draws(element, tracker, reads(PARTY))
+    local function shownRgb(rgb)
+      return fake.find(function(c, d)
+        return d.rgb == rgb and fake.shown(c)
+      end)
+    end
+    assert.are.same({ true, false }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x123456) ~= nil })
+    element.setLook(samples.look({ texture = "vertical" }))
+    draws(element, tracker, reads(PARTY))
+    -- The flat fill gives way to the gradient canvas src/draw's bar paints.
+    assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
+  end)
 
   it("makes no writes on a tick where nothing changed", function()
     local element, tracker = grid()
@@ -81,7 +99,7 @@ describe("partyframe", function()
     assert.is_nil(element.rowBoxes())
     element.layer:SetPos(300, 500)
     tracker.read(reads({ "Oakhelm", "Mirelle", "Brunt" }))
-    element.update(tracker.model(ME, party.TIER_DEFAULTS, ROLES))
+    element.update(tracker.model(ME, party.TIER_DEFAULTS))
     assert.are.same(
       { { x = 300, y = 500, w = 84, h = 40 }, false, { x = 386, y = 500, w = 84, h = 40 } },
       element.rowBoxes()
@@ -93,27 +111,34 @@ describe("partyframe", function()
     local grow = { fill = "rows", growX = "left", growY = "up" }
     local function corner(group)
       tracker.read(reads(group))
-      element.update(tracker.model(ME, TIERS, ROLES, grow))
+      element.update(tracker.model(ME, TIERS, grow))
       local b = element.bounds
       return { b.x + b.w, b.y + b.h }
     end
     assert.are.same(corner({ "Oakhelm", "Mirelle" }), corner({ "A", "B", "C", "D", "E", "F", "G", "Mirelle" }))
   end)
 
-  it("cuts a tag to the characters that fit in half the cell's width", function()
+  it("cuts a tag to the characters that fit in half the cell's width, and shows it whole on hover", function()
     local element, tracker = grid()
     tracker.read(reads(PARTY))
-    element.update(tracker.model(ME, TIERS, { defaults = { oakhelm = "Chinner", brunt = "NT" } }))
+    tracker.setTag("Oakhelm", "Chinner")
+    tracker.setTag("Brunt", "NT")
+    element.update(tracker.model(ME, TIERS))
     assert.is_truthy(label("Chinn"))
     assert.is_nil(label("Chinner"))
     assert.is_truthy(label("NT"))
+    local cover = fake.find(function(_, d)
+      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+    end)
+    fake.hook(cover, "ONMOUSEOVER")
+    assert.is_truthy(label("Chinner"))
   end)
 
   it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0 }))
     tracker.near("Oakhelm", false)
-    element.update(tracker.model(ME, TIERS, ROLES))
+    element.update(tracker.model(ME, TIERS))
     assert.is_truthy(label("Far"))
     assert.are.equal(0.45, label("Oakhelm").alpha)
     assert.are.equal(1, label("Brunt").alpha)
@@ -144,7 +169,7 @@ describe("partyframe", function()
     draws(element, tracker, reads(PARTY))
     assert.is_nil(label("Group window closed"))
     tracker.read({ open = false })
-    element.update(tracker.model(ME, TIERS, ROLES))
+    element.update(tracker.model(ME, TIERS))
     assert.is_truthy(label("Group window closed"))
     assert.is_nil(label("9,400"))
     assert.is_truthy(label("9,372"))

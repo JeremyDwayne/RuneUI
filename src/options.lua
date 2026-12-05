@@ -43,13 +43,12 @@ local FOOTER_GAP = 12
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
 -- view = src/view, auraInfo(sprite) naming an aura icon, describe(struct) reading a struct's description,
--- members = function returning the group's members as src/party's tracker lists them, windows = function
--- returning the game windows the Windows page lists, each { name, label }, refresh = function
--- redrawing the HUD, configured = function run as the window or edit mode opens or closes, escape = optional
--- function run first on Esc, returning true when a popup above the window took the key }.
+-- windows = function returning the game windows the Windows page lists, each { name, label }, refresh =
+-- function redrawing the HUD, configured = function run as the window or edit mode opens or closes, escape =
+-- optional function run first on Esc, returning true when a popup above the window took the key }.
 -- Returns { placeAll, open, redrawPage, configuring, shutdown }; placeAll places the HUD and edit mode's overlays
 -- from the saved positions and anchors, open(pageID) opens the window on that page, redrawPage redraws the Buffs
--- or Party page while it is shown, each server tick, and configuring says whether the window or edit mode is
+-- page while it is shown, each server tick, and configuring says whether the window or edit mode is
 -- open. Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the
 -- Style page, each other page builds on the first visit to it, and closing destroys them all. A window
 -- whose build is refused logs and stays closed.
@@ -134,7 +133,7 @@ function options.create(root, deps)
         local appearance = pages.appearance
         local display = page.display
         local auraIcons = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
-        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Aura icons", auraIcons, "auraBars", 120)
+        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Buff icons", auraIcons, "auraBars", 120)
         appearance.choiceRow(display, 24, 68, PAGE_W - 48, "Debuff border", style.DEBUFF_EDGES, "debuffEdge", 96)
         -- The Style page redrew its rows as the window opened, before these were built.
         appearance.open()
@@ -157,7 +156,7 @@ function options.create(root, deps)
       id = "party",
       label = "Party",
       build = function(layer)
-        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, members = deps.members, refresh = refresh })
+        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, refresh = refresh })
       end,
       show = open,
     },
@@ -225,9 +224,21 @@ function options.create(root, deps)
     if pages.buffs ~= nil then
       pages.buffs.close()
     end
-    if pages.windows ~= nil then
-      pages.windows.closePopup()
+    for id, page in pairs(pages) do
+      if PAGES[id].settings then
+        page.closePopup()
+      end
     end
+  end
+
+  -- Whether a built page shows a popup.
+  local function popupOpen()
+    for _, page in pairs(pages) do
+      if page.popupOpen ~= nil and page.popupOpen() then
+        return true
+      end
+    end
+    return false
   end
 
   -- Shows page pageID, building it on its first visit, and hides the rest.
@@ -339,7 +350,7 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset positions?",
-      body = "Every frame, bar, ability group and aura row goes back to its default spot. "
+      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot. "
         .. "Your groups and settings stay.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset positions",
@@ -360,8 +371,8 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset defaults?",
-      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs and "
-        .. "game windows. Your party tags and role presets stay.",
+      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs, "
+        .. "party frames and game windows.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset defaults",
       onConfirm = function()
@@ -483,11 +494,7 @@ function options.create(root, deps)
       closeConfirm()
     elseif editing() then
       editMode.escape()
-    elseif
-      (pages.cooldowns ~= nil and pages.cooldowns.popupOpen())
-      or (pages.buffs ~= nil and pages.buffs.popupOpen())
-      or (pages.windows ~= nil and pages.windows.popupOpen())
-    then
+    elseif popupOpen() then
       closePopups()
     elseif windowOpen then
       window.close()
@@ -516,8 +523,6 @@ function options.create(root, deps)
     redrawPage = function()
       if windowOpen and currentPage == "buffs" then
         pages.buffs.redraw()
-      elseif windowOpen and currentPage == "party" then
-        pages.party.follow()
       end
     end,
     configuring = function()

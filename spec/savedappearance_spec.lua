@@ -9,13 +9,13 @@ describe("savedappearance", function()
     assert.are.same({ threshold = 0, ultimate = 100 }, s.markers())
   end)
 
-  it("keeps bars flat until a known texture is chosen, and saves the choice", function()
+  it("shades bars vertically until a known texture is chosen, and saves the choice", function()
     local store = fakeStore()
-    assert.are.equal("flat", savedappearance.load(store).appearance().texture)
-    savedappearance.load(store).setAppearance("texture", "vertical")
     assert.are.equal("vertical", savedappearance.load(store).appearance().texture)
+    savedappearance.load(store).setAppearance("texture", "flat")
+    assert.are.equal("flat", savedappearance.load(store).appearance().texture)
     assert.are.equal(
-      "flat",
+      "vertical",
       savedappearance.load(fakeStore({ appearance = { texture = "plaid" } })).appearance().texture
     )
   end)
@@ -50,8 +50,8 @@ describe("savedappearance", function()
       textStep = 0,
       edge = "shadow",
       textColour = "auto",
-      playerColour = "runeui",
-      targetColour = "runeui",
+      playerColour = "default",
+      targetColour = "default",
       border = "runeui",
       lifepoints = "short",
       frameWidth = 250,
@@ -61,7 +61,7 @@ describe("savedappearance", function()
       castWidth = 278,
       castHeight = 22,
       castMatchWidth = true,
-      castColour = "ability",
+      castColour = "default",
       castFont = "hud",
       castTextSize = "hud",
       spenders = "below",
@@ -93,8 +93,8 @@ describe("savedappearance", function()
       targetDebuffsText = "hud",
       debuffEdge = "orange",
       restyleWindows = true,
-      windowFrameColour = "blue",
-      windowBackgroundColour = "dark",
+      windowFrameColour = "default",
+      windowBackgroundColour = "default",
       windowOpacity = 100,
       outOfCombat = "show",
       outOfCombatOpacity = 30,
@@ -108,7 +108,7 @@ describe("savedappearance", function()
       edge = "outlineShadow",
       textColour = "yellow",
       playerColour = 0x123456,
-      targetColour = "equipped",
+      targetColour = "style",
       border = "game",
       lifepoints = "percent",
       frameWidth = 400,
@@ -118,7 +118,7 @@ describe("savedappearance", function()
       castWidth = 410,
       castHeight = 30,
       castMatchWidth = false,
-      castColour = "necro",
+      castColour = "purple",
       castFont = "cinzel",
       castTextSize = 16,
       outOfCombat = "fade",
@@ -150,14 +150,14 @@ describe("savedappearance", function()
         lifepoints = "all",
         frameWidth = 175,
         frameHeight = 100,
-        windowFrameColour = "runeui",
+        windowFrameColour = "style",
         windowBackgroundColour = -1,
         windowOpacity = 42,
       },
     }))
     local a = s.appearance()
-    assert.are.same({ "blue", "dark", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
-    assert.are.same({ "museo", 0, "shadow", "auto", "runeui", "runeui", "runeui", "short", 250, 45 }, {
+    assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
+    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 45 }, {
       a.font,
       a.textStep,
       a.edge,
@@ -273,5 +273,20 @@ describe("savedappearance", function()
     s.setAppearance("auraBars", true)
     local reloaded = savedappearance.load(store)
     assert.are.same({ false, true }, { reloaded.appearance().hideBuffBars, reloaded.appearance().auraBars })
+  end)
+
+  it("keeps the last five custom colours newest first, each once, across a reload", function()
+    local store = fakeStore({ recentColours = { 0x111111, "teal", 2.0 } })
+    local s = savedappearance.load(store)
+    assert.are.same({ 0x111111, 2 }, s.recentColours())
+    for _, rgb in ipairs({ 3, 4, 5, 6, 2 }) do
+      s.addRecentColour(rgb)
+    end
+    assert.are.same({ 2, 6, 5, 4, 3 }, savedappearance.load(store).recentColours())
+  end)
+
+  it("reads a colour saved under a preset id this version lacks as Default", function()
+    local s = savedappearance.load(fakeStore({ appearance = { playerColour = "equipped", castColour = "ability" } }))
+    assert.are.same({ "default", "default" }, { s.appearance().playerColour, s.appearance().castColour })
   end)
 end)

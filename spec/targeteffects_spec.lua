@@ -1,4 +1,5 @@
 local targeteffects = require("src/targeteffects")
+local varbit = require("src/adapter").varbit
 
 local VULNERABILITY, ENFEEBLE, BLOATED, DEATH_MARK, SMOKE_CLOUD = 14395, 14371, 30098, 30100, 14771
 
@@ -29,18 +30,18 @@ end
 
 -- A tracker past its first tick, so the debuffs it sees next are newly applied.
 local function timed()
-  local tracker = targeteffects.tracker()
+  local tracker = targeteffects.tracker(varbit)
   step(tracker, {})
   return tracker
 end
 
 describe("targeteffects.tracker", function()
   it("shows no debuffs before any var arrives", function()
-    assert.are.same({ sprites = {}, complete = true }, targeteffects.tracker().debuffs())
+    assert.are.same({ sprites = {}, complete = true }, targeteffects.tracker(varbit).debuffs())
   end)
 
   it("lists known bits from several vars in the order the game's target panel shows them", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x80)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_8", 0, 0x80)
     tracker.onVar("COMBATV2_TARGET_EFFECTS", 0, 0x20000000)
@@ -50,14 +51,14 @@ describe("targeteffects.tracker", function()
   end)
 
   it("drops a debuff once its bit clears", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x80)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0x20 | 0x80, 0x80)
     assert.are.same({ DEATH_MARK }, tracker.debuffs().sprites)
   end)
 
   it("reports an unknown set bit as incomplete and keeps the known debuffs", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x1000)
     local debuffs = tracker.debuffs()
     assert.are.same({ BLOATED }, debuffs.sprites)
@@ -65,7 +66,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("reads the top bit when the game sends it as a negative number", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_5", 0, -2146959360)
     local debuffs = tracker.debuffs()
     assert.are.same({ 26104, 17255 }, debuffs.sprites)
@@ -73,7 +74,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("ignores other vars and returns the same result until a target effect var changes", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
     local first = tracker.debuffs()
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0x20, 0x20)
@@ -97,7 +98,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("times no debuff shown at load or on a new target", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     step(tracker, { VULNERABILITY })
     assert.are.same({}, tracker.timers())
     step(tracker, { VULNERABILITY, BLOATED }, OTHER)
@@ -229,7 +230,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("hides the old target's debuffs on the tick its target changes until their vars catch up", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_8", 0, 0x80)
     tracker.onTick(nameOf)
@@ -244,7 +245,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("shows the new target's debuffs whose vars arrive with the target change", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
     tracker.onTick(nameOf)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0x20, 0x80)
@@ -254,7 +255,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("shows a debuff both targets have a tick after the target changes", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
     tracker.onTick(nameOf)
     tracker.onVar("NPCTARGET", TARGET, OTHER)
@@ -278,7 +279,7 @@ describe("targeteffects.tracker", function()
   end)
 
   it("seeds each target effect var from its value at load", function()
-    local tracker = targeteffects.tracker()
+    local tracker = targeteffects.tracker(varbit)
     tracker.seed(function(name)
       if name == "COMBATV2_TARGET_EFFECTS" then
         return 0x20000000

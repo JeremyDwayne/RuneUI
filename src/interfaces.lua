@@ -3,24 +3,85 @@
 -- restyle through it.
 local interfaces = {}
 
+-- Each name below the client lacks, such as after a game update renames one. main.lua starts nothing while any is
+-- missing, so no handler reads through a nil id.
+interfaces.missing = {}
+
+-- The client's id table for kind, recording each name it lacks in interfaces.missing.
+local function recorded(kind)
+  return setmetatable({}, {
+    __index = function(_, name)
+      local value = _G.id[kind][name]
+      if value == nil then
+        interfaces.missing[#interfaces.missing + 1] = kind .. "." .. name
+      end
+      return value
+    end,
+  })
+end
+
+local id = {
+  Component = recorded("Component"),
+  Interface = recorded("Interface"),
+  Inv = recorded("Inv"),
+  Sprite = recorded("Sprite"),
+}
+
+-- The game area, which the HUD draws in, and the plugin layer above game interfaces, as combined ids.
+interfaces.GAME_AREA = id.Component.TOPLEVEL_V2__GAME_AREA
+interfaces.PLUGIN_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+
+-- The static id of a component, from its combined id in id.Component, or nil when the client lacks the name.
+local function static(combined)
+  return combined and combined & 0xFFFF
+end
+
 -- The main action bar, whose stat labels hold the player's maximum lifepoints and prayer.
-interfaces.MAIN_BAR = 1430
-interfaces.LIFEPOINTS_LABEL = { 9, 0, 8 }
-interfaces.PRAYER_LABEL = { 16, 0, 8 }
+interfaces.MAIN_BAR = id.Interface.TOPLEVEL_V2_COMBAT_BAR
+interfaces.LIFEPOINTS_LABEL = { static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PLAYER_HEALTH_BAR), 0, 8 }
+interfaces.PRAYER_LABEL = { static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PLAYER_PRAYER_BAR), 0, 8 }
 -- The main bar's stat bars, which a window resize rebuilds opaque.
-interfaces.STAT_BARS = { 9, 16, 22, 57 }
+interfaces.STAT_BARS = {
+  interfaces.LIFEPOINTS_LABEL[1],
+  interfaces.PRAYER_LABEL[1],
+  static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PLAYER_SUMMONING_BAR),
+  static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PLAYER_ADRENALINE_BAR),
+}
 -- The main bar's lock button, which takes hover without the bar's root seeing it.
-interfaces.MAIN_LOCK = { 269, 270 }
+interfaces.MAIN_LOCK = {
+  static(id.Component.TOPLEVEL_V2_COMBAT_BAR__FULLSCREEN_PADLOCK_LAYER),
+  static(id.Component.TOPLEVEL_V2_COMBAT_BAR__FULLSCREEN_PADLOCK),
+}
 
 -- Native action bars 1 to 5, the main bar first, each with its first slot background ID and highest static ID.
 -- Slots are SLOT_STRIDE IDs apart, with the button at +1, the icon sprite at +2 and the keybind label at +9.
 -- The client tints the icon SLOT_DIM while its ability can't be cast.
 interfaces.ACTION_BARS = {
-  { id = 1430, first = 64, last = 270 },
-  { id = 1670, first = 19, last = 198 },
-  { id = 1671, first = 17, last = 198 },
-  { id = 1672, first = 14, last = 193 },
-  { id = 1673, first = 14, last = 193 },
+  {
+    id = id.Interface.TOPLEVEL_V2_COMBAT_BAR,
+    first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR__PRAYER_BG_1),
+    last = interfaces.MAIN_LOCK[2],
+  },
+  {
+    id = id.Interface.TOPLEVEL_V2_COMBAT_BAR2,
+    first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR2__PRAYER_BG_1),
+    last = static(id.Component.TOPLEVEL_V2_COMBAT_BAR2__TEXT_14_COOLDOWN),
+  },
+  {
+    id = id.Interface.TOPLEVEL_V2_COMBAT_BAR3,
+    first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR3__PRAYER_BG_1),
+    last = static(id.Component.TOPLEVEL_V2_COMBAT_BAR3__FULLSCREEN_UP_ARROW),
+  },
+  {
+    id = id.Interface.TOPLEVEL_V2_COMBAT_BAR4,
+    first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR4__PRAYER_BG_1),
+    last = static(id.Component.TOPLEVEL_V2_COMBAT_BAR4__TEXT_14_COOLDOWN),
+  },
+  {
+    id = id.Interface.TOPLEVEL_V2_COMBAT_BAR5,
+    first = static(id.Component.TOPLEVEL_V2_COMBAT_BAR5__PRAYER_BG_1),
+    last = static(id.Component.TOPLEVEL_V2_COMBAT_BAR5__TEXT_14_COOLDOWN),
+  },
 }
 interfaces.SLOTS_PER_BAR = 14
 interfaces.SLOT_STRIDE = 13
@@ -30,60 +91,75 @@ interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
-interfaces.QUEUED_BARS = { [1003] = 1430 }
+interfaces.QUEUED_BARS = { [1003] = interfaces.MAIN_BAR }
 interfaces.QUEUED_SLOT_OFFSET = -1
 
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
 -- the background two statics before it, the border one before and the settings button one after.
-interfaces.WINDOWS = 1477
+interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
+-- A window tab's background sprites, selected and not.
+interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
+interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
 
--- The target panel: its highest static ID, its name and lifepoints labels, its background sprite, dynamic
--- child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon sprites every 3 static IDs
--- from :38 to :71. A slot is empty when its sprite is -1 or it reads not visibleGlobal: an expired or
--- switched-away debuff keeps its sprite while invisible.
-interfaces.TARGET_PANEL = 1490
+-- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
+-- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
+-- sprites every 3 static IDs from :38 to :71. A slot is empty when its sprite is -1 or it reads not
+-- visibleGlobal: an expired or switched-away debuff keeps its sprite while invisible.
+interfaces.TARGET_PANEL = id.Interface.TOPLEVEL_V2_TARGET_INFO
 interfaces.TARGET_LAST_STATIC = 80
-interfaces.TARGET_NAME = 21
-interfaces.TARGET_LIFEPOINTS = 34
-interfaces.TARGET_BACKGROUND = 25
-interfaces.DEBUFF_FIRST = 38
-interfaces.DEBUFF_LAST = 71
+interfaces.TARGET_NAME = static(id.Component.TOPLEVEL_V2_TARGET_INFO__NAME)
+interfaces.TARGET_LIFEPOINTS = static(id.Component.TOPLEVEL_V2_TARGET_INFO__ENTITY_HEALTH_LEFT)
+interfaces.TARGET_BACKGROUND = static(id.Component.TOPLEVEL_V2_TARGET_INFO__BACKGROUND)
+interfaces.DEBUFF_FIRST = static(id.Component.TOPLEVEL_V2_TARGET_INFO__GRAPHIC_0)
+interfaces.DEBUFF_LAST = static(id.Component.TOPLEVEL_V2_TARGET_INFO__GRAPHIC_11)
 interfaces.DEBUFF_STEP = 3
 
 -- The game's cast bar: its highest static ID, its time left label and the glow on its spark, whose alpha the
 -- client animates.
-interfaces.CAST_BAR = 764
-interfaces.CAST_BAR_LAST_STATIC = 37
-interfaces.CAST_BAR_DURATION = 5
-interfaces.CAST_BAR_GLOW = 19
+interfaces.CAST_BAR = id.Interface.COMBATV2_CHANNEL_BAR
+interfaces.CAST_BAR_LAST_STATIC = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_FRAME_RIGHT_BOTTOM_GRAPHIC)
+interfaces.CAST_BAR_DURATION = static(id.Component.COMBATV2_CHANNEL_BAR__DURATION_TEXT)
+interfaces.CAST_BAR_GLOW = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_RIGHT_END_INDICATOR_GLOW_GRAPHIC)
 
 -- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label,
 -- :<n>:0:2 and :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff
--- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID. watchLast is
+-- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID, past the last
+-- one the client names. watchLast is
 -- the last slot a buff can fill next: src/adapter sets it from the last filled slot each tick, and src/gameui
 -- watches up to it after each tick while the bars are hidden.
 interfaces.BUFF_BARS = {
-  buffs = { id = 284, first = 19, last = 68, lastStatic = 80 },
-  debuffs = { id = 291, first = 2, last = 51, lastStatic = 60 },
+  buffs = {
+    id = id.Interface.BUFF_BAR,
+    first = static(id.Component.BUFF_BAR__BUFF_1),
+    last = static(id.Component.BUFF_BAR__BUFF_50),
+    lastStatic = 80,
+  },
+  debuffs = {
+    id = id.Interface.DEBUFF_BAR,
+    first = static(id.Component.DEBUFF_BAR__BUFF_1),
+    last = static(id.Component.DEBUFF_BAR__BUFF_50),
+    lastStatic = 60,
+  },
 }
 
 -- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then
--- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, rank sprite and lifepoints
--- label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window stays
--- loaded while closed, with every component not visibleGlobal and its rows frozen.
-interfaces.GROUP_WINDOW = 1519
-interfaces.GROUP_LIST = 3
+-- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, portrait, rank sprite and
+-- lifepoints label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window
+-- stays loaded while closed, with every component not visibleGlobal and its rows frozen.
+interfaces.GROUP_WINDOW = id.Interface.GROUP_CHILD
+interfaces.GROUP_LIST = static(id.Component.GROUP_CHILD__BUILD_AREA)
 interfaces.GROUP_TITLE = 0
 interfaces.GROUP_ROW_STRIDE = 23
 interfaces.GROUP_ROW_NAME = 1
+interfaces.GROUP_ROW_PORTRAIT = 13
 interfaces.GROUP_ROW_RANK = 15
 interfaces.GROUP_ROW_LIFEPOINTS = 23
 -- The group window's highest static ID, its base layer and the area its member list scrolls in.
-interfaces.GROUP_LAST_STATIC = 93
-interfaces.GROUP_BASE = 11
-interfaces.GROUP_LIST_AREA = 5
+interfaces.GROUP_LAST_STATIC = static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON)
+interfaces.GROUP_BASE = static(id.Component.GROUP_CHILD__BASE)
+interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
 -- The layer whose dynamic children are the member rows' click areas, the first row's being child 0.
-interfaces.GROUP_CLICK_AREA = 1
+interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
 -- The op of a member row's Set team entry, which every row's right click menu holds.
 interfaces.GROUP_ROW_TEAM_OP = 7
 -- The group window's buttons. Icon buttons are a 24px layer static holding an icon sprite static: set status,
@@ -91,34 +167,70 @@ interfaces.GROUP_ROW_TEAM_OP = 7
 -- content. The group size label and the Ready button's layer and text complete the set. The game shows only
 -- those that apply. The group and banned list tabs, statics 30 to 33, sit at the right end of strip 10.
 interfaces.GROUP_ICON_BUTTONS = {
-  { 20, 57 },
-  { 19, 51 },
-  { 27, 93 },
-  { 23, 35 },
-  { 21, 28 },
-  { 22, 34 },
-  { 24, 36 },
-  { 25, 37 },
-  { 26, 45 },
+  { static(id.Component.GROUP_CHILD__SET_STATUS_BUTTON_LAYER), static(id.Component.GROUP_CHILD__SET_STATUS_BUTTON) },
+  { static(id.Component.GROUP_CHILD__INVITE_BY_NAME_LAYER), static(id.Component.GROUP_CHILD__INVITE_BY_NAME_BUTTON) },
+  { static(id.Component.GROUP_CHILD__LOOTSHARE_LAYER), static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON) },
+  { static(id.Component.GROUP_CHILD__LEAVE_GROUP_LAYER), static(id.Component.GROUP_CHILD__LEAVE_GROUP_BUTTON) },
+  {
+    static(id.Component.GROUP_CHILD__INVITATION_SETTING_BUTTON_LAYER),
+    static(id.Component.GROUP_CHILD__INVITATION_SETTING_BUTTON),
+  },
+  { static(id.Component.GROUP_CHILD__START_GAME_LAYER), static(id.Component.GROUP_CHILD__START_GAME_BUTTON) },
+  { static(id.Component.GROUP_CHILD__CREATE_GROUP_LAYER), static(id.Component.GROUP_CHILD__CREATE_GROUP_BUTTON) },
+  { static(id.Component.GROUP_CHILD__WANT_MEMBERS_LAYER), static(id.Component.GROUP_CHILD__WANT_MEMBERS_BUTTON) },
+  { static(id.Component.GROUP_CHILD__FIND_CONTENT_LAYER), static(id.Component.GROUP_CHILD__FIND_CONTENT_BUTTON) },
 }
--- The three strips that hold those buttons, above and below the member list.
-interfaces.GROUP_BUTTON_STRIPS = { 0, 10, 18 }
+-- Leave Group's layer, which the folded sidebar keeps on screen while the window is held.
+interfaces.GROUP_LEAVE = static(id.Component.GROUP_CHILD__LEAVE_GROUP_LAYER)
+-- The three strips that hold those buttons, above and below the member list: strip 0 with the Ready button, and
+-- strip 10 holding strip 18 with the icon buttons.
+interfaces.GROUP_BUTTON_AREA = static(id.Component.GROUP_CHILD__BUTTON_AREA)
+interfaces.GROUP_FIXED_AREA = static(id.Component.GROUP_CHILD__FIXED_AREA)
+interfaces.GROUP_BUTTON_LAYER = static(id.Component.GROUP_CHILD__GROUP_BUTTON_LAYER)
+interfaces.GROUP_READY_STRIP = { interfaces.GROUP_BUTTON_AREA }
+interfaces.GROUP_ICON_STRIPS = { interfaces.GROUP_FIXED_AREA, interfaces.GROUP_BUTTON_LAYER }
 -- The two of them that stop a click, each around its own buttons. Strip 10 only holds strip 18.
-interfaces.GROUP_CLICK_STRIPS = { 0, 18 }
+interfaces.GROUP_CLICK_STRIPS = { interfaces.GROUP_BUTTON_AREA, interfaces.GROUP_BUTTON_LAYER }
 -- The icon buttons' strip, and the strip that holds it and takes clicks only inside its own box. The client
 -- stops showing the icon strip when it is narrower than its row of buttons: at width it stays shown.
-interfaces.GROUP_ICON_STRIP = { strip = 18, holder = 10, width = 254 }
+interfaces.GROUP_ICON_STRIP =
+  { strip = interfaces.GROUP_BUTTON_LAYER, holder = interfaces.GROUP_FIXED_AREA, width = 254 }
 -- The list's scrollbar on its right edge, and the tabs that swap the member list for the banned list, which the
 -- client places inside strip 10.
-interfaces.GROUP_HIDDEN = { 7, 30, 31, 32, 33 }
-interfaces.GROUP_SIZE = 29
-interfaces.GROUP_READY = { layer = 6, text = 44 }
+interfaces.GROUP_HIDDEN = {
+  static(id.Component.GROUP_CHILD__SCROLLBAR),
+  static(id.Component.GROUP_CHILD__GROUP_BUTTON),
+  static(id.Component.GROUP_CHILD__GROUP_BUTTON_SELECTED),
+  static(id.Component.GROUP_CHILD__IGNORE_BUTTON),
+  static(id.Component.GROUP_CHILD__IGNORE_BUTTON_SELECTED),
+}
+interfaces.GROUP_SIZE = static(id.Component.GROUP_CHILD__GROUP_SIZE)
+interfaces.GROUP_READY = {
+  layer = static(id.Component.GROUP_CHILD__READY_BUTTON_LAYER),
+  text = static(id.Component.GROUP_CHILD__READY_BUTTON_TEXT),
+}
 -- The window frame in WINDOWS that holds the group window while it has a window to itself: the frame's own
--- static, the content static the group window's base sits in, its background, border and close button, and
--- its last static.
-interfaces.GROUP_FRAME = { window = 523, background = 524, content = 525, border = 528, last = 532 }
+-- static, the content static the group window's base sits in, its background, border, the tab strip that
+-- lists every window tabbed into the frame, and its last static.
+interfaces.GROUP_FRAME = {
+  window = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW),
+  background = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_BACKGROUND),
+  content = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_CONTENT),
+  border = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_BORDER),
+  tabs = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_TABS),
+  last = static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_TABS_SCROLL),
+}
 -- The frame's parts beside its content: its background, edit block, scrollbar, border, close button and tabs.
-interfaces.GROUP_FRAME_CHROME = { 524, 526, 527, 528, 529, 530, 531, 532 }
+interfaces.GROUP_FRAME_CHROME = {
+  interfaces.GROUP_FRAME.background,
+  static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_EDIT_BLOCK),
+  static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_SCROLL),
+  interfaces.GROUP_FRAME.border,
+  static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_CLOSE_BUTTON),
+  static(id.Component.TOPLEVEL_V2__GROUP_LIST_WINDOW_TAB_BACKGROUND),
+  interfaces.GROUP_FRAME.tabs,
+  interfaces.GROUP_FRAME.last,
+}
 -- How far past the party cells and the sidebar the window frame is sized.
 interfaces.GROUP_SPREAD_MARGIN = 24
 -- The layers above the member rows' click areas and the button strips, from the window frame down. A click
@@ -127,7 +239,7 @@ interfaces.GROUP_SPREAD = {
   { interfaces.WINDOWS, interfaces.GROUP_FRAME.window },
   { interfaces.WINDOWS, interfaces.GROUP_FRAME.content },
   { interfaces.GROUP_WINDOW, interfaces.GROUP_BASE },
-  { interfaces.GROUP_WINDOW, 9 },
+  { interfaces.GROUP_WINDOW, static(id.Component.GROUP_CHILD__CONTENT) },
   { interfaces.GROUP_WINDOW, interfaces.GROUP_LIST_AREA },
   { interfaces.GROUP_WINDOW, interfaces.GROUP_CLICK_AREA },
 }
@@ -135,14 +247,18 @@ interfaces.GROUP_SPREAD = {
 -- The game lists whose dynamic children hold player names, by the relation each gives a nameplate: the friends
 -- list, the friends chat's members, and the clan chat's members and its guests.
 interfaces.RELATION_LISTS = {
-  { kind = "friend", id = 550, static = 7 },
-  { kind = "friendsChat", id = 1427, static = 29 },
-  { kind = "clan", id = 1110, static = 83 },
-  { kind = "guest", id = 1110, static = 38 },
+  { kind = "friend", id = id.Interface.FRIENDS2, static = static(id.Component.FRIENDS2__FRIEND_NAME_LAYER) },
+  {
+    kind = "friendsChat",
+    id = id.Interface.FRIENDSCHAT_CHILD,
+    static = static(id.Component.FRIENDSCHAT_CHILD__CLANLIST),
+  },
+  { kind = "clan", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__CLANLIST) },
+  { kind = "guest", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__GUESTCLANLIST) },
 }
 
--- config.Inv.WORN, the worn-equipment inventory.
-interfaces.WORN_INV = 94
+-- The worn-equipment inventory.
+interfaces.WORN_INV = id.Inv.WORN
 
 local function index(obj, field)
   return obj[field]

@@ -48,24 +48,60 @@ local OPACITY_COL = 136
 local FADE_COL = 96
 local TOGGLE_W = 72
 local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5" }
--- Colour rows: two lines of swatches and the hex field, and a src/colourpicker under them while Custom is open.
-local SWATCH_W = 84
-local SWATCH_GAP = 4
-local HEX_W = 86
-local HEX_H = 24
-local COLOUR_ROW_H = 10 + 2 * OPTION_H + 8 + 10
-local PICKER_SPACE = 12
+-- A colour row's bar, which opens the src/colourpicker popup, and the gap between the bar and the popup.
+local COLOUR_BAR_W = 240
+local COLOUR_BAR_H = 26
+local POPUP_GAP = 4
+-- What the Windows page's Game chip draws in: the game's frame and background browns.
+local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
 -- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling, an aura with its
 -- timer, and the two unit frames.
 local SAMPLE_TILES = {
-  { key = "A", name = "Living Death", initials = "LD", icon = 30078, keybind = "T", ready = true },
-  { key = "B", name = "Death Skulls", initials = "DS", icon = 30074, keybind = "R", ready = true },
-  { key = "C", name = "Split Soul", initials = "SS", icon = 30706, keybind = "V", remaining = 12, ready = false },
-  { key = "D", name = "Touch of Death", initials = "TD", icon = 30076, keybind = "2", ready = true },
-  { key = "E", name = "Soul Sap", initials = "SS", icon = 30080, keybind = "Q", ready = true },
+  {
+    key = "A",
+    name = "Living Death",
+    initials = "LD",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH,
+    keybind = "T",
+    ready = true,
+  },
+  {
+    key = "B",
+    name = "Death Skulls",
+    initials = "DS",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS,
+    keybind = "R",
+    ready = true,
+  },
+  {
+    key = "C",
+    name = "Split Soul",
+    initials = "SS",
+    icon = id.Sprite.SPELL_ICON_NECROMANCY_SPLIT_SOUL,
+    keybind = "V",
+    remaining = 12,
+    ready = false,
+  },
+  {
+    key = "D",
+    name = "Touch of Death",
+    initials = "TD",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_TOUCH,
+    keybind = "2",
+    ready = true,
+  },
+  {
+    key = "E",
+    name = "Soul Sap",
+    initials = "SS",
+    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP,
+    keybind = "Q",
+    ready = true,
+  },
 }
-local SAMPLE_AURAS = { { sprite = 14766, text = "4m", left = 240, full = 300, fill = 0.8 } }
+local SAMPLE_AURAS =
+  { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
 local SAMPLE_PLAYER = {
   available = true,
   name = "Player",
@@ -83,14 +119,14 @@ local PREVIEW_GAP = 6
 -- lifepoints and special move points, and a channel two ticks from its end with two hits ahead.
 local SAMPLE_ADRENALINE = {
   adrenaline = 890,
-  necromancy = true,
+  style = "necromancy",
   spenders = { COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2, COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 6 },
   familiar = { life = 9500, lifeMax = 11000, points = 44 },
 }
 local SAMPLE_CAST = {
   start = 1,
   name = "Greater Concentrated Blast",
-  icon = 13310,
+  icon = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER,
   style = "magic",
   duration = 3.6,
   ticksLeft = 2,
@@ -126,14 +162,15 @@ end
 -- stepperSetting bound to an appearance field, a stepperRow bound to value and save callbacks, a colour row and a
 -- columns row of headings; and controls added to a row: checkSettingOn for a field, checkOn and stepperOn for
 -- callbacks. choose saves a field, changed redraws after a save outside the appearance, and rowRight is the right edge
--- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back, relayout stacks rows added after
--- the page built, shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top
--- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel,
--- destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow,
--- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w,
--- label, choices, field, optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a
--- check box on another page, such as the Buffs page's Display tab, follow runs every frame to move a held
--- scrollbar thumb, cancel ends one, and destroy frees what the scrollbars built on the screen layer.
+-- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back and restacks the rows,
+-- shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top shows on the page,
+-- wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel, destroy } built on
+-- b.layer, the page, under the page's Esc, frame and close. Returns { open, scroll, scrollTo, choiceRow, checkRow,
+-- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, scroll() is how far the rows
+-- are scrolled and scrollTo(y) scrolls them, choiceRow(parent, x, y, w, label, choices, field, optionW) builds a row of
+-- choices and checkRow(parent, x, y, w, label, field) a row with a check box on another page, such as the Buffs
+-- page's Display tab. follow runs every frame to move a held scrollbar thumb or popup press, cancel ends one, and
+-- destroy frees what the scrollbars and popups built.
 local function settingsPage(page, width, height, deps, define, plain)
   local saved = deps.saved
   local redraw
@@ -154,6 +191,10 @@ local function settingsPage(page, width, height, deps, define, plain)
     end
   end
 
+  -- The page's popups, each { close, isOpen, follow, cancel, destroy }, and the colour popup when built.
+  local popups = {}
+  local colourPopup = nil
+
   -- Saves value to the appearance field and redraws, unless the field already holds it.
   local function choose(field, value)
     if value == saved.appearance()[field] then
@@ -164,10 +205,10 @@ local function settingsPage(page, width, height, deps, define, plain)
     deps.refresh()
   end
 
-  -- A row's background, which takes clicks, and its label on parent at x, y, w wide and h tall, ROW_H when nil.
-  -- Returns the background.
-  local function rowBox(parent, x, y, w, label, shade, h)
-    local bg = hitArea(rect(parent, shade and COLOURS.rowAlt or COLOURS.row, x, y, w, h or ROW_H))
+  -- A row's background, which takes clicks, and its label on parent at x, y, w wide and ROW_H tall. Returns the
+  -- background.
+  local function rowBox(parent, x, y, w, label, shade)
+    local bg = hitArea(rect(parent, shade and COLOURS.rowAlt or COLOURS.row, x, y, w, ROW_H))
     local t = text(parent, FONTS.body, ui.AlignMode.TOPLEFT, x + 16, y, 200, ROW_H)
     set(t, "content", label)
     return bg
@@ -265,6 +306,9 @@ local function settingsPage(page, width, height, deps, define, plain)
   local bar
 
   local function scrollTo(y)
+    if colourPopup ~= nil and y ~= scroll then
+      colourPopup.close()
+    end
     scroll = bar.set(y, contentH)
     draw.pos(content, 0, -scroll)
     for _, row in ipairs(rows) do
@@ -319,11 +363,10 @@ local function settingsPage(page, width, height, deps, define, plain)
     return row
   end
 
-  -- A settings row with its label, h tall or ROW_H; its background, row.bg, takes the wheel.
-  local function settingRow(label, h)
-    local row = addRow(h or ROW_H)
-    row.bg = rowBox(row.layer, MARGIN, 0, rowW, label, shade, h)
-    wheel(row.bg)
+  -- A settings row with its label, whose background takes the wheel.
+  local function settingRow(label)
+    local row = addRow(ROW_H)
+    wheel(rowBox(row.layer, MARGIN, 0, rowW, label, shade))
     shade = not shade
     return row
   end
@@ -395,132 +438,97 @@ local function settingsPage(page, width, height, deps, define, plain)
     end, step)
   end
 
-  -- Each colour row's redraw, given the appearance.
+  -- Each colour row's redraw, given the appearance, and the field whose popup is open.
   local colourRows = {}
+  local openField = nil
 
-  -- A colour row choosing field: a swatch per preset, { id, label }, in presetRgb(id), Custom, and a hex field
-  -- taking "#RRGGBB". shownRgb(look) is the colour the field draws in. Custom opens a shade square and hue strip
-  -- under them, built on first open.
-  local function colourRow(label, field, presets, presetRgb, shownRgb)
-    local row = settingRow(label, COLOUR_ROW_H)
-    local function allowed(y)
-      return shows(row, y)
+  -- Saves a colour field's value, and keeps a hex number among the recent colours.
+  local function commitColour(field, value)
+    saved.setAppearance(field, value)
+    if type(value) == "number" then
+      saved.addRecentColour(value)
     end
-    local lineY = { 10, 10 + OPTION_H + 8 }
-    -- Each preset's swatch draws on one canvas: its colour, its name in white with a black edge, and a white
-    -- ring when chosen. A transparent hit area over each takes its clicks.
+    redraw()
+    deps.refresh()
+  end
+
+  -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
+  -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
+  -- while open. rgbOf(value) is the colour of a choice's id or a saved value.
+  local function colourRow(label, field, choices, rgbOf)
+    local row = settingRow(label)
+    local barX = rowRight - COLOUR_BAR_W
+    local barY = (ROW_H - COLOUR_BAR_H) // 2
     local canvas = draw.new(ui.Canvas, row.layer)
-    draw.pos(canvas, 0, 0)
-    draw.size(canvas, rowRight + 2, lineY[2] + OPTION_H + 2)
-    local swatches = {}
-    local perLine = 5
-    for i, preset in ipairs(presets) do
-      local line = (i - 1) // perLine + 1
-      local slot = (i - 1) % perLine
-      local sw = {
-        id = preset.id,
-        label = preset.label,
-        x = rowRight - perLine * (SWATCH_W + SWATCH_GAP) + SWATCH_GAP + slot * (SWATCH_W + SWATCH_GAP),
-        y = lineY[line],
-      }
-      sw.bg = hitArea(rect(row.layer, COLOURS.border, sw.x, sw.y, SWATCH_W, OPTION_H))
-      set(sw.bg, "alpha", 0)
-      on(sw.bg, "ONCLICK", function(_, _, cy)
-        if allowed(sw.y + cy) then
-          choose(field, preset.id)
-        end
-      end)
-      wheel(sw.bg)
-      swatches[i] = sw
-    end
-    -- The chosen preset and swatch colours last drawn, so a redraw that changes neither writes nothing.
-    local drawn = nil
-    local function drawSwatches(chosen)
-      local key = tostring(chosen)
-      for _, sw in ipairs(swatches) do
-        key = key .. ":" .. presetRgb(sw.id)
+    draw.pos(canvas, barX - 2, barY - 2)
+    draw.size(canvas, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4)
+    local hit = hitArea(rect(row.layer, COLOURS.border, barX, barY, COLOUR_BAR_W, COLOUR_BAR_H))
+    set(hit, "alpha", 0)
+    wheel(hit)
+    local setting = {
+      choices = choices,
+      rgbOf = rgbOf,
+      value = function()
+        return saved.appearance()[field]
+      end,
+      preview = function(value)
+        saved.previewAppearance(field, value)
+        redraw()
+        deps.refresh()
+      end,
+      commit = function(value)
+        commitColour(field, value)
+      end,
+      recent = saved.recentColours,
+    }
+    on(hit, "ONCLICK", function(_, _, y)
+      if not shows(row, barY + y) then
+        return
       end
+      local h = colourpicker.layout(#choices).h
+      local top = viewY + row.y - scroll
+      local popupY = top + barY + COLOUR_BAR_H + POPUP_GAP
+      if popupY + h > height then
+        popupY = math.max(0, top + barY - POPUP_GAP - h)
+      end
+      colourPopup.open(rowRight - colourpicker.W, popupY, setting)
+      openField = field
+      redraw()
+    end)
+    -- The value, colour and ring last drawn, so a redraw that changes none of them writes nothing.
+    local drawn = nil
+    colourRows[field] = function(appearance)
+      local value = appearance[field]
+      local rgb = rgbOf(value)
+      local ring = openField == field
+      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
       if key == drawn then
         return
       end
       drawn = key
+      local choice = type(value) == "string" and style.find(choices, value)
+      local name = choice and choice.label or style.formatHex(rgb)
       canvas:Clear()
-      for _, sw in ipairs(swatches) do
-        if sw.id == chosen then
-          canvas:AddRectangle(sw.x - 2, sw.y - 2, SWATCH_W + 4, OPTION_H + 4, draw.opaque(COLOURS.ring))
-        end
-        canvas:AddRectangle(sw.x, sw.y, SWATCH_W, OPTION_H, draw.opaque(presetRgb(sw.id)))
-        draw.addEdgedText(canvas, sw.x, sw.y, SWATCH_W, OPTION_H, sw.label, FONTS.small, 0xffffff, COLOURS.border)
-      end
+      canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
+      local edge = ring and COLOURS.ring or COLOURS.mutedText
+      canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
+      local inset = ring and 3 or 2
+      canvas:AddRectangle(inset, inset, COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset, draw.opaque(rgb))
+      draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
     end
-    local customX = rowRight - 2 * (SWATCH_W + SWATCH_GAP) + SWATCH_GAP
-    local hexX = rowRight - HEX_W
-    local hexY = lineY[2] + (OPTION_H - HEX_H) // 2
-    local hex = controls.inputField(row.layer, hexX, hexY, HEX_W, HEX_H, 7)
-    wheel(hex)
-    local hexClipped = false
-    row.fields[#row.fields + 1] = {
-      y = hexY,
-      h = HEX_H,
-      clip = function(clipped)
-        local rgb = colourRows[field] and colourRows[field].rgb
-        if clipped ~= hexClipped and rgb ~= nil then
-          hex.content = clipped and "" or style.formatHex(rgb)
-        end
-        hexClipped = clipped
-      end,
-    }
-    -- The field also reports its contents on Enter, Esc and focus loss, so an unchanged colour is skipped.
-    on(hex, "ONCONTENTCHANGED", function(_, _, contents)
-      local rgb = style.parseHex(contents)
-      if rgb ~= nil then
-        choose(field, rgb)
-      end
-    end)
-
-    local open = false
-    local picker = colourpicker.create(row.layer, rowRight - colourpicker.W, COLOUR_ROW_H, {
-      allowed = allowed,
-      wheel = wheel,
-      choose = function(rgb)
-        choose(field, rgb)
-      end,
-    })
-
-    local custom = controls.option(row.layer, "Custom", customX, lineY[2], SWATCH_W, OPTION_H, function(_, y)
-      if not allowed(lineY[2] + y) then
-        return
-      end
-      open = not open
-      if open then
-        picker.show(colourRows[field].rgb)
-      else
-        picker.hide()
-      end
-      row.h = COLOUR_ROW_H + (open and colourpicker.H + PICKER_SPACE or 0)
-      draw.size(row.bg, rowW, row.h)
-      relayout()
-    end)
-    wheel(custom.bg)
-
-    colourRows[field] = {
-      draw = function(look, appearance)
-        local rgb = shownRgb(look)
-        colourRows[field].rgb = rgb
-        local chosen = appearance[field]
-        drawSwatches(chosen)
-        controls.showOption(custom, type(chosen) == "number")
-        if not hexClipped and style.parseHex(hex.content) ~= rgb then
-          hex.content = style.formatHex(rgb)
-        end
-        if open then
-          picker.show(rgb)
-        end
-      end,
-    }
+    if colourPopup == nil then
+      colourPopup = colourpicker.create(page, {
+        w = width,
+        h = height,
+        closed = function()
+          openField = nil
+          redraw()
+        end,
+      })
+      popups[#popups + 1] = colourPopup
+    end
   end
 
-  local popup = nil
   local drawPreview = define({
     layer = page,
     preview = preview,
@@ -537,7 +545,6 @@ local function settingsPage(page, width, height, deps, define, plain)
     columns = columns,
     colour = colourRow,
     choose = choose,
-    relayout = relayout,
     shows = shows,
     -- Where row's top shows on the page.
     top = function(row)
@@ -549,7 +556,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       relayout()
     end,
     popup = function(p)
-      popup = p
+      popups[#popups + 1] = p
     end,
     -- Redraws the page and the HUD after a change saved outside the appearance, such as a marker.
     changed = function()
@@ -565,8 +572,11 @@ local function settingsPage(page, width, height, deps, define, plain)
     local appearance = saved.appearance()
     local look = style.look(appearance, deps.tracker.style())
     drawPreview(look, appearance)
-    for _, row in pairs(colourRows) do
-      row.draw(look, appearance)
+    for _, drawRow in pairs(colourRows) do
+      drawRow(appearance)
+    end
+    if colourPopup ~= nil then
+      colourPopup.redraw()
     end
     showChoices()
   end
@@ -585,29 +595,34 @@ local function settingsPage(page, width, height, deps, define, plain)
     checkRow = checkRow,
     follow = function()
       bar.follow()
-      if popup ~= nil then
-        popup.follow()
+      for _, p in ipairs(popups) do
+        p.follow()
       end
     end,
     cancel = function()
       bar.cancel()
-      if popup ~= nil then
-        popup.cancel()
+      for _, p in ipairs(popups) do
+        p.cancel()
       end
     end,
     destroy = function()
       bar.destroy()
-      if popup ~= nil then
-        popup.destroy()
+      for _, p in ipairs(popups) do
+        p.destroy()
       end
     end,
     closePopup = function()
-      if popup ~= nil then
-        popup.close()
+      for _, p in ipairs(popups) do
+        p.close()
       end
     end,
     popupOpen = function()
-      return popup ~= nil and popup.isOpen()
+      for _, p in ipairs(popups) do
+        if p.isOpen() then
+          return true
+        end
+      end
+      return false
     end,
   }
 end
@@ -635,24 +650,10 @@ function appearancepage.create(page, width, height, deps)
 
     b.heading("Unit frames")
     for _, frame in ipairs({ "player", "target" }) do
-      local function presetRgb(presetID)
-        if presetID == "runeui" then
-          return style.FRAME_COLOURS[frame]
-        end
-        if presetID == "equipped" then
-          return style.STYLE_COLOURS[deps.tracker.style()] or style.FRAME_COLOURS[frame]
-        end
-        return style.find(style.PRESETS, presetID).rgb
-      end
-      b.colour(
-        frame == "player" and "Player colour" or "Target colour",
-        frame .. "Colour",
-        style.PRESETS,
-        presetRgb,
-        function(look)
-          return look[frame]
-        end
-      )
+      local field = frame .. "Colour"
+      b.colour(frame == "player" and "Player colour" or "Target colour", field, style.BAR_COLOURS, function(value)
+        return style.barRgb(field, value, deps.tracker.style())
+      end)
     end
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)
@@ -726,14 +727,8 @@ function appearancepage.bars(page, width, height, deps)
     local widthRow =
       b.stepperSetting("Width", "castWidth", savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max)
     b.stepperSetting("Height", "castHeight", savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max)
-    local function presetRgb(presetID)
-      if presetID == "ability" then
-        return style.STYLE_COLOURS[deps.tracker.style()] or style.CAST_COLOUR
-      end
-      return style.find(style.CAST_PRESETS, presetID).rgb
-    end
-    b.colour("Colour", "castColour", style.CAST_PRESETS, presetRgb, function(look)
-      return look.castColour or presetRgb("ability")
+    b.colour("Colour", "castColour", style.BAR_COLOURS, function(value)
+      return style.barRgb("castColour", value, deps.tracker.style())
     end)
     local fontChoices = { MATCH_HUD }
     for _, family in ipairs(style.FAMILIES) do
@@ -843,15 +838,15 @@ function appearancepage.windows(page, width, height, deps)
     b.heading("Window frames")
     b.checkSetting("Recolour and fade game windows", "restyleWindows")
     for _, row in ipairs({
-      { "Frame colour", "windowFrameColour", style.WINDOW_FRAME_PRESETS },
-      { "Background colour", "windowBackgroundColour", style.WINDOW_BACKGROUND_PRESETS },
+      { "Frame colour", "windowFrameColour" },
+      { "Background colour", "windowBackgroundColour" },
     }) do
-      local label, field, presets = row[1], row[2], row[3]
-      b.colour(label, field, presets, function(presetID)
-        local preset = style.find(presets, presetID)
-        return preset.rgb or preset.swatch
-      end, function()
-        return style.windowTint(presets, saved.appearance()[field])
+      local label, field = row[1], row[2]
+      b.colour(label, field, style.WINDOW_COLOURS, function(value)
+        if value == "game" then
+          return GAME_SWATCHES[field]
+        end
+        return style.colourRgb(value, style.DEFAULT_COLOURS[field])
       end)
     end
 

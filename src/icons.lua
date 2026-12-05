@@ -57,12 +57,16 @@ function icons.split(name)
   return short, (rest:gsub("^%l", string.upper))
 end
 
--- names: the catalog's { [sprite] = { name, struct } }. client: { spriteName(sprite), itemName(objID),
--- describe(structID) }, each returning a string or nil. Returns { info }: info(sprite) gives { name, info }, each
+-- names: the catalog's names, a list of { sprite, name, struct }. client: { spriteName(sprite), itemName(objID),
+-- describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives { name, info }, each
 -- nil when nothing supplies it, and the same table on every ask.
 function icons.index(names, client)
   local cache = {}
   local index = {}
+  local bySprite = {}
+  for _, entry in ipairs(names) do
+    bySprite[entry.sprite] = entry
+  end
 
   function index.info(sprite)
     local entry = cache[sprite]
@@ -70,7 +74,7 @@ function icons.index(names, client)
       return entry
     end
     entry = {}
-    local known = names[sprite]
+    local known = bySprite[sprite]
     if sprite < 0 then
       local item = client.itemName(-sprite)
       entry.name = item and (item:gsub(" %(%d+%)$", "")) or nil

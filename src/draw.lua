@@ -15,11 +15,13 @@ draw.COLOURS = {
   border = 0x000000,
   track = 0x1a1d21,
   healthTrack = 0x111111,
-  prayer = 0xdfe4ea,
+  prayer = 0x7b4fc0,
   adrenaline = 0xffb000,
   text = 0xffffff,
   spender = 0xdfe4ea,
   necrosis = 0x9b59d0,
+  -- Bloodlust stacks: the game's red.
+  bloodlust = 0xc8281c,
   -- The familiar's lifepoints and special move points: the game's red and a deep blue, which white text
   -- reads on.
   familiarLife = 0xc8281c,

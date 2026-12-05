@@ -2,6 +2,14 @@
 -- over the game. Each server tick reads the client through src/adapter and redraws from the src/frames,
 -- src/cooldowns, src/channel, src/auras and src/party models. The cast bar and cooldown groups also redraw on
 -- the Logic tick after their vars change, and count down on every Logic tick.
+
+-- Checked before any other module loads, since several read the interface map as they load.
+local interfaces = require("src/interfaces")
+if #interfaces.missing > 0 then
+  log("not started, the game lacks:", table.concat(interfaces.missing, ", "))
+  return
+end
+
 local adapter = require("src/adapter")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
@@ -11,6 +19,7 @@ local channel = require("src/channel")
 local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
+local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
@@ -26,8 +35,8 @@ local windowskin = require("src/windowskin")
 
 -- Game interfaces such as the bank draw over the game area, so the HUD sits under them. The options window
 -- goes on the plugin layer above them. Both span the whole window.
-local hud = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
-local top = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
+local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
+local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
 local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
 local auraNames = icons.index(catalog.names, {
   spriteName = adapter.spriteName,
@@ -36,7 +45,12 @@ local auraNames = icons.index(catalog.names, {
 })
 -- Built first, so the names draw under the rest of the HUD.
 local names = nameplates.create(hud, { position = adapter.headPosition, valid = adapter.entityValid })
-local tooltip = view.tooltip(hud)
+local tooltip = view.tooltip(hud, true)
+-- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
+-- a tooltip of their own there. Not a HUD element: the rows place them.
+local rowTooltip = view.tooltip(top, true)
+local rowCells = view.partyGrid(top, rowTooltip)
+local NO_ROW_CELLS = { hidden = true }
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
@@ -59,7 +73,7 @@ view.holdable({ elements.party }, true)
 local tracker = cooldowns.tracker()
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
-local effectsTracker = targeteffects.tracker()
+local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- The group's roster and the players in view, which the party grid dims members out of and the nameplates
 -- name.
 local partyTracker = party.tracker()
@@ -200,6 +214,27 @@ Event.Logic.Subscribe("hud", function()
     elements[name].step(since)
   end
 end)
+-- HUD tooltips show while Shift is held, tracked from Shift's own key events. Losing focus counts as a release,
+-- since Shift's KeyUp then goes to another window.
+Event.KeyDown.Subscribe("tooltip", function(e)
+  if e.gameKey == GameKey.SHIFT then
+    tooltip.shift(true)
+    rowTooltip.shift(true)
+  end
+end)
+Event.KeyUp.Subscribe("tooltip", function(e)
+  if e.gameKey == GameKey.SHIFT then
+    tooltip.shift(false)
+    rowTooltip.shift(false)
+  end
+end)
+Event.WindowFocusChanged.Subscribe("tooltip", function(e)
+  if not e.hasFocus then
+    tooltip.shift(false)
+    rowTooltip.shift(false)
+  end
+end)
+
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("lantern", adapter.inventoryChanged)
 
@@ -217,13 +252,15 @@ local function restyle()
   look = styling.look(saved.appearance(), equipped)
   lookVersion = saved.appearanceVersion()
   lookStyle = equipped
+  rowCells.setLook(look)
   return view.setLook(elements, look)
 end
 
--- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, and the
--- group window as last read.
+-- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, the group
+-- window as last read, and whether src/gameui holds it under the party grid.
 local own = {}
 local groupReads = { open = false }
+local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
@@ -238,33 +275,56 @@ local function updateParty(playerReads)
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.roles(), saved.partyGrid()))
+  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
 end
 
--- Stands the party grid and the sidebar in for the game's group window, while the setting is on and the window
--- sits in a window frame of its own. The window is held transparent and passing clicks, with the layers above
--- its rows sized round the party cells, so each member row's click area sits under that member's cell and the
--- window covers no more of the screen than the cells span. Each button sits under the sidebar's tile for it,
--- and the layers take the sidebar in only while the cursor is on it. The hold outlasts a closed window, so the
--- window is never seen on opening. With the setting off or the world map open, everything goes back.
+-- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
+-- src/sidebar's mode, each server tick. With the setting off or the world map open, everything goes back.
+-- - Alone in a window frame of its own, the window is held transparent, so no window tabbed beside it is
+--   touched. The hold outlasts a closed window, so the window is never seen on opening. While it is open, each
+--   of its buttons sits under a tile of the sidebar, or Leave Group alone under the folded sidebar's one tile,
+--   and the layers above its rows are sized round the party cells, so each member row's click area sits under
+--   that member's cell. The layers take the sidebar in only while the cursor is on it.
+-- - Sharing its frame, the window shows as the game draws it, the sidebar shows only the group's size and Ready
+--   text, and a party cell covers each member row's name, number and bar.
 local function updateSidebar()
   local state = saved.sidebar()
-  local held = state.on and not mapOpen and adapter.groupFramed()
-  local open = held and groupReads.open
-  local rows = open and #groupReads.rows or 0
-  -- The window's button strips are hidden unless the sidebar draws its tiles over them.
-  local drawn = open and not state.collapsed and groupSidebar.canDraw()
-  gameui.holdGroupWindow(held, rows, not drawn, held)
-  local column, moved = groupSidebar.update(open, drawn and adapter.groupButtons() or nil)
+  local mode = sidebar.mode({
+    on = state.on,
+    map = mapOpen,
+    frame = state.on and not mapOpen and adapter.groupFrame() or nil,
+    open = groupReads.open,
+    canDraw = groupSidebar.canDraw(),
+  })
+  local held, open = mode.held, groupReads.open
+  groupHeld = held
+  -- The window's buttons and rows are moved only while it is held and open.
+  local placed = held and open
+  local rows = placed and #groupReads.rows or 0
+  gameui.holdGroupWindow(held, rows, open, placed and (state.collapsed and "leave" or "all") or nil)
+  local buttons = nil
+  if placed then
+    buttons = adapter.groupButtons()
+  elseif mode.sidebar == "status" and not state.collapsed then
+    buttons = sidebar.status(adapter.groupButtons())
+  end
+  local column, moved = groupSidebar.update(mode.sidebar ~= nil, buttons)
   if moved then
     optionsWindow.placeAll()
   end
-  local boxes = open and elements.party.rowBoxes() or nil
-  gameui.spreadGroupWindow(boxes, rows, column, groupSidebar.hovered)
-  if column ~= nil then
+  local boxes = placed and elements.party.rowBoxes() or nil
+  gameui.spreadGroupWindow(boxes, rows, held and column or nil, groupSidebar.hovered)
+  if held and column ~= nil then
     gameui.placeGroupButtons(column)
   end
   gameui.placeGroupRows(boxes, rows)
+  local cellBoxes = mode.cells and adapter.groupRowBoxes(#groupReads.rows) or nil
+  local model = NO_ROW_CELLS
+  if cellBoxes ~= nil then
+    local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
+    model = partyTracker.rowModel(own, cellBoxes, left, up)
+  end
+  rowCells.update(model)
 end
 
 -- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
@@ -277,7 +337,7 @@ local function updateFrames(appearance)
   elements.target.update(target)
   effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
-  reads.necromancy = tracker.style() == "necromancy"
+  reads.style = tracker.style()
   local resource = frames.resource(reads, saved.markers())
   stacks = resource.byAbility
   local moved = elements.resource.update(resource)
@@ -337,9 +397,14 @@ local function refresh()
   optionsWindow.redrawPage()
 end
 
--- The role picker, opened from a Set role entry under Set team in a member row's right click menu. It opens
--- beside the member's party cell, or mid screen when they have none. Esc closes it before anything under it.
-local rolePicker = rolepicker.create(top, { saved = saved, bosses = require("src/bossroles"), refresh = refresh })
+-- The role picker, opened from a Set role entry under Set team in a member row's right click menu. Esc closes
+-- it before anything under it.
+local rolePicker = rolepicker.create(top, {
+  tag = partyTracker.tag,
+  setTag = partyTracker.setTag,
+  bosses = require("src/bossroles"),
+  refresh = refresh,
+})
 
 optionsWindow = options.create(top, {
   saved = saved,
@@ -348,7 +413,6 @@ optionsWindow = options.create(top, {
   view = view,
   auraInfo = auraNames.info,
   describe = adapter.structInfo,
-  members = partyTracker.members,
   windows = windowskin.windows,
   refresh = refresh,
   configured = showHud,
@@ -365,23 +429,23 @@ groupSidebar = sidebar.create(top, {
   saved = saved,
   blocked = optionsWindow.configuring,
   changed = refresh,
-  openRoles = function()
-    optionsWindow.open("party")
-  end,
 })
 elements.sidebar = groupSidebar
 view.holdable({ groupSidebar }, true)
 -- Each member's entry text, by name, kept so the menu's rebuilds allocate nothing.
 local roleLabels = {}
-local NO_ROWS = {}
 
--- Opens the picker for the member called name, found by name as the group can change while the menu is open.
+-- Opens the picker for the member called name, found by name as the group can change while the menu is open:
+-- beside their row cell while the group window shows, beside their grid cell while the window is held, and mid
+-- screen otherwise.
 local function pickRole(name)
-  local boxes = groupReads.open and elements.party.rowBoxes() or nil
+  local boxes = groupReads.open and (rowCells.rowBoxes() or groupHeld and elements.party.rowBoxes()) or nil
   local box = nil
-  for row, member in ipairs(boxes and groupReads.rows or NO_ROWS) do
-    if member.name == name then
-      box = boxes[row]
+  if boxes then
+    for row, member in ipairs(groupReads.rows) do
+      if member.name == name then
+        box = boxes[row]
+      end
     end
   end
   if box then
@@ -392,10 +456,10 @@ local function pickRole(name)
 end
 
 -- The client builds the right click menu again on every rendered frame the mouse rests on something, so this
--- runs for each entry each frame. It makes no client call while the group window is closed, and two reads for
--- an entry that is not on an interface.
+-- runs for each entry each frame. It makes no client call while the group window is closed or lists no one,
+-- and two reads for an entry that is not on an interface.
 Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
-  if not groupReads.open then
+  if not groupReads.open or #groupReads.rows == 0 then
     return
   end
   local row = adapter.groupRowEntry(e)
@@ -452,7 +516,9 @@ function PluginShutdown()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end
+  rowCells.layer:Destroy()
   tooltip.destroy()
+  rowTooltip.destroy()
 end
 
 log("loaded")

@@ -28,6 +28,8 @@ jobs:
         run: luacheck .
       - name: Syntax
         run: for f in main.lua src/*.lua spec/*.lua spec/support/*.lua; do luac -p "$f"; done
+      - name: Submission zip
+        run: tools/build-zip.sh
       - name: Format
         uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:

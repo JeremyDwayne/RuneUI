@@ -490,6 +490,44 @@ describe("gameui.spreadGroupWindow", function()
     assert.are.same({ 0, 0, 392, 30 }, boxOf(window[18]))
   end)
 
+  it("sends a button whose tile goes back to the client's row, so none is left under another's tile", function()
+    local moves = { n = 0 }
+    local _, window = loadLayers(moves)
+    local function screen(c)
+      return { c.xyGlobal.x, c.xyGlobal.y, c.width, c.height }
+    end
+    local unfolded = {
+      x = 0,
+      y = 300,
+      w = 64,
+      h = 72,
+      bands = { { strip = 18, x = 0, y = 316, w = 64, h = 56 } },
+      tiles = { { static = 20, x = 34, y = 316, w = 24, h = 24 }, { static = 23, x = 6, y = 344, w = 24, h = 24 } },
+    }
+    -- The folded column: Leave Group's tile alone, where the other button would land as its strip moves.
+    local folded = {
+      x = 0,
+      y = 300,
+      w = 36,
+      h = 40,
+      bands = { { strip = 18, x = 0, y = 306, w = 36, h = 28 } },
+      tiles = { { static = 23, x = 6, y = 306, w = 24, h = 24 } },
+    }
+    gameui.spreadGroupWindow(nil, 0, unfolded)
+    gameui.placeGroupButtons(unfolded)
+    assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
+    gameui.spreadGroupWindow(nil, 0, folded)
+    gameui.placeGroupButtons(folded)
+    assert.are.same({ 6, 306, 24, 24 }, screen(window[23]))
+    assert.is_true(window[20].xyGlobal.x + window[20].width <= window[10].xyGlobal.x)
+    local placed = moves.n
+    gameui.placeGroupButtons(folded)
+    assert.are.equal(placed, moves.n)
+    gameui.placeGroupButtons(unfolded)
+    assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
+    gameui.spreadGroupWindow(nil)
+  end)
+
   it("keeps the icon strip at the game's width with only the band inside strip 10, leaving its row outside", function()
     local moves = { n = 0 }
     local _, window = loadLayers(moves)
@@ -527,7 +565,7 @@ end)
 describe("gameui.holdGroupWindow", function()
   it("makes the window, its rows and its frame transparent, and restores each one's alpha", function()
     local window, frame, labels, fill = loadGroupWindow()
-    gameui.holdGroupWindow(true, 2, false)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.is_false(window[18].hidden)
     -- The list tabs, which the client places inside strip 10 wherever that is, are hidden throughout, and so
     -- are the frame's border and the parts beside its content.
@@ -545,6 +583,33 @@ describe("gameui.holdGroupWindow", function()
     assert.is_false(window[30].hidden)
     assert.is_false(frame[528].hidden)
     assert.are.same({ 1, 0.5, 1, 1 }, { window[11].alpha, window[20].alpha, labels[46].alpha, fill.alpha })
+  end)
+
+  it("leaves a closed window's frame parts shown, transparent only, as the client insets by them on opening", function()
+    local _, frame = loadGroupWindow()
+    gameui.holdGroupWindow(true, 0, false)
+    assert.are.same({ false, 0 }, { frame[528].hidden == true, frame[528].alpha })
+    gameui.holdGroupWindow(true, 2, true, "all")
+    assert.is_true(frame[528].hidden)
+    gameui.holdGroupWindow(true, 0, false)
+    assert.are.same({ false, 0 }, { frame[528].hidden, frame[528].alpha })
+    gameui.holdGroupWindow(false)
+  end)
+
+  it("hides each button strip the sidebar has no tile over: the Ready strip with Leave Group's tile alone", function()
+    local window = loadGroupWindow()
+    window[0], window[10] = { hidden = false }, { hidden = false }
+    local function hidden()
+      return { window[0].hidden, window[10].hidden, window[18].hidden }
+    end
+    gameui.holdGroupWindow(true, 2, true, "leave")
+    assert.are.same({ true, false, false }, hidden())
+    gameui.holdGroupWindow(true, 2, true, "all")
+    assert.are.same({ false, false, false }, hidden())
+    gameui.holdGroupWindow(true, 0, false)
+    assert.are.same({ true, true, true }, hidden())
+    gameui.holdGroupWindow(false)
+    assert.are.same({ false, false, false }, hidden())
   end)
 
   it("lets clicks pass the window's frame but not its rows or button strips, and puts each back", function()
@@ -580,7 +645,7 @@ describe("gameui.holdGroupWindow", function()
     areas[0].clickthrough, areas[1].clickthrough = nil, nil
     counted(areas[0], true)
     counted(areas[1], true)
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.are.same({ true, false, false, false, false }, {
       frame[523].clickthrough,
       window[0].clickthrough,
@@ -590,13 +655,13 @@ describe("gameui.holdGroupWindow", function()
     })
     assert.are.equal(4, writes())
     assert.are.same({ true, 0 }, { window[10].clickthrough, window[10].writes })
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.are.equal(4, writes())
     -- The client puts the frame back, as on a rebuild.
     frame[523].clickthrough = false
-    gameui.holdGroupWindow(true, 2, false, true)
+    gameui.holdGroupWindow(true, 2, true, "all")
     assert.is_true(frame[523].clickthrough)
-    gameui.holdGroupWindow(true, 2, false, false)
+    gameui.holdGroupWindow(false)
     assert.are.same({ false, true, false, true, true }, {
       frame[523].clickthrough,
       window[0].clickthrough,
@@ -604,7 +669,6 @@ describe("gameui.holdGroupWindow", function()
       areas[0].clickthrough,
       areas[1].clickthrough,
     })
-    gameui.holdGroupWindow(false)
   end)
 
   it("makes a row transparent again on the frame after the client shows it, for any listed member", function()

@@ -131,9 +131,10 @@ local castBar = transparency(
 -- keeps in step with the group.
 local groupWatched = { { interfaces.GROUP_BASE } }
 local groupWindow = transparency(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
--- Whether each of the window's button strips was hidden before the fold hid it, and each of its other parts and
--- of its frame's before the hold hid it, by static id. nil while they are as the client has them.
-local stripsWere = nil
+-- Whether the window's Ready strip and its icon strips were hidden before holdGroupWindow hid them, and each of
+-- its other parts and of its frame's, by static id. nil while they are as the client has them.
+local readyStripWas = nil
+local iconStripsWere = nil
 local partsWere = nil
 local chromeWere = nil
 
@@ -317,11 +318,13 @@ local function passGroupClicks(pass, rows)
   end
 end
 
--- Runs each server tick with whether the group window and its frame are held transparent, the number of
--- member rows it lists, whether its button strips are hidden too, and whether clicks pass it to the world. Its
--- list tabs and scrollbar and its frame's parts beside the content are hidden throughout. false restores
--- everything.
-function gameui.holdGroupWindow(held, rows, folded, pass)
+-- Runs each server tick. held is whether the group window and its frame are held transparent, with clicks
+-- passing the frame to the world; false restores everything. rows is the number of member rows it lists, open
+-- whether it is open, and tiles which of its buttons the sidebar has tiles over: "all", "leave" for Leave Group
+-- alone, or nil for none. A button strip with no tile over it is hidden. The list tabs and scrollbar are hidden
+-- throughout, and the frame's parts beside the content only while the window is open, as the client insets the
+-- content by the frame parts it shows when the window opens.
+function gameui.holdGroupWindow(held, rows, open, tiles)
   if held then
     for i = 1, rows do
       local dynamic = (i - 1) * interfaces.GROUP_ROW_STRIDE + interfaces.GROUP_ROW_LIFEPOINTS
@@ -337,10 +340,11 @@ function gameui.holdGroupWindow(held, rows, folded, pass)
   -- icon buttons wherever strip 10 is put, and the scrollbar and the frame's border, close button and edit block
   -- over the edge of whatever the frame is sized round.
   local window = interfaces.GROUP_WINDOW
-  stripsWere = hideStatics(window, interfaces.GROUP_BUTTON_STRIPS, stripsWere, held and folded == true)
+  readyStripWas = hideStatics(window, interfaces.GROUP_READY_STRIP, readyStripWas, held and tiles ~= "all")
+  iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and tiles == nil)
   partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
-  chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held)
-  passGroupClicks(held and pass == true, rows)
+  chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
+  passGroupClicks(held, rows)
 end
 
 -- Puts game component c at x, y in its parent, sized w by h, unless it is there already.
@@ -395,6 +399,11 @@ end
 -- layer's layoutOf by its place in that list, and buttons each strip's and button's by static id. nil while the
 -- window is not spread.
 local groupHomes = nil
+
+-- The statics placeGroupButtons has on a tile, each with the pass that last placed it, and that pass, which
+-- flips each call so a static the column has dropped its tile for is told apart.
+local tiled = {}
+local placePass = false
 
 -- Reads how the client lays out every loaded layer, strip and button, or nil when one does not read.
 local function readGroupHomes()
@@ -474,6 +483,7 @@ function gameui.spreadGroupWindow(boxes, rows, column, hovered)
       if c ~= nil and home then
         pcall(setLayout, c, home)
       end
+      tiled[staticID] = nil
     end
     groupHomes = nil
   end
@@ -491,11 +501,14 @@ end
 -- each band's strip onto the band, and each tile's button onto the tile, so a click on the column lands on the
 -- game's own button. The icon strip keeps the width the client shows it at, with its right end on the band and
 -- the rest cut off by the strip that holds it, so the row the client puts the buttons back in lies outside the
--- column. Runs each server tick and writes only a part that is out of place. spreadGroupWindow puts them back.
+-- column. A button whose tile the column no longer has goes back to that row, as it would otherwise move with its
+-- strip under another button's tile. Runs each server tick and writes only a part that is out of place.
+-- spreadGroupWindow puts them back.
 function gameui.placeGroupButtons(column)
   if groupHomes == nil then
     return
   end
+  placePass = not placePass
   local icons = interfaces.GROUP_ICON_STRIP
   for _, band in ipairs(column.bands) do
     if band.strip == icons.strip then
@@ -511,6 +524,17 @@ function gameui.placeGroupButtons(column)
   for _, tile in ipairs(column.tiles) do
     if tile.static ~= nil then
       placeButton(tile.static, tile)
+      tiled[tile.static] = placePass
+    end
+  end
+  for staticID, pass in pairs(tiled) do
+    if pass ~= placePass then
+      local c = component(interfaces.GROUP_WINDOW, staticID)
+      local home = groupHomes.buttons[staticID]
+      if c ~= nil and home then
+        pcall(setLayout, c, home)
+      end
+      tiled[staticID] = nil
     end
   end
 end

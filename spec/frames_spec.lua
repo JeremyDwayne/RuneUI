@@ -64,6 +64,12 @@ describe("frames.resource", function()
     assert.are.equal("29%", frames.resource({ adrenaline = 290, spenders = {} }, MARKERS).text)
   end)
 
+  it("fills against 100% and stays full above it, as the game's bar does, while its text shows the percent", function()
+    local over = frames.resource({ adrenaline = 1250, spenders = {} }, MARKERS)
+    assert.are.same({ 1, "125%" }, { over.fill, over.text })
+    assert.are.same({ { at = 0.5 }, { at = 1 } }, over.markers)
+  end)
+
   it("places markers at the configured threshold and ultimate costs", function()
     local model = frames.resource({ adrenaline = 0, spenders = {} }, { threshold = 60, ultimate = 100 })
     assert.is_near(0.6, model.markers[1].at, 1e-9)
@@ -83,50 +89,58 @@ describe("frames.resource", function()
   local SOULS = "COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS"
   local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 
-  it("shows a row of blocks for each spender with stacks, both at once", function()
-    local model = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 2, [NECROSIS] = 7 } }, MARKERS)
+  local BLOODLUST = "COMBATV2_BUFF_MELEE_BLOODLUST_STACKS"
+
+  it("shows a row of blocks for each spender of the worn style, empty or not", function()
+    local spenders = { [SOULS] = 2, [NECROSIS] = 7, [BLOODLUST] = 3 }
+    local model = frames.resource({ adrenaline = 0, spenders = spenders, style = "necromancy" }, MARKERS)
     assert.are.same({
       { key = "souls", count = 2, max = 3, gold = 0 },
       { key = "necrosis", count = 7, max = 12, gold = 6, notch = 6, perBlock = 2 },
     }, model.spenders)
-    local empty = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 0, [NECROSIS] = 0 } }, MARKERS)
-    assert.are.same({}, empty.spenders)
-  end)
-
-  it("keeps empty spender rows while a Necromancy weapon is worn", function()
-    local model = frames.resource({ adrenaline = 0, spenders = {}, necromancy = true }, MARKERS)
+    local empty = frames.resource({ adrenaline = 0, spenders = {}, style = "necromancy" }, MARKERS)
     assert.are.same({
       { key = "souls", count = 0, max = 3, gold = 0 },
       { key = "necrosis", count = 0, max = 12, gold = 0, notch = 6, perBlock = 2 },
-    }, model.spenders)
+    }, empty.spenders)
+  end)
+
+  it("shows Bloodlust while a melee weapon is worn, and no Necromancy row though its stacks remain", function()
+    local spenders = { [NECROSIS] = 8, [BLOODLUST] = 3 }
+    local melee = frames.resource({ adrenaline = 0, spenders = spenders, style = "melee" }, MARKERS)
+    assert.are.same({ { key = "bloodlust", count = 3, max = 4, gold = 0 } }, melee.spenders)
+    local magic = frames.resource({ adrenaline = 0, spenders = spenders, style = "magic" }, MARKERS)
+    assert.are.same({}, magic.spenders)
   end)
 
   it("caps souls at 5 with a Soulbound lantern equipped and 3 without", function()
-    local with = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 5 }, lantern = true }, MARKERS)
+    local with =
+      frames.resource({ adrenaline = 0, spenders = { [SOULS] = 5 }, lantern = true, style = "necromancy" }, MARKERS)
     assert.are.same({ key = "souls", count = 5, max = 5, gold = 5 }, with.spenders[1])
-    local without = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 5 } }, MARKERS)
+    local without = frames.resource({ adrenaline = 0, spenders = { [SOULS] = 5 }, style = "necromancy" }, MARKERS)
     assert.are.same({ key = "souls", count = 3, max = 3, gold = 3 }, without.spenders[1])
   end)
 
   it("turns each full cast's worth of stacks gold, a full soul row or six necrosis", function()
     local function gold(spenders, lantern)
-      local model = frames.resource({ adrenaline = 0, spenders = spenders, lantern = lantern }, MARKERS)
+      local reads = { adrenaline = 0, spenders = spenders, lantern = lantern, style = "necromancy" }
+      local model = frames.resource(reads, MARKERS)
       local out = {}
       for _, row in ipairs(model.spenders) do
         out[#out + 1] = row.gold
       end
       return out
     end
-    assert.are.same({ 6 }, gold({ [NECROSIS] = 8 }))
-    assert.are.same({ 12 }, gold({ [NECROSIS] = 12 }))
-    assert.are.same({ 0 }, gold({ [SOULS] = 4 }, true))
-    assert.are.same({ 5 }, gold({ [SOULS] = 5 }, true))
+    assert.are.same({ 0, 6 }, gold({ [NECROSIS] = 8 }))
+    assert.are.same({ 0, 12 }, gold({ [NECROSIS] = 12 }))
+    assert.are.same({ 0, 0 }, gold({ [SOULS] = 4 }, true))
+    assert.are.same({ 5, 0 }, gold({ [SOULS] = 5 }, true))
   end)
 
   it("lists every spender by the ability that spends it, shown or not", function()
-    local model = frames.resource({ adrenaline = 0, spenders = { [NECROSIS] = 8 } }, MARKERS)
+    local model = frames.resource({ adrenaline = 0, spenders = { [NECROSIS] = 8 }, style = "melee" }, MARKERS)
     assert.are.equal(1, #model.spenders)
-    assert.are.equal(model.spenders[1], model.byAbility.NECROMANCY_FINGER_OF_DEATH)
+    assert.are.equal(8, model.byAbility.NECROMANCY_FINGER_OF_DEATH.count)
     assert.are.same({ key = "souls", count = 0, max = 3, gold = 0 }, model.byAbility.NECROMANCY_VOLLEY_OF_SOULS)
   end)
 end)

@@ -9,19 +9,34 @@ for n = 2, 12 do
   targeteffects.VARS[n] = "COMBATV2_TARGET_EFFECTS_" .. n
 end
 
--- Bits whose debuff sprite is known, each { var, mask, sprite }, by var then mask ascending.
+-- The target panel varbits whose debuff sprite is known, each { varbit, sprite }, by base var then bit ascending.
 targeteffects.BITS = {
-  { var = "COMBATV2_TARGET_EFFECTS", mask = 0x10000000, sprite = 14391 }, -- Curse
-  { var = "COMBATV2_TARGET_EFFECTS", mask = 0x20000000, sprite = 14395 }, -- Vulnerability
-  { var = "COMBATV2_TARGET_EFFECTS", mask = 0x40000000, sprite = 14371 }, -- Enfeeble
-  { var = "COMBATV2_TARGET_EFFECTS_5", mask = 0x80000, sprite = 26104 }, -- Stun Immune
-  { var = "COMBATV2_TARGET_EFFECTS_5", mask = 0x80000000, sprite = 17255 }, -- Corruption Shot
-  { var = "COMBATV2_TARGET_EFFECTS_6", mask = 0x80000000, sprite = 26026 }, -- Sap Magic Attack
-  { var = "COMBATV2_TARGET_EFFECTS_8", mask = 0x40, sprite = 15037 }, -- Chain
-  { var = "COMBATV2_TARGET_EFFECTS_8", mask = 0x80, sprite = 14771 }, -- Smoke Cloud
-  { var = "COMBATV2_TARGET_EFFECTS_11", mask = 0x20, sprite = 30098 }, -- Bloated
-  { var = "COMBATV2_TARGET_EFFECTS_11", mask = 0x40, sprite = 30212 }, -- Haunted
-  { var = "COMBATV2_TARGET_EFFECTS_11", mask = 0x80, sprite = 30100 }, -- Death Mark
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_CURSE", sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_59 },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_VULNERABILITY", sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63 },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_ENFEEBLE", sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_39 },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_STUN_IMMUNE", sprite = id.Sprite.COMBAT_ICON_BUFF_11 },
+  -- Corruption Shot.
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_RANGED_CORRUPTION",
+    sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT,
+  },
+  -- Sap Magic Attack.
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_MAGIC_CURSE", sprite = id.Sprite.PRAYER_ICON_CURSES_7 },
+  -- Chain and Greater Chain.
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_GREATER_CHAIN_PARENT",
+    sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN,
+  },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_SMOKE_CLOUD",
+    sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD,
+  },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_NECROMANCY_BLOATED",
+    sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED,
+  },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_HAUNTED", sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DEATH_MARK", sprite = id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
 }
 
 -- A debuff one ability applies for ticks, and whose use again restarts it.
@@ -36,65 +51,72 @@ end
 -- Each length is the one the inflicting ability or spell's own description states, in ticks of 0.6 s: "1 minute"
 -- is 100 ticks, and a spell's "10 seconds" rounds to 17. A damage over time's length is its hits times their
 -- spacing, as the description gives them.
-targeteffects.LENGTHS = {
-  [14392] = { -- Bound
-    causes = {
-      Bind = 20,
-      Snare = 30,
-      Entangle = 40,
-      Backhand = 3,
-      Impact = 3,
-      ["Binding Shot"] = 16,
-      Barge = 11,
-      ["Greater Barge"] = 11,
-      Flurry = 6,
-      ["Greater Flurry"] = 6,
-      Asphyxiate = 6,
-      ["Rapid Fire"] = 10,
-      ["Soul Strike"] = 5,
-    },
-    keep = { Bind = true, Snare = true, Entangle = true },
+targeteffects.LENGTHS = {}
+
+-- Sets the length entry of sprite, skipped when the client lacks the sprite's name.
+local function length(sprite, entry)
+  if sprite ~= nil then
+    targeteffects.LENGTHS[sprite] = entry
+  end
+end
+
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, { -- Bound
+  causes = {
+    Bind = 20,
+    Snare = 30,
+    Entangle = 40,
+    Backhand = 3,
+    Impact = 3,
+    ["Binding Shot"] = 16,
+    Barge = 11,
+    ["Greater Barge"] = 11,
+    Flurry = 6,
+    ["Greater Flurry"] = 6,
+    Asphyxiate = 6,
+    ["Rapid Fire"] = 10,
+    ["Soul Strike"] = 5,
   },
-  [26103] = { -- Stunned
-    causes = {
-      Backhand = 3,
-      Impact = 3,
-      ["Binding Shot"] = 2,
-      Flurry = 6,
-      ["Greater Flurry"] = 6,
-      Asphyxiate = 6,
-      ["Soul Strike"] = 5,
-    },
+  keep = { Bind = true, Snare = true, Entangle = true },
+})
+length(id.Sprite.COMBAT_ICON_BUFF_10, { -- Stunned
+  causes = {
+    Backhand = 3,
+    Impact = 3,
+    ["Binding Shot"] = 2,
+    Flurry = 6,
+    ["Greater Flurry"] = 6,
+    Asphyxiate = 6,
+    ["Soul Strike"] = 5,
   },
-  [14389] = { -- Confuse
-    causes = { Confuse = 100, ["Smoke Rush"] = 17, ["Smoke Burst"] = 17, ["Smoke Blitz"] = 17, ["Smoke Barrage"] = 17 },
+})
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_57, { -- Confuse
+  causes = { Confuse = 100, ["Smoke Rush"] = 17, ["Smoke Burst"] = 17, ["Smoke Blitz"] = 17, ["Smoke Barrage"] = 17 },
+})
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_58, { -- Weaken
+  causes = {
+    Weaken = 100,
+    ["Shadow Rush"] = 17,
+    ["Shadow Burst"] = 17,
+    ["Shadow Blitz"] = 17,
+    ["Shadow Barrage"] = 17,
   },
-  [14390] = { -- Weaken
-    causes = {
-      Weaken = 100,
-      ["Shadow Rush"] = 17,
-      ["Shadow Burst"] = 17,
-      ["Shadow Blitz"] = 17,
-      ["Shadow Barrage"] = 17,
-    },
-  },
-  [9228] = { causes = { Backstab = 100, Obliterate = 100 } }, -- Base hit chance increased
-  [23401] = one("Combust", 30), -- 10 hits, 3 ticks apart
-  [19226] = one("Corruption Blast", 10), -- 5 hits, 2 ticks apart
-  [14391] = one("Curse", 100),
-  [14371] = one("Enfeeble", 100),
-  [15037] = { ticks = 10, causes = { Chain = 10, ["Greater Chain"] = 10 } },
-  [14771] = one("Smoke Cloud", 200),
-  [14377] = one("Stagger", 100),
-  [14395] = one("Vulnerability", 100),
-  [14266] = one("Pulverise", 50),
-  -- Bloated: the description gives 10 hits 3 ticks apart, but the bit shows on the tick Bloat is cast and clears
-  -- 35 ticks later at close range, a few more from further off. The shorter measured length keeps the countdown
-  -- from outlasting the icon.
-  [30098] = one("Bloat", 35),
-  [17255] = one("Corruption Shot", 10), -- 5 hits, 2 ticks apart
-  [30372] = { ticks = 18 }, -- Soulfire: 6 burns, 3 ticks apart
-}
+})
+length(id.Sprite.COMBAT_ICON_BUFF_21, { causes = { Backstab = 100, Obliterate = 100 } }) -- Base hit chance increased
+length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST, one("Combust", 30)) -- 10 hits, 3 ticks apart
+length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST, one("Corruption Blast", 10)) -- 5 hits, 2 ticks apart
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_59, one("Curse", 100))
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_39, one("Enfeeble", 100))
+length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN, { ticks = 10, causes = { Chain = 10, ["Greater Chain"] = 10 } })
+length(id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD, one("Smoke Cloud", 200))
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_45, one("Stagger", 100))
+length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, one("Vulnerability", 100))
+length(id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, one("Pulverise", 50))
+-- Bloated: the description gives 10 hits 3 ticks apart, but the bit shows on the tick Bloat is cast and clears
+-- 35 ticks later at close range, a few more from further off. The shorter measured length keeps the countdown
+-- from outlasting the icon.
+length(id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, one("Bloat", 35))
+length(id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, one("Corruption Shot", 10)) -- 5 hits, 2 ticks apart
+length(id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, { ticks = 18 }) -- Soulfire: 6 burns, 3 ticks apart
 
 -- Ticks after a debuff shows within which the ability named as just used is the one that applied it. A spell's
 -- name arrives a tick after its debuff.
@@ -104,14 +126,21 @@ local CAUSE_WINDOW = 2
 -- timer when it shows, so a debuff var arriving after the target changes still finds it.
 local RECALL_WINDOW = 2
 
--- Known bits of each var, keyed by var name.
-local bitsOf = {}
-for _, name in ipairs(targeteffects.VARS) do
-  bitsOf[name] = {}
-end
-for _, bit in ipairs(targeteffects.BITS) do
-  local list = bitsOf[bit.var]
-  list[#list + 1] = bit
+-- Known bits of each var as { mask, sprite }, keyed by var name. varbit(name) gives a varbit's { base, mask },
+-- the base var's name and the bits it covers, or nil when the client lacks it.
+local function knownBits(varbit)
+  local bitsOf = {}
+  for _, name in ipairs(targeteffects.VARS) do
+    bitsOf[name] = {}
+  end
+  for _, bit in ipairs(targeteffects.BITS) do
+    local found = varbit(bit.varbit)
+    local list = found and bitsOf[found.base]
+    if list ~= nil and bit.sprite ~= nil then
+      list[#list + 1] = { mask = found.mask, sprite = bit.sprite }
+    end
+  end
+  return bitsOf
 end
 
 -- A var value as an unsigned 32-bit integer; the game sends the top bit as a negative number.
@@ -119,8 +148,10 @@ local function unsigned(value)
   return (math.type(value) == "integer" and value or 0) & 0xFFFFFFFF
 end
 
--- Returns a tracker of the target's debuffs and their timers.
-function targeteffects.tracker()
+-- Returns a tracker of the target's debuffs and their timers. varbit is src/adapter's varbit, which names the
+-- bits of the target effect vars.
+function targeteffects.tracker(varbit)
+  local bitsOf = knownBits(varbit)
   local values = {}
   local result = nil
   local tick = 0

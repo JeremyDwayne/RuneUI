@@ -34,7 +34,7 @@ local function matches(row, query)
     or (row.cause ~= nil and row.cause:lower():find(query, 1, true) ~= nil)
 end
 
--- What identifies a row in All: its struct, or its sprite when it has none.
+-- What identifies a row in All: its struct's config name, or its negated sprite when it has none.
 local function identity(row)
   return row.struct or -row.sprite
 end
@@ -115,7 +115,7 @@ function search.rows(rows, kind, source, query, isTracked)
     if a.name ~= b.name then
       return a.name < b.name
     end
-    return identity(a) < identity(b)
+    return tostring(identity(a)) < tostring(identity(b))
   end)
   return out
 end
