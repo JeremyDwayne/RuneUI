@@ -122,6 +122,12 @@ function style.colourRgb(saved, default, styleRgb)
   return fixed and fixed.rgb or default
 end
 
+-- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour.
+function style.barRgb(field, saved, equippedStyle)
+  local default = style.DEFAULT_COLOURS[field]
+  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
+end
+
 style.BORDERS = {
   { id = "runeui", label = "RuneUI" },
   { id = "game", label = "Game frame" },
@@ -228,10 +234,10 @@ end
 -- { fonts = { [role] = font name }, outline, shadow, auto, text, player, target, texture, border, frameWidth,
 -- frameHeight, barWidth, barHeight, castWidth, castHeight, castColour, spenders, familiar, auras, debuffEdge }.
 -- fonts.cast is the cast bar's body font, the HUD's unless the cast bar has its own font or size; castColour is
--- nil for Ability style. familiar holds whether each frames.FAMILIAR_BARS key's bar shows. auras holds each aura
--- row's { size, points, font, stacksPoints, stacksFont }: its icon size, and its time and stacks text in points
--- and font. debuffEdge is the rgb of debuff icons' edge. Build it only when
--- one of them changes, as setLook skips a look it already shows.
+-- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
+-- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
+-- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
+-- icons' edge. Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
   for role in pairs(style.ROLES) do
@@ -265,16 +271,8 @@ function style.look(appearance, equippedStyle)
     shadow = edge == "shadow" or edge == "outlineShadow",
     auto = textColour.id == "auto",
     text = textColour.rgb,
-    player = style.colourRgb(
-      appearance.playerColour,
-      style.FRAME_COLOURS.player,
-      style.STYLE_COLOURS[equippedStyle] or style.FRAME_COLOURS.player
-    ),
-    target = style.colourRgb(
-      appearance.targetColour,
-      style.FRAME_COLOURS.target,
-      style.STYLE_COLOURS[equippedStyle] or style.FRAME_COLOURS.target
-    ),
+    player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
+    target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
     texture = appearance.texture,
     border = appearance.border,
     frameWidth = appearance.frameWidth,
@@ -283,7 +281,7 @@ function style.look(appearance, equippedStyle)
     barHeight = appearance.barHeight,
     castWidth = appearance.castMatchWidth and appearance.barWidth or appearance.castWidth,
     castHeight = appearance.castHeight,
-    castColour = style.colourRgb(appearance.castColour, style.CAST_COLOUR, nil),
+    castColour = style.colourRgb(appearance.castColour, style.DEFAULT_COLOURS.castColour, nil),
     spenders = appearance.spenders,
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,

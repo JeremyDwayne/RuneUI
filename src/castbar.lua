@@ -33,8 +33,8 @@ local CANCEL_HOLD = 0.6
 local CANCEL_FADE = 0.4
 local CANCEL_STEPS = 5
 
--- Fill colour by the channelled ability's src/cooldowns combat style, for Ability style. A channel with none keeps
--- the RuneUI fill.
+-- Fill colour by the channelled ability's src/cooldowns combat style, for Combat style. A channel with none takes
+-- the default cast colour.
 local CAST_COLOURS = style.STYLE_COLOURS
 -- The time label's width and its gap from the bar's right end.
 local CAST_TIME_W = 72

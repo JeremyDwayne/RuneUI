@@ -36,14 +36,8 @@ local HUE_STOPS = { 0xFF0000FF, 0xFF00FFFF, 0x0000FFFF, 0x00FFFFFF, 0x00FF00FF, 
 
 colourpicker.W = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP + SIDE_W + PAD
 
--- The popup's height for count chips.
-function colourpicker.height(count)
-  local rows = (count + CHIP_COLUMNS - 1) // CHIP_COLUMNS
-  return PAD + rows * CHIP_H + (rows - 1) * GAP + PAD + SQUARE_H + PAD + SMALL + PAD
-end
-
--- The popup's parts' boxes for count chips, relative to its top left: chips in rows of CHIP_COLUMNS, the square,
--- the strip, the hex field, Before and Now, and the Recent row's label and swatches.
+-- The popup's height h for count chips and its parts' boxes, relative to its top left: chips in rows of
+-- CHIP_COLUMNS, the square, the strip, the hex field, Before and Now, and the Recent row's label and swatches.
 function colourpicker.layout(count)
   local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
   local chips = {}
@@ -57,6 +51,7 @@ function colourpicker.layout(count)
   local sideX = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP
   local recentY = top + SQUARE_H + PAD
   return {
+    h = recentY + SMALL + PAD,
     chips = chips,
     square = { x = PAD, y = top, w = SQUARE_W, h = SQUARE_H },
     hue = { x = PAD + SQUARE_W + HUE_GAP, y = top, w = HUE_W, h = SQUARE_H },
@@ -67,15 +62,6 @@ function colourpicker.layout(count)
     recentLabel = { x = PAD, y = recentY, w = 50, h = SMALL },
     recent = { x = PAD + 50, y = recentY, size = SMALL, gap = 4 },
   }
-end
-
--- The saturation and value at px, py on the square, and the hue at py on the strip, each clamped.
-function colourpicker.squareAt(px, py)
-  return clamp(px / SQUARE_W, 0, 1), 1 - clamp(py / SQUARE_H, 0, 1)
-end
-
-function colourpicker.hueAt(py)
-  return (1 - clamp(py / SQUARE_H, 0, 1)) * 360
 end
 
 -- A popup on layer, the options page it shows over. Returns { open(x, y, setting), redraw, close, isOpen, follow,
@@ -95,14 +81,26 @@ function colourpicker.create(layer, deps)
   -- The hue the square is painted in, kept across greys, which have none of their own.
   local hue = 0
   local painted = nil
-  -- A held press: { onHue, from, origin }, from the colour before it and origin the cursor's offset from layer.
+  -- A held press: { onHue, from, origin, hit, last, hue }: from the colour before it, origin the cursor's offset
+  -- from layer, hit the hit area pressed, and last and hue the colour and hue it last showed.
   local press = nil
   local lastX = nil
   local lastY = nil
+  -- The chips and swatches last drawn, so a redraw that changes neither writes nothing.
+  local chipsDrawn = nil
+  local swatchesDrawn = nil
   local p = {}
 
   local function at(b)
     return box.x + b.x, box.y + b.y
+  end
+
+  -- A transparent hit area at x, y on layer, w by h, that runs onClick on a click. Returns it.
+  local function clickArea(x, y, w, h, onClick)
+    local hit = draw.hitArea(rect(layer, COLOURS.border, x, y, w, h))
+    set(hit, "alpha", 0)
+    draw.on(hit, "ONCLICK", onClick)
+    return hit
   end
 
   local function paintSquare(h)
@@ -120,10 +118,10 @@ function colourpicker.create(layer, deps)
     for _, choice in ipairs(setting.choices) do
       key = key .. ":" .. setting.rgbOf(choice.id)
     end
-    if key == parts.chipsDrawn then
+    if key == chipsDrawn then
       return
     end
-    parts.chipsDrawn = key
+    chipsDrawn = key
     local c = parts.chips
     c:Clear()
     for i, choice in ipairs(setting.choices) do
@@ -143,10 +141,10 @@ function colourpicker.create(layer, deps)
   local function drawSwatches(rgb)
     local recent = setting.recent()
     local key = rgb .. ":" .. table.concat(recent, ":")
-    if key == parts.swatchesDrawn then
+    if key == swatchesDrawn then
       return
     end
-    parts.swatchesDrawn = key
+    swatchesDrawn = key
     local c = parts.swatches
     c:Clear()
     for _, s in ipairs({ { box.before, setting.rgbOf(before) }, { box.now, rgb } }) do
@@ -188,10 +186,11 @@ function colourpicker.create(layer, deps)
   -- colour, and only the square repaints in that hue.
   local function colourAt(px, py, onHue)
     local _, sat, v = style.hsv(setting.rgbOf(setting.value()))
+    local down = clamp(py / SQUARE_H, 0, 1)
     if onHue then
-      hue = colourpicker.hueAt(py)
+      hue = (1 - down) * 360
     else
-      sat, v = colourpicker.squareAt(px, py)
+      sat, v = clamp(px / SQUARE_W, 0, 1), 1 - down
     end
     return style.rgb(hue, sat, v)
   end
@@ -230,9 +229,7 @@ function colourpicker.create(layer, deps)
     parts = {}
     local x, y = box.x, box.y
     -- A transparent catcher over the whole page under the popup: a click anywhere else on the page only closes it.
-    parts.catcher = draw.hitArea(rect(layer, COLOURS.border, 0, 0, deps.w, deps.h))
-    set(parts.catcher, "alpha", 0)
-    draw.on(parts.catcher, "ONCLICK", function()
+    parts.catcher = clickArea(0, 0, deps.w, deps.h, function()
       p.close()
     end)
     parts.bg = rect(layer, COLOURS.border, x, y, colourpicker.W, box.h)
@@ -244,12 +241,9 @@ function colourpicker.create(layer, deps)
     parts.chipHits = {}
     for i, choice in ipairs(setting.choices) do
       local cx, cy = at(box.chips[i])
-      local hit = draw.hitArea(rect(layer, COLOURS.border, cx, cy, box.chips[i].w, CHIP_H))
-      set(hit, "alpha", 0)
-      draw.on(hit, "ONCLICK", function()
+      parts.chipHits[i] = clickArea(cx, cy, box.chips[i].w, CHIP_H, function()
         commit(choice.id)
       end)
-      parts.chipHits[i] = hit
     end
     parts.square = draw.new(ui.Canvas, layer)
     draw.size(parts.square, SQUARE_W, SQUARE_H)
@@ -270,9 +264,8 @@ function colourpicker.create(layer, deps)
     for _, onHue in ipairs({ false, true }) do
       local b = onHue and box.hue or box.square
       local bx, by = at(b)
-      local hit = draw.hitArea(rect(layer, COLOURS.border, bx, by, b.w, b.h))
-      set(hit, "alpha", 0)
-      draw.on(hit, "ONCLICK", function(_, px, py)
+      local hit
+      hit = clickArea(bx, by, b.w, b.h, function(_, px, py)
         draw.pressAt(hit, px)
         local mx, my = draw.cursor()
         press = { onHue = onHue, from = setting.value(), hit = hit }
@@ -314,53 +307,44 @@ function colourpicker.create(layer, deps)
     draw.pos(parts.swatches, x, y)
     draw.size(parts.swatches, colourpicker.W, box.h)
     local bx, by = at(box.before)
-    local beforeHit = draw.hitArea(rect(layer, COLOURS.border, bx, by, SIDE_W, SMALL))
-    set(beforeHit, "alpha", 0)
-    draw.on(beforeHit, "ONCLICK", function()
+    parts.beforeHit = clickArea(bx, by, SIDE_W, SMALL, function()
       commit(before)
     end)
     parts.recentHits = {}
     local r = box.recent
     for i = 1, savedappearance.RECENT_COLOURS do
       local rx = x + r.x + (i - 1) * (r.size + r.gap)
-      local hit = draw.hitArea(rect(layer, COLOURS.border, rx, y + r.y, r.size, r.size))
-      set(hit, "alpha", 0)
-      draw.on(hit, "ONCLICK", function()
+      parts.recentHits[i] = clickArea(rx, y + r.y, r.size, r.size, function()
         local rgb = setting.recent()[i]
         if rgb ~= nil then
           commit(rgb)
         end
       end)
-      parts.recentHits[i] = hit
     end
-    parts.beforeHit = beforeHit
   end
 
   local function destroyParts()
     if parts == nil then
       return
     end
-    parts.chipsDrawn, parts.swatchesDrawn = nil, nil
     for _, c in pairs(parts) do
       if type(c) == "table" and c.Destroy == nil then
         for _, inner in pairs(c) do
           inner:Destroy()
         end
-      elseif c ~= nil then
+      else
         c:Destroy()
       end
     end
     parts = nil
-    painted = nil
+    painted, chipsDrawn, swatchesDrawn = nil, nil, nil
   end
 
-  -- Ends a held press, putting back the colour from before it, and returns whether one was held.
+  -- Ends a held press, putting back the colour from before it.
   function p.cancel()
-    if press == nil then
-      return false
+    if press ~= nil then
+      setting.preview(release().from)
     end
-    setting.preview(release().from)
-    return true
   end
 
   function p.close()
@@ -389,16 +373,15 @@ function colourpicker.create(layer, deps)
   function p.open(x, y, s)
     p.close()
     setting = s
-    local layout = colourpicker.layout(#s.choices)
-    layout.x, layout.y, layout.h = x, y, colourpicker.height(#s.choices)
-    box = layout
+    box = colourpicker.layout(#s.choices)
+    box.x, box.y = x, y
     before = s.value()
     committed = before
     build()
     p.redraw()
   end
 
-  -- Redraws the open popup from the setting's saved value.
+  -- Redraws the open popup from the setting's value, previewed or saved.
   function p.redraw()
     if parts == nil then
       return

@@ -1,27 +1,28 @@
 -- Restyles the game's window frames, listed by src/windowframes: every sprite under each open window's frame
--- background, border and tab strip in 1477 takes the appearance's frame or background colour. A window below 100
--- opacity, its own or else the appearance's windowOpacity, draws its background and tab strip sprites at that
--- share of their own alpha and its tabs' backgrounds no lower than half, as the game's own chat transparency
--- does; the tabs' icons and the border stay solid. An alpha the game writes
--- over a faded sprite, such as for that setting, becomes the sprite's own. Locking or unlocking the
--- interface replaces every frame's sprites with new ones in the game's look, and a handle kept from before goes
--- on reading the old values, so every check looks a sprite up again. onFrame reads one restyled sprite and the
--- window layer of each open window with tabs each rendered frame, and restyles every open frame once the sprite
--- reads otherwise or one of those windows hides: a tab switch shows the next window on that same frame, with
--- some of its sprites new. A window that opens otherwise is restyled on the next server tick.
+-- background, border and tab strip in interfaces.WINDOWS takes the appearance's frame or background colour. A
+-- window below 100 opacity, its own or else the appearance's windowOpacity, draws its background and tab strip
+-- sprites at that share of their own alpha and its tabs' backgrounds no lower than half, as the game's own chat
+-- transparency does; the tabs' icons and the border stay solid. An alpha the game writes over a faded sprite,
+-- such as for that setting, becomes the sprite's own. Locking or unlocking the interface replaces every frame's
+-- sprites with new ones in the game's look, and a handle kept from before goes on reading the old values, so
+-- every check looks a sprite up again. onFrame reads one restyled sprite and the window layer of each open
+-- window with tabs each rendered frame, and restyles every open frame once the sprite reads otherwise or one of
+-- those windows hides: a tab switch shows the next window on that same frame, with some of its sprites new. A
+-- window that opens otherwise is restyled on the next server tick.
 -- Game for both colours with every window at 100, or restore on shutdown, writes the game's look back.
--- Dynamic children of a frame static number fewer than this, so static * KEY + dynamic keys a sprite.
-local KEY = 4096
--- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
 local interfaces = require("src/interfaces")
-local TAB_SPRITES = {}
-for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
-  TAB_SPRITES[sprite] = true
-end
 local style = require("src/style")
 local windowframes = require("src/windowframes")
 
 local windowskin = {}
+
+-- Dynamic children of a frame static number fewer than this, so static * KEY + dynamic keys a sprite.
+local KEY = 4096
+-- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
+local TAB_SPRITES = {}
+for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
+  TAB_SPRITES[sprite] = true
+end
 
 local read = interfaces.read
 local write = interfaces.write

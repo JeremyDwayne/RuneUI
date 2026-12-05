@@ -162,14 +162,15 @@ end
 -- stepperSetting bound to an appearance field, a stepperRow bound to value and save callbacks, a colour row and a
 -- columns row of headings; and controls added to a row: checkSettingOn for a field, checkOn and stepperOn for
 -- callbacks. choose saves a field, changed redraws after a save outside the appearance, and rowRight is the right edge
--- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back, relayout stacks rows added after
--- the page built, shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top
--- shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel,
--- destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open, choiceRow, checkRow,
--- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, choiceRow(parent, x, y, w,
--- label, choices, field, optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a
--- check box on another page, such as the Buffs page's Display tab, follow runs every frame to move a held
--- scrollbar thumb, cancel ends one, and destroy frees what the scrollbars built on the screen layer.
+-- controls end at. hideRow(row, hidden) takes a row out of the stack or puts it back and restacks the rows,
+-- shows(row, y) says whether a click at y in row lands where it shows, top(row) is where row's top shows on the page,
+-- wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close, isOpen, follow, cancel, destroy } built on
+-- b.layer, the page, under the page's Esc, frame and close. Returns { open, scroll, scrollTo, choiceRow, checkRow,
+-- follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, scroll() is how far the rows
+-- are scrolled and scrollTo(y) scrolls them, choiceRow(parent, x, y, w, label, choices, field, optionW) builds a row of
+-- choices and checkRow(parent, x, y, w, label, field) a row with a check box on another page, such as the Buffs
+-- page's Display tab. follow runs every frame to move a held scrollbar thumb or popup press, cancel ends one, and
+-- destroy frees what the scrollbars and popups built.
 local function settingsPage(page, width, height, deps, define, plain)
   local saved = deps.saved
   local redraw
@@ -204,10 +205,10 @@ local function settingsPage(page, width, height, deps, define, plain)
     deps.refresh()
   end
 
-  -- A row's background, which takes clicks, and its label on parent at x, y, w wide and h tall, ROW_H when nil.
-  -- Returns the background.
-  local function rowBox(parent, x, y, w, label, shade, h)
-    local bg = hitArea(rect(parent, shade and COLOURS.rowAlt or COLOURS.row, x, y, w, h or ROW_H))
+  -- A row's background, which takes clicks, and its label on parent at x, y, w wide and ROW_H tall. Returns the
+  -- background.
+  local function rowBox(parent, x, y, w, label, shade)
+    local bg = hitArea(rect(parent, shade and COLOURS.rowAlt or COLOURS.row, x, y, w, ROW_H))
     local t = text(parent, FONTS.body, ui.AlignMode.TOPLEFT, x + 16, y, 200, ROW_H)
     set(t, "content", label)
     return bg
@@ -362,11 +363,10 @@ local function settingsPage(page, width, height, deps, define, plain)
     return row
   end
 
-  -- A settings row with its label, h tall or ROW_H; its background, row.bg, takes the wheel.
-  local function settingRow(label, h)
-    local row = addRow(h or ROW_H)
-    row.bg = rowBox(row.layer, MARGIN, 0, rowW, label, shade, h)
-    wheel(row.bg)
+  -- A settings row with its label, whose background takes the wheel.
+  local function settingRow(label)
+    local row = addRow(ROW_H)
+    wheel(rowBox(row.layer, MARGIN, 0, rowW, label, shade))
     shade = not shade
     return row
   end
@@ -454,8 +454,7 @@ local function settingsPage(page, width, height, deps, define, plain)
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
   -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
-  -- while open. rgbOf(value) is the
-  -- colour of a choice's id or a saved value.
+  -- while open. rgbOf(value) is the colour of a choice's id or a saved value.
   local function colourRow(label, field, choices, rgbOf)
     local row = settingRow(label)
     local barX = rowRight - COLOUR_BAR_W
@@ -486,7 +485,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       if not shows(row, barY + y) then
         return
       end
-      local h = colourpicker.height(#choices)
+      local h = colourpicker.layout(#choices).h
       local top = viewY + row.y - scroll
       local popupY = top + barY + COLOUR_BAR_H + POPUP_GAP
       if popupY + h > height then
@@ -498,27 +497,25 @@ local function settingsPage(page, width, height, deps, define, plain)
     end)
     -- The value, colour and ring last drawn, so a redraw that changes none of them writes nothing.
     local drawn = nil
-    colourRows[field] = {
-      draw = function(_, appearance)
-        local value = appearance[field]
-        local rgb = rgbOf(value)
-        local ring = openField == field
-        local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
-        if key == drawn then
-          return
-        end
-        drawn = key
-        local choice = type(value) == "string" and style.find(choices, value)
-        local name = choice and choice.label or style.formatHex(rgb)
-        canvas:Clear()
-        canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
-        local edge = ring and COLOURS.ring or COLOURS.mutedText
-        canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
-        local inset = ring and 3 or 2
-        canvas:AddRectangle(inset, inset, COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset, draw.opaque(rgb))
-        draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
-      end,
-    }
+    colourRows[field] = function(appearance)
+      local value = appearance[field]
+      local rgb = rgbOf(value)
+      local ring = openField == field
+      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
+      if key == drawn then
+        return
+      end
+      drawn = key
+      local choice = type(value) == "string" and style.find(choices, value)
+      local name = choice and choice.label or style.formatHex(rgb)
+      canvas:Clear()
+      canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
+      local edge = ring and COLOURS.ring or COLOURS.mutedText
+      canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
+      local inset = ring and 3 or 2
+      canvas:AddRectangle(inset, inset, COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset, draw.opaque(rgb))
+      draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
+    end
     if colourPopup == nil then
       colourPopup = colourpicker.create(page, {
         w = width,
@@ -530,7 +527,6 @@ local function settingsPage(page, width, height, deps, define, plain)
       })
       popups[#popups + 1] = colourPopup
     end
-    return row
   end
 
   local drawPreview = define({
@@ -549,7 +545,6 @@ local function settingsPage(page, width, height, deps, define, plain)
     columns = columns,
     colour = colourRow,
     choose = choose,
-    relayout = relayout,
     shows = shows,
     -- Where row's top shows on the page.
     top = function(row)
@@ -577,8 +572,8 @@ local function settingsPage(page, width, height, deps, define, plain)
     local appearance = saved.appearance()
     local look = style.look(appearance, deps.tracker.style())
     drawPreview(look, appearance)
-    for _, row in pairs(colourRows) do
-      row.draw(look, appearance)
+    for _, drawRow in pairs(colourRows) do
+      drawRow(appearance)
     end
     if colourPopup ~= nil then
       colourPopup.redraw()
@@ -655,15 +650,10 @@ function appearancepage.create(page, width, height, deps)
 
     b.heading("Unit frames")
     for _, frame in ipairs({ "player", "target" }) do
-      local own = style.FRAME_COLOURS[frame]
-      b.colour(
-        frame == "player" and "Player colour" or "Target colour",
-        frame .. "Colour",
-        style.BAR_COLOURS,
-        function(value)
-          return style.colourRgb(value, own, style.STYLE_COLOURS[deps.tracker.style()] or own)
-        end
-      )
+      local field = frame .. "Colour"
+      b.colour(frame == "player" and "Player colour" or "Target colour", field, style.BAR_COLOURS, function(value)
+        return style.barRgb(field, value, deps.tracker.style())
+      end)
     end
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)
@@ -738,8 +728,7 @@ function appearancepage.bars(page, width, height, deps)
       b.stepperSetting("Width", "castWidth", savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max)
     b.stepperSetting("Height", "castHeight", savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max)
     b.colour("Colour", "castColour", style.BAR_COLOURS, function(value)
-      local castRgb = style.CAST_COLOUR
-      return style.colourRgb(value, castRgb, style.STYLE_COLOURS[deps.tracker.style()] or castRgb)
+      return style.barRgb("castColour", value, deps.tracker.style())
     end)
     local fontChoices = { MATCH_HUD }
     for _, family in ipairs(style.FAMILIES) do

@@ -1,7 +1,7 @@
 -- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes,
--- action bar fading, whether the game's target panel, buff bars and cast bar are hidden, how the HUD shows out
--- of combat, and the adrenaline bar's marker percents. Pure: reads and writes go through a store with get(key)
--- and set(key, table), so specs use a fake.
+-- action bar fading, game window colours and opacity, whether the game's target panel, buff bars and cast bar are
+-- hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the recent custom colours.
+-- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local frames = require("src/frames")
 local styling = require("src/style")
@@ -45,7 +45,7 @@ local function wholeIn(value, low, high)
   return math.type(value) == "integer" and value >= low and value <= high
 end
 
--- Checks a saved colour: an id from presets or a 0xRRGGBB number.
+-- Checks a saved colour: an id from list or a 0xRRGGBB number.
 local function colour(list)
   return function(value)
     if type(value) == "string" then
@@ -191,7 +191,8 @@ function savedappearance.defaults()
   return readAppearance(nil)
 end
 
--- Loads the appearance and markers from store, reading an unknown or malformed value as its default.
+-- Loads the appearance, markers and recent colours from store, reading an unknown or malformed value as its
+-- default and dropping a malformed recent colour.
 function savedappearance.load(store)
   local stored = store.get("appearance")
   local appearance = readAppearance(stored)
@@ -263,9 +264,12 @@ function savedappearance.load(store)
     if recent[1] == rgb then
       return
     end
-    local at = util.indexOf(recent, rgb) or math.min(#recent + 1, savedappearance.RECENT_COLOURS)
-    table.remove(recent, at)
+    local at = util.indexOf(recent, rgb)
+    if at ~= nil then
+      table.remove(recent, at)
+    end
     table.insert(recent, 1, rgb)
+    recent[savedappearance.RECENT_COLOURS + 1] = nil
     store.set("recentColours", recent)
   end
 
