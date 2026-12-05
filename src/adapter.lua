@@ -236,6 +236,39 @@ local function box(c)
   end
 end
 
+-- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
+local rowBoxes, rowBoxPool = {}, {}
+
+-- The screen box a cell covering each of the group window's first count member rows takes, as { x, y, w, h }:
+-- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
+-- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
+-- gets false. The list and its boxes are reused between calls.
+function adapter.groupRowBoxes(count)
+  local _, top, _, height = box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
+  for row = count + 1, #rowBoxes do
+    rowBoxes[row] = nil
+  end
+  for row = 1, count do
+    rowBoxes[row] = false
+  end
+  if top == nil then
+    return rowBoxes
+  end
+  for row = 1, count do
+    local first = (row - 1) * interfaces.GROUP_ROW_STRIDE
+    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_PORTRAIT))
+    local ax, ay, aw, ah = box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
+    if px ~= nil and ax ~= nil and ay >= top and ay + ah <= top + height then
+      local b = rowBoxPool[row] or {}
+      rowBoxPool[row] = b
+      b.x, b.y = px + pw + 2, ay + 2
+      b.w, b.h = ax + aw - 2 - b.x, ah - 4
+      rowBoxes[row] = b
+    end
+  end
+  return rowBoxes
+end
+
 -- Counts a window tab among a frame's tab strip children, for groupFrame.
 local tabCount = 0
 local function countTab(child)

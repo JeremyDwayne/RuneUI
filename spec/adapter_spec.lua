@@ -493,6 +493,40 @@ describe("adapter.groupButtons", function()
   end)
 end)
 
+describe("adapter.groupRowBoxes", function()
+  -- A group window whose list area spans y 100 to 200, with a member row at each of tops: its portrait at x 40
+  -- and its click area from x 10, 247 wide and 38 tall.
+  local function rows(tops)
+    local parts = { ["5"] = at(10, 100, 247, 100) }
+    for i, top in ipairs(tops) do
+      parts["3:" .. ((i - 1) * 23 + 13)] = at(40, top + 5, 28, 28)
+      parts["1:" .. (i - 1)] = at(10, top, 247, 38)
+    end
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID, _, dynamicID)
+          return interfaceID == 1519 and parts[staticID .. (dynamicID and ":" .. dynamicID or "")] or nil
+        end,
+      },
+    }
+  end
+
+  it("boxes each row from its portrait's right edge to its click area's, inside the row's height", function()
+    rows({ 105, 145 })
+    assert.are.same({
+      { x = 70, y = 107, w = 185, h = 34 },
+      { x = 70, y = 147, w = 185, h = 34 },
+    }, adapter.groupRowBoxes(2))
+  end)
+
+  it("gives false for a row outside the list's visible area or one that does not read", function()
+    rows({ 105, 180 })
+    local boxes = adapter.groupRowBoxes(3)
+    assert.are.same({ x = 70, y = 107, w = 185, h = 34 }, boxes[1])
+    assert.are.same({ false, false }, { boxes[2], boxes[3] })
+  end)
+end)
+
 describe("adapter.nearbyPlayers", function()
   it("lists every player in view with its name and uid, and gives a player entity event's player", function()
     local oakhelm, unnamed = { displayName = "Oakhelm", uid = 7 }, { uid = 8 }
