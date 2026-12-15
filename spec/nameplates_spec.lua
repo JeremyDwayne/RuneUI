@@ -257,4 +257,29 @@ describe("nameplates", function()
     n.frame()
     assert.is_nil(label("37,500"))
   end)
+
+  it(
+    "bars each group member in view from their party cell, and names a member with unknown lifepoints alone",
+    function()
+      local n = create()
+      n.add(player("Oakhelm", 1, 400, 300))
+      n.add(player("Brunt", 2, 600, 300))
+      n.add(player("Tamsin", 3, 800, 300))
+      n.setMembers({
+        { name = "oakhelm", fill = 0.5, lifepoints = "7,500 / 15,000" },
+        { name = "Brunt" },
+      })
+      n.setLook(samples.look({ plateLifepoints = true }).plates)
+      n.frame()
+      assert.is_truthy(label("7,500"))
+      assert.is_truthy(label("Brunt"))
+      assert.is_truthy(label("Tamsin"))
+      n.setLook(samples.look().plates)
+      n.frame()
+      assert.are.same({ 370, 30 }, fill())
+      n.setMembers({})
+      n.frame()
+      assert.is_nil(fill())
+    end
+  )
 end)

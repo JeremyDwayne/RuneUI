@@ -304,8 +304,8 @@ local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
 local groupSidebar
 
--- Redraws the party grid from the game's group window and the player's own lifepoints. Returns whether its
--- bounds changed.
+-- Redraws the party grid and the members' nameplate bars from the game's group window and the player's own
+-- lifepoints. Returns whether the grid's bounds changed.
 local function updateParty(playerReads)
   groupReads = adapter.groupReads()
   partyTracker.read(groupReads)
@@ -313,7 +313,9 @@ local function updateParty(playerReads)
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
+  local model = partyTracker.model(own, saved.partyTiers(), saved.partyGrid())
+  names.setMembers(model.cells or {})
+  return elements.party.update(model)
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by

@@ -63,8 +63,8 @@ end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
 -- entityValid, place = its place }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
--- tick(self), setTarget(target), setBoss(boss), setRelations(names, colours), setSelf(name), setLook(plates),
--- setShown(players, npcs), frame(), destroy() }:
+-- tick(self), setMembers(cells), setTarget(target), setBoss(boss), setRelations(names, colours), setSelf(name),
+-- setLook(plates), setShown(players, npcs), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
 -- - addNpc takes src/adapter's { entity, name, uid, attackable } as an NPC enters view, keeping attackable ones,
@@ -72,6 +72,8 @@ end
 -- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
 --   uid did not read.
 -- - tick takes the player's src/adapter place each server tick and marks the NPCs within ENEMY_RANGE of it.
+-- - setMembers takes the party model's cells each server tick, and gives each member in view a bar from their
+--   fill and current lifepoints, or none while their lifepoints are unknown.
 -- - setTarget takes the target's { uid, name, fill, text }, or nil without one, after tick, and setBoss the boss
 --   bar's { name, fill, text } or nil: fill from 0 to 1 and text its lifepoints. The target and every NPC with
 --   the boss's name get a bar, the boss's first, and are named wherever they stand in view.
@@ -211,6 +213,18 @@ function nameplates.create(root, deps)
       else
         setHealth(entry, nil, nil)
       end
+    end
+  end
+
+  function n.setMembers(cells)
+    local byKey = {}
+    for _, cell in ipairs(cells) do
+      byKey[party.key(cell.name)] = cell
+    end
+    for _, entry in ipairs(players.list) do
+      local cell = byKey[entry.key]
+      local current = cell and cell.lifepoints and cell.lifepoints:match("^(.-) /")
+      setHealth(entry, cell and cell.fill, current)
     end
   end
 
