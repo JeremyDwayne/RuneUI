@@ -258,11 +258,12 @@ interfaces.RELATION_LISTS = {
   { kind = "guest", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__GUESTCLANLIST) },
 }
 
--- The game's ignore list: its names are dynamic children of rows, inside scroll.
+-- The game's ignore list: its names are dynamic children of rows, and one of counters reads how many it holds, such
+-- as "3/400".
 interfaces.IGNORE_LIST = {
   id = id.Interface.FRIENDS2,
-  scroll = static(id.Component.FRIENDS2__IGNOREBOX_SCROLLING_LAYER),
   rows = static(id.Component.FRIENDS2__IGNOREBOX),
+  counters = { static(id.Component.FRIENDS2__IGNORE_INFO), static(id.Component.FRIENDS2__IGNORE_TITLE) },
 }
 
 -- The worn-equipment inventory.

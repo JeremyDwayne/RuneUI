@@ -607,12 +607,11 @@ function adapter.chatColours()
   return out
 end
 
--- Adds the text of each of c's dynamic children to names, without its colour and icon tags. shownOnly skips a
--- hidden child, which can be a spare row still holding an old name.
-local function addNames(c, names, shownOnly)
+-- Adds the text of each of c's dynamic children to names, without its colour and icon tags.
+local function addNames(c, names)
   c:IterateDynamicComponents(function(child)
     local text = read(child, "content")
-    if type(text) == "string" and not (shownOnly and read(child, "hidden") == true) then
+    if type(text) == "string" then
       text = text:gsub("<[^>]*>", "")
       if text ~= "" then
         names[#names + 1] = text
@@ -637,16 +636,23 @@ function adapter.relationNames()
   return out
 end
 
--- The names on the game's ignore list, or nil while its window is not loaded.
+-- The names on the game's ignore list, or nil while its window is not loaded. A name taken off the list stays in
+-- its row, so only as many rows as the list counts are kept, or all of them when the count does not read.
 function adapter.ignoredNames()
   local list = interfaces.IGNORE_LIST
-  local scroll, rows = component(list.id, list.scroll), component(list.id, list.rows)
+  local rows = component(list.id, list.rows)
   if rows == nil then
     return nil
   end
   local names = {}
-  if read(scroll, "hidden") ~= true and read(rows, "hidden") ~= true then
-    pcall(addNames, rows, names, true)
+  pcall(addNames, rows, names)
+  for _, static in ipairs(list.counters) do
+    local counter = component(list.id, static)
+    local text = counter and read(counter, "content")
+    local count = type(text) == "string" and tonumber(text:match("(%d+)%s*/%s*%d+"))
+    if count then
+      return table.move(names, 1, math.min(count, #names), 1, {})
+    end
   end
   return names
 end

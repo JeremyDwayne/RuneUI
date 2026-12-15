@@ -706,16 +706,15 @@ describe("adapter.relationNames", function()
 end)
 
 describe("adapter.ignoredNames", function()
-  it("reads the ignore list's shown rows, none once the game hides the list, and nil while it is unloaded", function()
-    local rows = { { content = "Grudge" }, { content = "Forgiven", hidden = true } }
+  it("reads as many names as the ignore list counts, since a removed name stays in its row", function()
     local box = {
       IterateDynamicComponents = function(_, fn)
-        for _, row in ipairs(rows) do
-          fn(row)
+        for _, name in ipairs({ "Grudge", "Forgiven" }) do
+          fn({ content = name })
         end
       end,
     }
-    local parts = { ["550:50"] = {}, ["550:52"] = box }
+    local parts = { ["550:52"] = box, ["550:88"] = { content = "1/400" } }
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID)
@@ -724,8 +723,10 @@ describe("adapter.ignoredNames", function()
       },
     }
     assert.are.same({ "Grudge" }, adapter.ignoredNames())
-    parts["550:50"].hidden = true
+    parts["550:88"].content = "0/400"
     assert.are.same({}, adapter.ignoredNames())
+    parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
+    assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
     parts = {}
     assert.is_nil(adapter.ignoredNames())
   end)
