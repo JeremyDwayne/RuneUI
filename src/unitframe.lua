@@ -97,7 +97,7 @@ local function unitFrame(root, kind, power)
   local fill = nil
   -- Whether the frame last showed a model, and that model's id.
   local live = false
-  local id = nil
+  local shownID = nil
   local nameAt = 1
   local valueAt = 1
   -- The spenders last given to showSpenders.
@@ -134,8 +134,8 @@ local function unitFrame(root, kind, power)
 
   function frame.update(model)
     set(layer, "hidden", model.hidden)
-    local jump = not live or model.id ~= id
-    live, id = not model.hidden, model.id
+    local jump = not live or model.id ~= shownID
+    live, shownID = not model.hidden, model.id
     if model.hidden then
       return
     end

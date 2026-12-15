@@ -208,8 +208,13 @@ local auraFilters = {
   rank = rank,
 }
 
+-- Whether a var the bars show has changed since they were last drawn.
+local barsChanged = false
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
+  if frames.VARS[name] and old ~= new then
+    barsChanged = true
+  end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
   if name == "WORLDMAP_FOCUS" then
     mapOpen = new ~= -1
@@ -395,15 +400,14 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
--- model and whether an element's bounds changed.
-local function updateFrames(appearance)
+-- Redraws the player frame, target frame and resource bar from the client, the target with a src/targeteffects
+-- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
+local function updateBars(appearance, debuffs)
   local playerReads = adapter.playerReads()
   elements.player.update(frames.player(playerReads, appearance.lifepoints))
-  local targetReads = adapter.targetReads(effectsTracker.debuffs())
+  local targetReads = adapter.targetReads(debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
-  effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
   reads.style = tracker.style()
   local resource = frames.resource(reads, saved.markers())
@@ -412,11 +416,34 @@ local function updateFrames(appearance)
   if elements.player.showSpenders(resource.spenders) then
     moved = true
   end
+  return playerReads, targetReads, target, moved
+end
+
+-- updateBars, then the party grid and the target's debuff timers. Returns the target model and whether an element's
+-- bounds changed.
+local function updateFrames(appearance)
+  barsChanged = false
+  local playerReads, targetReads, target, moved = updateBars(appearance, effectsTracker.debuffs())
+  effectsTracker.observe(targetReads.target, target.debuffs or {})
   if updateParty(playerReads) then
     moved = true
   end
   return target, moved
 end
+
+-- Redraws the bars on the Logic tick after a var they show changes. A server tick's changes arrive right after its
+-- ServerLogic, so the redraw there alone would show them a tick late. The debuff rows keep to the server tick.
+local NO_DEBUFFS = { sprites = {}, complete = true }
+Event.Logic.Subscribe("bars", function()
+  if not barsChanged then
+    return
+  end
+  barsChanged = false
+  local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
+  if moved then
+    optionsWindow.placeAll()
+  end
+end)
 
 -- Redraws the cast bar and cooldown groups from the trackers and the action bars. Returns whether a group's
 -- bounds changed.

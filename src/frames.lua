@@ -42,6 +42,18 @@ frames.SPENDERS = {
   },
 }
 
+-- The vars the player frame, target frame and resource bar are drawn from that the game sends changes of.
+frames.VARS = {
+  LIFEPOINTS = true,
+  PRAYER_POINTS_VAR = true,
+  SA_ENERGY = true,
+  NPCTARGET = true,
+  COMBATV2_TARGET_SIDE_PANEL_HEALTH = true,
+}
+for _, spender in ipairs(frames.SPENDERS) do
+  frames.VARS[spender.var] = true
+end
+
 -- The most special move points a familiar holds, and the bars a familiar gets, top down.
 frames.FAMILIAR_POINTS = 60
 frames.FAMILIAR_BARS = { "life", "points" }
