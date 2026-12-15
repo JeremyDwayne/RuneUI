@@ -24,6 +24,7 @@ local icons = require("src/icons")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
+local platemenu = require("src/platemenu")
 local presets = require("src/presets")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
@@ -62,6 +63,9 @@ local names = nameplates.create(hud, {
   valid = adapter.entityValid,
   place = adapter.place,
   tileWidth = adapter.tileWidth,
+  npcHidden = function(name)
+    return saved.npcHidden(name)
+  end,
 })
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
@@ -527,6 +531,26 @@ Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
   end
   adapter.addMenuEntry(e, label, pickRole, member.name)
 end)
+
+-- The Hide nameplate and Show nameplate entries at the bottom of an NPC's or player's right click menu. find
+-- gives no name while that kind's names are off, and nothing is read while both are.
+local plateMenu = platemenu.create({
+  find = names.find,
+  toggle = {
+    npc = function(name)
+      saved.setNpcHidden(name, not saved.npcHidden(name))
+    end,
+    player = names.togglePlayer,
+  },
+  add = adapter.addMenuEntry,
+})
+Event.MiniMenuEntryAdded.Subscribe("runeuiPlates", function(e)
+  local appearance = saved.appearance()
+  if appearance.nameplates or appearance.enemyNames then
+    plateMenu.entry(adapter.entityEntry(e))
+  end
+end)
+Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
 
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then

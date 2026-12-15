@@ -246,9 +246,11 @@ interfaces.GROUP_SPREAD = {
 }
 
 -- The game lists whose dynamic children hold player names, by the relation each gives a nameplate: the friends
--- list, the friends chat's members, and the clan chat's members and its guests.
+-- list, the friends chat's members, and the clan chat's members and its guests. Those on the ignore list get no
+-- nameplate.
 interfaces.RELATION_LISTS = {
   { kind = "friend", id = id.Interface.FRIENDS2, static = static(id.Component.FRIENDS2__FRIEND_NAME_LAYER) },
+  { kind = "ignored", id = id.Interface.FRIENDS2, static = static(id.Component.FRIENDS2__IGNOREBOX) },
   {
     kind = "friendsChat",
     id = id.Interface.FRIENDSCHAT_CHILD,

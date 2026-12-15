@@ -682,6 +682,7 @@ describe("adapter.relationNames", function()
     end
     local lists = {
       ["550:7"] = list("Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
+      ["550:52"] = list("Grudge"),
       ["1110:83"] = list("Brunt"),
       ["1110:38"] = list("Ysolde"),
     }
@@ -694,6 +695,7 @@ describe("adapter.relationNames", function()
     }
     assert.are.same({
       friend = { "Oakhelm", "Iron Oak" },
+      ignored = { "Grudge" },
       friendsChat = {},
       clan = { "Brunt" },
       guest = { "Ysolde" },
@@ -714,6 +716,16 @@ describe("adapter.groupRowEntry", function()
     assert.is_nil(adapter.groupRowEntry(entry(1519, 18, 0, 7)))
     assert.is_nil(adapter.groupRowEntry({ entry = {} }))
     assert.is_nil(adapter.groupRowEntry({}))
+  end)
+
+  it("tells the NPC or player an entry is for by uid, and nil for any other entry", function()
+    local function entityEntry(fields)
+      return { adapter.entityEntry({ entry = fields }) }
+    end
+    assert.are.same({ "npc", 7 }, entityEntry({ npcData = { entity = { uid = 7 } } }))
+    assert.are.same({ "player", 9 }, entityEntry({ playerData = { entity = { uid = 9 } } }))
+    assert.are.same({}, entityEntry({ componentData = {} }))
+    assert.is_nil(adapter.entityEntry({}))
   end)
 
   it("adds a menu entry that runs its action with its argument", function()

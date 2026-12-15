@@ -394,13 +394,28 @@ function adapter.groupRowEntry(e)
   return dynamic and dynamic + 1
 end
 
+-- What an Event.MiniMenuEntryAdded payload's entry is for: "npc" or "player" and the entity's uid, or nil for
+-- anything else.
+function adapter.entityEntry(e)
+  local entry = read(e, "entry")
+  local npc = read(entry, "npcData")
+  if npc ~= nil then
+    return "npc", read(read(npc, "entity"), "uid")
+  end
+  local player = read(entry, "playerData")
+  if player ~= nil then
+    return "player", read(read(player, "entity"), "uid")
+  end
+end
+
 local function addEntry(menu, text, action, arg)
   menu:Add(text, action, arg)
 end
 
 -- Adds an entry reading text to the right click menu, under the entry an Event.MiniMenuEntryAdded payload
--- carries. Picking it runs action(arg), which is RuneUI's own code and sends the game nothing. The client builds
--- the menu again each frame, so the entry goes with the menu and nothing is restored.
+-- carries, or at the bottom for an Event.MiniMenuReady one. Picking it runs action(arg), which is RuneUI's own
+-- code and sends the game nothing. The client builds the menu again each frame, so the entry goes with the menu
+-- and nothing is restored.
 function adapter.addMenuEntry(e, text, action, arg)
   local menu = read(e, "miniMenu")
   if menu ~= nil then
@@ -524,7 +539,7 @@ local function widthAtFocus()
 end
 
 -- How many UI units wide a tile draws at the camera's focus, which grows as the player zooms in, or nil while the
--- camera does not read. Runs on every rendered frame while plates are shown.
+-- camera does not read. Runs each server tick while plates are shown.
 function adapter.tileWidth()
   local ok, width = pcall(widthAtFocus)
   if ok then
@@ -607,7 +622,7 @@ local function addNames(c, names)
   end)
 end
 
--- The names the game's own lists hold, as { friend, friendsChat, clan, guest }, each a list. A list the client
+-- The names the game's own lists hold, as { friend, ignored, friendsChat, clan, guest }, each a list. A list the client
 -- has not loaded reads empty.
 function adapter.relationNames()
   local out = {}

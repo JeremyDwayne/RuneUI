@@ -80,17 +80,22 @@ local function removeFrom(r, uid)
 end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
--- entityValid, place = its place, tileWidth = its tileWidth }. Returns { add(player), remove(uid), addNpc(npc),
--- removeNpc(uid), prune(), tick(...), setBoss(name), setRelations(names, colours), setSelf(name), setLook(plates),
--- setShown(players, npcs), frame(), destroy() }:
+-- entityValid, place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's
+-- plates }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(), tick(...), setBoss(name),
+-- setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), find(kind, uid),
+-- togglePlayer(name), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
 -- - addNpc takes src/adapter's { entity, name, uid, attackable, overlay } as an NPC enters view, keeping
 --   attackable ones, and removeNpc drops the NPC with that uid.
 -- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
 --   uid did not read.
--- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, and marks the NPCs
---   within ENEMY_RANGE of the player and the ones fighting them. setBoss takes the boss bar's name or nil.
+-- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the camera's
+--   zoom, and marks the NPCs within ENEMY_RANGE of the player and the ones fighting them. setBoss takes the boss
+--   bar's name or nil.
+-- - find gives the name of the "npc" or "player" with that uid and whether its plate is hidden, or nil for one
+--   that has none to hide: untracked, its names off, the player's own or on their ignore list.
+-- - togglePlayer hides a player's plate or shows it again, until RuneUI reloads, as it saves no player's name.
 -- - setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own name, which gets no
 --   plate, and setLook a src/style look's plates.
 -- - frame runs on every rendered frame, reading nothing while hidden.
@@ -107,6 +112,9 @@ function nameplates.create(root, deps)
   local spare = {}
   -- The relation of each listed name, by party.key.
   local kinds = {}
+  -- The players with no plate, by party.key: those on the game's ignore list, and those hidden this session.
+  local ignored = {}
+  local hiddenPlayers = {}
   local colours = nameplates.COLOURS
   local selfKey = nil
   local showPlayers, showNpcs = false, false
@@ -196,10 +204,27 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Follows the camera's zoom, restyling every plate once it moves by ZOOM_STEP.
+  local function readZoom()
+    local tile = deps.tileWidth()
+    if tile == nil then
+      return
+    end
+    local wanted = clamp(tile / nameplates.TILE_WIDTH, nameplates.ZOOM.min, nameplates.ZOOM.max)
+    if math.abs(wanted - zoom) > zoom * nameplates.ZOOM_STEP then
+      zoom = wanted
+      restyle(players)
+      restyle(npcs)
+    end
+  end
+
   function n.tick(selfTileX, selfTileZ, selfX, selfZ)
+    if showPlayers or showNpcs then
+      readZoom()
+    end
     for _, entry in ipairs(npcs.list) do
       local tileX, tileZ, x, z, facing
-      if selfTileX ~= nil and showNpcs then
+      if selfTileX ~= nil and showNpcs and not deps.npcHidden(entry.name) then
         tileX, tileZ, x, z, facing = deps.place(entry.entity)
       end
       entry.near = tileX ~= nil
@@ -228,7 +253,33 @@ function nameplates.create(root, deps)
         kinds[party.key(name)] = kind
       end
     end
+    ignored = {}
+    for _, name in ipairs(names.ignored or {}) do
+      ignored[party.key(name)] = true
+    end
     restyle(players)
+  end
+
+  function n.find(kind, uid)
+    if uid == nil then
+      return nil
+    end
+    if kind == "npc" then
+      local entry = showNpcs and npcs.byUID[uid]
+      if entry then
+        return entry.name, deps.npcHidden(entry.name)
+      end
+      return nil
+    end
+    local entry = showPlayers and players.byUID[uid]
+    if entry and entry.key ~= selfKey and not ignored[entry.key] then
+      return entry.name, hiddenPlayers[entry.key] == true
+    end
+  end
+
+  function n.togglePlayer(name)
+    local key = party.key(name)
+    hiddenPlayers[key] = not hiddenPlayers[key] or nil
   end
 
   function n.setSelf(name)
@@ -305,33 +356,18 @@ function nameplates.create(root, deps)
     view.place(x, y)
   end
 
-  -- Follows the camera's zoom, restyling every plate once it moves by ZOOM_STEP.
-  local function readZoom()
-    local tile = deps.tileWidth()
-    if tile == nil then
-      return
-    end
-    local wanted = clamp(tile / nameplates.TILE_WIDTH, nameplates.ZOOM.min, nameplates.ZOOM.max)
-    if math.abs(wanted - zoom) > zoom * nameplates.ZOOM_STEP then
-      zoom = wanted
-      restyle(players)
-      restyle(npcs)
-    end
-  end
-
   function n.frame()
-    if showPlayers or showNpcs then
-      readZoom()
-    end
     if showPlayers then
       for _, entry in ipairs(players.list) do
         local kind = kinds[entry.key]
-        drawEntry(entry, entry.key ~= selfKey, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
+        local wanted = entry.key ~= selfKey and not ignored[entry.key] and not hiddenPlayers[entry.key]
+        drawEntry(entry, wanted, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
       end
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        drawEntry(entry, entry.near or entry.tier == "boss", look[entry.tier or "idle"])
+        local wanted = (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name)
+        drawEntry(entry, wanted, look[entry.tier or "idle"])
       end
     end
   end

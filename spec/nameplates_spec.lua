@@ -5,11 +5,11 @@ local nameplates = require("src/nameplates")
 local label = samples.label
 
 -- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field, and the width of a
--- tile on screen as { tile }.
+-- tile on screen and the hidden NPC names as { tile, hidden }.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
-  local zoom = { tile = nameplates.TILE_WIDTH }
+  local client = { tile = nameplates.TILE_WIDTH, hidden = {} }
   local n = nameplates.create(root, {
     position = function(entity)
       if entity.at ~= nil then
@@ -19,8 +19,11 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
+    npcHidden = function(name)
+      return client.hidden[name] == true
+    end,
     tileWidth = function()
-      return zoom.tile
+      return client.tile
     end,
     place = function(entity)
       if entity.tile ~= nil then
@@ -29,7 +32,7 @@ local function create()
     end,
   })
   n.setShown(true, true)
-  return n, zoom
+  return n, client
 end
 
 local function player(name, uid, x, y)
@@ -247,10 +250,11 @@ describe("nameplates", function()
   end)
 
   it("scales names with the width of a tile on screen, and leaves a change too small to see", function()
-    local n, zoom = create()
+    local n, client = create()
     n.add(player("Oakhelm", 1, 400, 300))
     local function fontAt(tile)
-      zoom.tile = tile
+      client.tile = tile
+      n.tick(nil)
       n.frame()
       return label("Oakhelm").font
     end
@@ -264,5 +268,39 @@ describe("nameplates", function()
     fontAt(base * 1.03)
     fontAt(nil)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("hides the NPC names the player hid, and finds each by uid to show it again", function()
+    local n, client = create()
+    n.addNpc(npc("Araxxor", 10, 3, 400, 300))
+    n.addNpc(npc("Mirrorback spider", 11, 3, 600, 300))
+    client.hidden.Araxxor = true
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.is_nil(label("Araxxor"))
+    assert.is_truthy(label("Mirrorback spider"))
+    assert.are.same({ "Araxxor", true }, { n.find("npc", 10) })
+    assert.are.same({ "Mirrorback spider", false }, { n.find("npc", 11) })
+    n.setShown(true, false)
+    assert.is_nil(n.find("npc", 10))
+  end)
+
+  it("names no ignored player, and hides a player until they are shown again", function()
+    local n = create()
+    n.add(player("Grudge", 1, 200, 300))
+    n.add(player("Oakhelm", 2, 400, 300))
+    n.add(player("Me", 3, 600, 300))
+    n.setSelf("Me")
+    n.setRelations({ ignored = { "grudge" } })
+    n.togglePlayer("Oakhelm")
+    n.frame()
+    assert.is_nil(label("Grudge"))
+    assert.is_nil(label("Oakhelm"))
+    assert.is_nil(n.find("player", 1))
+    assert.is_nil(n.find("player", 3))
+    assert.are.same({ "Oakhelm", true }, { n.find("player", 2) })
+    n.togglePlayer("Oakhelm")
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
   end)
 end)

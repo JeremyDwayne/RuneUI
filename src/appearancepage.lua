@@ -157,6 +157,7 @@ local MATCH_W = 90
 -- heading.
 local ADD_W = 120
 local ADD_H = 28
+local SHOW_ALL_W = 120
 local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
@@ -786,6 +787,25 @@ function appearancepage.nameplates(page, width, height, deps)
     b.heading("Names")
     b.checkSetting("Names over players' heads", "nameplates")
     b.checkSetting("Names over enemies", "enemyNames")
+    -- The enemies hidden from the right click menu, all shown again by the button.
+    local hiddenRow = b.settingRow("Hidden enemies")
+    local showY = (ROW_H - ADD_H) // 2
+    local showAll = controls.button(
+      hiddenRow.layer,
+      "",
+      b.rowRight - SHOW_ALL_W,
+      showY,
+      SHOW_ALL_W,
+      ADD_H,
+      "dark",
+      function(_, cy)
+        if b.shows(hiddenRow, showY + cy) then
+          deps.saved.showNpcs()
+          b.changed()
+        end
+      end
+    )
+    b.wheel(showAll.bg)
 
     b.heading("Text")
     b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
@@ -805,6 +825,8 @@ function appearancepage.nameplates(page, width, height, deps)
     plateColour("Not fighting you", "plateIdleColour")
 
     return function(look)
+      local count = deps.saved.hiddenNpcCount()
+      draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
       for i, sample in ipairs(SAMPLE_PLATES) do
         views[i].setLook(look.plates)
         views[i].show(sample.name, look.plates[sample.tier])

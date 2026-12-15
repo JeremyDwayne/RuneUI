@@ -51,9 +51,9 @@ local function label(content)
 end
 
 -- An open page built by build, Bars unless given, on a 698 by 562 page layer. Returns its settings.
-local function openBars(build)
+local function openBars(build, saved)
   local root = fake.component()
-  local saved = settings.load(fakeStore())
+  saved = saved or settings.load(fakeStore())
   local page = (build or appearancepage.bars)(root, 698, 562, {
     saved = saved,
     view = view,
@@ -536,6 +536,16 @@ describe("appearance page", function()
     local a = saved.appearance()
     assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
     assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
+  end)
+
+  it("counts the hidden enemies on the Nameplates page and shows them all again", function()
+    local saved = settings.load(fakeStore())
+    saved.setNpcHidden("Araxxor", true)
+    saved.setNpcHidden("Vorkath", true)
+    openBars(appearancepage.nameplates, saved)
+    fake.press("Show 2 hidden")
+    assert.are.equal(0, saved.hiddenNpcCount())
+    assert.is_truthy(label("None hidden"))
   end)
 
   it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
