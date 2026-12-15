@@ -28,7 +28,7 @@ local SPLIT = 40
 -- What the status line says after each action that needs a word.
 local MESSAGES = {
   name = "Pick a name no other profile has.",
-  default = "Default cannot be deleted.",
+  default = "The first profile cannot be deleted.",
   unreadable = "That is not a RuneUI profile string.",
   newer = "That string is from a newer RuneUI. Update RuneUI to import it.",
   exported = "Click the field, select all and copy.",
@@ -92,7 +92,9 @@ function profilepage.create(layer, w, h, deps)
     end
     deps.confirm({
       title = "Delete " .. list.name(active) .. "?",
-      body = "This profile and its settings are deleted, and Default is used in its place.",
+      body = "This profile and its settings are deleted, and "
+        .. list.name(profiles.DEFAULT)
+        .. " is used in its place.",
       cancelLabel = "Cancel",
       confirmLabel = "Delete",
       onConfirm = function()

@@ -1,8 +1,9 @@
 -- Saved profiles: named sets of settings, the one in use, and the profile each character last used, kept in one
 -- "profiles" key of the store. Each profile's settings sit under keys of its own, which store(id) maps the saved
--- parts' keys onto, so src/settings loads every part from the profile in use. Default is profile 1 and keeps the
--- bare keys. A character is known by a hash of its display name, so no name is saved. Pure: the store has
--- get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
+-- parts' keys onto, so src/settings loads every part from the profile in use. Default is profile 1, which keeps
+-- the bare keys and cannot be deleted, though it can be renamed. A character is known by a hash of its display
+-- name, so no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys,
+-- delete(key).
 local profilestring = require("src/profilestring")
 
 local profiles = {}
@@ -56,14 +57,18 @@ function profiles.characterKey(name)
   return string.format("c%08x", hash)
 end
 
--- Reads the index, keeping Default first and dropping malformed entries.
+-- Reads the index, keeping Default first under the name it was given and dropping malformed entries.
 local function readIndex(saved)
   saved = type(saved) == "table" and saved or {}
-  local list = { { id = profiles.DEFAULT, name = "Default" } }
+  local entries = type(saved.list) == "table" and saved.list or {}
+  local first = type(entries[1]) == "table"
+    and math.tointeger(entries[1].id) == profiles.DEFAULT
+    and cleanName(entries[1].name)
+  local list = { { id = profiles.DEFAULT, name = first or "Default" } }
   local known = { [profiles.DEFAULT] = true }
-  local taken = { default = true }
+  local taken = { [list[1].name:lower()] = true }
   local nextId = 2
-  for _, entry in ipairs(type(saved.list) == "table" and saved.list or {}) do
+  for _, entry in ipairs(entries) do
     local id = type(entry) == "table" and math.tointeger(entry.id)
     local name = type(entry) == "table" and cleanName(entry.name)
     if id and id > profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
