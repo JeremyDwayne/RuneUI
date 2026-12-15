@@ -1,0 +1,298 @@
+-- Saved profiles: named sets of settings, the one in use, and the profile each character last used, kept in one
+-- "profiles" key of the store. Each profile's settings sit under keys of its own, which store(id) maps the saved
+-- parts' keys onto, so src/settings loads every part from the profile in use. Default is profile 1 and keeps the
+-- bare keys. A character is known by a hash of its display name, so no name is saved. Pure: the store has
+-- get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
+local profilestring = require("src/profilestring")
+
+local profiles = {}
+
+-- The keys each profile holds its own copy of. Every other key, such as learned abilities and recent colours, is
+-- shared by all profiles.
+profiles.KEYS = {
+  "layout",
+  "anchors",
+  "editMode",
+  "cooldownGroups",
+  "appearance",
+  "markers",
+  "auras",
+  "trackedTarget",
+  "trackedPlayer",
+  "keepUp",
+  "orderBuffs",
+  "orderTarget",
+  "orderPlayer",
+  "party",
+  "windows",
+}
+local PER_PROFILE = {}
+for _, key in ipairs(profiles.KEYS) do
+  PER_PROFILE[key] = true
+end
+profiles.DEFAULT = 1
+profiles.NAME_MAX = 24
+local INDEX = "profiles"
+
+-- name trimmed and cut to NAME_MAX, without control characters or the < and > the game reads as markup, or nil
+-- when nothing is left.
+local function cleanName(name)
+  if type(name) ~= "string" then
+    return nil
+  end
+  name = name:gsub("[%c<>]", ""):match("^%s*(.-)%s*$"):sub(1, profiles.NAME_MAX)
+  name = name:match("^(.-)%s*$")
+  return name ~= "" and name or nil
+end
+
+-- The key a character's display name is kept under: an FNV-1a hash of the name as the game compares names,
+-- ignoring case and reading underscores and non-breaking spaces as spaces.
+function profiles.characterKey(name)
+  name = name:lower():gsub("\194\160", " "):gsub("_", " ")
+  local hash = 2166136261
+  for i = 1, #name do
+    hash = ((hash ~ name:byte(i)) * 16777619) & 0xffffffff
+  end
+  return string.format("c%08x", hash)
+end
+
+-- Reads the index, keeping Default first and dropping malformed entries.
+local function readIndex(saved)
+  saved = type(saved) == "table" and saved or {}
+  local list = { { id = profiles.DEFAULT, name = "Default" } }
+  local known = { [profiles.DEFAULT] = true }
+  local taken = { default = true }
+  local nextId = 2
+  for _, entry in ipairs(type(saved.list) == "table" and saved.list or {}) do
+    local id = type(entry) == "table" and math.tointeger(entry.id)
+    local name = type(entry) == "table" and cleanName(entry.name)
+    if id and id > profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
+      list[#list + 1] = { id = id, name = name }
+      known[id] = true
+      taken[name:lower()] = true
+      nextId = math.max(nextId, id + 1)
+    end
+  end
+  local active = math.tointeger(saved.active)
+  local characters = {}
+  for key, id in pairs(type(saved.characters) == "table" and saved.characters or {}) do
+    id = math.tointeger(id)
+    if type(key) == "string" and known[id] then
+      characters[key] = id
+    end
+  end
+  return {
+    list = list,
+    known = known,
+    active = known[active] and active or profiles.DEFAULT,
+    nextId = math.max(nextId, math.tointeger(saved.nextId) or 0),
+    characters = characters,
+  }
+end
+
+-- Loads the profiles from store. Returns { list, active, name, store, add, copy, rename, delete, use,
+-- setCharacter, export, import }.
+function profiles.load(store)
+  local index = readIndex(store.get(INDEX))
+  local character = nil
+
+  local function save()
+    store.set(INDEX, {
+      list = index.list,
+      active = index.active,
+      nextId = index.nextId,
+      characters = index.characters,
+    })
+  end
+
+  local function prefix(id)
+    return id == profiles.DEFAULT and "" or ("p" .. id .. "/")
+  end
+
+  local function entry(id)
+    for i, e in ipairs(index.list) do
+      if e.id == id then
+        return e, i
+      end
+    end
+  end
+
+  local function taken(name, except)
+    for _, e in ipairs(index.list) do
+      if e.id ~= except and e.name:lower() == name:lower() then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- name, or name and the first number from 2 that makes it free, cut to fit.
+  local function unique(name)
+    local n = 1
+    local candidate = name
+    while taken(candidate) do
+      n = n + 1
+      local suffix = " " .. n
+      candidate = name:sub(1, profiles.NAME_MAX - #suffix) .. suffix
+    end
+    return candidate
+  end
+
+  local p = {}
+
+  -- Every profile as { id, name }, Default first. Read-only.
+  function p.list()
+    return index.list
+  end
+
+  -- The id of the profile in use.
+  function p.active()
+    return index.active
+  end
+
+  -- Profile id's name, or nil.
+  function p.name(id)
+    local e = entry(id)
+    return e and e.name
+  end
+
+  -- A store of profile id's settings: its own keys for those in KEYS, the shared ones for the rest.
+  function p.store(id)
+    local at = prefix(id)
+    local function keyOf(key)
+      return PER_PROFILE[key] and at .. key or key
+    end
+    return {
+      get = function(key)
+        return store.get(keyOf(key))
+      end,
+      set = function(key, value)
+        store.set(keyOf(key), value)
+      end,
+    }
+  end
+
+  -- Adds an empty profile, which loads as the defaults, named name or the next free Profile n. Returns its id.
+  function p.add(name)
+    name = cleanName(name)
+    if name == nil then
+      local n = #index.list + 1
+      while taken("Profile " .. n) do
+        n = n + 1
+      end
+      name = "Profile " .. n
+    end
+    local id = index.nextId
+    index.nextId = id + 1
+    index.list[#index.list + 1] = { id = id, name = unique(name) }
+    index.known[id] = true
+    save()
+    return id
+  end
+
+  -- Adds a copy of profile id's settings named after it. Returns the copy's id.
+  function p.copy(id)
+    local copy = p.add(unique((p.name(id) or "Profile"):sub(1, profiles.NAME_MAX - 5) .. " copy"))
+    local from, to = p.store(id), p.store(copy)
+    for _, key in ipairs(profiles.KEYS) do
+      local value = from.get(key)
+      if value ~= nil then
+        to.set(key, value)
+      end
+    end
+    return copy
+  end
+
+  -- Renames profile id. Returns whether it took the name: an empty one or one another profile has is refused.
+  function p.rename(id, name)
+    local e = entry(id)
+    name = cleanName(name)
+    if e == nil or name == nil or taken(name, id) then
+      return false
+    end
+    if e.name ~= name then
+      e.name = name
+      save()
+    end
+    return true
+  end
+
+  -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
+  -- Returns whether it was deleted.
+  function p.delete(id)
+    local e, at = entry(id)
+    if e == nil or id == profiles.DEFAULT then
+      return false
+    end
+    table.remove(index.list, at)
+    index.known[id] = nil
+    for key, used in pairs(index.characters) do
+      if used == id then
+        index.characters[key] = nil
+      end
+    end
+    if index.active == id then
+      index.active = profiles.DEFAULT
+    end
+    for _, key in ipairs(profiles.KEYS) do
+      store.delete(prefix(id) .. key)
+    end
+    save()
+    return true
+  end
+
+  -- Puts profile id in use, and remembers it for the character playing, once one is known.
+  function p.use(id)
+    if not index.known[id] then
+      return
+    end
+    local changed = index.active ~= id
+    index.active = id
+    if character ~= nil then
+      local kept = id ~= profiles.DEFAULT and id or nil
+      changed = changed or index.characters[character] ~= kept
+      index.characters[character] = kept
+    end
+    if changed then
+      save()
+    end
+  end
+
+  -- Sets the character playing by its display name. Returns the id of the profile it last used, Default when
+  -- it has none.
+  function p.setCharacter(name)
+    character = profiles.characterKey(name)
+    return index.characters[character] or profiles.DEFAULT
+  end
+
+  -- Profile id as a src/profilestring string.
+  function p.export(id)
+    local data = {}
+    local from = p.store(id)
+    for _, key in ipairs(profiles.KEYS) do
+      data[key] = from.get(key)
+    end
+    return profilestring.write(p.name(id) or "Profile", data)
+  end
+
+  -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS. Returns its id, or nil
+  -- and src/profilestring's reason.
+  function p.import(text)
+    local name, data = profilestring.read(text)
+    if name == nil then
+      return nil, data
+    end
+    local id = p.add(cleanName(name) or "Imported")
+    local to = p.store(id)
+    for _, key in ipairs(profiles.KEYS) do
+      if type(data[key]) == "table" then
+        to.set(key, data[key])
+      end
+    end
+    return id
+  end
+
+  return p
+end
+
+return profiles
