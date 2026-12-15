@@ -29,7 +29,7 @@ local DEFAULTS = {
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
   debuffEdge = "orange",
-  plateFont = "runescape",
+  plateFont = "noto",
   plateTextSize = 12,
   plateEdge = "shadow",
   plateNameColour = "default",
@@ -192,8 +192,8 @@ describe("style.look", function()
 
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
     assert.are.same({
-      font = "B12_FULL",
-      addFont = "P11_FULL",
+      family = "noto",
+      size = 12,
       name = 0xffff00,
       boss = 0xffff00,
       enemy = 0xffffff,
@@ -203,7 +203,7 @@ describe("style.look", function()
     }, style.look(appearance(), nil).plates)
     local plates = style.look(
       appearance({
-        plateFont = "noto",
+        plateFont = "museo",
         plateTextSize = 15,
         plateEdge = "outline",
         plateNameColour = 0x123456,
@@ -212,9 +212,20 @@ describe("style.look", function()
       "magic"
     ).plates
     assert.are.same(
-      { "NOTOSANS_BOLD_15", "NOTOSANS_BOLD_11", 0x123456, 0x3a8dde, true, false },
-      { plates.font, plates.addFont, plates.name, plates.idle, plates.outline, plates.shadow }
+      { "museo", 15, 0x123456, 0x3a8dde, true, false },
+      { plates.family, plates.size, plates.name, plates.idle, plates.outline, plates.shadow }
     )
+  end)
+
+  it("picks a nameplate's font nearest its text size times its scale", function()
+    local plates = { family = "noto", size = 12 }
+    assert.are.same({ "NOTOSANS_BOLD_10", "NOTOSANS_BOLD_12", "NOTOSANS_BOLD_30" }, {
+      style.plateFont(plates, 0.5),
+      style.plateFont(plates, 1),
+      style.plateFont(plates, 2.5),
+    })
+    plates.family = "runescape"
+    assert.are.same({ "P11_FULL", "B12_FULL" }, { style.plateFont(plates, 0.85), style.plateFont(plates, 2) })
   end)
 
   it("reads the edge and text colour", function()

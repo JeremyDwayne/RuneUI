@@ -7,17 +7,17 @@ local style = require("src/style")
 local set = draw.set
 
 -- The name's box, wide and tall enough for a long name in the largest text size, its text on the bottom edge.
-plate.W = 200
-plate.H = 24
+plate.W = 480
+plate.H = 60
 
--- A hidden plate on parent. Returns { setLook(plates), show(name, rgb, addSize), place(x, y), hide() }: setLook
--- takes a src/style look's plates, show a name in rgb, or the look's name colour for nil, at a boss's adds' size
--- when addSize is set, and place puts the name's bottom centre at x, y. Every write skips an unchanged value.
+-- A hidden plate on parent. Returns { setLook(plates), show(name, rgb, scale), place(x, y), hide() }: setLook
+-- takes a src/style look's plates, show a name in rgb, or the look's name colour for nil, at scale times the
+-- look's text size, 1 for nil, and place puts the name's bottom centre at x, y. Every write skips an unchanged value.
 function plate.create(parent)
   local p = {}
   local look = nil
   local rgb = nil
-  local small = false
+  local scale = 1
   local label = draw.new(ui.Text, parent)
   label:AlignTo(ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT)
   draw.size(label, plate.W, plate.H)
@@ -27,7 +27,7 @@ function plate.create(parent)
     if look == nil then
       return
     end
-    local font = small and look.addFont or look.font
+    local font = style.plateFont(look, scale)
     local native = look.outline and style.outlineFont(font)
     set(label, "font", id.Font[native or font])
     set(label, "isShadowed", look.shadow or (look.outline and not native))
@@ -39,10 +39,10 @@ function plate.create(parent)
     restyle()
   end
 
-  function p.show(name, nameRgb, addSize)
+  function p.show(name, nameRgb, nameScale)
     set(label, "hidden", false)
     set(label, "content", name)
-    rgb, small = nameRgb, addSize
+    rgb, scale = nameRgb, nameScale or 1
     restyle()
   end
 

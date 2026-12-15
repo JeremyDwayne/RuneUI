@@ -61,6 +61,7 @@ local names = nameplates.create(hud, {
   position = adapter.headPosition,
   valid = adapter.entityValid,
   place = adapter.place,
+  tileWidth = adapter.tileWidth,
 })
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with

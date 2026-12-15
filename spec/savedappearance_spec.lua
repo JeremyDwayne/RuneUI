@@ -47,7 +47,7 @@ describe("savedappearance", function()
       auraBars = true,
       nameplates = true,
       enemyNames = true,
-      plateFont = "runescape",
+      plateFont = "noto",
       plateTextSize = 12,
       plateEdge = "shadow",
       plateNameColour = "default",
@@ -136,7 +136,7 @@ describe("savedappearance", function()
       windowBackgroundColour = "game",
       windowOpacity = 35,
       enemyNames = false,
-      plateFont = "noto",
+      plateFont = "cinzel",
       plateTextSize = 16,
       plateEdge = "outline",
       plateNameColour = 0xabcdef,
@@ -175,7 +175,7 @@ describe("savedappearance", function()
       },
     }))
     local a = s.appearance()
-    assert.are.same({ "runescape", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
+    assert.are.same({ "noto", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
     assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 45 }, {
       a.font,

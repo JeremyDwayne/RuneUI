@@ -29,6 +29,15 @@ nameplates.CLEARANCE = 17
 -- row, since NPCs fighting each other turn past the player now and then.
 nameplates.FACING_SLACK = 20
 nameplates.FACING_TICKS = 3
+-- Names draw at the look's text size while a tile is TILE_WIDTH UI units wide, and grow and shrink with it
+-- between the ZOOM scales. A change under ZOOM_STEP of the scale in use is left, so a still camera restyles
+-- nothing.
+nameplates.TILE_WIDTH = 40
+nameplates.ZOOM = { min = 0.85, max = 2 }
+nameplates.ZOOM_STEP = 0.04
+-- The share of that size a boss's name and its adds' names take while the boss bar shows.
+nameplates.BOSS_SCALE = 1.25
+nameplates.ADD_SCALE = 0.85
 
 -- Degrees between the way an NPC at x, z faces and the way to the player at selfX, selfZ. An NPC faces the
 -- bearing to the player plus 180.
@@ -71,8 +80,8 @@ local function removeFrom(r, uid)
 end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
--- entityValid, place = its place }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
--- tick(...), setBoss(name), setRelations(names, colours), setSelf(name), setLook(plates),
+-- entityValid, place = its place, tileWidth = its tileWidth }. Returns { add(player), remove(uid), addNpc(npc),
+-- removeNpc(uid), prune(), tick(...), setBoss(name), setRelations(names, colours), setSelf(name), setLook(plates),
 -- setShown(players, npcs), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
@@ -102,6 +111,7 @@ function nameplates.create(root, deps)
   local selfKey = nil
   local showPlayers, showNpcs = false, false
   local look = hudparts.DEFAULT_LOOK.plates
+  local zoom = 1
 
   local function retire(entry)
     if entry ~= nil and entry.view ~= nil then
@@ -168,8 +178,8 @@ function nameplates.create(root, deps)
 
   local bossName = nil
 
-  -- Sets an NPC's colour tier, and its small size as a boss's add while the boss bar shows another NPC's name,
-  -- restyling it on a change.
+  -- Sets an NPC's colour tier, and its size as the boss or an add while the boss bar shows, restyling it on a
+  -- change.
   local function setTier(entry)
     local tier = "idle"
     if entry.name == bossName then
@@ -177,9 +187,12 @@ function nameplates.create(root, deps)
     elseif entry.facingTicks >= nameplates.FACING_TICKS then
       tier = "enemy"
     end
-    local small = bossName ~= nil and tier ~= "boss"
-    if entry.tier ~= tier or entry.small ~= small then
-      entry.tier, entry.small, entry.styled = tier, small, false
+    local scale = 1
+    if bossName ~= nil then
+      scale = tier == "boss" and nameplates.BOSS_SCALE or nameplates.ADD_SCALE
+    end
+    if entry.tier ~= tier or entry.scale ~= scale then
+      entry.tier, entry.scale, entry.styled = tier, scale, false
     end
   end
 
@@ -287,12 +300,29 @@ function nameplates.create(root, deps)
     end
     if not entry.styled then
       entry.styled = true
-      view.show(entry.name, rgb, entry.small)
+      view.show(entry.name, rgb, zoom * (entry.scale or 1))
     end
     view.place(x, y)
   end
 
+  -- Follows the camera's zoom, restyling every plate once it moves by ZOOM_STEP.
+  local function readZoom()
+    local tile = deps.tileWidth()
+    if tile == nil then
+      return
+    end
+    local wanted = clamp(tile / nameplates.TILE_WIDTH, nameplates.ZOOM.min, nameplates.ZOOM.max)
+    if math.abs(wanted - zoom) > zoom * nameplates.ZOOM_STEP then
+      zoom = wanted
+      restyle(players)
+      restyle(npcs)
+    end
+  end
+
   function n.frame()
+    if showPlayers or showNpcs then
+      readZoom()
+    end
     if showPlayers then
       for _, entry in ipairs(players.list) do
         local kind = kinds[entry.key]

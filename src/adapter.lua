@@ -501,6 +501,37 @@ function adapter.selfPlace()
   end
 end
 
+-- Tiles either side of the camera's focus that tileWidth measures across, so a whole screen unit of rounding is
+-- a small part of a tile.
+local ZOOM_TILES = 2
+
+local function widthAtFocus()
+  if not Camera.IsAvailable() then
+    return nil
+  end
+  local camera, focus = Camera.GetPosition(), Camera.GetFocusPosition()
+  -- Across the view, so the camera's pitch does not shorten it.
+  local dx, dz = focus.x - camera.x, focus.z - camera.z
+  local length = math.sqrt(dx * dx + dz * dz)
+  if length == 0 then
+    dx, dz, length = 0, 1, 1
+  end
+  local reach = ZOOM_TILES * 512 / length
+  local x, z = dz * reach, -dx * reach
+  local from = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x - x, focus.y, focus.z - z))
+  local to = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x + x, focus.y, focus.z + z))
+  return math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2) / (2 * ZOOM_TILES)
+end
+
+-- How many UI units wide a tile draws at the camera's focus, which grows as the player zooms in, or nil while the
+-- camera does not read. Runs on every rendered frame while plates are shown.
+function adapter.tileWidth()
+  local ok, width = pcall(widthAtFocus)
+  if ok then
+    return width
+  end
+end
+
 -- The name the boss bar shows, or nil while none shows.
 function adapter.bossName()
   local name = varValue("VarClient", "ACTIVITY_PROGRESS_BAR_ACTIVE_NAME")

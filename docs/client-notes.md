@@ -89,7 +89,8 @@ The client API is thinly documented. These facts came from testing in the game. 
 - An `NPCEntity` does not say who it fights. One attacking the player faces them: its `facing` is the bearing from it to the player plus 180, the bearing being `math.deg(math.atan(dx, dz))` on `position`. NPCs fighting each other also face the player on some ticks.
 - The boss bar's name is in `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME`, a VarClient by the client's var names, and empty while no bar shows.
 - The game's overhead health bars have no plugin handle: a `HeadbarType` is read only and holds only its id, names and draw order, and no interface loads while the bars show, so no way to restyle or hide them has been found.
-- `B12_FULL` is the game's bold overhead text font, in one size.
+- `B12_FULL` is the game's bold overhead text font, in one size. `P11_FULL` is the plain one below it.
+- Plugin text has no scale, only fonts of fixed sizes. `Camera.GetPosition` and `GetFocusPosition` give the view, and two points across it at the focus, put through `ScreenConvert.Vector3ToScreen`, give a tile's width on screen at any pitch.
 - A plugin's `ui.Layer`, `ui.Panel` or `ui.Grid` reads `scrollable` true and takes `SetScrollSize`, but the client draws no scrollbar for it and the wheel does not scroll it. No stylesheet's name holds SCROLL, so a list's scrollbar is the plugin's own, drawn from rects or the game's scrollbar sprites.
 - Every movable window sits in a frame in 1477: a `_BACKGROUND` and a `_BORDER` static drawn from sprites in their dynamic children, `_CONTENT` holding the window's own interface, and its buttons and tabs. Each frame sprite reads rgb white.
 - `rgb` written on a window frame's border and background sprites holds and draws as a tint, through a window resize. Whether closing the window, a skin change or a relog resets it is unconfirmed.

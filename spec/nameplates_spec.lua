@@ -4,10 +4,12 @@ local nameplates = require("src/nameplates")
 
 local label = samples.label
 
--- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field.
+-- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field, and the width of a
+-- tile on screen as { tile }.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
+  local zoom = { tile = nameplates.TILE_WIDTH }
   local n = nameplates.create(root, {
     position = function(entity)
       if entity.at ~= nil then
@@ -17,6 +19,9 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
+    tileWidth = function()
+      return zoom.tile
+    end,
     place = function(entity)
       if entity.tile ~= nil then
         return entity.tile, 0, entity.tile * 512, 0, entity.facing
@@ -24,7 +29,7 @@ local function create()
     end,
   })
   n.setShown(true, true)
-  return n, root
+  return n, zoom
 end
 
 local function player(name, uid, x, y)
@@ -45,14 +50,14 @@ describe("nameplates", function()
     n.add(oakhelm)
     n.add(player("Mirelle", 2, 600, 500))
     n.frame()
-    assert.are.same({ 300, 259 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 160, 223 }, { label("Oakhelm").x, label("Oakhelm").y })
     assert.is_truthy(label("Mirelle"))
     fake.writes = 0
     n.frame()
     assert.are.equal(0, fake.writes)
     oakhelm.entity.at = { 410, 300 }
     n.frame()
-    assert.are.equal(310, label("Oakhelm").x)
+    assert.are.equal(170, label("Oakhelm").x)
   end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
@@ -73,12 +78,12 @@ describe("nameplates", function()
     n.add(player("Brunt", 2, 200, 100))
     n.setRelations({ clan = { "Brunt" } })
     n.frame()
-    assert.are.same({ id.Font.B12_FULL, 0xffff00, true }, {
+    assert.are.same({ id.Font.NOTOSANS_BOLD_12, 0xffff00, true }, {
       label("Oakhelm").font,
       label("Oakhelm").rgb,
       label("Oakhelm").isShadowed,
     })
-    n.setLook({ font = "NOTOSANS_BOLD_13", name = 0xffffff, outline = true, shadow = false })
+    n.setLook({ family = "noto", size = 13, name = 0xffffff, outline = true, shadow = false })
     n.frame()
     assert.are.same({ id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, 0xffffff, false }, {
       label("Oakhelm").font,
@@ -115,7 +120,7 @@ describe("nameplates", function()
     n.add(brunt)
     n.add(player("Oakhelm", 1, 500, 300))
     n.frame()
-    assert.are.equal(400, label("Oakhelm").x)
+    assert.are.equal(260, label("Oakhelm").x)
     brunt.entity.gone = true
     assert.are.same({ "Brunt" }, n.prune())
     assert.is_nil(label("Brunt"))
@@ -155,7 +160,7 @@ describe("nameplates", function()
     assert.are.equal(0, reads)
     n.setShown(true, true)
     n.frame()
-    assert.are.same({ 700, 559 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 560, 523 }, { label("Oakhelm").x, label("Oakhelm").y })
   end)
 
   it("names each attackable NPC within range of the player, and only those", function()
@@ -169,7 +174,7 @@ describe("nameplates", function()
     assert.is_nil(label("Mirrorback spider"))
     n.tick(0, 0, 0, 0)
     n.frame()
-    assert.are.same({ 300, 259 }, { label("Mirrorback spider").x, label("Mirrorback spider").y })
+    assert.are.same({ 160, 223 }, { label("Mirrorback spider").x, label("Mirrorback spider").y })
     assert.is_nil(label("Araxxor"))
     assert.is_nil(label("Banker"))
     fake.writes = 0
@@ -232,12 +237,32 @@ describe("nameplates", function()
     n.frame()
     assert.are.equal(plates.boss, label("Kree'arra").rgb)
     assert.are.same(
-      { id.Font[plates.font], id.Font[plates.addFont] },
+      { id.Font.NOTOSANS_BOLD_15, id.Font.NOTOSANS_BOLD_10 },
       { label("Kree'arra").font, label("Aviansie").font }
     )
     n.setBoss(nil)
     n.frame()
-    assert.are.equal(id.Font[plates.font], label("Aviansie").font)
+    assert.are.equal(id.Font.NOTOSANS_BOLD_12, label("Aviansie").font)
     assert.is_nil(label("Kree'arra"))
+  end)
+
+  it("scales names with the width of a tile on screen, and leaves a change too small to see", function()
+    local n, zoom = create()
+    n.add(player("Oakhelm", 1, 400, 300))
+    local function fontAt(tile)
+      zoom.tile = tile
+      n.frame()
+      return label("Oakhelm").font
+    end
+    local base = nameplates.TILE_WIDTH
+    assert.are.same(
+      { id.Font.NOTOSANS_BOLD_18, id.Font.NOTOSANS_BOLD_24, id.Font.NOTOSANS_BOLD_10 },
+      { fontAt(base * 1.5), fontAt(base * 9), fontAt(base * 0.1) }
+    )
+    fontAt(base)
+    fake.writes = 0
+    fontAt(base * 1.03)
+    fontAt(nil)
+    assert.are.equal(0, fake.writes)
   end)
 end)

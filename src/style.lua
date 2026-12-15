@@ -27,8 +27,9 @@ local function sizes(pattern, list)
   return out
 end
 
+-- Past the HUD's own sizes, for a boss's nameplate zoomed in.
 local noto = {}
-for size = 10, 24 do
+for size = 10, 48 do
   noto[size] = "NOTOSANS_BOLD_" .. size
 end
 -- Museo Sans has no bold below 13, so its smaller text uses Noto Sans Bold.
@@ -46,8 +47,6 @@ style.FAMILIES = {
   -- The game's own overhead text: bold in its one size, and plain below it.
   { id = "runescape", label = "RuneScape", sizes = { [11] = "P11_FULL", [12] = "B12_FULL" } },
 }
--- How much of the nameplates' text size the names of a boss's adds take.
-style.ADD_SCALE = 0.75
 
 style.EDGES = {
   { id = "none", label = "None" },
@@ -175,6 +174,11 @@ function style.font(family, role, step)
   return available[best]
 end
 
+-- The font of a name at scale times the text size of plates, a look's plates.
+function style.plateFont(plates, scale)
+  return style.font(plates.family, "body", math.floor(plates.size * scale + 0.5) - style.ROLES.body)
+end
+
 local OUTLINE_FONTS = {
   NOTOSANS_BOLD_11 = "NOTO_SANS_11PT_BOLD_OUTLINE",
   NOTOSANS_BOLD_13 = "NOTO_SANS_13PT_BOLD_OUTLINE",
@@ -248,8 +252,8 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { font, addFont, name, boss, enemy, idle,
--- outline, shadow }: their font and the smaller one of a boss's adds, the rgb of players', bosses', fighting and
+-- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle,
+-- outline, shadow }: their font family and text size before scaling, the rgb of players', bosses', fighting and
 -- other NPCs' names, and their text edge.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
@@ -305,12 +309,8 @@ function style.look(appearance, equippedStyle)
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     plates = {
-      font = style.font(appearance.plateFont, "body", appearance.plateTextSize - style.ROLES.body),
-      addFont = style.font(
-        appearance.plateFont,
-        "body",
-        math.floor(appearance.plateTextSize * style.ADD_SCALE + 0.5) - style.ROLES.body
-      ),
+      family = appearance.plateFont,
+      size = appearance.plateTextSize,
       name = plateRgb("plateNameColour"),
       boss = plateRgb("plateBossColour"),
       enemy = plateRgb("plateEnemyColour"),

@@ -571,6 +571,37 @@ describe("adapter.nearbyNpcs", function()
   end)
 end)
 
+describe("adapter.tileWidth", function()
+  it("measures a tile across the view at the camera's focus, and gives nil while the camera does not read", function()
+    local function vector(x, y, z)
+      return { x = x, y = y, z = z }
+    end
+    local available = true
+    _G.Vector3 = { new = vector }
+    _G.Camera = {
+      IsAvailable = function()
+        return available
+      end,
+      GetPosition = function()
+        return vector(0, 4000, 0)
+      end,
+      GetFocusPosition = function()
+        return vector(3000, 0, 0)
+      end,
+    }
+    -- A view along x at 40 UI units a tile, so only z moves a point across the screen.
+    _G.ScreenConvert = {
+      Vector3ToScreen = function(point)
+        return { x = point.z / 512 * 40, y = point.x }
+      end,
+    }
+    assert.are.equal(40, adapter.tileWidth())
+    available = false
+    assert.is_nil(adapter.tileWidth())
+    _G.Camera = nil
+  end)
+end)
+
 describe("adapter.bossName", function()
   it("reads the boss bar's name, and nil while the bar is down", function()
     _G.var = { VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = "Kree'arra" } } }
