@@ -83,4 +83,16 @@ describe("controls", function()
     fake.hook(x, "ONCLICK")
     assert.are.same({ true, "RS3_BTN_MODAL_WINDOW_1_CLOSE_NML" }, { closed, x.sprite })
   end)
+
+  it("shows a dropdown's chosen entry and reports a pick by its own id when ids skip", function()
+    fake.reset()
+    local picked = {}
+    local dropdown = controls.dropdown(fake.component(), 0, 0, 200, 28, function(id)
+      picked[#picked + 1] = id
+    end)
+    dropdown.show({ { id = 1, name = "Default" }, { id = 3, name = "Bossing" }, { id = 7, name = "Slayer" } }, 3)
+    assert.are.equal("Bossing", fake.chosen(dropdown.list))
+    fake.press("Slayer")
+    assert.are.same({ 7 }, picked)
+  end)
 end)

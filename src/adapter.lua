@@ -73,6 +73,12 @@ function adapter.playerReads()
   }
 end
 
+-- The player's own display name, or nil while no character is in the game.
+function adapter.playerName()
+  local entity = Player.IsAvailable() and Player.GetEntity() or nil
+  return entity and read(entity, "displayName") or nil
+end
+
 local equipmentWarned = false
 
 -- Whether a Soulbound lantern, augmented or not, is worn. The inventory proxy's valid reads nil, so a nil
@@ -725,7 +731,7 @@ end
 
 -- Saved data ------------------------------------------------------------------------------------------------
 
--- PersistentDB as the store src/settings loads from and saves to: one structured table per key.
+-- PersistentDB as the store src/settings loads from, saves to and deletes from: one structured table per key.
 function adapter.store()
   return {
     get = function(key)
@@ -735,6 +741,9 @@ function adapter.store()
       if PersistentDB:SetStructuredData(key, value) == false then
         log("could not save", key)
       end
+    end,
+    delete = function(key)
+      PersistentDB:Delete(key)
     end,
   }
 end

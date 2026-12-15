@@ -17,17 +17,20 @@ local PAD = 6
 local RING = 2
 
 -- Builds the list on parent at 0, 0, w wide and h tall. groups is { { label, pages = { { id, label } } } } in
--- order, and choose(id) runs when a page's button is clicked. Returns show(id), which marks page id chosen.
+-- order, a group with no label drawing no heading, and choose(id) runs when a page's button is clicked. Returns
+-- show(id), which marks page id chosen.
 function pagenav.create(parent, w, h, groups, choose)
   rect(parent, COLOURS.sidebar, 0, 0, w, h)
   rect(parent, COLOURS.line, w - 1, 0, 1, h)
   local buttons = {}
   local y = 0
   for _, group in ipairs(groups) do
-    local heading = draw.windowText(parent, FONTS.small, ui.AlignMode.TOPLEFT, PAD + 6, y + 14, w - 2 * PAD, 16)
-    set(heading, "content", group.label)
-    set(heading, "rgb", COLOURS.accent)
-    y = y + GROUP_H
+    if group.label ~= nil then
+      local heading = draw.windowText(parent, FONTS.small, ui.AlignMode.TOPLEFT, PAD + 6, y + 14, w - 2 * PAD, 16)
+      set(heading, "content", group.label)
+      set(heading, "rgb", COLOURS.accent)
+      y = y + GROUP_H
+    end
     for _, page in ipairs(group.pages) do
       local button = {
         ring = rect(parent, COLOURS.ring, PAD, y, w - 2 * PAD - 1, BUTTON_H),

@@ -4,8 +4,8 @@
 -- fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
 -- component's hook; find(predicate) returns the first created component that is shown and matches;
 -- press(label) clicks the hit area under a shown label, presses a game Button or ticks a game Check reading
--- label, picks a game RadioGroup's entry reading it, or ticks the Check on a label's row; pressText(text) clicks
--- the hit area under a canvas's text, which textHit(text) returns;
+-- label, picks a game RadioGroup's or List's entry reading it, or ticks the Check on a label's row;
+-- pressText(text) clicks the hit area under a canvas's text, which textHit(text) returns;
 -- reset() forgets every component and handler, for a before_each. MoveToFront marks a shown component fronted
 -- and a hidden one undrawn, along with each hidden direct child, as the client stops drawing those for good.
 -- Destroy marks a component destroyed, and with it everything under it; live(root) counts the components under
@@ -40,6 +40,7 @@ local function call(method)
       data.clears = (data.clears or 0) + 1
       data.texts = nil
       data.rects = nil
+      data.entries = nil
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}
@@ -58,6 +59,21 @@ local function call(method)
     if method == "Add" and type(b) == "string" then
       data.entries = data.entries or {}
       data.entries[#data.entries + 1] = { id = a, label = b }
+    end
+    -- A List's SetEntries numbers its labels from 0 and chooses the first.
+    if method == "SetEntries" then
+      data.entries = {}
+      for i, label in ipairs(a) do
+        data.entries[i] = { id = i - 1, label = label }
+      end
+      data.selected = { [0] = true }
+    end
+    if method == "SetEntrySelected" then
+      data.selected = b and { [a] = true } or {}
+    end
+    -- An InputField's Setup(visibility, filter, maxLength) makes maxLength readable, as on the client.
+    if method == "Setup" then
+      data.maxLength = select(1, ...)
     end
     if method == "SetSelectionLimits" then
       data.limits = { a, b }
@@ -372,6 +388,7 @@ _G.ui = {
   Button = constructor,
   Check = check,
   RadioGroup = constructor,
+  List = constructor,
   TextDataConfig = {
     new = function()
       return {}
@@ -380,6 +397,7 @@ _G.ui = {
   TextContentVisibilityMode = { VISIBLE = 0 },
   InputFieldFilterMode = { NONE = 0 },
   InputFieldActionResult = { NONE = 0, CONTENT_CHANGE = 2, SUBMIT = 3, SUBMIT_ON_FOCUS_LOSS = 5 },
+  SelectionChangeEvent = { DESELECTED = 0, SELECTED = 1 },
   Hook = setmetatable({}, {
     __index = function(_, name)
       return name

@@ -9,5 +9,8 @@ return function(data)
     store.writes = store.writes + 1
     store.data[key] = value
   end
+  function store.delete(key)
+    store.data[key] = nil
+  end
   return store
 end

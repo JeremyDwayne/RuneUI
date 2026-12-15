@@ -1,6 +1,6 @@
 -- Controls for the options window and edit mode, built on src/draw: buttons, text and number fields, steppers,
--- choice buttons and the close X, and the game's own button, radio group and check box, which cost one
--- component each.
+-- choice buttons and the close X, and the game's own button, radio group, check box and select list, which cost
+-- one component each.
 local draw = require("src/draw")
 local util = require("src/util")
 
@@ -58,6 +58,52 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   draw.size(field, w, h)
   field:Setup(ui.TextContentVisibilityMode.VISIBLE, ui.InputFieldFilterMode.NONE, maxLength)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
+end
+
+-- Draws a list's open entries on the game's legacy list background, which is solid and framed, where the
+-- default one shows what is behind it.
+local function solidEntries(list)
+  list.entrySprite.sprite = id.Sprite.DROPDOWN_DEFAULT_LIST_BACKGROUND_LEGACY
+end
+
+-- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
+-- up to visible entries under it, which scrolls past that, or with visible 0 a list that always shows, scrolling
+-- past its height. Visible defaults to 8. onPick(id) runs when the player picks another entry. Returns { list,
+-- show(entries, chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
+function controls.dropdown(parent, x, y, w, h, onPick, visible)
+  local list = draw.new(ui.List, parent)
+  draw.pos(list, x, y)
+  draw.size(list, w, h)
+  styled(list, "DROPDOWN_DEFAULT")
+  draw.set(list, "dropdownMaxVisibleEntries", visible or 8)
+  -- The stylesheet draws the open list see-through, so it takes the solid background.
+  pcall(solidEntries, list)
+  -- The client numbers the listed entries from 0 and selects by that number, so each entry's id sits at its
+  -- number plus 1. A pick reports the old entry, then the new one as selected.
+  local ids = {}
+  draw.on(list, "ONSELECTIONCHANGED", function(_, entryID, kind)
+    local id = ids[util.whole(entryID) + 1]
+    if kind == ui.SelectionChangeEvent.SELECTED and id ~= nil then
+      onPick(id)
+    end
+  end)
+  return {
+    list = list,
+    show = function(entries, chosen)
+      local names = {}
+      local at = 0
+      ids = {}
+      for i, entry in ipairs(entries) do
+        names[i] = entry.name
+        ids[i] = entry.id
+        if entry.id == chosen then
+          at = i - 1
+        end
+      end
+      list:SetEntries(names)
+      list:SetEntrySelected(at, true)
+    end,
+  }
 end
 
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke

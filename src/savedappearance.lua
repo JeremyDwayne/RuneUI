@@ -35,7 +35,7 @@ savedappearance.ACTION_BARS = 5
 savedappearance.OPACITY_STEP = 5
 -- The HUD's faded opacity out of combat, in percent. Above 0, since a transparent component still takes clicks.
 savedappearance.HUD_OPACITY = { min = 10, max = 90 }
-local DEFAULT_MARKERS = { threshold = 50, ultimate = 100 }
+local DEFAULT_MARKERS = { threshold = 25, ultimate = 60 }
 -- How many custom colours the colour popup's Recent row keeps.
 savedappearance.RECENT_COLOURS = 5
 
@@ -181,7 +181,7 @@ local function readMarkers(saved)
   local markers = {}
   for name, default in pairs(DEFAULT_MARKERS) do
     local value = type(saved) == "table" and saved[name] or nil
-    markers[name] = type(value) == "number" and whole(value) or default
+    markers[name] = type(value) == "number" and value >= 0 and value <= 100 and whole(value) or default
   end
   return markers
 end

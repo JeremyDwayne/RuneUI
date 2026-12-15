@@ -187,6 +187,45 @@ describe("options", function()
     assert.is_false(window.configuring())
   end)
 
+  it("switches profile from the ribbon, the window's dropdown and Manage profiles, staying on the page", function()
+    local root = fake.component()
+    local saved = settings.load(fakeStore())
+    saved.newProfile()
+    local changed = 0
+    local window = options.create(root, {
+      saved = saved,
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+      profileChanged = function()
+        changed = changed + 1
+      end,
+    })
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    fake.press("Default")
+    assert.are.same({ 1, 1 }, { saved.profiles().active(), changed })
+    window.open("party")
+    -- The ribbon's dropdown lists Profile 2 first, then the window's, whose pick is put in use the next frame.
+    fake.press("Profile 2", 2)
+    assert.are.equal(1, saved.profiles().active())
+    fake.fire("Draw")
+    assert.are.same({ 2, 2 }, { saved.profiles().active(), changed })
+    assert.is_true(window.configuring())
+    assert.is_truthy(fake.find(function(_, d)
+      return d.content == "Frame sizes"
+    end))
+    -- Manage profiles stays open through a pick on its own list.
+    fake.press("Manage profiles")
+    fake.press("Default", 3)
+    fake.fire("Draw")
+    assert.are.equal(1, saved.profiles().active())
+    assert.is_truthy(fake.find(function(_, d)
+      return d.label == "Rename"
+    end))
+  end)
+
   it("switches out of combat fading and action bar fading from the ribbon, saving and redrawing", function()
     local root = fake.component()
     local saved = settings.load(fakeStore())
