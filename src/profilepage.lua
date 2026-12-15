@@ -1,7 +1,8 @@
 -- The options window's Manage profiles page. On the left, every profile in the game's list, a click on one putting
 -- it in use, then for the profile in use its name field with Rename, New and Delete. On the right, an Export field
--- that fills with the profile's src/profilestring string, an Import field that takes one, and a line saying what
--- went wrong. src/options builds it on its first visit and again after each profile change.
+-- that fills with the profile's src/profilestring string, an Import field that takes one with a name field it
+-- fills from the string, and a line saying what went wrong. src/options builds it on its first visit and again
+-- after each profile change.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local profilestring = require("src/profilestring")
@@ -105,7 +106,7 @@ function profilepage.create(layer, w, h, deps)
   rect(layer, COLOURS.line, rightX - SPLIT // 2, TOP, 1, actionsY + ROW - TOP)
   local fieldW = rightW - GAP - BUTTON_W
   local buttonX = rightX + fieldW + GAP
-  label("Share " .. list.name(active), rightX, TOP, rightW)
+  label("Share Profile", rightX, TOP, rightW)
   local exportY = TOP + 28
   local exported = controls.inputField(layer, rightX, exportY, fieldW, ROW, profilestring.MAX)
   controls.gameButton(layer, "Export", buttonX, exportY, BUTTON_W, ROW, function()
@@ -113,12 +114,24 @@ function profilepage.create(layer, w, h, deps)
     exported.content = shared or ""
     say(reason or "exported")
   end)
+  -- The pasted string, then the name the profile takes, filled from the string as it is pasted.
   local importY = exportY + ROW + 44
   label("Import", rightX, importY - 28, rightW)
-  local pasted = controls.inputField(layer, rightX, importY, fieldW, ROW, profilestring.MAX)
+  local pasted = controls.inputField(layer, rightX, importY, rightW, ROW, profilestring.MAX)
   set(pasted, "emptyText", "Paste a profile string")
-  controls.gameButton(layer, "Import", buttonX, importY, BUTTON_W, ROW, function()
-    local id, reason = saved.importProfile(pasted.content)
+  local importNameY = importY + ROW + GAP
+  local importName = controls.inputField(layer, rightX, importNameY, fieldW, ROW, profiles.NAME_MAX)
+  set(importName, "emptyText", "Profile name")
+  draw.on(pasted, "ONCONTENTCHANGED", function(_, reason, contents)
+    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      local named = profilestring.read(contents)
+      if named ~= nil then
+        importName.content = named
+      end
+    end
+  end)
+  controls.gameButton(layer, "Import", buttonX, importNameY, BUTTON_W, ROW, function()
+    local id, reason = saved.importProfile(pasted.content, importName.content)
     if id == nil then
       say(reason)
       return

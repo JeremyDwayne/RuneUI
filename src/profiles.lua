@@ -299,14 +299,14 @@ function profiles.load(store)
     return text
   end
 
-  -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS. Returns its id, or nil
-  -- and src/profilestring's reason.
-  function p.import(text)
-    local name, data = profilestring.read(text)
-    if name == nil then
+  -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS, named name or, when
+  -- name is empty, the name in the string. Returns its id, or nil and src/profilestring's reason.
+  function p.import(text, name)
+    local named, data = profilestring.read(text)
+    if named == nil then
       return nil, data
     end
-    local id = p.add(cleanName(name) or "Imported")
+    local id = p.add(cleanName(name) or cleanName(named) or "Imported")
     local to = p.store(id)
     for _, key in ipairs(profiles.KEYS) do
       if type(data[key]) == "table" then

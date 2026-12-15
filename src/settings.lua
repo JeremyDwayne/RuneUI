@@ -81,9 +81,10 @@ function settings.load(store, windowHeight, windowWidth)
     return deleted
   end
 
-  -- Adds the profile a src/profilestring string holds and puts it in use. Returns its id, or nil and the reason.
-  function s.importProfile(text)
-    local id, reason = list.import(text)
+  -- Adds the profile a src/profilestring string holds, named name or the string's own name, and puts it in use.
+  -- Returns its id, or nil and the reason.
+  function s.importProfile(text, name)
+    local id, reason = list.import(text, name)
     if id ~= nil then
       s.useProfile(id)
     end

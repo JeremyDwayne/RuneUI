@@ -23,7 +23,7 @@ local function open(saved)
   return seen
 end
 
--- The page's text fields in order: name, export and import.
+-- The page's text fields in order: name, export, import and the imported profile's name.
 local function fields()
   local found = {}
   for _, c in ipairs(fake.created) do
@@ -89,7 +89,7 @@ describe("profilepage", function()
     assert.are.equal(profiles.DEFAULT, saved.profiles().active())
   end)
 
-  it("exports the profile in use and imports a pasted string as a new profile in use", function()
+  it("exports the profile in use and imports a pasted string under the name its field holds", function()
     local saved = settings.load(fakeStore())
     saved.setMarker("threshold", 60)
     local seen = open(saved)
@@ -99,9 +99,14 @@ describe("profilepage", function()
     pasted.content = "not a profile"
     fake.press("Import", 2)
     assert.is_true(says("That is not a RuneUI profile string."))
+    -- Pasting fills the name field from the string, and the name typed there is the one taken.
+    local importName = fields()[4]
     pasted.content = exported.content
+    fake.hook(pasted, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, exported.content)
+    assert.are.equal("Default", importName.content)
+    importName.content = "Bossing"
     fake.press("Import", 2)
-    assert.are.equal("Default 2", saved.profiles().name(saved.profiles().active()))
+    assert.are.equal("Bossing", saved.profiles().name(saved.profiles().active()))
     assert.are.equal(60, saved.markers().threshold)
     assert.are.equal(1, seen.switched)
   end)
