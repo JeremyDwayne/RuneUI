@@ -551,16 +551,16 @@ end)
 
 describe("adapter.nearbyNpcs", function()
   it("lists every NPC in view, attackable when its type has an attack option, and reads an entity's tile", function()
-    local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2 } }
-    local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1 } }
+    local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2, overlayHeight = 640 } }
+    local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1, overlayHeight = -1 } }
     _G.NPCList = {
       All = function()
         return { spider, banker }
       end,
     }
     assert.are.same({
-      { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true },
-      { entity = banker, name = "Banker", uid = 4, attackable = false },
+      { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true, overlay = 640 },
+      { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
     }, adapter.nearbyNpcs())
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
     spider.coordGrid = { x = 3200, z = 3100 }
@@ -572,7 +572,7 @@ describe("adapter.nearbyNpcs", function()
 end)
 
 describe("adapter.headPosition", function()
-  it("gives the screen point of the top of a player's box, and nil for one that cannot be placed", function()
+  it("gives the screen point of an NPC's overlay height or the top of its box, and nil for none", function()
     _G.Vector3 = {
       new = function(x, y, z)
         return { x = x, y = y, z = z }
@@ -587,6 +587,9 @@ describe("adapter.headPosition", function()
       return { aabb = { centre = { x = 640, z = z }, maxY = 300 } }
     end
     assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7)) })
+    assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7), -1) })
+    local kree = { position = { x = 512, y = 100, z = 7 } }
+    assert.are.same({ 512, 900 }, { adapter.headPosition(kree, 800) })
     assert.is_nil(adapter.headPosition(standing(8)))
     assert.is_nil(adapter.headPosition({}))
   end)

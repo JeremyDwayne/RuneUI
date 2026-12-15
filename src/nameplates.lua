@@ -20,6 +20,9 @@ nameplates.MAX = 500
 nameplates.MAX_NPCS = 200
 -- Tiles from the player within which an attackable NPC is named: the longest attack range, 10, and 4 more.
 nameplates.ENEMY_RANGE = 14
+-- UI units between a name and the point the game anchors health bars at, so a name clears the game's bar: the
+-- bar's own 8 over that point, its 7 height and 2 more.
+nameplates.CLEARANCE = 17
 
 -- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }.
 local function roster()
@@ -55,15 +58,16 @@ end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
 -- entityValid, tile = its tile }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
--- tick(self), setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), frame(),
+-- tick(selfX, selfZ), setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), frame(),
 -- destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
--- - addNpc takes src/adapter's { entity, name, uid, attackable } as an NPC enters view, keeping attackable ones,
---   and removeNpc drops the NPC with that uid.
+-- - addNpc takes src/adapter's { entity, name, uid, attackable, overlay } as an NPC enters view, keeping
+--   attackable ones, and removeNpc drops the NPC with that uid.
 -- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
 --   uid did not read.
--- - tick takes the player's src/adapter selfTile each server tick and marks the NPCs within ENEMY_RANGE of it.
+-- - tick takes the x and z of the player's tile from src/adapter's selfTile each server tick and marks the NPCs
+--   within ENEMY_RANGE of it.
 -- - setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own name, which gets no
 --   plate, and setLook a src/style look's plates.
 -- - frame runs on every rendered frame, reading nothing while hidden.
@@ -122,7 +126,8 @@ function nameplates.create(root, deps)
     end
     local entry = addTo(npcs, npc.uid, nameplates.MAX_NPCS)
     if entry ~= nil then
-      entry.entity, entry.name, entry.styled, entry.near = npc.entity, npc.name, false, false
+      entry.entity, entry.name, entry.overlay = npc.entity, npc.name, npc.overlay
+      entry.styled, entry.near = false, false
     end
   end
 
@@ -147,13 +152,13 @@ function nameplates.create(root, deps)
     return gone
   end
 
-  function n.tick(self)
+  function n.tick(selfX, selfZ)
     for _, entry in ipairs(npcs.list) do
       local x, z = nil, nil
-      if self ~= nil and showNpcs then
+      if selfX ~= nil and showNpcs then
         x, z = deps.tile(entry.entity)
       end
-      entry.near = x ~= nil and math.max(math.abs(x - self.x), math.abs(z - self.z)) <= nameplates.ENEMY_RANGE
+      entry.near = x ~= nil and math.max(math.abs(x - selfX), math.abs(z - selfZ)) <= nameplates.ENEMY_RANGE
     end
   end
 
@@ -212,10 +217,10 @@ function nameplates.create(root, deps)
   local function drawEntry(entry, wanted, rgb)
     local x, y
     if wanted then
-      x, y = deps.position(entry.entity)
+      x, y = deps.position(entry.entity, entry.overlay)
     end
     if x ~= nil then
-      x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+      x, y = math.floor(x + 0.5), math.floor(y + 0.5) - nameplates.CLEARANCE
     end
     local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height
     local view = entry.view

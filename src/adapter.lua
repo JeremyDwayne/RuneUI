@@ -439,8 +439,9 @@ local function allNpcs()
   return NPCList.All()
 end
 
--- { entity, name, uid, attackable } for an NPCEntity, attackable when its NPCType has an attack option. name or
--- uid is nil when it does not read.
+-- { entity, name, uid, attackable, overlay } for an NPCEntity, attackable when its NPCType has an attack option,
+-- and overlay its type's overlayHeight, the height over its feet the game draws its health bar at, or -1 for the
+-- top of its model. name, uid or overlay is nil when it does not read.
 local function npcOf(entity)
   local npcType = read(entity, "config")
   local attackOp = npcType and read(npcType, "attackOpIndex")
@@ -449,6 +450,7 @@ local function npcOf(entity)
     name = read(entity, "displayName"),
     uid = read(entity, "uid"),
     attackable = attackOp ~= nil and attackOp ~= -1,
+    overlay = npcType and read(npcType, "overlayHeight"),
   }
 end
 
@@ -490,27 +492,32 @@ local function selfEntity()
   return PlayerList.Self()
 end
 
--- The player's tile as { x, z }, or nil before login.
+-- The x and z of the player's tile, or nil before login.
 function adapter.selfTile()
   local ok, entity = pcall(selfEntity)
-  if not ok or entity == nil then
-    return nil
+  if ok and entity ~= nil then
+    return adapter.tile(entity)
   end
-  local x, z = adapter.tile(entity)
-  return x ~= nil and { x = x, z = z } or nil
 end
 
-local function headOnScreen(entity)
-  local bounds = entity.aabb
-  local centre = bounds.centre
-  local at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
+local function headOnScreen(entity, overlay)
+  local at
+  if overlay ~= nil and overlay >= 0 then
+    local feet = entity.position
+    at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, feet.y + overlay, feet.z))
+  else
+    local bounds = entity.aabb
+    local centre = bounds.centre
+    at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
+  end
   return at.x, at.y
 end
 
--- Where the top of a player or NPC entity's bounding box falls on screen, or nil once the entity is gone or the
--- point cannot be placed. Runs for every plate in view on every rendered frame while plates are shown.
-function adapter.headPosition(entity)
-  local ok, x, y = pcall(headOnScreen, entity)
+-- Where the game anchors a player or NPC entity's health bar on screen: overlay fine units over its feet, else
+-- the top of its bounding box. nil once the entity is gone or the point cannot be placed. Runs for every plate in
+-- view on every rendered frame while plates are shown.
+function adapter.headPosition(entity, overlay)
+  local ok, x, y = pcall(headOnScreen, entity, overlay)
   if ok then
     return x, y
   end

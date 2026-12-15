@@ -243,8 +243,8 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { font, name, outline, shadow, health, empty, edge, lifepoints }: their
--- font, name, health and empty rgb, the bar edge's rgb or nil without one, and whether lifepoints show in the bar.
+-- icons' edge. plates is the nameplates' { font, name, outline, shadow }: their
+-- font, name rgb and text edge.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}

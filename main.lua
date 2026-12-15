@@ -553,7 +553,11 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.setRelations(adapter.relationNames(), adapter.chatColours())
   end
   inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
-  names.tick(appearance.enemyNames and adapter.selfTile() or nil)
+  if appearance.enemyNames then
+    names.tick(adapter.selfTile())
+  else
+    names.tick(nil)
+  end
   rolePicker.tick()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
