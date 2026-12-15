@@ -43,6 +43,8 @@ style.FAMILIES = {
   { id = "noto", label = "Noto Sans", sizes = noto },
   { id = "verdana", label = "Verdana", sizes = sizes("VERDANA_%dPT_BOLD", { 11, 13 }) },
   { id = "cinzel", label = "Cinzel", sizes = sizes("CINZEL_%dPT_BOLD", { 12, 13, 15, 18 }) },
+  -- The game's own bold overhead text, in one size.
+  { id = "runescape", label = "RuneScape", sizes = { [12] = "B12_FULL" } },
 }
 
 style.EDGES = {
@@ -84,6 +86,8 @@ style.COLOURS = {
 local DEFAULT = { id = "default", label = "Default" }
 -- Combat style takes the worn style's colour on a unit frame and each channel's style on the cast bar.
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- Nameplate colours have no Combat style.
+style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves a window's sprites untinted.
 style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
 
@@ -94,6 +98,11 @@ style.DEFAULT_COLOURS = {
   castColour = style.CAST_COLOUR,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
+  -- Nameplates in the game's overhead look: yellow names over green health on red with a black edge.
+  plateNameColour = 0xffff00,
+  plateHealthColour = style.FRAME_COLOURS.target,
+  plateEmptyColour = style.FRAME_COLOURS.player,
+  plateBorderColour = 0x000000,
 }
 
 -- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
@@ -237,7 +246,9 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. Build it only when one of them changes, as setLook skips a look it already shows.
+-- icons' edge. plates is the nameplates' { font, name, outline, shadow, health, empty, edge, lifepoints }: their
+-- font, name, health and empty rgb, the bar edge's rgb or nil without one, and whether lifepoints show in the bar.
+-- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
   for role in pairs(style.ROLES) do
@@ -264,6 +275,10 @@ function style.look(appearance, equippedStyle)
     auras[row].size = appearance[row .. "Icon"]
   end
   local edge = appearance.edge
+  local plateEdge = appearance.plateEdge
+  local function plateRgb(field)
+    return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
+  end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     fonts = fonts,
@@ -286,6 +301,16 @@ function style.look(appearance, equippedStyle)
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
+    plates = {
+      font = style.font(appearance.plateFont, "body", appearance.plateTextSize - style.ROLES.body),
+      name = plateRgb("plateNameColour"),
+      outline = plateEdge == "outline" or plateEdge == "outlineShadow",
+      shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
+      health = plateRgb("plateHealthColour"),
+      empty = plateRgb("plateEmptyColour"),
+      edge = appearance.plateBorder and plateRgb("plateBorderColour") or nil,
+      lifepoints = appearance.plateLifepoints,
+    },
   }
 end
 

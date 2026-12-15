@@ -29,6 +29,15 @@ local DEFAULTS = {
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
   debuffEdge = "orange",
+  plateFont = "runescape",
+  plateTextSize = 12,
+  plateEdge = "shadow",
+  plateNameColour = "default",
+  plateHealthColour = "default",
+  plateEmptyColour = "default",
+  plateBorder = true,
+  plateBorderColour = "default",
+  plateLifepoints = false,
 }
 
 local function appearance(changes)
@@ -181,6 +190,35 @@ describe("style.look", function()
     assert.are.same({ 0x6b3fa0, 0x6b3fa0 }, { worn.player, worn.target })
     local unarmed = style.look(appearance({ playerColour = "style", targetColour = "default" }), nil)
     assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
+  end)
+
+  it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
+    assert.are.same({
+      font = "B12_FULL",
+      name = 0xffff00,
+      outline = false,
+      shadow = true,
+      health = 0x38a02e,
+      empty = 0xb3160c,
+      edge = 0x000000,
+      lifepoints = false,
+    }, style.look(appearance(), nil).plates)
+    local plates = style.look(
+      appearance({
+        plateFont = "noto",
+        plateTextSize = 15,
+        plateEdge = "outline",
+        plateNameColour = 0x123456,
+        plateHealthColour = "blue",
+        plateBorder = false,
+        plateLifepoints = true,
+      }),
+      "magic"
+    ).plates
+    assert.are.same(
+      { "NOTOSANS_BOLD_15", 0x123456, true, false, 0x3a8dde, nil, true },
+      { plates.font, plates.name, plates.outline, plates.shadow, plates.health, plates.edge, plates.lifepoints }
+    )
   end)
 
   it("reads the edge and text colour", function()

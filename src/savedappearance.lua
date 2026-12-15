@@ -1,6 +1,7 @@
 -- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes,
--- action bar fading, game window colours and opacity, whether the game's target panel, buff bars and cast bar are
--- hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the recent custom colours.
+-- action bar fading, game window colours and opacity, the nameplates' look, whether the game's target panel, buff
+-- bars and cast bar are hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the
+-- recent custom colours.
 -- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local frames = require("src/frames")
@@ -100,8 +101,19 @@ local FIELDS = {
   hideCastBar = { true, isBoolean },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
-  -- Draws each player's name over their head.
+  -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
+  enemyNames = { true, isBoolean },
+  plateFont = { "runescape", option(styling.FAMILIES) },
+  plateTextSize = { 12, range(savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max) },
+  plateEdge = { "shadow", option(styling.EDGES) },
+  plateNameColour = { "default", colour(styling.PLATE_COLOURS) },
+  plateHealthColour = { "default", colour(styling.PLATE_COLOURS) },
+  plateEmptyColour = { "default", colour(styling.PLATE_COLOURS) },
+  plateBorder = { true, isBoolean },
+  plateBorderColour = { "default", colour(styling.PLATE_COLOURS) },
+  -- Writes the exact lifepoints in each nameplate's health bar.
+  plateLifepoints = { false, isBoolean },
   font = { "museo", option(styling.FAMILIES) },
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },

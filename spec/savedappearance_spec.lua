@@ -46,6 +46,16 @@ describe("savedappearance", function()
       hideBuffBars = true,
       auraBars = true,
       nameplates = true,
+      enemyNames = true,
+      plateFont = "runescape",
+      plateTextSize = 12,
+      plateEdge = "shadow",
+      plateNameColour = "default",
+      plateHealthColour = "default",
+      plateEmptyColour = "default",
+      plateBorder = true,
+      plateBorderColour = "default",
+      plateLifepoints = false,
       font = "museo",
       textStep = 0,
       edge = "shadow",
@@ -127,6 +137,16 @@ describe("savedappearance", function()
       windowFrameColour = 0x654321,
       windowBackgroundColour = "game",
       windowOpacity = 35,
+      enemyNames = false,
+      plateFont = "noto",
+      plateTextSize = 16,
+      plateEdge = "outline",
+      plateNameColour = 0xabcdef,
+      plateHealthColour = "blue",
+      plateEmptyColour = "charcoal",
+      plateBorder = false,
+      plateBorderColour = "gold",
+      plateLifepoints = true,
     }
     for field, value in pairs(chosen) do
       s.setAppearance(field, value)
@@ -153,9 +173,17 @@ describe("savedappearance", function()
         windowFrameColour = "style",
         windowBackgroundColour = -1,
         windowOpacity = 42,
+        plateFont = "papyrus",
+        plateTextSize = 30,
+        plateHealthColour = "style",
+        plateBorder = "yes",
       },
     }))
     local a = s.appearance()
+    assert.are.same(
+      { "runescape", 12, "default", true },
+      { a.plateFont, a.plateTextSize, a.plateHealthColour, a.plateBorder }
+    )
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
     assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 45 }, {
       a.font,
