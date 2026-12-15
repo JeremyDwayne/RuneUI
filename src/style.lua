@@ -132,12 +132,10 @@ function style.colourRgb(saved, default, styleRgb)
   return fixed and fixed.rgb or default
 end
 
--- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour, as the
--- cast bar's Default does.
+-- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour.
 function style.barRgb(field, saved, equippedStyle)
   local default = style.DEFAULT_COLOURS[field]
-  local styleRgb = style.STYLE_COLOURS[equippedStyle] or default
-  return style.colourRgb(saved, field == "castColour" and styleRgb or default, styleRgb)
+  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
 style.BORDERS = {
@@ -305,7 +303,7 @@ function style.look(appearance, equippedStyle)
     barHeight = appearance.barHeight,
     castWidth = appearance.castMatchWidth and appearance.barWidth or appearance.castWidth,
     castHeight = appearance.castHeight,
-    castColour = style.colourRgb(appearance.castColour, nil, nil),
+    castColour = style.colourRgb(appearance.castColour, style.CAST_COLOUR, nil),
     spenders = appearance.spenders,
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,

@@ -51,10 +51,9 @@ local FLASH = 0.2
 local FLASH_LEVELS = { 1, 0.8, 0.65 }
 
 -- look.castWidth by look.castHeight: the channelled ability's icon, its name, and its time left as "1.2s" over a
--- fill in look.castColour, or its combat style's colour for nil, with a spark at the
--- fill's edge and a bar mark at each hit that lands inside the bar rather than at its ends. A cancelled channel
--- shows "Cancelled" in place of its time, hides its spark and marks, and fades out, whatever updates arrive
--- meanwhile.
+-- fill in look.castColour, or its combat style's colour for nil, with a spark at the fill's edge and a bar mark at
+-- each hit that lands inside the bar rather than at its ends. A cancelled channel shows "Cancelled" in place of its
+-- time, hides its spark and marks, and fades out, whatever updates arrive meanwhile.
 -- The fill moves as the game's does: a channel such as Rapid Fire empties it from right to left, and a cast such as
 -- Snipe, whose model has isCast, fills it from left to right.
 -- update takes a src/channel model, or nil to hide the bar while keeping its bounds, so anchored elements stay
