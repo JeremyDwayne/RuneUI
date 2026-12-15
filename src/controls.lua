@@ -60,6 +60,12 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
 end
 
+-- Gives a list's entries an opaque fill in the options window's popup colour.
+local function solidEntries(list)
+  list.entrySprite.alpha = 1
+  list.entrySprite.rgba = draw.WINDOW.popup * 0x100 + 0xff
+end
+
 -- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
 -- up to visible entries under it, which scrolls past that, or with visible 0 a list that always shows, scrolling
 -- past its height. Visible defaults to 8. onPick(id) runs when the player picks another entry. Returns { list,
@@ -70,6 +76,8 @@ function controls.dropdown(parent, x, y, w, h, onPick, visible)
   draw.size(list, w, h)
   styled(list, "DROPDOWN_DEFAULT")
   draw.set(list, "dropdownMaxVisibleEntries", visible or 8)
+  -- The stylesheet draws the open list see-through, so its rows get a solid dark fill.
+  pcall(solidEntries, list)
   -- The client numbers the listed entries from 0 and selects by that number, so each entry's id sits at its
   -- number plus 1. A pick reports the old entry, then the new one as selected.
   local ids = {}
