@@ -5,11 +5,11 @@ local nameplates = require("src/nameplates")
 local label = samples.label
 
 -- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field, and the width of a
--- tile on screen and the hidden NPC names as { tile, hidden }.
+-- tile on screen, the hidden NPC names and the root as { tile, hidden, root }.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
-  local client = { tile = nameplates.TILE_WIDTH, hidden = {} }
+  local client = { tile = nameplates.TILE_WIDTH, hidden = {}, root = root }
   local n = nameplates.create(root, {
     position = function(entity)
       if entity.at ~= nil then
@@ -61,6 +61,17 @@ describe("nameplates", function()
     oakhelm.entity.at = { 410, 300 }
     n.frame()
     assert.are.equal(170, label("Oakhelm").x)
+  end)
+
+  it("follows the game window's size, naming a player the window grew to take in", function()
+    local n, client = create()
+    n.add(player("Brunt", 1, 1200, 400))
+    n.frame()
+    assert.is_nil(label("Brunt"))
+    client.root.width, client.root.height = 1920, 1080
+    n.tick(nil)
+    n.frame()
+    assert.is_truthy(label("Brunt"))
   end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()

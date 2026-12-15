@@ -48,7 +48,8 @@ function settings.load(store, windowHeight, windowWidth)
   loadParts()
 
   -- Puts every setting of the profile in use back to its default: the appearance, positions, cooldown groups,
-  -- buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for abilities stay.
+  -- buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for abilities
+  -- stay.
   function s.resetDefaults()
     s.resetAppearance()
     s.resetPositions()

@@ -1,9 +1,9 @@
 -- Nameplates: one src/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on each
 -- rendered frame to the point over its head. An NPC's name takes the look's boss colour while the boss bar shows
--- its name, its enemy colour while it fights the player and its idle colour otherwise, and a player's the look's
--- name colour. A player's name takes the colour the
--- player gave a chat in the game's settings when the game's own lists show them as a friend, in the player's
--- clan chat, in their friends chat or a guest in their clan chat. Plates take no clicks.
+-- its name, its enemy colour while it fights the player and its idle colour otherwise. Another player's name takes
+-- the colour the player gave a chat in the game's settings when the game's own lists show them as a friend, in the
+-- player's clan chat, in their friends chat or a guest in their clan chat, and the look's name colour otherwise.
+-- Plates take no clicks.
 local nameplates = {}
 
 local draw = require("src/draw")
@@ -95,9 +95,9 @@ end
 --   src/adapter's lists of the players and NPCs it does not hold, drops the gone, and returns the names of the
 --   players who entered and of those who left.
 -- - setIgnored takes the names on the game's ignore list, who get no plate.
--- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the camera's
---   zoom, and marks the NPCs within ENEMY_RANGE of the player and the ones fighting them. setBoss takes the boss
---   bar's name or nil.
+-- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the window's
+--   size and the camera's zoom, and marks the NPCs within ENEMY_RANGE of the player and the ones fighting them.
+--   setBoss takes the boss bar's name or nil.
 -- - find gives the name of the "npc" or "player" with that uid and whether its plate is hidden, or nil for one
 --   that has none to hide: untracked, its names off, the player's own or on their ignore list.
 -- - togglePlayer hides a player's plate or shows it again, until RuneUI reloads, as it saves no player's name.
@@ -107,8 +107,13 @@ end
 -- A plate is built the first time its player or NPC is on screen and reused once they leave.
 function nameplates.create(root, deps)
   local layer = draw.new(ui.Layer, root)
-  local width, height = tonumber(root.width) or 4096, tonumber(root.height) or 4096
-  draw.size(layer, width, height)
+  local width, height
+  -- Sizes the layer to root, which follows the game window.
+  local function fit()
+    width, height = tonumber(root.width) or 4096, tonumber(root.height) or 4096
+    draw.size(layer, width, height)
+  end
+  fit()
   set(layer, "hidden", true)
 
   local n = {}
@@ -249,6 +254,7 @@ function nameplates.create(root, deps)
 
   function n.tick(selfTileX, selfTileZ, selfX, selfZ)
     if showPlayers or showNpcs then
+      fit()
       readZoom()
     end
     for _, entry in ipairs(npcs.list) do
