@@ -193,6 +193,7 @@ describe("style.look", function()
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
     assert.are.same({
       font = "B12_FULL",
+      addFont = "P11_FULL",
       name = 0xffff00,
       boss = 0xffff00,
       enemy = 0xffffff,
@@ -211,8 +212,8 @@ describe("style.look", function()
       "magic"
     ).plates
     assert.are.same(
-      { "NOTOSANS_BOLD_15", 0x123456, 0x3a8dde, true, false },
-      { plates.font, plates.name, plates.idle, plates.outline, plates.shadow }
+      { "NOTOSANS_BOLD_15", "NOTOSANS_BOLD_11", 0x123456, 0x3a8dde, true, false },
+      { plates.font, plates.addFont, plates.name, plates.idle, plates.outline, plates.shadow }
     )
   end)
 

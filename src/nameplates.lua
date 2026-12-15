@@ -168,7 +168,8 @@ function nameplates.create(root, deps)
 
   local bossName = nil
 
-  -- Sets an NPC's colour tier, restyling it on a change.
+  -- Sets an NPC's colour tier, and its small size as a boss's add while the boss bar shows another NPC's name,
+  -- restyling it on a change.
   local function setTier(entry)
     local tier = "idle"
     if entry.name == bossName then
@@ -176,8 +177,9 @@ function nameplates.create(root, deps)
     elseif entry.facingTicks >= nameplates.FACING_TICKS then
       tier = "enemy"
     end
-    if entry.tier ~= tier then
-      entry.tier, entry.styled = tier, false
+    local small = bossName ~= nil and tier ~= "boss"
+    if entry.tier ~= tier or entry.small ~= small then
+      entry.tier, entry.small, entry.styled = tier, small, false
     end
   end
 
@@ -285,7 +287,7 @@ function nameplates.create(root, deps)
     end
     if not entry.styled then
       entry.styled = true
-      view.show(entry.name, rgb)
+      view.show(entry.name, rgb, entry.small)
     end
     view.place(x, y)
   end

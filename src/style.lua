@@ -43,9 +43,11 @@ style.FAMILIES = {
   { id = "noto", label = "Noto Sans", sizes = noto },
   { id = "verdana", label = "Verdana", sizes = sizes("VERDANA_%dPT_BOLD", { 11, 13 }) },
   { id = "cinzel", label = "Cinzel", sizes = sizes("CINZEL_%dPT_BOLD", { 12, 13, 15, 18 }) },
-  -- The game's own bold overhead text, in one size.
-  { id = "runescape", label = "RuneScape", sizes = { [12] = "B12_FULL" } },
+  -- The game's own overhead text: bold in its one size, and plain below it.
+  { id = "runescape", label = "RuneScape", sizes = { [11] = "P11_FULL", [12] = "B12_FULL" } },
 }
+-- How much of the nameplates' text size the names of a boss's adds take.
+style.ADD_SCALE = 0.75
 
 style.EDGES = {
   { id = "none", label = "None" },
@@ -246,8 +248,9 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { font, name, boss, enemy, idle, outline,
--- shadow }: their font, the rgb of players', bosses', fighting and other NPCs' names, and their text edge.
+-- icons' edge. plates is the nameplates' { font, addFont, name, boss, enemy, idle,
+-- outline, shadow }: their font and the smaller one of a boss's adds, the rgb of players', bosses', fighting and
+-- other NPCs' names, and their text edge.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
@@ -303,6 +306,11 @@ function style.look(appearance, equippedStyle)
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     plates = {
       font = style.font(appearance.plateFont, "body", appearance.plateTextSize - style.ROLES.body),
+      addFont = style.font(
+        appearance.plateFont,
+        "body",
+        math.floor(appearance.plateTextSize * style.ADD_SCALE + 0.5) - style.ROLES.body
+      ),
       name = plateRgb("plateNameColour"),
       boss = plateRgb("plateBossColour"),
       enemy = plateRgb("plateEnemyColour"),

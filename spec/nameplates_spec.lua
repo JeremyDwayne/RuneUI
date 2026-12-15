@@ -204,7 +204,7 @@ describe("nameplates", function()
     assert.is_truthy(label("Oakhelm"))
   end)
 
-  it("colours an NPC by whether it is the boss, has faced the player for three ticks or neither", function()
+  it("colours an NPC as the boss, one facing the player for three ticks or idle, and shrinks a boss's adds", function()
     local n = create()
     local plates = samples.look().plates
     n.setLook(plates)
@@ -231,8 +231,13 @@ describe("nameplates", function()
     n.setBoss("Kree'arra")
     n.frame()
     assert.are.equal(plates.boss, label("Kree'arra").rgb)
+    assert.are.same(
+      { id.Font[plates.font], id.Font[plates.addFont] },
+      { label("Kree'arra").font, label("Aviansie").font }
+    )
     n.setBoss(nil)
     n.frame()
+    assert.are.equal(id.Font[plates.font], label("Aviansie").font)
     assert.is_nil(label("Kree'arra"))
   end)
 end)
