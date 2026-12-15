@@ -29,4 +29,4 @@ RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by 
 
 ## Client behaviour
 
-The client API is thinly documented. `docs/client-notes.md` lists what testing in the game found. Read it before touching game interfaces, hooks or input, confirm anything not listed with a throwaway plugin, and add what you learn.
+The client API is thinly documented. `docs/client-notes.md` lists what testing in the game found. Read it before touching game interfaces, hooks or input. For behaviour it does not list, build your best guess straight into RuneUI, with `pcall` around any write the client may refuse, and have the player check it after `prl runeui`. A wrong guess costs one more try, the same as a probe would. Save a throwaway probe plugin for comparing several variants side by side, or for a call that could abort the client or corrupt saved settings. Add what the game confirms to the notes.
