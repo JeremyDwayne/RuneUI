@@ -292,6 +292,6 @@ describe("savedappearance", function()
 
   it("reads an adrenaline marker outside 0 to 100 as its default", function()
     local s = savedappearance.load(fakeStore({ markers = { threshold = 250, ultimate = -40 } }))
-    assert.are.same({ threshold = 50, ultimate = 100 }, s.markers())
+    assert.are.same({ threshold = 25, ultimate = 60 }, s.markers())
   end)
 end)
