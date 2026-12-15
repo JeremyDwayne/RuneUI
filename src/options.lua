@@ -426,6 +426,10 @@ function options.create(root, deps)
     end
   end
 
+  -- A profile picked on the window's dropdown, put in use on the next rendered frame, since building the window
+  -- again destroys that dropdown, which is still running its event.
+  local pickedProfile = nil
+
   -- Opens a confirm over the screen for the Manage profiles popup.
   local function confirmFor(opts)
     closeConfirm()
@@ -458,7 +462,9 @@ function options.create(root, deps)
     draw.set(heading, "content", "Profile")
     draw.set(heading, "rgb", COLOURS.accent)
     local innerW = NAV_W - 2 * PROFILE_PAD - 1
-    local dropdown = controls.dropdown(parent, PROFILE_PAD, 34, innerW, BUTTON_H, useProfile)
+    local dropdown = controls.dropdown(parent, PROFILE_PAD, 34, innerW, BUTTON_H, function(id)
+      pickedProfile = id
+    end)
     dropdown.show(saved.profiles().list(), saved.profiles().active())
     controls.gameButton(parent, "Manage profiles", PROFILE_PAD, 34 + BUTTON_H + 6, innerW, BUTTON_H, openMenu)
   end
@@ -547,9 +553,15 @@ function options.create(root, deps)
 
   -- Ticks ---------------------------------------------------------------------------------------------
 
-  -- Moves a drag with the cursor on every rendered frame. Each page returns before reading the mouse unless a
-  -- press is held, and no page is built while the window is closed.
+  -- Puts a profile picked on the window's dropdown in use, and moves a drag with the cursor, on every rendered
+  -- frame. Each page returns before reading the mouse unless a press is held, and no page is built while the
+  -- window is closed.
   Event.Draw.Subscribe("runeuiOptions", function()
+    if pickedProfile ~= nil then
+      local id = pickedProfile
+      pickedProfile = nil
+      useProfile(id)
+    end
     for _, page in pairs(pages) do
       page.follow()
     end

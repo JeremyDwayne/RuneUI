@@ -29,6 +29,7 @@ local MESSAGES = {
   unreadable = "That is not a RuneUI profile string.",
   newer = "That string is from a newer RuneUI. Update RuneUI to import it.",
   exported = "Click the field, select all and copy.",
+  long = "This profile is too long to export.",
 }
 
 -- Opens the popup at x, y on parent. deps: { saved = src/settings, switched = function run after the profile in
@@ -122,8 +123,9 @@ function profilemenu.open(parent, x, y, deps)
   label("Share " .. list.name(active), exportY - 20)
   local exported = controls.inputField(layer, PAD, exportY, fieldW, ROW, profilestring.MAX)
   controls.gameButton(layer, "Export", buttonX, exportY, BUTTON_W, ROW, function()
-    exported.content = list.export(active)
-    say("exported")
+    local shared, reason = list.export(active)
+    exported.content = shared or ""
+    say(reason or "exported")
   end)
   local importY = exportY + ROW + 30
   label("Import", importY - 20)

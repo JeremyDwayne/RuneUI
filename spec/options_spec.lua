@@ -207,8 +207,10 @@ describe("options", function()
     fake.press("Default")
     assert.are.same({ 1, 1 }, { saved.profiles().active(), changed })
     window.open("party")
-    -- The ribbon's dropdown lists Profile 2 first, then the window's.
+    -- The ribbon's dropdown lists Profile 2 first, then the window's, whose pick is put in use the next frame.
     fake.press("Profile 2", 2)
+    assert.are.equal(1, saved.profiles().active())
+    fake.fire("Draw")
     assert.are.same({ 2, 2 }, { saved.profiles().active(), changed })
     assert.is_true(window.configuring())
     assert.is_truthy(fake.find(function(_, d)

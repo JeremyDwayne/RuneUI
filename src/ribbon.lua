@@ -50,10 +50,16 @@ function ribbon.create(layer, deps)
   local heading = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, PROFILE_Y, LABEL_W, CHECK)
   draw.set(heading, "content", "Profile")
   draw.set(heading, "rgb", draw.WINDOW.accent)
-  local dropdown = controls.dropdown(layer, OPTIONS_X, PROFILE_Y + 20, DROPDOWN_W, OPTIONS_H, deps.useProfile)
-  local boxes = {}
-  -- The profiles' version when the dropdown last listed them.
+  -- The profiles' version when the dropdown last listed them, and whether a pick on it is being put in use. The
+  -- dropdown shows its own pick, so it is not listed again from inside its own event.
   local listed = nil
+  local picking = false
+  local dropdown = controls.dropdown(layer, OPTIONS_X, PROFILE_Y + 20, DROPDOWN_W, OPTIONS_H, function(id)
+    picking = true
+    deps.useProfile(id)
+    picking = false
+  end)
+  local boxes = {}
 
   -- Runs after any page change, also while the panel is closed and the client may have destroyed its layer,
   -- so each write goes through pcall. The dropdown lists the profiles again only after they change.
@@ -65,7 +71,9 @@ function ribbon.create(layer, deps)
     local list = deps.saved.profiles()
     if listed ~= list.version() then
       listed = list.version()
-      pcall(dropdown.show, list.list(), list.active())
+      if not picking then
+        pcall(dropdown.show, list.list(), list.active())
+      end
     end
   end
 

@@ -272,14 +272,31 @@ function profiles.load(store)
     return index.characters[character] or profiles.DEFAULT
   end
 
-  -- Profile id as a src/profilestring string.
+  -- Profile id as a src/profilestring string, leaving out debuffs only seen with no choice made, or nil and
+  -- "long" when it is longer than a text field holds.
   function p.export(id)
     local data = {}
     local from = p.store(id)
     for _, key in ipairs(profiles.KEYS) do
       data[key] = from.get(key)
     end
-    return profilestring.write(p.name(id) or "Profile", data)
+    for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
+      local tracked = data[key]
+      if type(tracked) == "table" then
+        local chosen = {}
+        for sprite, choice in pairs(tracked) do
+          if choice ~= "seen" then
+            chosen[sprite] = choice
+          end
+        end
+        data[key] = chosen
+      end
+    end
+    local text = profilestring.write(p.name(id) or "Profile", data)
+    if #text > profilestring.MAX then
+      return nil, "long"
+    end
+    return text
   end
 
   -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS. Returns its id, or nil
