@@ -27,9 +27,10 @@ local id = {
   Sprite = recorded("Sprite"),
 }
 
--- The game area, which the HUD draws in, and the plugin layer above game interfaces, as combined ids.
+-- The game area, which the HUD draws in, and the plugin layers above and below game windows, as combined ids.
 interfaces.GAME_AREA = id.Component.TOPLEVEL_V2__GAME_AREA
 interfaces.PLUGIN_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+interfaces.BOTTOM_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM
 
 -- The static id of a component, from its combined id in id.Component, or nil when the client lacks the name.
 local function static(combined)

@@ -39,6 +39,12 @@ local windowskin = require("src/windowskin")
 local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
 local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
 local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
+-- Names over heads go on the plugin layer below every game window, since a movable window such as the friends list
+-- draws under the game area's own components. They fall back to the game area unless that layer spans the window.
+local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
+if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
+  bottom = hud
+end
 -- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
 -- after each login, retried each server tick until it reads.
 local characterPending = true
@@ -58,7 +64,7 @@ local auraNames = icons.index(catalog.names, {
   describe = adapter.structInfo,
 })
 -- Built first, so the names draw under the rest of the HUD.
-local names = nameplates.create(hud, {
+local names = nameplates.create(bottom, {
   position = adapter.headPosition,
   valid = adapter.entityValid,
   place = adapter.place,
