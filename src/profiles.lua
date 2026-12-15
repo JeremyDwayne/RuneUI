@@ -197,9 +197,9 @@ function profiles.load(store)
     return id
   end
 
-  -- Adds a copy of profile id's settings named after it. Returns the copy's id.
+  -- Adds a profile named the next free Profile n holding a copy of profile id's settings. Returns its id.
   function p.copy(id)
-    local copy = p.add(unique((p.name(id) or "Profile"):sub(1, profiles.NAME_MAX - 5) .. " copy"))
+    local copy = p.add()
     local from, to = p.store(id), p.store(copy)
     for _, key in ipairs(profiles.KEYS) do
       local value = from.get(key)

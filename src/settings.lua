@@ -66,13 +66,8 @@ function settings.load(store, windowHeight, windowWidth)
     loadParts()
   end
 
-  -- Adds a profile holding the defaults and puts it in use.
+  -- Adds a profile starting as a copy of the one in use and puts it in use.
   function s.newProfile()
-    s.useProfile(list.add())
-  end
-
-  -- Adds a copy of the profile in use and puts it in use.
-  function s.copyProfile()
     s.useProfile(list.copy(list.active()))
   end
 

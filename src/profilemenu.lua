@@ -1,5 +1,5 @@
--- The options window's Manage profiles popup, for the profile in use: its name field with Rename, then New, Copy
--- and Delete, an Export field that fills with the profile's src/profilestring string, an Import field that takes
+-- The options window's Manage profiles popup, for the profile in use: its name field with Rename, then New and
+-- Delete, an Export field that fills with the profile's src/profilestring string, an Import field that takes
 -- one, and a line saying what went wrong. Built as it opens and destroyed as it closes.
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -83,7 +83,7 @@ function profilemenu.open(parent, x, y, deps)
     end
   end)
 
-  -- New, Copy and Delete.
+  -- New and Delete.
   local actionsY = nameY + ROW + GAP + 4
   local function act(change)
     return function()
@@ -93,7 +93,6 @@ function profilemenu.open(parent, x, y, deps)
   end
   local actions = {
     { "New", act(saved.newProfile) },
-    { "Copy", act(saved.copyProfile) },
     {
       "Delete",
       function()

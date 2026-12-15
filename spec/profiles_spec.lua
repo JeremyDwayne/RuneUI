@@ -29,7 +29,7 @@ describe("profiles", function()
     p.store(second).set("layout", { x = 1 })
     p.store(second).set("known", { shared = true })
     local copy = p.copy(second)
-    assert.are.same({ "Default", "Profile 2", "Profile 2 copy" }, names(p))
+    assert.are.same({ "Default", "Profile 2", "Profile 3" }, names(p))
     assert.are.same({ x = 1 }, p.store(copy).get("layout"))
     assert.are.same({ shared = true }, store.data.known)
 
