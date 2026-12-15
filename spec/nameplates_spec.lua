@@ -35,14 +35,14 @@ describe("nameplates", function()
     n.add(oakhelm)
     n.add(player("Mirelle", 2, 600, 500))
     n.frame()
-    assert.are.same({ 320, 286 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 300, 276 }, { label("Oakhelm").x, label("Oakhelm").y })
     assert.is_truthy(label("Mirelle"))
     fake.writes = 0
     n.frame()
     assert.are.equal(0, fake.writes)
     oakhelm.entity.at = { 410, 300 }
     n.frame()
-    assert.are.equal(330, label("Oakhelm").x)
+    assert.are.equal(310, label("Oakhelm").x)
   end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
@@ -55,6 +55,30 @@ describe("nameplates", function()
     assert.is_nil(label("Mirelle"))
     assert.is_nil(label("Brunt"))
     assert.is_nil(label("Ysolde"))
+  end)
+
+  it("names players in the look's font and colour, and restyles every plate when the look changes", function()
+    local n = create()
+    n.add(player("Oakhelm", 1, 100, 100))
+    n.add(player("Brunt", 2, 200, 100))
+    n.setRelations({ clan = { "Brunt" } })
+    n.frame()
+    assert.are.same({ id.Font.B12_FULL, 0xffff00, true }, {
+      label("Oakhelm").font,
+      label("Oakhelm").rgb,
+      label("Oakhelm").isShadowed,
+    })
+    n.setLook({ font = "NOTOSANS_BOLD_13", name = 0xffffff, outline = true, shadow = false })
+    n.frame()
+    assert.are.same({ id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, 0xffffff, false }, {
+      label("Oakhelm").font,
+      label("Oakhelm").rgb,
+      label("Oakhelm").isShadowed,
+    })
+    assert.are.equal(nameplates.COLOURS.clan, label("Brunt").rgb)
+    fake.writes = 0
+    n.frame()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("colours a name by the first list it is on, whatever its case", function()
@@ -81,7 +105,7 @@ describe("nameplates", function()
     n.add(brunt)
     n.add(player("Oakhelm", 1, 500, 300))
     n.frame()
-    assert.are.equal(420, label("Oakhelm").x)
+    assert.are.equal(400, label("Oakhelm").x)
     brunt.entity.gone = true
     assert.are.same({ "Brunt" }, n.prune())
     assert.is_nil(label("Brunt"))
@@ -121,6 +145,6 @@ describe("nameplates", function()
     assert.are.equal(0, reads)
     n.setShown(true)
     n.frame()
-    assert.are.same({ 720, 586 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 700, 576 }, { label("Oakhelm").x, label("Oakhelm").y })
   end)
 end)

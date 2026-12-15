@@ -266,6 +266,7 @@ local function restyle()
   lookVersion = saved.appearanceVersion()
   lookStyle = equipped
   rowCells.setLook(look)
+  names.setLook(look.plates)
   return view.setLook(elements, look)
 end
 

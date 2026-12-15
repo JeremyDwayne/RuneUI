@@ -1,11 +1,13 @@
--- Names over players' heads: one label per player in view, moved on each rendered frame to the point over that
--- player's head. A name is coloured when the game's own lists show the player as a friend, in the player's
--- clan chat, in their friends chat or a guest in their clan chat, in the colour the player gave that chat in
--- the game's settings when it reads. Labels take no clicks.
+-- Names over players' heads: one src/plate per player in view, moved on each rendered frame to the point over
+-- that player's head, in the look's name colour. A name takes the colour the player gave a chat in the game's
+-- settings when the game's own lists show the player as a friend, in the player's clan chat, in their friends
+-- chat or a guest in their clan chat. Plates take no clicks.
 local nameplates = {}
 
 local draw = require("src/draw")
+local hudparts = require("src/hudparts")
 local party = require("src/party")
+local plateView = require("src/plate")
 
 local set = draw.set
 
@@ -14,8 +16,6 @@ nameplates.KINDS = { "friend", "clan", "friendsChat", "guest" }
 nameplates.COLOURS = { friend = 0xffe14d, clan = 0xff8a1f, friendsChat = 0x5cc8ff, guest = 0xff9ec7 }
 -- The most players named at once, so a crowd cannot fill the component ids every plugin on the layer shares.
 nameplates.MAX = 500
-local W = 160
-local H = 14
 
 -- The names on root, hidden until setShown(true). deps: { position = src/adapter's headPosition, valid =
 -- src/adapter's entityValid }. Returns { add(player), remove(uid), prune(), setRelations(names, colours),
@@ -23,8 +23,8 @@ local H = 14
 -- enters view, and remove drops the player with that uid as they leave, returning their name, or nil when it
 -- holds none. prune drops every player whose entity has gone and returns their names, for a leaving player whose
 -- uid did not read. setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own
--- name, which gets no label, and frame runs on every rendered frame, reading nothing while hidden. A label is
--- built the first time its player is on screen and reused once they leave.
+-- name, which gets no plate, setLook a src/style look's plates, and frame runs on every rendered frame, reading
+-- nothing while hidden. A plate is built the first time its player is on screen and reused once they leave.
 function nameplates.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   local width, height = tonumber(root.width) or 4096, tonumber(root.height) or 4096
@@ -40,6 +40,7 @@ function nameplates.create(root, deps)
   local colours = nameplates.COLOURS
   local selfKey = nil
   local shown = false
+  local look = hudparts.DEFAULT_LOOK.plates
 
   function n.add(player)
     if player.name == nil or player.uid == nil then
@@ -69,9 +70,9 @@ function nameplates.create(root, deps)
       plates[plate.index] = last
       last.index = plate.index
     end
-    if plate.label ~= nil then
-      set(plate.label, "hidden", true)
-      spare[#spare + 1] = plate.label
+    if plate.view ~= nil then
+      plate.view.hide()
+      spare[#spare + 1] = plate.view
     end
     return plate.name
   end
@@ -105,6 +106,19 @@ function nameplates.create(root, deps)
     selfKey = name and party.key(name)
   end
 
+  function n.setLook(plateLook)
+    look = plateLook
+    for _, view in ipairs(spare) do
+      view.setLook(look)
+    end
+    for _, one in ipairs(plates) do
+      if one.view ~= nil then
+        one.view.setLook(look)
+        one.styled = false
+      end
+    end
+  end
+
   function n.setShown(on)
     shown = on
     set(layer, "hidden", not on)
@@ -123,24 +137,27 @@ function nameplates.create(root, deps)
         x, y = math.floor(x + 0.5), math.floor(y + 0.5)
       end
       local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height
-      local label = plate.label
-      if visible and label == nil then
-        label = table.remove(spare)
-          or draw.text(layer, id.Font.NOTO_SANS_11PT_BOLD_OUTLINE, ui.AlignMode.CENTRE, 0, 0, W, H)
-        set(label, "isShadowed", false)
-        plate.label = label
+      local view = plate.view
+      if visible and view == nil then
+        view = table.remove(spare)
+        if view == nil then
+          view = plateView.create(layer)
+          view.setLook(look)
+        end
+        plate.view = view
         plate.styled = false
       end
-      if label ~= nil then
-        set(label, "hidden", not visible)
-        if visible then
+      if view ~= nil then
+        if not visible then
+          view.hide()
+          plate.styled = false
+        else
           if not plate.styled then
             plate.styled = true
-            set(label, "content", plate.name)
             local kind = kinds[plate.key]
-            set(label, "rgb", kind and (colours[kind] or nameplates.COLOURS[kind]) or draw.COLOURS.text)
+            view.show(plate.name, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
           end
-          draw.pos(label, x - W // 2, y - H)
+          view.place(x, y)
         end
       end
     end
