@@ -1,6 +1,6 @@
--- The options window and the src/ribbon panel that opens it: a src/popupwindow with a Profile dropdown and a
--- Manage profiles button opening the src/profilemenu popup over a src/pagenav list of pages down its left side,
--- the src/appearancepage Style and Bars pages, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
+-- The options window and the src/ribbon panel that opens it: a src/popupwindow with a Profile dropdown over a
+-- src/pagenav list of pages down its left side, the src/profilepage Manage profiles page, the src/appearancepage
+-- Style and Bars pages, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
 -- page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset defaults, Reset
 -- positions and Done.
 local appearancepage = require("src/appearancepage")
@@ -13,7 +13,7 @@ local editmode = require("src/editmode")
 local pagenav = require("src/pagenav")
 local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
-local profilemenu = require("src/profilemenu")
+local profilepage = require("src/profilepage")
 local ribbon = require("src/ribbon")
 local style = require("src/style")
 
@@ -35,8 +35,8 @@ local CONTENT_Y = popupwindow.TITLE_H
 local CONTENT_W = WIDTH - 2 * CONTENT_X
 local CONTENT_H = HEIGHT - CONTENT_Y - CONTENT_X
 local FOOTER = 46
--- The profile part above the list of pages: its heading, dropdown and Manage profiles button.
-local PROFILE_H = 104
+-- The profile part above the list of pages: its heading and dropdown.
+local PROFILE_H = 68
 local PROFILE_PAD = 6
 local PAGE_X = CONTENT_X + NAV_W
 local PAGE_Y = CONTENT_Y
@@ -102,7 +102,24 @@ function options.create(root, deps)
   -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
   -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends. The Buffs
   -- page's Display tab takes rows from the Style page, which builds as the window opens.
+  -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
+  -- Delete confirm run.
+  local pickedProfile, profileSwitched, confirmFor
   local PAGE_LIST = {
+    {
+      id = "profiles",
+      label = "Manage profiles",
+      build = function(layer)
+        return profilepage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          pick = function(id)
+            pickedProfile = id
+          end,
+          switched = profileSwitched,
+          confirm = confirmFor,
+        })
+      end,
+    },
     {
       id = "appearance",
       label = "Style",
@@ -203,6 +220,7 @@ function options.create(root, deps)
   -- The list of pages' groups, each { label, pages = { { id, label } } } in list order.
   local NAV_GROUPS = {}
   for i, group in ipairs({
+    { pages = { "profiles" } },
     { label = "RuneUI HUD", pages = { "appearance", "bars", "cooldowns", "buffs", "party" } },
     { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
   }) do
@@ -222,16 +240,8 @@ function options.create(root, deps)
     end
   end
 
-  -- The open Manage profiles popup, or nil.
-  local menu = nil
-
-  -- Closes the popups of every built page and the Manage profiles popup, as a click on a page's background or
-  -- Esc does.
+  -- Closes the popups of every built page, as a click on a page's background or Esc does.
   local function closePopups()
-    if menu ~= nil then
-      menu.destroy()
-      menu = nil
-    end
     if pages.cooldowns ~= nil then
       pages.cooldowns.closePopups()
     end
@@ -247,9 +257,6 @@ function options.create(root, deps)
 
   -- Whether a built page shows a popup.
   local function popupOpen()
-    if menu ~= nil then
-      return true
-    end
     for _, page in pairs(pages) do
       if page.popupOpen ~= nil and page.popupOpen() then
         return true
@@ -409,7 +416,7 @@ function options.create(root, deps)
   -- Profiles ------------------------------------------------------------------------------------------
 
   -- Redraws the HUD from the profile now in use, and builds the window again from it when it is open.
-  local function profileSwitched()
+  function profileSwitched()
     deps.profileChanged()
     showRibbon()
     if windowOpen then
@@ -426,12 +433,8 @@ function options.create(root, deps)
     end
   end
 
-  -- A profile picked on the window's dropdown or the Manage profiles list, put in use on the next rendered frame,
-  -- since building the window again destroys that list, which is still running its event.
-  local pickedProfile = nil
-
-  -- Opens a confirm over the screen for the Manage profiles popup.
-  local function confirmFor(opts)
+  -- Opens a confirm over the screen for the Manage profiles page.
+  function confirmFor(opts)
     closeConfirm()
     local onConfirm = opts.onConfirm
     opts.onConfirm = function()
@@ -444,20 +447,7 @@ function options.create(root, deps)
     confirm = popupwindow.confirm(root, opts)
   end
 
-  local function openMenu()
-    closePopups()
-    menu = profilemenu.open(window.content, NAV_W + 6, PROFILE_H - 8, {
-      saved = saved,
-      pick = function(id)
-        pickedProfile = id
-      end,
-      switched = profileSwitched,
-      confirm = confirmFor,
-      close = closePopups,
-    })
-  end
-
-  -- Builds the profile part on parent: a heading, the dropdown and the Manage profiles button.
+  -- Builds the profile part on parent: a heading and the dropdown.
   local function buildProfiles(parent)
     rect(parent, COLOURS.sidebar, 0, 0, NAV_W, PROFILE_H)
     rect(parent, COLOURS.line, NAV_W - 1, 0, 1, PROFILE_H)
@@ -469,7 +459,6 @@ function options.create(root, deps)
       pickedProfile = id
     end)
     dropdown.show(saved.profiles().list(), saved.profiles().active())
-    controls.gameButton(parent, "Manage profiles", PROFILE_PAD, 34 + BUTTON_H + 6, innerW, BUTTON_H, openMenu)
   end
 
   -- Window --------------------------------------------------------------------------------------------

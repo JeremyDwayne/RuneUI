@@ -187,7 +187,7 @@ describe("options", function()
     assert.is_false(window.configuring())
   end)
 
-  it("switches profile from the ribbon and the window's dropdown, building the window again on its page", function()
+  it("switches profile from the ribbon, the window's dropdown and Manage profiles, staying on the page", function()
     local root = fake.component()
     local saved = settings.load(fakeStore())
     saved.newProfile()
@@ -216,15 +216,14 @@ describe("options", function()
     assert.is_truthy(fake.find(function(_, d)
       return d.content == "Frame sizes"
     end))
+    -- Manage profiles stays open through a pick on its own list.
     fake.press("Manage profiles")
+    fake.press("Default", 3)
+    fake.fire("Draw")
+    assert.are.equal(1, saved.profiles().active())
     assert.is_truthy(fake.find(function(_, d)
       return d.label == "Rename"
     end))
-    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    assert.is_nil(fake.find(function(_, d)
-      return d.label == "Rename"
-    end))
-    assert.is_true(window.configuring())
   end)
 
   it("switches out of combat fading and action bar fading from the ribbon, saving and redrawing", function()

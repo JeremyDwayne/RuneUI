@@ -1,13 +1,14 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local profilemenu = require("src/profilemenu")
+local profilepage = require("src/profilepage")
 local profiles = require("src/profiles")
 local settings = require("src/settings")
 
--- Opens the popup over saved. Returns what its deps saw: switches counted, and the last confirm's options.
+-- Builds the page over saved. Returns what its deps saw: the profile picked, switches counted, and the last
+-- confirm's options.
 local function open(saved)
   local seen = { switched = 0 }
-  profilemenu.open(fake.component(), 0, 0, {
+  profilepage.create(fake.component(fake.component()), 884, 548, {
     saved = saved,
     pick = function(id)
       seen.picked = id
@@ -18,12 +19,11 @@ local function open(saved)
     confirm = function(options)
       seen.confirm = options
     end,
-    close = function() end,
   })
   return seen
 end
 
--- The popup's text fields top down: name, export and import.
+-- The page's text fields in order: name, export and import.
 local function fields()
   local found = {}
   for _, c in ipairs(fake.created) do
@@ -40,7 +40,7 @@ local function says(message)
   end) ~= nil
 end
 
-describe("profilemenu", function()
+describe("profilepage", function()
   before_each(fake.reset)
 
   it("lists every profile with the one in use chosen, and asks for the one picked", function()
