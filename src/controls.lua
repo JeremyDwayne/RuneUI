@@ -61,28 +61,39 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
 end
 
 -- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
--- up to 8 entries under it, which scrolls past that. onPick(id) runs when the player picks another entry. Returns
--- { list, show(entries, chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
-function controls.dropdown(parent, x, y, w, h, onPick)
+-- up to visible entries under it, which scrolls past that, or with visible 0 a list that always shows, scrolling
+-- past its height. Visible defaults to 8. onPick(id) runs when the player picks another entry. Returns { list,
+-- show(entries, chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
+function controls.dropdown(parent, x, y, w, h, onPick, visible)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
   draw.size(list, w, h)
   styled(list, "DROPDOWN_DEFAULT")
-  draw.set(list, "dropdownMaxVisibleEntries", 8)
-  -- A pick reports the old entry, then the new one as selected.
+  draw.set(list, "dropdownMaxVisibleEntries", visible or 8)
+  -- The client numbers the listed entries from 0 and selects by that number, so each entry's id sits at its
+  -- number plus 1. A pick reports the old entry, then the new one as selected.
+  local ids = {}
   draw.on(list, "ONSELECTIONCHANGED", function(_, entryID, kind)
-    if kind == ui.SelectionChangeEvent.SELECTED then
-      onPick(util.whole(entryID))
+    local id = ids[util.whole(entryID) + 1]
+    if kind == ui.SelectionChangeEvent.SELECTED and id ~= nil then
+      onPick(id)
     end
   end)
   return {
     list = list,
     show = function(entries, chosen)
-      list:Clear()
-      for _, entry in ipairs(entries) do
-        list:Add(entry.name, entry.id)
+      local names = {}
+      local at = 0
+      ids = {}
+      for i, entry in ipairs(entries) do
+        names[i] = entry.name
+        ids[i] = entry.id
+        if entry.id == chosen then
+          at = i - 1
+        end
       end
-      list:SetEntrySelected(chosen, true)
+      list:SetEntries(names)
+      list:SetEntrySelected(at, true)
     end,
   }
 end

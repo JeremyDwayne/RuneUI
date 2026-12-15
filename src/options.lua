@@ -426,8 +426,8 @@ function options.create(root, deps)
     end
   end
 
-  -- A profile picked on the window's dropdown, put in use on the next rendered frame, since building the window
-  -- again destroys that dropdown, which is still running its event.
+  -- A profile picked on the window's dropdown or the Manage profiles list, put in use on the next rendered frame,
+  -- since building the window again destroys that list, which is still running its event.
   local pickedProfile = nil
 
   -- Opens a confirm over the screen for the Manage profiles popup.
@@ -448,6 +448,9 @@ function options.create(root, deps)
     closePopups()
     menu = profilemenu.open(window.content, NAV_W + 6, PROFILE_H - 8, {
       saved = saved,
+      pick = function(id)
+        pickedProfile = id
+      end,
       switched = profileSwitched,
       confirm = confirmFor,
       close = closePopups,
@@ -553,7 +556,7 @@ function options.create(root, deps)
 
   -- Ticks ---------------------------------------------------------------------------------------------
 
-  -- Puts a profile picked on the window's dropdown in use, and moves a drag with the cursor, on every rendered
+  -- Puts a profile picked on the window's dropdown or list in use, and moves a drag with the cursor, on every rendered
   -- frame. Each page returns before reading the mouse unless a press is held, and no page is built while the
   -- window is closed.
   Event.Draw.Subscribe("runeuiOptions", function()

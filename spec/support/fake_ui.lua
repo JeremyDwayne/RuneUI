@@ -60,10 +60,13 @@ local function call(method)
       data.entries = data.entries or {}
       data.entries[#data.entries + 1] = { id = a, label = b }
     end
-    -- A List takes its entry's label first.
-    if method == "Add" and type(a) == "string" then
-      data.entries = data.entries or {}
-      data.entries[#data.entries + 1] = { id = b, label = a }
+    -- A List's SetEntries numbers its labels from 0 and chooses the first.
+    if method == "SetEntries" then
+      data.entries = {}
+      for i, label in ipairs(a) do
+        data.entries[i] = { id = i - 1, label = label }
+      end
+      data.selected = { [0] = true }
     end
     if method == "SetEntrySelected" then
       data.selected = b and { [a] = true } or {}

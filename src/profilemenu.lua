@@ -1,6 +1,7 @@
--- The options window's Manage profiles popup, for the profile in use: its name field with Rename, then New and
--- Delete, an Export field that fills with the profile's src/profilestring string, an Import field that takes
--- one, and a line saying what went wrong. Built as it opens and destroyed as it closes.
+-- The options window's Manage profiles popup: every profile in the game's list, a click on one putting it in use,
+-- then for the profile in use its name field with Rename, New and Delete, an Export field that fills with the
+-- profile's src/profilestring string, an Import field that takes one, and a line saying what went wrong. Built as
+-- it opens and destroyed as it closes.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local profilestring = require("src/profilestring")
@@ -15,12 +16,13 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 profilemenu.W = 470
-profilemenu.H = 284
+profilemenu.H = 430
 local PAD = 12
 local ROW = 28
 local GAP = 6
 local BUTTON_W = 96
 local CLOSE = controls.CLOSE_SIZE
+local LIST_H = 132
 
 -- What the status line says after each failed action.
 local MESSAGES = {
@@ -32,9 +34,9 @@ local MESSAGES = {
   long = "This profile is too long to export.",
 }
 
--- Opens the popup at x, y on parent. deps: { saved = src/settings, switched = function run after the profile in
--- use changes, confirm = function(options) opening a src/popupwindow confirm, close = function run as the X
--- closes it }. Returns { destroy }.
+-- Opens the popup at x, y on parent. deps: { saved = src/settings, pick(id) putting a profile picked in the list in
+-- use, switched = function run after the profile in use changes, confirm = function(options) opening a
+-- src/popupwindow confirm, close = function run as the X closes it }. Returns { destroy }.
 function profilemenu.open(parent, x, y, deps)
   local saved = deps.saved
   local list = saved.profiles()
@@ -54,8 +56,10 @@ function profilemenu.open(parent, x, y, deps)
     return t
   end
 
-  label(list.name(active), PAD, FONTS.body)
+  label("Profiles", PAD, FONTS.body)
   controls.closeButton(layer, w - CLOSE - 10, 10, deps.close)
+  local profileList = controls.dropdown(layer, PAD, 40, w - 2 * PAD, LIST_H, deps.pick, 0)
+  profileList.show(list.list(), active)
 
   local status = label("", h - PAD - 18, FONTS.small, COLOURS.text)
   local function say(message)
@@ -66,7 +70,7 @@ function profilemenu.open(parent, x, y, deps)
   local buttonX = PAD + fieldW + GAP
 
   -- Name and Rename.
-  local nameY = 44
+  local nameY = 40 + LIST_H + PAD
   local name = controls.inputField(layer, PAD, nameY, fieldW, ROW, profiles.NAME_MAX)
   name.content = list.name(active)
   local function rename()

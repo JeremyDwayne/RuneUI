@@ -9,6 +9,9 @@ local function open(saved)
   local seen = { switched = 0 }
   profilemenu.open(fake.component(), 0, 0, {
     saved = saved,
+    pick = function(id)
+      seen.picked = id
+    end,
     switched = function()
       seen.switched = seen.switched + 1
     end,
@@ -39,6 +42,18 @@ end
 
 describe("profilemenu", function()
   before_each(fake.reset)
+
+  it("lists every profile with the one in use chosen, and asks for the one picked", function()
+    local saved = settings.load(fakeStore())
+    saved.newProfile()
+    local seen = open(saved)
+    local list = fake.find(function(_, d)
+      return d.dropdownMaxVisibleEntries == 0
+    end)
+    assert.are.equal("Profile 2", fake.chosen(list))
+    fake.press("Default")
+    assert.are.equal(profiles.DEFAULT, seen.picked)
+  end)
 
   it("renames the profile in use, refusing a name another profile has", function()
     local saved = settings.load(fakeStore())
