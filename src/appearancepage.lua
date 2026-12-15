@@ -1,6 +1,7 @@
--- The options window's settings pages: Style and Bars, each with a preview strip of HUD elements, drawn by
--- src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames,
--- Players and Out of combat on Style, the adrenaline bar and the cast bar on Bars. Windows, Action bars and
+-- The options window's settings pages: Style, Bars and Nameplates, each with a preview strip of HUD elements,
+-- drawn by src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames
+-- and Out of combat on Style, the adrenaline bar and the cast bar on Bars, and which names show and how plates
+-- look on Nameplates. Windows, Action bars and
 -- Hidden interfaces are plain pages of the game interfaces RuneUI changes. Choices are the game's radio groups,
 -- switches its check boxes and numbers steppers of game buttons. The settings scroll by pixels
 -- inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text field
@@ -11,6 +12,7 @@ local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local frames = require("src/frames")
+local plateView = require("src/plate")
 local scrollbar = require("src/scrollbar")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
@@ -28,6 +30,9 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 local STRIP_H = 168
+-- Widths of a font choice in a row of every family, and of one in the cast bar's row, which adds Match HUD.
+local FONT_W = 104
+local CAST_FONT_W = 98
 -- Preview backdrops: black or light lilac.
 local BACKDROPS = {
   { id = "dark", label = "Dark", rgb = 0x15120f },
@@ -111,6 +116,12 @@ local SAMPLE_PLAYER = {
   prayerLabel = "64/99",
 }
 local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
+-- The Nameplates preview's group member, and where its plates stand: the bottom centre of the first, and the gap
+-- to the second.
+local SAMPLE_MEMBER = { name = "Mirelle", fill = 0.8, lifepoints = "12,000" }
+local PLATE_X = 140
+local PLATE_Y = 100
+local PLATE_GAP = 240
 local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
@@ -639,7 +650,7 @@ function appearancepage.create(page, width, height, deps)
     local elements = { tiles, aura, player, target }
 
     b.heading("Text")
-    b.choiceSetting("Font", style.FAMILIES, "font", 130)
+    b.choiceSetting("Font", style.FAMILIES, "font", FONT_W)
     b.stepperRow("Text size", savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max, function(appearance)
       return style.ROLES.body + appearance.textStep
     end, function(n)
@@ -660,9 +671,6 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
     b.stepperSetting("Frame width", "frameWidth", savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max)
     b.stepperSetting("Frame height", "frameHeight", savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max)
-
-    b.heading("Players")
-    b.checkSetting("Names over players' heads", "nameplates")
 
     b.heading("Out of combat")
     b.choiceSetting("HUD out of combat", autohide.MODES, "outOfCombat", 90)
@@ -734,7 +742,7 @@ function appearancepage.bars(page, width, height, deps)
     for _, family in ipairs(style.FAMILIES) do
       fontChoices[#fontChoices + 1] = family
     end
-    b.choiceSetting("Font", fontChoices, "castFont", 118)
+    b.choiceSetting("Font", fontChoices, "castFont", CAST_FONT_W)
     local textSize = savedappearance.TEXT_SIZE
     local size = b.stepperRow("Text size", textSize.min, textSize.max, function(appearance)
       return appearance.castTextSize == "hud" and style.ROLES.body + appearance.textStep or appearance.castTextSize
@@ -761,6 +769,48 @@ function appearancepage.bars(page, width, height, deps)
       cast.update(SAMPLE_CAST)
       draw.pos(resource.layer, PREVIEW_X, PREVIEW_Y - resource.bounds.y)
       draw.pos(cast.layer, PREVIEW_X, PREVIEW_Y + resource.bounds.h + PREVIEW_GAP)
+    end
+  end)
+end
+
+-- The Nameplates page: whether names show over players and over attackable NPCs, the names' font, size, edge and
+-- colour, and the health bar's colours, edge and lifepoints text, with a sample enemy and group member plate in
+-- the preview; see settingsPage.
+function appearancepage.nameplates(page, width, height, deps)
+  return settingsPage(page, width, height, deps, function(b)
+    local enemy = plateView.create(b.preview)
+    local member = plateView.create(b.preview)
+
+    b.heading("Names")
+    b.checkSetting("Names over players' heads", "nameplates")
+    b.checkSetting("Names over enemies", "enemyNames")
+
+    b.heading("Text")
+    b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
+    local size = savedappearance.TEXT_SIZE
+    b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
+    b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
+    local function plateColour(label, field)
+      b.colour(label, field, style.PLATE_COLOURS, function(value)
+        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
+      end)
+    end
+    plateColour("Name colour", "plateNameColour")
+
+    b.heading("Health bar")
+    plateColour("Health colour", "plateHealthColour")
+    plateColour("Empty colour", "plateEmptyColour")
+    b.checkSetting("Bar edge", "plateBorder")
+    plateColour("Edge colour", "plateBorderColour")
+    b.checkSetting("Lifepoints in the bar", "plateLifepoints")
+
+    return function(look)
+      enemy.setLook(look.plates)
+      member.setLook(look.plates)
+      enemy.show(SAMPLE_TARGET.name, nil, SAMPLE_TARGET.healthPercent / 100, SAMPLE_TARGET.lifepointsLabel)
+      member.show(SAMPLE_MEMBER.name, nil, SAMPLE_MEMBER.fill, SAMPLE_MEMBER.lifepoints)
+      enemy.place(PLATE_X, PLATE_Y)
+      member.place(PLATE_X + PLATE_GAP, PLATE_Y)
     end
   end)
 end

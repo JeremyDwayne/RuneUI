@@ -324,18 +324,18 @@ describe("appearance page", function()
 
   it("blanks a number field whose box crosses the list's edge, since the client draws its text unclipped", function()
     open()
-    local _, _, parent = scrollParts("Frame width")
+    local _, _, parent = scrollParts("Text size")
     local field
     for _, c in ipairs(fake.created) do
       if c.parent == parent and fake.hasHook(c, "ONCONTENTCHANGED") then
         field = c
       end
     end
-    -- Down 616 px, 5 px past the top of the Frame width field.
-    wheel(1, 77)
+    -- Down 104 px, 1 px past the top of the Text size field.
+    wheel(1, 13)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
-    assert.are.equal("250", field.content)
+    assert.are.equal("13", field.content)
   end)
 
   it("scrolls by the wheel over a number field and the hex field", function()
@@ -524,6 +524,26 @@ describe("appearance page", function()
     assert.is_true(fieldInRow("Main bar").alpha < 1)
     fake.press("Fade action bars")
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
+  end)
+
+  it("sets which names show and how plates look from the Nameplates page, previewing each change", function()
+    local saved = openBars(appearancepage.nameplates)
+    assert.is_truthy(label("Rasial"))
+    assert.is_nil(label("58,000"))
+    fake.press("Names over enemies")
+    fake.press("Noto Sans")
+    pressInRow("Text size", "+")
+    fake.press("Outline")
+    wheel(1, 40)
+    fake.press("Bar edge")
+    fake.press("Lifepoints in the bar")
+    local a = saved.appearance()
+    assert.are.same(
+      { false, "noto", 13, "outline", false, true },
+      { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge, a.plateBorder, a.plateLifepoints }
+    )
+    assert.is_truthy(label("58,000"))
+    assert.are.equal(id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, label("Rasial").font)
   end)
 
   it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()

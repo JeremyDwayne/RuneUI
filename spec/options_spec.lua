@@ -295,6 +295,7 @@ describe("options", function()
       "RuneUI HUD",
       "Style",
       "Bars",
+      "Nameplates",
       "Cooldown manager",
       "Buffs",
       "Party",
