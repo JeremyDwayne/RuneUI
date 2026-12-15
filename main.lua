@@ -38,6 +38,19 @@ local windowskin = require("src/windowskin")
 local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
 local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
 local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
+-- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
+-- after each login, retried each server tick until it reads.
+local characterPending = true
+-- Reads the character playing. Returns whether that put another profile in use.
+local function readCharacter()
+  local name = adapter.playerName()
+  if name == nil then
+    return false
+  end
+  characterPending = false
+  return saved.setCharacter(name)
+end
+readCharacter()
 local auraNames = icons.index(catalog.names, {
   spriteName = adapter.spriteName,
   itemName = adapter.itemName,
@@ -400,6 +413,16 @@ local function refresh()
   optionsWindow.redrawPage()
 end
 
+-- Redraws the HUD from the profile now in use, dropping the look and buff orders built from the last one and
+-- taking its Keep up list.
+local function profileChanged()
+  look = nil
+  ranksVersion = nil
+  auraFilters.keepUp = saved.keepUp()
+  refresh()
+  optionsWindow.placeAll()
+end
+
 -- The role picker, opened from a Set role entry under Set team in a member row's right click menu. Esc closes
 -- it before anything under it.
 local rolePicker = rolepicker.create(top, {
@@ -478,7 +501,16 @@ Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
   adapter.addMenuEntry(e, label, pickRole, member.name)
 end)
 
+Event.GameStateChanged.Subscribe("profiles", function(e)
+  if e.newState == GameState.GAME then
+    characterPending = true
+  end
+end)
+
 Event.ServerLogic.Subscribe("refresh", function()
+  if characterPending and readCharacter() then
+    profileChanged()
+  end
   logicTicks = 0
   channelTracker.onTick()
   effectsTracker.onTick(adapter.iconStruct)
