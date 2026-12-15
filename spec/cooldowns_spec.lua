@@ -36,6 +36,34 @@ describe("cooldowns.tracker", function()
     assert.is_true(tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].ready)
   end)
 
+  it("keeps its clock when another ability shortens a running cooldown, moving its start back", function()
+    local SNIPE = "COMBATV2_COOLDOWN_RANGED_SNIPE"
+    local tracker = cooldowns.tracker()
+    fire(tracker, SNIPE, 1000, 100)
+    for _ = 1, 10 do
+      tracker.onTick(noAbility)
+    end
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 1000, 1010)
+    fire(tracker, "COMBATV2_COOLDOWN_RANGED_PIERCING_SHOT", 1010, 5)
+    tracker.onVar(SNIPE .. "_START", 1000, 992)
+    tracker.onVar(SNIPE .. "_END", 1100, 1092)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "RANGED_PIERCING", name = "Piercing Shot", icon = 23727 }
+    end)
+    local tiles = tracker.tiles({ "RANGED_SNIPE", "RANGED_PIERCING_SHOT" }, {})
+    assert.are.same({ 48.6, 60, 2.4 }, { tiles[1].remaining, tiles[1].cooldown, tiles[2].remaining })
+    assert.are.equal("RANGED_PIERCING_SHOT", learned.key)
+  end)
+
+  it("takes the clock of a world whose ticks run behind from the next global cooldown", function()
+    local tracker = cooldowns.tracker()
+    fire(tracker, CB, 5000, 9)
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 5000, 1000)
+    fire(tracker, DB, 1000, 12)
+    assert.are.equal(7.2, tracker.tiles({ "MAGIC_DRAGON_BREATH" }, {})[1].remaining)
+  end)
+
   it("reports a change once after a cooldown or weapon style var changes, and not after other vars", function()
     local tracker = cooldowns.tracker()
     fire(tracker, CB, 1000, 9)
