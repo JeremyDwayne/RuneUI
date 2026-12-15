@@ -177,6 +177,25 @@ describe("actionbars.fade", function()
     assert.are.equal(0.608, stub.bars[1430][86].alpha)
   end)
 
+  it("keeps the glow the client lights under an active prayer hidden at 0%, and at the bar's opacity above", function()
+    local stub = loadActionBars(1430)
+    local glow = stub.bars[1430][64]
+    glow.alpha = 0
+    actionbars.fade(look({ fadeBar1 = true, barOpacity1 = 0 }))
+    glow.alpha = 1
+    framesAfterTick()
+    assert.is_true(glow.hidden)
+    actionbars.fade(look({ fadeBar1 = true }))
+    assert.are.same({ false, 0.25 }, { glow.hidden, glow.alpha })
+    glow.alpha = 1
+    framesAfterTick()
+    assert.are.equal(0.25, glow.alpha)
+    -- The prayer goes off, and the mouse reaches the bar before the next tick.
+    glow.alpha = 0
+    stub.hook(1430, "ONMOUSEOVER")
+    assert.are.equal(0, glow.alpha)
+  end)
+
   it("shows a hovered bar at full while Show on hover is on, and fades it again on leave", function()
     local stub = loadActionBars(1430, 1670)
     actionbars.fade(look({ fadeBar1 = true, fadeBar2 = true, hoverBar2 = false }))

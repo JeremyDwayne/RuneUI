@@ -50,7 +50,7 @@ function abilitypicker.create(page, pageW, pageH, deps)
   local search = controls.inputField(picker, 10, 6, WIDTH - 49, 24, 30, true)
   set(search, "emptyText", "Find an ability")
   -- The field also reports its contents on Enter, Esc and focus loss, which can come after the picker closed.
-  on(search, "ONCONTENTCHANGED", function(_, _, contents)
+  controls.onEdit(search, function(_, _, contents)
     query = (contents or ""):lower()
     if not isOpen then
       return

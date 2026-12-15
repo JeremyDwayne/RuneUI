@@ -124,7 +124,7 @@ function rolepicker.create(root, deps)
 
     local f = layout.field
     local field = controls.inputField(layer, f.x, f.y, f.w, f.h, party.MAX_TAG)
-    draw.on(field, "ONCONTENTCHANGED", function(_, reason, contents)
+    controls.onEdit(field, function(_, reason, contents)
       local results = ui.InputFieldActionResult
       if reason == results.CONTENT_CHANGE then
         deps.setTag(name, contents)

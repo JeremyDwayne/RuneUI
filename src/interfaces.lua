@@ -27,9 +27,10 @@ local id = {
   Sprite = recorded("Sprite"),
 }
 
--- The game area, which the HUD draws in, and the plugin layer above game interfaces, as combined ids.
+-- The game area, which the HUD draws in, and the plugin layers above and below game windows, as combined ids.
 interfaces.GAME_AREA = id.Component.TOPLEVEL_V2__GAME_AREA
 interfaces.PLUGIN_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+interfaces.BOTTOM_LAYER = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM
 
 -- The static id of a component, from its combined id in id.Component, or nil when the client lacks the name.
 local function static(combined)
@@ -54,8 +55,9 @@ interfaces.MAIN_LOCK = {
 }
 
 -- Native action bars 1 to 5, the main bar first, each with its first slot background ID and highest static ID.
--- Slots are SLOT_STRIDE IDs apart, with the button at +1, the icon sprite at +2 and the keybind label at +9.
--- The client tints the icon SLOT_DIM while its ability can't be cast.
+-- The background is the glow behind an active prayer's icon. Slots are SLOT_STRIDE IDs apart, with the button at
+-- +1, the icon sprite at +2 and the keybind label at +9. The client tints the icon SLOT_DIM while its
+-- ability can't be cast.
 interfaces.ACTION_BARS = {
   {
     id = id.Interface.TOPLEVEL_V2_COMBAT_BAR,
@@ -91,7 +93,13 @@ interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
-interfaces.QUEUED_BARS = { [1003] = interfaces.MAIN_BAR }
+interfaces.QUEUED_BARS = {
+  [1003] = interfaces.MAIN_BAR,
+  [1032] = id.Interface.TOPLEVEL_V2_COMBAT_BAR2,
+  [1033] = id.Interface.TOPLEVEL_V2_COMBAT_BAR3,
+  [1034] = id.Interface.TOPLEVEL_V2_COMBAT_BAR4,
+  [1035] = id.Interface.TOPLEVEL_V2_COMBAT_BAR5,
+}
 interfaces.QUEUED_SLOT_OFFSET = -1
 
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with
@@ -255,6 +263,14 @@ interfaces.RELATION_LISTS = {
   },
   { kind = "clan", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__CLANLIST) },
   { kind = "guest", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__GUESTCLANLIST) },
+}
+
+-- The game's ignore list: its names are dynamic children of rows, and one of counters reads how many it holds, such
+-- as "3/400".
+interfaces.IGNORE_LIST = {
+  id = id.Interface.FRIENDS2,
+  rows = static(id.Component.FRIENDS2__IGNOREBOX),
+  counters = { static(id.Component.FRIENDS2__IGNORE_INFO), static(id.Component.FRIENDS2__IGNORE_TITLE) },
 }
 
 -- The worn-equipment inventory.

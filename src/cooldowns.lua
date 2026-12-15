@@ -3,7 +3,7 @@
 local cooldowns = {}
 
 -- Cooldown key prefixes that name a combat style. Melee abilities are split by skill, such as
--- STRENGTH_DESTROY, and Dismember's cooldown is MELEE_DISMEMBER; DEFENCE and CONSTITUTION abilities belong to
+-- STRENGTH_ASSAULT, and Dismember's cooldown is MELEE_DISMEMBER; DEFENCE and CONSTITUTION abilities belong to
 -- no style.
 local STYLES = {
   MAGIC = "magic",
@@ -135,11 +135,13 @@ function cooldowns.tracker()
 
   local tracker = {}
 
-  -- A _START var holds the server tick its ability fired, which also keeps the clock in step. Weapon
+  -- A _START var holds the server tick its ability fired, which also moves the clock on. One behind the clock is a
+  -- running cooldown another ability shortened, as Piercing Shot does Snipe's, so nothing started. Weapon
   -- specials such as Instability use COMBATV2_ABILITY_WEAPON_COOLDOWN_<NAME> vars and take the key
   -- WEAPON_<NAME>. A second charge's and a recast stage's vars fold into their ability's key, and a stage's
   -- start does not count as the ability starting. COMBATV2_MAINHAND_STYLE sets the weapon's style. The global
-  -- cooldown's START keeps the clock in step too, and COMBATV2_QUEUED_BAR and _SLOT name the queued ability.
+  -- cooldown's START sets the clock, back as well as on, since another world's ticks can be behind.
+  -- COMBATV2_QUEUED_BAR and _SLOT name the queued ability.
   function tracker.onVar(name, old, new)
     if old == new then
       return
@@ -200,13 +202,15 @@ function cooldowns.tracker()
     local recast = key:match("_RECAST_%d+$") ~= nil
     local a = ability(base)
     if edge == "START" then
-      now = new
-      abilityStyle = cooldowns.styleOf(base) or abilityStyle
       if key == base then
         a.start = new
       end
-      if not recast then
-        started(base)
+      if now == nil or new >= now then
+        now = new
+        abilityStyle = cooldowns.styleOf(base) or abilityStyle
+        if not recast then
+          started(base)
+        end
       end
     elseif recast then
       a.lockout = new

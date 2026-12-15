@@ -34,9 +34,38 @@ local function varValue(domain, name)
   end
 end
 
--- The value of the VarPlayer var name, such as COMBATV2_MAINHAND_STYLE, or nil before login.
+-- The value of the VarPlayer var name, such as COMBATV2_MAINHAND_STYLE, or nil before login. A struct var reads as
+-- the struct, so this gives its id, which is what the var's changes send.
 function adapter.playerVar(name)
-  return varValue("VarPlayer", name)
+  local value = varValue("VarPlayer", name)
+  if type(value) == "userdata" or type(value) == "table" then
+    return read(value, "id")
+  end
+  return value
+end
+
+-- The text the player is typing in each chat window, and in a dialog such as an amount to withdraw.
+local TYPED = {
+  "CHATINPUT",
+  "CHATINPUT2",
+  "CHATINPUT3",
+  "CHATINPUT4",
+  "CHATINPUT5",
+  "CHATINPUT6",
+  "CHATINPUT8",
+  "CHATINPUT_GROUP_IRONMAN",
+  "CHATINPUT_TWITCH",
+  "MESLAYERINPUT",
+}
+
+-- How many characters the player has typed and not sent. Only the count is used, to tell typing from a keybind.
+function adapter.typedLength()
+  local length = 0
+  for _, name in ipairs(TYPED) do
+    local text = varValue("VarClient", name)
+    length = length + (type(text) == "string" and #text or 0)
+  end
+  return length
 end
 
 local function readVarbit(name)
@@ -394,13 +423,28 @@ function adapter.groupRowEntry(e)
   return dynamic and dynamic + 1
 end
 
+-- What an Event.MiniMenuEntryAdded payload's entry is for: "npc" or "player" and the entity's uid, or nil for
+-- anything else.
+function adapter.entityEntry(e)
+  local entry = read(e, "entry")
+  local npc = read(entry, "npcData")
+  if npc ~= nil then
+    return "npc", read(read(npc, "entity"), "uid")
+  end
+  local player = read(entry, "playerData")
+  if player ~= nil then
+    return "player", read(read(player, "entity"), "uid")
+  end
+end
+
 local function addEntry(menu, text, action, arg)
   menu:Add(text, action, arg)
 end
 
 -- Adds an entry reading text to the right click menu, under the entry an Event.MiniMenuEntryAdded payload
--- carries. Picking it runs action(arg), which is RuneUI's own code and sends the game nothing. The client builds
--- the menu again each frame, so the entry goes with the menu and nothing is restored.
+-- carries, or at the bottom for an Event.MiniMenuReady one. Picking it runs action(arg), which is RuneUI's own
+-- code and sends the game nothing. The client builds the menu again each frame, so the entry goes with the menu
+-- and nothing is restored.
 function adapter.addMenuEntry(e, text, action, arg)
   local menu = read(e, "miniMenu")
   if menu ~= nil then
@@ -417,17 +461,24 @@ local function playerOf(entity)
   return { entity = entity, name = read(entity, "displayName"), uid = read(entity, "uid") }
 end
 
--- Every player in view as { entity, name, uid }, read once at load. Event.PlayerEntityAdded and
--- PlayerEntityRemoved follow the changes.
-function adapter.nearbyPlayers()
-  local players = {}
-  local ok, entities = pcall(allPlayers)
+-- Each entity all lists as describe gives it, but for those whose uid known(uid) holds, which cost one read.
+local function nearby(all, describe, known)
+  local out = {}
+  local ok, entities = pcall(all)
   if ok and type(entities) == "table" then
-    for i, entity in ipairs(entities) do
-      players[i] = playerOf(entity)
+    for _, entity in ipairs(entities) do
+      if known == nil or not known(read(entity, "uid")) then
+        out[#out + 1] = describe(entity)
+      end
     end
   end
-  return players
+  return out
+end
+
+-- Every player in view as { entity, name, uid }, but for those known(uid) holds when given. Read at load, then
+-- every few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
+function adapter.nearbyPlayers(known)
+  return nearby(allPlayers, playerOf, known)
 end
 
 -- The player in an Event.PlayerEntityAdded or PlayerEntityRemoved payload, as { entity, name, uid }.
@@ -435,25 +486,127 @@ function adapter.entityPlayer(e)
   return playerOf(e.playerEntity)
 end
 
+local function allNpcs()
+  return NPCList.All()
+end
+
+-- { entity, name, uid, attackable, overlay } for an NPCEntity, attackable when its NPCType has an attack option,
+-- and overlay its type's overlayHeight, the height over its feet the game draws its health bar at, or -1 for the
+-- top of its model. name, uid or overlay is nil when it does not read.
+local function npcOf(entity)
+  local npcType = read(entity, "config")
+  local attackOp = npcType and read(npcType, "attackOpIndex")
+  return {
+    entity = entity,
+    name = read(entity, "displayName"),
+    uid = read(entity, "uid"),
+    attackable = attackOp ~= nil and attackOp ~= -1,
+    overlay = npcType and read(npcType, "overlayHeight"),
+  }
+end
+
+-- Every NPC in view as npcOf gives it, but for those known(uid) holds when given, read as nearbyPlayers is.
+function adapter.nearbyNpcs(known)
+  return nearby(allNpcs, npcOf, known)
+end
+
+-- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as { entity, name, uid, attackable }.
+function adapter.entityNpc(e)
+  return npcOf(e.npcEntity)
+end
+
 -- Nameplates ------------------------------------------------------------------------------------------------
 
-local function headOnScreen(entity)
-  local bounds = entity.aabb
-  local centre = bounds.centre
-  local at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
+local function placeOf(entity)
+  local tile = entity.coordGrid
+  local at = entity.position
+  return tile.x, tile.z, at.x, at.z, entity.facing
+end
+
+-- Where a player or NPC entity stands: its tile's x and z, its world x and z in fine units and the degrees it
+-- faces, or nil once it is gone. Runs for every tracked NPC each server tick while NPC names are shown.
+function adapter.place(entity)
+  local ok, tileX, tileZ, x, z, facing = pcall(placeOf, entity)
+  if ok then
+    return tileX, tileZ, x, z, facing
+  end
+end
+
+local function selfEntity()
+  return PlayerList.Self()
+end
+
+-- adapter.place for the player, or nil before login.
+function adapter.selfPlace()
+  local ok, entity = pcall(selfEntity)
+  if ok and entity ~= nil then
+    return adapter.place(entity)
+  end
+end
+
+-- Tiles either side of the camera's focus that tileWidth measures across, so a whole screen unit of rounding is
+-- a small part of a tile.
+local ZOOM_TILES = 2
+
+local function widthAtFocus()
+  if not Camera.IsAvailable() then
+    return nil
+  end
+  local camera, focus = Camera.GetPosition(), Camera.GetFocusPosition()
+  -- Across the view, so the camera's pitch does not shorten it.
+  local dx, dz = focus.x - camera.x, focus.z - camera.z
+  local length = math.sqrt(dx * dx + dz * dz)
+  if length == 0 then
+    dx, dz, length = 0, 1, 1
+  end
+  local reach = ZOOM_TILES * 512 / length
+  local x, z = dz * reach, -dx * reach
+  local from = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x - x, focus.y, focus.z - z))
+  local to = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x + x, focus.y, focus.z + z))
+  return math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2) / (2 * ZOOM_TILES)
+end
+
+-- How many UI units wide a tile draws at the camera's focus, which grows as the player zooms in, or nil while the
+-- camera does not read. Runs each server tick while plates are shown.
+function adapter.tileWidth()
+  local ok, width = pcall(widthAtFocus)
+  if ok then
+    return width
+  end
+end
+
+-- The name the boss bar shows, or nil while none shows.
+function adapter.bossName()
+  local name = varValue("VarClient", "ACTIVITY_PROGRESS_BAR_ACTIVE_NAME")
+  if type(name) == "string" and name ~= "" then
+    return name
+  end
+end
+
+local function headOnScreen(entity, overlay)
+  local at
+  if overlay ~= nil and overlay >= 0 then
+    local feet = entity.position
+    at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, feet.y + overlay, feet.z))
+  else
+    local bounds = entity.aabb
+    local centre = bounds.centre
+    at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
+  end
   return at.x, at.y
 end
 
--- Where the top of a PlayerEntity's bounding box falls on screen, or nil once the entity is gone or the point
--- cannot be placed. Runs for every player in view on every rendered frame while names are shown.
-function adapter.headPosition(entity)
-  local ok, x, y = pcall(headOnScreen, entity)
+-- Where the game anchors a player or NPC entity's health bar on screen: overlay fine units over its feet, else
+-- the top of its bounding box. nil once the entity is gone or the point cannot be placed. Runs for every plate in
+-- view on every rendered frame while plates are shown.
+function adapter.headPosition(entity, overlay)
+  local ok, x, y = pcall(headOnScreen, entity, overlay)
   if ok then
     return x, y
   end
 end
 
--- Whether a PlayerEntity is still in the world.
+-- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
   return read(entity, "isValid") == true
 end
@@ -510,6 +663,27 @@ function adapter.relationNames()
     out[list.kind] = names
   end
   return out
+end
+
+-- The names on the game's ignore list, or nil while its window is not loaded. A name taken off the list stays in
+-- its row, so only as many rows as the list counts are kept, or all of them when the count does not read.
+function adapter.ignoredNames()
+  local list = interfaces.IGNORE_LIST
+  local rows = component(list.id, list.rows)
+  if rows == nil then
+    return nil
+  end
+  local names = {}
+  pcall(addNames, rows, names)
+  for _, static in ipairs(list.counters) do
+    local counter = component(list.id, static)
+    local text = counter and read(counter, "content")
+    local count = type(text) == "string" and tonumber(text:match("(%d+)%s*/%s*%d+"))
+    if count then
+      return table.move(names, 1, math.min(count, #names), 1, {})
+    end
+  end
+  return names
 end
 
 -- Buff bars -------------------------------------------------------------------------------------------------
@@ -658,11 +832,17 @@ local function readIconStruct(structID)
   if name == nil or icon == nil then
     return nil
   end
-  return { configName = configName, icon = icon, name = name }
+  local isCast = config.Param.COMBATV2_ABILITY_CHANNEL_IS_CAST
+  return {
+    configName = configName,
+    icon = icon,
+    name = name,
+    isCast = isCast ~= nil and struct:HasParam(isCast) and struct:GetParamValue(isCast) == true,
+  }
 end
 
 -- The combat or spell struct at structID, named COMBATV2_ or MAGIC_ such as MAGIC_VULNERABILITY, as
--- { configName, icon, name }, or nil when it is another kind of struct or lacks either param. Names the
+-- { configName, icon, name, isCast }, or nil when it is another kind of struct or lacks either param. Names the
 -- channelled ability for src/channel and the just-used ability for src/targeteffects.
 function adapter.iconStruct(structID)
   local ok, struct = pcall(readIconStruct, structID)

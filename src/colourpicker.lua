@@ -297,7 +297,7 @@ function colourpicker.create(layer, deps)
     local fx, fy = at(box.hex)
     parts.hex = controls.inputField(layer, fx, fy, box.hex.w, box.hex.h, 7)
     -- A typed colour saves on Enter. The field may report after the popup has closed.
-    draw.on(parts.hex, "ONCONTENTCHANGED", function(_, reason, contents)
+    controls.onEdit(parts.hex, function(_, reason, contents)
       local rgb = style.parseHex(contents)
       if setting ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
         commit(rgb)

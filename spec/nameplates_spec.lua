@@ -4,10 +4,12 @@ local nameplates = require("src/nameplates")
 
 local label = samples.label
 
--- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field.
+-- Names on a 1000 by 800 root, shown, with each entity's screen point taken from its at field, and the width of a
+-- tile on screen, the hidden NPC names and the root as { tile, hidden, root }.
 local function create()
   local root = fake.component()
   root.width, root.height = 1000, 800
+  local client = { tile = nameplates.TILE_WIDTH, hidden = {}, root = root }
   local n = nameplates.create(root, {
     position = function(entity)
       if entity.at ~= nil then
@@ -17,13 +19,29 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
+    npcHidden = function(name)
+      return client.hidden[name] == true
+    end,
+    tileWidth = function()
+      return client.tile
+    end,
+    place = function(entity)
+      if entity.tile ~= nil then
+        return entity.tile, 0, entity.tile * 512, 0, entity.facing
+      end
+    end,
   })
-  n.setShown(true)
-  return n, root
+  n.setShown(true, true)
+  return n, client
 end
 
 local function player(name, uid, x, y)
   return { entity = { at = x and { x, y } }, name = name, uid = uid }
+end
+
+-- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y and facing away from them.
+local function npc(name, uid, tileX, x, y)
+  return { entity = { at = { x, y }, tile = tileX, facing = 270 }, name = name, uid = uid, attackable = true }
 end
 
 describe("nameplates", function()
@@ -35,14 +53,25 @@ describe("nameplates", function()
     n.add(oakhelm)
     n.add(player("Mirelle", 2, 600, 500))
     n.frame()
-    assert.are.same({ 320, 286 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 160, 223 }, { label("Oakhelm").x, label("Oakhelm").y })
     assert.is_truthy(label("Mirelle"))
     fake.writes = 0
     n.frame()
     assert.are.equal(0, fake.writes)
     oakhelm.entity.at = { 410, 300 }
     n.frame()
-    assert.are.equal(330, label("Oakhelm").x)
+    assert.are.equal(170, label("Oakhelm").x)
+  end)
+
+  it("follows the game window's size, naming a player the window grew to take in", function()
+    local n, client = create()
+    n.add(player("Brunt", 1, 1200, 400))
+    n.frame()
+    assert.is_nil(label("Brunt"))
+    client.root.width, client.root.height = 1920, 1080
+    n.tick(nil)
+    n.frame()
+    assert.is_truthy(label("Brunt"))
   end)
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
@@ -55,6 +84,30 @@ describe("nameplates", function()
     assert.is_nil(label("Mirelle"))
     assert.is_nil(label("Brunt"))
     assert.is_nil(label("Ysolde"))
+  end)
+
+  it("names players in the look's font and colour, and restyles every plate when the look changes", function()
+    local n = create()
+    n.add(player("Oakhelm", 1, 100, 100))
+    n.add(player("Brunt", 2, 200, 100))
+    n.setRelations({ clan = { "Brunt" } })
+    n.frame()
+    assert.are.same({ id.Font.NOTOSANS_BOLD_12, 0xffffff, true }, {
+      label("Oakhelm").font,
+      label("Oakhelm").rgb,
+      label("Oakhelm").isShadowed,
+    })
+    n.setLook({ family = "noto", size = 13, name = 0xffffff, outline = true, shadow = false })
+    n.frame()
+    assert.are.same({ id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, 0xffffff, false }, {
+      label("Oakhelm").font,
+      label("Oakhelm").rgb,
+      label("Oakhelm").isShadowed,
+    })
+    assert.are.equal(nameplates.COLOURS.clan, label("Brunt").rgb)
+    fake.writes = 0
+    n.frame()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("colours a name by the first list it is on, whatever its case", function()
@@ -81,7 +134,7 @@ describe("nameplates", function()
     n.add(brunt)
     n.add(player("Oakhelm", 1, 500, 300))
     n.frame()
-    assert.are.equal(420, label("Oakhelm").x)
+    assert.are.equal(260, label("Oakhelm").x)
     brunt.entity.gone = true
     assert.are.same({ "Brunt" }, n.prune())
     assert.is_nil(label("Brunt"))
@@ -116,11 +169,186 @@ describe("nameplates", function()
       end,
     })
     n.add({ entity = entity, name = "Oakhelm", uid = 1 })
-    n.setShown(false)
+    n.setShown(false, false)
     n.frame()
     assert.are.equal(0, reads)
-    n.setShown(true)
+    n.setShown(true, true)
     n.frame()
-    assert.are.same({ 720, 586 }, { label("Oakhelm").x, label("Oakhelm").y })
+    assert.are.same({ 560, 523 }, { label("Oakhelm").x, label("Oakhelm").y })
+  end)
+
+  it("names each attackable NPC within range of the player, and only those", function()
+    local n = create()
+    n.addNpc(npc("Mirrorback spider", 10, 14, 400, 300))
+    n.addNpc(npc("Araxxor", 11, 15, 600, 300))
+    local banker = npc("Banker", 12, 2, 500, 300)
+    banker.attackable = false
+    n.addNpc(banker)
+    n.frame()
+    assert.is_nil(label("Mirrorback spider"))
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.are.same({ 160, 223 }, { label("Mirrorback spider").x, label("Mirrorback spider").y })
+    assert.is_nil(label("Araxxor"))
+    assert.is_nil(label("Banker"))
+    fake.writes = 0
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.are.equal(0, fake.writes)
+    n.tick(nil)
+    n.frame()
+    assert.is_nil(label("Mirrorback spider"))
+  end)
+
+  it("drops an NPC as it leaves or its entity goes, and hides NPC names apart from players' names", function()
+    local n = create()
+    local spider = npc("Mirrorback spider", 10, 3, 400, 300)
+    n.addNpc(spider)
+    n.addNpc(npc("Araxxor", 11, 4, 600, 300))
+    n.add(player("Oakhelm", 1, 200, 200))
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    n.removeNpc(11)
+    spider.entity.gone = true
+    n.pruneNpcs()
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.is_nil(label("Araxxor"))
+    assert.is_nil(label("Mirrorback spider"))
+    n.addNpc(npc("Kree'arra", 13, 5, 500, 300))
+    n.tick(0, 0, 0, 0)
+    n.setShown(true, false)
+    n.frame()
+    assert.is_nil(label("Kree'arra"))
+    assert.is_truthy(label("Oakhelm"))
+  end)
+
+  it("colours an NPC as the boss, one facing the player for three ticks or idle, and shrinks a boss's adds", function()
+    local n = create()
+    local plates = samples.look().plates
+    n.setLook(plates)
+    local aviansie = npc("Aviansie", 10, 4, 400, 300)
+    n.addNpc(aviansie)
+    n.addNpc(npc("Kree'arra", 11, 20, 600, 300))
+    local function tick()
+      n.tick(0, 0, 0, 0)
+      n.frame()
+    end
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    assert.is_nil(label("Kree'arra"))
+    -- 90 faces the player, and 80 is within the slack.
+    aviansie.entity.facing = 80
+    tick()
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    tick()
+    assert.are.equal(plates.enemy, label("Aviansie").rgb)
+    aviansie.entity.facing = 270
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    n.setBoss("Kree'arra")
+    n.frame()
+    assert.are.equal(plates.boss, label("Kree'arra").rgb)
+    assert.are.same(
+      { id.Font.NOTOSANS_BOLD_15, id.Font.NOTOSANS_BOLD_10 },
+      { label("Kree'arra").font, label("Aviansie").font }
+    )
+    n.setBoss(nil)
+    n.frame()
+    assert.are.equal(id.Font.NOTOSANS_BOLD_12, label("Aviansie").font)
+    assert.is_nil(label("Kree'arra"))
+  end)
+
+  it("scales names with the width of a tile on screen, and leaves a change too small to see", function()
+    local n, client = create()
+    n.add(player("Oakhelm", 1, 400, 300))
+    local function fontAt(tile)
+      client.tile = tile
+      n.tick(nil)
+      n.frame()
+      return label("Oakhelm").font
+    end
+    local base = nameplates.TILE_WIDTH
+    assert.are.same(
+      { id.Font.NOTOSANS_BOLD_13, id.Font.NOTOSANS_BOLD_15, id.Font.NOTOSANS_BOLD_10 },
+      { fontAt(base * 1.1), fontAt(base * 9), fontAt(base * 0.1) }
+    )
+    fontAt(base)
+    fake.writes = 0
+    fontAt(base * 1.03)
+    fontAt(nil)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("hides the NPC names the player hid, and finds each by uid to show it again", function()
+    local n, client = create()
+    n.addNpc(npc("Araxxor", 10, 3, 400, 300))
+    n.addNpc(npc("Mirrorback spider", 11, 3, 600, 300))
+    client.hidden.Araxxor = true
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.is_nil(label("Araxxor"))
+    assert.is_truthy(label("Mirrorback spider"))
+    assert.are.same({ "Araxxor", true }, { n.find("npc", 10) })
+    assert.are.same({ "Mirrorback spider", false }, { n.find("npc", 11) })
+    n.setShown(true, false)
+    assert.is_nil(n.find("npc", 10))
+  end)
+
+  it("names no ignored player, and hides a player until they are shown again", function()
+    local n = create()
+    n.add(player("Grudge", 1, 200, 300))
+    n.add(player("Oakhelm", 2, 400, 300))
+    n.add(player("Me", 3, 600, 300))
+    n.setSelf("Me")
+    n.setIgnored({ "grudge" })
+    n.togglePlayer("Oakhelm")
+    n.frame()
+    assert.is_nil(label("Grudge"))
+    assert.is_nil(label("Oakhelm"))
+    assert.is_nil(n.find("player", 1))
+    assert.is_nil(n.find("player", 3))
+    assert.are.same({ "Oakhelm", true }, { n.find("player", 2) })
+    n.togglePlayer("Oakhelm")
+    n.setIgnored({})
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
+    assert.is_truthy(label("Grudge"))
+  end)
+
+  it("catches up with the client's lists after a missed add or removal, telling who entered and left", function()
+    local n = create()
+    local left = player("Brunt", 1, 200, 300)
+    n.add(left)
+    n.add(player("Tamsin", 2, 300, 300))
+    local old = player("Ysolde", 4, 350, 300)
+    n.add(old)
+    old.entity.gone = true
+    assert.is_false(n.holds("player", 4))
+    n.addNpc(npc("Araxxor", 10, 3, 500, 300))
+    left.entity.gone = true
+    local entered, gone = n.sync(
+      { player("Oakhelm", 3, 400, 300), player("Ysolde", 4, 350, 300) },
+      { npc("Vorkath", 11, 3, 600, 300) }
+    )
+    assert.are.same({ { "Oakhelm" }, { "Brunt" } }, { entered, gone })
+    assert.are.same({ true, true, false }, { n.holds("player", 2), n.holds("npc", 11), n.holds("player", 1) })
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
+    assert.is_truthy(label("Vorkath"))
+    assert.is_truthy(label("Ysolde"))
+  end)
+
+  it("keeps players while an NPC leaves with no uid, though their entities do not read for a moment", function()
+    local n = create()
+    local oakhelm = player("Oakhelm", 1, 400, 300)
+    n.add(oakhelm)
+    oakhelm.entity.gone = true
+    n.pruneNpcs()
+    oakhelm.entity.gone = nil
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
   end)
 end)

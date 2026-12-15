@@ -143,6 +143,29 @@ describe("draw", function()
     assert.is_not_nil(cover)
   end)
 
+  it("eases a bar to a new fill and stops there, jumping when it has none to ease from", function()
+    local bar = draw.bar(fake.component(), 0x2f63a8, 0x111111, 0, 0, 100, 20)
+    local solid = bar.parts[1]
+    bar.easeTo(0.8)
+    assert.are.equal(80, solid.width)
+    bar.easeTo(0.2)
+    assert.are.equal(80, solid.width)
+    local widths = {}
+    for i = 1, 4 do
+      bar.step(draw.EASE / 4)
+      widths[i] = solid.width
+    end
+    assert.are.same({ 53, 35, 23, 20 }, widths)
+    fake.writes = 0
+    bar.easeTo(0.2)
+    assert.is_nil(bar.step(0.02))
+    assert.are.equal(0, fake.writes)
+    bar.easeTo(1)
+    bar.setFill(0.5)
+    assert.is_nil(bar.step(0.02))
+    assert.are.equal(50, solid.width)
+  end)
+
   it("holds holdable layers hidden and gives each its own state back on release", function()
     local shown, empty, other = {}, {}, {}
     draw.set(empty, "hidden", true)

@@ -256,7 +256,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
   end
 
   -- The field also reports its contents on Enter, Esc and focus loss, which can come after the popup closed.
-  on(field, "ONCONTENTCHANGED", function(_, _, contents)
+  controls.onEdit(field, function(_, _, contents)
     if view == nil then
       return
     end

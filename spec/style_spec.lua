@@ -29,6 +29,13 @@ local DEFAULTS = {
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
   debuffEdge = "orange",
+  plateFont = "noto",
+  plateTextSize = 12,
+  plateEdge = "shadow",
+  plateNameColour = "default",
+  plateBossColour = "default",
+  plateEnemyColour = "default",
+  plateIdleColour = "default",
 }
 
 local function appearance(changes)
@@ -128,6 +135,9 @@ describe("style.look", function()
     local follows = style.look(appearance({ font = "noto", textStep = 2 }), nil)
     assert.are.same({ "NOTOSANS_BOLD_15", 278, 22 }, { follows.fonts.cast, follows.castWidth, follows.castHeight })
     assert.is_nil(follows.castColour)
+    assert.are.equal(style.CAST_COLOUR, style.look(appearance({ castColour = "default" }), "ranged").castColour)
+    assert.are.equal(style.CAST_COLOUR, style.barRgb("castColour", "default", "ranged"))
+    assert.are.equal(style.STYLE_COLOURS.ranged, style.barRgb("castColour", "style", "ranged"))
     local own = style.look(
       appearance({
         font = "noto",
@@ -181,6 +191,44 @@ describe("style.look", function()
     assert.are.same({ 0x6b3fa0, 0x6b3fa0 }, { worn.player, worn.target })
     local unarmed = style.look(appearance({ playerColour = "style", targetColour = "default" }), nil)
     assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
+  end)
+
+  it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
+    assert.are.same({
+      family = "noto",
+      size = 12,
+      name = 0xffffff,
+      boss = 0xffff00,
+      enemy = 0xffffff,
+      idle = 0xa8a8a8,
+      outline = false,
+      shadow = true,
+    }, style.look(appearance(), nil).plates)
+    local plates = style.look(
+      appearance({
+        plateFont = "museo",
+        plateTextSize = 15,
+        plateEdge = "outline",
+        plateNameColour = 0x123456,
+        plateIdleColour = "blue",
+      }),
+      "magic"
+    ).plates
+    assert.are.same(
+      { "museo", 15, 0x123456, 0x3a8dde, true, false },
+      { plates.family, plates.size, plates.name, plates.idle, plates.outline, plates.shadow }
+    )
+  end)
+
+  it("picks a nameplate's font nearest its text size times its scale", function()
+    local plates = { family = "noto", size = 12 }
+    assert.are.same({ "NOTOSANS_BOLD_10", "NOTOSANS_BOLD_12", "NOTOSANS_BOLD_30" }, {
+      style.plateFont(plates, 0.5),
+      style.plateFont(plates, 1),
+      style.plateFont(plates, 2.5),
+    })
+    plates.family = "runescape"
+    assert.are.same({ "P11_FULL", "B12_FULL" }, { style.plateFont(plates, 0.85), style.plateFont(plates, 2) })
   end)
 
   it("reads the edge and text colour", function()

@@ -32,6 +32,7 @@ describe("channel.tracker", function()
     local expected = { start = 227269, name = "Asphyxiate", icon = 14660, duration = 4.2, ticksLeft = 7 }
     expected.hits = { 0, 1.2, 2.4, 3.6 }
     expected.style = "magic"
+    expected.isCast = false
     assert.are.same(expected, tracker.model())
   end)
 

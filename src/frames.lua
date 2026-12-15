@@ -42,6 +42,18 @@ frames.SPENDERS = {
   },
 }
 
+-- The vars the player frame, target frame and resource bar are drawn from that the game sends changes of.
+frames.VARS = {
+  LIFEPOINTS = true,
+  PRAYER_POINTS_VAR = true,
+  SA_ENERGY = true,
+  NPCTARGET = true,
+  COMBATV2_TARGET_SIDE_PANEL_HEALTH = true,
+}
+for _, spender in ipairs(frames.SPENDERS) do
+  frames.VARS[spender.var] = true
+end
+
 -- The most special move points a familiar holds, and the bars a familiar gets, top down.
 frames.FAMILIAR_POINTS = 60
 frames.FAMILIAR_BARS = { "life", "points" }
@@ -142,13 +154,13 @@ end
 
 -- reads: { target = NPCTARGET, name, lifepointsLabel = "6,800", healthPercent = 0..100, debuffs = { spriteID } }
 -- The lifepoints come from the native target panel, which can be unloaded while a target is set, so they can be
--- nil with a name and debuffs.
+-- nil with a name and debuffs. The model's id tells one target from the next.
 -- format is one of frames.LIFEPOINTS, short when nil.
 function frames.target(reads, format)
   if reads.target == nil or reads.target == -1 or reads.lifepointsLabel == "N/A" then
     return { hidden = true }
   end
-  local model = { hidden = false, name = reads.name or "", debuffs = reads.debuffs }
+  local model = { hidden = false, id = reads.target, name = reads.name or "", debuffs = reads.debuffs }
   local lifepoints = reads.lifepointsLabel and tonumber((reads.lifepointsLabel:gsub(",", "")))
   local percent
   if reads.healthPercent ~= nil then

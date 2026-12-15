@@ -1,16 +1,17 @@
--- The options window's settings pages: Style and Bars, each with a preview strip of HUD elements, drawn by
--- src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames,
--- Players and Out of combat on Style, the adrenaline bar and the cast bar on Bars. Windows, Action bars and
--- Hidden interfaces are plain pages of the game interfaces RuneUI changes. Choices are the game's radio groups,
--- switches its check boxes and numbers steppers of game buttons. The settings scroll by pixels
--- inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text field
--- reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
+-- The options window's settings pages: Style, Bars and Nameplates, each with a preview strip of HUD elements, drawn
+-- by src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames and Out
+-- of combat on Style, the adrenaline bar and the cast bar on Bars, and which names show and how plates look on
+-- Nameplates. Windows, Action bars and Hidden interfaces are plain pages of the game interfaces RuneUI changes.
+-- Choices are the game's radio groups, switches its check boxes and numbers steppers of game buttons. The settings
+-- scroll by pixels inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text
+-- field reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
 -- row shows. Every change saves, then redraws the preview and the HUD.
 local autohide = require("src/autohide")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local frames = require("src/frames")
+local plateView = require("src/plate")
 local scrollbar = require("src/scrollbar")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
@@ -28,6 +29,9 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 local STRIP_H = 168
+-- Widths of a font choice in a row of every family, and of one in the cast bar's row, which adds Match HUD.
+local FONT_W = 104
+local CAST_FONT_W = 98
 -- Preview backdrops: black or light lilac.
 local BACKDROPS = {
   { id = "dark", label = "Dark", rgb = 0x15120f },
@@ -111,6 +115,13 @@ local SAMPLE_PLAYER = {
   prayerLabel = "64/99",
 }
 local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
+-- The Nameplates preview's names, each with the plates colour it takes and the bottom centre it stands at.
+local SAMPLE_PLATES = {
+  { name = "Mirelle", tier = "name", x = 140, y = 70 },
+  { name = "Rasial", tier = "boss", x = 380, y = 70 },
+  { name = "Aviansie", tier = "enemy", x = 140, y = 130 },
+  { name = "Werewolf", tier = "idle", x = 380, y = 130 },
+}
 local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
@@ -145,6 +156,7 @@ local MATCH_W = 90
 -- heading.
 local ADD_W = 120
 local ADD_H = 28
+local SHOW_ALL_W = 120
 local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
@@ -639,7 +651,7 @@ function appearancepage.create(page, width, height, deps)
     local elements = { tiles, aura, player, target }
 
     b.heading("Text")
-    b.choiceSetting("Font", style.FAMILIES, "font", 130)
+    b.choiceSetting("Font", style.FAMILIES, "font", FONT_W)
     b.stepperRow("Text size", savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max, function(appearance)
       return style.ROLES.body + appearance.textStep
     end, function(n)
@@ -660,9 +672,6 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
     b.stepperSetting("Frame width", "frameWidth", savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max)
     b.stepperSetting("Frame height", "frameHeight", savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max)
-
-    b.heading("Players")
-    b.checkSetting("Names over players' heads", "nameplates")
 
     b.heading("Out of combat")
     b.choiceSetting("HUD out of combat", autohide.MODES, "outOfCombat", 90)
@@ -734,7 +743,7 @@ function appearancepage.bars(page, width, height, deps)
     for _, family in ipairs(style.FAMILIES) do
       fontChoices[#fontChoices + 1] = family
     end
-    b.choiceSetting("Font", fontChoices, "castFont", 118)
+    b.choiceSetting("Font", fontChoices, "castFont", CAST_FONT_W)
     local textSize = savedappearance.TEXT_SIZE
     local size = b.stepperRow("Text size", textSize.min, textSize.max, function(appearance)
       return appearance.castTextSize == "hud" and style.ROLES.body + appearance.textStep or appearance.castTextSize
@@ -761,6 +770,67 @@ function appearancepage.bars(page, width, height, deps)
       cast.update(SAMPLE_CAST)
       draw.pos(resource.layer, PREVIEW_X, PREVIEW_Y - resource.bounds.y)
       draw.pos(cast.layer, PREVIEW_X, PREVIEW_Y + resource.bounds.h + PREVIEW_GAP)
+    end
+  end)
+end
+
+-- The Nameplates page: whether names show over players and over attackable NPCs, and the names' font, size, edge
+-- and colours, with a sample of each colour in the preview; see settingsPage.
+function appearancepage.nameplates(page, width, height, deps)
+  return settingsPage(page, width, height, deps, function(b)
+    local views = {}
+    for i in ipairs(SAMPLE_PLATES) do
+      views[i] = plateView.create(b.preview)
+    end
+
+    b.heading("Names")
+    b.checkSetting("Names over players' heads", "nameplates")
+    b.checkSetting("Names over enemies", "enemyNames")
+    -- The enemies hidden from the right click menu, all shown again by the button.
+    local hiddenRow = b.settingRow("Hidden enemies")
+    local showY = (ROW_H - ADD_H) // 2
+    local showAll = controls.button(
+      hiddenRow.layer,
+      "",
+      b.rowRight - SHOW_ALL_W,
+      showY,
+      SHOW_ALL_W,
+      ADD_H,
+      "dark",
+      function(_, cy)
+        if b.shows(hiddenRow, showY + cy) then
+          deps.saved.showNpcs()
+          b.changed()
+        end
+      end
+    )
+    b.wheel(showAll.bg)
+
+    b.heading("Text")
+    b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
+    local size = savedappearance.TEXT_SIZE
+    b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
+    b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
+    local function plateColour(label, field)
+      b.colour(label, field, style.PLATE_COLOURS, function(value)
+        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
+      end)
+    end
+
+    b.heading("Colours")
+    plateColour("Other players", "plateNameColour")
+    plateColour("Bosses", "plateBossColour")
+    plateColour("Fighting you", "plateEnemyColour")
+    plateColour("Not fighting you", "plateIdleColour")
+
+    return function(look)
+      local count = deps.saved.hiddenNpcCount()
+      draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
+      for i, sample in ipairs(SAMPLE_PLATES) do
+        views[i].setLook(look.plates)
+        views[i].show(sample.name, look.plates[sample.tier])
+        views[i].place(sample.x, sample.y)
+      end
     end
   end)
 end

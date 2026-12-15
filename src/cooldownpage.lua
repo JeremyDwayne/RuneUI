@@ -147,7 +147,7 @@ function cooldownpage.create(page, width, height, deps)
   local nameField = controls.inputField(page, DETAIL_X + 120, rowY(1) + 11, detailRight - 126 - DETAIL_X - 120, 24, 20)
   -- The group whose title the field shows; a change arriving after another group was chosen is ignored.
   local nameFor = nil
-  on(nameField, "ONCONTENTCHANGED", function(_, _, contents)
+  controls.onEdit(nameField, function(_, _, contents)
     if nameFor == selected and saved.setGroup(nameFor, "title", contents or "") then
       changed()
     end

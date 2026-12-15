@@ -75,6 +75,8 @@ local VALUE_SPACE = 110
 -- dark over a bright fill once the fill reaches the label's right end. The player frame, built with power, also
 -- hosts spender rows under it when look.spenders is "player": showSpenders(spenders) draws a src/frames resource
 -- model's list there and returns whether the bounds, which span the frame and those rows, changed.
+-- update(model) sets the bars easing to the model's fills, or jumps to them when the frame was hidden or shows
+-- another model.id, and ease(seconds) moves them on, doing nothing while they are still.
 local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
   local rows = power and spenderRows(layer)
@@ -93,6 +95,9 @@ local function unitFrame(root, kind, power)
   local shown = nil
   local bright = false
   local fill = nil
+  -- Whether the frame last showed a model, and that model's id.
+  local live = false
+  local shownID = nil
   local nameAt = 1
   local valueAt = 1
   -- The spenders last given to showSpenders.
@@ -129,17 +134,41 @@ local function unitFrame(root, kind, power)
 
   function frame.update(model)
     set(layer, "hidden", model.hidden)
+    local jump = not live or model.id ~= shownID
+    live, shownID = not model.hidden, model.id
     if model.hidden then
       return
     end
-    fill = model.fill
-    health.setFill(fill)
+    if jump or fill == nil or model.fill == nil then
+      fill = model.fill
+      health.setFill(fill)
+    else
+      health.easeTo(model.fill)
+    end
     set(name, "content", model.name)
     set(value, "content", model.valueText)
     styleLabels()
     if power then
       set(prayerTrack, "hidden", model.prayerText == nil)
-      prayer.setFill(model.prayerFill)
+      if jump then
+        prayer.setFill(model.prayerFill)
+      else
+        prayer.easeTo(model.prayerFill)
+      end
+    end
+  end
+
+  function frame.ease(seconds)
+    if not live then
+      return
+    end
+    local now = health.step(seconds)
+    if now ~= nil then
+      fill = now
+      styleLabels()
+    end
+    if power then
+      prayer.step(seconds)
     end
   end
 

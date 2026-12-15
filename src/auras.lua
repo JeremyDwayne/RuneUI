@@ -4,6 +4,7 @@ local auras = {}
 
 -- Buffs with a first time left of at most this many seconds default to the combat row.
 local COMBAT_SECONDS = 60
+local BONE_SHIELD = id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD
 local MAX_ICONS = 10
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
@@ -32,8 +33,12 @@ function auras.parse(label)
   return { seconds = tonumber(n) * size + size - 1, low = tonumber(n) * size, text = n .. unit, stacks = stacks }
 end
 
--- The row a buff joins when first seen: "combat", "upkeep", or "hidden" when it has no timer.
-local function category(seconds)
+-- The row a buff joins when first seen: "upkeep" for Bone Shield, which is kept on rather than timed, else
+-- "combat" or "upkeep" by its time left, or "hidden" when it has no timer.
+local function category(sprite, seconds)
+  if sprite == BONE_SHIELD then
+    return "upkeep"
+  end
   if seconds == nil then
     return "hidden"
   end
@@ -94,7 +99,7 @@ function auras.tracker()
         if state == nil then
           state = { sprite = read.sprite, still = 0 }
           follow(state, read.label)
-          state.category = category(state.seconds)
+          state.category = category(state.sprite, state.seconds)
           if appeared ~= nil then
             appeared[#appeared + 1] = { sprite = read.sprite, category = state.category }
           end

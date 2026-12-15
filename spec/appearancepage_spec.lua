@@ -51,9 +51,9 @@ local function label(content)
 end
 
 -- An open page built by build, Bars unless given, on a 698 by 562 page layer. Returns its settings.
-local function openBars(build)
+local function openBars(build, saved)
   local root = fake.component()
-  local saved = settings.load(fakeStore())
+  saved = saved or settings.load(fakeStore())
   local page = (build or appearancepage.bars)(root, 698, 562, {
     saved = saved,
     view = view,
@@ -324,18 +324,18 @@ describe("appearance page", function()
 
   it("blanks a number field whose box crosses the list's edge, since the client draws its text unclipped", function()
     open()
-    local _, _, parent = scrollParts("Frame width")
+    local _, _, parent = scrollParts("Text size")
     local field
     for _, c in ipairs(fake.created) do
       if c.parent == parent and fake.hasHook(c, "ONCONTENTCHANGED") then
         field = c
       end
     end
-    -- Down 616 px, 5 px past the top of the Frame width field.
-    wheel(1, 77)
+    -- Down 104 px, 1 px past the top of the Text size field.
+    wheel(1, 13)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
-    assert.are.equal("250", field.content)
+    assert.are.equal("13", field.content)
   end)
 
   it("scrolls by the wheel over a number field and the hex field", function()
@@ -524,6 +524,28 @@ describe("appearance page", function()
     assert.is_true(fieldInRow("Main bar").alpha < 1)
     fake.press("Fade action bars")
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
+  end)
+
+  it("sets which names show and how they look from the Nameplates page, previewing each change", function()
+    local saved = openBars(appearancepage.nameplates)
+    assert.is_truthy(label("Mirelle"))
+    fake.press("Names over enemies")
+    fake.press("Museo Sans")
+    pressInRow("Text size", "+")
+    fake.press("Outline")
+    local a = saved.appearance()
+    assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
+    assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
+  end)
+
+  it("counts the hidden enemies on the Nameplates page and shows them all again", function()
+    local saved = settings.load(fakeStore())
+    saved.setNpcHidden("Araxxor", true)
+    saved.setNpcHidden("Vorkath", true)
+    openBars(appearancepage.nameplates, saved)
+    fake.press("Show 2 hidden")
+    assert.are.equal(0, saved.hiddenNpcCount())
+    assert.is_truthy(label("None hidden"))
   end)
 
   it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()

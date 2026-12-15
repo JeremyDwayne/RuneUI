@@ -3,7 +3,17 @@
 local barfade = {}
 
 -- A slot's parts by static ID offset from its background sprite. Any other offset is "other".
-barfade.SLOT_PARTS = { [-1] = "frame", [4] = "flash", [6] = "queue", [8] = "highlight", [9] = "keybind" }
+barfade.SLOT_PARTS = {
+  [-1] = "frame",
+  [0] = "prayer",
+  [4] = "flash",
+  [6] = "queue",
+  [8] = "highlight",
+  [9] = "keybind",
+}
+-- Parts whose alpha the client sets while a bar is faded: the glow behind an active prayer's icon and the keybind
+-- label. They are hidden at 0 and faded again after each reset above it.
+barfade.RESET = { prayer = true, keybind = true }
 
 -- Parts hidden at any opacity below 100. The client animates the flash, queue circle and highlight, and sets a
 -- slot's frame opaque on any frame of a tick, so a fade cannot hold on them.
@@ -29,7 +39,7 @@ function barfade.state(part, level)
   if level >= 100 then
     return false, 1
   end
-  if HIDDEN[part] or (level == 0 and part == "keybind") then
+  if HIDDEN[part] or (level == 0 and barfade.RESET[part]) then
     return true, 1
   end
   return false, math.max(level, 1) / 100

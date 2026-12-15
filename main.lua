@@ -16,14 +16,17 @@ local autohide = require("src/autohide")
 local auras = require("src/auras")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
+local controls = require("src/controls")
 local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
+local keypress = require("src/keypress")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
+local platemenu = require("src/platemenu")
 local presets = require("src/presets")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
@@ -37,6 +40,12 @@ local windowskin = require("src/windowskin")
 -- goes on the plugin layer above them. Both span the whole window.
 local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
 local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
+-- Names over heads go on the plugin layer below every game window, since a movable window such as the friends list
+-- draws under the game area's own components. They fall back to the game area unless that layer spans the window.
+local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
+if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
+  bottom = hud
+end
 local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
 -- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
 -- after each login, retried each server tick until it reads.
@@ -57,7 +66,15 @@ local auraNames = icons.index(catalog.names, {
   describe = adapter.structInfo,
 })
 -- Built first, so the names draw under the rest of the HUD.
-local names = nameplates.create(hud, { position = adapter.headPosition, valid = adapter.entityValid })
+local names = nameplates.create(bottom, {
+  position = adapter.headPosition,
+  valid = adapter.entityValid,
+  place = adapter.place,
+  tileWidth = adapter.tileWidth,
+  npcHidden = function(name)
+    return saved.npcHidden(name)
+  end,
+})
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
 -- a tooltip of their own there. Not a HUD element: the rows place them.
@@ -91,8 +108,9 @@ local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- name.
 local partyTracker = party.tracker()
 local function playerEntered(player)
-  partyTracker.near(player.name, true)
-  names.add(player)
+  if names.add(player) then
+    partyTracker.near(player.name, true)
+  end
 end
 for _, player in ipairs(adapter.nearbyPlayers()) do
   playerEntered(player)
@@ -117,7 +135,39 @@ Event.PlayerEntityRemoved.Subscribe("party", function(e)
     partyTracker.near(player.name, false)
   end
 end)
--- Each rendered frame moves every shown name to its player's head, and reads nothing while names are off.
+-- NPCs in view, which names keeps the attackable ones of.
+for _, npc in ipairs(adapter.nearbyNpcs()) do
+  names.addNpc(npc)
+end
+Event.NPCEntityAdded.Subscribe("nameplates", function(e)
+  names.addNpc(adapter.entityNpc(e))
+end)
+Event.NPCEntityRemoved.Subscribe("nameplates", function(e)
+  local npc = adapter.entityNpc(e)
+  if npc.uid ~= nil then
+    names.removeNpc(npc.uid)
+  else
+    names.pruneNpcs()
+  end
+end)
+local function holdsPlayer(uid)
+  return names.holds("player", uid)
+end
+local function holdsNpc(uid)
+  return names.holds("npc", uid)
+end
+-- Catches up with the players and NPCs in view, since the client's events can miss some on a teleport.
+local function syncEntities(withNpcs)
+  local entered, left = names.sync(adapter.nearbyPlayers(holdsPlayer), withNpcs and adapter.nearbyNpcs(holdsNpc) or {})
+  for _, name in ipairs(entered) do
+    partyTracker.near(name, true)
+  end
+  for _, name in ipairs(left) do
+    partyTracker.near(name, false)
+  end
+end
+-- Each rendered frame moves every shown plate to its player's or NPC's head, and reads nothing while plates are
+-- off.
 Event.Draw.Subscribe("nameplates", names.frame)
 local optionsWindow
 -- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the
@@ -125,7 +175,7 @@ local optionsWindow
 local mapOpen = false
 local inCombat = nil
 local hasTarget = false
--- Whether the player has opted into Wilderness PvP, where names stay off.
+-- Whether the player has opted into Wilderness PvP, where plates stay off.
 local inPvp = false
 
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
@@ -134,7 +184,9 @@ local function showHud()
   local hidden, alpha = autohide.state(saved.appearance(), inCombat, hasTarget, optionsWindow.configuring())
   view.hold(mapOpen or hidden, mapOpen)
   view.fade(alpha)
-  names.setShown(saved.appearance().nameplates and not mapOpen and not inPvp)
+  local appearance = saved.appearance()
+  local plates = not mapOpen and not inPvp
+  names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
 end
 tracker.seed(presets.INFO)
 tracker.seed(saved.known())
@@ -164,8 +216,13 @@ local auraFilters = {
   rank = rank,
 }
 
+-- Whether a var the bars show has changed since they were last drawn.
+local barsChanged = false
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
+  if frames.VARS[name] and old ~= new then
+    barsChanged = true
+  end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
   if name == "WORLDMAP_FOCUS" then
     mapOpen = new ~= -1
@@ -209,8 +266,9 @@ local function updateGroups()
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
--- cooling tiles down each tick, filling the strip through the global cooldown and running the queued tile's
--- border. With nothing channelling, cooling, queued or in the global cooldown it makes no client calls.
+-- cooling tiles down each tick, filling the strip through the global cooldown, running the queued tile's border
+-- and easing the health, prayer and adrenaline bars to their new fills. With nothing channelling, cooling, queued,
+-- easing or in the global cooldown it makes no client calls.
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if channelTracker.changed() then
@@ -223,9 +281,38 @@ Event.Logic.Subscribe("hud", function()
   end
   local since = logicTicks * LOGIC_SECONDS
   elements.resource.step(since)
+  elements.player.ease(LOGIC_SECONDS)
+  elements.target.ease(LOGIC_SECONDS)
+  elements.resource.ease(LOGIC_SECONDS)
   for _, name in ipairs(GROUP_NAMES) do
     elements[name].step(since)
   end
+end)
+-- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
+local presses = keypress.tracker(function()
+  return adapter.typedLength() + controls.edits()
+end)
+local function showPress()
+  for _, name in ipairs(GROUP_NAMES) do
+    elements[name].press(presses.shown())
+  end
+end
+Event.KeyDown.Subscribe("press", function(e)
+  if not e.isRepeat then
+    presses.down(e.gameKey)
+  end
+end)
+Event.KeyUp.Subscribe("press", function(e)
+  presses.up(e.gameKey)
+end)
+Event.WindowFocusChanged.Subscribe("press", function(e)
+  if not e.hasFocus then
+    presses.release()
+  end
+end)
+Event.Logic.Subscribe("press", function()
+  presses.step(LOGIC_SECONDS)
+  showPress()
 end)
 -- HUD tooltips show while Shift is held, tracked from Shift's own key events. Losing focus counts as a release,
 -- since Shift's KeyUp then goes to another window.
@@ -266,6 +353,7 @@ local function restyle()
   lookVersion = saved.appearanceVersion()
   lookStyle = equipped
   rowCells.setLook(look)
+  names.setLook(look.plates)
   return view.setLook(elements, look)
 end
 
@@ -277,6 +365,9 @@ local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
+-- Server ticks between catching up with the entities in view and the ignore list, which send no reliable change.
+local SYNC_TICKS = 5
+local syncTicks = SYNC_TICKS
 local groupSidebar
 
 -- Redraws the party grid from the game's group window and the player's own lifepoints. Returns whether its
@@ -343,15 +434,14 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
--- model and whether an element's bounds changed.
-local function updateFrames(appearance)
+-- Redraws the player frame, target frame and resource bar from the client, the target with a src/targeteffects
+-- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
+local function updateBars(appearance, debuffs)
   local playerReads = adapter.playerReads()
   elements.player.update(frames.player(playerReads, appearance.lifepoints))
-  local targetReads = adapter.targetReads(effectsTracker.debuffs())
+  local targetReads = adapter.targetReads(debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
-  effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
   reads.style = tracker.style()
   local resource = frames.resource(reads, saved.markers())
@@ -360,11 +450,34 @@ local function updateFrames(appearance)
   if elements.player.showSpenders(resource.spenders) then
     moved = true
   end
+  return playerReads, targetReads, target, moved
+end
+
+-- updateBars, then the party grid and the target's debuff timers. Returns the target model and whether an element's
+-- bounds changed.
+local function updateFrames(appearance)
+  barsChanged = false
+  local playerReads, targetReads, target, moved = updateBars(appearance, effectsTracker.debuffs())
+  effectsTracker.observe(targetReads.target, target.debuffs or {})
   if updateParty(playerReads) then
     moved = true
   end
   return target, moved
 end
+
+-- Redraws the bars on the Logic tick after a var they show changes. A server tick's changes arrive right after its
+-- ServerLogic, so the redraw there alone would show them a tick late. The debuff rows keep to the server tick.
+local NO_DEBUFFS = { sprites = {}, complete = true }
+Event.Logic.Subscribe("bars", function()
+  if not barsChanged then
+    return
+  end
+  barsChanged = false
+  local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
+  if moved then
+    optionsWindow.placeAll()
+  end
+end)
 
 -- Redraws the cast bar and cooldown groups from the trackers and the action bars. Returns whether a group's
 -- bounds changed.
@@ -502,6 +615,26 @@ Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
   adapter.addMenuEntry(e, label, pickRole, member.name)
 end)
 
+-- The Hide nameplate and Show nameplate entries at the bottom of an NPC's or player's right click menu. find
+-- gives no name while that kind's names are off, and nothing is read while both are.
+local plateMenu = platemenu.create({
+  find = names.find,
+  toggle = {
+    npc = function(name)
+      saved.setNpcHidden(name, not saved.npcHidden(name))
+    end,
+    player = names.togglePlayer,
+  },
+  add = adapter.addMenuEntry,
+})
+Event.MiniMenuEntryAdded.Subscribe("runeuiPlates", function(e)
+  local appearance = saved.appearance()
+  if appearance.nameplates or appearance.enemyNames then
+    plateMenu.entry(adapter.entityEntry(e))
+  end
+end)
+Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
+
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
@@ -520,13 +653,29 @@ Event.ServerLogic.Subscribe("refresh", function()
   inCombat = autohide.reads(saved.appearance()) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
   -- The game's friends, clan and chat lists send no change, so they are read every RELATION_TICKS while names
   -- are shown, and on the first tick after they are turned on.
-  local named = saved.appearance().nameplates
+  local appearance = saved.appearance()
+  local named = appearance.nameplates
   relationTicks = named and relationTicks + 1 or RELATION_TICKS
   if relationTicks > RELATION_TICKS then
     relationTicks = 0
     names.setRelations(adapter.relationNames(), adapter.chatColours())
   end
-  inPvp = named and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+  syncTicks = syncTicks + 1
+  if syncTicks > SYNC_TICKS then
+    syncTicks = 0
+    syncEntities(appearance.enemyNames)
+    local ignored = named and adapter.ignoredNames()
+    if ignored then
+      names.setIgnored(ignored)
+    end
+  end
+  inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+  if appearance.enemyNames then
+    names.setBoss(adapter.bossName())
+    names.tick(adapter.selfPlace())
+  else
+    names.tick(nil)
+  end
   rolePicker.tick()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then

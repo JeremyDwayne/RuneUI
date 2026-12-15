@@ -27,8 +27,9 @@ local function sizes(pattern, list)
   return out
 end
 
+-- Past the HUD's own sizes, for a boss's nameplate zoomed in.
 local noto = {}
-for size = 10, 24 do
+for size = 10, 48 do
   noto[size] = "NOTOSANS_BOLD_" .. size
 end
 -- Museo Sans has no bold below 13, so its smaller text uses Noto Sans Bold.
@@ -43,6 +44,8 @@ style.FAMILIES = {
   { id = "noto", label = "Noto Sans", sizes = noto },
   { id = "verdana", label = "Verdana", sizes = sizes("VERDANA_%dPT_BOLD", { 11, 13 }) },
   { id = "cinzel", label = "Cinzel", sizes = sizes("CINZEL_%dPT_BOLD", { 12, 13, 15, 18 }) },
+  -- The game's own overhead text: bold in its one size, and plain below it.
+  { id = "runescape", label = "RuneScape", sizes = { [11] = "P11_FULL", [12] = "B12_FULL" } },
 }
 
 style.EDGES = {
@@ -67,7 +70,7 @@ style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, n
 -- Each unit frame's default colour: the game's red for the player's lifepoints and green for the target's.
 style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e }
 
--- The cast bar's default fill: the game's channel bar blue.
+-- The cast bar's fill for an ability with no combat style: the game's channel bar blue.
 style.CAST_COLOUR = 0x2f6fb0
 
 -- The fixed colours every colour setting offers after Default and Combat style or Game.
@@ -84,6 +87,8 @@ style.COLOURS = {
 local DEFAULT = { id = "default", label = "Default" }
 -- Combat style takes the worn style's colour on a unit frame and each channel's style on the cast bar.
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- Nameplate colours have no Combat style.
+style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves a window's sprites untinted.
 style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
 
@@ -94,6 +99,11 @@ style.DEFAULT_COLOURS = {
   castColour = style.CAST_COLOUR,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
+  -- Bosses' names in the game's overhead yellow, players' and NPCs fighting the player in white and the rest grey.
+  plateNameColour = 0xffffff,
+  plateBossColour = 0xffff00,
+  plateEnemyColour = 0xffffff,
+  plateIdleColour = 0xa8a8a8,
 }
 
 -- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
@@ -162,6 +172,11 @@ function style.font(family, role, step)
     end
   end
   return available[best]
+end
+
+-- The font of a name at scale times the text size of plates, a look's plates.
+function style.plateFont(plates, scale)
+  return style.font(plates.family, "body", math.floor(plates.size * scale + 0.5) - style.ROLES.body)
 end
 
 local OUTLINE_FONTS = {
@@ -237,7 +252,10 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. Build it only when one of them changes, as setLook skips a look it already shows.
+-- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle,
+-- outline, shadow }: their font family and text size before scaling, the rgb of players', bosses', fighting and
+-- other NPCs' names, and their text edge.
+-- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
   for role in pairs(style.ROLES) do
@@ -264,6 +282,10 @@ function style.look(appearance, equippedStyle)
     auras[row].size = appearance[row .. "Icon"]
   end
   local edge = appearance.edge
+  local plateEdge = appearance.plateEdge
+  local function plateRgb(field)
+    return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
+  end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     fonts = fonts,
@@ -281,11 +303,21 @@ function style.look(appearance, equippedStyle)
     barHeight = appearance.barHeight,
     castWidth = appearance.castMatchWidth and appearance.barWidth or appearance.castWidth,
     castHeight = appearance.castHeight,
-    castColour = style.colourRgb(appearance.castColour, style.DEFAULT_COLOURS.castColour, nil),
+    castColour = style.colourRgb(appearance.castColour, style.CAST_COLOUR, nil),
     spenders = appearance.spenders,
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
+    plates = {
+      family = appearance.plateFont,
+      size = appearance.plateTextSize,
+      name = plateRgb("plateNameColour"),
+      boss = plateRgb("plateBossColour"),
+      enemy = plateRgb("plateEnemyColour"),
+      idle = plateRgb("plateIdleColour"),
+      outline = plateEdge == "outline" or plateEdge == "outlineShadow",
+      shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
+    },
   }
 end
 

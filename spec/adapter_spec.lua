@@ -222,6 +222,21 @@ describe("adapter.barSlots", function()
     assert.is_nil(adapter.slotSprite(nil, nil))
     assert.is_nil(adapter.slotSprite(1, 1))
   end)
+
+  it("names the icon queued from any of the five bars", function()
+    local first = { [1430] = 66, [1670] = 21, [1671] = 19, [1672] = 16, [1673] = 16 }
+    local bars = {}
+    for bar, icon in pairs(first) do
+      bars[bar] = { [icon + 7 * 13] = { spriteID = bar, rgb = 0xffffff } }
+    end
+    loadBars(bars)
+    adapter.barSlots()
+    local queued = {}
+    for i, bar in ipairs({ 1003, 1032, 1033, 1034, 1035 }) do
+      queued[i] = adapter.slotSprite(bar, 8)
+    end
+    assert.are.same({ 1430, 1670, 1671, 1672, 1673 }, queued)
+  end)
 end)
 
 describe("adapter.iconStruct", function()
@@ -230,6 +245,7 @@ describe("adapter.iconStruct", function()
       COMBATV2_ABILITY_ICON = { id = 1 },
       COMBATV2_ABILITY_NAME = { id = 2 },
       COMBATV2_ABILITY_INFO = { id = 3 },
+      COMBATV2_ABILITY_CHANNEL_IS_CAST = { id = 4 },
     }
     local function struct(configName, values)
       return {
@@ -246,6 +262,7 @@ describe("adapter.iconStruct", function()
       [1] = struct("MAGIC_VULNERABILITY", { 14395, "Vulnerability" }),
       [2] = struct("COMBATV2_STUNNED_DUMMY_ABILITY", { 26103, "Stunned" }),
       [3] = struct("QUEST_REWARD", { 99, "Lamp" }),
+      [4] = struct("COMBATV2_ABILITY_RANGED_SNIPE", { 14700, "Snipe", nil, true }),
     }
     _G.config = {
       Param = params,
@@ -255,7 +272,11 @@ describe("adapter.iconStruct", function()
         end,
       },
     }
-    assert.are.same({ configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability" }, adapter.iconStruct(1))
+    assert.are.same(
+      { configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability", isCast = false },
+      adapter.iconStruct(1)
+    )
+    assert.is_true(adapter.iconStruct(4).isCast)
     assert.are.equal("Stunned", adapter.iconStruct(2).name)
     assert.is_nil(adapter.iconStruct(3))
   end)
@@ -549,8 +570,74 @@ describe("adapter.nearbyPlayers", function()
   end)
 end)
 
+describe("adapter.nearbyNpcs", function()
+  it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
+    local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2, overlayHeight = 640 } }
+    local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1, overlayHeight = -1 } }
+    _G.NPCList = {
+      All = function()
+        return { spider, banker }
+      end,
+    }
+    assert.are.same({
+      { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true, overlay = 640 },
+      { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
+    }, adapter.nearbyNpcs())
+    assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
+    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
+    assert.are.same({ 3200, 3100, 1638400, 1587200, 90 }, { adapter.place(spider) })
+    assert.is_nil(adapter.place(banker))
+    local unknown = adapter.nearbyNpcs(function(uid)
+      return uid == 3
+    end)
+    assert.are.same({ "Banker" }, { unknown[1].name, unknown[2] })
+    _G.NPCList = nil
+    assert.are.same({}, adapter.nearbyNpcs())
+  end)
+end)
+
+describe("adapter.tileWidth", function()
+  it("measures a tile across the view at the camera's focus, and gives nil while the camera does not read", function()
+    local function vector(x, y, z)
+      return { x = x, y = y, z = z }
+    end
+    local available = true
+    _G.Vector3 = { new = vector }
+    _G.Camera = {
+      IsAvailable = function()
+        return available
+      end,
+      GetPosition = function()
+        return vector(0, 4000, 0)
+      end,
+      GetFocusPosition = function()
+        return vector(3000, 0, 0)
+      end,
+    }
+    -- A view along x at 40 UI units a tile, so only z moves a point across the screen.
+    _G.ScreenConvert = {
+      Vector3ToScreen = function(point)
+        return { x = point.z / 512 * 40, y = point.x }
+      end,
+    }
+    assert.are.equal(40, adapter.tileWidth())
+    available = false
+    assert.is_nil(adapter.tileWidth())
+    _G.Camera = nil
+  end)
+end)
+
+describe("adapter.bossName", function()
+  it("reads the boss bar's name, and nil while the bar is down", function()
+    _G.var = { VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = "Kree'arra" } } }
+    assert.are.equal("Kree'arra", adapter.bossName())
+    _G.var.VarClient.ACTIVITY_PROGRESS_BAR_ACTIVE_NAME.value = ""
+    assert.is_nil(adapter.bossName())
+  end)
+end)
+
 describe("adapter.headPosition", function()
-  it("gives the screen point of the top of a player's box, and nil for one that cannot be placed", function()
+  it("gives the screen point of an NPC's overlay height or the top of its box, and nil for none", function()
     _G.Vector3 = {
       new = function(x, y, z)
         return { x = x, y = y, z = z }
@@ -565,6 +652,9 @@ describe("adapter.headPosition", function()
       return { aabb = { centre = { x = 640, z = z }, maxY = 300 } }
     end
     assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7)) })
+    assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7), -1) })
+    local kree = { position = { x = 512, y = 100, z = 7 } }
+    assert.are.same({ 512, 900 }, { adapter.headPosition(kree, 800) })
     assert.is_nil(adapter.headPosition(standing(8)))
     assert.is_nil(adapter.headPosition({}))
   end)
@@ -636,6 +726,51 @@ describe("adapter.relationNames", function()
   end)
 end)
 
+describe("adapter.playerVar", function()
+  it("gives a struct var as the id its changes send, and a number as it is", function()
+    _G.var =
+      { VarPlayer = { COMBATV2_CHANNEL_ABILITY_STRUCT = { value = { id = 14731 } }, LIFEPOINTS = { value = 9900 } } }
+    assert.are.equal(14731, adapter.playerVar("COMBATV2_CHANNEL_ABILITY_STRUCT"))
+    assert.are.equal(9900, adapter.playerVar("LIFEPOINTS"))
+    assert.is_nil(adapter.playerVar("MISSING"))
+  end)
+end)
+
+describe("adapter.typedLength", function()
+  it("counts the characters in the game's chat lines and dialogs, and those it cannot read as none", function()
+    _G.var =
+      { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "" }, MESLAYERINPUT = { value = "100" } } }
+    assert.are.equal(5, adapter.typedLength())
+  end)
+end)
+
+describe("adapter.ignoredNames", function()
+  it("reads as many names as the ignore list counts, since a removed name stays in its row", function()
+    local box = {
+      IterateDynamicComponents = function(_, fn)
+        for _, name in ipairs({ "Grudge", "Forgiven" }) do
+          fn({ content = name })
+        end
+      end,
+    }
+    local parts = { ["550:52"] = box, ["550:88"] = { content = "1/400" } }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return parts[interfaceID .. ":" .. staticID]
+        end,
+      },
+    }
+    assert.are.same({ "Grudge" }, adapter.ignoredNames())
+    parts["550:88"].content = "0/400"
+    assert.are.same({}, adapter.ignoredNames())
+    parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
+    assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
+    parts = {}
+    assert.is_nil(adapter.ignoredNames())
+  end)
+end)
+
 describe("adapter.groupRowEntry", function()
   -- A menu entry payload for op on the part with these ids.
   local function entry(interfaceID, staticID, dynamicID, op)
@@ -649,6 +784,16 @@ describe("adapter.groupRowEntry", function()
     assert.is_nil(adapter.groupRowEntry(entry(1519, 18, 0, 7)))
     assert.is_nil(adapter.groupRowEntry({ entry = {} }))
     assert.is_nil(adapter.groupRowEntry({}))
+  end)
+
+  it("tells the NPC or player an entry is for by uid, and nil for any other entry", function()
+    local function entityEntry(fields)
+      return { adapter.entityEntry({ entry = fields }) }
+    end
+    assert.are.same({ "npc", 7 }, entityEntry({ npcData = { entity = { uid = 7 } } }))
+    assert.are.same({ "player", 9 }, entityEntry({ playerData = { entity = { uid = 9 } } }))
+    assert.are.same({}, entityEntry({ componentData = {} }))
+    assert.is_nil(adapter.entityEntry({}))
   end)
 
   it("adds a menu entry that runs its action with its argument", function()

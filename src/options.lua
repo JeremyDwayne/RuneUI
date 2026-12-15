@@ -176,6 +176,15 @@ function options.create(root, deps)
       show = open,
     },
     {
+      id = "nameplates",
+      label = "Nameplates",
+      settings = true,
+      build = function(layer)
+        return appearancepage.nameplates(layer, PAGE_W, PAGE_H, settingsDeps())
+      end,
+      show = open,
+    },
+    {
       id = "party",
       label = "Party",
       build = function(layer)
@@ -221,7 +230,7 @@ function options.create(root, deps)
   local NAV_GROUPS = {}
   for i, group in ipairs({
     { pages = { "profiles" } },
-    { label = "RuneUI HUD", pages = { "appearance", "bars", "cooldowns", "buffs", "party" } },
+    { label = "RuneUI HUD", pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party" } },
     { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
   }) do
     NAV_GROUPS[i] = { label = group.label, pages = {} }

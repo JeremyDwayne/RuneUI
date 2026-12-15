@@ -46,8 +46,9 @@ local PERCENT_ON_FILL = 0.56
 -- is the side it is on.
 -- setGlobal(since, remaining, length) shows the strip for a global cooldown with remaining of its length
 -- seconds left at the server tick since seconds ago, or hides it when remaining is nil, and step(since) fills
--- it, returning at once while it is hidden. middle is the bar's vertical centre in its
--- layer, which the strip and rows leave where it is.
+-- it, returning at once while it is hidden. update sets the bar easing to the model's fill, or jumps to it when the
+-- bar was hidden, and ease(seconds) moves it on, doing nothing while the bar is still.
+-- middle is the bar's vertical centre in its layer, which the strip and rows leave where it is.
 
 function resourcebar.create(root)
   local layer = draw.new(ui.Layer, root)
@@ -161,22 +162,45 @@ function resourcebar.create(root)
     pos(stripFill, 1, y + 1)
   end
 
+  -- Styles what depends on the fill drawn: the percent's colour and each marker's shade.
+  local function styleFill()
+    stylePercent()
+    for i, marker in ipairs(last.markers) do
+      shadeMark(markers[i], fillShown >= marker.at)
+    end
+  end
+
   local function update(model)
+    local jump = last == nil or last.hidden
     last = model
     set(layer, "hidden", model.hidden)
     if model.hidden then
       return placeSpenders()
     end
     local w = bounds.w
-    fill.setFill(model.fill)
+    if jump then
+      fillShown = model.fill
+      fill.setFill(fillShown)
+    else
+      fill.easeTo(model.fill)
+    end
     set(percent, "content", model.text)
-    fillShown = model.fill
-    stylePercent()
     for i, marker in ipairs(model.markers) do
       pos(markers[i], math.min(math.floor(marker.at * (w - 2)), w - 3) + 1, BAR_Y + 1)
-      shadeMark(markers[i], model.fill >= marker.at)
     end
+    styleFill()
     return placeSpenders()
+  end
+
+  function bar.ease(seconds)
+    if last == nil or last.hidden then
+      return
+    end
+    local now = fill.step(seconds)
+    if now ~= nil then
+      fillShown = now
+      styleFill()
+    end
   end
 
   local function resize(w, h)

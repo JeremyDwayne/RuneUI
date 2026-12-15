@@ -60,6 +60,27 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
 end
 
+-- Edits to the contents of every text field.
+local edits = 0
+
+-- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
+-- Enter, Esc or focus loss. Every inputField needs one, so a key typed into it is not taken for a keybind.
+function controls.onEdit(field, fn)
+  draw.on(field, "ONCONTENTCHANGED", function(c, reason, contents)
+    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      edits = edits + 1
+    end
+    if fn ~= nil then
+      fn(c, reason, contents)
+    end
+  end)
+end
+
+-- How many edits the text fields have had, which only grows.
+function controls.edits()
+  return edits
+end
+
 -- Draws a list's open entries on the game's legacy list background, which is solid and framed, where the
 -- default one shows what is behind it.
 local function solidEntries(list)
@@ -134,7 +155,7 @@ local function numberField(parent, x, y, w, h, low, high, onChoose, step)
     end
   end
 
-  draw.on(field, "ONCONTENTCHANGED", function(_, reason, contents)
+  controls.onEdit(field, function(_, reason, contents)
     local n = math.tointeger(tonumber((contents or ""):match("^%s*(%d+)%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       if n ~= nil and n >= low and n <= high and n % step == 0 then
