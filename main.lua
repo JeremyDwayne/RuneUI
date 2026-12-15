@@ -287,16 +287,17 @@ Event.Logic.Subscribe("hud", function()
     elements[name].step(since)
   end
 end)
--- Lights the cooldown tiles bound to the key pressed, the moment it goes down.
-local presses = keypress.tracker()
+-- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat.
+local presses = keypress.tracker(adapter.typedLength)
 local function showPress()
   for _, name in ipairs(GROUP_NAMES) do
     elements[name].press(presses.shown())
   end
 end
 Event.KeyDown.Subscribe("press", function(e)
-  presses.down(e.gameKey, e.modifiers)
-  showPress()
+  if not e.isRepeat then
+    presses.down(e.gameKey, e.modifiers)
+  end
 end)
 Event.KeyUp.Subscribe("press", function(e)
   presses.up(e.gameKey)

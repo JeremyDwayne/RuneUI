@@ -39,10 +39,10 @@ local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
--- A tile whose key is pressed: a white frame, a light wash over its icon, and its keybind in black on a white box
+-- A tile whose key is pressed: a thin gold frame, a gold wash over its icon, and its keybind in black on a gold box
 -- KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more.
-local LIT = draw.opaque(COLOURS.highlight)
-local LIT_WASH = COLOURS.highlight << 8 | 0x40
+local LIT = draw.opaque(GOLD)
+local LIT_WASH = GOLD << 8 | 0x40
 local KEY_H = 14
 local KEY_CHAR = 7
 local KEY_PAD = 5
@@ -171,15 +171,6 @@ local function showChase(parts, since)
   end
 end
 
--- Gives a tile its queued border, hidden, if it has none.
-local function addBorder(parts, layer)
-  if parts.border == nil then
-    parts.border = border(layer)
-    draw.hideAll(parts.border.all, true)
-    placeTile(parts, parts.x, parts.y, parts.size)
-  end
-end
-
 -- Shows or hides a tile's queued border, building it on the tile's first queue.
 local function showQueued(parts, layer, queued, since)
   if not queued then
@@ -188,14 +179,16 @@ local function showQueued(parts, layer, queued, since)
     end
     return
   end
-  addBorder(parts, layer)
+  if parts.border == nil then
+    parts.border = border(layer)
+    placeTile(parts, parts.x, parts.y, parts.size)
+  end
   draw.hideAll(parts.border.sides, false)
   showChase(parts, since)
 end
 
 -- Lights a tile while the key its keybind names is pressed, or puts it out with keybind nil. The canvas is built on
--- the tile's first press, after its queued border so it draws over that, and redrawn only for another size or
--- keybind.
+-- the tile's first press, and redrawn only for another size or keybind.
 local function showLit(parts, layer, keybind)
   local lit = parts.lit
   if keybind == nil then
@@ -205,7 +198,6 @@ local function showLit(parts, layer, keybind)
     return
   end
   if lit == nil then
-    addBorder(parts, layer)
     lit = draw.new(ui.Canvas, layer)
     parts.lit = lit
     pos(lit, parts.x, parts.y)
@@ -216,13 +208,13 @@ local function showLit(parts, layer, keybind)
     draw.size(lit, size, size)
     lit:Clear()
     lit:AddRectangle(0, 0, size, size, LIT_WASH)
-    lit:AddRectangle(0, 0, size, BAND, LIT)
-    lit:AddRectangle(0, size - BAND, size, BAND, LIT)
-    lit:AddRectangle(0, 0, BAND, size, LIT)
-    lit:AddRectangle(size - BAND, 0, BAND, size, LIT)
+    lit:AddRectangle(0, 0, size, 1, LIT)
+    lit:AddRectangle(0, size - 1, size, 1, LIT)
+    lit:AddRectangle(0, 0, 1, size, LIT)
+    lit:AddRectangle(size - 1, 0, 1, size, LIT)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     lit:AddRectangle(size - w, 0, w, KEY_H, LIT)
-    draw.addEdgedText(lit, size - w, 0, w, KEY_H, keybind, FONTS.small, COLOURS.border, COLOURS.highlight)
+    draw.addEdgedText(lit, size - w, 0, w, KEY_H, keybind, FONTS.small, COLOURS.border, GOLD)
   end
   set(lit, "hidden", false)
 end
