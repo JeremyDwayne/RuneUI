@@ -44,56 +44,46 @@ for key, label in pairs({
   named(key, label)
 end
 
--- Each modifier's GameKey name, its ModifierKey bit and the prefix it gives a keybind.
-local MODIFIERS = { { "CONTROL", 2, "c-" }, { "ALT", 4, "a-" }, { "SHIFT", 1, "s-" } }
+-- Each modifier's GameKey name and the prefix it gives a keybind.
+local MODIFIERS = { { "CONTROL", "c-" }, { "ALT", "a-" }, { "SHIFT", "s-" } }
 
--- The ModifierKey bit of gameKey, or 0 for any other key.
-local function modifierBit(gameKey)
-  for _, modifier in ipairs(MODIFIERS) do
-    if GameKey[modifier[1]] == gameKey then
-      return modifier[2]
-    end
-  end
-  return 0
-end
-
--- Returns a tracker. typedLength() is a number that a typed key changes. down(gameKey, modifiers) and up(gameKey)
--- take the key events but no repeats, and a modifier counts whether modifiers holds it or its own key is held.
--- release() drops the keys whose KeyUp went to another window, and step(seconds) runs each logic tick, reading
--- typedLength only just after a press. shown() is the label of the key held or just tapped, or nil, as for a key
--- typed into a text field.
+-- Returns a tracker. typedLength() is a number that a typed key changes. down(gameKey) and up(gameKey) take the key
+-- events but no repeats, and a modifier counts while its own key is held, since the bits in an event's modifiers
+-- swap Ctrl and Alt. release() drops the keys whose KeyUp went to another window, and step(seconds) runs each logic
+-- tick, reading typedLength only just after a press. shown() is the label of the key held or just tapped, or nil,
+-- as for a key typed into a text field.
 function keypress.tracker(typedLength)
   local key, label = nil, nil
   local held = false
-  -- The ModifierKey bits of the modifier keys held.
-  local modifiersHeld = 0
+  -- Every key down, by GameKey.
+  local keysDown = {}
   local age = 0
   local length = typedLength()
   -- Seconds left to watch typedLength after the last press.
   local watching = 0
   local tracker = {}
 
-  function tracker.down(gameKey, modifiers)
+  function tracker.down(gameKey)
     if held and gameKey == key then
       return
     end
     watching = TYPING
-    modifiersHeld = modifiersHeld | modifierBit(gameKey)
+    keysDown[gameKey] = true
     local name = NAMES[gameKey]
     if name == nil then
       return
     end
     local prefix = ""
     for _, modifier in ipairs(MODIFIERS) do
-      if (modifiers | modifiersHeld) & modifier[2] ~= 0 then
-        prefix = prefix .. modifier[3]
+      if keysDown[GameKey[modifier[1]]] then
+        prefix = prefix .. modifier[2]
       end
     end
     key, label, held, age = gameKey, prefix .. name, true, 0
   end
 
   function tracker.up(gameKey)
-    modifiersHeld = modifiersHeld & ~modifierBit(gameKey)
+    keysDown[gameKey] = nil
     if gameKey == key then
       held = false
     end
@@ -101,7 +91,7 @@ function keypress.tracker(typedLength)
 
   function tracker.release()
     held = false
-    modifiersHeld = 0
+    keysDown = {}
   end
 
   function tracker.step(seconds)

@@ -299,7 +299,7 @@ local function showPress()
 end
 Event.KeyDown.Subscribe("press", function(e)
   if not e.isRepeat then
-    presses.down(e.gameKey, e.modifiers)
+    presses.down(e.gameKey)
   end
 end)
 Event.KeyUp.Subscribe("press", function(e)

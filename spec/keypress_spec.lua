@@ -8,69 +8,60 @@ local function tracker()
     chat.reads = (chat.reads or 0) + 1
     return chat.length
   end)
-  local function down(key, modifiers)
-    press.down(key, modifiers)
+  local function down(key)
+    press.down(key)
     press.step(keypress.DELAY)
   end
   return press, down, chat
 end
 
 describe("keypress.tracker", function()
-  it("names a key with its modifiers as an action bar label does, and skips keys no label names", function()
+  it("names a key with the modifiers held as an action bar label does, and skips keys no label names", function()
     local press, down = tracker()
-    down(GameKey.SHIFT, 1)
-    assert.is_nil(press.shown())
-    press.up(GameKey.SHIFT)
     local labels = {}
-    local keys = {
-      { GameKey.Q, 0 },
-      { GameKey.E, 2 },
-      { GameKey.F5, 4 },
-      { GameKey.PAGE_DOWN, 0 },
-      { GameKey.HOME, 0 },
-    }
-    for _, e in ipairs(keys) do
-      down(e[1], e[2])
+    for _, modifier in ipairs({ "CONTROL", "ALT", "SHIFT" }) do
+      down(GameKey[modifier])
+      assert.is_nil(press.shown())
+      -- Two taps under one held modifier.
+      for _, key in ipairs({ GameKey.F5, GameKey.E }) do
+        down(key)
+        labels[#labels + 1] = press.shown()
+        press.up(key)
+      end
+      press.up(GameKey[modifier])
+      press.step(1)
+    end
+    for _, key in ipairs({ GameKey.Q, GameKey.PAGE_DOWN, GameKey.HOME }) do
+      down(key)
       labels[#labels + 1] = press.shown()
     end
-    assert.are.same({ "Q", "c-E", "a-F5", "PgDn", "Hm" }, labels)
+    assert.are.same({ "c-F5", "c-E", "a-F5", "a-E", "s-F5", "s-E", "Q", "PgDn", "Hm" }, labels)
   end)
 
-  it("takes a held modifier from its own key events when the pressed key's event leaves it out", function()
+  it("forgets a modifier whose KeyUp went to another window", function()
     local press, down = tracker()
-    for _, e in ipairs({ { GameKey.ALT, "a-F5" }, { GameKey.CONTROL, "c-F5" }, { GameKey.SHIFT, "s-F5" } }) do
-      press.down(e[1], 0)
-      down(GameKey.F5, 0)
-      assert.are.equal(e[2], press.shown())
-      press.up(GameKey.F5)
-      press.up(e[1])
-    end
-    down(GameKey.F5, 0)
-    assert.are.equal("F5", press.shown())
-    press.up(GameKey.F5)
-    -- A window switch with Alt held loses its KeyUp.
-    press.down(GameKey.ALT, 0)
+    press.down(GameKey.ALT)
     press.release()
-    down(GameKey.F5, 0)
+    down(GameKey.F5)
     assert.are.equal("F5", press.shown())
   end)
 
   it("shows a held key until it is let go, and a tap for a moment", function()
     local press = tracker()
-    press.down(GameKey.Q, 0)
+    press.down(GameKey.Q)
     press.step(1)
     assert.are.equal("Q", press.shown())
     press.up(GameKey.E)
     press.up(GameKey.Q)
     press.step(0.02)
     assert.is_nil(press.shown())
-    press.down(GameKey.Q, 0)
+    press.down(GameKey.Q)
     press.up(GameKey.Q)
     press.step(keypress.SHOWN / 2)
     assert.are.equal("Q", press.shown())
     press.step(keypress.SHOWN / 2)
     assert.is_nil(press.shown())
-    press.down(GameKey.Q, 0)
+    press.down(GameKey.Q)
     press.release()
     press.step(1)
     assert.is_nil(press.shown())
@@ -78,21 +69,21 @@ describe("keypress.tracker", function()
 
   it("shows no key typed into a chat line, and reads the line only just after a press", function()
     local press, down, chat = tracker()
-    press.down(GameKey.Q, 0)
+    press.down(GameKey.Q)
     assert.is_nil(press.shown())
     chat.length = 1
     press.step(keypress.DELAY)
     assert.is_nil(press.shown())
     press.up(GameKey.Q)
     -- F5 leaves the line as it was, and Esc empties it, after which Q casts again.
-    down(GameKey.F5, 0)
+    down(GameKey.F5)
     assert.are.equal("F5", press.shown())
     press.up(GameKey.F5)
     press.step(1)
-    press.down(GameKey.ESCAPE, 0)
+    press.down(GameKey.ESCAPE)
     chat.length = 0
     press.step(1)
-    down(GameKey.Q, 0)
+    down(GameKey.Q)
     assert.are.equal("Q", press.shown())
     press.step(1)
     chat.reads = 0
