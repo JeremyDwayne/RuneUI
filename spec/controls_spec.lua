@@ -16,6 +16,22 @@ describe("controls", function()
     assert.are.same({ 50, 50, 40 }, savedValues)
   end)
 
+  it("counts each edit of a text field, with or without a handler of its own", function()
+    fake.reset()
+    local root = fake.component()
+    local named = controls.inputField(root, 0, 0, 100, 24, 20)
+    local plain = controls.inputField(root, 0, 30, 100, 24, 20)
+    local got = nil
+    controls.onEdit(named, function(_, _, contents)
+      got = contents
+    end)
+    controls.onEdit(plain)
+    local before = controls.edits()
+    fake.hook(named, "ONCONTENTCHANGED", 0, "q")
+    fake.hook(plain, "ONCONTENTCHANGED", 0, "q")
+    assert.are.same({ "q", 2 }, { got, controls.edits() - before })
+  end)
+
   it("reports a radio choice the player makes and moves the shown choice only when it changes", function()
     fake.reset()
     local chosen = {}

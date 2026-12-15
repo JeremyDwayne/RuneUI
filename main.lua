@@ -16,6 +16,7 @@ local autohide = require("src/autohide")
 local auras = require("src/auras")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
+local controls = require("src/controls")
 local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
@@ -287,8 +288,10 @@ Event.Logic.Subscribe("hud", function()
     elements[name].step(since)
   end
 end)
--- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat.
-local presses = keypress.tracker(adapter.typedLength)
+-- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
+local presses = keypress.tracker(function()
+  return adapter.typedLength() + controls.edits()
+end)
 local function showPress()
   for _, name in ipairs(GROUP_NAMES) do
     elements[name].press(presses.shown())

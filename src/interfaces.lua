@@ -93,7 +93,13 @@ interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
-interfaces.QUEUED_BARS = { [1003] = interfaces.MAIN_BAR }
+interfaces.QUEUED_BARS = {
+  [1003] = interfaces.MAIN_BAR,
+  [1032] = id.Interface.TOPLEVEL_V2_COMBAT_BAR2,
+  [1033] = id.Interface.TOPLEVEL_V2_COMBAT_BAR3,
+  [1034] = id.Interface.TOPLEVEL_V2_COMBAT_BAR4,
+  [1035] = id.Interface.TOPLEVEL_V2_COMBAT_BAR5,
+}
 interfaces.QUEUED_SLOT_OFFSET = -1
 
 -- The window frames every action bar sits in: a bar root's parentStatic is its window's content static, with

@@ -222,6 +222,21 @@ describe("adapter.barSlots", function()
     assert.is_nil(adapter.slotSprite(nil, nil))
     assert.is_nil(adapter.slotSprite(1, 1))
   end)
+
+  it("names the icon queued from any of the five bars", function()
+    local first = { [1430] = 66, [1670] = 21, [1671] = 19, [1672] = 16, [1673] = 16 }
+    local bars = {}
+    for bar, icon in pairs(first) do
+      bars[bar] = { [icon + 7 * 13] = { spriteID = bar, rgb = 0xffffff } }
+    end
+    loadBars(bars)
+    adapter.barSlots()
+    local queued = {}
+    for i, bar in ipairs({ 1003, 1032, 1033, 1034, 1035 }) do
+      queued[i] = adapter.slotSprite(bar, 8)
+    end
+    assert.are.same({ 1430, 1670, 1671, 1672, 1673 }, queued)
+  end)
 end)
 
 describe("adapter.iconStruct", function()

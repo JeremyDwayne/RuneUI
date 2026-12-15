@@ -20,12 +20,39 @@ describe("keypress.tracker", function()
     local press, down = tracker()
     down(GameKey.SHIFT, 1)
     assert.is_nil(press.shown())
+    press.up(GameKey.SHIFT)
     local labels = {}
-    for _, e in ipairs({ { GameKey.Q, 0 }, { GameKey.E, 2 }, { GameKey.F5, 4 }, { GameKey._1, 1 } }) do
+    local keys = {
+      { GameKey.Q, 0 },
+      { GameKey.E, 2 },
+      { GameKey.F5, 4 },
+      { GameKey.PAGE_DOWN, 0 },
+      { GameKey.HOME, 0 },
+    }
+    for _, e in ipairs(keys) do
       down(e[1], e[2])
       labels[#labels + 1] = press.shown()
     end
-    assert.are.same({ "Q", "c-E", "a-F5", "s-1" }, labels)
+    assert.are.same({ "Q", "c-E", "a-F5", "PgDn", "Hm" }, labels)
+  end)
+
+  it("takes a held modifier from its own key events when the pressed key's event leaves it out", function()
+    local press, down = tracker()
+    for _, e in ipairs({ { GameKey.ALT, "a-F5" }, { GameKey.CONTROL, "c-F5" }, { GameKey.SHIFT, "s-F5" } }) do
+      press.down(e[1], 0)
+      down(GameKey.F5, 0)
+      assert.are.equal(e[2], press.shown())
+      press.up(GameKey.F5)
+      press.up(e[1])
+    end
+    down(GameKey.F5, 0)
+    assert.are.equal("F5", press.shown())
+    press.up(GameKey.F5)
+    -- A window switch with Alt held loses its KeyUp.
+    press.down(GameKey.ALT, 0)
+    press.release()
+    down(GameKey.F5, 0)
+    assert.are.equal("F5", press.shown())
   end)
 
   it("shows a held key until it is let go, and a tap for a moment", function()

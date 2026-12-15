@@ -428,7 +428,18 @@ _G.Mouse = {
     return fake.mouse.y
   end,
 }
-_G.GameKey = { F5 = 5, ESCAPE = 13, _1 = 16, Q = 32, E = 34, SHIFT = 81 }
+_G.GameKey = {
+  F5 = 5,
+  ESCAPE = 13,
+  _1 = 16,
+  Q = 32,
+  E = 34,
+  SHIFT = 81,
+  CONTROL = 82,
+  ALT = 86,
+  HOME = 102,
+  PAGE_DOWN = 105,
+}
 -- Each font and sprite id is its name, so specs can read which font a label holds or which sprite shows, except
 -- the data modules' sprites, which keep the ids spec/support/globals gives them.
 local names = require("spec/support/names").id

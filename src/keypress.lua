@@ -2,11 +2,11 @@
 -- "c-E", so the cooldown tile bound to it can light up. Pure: main.lua feeds it key events and time.
 local keypress = {}
 
--- Seconds a press waits before it shows, for the chat line to take a typed key, and seconds after the press until a
+-- Seconds a press waits before it shows, for a text field to take a typed key, and seconds after the press until a
 -- key let go stops showing, so a quick tap is seen.
 keypress.DELAY = 0.04
 keypress.SHOWN = 0.2
--- Seconds after a press in which a change to the chat line means the key was typed there.
+-- Seconds after a press in which a change to typedLength means the key was typed.
 local TYPING = 0.1
 
 -- The label of each key a keybind can use, by GameKey.
@@ -37,23 +37,39 @@ for key, label in pairs({
   FULLSTOP = ".",
   SLASH = "/",
   BACKSLASH = "\\",
+  HOME = "Hm",
+  PAGE_UP = "PgUp",
+  PAGE_DOWN = "PgDn",
 }) do
   named(key, label)
 end
 
--- Each ModifierKey bit and the prefix it gives a keybind.
-local PREFIXES = { { 2, "c-" }, { 4, "a-" }, { 1, "s-" } }
+-- Each modifier's GameKey name, its ModifierKey bit and the prefix it gives a keybind.
+local MODIFIERS = { { "CONTROL", 2, "c-" }, { "ALT", 4, "a-" }, { "SHIFT", 1, "s-" } }
 
--- Returns a tracker. typedLength is src/adapter's, which a typed key changes. down(gameKey, modifiers) and
--- up(gameKey) take the key events, release() drops a key whose KeyUp went to another window, and step(seconds) runs
--- each logic tick, reading typedLength only just after a press. shown() is the label of the key held or just tapped,
--- or nil, as for a key typed into chat.
+-- The ModifierKey bit of gameKey, or 0 for any other key.
+local function modifierBit(gameKey)
+  for _, modifier in ipairs(MODIFIERS) do
+    if GameKey[modifier[1]] == gameKey then
+      return modifier[2]
+    end
+  end
+  return 0
+end
+
+-- Returns a tracker. typedLength() is a number that a typed key changes. down(gameKey, modifiers) and up(gameKey)
+-- take the key events but no repeats, and a modifier counts whether modifiers holds it or its own key is held.
+-- release() drops the keys whose KeyUp went to another window, and step(seconds) runs each logic tick, reading
+-- typedLength only just after a press. shown() is the label of the key held or just tapped, or nil, as for a key
+-- typed into a text field.
 function keypress.tracker(typedLength)
   local key, label = nil, nil
   local held = false
+  -- The ModifierKey bits of the modifier keys held.
+  local modifiersHeld = 0
   local age = 0
   local length = typedLength()
-  -- Seconds left to watch the chat line after the last press.
+  -- Seconds left to watch typedLength after the last press.
   local watching = 0
   local tracker = {}
 
@@ -62,20 +78,22 @@ function keypress.tracker(typedLength)
       return
     end
     watching = TYPING
+    modifiersHeld = modifiersHeld | modifierBit(gameKey)
     local name = NAMES[gameKey]
     if name == nil then
       return
     end
     local prefix = ""
-    for _, modifier in ipairs(PREFIXES) do
-      if modifiers & modifier[1] ~= 0 then
-        prefix = prefix .. modifier[2]
+    for _, modifier in ipairs(MODIFIERS) do
+      if (modifiers | modifiersHeld) & modifier[2] ~= 0 then
+        prefix = prefix .. modifier[3]
       end
     end
     key, label, held, age = gameKey, prefix .. name, true, 0
   end
 
   function tracker.up(gameKey)
+    modifiersHeld = modifiersHeld & ~modifierBit(gameKey)
     if gameKey == key then
       held = false
     end
@@ -83,6 +101,7 @@ function keypress.tracker(typedLength)
 
   function tracker.release()
     held = false
+    modifiersHeld = 0
   end
 
   function tracker.step(seconds)

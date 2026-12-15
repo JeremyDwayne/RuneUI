@@ -74,7 +74,7 @@ function profilepage.create(layer, w, h, deps)
     end
   end
   controls.gameButton(layer, "Rename", MARGIN + nameW + GAP, nameY, BUTTON_W, ROW, rename)
-  draw.on(name, "ONCONTENTCHANGED", function(_, reason)
+  controls.onEdit(name, function(_, reason)
     if reason == ui.InputFieldActionResult.SUBMIT then
       rename()
     end
@@ -111,6 +111,7 @@ function profilepage.create(layer, w, h, deps)
   label("Share Profile", rightX, TOP, rightW)
   local exportY = TOP + 28
   local exported = controls.inputField(layer, rightX, exportY, fieldW, ROW, profilestring.MAX)
+  controls.onEdit(exported)
   controls.gameButton(layer, "Export", buttonX, exportY, BUTTON_W, ROW, function()
     local shared, reason = list.export(active)
     exported.content = shared or ""
@@ -124,7 +125,8 @@ function profilepage.create(layer, w, h, deps)
   local importNameY = importY + ROW + GAP
   local importName = controls.inputField(layer, rightX, importNameY, fieldW, ROW, profiles.NAME_MAX)
   set(importName, "emptyText", "Profile name")
-  draw.on(pasted, "ONCONTENTCHANGED", function(_, reason, contents)
+  controls.onEdit(importName)
+  controls.onEdit(pasted, function(_, reason, contents)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       local named = profilestring.read(contents)
       if named ~= nil then
