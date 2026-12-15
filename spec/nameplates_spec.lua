@@ -260,8 +260,8 @@ describe("nameplates", function()
     end
     local base = nameplates.TILE_WIDTH
     assert.are.same(
-      { id.Font.NOTOSANS_BOLD_18, id.Font.NOTOSANS_BOLD_24, id.Font.NOTOSANS_BOLD_10 },
-      { fontAt(base * 1.5), fontAt(base * 9), fontAt(base * 0.1) }
+      { id.Font.NOTOSANS_BOLD_13, id.Font.NOTOSANS_BOLD_15, id.Font.NOTOSANS_BOLD_10 },
+      { fontAt(base * 1.1), fontAt(base * 9), fontAt(base * 0.1) }
     )
     fontAt(base)
     fake.writes = 0

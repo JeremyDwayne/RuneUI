@@ -33,7 +33,7 @@ nameplates.FACING_TICKS = 3
 -- between the ZOOM scales. A change under ZOOM_STEP of the scale in use is left, so a still camera restyles
 -- nothing.
 nameplates.TILE_WIDTH = 40
-nameplates.ZOOM = { min = 0.85, max = 2 }
+nameplates.ZOOM = { min = 0.85, max = 1.25 }
 nameplates.ZOOM_STEP = 0.04
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
