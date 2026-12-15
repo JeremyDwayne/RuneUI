@@ -711,6 +711,24 @@ describe("adapter.relationNames", function()
   end)
 end)
 
+describe("adapter.playerVar", function()
+  it("gives a struct var as the id its changes send, and a number as it is", function()
+    _G.var =
+      { VarPlayer = { COMBATV2_CHANNEL_ABILITY_STRUCT = { value = { id = 14731 } }, LIFEPOINTS = { value = 9900 } } }
+    assert.are.equal(14731, adapter.playerVar("COMBATV2_CHANNEL_ABILITY_STRUCT"))
+    assert.are.equal(9900, adapter.playerVar("LIFEPOINTS"))
+    assert.is_nil(adapter.playerVar("MISSING"))
+  end)
+end)
+
+describe("adapter.typedLength", function()
+  it("counts the characters in the game's chat lines and dialogs, and those it cannot read as none", function()
+    _G.var =
+      { VarClient = { CHATINPUT = { value = "gz" }, CHATINPUT2 = { value = "" }, MESLAYERINPUT = { value = "100" } } }
+    assert.are.equal(5, adapter.typedLength())
+  end)
+end)
+
 describe("adapter.ignoredNames", function()
   it("reads as many names as the ignore list counts, since a removed name stays in its row", function()
     local box = {

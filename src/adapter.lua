@@ -34,9 +34,38 @@ local function varValue(domain, name)
   end
 end
 
--- The value of the VarPlayer var name, such as COMBATV2_MAINHAND_STYLE, or nil before login.
+-- The value of the VarPlayer var name, such as COMBATV2_MAINHAND_STYLE, or nil before login. A struct var reads as
+-- the struct, so this gives its id, which is what the var's changes send.
 function adapter.playerVar(name)
-  return varValue("VarPlayer", name)
+  local value = varValue("VarPlayer", name)
+  if type(value) == "userdata" or type(value) == "table" then
+    return read(value, "id")
+  end
+  return value
+end
+
+-- The text the player is typing in each chat window, and in a dialog such as an amount to withdraw.
+local TYPED = {
+  "CHATINPUT",
+  "CHATINPUT2",
+  "CHATINPUT3",
+  "CHATINPUT4",
+  "CHATINPUT5",
+  "CHATINPUT6",
+  "CHATINPUT8",
+  "CHATINPUT_GROUP_IRONMAN",
+  "CHATINPUT_TWITCH",
+  "MESLAYERINPUT",
+}
+
+-- How many characters the player has typed and not sent. Only the count is used, to tell typing from a keybind.
+function adapter.typedLength()
+  local length = 0
+  for _, name in ipairs(TYPED) do
+    local text = varValue("VarClient", name)
+    length = length + (type(text) == "string" and #text or 0)
+  end
+  return length
 end
 
 local function readVarbit(name)
