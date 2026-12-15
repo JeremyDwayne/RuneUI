@@ -1,6 +1,6 @@
 -- The text a profile is shared as: "RuneUI:1:" then a compact table literal of the profile's name and saved
 -- tables. src/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own, so a pasted
--- string is only ever data: tables, strings, numbers and booleans, with its length and nesting capped.
+-- string is only ever data: tables, strings, numbers and booleans, with its length, nesting and numbers capped.
 local util = require("src/util")
 
 local profilestring = {}
@@ -10,6 +10,9 @@ local VERSION = 1
 profilestring.MAX = 9999
 local TAG = "RuneUI:"
 local MAX_DEPTH = 12
+-- The largest number read, far past any position, size or sprite id, so no infinite or huge number reaches a
+-- setting.
+local MAX_NUMBER = 2 ^ 31
 
 local write
 
@@ -140,7 +143,7 @@ local function read(text, pos, depth)
   end
   local number = text:match("^%-?[%d%.]+[eE]?[%-+]?%d*", pos)
   local value = number and tonumber(number)
-  if value == nil then
+  if value == nil or math.abs(value) > MAX_NUMBER then
     return nil
   end
   return util.whole(value), pos + #number

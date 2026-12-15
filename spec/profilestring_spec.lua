@@ -20,13 +20,17 @@ describe("profilestring", function()
     assert.are.equal("integer", math.type(read.layout.x))
   end)
 
-  it("rejects a wrong tag, a cut string, a newer format, deep nesting and an oversize string", function()
+  it("rejects a wrong tag, a cut string, a newer format, deep nesting, huge numbers and an oversize string", function()
     local text = profilestring.write("P", { layout = { x = 1 } })
     assert.are.same({ nil, "unreadable" }, { profilestring.read("hello") })
     assert.are.same({ nil, "unreadable" }, { profilestring.read(text:sub(1, -3)) })
     assert.are.same({ nil, "newer" }, { profilestring.read("RuneUI:2:{}") })
     local deep = string.rep("{", 40) .. string.rep("}", 40)
     assert.are.same({ nil, "unreadable" }, { profilestring.read('RuneUI:1:{"name":"P","data":' .. deep .. "}") })
+    for _, number in ipairs({ "1e999", "-1e999", "1e300" }) do
+      local huge = 'RuneUI:1:{"name":"P","data":{"layout":{"x":' .. number .. "}}}"
+      assert.are.same({ nil, "unreadable" }, { profilestring.read(huge) })
+    end
     local long = 'RuneUI:1:{"name":"' .. string.rep("a", profilestring.MAX) .. '","data":{}}'
     assert.are.same({ nil, "unreadable" }, { profilestring.read(long) })
   end)
