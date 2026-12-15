@@ -156,7 +156,7 @@ describe("frames.target", function()
 
   it("shows name, exact lifepoints, percent, fill and debuff icons", function()
     local model = frames.target(reads)
-    assert.are.equal("Aviansie", model.name)
+    assert.are.same({ 25128, "Aviansie" }, { model.id, model.name })
     assert.are.equal("6,800 | 58%", model.valueText)
     assert.is_near(0.58, model.fill, 1e-9)
     assert.are.same({ 26104, 17255 }, model.debuffs)

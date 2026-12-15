@@ -59,6 +59,7 @@ describe("unitframe", function()
     local elements = frames()
     view.setLook(elements, look({ targetColour = 0xffea00 }))
     elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 100%", fill = 1 })
+    elements.target.ease(1)
     local function rgb(content)
       return label(content).rgb
     end
@@ -68,6 +69,52 @@ describe("unitframe", function()
     )
     view.setLook(elements, look({ targetColour = 0xffea00, textColour = "white" }))
     assert.are.equal(0xffffff, rgb("Aviansie"))
+  end)
+
+  it("eases health and prayer to their new fills, and jumps for a new target or a frame just shown", function()
+    local elements = frames()
+    local function healthWidth(kind)
+      return fake.find(function(c, d)
+        return c.parent == elements[kind].layer and d.rgb == style.FRAME_COLOURS[kind]
+      end).width
+    end
+    local function prayerWidth()
+      return fake.find(function(c, d)
+        return c.parent == elements.player.layer and d.rgb == draw.COLOURS.prayer
+      end).width
+    end
+    local inner = elements.player.width - 2
+    local function at(fill)
+      return math.floor(inner * fill)
+    end
+    local function target(id, fill)
+      elements.target.update({ hidden = false, id = id, name = "Aviansie", valueText = "", fill = fill })
+    end
+    view.setLook(elements, look({ texture = "flat" }))
+    elements.player.update({
+      hidden = false,
+      name = "Jeremy",
+      valueText = "",
+      fill = 0.5,
+      prayerText = "1",
+      prayerFill = 0.2,
+    })
+    assert.are.same({ at(0.78), at(0.9) }, { healthWidth("player"), prayerWidth() })
+    elements.player.ease(1)
+    assert.are.same({ at(0.5), at(0.2) }, { healthWidth("player"), prayerWidth() })
+    fake.writes = 0
+    elements.player.ease(0.02)
+    assert.are.equal(0, fake.writes)
+
+    target(1, 0.4)
+    assert.are.equal(at(0.4), healthWidth("target"))
+    target(1, 0.1)
+    assert.are.equal(at(0.4), healthWidth("target"))
+    target(2, 1)
+    assert.are.equal(at(1), healthWidth("target"))
+    elements.target.update({ hidden = true })
+    target(2, 0.3)
+    assert.are.equal(at(0.3), healthWidth("target"))
   end)
 
   it("draws the game's window border round both unit frames for Game frame, and no edge for None", function()

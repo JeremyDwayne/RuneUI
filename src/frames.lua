@@ -142,13 +142,13 @@ end
 
 -- reads: { target = NPCTARGET, name, lifepointsLabel = "6,800", healthPercent = 0..100, debuffs = { spriteID } }
 -- The lifepoints come from the native target panel, which can be unloaded while a target is set, so they can be
--- nil with a name and debuffs.
+-- nil with a name and debuffs. The model's id tells one target from the next.
 -- format is one of frames.LIFEPOINTS, short when nil.
 function frames.target(reads, format)
   if reads.target == nil or reads.target == -1 or reads.lifepointsLabel == "N/A" then
     return { hidden = true }
   end
-  local model = { hidden = false, name = reads.name or "", debuffs = reads.debuffs }
+  local model = { hidden = false, id = reads.target, name = reads.name or "", debuffs = reads.debuffs }
   local lifepoints = reads.lifepointsLabel and tonumber((reads.lifepointsLabel:gsub(",", "")))
   local percent
   if reads.healthPercent ~= nil then

@@ -100,7 +100,12 @@ describe("resourcebar", function()
     bar.update({ hidden = false, fill = 0.6, text = "60%", markers = { { at = 0.5 }, { at = 1 } }, spenders = {} })
     assert.are.same({ 1, 1 }, marks(bar, 18))
     bar.update({ hidden = false, fill = 1, text = "100%", markers = { { at = 0.5 }, { at = 1 } }, spenders = {} })
+    assert.are.same({ 1, 1 }, marks(bar, 18), "the fill has yet to move")
+    bar.ease(1)
     assert.are.same({ 2, 0 }, marks(bar, 18))
+    fake.writes = 0
+    bar.ease(0.02)
+    assert.are.equal(0, fake.writes)
   end)
 
   it("fills the adrenaline bar's strip once over the global cooldown, and hides it after", function()

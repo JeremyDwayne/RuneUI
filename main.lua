@@ -253,8 +253,9 @@ local function updateGroups()
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
--- cooling tiles down each tick, filling the strip through the global cooldown and running the queued tile's
--- border. With nothing channelling, cooling, queued or in the global cooldown it makes no client calls.
+-- cooling tiles down each tick, filling the strip through the global cooldown, running the queued tile's border
+-- and easing the health, prayer and adrenaline bars to their new fills. With nothing channelling, cooling, queued,
+-- easing or in the global cooldown it makes no client calls.
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if channelTracker.changed() then
@@ -267,6 +268,9 @@ Event.Logic.Subscribe("hud", function()
   end
   local since = logicTicks * LOGIC_SECONDS
   elements.resource.step(since)
+  elements.player.ease(LOGIC_SECONDS)
+  elements.target.ease(LOGIC_SECONDS)
+  elements.resource.ease(LOGIC_SECONDS)
   for _, name in ipairs(GROUP_NAMES) do
     elements[name].step(since)
   end
