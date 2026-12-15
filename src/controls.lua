@@ -60,21 +60,23 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
 end
 
--- Edits reported by every text field.
+-- Edits to the contents of every text field.
 local edits = 0
 
--- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit. Every inputField needs
--- one, so a key typed into it is not taken for a keybind.
+-- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
+-- Enter, Esc or focus loss. Every inputField needs one, so a key typed into it is not taken for a keybind.
 function controls.onEdit(field, fn)
-  draw.on(field, "ONCONTENTCHANGED", function(...)
-    edits = edits + 1
+  draw.on(field, "ONCONTENTCHANGED", function(c, reason, contents)
+    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      edits = edits + 1
+    end
     if fn ~= nil then
-      fn(...)
+      fn(c, reason, contents)
     end
   end)
 end
 
--- How many edits the text fields have reported, which only grows.
+-- How many edits the text fields have had, which only grows.
 function controls.edits()
   return edits
 end
