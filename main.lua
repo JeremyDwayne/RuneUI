@@ -368,14 +368,26 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
--- model and whether an element's bounds changed.
+-- Redraws the player frame, target frame, nameplate bars, party grid and resource bar from the client. Returns
+-- the target model and whether an element's bounds changed.
 local function updateFrames(appearance)
   local playerReads = adapter.playerReads()
   elements.player.update(frames.player(playerReads, appearance.lifepoints))
   local targetReads = adapter.targetReads(effectsTracker.debuffs())
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
+  names.setTarget(not target.hidden and {
+    uid = targetReads.uid,
+    name = target.name,
+    fill = target.fill,
+    text = targetReads.lifepointsLabel,
+  } or nil)
+  local boss = adapter.bossReads()
+  names.setBoss(boss and {
+    name = boss.name,
+    fill = clamp(boss.current / boss.max, 0, 1),
+    text = frames.withCommas(boss.current),
+  } or nil)
   effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
   reads.style = tracker.style()

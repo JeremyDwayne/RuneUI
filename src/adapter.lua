@@ -145,13 +145,14 @@ end
 
 -- Target ----------------------------------------------------------------------------------------------------
 
--- The NPCTARGET last named from its entity, and that name.
+-- The NPCTARGET last found as an entity, and that entity's name and uid.
 local namedTarget = nil
 local targetName = nil
+local targetUID = nil
 
--- The display name of the NPC NPCList.ByUID finds for target, or nil. A found name is kept until the target
--- changes, and a failed lookup is tried again on the next read.
-local function npcName(target)
+-- The display name and uid of the NPC NPCList.ByUID finds for target, or nil. A found NPC is kept until the
+-- target changes, and a failed lookup is tried again on the next read. In an instance the lookup finds nothing.
+local function targetNpc(target)
   if namedTarget ~= target then
     local ok, found = pcall(NPCList.ByUID, target)
     local npc = ok and type(found) == "table" and found[1] or nil
@@ -161,13 +162,14 @@ local function npcName(target)
     end
     namedTarget = target
     targetName = name
+    targetUID = read(npc, "uid")
   end
-  return targetName
+  return targetName, targetUID
 end
 
--- What src/frames builds the target frame from. With no target, returns { target } alone and skips the
--- panel's components. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
--- from it, else from the panel's debuff slots.
+-- What src/frames builds the target frame from, and the target's entity uid when NPCList.ByUID finds it. With no
+-- target, returns { target } alone and skips the panel's components. effects is the src/targeteffects debuffs()
+-- result: while it is complete the debuffs come from it, else from the panel's debuff slots.
 function adapter.targetReads(effects)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
@@ -185,13 +187,30 @@ function adapter.targetReads(effects)
       end
     end
   end
+  local name, uid = targetNpc(target)
   return {
     target = target,
-    name = npcName(target) or label(TARGET_PANEL, interfaces.TARGET_NAME),
+    uid = uid,
+    name = name or label(TARGET_PANEL, interfaces.TARGET_NAME),
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
     healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
     debuffs = debuffs,
   }
+end
+
+-- The boss bar's { name, current, max }, the boss's lifepoints and their maximum while the game shows a boss
+-- bar, or nil without one or while its name does not read.
+function adapter.bossReads()
+  local max = varValue("VarPlayer", "ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2")
+  if type(max) ~= "number" or max <= 0 then
+    return nil
+  end
+  local current = varValue("VarPlayer", "ACTIVITY_PROGRESS_BAR_ACTIVE_INFO")
+  local name = varValue("VarClient", "ACTIVITY_PROGRESS_BAR_ACTIVE_NAME")
+  if type(current) ~= "number" or type(name) ~= "string" or name == "" then
+    return nil
+  end
+  return { name = name, current = current, max = max }
 end
 
 -- Group -----------------------------------------------------------------------------------------------------

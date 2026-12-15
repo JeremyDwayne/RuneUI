@@ -85,18 +85,34 @@ describe("adapter.targetReads", function()
     end
   end)
 
-  it("names the target from its entity, looked up once per target", function()
-    local list = npcList({ [25128] = { displayName = "Training dummy" } })
+  it("names the target from its entity, looked up once per target, and gives the entity's uid", function()
+    local list = npcList({ [25128] = { displayName = "Training dummy", uid = 90664 } })
     targetPanel(25128, { [21] = { content = "Panel name" } })
     assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
+    local reads = adapter.targetReads(INCOMPLETE)
+    assert.are.same({ "Training dummy", 90664 }, { reads.name, reads.uid })
     assert.are.equal(1, list.lookups)
+  end)
+
+  it("reads the boss bar's name and lifepoints, and nothing without a boss bar or its name", function()
+    _G.var = {
+      VarPlayer = {
+        ACTIVITY_PROGRESS_BAR_ACTIVE_INFO = { value = 38059 },
+        ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2 = { value = 75000 },
+      },
+      VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = "Kree'arra" } },
+    }
+    assert.are.same({ name = "Kree'arra", current = 38059, max = 75000 }, adapter.bossReads())
+    _G.var.VarClient = {}
+    assert.is_nil(adapter.bossReads())
+    _G.var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2 = { value = 0 }
+    assert.is_nil(adapter.bossReads())
   end)
 
   it("names the target from the panel while no entity is found", function()
     npcList({})
     targetPanel(25129, { [21] = { content = "Panel name" } })
-    assert.are.equal("Panel name", adapter.targetReads(INCOMPLETE).name)
+    assert.are.same({ "Panel name" }, { adapter.targetReads(INCOMPLETE).name, adapter.targetReads(INCOMPLETE).uid })
   end)
 end)
 

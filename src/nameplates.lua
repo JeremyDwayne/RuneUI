@@ -39,6 +39,14 @@ local function addTo(r, uid, max)
   return entry
 end
 
+-- Degrees between the way an NPC at place faces and the way to the player at self. An NPC faces the bearing to
+-- the player plus 180.
+local function facingOff(place, self)
+  local bearing = math.deg(math.atan(self.x - place.x, self.z - place.z))
+  local off = math.abs((place.facing - bearing - 180) % 360)
+  return math.min(off, 360 - off)
+end
+
 local function removeFrom(r, uid)
   local entry = uid ~= nil and r.byUID[uid]
   if not entry then
@@ -55,8 +63,8 @@ end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
 -- entityValid, place = its place }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
--- tick(self), setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), frame(),
--- destroy() }:
+-- tick(self), setTarget(target), setBoss(boss), setRelations(names, colours), setSelf(name), setLook(plates),
+-- setShown(players, npcs), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
 -- - addNpc takes src/adapter's { entity, name, uid, attackable } as an NPC enters view, keeping attackable ones,
@@ -64,6 +72,9 @@ end
 -- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
 --   uid did not read.
 -- - tick takes the player's src/adapter place each server tick and marks the NPCs within ENEMY_RANGE of it.
+-- - setTarget takes the target's { uid, name, fill, text }, or nil without one, after tick, and setBoss the boss
+--   bar's { name, fill, text } or nil: fill from 0 to 1 and text its lifepoints. The target and every NPC with
+--   the boss's name get a bar, the boss's first, and are named wherever they stand in view.
 -- - setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own name, which gets no
 --   plate, and setLook a src/style look's plates.
 -- - frame runs on every rendered frame, reading nothing while hidden.
@@ -83,6 +94,8 @@ function nameplates.create(root, deps)
   local colours = nameplates.COLOURS
   local selfKey = nil
   local showPlayers, showNpcs = false, false
+  -- The target's and the boss bar's { name, fill, text }, the target's with its entity uid, or nil without one.
+  local targets = {}
   local look = hudparts.DEFAULT_LOOK.plates
 
   local function retire(entry)
@@ -150,9 +163,65 @@ function nameplates.create(root, deps)
   function n.tick(self)
     for _, entry in ipairs(npcs.list) do
       local place = self ~= nil and showNpcs and deps.place(entry.entity) or nil
-      entry.near = place ~= nil
-        and math.max(math.abs(place.tileX - self.tileX), math.abs(place.tileZ - self.tileZ)) <= nameplates.ENEMY_RANGE
+      entry.near = false
+      if place ~= nil then
+        entry.distance = math.max(math.abs(place.tileX - self.tileX), math.abs(place.tileZ - self.tileZ))
+        entry.facingOff = facingOff(place, self)
+        entry.near = entry.distance <= nameplates.ENEMY_RANGE
+      end
     end
+  end
+
+  -- Gives entry a bar of fill with text, or takes it off for a nil fill, restyling it on a change.
+  local function setHealth(entry, fill, text)
+    if entry.fill ~= fill or entry.text ~= text then
+      entry.fill, entry.text, entry.styled = fill, text, false
+    end
+  end
+
+  -- The tracked NPC the target reads name: the one with its uid, else of those with its name, the one facing
+  -- the player most closely, then the nearest.
+  local function findTarget(target)
+    local found = target.uid ~= nil and npcs.byUID[target.uid] or nil
+    if found ~= nil then
+      return found
+    end
+    for _, entry in ipairs(npcs.list) do
+      if entry.name == target.name and entry.facingOff ~= nil then
+        local better = found == nil
+          or entry.facingOff < found.facingOff
+          or (entry.facingOff == found.facingOff and entry.distance < found.distance)
+        if better then
+          found = entry
+        end
+      end
+    end
+    return found
+  end
+
+  -- Each NPC's bar: the boss bar's on every NPC with the boss's name, else the target's on the target.
+  local function applyHealth()
+    local target = targets.target and findTarget(targets.target)
+    local boss = targets.boss
+    for _, entry in ipairs(npcs.list) do
+      if boss ~= nil and entry.name == boss.name then
+        setHealth(entry, boss.fill, boss.text)
+      elseif entry == target then
+        setHealth(entry, targets.target.fill, targets.target.text)
+      else
+        setHealth(entry, nil, nil)
+      end
+    end
+  end
+
+  function n.setTarget(target)
+    targets.target = target
+    applyHealth()
+  end
+
+  function n.setBoss(boss)
+    targets.boss = boss
+    applyHealth()
   end
 
   function n.setRelations(names, chatColours)
@@ -236,7 +305,7 @@ function nameplates.create(root, deps)
     end
     if not entry.styled then
       entry.styled = true
-      view.show(entry.name, rgb)
+      view.show(entry.name, rgb, entry.fill, entry.text)
     end
     view.place(x, y)
   end
@@ -250,7 +319,7 @@ function nameplates.create(root, deps)
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        drawEntry(entry, entry.near, nil)
+        drawEntry(entry, entry.near or entry.fill ~= nil, nil)
       end
     end
   end
