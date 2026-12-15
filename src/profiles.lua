@@ -90,13 +90,15 @@ local function readIndex(saved)
   }
 end
 
--- Loads the profiles from store. Returns { list, active, name, store, add, copy, rename, delete, use,
+-- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, delete, use,
 -- setCharacter, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
+  local version = 0
 
   local function save()
+    version = version + 1
     store.set(INDEX, {
       list = index.list,
       active = index.active,
@@ -143,6 +145,11 @@ function profiles.load(store)
   -- Every profile as { id, name }, Default first. Read-only.
   function p.list()
     return index.list
+  end
+
+  -- A number that changes with every change to the list, the profile in use or a character's profile.
+  function p.version()
+    return version
   end
 
   -- The id of the profile in use.

@@ -187,6 +187,44 @@ describe("options", function()
     assert.is_false(window.configuring())
   end)
 
+  it("switches profile from the ribbon and the window's dropdown, building the window again on its page", function()
+    local root = fake.component()
+    local saved = settings.load(fakeStore())
+    saved.newProfile()
+    local changed = 0
+    local window = options.create(root, {
+      saved = saved,
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+      profileChanged = function()
+        changed = changed + 1
+      end,
+    })
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    fake.press("Default")
+    assert.are.same({ 1, 1 }, { saved.profiles().active(), changed })
+    window.open("party")
+    -- The ribbon's dropdown lists Profile 2 first, then the window's.
+    fake.press("Profile 2", 2)
+    assert.are.same({ 2, 2 }, { saved.profiles().active(), changed })
+    assert.is_true(window.configuring())
+    assert.is_truthy(fake.find(function(_, d)
+      return d.content == "Frame sizes"
+    end))
+    fake.press("Manage profiles")
+    assert.is_truthy(fake.find(function(_, d)
+      return d.label == "Rename"
+    end))
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_nil(fake.find(function(_, d)
+      return d.label == "Rename"
+    end))
+    assert.is_true(window.configuring())
+  end)
+
   it("switches out of combat fading and action bar fading from the ribbon, saving and redrawing", function()
     local root = fake.component()
     local saved = settings.load(fakeStore())

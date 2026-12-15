@@ -1,6 +1,6 @@
 -- Controls for the options window and edit mode, built on src/draw: buttons, text and number fields, steppers,
--- choice buttons and the close X, and the game's own button, radio group and check box, which cost one
--- component each.
+-- choice buttons and the close X, and the game's own button, radio group, check box and select list, which cost
+-- one component each.
 local draw = require("src/draw")
 local util = require("src/util")
 
@@ -58,6 +58,33 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   draw.size(field, w, h)
   field:Setup(ui.TextContentVisibilityMode.VISIBLE, ui.InputFieldFilterMode.NONE, maxLength)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
+end
+
+-- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
+-- up to 8 entries under it, which scrolls past that. onPick(id) runs when the player picks another entry. Returns
+-- { list, show(entries, chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
+function controls.dropdown(parent, x, y, w, h, onPick)
+  local list = draw.new(ui.List, parent)
+  draw.pos(list, x, y)
+  draw.size(list, w, h)
+  styled(list, "DROPDOWN_DEFAULT")
+  draw.set(list, "dropdownMaxVisibleEntries", 8)
+  -- A pick reports the old entry, then the new one as selected.
+  draw.on(list, "ONSELECTIONCHANGED", function(_, entryID, kind)
+    if kind == ui.SelectionChangeEvent.SELECTED then
+      onPick(util.whole(entryID))
+    end
+  end)
+  return {
+    list = list,
+    show = function(entries, chosen)
+      list:Clear()
+      for _, entry in ipairs(entries) do
+        list:Add(entry.name, entry.id)
+      end
+      list:SetEntrySelected(chosen, true)
+    end,
+  }
 end
 
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke

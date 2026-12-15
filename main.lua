@@ -442,6 +442,7 @@ optionsWindow = options.create(top, {
   windows = windowskin.windows,
   refresh = refresh,
   configured = showHud,
+  profileChanged = profileChanged,
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()

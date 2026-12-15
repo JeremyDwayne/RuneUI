@@ -1,18 +1,22 @@
--- RuneUI's panel on the plugin ribbon: the Options button, and switches for out of combat fading and action bar
--- fading, so a player can turn either off, such as while skilling, without opening the options window. src/options
--- builds it each time the client builds the ribbon's content layer.
+-- RuneUI's panel on the plugin ribbon: the Options button, the Profile dropdown, and switches for out of combat
+-- fading and action bar fading, so a player can change profile or turn either off, such as while skilling,
+-- without opening the options window. src/options builds it each time the client builds the ribbon's content
+-- layer.
 local autohide = require("src/autohide")
 local controls = require("src/controls")
 local draw = require("src/draw")
 
 local ribbon = {}
 
--- The Options button's spot and size, and the switches under it: each a check box, then its label.
+-- The Options button's spot and size, the Profile heading and dropdown under it, and the switches under those:
+-- each a check box, then its label.
 local OPTIONS_X = 10
 local OPTIONS_Y = 10
 local OPTIONS_W = 100
 local OPTIONS_H = 28
-local SWITCHES_Y = 50
+local PROFILE_Y = 48
+local DROPDOWN_W = 200
+local SWITCHES_Y = 104
 local CHECK = 18
 local LABEL_GAP = 8
 local LABEL_W = 160
@@ -39,18 +43,29 @@ local SWITCHES = {
 }
 
 -- Builds the panel on layer, the ribbon's content layer. deps: { saved = src/settings, open = function opening the
--- options window, changed = function run after a switch saves }. Returns show(), which ticks each check box from
--- the settings.
+-- options window, useProfile(id) putting a profile in use, changed = function run after a switch saves }. Returns
+-- show(), which shows the profile in use and ticks each check box from the settings.
 function ribbon.create(layer, deps)
   controls.gameButton(layer, "Options", OPTIONS_X, OPTIONS_Y, OPTIONS_W, OPTIONS_H, deps.open)
+  local heading = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, PROFILE_Y, LABEL_W, CHECK)
+  draw.set(heading, "content", "Profile")
+  draw.set(heading, "rgb", draw.WINDOW.accent)
+  local dropdown = controls.dropdown(layer, OPTIONS_X, PROFILE_Y + 20, DROPDOWN_W, OPTIONS_H, deps.useProfile)
   local boxes = {}
+  -- The profiles' version when the dropdown last listed them.
+  local listed = nil
 
   -- Runs after any page change, also while the panel is closed and the client may have destroyed its layer,
-  -- so each write goes through pcall.
+  -- so each write goes through pcall. The dropdown lists the profiles again only after they change.
   local function show()
     local appearance = deps.saved.appearance()
     for i, switch in ipairs(SWITCHES) do
       pcall(boxes[i].show, switch.on(appearance) == true)
+    end
+    local list = deps.saved.profiles()
+    if listed ~= list.version() then
+      listed = list.version()
+      pcall(dropdown.show, list.list(), list.active())
     end
   end
 

@@ -1,0 +1,93 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local profilemenu = require("src/profilemenu")
+local profiles = require("src/profiles")
+local settings = require("src/settings")
+
+-- Opens the popup over saved. Returns what its deps saw: switches counted, and the last confirm's options.
+local function open(saved)
+  local seen = { switched = 0 }
+  profilemenu.open(fake.component(), 0, 0, {
+    saved = saved,
+    switched = function()
+      seen.switched = seen.switched + 1
+    end,
+    confirm = function(options)
+      seen.confirm = options
+    end,
+    close = function() end,
+  })
+  return seen
+end
+
+-- The popup's text fields top down: name, export and import.
+local function fields()
+  local found = {}
+  for _, c in ipairs(fake.created) do
+    if c.maxLength ~= nil and fake.shown(c) then
+      found[#found + 1] = c
+    end
+  end
+  return found
+end
+
+local function says(message)
+  return fake.find(function(_, d)
+    return d.content == message
+  end) ~= nil
+end
+
+describe("profilemenu", function()
+  before_each(fake.reset)
+
+  it("renames the profile in use, refusing a name another profile has", function()
+    local saved = settings.load(fakeStore())
+    saved.newProfile()
+    local seen = open(saved)
+    local name = fields()[1]
+    assert.are.equal("Profile 2", name.content)
+    name.content = "default"
+    fake.press("Rename")
+    assert.is_true(says("Pick a name no other profile has."))
+    name.content = "Bossing"
+    fake.press("Rename")
+    assert.are.equal("Bossing", saved.profiles().name(saved.profiles().active()))
+    assert.are.equal(1, seen.switched)
+  end)
+
+  it("adds and copies profiles, deletes one after a confirm, and refuses to delete Default", function()
+    local saved = settings.load(fakeStore())
+    local seen = open(saved)
+    fake.press("Delete")
+    assert.is_true(says("Default cannot be deleted."))
+    assert.is_nil(seen.confirm)
+    fake.press("New")
+    fake.press("Copy")
+    assert.are.equal(3, #saved.profiles().list())
+    assert.are.equal(2, seen.switched)
+
+    fake.reset()
+    seen = open(saved)
+    fake.press("Delete")
+    seen.confirm.onConfirm()
+    assert.are.equal(2, #saved.profiles().list())
+    assert.are.equal(profiles.DEFAULT, saved.profiles().active())
+  end)
+
+  it("exports the profile in use and imports a pasted string as a new profile in use", function()
+    local saved = settings.load(fakeStore())
+    saved.setMarker("threshold", 60)
+    local seen = open(saved)
+    local _, exported, pasted = table.unpack(fields())
+    fake.press("Export")
+    assert.are.equal("RuneUI:1:", exported.content:sub(1, 9))
+    pasted.content = "not a profile"
+    fake.press("Import", 2)
+    assert.is_true(says("That is not a RuneUI profile string."))
+    pasted.content = exported.content
+    fake.press("Import", 2)
+    assert.are.equal("Default 2", saved.profiles().name(saved.profiles().active()))
+    assert.are.equal(60, saved.markers().threshold)
+    assert.are.equal(1, seen.switched)
+  end)
+end)
