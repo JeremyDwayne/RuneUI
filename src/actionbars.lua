@@ -1,7 +1,7 @@
 -- Fades the game's action bars to a chosen opacity and restores them. The client resets keybind labels and
--- sets each window frame opaque between server ticks, so keepFaded reads a few watched components each rendered
--- frame and writes them back, and nothing while no bar is faded. Every change has a restore path: fade with the
--- option off, or restore on shutdown.
+-- prayer glows and sets each window frame opaque between server ticks, so keepFaded reads a few watched
+-- components each rendered frame and writes them back, and nothing while no bar is faded. Every change has a
+-- restore path: fade with the option off, or restore on shutdown.
 local barfade = require("src/barfade")
 local interfaces = require("src/interfaces")
 
@@ -20,25 +20,28 @@ local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
 
--- The rendered frames after each server tick in which the client resets keybind labels, the name RuneUI's
--- hooks on game components go by, and how far an alpha may drift from the one written before it counts as the
--- client's own change: the client holds an alpha in a byte, so a read differs from the write by under 1/255.
+-- The rendered frames after each server tick in which keepFaded checks keybind labels and prayer glows, covering
+-- the frames the client resets labels in, the name RuneUI's hooks on game components go by, and how far an alpha
+-- may drift from the one written before it counts as the client's own change: the client holds an alpha in a
+-- byte, so a read differs from the write by under 1/255.
 local KEEP_FRAMES = 2
 local FADE_HOOK = "runeuiFade"
 local EPSILON = 0.005
 -- Server ticks a bar stays shown after a press on one of its slots, so a drag off the bar finishes before it
 -- fades: the client gives no sign of a drag ending.
 local HOLD_TICKS = 3
--- Each bar's root key and keybind labels as { static, key }, built once so the handlers allocate nothing, and the
--- statics that take its hover: the root, each slot's button and the main bar's lock, which reach past the layers
--- whose hover reaches the root.
+-- Each bar's root key and its prayer glows and keybind labels as { static, key }, built once so the handlers
+-- allocate nothing, and the statics that take its hover: the root, each slot's button and the main bar's lock,
+-- which reach past the layers whose hover reaches the root.
 for _, bar in ipairs(ACTION_BARS) do
   bar.rootKey = bar.id .. ":0"
-  bar.keybinds = {}
+  bar.resets = {}
   bar.hoverStatics = { 0 }
   for slot = 0, SLOTS_PER_BAR - 1 do
     local base = bar.first + slot * SLOT_STRIDE
-    bar.keybinds[slot + 1] = { base + SLOT_KEYBIND, bar.id .. ":" .. (base + SLOT_KEYBIND) }
+    for _, staticID in ipairs({ base, base + SLOT_KEYBIND }) do
+      bar.resets[#bar.resets + 1] = { staticID, bar.id .. ":" .. staticID }
+    end
     bar.hoverStatics[slot + 2] = base + SLOT_BUTTON
   end
   if bar.id == MAIN_BAR then
@@ -142,7 +145,8 @@ end
 
 -- Fades every component of bar at its fade's level: each static and, under a static of no slot part, its
 -- dynamic children, then the background, border and settings button of the window holding it. Watches the
--- first child of the window's background and of the main bar's first stat bar. check passes to fadeComponent.
+-- first child of the window's background and of the main bar's first stat bar. check passes to fadeComponent, and
+-- is always set for the parts the client resets.
 local function fadeBar(bar, fade, root, check)
   fade.watch = {}
   local function fadeChildren(interfaceID, staticID, c, watched)
@@ -158,7 +162,7 @@ local function fadeBar(bar, fade, root, check)
     local c = component(bar.id, staticID)
     if c ~= nil then
       local part = barPart(bar, staticID)
-      fadeComponent(fade, bar.id .. ":" .. staticID, c, part, check)
+      fadeComponent(fade, bar.id .. ":" .. staticID, c, part, check or barfade.RESET[part])
       if part == "other" then
         fadeChildren(bar.id, staticID, c, bar.id == MAIN_BAR and staticID == STAT_BARS[1])
       end
@@ -361,9 +365,9 @@ end
 
 -- Runs on every rendered frame. Reads each faded bar's watched components, and fades its window frame and the main
 -- bar's stat bars again once the client resets one, as locking or unlocking the interface does. For a few frames
--- after each server tick it reads the keybind labels of each bar between 5% and 95%, and fades a label again once
--- the client resets its alpha. After a window resize it fades the main bar's rebuilt stat bars again. No reads
--- while no bar fades.
+-- after each server tick it reads the prayer glows and keybind labels of each bar between 5% and 95%, and fades
+-- one again once the client resets its alpha. After a window resize it fades the main bar's rebuilt stat bars
+-- again. No reads while no bar fades.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
     if fade.level < 100 and shellsChanged(fade) then
@@ -388,10 +392,10 @@ function actionbars.keepFaded()
   for i, fade in pairs(fades) do
     if fade.level > 0 and fade.level < 100 then
       local bar = ACTION_BARS[i]
-      for _, label in ipairs(bar.keybinds) do
-        local c = component(bar.id, label[1])
+      for _, part in ipairs(bar.resets) do
+        local c = component(bar.id, part[1])
         if c ~= nil then
-          refade(fade, label[2], c, fade.level / 100)
+          refade(fade, part[2], c, fade.level / 100)
         end
       end
     end
