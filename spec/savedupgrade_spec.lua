@@ -1,0 +1,95 @@
+local fakeStore = require("spec/support/fake_store")
+local presets = require("src/presets")
+local savedupgrade = require("src/savedupgrade")
+local settings = require("src/settings")
+
+local BONE_SHIELD = "30099"
+
+-- The ranged lists every profile started with before this upgrade.
+local function oldRanged()
+  return {
+    major = { "RANGED_DEATHS_SWIFTNESS", "RANGED_HEADSHOT", "RANGED_UNLOAD", "RANGED_SHADOW_TENDRILS" },
+    rotation = {
+      "RANGED_RAPID_FIRE",
+      "RANGED_SNAP_SHOT",
+      "RANGED_RICOCHET",
+      "RANGED_BOMBARDMENT",
+      "RANGED_CORRUPTION",
+      "RANGED_GALESHOT",
+    },
+  }
+end
+
+-- A store holding ranged's lists, and shared as the first custom group's.
+local function rangedStore(lists, shared)
+  return fakeStore({
+    cooldownGroups = {
+      groups = {
+        major = { styles = { ranged = lists.major }, size = 50 },
+        rotation = { styles = { ranged = lists.rotation } },
+        custom1 = { keys = shared or {} },
+      },
+    },
+  })
+end
+
+describe("savedupgrade", function()
+  it("gives a style whose lists were never changed the current ones, keeping the group's settings", function()
+    local s = settings.load(rangedStore(oldRanged()))
+    assert.are.same(presets.STYLES.ranged.major, s.keys("major", "ranged"))
+    assert.are.same(presets.STYLES.ranged.rotation, s.keys("rotation", "ranged"))
+    assert.are.equal(50, s.group("major").size)
+  end)
+
+  it("keeps a changed style's order and only drops the abilities the game removed", function()
+    local lists = oldRanged()
+    table.remove(lists.rotation, 1)
+    local s = settings.load(rangedStore(lists, { "STRENGTH_DESTROY", "DEFENCE_FREEDOM" }))
+    assert.are.same(
+      { "RANGED_DEATHS_SWIFTNESS", "RANGED_HEADSHOT", "RANGED_SHADOW_TENDRILS" },
+      s.keys("major", "ranged")
+    )
+    assert.are.equal("RANGED_SNAP_SHOT", s.keys("rotation", "ranged")[1])
+    assert.are.same({ "DEFENCE_FREEDOM" }, s.keys("custom1", "ranged"))
+  end)
+
+  it("leaves an ability another group already shows out of the lists it fills", function()
+    local s = settings.load(rangedStore(oldRanged(), { "RANGED_SNIPE" }))
+    assert.are.same({ "RANGED_SNIPE" }, s.keys("custom1", "ranged"))
+    for _, key in ipairs(s.keys("rotation", "ranged")) do
+      assert.are_not.equal("RANGED_SNIPE", key)
+    end
+  end)
+
+  it("moves Bone Shield from combat to upkeep once, so moving it back holds", function()
+    local store = fakeStore({ auras = { [BONE_SHIELD] = "combat", ["30078"] = "combat" } })
+    local s = settings.load(store)
+    assert.are.same({ [BONE_SHIELD] = "upkeep", ["30078"] = "combat" }, s.auras())
+    s.setAuraCategory(BONE_SHIELD, "combat")
+    assert.are.equal("combat", settings.load(store).auras()[BONE_SHIELD])
+  end)
+
+  it("upgrades each profile as it is put in use, and passes over malformed values", function()
+    local store = fakeStore({
+      profiles = { list = { { id = 1, name = "Default" }, { id = 2, name = "Alt" } }, active = 1 },
+      cooldownGroups = { groups = { major = "broken", rotation = { styles = 5, keys = 7 } } },
+      ["p2/auras"] = { [BONE_SHIELD] = "combat" },
+    })
+    local s = settings.load(store)
+    s.useProfile(2)
+    assert.are.equal("upkeep", s.auras()[BONE_SHIELD])
+  end)
+
+  it("upgrades a profile whose saved version is not a number, as an imported one can hold", function()
+    local store = fakeStore({ upgraded = { version = "1" }, auras = { [BONE_SHIELD] = "combat" } })
+    assert.are.equal("upkeep", settings.load(store).auras()[BONE_SHIELD])
+  end)
+
+  it("writes nothing to a profile already upgraded", function()
+    local store = rangedStore(oldRanged())
+    savedupgrade.run(store)
+    local writes = store.writes
+    savedupgrade.run(store)
+    assert.are.equal(writes, store.writes)
+  end)
+end)

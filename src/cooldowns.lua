@@ -3,7 +3,7 @@
 local cooldowns = {}
 
 -- Cooldown key prefixes that name a combat style. Melee abilities are split by skill, such as
--- STRENGTH_DESTROY, and Dismember's cooldown is MELEE_DISMEMBER; DEFENCE and CONSTITUTION abilities belong to
+-- STRENGTH_ASSAULT, and Dismember's cooldown is MELEE_DISMEMBER; DEFENCE and CONSTITUTION abilities belong to
 -- no style.
 local STYLES = {
   MAGIC = "magic",

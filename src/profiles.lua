@@ -27,6 +27,7 @@ profiles.KEYS = {
   "party",
   "windows",
   "hiddenNpcs",
+  "upgraded",
 }
 local PER_PROFILE = {}
 for _, key in ipairs(profiles.KEYS) do

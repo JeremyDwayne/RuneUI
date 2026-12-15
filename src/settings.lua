@@ -11,6 +11,7 @@ local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local savednpcs = require("src/savednpcs")
 local savedparty = require("src/savedparty")
+local savedupgrade = require("src/savedupgrade")
 local savedwindows = require("src/savedwindows")
 
 local settings = {}
@@ -22,9 +23,10 @@ function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   local s = {}
 
-  -- Loads every part from the profile in use into s.
+  -- Loads every part from the profile in use into s, upgrading the profile first.
   local function loadParts()
     local scoped = list.store(list.active())
+    savedupgrade.run(scoped)
     local parts = {
       savedlayout.load(scoped, windowHeight, windowWidth),
       savedgroups.load(scoped),

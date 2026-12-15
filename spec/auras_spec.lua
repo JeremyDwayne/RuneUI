@@ -6,6 +6,7 @@ local SONIC = 27432
 local AFTERSHOCK = 26466
 local STUN = 14695
 local BLOODLUST = 23876
+local BONE_SHIELD = 30099
 
 local function buffs(...)
   local list = {}
@@ -63,6 +64,11 @@ describe("auras.tracker", function()
     assert.is_not_nil(shown(tracker, "combatBuffs", SONIC))
     assert.is_not_nil(shown(tracker, "upkeepBuffs", ANTIFIRE))
     assert.is_nil(shown(tracker, "combatBuffs", AFTERSHOCK) or shown(tracker, "upkeepBuffs", AFTERSHOCK))
+  end)
+
+  it("starts Bone Shield in the upkeep row, however little time it shows", function()
+    local found = auras.tracker().onTick(buffs(BONE_SHIELD, "20"))
+    assert.are.same({ { sprite = BONE_SHIELD, category = "upkeep" } }, found)
   end)
 
   it("places a buff by its saved category over its first time left", function()
