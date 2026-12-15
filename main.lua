@@ -21,6 +21,7 @@ local frames = require("src/frames")
 local gameui = require("src/gameui")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
+local keypress = require("src/keypress")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
@@ -38,13 +39,13 @@ local windowskin = require("src/windowskin")
 -- goes on the plugin layer above them. Both span the whole window.
 local hud = ui.Interfaces:GetComponent(interfaces.GAME_AREA)
 local top = ui.Interfaces:GetComponent(interfaces.PLUGIN_LAYER)
-local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
 -- Names over heads go on the plugin layer below every game window, since a movable window such as the friends list
 -- draws under the game area's own components. They fall back to the game area unless that layer spans the window.
 local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
 if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
   bottom = hud
 end
+local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
 -- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
 -- after each login, retried each server tick until it reads.
 local characterPending = true
@@ -285,6 +286,29 @@ Event.Logic.Subscribe("hud", function()
   for _, name in ipairs(GROUP_NAMES) do
     elements[name].step(since)
   end
+end)
+-- Lights the cooldown tiles bound to the key pressed, the moment it goes down.
+local presses = keypress.tracker()
+local function showPress()
+  for _, name in ipairs(GROUP_NAMES) do
+    elements[name].press(presses.shown())
+  end
+end
+Event.KeyDown.Subscribe("press", function(e)
+  presses.down(e.gameKey, e.modifiers)
+  showPress()
+end)
+Event.KeyUp.Subscribe("press", function(e)
+  presses.up(e.gameKey)
+end)
+Event.WindowFocusChanged.Subscribe("press", function(e)
+  if not e.hasFocus then
+    presses.release()
+  end
+end)
+Event.Logic.Subscribe("press", function()
+  presses.step(LOGIC_SECONDS)
+  showPress()
 end)
 -- HUD tooltips show while Shift is held, tracked from Shift's own key events. Losing focus counts as a release,
 -- since Shift's KeyUp then goes to another window.

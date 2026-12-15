@@ -39,6 +39,13 @@ local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
+-- A tile whose key is pressed: a white frame, a light wash over its icon, and its keybind in black on a white box
+-- KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more.
+local LIT = draw.opaque(COLOURS.highlight)
+local LIT_WASH = COLOURS.highlight << 8 | 0x40
+local KEY_H = 14
+local KEY_CHAR = 7
+local KEY_PAD = 5
 
 -- Builds one cooldown tile's components. placeTile positions and sizes them.
 local function tile(layer)
@@ -101,6 +108,9 @@ local function placeTile(parts, x, y, size)
   pos(parts.keybind, x + size - 24, y + 2)
   pos(parts.seconds, x, y)
   draw.size(parts.seconds, size, size)
+  if parts.lit ~= nil then
+    pos(parts.lit, x, y)
+  end
   local b = parts.border
   if b ~= nil then
     local sides = b.sides
@@ -161,6 +171,15 @@ local function showChase(parts, since)
   end
 end
 
+-- Gives a tile its queued border, hidden, if it has none.
+local function addBorder(parts, layer)
+  if parts.border == nil then
+    parts.border = border(layer)
+    draw.hideAll(parts.border.all, true)
+    placeTile(parts, parts.x, parts.y, parts.size)
+  end
+end
+
 -- Shows or hides a tile's queued border, building it on the tile's first queue.
 local function showQueued(parts, layer, queued, since)
   if not queued then
@@ -169,12 +188,43 @@ local function showQueued(parts, layer, queued, since)
     end
     return
   end
-  if parts.border == nil then
-    parts.border = border(layer)
-    placeTile(parts, parts.x, parts.y, parts.size)
-  end
+  addBorder(parts, layer)
   draw.hideAll(parts.border.sides, false)
   showChase(parts, since)
+end
+
+-- Lights a tile while the key its keybind names is pressed, or puts it out with keybind nil. The canvas is built on
+-- the tile's first press, after its queued border so it draws over that, and redrawn only for another size or
+-- keybind.
+local function showLit(parts, layer, keybind)
+  local lit = parts.lit
+  if keybind == nil then
+    if lit ~= nil then
+      set(lit, "hidden", true)
+    end
+    return
+  end
+  if lit == nil then
+    addBorder(parts, layer)
+    lit = draw.new(ui.Canvas, layer)
+    parts.lit = lit
+    pos(lit, parts.x, parts.y)
+  end
+  local size = parts.size
+  if parts.litSize ~= size or parts.litKey ~= keybind then
+    parts.litSize, parts.litKey = size, keybind
+    draw.size(lit, size, size)
+    lit:Clear()
+    lit:AddRectangle(0, 0, size, size, LIT_WASH)
+    lit:AddRectangle(0, 0, size, BAND, LIT)
+    lit:AddRectangle(0, size - BAND, size, BAND, LIT)
+    lit:AddRectangle(0, 0, BAND, size, LIT)
+    lit:AddRectangle(size - BAND, 0, BAND, size, LIT)
+    local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
+    lit:AddRectangle(size - w, 0, w, KEY_H, LIT)
+    draw.addEdgedText(lit, size - w, 0, w, KEY_H, keybind, FONTS.small, COLOURS.border, COLOURS.highlight)
+  end
+  set(lit, "hidden", false)
 end
 
 -- Shows a cooling tile's whole seconds left, since seconds after the server tick its model was read at, rounded
@@ -289,7 +339,8 @@ end
 -- setInUse(false) hides a custom group that is not in use and collapses its bounds. Tiles are built as the group
 -- first needs them, inside its layer, and never destroyed. Ready tiles are bright with their keybind; cooling tiles
 -- are dimmed with whole seconds left; tiles whose ability can't be cast are tinted dark. The queued ability's tile
--- has a gold border with a light segment running round it. Hovering a tile shows its tooltip, with the
+-- has a gold border with a light segment running round it. press(keybind) lights the tiles with that keybind until
+-- the next press, nil for none. Hovering a tile shows its tooltip, with the
 -- description describe(key) returns, when given. setLook(look) restyles the tiles' text and returns false, as it
 -- moves no bounds.
 function cooldowngroup.create(root, tooltip, describe)
@@ -302,6 +353,7 @@ function cooldowngroup.create(root, tooltip, describe)
   local count = 0
   local moving = 0
   local queued = nil
+  local pressed = nil
   -- The look shown and the seconds since the server tick of the models shown.
   local look = DEFAULT_LOOK
   local shownSince = 0
@@ -325,6 +377,20 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   local hover = tooltip.hover({}, showTooltip)
+
+  local function showPressed()
+    for i, parts in ipairs(tiles) do
+      local keybind = i <= count and current[i].keybind or nil
+      showLit(parts, layer, keybind == pressed and pressed or nil)
+    end
+  end
+
+  function group.press(keybind)
+    if keybind ~= pressed then
+      pressed = keybind
+      showPressed()
+    end
+  end
 
   function group.configure(d)
     if display ~= nil and display.size == d.size and display.perRow == d.perRow and display.grow == d.grow then
@@ -358,6 +424,7 @@ function cooldowngroup.create(root, tooltip, describe)
         hover.index = nil
         tooltip.hide()
       end
+      showPressed()
       return moved
     end
     current = models
@@ -398,6 +465,7 @@ function cooldowngroup.create(root, tooltip, describe)
     if hover.index ~= nil then
       showTooltip(hover.index)
     end
+    showPressed()
     return moved
   end
 

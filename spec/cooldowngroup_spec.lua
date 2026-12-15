@@ -280,6 +280,38 @@ describe("cooldowngroup", function()
     assert.are.equal(full, #fake.created)
   end)
 
+  it("lights the tile bound to the key pressed, wherever it moves, until the key is let go", function()
+    local g = group(38)
+    local tiles = readyTiles(3)
+    tiles[2].keybind = "c-E"
+    g.update(tiles, 0)
+    local function lit()
+      return fake.find(function(_, d)
+        return d.texts ~= nil and d.texts[1].text == "c-E"
+      end)
+    end
+    local firstX = fake.find(function(_, d)
+      return d.width == 38 and d.rgb == draw.COLOURS.border
+    end).x
+    g.press("Q")
+    assert.is_nil(lit())
+    g.press("c-E")
+    assert.are.same({ 40, 38 }, { lit().x - firstX, lit().width })
+    fake.writes = 0
+    g.press("c-E")
+    g.update(tiles, 0)
+    assert.are.equal(0, fake.writes)
+    tiles[2], tiles[3] = tiles[3], tiles[2]
+    g.update(tiles, 0)
+    assert.are.equal(80, lit().x - firstX)
+    g.press(nil)
+    assert.is_nil(lit())
+    g.press("c-E")
+    g.setInUse(false)
+    g.update(tiles, 0)
+    assert.is_nil(lit())
+  end)
+
   it("hides a group not in use and collapses its bounds", function()
     local g = group()
     g.update(readyTiles(3))
