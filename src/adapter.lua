@@ -435,7 +435,68 @@ function adapter.entityPlayer(e)
   return playerOf(e.playerEntity)
 end
 
+local function allNpcs()
+  return NPCList.All()
+end
+
+-- { entity, name, uid, attackable } for an NPCEntity, attackable when its NPCType has an attack option. name or
+-- uid is nil when it does not read.
+local function npcOf(entity)
+  local npcType = read(entity, "config")
+  local attackOp = npcType and read(npcType, "attackOpIndex")
+  return {
+    entity = entity,
+    name = read(entity, "displayName"),
+    uid = read(entity, "uid"),
+    attackable = attackOp ~= nil and attackOp ~= -1,
+  }
+end
+
+-- Every NPC in view as { entity, name, uid, attackable }, read once at load. Event.NPCEntityAdded and
+-- NPCEntityRemoved follow the changes.
+function adapter.nearbyNpcs()
+  local npcs = {}
+  local ok, entities = pcall(allNpcs)
+  if ok and type(entities) == "table" then
+    for i, entity in ipairs(entities) do
+      npcs[i] = npcOf(entity)
+    end
+  end
+  return npcs
+end
+
+-- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as { entity, name, uid, attackable }.
+function adapter.entityNpc(e)
+  return npcOf(e.npcEntity)
+end
+
 -- Nameplates ------------------------------------------------------------------------------------------------
+
+local function placeOf(entity)
+  local tile = entity.coordGrid
+  local at = entity.position
+  return { tileX = tile.x, tileZ = tile.z, x = at.x, z = at.z, facing = entity.facing }
+end
+
+-- Where a player or NPC entity stands: { tileX, tileZ, x, z, facing }, its tile, its world x and z in fine units
+-- and the degrees it faces, or nil once it is gone. Runs for every tracked NPC each server tick.
+function adapter.place(entity)
+  local ok, place = pcall(placeOf, entity)
+  if ok then
+    return place
+  end
+  return nil
+end
+
+local function selfEntity()
+  return PlayerList.Self()
+end
+
+-- adapter.place for the player, or nil before login.
+function adapter.selfPlace()
+  local ok, entity = pcall(selfEntity)
+  return ok and entity ~= nil and adapter.place(entity) or nil
+end
 
 local function headOnScreen(entity)
   local bounds = entity.aabb
@@ -444,8 +505,8 @@ local function headOnScreen(entity)
   return at.x, at.y
 end
 
--- Where the top of a PlayerEntity's bounding box falls on screen, or nil once the entity is gone or the point
--- cannot be placed. Runs for every player in view on every rendered frame while names are shown.
+-- Where the top of a player or NPC entity's bounding box falls on screen, or nil once the entity is gone or the
+-- point cannot be placed. Runs for every plate in view on every rendered frame while plates are shown.
 function adapter.headPosition(entity)
   local ok, x, y = pcall(headOnScreen, entity)
   if ok then
@@ -453,7 +514,7 @@ function adapter.headPosition(entity)
   end
 end
 
--- Whether a PlayerEntity is still in the world.
+-- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
   return read(entity, "isValid") == true
 end

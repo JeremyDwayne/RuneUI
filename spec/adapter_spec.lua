@@ -549,6 +549,28 @@ describe("adapter.nearbyPlayers", function()
   end)
 end)
 
+describe("adapter.nearbyNpcs", function()
+  it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
+    local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2 } }
+    local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1 } }
+    _G.NPCList = {
+      All = function()
+        return { spider, banker }
+      end,
+    }
+    assert.are.same({
+      { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true },
+      { entity = banker, name = "Banker", uid = 4, attackable = false },
+    }, adapter.nearbyNpcs())
+    assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
+    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
+    assert.are.same({ tileX = 3200, tileZ = 3100, x = 1638400, z = 1587200, facing = 90 }, adapter.place(spider))
+    assert.is_nil(adapter.place(banker))
+    _G.NPCList = nil
+    assert.are.same({}, adapter.nearbyNpcs())
+  end)
+end)
+
 describe("adapter.headPosition", function()
   it("gives the screen point of the top of a player's box, and nil for one that cannot be placed", function()
     _G.Vector3 = {

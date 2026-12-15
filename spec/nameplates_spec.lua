@@ -17,14 +17,29 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
+    place = function(entity)
+      return entity.place
+    end,
   })
-  n.setShown(true)
+  n.setShown(true, true)
   return n, root
 end
 
 local function player(name, uid, x, y)
   return { entity = { at = x and { x, y } }, name = name, uid = uid }
 end
+
+-- An attackable NPC standing on tile tileX, tileZ, drawn at screen x, y.
+local function npc(name, uid, tileX, x, y)
+  return {
+    entity = { at = { x, y }, place = { tileX = tileX, tileZ = 0, x = tileX * 512, z = 0, facing = 0 } },
+    name = name,
+    uid = uid,
+    attackable = true,
+  }
+end
+
+local SELF = { tileX = 0, tileZ = 0, x = 0, z = 0, facing = 0 }
 
 describe("nameplates", function()
   before_each(fake.reset)
@@ -140,11 +155,57 @@ describe("nameplates", function()
       end,
     })
     n.add({ entity = entity, name = "Oakhelm", uid = 1 })
-    n.setShown(false)
+    n.setShown(false, false)
     n.frame()
     assert.are.equal(0, reads)
-    n.setShown(true)
+    n.setShown(true, true)
     n.frame()
     assert.are.same({ 700, 576 }, { label("Oakhelm").x, label("Oakhelm").y })
+  end)
+
+  it("names each attackable NPC within range of the player, and only those", function()
+    local n = create()
+    n.addNpc(npc("Mirrorback spider", 10, 14, 400, 300))
+    n.addNpc(npc("Araxxor", 11, 15, 600, 300))
+    local banker = npc("Banker", 12, 2, 500, 300)
+    banker.attackable = false
+    n.addNpc(banker)
+    n.frame()
+    assert.is_nil(label("Mirrorback spider"))
+    n.tick(SELF)
+    n.frame()
+    assert.are.same({ 300, 276 }, { label("Mirrorback spider").x, label("Mirrorback spider").y })
+    assert.is_nil(label("Araxxor"))
+    assert.is_nil(label("Banker"))
+    fake.writes = 0
+    n.tick(SELF)
+    n.frame()
+    assert.are.equal(0, fake.writes)
+    n.tick(nil)
+    n.frame()
+    assert.is_nil(label("Mirrorback spider"))
+  end)
+
+  it("drops an NPC as it leaves or its entity goes, and hides NPC names apart from players' names", function()
+    local n = create()
+    local spider = npc("Mirrorback spider", 10, 3, 400, 300)
+    n.addNpc(spider)
+    n.addNpc(npc("Araxxor", 11, 4, 600, 300))
+    n.add(player("Oakhelm", 1, 200, 200))
+    n.tick(SELF)
+    n.frame()
+    n.removeNpc(11)
+    spider.entity.gone = true
+    assert.are.same({}, n.prune())
+    n.tick(SELF)
+    n.frame()
+    assert.is_nil(label("Araxxor"))
+    assert.is_nil(label("Mirrorback spider"))
+    n.addNpc(npc("Kree'arra", 13, 5, 500, 300))
+    n.tick(SELF)
+    n.setShown(true, false)
+    n.frame()
+    assert.is_nil(label("Kree'arra"))
+    assert.is_truthy(label("Oakhelm"))
   end)
 end)

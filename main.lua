@@ -57,7 +57,11 @@ local auraNames = icons.index(catalog.names, {
   describe = adapter.structInfo,
 })
 -- Built first, so the names draw under the rest of the HUD.
-local names = nameplates.create(hud, { position = adapter.headPosition, valid = adapter.entityValid })
+local names = nameplates.create(hud, {
+  position = adapter.headPosition,
+  valid = adapter.entityValid,
+  place = adapter.place,
+})
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
 -- a tooltip of their own there. Not a HUD element: the rows place them.
@@ -117,7 +121,25 @@ Event.PlayerEntityRemoved.Subscribe("party", function(e)
     partyTracker.near(player.name, false)
   end
 end)
--- Each rendered frame moves every shown name to its player's head, and reads nothing while names are off.
+-- NPCs in view, which names keeps the attackable ones of.
+for _, npc in ipairs(adapter.nearbyNpcs()) do
+  names.addNpc(npc)
+end
+Event.NPCEntityAdded.Subscribe("nameplates", function(e)
+  names.addNpc(adapter.entityNpc(e))
+end)
+Event.NPCEntityRemoved.Subscribe("nameplates", function(e)
+  local npc = adapter.entityNpc(e)
+  if npc.uid ~= nil then
+    names.removeNpc(npc.uid)
+    return
+  end
+  for _, left in ipairs(names.prune()) do
+    partyTracker.near(left, false)
+  end
+end)
+-- Each rendered frame moves every shown plate to its player's or NPC's head, and reads nothing while plates are
+-- off.
 Event.Draw.Subscribe("nameplates", names.frame)
 local optionsWindow
 -- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the
@@ -125,7 +147,7 @@ local optionsWindow
 local mapOpen = false
 local inCombat = nil
 local hasTarget = false
--- Whether the player has opted into Wilderness PvP, where names stay off.
+-- Whether the player has opted into Wilderness PvP, where plates stay off.
 local inPvp = false
 
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
@@ -134,7 +156,9 @@ local function showHud()
   local hidden, alpha = autohide.state(saved.appearance(), inCombat, hasTarget, optionsWindow.configuring())
   view.hold(mapOpen or hidden, mapOpen)
   view.fade(alpha)
-  names.setShown(saved.appearance().nameplates and not mapOpen and not inPvp)
+  local appearance = saved.appearance()
+  local plates = not mapOpen and not inPvp
+  names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
 end
 tracker.seed(presets.INFO)
 tracker.seed(saved.known())
@@ -521,13 +545,15 @@ Event.ServerLogic.Subscribe("refresh", function()
   inCombat = autohide.reads(saved.appearance()) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
   -- The game's friends, clan and chat lists send no change, so they are read every RELATION_TICKS while names
   -- are shown, and on the first tick after they are turned on.
-  local named = saved.appearance().nameplates
+  local appearance = saved.appearance()
+  local named = appearance.nameplates
   relationTicks = named and relationTicks + 1 or RELATION_TICKS
   if relationTicks > RELATION_TICKS then
     relationTicks = 0
     names.setRelations(adapter.relationNames(), adapter.chatColours())
   end
-  inPvp = named and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+  inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
+  names.tick(appearance.enemyNames and adapter.selfPlace() or nil)
   rolePicker.tick()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
