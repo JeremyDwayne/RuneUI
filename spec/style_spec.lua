@@ -194,7 +194,7 @@ describe("style.look", function()
     assert.are.same({
       family = "noto",
       size = 12,
-      name = 0xffff00,
+      name = 0xffffff,
       boss = 0xffff00,
       enemy = 0xffffff,
       idle = 0xa8a8a8,

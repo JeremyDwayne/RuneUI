@@ -99,8 +99,8 @@ style.DEFAULT_COLOURS = {
   castColour = style.CAST_COLOUR,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
-  -- Players' and bosses' names in the game's overhead yellow, NPCs fighting the player in white and the rest grey.
-  plateNameColour = 0xffff00,
+  -- Bosses' names in the game's overhead yellow, players' and NPCs fighting the player in white and the rest grey.
+  plateNameColour = 0xffffff,
   plateBossColour = 0xffff00,
   plateEnemyColour = 0xffffff,
   plateIdleColour = 0xa8a8a8,

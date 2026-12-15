@@ -81,15 +81,20 @@ end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
 -- entityValid, place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's
--- plates }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(), tick(...), setBoss(name),
+-- plates }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(), pruneNpcs(),
+-- holds(kind, uid), sync(players, npcs), setIgnored(names), tick(...), setBoss(name),
 -- setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), find(kind, uid),
 -- togglePlayer(name), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
 -- - addNpc takes src/adapter's { entity, name, uid, attackable, overlay } as an NPC enters view, keeping
 --   attackable ones, and removeNpc drops the NPC with that uid.
--- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
---   uid did not read.
+-- - add returns whether it newly tracks the player. prune drops every player whose entity has gone and returns
+--   their names, for one leaving whose uid did not read, and pruneNpcs does the same for NPCs.
+-- - holds gives whether the "player" or "npc" with that uid is tracked by an entity still in the world. sync takes
+--   src/adapter's lists of the players and NPCs it does not hold, drops the gone, and returns the names of the
+--   players who entered and of those who left.
+-- - setIgnored takes the names on the game's ignore list, who get no plate.
 -- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the camera's
 --   zoom, and marks the NPCs within ENEMY_RANGE of the player and the ones fighting them. setBoss takes the boss
 --   bar's name or nil.
@@ -138,13 +143,15 @@ function nameplates.create(root, deps)
 
   function n.add(player)
     if player.name == nil or player.uid == nil then
-      return
+      return false
     end
+    local new = players.byUID[player.uid] == nil
     local entry = addTo(players, player.uid, nameplates.MAX)
     if entry ~= nil then
       -- A player the client adds again comes as a new entity.
       entry.entity, entry.name, entry.key, entry.styled = player.entity, player.name, party.key(player.name), false
     end
+    return new and entry ~= nil
   end
 
   function n.remove(uid)
@@ -167,13 +174,16 @@ function nameplates.create(root, deps)
     retire(removeFrom(npcs, uid))
   end
 
-  function n.prune()
+  function n.pruneNpcs()
     for i = #npcs.list, 1, -1 do
       local entry = npcs.list[i]
       if not deps.valid(entry.entity) then
         n.removeNpc(entry.uid)
       end
     end
+  end
+
+  function n.prune()
     local gone = {}
     for i = #players.list, 1, -1 do
       local entry = players.list[i]
@@ -182,6 +192,25 @@ function nameplates.create(root, deps)
       end
     end
     return gone
+  end
+
+  function n.holds(kind, uid)
+    local entry = uid ~= nil and (kind == "npc" and npcs or players).byUID[uid]
+    return entry ~= nil and entry ~= false and deps.valid(entry.entity)
+  end
+
+  function n.sync(seenPlayers, seenNpcs)
+    local entered = {}
+    for _, player in ipairs(seenPlayers) do
+      if n.add(player) then
+        entered[#entered + 1] = player.name
+      end
+    end
+    for _, npc in ipairs(seenNpcs) do
+      n.addNpc(npc)
+    end
+    n.pruneNpcs()
+    return entered, n.prune()
   end
 
   local bossName = nil
@@ -253,11 +282,14 @@ function nameplates.create(root, deps)
         kinds[party.key(name)] = kind
       end
     end
+    restyle(players)
+  end
+
+  function n.setIgnored(names)
     ignored = {}
-    for _, name in ipairs(names.ignored or {}) do
+    for _, name in ipairs(names) do
       ignored[party.key(name)] = true
     end
-    restyle(players)
   end
 
   function n.find(kind, uid)

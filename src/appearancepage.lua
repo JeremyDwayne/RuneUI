@@ -819,7 +819,7 @@ function appearancepage.nameplates(page, width, height, deps)
     end
 
     b.heading("Colours")
-    plateColour("Players", "plateNameColour")
+    plateColour("Other players", "plateNameColour")
     plateColour("Bosses", "plateBossColour")
     plateColour("Fighting you", "plateEnemyColour")
     plateColour("Not fighting you", "plateIdleColour")

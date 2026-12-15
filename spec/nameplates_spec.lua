@@ -81,7 +81,7 @@ describe("nameplates", function()
     n.add(player("Brunt", 2, 200, 100))
     n.setRelations({ clan = { "Brunt" } })
     n.frame()
-    assert.are.same({ id.Font.NOTOSANS_BOLD_12, 0xffff00, true }, {
+    assert.are.same({ id.Font.NOTOSANS_BOLD_12, 0xffffff, true }, {
       label("Oakhelm").font,
       label("Oakhelm").rgb,
       label("Oakhelm").isShadowed,
@@ -199,7 +199,7 @@ describe("nameplates", function()
     n.frame()
     n.removeNpc(11)
     spider.entity.gone = true
-    assert.are.same({}, n.prune())
+    n.pruneNpcs()
     n.tick(0, 0, 0, 0)
     n.frame()
     assert.is_nil(label("Araxxor"))
@@ -291,7 +291,7 @@ describe("nameplates", function()
     n.add(player("Oakhelm", 2, 400, 300))
     n.add(player("Me", 3, 600, 300))
     n.setSelf("Me")
-    n.setRelations({ ignored = { "grudge" } })
+    n.setIgnored({ "grudge" })
     n.togglePlayer("Oakhelm")
     n.frame()
     assert.is_nil(label("Grudge"))
@@ -300,6 +300,43 @@ describe("nameplates", function()
     assert.is_nil(n.find("player", 3))
     assert.are.same({ "Oakhelm", true }, { n.find("player", 2) })
     n.togglePlayer("Oakhelm")
+    n.setIgnored({})
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
+    assert.is_truthy(label("Grudge"))
+  end)
+
+  it("catches up with the client's lists after a missed add or removal, telling who entered and left", function()
+    local n = create()
+    local left = player("Brunt", 1, 200, 300)
+    n.add(left)
+    n.add(player("Tamsin", 2, 300, 300))
+    local old = player("Ysolde", 4, 350, 300)
+    n.add(old)
+    old.entity.gone = true
+    assert.is_false(n.holds("player", 4))
+    n.addNpc(npc("Araxxor", 10, 3, 500, 300))
+    left.entity.gone = true
+    local entered, gone = n.sync(
+      { player("Oakhelm", 3, 400, 300), player("Ysolde", 4, 350, 300) },
+      { npc("Vorkath", 11, 3, 600, 300) }
+    )
+    assert.are.same({ { "Oakhelm" }, { "Brunt" } }, { entered, gone })
+    assert.are.same({ true, true, false }, { n.holds("player", 2), n.holds("npc", 11), n.holds("player", 1) })
+    n.tick(0, 0, 0, 0)
+    n.frame()
+    assert.is_truthy(label("Oakhelm"))
+    assert.is_truthy(label("Vorkath"))
+    assert.is_truthy(label("Ysolde"))
+  end)
+
+  it("keeps players while an NPC leaves with no uid, though their entities do not read for a moment", function()
+    local n = create()
+    local oakhelm = player("Oakhelm", 1, 400, 300)
+    n.add(oakhelm)
+    oakhelm.entity.gone = true
+    n.pruneNpcs()
+    oakhelm.entity.gone = nil
     n.frame()
     assert.is_truthy(label("Oakhelm"))
   end)

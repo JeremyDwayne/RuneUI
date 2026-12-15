@@ -100,8 +100,9 @@ local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- name.
 local partyTracker = party.tracker()
 local function playerEntered(player)
-  partyTracker.near(player.name, true)
-  names.add(player)
+  if names.add(player) then
+    partyTracker.near(player.name, true)
+  end
 end
 for _, player in ipairs(adapter.nearbyPlayers()) do
   playerEntered(player)
@@ -137,12 +138,26 @@ Event.NPCEntityRemoved.Subscribe("nameplates", function(e)
   local npc = adapter.entityNpc(e)
   if npc.uid ~= nil then
     names.removeNpc(npc.uid)
-    return
-  end
-  for _, left in ipairs(names.prune()) do
-    partyTracker.near(left, false)
+  else
+    names.pruneNpcs()
   end
 end)
+local function holdsPlayer(uid)
+  return names.holds("player", uid)
+end
+local function holdsNpc(uid)
+  return names.holds("npc", uid)
+end
+-- Catches up with the players and NPCs in view, since the client's events can miss some on a teleport.
+local function syncEntities(withNpcs)
+  local entered, left = names.sync(adapter.nearbyPlayers(holdsPlayer), withNpcs and adapter.nearbyNpcs(holdsNpc) or {})
+  for _, name in ipairs(entered) do
+    partyTracker.near(name, true)
+  end
+  for _, name in ipairs(left) do
+    partyTracker.near(name, false)
+  end
+end
 -- Each rendered frame moves every shown plate to its player's or NPC's head, and reads nothing while plates are
 -- off.
 Event.Draw.Subscribe("nameplates", names.frame)
@@ -307,6 +322,9 @@ local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
+-- Server ticks between catching up with the entities in view and the ignore list, which send no reliable change.
+local SYNC_TICKS = 5
+local syncTicks = SYNC_TICKS
 local groupSidebar
 
 -- Redraws the party grid from the game's group window and the player's own lifepoints. Returns whether its
@@ -576,6 +594,15 @@ Event.ServerLogic.Subscribe("refresh", function()
   if relationTicks > RELATION_TICKS then
     relationTicks = 0
     names.setRelations(adapter.relationNames(), adapter.chatColours())
+  end
+  syncTicks = syncTicks + 1
+  if syncTicks > SYNC_TICKS then
+    syncTicks = 0
+    syncEntities(appearance.enemyNames)
+    local ignored = named and adapter.ignoredNames()
+    if ignored then
+      names.setIgnored(ignored)
+    end
   end
   inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
   if appearance.enemyNames then

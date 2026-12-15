@@ -432,17 +432,24 @@ local function playerOf(entity)
   return { entity = entity, name = read(entity, "displayName"), uid = read(entity, "uid") }
 end
 
--- Every player in view as { entity, name, uid }, read once at load. Event.PlayerEntityAdded and
--- PlayerEntityRemoved follow the changes.
-function adapter.nearbyPlayers()
-  local players = {}
-  local ok, entities = pcall(allPlayers)
+-- Each entity all lists as describe gives it, but for those whose uid known(uid) holds, which cost one read.
+local function nearby(all, describe, known)
+  local out = {}
+  local ok, entities = pcall(all)
   if ok and type(entities) == "table" then
-    for i, entity in ipairs(entities) do
-      players[i] = playerOf(entity)
+    for _, entity in ipairs(entities) do
+      if known == nil or not known(read(entity, "uid")) then
+        out[#out + 1] = describe(entity)
+      end
     end
   end
-  return players
+  return out
+end
+
+-- Every player in view as { entity, name, uid }, but for those known(uid) holds when given. Read at load, then
+-- every few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
+function adapter.nearbyPlayers(known)
+  return nearby(allPlayers, playerOf, known)
 end
 
 -- The player in an Event.PlayerEntityAdded or PlayerEntityRemoved payload, as { entity, name, uid }.
@@ -469,17 +476,9 @@ local function npcOf(entity)
   }
 end
 
--- Every NPC in view as { entity, name, uid, attackable }, read once at load. Event.NPCEntityAdded and
--- NPCEntityRemoved follow the changes.
-function adapter.nearbyNpcs()
-  local npcs = {}
-  local ok, entities = pcall(allNpcs)
-  if ok and type(entities) == "table" then
-    for i, entity in ipairs(entities) do
-      npcs[i] = npcOf(entity)
-    end
-  end
-  return npcs
+-- Every NPC in view as npcOf gives it, but for those known(uid) holds when given, read as nearbyPlayers is.
+function adapter.nearbyNpcs(known)
+  return nearby(allNpcs, npcOf, known)
 end
 
 -- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as { entity, name, uid, attackable }.
@@ -608,11 +607,12 @@ function adapter.chatColours()
   return out
 end
 
--- Adds the text of each of c's dynamic children to names, without its colour and icon tags.
-local function addNames(c, names)
+-- Adds the text of each of c's dynamic children to names, without its colour and icon tags. shownOnly skips a
+-- hidden child, which can be a spare row still holding an old name.
+local function addNames(c, names, shownOnly)
   c:IterateDynamicComponents(function(child)
     local text = read(child, "content")
-    if type(text) == "string" then
+    if type(text) == "string" and not (shownOnly and read(child, "hidden") == true) then
       text = text:gsub("<[^>]*>", "")
       if text ~= "" then
         names[#names + 1] = text
@@ -622,7 +622,7 @@ local function addNames(c, names)
   end)
 end
 
--- The names the game's own lists hold, as { friend, ignored, friendsChat, clan, guest }, each a list. A list the client
+-- The names the game's own lists hold, as { friend, friendsChat, clan, guest }, each a list. A list the client
 -- has not loaded reads empty.
 function adapter.relationNames()
   local out = {}
@@ -635,6 +635,20 @@ function adapter.relationNames()
     out[list.kind] = names
   end
   return out
+end
+
+-- The names on the game's ignore list, or nil while its window is not loaded.
+function adapter.ignoredNames()
+  local list = interfaces.IGNORE_LIST
+  local scroll, rows = component(list.id, list.scroll), component(list.id, list.rows)
+  if rows == nil then
+    return nil
+  end
+  local names = {}
+  if read(scroll, "hidden") ~= true and read(rows, "hidden") ~= true then
+    pcall(addNames, rows, names, true)
+  end
+  return names
 end
 
 -- Buff bars -------------------------------------------------------------------------------------------------

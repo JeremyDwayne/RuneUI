@@ -246,11 +246,9 @@ interfaces.GROUP_SPREAD = {
 }
 
 -- The game lists whose dynamic children hold player names, by the relation each gives a nameplate: the friends
--- list, the friends chat's members, and the clan chat's members and its guests. Those on the ignore list get no
--- nameplate.
+-- list, the friends chat's members, and the clan chat's members and its guests.
 interfaces.RELATION_LISTS = {
   { kind = "friend", id = id.Interface.FRIENDS2, static = static(id.Component.FRIENDS2__FRIEND_NAME_LAYER) },
-  { kind = "ignored", id = id.Interface.FRIENDS2, static = static(id.Component.FRIENDS2__IGNOREBOX) },
   {
     kind = "friendsChat",
     id = id.Interface.FRIENDSCHAT_CHILD,
@@ -258,6 +256,13 @@ interfaces.RELATION_LISTS = {
   },
   { kind = "clan", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__CLANLIST) },
   { kind = "guest", id = id.Interface.CLAN_CHAT, static = static(id.Component.CLAN_CHAT__GUESTCLANLIST) },
+}
+
+-- The game's ignore list: its names are dynamic children of rows, inside scroll.
+interfaces.IGNORE_LIST = {
+  id = id.Interface.FRIENDS2,
+  scroll = static(id.Component.FRIENDS2__IGNOREBOX_SCROLLING_LAYER),
+  rows = static(id.Component.FRIENDS2__IGNOREBOX),
 }
 
 -- The worn-equipment inventory.

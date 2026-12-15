@@ -566,6 +566,10 @@ describe("adapter.nearbyNpcs", function()
     spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
     assert.are.same({ 3200, 3100, 1638400, 1587200, 90 }, { adapter.place(spider) })
     assert.is_nil(adapter.place(banker))
+    local unknown = adapter.nearbyNpcs(function(uid)
+      return uid == 3
+    end)
+    assert.are.same({ "Banker" }, { unknown[1].name, unknown[2] })
     _G.NPCList = nil
     assert.are.same({}, adapter.nearbyNpcs())
   end)
@@ -682,7 +686,6 @@ describe("adapter.relationNames", function()
     end
     local lists = {
       ["550:7"] = list("Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
-      ["550:52"] = list("Grudge"),
       ["1110:83"] = list("Brunt"),
       ["1110:38"] = list("Ysolde"),
     }
@@ -695,11 +698,36 @@ describe("adapter.relationNames", function()
     }
     assert.are.same({
       friend = { "Oakhelm", "Iron Oak" },
-      ignored = { "Grudge" },
       friendsChat = {},
       clan = { "Brunt" },
       guest = { "Ysolde" },
     }, adapter.relationNames())
+  end)
+end)
+
+describe("adapter.ignoredNames", function()
+  it("reads the ignore list's shown rows, none once the game hides the list, and nil while it is unloaded", function()
+    local rows = { { content = "Grudge" }, { content = "Forgiven", hidden = true } }
+    local box = {
+      IterateDynamicComponents = function(_, fn)
+        for _, row in ipairs(rows) do
+          fn(row)
+        end
+      end,
+    }
+    local parts = { ["550:50"] = {}, ["550:52"] = box }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return parts[interfaceID .. ":" .. staticID]
+        end,
+      },
+    }
+    assert.are.same({ "Grudge" }, adapter.ignoredNames())
+    parts["550:50"].hidden = true
+    assert.are.same({}, adapter.ignoredNames())
+    parts = {}
+    assert.is_nil(adapter.ignoredNames())
   end)
 end)
 
