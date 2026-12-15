@@ -98,11 +98,8 @@ style.DEFAULT_COLOURS = {
   castColour = style.CAST_COLOUR,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
-  -- Nameplates in the game's overhead look: yellow names over green health on red with a black edge.
+  -- Nameplates in the game's overhead yellow.
   plateNameColour = 0xffff00,
-  plateHealthColour = style.FRAME_COLOURS.target,
-  plateEmptyColour = style.FRAME_COLOURS.player,
-  plateBorderColour = 0x000000,
 }
 
 -- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
@@ -306,10 +303,6 @@ function style.look(appearance, equippedStyle)
       name = plateRgb("plateNameColour"),
       outline = plateEdge == "outline" or plateEdge == "outlineShadow",
       shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
-      health = plateRgb("plateHealthColour"),
-      empty = plateRgb("plateEmptyColour"),
-      edge = appearance.plateBorder and plateRgb("plateBorderColour") or nil,
-      lifepoints = appearance.plateLifepoints,
     },
   }
 end

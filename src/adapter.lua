@@ -145,14 +145,13 @@ end
 
 -- Target ----------------------------------------------------------------------------------------------------
 
--- The NPCTARGET last found as an entity, and that entity's name and uid.
+-- The NPCTARGET last named from its entity, and that name.
 local namedTarget = nil
 local targetName = nil
-local targetUID = nil
 
--- The display name and uid of the NPC NPCList.ByUID finds for target, or nil. A found NPC is kept until the
--- target changes, and a failed lookup is tried again on the next read. In an instance the lookup finds nothing.
-local function targetNpc(target)
+-- The display name of the NPC NPCList.ByUID finds for target, or nil. A found name is kept until the target
+-- changes, and a failed lookup is tried again on the next read.
+local function npcName(target)
   if namedTarget ~= target then
     local ok, found = pcall(NPCList.ByUID, target)
     local npc = ok and type(found) == "table" and found[1] or nil
@@ -162,14 +161,13 @@ local function targetNpc(target)
     end
     namedTarget = target
     targetName = name
-    targetUID = read(npc, "uid")
   end
-  return targetName, targetUID
+  return targetName
 end
 
--- What src/frames builds the target frame from, and the target's entity uid when NPCList.ByUID finds it. With no
--- target, returns { target } alone and skips the panel's components. effects is the src/targeteffects debuffs()
--- result: while it is complete the debuffs come from it, else from the panel's debuff slots.
+-- What src/frames builds the target frame from. With no target, returns { target } alone and skips the
+-- panel's components. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
+-- from it, else from the panel's debuff slots.
 function adapter.targetReads(effects)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
@@ -187,30 +185,13 @@ function adapter.targetReads(effects)
       end
     end
   end
-  local name, uid = targetNpc(target)
   return {
     target = target,
-    uid = uid,
-    name = name or label(TARGET_PANEL, interfaces.TARGET_NAME),
+    name = npcName(target) or label(TARGET_PANEL, interfaces.TARGET_NAME),
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
     healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
     debuffs = debuffs,
   }
-end
-
--- The boss bar's { name, current, max }, the boss's lifepoints and their maximum while the game shows a boss
--- bar, or nil without one or while its name does not read.
-function adapter.bossReads()
-  local max = varValue("VarPlayer", "ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2")
-  if type(max) ~= "number" or max <= 0 then
-    return nil
-  end
-  local current = varValue("VarPlayer", "ACTIVITY_PROGRESS_BAR_ACTIVE_INFO")
-  local name = varValue("VarClient", "ACTIVITY_PROGRESS_BAR_ACTIVE_NAME")
-  if type(current) ~= "number" or type(name) ~= "string" or name == "" then
-    return nil
-  end
-  return { name = name, current = current, max = max }
 end
 
 -- Group -----------------------------------------------------------------------------------------------------
@@ -491,30 +472,32 @@ end
 
 -- Nameplates ------------------------------------------------------------------------------------------------
 
-local function placeOf(entity)
+local function tileOf(entity)
   local tile = entity.coordGrid
-  local at = entity.position
-  return { tileX = tile.x, tileZ = tile.z, x = at.x, z = at.z, facing = entity.facing }
+  return tile.x, tile.z
 end
 
--- Where a player or NPC entity stands: { tileX, tileZ, x, z, facing }, its tile, its world x and z in fine units
--- and the degrees it faces, or nil once it is gone. Runs for every tracked NPC each server tick.
-function adapter.place(entity)
-  local ok, place = pcall(placeOf, entity)
+-- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC
+-- each server tick while NPC names are shown.
+function adapter.tile(entity)
+  local ok, x, z = pcall(tileOf, entity)
   if ok then
-    return place
+    return x, z
   end
-  return nil
 end
 
 local function selfEntity()
   return PlayerList.Self()
 end
 
--- adapter.place for the player, or nil before login.
-function adapter.selfPlace()
+-- The player's tile as { x, z }, or nil before login.
+function adapter.selfTile()
   local ok, entity = pcall(selfEntity)
-  return ok and entity ~= nil and adapter.place(entity) or nil
+  if not ok or entity == nil then
+    return nil
+  end
+  local x, z = adapter.tile(entity)
+  return x ~= nil and { x = x, z = z } or nil
 end
 
 local function headOnScreen(entity)

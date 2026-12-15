@@ -526,23 +526,15 @@ describe("appearance page", function()
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
   end)
 
-  it("sets which names show and how plates look from the Nameplates page, previewing each change", function()
+  it("sets which names show and how they look from the Nameplates page, previewing each change", function()
     local saved = openBars(appearancepage.nameplates)
-    assert.is_truthy(label("Rasial"))
-    assert.is_nil(label("58,000"))
+    assert.is_truthy(label("Mirelle"))
     fake.press("Names over enemies")
     fake.press("Noto Sans")
     pressInRow("Text size", "+")
     fake.press("Outline")
-    wheel(1, 40)
-    fake.press("Bar edge")
-    fake.press("Lifepoints in the bar")
     local a = saved.appearance()
-    assert.are.same(
-      { false, "noto", 13, "outline", false, true },
-      { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge, a.plateBorder, a.plateLifepoints }
-    )
-    assert.is_truthy(label("58,000"))
+    assert.are.same({ false, "noto", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
     assert.are.equal(id.Font.NOTO_SANS_13PT_BOLD_OUTLINE, label("Rasial").font)
   end)
 

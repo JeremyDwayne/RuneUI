@@ -116,9 +116,9 @@ local SAMPLE_PLAYER = {
   prayerLabel = "64/99",
 }
 local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
--- The Nameplates preview's group member, and where its plates stand: the bottom centre of the first, and the gap
--- to the second.
-local SAMPLE_MEMBER = { name = "Mirelle", fill = 0.8, lifepoints = "12,000" }
+-- The Nameplates preview's player, and where its names stand: the bottom centre of the first, and the gap to the
+-- second.
+local SAMPLE_PLAYER_NAME = "Mirelle"
 local PLATE_X = 140
 local PLATE_Y = 100
 local PLATE_GAP = 240
@@ -773,13 +773,12 @@ function appearancepage.bars(page, width, height, deps)
   end)
 end
 
--- The Nameplates page: whether names show over players and over attackable NPCs, the names' font, size, edge and
--- colour, and the health bar's colours, edge and lifepoints text, with a sample enemy and group member plate in
--- the preview; see settingsPage.
+-- The Nameplates page: whether names show over players and over attackable NPCs, and the names' font, size, edge
+-- and colour, with a sample enemy and player name in the preview; see settingsPage.
 function appearancepage.nameplates(page, width, height, deps)
   return settingsPage(page, width, height, deps, function(b)
     local enemy = plateView.create(b.preview)
-    local member = plateView.create(b.preview)
+    local player = plateView.create(b.preview)
 
     b.heading("Names")
     b.checkSetting("Names over players' heads", "nameplates")
@@ -790,27 +789,17 @@ function appearancepage.nameplates(page, width, height, deps)
     local size = savedappearance.TEXT_SIZE
     b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
     b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
-    local function plateColour(label, field)
-      b.colour(label, field, style.PLATE_COLOURS, function(value)
-        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
-      end)
-    end
-    plateColour("Name colour", "plateNameColour")
-
-    b.heading("Health bar")
-    plateColour("Health colour", "plateHealthColour")
-    plateColour("Empty colour", "plateEmptyColour")
-    b.checkSetting("Bar edge", "plateBorder")
-    plateColour("Edge colour", "plateBorderColour")
-    b.checkSetting("Lifepoints in the bar", "plateLifepoints")
+    b.colour("Name colour", "plateNameColour", style.PLATE_COLOURS, function(value)
+      return style.colourRgb(value, style.DEFAULT_COLOURS.plateNameColour, nil)
+    end)
 
     return function(look)
       enemy.setLook(look.plates)
-      member.setLook(look.plates)
-      enemy.show(SAMPLE_TARGET.name, nil, SAMPLE_TARGET.healthPercent / 100, SAMPLE_TARGET.lifepointsLabel)
-      member.show(SAMPLE_MEMBER.name, nil, SAMPLE_MEMBER.fill, SAMPLE_MEMBER.lifepoints)
+      player.setLook(look.plates)
+      enemy.show(SAMPLE_TARGET.name, nil)
+      player.show(SAMPLE_PLAYER_NAME, nil)
       enemy.place(PLATE_X, PLATE_Y)
-      member.place(PLATE_X + PLATE_GAP, PLATE_Y)
+      player.place(PLATE_X + PLATE_GAP, PLATE_Y)
     end
   end)
 end

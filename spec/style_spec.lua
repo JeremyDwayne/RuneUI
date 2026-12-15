@@ -33,11 +33,6 @@ local DEFAULTS = {
   plateTextSize = 12,
   plateEdge = "shadow",
   plateNameColour = "default",
-  plateHealthColour = "default",
-  plateEmptyColour = "default",
-  plateBorder = true,
-  plateBorderColour = "default",
-  plateLifepoints = false,
 }
 
 local function appearance(changes)
@@ -198,10 +193,6 @@ describe("style.look", function()
       name = 0xffff00,
       outline = false,
       shadow = true,
-      health = 0x38a02e,
-      empty = 0xb3160c,
-      edge = 0x000000,
-      lifepoints = false,
     }, style.look(appearance(), nil).plates)
     local plates = style.look(
       appearance({
@@ -209,15 +200,12 @@ describe("style.look", function()
         plateTextSize = 15,
         plateEdge = "outline",
         plateNameColour = 0x123456,
-        plateHealthColour = "blue",
-        plateBorder = false,
-        plateLifepoints = true,
       }),
       "magic"
     ).plates
     assert.are.same(
-      { "NOTOSANS_BOLD_15", 0x123456, true, false, 0x3a8dde, nil, true },
-      { plates.font, plates.name, plates.outline, plates.shadow, plates.health, plates.edge, plates.lifepoints }
+      { "NOTOSANS_BOLD_15", 0x123456, true, false },
+      { plates.font, plates.name, plates.outline, plates.shadow }
     )
   end)
 

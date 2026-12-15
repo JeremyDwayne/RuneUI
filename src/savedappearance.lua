@@ -108,12 +108,6 @@ local FIELDS = {
   plateTextSize = { 12, range(savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max) },
   plateEdge = { "shadow", option(styling.EDGES) },
   plateNameColour = { "default", colour(styling.PLATE_COLOURS) },
-  plateHealthColour = { "default", colour(styling.PLATE_COLOURS) },
-  plateEmptyColour = { "default", colour(styling.PLATE_COLOURS) },
-  plateBorder = { true, isBoolean },
-  plateBorderColour = { "default", colour(styling.PLATE_COLOURS) },
-  -- Writes the exact lifepoints in each nameplate's health bar.
-  plateLifepoints = { false, isBoolean },
   font = { "museo", option(styling.FAMILIES) },
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },

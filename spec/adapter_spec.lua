@@ -85,34 +85,18 @@ describe("adapter.targetReads", function()
     end
   end)
 
-  it("names the target from its entity, looked up once per target, and gives the entity's uid", function()
-    local list = npcList({ [25128] = { displayName = "Training dummy", uid = 90664 } })
+  it("names the target from its entity, looked up once per target", function()
+    local list = npcList({ [25128] = { displayName = "Training dummy" } })
     targetPanel(25128, { [21] = { content = "Panel name" } })
     assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    local reads = adapter.targetReads(INCOMPLETE)
-    assert.are.same({ "Training dummy", 90664 }, { reads.name, reads.uid })
+    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
     assert.are.equal(1, list.lookups)
-  end)
-
-  it("reads the boss bar's name and lifepoints, and nothing without a boss bar or its name", function()
-    _G.var = {
-      VarPlayer = {
-        ACTIVITY_PROGRESS_BAR_ACTIVE_INFO = { value = 38059 },
-        ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2 = { value = 75000 },
-      },
-      VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = "Kree'arra" } },
-    }
-    assert.are.same({ name = "Kree'arra", current = 38059, max = 75000 }, adapter.bossReads())
-    _G.var.VarClient = {}
-    assert.is_nil(adapter.bossReads())
-    _G.var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_INFO_2 = { value = 0 }
-    assert.is_nil(adapter.bossReads())
   end)
 
   it("names the target from the panel while no entity is found", function()
     npcList({})
     targetPanel(25129, { [21] = { content = "Panel name" } })
-    assert.are.same({ "Panel name" }, { adapter.targetReads(INCOMPLETE).name, adapter.targetReads(INCOMPLETE).uid })
+    assert.are.equal("Panel name", adapter.targetReads(INCOMPLETE).name)
   end)
 end)
 
@@ -566,7 +550,7 @@ describe("adapter.nearbyPlayers", function()
 end)
 
 describe("adapter.nearbyNpcs", function()
-  it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
+  it("lists every NPC in view, attackable when its type has an attack option, and reads an entity's tile", function()
     local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2 } }
     local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1 } }
     _G.NPCList = {
@@ -579,9 +563,9 @@ describe("adapter.nearbyNpcs", function()
       { entity = banker, name = "Banker", uid = 4, attackable = false },
     }, adapter.nearbyNpcs())
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
-    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
-    assert.are.same({ tileX = 3200, tileZ = 3100, x = 1638400, z = 1587200, facing = 90 }, adapter.place(spider))
-    assert.is_nil(adapter.place(banker))
+    spider.coordGrid = { x = 3200, z = 3100 }
+    assert.are.same({ 3200, 3100 }, { adapter.tile(spider) })
+    assert.is_nil(adapter.tile(banker))
     _G.NPCList = nil
     assert.are.same({}, adapter.nearbyNpcs())
   end)

@@ -17,8 +17,10 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
-    place = function(entity)
-      return entity.place
+    tile = function(entity)
+      if entity.tile ~= nil then
+        return entity.tile, 0
+      end
     end,
   })
   n.setShown(true, true)
@@ -29,27 +31,12 @@ local function player(name, uid, x, y)
   return { entity = { at = x and { x, y } }, name = name, uid = uid }
 end
 
--- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y. facing 90 points it at the
--- player.
-local function npc(name, uid, tileX, x, y, facing)
-  return {
-    entity = { at = { x, y }, place = { tileX = tileX, tileZ = 0, x = tileX * 512, z = 0, facing = facing or 0 } },
-    name = name,
-    uid = uid,
-    attackable = true,
-  }
+-- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y.
+local function npc(name, uid, tileX, x, y)
+  return { entity = { at = { x, y }, tile = tileX }, name = name, uid = uid, attackable = true }
 end
 
-local SELF = { tileX = 0, tileZ = 0, x = 0, z = 0, facing = 0 }
-local HEALTH = 0x38a02e
-
--- The shown health fill as { x, width }, or nil.
-local function fill()
-  local c = fake.find(function(_, d)
-    return d.rgb == HEALTH and d.height == 5
-  end)
-  return c and { c.x, c.width }
-end
+local SELF = { x = 0, z = 0 }
 
 describe("nameplates", function()
   before_each(fake.reset)
@@ -218,68 +205,4 @@ describe("nameplates", function()
     assert.is_nil(label("Kree'arra"))
     assert.is_truthy(label("Oakhelm"))
   end)
-
-  it("bars the target by its uid, else the NPC with its name facing the player, then the nearest", function()
-    local n = create()
-    n.addNpc(npc("Aviansie", 10, 4, 200, 300, 0))
-    n.addNpc(npc("Aviansie", 11, 6, 400, 300, 90))
-    n.addNpc(npc("Aviansie", 12, 3, 600, 300, 90))
-    n.tick(SELF)
-    n.setTarget({ name = "Aviansie", fill = 0.5, text = "3,400" })
-    n.frame()
-    assert.are.same({ 570, 30 }, fill())
-    n.setTarget({ uid = 10, name = "Aviansie", fill = 0.25, text = "1,700" })
-    n.frame()
-    assert.are.same({ 170, 15 }, fill())
-    fake.writes = 0
-    n.tick(SELF)
-    n.setTarget({ uid = 10, name = "Aviansie", fill = 0.25, text = "1,700" })
-    n.frame()
-    assert.are.equal(0, fake.writes)
-    n.setTarget(nil)
-    n.frame()
-    assert.is_nil(fill())
-  end)
-
-  it("bars the boss from the boss bar while the player fights another NPC, and names it out of range", function()
-    local n = create()
-    n.addNpc(npc("Kree'arra", 10, 20, 300, 200))
-    n.addNpc(npc("Wingman Skree", 11, 2, 600, 300, 90))
-    n.tick(SELF)
-    n.setTarget({ name = "Wingman Skree", fill = 1, text = "10,000" })
-    n.setBoss({ name = "Kree'arra", fill = 0.5, text = "37,500" })
-    n.setLook(samples.look({ plateLifepoints = true }).plates)
-    n.frame()
-    assert.is_truthy(label("Kree'arra"))
-    assert.is_truthy(label("37,500"))
-    assert.is_truthy(label("10,000"))
-    n.setLook(samples.look().plates)
-    n.frame()
-    assert.is_nil(label("37,500"))
-  end)
-
-  it(
-    "bars each group member in view from their party cell, and names a member with unknown lifepoints alone",
-    function()
-      local n = create()
-      n.add(player("Oakhelm", 1, 400, 300))
-      n.add(player("Brunt", 2, 600, 300))
-      n.add(player("Tamsin", 3, 800, 300))
-      n.setMembers({
-        { name = "oakhelm", fill = 0.5, lifepoints = "7,500 / 15,000" },
-        { name = "Brunt" },
-      })
-      n.setLook(samples.look({ plateLifepoints = true }).plates)
-      n.frame()
-      assert.is_truthy(label("7,500"))
-      assert.is_truthy(label("Brunt"))
-      assert.is_truthy(label("Tamsin"))
-      n.setLook(samples.look().plates)
-      n.frame()
-      assert.are.same({ 370, 30 }, fill())
-      n.setMembers({})
-      n.frame()
-      assert.is_nil(fill())
-    end
-  )
 end)

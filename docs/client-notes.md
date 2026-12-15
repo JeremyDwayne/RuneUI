@@ -84,12 +84,8 @@ The client API is thinly documented. These facts came from testing in the game. 
 - `ScreenConvert.Vector3ToScreen` gives UI units, the units components are placed in, not the pixels `Mouse` reports. The top of a `PlayerEntity`'s `aabb`, its centre's x and z with `maxY`, lands over the player's head.
 - A chat's colour setting is a place in that chat's enum of rgb numbers: `OPTION_CLANCHATCOLOUR` in `CLAN_COLOURS`, `OPTION_FRIENDCHATCOLOUR` in `FRIEND_COLOURS`, `OPTION_GUESTCHATCOLOUR` in `GUEST_COLOURS` and `OPTION_PM` in `PM_COLOURS`.
 - A `PlayerEntity` exposes only its documented fields. It holds no lifepoints, prayer or effects, and `pairs` on it raises.
-- An `NPCEntity` exposes only its documented fields: no lifepoints, headbars, hitmarks or target. The client has no headbar, hitmark or combat event, so no NPC's health reads but the target's and a boss's.
-- An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1.
-- In an instance `NPCList.ByUID(NPCTARGET)` finds nothing: `NPCTARGET` and the NPCs' `uid`s share no offset there. The target panel's name matched against nearby NPCs finds it, taking the one facing the player.
-- An NPC attacking the player faces them: its `facing` is the bearing from it to the player plus 180, the bearing being `math.deg(math.atan(dx, dz))` on `position`. NPCs fighting each other in line with the player face them too, so facing does not mark an attacker.
-- While a boss bar shows, `var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_INFO` is the boss's lifepoints and `_INFO_2` their maximum, and `_STRUCT` names the boss's info struct. `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME` does not read as a VarPlayer.
-- The game's hitbar sprites, `HITBAR_*` in the sprite names, draw nothing on a plugin `ui.Sprite`, by name or by number.
+- An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. Its `coordGrid` is the tile it stands on.
+- The game's overhead health bars have no plugin handle: a `HeadbarType` is read only and holds only its id, names and draw order, and no interface loads while the bars show, so they cannot be restyled or hidden.
 - `B12_FULL` is the game's bold overhead text font, in one size.
 - A plugin's `ui.Layer`, `ui.Panel` or `ui.Grid` reads `scrollable` true and takes `SetScrollSize`, but the client draws no scrollbar for it and the wheel does not scroll it. No stylesheet's name holds SCROLL, so a list's scrollbar is the plugin's own, drawn from rects or the game's scrollbar sprites.
 - Every movable window sits in a frame in 1477: a `_BACKGROUND` and a `_BORDER` static drawn from sprites in their dynamic children, `_CONTENT` holding the window's own interface, and its buttons and tabs. Each frame sprite reads rgb white.

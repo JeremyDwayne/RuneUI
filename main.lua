@@ -60,7 +60,7 @@ local auraNames = icons.index(catalog.names, {
 local names = nameplates.create(hud, {
   position = adapter.headPosition,
   valid = adapter.entityValid,
-  place = adapter.place,
+  tile = adapter.tile,
 })
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
@@ -304,8 +304,8 @@ local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
 local groupSidebar
 
--- Redraws the party grid and the members' nameplate bars from the game's group window and the player's own
--- lifepoints. Returns whether the grid's bounds changed.
+-- Redraws the party grid from the game's group window and the player's own lifepoints. Returns whether its
+-- bounds changed.
 local function updateParty(playerReads)
   groupReads = adapter.groupReads()
   partyTracker.read(groupReads)
@@ -313,9 +313,7 @@ local function updateParty(playerReads)
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  local model = partyTracker.model(own, saved.partyTiers(), saved.partyGrid())
-  names.setMembers(model.cells or {})
-  return elements.party.update(model)
+  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
@@ -370,26 +368,14 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- Redraws the player frame, target frame, nameplate bars, party grid and resource bar from the client. Returns
--- the target model and whether an element's bounds changed.
+-- Redraws the player frame, target frame, party grid and resource bar from the client. Returns the target
+-- model and whether an element's bounds changed.
 local function updateFrames(appearance)
   local playerReads = adapter.playerReads()
   elements.player.update(frames.player(playerReads, appearance.lifepoints))
   local targetReads = adapter.targetReads(effectsTracker.debuffs())
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
-  names.setTarget(not target.hidden and {
-    uid = targetReads.uid,
-    name = target.name,
-    fill = target.fill,
-    text = targetReads.lifepointsLabel,
-  } or nil)
-  local boss = adapter.bossReads()
-  names.setBoss(boss and {
-    name = boss.name,
-    fill = clamp(boss.current / boss.max, 0, 1),
-    text = frames.withCommas(boss.current),
-  } or nil)
   effectsTracker.observe(targetReads.target, target.debuffs or {})
   local reads = adapter.resourceReads(frames.SPENDERS)
   reads.style = tracker.style()
@@ -567,7 +553,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.setRelations(adapter.relationNames(), adapter.chatColours())
   end
   inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
-  names.tick(appearance.enemyNames and adapter.selfPlace() or nil)
+  names.tick(appearance.enemyNames and adapter.selfTile() or nil)
   rolePicker.tick()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
