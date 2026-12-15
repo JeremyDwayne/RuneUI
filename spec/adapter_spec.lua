@@ -230,6 +230,7 @@ describe("adapter.iconStruct", function()
       COMBATV2_ABILITY_ICON = { id = 1 },
       COMBATV2_ABILITY_NAME = { id = 2 },
       COMBATV2_ABILITY_INFO = { id = 3 },
+      COMBATV2_ABILITY_CHANNEL_IS_CAST = { id = 4 },
     }
     local function struct(configName, values)
       return {
@@ -246,6 +247,7 @@ describe("adapter.iconStruct", function()
       [1] = struct("MAGIC_VULNERABILITY", { 14395, "Vulnerability" }),
       [2] = struct("COMBATV2_STUNNED_DUMMY_ABILITY", { 26103, "Stunned" }),
       [3] = struct("QUEST_REWARD", { 99, "Lamp" }),
+      [4] = struct("COMBATV2_ABILITY_RANGED_SNIPE", { 14700, "Snipe", nil, true }),
     }
     _G.config = {
       Param = params,
@@ -255,7 +257,11 @@ describe("adapter.iconStruct", function()
         end,
       },
     }
-    assert.are.same({ configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability" }, adapter.iconStruct(1))
+    assert.are.same(
+      { configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability", isCast = false },
+      adapter.iconStruct(1)
+    )
+    assert.is_true(adapter.iconStruct(4).isCast)
     assert.are.equal("Stunned", adapter.iconStruct(2).name)
     assert.is_nil(adapter.iconStruct(3))
   end)

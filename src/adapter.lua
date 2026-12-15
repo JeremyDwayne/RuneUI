@@ -803,11 +803,17 @@ local function readIconStruct(structID)
   if name == nil or icon == nil then
     return nil
   end
-  return { configName = configName, icon = icon, name = name }
+  local isCast = config.Param.COMBATV2_ABILITY_CHANNEL_IS_CAST
+  return {
+    configName = configName,
+    icon = icon,
+    name = name,
+    isCast = isCast ~= nil and struct:HasParam(isCast) and struct:GetParamValue(isCast) == true,
+  }
 end
 
 -- The combat or spell struct at structID, named COMBATV2_ or MAGIC_ such as MAGIC_VULNERABILITY, as
--- { configName, icon, name }, or nil when it is another kind of struct or lacks either param. Names the
+-- { configName, icon, name, isCast }, or nil when it is another kind of struct or lacks either param. Names the
 -- channelled ability for src/channel and the just-used ability for src/targeteffects.
 function adapter.iconStruct(structID)
   local ok, struct = pcall(readIconStruct, structID)

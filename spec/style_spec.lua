@@ -135,6 +135,8 @@ describe("style.look", function()
     local follows = style.look(appearance({ font = "noto", textStep = 2 }), nil)
     assert.are.same({ "NOTOSANS_BOLD_15", 278, 22 }, { follows.fonts.cast, follows.castWidth, follows.castHeight })
     assert.is_nil(follows.castColour)
+    assert.is_nil(style.look(appearance({ castColour = "default" }), nil).castColour)
+    assert.are.equal(style.STYLE_COLOURS.ranged, style.barRgb("castColour", "default", "ranged"))
     local own = style.look(
       appearance({
         font = "noto",

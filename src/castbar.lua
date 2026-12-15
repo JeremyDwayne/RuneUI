@@ -51,10 +51,12 @@ local FLASH = 0.2
 local FLASH_LEVELS = { 1, 0.8, 0.65 }
 
 -- look.castWidth by look.castHeight: the channelled ability's icon, its name, and its time left as "1.2s" over a
--- fill of the time spent in look.castColour, or its combat style's colour for Combat style, with a spark at the
+-- fill in look.castColour, or its combat style's colour for nil, with a spark at the
 -- fill's edge and a bar mark at each hit that lands inside the bar rather than at its ends. A cancelled channel
 -- shows "Cancelled" in place of its time, hides its spark and marks, and fades out, whatever updates arrive
 -- meanwhile.
+-- The fill moves as the game's does: a channel such as Rapid Fire empties it from right to left, and a cast such as
+-- Snipe, whose model has isCast, fills it from left to right.
 -- update takes a src/channel model, or nil to hide the bar while keeping its bounds, so anchored elements stay
 -- put. The time steps with the model's ticks left, as the game's label does, and each new count sets the fill to
 -- that tick. step(seconds) moves the fill on smoothly up to the next tick, hides the bar once its last tick runs
@@ -110,19 +112,22 @@ function castbar.create(root)
   local markAt = {}
   local placedFor = nil
   local placedHits = nil
+  local placedCast = nil
   local placed = 0
   local passedShown = nil
 
   local function placeMarks(model)
     placedFor = model.start
     placedHits = model.hits and #model.hits
+    placedCast = model.isCast
     placed = 0
     passedShown = nil
     for _, at in ipairs(model.hits or NO_HITS) do
       if at > 0 and at < model.duration and placed < MAX_HITS then
         placed = placed + 1
         markAt[placed] = at
-        pos(marks[placed], barX + math.floor(barWidth * at / model.duration + 0.5), 1)
+        local share = at / model.duration
+        pos(marks[placed], barX + math.floor(barWidth * (model.isCast and share or 1 - share) + 0.5), 1)
       end
     end
     for i, mark in ipairs(marks) do
@@ -130,7 +135,7 @@ function castbar.create(root)
     end
   end
 
-  -- Shades the marks for the seconds spent, only when the fill passes one.
+  -- Shades the marks the fill covers after the seconds spent, only when its edge passes one.
   local function shadeMarks(spent)
     local passed = 0
     for i = 1, placed do
@@ -143,7 +148,7 @@ function castbar.create(root)
     end
     passedShown = passed
     for i = 1, placed do
-      shadeMark(marks[i], i <= passed)
+      shadeMark(marks[i], (i <= passed) == (current.isCast == true))
     end
   end
 
@@ -167,11 +172,14 @@ function castbar.create(root)
     set(core, "hidden", edge - SPARK_CORE < barX)
   end
 
-  -- Fills the bar to the share of the channel spent, moves the spark to its edge and shades the marks it passed.
+  -- Fills the bar to the share of a cast spent or of a channel left, moves the spark to its edge and shades the marks.
   local function show(remaining)
-    local spent = 1 - remaining / current.duration
-    fill.setFill(spent)
-    placeSpark(barX + math.floor(barWidth * spent))
+    local share = remaining / current.duration
+    if current.isCast then
+      share = 1 - share
+    end
+    fill.setFill(share)
+    placeSpark(barX + math.floor(barWidth * share))
     shadeMarks(current.duration - remaining)
   end
 
@@ -235,7 +243,7 @@ function castbar.create(root)
     set(name, "content", model.name or "")
     fill.setColour(shown.castColour or CAST_COLOURS[model.style] or style.CAST_COLOUR)
     set(spark, "hidden", false)
-    if model.start ~= placedFor or (model.hits and #model.hits) ~= placedHits then
+    if model.start ~= placedFor or (model.hits and #model.hits) ~= placedHits or model.isCast ~= placedCast then
       placeMarks(model)
     end
     show(left)

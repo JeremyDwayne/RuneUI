@@ -12,13 +12,13 @@ local HELD = { "COMBATV2_CHANNEL_ABILITY_STRUCT", "COMBATV2_CHANNEL_ABILITY_ITER
 
 -- Returns a tracker. seed takes a function returning a var's value at load. onVar takes every var change, onTick
 -- runs once per server tick, and changed() reports once whether a channel var changed since the last call. read
--- takes a function returning { configName, name, icon } for a struct id, or nil, and calls it until it returns the
--- current channel's info. model() returns { start, name, icon, style, duration, ticksLeft, hits } while the game's
--- own cast bar shows the channel, else nil: start is its first server tick, style its ability's src/cooldowns
--- combat style or nil, duration (END - START + 1) x 0.6 s, as the game's label first reads, ticksLeft the ticks its
--- label counts down from that, and hits the seconds after START of each hit, one on START and one every RATE ticks
--- after up to END, or nil when the iterations are unknown. On the tick a channel is cancelled, model() returns
--- { start, cancelled = true }.
+-- takes a function returning { configName, name, icon, isCast } for a struct id, or nil, and calls it until it
+-- returns the current channel's info. model() returns { start, name, icon, style, isCast, duration, ticksLeft,
+-- hits } while the game's own cast bar shows the channel, else nil: start is its first server tick, style its
+-- ability's src/cooldowns combat style or nil, isCast whether the ability casts at its end, as Snipe does, duration
+-- (END - START + 1) x 0.6 s, as the game's label first reads, ticksLeft the ticks its label counts down from that,
+-- and hits the seconds after START of each hit, one on START and one every RATE ticks after up to END, or nil when
+-- the iterations are unknown. On the tick a channel is cancelled, model() returns { start, cancelled = true }.
 function channel.tracker()
   local start = nil
   local finish = nil
@@ -120,6 +120,7 @@ function channel.tracker()
       name = found and found.name,
       icon = found and found.icon,
       style = found and style,
+      isCast = found ~= nil and found.isCast == true,
       duration = total * 6 / 10,
       ticksLeft = total - elapsed,
       hits = hitTimes(finish - start),

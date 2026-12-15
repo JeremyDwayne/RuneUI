@@ -70,7 +70,7 @@ style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, n
 -- Each unit frame's default colour: the game's red for the player's lifepoints and green for the target's.
 style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e }
 
--- The cast bar's default fill: the game's channel bar blue.
+-- The cast bar's fill for an ability with no combat style: the game's channel bar blue.
 style.CAST_COLOUR = 0x2f6fb0
 
 -- The fixed colours every colour setting offers after Default and Combat style or Game.
@@ -132,10 +132,12 @@ function style.colourRgb(saved, default, styleRgb)
   return fixed and fixed.rgb or default
 end
 
--- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour.
+-- A unit frame or cast bar colour field's saved value as rgb, Combat style taking equippedStyle's colour, as the
+-- cast bar's Default does.
 function style.barRgb(field, saved, equippedStyle)
   local default = style.DEFAULT_COLOURS[field]
-  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
+  local styleRgb = style.STYLE_COLOURS[equippedStyle] or default
+  return style.colourRgb(saved, field == "castColour" and styleRgb or default, styleRgb)
 end
 
 style.BORDERS = {
@@ -303,7 +305,7 @@ function style.look(appearance, equippedStyle)
     barHeight = appearance.barHeight,
     castWidth = appearance.castMatchWidth and appearance.barWidth or appearance.castWidth,
     castHeight = appearance.castHeight,
-    castColour = style.colourRgb(appearance.castColour, style.DEFAULT_COLOURS.castColour, nil),
+    castColour = style.colourRgb(appearance.castColour, nil, nil),
     spenders = appearance.spenders,
     familiar = { life = appearance.familiarLife, points = appearance.familiarPoints },
     auras = auras,
