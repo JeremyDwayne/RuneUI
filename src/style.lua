@@ -98,8 +98,11 @@ style.DEFAULT_COLOURS = {
   castColour = style.CAST_COLOUR,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
-  -- Nameplates in the game's overhead yellow.
+  -- Players' and bosses' names in the game's overhead yellow, NPCs fighting the player in white and the rest grey.
   plateNameColour = 0xffff00,
+  plateBossColour = 0xffff00,
+  plateEnemyColour = 0xffffff,
+  plateIdleColour = 0xa8a8a8,
 }
 
 -- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
@@ -243,8 +246,8 @@ end
 -- nil for Combat style, where the cast bar takes each channel's style colour. familiar holds whether each
 -- frames.FAMILIAR_BARS key's bar shows. auras holds each aura row's { size, points, font, stacksPoints,
 -- stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { font, name, outline, shadow }: their
--- font, name rgb and text edge.
+-- icons' edge. plates is the nameplates' { font, name, boss, enemy, idle, outline,
+-- shadow }: their font, the rgb of players', bosses', fighting and other NPCs' names, and their text edge.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle)
   local fonts = {}
@@ -301,6 +304,9 @@ function style.look(appearance, equippedStyle)
     plates = {
       font = style.font(appearance.plateFont, "body", appearance.plateTextSize - style.ROLES.body),
       name = plateRgb("plateNameColour"),
+      boss = plateRgb("plateBossColour"),
+      enemy = plateRgb("plateEnemyColour"),
+      idle = plateRgb("plateIdleColour"),
       outline = plateEdge == "outline" or plateEdge == "outlineShadow",
       shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
     },

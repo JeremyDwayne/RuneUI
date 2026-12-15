@@ -85,6 +85,8 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A chat's colour setting is a place in that chat's enum of rgb numbers: `OPTION_CLANCHATCOLOUR` in `CLAN_COLOURS`, `OPTION_FRIENDCHATCOLOUR` in `FRIEND_COLOURS`, `OPTION_GUESTCHATCOLOUR` in `GUEST_COLOURS` and `OPTION_PM` in `PM_COLOURS`.
 - A `PlayerEntity` exposes only its documented fields. It holds no lifepoints, prayer or effects, and `pairs` on it raises.
 - An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. Its `coordGrid` is the tile it stands on.
+- An `NPCEntity` does not say who it fights. One attacking the player faces them: its `facing` is the bearing from it to the player plus 180, the bearing being `math.deg(math.atan(dx, dz))` on `position`. NPCs fighting each other also face the player on some ticks.
+- The boss bar's name is in `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME`, a VarClient by the client's var names, and empty while no bar shows.
 - The game's overhead health bars have no plugin handle: a `HeadbarType` is read only and holds only its id, names and draw order, and no interface loads while the bars show, so no way to restyle or hide them has been found.
 - `B12_FULL` is the game's bold overhead text font, in one size.
 - A plugin's `ui.Layer`, `ui.Panel` or `ui.Grid` reads `scrollable` true and takes `SetScrollSize`, but the client draws no scrollbar for it and the wheel does not scroll it. No stylesheet's name holds SCROLL, so a list's scrollbar is the plugin's own, drawn from rects or the game's scrollbar sprites.

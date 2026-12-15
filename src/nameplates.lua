@@ -1,5 +1,7 @@
 -- Nameplates: one src/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on each
--- rendered frame to the point over its head, in the look's name colour. A player's name takes the colour the
+-- rendered frame to the point over its head. An NPC's name takes the look's boss colour while the boss bar shows
+-- its name, its enemy colour while it fights the player and its idle colour otherwise, and a player's the look's
+-- name colour. A player's name takes the colour the
 -- player gave a chat in the game's settings when the game's own lists show them as a friend, in the player's
 -- clan chat, in their friends chat or a guest in their clan chat. Plates take no clicks.
 local nameplates = {}
@@ -23,6 +25,18 @@ nameplates.ENEMY_RANGE = 14
 -- UI units between a name and the point the game anchors health bars at, so a name clears the game's bar: the
 -- bar's own 8 over that point, its 7 height and 2 more.
 nameplates.CLEARANCE = 17
+-- An NPC fights the player once it has faced them within FACING_SLACK degrees for FACING_TICKS server ticks in a
+-- row, since NPCs fighting each other turn past the player now and then.
+nameplates.FACING_SLACK = 20
+nameplates.FACING_TICKS = 3
+
+-- Degrees between the way an NPC at x, z faces and the way to the player at selfX, selfZ. An NPC faces the
+-- bearing to the player plus 180.
+local function facingOff(x, z, facing, selfX, selfZ)
+  local bearing = math.deg(math.atan(selfX - x, selfZ - z))
+  local off = (facing - bearing - 180) % 360
+  return math.min(off, 360 - off)
+end
 
 -- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }.
 local function roster()
@@ -57,17 +71,17 @@ local function removeFrom(r, uid)
 end
 
 -- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
--- entityValid, tile = its tile }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
--- tick(selfX, selfZ), setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), frame(),
--- destroy() }:
+-- entityValid, place = its place }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(),
+-- tick(...), setBoss(name), setRelations(names, colours), setSelf(name), setLook(plates),
+-- setShown(players, npcs), frame(), destroy() }:
 -- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
 --   uid as they leave, returning their name, or nil when it holds none.
 -- - addNpc takes src/adapter's { entity, name, uid, attackable, overlay } as an NPC enters view, keeping
 --   attackable ones, and removeNpc drops the NPC with that uid.
 -- - prune drops every player and NPC whose entity has gone and returns the players' names, for one leaving whose
 --   uid did not read.
--- - tick takes the x and z of the player's tile from src/adapter's selfTile each server tick and marks the NPCs
---   within ENEMY_RANGE of it.
+-- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, and marks the NPCs
+--   within ENEMY_RANGE of the player and the ones fighting them. setBoss takes the boss bar's name or nil.
 -- - setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own name, which gets no
 --   plate, and setLook a src/style look's plates.
 -- - frame runs on every rendered frame, reading nothing while hidden.
@@ -127,7 +141,7 @@ function nameplates.create(root, deps)
     local entry = addTo(npcs, npc.uid, nameplates.MAX_NPCS)
     if entry ~= nil then
       entry.entity, entry.name, entry.overlay = npc.entity, npc.name, npc.overlay
-      entry.styled, entry.near = false, false
+      entry.styled, entry.near, entry.facingTicks = false, false, 0
     end
   end
 
@@ -152,13 +166,41 @@ function nameplates.create(root, deps)
     return gone
   end
 
-  function n.tick(selfX, selfZ)
+  local bossName = nil
+
+  -- Sets an NPC's colour tier, restyling it on a change.
+  local function setTier(entry)
+    local tier = "idle"
+    if entry.name == bossName then
+      tier = "boss"
+    elseif entry.facingTicks >= nameplates.FACING_TICKS then
+      tier = "enemy"
+    end
+    if entry.tier ~= tier then
+      entry.tier, entry.styled = tier, false
+    end
+  end
+
+  function n.tick(selfTileX, selfTileZ, selfX, selfZ)
     for _, entry in ipairs(npcs.list) do
-      local x, z = nil, nil
-      if selfX ~= nil and showNpcs then
-        x, z = deps.tile(entry.entity)
+      local tileX, tileZ, x, z, facing
+      if selfTileX ~= nil and showNpcs then
+        tileX, tileZ, x, z, facing = deps.place(entry.entity)
       end
-      entry.near = x ~= nil and math.max(math.abs(x - selfX), math.abs(z - selfZ)) <= nameplates.ENEMY_RANGE
+      entry.near = tileX ~= nil
+        and math.max(math.abs(tileX - selfTileX), math.abs(tileZ - selfTileZ)) <= nameplates.ENEMY_RANGE
+      local facingMe = entry.near and facingOff(x, z, facing, selfX, selfZ) <= nameplates.FACING_SLACK
+      entry.facingTicks = facingMe and entry.facingTicks + 1 or 0
+      setTier(entry)
+    end
+  end
+
+  function n.setBoss(name)
+    if name ~= bossName then
+      bossName = name
+      for _, entry in ipairs(npcs.list) do
+        setTier(entry)
+      end
     end
   end
 
@@ -257,7 +299,7 @@ function nameplates.create(root, deps)
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        drawEntry(entry, entry.near, nil)
+        drawEntry(entry, entry.near or entry.tier == "boss", look[entry.tier or "idle"])
       end
     end
   end

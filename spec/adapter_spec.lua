@@ -550,7 +550,7 @@ describe("adapter.nearbyPlayers", function()
 end)
 
 describe("adapter.nearbyNpcs", function()
-  it("lists every NPC in view, attackable when its type has an attack option, and reads an entity's tile", function()
+  it("lists every NPC in view, attackable when its type has an attack option, and places an entity", function()
     local spider = { displayName = "Mirrorback spider", uid = 3, config = { attackOpIndex = 2, overlayHeight = 640 } }
     local banker = { displayName = "Banker", uid = 4, config = { attackOpIndex = -1, overlayHeight = -1 } }
     _G.NPCList = {
@@ -563,11 +563,20 @@ describe("adapter.nearbyNpcs", function()
       { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
     }, adapter.nearbyNpcs())
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
-    spider.coordGrid = { x = 3200, z = 3100 }
-    assert.are.same({ 3200, 3100 }, { adapter.tile(spider) })
-    assert.is_nil(adapter.tile(banker))
+    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
+    assert.are.same({ 3200, 3100, 1638400, 1587200, 90 }, { adapter.place(spider) })
+    assert.is_nil(adapter.place(banker))
     _G.NPCList = nil
     assert.are.same({}, adapter.nearbyNpcs())
+  end)
+end)
+
+describe("adapter.bossName", function()
+  it("reads the boss bar's name, and nil while the bar is down", function()
+    _G.var = { VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = "Kree'arra" } } }
+    assert.are.equal("Kree'arra", adapter.bossName())
+    _G.var.VarClient.ACTIVITY_PROGRESS_BAR_ACTIVE_NAME.value = ""
+    assert.is_nil(adapter.bossName())
   end)
 end)
 

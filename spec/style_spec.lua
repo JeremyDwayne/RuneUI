@@ -33,6 +33,9 @@ local DEFAULTS = {
   plateTextSize = 12,
   plateEdge = "shadow",
   plateNameColour = "default",
+  plateBossColour = "default",
+  plateEnemyColour = "default",
+  plateIdleColour = "default",
 }
 
 local function appearance(changes)
@@ -191,6 +194,9 @@ describe("style.look", function()
     assert.are.same({
       font = "B12_FULL",
       name = 0xffff00,
+      boss = 0xffff00,
+      enemy = 0xffffff,
+      idle = 0xa8a8a8,
       outline = false,
       shadow = true,
     }, style.look(appearance(), nil).plates)
@@ -200,12 +206,13 @@ describe("style.look", function()
         plateTextSize = 15,
         plateEdge = "outline",
         plateNameColour = 0x123456,
+        plateIdleColour = "blue",
       }),
       "magic"
     ).plates
     assert.are.same(
-      { "NOTOSANS_BOLD_15", 0x123456, true, false },
-      { plates.font, plates.name, plates.outline, plates.shadow }
+      { "NOTOSANS_BOLD_15", 0x123456, 0x3a8dde, true, false },
+      { plates.font, plates.name, plates.idle, plates.outline, plates.shadow }
     )
   end)
 

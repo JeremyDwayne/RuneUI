@@ -60,7 +60,7 @@ local auraNames = icons.index(catalog.names, {
 local names = nameplates.create(hud, {
   position = adapter.headPosition,
   valid = adapter.entityValid,
-  tile = adapter.tile,
+  place = adapter.place,
 })
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
@@ -554,7 +554,8 @@ Event.ServerLogic.Subscribe("refresh", function()
   end
   inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
   if appearance.enemyNames then
-    names.tick(adapter.selfTile())
+    names.setBoss(adapter.bossName())
+    names.tick(adapter.selfPlace())
   else
     names.tick(nil)
   end

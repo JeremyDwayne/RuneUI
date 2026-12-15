@@ -116,12 +116,13 @@ local SAMPLE_PLAYER = {
   prayerLabel = "64/99",
 }
 local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
--- The Nameplates preview's player, and where its names stand: the bottom centre of the first, and the gap to the
--- second.
-local SAMPLE_PLAYER_NAME = "Mirelle"
-local PLATE_X = 140
-local PLATE_Y = 100
-local PLATE_GAP = 240
+-- The Nameplates preview's names, each with the plates colour it takes and the bottom centre it stands at.
+local SAMPLE_PLATES = {
+  { name = "Mirelle", tier = "name", x = 140, y = 70 },
+  { name = "Rasial", tier = "boss", x = 380, y = 70 },
+  { name = "Aviansie", tier = "enemy", x = 140, y = 130 },
+  { name = "Werewolf", tier = "idle", x = 380, y = 130 },
+}
 local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
@@ -774,11 +775,13 @@ function appearancepage.bars(page, width, height, deps)
 end
 
 -- The Nameplates page: whether names show over players and over attackable NPCs, and the names' font, size, edge
--- and colour, with a sample enemy and player name in the preview; see settingsPage.
+-- and colours, with a sample of each colour in the preview; see settingsPage.
 function appearancepage.nameplates(page, width, height, deps)
   return settingsPage(page, width, height, deps, function(b)
-    local enemy = plateView.create(b.preview)
-    local player = plateView.create(b.preview)
+    local views = {}
+    for i in ipairs(SAMPLE_PLATES) do
+      views[i] = plateView.create(b.preview)
+    end
 
     b.heading("Names")
     b.checkSetting("Names over players' heads", "nameplates")
@@ -789,17 +792,24 @@ function appearancepage.nameplates(page, width, height, deps)
     local size = savedappearance.TEXT_SIZE
     b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
     b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
-    b.colour("Name colour", "plateNameColour", style.PLATE_COLOURS, function(value)
-      return style.colourRgb(value, style.DEFAULT_COLOURS.plateNameColour, nil)
-    end)
+    local function plateColour(label, field)
+      b.colour(label, field, style.PLATE_COLOURS, function(value)
+        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
+      end)
+    end
+
+    b.heading("Colours")
+    plateColour("Players", "plateNameColour")
+    plateColour("Bosses", "plateBossColour")
+    plateColour("Fighting you", "plateEnemyColour")
+    plateColour("Not fighting you", "plateIdleColour")
 
     return function(look)
-      enemy.setLook(look.plates)
-      player.setLook(look.plates)
-      enemy.show(SAMPLE_TARGET.name, nil)
-      player.show(SAMPLE_PLAYER_NAME, nil)
-      enemy.place(PLATE_X, PLATE_Y)
-      player.place(PLATE_X + PLATE_GAP, PLATE_Y)
+      for i, sample in ipairs(SAMPLE_PLATES) do
+        views[i].setLook(look.plates)
+        views[i].show(sample.name, look.plates[sample.tier])
+        views[i].place(sample.x, sample.y)
+      end
     end
   end)
 end

@@ -17,9 +17,9 @@ local function create()
     valid = function(entity)
       return not entity.gone
     end,
-    tile = function(entity)
+    place = function(entity)
       if entity.tile ~= nil then
-        return entity.tile, 0
+        return entity.tile, 0, entity.tile * 512, 0, entity.facing
       end
     end,
   })
@@ -31,9 +31,9 @@ local function player(name, uid, x, y)
   return { entity = { at = x and { x, y } }, name = name, uid = uid }
 end
 
--- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y.
+-- An attackable NPC standing tileX tiles east of the player, drawn at screen x, y and facing away from them.
 local function npc(name, uid, tileX, x, y)
-  return { entity = { at = { x, y }, tile = tileX }, name = name, uid = uid, attackable = true }
+  return { entity = { at = { x, y }, tile = tileX, facing = 270 }, name = name, uid = uid, attackable = true }
 end
 
 describe("nameplates", function()
@@ -167,13 +167,13 @@ describe("nameplates", function()
     n.addNpc(banker)
     n.frame()
     assert.is_nil(label("Mirrorback spider"))
-    n.tick(0, 0)
+    n.tick(0, 0, 0, 0)
     n.frame()
     assert.are.same({ 300, 259 }, { label("Mirrorback spider").x, label("Mirrorback spider").y })
     assert.is_nil(label("Araxxor"))
     assert.is_nil(label("Banker"))
     fake.writes = 0
-    n.tick(0, 0)
+    n.tick(0, 0, 0, 0)
     n.frame()
     assert.are.equal(0, fake.writes)
     n.tick(nil)
@@ -187,20 +187,52 @@ describe("nameplates", function()
     n.addNpc(spider)
     n.addNpc(npc("Araxxor", 11, 4, 600, 300))
     n.add(player("Oakhelm", 1, 200, 200))
-    n.tick(0, 0)
+    n.tick(0, 0, 0, 0)
     n.frame()
     n.removeNpc(11)
     spider.entity.gone = true
     assert.are.same({}, n.prune())
-    n.tick(0, 0)
+    n.tick(0, 0, 0, 0)
     n.frame()
     assert.is_nil(label("Araxxor"))
     assert.is_nil(label("Mirrorback spider"))
     n.addNpc(npc("Kree'arra", 13, 5, 500, 300))
-    n.tick(0, 0)
+    n.tick(0, 0, 0, 0)
     n.setShown(true, false)
     n.frame()
     assert.is_nil(label("Kree'arra"))
     assert.is_truthy(label("Oakhelm"))
+  end)
+
+  it("colours an NPC by whether it is the boss, has faced the player for three ticks or neither", function()
+    local n = create()
+    local plates = samples.look().plates
+    n.setLook(plates)
+    local aviansie = npc("Aviansie", 10, 4, 400, 300)
+    n.addNpc(aviansie)
+    n.addNpc(npc("Kree'arra", 11, 20, 600, 300))
+    local function tick()
+      n.tick(0, 0, 0, 0)
+      n.frame()
+    end
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    assert.is_nil(label("Kree'arra"))
+    -- 90 faces the player, and 80 is within the slack.
+    aviansie.entity.facing = 80
+    tick()
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    tick()
+    assert.are.equal(plates.enemy, label("Aviansie").rgb)
+    aviansie.entity.facing = 270
+    tick()
+    assert.are.equal(plates.idle, label("Aviansie").rgb)
+    n.setBoss("Kree'arra")
+    n.frame()
+    assert.are.equal(plates.boss, label("Kree'arra").rgb)
+    n.setBoss(nil)
+    n.frame()
+    assert.is_nil(label("Kree'arra"))
   end)
 end)

@@ -474,17 +474,18 @@ end
 
 -- Nameplates ------------------------------------------------------------------------------------------------
 
-local function tileOf(entity)
+local function placeOf(entity)
   local tile = entity.coordGrid
-  return tile.x, tile.z
+  local at = entity.position
+  return tile.x, tile.z, at.x, at.z, entity.facing
 end
 
--- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC
--- each server tick while NPC names are shown.
-function adapter.tile(entity)
-  local ok, x, z = pcall(tileOf, entity)
+-- Where a player or NPC entity stands: its tile's x and z, its world x and z in fine units and the degrees it
+-- faces, or nil once it is gone. Runs for every tracked NPC each server tick while NPC names are shown.
+function adapter.place(entity)
+  local ok, tileX, tileZ, x, z, facing = pcall(placeOf, entity)
   if ok then
-    return x, z
+    return tileX, tileZ, x, z, facing
   end
 end
 
@@ -492,11 +493,19 @@ local function selfEntity()
   return PlayerList.Self()
 end
 
--- The x and z of the player's tile, or nil before login.
-function adapter.selfTile()
+-- adapter.place for the player, or nil before login.
+function adapter.selfPlace()
   local ok, entity = pcall(selfEntity)
   if ok and entity ~= nil then
-    return adapter.tile(entity)
+    return adapter.place(entity)
+  end
+end
+
+-- The name the boss bar shows, or nil while none shows.
+function adapter.bossName()
+  local name = varValue("VarClient", "ACTIVITY_PROGRESS_BAR_ACTIVE_NAME")
+  if type(name) == "string" and name ~= "" then
+    return name
   end
 end
 
