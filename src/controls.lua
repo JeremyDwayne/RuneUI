@@ -60,10 +60,10 @@ function controls.inputField(parent, x, y, w, h, maxLength, search)
   return styled(field, search and "INPUT_SEARCHBOX_24PX" or "INPUT_DEFAULT")
 end
 
--- Gives a list's entries an opaque fill in the options window's popup colour.
+-- Draws a list's open entries on the game's legacy list background, which is solid and framed, where the
+-- default one shows what is behind it.
 local function solidEntries(list)
-  list.entrySprite.alpha = 1
-  list.entrySprite.rgba = draw.WINDOW.popup * 0x100 + 0xff
+  list.entrySprite.sprite = id.Sprite.DROPDOWN_DEFAULT_LIST_BACKGROUND_LEGACY
 end
 
 -- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
@@ -76,7 +76,7 @@ function controls.dropdown(parent, x, y, w, h, onPick, visible)
   draw.size(list, w, h)
   styled(list, "DROPDOWN_DEFAULT")
   draw.set(list, "dropdownMaxVisibleEntries", visible or 8)
-  -- The stylesheet draws the open list see-through, so its rows get a solid dark fill.
+  -- The stylesheet draws the open list see-through, so it takes the solid background.
   pcall(solidEntries, list)
   -- The client numbers the listed entries from 0 and selects by that number, so each entry's id sits at its
   -- number plus 1. A pick reports the old entry, then the new one as selected.
