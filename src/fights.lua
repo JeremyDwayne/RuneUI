@@ -16,8 +16,6 @@ fights.CATCH_UP = 100
 fights.LEAD = 1
 -- The most casts a fight logs.
 fights.MAX_CASTS = 600
--- Abilities the model ranks.
-fights.TOP = 5
 
 local MULTIPLIERS = { K = 1e3, M = 1e6, B = 1e9 }
 
@@ -59,6 +57,11 @@ end
 -- Damage over a fight's ticks, per second.
 function fights.dps(damage, ticks)
   return math.floor(damage / (math.max(ticks, 1) * TICK_SECONDS) + 0.5)
+end
+
+-- Damage over a fight's ticks, per minute.
+function fights.dpm(damage, ticks)
+  return math.floor(damage * 60 / (math.max(ticks, 1) * TICK_SECONDS) + 0.5)
 end
 
 -- The fight on boss with the most damage per second among saved src/savedfights fights, or nil.
@@ -138,8 +141,9 @@ end
 -- and abilities { name, icon } by key. damage is nil unless the total showed on that tick, so it counts every
 -- hit, and unless the fight had a total to count from: the one before it, or one read within LEAD ticks.
 -- model() is nil before the first fight, then one table kept between calls: { name, active, ticks, damage, dps,
--- casts, abilities }, with damage and dps nil as above and abilities the TOP most cast as { key, name, icon,
--- casts }. A fight that ended without its damage takes it from a total that shows before the next fight.
+-- dpm, casts, abilities }, with damage and its two rates nil as above and abilities every one cast, most cast
+-- first, as { key, name, icon, casts }. A fight that ended without its damage takes it from a total that shows before
+-- the next fight.
 -- wantsTotal() says whether the total is worth reading this tick, and changed() reports once whether the model
 -- changed.
 function fights.tracker()
@@ -222,12 +226,9 @@ function fights.tracker()
     fight.casts[#fight.casts + 1] = { math.max(now - 1 - fight.start, 0), info.key }
     fight.lastActive = math.max(now - 1, fight.start)
     table.sort(fight.ranked, byCasts)
-    for i = 1, fights.TOP do
-      local top = fight.ranked[i]
+    for i, top in ipairs(fight.ranked) do
       local shown = model.abilities[i]
-      if top == nil then
-        model.abilities[i] = nil
-      elseif shown == nil then
+      if shown == nil then
         model.abilities[i] = { key = top.key, name = top.name, icon = top.icon, casts = top.casts }
       else
         shown.key, shown.name, shown.icon, shown.casts = top.key, top.name, top.icon, top.casts
@@ -316,6 +317,7 @@ function fights.tracker()
     model.ticks = ticks
     model.damage = dealt
     model.dps = dealt and fights.dps(dealt, ticks) or nil
+    model.dpm = dealt and fights.dpm(dealt, ticks) or nil
     model.casts = #fight.casts
     return ended
   end

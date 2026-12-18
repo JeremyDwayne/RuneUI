@@ -299,6 +299,7 @@ describe("options", function()
       "Cooldown manager",
       "Buffs",
       "Party",
+      "Damage meter",
       "Game interfaces",
       "Windows",
       "Action bars",

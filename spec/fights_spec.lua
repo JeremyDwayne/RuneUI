@@ -73,6 +73,7 @@ describe("fights.tracker", function()
     assert.are.equal(10, model.ticks)
     assert.are.equal(6000, model.damage)
     assert.are.equal(1000, model.dps)
+    assert.are.equal(60000, model.dpm)
   end)
 
   it("ends a fight after 10 ticks out of combat, timed to its last hit, and keeps showing it", function()
@@ -170,6 +171,17 @@ describe("fights.tracker", function()
     local finished = h.ticks(10, { inCombat = false })
     assert.are.same({ { 0, GALESHOT.key }, { 1, RICOCHET.key }, { 2, RICOCHET.key } }, finished.casts)
     assert.are.same({ name = "Galeshot", icon = 2 }, finished.abilities[GALESHOT.key])
+  end)
+
+  it("ranks every ability cast, however many", function()
+    local h = harness()
+    h.tick({ inCombat = true })
+    for i = 1, 7 do
+      h.cast({ key = "ABILITY_" .. i, name = "Ability " .. i })
+      h.tick()
+    end
+    local abilities = h.tracker.model().abilities
+    assert.are.same({ 7, "ABILITY_1", "ABILITY_7" }, { #abilities, abilities[1].key, abilities[7].key })
   end)
 
   it("keeps a fight's first 600 casts", function()

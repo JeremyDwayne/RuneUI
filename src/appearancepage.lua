@@ -1,7 +1,8 @@
 -- The options window's settings pages: Style, Bars and Nameplates, each with a preview strip of HUD elements, drawn
 -- by src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames and Out
 -- of combat on Style, the adrenaline bar and the cast bar on Bars, and which names show and how plates look on
--- Nameplates. Windows, Action bars and Hidden interfaces are plain pages of the game interfaces RuneUI changes.
+-- Nameplates. Damage meter is a plain page, as are Windows, Action bars and Hidden interfaces, the game interfaces
+-- RuneUI changes.
 -- Choices are the game's radio groups, switches its check boxes and numbers steppers of game buttons. The settings
 -- scroll by pixels inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text
 -- field reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
@@ -762,9 +763,6 @@ function appearancepage.bars(page, width, height, deps)
       MATCH_HUD.label
     )
 
-    b.heading("Damage meter")
-    b.checkSetting("Show the damage meter", "meter")
-
     return function(look, appearance)
       widthRow.fade(appearance.castMatchWidth)
       size.fade(appearance.castTextSize == "hud")
@@ -898,6 +896,16 @@ function appearancepage.hidden(page, width, height, deps)
     b.checkSetting("Hide default target panel", "hideTargetPanel")
     b.checkSetting("Hide game cast bar", "hideCastBar")
     b.checkSetting("Hide game buff bars", "hideBuffBars")
+    return function() end
+  end, true)
+end
+
+-- The Damage meter page: whether the meter shows, its rate and whether it lists abilities; see settingsPage.
+function appearancepage.meter(page, width, height, deps)
+  return settingsPage(page, width, height, deps, function(b)
+    b.checkSetting("Show the damage meter", "meter")
+    b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
+    b.checkSetting("Show abilities", "meterAbilities")
     return function() end
   end, true)
 end

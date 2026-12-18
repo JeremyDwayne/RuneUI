@@ -22,8 +22,8 @@ local COUNT_W = 26
 local GAP = 6
 -- The damage label's width, with the damage per second right aligned in the rest of the row.
 local DAMAGE_W = 110
--- Ability rows drawn, the most a src/fights model ranks.
-local ROWS = fights.TOP
+-- Ability rows drawn.
+local ROWS = 5
 
 local PANEL = 0x111417
 local EDGE = 0x5c6570
@@ -140,7 +140,6 @@ function meter.create(root)
   end
 
   local function drawRows(height, y, abilities)
-    local count = abilities and #abilities or 0
     local same = y == rowsAt
     for i = 1, ROWS do
       local ability = abilities and abilities[i]
@@ -156,7 +155,7 @@ function meter.create(root)
     rows:Clear()
     local barX = PAD + ICON + GAP
     local barW = inner - ICON - 2 * GAP - COUNT_W
-    local top = count > 0 and abilities[1].casts or 1
+    local top = abilities and abilities[1] and abilities[1].casts or 1
     for i = 1, ROWS do
       local ability = abilities and abilities[i]
       shownKeys[i] = ability and ability.key
@@ -216,7 +215,7 @@ function meter.create(root)
       y = preciseY + WARNING_H
     end
     local abilities = fight and model.abilities or nil
-    local count = abilities and #abilities or 0
+    local count = abilities and math.min(#abilities, ROWS) or 0
     local line = nil
     local rowsY = nil
     if count > 0 then

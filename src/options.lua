@@ -193,6 +193,15 @@ function options.create(root, deps)
       show = open,
     },
     {
+      id = "meter",
+      label = "Damage meter",
+      settings = true,
+      build = function(layer)
+        return appearancepage.meter(layer, PAGE_W, PAGE_H, settingsDeps())
+      end,
+      show = open,
+    },
+    {
       id = "windows",
       label = "Windows",
       settings = true,
@@ -230,7 +239,7 @@ function options.create(root, deps)
   local NAV_GROUPS = {}
   for i, group in ipairs({
     { pages = { "profiles" } },
-    { label = "RuneUI HUD", pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party" } },
+    { label = "RuneUI HUD", pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party", "meter" } },
     { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
   }) do
     NAV_GROUPS[i] = { label = group.label, pages = {} }
