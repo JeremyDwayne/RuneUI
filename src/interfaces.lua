@@ -273,6 +273,11 @@ interfaces.IGNORE_LIST = {
   counters = { static(id.Component.FRIENDS2__IGNORE_INFO), static(id.Component.FRIENDS2__IGNORE_TITLE) },
 }
 
+-- The game's Metrics window and its combat row's layer, whose dynamic labels are the row's column headers and
+-- then their values.
+interfaces.METRICS = id.Interface.TELEMETRY
+interfaces.METRICS_COMBAT = static(id.Component.TELEMETRY__COMBAT_DRAW_LAYER)
+
 -- The worn-equipment inventory.
 interfaces.WORN_INV = id.Inv.WORN
 
