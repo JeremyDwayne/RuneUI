@@ -28,6 +28,8 @@ local ROWS = fights.TOP
 local PANEL = 0x111417
 local EDGE = 0x5c6570
 local TRACK = 0x2a3238
+-- The edge of an ability's tile.
+local TILE_EDGE = 0x8a94a0
 local FILL = 0x3f6fa8
 -- The damage of a fight in progress, against white for the last fight's.
 local LIVE = 0xffd24a
@@ -65,7 +67,7 @@ function meter.create(root)
   local icons = {}
   for i = 1, ROWS do
     icons[i] = draw.new(ui.Sprite, layer)
-    draw.size(icons[i], ICON, ICON)
+    draw.size(icons[i], ICON - 2, ICON - 2)
     set(icons[i], "hidden", true)
   end
   local inner = WIDTH - 2 * PAD
@@ -162,10 +164,11 @@ function meter.create(root)
       set(icons[i], "hidden", ability == nil or ability.icon == nil)
       if ability ~= nil then
         local rowY = y + (i - 1) * ROW_H
-        rows:AddRectangle(PAD, rowY + 1, ICON, ICON, opaque(TRACK))
+        rows:AddRectangle(PAD, rowY + 1, ICON, ICON, opaque(TILE_EDGE))
+        rows:AddRectangle(PAD + 1, rowY + 2, ICON - 2, ICON - 2, opaque(TRACK))
         if ability.icon ~= nil then
           draw.icon(icons[i], ability.icon)
-          pos(icons[i], PAD, rowY + 1)
+          pos(icons[i], PAD + 1, rowY + 2)
         else
           rows:AddText(PAD, rowY + 1, ICON, ICON, initials(ability.name), configs.initials)
         end
