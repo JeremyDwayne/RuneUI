@@ -27,6 +27,7 @@ savedlayout.DEFAULT_POSITIONS = {
   upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
   combatBuffs = { x = -192, y = -445, anchorX = 0.5, anchorY = 1 },
   party = { x = -842, y = -362, anchorX = 0.5, anchorY = 1 },
+  meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
@@ -49,6 +50,7 @@ savedlayout.DEFAULT_ANCHORS = {
   upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
+  meter = { target = "target", side = "right", align = "top", gap = 24, offset = 0 },
 }
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.

@@ -104,6 +104,8 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
   enemyNames = { true, isBoolean },
+  -- Shows the damage meter, which reads the game's Metrics window during a fight.
+  meter = { false, isBoolean },
   plateFont = { "noto", option(styling.FAMILIES) },
   plateTextSize = { 12, range(savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max) },
   plateEdge = { "shadow", option(styling.EDGES) },

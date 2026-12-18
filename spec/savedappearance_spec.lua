@@ -47,6 +47,7 @@ describe("savedappearance", function()
       auraBars = true,
       nameplates = true,
       enemyNames = true,
+      meter = false,
       plateFont = "noto",
       plateTextSize = 12,
       plateEdge = "shadow",

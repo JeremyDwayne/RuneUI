@@ -762,6 +762,9 @@ function appearancepage.bars(page, width, height, deps)
       MATCH_HUD.label
     )
 
+    b.heading("Damage meter")
+    b.checkSetting("Show the damage meter", "meter")
+
     return function(look, appearance)
       widthRow.fade(appearance.castMatchWidth)
       size.fade(appearance.castTextSize == "hud")

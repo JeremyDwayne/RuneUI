@@ -18,6 +18,7 @@ local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
 local cooldowns = require("src/cooldowns")
+local fights = require("src/fights")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
 local hudparts = require("src/hudparts")
@@ -87,6 +88,7 @@ local elements = {
   resource = view.resourceBar(hud),
   castbar = view.castBar(hud),
   party = view.partyGrid(hud, tooltip),
+  meter = view.meter(hud),
 }
 -- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
 local GROUP_NAMES = view.GROUP_NAMES
@@ -97,13 +99,20 @@ for name, style in pairs(view.AURA_STYLES) do
   elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
 end
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. Out of combat, the Appearance
--- page's setting fades or hides it, but for the party grid and the group sidebar.
+-- page's setting fades or hides it, but for the party grid, the group sidebar and the damage meter, which keeps the
+-- last fight on show.
 view.holdable(elements)
-view.holdable({ elements.party }, true)
+view.holdable({ elements.party, elements.meter }, true)
 local tracker = cooldowns.tracker()
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
+-- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
+-- precise values, read again on the tick after preciseStale is set.
+local fightTracker = fights.tracker()
+local fightReads = { inCombat = false, total = nil, shown = false, boss = nil, target = nil }
+local precise = false
+local preciseStale = true
 -- The group's roster and the players in view, which the party grid dims members out of and the nameplates
 -- name.
 local partyTracker = party.tracker()
@@ -228,9 +237,14 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
     mapOpen = new ~= -1
     showHud()
   end
+  -- The base var of the Metrics window's settings, precise values among them.
+  if name == "TELEMETRY_SETUP" then
+    preciseStale = true
+  end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
+  fightTracker.onVar(name)
 end)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 
@@ -507,6 +521,40 @@ local function updateAuras(target, bars)
   return moved
 end
 
+-- Whether the meter was on, and showed precise values on, when it was last drawn.
+local meterOn = nil
+local meterPrecise = nil
+
+-- Redraws the damage meter when its fight, its setting or the precise values setting changed. Returns whether its
+-- bounds changed.
+local function updateMeter(on)
+  local changed = fightTracker.changed()
+  if not changed and on == meterOn and precise == meterPrecise then
+    return false
+  end
+  meterOn = on
+  meterPrecise = precise
+  return elements.meter.update(on, fightTracker.model(), precise)
+end
+
+-- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
+-- and the boss bar are read only while a fight runs or still waits for its total, so a tick out of combat reads
+-- neither.
+local function tickMeter(combat)
+  if preciseStale then
+    preciseStale = false
+    precise = adapter.preciseValues()
+  end
+  fightReads.inCombat = combat == 1
+  if fightReads.inCombat or fightTracker.wantsTotal() then
+    fightReads.total, fightReads.shown = adapter.metricsDamage()
+    fightReads.boss = adapter.bossName()
+  else
+    fightReads.total, fightReads.shown, fightReads.boss = nil, false, nil
+  end
+  fightTracker.onTick(fightReads, adapter.justUsed)
+end
+
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 local function refresh()
   local appearance = saved.appearance()
@@ -517,6 +565,8 @@ local function refresh()
   moved = updateCooldowns() or moved
   moved = updateAuras(target, appearance.auraBars) or moved
   hasTarget = not target.hidden
+  fightReads.target = hasTarget and target.name ~= "" and target.name or nil
+  moved = updateMeter(appearance.meter) or moved
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
   if moved then
@@ -638,6 +688,7 @@ Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
+    preciseStale = true
   end
 end)
 
@@ -649,8 +700,15 @@ Event.ServerLogic.Subscribe("refresh", function()
   channelTracker.onTick()
   effectsTracker.onTick(adapter.iconStruct)
   channelTracker.read(adapter.iconStruct)
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting uses it.
-  inCombat = autohide.reads(saved.appearance()) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting or the damage
+  -- meter uses it.
+  local fades = autohide.reads(saved.appearance())
+  local metered = saved.appearance().meter
+  local combat = (fades or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  inCombat = fades and combat or nil
+  if metered then
+    tickMeter(combat)
+  end
   -- The game's friends, clan and chat lists send no change, so they are read every RELATION_TICKS while names
   -- are shown, and on the first tick after they are turned on.
   local appearance = saved.appearance()

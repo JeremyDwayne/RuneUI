@@ -192,3 +192,97 @@ describe("view", function()
     assert.are.equal(0, fake.writes)
   end)
 end)
+
+-- A src/fights model of a fight on Vorago: 130 s in with 1.6M dealt, or ended without a total read.
+local function fightModel(changes)
+  local model = {
+    name = "Vorago",
+    active = true,
+    ticks = 217,
+    damage = 1600000,
+    dps = 12289,
+    shown = true,
+    casts = 3,
+    abilities = {
+      { key = "RANGED_GREATER_RICOCHET", name = "Greater Ricochet", icon = 14670, casts = 2 },
+      { key = "RANGED_GALESHOT", name = "Galeshot", casts = 1 },
+    },
+  }
+  for key, value in pairs(changes or {}) do
+    model[key] = value
+  end
+  return model
+end
+
+-- The text every shown canvas under layer holds, in the order drawn.
+local function canvasTexts(layer)
+  local texts = {}
+  for _, c in ipairs(fake.created) do
+    if c.parent == layer and fake.shown(c) then
+      for _, t in ipairs(c.texts or {}) do
+        texts[#texts + 1] = t.text
+      end
+    end
+  end
+  return texts
+end
+
+-- The shown label on meter reading content, or nil.
+local function meterLabel(meter, content)
+  return fake.find(function(c, d)
+    return c.parent == meter.layer and d.content == content
+  end)
+end
+
+describe("view.meter", function()
+  it("stays hidden and out of edit mode while it is off", function()
+    local meter = view.meter(fake.component())
+    meter.update(false, fightModel(), true)
+    assert.is_false(fake.shown(meter.layer))
+    assert.is_false(meter.inUse)
+  end)
+
+  it("says no fight has run yet", function()
+    local meter = view.meter(fake.component())
+    meter.update(true, nil, true)
+    assert.is_truthy(meterLabel(meter, "Damage meter"))
+    assert.is_truthy(meterLabel(meter, "No fight yet"))
+  end)
+
+  it("shows a fight's name, time, damage, damage per second and abilities, growing with its rows", function()
+    local meter = view.meter(fake.component())
+    meter.update(true, nil, true)
+    local empty = meter.bounds.h
+    assert.is_true(meter.update(true, fightModel(), true))
+    assert.is_truthy(meterLabel(meter, "Vorago"))
+    assert.is_truthy(meterLabel(meter, "2:10"))
+    assert.is_truthy(meterLabel(meter, "1.6M"))
+    assert.is_truthy(meterLabel(meter, "12.3K dps"))
+    assert.are.same({ "Greater Ricochet", "2", "Ga", "Galeshot", "1" }, canvasTexts(meter.layer))
+    assert.are.equal(empty + 47, meter.bounds.h)
+    meter.update(true, fightModel({ active = false }), true)
+    assert.is_truthy(meterLabel(meter, "2:10, last fight"))
+  end)
+
+  it("makes no writes for a model it already shows", function()
+    local meter = view.meter(fake.component())
+    local model = fightModel()
+    meter.update(true, model, true)
+    fake.writes = 0
+    assert.is_false(meter.update(true, model, true))
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it(
+    "asks for Metrics in place of the numbers while a fight has no total, and for precise values under them",
+    function()
+      local meter = view.meter(fake.component())
+      meter.update(true, fightModel({ shown = false, abilities = {} }), true)
+      assert.is_nil(meterLabel(meter, "1.6M"))
+      assert.are.same({ "Open Metrics to measure" }, canvasTexts(meter.layer))
+      meter.update(true, fightModel({ abilities = {} }), false)
+      assert.is_truthy(meterLabel(meter, "1.6M"))
+      assert.are.same({ "Turn on precise values in Metrics" }, canvasTexts(meter.layer))
+    end
+  )
+end)
