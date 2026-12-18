@@ -54,9 +54,9 @@ local function initials(name)
 end
 
 -- update(on, model, precise) draws a src/fights model, nil before the first fight, while the meter is on, with
--- precise whether Metrics shows precise values, and hides the panel while it is off. A fight in progress with no
--- total showing, and one that ended without ever reading one, show OPEN_METRICS in place of the numbers. Returns
--- whether the panel's height changed. inUse is false while the meter is off, which keeps edit mode off it.
+-- precise whether Metrics shows precise values, and hides the panel while it is off. A fight with no damage in its
+-- model shows OPEN_METRICS in place of the numbers. Returns whether the panel's height changed. inUse is false
+-- while the meter is off, which keeps edit mode off it.
 function meter.create(root)
   local layer = draw.new(ui.Layer, root)
   local panel = draw.new(ui.Canvas, layer)
@@ -185,7 +185,7 @@ function meter.create(root)
       return false
     end
     local fight = model ~= nil
-    local measured = fight and model.damage ~= nil and (model.shown or not model.active)
+    local measured = fight and model.damage ~= nil
     local open = fight and not measured
     set(name, "content", fight and model.name ~= "" and model.name or meter.TITLE)
     local clock = ""

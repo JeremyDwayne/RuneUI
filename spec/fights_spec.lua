@@ -117,11 +117,39 @@ describe("fights.tracker", function()
     h.ticks(3)
     local model = h.tracker.model()
     assert.is_nil(model.damage)
-    assert.is_false(model.shown)
     local finished = h.ticks(10, { inCombat = false })
     assert.is_nil(finished.damage)
     h.tick({ shown = true, total = "9,000" })
     assert.are.equal(8000, h.tracker.model().damage)
+  end)
+
+  it("gives no damage for a fight that ends with the total hidden, and keeps it out of the next fight's", function()
+    local h = harness()
+    h.tick({ total = "1,000" })
+    h.tick({ inCombat = true, boss = "Vorago" })
+    h.tick({ total = "5,000" })
+    h.tick({ shown = false })
+    local finished = h.ticks(10, { inCombat = false, boss = false })
+    assert.is_nil(finished.damage)
+    assert.is_nil(h.tracker.model().damage)
+    h.ticks(fights.CATCH_UP)
+    h.tick({ inCombat = true, shown = true, total = "9,000" })
+    h.tick({ total = "9,500" })
+    assert.are.equal(500, h.tracker.model().damage)
+  end)
+
+  it("gives no damage for a fight whose first total came too late to count from", function()
+    local h = harness()
+    h.tick({ inCombat = true, shown = false })
+    h.ticks(5)
+    h.tick({ shown = true, total = "50,000" })
+    h.tick({ total = "52,000" })
+    assert.is_nil(h.tracker.model().damage)
+    assert.is_nil(h.ticks(10, { inCombat = false }).damage)
+    assert.is_false(h.tracker.wantsTotal())
+    h.tick({ inCombat = true })
+    h.tick({ total = "53,000" })
+    assert.are.equal(1000, h.tracker.model().damage)
   end)
 
   it("logs every send of the just-used ability as a cast and ranks abilities by casts", function()
@@ -154,20 +182,23 @@ describe("fights.tracker", function()
     assert.are.equal(600, h.tracker.model().casts)
   end)
 
-  it("wants the total during a fight and after one that read none, for a while, and not once out of combat", function()
-    local h = harness()
-    h.tick({ total = "0" })
-    assert.is_false(h.tracker.wantsTotal())
-    h.tick({ inCombat = true })
-    assert.is_true(h.tracker.wantsTotal())
-    h.ticks(10, { inCombat = false })
-    assert.is_false(h.tracker.wantsTotal())
-    h.tick({ inCombat = true, shown = false })
-    h.ticks(10, { inCombat = false })
-    assert.is_true(h.tracker.wantsTotal())
-    h.ticks(fights.CATCH_UP)
-    assert.is_false(h.tracker.wantsTotal())
-  end)
+  it(
+    "wants the total during a fight and after one that ended without it, for a while, and not once out of combat",
+    function()
+      local h = harness()
+      h.tick({ total = "0" })
+      assert.is_false(h.tracker.wantsTotal())
+      h.tick({ inCombat = true })
+      assert.is_true(h.tracker.wantsTotal())
+      h.ticks(10, { inCombat = false })
+      assert.is_false(h.tracker.wantsTotal())
+      h.tick({ inCombat = true, shown = false })
+      h.ticks(10, { inCombat = false })
+      assert.is_true(h.tracker.wantsTotal())
+      h.ticks(fights.CATCH_UP)
+      assert.is_false(h.tracker.wantsTotal())
+    end
+  )
 
   it("reports a change once, and none on a tick out of combat", function()
     local h = harness()
@@ -178,5 +209,36 @@ describe("fights.tracker", function()
     h.tracker.changed()
     h.tick()
     assert.is_false(h.tracker.changed())
+  end)
+end)
+
+describe("fights.best and fights.compare", function()
+  local function saved(boss, ticks, damage)
+    return { boss = boss, ticks = ticks, damage = damage, abilities = { RICOCHET, GALESHOT } }
+  end
+
+  it("finds the kill of a boss with the most damage per second", function()
+    local slow = saved("Vorago", 600, 4000000)
+    local fast = saved("Vorago", 500, 4000000)
+    local other = saved("Raksha", 100, 4000000)
+    assert.are.equal(fast, fights.best({ slow, other, fast }, "Vorago"))
+    assert.is_nil(fights.best({ other }, "Vorago"))
+  end)
+
+  it("sets a fight against another: time, damage, damage per second, casts and casts by ability", function()
+    local now = saved("Vorago", 570, 4100000)
+    local best = saved("Vorago", 500, 4300000)
+    local nowLog = { { 0, GALESHOT.key }, { 3, RICOCHET.key }, { 6, RICOCHET.key } }
+    local bestLog = { { 0, GALESHOT.key }, { 3, GALESHOT.key } }
+    assert.are.same({
+      ticks = { 570, 500 },
+      damage = { 4100000, 4300000 },
+      dps = { 11988, 14333 },
+      casts = { 3, 2 },
+      abilities = {
+        { key = RICOCHET.key, name = "Greater Ricochet", icon = 1, now = 2, best = 0 },
+        { key = GALESHOT.key, name = "Galeshot", icon = 2, now = 1, best = 2 },
+      },
+    }, fights.compare(now, nowLog, best, bestLog))
   end)
 end)

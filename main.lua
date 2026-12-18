@@ -29,6 +29,8 @@ local options = require("src/options")
 local party = require("src/party")
 local platemenu = require("src/platemenu")
 local presets = require("src/presets")
+local profiles = require("src/profiles")
+local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
 local sidebar = require("src/sidebar")
@@ -47,7 +49,10 @@ local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
 if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
   bottom = hud
 end
-local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
+local store = adapter.store()
+local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
+-- The character's saved boss fights, empty and saving nothing until the character is read.
+local fightLog = savedfights.load(store, nil)
 -- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
 -- after each login, retried each server tick until it reads.
 local characterPending = true
@@ -58,6 +63,7 @@ local function readCharacter()
     return false
   end
   characterPending = false
+  fightLog = savedfights.load(store, profiles.characterKey(name))
   return saved.setCharacter(name)
 end
 readCharacter()
@@ -528,6 +534,10 @@ local meterPrecise = nil
 -- Redraws the damage meter when its fight, its setting or the precise values setting changed. Returns whether its
 -- bounds changed.
 local function updateMeter(on)
+  -- Turning the meter on starts from no fight, since casts and damage went untracked while it was off.
+  if on and not meterOn then
+    fightTracker = fights.tracker()
+  end
   local changed = fightTracker.changed()
   if not changed and on == meterOn and precise == meterPrecise then
     return false
@@ -539,7 +549,7 @@ end
 
 -- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
 -- and the boss bar are read only while a fight runs or still waits for its total, so a tick out of combat reads
--- neither.
+-- neither. Saves a boss fight on the tick it ends.
 local function tickMeter(combat)
   if preciseStale then
     preciseStale = false
@@ -552,7 +562,11 @@ local function tickMeter(combat)
   else
     fightReads.total, fightReads.shown, fightReads.boss = nil, false, nil
   end
-  fightTracker.onTick(fightReads, adapter.justUsed)
+  local finished = fightTracker.onTick(fightReads, adapter.justUsed)
+  -- A fight is saved when a boss bar showed in it and its damage was read.
+  if finished ~= nil and finished.boss and finished.damage ~= nil then
+    fightLog.add(finished, adapter.runeday(), adapter.clockText())
+  end
 end
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.

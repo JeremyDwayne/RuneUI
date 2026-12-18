@@ -886,3 +886,21 @@ describe("adapter.preciseValues", function()
     assert.is_false(adapter.preciseValues())
   end)
 end)
+
+describe("adapter.runeday and adapter.clockText", function()
+  it("read the game's day and the time on its clock, and nothing when either holds none", function()
+    _G.var = { VarClient = { WOF_TRH_SERVER_RUNEDAY = { value = 9060.0 } } }
+    local clock = { content = "22:43" }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1465 and staticID == 31 and clock or nil
+        end,
+      },
+    }
+    assert.are.same({ 9060, "22:43" }, { adapter.runeday(), adapter.clockText() })
+    _G.var.VarClient.WOF_TRH_SERVER_RUNEDAY.value = -1
+    clock.content = ""
+    assert.are.same({}, { adapter.runeday(), adapter.clockText() })
+  end)
+end)

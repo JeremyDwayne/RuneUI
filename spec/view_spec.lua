@@ -201,7 +201,6 @@ local function fightModel(changes)
     ticks = 217,
     damage = 1600000,
     dps = 12289,
-    shown = true,
     casts = 3,
     abilities = {
       { key = "RANGED_GREATER_RICOCHET", name = "Greater Ricochet", icon = 14670, casts = 2 },
@@ -277,7 +276,9 @@ describe("view.meter", function()
     "asks for Metrics in place of the numbers while a fight has no total, and for precise values under them",
     function()
       local meter = view.meter(fake.component())
-      meter.update(true, fightModel({ shown = false, abilities = {} }), true)
+      local unmeasured = fightModel({ abilities = {} })
+      unmeasured.damage, unmeasured.dps = nil, nil
+      meter.update(true, unmeasured, true)
       assert.is_nil(meterLabel(meter, "1.6M"))
       assert.are.same({ "Open Metrics to measure" }, canvasTexts(meter.layer))
       meter.update(true, fightModel({ abilities = {} }), false)

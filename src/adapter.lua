@@ -676,6 +676,23 @@ function adapter.preciseValues()
   return varValue("VarPlayer", "TELEMETRY_SHOW_PRECISE_VALUES") == 1
 end
 
+-- Today's RuneDay, the game's count of days in UTC since 27 February 2002, or nil when it does not read. The
+-- client has no clock of its own, and this var holds the day for one of the game's own features.
+function adapter.runeday()
+  local day = varValue("VarClient", "WOF_TRH_SERVER_RUNEDAY")
+  if type(day) == "number" and day > 0 then
+    return math.tointeger(day)
+  end
+end
+
+-- The time on the game's clock, such as "22:43", or nil while its label holds none.
+function adapter.clockText()
+  local ok, text = pcall(label, interfaces.MINIMAP, interfaces.CLOCK_TEXT)
+  if ok and type(text) == "string" and text:match("^%d%d?:%d%d$") then
+    return text
+  end
+end
+
 local function headOnScreen(entity, overlay)
   local at
   if overlay ~= nil and overlay >= 0 then

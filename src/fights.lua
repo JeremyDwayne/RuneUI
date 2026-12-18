@@ -10,8 +10,10 @@ fights.GRACE = 10
 -- The most ticks out of combat a boss bar that still names the fight's boss holds it open, enough for a phase
 -- change and short of the wait for the boss to come back.
 fights.BOSS_HOLD = 100
--- Ticks after an unmeasured fight ends that the total is still read for it.
+-- Ticks after a fight ends without its damage that the total is still read for it.
 fights.CATCH_UP = 100
+-- Ticks into a fight that a first total still comes before its first hit, so the fight counts from it.
+fights.LEAD = 1
 -- The most casts a fight logs.
 fights.MAX_CASTS = 600
 -- Abilities the model ranks.
@@ -59,6 +61,65 @@ function fights.dps(damage, ticks)
   return math.floor(damage / (math.max(ticks, 1) * TICK_SECONDS) + 0.5)
 end
 
+-- The fight on boss with the most damage per second among saved src/savedfights fights, or nil.
+function fights.best(list, boss)
+  local best = nil
+  local bestDps = nil
+  for _, fight in ipairs(list) do
+    if fight.boss == boss then
+      local dps = fights.dps(fight.damage, fight.ticks)
+      if bestDps == nil or dps > bestDps then
+        best = fight
+        bestDps = dps
+      end
+    end
+  end
+  return best
+end
+
+local function byNow(a, b)
+  if a.now ~= b.now then
+    return a.now > b.now
+  end
+  if a.best ~= b.best then
+    return a.best > b.best
+  end
+  return a.key < b.key
+end
+
+-- Sets a saved fight and its cast log against another, such as the best kill of its boss: { ticks, damage, dps,
+-- casts }, each { this fight's, the other's }, and abilities, a list of { key, name, icon, now, best } with the
+-- casts of each ability either fight used, this fight's most cast first.
+function fights.compare(fight, log, best, bestLog)
+  local byKey = {}
+  local abilities = {}
+  local function count(saved, casts, field)
+    for _, ability in ipairs(saved.abilities) do
+      if byKey[ability.key] == nil then
+        local row = { key = ability.key, name = ability.name, icon = ability.icon, now = 0, best = 0 }
+        byKey[ability.key] = row
+        abilities[#abilities + 1] = row
+      end
+    end
+    for _, cast in ipairs(casts) do
+      local row = byKey[cast[2]]
+      if row ~= nil then
+        row[field] = row[field] + 1
+      end
+    end
+  end
+  count(fight, log, "now")
+  count(best, bestLog, "best")
+  table.sort(abilities, byNow)
+  return {
+    ticks = { fight.ticks, best.ticks },
+    damage = { fight.damage, best.damage },
+    dps = { fights.dps(fight.damage, fight.ticks), fights.dps(best.damage, best.ticks) },
+    casts = { #log, #bestLog },
+    abilities = abilities,
+  }
+end
+
 local function byCasts(a, b)
   if a.casts ~= b.casts then
     return a.casts > b.casts
@@ -73,17 +134,22 @@ end
 -- none. readJustUsed returns { key, name, icon } for the ability just used and is called only on a tick with a
 -- cast. A fight starts on combat and ends after GRACE ticks out of it, unless the boss bar still names its boss.
 -- onTick returns the fight on the tick it ends: { name, boss, ticks, damage, casts, abilities }, with boss
--- whether a boss bar showed, ticks running to its last cast or hit, damage nil when the total never showed, casts
--- a list of { ticks since the start, key } and abilities { name, icon } by key.
+-- whether a boss bar showed, ticks running to its last cast or hit, casts a list of { ticks since the start, key }
+-- and abilities { name, icon } by key. damage is nil unless the total showed on that tick, so it counts every
+-- hit, and unless the fight had a total to count from: the one before it, or one read within LEAD ticks.
 -- model() is nil before the first fight, then one table kept between calls: { name, active, ticks, damage, dps,
--- shown, casts, abilities }, with abilities the TOP most cast as { key, name, icon, casts }. wantsTotal() says
--- whether the total is worth reading this tick, and changed() reports once whether the model changed.
+-- casts, abilities }, with damage and dps nil as above and abilities the TOP most cast as { key, name, icon,
+-- casts }. A fight that ended without its damage takes it from a total that shows before the next fight.
+-- wantsTotal() says whether the total is worth reading this tick, and changed() reports once whether the model
+-- changed.
 function fights.tracker()
   local now = 0
   local pending = 0
-  -- The latest total read while shown.
+  -- The latest total read while shown, and whether it counts every hit so far: not once a tick of a fight has
+  -- passed without it showing.
   local total = nil
-  -- The fight in progress, or the last one, which still takes damage that shows before the next starts.
+  local fresh = false
+  -- The fight in progress, or the last one.
   local fight = nil
   local idle = 0
   local sinceEnd = 0
@@ -103,9 +169,10 @@ function fights.tracker()
       start = now,
       lastActive = now,
       active = true,
-      baseline = total,
+      -- The total the fight counts from, and whether it has one that came before its first hit.
+      baseline = fresh and total or nil,
+      measured = fresh and total ~= nil,
       counted = 0,
-      measured = false,
       bossName = nil,
       name = nil,
       casts = {},
@@ -118,7 +185,7 @@ function fights.tracker()
   end
 
   local function damage()
-    if not fight.measured then
+    if not (fight.measured and fresh) then
       return nil
     end
     return fight.counted + math.max(total - fight.baseline, 0)
@@ -129,18 +196,16 @@ function fights.tracker()
   local function measure(value)
     if fight.baseline == nil then
       fight.baseline = value
-    elseif total ~= nil and value < total then
+      fight.measured = fight.active and now - fight.start <= fights.LEAD
+    elseif value < total then
       fight.counted = fight.counted + math.max(total - fight.baseline, 0)
       fight.baseline = 0
     end
     if fight.active and total ~= nil and value > total then
       fight.lastActive = now
     end
-    if not fight.measured or value ~= total then
-      changed = true
-    end
-    fight.measured = true
     total = value
+    fresh = true
   end
 
   local function logCast(info)
@@ -193,16 +258,19 @@ function fights.tracker()
     if reads.inCombat and (fight == nil or not fight.active) then
       start()
     end
+    local value = reads.shown and fights.parseTotal(reads.total) or nil
     if fight == nil then
-      if reads.shown then
-        total = fights.parseTotal(reads.total) or total
+      if value ~= nil then
+        total = value
+        fresh = true
       end
       return nil
     end
 
-    local value = reads.shown and fights.parseTotal(reads.total) or nil
     if value ~= nil then
       measure(value)
+    elseif fight.active then
+      fresh = false
     end
     if not fight.active then
       sinceEnd = sinceEnd + 1
@@ -239,16 +307,15 @@ function fights.tracker()
     end
 
     local ticks = fight.active and now - fight.start + 1 or fight.lastActive - fight.start + 1
-    local shown = reads.shown == true
-    if model.ticks ~= ticks or model.shown ~= shown then
+    local dealt = damage()
+    if model.ticks ~= ticks or model.damage ~= dealt then
       changed = true
     end
     model.name = fight.name or ""
     model.active = fight.active
     model.ticks = ticks
-    model.damage = damage()
-    model.dps = model.damage and fights.dps(model.damage, ticks) or nil
-    model.shown = shown
+    model.damage = dealt
+    model.dps = dealt and fights.dps(dealt, ticks) or nil
     model.casts = #fight.casts
     return ended
   end
@@ -261,7 +328,7 @@ function fights.tracker()
     if fight == nil then
       return false
     end
-    return fight.active or (not fight.measured and sinceEnd < fights.CATCH_UP)
+    return fight.active or (fight.measured and not fresh and sinceEnd < fights.CATCH_UP)
   end
 
   function tracker.changed()
