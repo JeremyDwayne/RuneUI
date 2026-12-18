@@ -38,9 +38,9 @@ local function group(root, tooltip, name, count)
   return g
 end
 
--- The options window over every HUD element with default settings, opened. Returns the elements by name, the
--- settings, the options window and the root.
-local function openOptions()
+-- The options window over every HUD element with default settings, opened, with the elements extra(root) returns
+-- among them when it is given. Returns the elements by name, the settings, the options window and the root.
+local function openOptions(extra)
   local root = fake.component()
   root:SetSize(1710, 1041)
   local tooltip = view.tooltip(root)
@@ -57,6 +57,9 @@ local function openOptions()
   }
   elements.custom1.setInUse(false)
   elements.custom1.update({})
+  for name, element in pairs(extra and extra(root) or {}) do
+    elements[name] = element
+  end
   local saved = settings.load(fakeStore())
   local window = options.create(root, {
     saved = saved,
@@ -72,8 +75,8 @@ local function openOptions()
 end
 
 -- Edit mode entered from the options window, returning as openOptions does.
-local function enterEditMode()
-  local elements, saved, window, root = openOptions()
+local function enterEditMode(extra)
+  local elements, saved, window, root = openOptions(extra)
   fake.press("Edit mode")
   return elements, saved, window, root
 end
@@ -186,6 +189,45 @@ describe("edit mode", function()
     fake.mouse.x = 400
     frame()
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("resizes an element from the handle in its overlay's corner, saving on release and not on Esc", function()
+    local saved = nil
+    local elements = enterEditMode(function(root)
+      local meter = view.meter(root, {
+        resized = function(width, rows)
+          saved = { width, rows }
+        end,
+      })
+      meter.update(
+        { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 },
+        nil,
+        true
+      )
+      return { meter = meter }
+    end)
+    local bounds = elements.meter.bounds
+    local handle = fake.find(function(c, d)
+      return fake.hasHook(c, "ONRELEASE") and d.width == 10 and d.height == 10
+    end)
+    local function dragBy(dx, dy)
+      fake.mouse.x, fake.mouse.y = 300, 300
+      fake.hook(handle, "ONCLICK")
+      fake.mouse.x, fake.mouse.y = 300 + dx, 300 + dy
+      frame()
+    end
+    dragBy(40, 45)
+    assert.are.same({ 312, 211, 1710 }, { bounds.w, bounds.h, handle.width })
+    local overlay = overlayOf(elements.meter)
+    assert.is_truthy(overlay)
+    fake.hook(handle, "ONRELEASE")
+    assert.are.same({ { 312, 7 }, 10 }, { saved, handle.width })
+
+    saved = nil
+    dragBy(40, 45)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.same({ 272, 171 }, { bounds.w, bounds.h })
+    assert.is_nil(saved)
   end)
 
   it("moves an element by the cursor's UI distance when the mouse reports physical pixels", function()

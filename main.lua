@@ -88,13 +88,15 @@ local tooltip = view.tooltip(hud, true)
 local rowTooltip = view.tooltip(top, true)
 local rowCells = view.partyGrid(top, rowTooltip)
 local NO_ROW_CELLS = { hidden = true }
+-- What the damage meter calls as its grip is dragged, set once the functions it needs exist.
+local meterDeps = {}
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
   resource = view.resourceBar(hud),
   castbar = view.castBar(hud),
   party = view.partyGrid(hud, tooltip),
-  meter = view.meter(hud),
+  meter = view.meter(hud, meterDeps),
 }
 -- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
 local GROUP_NAMES = view.GROUP_NAMES
@@ -527,24 +529,27 @@ local function updateAuras(target, bars)
   return moved
 end
 
--- Whether the meter was on, and showed precise values on, when it was last drawn.
-local meterOn = nil
+-- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.
+local meterOn = false
+local meterVersion = nil
 local meterPrecise = nil
 
--- Redraws the damage meter when its fight, its setting or the precise values setting changed. Returns whether its
--- bounds changed.
-local function updateMeter(on)
+-- Redraws the damage meter when its fight, the appearance or the precise values setting changed. Returns whether
+-- its bounds changed.
+local function updateMeter(appearance)
   -- Turning the meter on starts from no fight, since casts and damage went untracked while it was off.
-  if on and not meterOn then
+  if appearance.meter and not meterOn then
     fightTracker = fights.tracker()
   end
+  meterOn = appearance.meter
   local changed = fightTracker.changed()
-  if not changed and on == meterOn and precise == meterPrecise then
+  local version = saved.appearanceVersion()
+  if not changed and version == meterVersion and precise == meterPrecise then
     return false
   end
-  meterOn = on
+  meterVersion = version
   meterPrecise = precise
-  return elements.meter.update(on, fightTracker.model(), precise)
+  return elements.meter.update(appearance, fightTracker.model(), precise)
 end
 
 -- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
@@ -580,7 +585,7 @@ local function refresh()
   moved = updateAuras(target, appearance.auraBars) or moved
   hasTarget = not target.hidden
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
-  moved = updateMeter(appearance.meter) or moved
+  moved = updateMeter(appearance) or moved
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
   if moved then
@@ -623,9 +628,19 @@ optionsWindow = options.create(top, {
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()
-    return open
+    return elements.meter.cancel() or open
   end,
 })
+-- A drag of the damage meter's grip re-places what is anchored to it, and its release saves the size.
+meterDeps.moved = optionsWindow.placeAll
+meterDeps.resized = function(width, rows)
+  saved.setAppearance("meterWidth", width)
+  saved.setAppearance("meterRows", rows)
+  refresh()
+end
+-- Moves a held grip or scrollbar thumb on the damage meter, which returns before reading the mouse while neither
+-- is held.
+Event.Draw.Subscribe("meter", elements.meter.follow)
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
 -- edit mode places it.
@@ -770,6 +785,7 @@ function PluginShutdown()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
+  elements.meter.destroy()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end

@@ -193,24 +193,37 @@ describe("view", function()
   end)
 end)
 
--- A src/fights model of a fight on Vorago: 130 s in with 1.6M dealt, or ended without a total read.
-local function fightModel(changes)
+-- A src/fights model of a fight on Vorago, 130 s in with 1.6M dealt and count abilities cast, 2 unless given.
+local function fightModel(count, changes)
   local model = {
     name = "Vorago",
     active = true,
     ticks = 217,
     damage = 1600000,
     dps = 12289,
+    dpm = 737327,
     casts = 3,
     abilities = {
-      { key = "RANGED_GREATER_RICOCHET", name = "Greater Ricochet", icon = 14670, casts = 2 },
-      { key = "RANGED_GALESHOT", name = "Galeshot", casts = 1 },
+      { key = "RANGED_GREATER_RICOCHET", name = "Greater Ricochet", icon = 14670, casts = 20 },
+      { key = "RANGED_GALESHOT", name = "Galeshot", casts = 19 },
     },
   }
+  for i = 3, count or 2 do
+    model.abilities[i] = { key = "ABILITY_" .. i, name = "Ability " .. i, casts = 21 - i }
+  end
   for key, value in pairs(changes or {}) do
     model[key] = value
   end
   return model
+end
+
+-- The damage meter's settings as saved by default, turned on, with changes.
+local function meterSettings(changes)
+  local shown = { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 }
+  for key, value in pairs(changes or {}) do
+    shown[key] = value
+  end
+  return shown
 end
 
 -- The text every shown canvas under layer holds, in the order drawn.
@@ -228,62 +241,177 @@ end
 
 -- The shown label on meter reading content, or nil.
 local function meterLabel(meter, content)
-  return fake.find(function(c, d)
-    return c.parent == meter.layer and d.content == content
+  return fake.find(function(_, d)
+    return d.parent == meter.layer and d.content == content
   end)
+end
+
+-- The meter's hit areas taking hook, shown or not: its edge, then its corner, on its layer, and far, on root.
+local function meterHits(meter, root, hook)
+  local hits = {}
+  for _, c in ipairs(fake.created) do
+    if (c.parent == meter.layer or c.parent == root) and c ~= meter.layer and fake.hasHook(c, hook) then
+      hits[#hits + 1] = c
+    end
+  end
+  return hits
 end
 
 describe("view.meter", function()
   it("stays hidden and out of edit mode while it is off", function()
     local meter = view.meter(fake.component())
-    meter.update(false, fightModel(), true)
+    meter.update(meterSettings({ meter = false }), fightModel(), true)
     assert.is_false(fake.shown(meter.layer))
     assert.is_false(meter.inUse)
   end)
 
-  it("says no fight has run yet", function()
+  it("says no fight has run yet, at the size of five ability rows", function()
     local meter = view.meter(fake.component())
-    meter.update(true, nil, true)
+    assert.is_true(meter.update(meterSettings(), nil, true))
     assert.is_truthy(meterLabel(meter, "Damage meter"))
     assert.is_truthy(meterLabel(meter, "No fight yet"))
+    assert.are.same({ 272, 171 }, { meter.bounds.w, meter.bounds.h })
   end)
 
-  it("shows a fight's name, time, damage, damage per second and abilities, growing with its rows", function()
+  it("shows a fight's name, time, rate, total and abilities without changing size", function()
     local meter = view.meter(fake.component())
-    meter.update(true, nil, true)
-    local empty = meter.bounds.h
-    assert.is_true(meter.update(true, fightModel(), true))
+    meter.update(meterSettings(), nil, true)
+    assert.is_false(meter.update(meterSettings(), fightModel(), true))
     assert.is_truthy(meterLabel(meter, "Vorago"))
     assert.is_truthy(meterLabel(meter, "2:10"))
-    assert.is_truthy(meterLabel(meter, "1.6M"))
     assert.is_truthy(meterLabel(meter, "12.3K dps"))
-    assert.are.same({ "Greater Ricochet", "2", "Ga", "Galeshot", "1" }, canvasTexts(meter.layer))
-    assert.are.equal(empty + 47, meter.bounds.h)
-    meter.update(true, fightModel({ active = false }), true)
+    assert.is_truthy(meterLabel(meter, "1.6M total"))
+    assert.are.same({ "Greater Ricochet", "20", "Ga", "Galeshot", "19" }, canvasTexts(meter.layer))
+    meter.update(meterSettings({ meterRate = "dpm" }), fightModel(2, { active = false }), true)
     assert.is_truthy(meterLabel(meter, "2:10, last fight"))
+    assert.is_truthy(meterLabel(meter, "737K dpm"))
   end)
 
-  it("makes no writes for a model it already shows", function()
-    local meter = view.meter(fake.component())
-    local model = fightModel()
-    meter.update(true, model, true)
+  it("makes no writes for a model it already shows, scrolled or not", function()
+    local root = fake.component()
+    local meter = view.meter(root)
+    local shown = meterSettings()
+    local model = fightModel(9)
+    meter.update(shown, model, true)
+    fake.hook(meterHits(meter, root, "ONSCROLLWHEEL")[1], "ONSCROLLWHEEL", 1)
     fake.writes = 0
-    assert.is_false(meter.update(true, model, true))
+    assert.is_false(meter.update(shown, model, true))
+    meter.follow()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("scrolls past the rows that fit by the wheel, a row at a time, and stops at the last", function()
+    local root = fake.component()
+    local meter = view.meter(root)
+    meter.update(meterSettings(), fightModel(7), true)
+    local edge = meterHits(meter, root, "ONSCROLLWHEEL")[1]
+    local function firstRow()
+      return canvasTexts(meter.layer)[1]
+    end
+    assert.are.equal("Greater Ricochet", firstRow())
+    fake.hook(edge, "ONSCROLLWHEEL", 20 / 48)
+    assert.are.equal("Ga", firstRow())
+    fake.hook(edge, "ONSCROLLWHEEL", 10)
+    assert.are.same({ "Ab", "Ability 3", "18" }, { table.unpack(canvasTexts(meter.layer), 1, 3) })
+    fake.hook(edge, "ONSCROLLWHEEL", -10)
+    assert.are.equal("Greater Ricochet", firstRow())
+  end)
+
+  it("keeps the scrollbar thumb's grab under the cursor as a fight's time counts up", function()
+    fake.global = true
+    local root = fake.component()
+    local meter = view.meter(root)
+    local shown = meterSettings()
+    meter.update(shown, fightModel(9), true)
+    local thumb = fake.find(function(c, d)
+      return d.parent ~= nil and d.parent.parent == meter.layer and d.alpha == 0 and fake.hasHook(c, "ONMOUSEOVER")
+    end)
+    fake.hook(thumb, "ONMOUSEOVER")
+    local function grabs()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        if c.parent == root and c.alpha == 0 and fake.shown(c) then
+          count = count + 1
+        end
+      end
+      return count
+    end
+    assert.are.equal(1, grabs())
+    meter.update(shown, fightModel(9, { ticks = 218 }), true)
+    assert.are.equal(1, grabs())
+    fake.global = false
+  end)
+
+  it("hides the abilities when they are turned off, leaving the numbers", function()
+    local meter = view.meter(fake.component())
+    meter.update(meterSettings(), fightModel(), true)
+    assert.is_true(meter.update(meterSettings({ meterAbilities = false }), fightModel(), true))
+    assert.are.same({ 272, 64 }, { meter.bounds.w, meter.bounds.h })
+    assert.are.same({}, canvasTexts(meter.layer))
+    assert.is_truthy(meterLabel(meter, "12.3K dps"))
+  end)
+
+  it("drags wider and taller by whole rows from its grip, saving on release and going back on Esc", function()
+    fake.global = true
+    local root = fake.component()
+    root.width, root.height = 1710, 1041
+    local saved = {}
+    local moves = 0
+    local meter = view.meter(root, {
+      resized = function(width, rows)
+        saved = { width, rows }
+      end,
+      moved = function()
+        moves = moves + 1
+      end,
+    })
+    meter.update(meterSettings(), fightModel(), true)
+    local corner = meterHits(meter, root, "ONMOUSEOVER")[2]
+    local far = meterHits(meter, root, "ONRELEASE")[1]
+    local function dragBy(dx, dy)
+      fake.hook(corner, "ONMOUSEOVER")
+      -- The press lands 2 px into far, which sits on the corner at 260.
+      fake.mouse.x, fake.mouse.y = 262, 500
+      fake.hook(far, "ONCLICK", 2, 2)
+      fake.mouse.x, fake.mouse.y = 262 + dx, 500 + dy
+      meter.follow()
+    end
+    dragBy(48, 45)
+    assert.are.same({ 320, 211, 1 }, { meter.bounds.w, meter.bounds.h, moves })
+    fake.writes = 0
+    meter.follow()
+    assert.are.equal(0, fake.writes)
+    fake.hook(far, "ONRELEASE")
+    assert.are.same({ 320, 7 }, saved)
+    assert.is_false(fake.shown(far))
+
+    saved = {}
+    dragBy(-400, 2000)
+    assert.are.same({ 200, 311 }, { meter.bounds.w, meter.bounds.h })
+    assert.is_true(meter.cancel())
+    assert.are.same({ 272, 171, {} }, { meter.bounds.w, meter.bounds.h, saved })
+    assert.is_false(meter.cancel())
+    fake.global = false
+  end)
+
   it(
-    "asks for Metrics in place of the numbers while a fight has no total, and for precise values under them",
+    "asks for Metrics in place of the numbers, and for precise values on the first row or under the numbers",
     function()
       local meter = view.meter(fake.component())
-      local unmeasured = fightModel({ abilities = {} })
-      unmeasured.damage, unmeasured.dps = nil, nil
-      meter.update(true, unmeasured, true)
-      assert.is_nil(meterLabel(meter, "1.6M"))
+      local unmeasured = fightModel()
+      unmeasured.damage, unmeasured.dps, unmeasured.dpm = nil, nil, nil
+      meter.update(meterSettings({ meterAbilities = false }), unmeasured, true)
+      assert.is_nil(meterLabel(meter, "1.6M total"))
       assert.are.same({ "Open Metrics to measure" }, canvasTexts(meter.layer))
-      meter.update(true, fightModel({ abilities = {} }), false)
-      assert.is_truthy(meterLabel(meter, "1.6M"))
+      assert.is_true(meter.update(meterSettings({ meterAbilities = false }), fightModel(), false))
+      assert.is_truthy(meterLabel(meter, "1.6M total"))
       assert.are.same({ "Turn on precise values in Metrics" }, canvasTexts(meter.layer))
+      assert.are.equal(90, meter.bounds.h)
+      meter.update(meterSettings({ meterRows = 2 }), fightModel(), false)
+      assert.are.same({ 111, { "Turn on precise values in Metrics", "Greater Ricochet", "20" } }, {
+        meter.bounds.h,
+        canvasTexts(meter.layer),
+      })
     end
   )
 end)

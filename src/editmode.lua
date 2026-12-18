@@ -51,6 +51,8 @@ local TAG_H = 16
 -- Elements shorter than this, or narrower than their tag and button, show both above their outline, and only
 -- from hovering them until another element is hovered.
 local HEADER_INSIDE_H = 40
+-- The side of the handle in the corner of an element that can be resized.
+local HANDLE = 10
 local TOOLBAR_W = 600
 local TOOLBAR_H = 44
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -67,7 +69,9 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
 -- function run by the toolbar's Done, changed = function run as edit mode opens or closes }. Returns
 -- { open, editing, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
--- false, such as a custom group not added, gets no overlay while editing. src/options builds edit mode as it
+-- false, such as a custom group not added, gets no overlay while editing. An element with a resize, { start,
+-- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
+-- on release and put back by leaving edit mode mid drag. src/options builds edit mode as it
 -- opens, since the plugin layer's dynamic ids are shared by every plugin, and leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
@@ -90,7 +94,9 @@ function editmode.create(root, deps)
   local pick = nil
   -- The small element whose tag and button the shared header shows, or nil.
   local floatOwner = nil
-  local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo
+  -- sizing: { name, startX, startY } while name's resize handle is dragged, with the cursor as the press began.
+  local sizing = nil
+  local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
   -- The window's size in UI units, read on entering edit mode.
   local screenW = 0
   local screenH = 0
@@ -173,6 +179,20 @@ function editmode.create(root, deps)
     on(o.button, "ONCLICK", function()
       pressButton(o)
     end)
+    -- An element with a resize gets a handle in its bottom right corner: a mark on the overlay, and a clear hit
+    -- area over it on root, built after the overlay's own so it takes the press.
+    if element.resize ~= nil then
+      o.handleMark = rect(o.layer, COLOURS.highlight, 0, 0, HANDLE, HANDLE)
+      o.handle = hitArea(rect(root, COLOURS.accent, 0, 0, HANDLE, HANDLE))
+      set(o.handle, "alpha", 0)
+      set(o.handle, "hidden", true)
+      on(o.handle, "ONCLICK", function(_, x)
+        pressHandle(o, x)
+      end)
+      on(o.handle, "ONRELEASE", function()
+        releaseHandle(o)
+      end)
+    end
     set(o.layer, "hidden", true)
     return o
   end
@@ -263,6 +283,14 @@ function editmode.create(root, deps)
       draw.size(o.grab, b.w, b.h)
     end
     draw.placeOutline(o.edge, 2, 2, math.max(0, b.w - 4), math.max(0, b.h - 4))
+    if o.handle ~= nil then
+      local hx, hy = b.w - HANDLE - 2, b.h - HANDLE - 2
+      draw.pos(o.handleMark, hx, hy)
+      if sizing == nil or sizing.name ~= o.name then
+        draw.place(o.handle, pos.x + b.x + hx, pos.y + b.y + hy, pos.anchorX, pos.anchorY)
+        draw.size(o.handle, HANDLE, HANDLE)
+      end
+    end
     hideAll(o.header, o.small)
     if o == floatOwner then
       placeFloat()
@@ -546,6 +574,44 @@ function editmode.create(root, deps)
     draw.size(o.grab, screenW, screenH)
   end
 
+  -- A press on o's handle starts resizing its element, which a release saves. While pressed the handle covers
+  -- the window, as a dragged overlay's hit area does.
+  function pressHandle(o, x)
+    if pick ~= nil then
+      choose(o)
+      return
+    end
+    draw.pressAt(o.handle, x)
+    local mx, my = cursor()
+    if mx == nil then
+      return
+    end
+    sizing = { name = o.name, startX = mx, startY = my }
+    o.element.resize.start()
+    draw.place(o.handle, 0, 0, 0, 0)
+    draw.size(o.handle, screenW, screenH)
+  end
+
+  function releaseHandle(o)
+    if sizing == nil or sizing.name ~= o.name then
+      return
+    end
+    sizing = nil
+    o.element.resize.finish()
+    mode.placeAll()
+  end
+
+  -- Ends a resize without saving, putting the element's size back.
+  local function cancelSize()
+    if sizing == nil then
+      return
+    end
+    local o = overlays[sizing.name]
+    sizing = nil
+    o.element.resize.cancel()
+    mode.placeAll()
+  end
+
   -- Ends a move without saving, putting everything back where it was.
   local function cancelMove()
     if move == nil then
@@ -585,6 +651,7 @@ function editmode.create(root, deps)
     if not enabled then
       cancelPick()
       cancelMove()
+      cancelSize()
       mode.destroy()
       deps.changed()
       return
@@ -593,6 +660,9 @@ function editmode.create(root, deps)
     for _, o in pairs(overlays) do
       set(o.layer, "hidden", o.element.inUse == false)
       set(o.grab, "hidden", o.element.inUse == false)
+      if o.handle ~= nil then
+        set(o.handle, "hidden", o.element.inUse == false)
+      end
     end
     floatOwner = nil
     placeFloat()
@@ -660,11 +730,11 @@ function editmode.create(root, deps)
   end
 
   -- Moves the drag with the cursor on every rendered frame. It returns before reading the mouse unless a move
-  -- is under way, and before drawing unless the cursor moved.
+  -- or a resize is under way, and before drawing unless the cursor moved.
   local lastX = nil
   local lastY = nil
   Event.Draw.Subscribe("runeuiEditMode", function()
-    if move == nil then
+    if move == nil and sizing == nil then
       return
     end
     local mx, my = cursor()
@@ -673,7 +743,11 @@ function editmode.create(root, deps)
     end
     lastX = mx
     lastY = my
-    dragTo(mx, my)
+    if move ~= nil then
+      dragTo(mx, my)
+    elseif overlays[sizing.name].element.resize.by(mx - sizing.startX, my - sizing.startY) then
+      mode.placeAll()
+    end
   end)
 
   -- Destroys every component edit mode built and drops its handlers, once. Leaving edit mode runs it.
@@ -691,6 +765,9 @@ function editmode.create(root, deps)
     for _, o in pairs(overlays) do
       o.layer:Destroy()
       o.grab:Destroy()
+      if o.handle ~= nil then
+        o.handle:Destroy()
+      end
     end
     Event.Draw.Unsubscribe("runeuiEditMode")
     Event.KeyDown.Unsubscribe("runeuiEditModeShift")
