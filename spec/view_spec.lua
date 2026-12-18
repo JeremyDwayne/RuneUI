@@ -387,7 +387,7 @@ describe("view.meter", function()
 
     saved = {}
     dragBy(-400, 2000)
-    assert.are.same({ 200, 311 }, { meter.bounds.w, meter.bounds.h })
+    assert.are.same({ 240, 311 }, { meter.bounds.w, meter.bounds.h })
     assert.is_true(meter.cancel())
     assert.are.same({ 272, 171, {} }, { meter.bounds.w, meter.bounds.h, saved })
     assert.is_false(meter.cancel())

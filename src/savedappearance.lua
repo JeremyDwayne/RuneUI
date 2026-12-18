@@ -19,7 +19,7 @@ savedappearance.TEXT_STEP_MIN = -3
 savedappearance.TEXT_STEP_MAX = 6
 savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
 -- The damage meter's width, and how many ability rows it is tall.
-savedappearance.METER_WIDTH = { min = 200, max = 480 }
+savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
 savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
 savedappearance.BAR_WIDTH = { min = 120, max = 500 }

@@ -237,7 +237,7 @@ describe("fights.best and fights.compare", function()
     assert.is_nil(fights.best({ other }, "Vorago"))
   end)
 
-  it("sets a fight against another: time, damage, damage per second, casts and casts by ability", function()
+  it("sets a fight against another: time, damage, casts and casts by ability", function()
     local now = saved("Vorago", 570, 4100000)
     local best = saved("Vorago", 500, 4300000)
     local nowLog = { { 0, GALESHOT.key }, { 3, RICOCHET.key }, { 6, RICOCHET.key } }
@@ -245,7 +245,6 @@ describe("fights.best and fights.compare", function()
     assert.are.same({
       ticks = { 570, 500 },
       damage = { 4100000, 4300000 },
-      dps = { 11988, 14333 },
       casts = { 3, 2 },
       abilities = {
         { key = RICOCHET.key, name = "Greater Ricochet", icon = 1, now = 2, best = 0 },

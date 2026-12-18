@@ -51,7 +51,8 @@ local BUTTON_H = 28
 -- windows = function returning the game windows the Windows page lists, each { name, label }, refresh =
 -- function redrawing the HUD, configured = function run as the window or edit mode opens or closes,
 -- profileChanged = function redrawing the HUD from a profile just put in use, escape = optional function run
--- first on Esc, returning true when a popup above the window took the key }.
+-- first on Esc, returning true when a popup above the window took the key, history = function opening the fight
+-- history, run from the Damage meter page }.
 -- Returns { placeAll, open, redrawPage, configuring, shutdown }; placeAll places the HUD and edit mode's overlays
 -- from the saved positions and anchors, open(pageID) opens the window on that page, redrawPage redraws the Buffs
 -- page while it is shown, each server tick, and configuring says whether the window or edit mode is
@@ -92,6 +93,7 @@ function options.create(root, deps)
       auraInfo = deps.auraInfo,
       tracker = tracker,
       refresh = refresh,
+      history = deps.history,
     }
   end
 

@@ -18,9 +18,11 @@ local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
 local cooldowns = require("src/cooldowns")
+local fightlist = require("src/fightlist")
 local fights = require("src/fights")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
+local historywindow = require("src/historywindow")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local keypress = require("src/keypress")
@@ -614,8 +616,33 @@ local rolePicker = rolepicker.create(top, {
   refresh = refresh,
 })
 
+-- The fight history window and the quick list under the damage meter's fights button. Both sit on the plugin
+-- layer and hold nothing while closed.
+local history = historywindow.create(top, {
+  fights = function()
+    return fightLog
+  end,
+  rate = function()
+    return saved.appearance().meterRate
+  end,
+})
+local fightList = fightlist.create(top, {
+  pick = history.open,
+  changed = elements.meter.setListOpen,
+})
+meterDeps.fights = function()
+  local at = elements.meter.layer.xyGlobal
+  if fightList.isOpen() or at == nil then
+    fightList.close()
+    return
+  end
+  local bounds = elements.meter.bounds
+  fightList.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, fightLog.list(), saved.appearance().meterRate)
+end
+
 optionsWindow = options.create(top, {
   saved = saved,
+  history = history.open,
   tracker = tracker,
   elements = elements,
   view = view,
@@ -628,7 +655,21 @@ optionsWindow = options.create(top, {
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()
-    return elements.meter.cancel() or open
+    if elements.meter.cancel() or open then
+      return true
+    end
+    -- Esc closes the quick list, then puts a dragged history window back, then closes it.
+    if fightList.isOpen() then
+      fightList.close()
+      return true
+    end
+    if history.isOpen() then
+      if not history.cancel() then
+        history.close()
+      end
+      return true
+    end
+    return false
   end,
 })
 -- A drag of the damage meter's grip re-places what is anchored to it, and its release saves the size.
@@ -638,9 +679,12 @@ meterDeps.resized = function(width, rows)
   saved.setAppearance("meterRows", rows)
   refresh()
 end
--- Moves a held grip or scrollbar thumb on the damage meter, which returns before reading the mouse while neither
--- is held.
-Event.Draw.Subscribe("meter", elements.meter.follow)
+-- Moves a held grip or scrollbar thumb on the damage meter, and a held history window or its thumb. Each returns
+-- before reading the mouse while nothing is held.
+Event.Draw.Subscribe("meter", function()
+  elements.meter.follow()
+  history.follow()
+end)
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
 -- edit mode places it.
@@ -785,6 +829,8 @@ function PluginShutdown()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
+  fightList.close()
+  history.destroy()
   elements.meter.destroy()
   for _, element in pairs(elements) do
     element.layer:Destroy()

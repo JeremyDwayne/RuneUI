@@ -50,11 +50,13 @@ local function label(content)
   end)
 end
 
--- An open page built by build, Bars unless given, on a 698 by 562 page layer. Returns its settings.
-local function openBars(build, saved)
+-- An open page built by build, Bars unless given, on a 698 by 562 page layer, with history run by the page's
+-- Fight history button. Returns its settings.
+local function openBars(build, saved, history)
   local root = fake.component()
   saved = saved or settings.load(fakeStore())
   local page = (build or appearancepage.bars)(root, 698, 562, {
+    history = history,
     saved = saved,
     view = view,
     tooltip = view.tooltip(root),
@@ -548,14 +550,21 @@ describe("appearance page", function()
     assert.is_truthy(label("None hidden"))
   end)
 
-  it("turns the damage meter on, hides its abilities and counts by the minute from the Damage meter page", function()
-    local saved = openBars(appearancepage.meter)
-    fake.press("Show the damage meter")
-    fake.press("Show abilities")
-    fake.press("DPM")
-    local a = saved.appearance()
-    assert.are.same({ true, false, "dpm" }, { a.meter, a.meterAbilities, a.meterRate })
-  end)
+  it(
+    "turns the damage meter on, hides its abilities, counts by the minute and opens the history from its page",
+    function()
+      local opened = 0
+      local saved = openBars(appearancepage.meter, nil, function()
+        opened = opened + 1
+      end)
+      fake.press("Show the damage meter")
+      fake.press("Show abilities")
+      fake.press("DPM")
+      fake.press("Fight history")
+      local a = saved.appearance()
+      assert.are.same({ true, false, "dpm", 1 }, { a.meter, a.meterAbilities, a.meterRate, opened })
+    end
+  )
 
   it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
     local saved = openBars(appearancepage.hidden)

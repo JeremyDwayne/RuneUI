@@ -15,6 +15,7 @@ local pos = draw.pos
 local size = draw.size
 local on = draw.on
 local opaque = draw.opaque
+local textConfig = draw.textConfig
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
 local WIDTHS = savedappearance.METER_WIDTH
@@ -34,6 +35,9 @@ local GAP = 6
 -- The widths of the time beside the name and of the total beside the rate.
 local TIME_W = 110
 local TOTAL_W = 100
+-- The fights button beside the time.
+local BUTTON_W = 24
+local BUTTON_H = 20
 -- The side of the grip in the panel's corner, and of the area round it that takes its press.
 local GRIP = 12
 -- The fewest rows the abilities show for a scrollbar to fit beside them.
@@ -60,16 +64,6 @@ meter.NO_FIGHT = "No fight yet"
 
 local NO_ABILITIES = {}
 
-local function textConfig(font, horizontal, rgb)
-  local config = ui.TextDataConfig.new()
-  config.font = font
-  config.alignHorizontal = horizontal
-  config.alignVertical = ui.AlignMode.CENTRE
-  config.rgba = opaque(rgb)
-  config.isShadowed = true
-  return config
-end
-
 -- An ability's first two letters, drawn on its tile while it has no icon.
 local function initials(name)
   return (name or ""):sub(1, 2)
@@ -81,7 +75,7 @@ end
 
 -- A meter on root. deps, optional: { resized = function(width, rows) saving a size the grip was dragged to, after
 -- which the owner updates the meter with it, moved = function run as a drag of the grip changes the panel's
--- bounds }. Returns a src/view element with:
+-- bounds, fights = function run by a click on the fights button }. Returns a src/view element with:
 -- update(settings, model, precise): settings is the appearance, read for meter, meterRate, meterAbilities,
 -- meterWidth and meterRows, model a src/fights model, nil before the first fight, and precise whether Metrics
 -- shows precise values. A fight with no damage in its model shows OPEN_METRICS in place of the numbers. Returns
@@ -89,6 +83,7 @@ end
 -- resize: { start(), by(dx, dy), finish(), cancel() }, a drag of the panel's bottom right corner from where
 -- start found it: by returns whether the bounds changed, finish saves through deps.resized and cancel puts the
 -- size back, returning whether a drag was under way. The grip and edit mode both drive it.
+-- setListOpen(open) edges the fights button in gold while its list is open.
 -- follow() runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless
 -- one is held. cancel() ends either, for Esc, and returns whether the grip was held. destroy() frees what the
 -- grip and the scrollbar built on root's screen layer.
@@ -111,6 +106,12 @@ function meter.create(root, deps)
   local time = draw.text(layer, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, PAD, TIME_W, HEADER_H)
   local rate = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.TOPLEFT, PAD, TOTALS_Y, 0, TOTALS_H)
   local total = draw.text(layer, draw.FONTS.smallSeconds, ui.AlignMode.BOTTOMRIGHT, 0, TOTALS_Y, TOTAL_W, TOTALS_H)
+  -- The fights button: three lines on a tile, over a clear hit area.
+  local buttonHit = draw.hitArea(draw.rect(layer, PANEL, 0, PAD - 1, BUTTON_W, BUTTON_H))
+  set(buttonHit, "alpha", 0)
+  local button = draw.new(ui.Canvas, layer)
+  size(button, BUTTON_W, BUTTON_H)
+  local listOpen = nil
   local grip = draw.new(ui.Canvas, layer)
   size(grip, GRIP, GRIP)
   for _, dot in ipairs(GRIP_DOTS) do
@@ -210,6 +211,26 @@ function meter.create(root, deps)
     end
   end
 
+  function element.setListOpen(open)
+    if open == listOpen then
+      return
+    end
+    listOpen = open
+    local edged = open and 2 or 1
+    button:Clear()
+    button:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and LIVE or TILE_EDGE))
+    button:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
+    for i = 0, 2 do
+      button:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
+    end
+  end
+  element.setListOpen(false)
+  on(buttonHit, "ONCLICK", function()
+    if deps.fights ~= nil then
+      deps.fights()
+    end
+  end)
+
   local function scrollTo(y)
     if y ~= scroll then
       scroll = y
@@ -273,8 +294,11 @@ function meter.create(root, deps)
     local open = fight and not measured
 
     set(name, "content", fight and model.name ~= "" and model.name or meter.TITLE)
-    size(name, inner - TIME_W, HEADER_H)
-    pos(time, w - PAD - TIME_W, PAD)
+    local buttonX = w - PAD - BUTTON_W
+    pos(buttonHit, buttonX, PAD - 1)
+    pos(button, buttonX, PAD - 1)
+    size(name, inner - TIME_W - BUTTON_W - GAP, HEADER_H)
+    pos(time, buttonX - GAP - TIME_W, PAD)
     local clock = ""
     if fight then
       clock = fights.clock(model.ticks)

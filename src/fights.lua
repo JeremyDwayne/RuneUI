@@ -90,7 +90,7 @@ local function byNow(a, b)
   return a.key < b.key
 end
 
--- Sets a saved fight and its cast log against another, such as the best kill of its boss: { ticks, damage, dps,
+-- Sets a saved fight and its cast log against another, such as the best kill of its boss: { ticks, damage,
 -- casts }, each { this fight's, the other's }, and abilities, a list of { key, name, icon, now, best } with the
 -- casts of each ability either fight used, this fight's most cast first.
 function fights.compare(fight, log, best, bestLog)
@@ -117,7 +117,6 @@ function fights.compare(fight, log, best, bestLog)
   return {
     ticks = { fight.ticks, best.ticks },
     damage = { fight.damage, best.damage },
-    dps = { fights.dps(fight.damage, fight.ticks), fights.dps(best.damage, best.ticks) },
     casts = { #log, #bestLog },
     abilities = abilities,
   }

@@ -900,12 +900,30 @@ function appearancepage.hidden(page, width, height, deps)
   end, true)
 end
 
--- The Damage meter page: whether the meter shows, its rate and whether it lists abilities; see settingsPage.
+-- The Damage meter page: whether the meter shows, its rate, whether it lists abilities, and a button that runs
+-- deps.history to open the fight history; see settingsPage.
 function appearancepage.meter(page, width, height, deps)
   return settingsPage(page, width, height, deps, function(b)
     b.checkSetting("Show the damage meter", "meter")
     b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
     b.checkSetting("Show abilities", "meterAbilities")
+    local historyRow = b.settingRow("Saved boss fights")
+    local openY = (ROW_H - ADD_H) // 2
+    local open = controls.button(
+      historyRow.layer,
+      "Fight history",
+      b.rowRight - SHOW_ALL_W,
+      openY,
+      SHOW_ALL_W,
+      ADD_H,
+      "dark",
+      function(_, cy)
+        if b.shows(historyRow, openY + cy) then
+          deps.history()
+        end
+      end
+    )
+    b.wheel(open.bg)
     return function() end
   end, true)
 end

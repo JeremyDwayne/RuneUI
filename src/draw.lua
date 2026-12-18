@@ -616,6 +616,17 @@ function draw.opaque(rgb)
   return (rgb << 8) | 0xFF
 end
 
+-- A text config for a canvas's AddText: font, a ui.AlignMode across, centred down, in rgb with a shadow.
+function draw.textConfig(font, horizontal, rgb)
+  local config = ui.TextDataConfig.new()
+  config.font = font
+  config.alignHorizontal = horizontal
+  config.alignVertical = ui.AlignMode.CENTRE
+  config.rgba = draw.opaque(rgb)
+  config.isShadowed = true
+  return config
+end
+
 -- Seconds a bar takes to ease to a new fill, under the 0.6 s between server ticks so each ends before the next.
 draw.EASE = 0.4
 
