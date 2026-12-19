@@ -204,7 +204,8 @@ local hasTarget = false
 local inPvp = false
 
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
--- the party grid and the group sidebar, which only the world map hides. Writes nothing while neither changes.
+-- the party grid, the group sidebar and the minimap button, which only the world map hides, and the damage meter,
+-- which follows its own out of combat setting. Writes nothing while none of it changes.
 local function showHud()
   local appearance = saved.appearance()
   local hidden, alpha = autohide.state(appearance, inCombat, hasTarget, optionsWindow.configuring())
@@ -721,8 +722,7 @@ meterDeps.resized = function(width, rows)
   saved.setAppearance("meterRows", rows)
   refresh()
 end
--- A click on the minimap button opens the options, a drag saves where it was left, and the game's right click
--- menu over it gets an entry that hides it, which the ribbon's switch shows again.
+-- A click on the minimap button opens the options, and a drag saves where it was left.
 minimapDeps.open = function()
   optionsWindow.open()
 end

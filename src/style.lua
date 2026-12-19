@@ -106,13 +106,13 @@ style.DEFAULT_COLOURS = {
   plateIdleColour = 0xa8a8a8,
 }
 
--- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
 -- What the damage meter's rate counts damage over.
 style.METER_RATES = {
   { id = "dps", label = "DPS" },
   { id = "dpm", label = "DPM" },
 }
 
+-- Where the spender rows sit: under the adrenaline bar, over it, or under the player frame.
 style.SPENDER_PLACES = {
   { id = "below", label = "Below the bar" },
   { id = "above", label = "Above the bar" },

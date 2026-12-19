@@ -1,7 +1,8 @@
 -- The minimap button: RuneUI's icon on a round gold rimmed backing, both images of the plugin's own, and a
 -- lettered gold edged tile for either the client will not draw. A click opens the options. It rides the minimap's
 -- border, at a spot the player drags it to, and follows the minimap as it moves. Dropped away from the border it
--- stays where it was put. The game's right click menu over it gets an entry that hides it.
+-- stays where it was put. main.lua adds the ribbon's switches to the game's right click menu over it, one of
+-- which hides it.
 local draw = require("src/draw")
 local grab = require("src/grab")
 
