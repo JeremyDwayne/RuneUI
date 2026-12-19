@@ -20,17 +20,20 @@ fights.MAX_CASTS = 600
 local MULTIPLIERS = { K = 1e3, M = 1e6, B = 1e9 }
 
 -- The number in the game's damage total: "3.2K", "983K" and "1.2M" as rounded, "101,813" with precise values on.
--- nil for anything else.
+-- nil for anything else. Also returns which of the two it reads as, "rounded" or "precise", or nil for a total
+-- under a thousand, which reads the same in both.
 function fights.parseTotal(text)
   if type(text) ~= "string" then
     return nil
   end
-  local digits, suffix = text:gsub(",", ""):match("^(%d+%.?%d*)([KMB]?)$")
+  local plain, commas = text:gsub(",", "")
+  local digits, suffix = plain:match("^(%d+%.?%d*)([KMB]?)$")
   local number = tonumber(digits)
   if number == nil then
     return nil
   end
-  return math.floor(number * (MULTIPLIERS[suffix] or 1) + 0.5)
+  local form = suffix ~= "" and "rounded" or commas > 0 and "precise" or nil
+  return math.floor(number * (MULTIPLIERS[suffix] or 1) + 0.5), form
 end
 
 -- A number as the meter shows it: whole below a thousand, then to three figures at most with K or M.
@@ -152,6 +155,8 @@ function fights.tracker()
   -- passed without it showing.
   local total = nil
   local fresh = false
+  -- Whether the total last read as "rounded" or "precise", nil until one says.
+  local form = nil
   -- The fight in progress, or the last one.
   local fight = nil
   local idle = 0
@@ -194,20 +199,26 @@ function fights.tracker()
     return fight.counted + math.max(total - fight.baseline, 0)
   end
 
-  -- Takes a total read while shown: a drop is a reset of Metrics, which keeps what the fight had and counts on
-  -- from the new total.
-  local function measure(value)
+  -- Takes a total read while shown, with how it reads. A total that changed between rounded and precise is the
+  -- Metrics setting changing, not damage: the fight keeps what it had and counts on from the new reading. A drop
+  -- is a reset of Metrics, which keeps what the fight had and counts on from the new total.
+  local function measure(value, read)
+    local reformed = read ~= nil and form ~= nil and read ~= form
     if fight.baseline == nil then
       fight.baseline = value
       fight.measured = fight.active and now - fight.start <= fights.LEAD
+    elseif reformed then
+      fight.counted = fight.counted + math.max(total - fight.baseline, 0)
+      fight.baseline = value
     elseif value < total then
       fight.counted = fight.counted + math.max(total - fight.baseline, 0)
       fight.baseline = 0
     end
-    if fight.active and total ~= nil and value > total then
+    if fight.active and total ~= nil and value > total and not reformed then
       fight.lastActive = now
     end
     total = value
+    form = read or form
     fresh = true
   end
 
@@ -258,17 +269,21 @@ function fights.tracker()
     if reads.inCombat and (fight == nil or not fight.active) then
       start()
     end
-    local value = reads.shown and fights.parseTotal(reads.total) or nil
+    local value, read = nil, nil
+    if reads.shown then
+      value, read = fights.parseTotal(reads.total)
+    end
     if fight == nil then
       if value ~= nil then
         total = value
+        form = read or form
         fresh = true
       end
       return nil
     end
 
     if value ~= nil then
-      measure(value)
+      measure(value, read)
     elseif fight.active then
       fresh = false
     end
