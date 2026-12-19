@@ -809,3 +809,127 @@ describe("adapter.groupRowEntry", function()
     adapter.addMenuEntry({}, "Set role Oakhelm", action, 2)
   end)
 end)
+
+-- Loads the Metrics window with a combat row of the given headers and values, as dynamic labels from id 6, each
+-- value shown or not, and names statistic 15 Dmg and Damage as the game's enums do. Returns the row's labels by
+-- dynamic id and a count of the walks of the row.
+local function metricsRow(headers, values, shown)
+  local labels = {}
+  for i, header in ipairs(headers) do
+    labels[5 + i] = { content = header, categoryID = 0, dynamicID = 5 + i, visibleGlobal = shown }
+    labels[5 + #headers + 4 + i] =
+      { content = values[i], categoryID = 0, dynamicID = 5 + #headers + 4 + i, visibleGlobal = shown }
+  end
+  local row = { labels = labels, walks = 0 }
+  local layer = {
+    IterateDynamicComponents = function(_, fn)
+      row.walks = row.walks + 1
+      for _, label in pairs(labels) do
+        fn(label)
+      end
+    end,
+  }
+  _G.ui = {
+    Interfaces = {
+      GetComponent = function(_, interfaceID, staticID, _, dynamicID)
+        if interfaceID == 1588 and staticID == 18 then
+          if dynamicID == nil then
+            return layer
+          end
+          return labels[dynamicID]
+        end
+      end,
+    },
+  }
+  local function names(name)
+    return {
+      GetOutputValue = function(_, statistic)
+        return statistic == 15 and name or nil
+      end,
+    }
+  end
+  _G.config = { Enum = { TELEMETRY_ALL_STATISTICS = names("Damage"), TELEMETRY_ALL_STATISTICS_SHORT = names("Dmg") } }
+  return row
+end
+
+describe("adapter.metricsDamage", function()
+  it("reads the damage total under its header and whether it shows, walking the row once", function()
+    local row = metricsRow({ "Dmg", "DPM", "Max hit" }, { "401K", "195K", "13.7K" }, true)
+    assert.are.same({ "401K", true }, { adapter.metricsDamage() })
+    row.labels[13].content = "527K"
+    assert.are.same({ "527K", true }, { adapter.metricsDamage() })
+    assert.are.equal(1, row.walks)
+  end)
+
+  it("finds the total again when the row's columns change, under either name of the statistic", function()
+    metricsRow({ "Dmg", "DPM", "Max hit" }, { "401K", "195K", "13.7K" }, true)
+    adapter.metricsDamage()
+    metricsRow({ "Kills", "Damage" }, { "3", "101,813" }, false)
+    assert.are.same({ "101,813", false }, { adapter.metricsDamage() })
+  end)
+
+  it("reads nothing while the window is unloaded", function()
+    _G.ui = { Interfaces = {
+      GetComponent = function()
+        return nil
+      end,
+    } }
+    assert.are.same({ nil, false }, { adapter.metricsDamage() })
+  end)
+end)
+
+describe("adapter.preciseValues", function()
+  it("tells whether Metrics shows precise values", function()
+    _G.var = { VarPlayer = { TELEMETRY_SHOW_PRECISE_VALUES = { value = 1 } } }
+    assert.is_true(adapter.preciseValues())
+    _G.var.VarPlayer.TELEMETRY_SHOW_PRECISE_VALUES.value = 0
+    assert.is_false(adapter.preciseValues())
+  end)
+end)
+
+describe("adapter.runeday and adapter.clockText", function()
+  it("read the game's day and the time on its clock, and nothing when either holds none", function()
+    _G.var = { VarClient = { WOF_TRH_SERVER_RUNEDAY = { value = 9060.0 } } }
+    local clock = { content = "22:43" }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1465 and staticID == 31 and clock or nil
+        end,
+      },
+    }
+    assert.are.same({ 9060, "22:43" }, { adapter.runeday(), adapter.clockText() })
+    _G.var.VarClient.WOF_TRH_SERVER_RUNEDAY.value = -1
+    clock.content = ""
+    assert.are.same({}, { adapter.runeday(), adapter.clockText() })
+  end)
+end)
+
+describe("adapter.image and adapter.minimapBox", function()
+  it("loads a plugin image before handing it over, and gives nothing for one that does not load", function()
+    local image = {
+      loaded = false,
+      Load = function(self)
+        self.loaded = true
+      end,
+    }
+    _G.Plugin = { resources = { ribbon = image, broken = { loaded = false, Load = function() end } } }
+    assert.are.equal(image, adapter.image("ribbon"))
+    assert.is_nil(adapter.image("broken"))
+    assert.is_nil(adapter.image("missing"))
+  end)
+
+  it("reads where the minimap sits, and nothing while it does not show", function()
+    local minimap = { visibleGlobal = true, xyGlobal = { x = 1400, y = 20 }, width = 200, height = 180 }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1465 and staticID == 0 and minimap or nil
+        end,
+      },
+    }
+    assert.are.same({ 1400, 20, 200, 180 }, { adapter.minimapBox() })
+    minimap.visibleGlobal = false
+    assert.are.same({}, { adapter.minimapBox() })
+  end)
+end)

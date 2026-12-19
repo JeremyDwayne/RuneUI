@@ -1,7 +1,8 @@
 -- RuneUI's panel on the plugin ribbon: the Options button, the Profile dropdown, and switches for out of combat
--- fading and action bar fading, so a player can change profile or turn either off, such as while skilling,
--- without opening the options window. src/options builds it each time the client builds the ribbon's content
--- layer.
+-- fading, action bar fading and the minimap button, so a player can change profile or turn any off, such as
+-- while skilling, without opening the options window. The minimap button's right click menu offers the same
+-- switches. src/options builds it each time the client builds the
+-- ribbon's content layer.
 local autohide = require("src/autohide")
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -22,10 +23,13 @@ local LABEL_GAP = 8
 local LABEL_W = 160
 local SWITCH_GAP = 8
 
--- The switches top down: each label, whether it is on for an appearance, and set(saved, on) saving it.
+-- The switches top down: each label, whether it is on for an appearance, set(saved, on) saving it, and what its
+-- entry on the minimap button's right click menu reads while it is off and while it is on.
 local SWITCHES = {
   {
     label = "Out of combat",
+    turnOn = "Turn on out of combat fading",
+    turnOff = "Turn off out of combat fading",
     on = autohide.reads,
     set = function(saved, on)
       saved.setOutOfCombat(on)
@@ -33,6 +37,8 @@ local SWITCHES = {
   },
   {
     label = "Action bar fading",
+    turnOn = "Turn on action bar fading",
+    turnOff = "Turn off action bar fading",
     on = function(appearance)
       return appearance.fadeBars
     end,
@@ -40,7 +46,30 @@ local SWITCHES = {
       saved.setAppearance("fadeBars", on)
     end,
   },
+  {
+    label = "Minimap button",
+    turnOn = "Show minimap button",
+    turnOff = "Hide minimap button",
+    on = function(appearance)
+      return appearance.minimapButton
+    end,
+    set = function(saved, on)
+      saved.setAppearance("minimapButton", on)
+    end,
+  },
 }
+
+ribbon.SWITCHES = SWITCHES
+
+-- What a switch's entry on the minimap button's right click menu reads for an appearance.
+function ribbon.menuText(switch, appearance)
+  return switch.on(appearance) and switch.turnOff or switch.turnOn
+end
+
+-- Turns a switch on when it is off and off when it is on, saving it.
+function ribbon.flip(saved, switch)
+  switch.set(saved, not switch.on(saved.appearance()))
+end
 
 -- Builds the panel on layer, the ribbon's content layer. deps: { saved = src/settings, open = function opening the
 -- options window, useProfile(id) putting a profile in use, changed = function run after a switch saves }. Returns

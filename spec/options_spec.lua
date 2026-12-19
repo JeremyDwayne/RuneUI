@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local cooldowns = require("src/cooldowns")
 local options = require("src/options")
+local ribbon = require("src/ribbon")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local settings = require("src/settings")
@@ -141,6 +142,38 @@ describe("options", function()
     assert.are.same({ true, false, true, false }, seen)
   end)
 
+  it("enters edit mode without the window, as the minimap button's menu does, and Done only leaves it", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+    })
+    local function windowShown()
+      return fake.find(function(_, d)
+        return d.content == "Reset defaults" or d.label == "Reset defaults"
+      end) ~= nil
+    end
+    assert.is_false(window.editing())
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    fake.press("Options")
+    assert.is_true(windowShown())
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    window.edit()
+    assert.are.same({ true, false }, { window.editing(), windowShown() })
+    -- A second pick while editing changes nothing.
+    window.edit()
+    fake.press("Done")
+    assert.are.same({ false, false, false }, { window.editing(), window.configuring(), windowShown() })
+    -- From the open window it closes the window first.
+    fake.press("Options")
+    window.edit()
+    assert.are.same({ true, false }, { window.editing(), windowShown() })
+  end)
+
   it("leaves Esc to a popup above the window, then closes the window on the next", function()
     local root = fake.component()
     local popup = true
@@ -226,11 +259,58 @@ describe("options", function()
     end))
   end)
 
-  it("switches out of combat fading and action bar fading from the ribbon, saving and redrawing", function()
+  it(
+    "switches out of combat fading, action bar fading and the minimap button from the ribbon, saving and redrawing",
+    function()
+      local root = fake.component()
+      local saved = settings.load(fakeStore())
+      local refreshed = 0
+      options.create(root, {
+        saved = saved,
+        tracker = cooldowns.tracker(),
+        elements = { player = view.playerFrame(root) },
+        view = view,
+        refresh = function()
+          refreshed = refreshed + 1
+        end,
+        configured = function() end,
+      })
+      local layer = fake.component()
+      fake.fire("ContentLayerReady", { component = layer })
+      -- The check box on a switch's row, and whether it is ticked.
+      local function ticked(label)
+        local row = fake.find(function(_, d)
+          return d.parent == layer and d.content == label
+        end)
+        return fake.find(function(_, d)
+          return d.parent == layer and d.check and d.y == row.y
+        end).value == true
+      end
+      assert.are.same({ false, true }, { ticked("Out of combat"), ticked("Action bar fading") })
+      fake.press("Out of combat")
+      assert.are.same({ "fade", true, 1 }, { saved.appearance().outOfCombat, ticked("Out of combat"), refreshed })
+      fake.press("Action bar fading")
+      assert.are.same({ false, false }, { saved.appearance().fadeBars, ticked("Action bar fading") })
+      assert.is_true(ticked("Minimap button"))
+      fake.press("Minimap button")
+      assert.are.same({ false, false }, { saved.appearance().minimapButton, ticked("Minimap button") })
+      -- A ribbon built again shows the saved switches.
+      layer = fake.component()
+      fake.fire("ContentLayerReady", { component = layer })
+      assert.are.same({ true, false }, { ticked("Out of combat"), ticked("Action bar fading") })
+      fake.press("Out of combat", 2)
+      assert.are.equal("show", saved.appearance().outOfCombat)
+      assert.is_not_nil(fake.find(function(_, d)
+        return d.parent == layer and d.label == "Options" and d.y == 10
+      end))
+    end
+  )
+
+  it("flips a ribbon switch from the minimap button's menu, whose entry reads what a pick will do", function()
     local root = fake.component()
     local saved = settings.load(fakeStore())
     local refreshed = 0
-    options.create(root, {
+    local window = options.create(root, {
       saved = saved,
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
@@ -240,31 +320,30 @@ describe("options", function()
       end,
       configured = function() end,
     })
+    local function texts()
+      local list = {}
+      for i, switch in ipairs(ribbon.SWITCHES) do
+        list[i] = ribbon.menuText(switch, saved.appearance())
+      end
+      return list
+    end
+    assert.are.same({ "Turn on out of combat fading", "Turn off action bar fading", "Hide minimap button" }, texts())
+    for _, switch in ipairs(ribbon.SWITCHES) do
+      window.flip(switch)
+    end
+    local a = saved.appearance()
+    assert.are.same({ "fade", false, false, 3 }, { a.outOfCombat, a.fadeBars, a.minimapButton, refreshed })
+    assert.are.same({ "Turn off out of combat fading", "Turn on action bar fading", "Show minimap button" }, texts())
+    -- A ribbon panel the client has built shows a flip made from the menu.
     local layer = fake.component()
     fake.fire("ContentLayerReady", { component = layer })
-    -- The check box on a switch's row, and whether it is ticked.
-    local function ticked(label)
-      local row = fake.find(function(_, d)
-        return d.parent == layer and d.content == label
-      end)
-      return fake.find(function(_, d)
-        return d.parent == layer and d.check and d.y == row.y
-      end).value == true
-    end
-    assert.are.same({ false, true }, { ticked("Out of combat"), ticked("Action bar fading") })
-    fake.press("Out of combat")
-    assert.are.same({ "fade", true, 1 }, { saved.appearance().outOfCombat, ticked("Out of combat"), refreshed })
-    fake.press("Action bar fading")
-    assert.are.same({ false, false }, { saved.appearance().fadeBars, ticked("Action bar fading") })
-    -- A ribbon built again shows the saved switches.
-    layer = fake.component()
-    fake.fire("ContentLayerReady", { component = layer })
-    assert.are.same({ true, false }, { ticked("Out of combat"), ticked("Action bar fading") })
-    fake.press("Out of combat", 2)
-    assert.are.equal("show", saved.appearance().outOfCombat)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == layer and d.label == "Options" and d.y == 10
-    end))
+    window.flip(ribbon.SWITCHES[2])
+    local row = fake.find(function(_, d)
+      return d.parent == layer and d.content == "Action bar fading"
+    end)
+    assert.is_true(fake.find(function(_, d)
+      return d.parent == layer and d.check and d.y == row.y
+    end).value)
   end)
 
   it("builds nothing on the root until the first press of Options, with the HUD placed before it", function()
@@ -299,6 +378,7 @@ describe("options", function()
       "Cooldown manager",
       "Buffs",
       "Party",
+      "Damage meter",
       "Game interfaces",
       "Windows",
       "Action bars",

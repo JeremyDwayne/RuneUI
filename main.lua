@@ -18,16 +18,23 @@ local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
 local cooldowns = require("src/cooldowns")
+local fightlist = require("src/fightlist")
+local fights = require("src/fights")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
+local historywindow = require("src/historywindow")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local keypress = require("src/keypress")
+local minimapicon = require("src/minimapicon")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
 local platemenu = require("src/platemenu")
 local presets = require("src/presets")
+local profiles = require("src/profiles")
+local ribbon = require("src/ribbon")
+local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
 local sidebar = require("src/sidebar")
@@ -46,7 +53,10 @@ local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
 if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
   bottom = hud
 end
-local saved = settings.load(adapter.store(), tonumber(hud.height), tonumber(hud.width))
+local store = adapter.store()
+local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
+-- The character's saved boss fights, empty and saving nothing until the character is read.
+local fightLog = savedfights.load(store, nil)
 -- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
 -- after each login, retried each server tick until it reads.
 local characterPending = true
@@ -57,6 +67,7 @@ local function readCharacter()
     return false
   end
   characterPending = false
+  fightLog = savedfights.load(store, profiles.characterKey(name))
   return saved.setCharacter(name)
 end
 readCharacter()
@@ -81,13 +92,20 @@ local tooltip = view.tooltip(hud, true)
 local rowTooltip = view.tooltip(top, true)
 local rowCells = view.partyGrid(top, rowTooltip)
 local NO_ROW_CELLS = { hidden = true }
+-- What the damage meter calls as its grip is dragged, set once the functions it needs exist.
+local meterDeps = { menuOpen = adapter.menuOpen }
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
   resource = view.resourceBar(hud),
   castbar = view.castBar(hud),
   party = view.partyGrid(hud, tooltip),
+  meter = view.meter(hud, meterDeps),
 }
+-- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
+-- they need exist.
+local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
+local minimapIcon = minimapicon.create(hud, minimapDeps)
 -- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
 local GROUP_NAMES = view.GROUP_NAMES
 for _, name in ipairs(GROUP_NAMES) do
@@ -97,13 +115,20 @@ for name, style in pairs(view.AURA_STYLES) do
   elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
 end
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. Out of combat, the Appearance
--- page's setting fades or hides it, but for the party grid and the group sidebar.
+-- page's setting fades or hides it, but for the party grid, the group sidebar, the minimap button and the damage
+-- meter, which has an out of combat setting of its own.
 view.holdable(elements)
-view.holdable({ elements.party }, true)
+view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker()
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
+-- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
+-- precise values, read again on the tick after preciseStale is set.
+local fightTracker = fights.tracker()
+local fightReads = { inCombat = false, total = nil, shown = false, boss = nil, target = nil }
+local precise = false
+local preciseStale = true
 -- The group's roster and the players in view, which the party grid dims members out of and the nameplates
 -- name.
 local partyTracker = party.tracker()
@@ -179,12 +204,18 @@ local hasTarget = false
 local inPvp = false
 
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
--- the party grid and the group sidebar, which only the world map hides. Writes nothing while neither changes.
+-- the party grid, the group sidebar and the minimap button, which only the world map hides, and the damage meter,
+-- which follows its own out of combat setting. Writes nothing while none of it changes.
 local function showHud()
-  local hidden, alpha = autohide.state(saved.appearance(), inCombat, hasTarget, optionsWindow.configuring())
+  local appearance = saved.appearance()
+  local hidden, alpha = autohide.state(appearance, inCombat, hasTarget, optionsWindow.configuring())
   view.hold(mapOpen or hidden, mapOpen)
   view.fade(alpha)
-  local appearance = saved.appearance()
+  -- While the HUD is hidden or faded out of combat, the damage meter takes its own setting: shown, faded to its
+  -- own opacity, or hidden.
+  local meterAway, meterLevel = autohide.meter(appearance, inCombat, hasTarget, optionsWindow.configuring())
+  elements.meter.setAway(meterAway)
+  view.fadeLayer(elements.meter.layer, meterLevel)
   local plates = not mapOpen and not inPvp
   names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
 end
@@ -228,9 +259,14 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
     mapOpen = new ~= -1
     showHud()
   end
+  -- The base var of the Metrics window's settings, precise values among them.
+  if name == "TELEMETRY_SETUP" then
+    preciseStale = true
+  end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
+  fightTracker.onVar(name)
 end)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 
@@ -507,6 +543,81 @@ local function updateAuras(target, bars)
   return moved
 end
 
+-- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.
+local meterOn = false
+local meterVersion = nil
+local meterPrecise = nil
+
+-- Redraws the damage meter when its fight, the appearance or the precise values setting changed. Returns whether
+-- its bounds changed.
+local function updateMeter(appearance)
+  -- Turning the meter on starts from no fight, since casts and damage went untracked while it was off.
+  if appearance.meter and not meterOn then
+    fightTracker = fights.tracker()
+  end
+  meterOn = appearance.meter
+  local changed = fightTracker.changed()
+  local version = saved.appearanceVersion()
+  if not changed and version == meterVersion and precise == meterPrecise then
+    return false
+  end
+  meterVersion = version
+  meterPrecise = precise
+  return elements.meter.update(appearance, fightTracker.model(), precise)
+end
+
+-- The minimap's box as last read and whether it showed, the server ticks until it is read again, and the
+-- appearance version the button was last drawn from. The minimap moves only when the player rearranges the game's
+-- interface, so a button on its border reads the box every MAP_WAIT ticks and a free or hidden one never does.
+local MAP_WAIT = 5
+local mapBox = { x = 0, y = 0, w = 0, h = 0 }
+local mapWait = 0
+local mapVersion = nil
+
+local function readMinimap()
+  local x, y, w, h = adapter.minimapBox()
+  if x == nil then
+    return nil
+  end
+  mapBox.x, mapBox.y, mapBox.w, mapBox.h = x, y, w, h
+  return mapBox
+end
+
+-- Places the minimap button after an appearance change, and on its schedule while it rides the border.
+local function updateMinimap(appearance)
+  local version = saved.appearanceVersion()
+  local locked = appearance.minimapButton and appearance.minimapLock
+  mapWait = mapWait - 1
+  if version == mapVersion and (not locked or mapWait > 0) then
+    return
+  end
+  mapVersion = version
+  mapWait = MAP_WAIT
+  minimapIcon.update(appearance, locked and readMinimap() or nil)
+end
+
+-- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
+-- and the boss bar are read only while a fight runs or still waits for its total, so a tick out of combat reads
+-- neither. Saves a boss fight on the tick it ends.
+local function tickMeter(combat)
+  if preciseStale then
+    preciseStale = false
+    precise = adapter.preciseValues()
+  end
+  fightReads.inCombat = combat == 1
+  if fightReads.inCombat or fightTracker.wantsTotal() then
+    fightReads.total, fightReads.shown = adapter.metricsDamage()
+    fightReads.boss = adapter.bossName()
+  else
+    fightReads.total, fightReads.shown, fightReads.boss = nil, false, nil
+  end
+  local finished = fightTracker.onTick(fightReads, adapter.justUsed)
+  -- A fight is saved when a boss bar showed in it and its damage was read.
+  if finished ~= nil and finished.boss and finished.damage ~= nil then
+    fightLog.add(finished, adapter.runeday(), adapter.clockText())
+  end
+end
+
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 local function refresh()
   local appearance = saved.appearance()
@@ -517,6 +628,9 @@ local function refresh()
   moved = updateCooldowns() or moved
   moved = updateAuras(target, appearance.auraBars) or moved
   hasTarget = not target.hidden
+  fightReads.target = hasTarget and target.name ~= "" and target.name or nil
+  moved = updateMeter(appearance) or moved
+  updateMinimap(appearance)
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
   if moved then
@@ -545,8 +659,33 @@ local rolePicker = rolepicker.create(top, {
   refresh = refresh,
 })
 
+-- The fight history window and the quick list under the damage meter's fights button. Both sit on the plugin
+-- layer and hold nothing while closed.
+local history = historywindow.create(top, {
+  fights = function()
+    return fightLog
+  end,
+  rate = function()
+    return saved.appearance().meterRate
+  end,
+})
+local fightList = fightlist.create(top, {
+  pick = history.open,
+  changed = elements.meter.setListOpen,
+})
+meterDeps.fights = function()
+  local at = elements.meter.layer.xyGlobal
+  if fightList.isOpen() or at == nil then
+    fightList.close()
+    return
+  end
+  local bounds = elements.meter.bounds
+  fightList.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, fightLog.list(), saved.appearance().meterRate)
+end
+
 optionsWindow = options.create(top, {
   saved = saved,
+  history = history.open,
   tracker = tracker,
   elements = elements,
   view = view,
@@ -559,9 +698,65 @@ optionsWindow = options.create(top, {
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()
-    return open
+    if minimapIcon.cancel() or elements.meter.cancel() or open then
+      return true
+    end
+    -- Esc closes the quick list, then puts a dragged history window back, then closes it.
+    if fightList.isOpen() then
+      fightList.close()
+      return true
+    end
+    if history.isOpen() then
+      if not history.cancel() then
+        history.close()
+      end
+      return true
+    end
+    return false
   end,
 })
+-- A drag of the damage meter's grip re-places what is anchored to it, and its release saves the size.
+meterDeps.moved = optionsWindow.placeAll
+meterDeps.resized = function(width, rows)
+  saved.setAppearance("meterWidth", width)
+  saved.setAppearance("meterRows", rows)
+  refresh()
+end
+-- A click on the minimap button opens the options, and a drag saves where it was left.
+minimapDeps.open = function()
+  optionsWindow.open()
+end
+minimapDeps.box = readMinimap
+minimapDeps.moved = function(lock, spot, x, y)
+  saved.setAppearance("minimapLock", lock)
+  if lock then
+    saved.setAppearance("minimapSpot", spot)
+  else
+    saved.setAppearance("minimapX", x)
+    saved.setAppearance("minimapY", y)
+  end
+  refresh()
+end
+-- The right click menu over the minimap button gets Edit mode, unless it is open, and the ribbon's switches: out
+-- of combat fading, action bar fading and hiding the button.
+Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
+  if minimapIcon.hovered then
+    if not optionsWindow.editing() then
+      adapter.addMenuEntry(e, "Edit mode", optionsWindow.edit)
+    end
+    local appearance = saved.appearance()
+    for _, switch in ipairs(ribbon.SWITCHES) do
+      adapter.addMenuEntry(e, ribbon.menuText(switch, appearance), optionsWindow.flip, switch)
+    end
+  end
+end)
+-- Moves a held grip or scrollbar thumb on the damage meter, a held history window or its thumb, and a held
+-- minimap button. Each returns before reading the mouse while nothing is held.
+Event.Draw.Subscribe("meter", function()
+  elements.meter.follow()
+  history.follow()
+  minimapIcon.follow()
+end)
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
 -- edit mode places it.
@@ -638,6 +833,7 @@ Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
+    preciseStale = true
   end
 end)
 
@@ -649,8 +845,15 @@ Event.ServerLogic.Subscribe("refresh", function()
   channelTracker.onTick()
   effectsTracker.onTick(adapter.iconStruct)
   channelTracker.read(adapter.iconStruct)
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting uses it.
-  inCombat = autohide.reads(saved.appearance()) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting or the damage
+  -- meter uses it.
+  local fades = autohide.reads(saved.appearance())
+  local metered = saved.appearance().meter
+  local combat = (fades or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  inCombat = fades and combat or nil
+  if metered then
+    tickMeter(combat)
+  end
   -- The game's friends, clan and chat lists send no change, so they are read every RELATION_TICKS while names
   -- are shown, and on the first tick after they are turned on.
   local appearance = saved.appearance()
@@ -698,6 +901,10 @@ function PluginShutdown()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
+  fightList.close()
+  history.destroy()
+  minimapIcon.destroy()
+  elements.meter.destroy()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end

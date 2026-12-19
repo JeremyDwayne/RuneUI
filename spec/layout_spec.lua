@@ -2,7 +2,8 @@ local layout = require("src/layout")
 local savedlayout = require("src/savedlayout")
 
 -- Shown bounds inside each element's layer with full first rows: 6 major, 6 rotation and 8 utility and custom
--- tiles, Defensives at 30 px, no spender rows, 10 aura tiles, and the party grid's row of five.
+-- tiles, Defensives at 30 px, no spender rows, 10 aura tiles, the party grid's row of five and the damage meter
+-- before a fight.
 local function fullBounds()
   local function row(size, count)
     return layout.grid(count, size, 2, count, "down", 20).bounds
@@ -24,6 +25,7 @@ local function fullBounds()
     upkeepBuffs = { x = 3, y = 3, w = 278, h = 26 },
     combatBuffs = { x = 3, y = 3, w = 378, h = 36 },
     party = { x = 0, y = 0, w = 428, h = 40 },
+    meter = { x = 0, y = 0, w = 272, h = 64 },
     sidebar = { x = 0, y = 0, w = 64, h = 88 },
   }
 end
@@ -200,8 +202,12 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- Everything but the sidebar hangs off the major group.
-    assert.are.same({ rects.sidebar }, layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major"))
+    -- Everything but the sidebar and the damage meter hangs off the major group.
+    local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
+    table.sort(free, function(a, b)
+      return a.w < b.w
+    end)
+    assert.are.same({ rects.sidebar, rects.meter }, free)
   end)
 
   it("wraps a down group into centred rows below its first", function()

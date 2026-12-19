@@ -17,6 +17,8 @@ local ACTION_BARS = interfaces.ACTION_BARS
 local BUFF_BARS = interfaces.BUFF_BARS
 local GROUP_WINDOW = interfaces.GROUP_WINDOW
 local GROUP_LIST = interfaces.GROUP_LIST
+local METRICS = interfaces.METRICS
+local METRICS_COMBAT = interfaces.METRICS_COMBAT
 -- Member rows read from the group window, the most the party grid shows.
 local MAX_GROUP_ROWS = 30
 -- Empty slots in a row after which a buff bar holds no more icons.
@@ -583,6 +585,153 @@ function adapter.bossName()
   end
 end
 
+-- The Metrics statistic whose column holds the damage dealt.
+local DAMAGE_STATISTIC = 15
+-- Calls that read nothing after a walk of the combat row found no damage column, before it is walked again.
+local FIND_WAIT = 8
+-- The damage column of the Metrics combat row as { header, value, text }: the dynamic ids of its header and value
+-- labels and the header's text. findWait counts FIND_WAIT down.
+local damageColumn = nil
+local findWait = 0
+
+local function enumValue(name, key)
+  return config.Enum[name]:GetOutputValue(key)
+end
+
+-- The names the game gives the damage statistic, short and long, in the client's language.
+local function damageNames()
+  local names = { Dmg = true, Damage = true }
+  for _, enum in ipairs({ "TELEMETRY_ALL_STATISTICS_SHORT", "TELEMETRY_ALL_STATISTICS" }) do
+    local ok, name = pcall(enumValue, enum, DAMAGE_STATISTIC)
+    if ok and type(name) == "string" then
+      names[name] = true
+    end
+  end
+  return names
+end
+
+local function byId(a, b)
+  return a.id < b.id
+end
+
+-- Walks the combat row's labels, which hold each column's header and then each column's value, for the column
+-- headed by the damage statistic's name.
+local function findDamageColumn()
+  local layer = component(METRICS, METRICS_COMBAT)
+  if layer == nil then
+    return nil
+  end
+  local labels = {}
+  layer:IterateDynamicComponents(function(child)
+    local text = read(child, "content")
+    if type(text) == "string" and text ~= "" and read(child, "categoryID") == 0 then
+      labels[#labels + 1] = { id = read(child, "dynamicID"), text = text }
+    end
+    return false
+  end)
+  table.sort(labels, byId)
+  local names = damageNames()
+  local columns = #labels // 2
+  for i = 1, columns do
+    if names[labels[i].text] then
+      return { header = labels[i].id, value = labels[i + columns].id, text = labels[i].text }
+    end
+  end
+end
+
+local function readDamage()
+  if damageColumn == nil or label(METRICS, METRICS_COMBAT, 0, damageColumn.header) ~= damageColumn.text then
+    damageColumn = nil
+    if findWait > 0 then
+      findWait = findWait - 1
+      return nil, false
+    end
+    damageColumn = findDamageColumn()
+    if damageColumn == nil then
+      findWait = FIND_WAIT
+      return nil, false
+    end
+  end
+  local c = component(METRICS, METRICS_COMBAT, 0, damageColumn.value)
+  if c == nil then
+    return nil, false
+  end
+  return read(c, "content"), read(c, "visibleGlobal") == true
+end
+
+-- The damage total of the game's Metrics window as its label reads, such as "401K" or "101,813", and whether the
+-- label shows. The game refreshes the label only while the window is open, so a total that does not show is
+-- stale. nil and false while the window is unloaded or its combat row has no damage column. The column is found
+-- by its header once and again when that header moves, as it does when the player changes the row's columns.
+function adapter.metricsDamage()
+  local ok, text, shown = pcall(readDamage)
+  if ok then
+    return text, shown
+  end
+  return nil, false
+end
+
+-- Whether the Metrics window shows precise values, so its totals read whole numbers and not "401K".
+function adapter.preciseValues()
+  return varValue("VarPlayer", "TELEMETRY_SHOW_PRECISE_VALUES") == 1
+end
+
+-- Today's RuneDay, the game's count of days in UTC since 27 February 2002, or nil when it does not read. The
+-- client has no clock of its own, and this var holds the day for one of the game's own features.
+function adapter.runeday()
+  local day = varValue("VarClient", "WOF_TRH_SERVER_RUNEDAY")
+  if type(day) == "number" and day > 0 then
+    return math.tointeger(day)
+  end
+end
+
+local function boxOf(interfaceID, staticID)
+  local c = ui.Interfaces:GetComponent(interfaceID, staticID)
+  if c == nil or c.visibleGlobal ~= true then
+    return nil
+  end
+  local at = c.xyGlobal
+  return at.x, at.y, c.width, c.height
+end
+
+-- Where the game's minimap sits on the screen as x, y, width and height, or nil while it does not show.
+function adapter.minimapBox()
+  local ok, x, y, w, h = pcall(boxOf, interfaces.MINIMAP, interfaces.MINIMAP_ROOT)
+  w, h = tonumber(w), tonumber(h)
+  if ok and type(x) == "number" and type(y) == "number" and w ~= nil and h ~= nil and w > 0 and h > 0 then
+    return x, y, w, h
+  end
+end
+
+local function resource(name)
+  local image = Plugin.resources[name]
+  if image ~= nil and not image.loaded then
+    image:Load()
+  end
+  return image ~= nil and image.loaded and image or nil
+end
+
+-- The image resources/<name>.png, loaded, as a ui.Sprite takes it, or nil when the plugin holds none or it does
+-- not load.
+function adapter.image(name)
+  local ok, image = pcall(resource, name)
+  return ok and image or nil
+end
+
+-- Whether the game's right click menu is open.
+function adapter.menuOpen()
+  local ok, open = pcall(MiniMenu.IsOpen)
+  return ok and open == true
+end
+
+-- The time on the game's clock, such as "22:43", or nil while its label holds none.
+function adapter.clockText()
+  local ok, text = pcall(label, interfaces.MINIMAP, interfaces.CLOCK_TEXT)
+  if ok and type(text) == "string" and text:match("^%d%d?:%d%d$") then
+    return text
+  end
+end
+
 local function headOnScreen(entity, overlay)
   local at
   if overlay ~= nil and overlay >= 0 then
@@ -609,10 +758,6 @@ end
 -- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
   return read(entity, "isValid") == true
-end
-
-local function enumValue(name, key)
-  return config.Enum[name]:GetOutputValue(key)
 end
 
 -- The setting that holds each chat's colour as a place in that chat's list of colours, and the game's list.

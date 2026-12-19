@@ -1,7 +1,8 @@
 -- The options window's settings pages: Style, Bars and Nameplates, each with a preview strip of HUD elements, drawn
 -- by src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames and Out
 -- of combat on Style, the adrenaline bar and the cast bar on Bars, and which names show and how plates look on
--- Nameplates. Windows, Action bars and Hidden interfaces are plain pages of the game interfaces RuneUI changes.
+-- Nameplates. Damage meter is a plain page, as are Windows, Action bars and Hidden interfaces, the game interfaces
+-- RuneUI changes.
 -- Choices are the game's radio groups, switches its check boxes and numbers steppers of game buttons. The settings
 -- scroll by pixels inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text
 -- field reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
@@ -896,6 +897,41 @@ function appearancepage.hidden(page, width, height, deps)
     b.checkSetting("Hide game cast bar", "hideCastBar")
     b.checkSetting("Hide game buff bars", "hideBuffBars")
     return function() end
+  end, true)
+end
+
+-- The Damage meter page: whether the meter shows, its rate, whether it lists abilities, how it shows while the
+-- HUD is in its out of combat state with the opacity it fades to, and a button that runs deps.history to open
+-- the fight history; see settingsPage.
+function appearancepage.meter(page, width, height, deps)
+  return settingsPage(page, width, height, deps, function(b)
+    b.checkSetting("Show the damage meter", "meter")
+    b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
+    b.checkSetting("Show abilities", "meterAbilities")
+    b.choiceSetting("Out of combat", autohide.MODES, "meterOutOfCombat", 90)
+    local opacity = savedappearance.HUD_OPACITY
+    local fadeOpacity =
+      b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
+    local historyRow = b.settingRow("Saved boss fights")
+    local openY = (ROW_H - ADD_H) // 2
+    local open = controls.button(
+      historyRow.layer,
+      "Fight history",
+      b.rowRight - SHOW_ALL_W,
+      openY,
+      SHOW_ALL_W,
+      ADD_H,
+      "dark",
+      function(_, cy)
+        if b.shows(historyRow, openY + cy) then
+          deps.history()
+        end
+      end
+    )
+    b.wheel(open.bg)
+    return function(_, appearance)
+      fadeOpacity.fade(appearance.meterOutOfCombat ~= "fade")
+    end
   end, true)
 end
 

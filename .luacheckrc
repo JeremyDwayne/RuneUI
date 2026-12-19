@@ -2,7 +2,8 @@ std = "lua54"
 
 -- Globals the RS3 client provides to plugins.
 read_globals = {
-  "Camera", "Event", "GameKey", "GameState", "Inventory", "Mouse", "NPCList", "PersistentDB", "Player", "PlayerList", "ScreenConvert",
+  "Camera", "Event", "GameKey", "GameState", "Inventory", "MiniMenu", "Mouse", "NPCList", "PersistentDB", "Player", "PlayerList",
+  "Plugin", "ScreenConvert",
   "Vector3", "clamp", "config", "id", "log",
   "ui", "var",
 }

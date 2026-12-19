@@ -7,6 +7,7 @@ local castbar = require("src/castbar")
 local cooldowngroup = require("src/cooldowngroup")
 local draw = require("src/draw")
 local layout = require("src/layout")
+local meter = require("src/meter")
 local partyframe = require("src/partyframe")
 local resourcebar = require("src/resourcebar")
 local savedgroups = require("src/savedgroups")
@@ -23,6 +24,7 @@ view.castBar = castbar.create
 view.cooldownGroup = cooldowngroup.create
 view.auraRow = aurarow.create
 view.partyGrid = partyframe.create
+view.meter = meter.create
 view.AURA_STYLES = aurarow.STYLES
 
 -- at: { x, y, anchorX, anchorY }, with anchors as fractions of the game window.
@@ -104,6 +106,8 @@ end
 -- Hides every view.holdable element but the steady ones while held is true, and those too while all is true,
 -- and shows each as it was once false.
 view.hold = draw.hold
+-- Fades one element's layer on its own, as draw.fadeLayer does.
+view.fadeLayer = draw.fadeLayer
 
 -- Draws every view.holdable element at level, from 0 to 1, of its own opacity.
 view.fade = draw.fade
