@@ -50,7 +50,10 @@ function fightlist.create(parent, deps)
 
   function list.open(at, saved, per)
     list.close()
-    local shown = math.min(#saved, fightlist.SHOWN)
+    -- The fights listed and how many are saved, as the list opens: a fight that saves meanwhile moves none.
+    local count = #saved
+    local shown = math.min(count, fightlist.SHOWN)
+    local rows = table.move(saved, 1, shown, 1, {})
     local h = (shown + 1) * ROW + 2
     local screenW, screenH = tonumber(parent.width) or 0, tonumber(parent.height) or 0
     local y = at.y + at.h
@@ -73,8 +76,7 @@ function fightlist.create(parent, deps)
     local right = draw.textConfig(draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, draw.COLOURS.text)
     local gold = draw.textConfig(draw.FONTS.small, ui.AlignMode.TOPLEFT, GOLD)
     local inner = at.w - 2 * PAD
-    for i = 1, shown do
-      local fight = saved[i]
+    for i, fight in ipairs(rows) do
       local rowY = 1 + (i - 1) * ROW
       local x = at.w - PAD - RATE_W
       canvas:AddText(x, rowY, RATE_W, ROW, fights.short(fights[per](fight.damage, fight.ticks)), right)
@@ -86,16 +88,14 @@ function fightlist.create(parent, deps)
       canvas:AddRectangle(1, rowY + ROW - 1, at.w - 2, 1, opaque(LINE))
     end
     local lastY = 1 + shown * ROW
-    local last = #saved == 0 and fightlist.NONE or ("All " .. #saved .. " fights")
-    canvas:AddText(PAD, lastY, inner, ROW, last, #saved == 0 and left or gold)
+    local last = count == 0 and fightlist.NONE or ("All " .. count .. " fights")
+    canvas:AddText(PAD, lastY, inner, ROW, last, count == 0 and left or gold)
 
     draw.on(sheet, "ONCLICK", list.close)
     draw.on(edge, "ONCLICK", function(_, _, cy)
-      local row = (cy - 1) // ROW + 1
-      local fight = saved[row]
-      local count = #saved
+      local fight = rows[(cy - 1) // ROW + 1]
       list.close()
-      if row <= shown and fight ~= nil then
+      if fight ~= nil then
         deps.pick(fight.id)
       elseif count > 0 then
         deps.pick(nil)
