@@ -103,7 +103,7 @@ local elements = {
 }
 -- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
 -- they need exist.
-local minimapDeps = { image = adapter.image("ribbon"), menuOpen = adapter.menuOpen }
+local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
 local minimapIcon = minimapicon.create(hud, minimapDeps)
 -- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
 local GROUP_NAMES = view.GROUP_NAMES
@@ -114,8 +114,8 @@ for name, style in pairs(view.AURA_STYLES) do
   elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
 end
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. Out of combat, the Appearance
--- page's setting fades or hides it, but for the party grid, the group sidebar and the damage meter, which keeps the
--- last fight on show.
+-- page's setting fades or hides it, but for the party grid, the group sidebar, the minimap button and the damage
+-- meter, which has an out of combat setting of its own.
 view.holdable(elements)
 view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker()
@@ -205,10 +205,15 @@ local inPvp = false
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
 -- the party grid and the group sidebar, which only the world map hides. Writes nothing while neither changes.
 local function showHud()
-  local hidden, alpha = autohide.state(saved.appearance(), inCombat, hasTarget, optionsWindow.configuring())
+  local appearance = saved.appearance()
+  local hidden, alpha = autohide.state(appearance, inCombat, hasTarget, optionsWindow.configuring())
   view.hold(mapOpen or hidden, mapOpen)
   view.fade(alpha)
-  local appearance = saved.appearance()
+  -- While the HUD is hidden or faded out of combat, the damage meter takes its own setting: shown, faded to its
+  -- own opacity, or hidden.
+  local meterAway, meterLevel = autohide.meter(appearance, inCombat, hasTarget, optionsWindow.configuring())
+  elements.meter.setAway(meterAway)
+  view.fadeLayer(elements.meter.layer, meterLevel)
   local plates = not mapOpen and not inPvp
   names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
 end

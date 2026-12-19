@@ -900,13 +900,18 @@ function appearancepage.hidden(page, width, height, deps)
   end, true)
 end
 
--- The Damage meter page: whether the meter shows, its rate, whether it lists abilities, and a button that runs
--- deps.history to open the fight history; see settingsPage.
+-- The Damage meter page: whether the meter shows, its rate, whether it lists abilities, how it shows while the
+-- HUD is in its out of combat state with the opacity it fades to, and a button that runs deps.history to open
+-- the fight history; see settingsPage.
 function appearancepage.meter(page, width, height, deps)
   return settingsPage(page, width, height, deps, function(b)
     b.checkSetting("Show the damage meter", "meter")
     b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
     b.checkSetting("Show abilities", "meterAbilities")
+    b.choiceSetting("Out of combat", autohide.MODES, "meterOutOfCombat", 90)
+    local opacity = savedappearance.HUD_OPACITY
+    local fadeOpacity =
+      b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
     local historyRow = b.settingRow("Saved boss fights")
     local openY = (ROW_H - ADD_H) // 2
     local open = controls.button(
@@ -924,7 +929,9 @@ function appearancepage.meter(page, width, height, deps)
       end
     )
     b.wheel(open.bg)
-    return function() end
+    return function(_, appearance)
+      fadeOpacity.fade(appearance.meterOutOfCombat ~= "fade")
+    end
   end, true)
 end
 

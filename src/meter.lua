@@ -85,6 +85,7 @@ end
 -- resize: { start(), by(dx, dy), finish(), cancel() }, a drag of the panel's bottom right corner from where
 -- start found it: by returns whether the bounds changed, finish saves through deps.resized and cancel puts the
 -- size back, returning whether a drag was under way. The grip and edit mode both drive it.
+-- setAway(away) hides the panel while away is true, whatever its setting, and leaves inUse alone.
 -- setListOpen(open) edges the fights button in gold while its list is open.
 -- follow() runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless
 -- one is held. cancel() ends either, for Esc, and returns whether the grip was held. destroy() frees what the
@@ -132,6 +133,8 @@ function meter.create(root, deps)
   local settings = nil
   local model = nil
   local precise = true
+  -- Whether the meter is put away, as out of combat when it is set to hide then.
+  local away = false
   -- A drag of the corner: { w, rows } as it began and { toW, toRows } as it stands.
   local drag = nil
   -- How far the abilities are scrolled, in pixels, and the scrollbar with its layer, how many rows it spans,
@@ -275,7 +278,7 @@ function meter.create(root, deps)
 
   function render()
     local shown = settings ~= nil and settings.meter == true
-    set(layer, "hidden", not shown)
+    set(layer, "hidden", not shown or away)
     element.inUse = shown
     if not shown then
       return false
@@ -358,6 +361,13 @@ function meter.create(root, deps)
     model = newModel
     precise = isPrecise
     return render()
+  end
+
+  function element.setAway(isAway)
+    if isAway ~= away then
+      away = isAway
+      set(layer, "hidden", away or not element.inUse)
+    end
   end
 
   function element.resize.start()

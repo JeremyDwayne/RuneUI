@@ -53,6 +53,8 @@ describe("savedappearance", function()
       minimapSpot = 875,
       minimapX = 0,
       minimapY = 0,
+      meterOutOfCombat = "show",
+      meterOpacity = 50,
       meterRate = "dps",
       meterAbilities = true,
       meterWidth = 272,

@@ -75,9 +75,9 @@ describe("minimapicon", function()
   it("rides the minimap's border, follows it, and hides with it or when turned off", function()
     local icon = shown()
     local layer = icon.layer
-    assert.are.same({ 1386, 106, true }, { layer.x, layer.y, fake.shown(layer) })
+    assert.are.same({ 1384, 104, true }, { layer.x, layer.y, fake.shown(layer) })
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
-    assert.are.equal(986, layer.x)
+    assert.are.equal(984, layer.x)
     fake.writes = 0
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
     assert.are.equal(0, fake.writes)
@@ -106,14 +106,14 @@ describe("minimapicon", function()
     local icon, calls, press, dragBy, far = shown()
     press()
     dragBy(100, -90)
-    assert.are.same({ 1486, 6 }, { icon.layer.x, icon.layer.y })
+    assert.are.same({ 1484, 4 }, { icon.layer.x, icon.layer.y })
     fake.hook(far, "ONRELEASE")
-    assert.are.same({ true, 125, 1486, 6 }, calls.moved)
+    assert.are.same({ true, 125, 1484, 4 }, calls.moved)
     icon.update(settings(), BOX)
     press()
     dragBy(-300, 200)
     fake.hook(far, "ONRELEASE")
-    assert.are.same({ { false, nil, 1086, 306 }, 0 }, { calls.moved, calls.opened })
+    assert.are.same({ { false, nil, 1084, 304 }, 0 }, { calls.moved, calls.opened })
   end)
 
   it("lets go of a press the right click menu opened on, and stays hovered with the cursor still on it", function()
@@ -123,12 +123,30 @@ describe("minimapicon", function()
     fake.mouse.y = icon.layer.y + 2
     calls.menu = true
     icon.follow()
-    assert.are.same({ 28, true, 0 }, { far.width, icon.hovered, calls.opened })
+    assert.are.same({ 32, true, 0 }, { far.width, icon.hovered, calls.opened })
+  end)
+
+  it("sits on the round backing image, and on a gold edged tile without one", function()
+    local function parts(deps)
+      local icon = minimapicon.create(fake.component(), deps)
+      local tile, round = 0, nil
+      for _, c in ipairs(fake.created) do
+        if c.parent == icon.layer and c.hidden ~= true then
+          if c.rgb == 0x111417 then
+            tile = tile + 1
+          end
+          round = c.sprite or round
+        end
+      end
+      return { tile, round }
+    end
+    assert.are.same({ 1, nil }, parts({}))
+    assert.are.same({ 0, "ring" }, parts({ ring = "ring" }))
   end)
 
   it("keeps a free button inside the window", function()
     local icon = shown({ minimapLock = false, minimapX = 5000, minimapY = -40 })
-    assert.are.same({ 1710 - 28, 0 }, { icon.layer.x, icon.layer.y })
+    assert.are.same({ 1710 - 32, 0 }, { icon.layer.x, icon.layer.y })
   end)
 
   it("goes back where it was on Esc mid drag", function()
@@ -136,7 +154,7 @@ describe("minimapicon", function()
     press()
     dragBy(-300, 200)
     assert.is_true(icon.cancel())
-    assert.are.same({ 1386, 106, nil }, { icon.layer.x, icon.layer.y, calls.moved })
+    assert.are.same({ 1384, 104, nil }, { icon.layer.x, icon.layer.y, calls.moved })
     assert.is_false(icon.cancel())
   end)
 end)

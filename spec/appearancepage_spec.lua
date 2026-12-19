@@ -560,9 +560,13 @@ describe("appearance page", function()
       fake.press("Show the damage meter")
       fake.press("Show abilities")
       fake.press("DPM")
+      fake.press("Fade")
       fake.press("Fight history")
       local a = saved.appearance()
-      assert.are.same({ true, false, "dpm", 1 }, { a.meter, a.meterAbilities, a.meterRate, opened })
+      assert.are.same(
+        { true, false, "dpm", "fade", 1 },
+        { a.meter, a.meterAbilities, a.meterRate, a.meterOutOfCombat, opened }
+      )
     end
   )
 

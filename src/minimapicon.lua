@@ -1,6 +1,7 @@
--- The minimap button: RuneUI's icon, which opens the options on a click. It rides the minimap's border, at a
--- spot the player drags it to, and follows the minimap as it moves. Dropped away from the border it stays where
--- it was put. The game's right click menu over it gets an entry that hides it.
+-- The minimap button: RuneUI's icon on a round gold rimmed backing, both images of the plugin's own, and a
+-- lettered gold edged tile for either the client will not draw. A click opens the options. It rides the minimap's
+-- border, at a spot the player drags it to, and follows the minimap as it moves. Dropped away from the border it
+-- stays where it was put. The game's right click menu over it gets an entry that hides it.
 local draw = require("src/draw")
 local grab = require("src/grab")
 
@@ -8,7 +9,9 @@ local minimapicon = {}
 
 local set = draw.set
 
-minimapicon.SIZE = 28
+minimapicon.SIZE = 32
+-- The icon's side inside the round backing.
+local ICON = 20
 -- A dropped button within this many pixels of the minimap's border locks to it.
 minimapicon.SNAP = 18
 -- A minimapSpot of this is once round the border.
@@ -64,7 +67,8 @@ local function setSprite(c, image)
   c.sprite = image
 end
 
--- A button on root. deps: { image = the plugin's icon resource, or nil for a lettered tile, open = function run
+-- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = the resource of the
+-- round backing, or nil for a gold edged tile, open = function run
 -- by a click, box = function returning the minimap's { x, y, w, h } as a drag begins, or nil, moved =
 -- function(lock, spot, x, y) saving where a drag left the button, menuOpen = function saying whether the game's
 -- right click menu is open, since a right click presses the button too and its press is then let go }. Returns
@@ -76,18 +80,30 @@ end
 function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
+  -- The backing: the round image, or a gold edged tile when there is none or the client refuses it as a sprite.
   local handle = draw.hitArea(draw.rect(layer, GOLD, 0, 0, SIZE, SIZE))
   local face = draw.rect(layer, TILE, 1, 1, SIZE - 2, SIZE - 2)
+  if deps.ring ~= nil then
+    local backing = draw.new(ui.Sprite, layer)
+    draw.size(backing, SIZE, SIZE)
+    if pcall(setSprite, backing, deps.ring) then
+      set(handle, "alpha", 0)
+      set(face, "hidden", true)
+    else
+      set(backing, "hidden", true)
+    end
+  end
   local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, SIZE, SIZE)
   set(letter, "content", "R")
   set(letter, "rgb", GOLD)
   if deps.image ~= nil then
+    local inset = (SIZE - ICON) // 2
     local sprite = draw.new(ui.Sprite, layer)
-    draw.size(sprite, SIZE, SIZE)
-    -- The client may refuse a resource as a sprite, which leaves the lettered tile showing.
+    draw.pos(sprite, inset, inset)
+    draw.size(sprite, ICON, ICON)
+    -- The client may refuse a resource as a sprite, which leaves the letter showing.
     if pcall(setSprite, sprite, deps.image) then
-      set(handle, "alpha", 0)
-      draw.hideAll({ face, letter }, true)
+      set(letter, "hidden", true)
     else
       set(sprite, "hidden", true)
     end

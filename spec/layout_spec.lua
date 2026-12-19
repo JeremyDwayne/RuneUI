@@ -149,7 +149,6 @@ describe("layout", function()
       "custom2",
       "custom3",
       "custom4",
-      "meter",
       "party",
       "player",
       "playerDebuffs",
@@ -203,8 +202,12 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- Everything but the sidebar hangs off the major group.
-    assert.are.same({ rects.sidebar }, layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major"))
+    -- Everything but the sidebar and the damage meter hangs off the major group.
+    local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
+    table.sort(free, function(a, b)
+      return a.w < b.w
+    end)
+    assert.are.same({ rects.sidebar, rects.meter }, free)
   end)
 
   it("wraps a down group into centred rows below its first", function()

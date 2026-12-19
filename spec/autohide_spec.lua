@@ -32,6 +32,21 @@ describe("autohide", function()
     assert.are.same({ false, 1 }, { autohide.state(appearance("fade", false), 0, false, true) })
   end)
 
+  it("shows, fades or hides the damage meter by its own setting while the HUD is faded or hidden", function()
+    local function meter(hud, mode, inCombat)
+      local a = appearance(hud)
+      a.meterOutOfCombat, a.meterOpacity = mode, 50
+      return { autohide.meter(a, inCombat, false, false) }
+    end
+    for _, hud in ipairs({ "fade", "hide" }) do
+      assert.are.same({ false, 1 }, meter(hud, "show", 0), hud)
+      assert.are.same({ false, 0.5 }, meter(hud, "fade", 0), hud)
+      assert.are.same({ true, 1 }, meter(hud, "hide", 0), hud)
+      assert.are.same({ false, 1 }, meter(hud, "hide", 1), hud)
+    end
+    assert.are.same({ false, 1 }, meter("show", "hide", 0))
+  end)
+
   it("reads the combat var only while the setting is not Show", function()
     assert.is_false(autohide.reads(appearance("show")))
     assert.is_true(autohide.reads(appearance("fade")))

@@ -116,6 +116,9 @@ local FIELDS = {
   enemyNames = { true, isBoolean },
   -- Shows the damage meter, which reads the game's Metrics window during a fight.
   meter = { false, isBoolean },
+  -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.
+  meterOutOfCombat = { "show", option(autohide.MODES) },
+  meterOpacity = { 50, isHudOpacity },
   -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
   meterRate = { "dps", option(styling.METER_RATES) },
   meterAbilities = { true, isBoolean },

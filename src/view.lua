@@ -106,6 +106,8 @@ end
 -- Hides every view.holdable element but the steady ones while held is true, and those too while all is true,
 -- and shows each as it was once false.
 view.hold = draw.hold
+-- Fades one element's layer on its own, as draw.fadeLayer does.
+view.fadeLayer = draw.fadeLayer
 
 -- Draws every view.holdable element at level, from 0 to 1, of its own opacity.
 view.fade = draw.fade

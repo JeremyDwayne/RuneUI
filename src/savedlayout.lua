@@ -50,7 +50,6 @@ savedlayout.DEFAULT_ANCHORS = {
   upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
-  meter = { target = "target", side = "right", align = "top", gap = 24, offset = 0 },
 }
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.

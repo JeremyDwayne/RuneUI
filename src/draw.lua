@@ -114,6 +114,8 @@ local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
 local alphas = setmetatable({}, { __mode = "k" })
 local fading = 1
+-- The level each layer given to draw.fadeLayer fades what it holds to.
+local layerFade = setmetatable({}, { __mode = "k" })
 
 -- The layer everything c sits under was built on: the game's layer RuneUI draws on, which spans the window.
 function draw.screen(c)
@@ -139,6 +141,17 @@ local function rootOf(obj)
     roots[obj] = root
   end
   return root
+end
+
+-- The level the draw.fadeLayer layer obj sits under fades it to, 1 under none.
+local function ownLevel(obj)
+  while obj ~= nil do
+    if layerFade[obj] ~= nil then
+      return layerFade[obj]
+    end
+    obj = parents[obj]
+  end
+  return 1
 end
 
 -- Writes value unless obj already holds it. A draw.edgedText label's edge copies take raw, the value as the
@@ -184,6 +197,8 @@ function draw.set(obj, field, value)
     alphas[obj] = value
     if fading ~= 1 and rootOf(obj) then
       value = value * fading
+    elseif next(layerFade) ~= nil then
+      value = value * ownLevel(obj)
     end
   end
   write(obj, field, value, raw)
@@ -237,6 +252,8 @@ function draw.new(kind, parent)
   parents[c] = parent
   if fading ~= 1 and rootOf(c) then
     write(c, "alpha", fading, 1)
+  elseif next(layerFade) ~= nil then
+    write(c, "alpha", ownLevel(c), 1)
   end
   return c
 end
@@ -255,6 +272,36 @@ function draw.holdable(layer, isSteady)
   holdable[layer] = writtenFor(layer).hidden == true
   steady[layer] = isSteady or nil
   roots = setmetatable({}, { __mode = "k" })
+end
+
+-- Whether c is layer or sits under it.
+local function under(c, layer)
+  while c ~= nil do
+    if c == layer then
+      return true
+    end
+    c = parents[c]
+  end
+  return false
+end
+
+-- Draws every component under layer at level, from 0 to 1, times the alpha its element gave it, apart from
+-- draw.fade: for a steady layer with a fade of its own. A level of 1 or nil ends it. Writes nothing when level
+-- is unchanged.
+function draw.fadeLayer(layer, level)
+  if level == 1 then
+    level = nil
+  end
+  if layerFade[layer] == level then
+    return
+  end
+  layerFade[layer] = level
+  for c in pairs(parents) do
+    if under(c, layer) then
+      local alpha = alphas[c] or 1
+      write(c, "alpha", alpha * (level or 1), alpha)
+    end
+  end
 end
 
 -- Hides every draw.holdable layer but the steady ones while held is true, and those too while all is true, and
