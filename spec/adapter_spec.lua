@@ -904,3 +904,32 @@ describe("adapter.runeday and adapter.clockText", function()
     assert.are.same({}, { adapter.runeday(), adapter.clockText() })
   end)
 end)
+
+describe("adapter.image and adapter.minimapBox", function()
+  it("loads a plugin image before handing it over, and gives nothing for one that does not load", function()
+    local image = {
+      loaded = false,
+      Load = function(self)
+        self.loaded = true
+      end,
+    }
+    _G.Plugin = { resources = { ribbon = image, broken = { loaded = false, Load = function() end } } }
+    assert.are.equal(image, adapter.image("ribbon"))
+    assert.is_nil(adapter.image("broken"))
+    assert.is_nil(adapter.image("missing"))
+  end)
+
+  it("reads where the minimap sits, and nothing while it does not show", function()
+    local minimap = { visibleGlobal = true, xyGlobal = { x = 1400, y = 20 }, width = 200, height = 180 }
+    _G.ui = {
+      Interfaces = {
+        GetComponent = function(_, interfaceID, staticID)
+          return interfaceID == 1465 and staticID == 0 and minimap or nil
+        end,
+      },
+    }
+    assert.are.same({ 1400, 20, 200, 180 }, { adapter.minimapBox() })
+    minimap.visibleGlobal = false
+    assert.are.same({}, { adapter.minimapBox() })
+  end)
+end)

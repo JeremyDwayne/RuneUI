@@ -226,46 +226,52 @@ describe("options", function()
     end))
   end)
 
-  it("switches out of combat fading and action bar fading from the ribbon, saving and redrawing", function()
-    local root = fake.component()
-    local saved = settings.load(fakeStore())
-    local refreshed = 0
-    options.create(root, {
-      saved = saved,
-      tracker = cooldowns.tracker(),
-      elements = { player = view.playerFrame(root) },
-      view = view,
-      refresh = function()
-        refreshed = refreshed + 1
-      end,
-      configured = function() end,
-    })
-    local layer = fake.component()
-    fake.fire("ContentLayerReady", { component = layer })
-    -- The check box on a switch's row, and whether it is ticked.
-    local function ticked(label)
-      local row = fake.find(function(_, d)
-        return d.parent == layer and d.content == label
-      end)
-      return fake.find(function(_, d)
-        return d.parent == layer and d.check and d.y == row.y
-      end).value == true
+  it(
+    "switches out of combat fading, action bar fading and the minimap button from the ribbon, saving and redrawing",
+    function()
+      local root = fake.component()
+      local saved = settings.load(fakeStore())
+      local refreshed = 0
+      options.create(root, {
+        saved = saved,
+        tracker = cooldowns.tracker(),
+        elements = { player = view.playerFrame(root) },
+        view = view,
+        refresh = function()
+          refreshed = refreshed + 1
+        end,
+        configured = function() end,
+      })
+      local layer = fake.component()
+      fake.fire("ContentLayerReady", { component = layer })
+      -- The check box on a switch's row, and whether it is ticked.
+      local function ticked(label)
+        local row = fake.find(function(_, d)
+          return d.parent == layer and d.content == label
+        end)
+        return fake.find(function(_, d)
+          return d.parent == layer and d.check and d.y == row.y
+        end).value == true
+      end
+      assert.are.same({ false, true }, { ticked("Out of combat"), ticked("Action bar fading") })
+      fake.press("Out of combat")
+      assert.are.same({ "fade", true, 1 }, { saved.appearance().outOfCombat, ticked("Out of combat"), refreshed })
+      fake.press("Action bar fading")
+      assert.are.same({ false, false }, { saved.appearance().fadeBars, ticked("Action bar fading") })
+      assert.is_true(ticked("Minimap button"))
+      fake.press("Minimap button")
+      assert.are.same({ false, false }, { saved.appearance().minimapButton, ticked("Minimap button") })
+      -- A ribbon built again shows the saved switches.
+      layer = fake.component()
+      fake.fire("ContentLayerReady", { component = layer })
+      assert.are.same({ true, false }, { ticked("Out of combat"), ticked("Action bar fading") })
+      fake.press("Out of combat", 2)
+      assert.are.equal("show", saved.appearance().outOfCombat)
+      assert.is_not_nil(fake.find(function(_, d)
+        return d.parent == layer and d.label == "Options" and d.y == 10
+      end))
     end
-    assert.are.same({ false, true }, { ticked("Out of combat"), ticked("Action bar fading") })
-    fake.press("Out of combat")
-    assert.are.same({ "fade", true, 1 }, { saved.appearance().outOfCombat, ticked("Out of combat"), refreshed })
-    fake.press("Action bar fading")
-    assert.are.same({ false, false }, { saved.appearance().fadeBars, ticked("Action bar fading") })
-    -- A ribbon built again shows the saved switches.
-    layer = fake.component()
-    fake.fire("ContentLayerReady", { component = layer })
-    assert.are.same({ true, false }, { ticked("Out of combat"), ticked("Action bar fading") })
-    fake.press("Out of combat", 2)
-    assert.are.equal("show", saved.appearance().outOfCombat)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == layer and d.label == "Options" and d.y == 10
-    end))
-  end)
+  )
 
   it("builds nothing on the root until the first press of Options, with the HUD placed before it", function()
     local root = fake.component()

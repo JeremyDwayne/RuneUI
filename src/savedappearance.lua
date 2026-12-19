@@ -104,6 +104,13 @@ local FIELDS = {
   hideCastBar = { true, isBoolean },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
+  -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in
+  -- thousandths, clockwise from the top left corner, and where on the screen it sits when it does not.
+  minimapButton = { true, isBoolean },
+  minimapLock = { true, isBoolean },
+  minimapSpot = { 875, range(0, 999) },
+  minimapX = { 0, range(-20000, 20000) },
+  minimapY = { 0, range(-20000, 20000) },
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
   enemyNames = { true, isBoolean },

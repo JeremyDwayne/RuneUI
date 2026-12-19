@@ -26,6 +26,7 @@ local historywindow = require("src/historywindow")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local keypress = require("src/keypress")
+local minimapicon = require("src/minimapicon")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
@@ -91,7 +92,7 @@ local rowTooltip = view.tooltip(top, true)
 local rowCells = view.partyGrid(top, rowTooltip)
 local NO_ROW_CELLS = { hidden = true }
 -- What the damage meter calls as its grip is dragged, set once the functions it needs exist.
-local meterDeps = {}
+local meterDeps = { menuOpen = adapter.menuOpen }
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
@@ -100,6 +101,10 @@ local elements = {
   party = view.partyGrid(hud, tooltip),
   meter = view.meter(hud, meterDeps),
 }
+-- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
+-- they need exist.
+local minimapDeps = { image = adapter.image("ribbon"), menuOpen = adapter.menuOpen }
+local minimapIcon = minimapicon.create(hud, minimapDeps)
 -- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
 local GROUP_NAMES = view.GROUP_NAMES
 for _, name in ipairs(GROUP_NAMES) do
@@ -112,7 +117,7 @@ end
 -- page's setting fades or hides it, but for the party grid, the group sidebar and the damage meter, which keeps the
 -- last fight on show.
 view.holdable(elements)
-view.holdable({ elements.party, elements.meter }, true)
+view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker()
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
@@ -554,6 +559,36 @@ local function updateMeter(appearance)
   return elements.meter.update(appearance, fightTracker.model(), precise)
 end
 
+-- The minimap's box as last read and whether it showed, the server ticks until it is read again, and the
+-- appearance version the button was last drawn from. The minimap moves only when the player rearranges the game's
+-- interface, so a button on its border reads the box every MAP_WAIT ticks and a free or hidden one never does.
+local MAP_WAIT = 5
+local mapBox = { x = 0, y = 0, w = 0, h = 0 }
+local mapWait = 0
+local mapVersion = nil
+
+local function readMinimap()
+  local x, y, w, h = adapter.minimapBox()
+  if x == nil then
+    return nil
+  end
+  mapBox.x, mapBox.y, mapBox.w, mapBox.h = x, y, w, h
+  return mapBox
+end
+
+-- Places the minimap button after an appearance change, and on its schedule while it rides the border.
+local function updateMinimap(appearance)
+  local version = saved.appearanceVersion()
+  local locked = appearance.minimapButton and appearance.minimapLock
+  mapWait = mapWait - 1
+  if version == mapVersion and (not locked or mapWait > 0) then
+    return
+  end
+  mapVersion = version
+  mapWait = MAP_WAIT
+  minimapIcon.update(appearance, locked and readMinimap() or nil)
+end
+
 -- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
 -- and the boss bar are read only while a fight runs or still waits for its total, so a tick out of combat reads
 -- neither. Saves a boss fight on the tick it ends.
@@ -588,6 +623,7 @@ local function refresh()
   hasTarget = not target.hidden
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
   moved = updateMeter(appearance) or moved
+  updateMinimap(appearance)
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
   if moved then
@@ -655,7 +691,7 @@ optionsWindow = options.create(top, {
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()
-    if elements.meter.cancel() or open then
+    if minimapIcon.cancel() or elements.meter.cancel() or open then
       return true
     end
     -- Esc closes the quick list, then puts a dragged history window back, then closes it.
@@ -679,11 +715,37 @@ meterDeps.resized = function(width, rows)
   saved.setAppearance("meterRows", rows)
   refresh()
 end
--- Moves a held grip or scrollbar thumb on the damage meter, and a held history window or its thumb. Each returns
--- before reading the mouse while nothing is held.
+-- A click on the minimap button opens the options, a drag saves where it was left, and the game's right click
+-- menu over it gets an entry that hides it, which the ribbon's switch shows again.
+minimapDeps.open = function()
+  optionsWindow.open()
+end
+minimapDeps.box = readMinimap
+minimapDeps.moved = function(lock, spot, x, y)
+  saved.setAppearance("minimapLock", lock)
+  if lock then
+    saved.setAppearance("minimapSpot", spot)
+  else
+    saved.setAppearance("minimapX", x)
+    saved.setAppearance("minimapY", y)
+  end
+  refresh()
+end
+local function hideMinimapButton()
+  saved.setAppearance("minimapButton", false)
+  refresh()
+end
+Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
+  if minimapIcon.hovered then
+    adapter.addMenuEntry(e, "Hide minimap button", hideMinimapButton)
+  end
+end)
+-- Moves a held grip or scrollbar thumb on the damage meter, a held history window or its thumb, and a held
+-- minimap button. Each returns before reading the mouse while nothing is held.
 Event.Draw.Subscribe("meter", function()
   elements.meter.follow()
   history.follow()
+  minimapIcon.follow()
 end)
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
@@ -831,6 +893,7 @@ function PluginShutdown()
   names.destroy()
   fightList.close()
   history.destroy()
+  minimapIcon.destroy()
   elements.meter.destroy()
   for _, element in pairs(elements) do
     element.layer:Destroy()

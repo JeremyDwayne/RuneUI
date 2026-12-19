@@ -1,7 +1,7 @@
 -- RuneUI's panel on the plugin ribbon: the Options button, the Profile dropdown, and switches for out of combat
--- fading and action bar fading, so a player can change profile or turn either off, such as while skilling,
--- without opening the options window. src/options builds it each time the client builds the ribbon's content
--- layer.
+-- fading, action bar fading and the minimap button, so a player can change profile or turn any off, such as
+-- while skilling, without opening the options window. src/options builds it each time the client builds the
+-- ribbon's content layer.
 local autohide = require("src/autohide")
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -38,6 +38,15 @@ local SWITCHES = {
     end,
     set = function(saved, on)
       saved.setAppearance("fadeBars", on)
+    end,
+  },
+  {
+    label = "Minimap button",
+    on = function(appearance)
+      return appearance.minimapButton
+    end,
+    set = function(saved, on)
+      saved.setAppearance("minimapButton", on)
     end,
   },
 }

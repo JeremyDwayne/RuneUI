@@ -278,8 +278,10 @@ interfaces.IGNORE_LIST = {
 interfaces.METRICS = id.Interface.TELEMETRY
 interfaces.METRICS_COMBAT = static(id.Component.TELEMETRY__COMBAT_DRAW_LAYER)
 
--- The game's clock by the minimap, whose label reads the time of day in hours and minutes.
+-- The game's minimap, whose root spans it, and the clock by it, whose label reads the time of day in hours and
+-- minutes.
 interfaces.MINIMAP = id.Interface.TOPLEVEL_V2_MINIMAP
+interfaces.MINIMAP_ROOT = static(id.Component.TOPLEVEL_V2_MINIMAP__MINIMAP)
 interfaces.CLOCK_TEXT = static(id.Component.TOPLEVEL_V2_MINIMAP__CLOCK_TEXT)
 
 -- The worn-equipment inventory.

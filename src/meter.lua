@@ -7,6 +7,7 @@ local meter = {}
 
 local draw = require("src/draw")
 local fights = require("src/fights")
+local grab = require("src/grab")
 local hudparts = require("src/hudparts")
 local savedappearance = require("src/savedappearance")
 local scrollbar = require("src/scrollbar")
@@ -75,7 +76,8 @@ end
 
 -- A meter on root. deps, optional: { resized = function(width, rows) saving a size the grip was dragged to, after
 -- which the owner updates the meter with it, moved = function run as a drag of the grip changes the panel's
--- bounds, fights = function run by a click on the fights button }. Returns a src/view element with:
+-- bounds, fights = function run by a click on the fights button, menuOpen = function saying whether the game's
+-- right click menu is open, which lets go of a press on the grip }. Returns a src/view element with:
 -- update(settings, model, precise): settings is the appearance, read for meter, meterRate, meterAbilities,
 -- meterWidth and meterRows, model a src/fights model, nil before the first fight, and precise whether Metrics
 -- shows precise values. A fight with no damage in its model shows OPEN_METRICS in place of the numbers. Returns
@@ -118,14 +120,9 @@ function meter.create(root, deps)
     grip:AddRectangle(dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
   end
   set(grip, "hidden", true)
-  -- The corner shows the grip under the mouse and puts far over itself. far sits on the screen layer, where a
-  -- press holds with the cursor anywhere, and takes the grip's press.
+  -- The corner under the grip, which a src/grab drags.
   local corner = draw.hitArea(draw.rect(layer, PANEL, 0, 0, GRIP, GRIP))
   set(corner, "alpha", 0)
-  local screen = draw.screen(layer)
-  local far = draw.hitArea(draw.rect(screen, PANEL, 0, 0, GRIP, GRIP))
-  set(far, "alpha", 0)
-  set(far, "hidden", true)
   set(layer, "hidden", true)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
@@ -137,8 +134,6 @@ function meter.create(root, deps)
   local precise = true
   -- A drag of the corner: { w, rows } as it began and { toW, toRows } as it stands.
   local drag = nil
-  -- The grip's press: the cursor's { x, y } as it began.
-  local held = nil
   -- How far the abilities are scrolled, in pixels, and the scrollbar with its layer, how many rows it spans,
   -- whether it shows, and the scroll and content height it was last set to.
   local scroll = 0
@@ -403,93 +398,65 @@ function meter.create(root, deps)
     return true
   end
 
-  -- Ends a press on far and puts it away until the corner is next hovered.
-  local function hideFar()
-    held = nil
-    size(far, GRIP, GRIP)
-    set(far, "hidden", true)
+  -- Whether the mouse is on the panel or on its corner, either of which shows the grip.
+  local onPanel, onCorner = false, false
+  local function showGrip()
+    set(grip, "hidden", not (onPanel or onCorner))
   end
+  local function moved()
+    if deps.moved ~= nil then
+      deps.moved()
+    end
+  end
+  local hold = grab.create(corner, GRIP, GRIP, {
+    hover = function(over)
+      onCorner = over
+      showGrip()
+    end,
+    press = element.resize.start,
+    move = function(dx, dy)
+      if element.resize.by(dx, dy) then
+        moved()
+      end
+    end,
+    release = element.resize.finish,
+    cancel = function()
+      if element.resize.cancel() then
+        moved()
+      end
+    end,
+    lost = deps.menuOpen,
+  })
 
   on(edge, "ONSCROLLWHEEL", function(_, delta)
     scrollTo(scroll + math.floor(delta * WHEEL_STEP + 0.5))
   end)
   on(edge, "ONMOUSEOVER", function()
-    set(grip, "hidden", false)
+    onPanel = true
+    showGrip()
   end)
   on(edge, "ONMOUSELEAVE", function()
-    if held == nil then
-      set(grip, "hidden", true)
-    end
-  end)
-  on(corner, "ONMOUSEOVER", function()
-    local at = corner.xyGlobal
-    if held ~= nil or at == nil then
-      return
-    end
-    set(grip, "hidden", false)
-    pos(far, at.x, at.y)
-    set(far, "hidden", false)
-    -- A window raised since far was built sits over it, so each show raises it again.
-    far:MoveToFront()
-  end)
-  on(far, "ONMOUSELEAVE", function()
-    if held == nil then
-      hideFar()
-      set(grip, "hidden", true)
-    end
-  end)
-  on(far, "ONCLICK", function(_, cx)
-    draw.pressAt(far, cx)
-    local mx, my = draw.cursor()
-    if mx == nil then
-      return
-    end
-    held = { x = mx, y = my }
-    element.resize.start()
-    pos(far, 0, 0)
-    size(far, tonumber(screen.width) or 0, tonumber(screen.height) or 0)
-  end)
-  on(far, "ONRELEASE", function()
-    if held ~= nil then
-      hideFar()
-      element.resize.finish()
-    end
+    onPanel = false
+    showGrip()
   end)
 
   function element.follow()
     if bar ~= nil then
       bar.follow()
     end
-    if held == nil then
-      return
-    end
-    local mx, my = draw.cursor()
-    if mx == nil or (mx == held.lastX and my == held.lastY) then
-      return
-    end
-    held.lastX, held.lastY = mx, my
-    if element.resize.by(mx - held.x, my - held.y) and deps.moved ~= nil then
-      deps.moved()
-    end
+    hold.follow()
   end
 
   function element.cancel()
     if bar ~= nil then
       bar.cancel()
     end
-    if held == nil then
-      return false
-    end
-    hideFar()
-    if element.resize.cancel() and deps.moved ~= nil then
-      deps.moved()
-    end
-    return true
+    return hold.cancel()
   end
 
   function element.destroy()
     dropBar()
-    far:Destroy()
+    hold.destroy()
   end
 
   -- Takes a src/style look's fonts, returning at once for the look it shows. The panel's size does not follow the

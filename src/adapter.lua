@@ -685,6 +685,45 @@ function adapter.runeday()
   end
 end
 
+local function boxOf(interfaceID, staticID)
+  local c = ui.Interfaces:GetComponent(interfaceID, staticID)
+  if c == nil or c.visibleGlobal ~= true then
+    return nil
+  end
+  local at = c.xyGlobal
+  return at.x, at.y, c.width, c.height
+end
+
+-- Where the game's minimap sits on the screen as x, y, width and height, or nil while it does not show.
+function adapter.minimapBox()
+  local ok, x, y, w, h = pcall(boxOf, interfaces.MINIMAP, interfaces.MINIMAP_ROOT)
+  w, h = tonumber(w), tonumber(h)
+  if ok and type(x) == "number" and type(y) == "number" and w ~= nil and h ~= nil and w > 0 and h > 0 then
+    return x, y, w, h
+  end
+end
+
+local function resource(name)
+  local image = Plugin.resources[name]
+  if image ~= nil and not image.loaded then
+    image:Load()
+  end
+  return image ~= nil and image.loaded and image or nil
+end
+
+-- The image resources/<name>.png, loaded, as a ui.Sprite takes it, or nil when the plugin holds none or it does
+-- not load.
+function adapter.image(name)
+  local ok, image = pcall(resource, name)
+  return ok and image or nil
+end
+
+-- Whether the game's right click menu is open.
+function adapter.menuOpen()
+  local ok, open = pcall(MiniMenu.IsOpen)
+  return ok and open == true
+end
+
 -- The time on the game's clock, such as "22:43", or nil while its label holds none.
 function adapter.clockText()
   local ok, text = pcall(label, interfaces.MINIMAP, interfaces.CLOCK_TEXT)
