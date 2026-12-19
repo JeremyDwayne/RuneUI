@@ -604,18 +604,21 @@ function options.create(root, deps)
     end
   end)
 
+  -- Redraws the HUD and the open page after a ribbon switch saves.
+  local function switched()
+    deps.refresh()
+    if windowOpen then
+      showPage(currentPage)
+    end
+  end
+
   -- The client builds the ribbon's content layer afresh each time it opens, so the panel is built each time.
   Event.ContentLayerReady.Subscribe("runeuiRibbon", function(e)
     showRibbon = ribbon.create(e.component, {
       saved = saved,
       open = openWindow,
       useProfile = useProfile,
-      changed = function()
-        deps.refresh()
-        if windowOpen then
-          showPage(currentPage)
-        end
-      end,
+      changed = switched,
     })
   end)
 
@@ -624,6 +627,12 @@ function options.create(root, deps)
   return {
     placeAll = placeAll,
     open = openWindow,
+    -- Flips one of ribbon.SWITCHES from outside the panel, as the minimap button's menu does.
+    flip = function(switch)
+      ribbon.flip(saved, switch)
+      switched()
+      showRibbon()
+    end,
     redrawPage = function()
       if windowOpen and currentPage == "buffs" then
         pages.buffs.redraw()

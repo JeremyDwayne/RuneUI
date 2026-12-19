@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local cooldowns = require("src/cooldowns")
 local options = require("src/options")
+local ribbon = require("src/ribbon")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local settings = require("src/settings")
@@ -272,6 +273,46 @@ describe("options", function()
       end))
     end
   )
+
+  it("flips a ribbon switch from the minimap button's menu, whose entry reads what a pick will do", function()
+    local root = fake.component()
+    local saved = settings.load(fakeStore())
+    local refreshed = 0
+    local window = options.create(root, {
+      saved = saved,
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function()
+        refreshed = refreshed + 1
+      end,
+      configured = function() end,
+    })
+    local function texts()
+      local list = {}
+      for i, switch in ipairs(ribbon.SWITCHES) do
+        list[i] = ribbon.menuText(switch, saved.appearance())
+      end
+      return list
+    end
+    assert.are.same({ "Turn on out of combat fading", "Turn off action bar fading", "Hide minimap button" }, texts())
+    for _, switch in ipairs(ribbon.SWITCHES) do
+      window.flip(switch)
+    end
+    local a = saved.appearance()
+    assert.are.same({ "fade", false, false, 3 }, { a.outOfCombat, a.fadeBars, a.minimapButton, refreshed })
+    assert.are.same({ "Turn off out of combat fading", "Turn on action bar fading", "Show minimap button" }, texts())
+    -- A ribbon panel the client has built shows a flip made from the menu.
+    local layer = fake.component()
+    fake.fire("ContentLayerReady", { component = layer })
+    window.flip(ribbon.SWITCHES[2])
+    local row = fake.find(function(_, d)
+      return d.parent == layer and d.content == "Action bar fading"
+    end)
+    assert.is_true(fake.find(function(_, d)
+      return d.parent == layer and d.check and d.y == row.y
+    end).value)
+  end)
 
   it("builds nothing on the root until the first press of Options, with the HUD placed before it", function()
     local root = fake.component()

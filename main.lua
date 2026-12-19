@@ -33,6 +33,7 @@ local party = require("src/party")
 local platemenu = require("src/platemenu")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
+local ribbon = require("src/ribbon")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
@@ -736,13 +737,14 @@ minimapDeps.moved = function(lock, spot, x, y)
   end
   refresh()
 end
-local function hideMinimapButton()
-  saved.setAppearance("minimapButton", false)
-  refresh()
-end
+-- The right click menu over the minimap button gets the ribbon's switches: out of combat fading, action bar
+-- fading and hiding the button.
 Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
   if minimapIcon.hovered then
-    adapter.addMenuEntry(e, "Hide minimap button", hideMinimapButton)
+    local appearance = saved.appearance()
+    for _, switch in ipairs(ribbon.SWITCHES) do
+      adapter.addMenuEntry(e, ribbon.menuText(switch, appearance), optionsWindow.flip, switch)
+    end
   end
 end)
 -- Moves a held grip or scrollbar thumb on the damage meter, a held history window or its thumb, and a held
