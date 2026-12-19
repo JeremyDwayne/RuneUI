@@ -36,19 +36,21 @@ function fights.parseTotal(text)
   return math.floor(number * (MULTIPLIERS[suffix] or 1) + 0.5), form
 end
 
--- A number as the meter shows it: whole below a thousand, then to three figures at most with K or M.
+-- A whole number as the meter shows it: as it is below a thousand, then to three figures at most with K or M,
+-- rounded down so it never overstates.
 function fights.short(number)
-  if number < 1e3 then
+  if number < 1000 then
     return string.format("%d", number)
   end
-  local scaled, suffix = number / 1e3, "K"
-  if number >= 1e6 then
-    scaled, suffix = number / 1e6, "M"
+  local unit, suffix = 1000, "K"
+  if number >= 1000000 then
+    unit, suffix = 1000000, "M"
   end
-  if scaled >= 100 then
-    return string.format("%d%s", math.floor(scaled + 0.5), suffix)
+  if number >= 100 * unit then
+    return string.format("%d%s", number // unit, suffix)
   end
-  return string.format("%.1f%s", scaled, suffix)
+  local tenths = number * 10 // unit
+  return string.format("%d.%d%s", tenths // 10, tenths % 10, suffix)
 end
 
 -- Server ticks as minutes and seconds, such as "2:10".
