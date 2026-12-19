@@ -53,12 +53,13 @@ local BUTTON_H = 28
 -- profileChanged = function redrawing the HUD from a profile just put in use, escape = optional function run
 -- first on Esc, returning true when a popup above the window took the key, history = function opening the fight
 -- history, run from the Damage meter page }.
--- Returns { placeAll, open, redrawPage, configuring, shutdown }; placeAll places the HUD and edit mode's overlays
--- from the saved positions and anchors, open(pageID) opens the window on that page, redrawPage redraws the Buffs
--- page while it is shown, each server tick, and configuring says whether the window or edit mode is
--- open. Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the
--- Style page, each other page builds on the first visit to it, and closing destroys them all. A window
--- whose build is refused logs and stays closed.
+-- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
+-- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
+-- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
+-- Buffs page while it is shown, each server tick, and configuring says whether the window or edit mode is open.
+-- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
+-- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is
+-- refused logs and stays closed.
 function options.create(root, deps)
   local saved = deps.saved
   local tracker = deps.tracker
@@ -310,7 +311,8 @@ function options.create(root, deps)
     return editMode ~= nil and editMode.editing()
   end
 
-  local function openEditMode()
+  -- Enters edit mode. Its Done returns to the window when back is true, and only leaves it otherwise.
+  local function openEditMode(back)
     editMode = editmode.create(root, {
       saved = saved,
       elements = elements,
@@ -323,7 +325,9 @@ function options.create(root, deps)
         resetPositions()
       end,
       done = function()
-        openWindow()
+        if back then
+          openWindow()
+        end
       end,
       changed = function()
         if not editing() then
@@ -521,7 +525,7 @@ function options.create(root, deps)
       ["Reset defaults"] = resetDefaults,
       ["Edit mode"] = function()
         window.close()
-        openEditMode()
+        openEditMode(true)
       end,
     }
     local footerX = CONTENT_W - FOOTER_GAP
@@ -627,6 +631,17 @@ function options.create(root, deps)
   return {
     placeAll = placeAll,
     open = openWindow,
+    editing = editing,
+    -- Enters edit mode from outside the window, closing the window first. Does nothing while editing.
+    edit = function()
+      if editing() then
+        return
+      end
+      if windowOpen then
+        window.close()
+      end
+      openEditMode(false)
+    end,
     -- Flips one of ribbon.SWITCHES from outside the panel, as the minimap button's menu does.
     flip = function(switch)
       ribbon.flip(saved, switch)

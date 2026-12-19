@@ -737,10 +737,13 @@ minimapDeps.moved = function(lock, spot, x, y)
   end
   refresh()
 end
--- The right click menu over the minimap button gets the ribbon's switches: out of combat fading, action bar
--- fading and hiding the button.
+-- The right click menu over the minimap button gets Edit mode, unless it is open, and the ribbon's switches: out
+-- of combat fading, action bar fading and hiding the button.
 Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
   if minimapIcon.hovered then
+    if not optionsWindow.editing() then
+      adapter.addMenuEntry(e, "Edit mode", optionsWindow.edit)
+    end
     local appearance = saved.appearance()
     for _, switch in ipairs(ribbon.SWITCHES) do
       adapter.addMenuEntry(e, ribbon.menuText(switch, appearance), optionsWindow.flip, switch)

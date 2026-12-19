@@ -142,6 +142,38 @@ describe("options", function()
     assert.are.same({ true, false, true, false }, seen)
   end)
 
+  it("enters edit mode without the window, as the minimap button's menu does, and Done only leaves it", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+    })
+    local function windowShown()
+      return fake.find(function(_, d)
+        return d.content == "Reset defaults" or d.label == "Reset defaults"
+      end) ~= nil
+    end
+    assert.is_false(window.editing())
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    fake.press("Options")
+    assert.is_true(windowShown())
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    window.edit()
+    assert.are.same({ true, false }, { window.editing(), windowShown() })
+    -- A second pick while editing changes nothing.
+    window.edit()
+    fake.press("Done")
+    assert.are.same({ false, false, false }, { window.editing(), window.configuring(), windowShown() })
+    -- From the open window it closes the window first.
+    fake.press("Options")
+    window.edit()
+    assert.are.same({ true, false }, { window.editing(), windowShown() })
+  end)
+
   it("leaves Esc to a popup above the window, then closes the window on the next", function()
     local root = fake.component()
     local popup = true
