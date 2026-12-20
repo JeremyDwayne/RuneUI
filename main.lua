@@ -46,6 +46,7 @@ local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
+local templates = require("src/templates")
 local view = require("src/view")
 local windowskin = require("src/windowskin")
 
@@ -60,6 +61,7 @@ if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height the
   bottom = hud
 end
 local store = adapter.store()
+templates.install(store)
 local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
 -- The character's saved boss fights, empty and saving nothing until the character is read.
 local fightLog = savedfights.load(store, nil)

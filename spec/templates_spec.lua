@@ -78,3 +78,29 @@ describe("templates", function()
     end
   end)
 end)
+
+describe("templates.install", function()
+  it("gives a new install the three templates with Endgame in use", function()
+    local store = fakeStore()
+    assert.is_true(templates.install(store))
+    local s = settings.load(store)
+    local list = s.profiles()
+    local names = {}
+    for i, entry in ipairs(list.list()) do
+      names[i] = entry.name
+    end
+    assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
+    assert.are.same({ profiles.DEFAULT, ENDGAME }, { list.active(), s.missingBuffs().families })
+    s.useProfile(list.list()[3].id)
+    assert.is_true(s.missingBuffs().always)
+    assert.is_false(templates.install(store))
+  end)
+
+  it("leaves an install that has loaded before as it is", function()
+    for _, data in ipairs({ { upgraded = { version = 6 } }, { profiles = { active = 1 } } }) do
+      local store = fakeStore(data)
+      assert.is_false(templates.install(store))
+      assert.are.equal(0, store.writes)
+    end
+  end)
+end)

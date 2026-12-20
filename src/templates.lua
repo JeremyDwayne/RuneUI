@@ -5,6 +5,7 @@
 -- delete(key), so specs use a fake.
 local auralists = require("src/auralists")
 local bardefs = require("src/bardefs")
+local profiles = require("src/profiles")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
@@ -89,6 +90,37 @@ function templates.write(store, template)
     store.set(key, value)
   end
   savedupgrade.markCurrent(store)
+end
+
+-- Whether store, the store every profile is kept in, holds nothing from RuneUI: no profile list and no setting of
+-- the first profile, which a profile that ever loaded holds at least its upgrade mark in.
+local function fresh(store)
+  if store.get("profiles") ~= nil then
+    return false
+  end
+  for _, key in ipairs(profiles.KEYS) do
+    if store.get(key) ~= nil then
+      return false
+    end
+  end
+  return true
+end
+
+-- On a new install, names the first profile after the first template and writes it there, adds a profile for each
+-- other template, and leaves the first in use. Returns whether it did. An install that has run before keeps its
+-- profiles as they are.
+function templates.install(store)
+  if not fresh(store) then
+    return false
+  end
+  local list = profiles.load(store)
+  list.rename(profiles.DEFAULT, templates.LIST[1].name)
+  templates.write(list.store(profiles.DEFAULT), templates.LIST[1])
+  for i = 2, #templates.LIST do
+    local template = templates.LIST[i]
+    templates.write(list.store(list.add(template.name)), template)
+  end
+  return true
 end
 
 return templates
