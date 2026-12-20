@@ -19,6 +19,7 @@ local DATA = {
   "buffmatch",
   "ammo",
   "abilitybook",
+  "families",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }

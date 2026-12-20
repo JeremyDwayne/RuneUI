@@ -1,5 +1,7 @@
 -- Tracks buffs and debuffs from the native bars' slot labels and builds the four aura rows.
 -- Pure: main.lua feeds it src/adapter's slot reads once per server tick.
+local families = require("src/families")
+
 local auras = {}
 
 -- Buffs with a first time left of at most this many seconds default to the combat row.
@@ -198,7 +200,9 @@ function auras.tracker()
   -- combatBuffs }, keyed by HUD element, each a list of up to 10 models in rank order, with unranked icons
   -- after in bar order. timers: { [sprite] = { left, full } } in ticks for the target debuffs with a time;
   -- the rest carry only their sprite. While hasTarget, each Keep up upkeep buff missing from the bar joins the
-  -- upkeep row as { sprite, missing = true }.
+  -- upkeep row as { sprite, missing = true }. filters may add missing, settings' { families, always }, and seen,
+  -- settings' { [family] = member }: each family listed that has been seen and has no member on the bar joins the
+  -- upkeep row the same way under the member last seen, while hasTarget or always.
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -219,20 +223,36 @@ function auras.tracker()
         row[#row + 1] = model(state)
       end
     end
+    local states = bars.buffs.states
+    local missing = {}
     if filters.hasTarget then
-      local missing = {}
       for key in pairs(filters.keepUp) do
         local sprite = tonumber(key)
         local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
-        if wanted and bars.buffs.states[sprite] == nil then
+        if wanted and states[sprite] == nil then
           missing[#missing + 1] = sprite
         end
       end
       table.sort(missing)
-      local upkeep = rows.upkeepBuffs
+    end
+    local kept = filters.missing
+    if kept ~= nil and (filters.hasTarget or kept.always) then
+      local listed = {}
       for _, sprite in ipairs(missing) do
-        upkeep[#upkeep + 1] = { sprite = sprite, missing = true, highlight = false }
+        listed[sprite] = true
       end
+      for _, family in ipairs(kept.families) do
+        local sprite = filters.seen[family]
+        local wanted = sprite ~= nil and not listed[sprite] and categories[tostring(sprite)] ~= "hidden"
+        if wanted and filters.shows("buffs", sprite) and not families.up(family, states) then
+          missing[#missing + 1] = sprite
+          listed[sprite] = true
+        end
+      end
+    end
+    local upkeep = rows.upkeepBuffs
+    for _, sprite in ipairs(missing) do
+      upkeep[#upkeep + 1] = { sprite = sprite, missing = true, highlight = false }
     end
     finish(rows.targetDebuffs, filters.rank("target"))
     finish(rows.playerDebuffs, filters.rank("player"))

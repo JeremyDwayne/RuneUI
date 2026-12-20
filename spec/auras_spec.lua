@@ -235,6 +235,47 @@ describe("auras.tracker", function()
     assert.are.equal(1, #tracker.rows(categories, {}, filters).upkeepBuffs)
   end)
 
+  it("keeps a family up with any of its members, and shows a missing family's tile under its member seen", function()
+    local tracker = auras.tracker()
+    local salve = -49039
+    tracker.onTick(buffs(salve, "6m"))
+    local filters = {
+      tracked = ALL.tracked,
+      shows = ALL.shows,
+      keepUp = {},
+      hasTarget = true,
+      rank = ALL.rank,
+      missing = { families = { "overload", "antifire", "antipoison", "familiar" } },
+      seen = { overload = salve, antifire = ANTIFIRE, antipoison = salve },
+    }
+    assert.are.equal(1, #tracker.rows({}, {}, filters).upkeepBuffs)
+    tracker.onTick(buffs())
+    local upkeep = tracker.rows({}, {}, filters).upkeepBuffs
+    assert.are.same(
+      { salve, true, ANTIFIRE, true },
+      { upkeep[1].sprite, upkeep[1].missing, upkeep[2].sprite, upkeep[2].missing }
+    )
+    assert.are.equal(2, #upkeep)
+  end)
+
+  it("shows a missing family's tile with no target only when the profile shows them always", function()
+    local tracker = auras.tracker()
+    tracker.onTick(buffs())
+    local filters = {
+      tracked = ALL.tracked,
+      shows = ALL.shows,
+      keepUp = {},
+      hasTarget = false,
+      rank = ALL.rank,
+      missing = { families = { "antifire" } },
+      seen = { antifire = ANTIFIRE },
+    }
+    assert.are.equal(0, #tracker.rows({}, {}, filters).upkeepBuffs)
+    filters.missing.always = true
+    assert.are.equal(1, #tracker.rows({}, {}, filters).upkeepBuffs)
+    assert.are.equal(0, #tracker.rows({ [tostring(ANTIFIRE)] = "hidden" }, {}, filters).upkeepBuffs)
+  end)
+
   it("orders each row by the sorted rank, after which unranked icons keep the bar's order", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs(SONIC, "30", INCITE, "20", 20184, "10"))
