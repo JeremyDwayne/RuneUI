@@ -9,12 +9,18 @@ local resourcebars = {}
 -- usesCombat }.
 function resourcebars.create(deps)
   local elements, saved = deps.elements, deps.saved
-  -- The combat styles wielded since the plugin loaded. A stack bar shows from its style's first use on.
+  -- The combat styles wielded since the plugin loaded. A stack bar shows from its style's first use on. A bar that
+  -- needs an item, such as a worn bow, shows from the first time its model came with one, which seen holds by name.
   local wielded = {}
+  local seen = {}
   local bars = {}
 
-  -- Whether the player has what def's bar shows: a style that builds its stacks, or a familiar.
+  -- Whether the player has what def's bar shows: a style that builds its stacks, an item it needs, or a familiar.
   local function present(def, bar, model, configuring)
+    if def.needs ~= nil and def.kind == "stacks" then
+      seen[def.name] = seen[def.name] or model ~= nil
+      return model ~= nil and not (bar.hideEmpty and model.count == 0)
+    end
     if def.kind == "stacks" then
       return configuring or wielded[def.style] and not (bar.hideEmpty and model.count == 0)
     end
@@ -22,8 +28,8 @@ function resourcebars.create(deps)
   end
 
   -- Redraws every bar from models, a src/frames resources result, for state, a src/showrules state. A bar that is off
-  -- takes no room, nor does one whose stacks or familiar the player lacks, unless state is configuring. One its rule
-  -- hides keeps its room. Returns whether a bar's bounds changed.
+  -- takes no room, nor does one whose stacks, item or familiar the player lacks, unless state is configuring or the
+  -- item was had before. One its rule hides keeps its room. Returns whether a bar's bounds changed.
   function bars.update(models, state)
     if state.style ~= nil then
       wielded[state.style] = true
@@ -36,7 +42,7 @@ function resourcebars.create(deps)
       if not bar.on then
         changed = element.conceal(false)
       elseif not present(def, bar, model, state.configuring) then
-        changed = element.conceal(state.configuring or def.name == "resource")
+        changed = element.conceal(state.configuring or def.name == "resource" or seen[def.name] == true)
       elseif not showrules.passes(bar.rule, state) then
         changed = element.conceal(true)
       else

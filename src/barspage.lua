@@ -71,8 +71,8 @@ local COLOUR_FIELDS = {
   changeColour = { choices = coloursFrom("White"), rgb = bardefs.CHANGED },
 }
 
--- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 2 Bloodlust, a familiar short of full, 1.1 s of a
--- global cooldown gone and a channel two ticks from its end.
+-- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 2 Bloodlust, 5 bow stacks, 7 of 12 ammo stacks, a
+-- familiar short of full, 1.1 s of a global cooldown gone and a channel two ticks from its end.
 local SAMPLE = {
   adrenaline = 820,
   lantern = true,
@@ -80,8 +80,11 @@ local SAMPLE = {
     COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 3,
     COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 8,
     COMBATV2_BUFF_MELEE_BLOODLUST_STACKS = 2,
+    COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS = 5,
   },
   familiar = { life = 73, lifeMax = 100, points = 24 },
+  wearing = { bow = true },
+  ammo = { key = "ammoStacks", count = 7, max = 12, gold = 0 },
 }
 local SAMPLE_GLOBAL = { left = 0.7, length = 1.8 }
 local SAMPLE_CAST = {

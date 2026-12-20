@@ -59,6 +59,17 @@ describe("resourcebars", function()
     assert.is_false(h.update({ style = "necromancy" }))
   end)
 
+  it("gives the bow's bar no room until the bow is first worn, and keeps it after", function()
+    local h = hud()
+    local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
+    h.update({ style = "ranged" })
+    assert.are.equal(0, h.elements.bow.bounds.h)
+    h.update({ style = "ranged" }, { spenders = { [BOW] = 2 }, wearing = { bow = true } })
+    assert.are.same({ 8, false }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+    h.update({ style = "magic" })
+    assert.are.same({ 8, true }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+  end)
+
   it("gives familiar bars room while a familiar is out", function()
     local h = hud()
     h.update({}, { familiar = FAMILIAR })
@@ -114,13 +125,13 @@ describe("resourcebars", function()
     assert.are.equal(8, h.elements.necrosis.bounds.h)
   end)
 
-  it("makes no writes on a steady tick with all eight shown", function()
+  it("makes no writes on a steady tick with every bar that is on shown or keeping its room", function()
     local h = hud()
     local function tick()
       h.update({ style = "necromancy", configuring = true }, { familiar = FAMILIAR, spenders = { [NECROSIS] = 4 } })
     end
     tick()
-    assert.are.equal(8, #shown(h))
+    assert.are.equal(9, #shown(h))
     fake.writes = 0
     tick()
     assert.are.equal(0, fake.writes)

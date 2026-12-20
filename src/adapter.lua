@@ -180,20 +180,31 @@ local function readWeapons()
     local obj = slot and slot.obj
     local objID = obj and read(obj, "id")
     if objID ~= nil and objID ~= -1 then
-      out[#out + 1] = { id = objID, name = read(obj, "name") or "" }
+      local name = read(obj, "name") or ""
+      out[#out + 1] = { id = objID, name = name, lower = name:lower() }
     end
   end
   return out
 end
 
--- The worn weapons as src/cooldowns wear takes them: a list of { id, name }, main hand first, or nil when the gear
--- does not read. The same table comes back until the worn gear changes.
+-- The worn weapons as src/cooldowns wear takes them: a list of { id, name, lower }, main hand first, with lower the
+-- name in lower case, or nil when the gear does not read. The same table comes back until the worn gear changes.
 function adapter.weapons()
   if weapons == nil then
     local ok, found = pcall(readWeapons)
     weapons = ok and found or nil
   end
   return weapons
+end
+
+-- Whether a worn weapon's name holds name, in lower case, such as "bow of the last guardian" for any of its kinds.
+function adapter.wears(name)
+  for _, weapon in ipairs(adapter.weapons() or {}) do
+    if weapon.lower:find(name, 1, true) then
+      return true
+    end
+  end
+  return false
 end
 
 -- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon or defender in the off-hand,
@@ -216,13 +227,22 @@ function adapter.hands()
   return hands
 end
 
--- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
--- familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as no lifepoints.
--- berserk says whether Berserk is running.
+-- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name, and one
+-- that needs a weapon only while it is worn, which wearing marks by the spender's key, with balance whether its
+-- balanceVar reads on. familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as
+-- no lifepoints. berserk says whether Berserk is running.
 function adapter.resourceReads(spenders)
   local counts = {}
+  local wearing = {}
+  local balance = false
   for _, spender in ipairs(spenders) do
-    counts[spender.var] = varValue("VarPlayer", spender.var)
+    if spender.weapon == nil then
+      counts[spender.var] = varValue("VarPlayer", spender.var)
+    elseif adapter.wears(spender.weapon) then
+      wearing[spender.key] = true
+      counts[spender.var] = varValue("VarPlayer", spender.var)
+      balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0
+    end
   end
   if lantern == nil then
     lantern = lanternEquipped()
@@ -242,6 +262,8 @@ function adapter.resourceReads(spenders)
     lantern = lantern,
     berserk = (varValue("VarPlayer", "COMBATV2_BUFF_MELEE_BERSERK_ACTIVE") or 0) > 0,
     familiar = familiar,
+    wearing = wearing,
+    balance = balance,
   }
 end
 

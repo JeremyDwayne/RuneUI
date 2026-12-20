@@ -17,6 +17,8 @@ local function fullBounds()
     souls = none,
     necrosis = none,
     bloodlust = none,
+    bow = none,
+    ammoStacks = none,
     familiarLife = none,
     familiarPoints = none,
     castbar = { x = 0, y = 0, w = 278, h = 22 },
@@ -148,7 +150,9 @@ describe("layout", function()
     local chain = layout.chain(anchors, "resource")
     table.sort(chain)
     assert.are.same({
+      "ammoStacks",
       "bloodlust",
+      "bow",
       "castbar",
       "custom1",
       "custom2",
@@ -163,7 +167,9 @@ describe("layout", function()
     local rotationChain = layout.chain(anchors, "rotation")
     table.sort(rotationChain)
     assert.are.same({
+      "ammoStacks",
       "bloodlust",
+      "bow",
       "castbar",
       "custom1",
       "custom2",

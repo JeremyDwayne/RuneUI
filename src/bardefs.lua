@@ -6,7 +6,8 @@ local bardefs = {}
 
 -- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
 -- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
--- the combat style that builds a stack bar's stacks, max the most it holds, and needs what a fill bar waits for.
+-- the combat style that builds a stack bar's stacks, max the most it holds, needs what a bar waits for before it shows
+-- at all, and off says it starts turned off.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -36,6 +37,25 @@ bardefs.BARS = {
     role = "small",
     style = "melee",
     max = 8,
+  },
+  {
+    name = "bow",
+    label = "Bow of the Last Guardian",
+    kind = "stacks",
+    rgb = 0x9fd3ee,
+    role = "small",
+    max = 8,
+    needs = "Bow worn",
+  },
+  {
+    name = "ammoStacks",
+    label = "Ammo stacks",
+    kind = "stacks",
+    rgb = 0x9fd3ee,
+    role = "small",
+    max = 12,
+    needs = "Ammo with stacks",
+    off = true,
   },
   {
     name = "familiarLife",
@@ -79,7 +99,7 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8 }
+local HEIGHT = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 14, 14, 22
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
@@ -87,7 +107,7 @@ HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 14, 14, 22
 -- changeColour turn the bar another colour below, or at or above, a percent or number of stacks.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
-  local bar = { on = true, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
+  local bar = { on = not def.off, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
   if name ~= "resource" then
     bar.match = true
   end

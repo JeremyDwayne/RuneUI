@@ -165,4 +165,16 @@ describe("savedupgrade", function()
     assert.are.same({ target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 }, anchors.globalbar)
     assert.are.equal("familiarPoints", anchors.castbar.target)
   end)
+
+  it("hangs what hung under Bloodlust under the ammo stacks bar, leaving a profile with no anchors alone", function()
+    local under = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
+    local beside = { target = "bloodlust", side = "right", align = "center", gap = 4, offset = 0 }
+    local store = fakeStore({ upgraded = { version = 4 }, anchors = { familiarLife = under, target = beside } })
+    local anchors = settings.load(store).anchors()
+    assert.are.same({ "ammoStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
+    assert.are.same({ "bloodlust", "bow" }, { anchors.bow.target, anchors.ammoStacks.target })
+    local empty = fakeStore({ upgraded = { version = 4 } })
+    settings.load(empty)
+    assert.is_nil(empty.get("anchors"))
+  end)
 end)

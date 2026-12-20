@@ -125,6 +125,22 @@ describe("frames.resources", function()
     assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
   end)
 
+  it("counts the bow's stacks only while it is worn, to 8 or 4 with Balance by Force, marking the next hit", function()
+    local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
+    assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)
+    local worn = { bow = true }
+    assert.are.same(
+      { key = "bow", count = 5, max = 8, gold = 0 },
+      resources(0, { spenders = { [BOW] = 5 }, wearing = worn }).bow
+    )
+    assert.are.same(
+      { key = "bow", count = 7, max = 8, gold = 7, words = "next hit" },
+      resources(0, { spenders = { [BOW] = 7 }, wearing = worn }).bow
+    )
+    local balanced = resources(0, { spenders = { [BOW] = 3 }, wearing = worn, balance = true }).bow
+    assert.are.same({ 4, 3, "next hit" }, { balanced.max, balanced.gold, balanced.words })
+  end)
+
   it("shows 8 Bloodlust blocks once more than 4 stacks read, even with Berserk unread", function()
     assert.are.equal(8, resources(0, { spenders = { [BLOODLUST] = 5 } }).bloodlust.max)
   end)

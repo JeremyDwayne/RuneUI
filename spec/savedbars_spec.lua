@@ -3,12 +3,12 @@ local bardefs = require("src/bardefs")
 local savedbars = require("src/savedbars")
 
 describe("savedbars", function()
-  it("starts every bar on, at its defaults, and keeps what is set", function()
+  it("starts every bar on but the ammo stacks, at its defaults, and keeps what is set", function()
     local store = fakeStore()
     local s = savedbars.load(store)
     for _, def in ipairs(bardefs.BARS) do
       assert.are.same(bardefs.defaults(def.name), s.bars()[def.name])
-      assert.is_true(s.bars()[def.name].on)
+      assert.are.equal(def.name ~= "ammoStacks", s.bars()[def.name].on)
     end
     local version = s.barsVersion()
     s.setBar("necrosis", "on", false)

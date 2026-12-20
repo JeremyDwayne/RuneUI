@@ -59,11 +59,20 @@ describe("barspage", function()
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()
     h.saved.setBar("bloodlust", "height", 12)
+    -- The ammo stacks bar starts off.
+    local function offs()
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + ((c.content == "Off" and fake.shown(c)) and 1 or 0)
+      end
+      return n
+    end
+    assert.are.equal(1, offs())
     fake.tick(checks()[5], false)
     assert.are.same({ false, 12 }, { h.saved.bars().bloodlust.on, h.saved.bars().bloodlust.height })
-    assert.are.same({ true, 1 }, { shows("Off"), h.refreshed })
+    assert.are.same({ 2, 1 }, { offs(), h.refreshed })
     fake.tick(checks()[5], true)
-    assert.are.same({ true, false }, { h.saved.bars().bloodlust.on, shows("Off") })
+    assert.are.same({ true, 1 }, { h.saved.bars().bloodlust.on, offs() })
   end)
 
   it("shows each kind of bar its own settings", function()

@@ -2,9 +2,10 @@
 -- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
 -- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
 -- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
--- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile.
--- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
--- specs use a fake.
+-- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
+-- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
+-- the two new bars join the chain and take no room until they show. Choices a player made stay. Pure: reads and
+-- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
@@ -12,7 +13,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 4
+local VERSION = 5
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -158,7 +159,27 @@ local function renameSpecial(store)
   end
 end
 
-local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial }
+-- The fifth upgrade: what a profile anchored under Bloodlust goes under the ammo stacks bar, the last of the two bars
+-- that now follow it. Saved anchors only, since a profile with none takes the new defaults.
+local function chainNewBars(store)
+  local anchors = store.get("anchors")
+  if type(anchors) ~= "table" then
+    return
+  end
+  local moved = false
+  for name, anchor in pairs(anchors) do
+    local under = type(anchor) == "table" and anchor.target == "bloodlust" and anchor.side == "bottom"
+    if under and name ~= "bow" then
+      anchor.target = "ammoStacks"
+      moved = true
+    end
+  end
+  if moved then
+    store.set("anchors", anchors)
+  end
+end
+
+local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
 -- unknown.

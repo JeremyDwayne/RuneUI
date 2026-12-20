@@ -278,8 +278,17 @@ local auraFilters = {
   rank = rank,
 }
 
--- Whether a var the bars show has changed since they were last drawn.
+-- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
+-- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
+for _, spender in ipairs(frames.SPENDERS) do
+  for _, name in ipairs({ spender.var, spender.balanceVar }) do
+    local varbit = adapter.varbit(name)
+    if varbit ~= nil then
+      frames.VARS[varbit.base] = true
+    end
+  end
+end
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
   if frames.VARS[name] and old ~= new then

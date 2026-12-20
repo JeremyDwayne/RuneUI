@@ -1,4 +1,6 @@
--- A resource bar of stacks: residual souls, necrosis or Bloodlust, as a row of blocks or one bar.
+-- A resource bar of stacks: residual souls, necrosis, Bloodlust, the Bow of the Last Guardian or the ammo in use, as a
+-- row of blocks or one bar.
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local style = require("src/style")
@@ -11,9 +13,10 @@ local COLOURS = draw.COLOURS
 -- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a
 -- src/frames stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the
 -- whole casts held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the
--- look names, everything filled takes the changed colour. conceal(room) hides the bar, keeping its place when room is
--- true. All of these and setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or
--- the look changes what it shows.
+-- look names, everything filled takes the changed colour. A row's words, such as "next hit", show after its count
+-- whether or not its text is on, so its colour is never the only sign. conceal(room) hides the bar, keeping its place
+-- when room is true; a bar that needs an item starts with none. All of these and setLook(look) return whether the
+-- bounds changed. The canvas is redrawn only when the row or the look changes what it shows.
 function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
@@ -24,7 +27,7 @@ function stackbar.create(root, name)
   local bar = { layer = layer, bounds = bounds }
   local shown, own = nil, nil
   local last = nil
-  local hidden, room = true, true
+  local hidden, room = true, bardefs.BY_NAME[name].needs == nil
   -- What the canvas was last drawn from.
   local drawn = {}
 
@@ -86,15 +89,21 @@ function stackbar.create(root, name)
   end
 
   local function showLabel()
+    local words = last and last.words
+    local on = own.text or words ~= nil
     if label == nil then
-      if not own.text then
+      if not on then
         return
       end
       label = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     end
-    set(label, "hidden", not own.text)
+    set(label, "hidden", not on)
     draw.size(label, own.width, own.height)
-    set(label, "content", last and tostring(last.count) or "")
+    local content = last and tostring(last.count) or ""
+    if words ~= nil then
+      content = content .. ", " .. words
+    end
+    set(label, "content", content)
     hudparts.styleFont(label, own.font, shown, false)
   end
 
