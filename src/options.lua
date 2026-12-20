@@ -16,7 +16,6 @@ local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
 local profilepage = require("src/profilepage")
 local ribbon = require("src/ribbon")
-local style = require("src/style")
 
 local options = {}
 
@@ -110,8 +109,7 @@ function options.create(root, deps)
   end
 
   -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
-  -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends. The Buffs
-  -- page's Display tab takes rows from the Style page, which builds as the window opens.
+  -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends.
   -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
   -- Delete confirm run.
   local pickedProfile, profileSwitched, confirmFor
@@ -168,7 +166,7 @@ function options.create(root, deps)
       id = "buffs",
       label = "Buffs",
       build = function(layer)
-        local page = buffspage.create(layer, PAGE_W, PAGE_H, {
+        return buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
           info = deps.auraInfo,
           wielded = tracker.style,
@@ -178,14 +176,6 @@ function options.create(root, deps)
           toScreen = toScreen,
           refresh = refresh,
         })
-        local appearance = pages.appearance
-        local display = page.display
-        local auraIcons = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
-        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Buff icons", auraIcons, "auraBars", 120)
-        appearance.choiceRow(display, 24, 68, PAGE_W - 48, "Debuff border", style.DEBUFF_EDGES, "debuffEdge", 96)
-        -- The Style page redrew its rows as the window opened, before these were built.
-        appearance.open()
-        return page
       end,
       show = function(page)
         page.redraw()

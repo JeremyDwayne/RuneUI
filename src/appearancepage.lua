@@ -167,11 +167,9 @@ end
 -- the stack or puts it back and restacks the rows, shows(row, y) says whether a click at y in row lands where it shows,
 -- top(row) is where row's top shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close,
 -- isOpen, follow, cancel, destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open,
--- scroll, scrollTo, choiceRow, checkRow, follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from
--- settings, scroll() is how far the rows are scrolled and scrollTo(y) scrolls them, choiceRow(parent, x, y, w, label,
--- choices, field, optionW) builds a row of choices and checkRow(parent, x, y, w, label, field) a row with a check box
--- on another page, such as the Buffs page's Display tab. follow runs every frame to move a held scrollbar thumb or
--- popup press, cancel ends one, and destroy frees what the scrollbars and popups built.
+-- scroll, scrollTo, follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, scroll() is
+-- how far the rows are scrolled and scrollTo(y) scrolls them. follow runs every frame to move a held scrollbar thumb
+-- or popup press, cancel ends one, and destroy frees what the scrollbars and popups built.
 local function settingsPage(page, width, height, deps, define, plain)
   local saved = deps.saved
   local redraw
@@ -252,16 +250,6 @@ local function settingsPage(page, width, height, deps, define, plain)
     end, function(ticked)
       choose(field, ticked)
     end)
-  end
-
-  local function choiceRow(parent, x, y, w, label, choices, field, optionW)
-    rowBox(parent, x, y, w, label, false)
-    return options(parent, x + w - 12, y, choices, field, optionW)
-  end
-
-  local function checkRow(parent, x, y, w, label, field)
-    rowBox(parent, x, y, w, label, false)
-    return checkBox(parent, x + w - 12 - CHECK, y, CHECK, field)
   end
 
   -- Preview strip -----------------------------------------------------------------------------------------
@@ -643,8 +631,6 @@ local function settingsPage(page, width, height, deps, define, plain)
       return scroll
     end,
     scrollTo = scrollTo,
-    choiceRow = choiceRow,
-    checkRow = checkRow,
     follow = function()
       bar.follow()
       for _, p in ipairs(popups) do
@@ -1044,8 +1030,6 @@ function appearancepage.meter(page, width, height, deps)
     end,
     scroll = settings.scroll,
     scrollTo = settings.scrollTo,
-    choiceRow = settings.choiceRow,
-    checkRow = settings.checkRow,
     follow = each("follow"),
     cancel = each("cancel"),
     destroy = each("destroy"),

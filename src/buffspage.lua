@@ -1,11 +1,11 @@
--- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict, display options and the
--- labels of each HUD aura row, built on the Labels tab's first visit. Each icon tab holds wrapping groups of icons in
--- their sorted order. Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group
--- or into another, as the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group,
--- Keep up for upkeep buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering
--- shows its name. A group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its
--- icons with a + tile that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which
--- puts what is picked in that group.
+-- The options window's Buffs page: tabs for buffs on you, debuffs on you and debuffs you inflict, each with an Icons
+-- and a Look tab. Look holds the tab's icon style and the labels of its HUD aura rows, built on its first visit. Each
+-- Icons tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with the icon it lands on
+-- or inserts it between two, within its group or into another, as the cooldown editor does. Clicking one shows it in
+-- the panel on the right, which sets its group, Keep up for upkeep buffs and the weapons it shows with. An icon is
+-- tagged with the styles it shows with, and hovering shows its name. A group that is a HUD aura row sets its Icon size
+-- between its heading and its icons, and ends its icons with a + tile that opens a src/aurasearch popup over every
+-- effect of the tab's kind the game defines, which puts what is picked in that group.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
@@ -58,24 +58,29 @@ local SEARCH_H = 440
 local SIZES_H = 36
 local OPTION_H = 28
 local ICON_X = 76
--- The Labels tab's aura rows, each with its name in edit mode on the button that picks it, and that button's width.
-local LABEL_ROWS = {
-  { row = "combatBuffs", label = "Combat buffs" },
-  { row = "upkeepBuffs", label = "Upkeep buffs" },
-  { row = "playerDebuffs", label = "Player debuffs" },
-  { row = "targetDebuffs", label = "Target debuffs" },
-}
+-- The Look tab's picker of aura rows: each button's width; its icon style row's height and its choices' width; and
+-- the gap above its Labels heading.
 local ROW_PICK_W = 140
+local STYLE_ROW_H = 44
+local LABELS_GAP = 16
+local SUB_TABS = { { id = "icons", label = "Icons" }, { id = "look", label = "Look" } }
+local SUB_TAB_W = 90
+local AURA_ICONS = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
+local AURA_ICONS_STYLE = { label = "Buff icons", field = "auraBars", choices = AURA_ICONS, optionW = 120 }
+local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = style.DEBUFF_EDGES, optionW = 96 }
 
 -- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
 -- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets and whose + adds to it.
--- A tab's search lists catalog rows of its kind.
+-- A tab's search lists catalog rows of its kind. Its Look tab sets the icon style iconStyle names and the labels of
+-- its labelRows, each an aura row with its name in edit mode.
 local TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
     w = 112,
     find = { kind = "buff", empty = "Find a buff or boss" },
+    iconStyle = AURA_ICONS_STYLE,
+    labelRows = { { row = "combatBuffs", label = "Combat buffs" }, { row = "upkeepBuffs", label = "Upkeep buffs" } },
     groups = {
       {
         label = "Combat buffs",
@@ -99,6 +104,8 @@ local TABS = {
     label = "Debuffs on you",
     w = 128,
     find = { kind = "debuff", empty = "Find a debuff or boss" },
+    iconStyle = DEBUFF_EDGE_STYLE,
+    labelRows = { { row = "playerDebuffs", label = "Player debuffs" } },
     groups = {
       {
         label = "Tracked",
@@ -115,6 +122,8 @@ local TABS = {
     label = "You inflict",
     w = 92,
     find = { kind = "target", empty = "Find a debuff or ability" },
+    iconStyle = DEBUFF_EDGE_STYLE,
+    labelRows = { { row = "targetDebuffs", label = "Target debuffs" } },
     groups = {
       {
         label = "Tracked",
@@ -126,8 +135,6 @@ local TABS = {
       { label = "Not tracked", note = "Seen but not shown", kind = "target", value = false, dim = true },
     },
   },
-  { id = "display", label = "Display", w = 76 },
-  { id = "labels", label = "Labels", w = 76 },
 }
 local MAX_GROUPS = 3
 
@@ -135,10 +142,9 @@ local MAX_GROUPS = 3
 -- an icon as src/icons does, wielded() giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y)
 -- turning page into screen coordinates, refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct)
 -- reading a struct's description }.
--- Returns { display, redraw, follow, close, popupOpen, destroy }: display is the Display tab's layer for option
--- rows; redraw draws the page from settings; follow runs each frame to move a drag or a press on the colour popup;
--- close ends a drag and closes the search and the colour popup; popupOpen says whether either is open; destroy frees
--- what their scrollbars and the popup built outside the page.
+-- Returns { redraw, follow, close, popupOpen, destroy }: redraw draws the page from settings; follow runs each frame to
+-- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
+-- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
 function buffspage.create(page, width, height, deps)
   local saved = deps.saved
   -- The width left of the panel.
@@ -147,9 +153,12 @@ function buffspage.create(page, width, height, deps)
   local tab = "buffs"
   -- The TABS entry of tab, from the last redraw.
   local tabDef = nil
-  local redraw, drag, finder, openSearch, showPanel, buildLabels
-  -- The Labels tab once built: { layer, show }.
-  local labelsTab = nil
+  local redraw, drag, finder, openSearch, showPanel, buildLook
+  -- The Icons or Look tab shown under each tab, and the Look tab once built: { layer, show }.
+  local sub = "icons"
+  local lookTab = nil
+  -- The groups the Icons tab shows, from the last redraw, nil on the Look tab.
+  local shownGroups = nil
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
 
@@ -167,11 +176,20 @@ function buffspage.create(page, width, height, deps)
     end, tabGroup)
     tabX = tabX + def.w + 6
   end
+  local subY = TAB_Y + TAB_H + 12
+  local subParts = {}
+  local subGroup = controls.optionGroup(page)
+  for i, def in ipairs(SUB_TABS) do
+    local x = MARGIN + (i - 1) * (SUB_TAB_W + 6)
+    subParts[def.id] = controls.option(page, def.label, x, subY, SUB_TAB_W, TAB_H, function()
+      finder.close()
+      chosen = nil
+      sub = def.id
+      redraw()
+    end, subGroup)
+  end
 
-  local top = TAB_Y + TAB_H + 12
-  local display = draw.new(ui.Layer, page)
-  display:SetSize(width, height - top)
-  display:SetPos(0, top)
+  local top = subY + TAB_H + 12
 
   -- Sizes ----------------------------------------------------------------------------------------------
 
@@ -351,13 +369,16 @@ function buffspage.create(page, width, height, deps)
       end
       controls.showOption(tabParts[def.id], active)
     end
-    set(display, "hidden", tab ~= "display")
-    if tab == "labels" and labelsTab == nil then
-      buildLabels()
+    for id, part in pairs(subParts) do
+      controls.showOption(part, id == sub)
     end
-    if labelsTab ~= nil then
-      set(labelsTab.layer, "hidden", tab ~= "labels")
-      labelsTab.show()
+    shownGroups = sub == "icons" and tabDef.groups or nil
+    if sub == "look" and lookTab == nil then
+      buildLook()
+    end
+    if lookTab ~= nil then
+      set(lookTab.layer, "hidden", sub ~= "look")
+      lookTab.show()
     end
     local keepUp = saved.keepUp()
     local appearance = saved.appearance()
@@ -365,7 +386,7 @@ function buffspage.create(page, width, height, deps)
     local used = 0
     local ringAt = nil
     for i, slot in ipairs(slots) do
-      local def = tabDef.groups and tabDef.groups[i]
+      local def = shownGroups and shownGroups[i]
       draw.hideAll({ slot.label, slot.note, slot.box, slot.dashes }, def == nil)
       set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
       slot.def = def
@@ -543,7 +564,7 @@ function buffspage.create(page, width, height, deps)
 
   -- Shows t's icon in the panel, or the hint when nil.
   function showPanel(t)
-    set(panel, "hidden", tabDef.groups == nil)
+    set(panel, "hidden", shownGroups == nil)
     set(form, "hidden", t == nil)
     set(hint, "hidden", t ~= nil)
     if t == nil then
@@ -698,7 +719,7 @@ function buffspage.create(page, width, height, deps)
     })
   end
 
-  -- Labels ----------------------------------------------------------------------------------------------
+  -- Look ------------------------------------------------------------------------------------------------
 
   local labelsPopup = colourpicker.create(page, {
     w = width,
@@ -707,34 +728,65 @@ function buffspage.create(page, width, height, deps)
       redraw()
     end,
   })
-  -- The aura row whose labels the tab shows.
-  local labelsRow = LABEL_ROWS[1].row
+  -- The aura row whose labels the Look tab shows, one of the current tab's labelRows.
+  local labelsRow = nil
 
-  -- Builds the Labels tab: a button for each aura row, the chosen row's label table and a button that puts its labels
-  -- back to their defaults.
-  function buildLabels()
+  -- Builds the Look tab, whose parts each tab shows its own of: a row choosing the tab's icon style, a button for each
+  -- of its aura rows under a Labels heading, the chosen row's label table and a button that puts its labels back to
+  -- their defaults.
+  function buildLook()
     local layer = draw.new(ui.Layer, page)
     layer:SetSize(width, height)
-    local group = controls.optionGroup(layer)
-    local picks = {}
-    for i, def in ipairs(LABEL_ROWS) do
-      picks[i] = controls.option(
-        layer,
-        def.label,
-        MARGIN + (i - 1) * (ROW_PICK_W + 6),
-        top,
-        ROW_PICK_W,
-        TAB_H,
-        function()
-          labelsPopup.close()
-          labelsRow = def.row
-          redraw()
-        end,
-        group
+    local rowW = bodyW - 2 * MARGIN
+    -- Each icon style's row on a layer of its own, by field, with its radio group.
+    local styleRows = {}
+    for _, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
+      local row = draw.new(ui.Layer, layer)
+      row:SetSize(width, height)
+      rect(row, COLOURS.row, MARGIN, top, rowW, STYLE_ROW_H)
+      set(text(row, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN + 16, top, 200, STYLE_ROW_H), "content", iconStyle.label)
+      local w = #iconStyle.choices * iconStyle.optionW
+      local radio = controls.radio(
+        row,
+        MARGIN + rowW - 12 - w,
+        top + (STYLE_ROW_H - OPTION_H) // 2,
+        w,
+        OPTION_H,
+        iconStyle.choices,
+        #iconStyle.choices,
+        function(value)
+          if value ~= saved.appearance()[iconStyle.field] then
+            saved.setAppearance(iconStyle.field, value)
+            changed()
+          end
+        end
       )
-      picks[i].row = def.row
+      styleRows[iconStyle.field] = { layer = row, radio = radio }
     end
-    local tableY = top + TAB_H + 12
+    local headingY = top + STYLE_ROW_H + LABELS_GAP
+    local labelsHeading = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, headingY, 200, 22)
+    set(labelsHeading, "content", "Labels")
+    set(labelsHeading, "rgb", COLOURS.accent)
+    -- Each tab's row buttons on a layer of its own, by tab id.
+    local pickY = headingY + 26
+    local picks = {}
+    for _, def in ipairs(TABS) do
+      local row = draw.new(ui.Layer, layer)
+      row:SetSize(width, height)
+      local group = controls.optionGroup(row)
+      local options = {}
+      for i, labelRow in ipairs(def.labelRows) do
+        local x = MARGIN + (i - 1) * (ROW_PICK_W + 6)
+        options[i] = controls.option(row, labelRow.label, x, pickY, ROW_PICK_W, TAB_H, function()
+          labelsPopup.close()
+          labelsRow = labelRow.row
+          redraw()
+        end, group)
+        options[i].row = labelRow.row
+      end
+      picks[def.id] = { layer = row, options = options }
+    end
+    local tableY = pickY + TAB_H + 12
     local rows = savedappearance.LABEL_GROUPS
     -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's.
     local function own(labelID)
@@ -766,11 +818,26 @@ function buffspage.create(page, width, height, deps)
       saved.resetElementLabels(rows[labelsRow])
       changed()
     end)
-    labelsTab = {
+    lookTab = {
       layer = layer,
       show = function()
-        for _, pick in ipairs(picks) do
-          controls.showOption(pick, pick.row == labelsRow)
+        local listed = false
+        for _, labelRow in ipairs(tabDef.labelRows) do
+          listed = listed or labelRow.row == labelsRow
+        end
+        if not listed then
+          labelsRow = tabDef.labelRows[1].row
+        end
+        local appearance = saved.appearance()
+        for field, row in pairs(styleRows) do
+          set(row.layer, "hidden", field ~= tabDef.iconStyle.field)
+          row.radio.show(appearance[field])
+        end
+        for id, pick in pairs(picks) do
+          set(pick.layer, "hidden", id ~= tab)
+          for _, option in ipairs(pick.options) do
+            controls.showOption(option, option.row == labelsRow)
+          end
         end
         labelTable.show()
         labelsPopup.redraw()
@@ -794,7 +861,6 @@ function buffspage.create(page, width, height, deps)
   end)
 
   return {
-    display = display,
     redraw = redraw,
     follow = function()
       drag.follow()

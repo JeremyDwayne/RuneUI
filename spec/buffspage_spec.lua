@@ -226,12 +226,14 @@ describe("buffspage", function()
     assert.is_true(shows("41"))
   end)
 
-  it("sets each aura row's labels on the Labels tab, and puts the chosen row's back", function()
+  it("sets each aura row's labels on its tab's Look tab, and puts the chosen row's back", function()
     local page, saved = open()
-    fake.press("Labels")
+    fake.press("Look")
     fake.press("Upkeep buffs")
     fake.press("+", 3)
-    fake.press("Player debuffs")
+    fake.press("Debuffs on you")
+    assert.is_true(shows("Player debuffs"))
+    assert.is_false(shows("Upkeep buffs"))
     fake.press("+", 4)
     local own = saved.appearance().labels
     assert.are.same({ 11, 1, "hud" }, { own.upkeepBuffsTime.size, own.playerDebuffsStacks.x, own.combatBuffsTime.size })
@@ -284,7 +286,7 @@ describe("buffspage", function()
     assert.are.equal(2, count("+"))
     fake.press("Debuffs on you")
     assert.are.equal(1, count("+"))
-    fake.press("Labels")
+    fake.press("Look")
     assert.are.equal(0, count("+"))
   end)
 
@@ -299,23 +301,56 @@ describe("buffspage", function()
     assert.are.equal("hidden", saved.auras()[tostring(SUNSHINE)])
   end)
 
-  it("puts no button over the tab buttons on any tab", function()
+  it("puts no button over another on any tab or sub-tab", function()
     local _, _, _, layer = open()
-    for _, tab in ipairs({ "Buffs on you", "Debuffs on you", "You inflict", "Display", "Labels" }) do
-      fake.press(tab)
-      local inRow = {}
-      fake.find(function(c, d)
-        local hooked = fake.hasHook(c, "ONCLICK") or fake.hasHook(c, "ONBUTTONPRESSED")
-        if hooked and d.parent == layer and d.y < 42 and d.y + d.height > 14 then
-          for _, other in ipairs(inRow) do
-            assert.is_true(d.x >= other.x + other.width or other.x >= d.x + d.width, tab)
-          end
-          inRow[#inRow + 1] = d
-        end
-        return false
-      end)
-      assert.are.equal(5, #inRow)
+    -- c's box on the page, through the layers between it and the page.
+    local function box(c)
+      local x, y, parent = c.x, c.y, c.parent
+      while parent ~= layer do
+        x, y, parent = x + parent.x, y + parent.y, parent.parent
+      end
+      return { x = x, y = y, w = c.width, h = c.height }
     end
+    for _, tab in ipairs({ "Buffs on you", "Debuffs on you", "You inflict" }) do
+      for _, sub in ipairs({ "Icons", "Look" }) do
+        fake.press(tab)
+        fake.press(sub)
+        local buttons = {}
+        fake.find(function(c)
+          local hooked = fake.hasHook(c, "ONCLICK") or fake.hasHook(c, "ONBUTTONPRESSED")
+          local b = hooked and c.width ~= nil and box(c)
+          if b and b.w < 300 and b.h <= 36 then
+            for _, other in ipairs(buttons) do
+              local apart = b.x >= other.x + other.w or other.x >= b.x + b.w
+              assert.is_true(apart or b.y >= other.y + other.h or other.y >= b.y + b.h, tab .. " " .. sub)
+            end
+            buttons[#buttons + 1] = b
+          end
+          return false
+        end)
+        assert.is_true(#buttons >= 5, tab .. " " .. sub)
+      end
+    end
+  end)
+
+  it("builds the Look tab once, with each tab's own icon style, and writes nothing redrawn unchanged", function()
+    local page, saved, _, layer = open()
+    fake.press("Look")
+    assert.is_true(shows("Buff icons"))
+    assert.is_false(shows("Debuff border"))
+    local built = fake.live(layer)
+    fake.press("You inflict")
+    assert.are.same({ false, true }, { shows("Buff icons"), shows("Debuff border") })
+    fake.press("White")
+    assert.are.equal("white", saved.appearance().debuffEdge)
+    fake.press("Debuffs on you")
+    fake.press("Buffs on you")
+    fake.press("With bars")
+    assert.is_true(saved.appearance().auraBars)
+    assert.are.equal(built, fake.live(layer))
+    fake.writes = 0
+    page.redraw()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("tracks a buff from the search into combat buffs, listing no debuff", function()
