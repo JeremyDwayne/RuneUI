@@ -159,6 +159,17 @@ describe("cooldowns.tracker", function()
       assert.is_true(tile(tracker).ready)
     end)
 
+    it("redraws only when the worn weapons change", function()
+      local tracker = cooldowns.tracker()
+      local worn = { EZK }
+      tracker.wear(worn)
+      assert.is_true(tracker.changed())
+      tracker.wear(worn)
+      assert.is_false(tracker.changed())
+      tracker.wear({ STAFF })
+      assert.is_true(tracker.changed())
+    end)
+
     it("finds the worn weapon's special by its name before its first use", function()
       local tracker = cooldowns.tracker()
       tracker.seed({ WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" } })

@@ -141,9 +141,10 @@ function cooldowns.tracker()
   -- special that started none. Amulets are swapped with the weapon, so each style keeps its own. A use before
   -- the style is known is filed under ESSENCE, which a style with no use of its own falls back to.
   local essenceStored = {}
-  -- The worn weapons as { id, name } with the name in lower case, and by weapon id the cooldown key its last special
-  -- started, or false for a special that started none.
+  -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
+  -- the cooldown key its last special started, or false for a special that started none.
   local worn = {}
+  local wornFrom = nil
   local specialOf = {}
 
   local fired = {}
@@ -330,11 +331,13 @@ function cooldowns.tracker()
     return queuedBar, queuedSlot
   end
 
-  -- Sets the worn weapons, a list of { id, name } with the main hand first, as src/adapter weapons reads them.
+  -- Sets the worn weapons, a list of { id, name } with the main hand first, as src/adapter weapons reads them. The
+  -- same list again, as the adapter gives until the gear changes, changes nothing.
   function tracker.wear(weapons)
-    if weapons == worn then
+    if weapons == wornFrom then
       return
     end
+    wornFrom = weapons
     worn = {}
     for i, weapon in ipairs(weapons or {}) do
       worn[i] = { id = weapon.id, name = weapon.name:lower() }
