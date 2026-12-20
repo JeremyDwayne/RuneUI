@@ -123,8 +123,13 @@ families.LIST = {
     id = "antisanguine",
     name = "Antisanguine",
     members = members(items(
-      id.Obj._4DOSEANTISANGUINE, -- antisanguine 4, the only kind named
-      id.Obj.BIGPOT_6DOSEANTISANGUINE -- antisanguine flask 6
+      id.Obj._4DOSEANTISANGUINE, -- antisanguine 4
+      id.Obj.BIGPOT_6DOSEANTISANGUINE, -- antisanguine flask 6
+      -- Super and extreme antisanguine named as the other potions' tiers are, which the name lists lack.
+      id.Obj._4DOSE2ANTISANGUINE,
+      id.Obj.BIGPOT_6DOSE2ANTISANGUINE,
+      id.Obj._4DOSE3ANTISANGUINE,
+      id.Obj.BIGPOT_6DOSE3ANTISANGUINE
     )),
   },
   {

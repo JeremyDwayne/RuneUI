@@ -560,7 +560,7 @@ local function ammoModel()
   return ammo.model(reads, auraTracker.buff, auraTracker.debuff)
 end
 
--- The target frame's model while the Style page turns it off.
+-- The target frame's model while the profile turns it off, as the Skilling template does.
 local NO_TARGET = { hidden = true }
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
