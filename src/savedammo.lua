@@ -138,16 +138,18 @@ function savedammo.load(store)
     save()
   end
 
-  -- Saves one field of an element's label, or with unsaved only shows it until the next save. Returns whether it
-  -- changed.
-  function s.setAmmoLabel(id, labelID, field, value, unsaved)
+  -- Saves one field of an element's label, or with preview shows it until the next save without saving it, as a
+  -- colour drag does before its release. Returns whether it changed, or saved a previewed value.
+  local previewed = false
+  function s.setAmmoLabel(id, labelID, field, value, preview)
     local setting = elements[id].labels[labelID]
     value = labels.check(field, value)
-    if value == nil or value == setting[field] then
+    if value == nil or value == setting[field] and (preview or not previewed) then
       return false
     end
     setting[field] = value
-    if not unsaved then
+    previewed = preview == true
+    if not preview then
       save()
     end
     return true
