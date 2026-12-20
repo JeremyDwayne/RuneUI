@@ -33,9 +33,16 @@ local function label(id, name, place)
 end
 savedammo.LABELS = { label("name", "Name", 8), label("stacks", "Stacks", 3), label("earned", "Earned buff time", 5) }
 
+-- Which edge of the text stays still as it grows: its left, its middle or its right.
+savedammo.ALIGNS = {
+  { id = "left", label = "Left" },
+  { id = "centre", label = "Centre" },
+  { id = "right", label = "Right" },
+}
+
 local DEFAULTS = {
   icon = { on = false, size = 45, name = "on", stacks = "number", short = true },
-  text = { on = false, stacks = "number", short = false },
+  text = { on = false, stacks = "number", short = false, align = "left" },
 }
 
 local function optionOf(list)
@@ -56,6 +63,7 @@ local CHECKS = {
   short = isBoolean,
   name = optionOf(savedammo.NAMES),
   stacks = optionOf(savedammo.STACKS),
+  align = optionOf(savedammo.ALIGNS),
   size = function(value)
     local limits = savedammo.ICON_SIZE
     return type(value) == "number" and util.whole(clamp(value, limits.min, limits.max)) or nil

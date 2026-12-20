@@ -245,10 +245,13 @@ function ammopage.create(page, width, height, deps)
         colour.show()
       end
     end
+    if not isIcon then
+      dropdownRow("Align", savedammo.ALIGNS, "align")
+    end
     dropdownRow("Stacks", savedammo.STACKS, "stacks")
     checkRow("Short names", "short")
 
-    local buttonsY = ROWS_Y + ruleform.ROWS * ROW_H + 10
+    local buttonsY = ROWS_Y + math.max(count, ruleform.ROWS) * ROW_H + 10
     if isIcon then
       local labelsY = ROWS_Y + ruleform.ROWS * ROW_H + 6
       heading("Labels", DETAIL_X, labelsY)

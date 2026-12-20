@@ -34,6 +34,25 @@ describe("ammotext", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("keeps the edge its alignment names still as the text grows", function()
+    local element, settings = text()
+    local FUL = { icon = -53055, name = "Ful arrow", short = "Ful" }
+    local function edges()
+      local b = element.bounds
+      return { b.x, b.x + b.w }
+    end
+    settings.align = "right"
+    element.update(FUL, settings, true)
+    local narrow = element.bounds.w
+    assert.are.same({ -narrow, 0 }, edges())
+    element.update(SPORE, settings, true)
+    assert.is_true(element.bounds.w > narrow)
+    assert.are.same({ -element.bounds.w, 0 }, edges())
+    settings.align = "left"
+    element.update(SPORE, settings, true)
+    assert.are.same({ 0, element.bounds.w }, edges())
+  end)
+
   it("keeps a small room before it first shows, and none while off", function()
     local element, settings = text()
     element.update(nil, settings, true)

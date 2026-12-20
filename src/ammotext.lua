@@ -21,22 +21,34 @@ local ROOM_W, ROOM_H = 60, 18
 
 -- root: the HUD layer. Returns a src/view element as src/ammoicon's does, with update(model, settings, shows) taking
 -- the src/savedammo text's settings. The text draws in its name label's size and colour. Its parts build on the first
--- model, and until then it keeps a small room.
+-- model, and until then it keeps a small room. Its place is the point its align setting names on its top edge, its
+-- origin, so that edge stays still as the text grows, and the text and blocks line up on that side.
 function ammotext.create(root)
   local layer = draw.new(ui.Layer, root)
   set(layer, "hidden", true)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
-  local element = { layer = layer, bounds = bounds, inUse = false }
+  local origin = { x = 0, y = 0 }
+  local element = { layer = layer, bounds = bounds, origin = origin, inUse = false }
   local look = hudparts.DEFAULT_LOOK
   local plate, blocks, label = nil, nil, nil
   local lastModel, lastSettings = nil, nil
   local painted = {}
 
-  local function setBounds(w, h)
-    local moved = bounds.w ~= w or bounds.h ~= h
-    bounds.w, bounds.h = w, h
+  -- Sizes the box to w by h with its origin at the align setting's point.
+  local function setBounds(w, h, align)
+    local x = align == "right" and w or align == "centre" and w // 2 or 0
+    local moved = bounds.w ~= w or bounds.h ~= h or origin.x ~= x
+    bounds.w, bounds.h, bounds.x, origin.x = w, h, -x, x
     draw.size(layer, w, h)
     return moved
+  end
+
+  -- How far in from the box's left to start something wide of the inner width inner, by align.
+  local function lineUp(wide, inner, align)
+    if align == "right" then
+      return inner - wide
+    end
+    return align == "centre" and (inner - wide) // 2 or 0
   end
 
   local function paint(model, settings)
@@ -62,17 +74,19 @@ function ammotext.create(root)
       set(plate, "rgb", buffed.rgb)
       draw.size(plate, w, h)
     end
+    local bw = settings.stacks == "blocks" and model.max ~= nil and not earned and model.max * BLOCK_W or 0
+    local inner = math.max(textW, bw)
     set(label, "content", content)
-    pos(label, INSET, 0)
+    pos(label, INSET + lineUp(textW, inner, settings.align), 0)
     draw.size(label, textW, h)
     draw.align(label, draw.COLUMNS[0])
     local rgb = earned and COLOURS.highlight or labels.rgb(setting.colour)
     hudparts.styleFont(label, labels.font(setting, look, "body"), look, earned and style.dark(buffed.rgb), rgb)
-    local showBlocks = settings.stacks == "blocks" and model.max ~= nil and not earned
+    local showBlocks = bw > 0
     set(blocks, "hidden", not showBlocks)
     if showBlocks then
-      local bw, blockRgb = model.max * BLOCK_W, look.bars.ammoStacks.rgb
-      pos(blocks, INSET, h + PAD)
+      local blockRgb = look.bars.ammoStacks.rgb
+      pos(blocks, INSET + lineUp(bw, inner, settings.align), h + PAD)
       draw.size(blocks, bw, BLOCKS_H)
       if painted.count ~= model.count or painted.max ~= model.max or painted.rgb ~= blockRgb then
         painted.count, painted.max, painted.rgb = model.count, model.max, blockRgb
@@ -80,17 +94,17 @@ function ammotext.create(root)
       end
       w, h = math.max(w, bw + 2 * INSET), h + PAD + BLOCKS_H
     end
-    return setBounds(w, h)
+    return setBounds(w, h, settings.align)
   end
 
   local function conceal(room)
     set(layer, "hidden", true)
     lastModel = nil
     if not room then
-      return setBounds(0, 0)
+      return setBounds(0, 0, lastSettings.align)
     end
     if bounds.w == 0 then
-      return setBounds(ROOM_W, ROOM_H)
+      return setBounds(ROOM_W, ROOM_H, lastSettings.align)
     end
     return false
   end
