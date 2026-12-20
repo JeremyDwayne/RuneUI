@@ -202,11 +202,12 @@ end
 -- markers: { threshold = percent, ultimate = percent }
 -- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
 -- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%".
--- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock, words
--- }: gold counts the stacks in whole casts, or the stacks before a buffed next hit, notch marks one cast when the bar
--- holds more, perBlock is the stacks one block stands for, 1 when nil, and words say that the next hit is buffed. A
--- weapon's bar is nil while the weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the
--- cooldown key of the ability that spends it.
+-- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock,
+-- words, text }: gold counts the stacks in whole casts, or the stacks before a buffed next hit, notch marks one cast
+-- when the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say that the next hit is
+-- buffed, and text, such as the ammo's "cooldown 28", shows in place of the count. A weapon's bar is nil while the
+-- weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the cooldown key of the ability
+-- that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then

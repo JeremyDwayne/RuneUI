@@ -62,6 +62,19 @@ describe("ammotext", function()
     assert.are.same({ 0, false }, { element.bounds.w, element.inUse })
   end)
 
+  it("writes the ammo's cooldown after its name in place of its stacks", function()
+    local element, settings = text()
+    local waiting = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" }
+    element.update(waiting, settings, true)
+    assert.is_not_nil(label("Deathspore arrows cooldown 28"))
+    settings.short = true
+    element.update(waiting, settings, true)
+    assert.is_not_nil(label("Spore cooldown 28"))
+    fake.writes = 0
+    element.update(waiting, settings, true)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("puts the earned buff's name and time on a plate in the next hit highlight", function()
     local element, settings = text()
     element.update(

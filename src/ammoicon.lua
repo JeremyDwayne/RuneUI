@@ -1,6 +1,6 @@
 -- The ammo icon: the src/ammo model of the ammo or spell in use as an icon, with its name under it, beside it, on it
--- or nowhere, its stacks as a number or a row of blocks, and while its earned buff runs that buff's icon in the next
--- hit highlight with the buff's time over it.
+-- or nowhere, its stacks as a number or a row of blocks, while its earned buff runs that buff's icon in the next hit
+-- highlight with the buff's time over it, and while its cooldown runs that time in the same place with no stacks.
 local draw = require("src/draw")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
@@ -149,9 +149,10 @@ function ammoicon.create(root)
       end
       showText(parts.name, name, nameX, nameY, nameBoxW, nameH, column, font, rgb, dark)
     end
-    local number = settings.stacks == "number" and model.count ~= nil and not earned
+    local number = settings.stacks == "number" and model.count ~= nil and not earned and model.cooldown == nil
     onIcon(parts.stacks, own.stacks, ROLES.stacks, number, tostring(model.count), iconX, size, size // 2)
-    onIcon(parts.earned, own.earned, ROLES.earned, earned, earned and model.earned.text or "", iconX, size, size)
+    local time = earned and model.earned.text or model.cooldown
+    onIcon(parts.earned, own.earned, ROLES.earned, time ~= nil, time or "", iconX, size, size)
     return setBounds(w, h)
   end
 

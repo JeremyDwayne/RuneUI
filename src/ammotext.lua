@@ -1,6 +1,6 @@
 -- The ammo text: the src/ammo model of the ammo or spell in use as one line, its name with its stacks after it as a
--- number or under it as a row of blocks, and while its earned buff runs that buff's name and time on a plate in the
--- next hit highlight.
+-- number or under it as a row of blocks, while its earned buff runs that buff's name and time on a plate in the next
+-- hit highlight, and while its cooldown runs the word cooldown and its time in place of the stacks.
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
@@ -63,6 +63,8 @@ function ammotext.create(root)
     local earned = model.earned ~= nil
     if earned then
       content = content .. " " .. model.earned.text
+    elseif model.cooldown ~= nil then
+      content = content .. " cooldown " .. model.cooldown
     elseif settings.stacks == "number" and model.count ~= nil then
       content = content .. " " .. model.count
     end

@@ -15,7 +15,8 @@ local COLOURS = draw.COLOURS
 -- stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the whole casts
 -- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
 -- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
--- "next hit", show after it whether or not the label is on, so its colour is never the only sign. conceal(room) hides
+-- "next hit", show after it whether or not the label is on, so its colour is never the only sign, and its text, such as
+-- "cooldown 28", shows in place of both the same way. conceal(room) hides
 -- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
 -- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
 -- shows.
@@ -93,8 +94,9 @@ function stackbar.create(root, name)
   local role = bardefs.BY_NAME[name].role
   local function showLabel()
     local words = last and last.words
+    local text = last and last.text
     local setting = own.labels.value
-    local on = setting.on or words ~= nil
+    local on = setting.on or words ~= nil or text ~= nil
     if label == nil then
       if not on then
         return
@@ -109,7 +111,7 @@ function stackbar.create(root, name)
     if words ~= nil then
       content = content .. ", " .. words
     end
-    set(label, "content", content)
+    set(label, "content", text or content)
     local font = labels.font(setting, shown, role, own.family)
     hudparts.styleFont(label, font, shown, false, labels.rgb(setting.colour))
   end

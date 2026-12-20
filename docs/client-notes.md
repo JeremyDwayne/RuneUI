@@ -48,6 +48,11 @@ The client API is thinly documented. These facts came from testing in the game. 
 - Greater Death's Swiftness, whose action bar icon is 20186 `COMBAT_ABILITY_ICON_RANGED_DEATHS_SHROUD`, shows its buff under the base ability's 20185.
 - Galeshot's buff shows under 23877 `BUFF_ICON_RANGED_SEARING_WINDS`, labelled with the abilities it has left, `6` down to `1`.
 - Searing Winds' label mostly steps down every 1 or 2 ticks, but one cast held `5` for 9 ticks.
+- Deathspore arrows' stacks show on the buff bar as item 52303 `EGWD_BIK_CRITICAL_ARROW_5`, labelled such as `30<br>(5)`.
+- When Deathspore's free ability is earned, its stacks reset and item 52303 shows on the buff bar labelled `10` or `9` and on the debuff bar labelled `31` or `30`, both counting down in seconds.
+- The two times the free ability was earned, `EGWD_BIK_CRITICAL_ARROW_STACKS` read 5 the first time and 11 the second before it went to 0.
+- While item 52303 shows on the debuff bar, Deathspore builds no stacks. It showed for 49 to 50 ticks, and `EGWD_BIK_CRITICAL_ARROW_STACKS` rose again on the tick it left.
+- When the stacks' label runs down past `1`, the buff leaves and `EGWD_BIK_CRITICAL_ARROW_STACKS` goes to 0, with no debuff.
 - A buff bar slot can show an item instead of a sprite: an overload's icon reads `spriteID` -1 with `associatedObjectID` set to the item. RuneUI reads such a slot as minus the item id and shows it with `SetAssociatedObject`.
 - `QUIVER_ACTIVE_AMMO` holds the item in the worn quiver's active slot, and reads -1 with no quiver worn. Worn slot 14 holds the ammo, or the quiver when one is worn.
 - `COMBATV2_LAST_MAGIC_SPELL` holds the struct of the last magic spell cast, and changes as another spell is cast.

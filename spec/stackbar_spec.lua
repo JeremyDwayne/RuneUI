@@ -82,6 +82,16 @@ describe("stackbar", function()
     assert.is_nil(samples.label("2"))
   end)
 
+  it("shows a row's text in place of its count even with its text off", function()
+    local bar = necrosis()
+    local waiting = { key = "ammoStacks", count = 0, max = 12, gold = 0, text = "cooldown 28" }
+    bar.show(waiting)
+    assert.is_not_nil(samples.label("cooldown 28"))
+    fake.writes = 0
+    bar.show(waiting)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("shows its count when asked, and takes a look without a model", function()
     local bar, restyle = necrosis()
     assert.is_true(restyle({ labels = samples.barLabels("necrosis", { value = { on = true } }), height = 16 }))

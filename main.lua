@@ -540,7 +540,7 @@ local function ammoModel()
   end
   local style = tracker.style()
   local reads = style == "ranged" and adapter.ammo() or style == "magic" and adapter.spell() or nil
-  return ammo.model(reads, auraTracker.buff)
+  return ammo.model(reads, auraTracker.buff, auraTracker.debuff)
 end
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
