@@ -452,10 +452,28 @@ function draw.text(parent, font, horizontal, x, y, width, height)
   draw.set(t, "rgb", draw.COLOURS.text)
   draw.set(t, "isShadowed", true)
   t:AlignTo(horizontal, ui.AlignMode.CENTRE)
+  writtenFor(t).align = horizontal
   draw.pos(t, x, y)
   draw.size(t, width, height)
   return t
 end
+
+-- Aligns a draw.text label's text across its box to horizontal, a ui.AlignMode, centred down it, unless it is
+-- already. A draw.edgedText label's edge copies take it too.
+function draw.align(label, horizontal)
+  local fields = writtenFor(label)
+  if fields.align == horizontal then
+    return
+  end
+  fields.align = horizontal
+  label:AlignTo(horizontal, ui.AlignMode.CENTRE)
+  for _, copy in ipairs(edges[label] and edges[label].copies or {}) do
+    draw.align(copy, horizontal)
+  end
+end
+
+-- The ui.AlignMode of each labels.place column: left, centre and right.
+draw.COLUMNS = { [0] = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT }
 
 -- Canvas text configs by font and colour, each built once: centred in its box and unshadowed.
 local textConfigs = {}

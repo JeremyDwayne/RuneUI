@@ -1,7 +1,8 @@
--- Saved cooldown bars: each bar's title, look and show rule, its ability list per combat style or shared, and the
--- name and icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the
+-- Saved cooldown bars: each bar's title, look, labels and show rule, its ability list per combat style or shared, and
+-- the name and icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the
 -- "bars" key lists the added ones. Pure: reads and writes go through a store with get(key), set(key, table) and
 -- delete(key), so specs use a fake.
+local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
 local util = require("src/util")
@@ -41,6 +42,22 @@ savedgroups.GROUPS = {
 }
 -- The added bar a new install starts with, holding the defensive abilities.
 local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 8, grow = "down", shared = true }
+-- The labels a bar's tiles draw, in the order its Labels tab lists them, each with its default setting. A bar saved
+-- before labels had settings kept whether it showed some of them under legacy.
+local function label(id, title, place, on, legacy)
+  return {
+    id = id,
+    label = title,
+    legacy = legacy,
+    default = { on = on, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
+  }
+end
+savedgroups.LABELS = {
+  label("seconds", "Cooldown", 5, true, "seconds"),
+  label("keybind", "Keybind", 3, true, "keybinds"),
+  label("count", "Charges and stacks", 7, true),
+  label("name", "Ability name", 8, false),
+}
 -- The list a per-style group shows before any combat style is known.
 local NO_KEYS = {}
 
@@ -106,8 +123,6 @@ local SETTINGS = {
     end
   end,
   shared = isBoolean,
-  keybinds = isBoolean,
-  seconds = isBoolean,
   cooling = function(value)
     return inRange(value, 0, 100)
   end,
@@ -125,20 +140,32 @@ local SETTINGS = {
 -- The settings every bar starts with, beside its title, size, icons per row, grow and shared.
 local COMMON = {
   gap = 2,
-  keybinds = true,
-  seconds = true,
   cooling = 38,
   abilities = "all",
   readyBorder = false,
   readyFlash = false,
 }
 
+-- Each of a bar's src/labels settings by LABELS id, from saved, a stored bar or nil.
+local function readLabels(saved)
+  local own = type(saved.labels) == "table" and saved.labels or {}
+  local out = {}
+  for _, def in ipairs(savedgroups.LABELS) do
+    local default = def.default
+    if def.legacy ~= nil and type(saved[def.legacy]) == "boolean" then
+      default = labels.read({ on = saved[def.legacy] }, default)
+    end
+    out[def.id] = labels.read(own[def.id], default)
+  end
+  return out
+end
+
 -- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
--- malformed: every SETTINGS field, keys and styles = { [style] = { key } }. keys is the shared list.
+-- malformed: every SETTINGS field, labels, keys and styles = { [style] = { key } }. keys is the shared list.
 local function readGroup(saved, default)
   saved = type(saved) == "table" and saved or {}
   local styles = type(saved.styles) == "table" and saved.styles or {}
-  local group = { keys = stringsOnly(saved.keys), styles = {} }
+  local group = { keys = stringsOnly(saved.keys), styles = {}, labels = readLabels(saved) }
   for field, check in pairs(SETTINGS) do
     local value = check(saved[field])
     if value == nil then
@@ -331,6 +358,45 @@ function savedgroups.load(store)
     group[field] = value
     save(name)
     return true
+  end
+
+  -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
+  -- saving it, as a colour drag does before its release. Returns whether it changed.
+  function s.setLabel(name, id, field, value, preview)
+    local group = groups[name]
+    local setting = group and group.labels[id]
+    value = labels.check(field, value)
+    if setting == nil or value == nil or value == setting[field] then
+      return false
+    end
+    setting[field] = value
+    if preview then
+      version = version + 1
+    else
+      save(name)
+    end
+    return true
+  end
+
+  -- Gives every other bar name's label settings, saving the bars that change.
+  function s.copyLabels(name)
+    local from = groups[name].labels
+    for other, group in pairs(groups) do
+      local same = true
+      for id, setting in pairs(from) do
+        same = same and labels.same(setting, group.labels[id])
+      end
+      if not same then
+        group.labels = readLabels({ labels = from })
+        save(other)
+      end
+    end
+  end
+
+  -- Puts name's labels back to their defaults.
+  function s.resetLabels(name)
+    groups[name].labels = readLabels({})
+    save(name)
   end
 
   -- Adds an empty bar and returns its name.

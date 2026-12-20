@@ -229,6 +229,53 @@ describe("cooldowngroup", function()
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, keybind.alpha })
   end)
 
+  it("places, sizes and colours each label from its bar's settings, and shows the name only once turned on", function()
+    local g = group(36)
+    local tiles = readyTiles(1)
+    tiles[1].keybind = "Q"
+    g.update(tiles)
+    assert.is_nil(label("Tile 1"))
+    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    settings.labels.keybind = { on = true, place = 9, x = 2, y = -1, size = 15, colour = 0x9fd3ee }
+    settings.labels.name.on = true
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    local name = label("Tile 1")
+    local x, y = name.x, name.y + name.height + 2 - 36
+    assert.are.same({ 36, ui.AlignMode.CENTRE }, { name.width, name.alignHorizontal })
+    local keybind = label("Q")
+    assert.are.same(
+      { x + 36 - 3 - 30 + 2, y + 36 - 2 - 17 - 1, 30, 17, ui.AlignMode.BOTTOMRIGHT, 0x9fd3ee },
+      { keybind.x, keybind.y, keybind.width, keybind.height, keybind.alignHorizontal, keybind.rgb }
+    )
+    assert.are.equal("MUSEO_SANS_15PT_BOLD", keybind.font)
+    assert.is_false(g.configure(settings))
+    settings.labels.keybind.on = false
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    assert.is_nil(label("Q"))
+  end)
+
+  it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
+    local g = group(36)
+    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    for _, def in ipairs(savedgroups.LABELS) do
+      settings.labels[def.id] = { on = true, place = 1, x = 1, y = 1, size = 15, colour = "yellow" }
+    end
+    g.configure(settings)
+    local tiles = readyTiles(3)
+    tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
+    tiles[3].count = "2"
+    tiles[3].charges = 2
+    g.update(tiles, 0)
+    g.step(0.1, 0.1)
+    fake.writes = 0
+    assert.is_false(g.configure(settings))
+    g.update(tiles, 0.1)
+    g.step(0.2, 0.1)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("adds an ability's description to its cooldown tooltip, ending with Ready", function()
     local tooltip = view.tooltip(fake.component())
     local g = view.cooldownGroup(fake.component(), tooltip, function(key)

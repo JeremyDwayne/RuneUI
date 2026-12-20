@@ -213,15 +213,17 @@ describe("cooldownpage", function()
 
   it("saves each look and show setting of the chosen bar alone", function()
     local h = openPage()
-    fake.press("+", 2)
+    fake.press("Look")
+    fake.press("+")
     pick("Right")
+    assert.is_true(shows("Icons per column"))
+    fake.press("When to show")
     pick("In combat")
     pick("Two-handed")
     pick("On cooldown")
     local major, rotation = h.saved.group("major"), h.saved.group("rotation")
     assert.are.same({ 36, "right", "cooling" }, { major.size, major.grow, major.abilities })
     assert.are.same({ "combat", "two" }, { major.rule.show, major.rule.hands })
-    assert.is_true(shows("Icons per column"))
     assert.is_true(shows("In combat"))
     local boxes = {}
     for _, c in ipairs(fake.created) do
@@ -232,14 +234,27 @@ describe("cooldownpage", function()
     for _, box in ipairs(boxes) do
       fake.tick(box)
     end
-    assert.are.same({ false, false, true, true }, {
-      major.keybinds,
-      major.seconds,
-      major.readyBorder,
-      major.readyFlash,
-    })
+    assert.are.same({ true, true }, { major.readyBorder, major.readyFlash })
     assert.are.same({}, major.rule.styles)
     assert.are.same({ "down", "always", "any" }, { rotation.grow, rotation.rule.show, rotation.rule.hands })
+  end)
+
+  it("turns a label on from the Labels tab, copies the labels to every bar and puts them back", function()
+    local h = openPage()
+    assert.is_false(shows("Ability name"))
+    fake.press("Labels")
+    fake.press("Ability name")
+    assert.is_true(h.saved.group("major").labels.name.on)
+    assert.is_false(h.saved.group("rotation").labels.name.on)
+    fake.press("Copy to every bar")
+    assert.is_true(h.saved.group("rotation").labels.name.on)
+    fake.press("Reset labels")
+    assert.is_false(h.saved.group("major").labels.name.on)
+    assert.is_true(h.saved.group("rotation").labels.name.on)
+    h.page.rebuild()
+    fake.writes = 0
+    h.page.rebuild()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("switches a bar to every style and back, keeping its abilities for the style", function()

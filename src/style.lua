@@ -342,8 +342,9 @@ function style.barColourAt(look, value)
 end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
--- { fonts = { [role] = font name }, outline, shadow, auto, text, player, target, texture, border, frameWidth,
--- frameHeight, bars, party, auras, debuffEdge }.
+-- { fonts = { [role] = font name }, family, step, outline, shadow, auto, text, player, target, texture, border,
+-- frameWidth, frameHeight, bars, party, auras, debuffEdge }. family and step are the HUD's font family and text
+-- step, which a label with a size of its own takes its font from.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, font, text, shape, gold, change = { when, at, rgb } }. The cast bar's rgb is nil for
 -- Combat style, where it takes each channel's style colour. auras holds each aura row's { size, points, font,
@@ -384,6 +385,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     fonts = fonts,
+    family = appearance.font,
+    step = appearance.textStep,
     outline = edge == "outline" or edge == "outlineShadow",
     shadow = edge == "shadow" or edge == "outlineShadow",
     auto = textColour.id == "auto",

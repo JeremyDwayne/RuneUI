@@ -147,6 +147,45 @@ describe("savedgroups", function()
     assert.are.equal("custom4", reloaded.addGroup())
   end)
 
+  it("reads a bar saved before labels had settings with its keybinds and seconds as those labels' Show", function()
+    local s = savedgroups.load(barsStore({ major = { keybinds = false, seconds = false }, rotation = {} }))
+    local major, rotation = s.group("major").labels, s.group("rotation").labels
+    assert.are.same(
+      { false, false, true, false },
+      { major.keybind.on, major.seconds.on, major.count.on, major.name.on }
+    )
+    local keybind, seconds = rotation.keybind, rotation.seconds
+    assert.are.same({ true, true, 3, 5 }, { keybind.on, seconds.on, keybind.place, seconds.place })
+    assert.are.same({ on = true, place = 7, x = 0, y = 0, size = "hud", colour = "hud" }, rotation.count)
+  end)
+
+  it("saves a label's setting, shows a previewed one unsaved, and copies and resets a bar's labels", function()
+    local store = barsStore({ major = {}, rotation = {}, utility = {} })
+    local s = savedgroups.load(store)
+    s.setLabel("major", "name", "on", true)
+    local writes, version = store.writes, s.groupsVersion()
+    assert.is_true(s.setLabel("major", "keybind", "colour", 0x9fd3ee, true))
+    assert.are.same({ writes, true }, { store.writes, s.groupsVersion() ~= version })
+    assert.is_false(s.setLabel("major", "keybind", "colour", "pink"))
+    assert.is_true(s.setLabel("major", "keybind", "x", -3))
+    assert.are.equal(0x9fd3ee, savedgroups.load(store).group("major").labels.keybind.colour)
+    s.setLabel("rotation", "name", "on", true)
+    s.setLabel("rotation", "keybind", "colour", 0x9fd3ee)
+    s.setLabel("rotation", "keybind", "x", -3)
+    writes = store.writes
+    s.copyLabels("major")
+    assert.are.equal(writes + 1, store.writes)
+    assert.are.same(s.group("major").labels, s.group("utility").labels)
+    s.setLabel("utility", "keybind", "x", 4)
+    assert.are.equal(-3, s.group("major").labels.keybind.x)
+    s.resetLabels("major")
+    assert.are.same({ false, 0, "hud" }, {
+      s.group("major").labels.name.on,
+      s.group("major").labels.keybind.x,
+      s.group("major").labels.keybind.colour,
+    })
+  end)
+
   it("saves a learned ability only when its name or icon changed", function()
     local store = fakeStore()
     local s = savedgroups.load(store)

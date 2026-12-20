@@ -1,11 +1,14 @@
--- A cooldown group: a grid of ability tiles, each with its icon or initials, keybind, seconds left while
--- cooling, a count or bar for charges, recast stages and spender stacks, a gold border while its ability is
--- queued, and, where the group asks for them, a gold frame while it is ready and a flash as it becomes so.
+-- A cooldown group: a grid of ability tiles, each with its icon or initials, labels for its keybind, seconds left
+-- while cooling, count of charges, recast stages and spender stacks, and name, each placed, sized and coloured as the
+-- group's src/labels settings say, a bar for charges and stacks, a gold border while its ability is queued, and,
+-- where the group asks for them, a gold frame while it is ready and a flash as it becomes so.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local layout = require("src/layout")
+local savedgroups = require("src/savedgroups")
 local style = require("src/style")
 local set = draw.set
 local pos = draw.pos
@@ -13,6 +16,7 @@ local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 local styleText = hudparts.styleText
+local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local GOLD = hudparts.GOLD
@@ -28,8 +32,6 @@ local DISPLAY = {
   "perRow",
   "grow",
   "gap",
-  "keybinds",
-  "seconds",
   "cooling",
   "abilities",
   "readyBorder",
@@ -62,19 +64,59 @@ local KEY_H = 14
 local KEY_CHAR = 7
 local KEY_PAD = 5
 
--- The text roles a tile draws in.
-local TILE_ROLES = { "small", "body", "seconds", "smallSeconds" }
-
--- Whether look outlines a font the client has no outlined copy of, which takes four more labels under each.
-local function needsEdges(look)
-  if look.outline then
-    for _, role in ipairs(TILE_ROLES) do
-      if style.outlineFont(look.fonts[role]) == nil then
-        return true
-      end
-    end
+-- Each label's text role while it follows the Style page's size, by src/savedgroups LABELS id. The seconds take the
+-- larger seconds role on a tile at least LARGE_TILE big.
+local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small" }
+-- Each label's box at that size on a size pixel tile, and how far in from the tile's sides it sits; see labels.place.
+local SPOTS = {
+  seconds = function(size)
+    return { w = size - 6, h = 18, padX = 3, padY = 2 }
+  end,
+  keybind = function()
+    return { w = 21, h = 12, padX = 3, padY = 2 }
+  end,
+  count = function(size)
+    return { w = size - 8, h = COUNT_HEIGHT, padX = 4, padY = 3 }
+  end,
+  name = function(size)
+    return { w = size - 4, h = 12, padX = 2, padY = 2 }
+  end,
+}
+-- The text role label id draws in on a size pixel tile while it follows the Style page's size.
+function cooldowngroup.role(id, size)
+  if id == "seconds" and size >= LARGE_TILE then
+    return "seconds"
   end
-  return false
+  return ROLES[id]
+end
+
+-- The labels of a group not yet configured.
+local DEFAULT_LABELS = {}
+for _, def in ipairs(savedgroups.LABELS) do
+  DEFAULT_LABELS[def.id] = def.default
+end
+
+-- Each label's { on, setting, spot, font, rgb, grow } for a group's labels, a src/savedgroups record's, on size pixel
+-- tiles in look, and whether one of them, or the initials, takes a font the client has no outlined copy of while
+-- look outlines text, which takes four more labels under each.
+local function resolve(settings, size, look)
+  local out = {}
+  local edged = look.outline and style.outlineFont(look.fonts.small) == nil
+  for id in pairs(ROLES) do
+    local role = cooldowngroup.role(id, size)
+    local setting = settings[id]
+    local font = labels.font(setting, look, role)
+    out[id] = {
+      on = setting.on,
+      setting = setting,
+      spot = SPOTS[id](size),
+      font = font,
+      rgb = labels.rgb(setting.colour),
+      grow = labels.points(setting, look, role) - style.ROLES[role] - look.step,
+    }
+    edged = edged or look.outline and style.outlineFont(font) == nil
+  end
+  return out, edged
 end
 
 -- Adds part, built after the tile, to the parts hidden with it.
@@ -148,7 +190,7 @@ end
 -- Parts drawn over the whole tile, each built when first shown.
 local OVERLAYS = { "lit", "ready", "flash" }
 
--- Moves and sizes a tile's parts for a size pixel tile at x, y.
+-- Moves and sizes a tile's parts but its labels, which showTile places, for a size pixel tile at x, y.
 local function placeTile(parts, x, y, size)
   parts.x = x
   parts.y = y
@@ -162,9 +204,6 @@ local function placeTile(parts, x, y, size)
   if parts.initials ~= nil then
     placeInitials(parts)
   end
-  pos(parts.keybind, x + size - 24, y + 2)
-  pos(parts.seconds, x, y)
-  draw.size(parts.seconds, size, size)
   for _, over in ipairs(OVERLAYS) do
     if parts[over] ~= nil then
       pos(parts[over], x, y)
@@ -398,31 +437,28 @@ local function showBar(parts, layer, model, since, size)
   return h
 end
 
--- Shows a tile's count at bottom left, over a bar barH tall, and raised by one on a tile that can show one.
-local function showCount(parts, layer, model, barH, look, size)
-  if model.count == nil then
-    if parts.count ~= nil then
-      set(parts.count, "hidden", true)
-    end
+-- Shows one of a tile's labels with content, or as it reads for nil, when shown and the label is on, or hides it.
+-- r is the label's resolved style from resolve, its colour rgb unless it has its own, and lift the height the
+-- bottom row clears.
+local function showLabel(parts, label, r, shown, content, lift, look, rgb)
+  local hidden = not (shown and r.on)
+  set(label, "hidden", hidden)
+  if hidden then
     return
   end
-  if parts.count == nil then
-    parts.count = labelOf(parts, layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
+  if content ~= nil then
+    set(label, "content", content)
   end
-  set(parts.count, "hidden", false)
-  set(parts.count, "content", model.count)
-  local lift = 0
-  if model.charges ~= nil or model.stacks ~= nil then
-    lift = math.max(barH, TILE_BAR) + 1
-  end
-  pos(parts.count, parts.x + 4, parts.y + size - 3 - lift - COUNT_HEIGHT)
-  draw.size(parts.count, size - 8, COUNT_HEIGHT)
-  styleText(parts.count, "body", look, false)
+  local x, y, w, h, column = labels.place(r.setting, r.spot, parts.x, parts.y, parts.size, parts.size, lift, r.grow)
+  pos(label, x, y)
+  draw.size(label, w, h)
+  draw.align(label, draw.COLUMNS[column])
+  styleFont(label, r.font, look, false, r.rgb or rgb)
 end
 
--- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings, since
--- seconds after the server tick it was read at.
-local function showTile(parts, layer, model, since, look, display)
+-- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
+-- labels' resolved styles, since seconds after the server tick it was read at.
+local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   set(parts.edge, "hidden", false)
   set(parts.background, "hidden", false)
@@ -436,15 +472,16 @@ local function showTile(parts, layer, model, since, look, display)
   end
   set(parts.dim, "hidden", model.ready)
   set(parts.dim, "alpha", 1 - display.cooling / 100)
-  set(parts.keybind, "hidden", model.keybind == nil or not display.keybinds)
-  set(parts.keybind, "content", model.keybind or "")
-  set(parts.seconds, "hidden", model.ready or not display.seconds)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
     showSeconds(parts, since)
   end
   local barH = showBar(parts, layer, model, since, size)
-  showCount(parts, layer, model, barH, look, size)
+  -- Labels along the bottom clear a bar that can show, by one more than its height.
+  local lift = 0
+  if model.charges ~= nil or model.stacks ~= nil then
+    lift = math.max(barH, TILE_BAR) + 1
+  end
   local usable = model.usable ~= false
   set(parts.icon, "rgb", usable and UNTINTED or BLOCKED_ICON)
   local labelColour = COLOURS.dimText
@@ -460,9 +497,22 @@ local function showTile(parts, layer, model, since, look, display)
     styleText(parts.initials, "small", look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
   end
-  styleText(parts.keybind, "small", look, false, labelColour)
-  styleText(parts.seconds, size >= LARGE_TILE and "seconds" or "smallSeconds", look, false)
+  showLabel(parts, parts.keybind, styles.keybind, model.keybind ~= nil, model.keybind, lift, look, labelColour)
   set(parts.keybind, "alpha", labelAlpha)
+  showLabel(parts, parts.seconds, styles.seconds, not model.ready, nil, lift, look)
+  if parts.count == nil and model.count ~= nil and styles.count.on then
+    parts.count = labelOf(parts, layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
+  end
+  if parts.count ~= nil then
+    showLabel(parts, parts.count, styles.count, model.count ~= nil, model.count, lift, look)
+  end
+  if parts.name == nil and styles.name.on then
+    parts.name = labelOf(parts, layer, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
+  end
+  if parts.name ~= nil then
+    showLabel(parts, parts.name, styles.name, model.name ~= nil, model.name, lift, look, labelColour)
+    set(parts.name, "alpha", labelAlpha)
+  end
   showReady(parts, layer, display.readyBorder and model.ready == true)
 end
 
@@ -502,6 +552,9 @@ function cooldowngroup.create(root, tooltip, describe)
   local group = { layer = layer, bounds = bounds, origin = origin, inUse = true }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
+  -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
+  local styles, edged = resolve(DEFAULT_LABELS, 0, look)
+  local restyle
 
   local function showTooltip(i)
     local model = current[i]
@@ -540,11 +593,20 @@ function cooldowngroup.create(root, tooltip, describe)
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
+    if not changed then
+      for id, setting in pairs(display.labels) do
+        changed = changed or not labels.same(setting, d.labels[id])
+      end
+    end
     if changed then
-      display = {}
+      display = { labels = {} }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
       end
+      for id, setting in pairs(d.labels) do
+        display.labels[id] = labels.read(setting, setting)
+      end
+      restyle()
     end
     return changed
   end
@@ -590,7 +652,7 @@ function cooldowngroup.create(root, tooltip, describe)
       refusedFor = nil
     end
     while #tiles < n and refusedFor == nil do
-      local parts = tile(layer, needsEdges(look))
+      local parts = tile(layer, edged)
       if parts == nil then
         refusedFor = n
       else
@@ -620,6 +682,15 @@ function cooldowngroup.create(root, tooltip, describe)
     hover = tooltip.hover({}, showTooltip)
     refusedFor = nil
     group.update(current, shownSince)
+  end
+
+  -- Resolves the labels' styles for the display and look shown, building every tile again when their labels
+  -- cannot take the edge the look needs, or hold copies they no longer need.
+  function restyle()
+    styles, edged = resolve(display and display.labels or DEFAULT_LABELS, display and display.size or 0, look)
+    if #tiles > 0 and tiles[1].edged ~= edged then
+      rebuild()
+    end
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown.
@@ -657,7 +728,7 @@ function cooldowngroup.create(root, tooltip, describe)
       else
         parts.visible = true
         placeTile(parts, g.tiles[i].x, g.tiles[i].y, display.size)
-        showTile(parts, layer, model, shownSince, look, display)
+        showTile(parts, layer, model, shownSince, look, display, styles)
         flashReady(parts, model)
         local isQueued = model.queued == true and queued == nil
         if isQueued then
@@ -693,13 +764,10 @@ function cooldowngroup.create(root, tooltip, describe)
       return false
     end
     look = newLook
-    if #tiles > 0 and tiles[1].edged ~= needsEdges(look) then
-      -- The labels of the tiles built cannot take the new edge, or hold copies they no longer need.
-      rebuild()
-    end
+    restyle()
     for i = 1, count do
       if tiles[i].visible then
-        showTile(tiles[i], layer, current[i], shownSince, look, display)
+        showTile(tiles[i], layer, current[i], shownSince, look, display, styles)
       end
     end
     return false
