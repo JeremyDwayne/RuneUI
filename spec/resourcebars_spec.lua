@@ -1,0 +1,128 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local bardefs = require("src/bardefs")
+local frames = require("src/frames")
+local resourcebars = require("src/resourcebars")
+local settings = require("src/settings")
+local style = require("src/style")
+local view = require("src/view")
+
+local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
+local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
+
+-- The eight bars over a new install's settings. Returns { saved, bars, elements, update(state, reads) }; update returns
+-- whether bounds changed.
+local function hud()
+  local h = { saved = settings.load(fakeStore()), elements = view.resourceBars(fake.component()) }
+  h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
+  local look, version
+  function h.update(state, reads)
+    reads = reads or {}
+    reads.adrenaline = reads.adrenaline or 500
+    reads.spenders = reads.spenders or {}
+    if version ~= h.saved.barsVersion() then
+      version = h.saved.barsVersion()
+      look = style.look(h.saved.appearance(), state.style, h.saved.bars())
+    end
+    view.setLook(h.elements, look)
+    return h.bars.update(frames.resources(reads, h.saved.markers()), state)
+  end
+  return h
+end
+
+-- The names of the bars that take room, and of those drawn, in list order.
+local function shown(h)
+  local roomy, drawn = {}, {}
+  for _, def in ipairs(bardefs.BARS) do
+    local element = h.elements[def.name]
+    if element.bounds.h > 0 then
+      roomy[#roomy + 1] = def.name
+    end
+    if not element.layer.hidden then
+      drawn[#drawn + 1] = def.name
+    end
+  end
+  return roomy, drawn
+end
+
+describe("resourcebars", function()
+  before_each(fake.reset)
+
+  it("gives stack bars room once their style is wielded, and keeps it through swaps", function()
+    local h = hud()
+    h.update({})
+    assert.are.same({ "globalbar", "resource", "castbar" }, (shown(h)))
+    h.update({ style = "necromancy" })
+    assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
+    assert.is_true(h.update({ style = "melee" }))
+    assert.are.same({ "globalbar", "resource", "souls", "necrosis", "bloodlust", "castbar" }, (shown(h)))
+    assert.is_false(h.update({ style = "necromancy" }))
+  end)
+
+  it("gives familiar bars room while a familiar is out", function()
+    local h = hud()
+    h.update({}, { familiar = FAMILIAR })
+    assert.are.same({ "globalbar", "resource", "familiarLife", "familiarPoints", "castbar" }, (shown(h)))
+    assert.is_true(h.update({}))
+    assert.are.same({ "globalbar", "resource", "castbar" }, (shown(h)))
+  end)
+
+  it("takes a bar that is off out, keeping its settings for when it is on again", function()
+    local h = hud()
+    h.saved.setBar("resource", "height", 30)
+    h.saved.setBar("resource", "on", false)
+    h.update({ configuring = true })
+    assert.are.same({ 0, false }, { h.elements.resource.bounds.h, h.elements.resource.inUse })
+    h.saved.setBar("resource", "on", true)
+    h.update({})
+    assert.are.same({ 30, true }, { h.elements.resource.bounds.h, h.elements.resource.inUse })
+  end)
+
+  it("hides a bar its rule rules out in place, and shows it while configuring", function()
+    local h = hud()
+    h.saved.setBar("resource", "rule", { show = "combat" })
+    h.saved.setBar("castbar", "rule", { styles = { magic = true } })
+    assert.is_true(h.bars.usesCombat())
+    h.update({ style = "ranged", inCombat = false })
+    local roomy, drawn = shown(h)
+    assert.are.same({ { "globalbar", "resource", "castbar" }, { "globalbar" } }, { roomy, drawn })
+    h.update({ style = "ranged", inCombat = false, configuring = true })
+    assert.is_false(h.elements.resource.layer.hidden)
+    h.update({ style = "ranged", inCombat = true })
+    assert.is_false(h.elements.resource.layer.hidden)
+  end)
+
+  it("keeps a channel hidden while the cast bar's rule rules it out", function()
+    local h = hud()
+    local cast = h.elements.castbar
+    h.saved.setBar("castbar", "rule", { show = "target" })
+    h.update({ hasTarget = false })
+    cast.update({ start = 1, name = "Snipe", duration = 3, ticksLeft = 5 })
+    assert.is_true(cast.layer.hidden)
+    h.update({ hasTarget = true })
+    assert.is_false(cast.layer.hidden)
+  end)
+
+  it("gives up an empty stack bar's room only with Hide at 0 stacks", function()
+    local h = hud()
+    h.update({ style = "necromancy" })
+    assert.are.equal(8, h.elements.necrosis.bounds.h)
+    h.saved.setBar("necrosis", "hideEmpty", true)
+    h.update({ style = "necromancy" })
+    assert.are.equal(0, h.elements.necrosis.bounds.h)
+    h.update({ style = "necromancy" }, { spenders = { [NECROSIS] = 2 } })
+    assert.are.equal(8, h.elements.necrosis.bounds.h)
+  end)
+
+  it("makes no writes on a steady tick with all eight shown", function()
+    local h = hud()
+    local function tick()
+      h.update({ style = "necromancy", configuring = true }, { familiar = FAMILIAR, spenders = { [NECROSIS] = 4 } })
+    end
+    tick()
+    assert.are.equal(8, #shown(h))
+    fake.writes = 0
+    tick()
+    assert.are.equal(0, fake.writes)
+  end)
+end)

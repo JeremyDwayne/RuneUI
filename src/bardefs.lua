@@ -1,0 +1,117 @@
+-- The resource bars: each one's element name, label, kind and colour, in list order, and the settings it starts with.
+-- Pure data that src/style and src/savedbars share.
+local showrules = require("src/showrules")
+
+local bardefs = {}
+
+-- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
+-- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
+-- the combat style that builds a stack bar's stacks, max the most it holds, and needs what a fill bar waits for.
+bardefs.BARS = {
+  { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
+  { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
+  {
+    name = "souls",
+    label = "Residual souls",
+    kind = "stacks",
+    rgb = 0xdfe4ea,
+    role = "small",
+    style = "necromancy",
+    max = 5,
+  },
+  {
+    name = "necrosis",
+    label = "Necrosis",
+    kind = "stacks",
+    rgb = 0x9b59d0,
+    role = "small",
+    style = "necromancy",
+    max = 12,
+  },
+  {
+    name = "bloodlust",
+    label = "Bloodlust",
+    kind = "stacks",
+    rgb = 0xc8281c,
+    role = "small",
+    style = "melee",
+    max = 4,
+  },
+  {
+    name = "familiarLife",
+    label = "Familiar lifepoints",
+    kind = "fill",
+    rgb = 0xc8281c,
+    role = "small",
+    needs = "Familiar out",
+  },
+  {
+    name = "familiarPoints",
+    label = "Familiar special",
+    kind = "fill",
+    rgb = 0x2f6fb0,
+    role = "small",
+    needs = "Familiar out",
+  },
+  { name = "castbar", label = "Cast bar", kind = "cast", rgb = 0x2f6fb0, role = "body", needs = "While casting" },
+}
+bardefs.BY_NAME = {}
+for _, def in ipairs(bardefs.BARS) do
+  bardefs.BY_NAME[def.name] = def
+end
+
+-- What a whole cast's stacks and the changed colour are by default.
+bardefs.GOLD = 0xf2c66d
+bardefs.CHANGED = 0xffffff
+
+bardefs.SHAPES = { { id = "blocks", label = "Blocks" }, { id = "bar", label = "Bar" } }
+bardefs.CHANGES = {
+  { id = "off", label = "Never" },
+  { id = "below", label = "Below" },
+  { id = "above", label = "At or above" },
+}
+-- The range of a bar's width, and of each kind's height.
+bardefs.WIDTH = { min = 120, max = 500 }
+bardefs.HEIGHTS = {
+  global = { min = 3, max = 20 },
+  fill = { min = 8, max = 40 },
+  stacks = { min = 4, max = 40 },
+  cast = { min = 14, max = 40 },
+}
+
+local HEIGHT = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8 }
+HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 14, 14, 22
+
+-- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
+-- the adrenaline bar's width. texture and textSize are "hud" to follow the Style page. changeWhen, changeAt and
+-- changeColour turn the bar another colour below, or at or above, a percent or number of stacks.
+function bardefs.defaults(name)
+  local def = bardefs.BY_NAME[name]
+  local bar = { on = true, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
+  if name ~= "resource" then
+    bar.match = true
+  end
+  if def.kind == "global" then
+    return bar
+  end
+  bar.textSize = "hud"
+  if def.kind ~= "stacks" then
+    bar.texture = def.role == "small" and "flat" or "hud"
+  end
+  if def.kind == "cast" then
+    bar.font = "hud"
+    return bar
+  end
+  bar.text = def.kind == "fill"
+  bar.changeWhen = "off"
+  bar.changeAt = def.kind == "fill" and 25 or def.max // 2
+  bar.changeColour = "default"
+  if def.kind == "stacks" then
+    bar.shape = "blocks"
+    bar.goldColour = "default"
+    bar.hideEmpty = false
+  end
+  return bar
+end
+
+return bardefs

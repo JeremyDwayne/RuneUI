@@ -16,12 +16,10 @@ local styleText = hudparts.styleText
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local GOLD = hudparts.GOLD
-local SPENDER_COLOURS = hudparts.SPENDER_COLOURS
+local STACK_COLOURS = hudparts.STACK_COLOURS
 -- Tile backgrounds are translucent so the game shows through empty tiles.
 local TILE_ALPHA = 0.6
 
--- The tiles a group's box fits before it grows, which fixes where its edges sit.
-local BASE_TILES = 20
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
 -- The settings of a group that redraw its tiles when they change.
@@ -384,7 +382,7 @@ local function showBar(parts, layer, model, since, size)
     draw.size(parts.fill, rechargeWidth(parts, since), h)
     return h
   end
-  set(parts.fill, "rgb", SPENDER_COLOURS[stacks.key])
+  set(parts.fill, "rgb", STACK_COLOURS[stacks.key])
   draw.size(parts.fill, w * stacks.count // stacks.max, h)
   if stacks.gold > 0 then
     pos(parts.gold, x, top)
@@ -563,7 +561,7 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   local function grid(n)
-    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, BASE_TILES)
+    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES)
   end
 
   function group.conceal(room)

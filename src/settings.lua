@@ -1,12 +1,14 @@
 -- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and
--- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, buff
--- and debuff rows, tracking and order from src/savedauras, party tiers and grid from src/savedparty, window
--- opacities from src/savedwindows and hidden NPC names from src/savednpcs, each read from the src/profiles profile
--- in use. Switching profile reloads every part into the same table, so its holders see the new profile at once.
--- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so specs use a fake.
+-- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the
+-- resource bars from src/savedbars, buff and debuff rows, tracking and order from src/savedauras, party tiers and grid
+-- from src/savedparty, window opacities from src/savedwindows and hidden NPC names from src/savednpcs, each read from
+-- the src/profiles profile in use. Switching profile reloads every part into the same table, so its holders see the
+-- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
+-- specs use a fake.
 local profiles = require("src/profiles")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
+local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local savednpcs = require("src/savednpcs")
@@ -26,11 +28,12 @@ function settings.load(store, windowHeight, windowWidth)
   -- Loads every part from the profile in use into s, upgrading the profile first.
   local function loadParts()
     local scoped = list.store(list.active())
-    savedupgrade.run(scoped)
+    savedupgrade.run(scoped, windowHeight, windowWidth)
     local parts = {
       savedlayout.load(scoped, windowHeight, windowWidth),
       savedgroups.load(scoped),
       savedappearance.load(scoped),
+      savedbars.load(scoped),
       savedauras.load(scoped),
       savedparty.load(scoped),
       savedwindows.load(scoped),
@@ -83,11 +86,12 @@ function settings.load(store, windowHeight, windowWidth)
   end
   reload()
 
-  -- Puts every setting of the profile in use back to its default: the appearance, positions, cooldown groups,
-  -- buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for abilities
-  -- stay.
+  -- Puts every setting of the profile in use back to its default: the appearance, resource bars, positions, cooldown
+  -- groups, buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for
+  -- abilities stay.
   function s.resetDefaults()
     s.resetAppearance()
+    s.resetBars()
     s.resetPositions()
     s.resetGroups()
     pruneAnchors()

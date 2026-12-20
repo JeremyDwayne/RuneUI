@@ -493,24 +493,6 @@ describe("options", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("steps the adrenaline bar width by 1 px on the Bars page and takes a typed one", function()
-    local saved = openWindow(nil, "Bars")
-    fake.press("+", 3)
-    assert.are.equal(279, saved.appearance().barWidth)
-    local field = fake.find(function(_, d)
-      return d.content == "279"
-    end)
-    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "300")
-    assert.are.equal(300, saved.appearance().barWidth)
-  end)
-
-  it("turns each familiar bar off on the Bars page", function()
-    local saved = openWindow(nil, "Bars")
-    fake.press("Lifepoints bar")
-    fake.press("Special move points bar")
-    assert.are.same({ false, false }, { saved.appearance().familiarLife, saved.appearance().familiarPoints })
-  end)
-
   it("makes no writes on a steady tick with a settings page open", function()
     for _, page in ipairs({ "Style", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
       fake.reset()

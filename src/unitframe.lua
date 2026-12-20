@@ -1,9 +1,7 @@
--- The player and target frames: a health bar with the name and value on it, a prayer bar under the player's,
--- and spender rows under the player frame when the look puts them there.
+-- The player and target frames: a health bar with the name and value on it, and a prayer bar under the player's.
 local unitframe = {}
 
 local draw = require("src/draw")
-local frames = require("src/frames")
 local hudparts = require("src/hudparts")
 local style = require("src/style")
 local set = draw.set
@@ -12,9 +10,6 @@ local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 local styleText = hudparts.styleText
-local spenderRows = hudparts.spenderRows
-local SPENDER_STEP = hudparts.SPENDER_STEP
-local NO_SPENDERS = hudparts.NO_SPENDERS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local POWER_HEIGHT = 6
 -- Game frame: the 2px window border the game draws round its action bars, from RS3_HUD_WINDOW_COMPACT_CORNER_TOP,
@@ -72,14 +67,11 @@ local VALUE_SPACE = 110
 -- look.border picks, a health bar in the look's colour for
 -- kind, "player" or "target", with the name on the left and the value on the right, and with power a 6px prayer
 -- bar along the bottom. Both frames share one box height, whether or not a power bar shows in it. Auto text goes
--- dark over a bright fill once the fill reaches the label's right end. The player frame, built with power, also
--- hosts spender rows under it when look.spenders is "player": showSpenders(spenders) draws a src/frames resource
--- model's list there and returns whether the bounds, which span the frame and those rows, changed.
+-- dark over a bright fill once the fill reaches the label's right end.
 -- update(model) sets the bars easing to the model's fills, or jumps to them when the frame was hidden or shows
 -- another model.id, and ease(seconds) moves them on, doing nothing while they are still.
 local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
-  local rows = power and spenderRows(layer)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
   local health = draw.bar(layer, style.FRAME_COLOURS[kind], COLOURS.healthTrack, 1, 1, 0, 0)
@@ -100,8 +92,6 @@ local function unitFrame(root, kind, power)
   local shownID = nil
   local nameAt = 1
   local valueAt = 1
-  -- The spenders last given to showSpenders.
-  local spenders = NO_SPENDERS
 
   local function resize(w, h)
     local inner = w - 2
@@ -110,7 +100,7 @@ local function unitFrame(root, kind, power)
     frame.height = h
     bounds.w = w
     bounds.h = h
-    draw.size(layer, w, h + (rows and 2 + #frames.SPENDERS * SPENDER_STEP or 0))
+    draw.size(layer, w, h)
     draw.size(border, w, h)
     draw.size(track, inner, healthHeight)
     health.setBox(1, 1, inner, healthHeight)
@@ -172,21 +162,6 @@ local function unitFrame(root, kind, power)
     end
   end
 
-  function frame.showSpenders(list)
-    if not rows then
-      return false
-    end
-    spenders = list or NO_SPENDERS
-    local shownList = shown.spenders == "player" and spenders or NO_SPENDERS
-    rows.show(shownList, frame.width, frame.height + 2)
-    local h = frame.height + #shownList * SPENDER_STEP
-    if h == bounds.h then
-      return false
-    end
-    bounds.h = h
-    return true
-  end
-
   -- Restyles the frame for a src/style look, returning at once for the look it shows. Returns whether its
   -- bounds changed.
   function frame.setLook(look)
@@ -197,9 +172,6 @@ local function unitFrame(root, kind, power)
     local moved = frame.width ~= look.frameWidth or frame.height ~= look.frameHeight
     if moved then
       resize(look.frameWidth, look.frameHeight)
-    end
-    if frame.showSpenders(spenders) then
-      moved = true
     end
     local rgb = look[kind]
     bright = look.auto and style.dark(rgb)

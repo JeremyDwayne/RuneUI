@@ -1,0 +1,86 @@
+local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
+local bardefs = require("src/bardefs")
+local draw = require("src/draw")
+local stackbar = require("src/stackbar")
+
+local PURPLE = bardefs.BY_NAME.necrosis.rgb
+local EMPTY = draw.COLOURS.emptyBlock
+
+-- A necrosis bar with changes to its settings. Returns it, restyle(changes), and drawn(), which gives the colours
+-- filled inside the canvas's edges in order, their widths and how often it was cleared.
+local function necrosis(changes)
+  local bar = stackbar.create(fake.component(), "necrosis")
+  local canvas
+  for _, c in ipairs(fake.created) do
+    if c.parent == bar.layer then
+      canvas = canvas or c
+    end
+  end
+  local fills, widths, clears = {}, {}, 0
+  canvas.AddRectangle = function(_, _, _, w, _, rgba)
+    if rgba ~= draw.opaque(draw.COLOURS.border) then
+      fills[#fills + 1] = rgba >> 8
+      widths[#widths + 1] = w
+    end
+  end
+  canvas.Clear = function()
+    clears = clears + 1
+    fills, widths = {}, {}
+  end
+  local function restyle(to)
+    return bar.setLook(samples.look(nil, { necrosis = to }))
+  end
+  restyle(changes)
+  return bar, restyle, function()
+    return fills, widths, clears
+  end
+end
+
+local function stacks(count, gold)
+  return { key = "necrosis", count = count, max = 12, gold = gold, notch = 6, perBlock = 2 }
+end
+
+describe("stackbar", function()
+  before_each(fake.reset)
+
+  it("turns the whole casts gold and fills a block per two stacks, redrawing once per change", function()
+    local bar, _, drawn = necrosis()
+    bar.show(stacks(8, 6))
+    local fills, _, clears = drawn()
+    local gold = bardefs.GOLD
+    assert.are.same({ gold, gold, gold, PURPLE, EMPTY, EMPTY }, fills)
+    fake.writes = 0
+    assert.is_false(bar.show(stacks(8, 6)))
+    assert.are.same({ clears, 0 }, { select(3, drawn()), fake.writes })
+    bar.show(stacks(8, 0))
+    fills, _, clears = drawn()
+    assert.are.same({ { PURPLE, PURPLE, PURPLE, PURPLE, EMPTY, EMPTY }, 2 }, { fills, clears })
+  end)
+
+  it("draws as one bar filled to its stacks, with the whole casts over them", function()
+    local bar, _, drawn = necrosis({ shape = "bar", match = false, width = 122 })
+    bar.show(stacks(9, 6))
+    local fills, widths = drawn()
+    assert.are.same({ { EMPTY, PURPLE, bardefs.GOLD }, { 120, 90, 60 } }, { fills, widths })
+  end)
+
+  it("takes the changed colour for every filled block at the stacks chosen", function()
+    local bar, _, drawn = necrosis({ changeWhen = "above", changeAt = 6 })
+    bar.show(stacks(4, 0))
+    assert.are.same({ PURPLE, PURPLE, EMPTY, EMPTY, EMPTY, EMPTY }, (drawn()))
+    bar.show(stacks(6, 6))
+    local white = bardefs.CHANGED
+    assert.are.same({ white, white, white, EMPTY, EMPTY, EMPTY }, (drawn()))
+  end)
+
+  it("shows its count when asked, and takes a look without a model", function()
+    local bar, restyle = necrosis()
+    assert.is_true(restyle({ text = true, height = 16 }))
+    bar.show(stacks(7, 6))
+    assert.is_not_nil(samples.label("7"))
+    assert.are.equal(16, bar.bounds.h)
+    restyle({ text = false })
+    assert.is_nil(samples.label("7"))
+  end)
+end)

@@ -50,12 +50,12 @@ local function label(content)
   end)
 end
 
--- An open page built by build, Bars unless given, on a 698 by 562 page layer, with history run by the page's
--- Fight history button. Returns its settings.
+-- An open page built by build, an appearancepage constructor, on a 698 by 562 page layer, with history run by the
+-- page's Fight history button. Returns its settings.
 local function openBars(build, saved, history)
   local root = fake.component()
   saved = saved or settings.load(fakeStore())
-  local page = (build or appearancepage.bars)(root, 698, 562, {
+  local page = build(root, 698, 562, {
     history = history,
     saved = saved,
     view = view,
@@ -629,33 +629,6 @@ describe("appearance page", function()
     fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "35")
     assert.are.equal(35, saved.appearance().barOpacity1)
   end)
-
-  it(
-    "lets the cast bar take its own width or the adrenaline bar's, and the HUD's text size, fading each stepper",
-    function()
-      local saved = openBars()
-      -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
-      wheel(1, 50)
-      local width = fake.find(function(c, d)
-        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
-      end)
-      assert.is_true(width.alpha < 1)
-      fake.press("Own width")
-      assert.are.same({ false, 1 }, { saved.appearance().castMatchWidth, width.alpha })
-      fake.press("Same as adrenaline")
-      assert.is_true(saved.appearance().castMatchWidth)
-      assert.is_true(width.alpha < 1)
-      local size = fake.find(function(c, d)
-        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
-      end)
-      size.content = "16"
-      assert.is_true(size.alpha < 1)
-      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
-      assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
-      fake.press("Match HUD", 2)
-      assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
-    end
-  )
 
   it("builds the page and its preview in at most 348 components, since the plugin layer's ids are shared", function()
     local _, _, _, built = open()

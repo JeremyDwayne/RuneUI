@@ -2,6 +2,7 @@
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
 -- over a grid, and a toolbar with a snap toggle, Reset positions and Done.
 local anchormenu = require("src/anchormenu")
+local bardefs = require("src/bardefs")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local layout = require("src/layout")
@@ -24,9 +25,10 @@ local COLOURS = draw.COLOURS
 local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
-  { name = "resource", label = "Resource bar" },
-  { name = "castbar", label = "Cast bar" },
 }
+for _, def in ipairs(bardefs.BARS) do
+  BELOW[#BELOW + 1] = { name = def.name, label = def.label }
+end
 local ABOVE = {
   { name = "targetDebuffs", label = "Target debuffs" },
   { name = "playerDebuffs", label = "Player debuffs" },

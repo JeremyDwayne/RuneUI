@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedgroups = require("src/savedgroups")
 local savedappearance = require("src/savedappearance")
@@ -114,7 +115,7 @@ describe("cooldowngroup", function()
         return d.rgb == rgb and d.height ~= nil and d.height <= 8
       end)
     end
-    local fill = shownRect(draw.COLOURS.necrosis)
+    local fill = shownRect(bardefs.BY_NAME.necrosis.rgb)
     assert.are.same({ 14, 3 }, { fill.width, fill.height })
     assert.is_nil(shownRect(draw.WINDOW.accent))
     local notch = shownRect(draw.COLOURS.highlight)

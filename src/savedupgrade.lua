@@ -1,15 +1,17 @@
 -- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first
 -- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
 -- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
--- its own, leaving the old "cooldownGroups" value as it was. Choices a player made stay. Pure: reads and writes go
--- through a store with get(key) and set(key, table), so specs use a fake.
+-- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
+-- its bars. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
+-- specs use a fake.
+local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 2
+local VERSION = 3
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -133,17 +135,18 @@ local function splitBars(store)
   store.set(savedgroups.INDEX, { names = added })
 end
 
-local UPGRADES = { refreshLists, splitBars }
+local UPGRADES = { refreshLists, splitBars, barupgrade.run }
 
--- Runs each upgrade the profile store reads has not had.
-function savedupgrade.run(store)
+-- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
+-- unknown.
+function savedupgrade.run(store, windowHeight, windowWidth)
   local version = tableOr(store.get(KEY)).version
   version = type(version) == "number" and math.floor(version) or 0
   if version >= VERSION then
     return
   end
   for i = math.max(0, version) + 1, VERSION do
-    UPGRADES[i](store)
+    UPGRADES[i](store, windowHeight, windowWidth)
   end
   store.set(KEY, { version = VERSION })
 end

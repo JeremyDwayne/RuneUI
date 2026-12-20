@@ -1,3 +1,4 @@
+local bardefs = require("src/bardefs")
 local style = require("src/style")
 
 local DEFAULTS = {
@@ -11,15 +12,6 @@ local DEFAULTS = {
   texture = "flat",
   frameWidth = 250,
   frameHeight = 55,
-  barWidth = 278,
-  barHeight = 20,
-  castWidth = 278,
-  castHeight = 22,
-  castMatchWidth = false,
-  castColour = "style",
-  castFont = "hud",
-  castTextSize = "hud",
-  spenders = "below",
   combatBuffsIcon = 36,
   combatBuffsText = "hud",
   upkeepBuffsIcon = 26,
@@ -122,7 +114,6 @@ describe("style.look", function()
       small = "NOTOSANS_BOLD_10",
       seconds = "MUSEO_SANS_17PT_BOLD",
       smallSeconds = "MUSEO_SANS_15PT_BOLD",
-      cast = "MUSEO_SANS_13PT_BOLD",
     }, look.fonts)
     assert.are.same({ 0xb3160c, 0x38a02e }, { look.player, look.target })
     assert.is_true(look.shadow)
@@ -131,26 +122,33 @@ describe("style.look", function()
     assert.are.equal(0xffffff, look.text)
   end)
 
-  it("gives the cast bar the HUD's text until it has its own font or size, and the adrenaline bar's width", function()
-    local follows = style.look(appearance({ font = "noto", textStep = 2 }), nil)
-    assert.are.same({ "NOTOSANS_BOLD_15", 278, 22 }, { follows.fonts.cast, follows.castWidth, follows.castHeight })
-    assert.is_nil(follows.castColour)
-    assert.are.equal(style.CAST_COLOUR, style.look(appearance({ castColour = "default" }), "ranged").castColour)
-    assert.are.equal(style.CAST_COLOUR, style.barRgb("castColour", "default", "ranged"))
-    assert.are.equal(style.STYLE_COLOURS.ranged, style.barRgb("castColour", "style", "ranged"))
-    local own = style.look(
-      appearance({
-        font = "noto",
-        textStep = 2,
-        castFont = "cinzel",
-        castTextSize = 18,
-        castColour = "purple",
-        castMatchWidth = true,
-        barWidth = 333,
-      }),
-      nil
+  it("gives each resource bar the HUD's text and the adrenaline bar's width until it has its own", function()
+    local bars = {}
+    for _, def in ipairs(bardefs.BARS) do
+      bars[def.name] = bardefs.defaults(def.name)
+    end
+    bars.resource.width = 333
+    local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
+    assert.are.same(
+      { "NOTOSANS_BOLD_15", 333, 22, bardefs.BY_NAME.castbar.rgb },
+      { follows.castbar.font, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
     )
-    assert.are.same({ "CINZEL_18PT_BOLD", 333, 0x6b3fa0 }, { own.fonts.cast, own.castWidth, own.castColour })
+    assert.are.same({ "NOTOSANS_BOLD_12", 333, "flat" }, {
+      follows.familiarLife.font,
+      follows.familiarLife.width,
+      follows.familiarLife.texture,
+    })
+    local cast = bars.castbar
+    cast.font, cast.textSize, cast.colour, cast.match, cast.width = "cinzel", 18, "purple", false, 200
+    local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
+    assert.are.same({ "CINZEL_18PT_BOLD", 200, 0x6b3fa0 }, { own.font, own.width, own.rgb })
+  end)
+
+  it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
+    local bars = { resource = bardefs.defaults("resource"), castbar = bardefs.defaults("castbar") }
+    bars.resource.colour, bars.castbar.colour = "style", "style"
+    local looks = style.look(appearance(), "ranged", bars).bars
+    assert.are.same({ style.STYLE_COLOURS.ranged, nil }, { looks.resource.rgb, looks.castbar.rgb })
   end)
 
   it("sizes each aura row's text in its role at Match HUD, following the text step", function()

@@ -19,6 +19,7 @@ profiles.KEYS = {
   savedgroups.INDEX,
   "appearance",
   "markers",
+  "resourceBars",
   "auras",
   "trackedTarget",
   "trackedPlayer",

@@ -3,14 +3,16 @@
 -- its bounds changed; bounds is the shown { x, y, w, h } inside the layer. place() positions a layer on the game
 -- window and arrange() places every element from saved positions and anchors.
 local aurarow = require("src/aurarow")
+local bardefs = require("src/bardefs")
 local castbar = require("src/castbar")
-local cooldownbars = require("src/cooldownbars")
 local cooldowngroup = require("src/cooldowngroup")
 local draw = require("src/draw")
+local globalbar = require("src/globalbar")
 local layout = require("src/layout")
 local meter = require("src/meter")
 local partyframe = require("src/partyframe")
 local resourcebar = require("src/resourcebar")
+local stackbar = require("src/stackbar")
 local tooltip = require("src/tooltip")
 local unitframe = require("src/unitframe")
 
@@ -19,13 +21,28 @@ local view = {}
 view.tooltip = tooltip.create
 view.playerFrame = unitframe.player
 view.targetFrame = unitframe.target
-view.resourceBar = resourcebar.create
-view.castBar = castbar.create
 view.cooldownGroup = cooldowngroup.create
 view.auraRow = aurarow.create
 view.partyGrid = partyframe.create
 view.meter = meter.create
 view.AURA_STYLES = aurarow.STYLES
+
+local RESOURCE_BARS = {
+  global = globalbar.create,
+  fill = resourcebar.create,
+  stacks = stackbar.create,
+  cast = castbar.create,
+}
+
+-- Every src/bardefs resource bar on root, by name. Each adds show(model) and conceal(room) to what an element has: one
+-- draws it, the other hides it, keeping its place when room is true, and both return whether its bounds changed.
+function view.resourceBars(root)
+  local bars = {}
+  for _, def in ipairs(bardefs.BARS) do
+    bars[def.name] = RESOURCE_BARS[def.kind](root, def.name)
+  end
+  return bars
+end
 
 -- The components a cooldown tile takes with its count, bar and outlined text, and those kept free for what the game
 -- and other plugins build next.
@@ -46,52 +63,14 @@ function view.place(element, at)
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
 end
 
--- Turning the strip moves a bar anchored by its bounds by the strip's room, so a group on the other side has to
--- be nearer by twice that before the strip turns to it. Arranging again then never turns it back.
-local STRIP_SWAY = 2 * resourcebar.STRIP_ROOM
-
--- The side of the resource bar, "top" or "bottom", that faces the shown cooldown group nearest it at resolved
--- positions, or nil with no group shown. With groups on both sides it keeps the side the strip is on unless
--- the other side's nearest group is nearer by more than STRIP_SWAY.
-local function stripSide(elements, resolved)
-  local bar = layout.rect(resolved.resource, elements.resource.bounds)
-  local barMid = resolved.resource.y + elements.resource.middle
-  local top, bottom = nil, nil
-  for name, group in pairs(elements) do
-    if cooldownbars.isBar(name) and group.inUse and group.bounds.w > 0 then
-      local r = layout.rect(resolved[name], group.bounds)
-      local dx = r.x + r.w / 2 - (bar.x + bar.w / 2)
-      local dy = r.y + r.h / 2 - barMid
-      local distance = math.sqrt(dx * dx + dy * dy)
-      if dy < 0 then
-        top = math.min(top or distance, distance)
-      else
-        bottom = math.min(bottom or distance, distance)
-      end
-    end
-  end
-  if top == nil or bottom == nil then
-    return top and "top" or bottom and "bottom" or nil
-  end
-  if elements.resource.strip == "top" then
-    return bottom + STRIP_SWAY < top and "bottom" or "top"
-  end
-  return top + STRIP_SWAY < bottom and "top" or "bottom"
-end
-
--- Places elements, by name, at positions resolved from src/layout anchors against their bounds, with the
--- resource bar's strip turned to the nearest cooldown group. Called at load and on a tick where a
--- cooldown row's bounds changed. Returns the resolved positions.
+-- Places elements, by name, at positions resolved from src/layout anchors against their bounds. Called at load and on
+-- a tick where an element's bounds changed. Returns the resolved positions.
 function view.arrange(elements, positions, anchors)
   local bounds = {}
   for name, element in pairs(elements) do
     bounds[name] = element.bounds
   end
   local resolved = layout.resolve(positions, anchors, bounds)
-  local bar = elements.resource
-  if bar ~= nil and bar.faceStrip(stripSide(elements, resolved)) then
-    resolved = layout.resolve(positions, anchors, bounds)
-  end
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end

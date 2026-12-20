@@ -76,17 +76,6 @@ describe("savedappearance", function()
       lifepoints = "short",
       frameWidth = 250,
       frameHeight = 45,
-      barWidth = 278,
-      barHeight = 20,
-      castWidth = 278,
-      castHeight = 22,
-      castMatchWidth = true,
-      castColour = "default",
-      castFont = "hud",
-      castTextSize = "hud",
-      spenders = "below",
-      familiarLife = true,
-      familiarPoints = true,
       barOpacity1 = 25,
       barOpacity2 = 25,
       barOpacity3 = 25,
@@ -133,14 +122,6 @@ describe("savedappearance", function()
       lifepoints = "percent",
       frameWidth = 400,
       frameHeight = 30,
-      barWidth = 333,
-      barHeight = 13,
-      castWidth = 410,
-      castHeight = 30,
-      castMatchWidth = false,
-      castColour = "purple",
-      castFont = "cinzel",
-      castTextSize = 16,
       outOfCombat = "fade",
       outOfCombatOpacity = 55,
       showWithTarget = false,
@@ -318,8 +299,8 @@ describe("savedappearance", function()
   end)
 
   it("reads a colour saved under a preset id this version lacks as Default", function()
-    local s = savedappearance.load(fakeStore({ appearance = { playerColour = "equipped", castColour = "ability" } }))
-    assert.are.same({ "default", "default" }, { s.appearance().playerColour, s.appearance().castColour })
+    local s = savedappearance.load(fakeStore({ appearance = { playerColour = "equipped", targetColour = "ability" } }))
+    assert.are.same({ "default", "default" }, { s.appearance().playerColour, s.appearance().targetColour })
   end)
 
   it("reads an adrenaline marker outside 0 to 100 as its default", function()

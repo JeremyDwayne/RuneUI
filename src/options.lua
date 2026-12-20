@@ -1,9 +1,10 @@
 -- The options window and the src/ribbon panel that opens it: a src/popupwindow with a Profile dropdown over a
 -- src/pagenav list of pages down its left side, the src/profilepage Manage profiles page, the src/appearancepage
--- Style and Bars pages, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
+-- Style page, the src/barspage Bars page, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
 -- page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset defaults, Reset
 -- positions and Done.
 local appearancepage = require("src/appearancepage")
+local barspage = require("src/barspage")
 local buffspage = require("src/buffspage")
 local catalog = require("src/catalog")
 local controls = require("src/controls")
@@ -86,7 +87,7 @@ function options.create(root, deps)
   local windowAt = nil
   local scrolls = {}
 
-  -- What the Appearance and Bars pages take.
+  -- What the Style page and the others src/appearancepage builds take.
   local function settingsDeps()
     return {
       saved = saved,
@@ -109,6 +110,8 @@ function options.create(root, deps)
   -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
   -- Delete confirm run.
   local pickedProfile, profileSwitched, confirmFor
+  -- Closes the window for edit mode, whose Done opens it again. Set under Edit mode below.
+  local editFromWindow
   local PAGE_LIST = {
     {
       id = "profiles",
@@ -187,9 +190,14 @@ function options.create(root, deps)
     {
       id = "bars",
       label = "Bars",
-      settings = true,
       build = function(layer)
-        return appearancepage.bars(layer, PAGE_W, PAGE_H, settingsDeps())
+        return barspage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          view = deps.view,
+          refresh = refresh,
+          edit = editFromWindow,
+        })
       end,
       show = open,
     },
@@ -284,6 +292,9 @@ function options.create(root, deps)
     if pages.buffs ~= nil then
       pages.buffs.close()
     end
+    if pages.bars ~= nil then
+      pages.bars.closePopups()
+    end
     for id, page in pairs(pages) do
       if PAGES[id].settings then
         page.closePopup()
@@ -352,6 +363,11 @@ function options.create(root, deps)
       end,
     })
     editMode.open()
+  end
+
+  function editFromWindow()
+    window.close()
+    openEditMode(true)
   end
 
   -- Places the HUD from the saved positions and anchors, through edit mode while it is open so its overlays
@@ -538,10 +554,7 @@ function options.create(root, deps)
       end,
       ["Reset positions"] = resetPositions,
       ["Reset defaults"] = resetDefaults,
-      ["Edit mode"] = function()
-        window.close()
-        openEditMode(true)
-      end,
+      ["Edit mode"] = editFromWindow,
     }
     local footerX = CONTENT_W - FOOTER_GAP
     for _, button in ipairs(FOOTER_BUTTONS) do

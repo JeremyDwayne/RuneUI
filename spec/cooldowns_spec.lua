@@ -439,7 +439,7 @@ describe("cooldowns.tracker spender tiles", function()
 
   local function tiles(spenders, lantern)
     local reads = { adrenaline = 0, spenders = spenders, lantern = lantern }
-    local stacks = frames.resource(reads, { threshold = 50, ultimate = 100 }).byAbility
+    local stacks = frames.resources(reads, { threshold = 50, ultimate = 100 }).byAbility
     return cooldowns.tracker().tiles(KEYS, {}, stacks)
   end
 

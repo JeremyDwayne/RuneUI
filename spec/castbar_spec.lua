@@ -1,18 +1,20 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local bardefs = require("src/bardefs")
+local castbar = require("src/castbar")
 local draw = require("src/draw")
 local style = require("src/style")
-local view = require("src/view")
 
 local asphyxiate = samples.asphyxiate
 local marks = samples.marks
 local look = samples.look
 local label = samples.label
+local BLUE = bardefs.BY_NAME.castbar.rgb
 
 -- A cast bar with flat fills coloured by each channel's combat style, so a fill is found by its colour.
 local function castBar()
-  local bar = view.castBar(fake.component())
-  bar.setLook(look({ texture = "flat", castColour = "style" }))
+  local bar = castbar.create(fake.component())
+  bar.setLook(look({ texture = "flat" }, { castbar = { colour = "style" } }))
   return bar
 end
 
@@ -39,7 +41,7 @@ describe("castbar", function()
     local bar = castBar()
     bar.update(asphyxiate())
     local fill = fake.find(function(_, d)
-      return d.rgb == style.CAST_COLOUR
+      return d.rgb == BLUE
     end)
     local width = fill.width
     bar.step(0.3)
@@ -68,7 +70,7 @@ describe("castbar", function()
     end
     bar.update(snipe())
     local fill = fake.find(function(_, d)
-      return d.rgb == style.CAST_COLOUR
+      return d.rgb == BLUE
     end)
     local width = fill.width
     assert.are.same({ 0, 3 }, marks(bar))
@@ -110,7 +112,7 @@ describe("castbar", function()
       return d.rgb == style.STYLE_COLOURS.necromancy
     end))
     assert.is_not_nil(fake.find(function(_, d)
-      return d.rgb == style.CAST_COLOUR
+      return d.rgb == BLUE
     end))
   end)
 
@@ -122,11 +124,11 @@ describe("castbar", function()
         return c.parent == bar.layer and d.rgb == rgb
       end) ~= nil
     end
-    assert.is_true(filled(style.CAST_COLOUR))
-    bar.setLook(look({ texture = "flat", castColour = 0x123456 }))
-    assert.are.same({ true, false }, { filled(0x123456), filled(style.CAST_COLOUR) })
-    bar.setLook(look({ texture = "flat", castColour = "style" }))
-    assert.is_true(filled(style.CAST_COLOUR))
+    assert.is_true(filled(BLUE))
+    bar.setLook(look({ texture = "flat" }, { castbar = { colour = 0x123456 } }))
+    assert.are.same({ true, false }, { filled(0x123456), filled(BLUE) })
+    bar.setLook(look({ texture = "flat" }, { castbar = { colour = "style" } }))
+    assert.is_true(filled(BLUE))
   end)
 
   it("keeps a spark at the fill's edge whose glow flashes on each server tick", function()
@@ -174,7 +176,7 @@ describe("castbar", function()
   it("resizes the bar, keeping its icon and its backing a square as tall as the bar inside its border", function()
     local bar = castBar()
     bar.update(asphyxiate())
-    assert.is_true(bar.setLook(look({ castMatchWidth = false, castWidth = 400, castHeight = 34 })))
+    assert.is_true(bar.setLook(look(nil, { castbar = { match = false, width = 400, height = 34 } })))
     assert.are.same({ 400, 34, 400, 34 }, { bar.layer.width, bar.layer.height, bar.bounds.w, bar.bounds.h })
     local squares = 0
     for _, c in ipairs(fake.created) do

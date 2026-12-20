@@ -9,20 +9,26 @@ local savedlayout = {}
 local whole = util.whole
 
 -- Offsets from the bottom center of the game window with full first rows: 6 major, 6 rotation, 8 utility and 8
--- Defensives tiles, and no spender rows. The major group sits on top, the rotation row under it with a frame either
--- side, then the adrenaline bar, the cast bar, utility and the custom groups stack centred below.
+-- Defensives tiles, and no stacks or familiar. The major group sits on top, the rotation row under it with a frame
+-- either side, then the resource bars, utility and the custom groups stack centred below.
 savedlayout.DEFAULT_POSITIONS = {
   major = { x = -110, y = -396, anchorX = 0.5, anchorY = 1 },
   rotation = { x = -140, y = -357, anchorX = 0.5, anchorY = 1 },
   player = { x = -390, y = -362, anchorX = 0.5, anchorY = 1 },
   target = { x = 140, y = -362, anchorX = 0.5, anchorY = 1 },
-  resource = { x = -139, y = -332, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -139, y = -292, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -127, y = -254, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -127, y = -224, anchorX = 0.5, anchorY = 1 },
-  custom2 = { x = -151, y = -188, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -146, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -104, anchorX = 0.5, anchorY = 1 },
+  globalbar = { x = -139, y = -310, anchorX = 0.5, anchorY = 1 },
+  resource = { x = -139, y = -303, anchorX = 0.5, anchorY = 1 },
+  souls = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  necrosis = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  bloodlust = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  familiarLife = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  familiarPoints = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  castbar = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  utility = { x = -127, y = -245, anchorX = 0.5, anchorY = 1 },
+  custom1 = { x = -127, y = -215, anchorX = 0.5, anchorY = 1 },
+  custom2 = { x = -151, y = -179, anchorX = 0.5, anchorY = 1 },
+  custom3 = { x = -151, y = -137, anchorX = 0.5, anchorY = 1 },
+  custom4 = { x = -151, y = -95, anchorX = 0.5, anchorY = 1 },
   targetDebuffs = { x = 109, y = -395, anchorX = 0.5, anchorY = 1 },
   playerDebuffs = { x = -393, y = -395, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
@@ -33,14 +39,20 @@ savedlayout.DEFAULT_POSITIONS = {
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
 -- src/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so
--- dragging it moves them all. Utility hangs under the cast bar, so spender rows below the adrenaline bar push it
--- and the custom groups down.
+-- dragging it moves them all. The resource bars hang from one another, so stacks and a familiar push the cast bar,
+-- utility and the custom groups down as they show.
 savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
   target = { target = "rotation", side = "right", align = "center", gap = 0, offset = 0 },
-  resource = { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 },
-  castbar = { target = "resource", side = "bottom", align = "center", gap = 0, offset = 0 },
+  globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+  resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+  souls = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
+  necrosis = { target = "souls", side = "bottom", align = "center", gap = 2, offset = 0 },
+  bloodlust = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarLife = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
+  castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
   custom1 = { target = "utility", side = "bottom", align = "center", gap = 0, offset = 0 },
   custom2 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },

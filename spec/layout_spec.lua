@@ -2,16 +2,23 @@ local layout = require("src/layout")
 local savedlayout = require("src/savedlayout")
 
 -- Shown bounds inside each element's layer with full first rows: 6 major, 6 rotation and 8 utility and custom
--- tiles, Defensives at 30 px, no spender rows, 10 aura tiles, the party grid's row of five and the damage meter
+-- tiles, Defensives at 30 px, no stacks or familiar, 10 aura tiles, the party grid's row of five and the damage meter
 -- before a fight.
 local function fullBounds()
   local function row(size, count)
     return layout.grid(count, size, 2, count, "down", 20).bounds
   end
+  local none = { x = 0, y = 0, w = 0, h = 0 }
   return {
     player = { x = 0, y = 0, w = 250, h = 55 },
     target = { x = 0, y = 0, w = 250, h = 55 },
-    resource = { x = 0, y = 20, w = 278, h = 20 },
+    globalbar = { x = 0, y = 0, w = 278, h = 5 },
+    resource = { x = 0, y = 0, w = 278, h = 20 },
+    souls = none,
+    necrosis = none,
+    bloodlust = none,
+    familiarLife = none,
+    familiarPoints = none,
     castbar = { x = 0, y = 0, w = 278, h = 22 },
     major = row(35, 6),
     rotation = row(45, 6),
@@ -60,12 +67,12 @@ describe("layout", function()
     )
   end)
 
-  it("pushes utility down by spender rows below the adrenaline bar", function()
+  it("pushes utility down by a stack bar that shows", function()
     local bounds = fullBounds()
-    bounds.resource = { x = 0, y = 20, w = 278, h = 40 }
+    bounds.necrosis = { x = 0, y = 0, w = 278, h = 8 }
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     assert.are.same(
-      { savedlayout.DEFAULT_POSITIONS.castbar.y + 20, savedlayout.DEFAULT_POSITIONS.utility.y + 20 },
+      { savedlayout.DEFAULT_POSITIONS.castbar.y + 10, savedlayout.DEFAULT_POSITIONS.utility.y + 10 },
       { positions.castbar.y, positions.utility.y }
     )
   end)
@@ -140,19 +147,37 @@ describe("layout", function()
     local anchors = savedlayout.DEFAULT_ANCHORS
     local chain = layout.chain(anchors, "resource")
     table.sort(chain)
-    assert.are.same({ "castbar", "custom1", "custom2", "custom3", "custom4", "utility" }, chain)
-    local rotationChain = layout.chain(anchors, "rotation")
-    table.sort(rotationChain)
     assert.are.same({
+      "bloodlust",
       "castbar",
       "custom1",
       "custom2",
       "custom3",
       "custom4",
+      "familiarLife",
+      "familiarPoints",
+      "necrosis",
+      "souls",
+      "utility",
+    }, chain)
+    local rotationChain = layout.chain(anchors, "rotation")
+    table.sort(rotationChain)
+    assert.are.same({
+      "bloodlust",
+      "castbar",
+      "custom1",
+      "custom2",
+      "custom3",
+      "custom4",
+      "familiarLife",
+      "familiarPoints",
+      "globalbar",
+      "necrosis",
       "party",
       "player",
       "playerDebuffs",
       "resource",
+      "souls",
       "target",
       "targetDebuffs",
       "upkeepBuffs",

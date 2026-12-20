@@ -36,8 +36,6 @@ local function openOptions(extra)
   local elements = {
     player = view.playerFrame(root),
     target = view.targetFrame(root),
-    resource = view.resourceBar(root),
-    castbar = view.castBar(root),
     major = group(root, tooltip, "major"),
     rotation = group(root, tooltip, "rotation"),
     utility = group(root, tooltip, "utility"),
@@ -45,6 +43,13 @@ local function openOptions(extra)
     combatBuffs = view.auraRow(root, view.AURA_STYLES.combatBuffs, tooltip, function() end),
   }
   elements.custom1.conceal(nil)
+  for name, bar in pairs(view.resourceBars(root)) do
+    elements[name] = bar
+  end
+  for _, name in ipairs({ "souls", "necrosis", "bloodlust", "familiarLife", "familiarPoints" }) do
+    elements[name].inUse = false
+    elements[name].conceal(false)
+  end
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
@@ -378,11 +383,11 @@ describe("edit mode", function()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
-      fake.mouse.y = 301
+      fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
       local bottom = saved.positions().player.y + elements.player.height
-      assert.are.equal(held and -311 or -312, bottom)
+      assert.are.equal(held and -313 or -312, bottom)
     end
   end)
 

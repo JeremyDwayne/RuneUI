@@ -1,7 +1,8 @@
 -- Sample models and elements the HUD element specs share: ready cooldown tiles, a configured cooldown group, a
 -- combat buffs row, the Asphyxiate channel, a combat buff with time left, a look from the default appearance
--- with changes, and ways to find a bar's marks and strip and a label among the fake's components.
+-- with changes, and ways to find a bar's marks and a label among the fake's components.
 local fake = require("spec/support/fake_ui")
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
@@ -90,8 +91,9 @@ function samples.incite(left)
   }
 end
 
--- A src/style look from the default appearance with changes.
-function samples.look(changes)
+-- A src/style look from the default appearance with changes, and resource bars with bars, { [name] = { [field] = value
+-- } }, over their defaults.
+function samples.look(changes, bars)
   local appearance = {}
   for k, v in pairs(savedappearance.defaults()) do
     appearance[k] = v
@@ -99,7 +101,14 @@ function samples.look(changes)
   for k, v in pairs(changes or {}) do
     appearance[k] = v
   end
-  return style.look(appearance, nil)
+  local looks = {}
+  for _, def in ipairs(bardefs.BARS) do
+    looks[def.name] = bardefs.defaults(def.name)
+    for k, v in pairs(bars and bars[def.name] or {}) do
+      looks[def.name][k] = v
+    end
+  end
+  return style.look(appearance, nil, looks)
 end
 
 -- Shown 1px bar marks on bar, as tall as the cast bar's fill unless height is given: { dark ones over the fill,
@@ -118,18 +127,6 @@ function samples.marks(bar, height)
     end
   end
   return { dark, light }
-end
-
--- The adrenaline bar's strip track and gold fill.
-function samples.strip(bar)
-  local function part(rgb, height)
-    for _, c in ipairs(fake.created) do
-      if c.parent == bar.layer and c.rgb == rgb and c.height == height then
-        return c
-      end
-    end
-  end
-  return part(draw.COLOURS.border, 5), part(draw.WINDOW.accent, 3)
 end
 
 -- The shown label reading content, or nil.

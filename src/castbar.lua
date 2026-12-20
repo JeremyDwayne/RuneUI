@@ -2,6 +2,7 @@
 -- server ticks, with a spark at its edge and a mark at each hit.
 local castbar = {}
 
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local style = require("src/style")
@@ -10,7 +11,6 @@ local pos = draw.pos
 local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
-local styleText = hudparts.styleText
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local barMark = hudparts.barMark
 local shadeMark = hudparts.shadeMark
@@ -34,8 +34,9 @@ local CANCEL_FADE = 0.4
 local CANCEL_STEPS = 5
 
 -- Fill colour by the channelled ability's src/cooldowns combat style, for Combat style. A channel with none takes
--- the default cast colour.
+-- the bar's default colour.
 local CAST_COLOURS = style.STYLE_COLOURS
+local CAST_COLOUR = bardefs.BY_NAME.castbar.rgb
 -- The time label's width and its gap from the bar's right end.
 local CAST_TIME_W = 72
 local CAST_TIME_GAP = 6
@@ -50,8 +51,8 @@ local GLOW_BASE = 0.5
 local FLASH = 0.2
 local FLASH_LEVELS = { 1, 0.8, 0.65 }
 
--- look.castWidth by look.castHeight: the channelled ability's icon, its name, and its time left as "1.2s" over a
--- fill in look.castColour, or its combat style's colour for nil, with a spark at the fill's edge and a bar mark at
+-- The size look.bars.castbar gives: the channelled ability's icon, its name, and its time left as "1.2s" over a
+-- fill in the look's colour, or its combat style's colour for nil, with a spark at the fill's edge and a bar mark at
 -- each hit that lands inside the bar rather than at its ends. A cancelled channel shows "Cancelled" in place of its
 -- time, hides its spark and marks, and fades out, whatever updates arrive meanwhile.
 -- The fill moves as the game's does: a channel such as Rapid Fire empties it from right to left, and a cast such as
@@ -59,7 +60,8 @@ local FLASH_LEVELS = { 1, 0.8, 0.65 }
 -- update takes a src/channel model, or nil to hide the bar while keeping its bounds, so anchored elements stay
 -- put. The time steps with the model's ticks left, as the game's label does, and each new count sets the fill to
 -- that tick. step(seconds) moves the fill on smoothly up to the next tick, hides the bar once its last tick runs
--- out, and does nothing between channels.
+-- out, and does nothing between channels. show() and conceal(room) let the bar show and keep it hidden, keeping its
+-- place when room is true, and return whether its bounds changed.
 function castbar.create(root)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -67,7 +69,7 @@ function castbar.create(root)
   -- The bar's left edge and width, right of the icon, set by resize.
   local barX = 0
   local barWidth = 0
-  local fill = draw.bar(layer, style.CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
+  local fill = draw.bar(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
   local marks = {}
   for i = 1, MAX_HITS do
     marks[i] = barMark(layer, 0, 1, 0)
@@ -90,8 +92,9 @@ function castbar.create(root)
   local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 1, CAST_TIME_W, 0)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local bar = { layer = layer, bounds = bounds }
-  -- The look shown.
-  local shown = nil
+  -- The look shown and the bar's part of it, whether a channel may show and whether the bar keeps its place if not.
+  local shown, own = nil, nil
+  local away, room = false, true
   -- Every component the cancel fade dims. Marks hide on a cancel, so they are left out.
   local faded = { border, track, iconBack, icon, name, time }
   for _, part in ipairs(fill.parts) do
@@ -229,7 +232,7 @@ function castbar.create(root)
       setGlow(FLASH_LEVELS[1])
     end
     current = left ~= nil and model or nil
-    set(layer, "hidden", current == nil)
+    set(layer, "hidden", away or current == nil)
     if current == nil then
       left = nil
       return
@@ -240,7 +243,7 @@ function castbar.create(root)
       set(icon, "sprite", model.icon)
     end
     set(name, "content", model.name or "")
-    fill.setColour(shown.castColour or CAST_COLOURS[model.style] or style.CAST_COLOUR)
+    fill.setColour(own.rgb or CAST_COLOURS[model.style] or CAST_COLOUR)
     set(spark, "hidden", false)
     if model.start ~= placedFor or (model.hits and #model.hits) ~= placedHits or model.isCast ~= placedCast then
       placeMarks(model)
@@ -274,11 +277,19 @@ function castbar.create(root)
     end
   end
 
+  local function setBounds()
+    local w, h = own.width, own.height
+    if away and not room then
+      w, h = 0, 0
+    end
+    local moved = bounds.w ~= w or bounds.h ~= h
+    bounds.w, bounds.h = w, h
+    return moved
+  end
+
   -- Sizes every part for a w by h bar, the icon a square filling its height, and redraws a running channel.
   local function resize(w, h)
     local inner = h - 2
-    bounds.w = w
-    bounds.h = h
     barX = inner + 2
     barWidth = w - inner - 3
     draw.size(layer, w, h)
@@ -311,18 +322,30 @@ function castbar.create(root)
     if look == shown then
       return false
     end
-    shown = look
-    local moved = bounds.w ~= look.castWidth or bounds.h ~= look.castHeight
-    if moved then
-      resize(look.castWidth, look.castHeight)
+    local old = own
+    shown, own = look, look.bars.castbar
+    if old == nil or old.width ~= own.width or old.height ~= own.height then
+      resize(own.width, own.height)
     end
-    fill.setTexture(look.texture)
+    fill.setTexture(own.texture)
     if current ~= nil then
-      fill.setColour(look.castColour or CAST_COLOURS[current.style] or style.CAST_COLOUR)
+      fill.setColour(own.rgb or CAST_COLOURS[current.style] or CAST_COLOUR)
     end
-    styleText(name, "cast", look, false)
-    styleText(time, "cast", look, false)
-    return moved
+    hudparts.styleFont(name, own.font, look, false)
+    hudparts.styleFont(time, own.font, look, false)
+    return setBounds()
+  end
+
+  function bar.show()
+    away = false
+    set(layer, "hidden", current == nil)
+    return setBounds()
+  end
+
+  function bar.conceal(keep)
+    away, room = true, keep
+    set(layer, "hidden", true)
+    return setBounds()
   end
 
   bar.update = update

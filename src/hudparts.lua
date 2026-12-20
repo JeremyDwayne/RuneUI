@@ -1,13 +1,12 @@
--- Pieces the HUD elements share: the look an element shows until it is given one, text styling for a look,
--- spender rows, and the faint bar marks the resource bar and cast bar draw.
+-- Pieces the HUD elements share: the look an element shows until it is given one, text styling for a look, how a
+-- row of blocks divides its width, and the faint bar marks the adrenaline bar and cast bar draw.
 local hudparts = {}
 
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
-local frames = require("src/frames")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local set = draw.set
-local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 -- Screen position of a point inside a layer parented to the plugin layer.
@@ -42,15 +41,16 @@ function hudparts.styleText(label, role, look, dark, rgb)
   hudparts.styleFont(label, look.fonts[role], look, dark, rgb)
 end
 
--- Spender rows: each SPENDER_ROW tall, SPENDER_STEP apart, so a host grows SPENDER_STEP per shown row.
-local SPENDER_ROW = 8
-hudparts.SPENDER_STEP = SPENDER_ROW + 2
-hudparts.SPENDER_COLOURS = { souls = COLOURS.spender, necrosis = COLOURS.necrosis, bloodlust = COLOURS.bloodlust }
--- Stacks that make a whole cast, on spender rows and tile bars.
-hudparts.GOLD = draw.WINDOW.accent
+-- Each stack's colour on the bar of a cooldown tile.
+hudparts.STACK_COLOURS = {}
+for _, def in ipairs(bardefs.BARS) do
+  hudparts.STACK_COLOURS[def.name] = def.kind == "stacks" and def.rgb or nil
+end
+-- Stacks that make a whole cast, on tile bars.
+hudparts.GOLD = bardefs.GOLD
 
 -- Left edges and widths of count blocks spread evenly across width with 2px gaps, using every pixel.
-local function blockSpans(count, width)
+function hudparts.blockSpans(count, width)
   local spans = {}
   for i = 1, count do
     local left = math.floor((i - 1) * (width + 2) / count)
@@ -59,64 +59,6 @@ local function blockSpans(count, width)
   end
   return spans
 end
-
--- One row of spender blocks per src/frames spender on layer, hidden. show(spenders, w, y) draws spenders, a
--- src/frames resource model's list, in rows w wide from y down, each canvas redrawn only when its spender,
--- count, gold, max or width changes, and hides the rest.
-function hudparts.spenderRows(layer)
-  local rows = {}
-  for r = 1, #frames.SPENDERS do
-    rows[r] = { canvas = draw.new(ui.Canvas, layer) }
-    set(rows[r].canvas, "hidden", true)
-  end
-
-  -- Black-edged blocks, one per perBlock stacks, gold up to the spender's whole casts and filled up to its count.
-  -- A block fills once every stack it stands for is held.
-  local function drawBlocks(canvas, spender, w)
-    canvas:Clear()
-    local edge = draw.opaque(COLOURS.border)
-    local per = spender.perBlock or 1
-    for i, span in ipairs(blockSpans(spender.max // per, w)) do
-      local rgb = COLOURS.emptyBlock
-      if i * per <= spender.gold then
-        rgb = hudparts.GOLD
-      elseif i * per <= spender.count then
-        rgb = hudparts.SPENDER_COLOURS[spender.key]
-      end
-      canvas:AddRectangle(span.x, 0, span.w, SPENDER_ROW, edge)
-      canvas:AddRectangle(span.x + 1, 1, span.w - 2, SPENDER_ROW - 2, draw.opaque(rgb))
-    end
-  end
-
-  local function show(spenders, w, y)
-    for r, row in ipairs(rows) do
-      local spender = spenders[r]
-      set(row.canvas, "hidden", spender == nil)
-      if spender ~= nil then
-        pos(row.canvas, 0, y + (r - 1) * hudparts.SPENDER_STEP)
-        draw.size(row.canvas, w, SPENDER_ROW)
-        if
-          row.key ~= spender.key
-          or row.count ~= spender.count
-          or row.gold ~= spender.gold
-          or row.max ~= spender.max
-          or row.w ~= w
-        then
-          row.key = spender.key
-          row.count = spender.count
-          row.gold = spender.gold
-          row.max = spender.max
-          row.w = w
-          drawBlocks(row.canvas, spender, w)
-        end
-      end
-    end
-  end
-
-  return { show = show }
-end
-
-hudparts.NO_SPENDERS = {}
 
 -- Bar marks are faint 1px lines across a bar: dark where the fill has passed them, light ahead of it.
 local MARK_DARK_ALPHA = 0.4

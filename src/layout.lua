@@ -5,6 +5,9 @@ local util = require("src/util")
 
 local layout = {}
 
+-- The tiles a cooldown group's box fits before it grows, which fixes where its edges sit.
+layout.BASE_TILES = 20
+
 -- Alignments each side offers, in the order edit mode lists them.
 layout.ALIGNS = {
   left = { "top", "center", "bottom" },
@@ -42,12 +45,13 @@ function layout.place(anchor, target, w, h)
   return aligned(anchor.align, target.x, target.w, w) + offset, y
 end
 
--- The edge of target, a rect, that faces side, as a rect with no depth.
-local function edgeOf(target, side)
+-- The edge of target, a rect, that anchor's side faces, moved along by its offset, as a rect with no depth.
+local function edgeOf(target, anchor)
+  local side, offset = anchor.side, anchor.offset
   if side == "left" or side == "right" then
-    return { x = side == "left" and target.x or target.x + target.w, y = target.y, w = 0, h = target.h }
+    return { x = side == "left" and target.x or target.x + target.w, y = target.y + offset, w = 0, h = target.h }
   end
-  return { x = target.x, y = side == "top" and target.y or target.y + target.h, w = target.w, h = 0 }
+  return { x = target.x + offset, y = side == "top" and target.y or target.y + target.h, w = target.w, h = 0 }
 end
 
 -- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the
@@ -73,7 +77,7 @@ function layout.resolve(positions, anchors, bounds)
     local b = bounds[name]
     local x, y
     if b.w == 0 and b.h == 0 then
-      rects[name] = edgeOf(target, anchor.side)
+      rects[name] = edgeOf(target, anchor)
       x, y = rects[name].x, rects[name].y
     else
       x, y = layout.place(anchor, target, b.w, b.h)
