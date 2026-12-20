@@ -229,6 +229,29 @@ describe("cooldowngroup", function()
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, keybind.alpha })
   end)
 
+  it("keeps a tile the action bar marks unusable lit while its ability's buff runs", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    local tile = {
+      key = "RANGED_DEATHS_SWIFTNESS",
+      name = "Death's Swiftness",
+      initials = "DS",
+      icon = 20186,
+      keybind = "V",
+      remaining = 50,
+      usable = false,
+      buff = { sprite = 20185, text = "24", left = 24, full = 30, fill = 0.8 },
+    }
+    g.update({ tile })
+    local icon = fake.find(function(_, d)
+      return d.sprite == 20186
+    end)
+    assert.are.same({ 0xffffff, 1 }, { icon.rgb, label("V").alpha })
+    tile.buff = nil
+    g.update({ tile })
+    assert.are.equal(0x333333, icon.rgb)
+  end)
+
   it("places, sizes and colours each label from its bar's settings, and shows the name once on", function()
     local g = group(36)
     local tiles = readyTiles(1)

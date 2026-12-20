@@ -551,7 +551,8 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if buff ~= nil and buffStyle == "bar" and buff.fill ~= nil then
     lift = math.max(lift, DRAIN_H + 1)
   end
-  local usable = model.usable ~= false
+  -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
+  local usable = model.usable ~= false or buff ~= nil
   set(parts.icon, "rgb", usable and UNTINTED or BLOCKED_ICON)
   local labelColour = COLOURS.dimText
   if not usable then
