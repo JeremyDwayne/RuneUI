@@ -169,7 +169,7 @@ local function chainNewBars(store)
   local moved = false
   for name, anchor in pairs(anchors) do
     local under = type(anchor) == "table" and anchor.target == "bloodlust" and anchor.side == "bottom"
-    if under and name ~= "bow" then
+    if under and name ~= "bow" and name ~= "ammoStacks" then
       anchor.target = "ammoStacks"
       moved = true
     end

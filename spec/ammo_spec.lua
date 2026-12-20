@@ -1,4 +1,5 @@
 local ammo = require("src/ammo")
+local auras = require("src/auras")
 
 local DEATHSPORE = id.Obj.EGWD_BIK_CRITICAL_ARROW
 local SPORE_BUFF = -id.Obj.EGWD_BIK_CRITICAL_ARROW_5
@@ -18,6 +19,26 @@ describe("ammo", function()
     assert.are.same({ -DEATHSPORE, "Spore", 7, 12 }, { building.icon, building.short, building.count, building.max })
     assert.are.same({ key = "ammoStacks", count = 7, max = 12, gold = 0 }, ammo.row(building))
     assert.are.equal(0, ammo.model(reads, bar({})).count)
+  end)
+
+  it("reads Deathspore's count and free cast from the game's buff bar labels", function()
+    local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
+    local tracker = auras.tracker()
+    tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "30<br>(7)" } }, debuffs = {} })
+    assert.are.equal(7, ammo.model(reads, tracker.buff).count)
+    for _ = 1, 4 do
+      tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "9" } }, debuffs = {} })
+    end
+    tracker.onTick({ buffs = {}, debuffs = { { sprite = SPORE_BUFF, label = "30" } } })
+    assert.are.equal(0, ammo.model(reads, tracker.buff).count)
+    tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "9" } }, debuffs = {} })
+    for _ = 1, 4 do
+      tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "9" } }, debuffs = {} })
+    end
+    assert.are.same(
+      { "Free", "9" },
+      { ammo.model(reads, tracker.buff).short, ammo.model(reads, tracker.buff).earned.text }
+    )
   end)
 
   it("becomes the earned buff with its time while it runs, the stacks bar full with words", function()

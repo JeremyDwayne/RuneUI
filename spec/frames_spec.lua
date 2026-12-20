@@ -139,6 +139,8 @@ describe("frames.resources", function()
     )
     local balanced = resources(0, { spenders = { [BOW] = 3 }, wearing = worn, balance = true }).bow
     assert.are.same({ 4, 3, "next hit" }, { balanced.max, balanced.gold, balanced.words })
+    local over = resources(0, { spenders = { [BOW] = 6 }, wearing = worn, balance = true }).bow
+    assert.are.same({ 4, 4, "next hit" }, { over.count, over.gold, over.words })
   end)
 
   it("shows 8 Bloodlust blocks once more than 4 stacks read, even with Berserk unread", function()

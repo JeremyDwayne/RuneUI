@@ -22,7 +22,7 @@ local LIST = {
     stacks = id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
     max = 10,
     earned = { sprite = id.Sprite.BUFF_ICON_WEN_PRECISION, name = "Icy Precision", short = "Icy" },
-    words = "next hit",
+    words = "Icy Precision",
   },
   { item = id.Obj.DINARROW_FUL, short = "Ful" },
   { item = id.Obj.DINARROW_BIK, short = "Bik" },
@@ -71,8 +71,9 @@ function ammo.model(reads, buff)
   if kind.stacks == nil then
     return model
   end
+  -- The earned buff's label is a time with no count, read as the game shows it, even once it reads as a count.
   local earned = kind.earned and kind.earned.sprite and buff(kind.earned.sprite)
-  if earned ~= nil and earned.stacks == nil and earned.left ~= nil then
+  if earned ~= nil and earned.stacks == nil and earned.text ~= nil then
     model.icon, model.name, model.short = kind.earned.sprite, kind.earned.name, kind.earned.short
     model.earned = { text = earned.text, fill = earned.fill }
     model.count, model.words = kind.max, kind.words

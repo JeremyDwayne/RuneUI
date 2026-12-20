@@ -243,7 +243,7 @@ function frames.resources(reads, markers)
         notch = perCast < max and perCast or nil,
         perBlock = spender.perBlock,
       }
-      if spender.nextHit ~= nil and count == max - 1 then
+      if spender.nextHit ~= nil and count >= max - 1 then
         row.gold, row.words = count, spender.nextHit
       end
       models[spender.key] = row
