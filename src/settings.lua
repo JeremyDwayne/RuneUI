@@ -76,6 +76,17 @@ function settings.load(store, windowHeight, windowWidth)
       resetPositions()
       pruneAnchors()
     end
+    -- A bar added keeps the place it first shows at, in place of the default anchor its name may have.
+    for _, add in ipairs({ "addGroup", "duplicateGroup" }) do
+      local make = s[add]
+      s[add] = function(from)
+        local name = make(from)
+        if s.anchors()[name] == nil then
+          s.setPosition(name, s.positions()[name])
+        end
+        return name
+      end
+    end
     local deleteGroup = s.deleteGroup
     -- Deletes an added bar and its place, as src/savedgroups and src/savedlayout do.
     function s.deleteGroup(name)
