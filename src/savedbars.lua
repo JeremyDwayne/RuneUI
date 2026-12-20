@@ -1,6 +1,7 @@
--- Saved resource bars: whether each src/bardefs bar is on, its look and when it shows, under one key. Pure: reads and
--- writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved resource bars: whether each src/bardefs bar is on, its look, labels and when it shows, under one key. Pure:
+-- reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
+local labels = require("src/labels")
 local showrules = require("src/showrules")
 local styling = require("src/style")
 local util = require("src/util")
@@ -16,8 +17,6 @@ savedbars.TEXTURES = {
   { id = "vertical", label = "Vertical" },
   { id = "horizontal", label = "Horizontal" },
 }
--- An own text size in points.
-savedbars.TEXT_SIZE = { min = 10, max = 19 }
 
 local function inRange(value, limits)
   return type(value) == "number" and util.whole(clamp(value, limits.min, limits.max)) or nil
@@ -44,11 +43,10 @@ local function colour(value)
 end
 
 -- Each setting's check, taking a stored or chosen value for a bar and returning it as the bar holds it, or nil.
--- src/savedparty reads its colours, fonts and text sizes with them too.
+-- src/savedparty reads its colours and fonts with them too.
 local CHECKS = {
   on = isBoolean,
   match = isBoolean,
-  text = isBoolean,
   hideEmpty = isBoolean,
   rule = function(value)
     local rule = showrules.read(value)
@@ -64,9 +62,6 @@ local CHECKS = {
   goldColour = colour,
   changeColour = colour,
   texture = optionOf(savedbars.TEXTURES),
-  textSize = function(value)
-    return value == "hud" and value or inRange(value, savedbars.TEXT_SIZE)
-  end,
   font = function(value)
     return (value == "hud" or styling.find(styling.FAMILIES, value)) and value or nil
   end,
@@ -79,13 +74,32 @@ local CHECKS = {
 
 savedbars.CHECKS = CHECKS
 
+-- A bar's labels from saved, a stored bar, over defaults, a src/bardefs bar's labels. A bar saved before labels had
+-- settings kept whether its value showed under text and the size of every label under textSize.
+local function readLabels(saved, defaults)
+  local own = type(saved.labels) == "table" and saved.labels or {}
+  local out = {}
+  for id, default in pairs(defaults) do
+    local legacy = { size = labels.check("size", saved.textSize) }
+    if id == "value" then
+      legacy.on = labels.check("on", saved.text)
+    end
+    out[id] = labels.read(own[id], labels.read(legacy, default))
+  end
+  return out
+end
+
 local function readBar(saved, def)
   saved = type(saved) == "table" and saved or {}
   local bar = bardefs.defaults(def.name)
   for field in pairs(bar) do
-    local value = CHECKS[field](saved[field], def)
-    if value ~= nil then
-      bar[field] = value
+    if field == "labels" then
+      bar.labels = readLabels(saved, bar.labels)
+    else
+      local value = CHECKS[field](saved[field], def)
+      if value ~= nil then
+        bar[field] = value
+      end
     end
   end
   return bar
@@ -131,6 +145,31 @@ function savedbars.load(store)
 
   -- Shows value until the next save without saving it, as a colour drag does before its release.
   s.previewBar = take
+
+  -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
+  -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
+  local previewed = false
+  function s.setBarLabel(name, id, field, value, preview)
+    local setting = bars[name].labels and bars[name].labels[id]
+    value = labels.check(field, value)
+    if setting == nil or value == nil or value == setting[field] and (preview or not previewed) then
+      return false
+    end
+    setting[field] = value
+    previewed = preview == true
+    version = version + 1
+    if not preview then
+      store.set(KEY, bars)
+    end
+    return true
+  end
+
+  -- Puts name's labels back to their defaults.
+  function s.resetBarLabels(name)
+    bars[name].labels = bardefs.defaults(name).labels
+    version = version + 1
+    store.set(KEY, bars)
+  end
 
   function s.resetBar(name)
     bars[name] = bardefs.defaults(name)

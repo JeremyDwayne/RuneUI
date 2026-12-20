@@ -3,6 +3,7 @@
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local style = require("src/style")
 
 local stackbar = {}
@@ -10,13 +11,14 @@ local stackbar = {}
 local set = draw.set
 local COLOURS = draw.COLOURS
 
--- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a
--- src/frames stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the
--- whole casts held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the
--- look names, everything filled takes the changed colour. A row's words, such as "next hit", show after its count
--- whether or not its text is on, so its colour is never the only sign. conceal(room) hides the bar, keeping its place
--- when room is true; a bar that needs an item starts with none. All of these and setLook(look) return whether the
--- bounds changed. The canvas is redrawn only when the row or the look changes what it shows.
+-- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a src/frames
+-- stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the whole casts
+-- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
+-- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
+-- "next hit", show after it whether or not the label is on, so its colour is never the only sign. conceal(room) hides
+-- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
+-- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
+-- shows.
 function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
@@ -88,9 +90,11 @@ function stackbar.create(root, name)
     paint(row, filled, gold)
   end
 
+  local role = bardefs.BY_NAME[name].role
   local function showLabel()
     local words = last and last.words
-    local on = own.text or words ~= nil
+    local setting = own.labels.value
+    local on = setting.on or words ~= nil
     if label == nil then
       if not on then
         return
@@ -98,13 +102,16 @@ function stackbar.create(root, name)
       label = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     end
     set(label, "hidden", not on)
-    draw.size(label, own.width, own.height)
+    local points = labels.points(setting, shown, role)
+    local spot = { w = own.width - 8, h = points + 4, padX = 4, padY = 0 }
+    hudparts.placeLabel(label, setting, spot, 0, 0, own.width, own.height)
     local content = last and tostring(last.count) or ""
     if words ~= nil then
       content = content .. ", " .. words
     end
     set(label, "content", content)
-    hudparts.styleFont(label, own.font, shown, false)
+    local font = labels.font(setting, shown, role, own.family)
+    hudparts.styleFont(label, font, shown, false, labels.rgb(setting.colour))
   end
 
   function bar.show(row)

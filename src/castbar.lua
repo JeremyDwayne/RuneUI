@@ -5,6 +5,7 @@ local castbar = {}
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local style = require("src/style")
 local set = draw.set
 local pos = draw.pos
@@ -37,9 +38,10 @@ local CANCEL_STEPS = 5
 -- the bar's default colour.
 local CAST_COLOURS = style.STYLE_COLOURS
 local CAST_COLOUR = bardefs.BY_NAME.castbar.rgb
--- The time label's width and its gap from the bar's right end.
+local ROLE = bardefs.BY_NAME.castbar.role
+-- The time label's width, and how far the name and time sit in from the fill's ends in the left and right columns.
 local CAST_TIME_W = 72
-local CAST_TIME_GAP = 6
+local LABEL_PAD = 5
 
 -- The spark at the fill's edge: a 2px white core with a glow of SPARK_GLOW 1px white strips behind it, their alpha
 -- rising evenly to GLOW_PEAK by the core, times the glow level. The level sits at GLOW_BASE and flashes on each
@@ -51,17 +53,17 @@ local GLOW_BASE = 0.5
 local FLASH = 0.2
 local FLASH_LEVELS = { 1, 0.8, 0.65 }
 
--- The size look.bars.castbar gives: the channelled ability's icon, its name, and its time left as "1.2s" over a
--- fill in the look's colour, or its combat style's colour for nil, with a spark at the fill's edge and a bar mark at
--- each hit that lands inside the bar rather than at its ends. A cancelled channel shows "Cancelled" in place of its
--- time, hides its spark and marks, and fades out, whatever updates arrive meanwhile.
--- The fill moves as the game's does: a channel such as Rapid Fire empties it from right to left, and a cast such as
--- Snipe, whose model has isCast, fills it from left to right.
--- update takes a src/channel model, or nil to hide the bar while keeping its bounds, so anchored elements stay
--- put. The time steps with the model's ticks left, as the game's label does, and each new count sets the fill to
--- that tick. step(seconds) moves the fill on smoothly up to the next tick, hides the bar once its last tick runs
--- out, and does nothing between channels. show() and conceal(room) let the bar show and keep it hidden, keeping its
--- place when room is true, and return whether its bounds changed.
+-- The size look.bars.castbar gives: the channelled ability's icon, its name, and its time left as "1.2s" where their
+-- labels' settings put them, left and right by default, over a fill in the look's colour, or its combat style's colour
+-- for nil, with a spark at the fill's edge and a bar mark at each hit that lands inside the bar rather than at its
+-- ends. A cancelled channel shows "Cancelled" in place of its time, hides its spark and marks, and fades out, whatever
+-- updates arrive meanwhile. The fill moves as the game's does: a channel such as Rapid Fire empties it from right to
+-- left, and a cast such as Snipe, whose model has isCast, fills it from left to right. update takes a src/channel
+-- model, or nil to hide the bar while keeping its bounds, so anchored elements stay put. The time steps with the
+-- model's ticks left, as the game's label does, and each new count sets the fill to that tick. step(seconds) moves the
+-- fill on smoothly up to the next tick, hides the bar once its last tick runs out, and does nothing between channels.
+-- show() and conceal(room) let the bar show and keep it hidden, keeping its place when room is true, and return whether
+-- its bounds changed.
 function castbar.create(root)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -88,8 +90,8 @@ function castbar.create(root)
   local iconBack = rect(layer, COLOURS.tile, 1, 1, 0, 0)
   local icon = draw.new(ui.Sprite, layer)
   icon:SetPos(1, 1)
-  local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 1, 0, 0)
-  local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 1, CAST_TIME_W, 0)
+  local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
+  local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local bar = { layer = layer, bounds = bounds }
   -- The look shown and the bar's part of it, whether a channel may show and whether the bar keeps its place if not.
@@ -306,10 +308,6 @@ function castbar.create(root)
     draw.size(core, SPARK_CORE, inner)
     draw.size(iconBack, inner, inner)
     draw.size(icon, inner, inner)
-    pos(name, barX + 5, 1)
-    draw.size(name, math.max(0, w - barX - 5 - CAST_TIME_W), inner)
-    pos(time, w - CAST_TIME_W - CAST_TIME_GAP, 1)
-    draw.size(time, CAST_TIME_W, inner)
     if current ~= nil and cancelLeft == nil then
       placeMarks(current)
       show(left)
@@ -331,8 +329,16 @@ function castbar.create(root)
     if current ~= nil then
       fill.setColour(own.rgb or CAST_COLOURS[current.style] or CAST_COLOUR)
     end
-    hudparts.styleFont(name, own.font, look, false)
-    hudparts.styleFont(time, own.font, look, false)
+    local inner = own.height - 2
+    for label, labelID in pairs({ [name] = "name", [time] = "time" }) do
+      local setting = own.labels[labelID]
+      local points = labels.points(setting, look, ROLE)
+      local w = labelID == "time" and CAST_TIME_W or math.max(0, own.width - barX - LABEL_PAD - CAST_TIME_W)
+      local spot = { w = w, h = points + 4, padX = LABEL_PAD, padY = 0 }
+      hudparts.placeLabel(label, setting, spot, barX, 1, barWidth, inner)
+      hudparts.styleFont(label, labels.font(setting, look, ROLE, own.family), look, false, labels.rgb(setting.colour))
+      set(label, "hidden", not setting.on)
+    end
     return setBounds()
   end
 

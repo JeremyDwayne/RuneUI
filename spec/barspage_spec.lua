@@ -109,11 +109,28 @@ describe("barspage", function()
 
   it("moves the markers, and puts them back with the bar", function()
     local h = openPage()
-    fake.press("+", 4)
+    fake.press("+", 3)
     assert.are.equal(26, h.saved.markers().threshold)
     fake.press("+", 1)
     fake.press("Reset this bar")
     assert.are.same({ 25, 278 }, { h.saved.markers().threshold, h.saved.bars().resource.width })
+  end)
+
+  it("sets the chosen bar's labels on its Labels tab, which a bar with none does not offer", function()
+    local h = openPage()
+    fake.press("Cast bar")
+    fake.press("Labels")
+    assert.are.same({ true, true, false }, { shows("Ability"), shows("Time left"), shows("Font") })
+    fake.press("+", 6)
+    local cast = h.saved.bars().castbar.labels
+    assert.are.same({ "hud", 14 }, { cast.name.size, cast.time.size })
+    fake.press("Necrosis")
+    fake.press("+", 1)
+    assert.are.equal(1, h.saved.bars().necrosis.labels.value.x)
+    fake.press("Reset labels")
+    assert.are.equal(0, h.saved.bars().necrosis.labels.value.x)
+    fake.press("Global cooldown")
+    assert.are.same({ false, true }, { shows("Labels"), shows("Height") })
   end)
 
   it("enters edit mode from its button", function()
@@ -136,6 +153,10 @@ describe("barspage", function()
   it("writes nothing on a steady frame, and builds at most 900 components with every kind visited", function()
     local h = openPage()
     for _, name in ipairs({ "Global cooldown", "Necrosis", "Familiar special", "Cast bar" }) do
+      fake.press(name)
+    end
+    fake.press("Labels")
+    for _, name in ipairs({ "Necrosis", "Familiar special" }) do
       fake.press(name)
     end
     fake.writes = 0

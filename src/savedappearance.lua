@@ -1,10 +1,12 @@
 -- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes, highlights,
+-- the labels of the unit frames, aura rows and damage meter,
 -- action bar fading, game window colours and opacity, the nameplates' look, whether the game's target panel, buff
 -- bars and cast bar are hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the
 -- recent custom colours.
 -- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local frames = require("src/frames")
+local labels = require("src/labels")
 local styling = require("src/style")
 local util = require("src/util")
 
@@ -22,7 +24,7 @@ savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
 savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
--- An own text size in points, for the aura rows.
+-- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = {
   min = styling.ROLES.body + savedappearance.TEXT_STEP_MIN,
   max = styling.ROLES.body + savedappearance.TEXT_STEP_MAX,
@@ -75,11 +77,6 @@ end
 
 local function isBoolean(value)
   return type(value) == "boolean"
-end
-
--- Checks a saved text size: "hud" to follow the HUD text, or a size in points.
-local function textSize(value)
-  return value == "hud" or wholeIn(value, savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max)
 end
 
 local function isOpacity(value)
@@ -172,10 +169,63 @@ for bar = 1, savedappearance.ACTION_BARS do
   FIELDS["fadeBar" .. bar] = { false, isBoolean }
   FIELDS["hoverBar" .. bar] = { true, isBoolean }
 end
--- Each aura row's icon size and text size, "hud" or points, such as combatBuffsIcon and combatBuffsText.
+-- Each aura row's icon size, such as combatBuffsIcon.
 for row, size in pairs(savedappearance.AURA_ICONS) do
   FIELDS[row .. "Icon"] = { size, range(savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max) }
-  FIELDS[row .. "Text"] = { "hud", textSize }
+end
+
+-- A label's id, its name on its Labels table and its default src/labels setting. A look saved before labels had
+-- settings kept the text size of some under legacy, which they start at.
+local function label(id, title, place, legacy)
+  return {
+    id = id,
+    label = title,
+    legacy = legacy,
+    default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
+  }
+end
+-- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
+-- frames, meter for the damage meter's header, and each aura row's by its name.
+savedappearance.LABEL_GROUPS = {
+  frames = {
+    label("playerName", "Player name", 4),
+    label("playerValue", "Player value", 6),
+    label("targetName", "Target name", 4),
+    label("targetValue", "Target value", 6),
+  },
+  meter = {
+    label("meterName", "Fight", 1),
+    label("meterTime", "Time", 3),
+    label("meterRate", "Rate", 7),
+    label("meterTotal", "Total", 9),
+  },
+}
+for row in pairs(savedappearance.AURA_ICONS) do
+  savedappearance.LABEL_GROUPS[row] = {
+    label(row .. "Time", "Time left", 8, row .. "Text"),
+    label(row .. "Stacks", "Stacks", 3, row .. "Text"),
+  }
+end
+local LABELS = {}
+for _, group in pairs(savedappearance.LABEL_GROUPS) do
+  for _, def in ipairs(group) do
+    LABELS[def.id] = def
+  end
+end
+
+-- Each label's src/labels setting by id, from saved, a stored appearance or nil.
+local function readLabels(saved)
+  local own = type(saved.labels) == "table" and saved.labels or {}
+  local out = {}
+  for id, def in pairs(LABELS) do
+    local default = def.default
+    local size = def.legacy and saved[def.legacy]
+    if wholeIn(size, savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max) then
+      default = labels.read({ size = whole(size) }, default)
+    end
+    out[id] = labels.read(own[id], default)
+  end
+  return out
 end
 
 -- A saved appearance field's value, or its default when unknown or malformed.
@@ -190,7 +240,7 @@ end
 
 local function readAppearance(saved)
   saved = type(saved) == "table" and saved or {}
-  local appearance = {}
+  local appearance = { labels = readLabels(saved) }
   for field in pairs(FIELDS) do
     appearance[field] = readField(field, saved[field])
   end
@@ -232,7 +282,7 @@ function savedappearance.load(store)
 
   local s = {}
 
-  -- Every field in FIELDS by name with its value. Read-only.
+  -- Every field in FIELDS by name with its value, and labels, each label's setting by id. Read-only.
   function s.appearance()
     return appearance
   end
@@ -252,6 +302,33 @@ function savedappearance.load(store)
   function s.previewAppearance(field, value)
     appearance[field] = readField(field, value)
     appearanceVersion = appearanceVersion + 1
+  end
+
+  -- Saves field of label id as src/labels checks it, or with preview shows it until the next save without saving it,
+  -- as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
+  local previewed = false
+  function s.setElementLabel(id, field, value, preview)
+    local setting = appearance.labels[id]
+    value = labels.check(field, value)
+    if setting == nil or value == nil or value == setting[field] and (preview or not previewed) then
+      return false
+    end
+    setting[field] = value
+    previewed = preview == true
+    appearanceVersion = appearanceVersion + 1
+    if not preview then
+      store.set("appearance", appearance)
+    end
+    return true
+  end
+
+  -- Puts the labels of group, a LABEL_GROUPS entry, back to their defaults.
+  function s.resetElementLabels(group)
+    for _, def in ipairs(group) do
+      appearance.labels[def.id] = labels.read(nil, def.default)
+    end
+    appearanceVersion = appearanceVersion + 1
+    store.set("appearance", appearance)
   end
 
   -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
@@ -304,6 +381,7 @@ function savedappearance.load(store)
     for field, spec in pairs(FIELDS) do
       appearance[field] = spec[1]
     end
+    appearance.labels = readLabels({})
     appearanceVersion = appearanceVersion + 1
     store.set("appearance", appearance)
     s.resetMarkers()

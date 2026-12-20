@@ -118,6 +118,29 @@ function samples.look(changes, bars, tiers)
   return style.look(appearance, nil, looks, tiers)
 end
 
+-- The appearance's labels at their defaults, with changes, { [id] = fields }, made to them; for samples.look's labels.
+function samples.labels(changes)
+  local out = savedappearance.defaults().labels
+  for id, fields in pairs(changes) do
+    for field, value in pairs(fields) do
+      out[id][field] = value
+    end
+  end
+  return out
+end
+
+-- A src/bardefs bar's labels at their defaults with changes, { [id] = fields }, made to them; for a bar's labels in
+-- samples.look.
+function samples.barLabels(name, changes)
+  local out = bardefs.defaults(name).labels
+  for labelID, fields in pairs(changes) do
+    for field, value in pairs(fields) do
+      out[labelID][field] = value
+    end
+  end
+  return out
+end
+
 -- Shown 1px bar marks on bar, as tall as the cast bar's fill unless height is given: { dark ones over the fill,
 -- light ones ahead of it }.
 function samples.marks(bar, height)

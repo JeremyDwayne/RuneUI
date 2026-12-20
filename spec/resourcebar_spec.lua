@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/bardefs")
 local resourcebar = require("src/resourcebar")
+local style = require("src/style")
 
 local marks = samples.marks
 local look = samples.look
@@ -64,9 +65,25 @@ describe("resourcebar", function()
   end)
 
   it("hides its text when turned off", function()
-    local bar = adrenaline({ text = false })
+    local bar = adrenaline({ labels = samples.barLabels("resource", { value = { on = false } }) })
     bar.show({ fill = 0.5, text = "50%" })
     assert.is_nil(samples.label("50%"))
+  end)
+
+  it("places its text as its label says, and darkens it once the fill passes where the text ends", function()
+    local moved = samples.barLabels("resource", { value = { place = 4 } })
+    local bar = adrenaline({ labels = moved, colour = 0xffea00 })
+    bar.show({ fill = 0.1, text = "50%" })
+    local text = samples.label("50%")
+    assert.are.same(
+      { 4, 0, 270, 20, ui.AlignMode.TOPLEFT },
+      { text.x, text.y, text.width, text.height, text.alignHorizontal }
+    )
+    assert.are.equal(0xffffff, text.rgb)
+    fake.reset()
+    bar = adrenaline({ labels = moved, colour = 0xffea00 })
+    bar.show({ fill = 0.2, text = "50%" })
+    assert.are.equal(style.DARK_TEXT, samples.label("50%").rgb)
   end)
 
   it("keeps its place hidden or gives it up, and jumps to its fill when it shows again", function()

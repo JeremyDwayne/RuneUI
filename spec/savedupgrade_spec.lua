@@ -148,7 +148,7 @@ describe("savedupgrade", function()
     local cast = bars.castbar
     assert.are.same(
       { false, 410, 22, "purple", "cinzel", 16 },
-      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.textSize }
+      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.labels.name.size }
     )
     assert.are.same({ false, true }, { bars.familiarLife.on, bars.familiarPoints.on })
     assert.are.same({ false, 300 }, { bars.necrosis.match, bars.necrosis.width })

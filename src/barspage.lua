@@ -1,15 +1,16 @@
 -- The options window's Bars page: the list of resource bars, each with a tick box that turns it on or off, beside a
--- preview of them all and the chosen bar's look, when it shows and when its colour changes.
+-- preview of them all and two tabs for the chosen bar: Settings, with its look, when it shows and when its colour
+-- changes, and Labels, with the table of its labels, for a bar that has any.
 local bardefs = require("src/bardefs")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local frames = require("src/frames")
+local labeltable = require("src/labeltable")
 local ruleform = require("src/ruleform")
 local savedbars = require("src/savedbars")
 local showrules = require("src/showrules")
 local style = require("src/style")
-local util = require("src/util")
 
 local barspage = {}
 
@@ -27,18 +28,21 @@ local LIST_ROW = 44
 local LIST_CHECK = 20
 local DETAIL_X = LIST_W + 14
 local PREVIEW_Y = 10
-local PREVIEW_H = 158
+local PREVIEW_H = 140
 local PREVIEW_FILL = 0x3c4a40
 local PREVIEW_GAP = 3
 -- The white ring round the chosen bar in the preview: its distance from the bar and its thickness.
 local RING_GAP = 2
 local RING = 2
-local HEAD_Y = PREVIEW_Y + PREVIEW_H + 4
+local BUTTON_H = 28
+local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
+local TAB_W = 140
+local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
+local HEAD_Y = TABS_Y + BUTTON_H + 8
 local HEAD_H = 24
 local ROWS_Y = HEAD_Y + HEAD_H
 local ROW_H = 34
 local COLUMN_GAP = 14
-local BUTTON_H = 28
 local PAD = 14
 
 -- The shows a resource bar offers: its tick box stands for Never.
@@ -48,10 +52,6 @@ for _, show in ipairs(showrules.SHOWS) do
     SHOWS[#SHOWS + 1] = show
   end
 end
-local TEXTS = {
-  fill = { { id = "none", label = "None" }, { id = "shown", label = "Percent" } },
-  stacks = { { id = "none", label = "None" }, { id = "shown", label = "Number" } },
-}
 
 -- style.BAR_COLOURS with Default reading as the colour it stands for, in place of a fixed one of that name.
 local function coloursFrom(label)
@@ -363,31 +363,8 @@ function barspage.create(page, width, height, deps)
     elseif kind ~= "global" then
       fieldRow("Shading", "texture", savedbars.TEXTURES)
     end
-    if TEXTS[kind] ~= nil then
-      dropdownRow(kind == "stacks" and "Count" or "Text", TEXTS[kind], function(bar)
-        return bar.text and "shown" or "none"
-      end, function(choice)
-        setting("text")(choice == "shown")
-      end)
-    end
     if kind == "cast" then
       fieldRow("Font", "font", style.OWN_FONTS)
-    end
-    if def.role ~= nil then
-      local function hudSize()
-        local size = style.ROLES[def.role] + saved.appearance().textStep
-        return util.whole(clamp(size, savedbars.TEXT_SIZE.min, savedbars.TEXT_SIZE.max))
-      end
-      checkRow("Match HUD text size", function(bar)
-        return bar.textSize == "hud"
-      end, function(ticked)
-        setting("textSize")(ticked and "hud" or hudSize())
-      end)
-      followingStepper("Text size", "textSize", savedbars.TEXT_SIZE, function(bar)
-        return bar.textSize == "hud"
-      end, function(bar)
-        return bar.textSize == "hud" and hudSize() or bar.textSize
-      end, never)
     end
     if def.name == "resource" then
       for _, marker in ipairs({ { "threshold", "Threshold marker" }, { "ultimate", "Ultimate marker" } }) do
@@ -463,6 +440,54 @@ function barspage.create(page, width, height, deps)
     return panes[key]
   end
 
+  -- Tabs and labels ---------------------------------------------------------------------------------------
+
+  -- Each tab's button draws its frame on a canvas of its own, so Labels can hide for a bar with none.
+  local tab = "settings"
+  local tabButtons = {}
+  for i, t in ipairs(TABS) do
+    tabButtons[i] = controls.option(page, t.label, DETAIL_X + (i - 1) * (TAB_W + 6), TABS_Y, TAB_W, BUTTON_H, function()
+      popup.close()
+      tab = t.id
+      redraw()
+    end)
+    tabButtons[i].id = t.id
+  end
+
+  -- The table of a kind of bar's labels with its Reset labels button, on a layer of its own. Returns { layer, show }.
+  local function buildLabels(kind, role)
+    local layer = draw.new(ui.Layer, page)
+    draw.size(layer, width, height)
+    local labelTable = labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[kind], {
+      popup = popup,
+      value = function(labelID)
+        return chosen().labels[labelID]
+      end,
+      set = function(labelID, field, value, unsaved)
+        if saved.setBarLabel(selected, labelID, field, value, unsaved) then
+          changed()
+        end
+      end,
+      points = function()
+        return style.ROLES[role] + saved.appearance().textStep
+      end,
+      hudRgb = function()
+        return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+      end,
+      recent = saved.recentColours,
+      addRecent = saved.addRecentColour,
+    })
+    controls.button(layer, "Reset labels", DETAIL_X, HEAD_Y + labelTable.h + 12, 130, BUTTON_H, "dark", function()
+      popup.close()
+      saved.resetBarLabels(selected)
+      changed()
+    end)
+    return { layer = layer, show = labelTable.show }
+  end
+
+  -- The label tables built, by the kind of bar they serve.
+  local labelPanes = {}
+
   popup = colourpicker.create(page, {
     w = width,
     h = height,
@@ -484,11 +509,32 @@ function barspage.create(page, width, height, deps)
       end
     end
     showPreview()
-    local pane = paneFor(bardefs.BY_NAME[selected])
+    local def = bardefs.BY_NAME[selected]
+    local hasLabels = #bardefs.LABELS[def.kind] > 0
+    if not hasLabels then
+      tab = "settings"
+    end
+    local labelsTab = tabButtons[2]
+    draw.hideAll({ labelsTab.bg, labelsTab.label, labelsTab.canvas }, not hasLabels)
+    for _, t in ipairs(tabButtons) do
+      controls.showOption(t, t.id == tab)
+    end
+    local pane = tab == "settings" and paneFor(def) or nil
+    if tab == "labels" and labelPanes[def.kind] == nil then
+      labelPanes[def.kind] = buildLabels(def.kind, def.role)
+    end
+    local labelPane = tab == "labels" and labelPanes[def.kind] or nil
     for _, other in pairs(panes) do
       set(other.layer, "hidden", other ~= pane)
     end
-    pane.show(chosen())
+    for _, other in pairs(labelPanes) do
+      set(other.layer, "hidden", other ~= labelPane)
+    end
+    if pane ~= nil then
+      pane.show(chosen())
+    else
+      labelPane.show()
+    end
     popup.redraw()
   end
 

@@ -1,6 +1,8 @@
 -- A resource bar with a fill: adrenaline, with its two markers, and the familiar's lifepoints and special move points.
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local style = require("src/style")
 
 local resourcebar = {}
@@ -9,15 +11,18 @@ local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
--- Fill fraction at which the centred percent label sits entirely on the fill.
+-- The share of a centred percent label's box at which its text ends, and how far a label sits in from the bar's ends
+-- in the left or right column.
 local PERCENT_ON_FILL = 0.56
+local LABEL_PAD = 4
 
--- The src/bardefs bar called name on root, drawn in its look from look.bars: its percent centred over its fill, in a
--- changed colour past the value the look names, and a mark at each marker the model has. show(model) takes {
--- fill, text, markers } and eases to the fill, or jumps to it when the bar was hidden. conceal(room) hides the bar,
--- keeping its place when room is true. Both, and setLook(look), return whether the bounds changed. ease(seconds)
--- moves the fill on, doing nothing while it is still.
+-- The src/bardefs bar called name on root, drawn in its look from look.bars: its percent where its label's setting puts
+-- it, centred by default, over its fill, in a changed colour past the value the look names, and a mark at each marker
+-- the model has. show(model) takes { fill, text, markers } and eases to the fill, or jumps to it when the bar was
+-- hidden. conceal(room) hides the bar, keeping its place when room is true. Both, and setLook(look), return whether the
+-- bounds changed. ease(seconds) moves the fill on, doing nothing while it is still.
 function resourcebar.create(root, name)
+  local role = bardefs.BY_NAME[name].role
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local track = rect(layer, COLOURS.track, 1, 1, 0, 0)
@@ -30,6 +35,8 @@ function resourcebar.create(root, name)
   -- The look and model shown, the fill drawn, whether the bar is hidden and, if so, whether it keeps its place.
   local shown, own = nil, nil
   local last = nil
+  -- The label's setting, its box's x and w and column, and its points, font and own colour, from the look shown.
+  local text = {}
   local fillShown = 0
   local hidden, room = true, true
 
@@ -48,7 +55,14 @@ function resourcebar.create(root, name)
     -- Nudged so a fill of 0.29 counts as 29%.
     local rgb = style.barColourAt(own, math.floor(fillShown * 100 + 1e-6))
     fill.setColour(rgb)
-    hudparts.styleFont(label, own.font, shown, shown.auto and style.dark(rgb) and fillShown >= PERCENT_ON_FILL)
+    local right = text.x + text.w
+    if text.column == 0 then
+      right = text.x + labels.width(last and last.text or "", text.points)
+    elseif text.column == 1 then
+      right = text.x + text.w * PERCENT_ON_FILL
+    end
+    local dark = text.rgb == nil and shown.auto and style.dark(rgb) and fillShown * own.width >= right
+    hudparts.styleFont(label, text.font, shown, dark, text.rgb)
     for i, marker in ipairs(last and last.markers or {}) do
       hudparts.shadeMark(markers[i], fillShown >= marker.at)
     end
@@ -106,8 +120,14 @@ function resourcebar.create(root, name)
     draw.size(track, w - 2, h - 2)
     fill.setBox(1, 1, w - 2, h - 2)
     fill.setTexture(own.texture)
-    draw.size(label, w, h)
-    set(label, "hidden", not own.text)
+    local setting = own.labels.value
+    text.points = labels.points(setting, look, role)
+    text.font = labels.font(setting, look, role, own.family)
+    text.rgb = labels.rgb(setting.colour)
+    local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
+    local x, _, labelW, _, column = hudparts.placeLabel(label, setting, spot, 0, 0, w, h)
+    text.x, text.w, text.column = x, labelW, column
+    set(label, "hidden", not setting.on)
     placeMarkers()
     styleFill()
     return setBounds()

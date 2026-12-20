@@ -18,7 +18,7 @@ style.DEBUFF_EDGES = {
   { id = "blue", label = "Blue", rgb = 0x3a8dde },
 }
 
--- Each aura row's text role while its text size matches the HUD's. Its stacks use the small role.
+-- Each aura row's time's text role while its size follows the HUD's. Its stacks use the small role.
 style.AURA_TEXT = { combatBuffs = "body", upkeepBuffs = "small", playerDebuffs = "small", targetDebuffs = "small" }
 
 -- Bold font names by point size.
@@ -298,19 +298,12 @@ local function barLooks(bars, appearance, equippedStyle)
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
       texture = bar.texture == "hud" and appearance.texture or bar.texture,
-      text = bar.text,
       shape = bar.shape,
+      labels = bar.labels,
+      family = (bar.font == nil or bar.font == "hud") and appearance.font or bar.font,
     }
     if def.kind == "cast" and bar.colour == "style" then
       look.rgb = nil
-    end
-    if def.role ~= nil then
-      local family = (bar.font == nil or bar.font == "hud") and appearance.font or bar.font
-      if bar.textSize == "hud" then
-        look.font = style.font(family, def.role, appearance.textStep)
-      else
-        look.font = style.font(family, "body", bar.textSize - style.ROLES.body)
-      end
     end
     if bar.goldColour ~= nil then
       look.gold = rgb(bar.goldColour, nextRgb)
@@ -329,9 +322,9 @@ function style.partyRgb(saved, equippedStyle)
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
--- The text role a party cell's name or number, field "nameSize" or "numberSize", takes while it follows the HUD.
-function style.partyRole(id, field)
-  return id == "duo" and field == "nameSize" and "body" or "small"
+-- The text role a party cell's label, "name" or "number", takes in tier id while its size follows the HUD.
+function style.partyRole(id, label)
+  return id == "duo" and label == "name" and "body" or "small"
 end
 
 -- Each party tier's look by id; see style.look.
@@ -343,20 +336,10 @@ local function partyLooks(tiers, appearance, equippedStyle)
     local textColour =
       style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
     local rgb = style.partyRgb(tier.colour, equippedStyle)
-    local function label(field, role)
-      if tier[field] == "hud" then
-        return {
-          font = style.font(family, role, appearance.textStep),
-          points = style.ROLES[role] + appearance.textStep,
-        }
-      end
-      return { font = style.font(family, "body", tier[field] - style.ROLES.body), points = tier[field] }
-    end
     looks[id] = {
       rgb = rgb,
-      name = label("nameSize", style.partyRole(id, "nameSize")),
-      rowName = label("nameSize", "small"),
-      number = label("numberSize", "small"),
+      labels = tier.labels,
+      family = family,
       outline = edge == "outline" or edge == "outlineShadow",
       shadow = edge == "shadow" or edge == "outlineShadow",
       text = textColour.rgb,
@@ -377,19 +360,20 @@ function style.barColourAt(look, value)
 end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
--- { fonts = { [role] = font name }, family, step, outline, shadow, auto, text, player, target, texture, border,
--- frameWidth, frameHeight, bars, party, auras, debuffEdge, highlights }. family and step are the HUD's font family and
--- text step, which a label with a size of its own takes its font from.
+-- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, texture, border,
+-- frameWidth, frameHeight, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels'
+-- settings by id. family and step are the HUD's font family and text step, which a label with a size of its own takes
+-- its font from.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
--- { width, height, rgb, texture, font, text, shape, gold, change = { when, at, rgb } }. The cast bar's rgb is nil for
--- Combat style, where it takes each channel's style colour. auras holds each aura row's { size, points, font,
--- stacksPoints, stacksFont }: its icon size, and its time and stacks text in points and font. debuffEdge is the rgb of
--- debuff icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow }: their font
--- family and text size before scaling, the rgb of players', bosses', fighting and
--- other NPCs' names, and their text edge.
+-- { width, height, rgb, texture, labels, family, shape, gold, change = { when, at, rgb } }, labels its labels'
+-- settings by id and family the font family they take. The cast bar's rgb is nil for Combat style, where it takes
+-- each channel's style colour. auras holds each aura row's { size }, its icon size. debuffEdge is the rgb of debuff
+-- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow }: their font
+-- family and text size before scaling, the rgb of players', bosses', fighting and other NPCs' names, and their text
+-- edge.
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
--- rgb, name, rowName, number, outline, shadow, text, bright }. name, rowName, a name over a row of the game's group
--- window, and number are each { font, points }, and bright says whether Auto draws dark text over rgb.
+-- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
+-- family they take, and bright says whether Auto draws dark text over rgb.
 -- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
@@ -398,20 +382,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     fonts[role] = style.font(appearance.font, role, appearance.textStep)
   end
   local auras = {}
-  for row, role in pairs(style.AURA_TEXT) do
-    local own = appearance[row .. "Text"]
-    if own == "hud" then
-      auras[row] = {
-        points = style.ROLES[role] + appearance.textStep,
-        font = fonts[role],
-        stacksPoints = style.ROLES.small + appearance.textStep,
-        stacksFont = fonts.small,
-      }
-    else
-      local font = style.font(appearance.font, "body", own - style.ROLES.body)
-      auras[row] = { points = own, font = font, stacksPoints = own, stacksFont = font }
-    end
-    auras[row].size = appearance[row .. "Icon"]
+  for row in pairs(style.AURA_TEXT) do
+    auras[row] = { size = appearance[row .. "Icon"] }
   end
   local edge = appearance.edge
   local plateEdge = appearance.plateEdge
@@ -421,6 +393,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     fonts = fonts,
+    labels = appearance.labels,
     family = appearance.font,
     step = appearance.textStep,
     outline = edge == "outline" or edge == "outlineShadow",

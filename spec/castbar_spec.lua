@@ -37,6 +37,25 @@ describe("castbar", function()
     assert.are.same({ x = 0, y = 0, w = 278, h = 22 }, bar.bounds)
   end)
 
+  it("places, aligns and colours its name and time as their labels say, in its own font", function()
+    local bar = castbar.create(fake.component())
+    local own =
+      samples.barLabels("castbar", { name = { place = 6, x = -80, colour = "yellow" }, time = { on = false } })
+    bar.setLook(look({}, { castbar = { font = "cinzel", labels = own } }))
+    bar.update(asphyxiate())
+    local name = label("Asphyxiate")
+    assert.are.same({ 13, 1, 179, 20, ui.AlignMode.BOTTOMRIGHT, "CINZEL_13PT_BOLD", 0xffea00 }, {
+      name.x,
+      name.y,
+      name.width,
+      name.height,
+      name.alignHorizontal,
+      name.font,
+      name.rgb,
+    })
+    assert.is_nil(label("4.2s"))
+  end)
+
   it("fills each step up to the next tick, steps its time with the ticks as the game does, and ends at 0", function()
     local bar = castBar()
     bar.update(asphyxiate())

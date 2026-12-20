@@ -137,7 +137,7 @@ describe("style.look", function()
     assert.are.same({ 0x5fd3ff, 0xc8281c }, { look.bars.souls.gold, look.bars.necrosis.gold })
   end)
 
-  it("gives each resource bar the HUD's text and the adrenaline bar's width until it has its own", function()
+  it("gives each resource bar the HUD's font family and the adrenaline bar's width until it has its own", function()
     local bars = {}
     for _, def in ipairs(bardefs.BARS) do
       bars[def.name] = bardefs.defaults(def.name)
@@ -145,18 +145,19 @@ describe("style.look", function()
     bars.resource.width = 333
     local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
     assert.are.same(
-      { "NOTOSANS_BOLD_15", 333, 22, bardefs.BY_NAME.castbar.rgb },
-      { follows.castbar.font, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
+      { "noto", 333, 22, bardefs.BY_NAME.castbar.rgb },
+      { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
     )
-    assert.are.same({ "NOTOSANS_BOLD_12", 333, "flat" }, {
-      follows.familiarLife.font,
+    assert.are.same({ "noto", 333, "flat", bars.familiarLife.labels }, {
+      follows.familiarLife.family,
       follows.familiarLife.width,
       follows.familiarLife.texture,
+      follows.familiarLife.labels,
     })
     local cast = bars.castbar
-    cast.font, cast.textSize, cast.colour, cast.match, cast.width = "cinzel", 18, "purple", false, 200
+    cast.font, cast.colour, cast.match, cast.width = "cinzel", "purple", false, 200
     local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
-    assert.are.same({ "CINZEL_18PT_BOLD", 200, 0x6b3fa0 }, { own.font, own.width, own.rgb })
+    assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
   end)
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
@@ -166,28 +167,11 @@ describe("style.look", function()
     assert.are.same({ style.STYLE_COLOURS.ranged, nil }, { looks.resource.rgb, looks.castbar.rgb })
   end)
 
-  it("sizes each aura row's text in its role at Match HUD, following the text step", function()
-    local look = style.look(appearance({ textStep = 2, upkeepBuffsIcon = 40 }), nil)
-    assert.are.same({
-      size = 36,
-      points = 15,
-      font = "MUSEO_SANS_15PT_BOLD",
-      stacksPoints = 12,
-      stacksFont = "NOTOSANS_BOLD_12",
-    }, look.auras.combatBuffs)
-    assert.are.same({ 40, 12, "NOTOSANS_BOLD_12" }, {
-      look.auras.upkeepBuffs.size,
-      look.auras.upkeepBuffs.points,
-      look.auras.upkeepBuffs.font,
-    })
-  end)
-
-  it("gives an aura row's time and stacks its own text size once it has one", function()
-    local row = style.look(appearance({ font = "noto", targetDebuffsText = 16 }), nil).auras.targetDebuffs
-    assert.are.same(
-      { 16, "NOTOSANS_BOLD_16", 16, "NOTOSANS_BOLD_16" },
-      { row.points, row.font, row.stacksPoints, row.stacksFont }
-    )
+  it("gives each aura row its icon size, and carries the appearance's labels", function()
+    local saved = appearance({ upkeepBuffsIcon = 40 })
+    local look = style.look(saved, nil)
+    assert.are.same({ 36, 40 }, { look.auras.combatBuffs.size, look.auras.upkeepBuffs.size })
+    assert.are.equal(saved.labels, look.labels)
   end)
 
   it("edges debuff icons in the chosen colour", function()

@@ -13,7 +13,7 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows, with party.GRID_DEFAULTS and party.LOOK_DEFAULTS.
+-- cell shows, with party.GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
 party.TIER_DEFAULTS = {
   duo = { w = 112, h = 46, columns = 2, rows = 2, showSelf = false },
   party = { w = 84, h = 40, columns = 5, rows = 5, showSelf = false },
@@ -24,23 +24,42 @@ party.TIER_DEFAULTS = {
 -- the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or "up":
 -- the grid starts at the opposite corner, which stays put as the group grows.
 party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
--- How each tier's cells look until the player changes them. "hud" follows the Style page's font, text size, edge and
--- text colour, and lifepoints is one of party.LIFEPOINTS.
+-- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
+-- colour, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
   colour = "default",
   font = "hud",
-  nameSize = "hud",
-  numberSize = "hud",
   edge = "hud",
   textColour = "hud",
   lifepoints = "amount",
 }
+-- A cell's labels in the order the Party page's Labels tab lists them, each with its id, name and default src/labels
+-- setting. In a Raid cell's one line the name keeps the line's height wherever it is placed.
+local function label(id, title, place)
+  return { id = id, label = title, default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
+end
+party.LABELS = { label("name", "Name", 2), label("number", "Number", 8) }
+
+-- Each label's default setting by id, in new tables.
+function party.defaultLabels()
+  local out = {}
+  for _, def in ipairs(party.LABELS) do
+    local setting = {}
+    for field, value in pairs(def.default) do
+      setting[field] = value
+    end
+    out[def.id] = setting
+  end
+  return out
+end
+
 for _, tier in pairs(party.TIER_DEFAULTS) do
   for _, defaults in ipairs({ party.GRID_DEFAULTS, party.LOOK_DEFAULTS }) do
     for field, value in pairs(defaults) do
       tier[field] = value
     end
   end
+  tier.labels = party.defaultLabels()
 end
 -- What a cell's number shows of its member's lifepoints. Far and Dead show in its place whichever is picked.
 party.LIFEPOINTS = {

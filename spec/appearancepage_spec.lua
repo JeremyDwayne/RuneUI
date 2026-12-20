@@ -302,6 +302,35 @@ describe("appearance page", function()
     assert.are.equal("green", saved.appearance().playerColour)
   end)
 
+  it("sets the unit frames' labels from their table, opening a colour only from a row in view", function()
+    local page, saved = open()
+    local _, _, layer = scrollParts("Player name")
+    page.scrollTo(layer.y)
+    pressInRow("Player name", "+")
+    assert.are.equal(1, saved.appearance().labels.playerName.x)
+    local swatches = {}
+    for _, c in ipairs(fake.created) do
+      if c.parent == layer and c.width == 150 and c.height == 28 and fake.hasHook(c, "ONCLICK") then
+        swatches[#swatches + 1] = c
+      end
+    end
+    page.scrollTo(layer.y + 30)
+    fake.hook(swatches[1], "ONCLICK", 5, 5)
+    assert.is_false(page.popupOpen())
+    page.scrollTo(layer.y)
+    fake.hook(swatches[1], "ONCLICK", 5, 5)
+    assert.is_true(page.popupOpen())
+    fake.hook(chip("Game yellow"), "ONCLICK")
+    assert.are.equal("yellow", saved.appearance().labels.playerName.colour)
+    page.closePopup()
+    page.scrollTo(layer.y - 40)
+    fake.press("Reset labels")
+    assert.are.same(
+      { 0, "hud" },
+      { saved.appearance().labels.playerName.x, saved.appearance().labels.playerName.colour }
+    )
+  end)
+
   it("blanks a number field whose box crosses the list's edge, since the client draws its text unclipped", function()
     open()
     local _, _, parent = scrollParts("Text size")
@@ -558,6 +587,19 @@ describe("appearance page", function()
       )
     end
   )
+
+  it("sets the damage meter's header labels on its Labels tab and puts them back", function()
+    local saved = openBars(appearancepage.meter)
+    fake.press("Labels")
+    assert.is_nil(label("Show the damage meter") and fake.shown(label("Show the damage meter")) or nil)
+    fake.press("+", 9)
+    assert.are.equal(18, saved.appearance().labels.meterRate.size)
+    fake.press("Reset labels")
+    assert.are.equal("hud", saved.appearance().labels.meterRate.size)
+    fake.press("Settings")
+    fake.press("Show the damage meter")
+    assert.is_true(saved.appearance().meter)
+  end)
 
   it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
     local saved = openBars(appearancepage.hidden)

@@ -94,7 +94,7 @@ describe("aurarow", function()
     row.update(incite(12), false)
     local appearance = savedappearance.defaults()
     appearance.combatBuffsIcon = 48
-    appearance.combatBuffsText = 16
+    appearance.labels.combatBuffsTime.size = 16
     local look = style.look(appearance, nil)
     assert.is_true(row.setLook(look))
     assert.are.same({ x = 228, y = 3, w = 48, h = 48 }, row.bounds)
@@ -108,6 +108,29 @@ describe("aurarow", function()
     assert.is_false(row.setLook(look))
     row.update(incite(12), false)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("places, aligns and colours each label as the row's settings say, and hides one turned off", function()
+    local row = auraRow()
+    row.update(incite(12), false)
+    local appearance = savedappearance.defaults()
+    appearance.labels.combatBuffsStacks = { on = true, place = 7, x = 1, y = 0, size = "hud", colour = "yellow" }
+    appearance.labels.combatBuffsTime.on = false
+    row.setLook(style.look(appearance, nil))
+    local stacks = fake.find(function(c, d)
+      return d.content == "5" and fake.shown(c)
+    end)
+    assert.are.same({ 177, 26, 33, 12, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+      stacks.x,
+      stacks.y,
+      stacks.width,
+      stacks.height,
+      stacks.alignHorizontal,
+      stacks.rgb,
+    })
+    assert.is_nil(fake.find(function(c, d)
+      return d.content == "12" and fake.shown(c)
+    end))
   end)
 
   it("draws aura icons over the game's dark slot, edging debuffs in the look's colour", function()

@@ -1,17 +1,18 @@
--- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict and display
--- options. Each icon tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with
--- the icon it lands on or inserts it between two, within its group or into another, as the cooldown editor
--- does. Clicking one shows it in the panel on the right, which sets its group, Keep up for upkeep buffs and the
--- weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows its name. A group that
--- is a HUD aura row sets its Icon size and Text size between its heading and its icons.
--- Each icon tab's Find button opens a src/aurasearch popup over every effect of the tab's kind the game
--- defines.
+-- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict, display options and the
+-- labels of each HUD aura row, built on the Labels tab's first visit. Each icon tab holds wrapping groups of icons in
+-- their sorted order. Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group
+-- or into another, as the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group,
+-- Keep up for upkeep buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering
+-- shows its name. A group that is a HUD aura row sets its Icon size between its heading and its icons. Each icon tab's
+-- Find button opens a src/aurasearch popup over every effect of the tab's kind the game defines.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
+local colourpicker = require("src/colourpicker")
 local dragdrop = require("src/dragdrop")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local labeltable = require("src/labeltable")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
 local showrules = require("src/showrules")
@@ -54,15 +55,18 @@ local FIND_W = 130
 local FIND_H = 24
 local SEARCH_Y = 84
 local SEARCH_H = 440
--- A sized group's Icon size and Text size line: its height, and the x of each part from the group's left.
+-- A sized group's Icon size line: its height, and the stepper's x from the group's left.
 local SIZES_H = 36
 local OPTION_H = 28
 local ICON_X = 76
-local TEXT_LABEL_X = 236
-local TEXT_X = 312
-local MATCH_X = 448
-local MATCH_W = 104
-local CHECK = 24
+-- The Labels tab's aura rows, each with its name in edit mode on the button that picks it, and that button's width.
+local LABEL_ROWS = {
+  { row = "combatBuffs", label = "Combat buffs" },
+  { row = "upkeepBuffs", label = "Upkeep buffs" },
+  { row = "playerDebuffs", label = "Player debuffs" },
+  { row = "targetDebuffs", label = "Target debuffs" },
+}
+local ROW_PICK_W = 140
 
 -- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
 -- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets. A tab's search
@@ -124,6 +128,7 @@ local TABS = {
     },
   },
   { id = "display", label = "Display", w = 76 },
+  { id = "labels", label = "Labels", w = 76 },
 }
 local MAX_GROUPS = 3
 
@@ -132,9 +137,9 @@ local MAX_GROUPS = 3
 -- turning page into screen coordinates, refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct)
 -- reading a struct's description }.
 -- Returns { display, redraw, follow, close, popupOpen, destroy }: display is the Display tab's layer for option
--- rows; redraw draws the page from settings; follow runs each frame to move a drag; close ends a drag and closes
--- the search; popupOpen says whether the search is open; destroy frees what the search's scrollbars built on the
--- screen layer.
+-- rows; redraw draws the page from settings; follow runs each frame to move a drag or a press on the colour popup;
+-- close ends a drag and closes the search and the colour popup; popupOpen says whether either is open; destroy frees
+-- what their scrollbars and the popup built outside the page.
 function buffspage.create(page, width, height, deps)
   local saved = deps.saved
   -- The width left of the panel.
@@ -143,7 +148,9 @@ function buffspage.create(page, width, height, deps)
   local tab = "buffs"
   -- The TABS entry of tab, from the last redraw.
   local tabDef = nil
-  local redraw, drag, finder, openSearch, showPanel
+  local redraw, drag, finder, openSearch, showPanel, buildLabels
+  -- The Labels tab once built: { layer, show }.
+  local labelsTab = nil
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
 
@@ -174,49 +181,24 @@ function buffspage.create(page, width, height, deps)
     deps.refresh()
   end
 
-  -- A sized group's Icon size and Text size line on its own layer, saving the fields of slot.def.row. Returns
+  -- A sized group's Icon size line on its own layer, saving the icon size of slot.def.row. Returns
   -- { layer, show(appearance) }.
   local function sizeLine(slot)
     local layer = draw.new(ui.Layer, page)
     layer:SetSize(bodyW - 2 * MARGIN, SIZES_H)
-    local function field(name)
-      return slot.def.row .. name
-    end
-    local function textSize(appearance)
-      local own = appearance[field("Text")]
-      if own == "hud" then
-        return style.ROLES[style.AURA_TEXT[slot.def.row]] + appearance.textStep
+    set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 80, SIZES_H), "content", "Icon size")
+    local limits = savedappearance.AURA_ICON
+    local icon = controls.stepper(layer, ICON_X, (SIZES_H - OPTION_H) // 2, limits.min, limits.max, 1, function(value)
+      local field = slot.def.row .. "Icon"
+      if value ~= saved.appearance()[field] then
+        saved.setAppearance(field, value)
+        changed()
       end
-      return own
-    end
-    local function save(name)
-      return function(value)
-        if value ~= saved.appearance()[field(name)] then
-          saved.setAppearance(field(name), value)
-          changed()
-        end
-      end
-    end
-    for _, label in ipairs({ { "Icon size", 0 }, { "Text size", TEXT_LABEL_X } }) do
-      set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, label[2], 0, 80, SIZES_H), "content", label[1])
-    end
-    local y = (SIZES_H - OPTION_H) // 2
-    local icon =
-      controls.stepper(layer, ICON_X, y, savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max, 1, save("Icon"))
-    local textStepper =
-      controls.stepper(layer, TEXT_X, y, savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max, 1, save("Text"))
-    set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, MATCH_X, 0, MATCH_W, SIZES_H), "content", "Match HUD")
-    local match = controls.check(layer, MATCH_X + MATCH_W - CHECK, (SIZES_H - CHECK) // 2, CHECK, function(ticked)
-      save("Text")(ticked and "hud" or textSize(saved.appearance()))
     end)
     return {
       layer = layer,
       show = function(appearance)
-        local matched = appearance[field("Text")] == "hud"
-        icon.show(appearance[field("Icon")])
-        textStepper.show(textSize(appearance))
-        textStepper.fade(matched)
-        match.show(matched)
+        icon.show(appearance[slot.def.row .. "Icon"])
       end,
     }
   end
@@ -369,7 +351,14 @@ function buffspage.create(page, width, height, deps)
       end
       controls.showOption(tabParts[def.id], active)
     end
-    set(display, "hidden", tabDef.groups ~= nil)
+    set(display, "hidden", tab ~= "display")
+    if tab == "labels" and labelsTab == nil then
+      buildLabels()
+    end
+    if labelsTab ~= nil then
+      set(labelsTab.layer, "hidden", tab ~= "labels")
+      labelsTab.show()
+    end
     findButton.group.set("hidden", tabDef.find == nil)
     if tabDef.find ~= nil then
       set(findButton.label, "content", tabDef.find.label)
@@ -702,6 +691,86 @@ function buffspage.create(page, width, height, deps)
     })
   end
 
+  -- Labels ----------------------------------------------------------------------------------------------
+
+  local labelsPopup = colourpicker.create(page, {
+    w = width,
+    h = height,
+    closed = function()
+      redraw()
+    end,
+  })
+  -- The aura row whose labels the tab shows.
+  local labelsRow = LABEL_ROWS[1].row
+
+  -- Builds the Labels tab: a button for each aura row, the chosen row's label table and a button that puts its labels
+  -- back to their defaults.
+  function buildLabels()
+    local layer = draw.new(ui.Layer, page)
+    layer:SetSize(width, height)
+    local group = controls.optionGroup(layer)
+    local picks = {}
+    for i, def in ipairs(LABEL_ROWS) do
+      picks[i] = controls.option(
+        layer,
+        def.label,
+        MARGIN + (i - 1) * (ROW_PICK_W + 6),
+        top,
+        ROW_PICK_W,
+        TAB_H,
+        function()
+          labelsPopup.close()
+          labelsRow = def.row
+          redraw()
+        end,
+        group
+      )
+      picks[i].row = def.row
+    end
+    local tableY = top + TAB_H + 12
+    local rows = savedappearance.LABEL_GROUPS
+    -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's.
+    local function own(labelID)
+      return labelsRow .. labelID
+    end
+    local tableRows = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
+    local labelTable = labeltable.create(layer, MARGIN, tableY, width - 2 * MARGIN, tableRows, {
+      popup = labelsPopup,
+      value = function(labelID)
+        return saved.appearance().labels[own(labelID)]
+      end,
+      set = function(labelID, field, value, preview)
+        if saved.setElementLabel(own(labelID), field, value, preview) then
+          changed()
+        end
+      end,
+      points = function(labelID)
+        local role = labelID == "Time" and style.AURA_TEXT[labelsRow] or "small"
+        return style.ROLES[role] + saved.appearance().textStep
+      end,
+      hudRgb = function()
+        return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+      end,
+      recent = saved.recentColours,
+      addRecent = saved.addRecentColour,
+    })
+    controls.button(layer, "Reset labels", MARGIN, tableY + labelTable.h + 12, 130, TAB_H, "dark", function()
+      labelsPopup.close()
+      saved.resetElementLabels(rows[labelsRow])
+      changed()
+    end)
+    labelsTab = {
+      layer = layer,
+      show = function()
+        for _, pick in ipairs(picks) do
+          controls.showOption(pick, pick.row == labelsRow)
+        end
+        labelTable.show()
+        labelsPopup.redraw()
+      end,
+    }
+  end
+
   -- Tooltip ---------------------------------------------------------------------------------------------
 
   deps.tooltip.hover(tiles, function(i)
@@ -723,16 +792,21 @@ function buffspage.create(page, width, height, deps)
     follow = function()
       drag.follow()
       finder.follow()
+      labelsPopup.follow()
     end,
     close = function()
       drag.cancel()
       finder.close()
+      labelsPopup.close()
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return finder.isOpen()
+      return finder.isOpen() or labelsPopup.isOpen()
     end,
-    destroy = finder.destroy,
+    destroy = function()
+      finder.destroy()
+      labelsPopup.destroy()
+    end,
   }
 end
 
