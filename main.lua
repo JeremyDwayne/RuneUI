@@ -12,6 +12,7 @@ end
 
 local abilitybook = require("src/abilitybook")
 local adapter = require("src/adapter")
+local ammo = require("src/ammo")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
@@ -307,6 +308,11 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
     adapter.gearChanged()
     barsChanged = true
   end
+  -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
+  if name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL" then
+    adapter.ammoChanged()
+    barsChanged = true
+  end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
@@ -518,6 +524,17 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
+-- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while nothing
+-- shows it, which then reads nothing.
+local function ammoModel()
+  if not saved.bars().ammoStacks.on then
+    return nil
+  end
+  local style = tracker.style()
+  local reads = style == "ranged" and adapter.ammo() or style == "magic" and adapter.spell() or nil
+  return ammo.model(reads, auraTracker.buff)
+end
+
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
 local function updateBars(appearance, debuffs)
@@ -527,7 +544,9 @@ local function updateBars(appearance, debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
   hasTarget = not target.hidden
-  local models = frames.resources(adapter.resourceReads(frames.SPENDERS), saved.markers())
+  local resourceReads = adapter.resourceReads(frames.SPENDERS)
+  resourceReads.ammo = ammo.row(ammoModel())
+  local models = frames.resources(resourceReads, saved.markers())
   stacks = models.byAbility
   return playerReads, targetReads, target, resources.update(models, rules())
 end

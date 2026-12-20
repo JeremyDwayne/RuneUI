@@ -157,6 +157,61 @@ function adapter.gearChanged()
   lantern = nil
   handsRead = false
   weapons = nil
+  adapter.ammoChanged()
+end
+
+-- The worn ammo slot by the client's 1-based index. It holds the quiver while one is worn.
+local AMMO_SLOT = 14
+-- The ammo and the spell in use as last read, false for none, or nil until read again.
+local ammoRead = nil
+local spellRead = nil
+
+-- Makes the next read of the ammo or spell in use read the client again, as after QUIVER_ACTIVE_AMMO or
+-- COMBATV2_LAST_MAGIC_SPELL changes.
+function adapter.ammoChanged()
+  ammoRead = nil
+  spellRead = nil
+end
+
+local function readAmmo()
+  local item = adapter.playerVar("QUIVER_ACTIVE_AMMO")
+  if type(item) ~= "number" or item < 0 then
+    local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(AMMO_SLOT)
+    item = slot and slot.obj and read(slot.obj, "id")
+  end
+  if type(item) ~= "number" or item < 0 then
+    return false
+  end
+  local name = adapter.itemName(item)
+  if type(name) ~= "string" or name == "" or name:lower():find("quiver", 1, true) then
+    return false
+  end
+  return { item = item, name = name }
+end
+
+-- The ammo in use as src/ammo takes it, { item, name }, or nil with none: the quiver's active ammo, else what the ammo
+-- slot holds unless that is an empty quiver. Read again only after a gear or ammo change.
+function adapter.ammo()
+  if ammoRead == nil then
+    local ok, found = pcall(readAmmo)
+    ammoRead = ok and found or false
+  end
+  return ammoRead or nil
+end
+
+local function readSpell()
+  local struct = adapter.iconStruct(adapter.playerVar("COMBATV2_LAST_MAGIC_SPELL"))
+  return struct and { icon = struct.icon, name = struct.name } or false
+end
+
+-- The magic spell last cast, as src/ammo takes it, { icon, name }, or nil when none reads. Read again only after it
+-- changes or the gear does.
+function adapter.spell()
+  if spellRead == nil then
+    local ok, found = pcall(readSpell)
+    spellRead = ok and found or false
+  end
+  return spellRead or nil
 end
 
 -- The worn off-hand slot by the client's 1-based index, and COMBATV2_MAINHAND_STYLE with no main-hand weapon.

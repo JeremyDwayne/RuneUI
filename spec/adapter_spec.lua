@@ -33,6 +33,53 @@ describe("adapter.resourceReads", function()
   end)
 end)
 
+describe("adapter.ammo", function()
+  -- The worn inventory holding ammoSlot's item in slot 14, items named by names, and QUIVER_ACTIVE_AMMO at quiver.
+  local function gear(quiver, ammoSlot, names)
+    local reads = { slots = 0 }
+    _G.var = { VarPlayer = { QUIVER_ACTIVE_AMMO = { value = quiver } } }
+    _G.Inventory = {
+      Find = function()
+        return {
+          GetSlot = function(_, index)
+            reads.slots = reads.slots + 1
+            return index == 14 and { obj = { id = ammoSlot } } or nil
+          end,
+        }
+      end,
+    }
+    _G.config = {
+      Obj = {
+        FromID = function(item)
+          return { name = names[item] }
+        end,
+      },
+    }
+    adapter.gearChanged()
+    return reads
+  end
+
+  it("reads the quiver's active ammo, else the ammo slot's, once until the gear or ammo changes", function()
+    local names = { [53055] = "Ful arrows", [53060] = "Wen arrows", [33717] = "Pernix's quiver" }
+    local reads = gear(53055, 33717, names)
+    assert.are.same({ item = 53055, name = "Ful arrows" }, adapter.ammo())
+    assert.are.equal(0, reads.slots)
+    gear(-1, 53060, names)
+    assert.are.same({ item = 53060, name = "Wen arrows" }, adapter.ammo())
+    gear(-1, 33717, names)
+    assert.is_nil(adapter.ammo())
+    gear(-1, -1, names)
+    assert.is_nil(adapter.ammo())
+    local counted = gear(-1, 53060, names)
+    adapter.ammo()
+    adapter.ammo()
+    assert.are.equal(1, counted.slots)
+    adapter.ammoChanged()
+    adapter.ammo()
+    assert.are.equal(2, counted.slots)
+  end)
+end)
+
 -- Targets NPCTARGET and loads 1490 with the given static components, recording each static ID read.
 local function targetPanel(target, statics)
   _G.var = { VarPlayer = { NPCTARGET = { value = target } }, VarClient = {} }
