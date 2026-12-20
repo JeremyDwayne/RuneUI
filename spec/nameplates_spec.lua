@@ -141,6 +141,13 @@ describe("nameplates", function()
     assert.are.same({}, n.prune())
   end)
 
+  it("holds no player added before their name reads, so a later sync enters them by name", function()
+    local n = create()
+    assert.is_false(n.add(player("", 1, 100, 100)))
+    assert.is_false(n.holds("player", 1))
+    assert.are.same({ "Sheil" }, (n.sync({ player("Sheil", 1, 100, 100) }, {})))
+  end)
+
   it("hides a player's name as they leave, returns it, and reuses the label for the next player", function()
     local n, root = create()
     n.add(player("Oakhelm", 1, 100, 100))

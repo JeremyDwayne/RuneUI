@@ -147,7 +147,8 @@ function nameplates.create(root, deps)
   end
 
   function n.add(player)
-    if player.name == nil or player.uid == nil then
+    -- A player who has just logged in reads an empty name until the client loads them.
+    if player.name == nil or player.name == "" or player.uid == nil then
       return false
     end
     local new = players.byUID[player.uid] == nil
