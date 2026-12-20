@@ -611,6 +611,43 @@ describe("cooldowngroup", function()
     end
   )
 
+  -- Galeshot cooling with Searing Winds' count of abilities left running.
+  local function galeshot()
+    return {
+      {
+        key = "RANGED_GALESHOT",
+        name = "Galeshot",
+        initials = "G",
+        icon = 23731,
+        remaining = 20,
+        buff = { sprite = 23877, text = "5" },
+      },
+    }
+  end
+
+  it("shows a running buff's count with no drain over a bar, writing nothing when unchanged", function()
+    local g = group(36)
+    g.setLook(samples.look({ runColour = 0x5fd3ff }))
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    g.update(galeshot(), 0)
+    assert.is_not_nil(label("5"))
+    assert.is_nil(fake.find(function(_, d)
+      return d.rgb == 0x5fd3ff and d.height == 3
+    end))
+    assert.is_true(g.shownBuffs[23877])
+    fake.writes = 0
+    g.update(galeshot(), 0)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("leaves a running buff to the buff rows while its time label is off", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "plate", labels = { buff = { on = false } } }))
+    g.update(galeshot(), 0)
+    assert.is_nil(label("5"))
+    assert.is_nil(g.shownBuffs[23877])
+  end)
+
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
     local g = group(36, 7, "down", root)

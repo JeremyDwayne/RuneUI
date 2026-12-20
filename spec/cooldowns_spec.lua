@@ -1,5 +1,7 @@
+local auras = require("src/auras")
 local cooldowns = require("src/cooldowns")
 local frames = require("src/frames")
+local presets = require("src/presets")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"
@@ -588,18 +590,74 @@ describe("cooldowns.tracker spender tiles", function()
     assert.are.equal(first[2], second[1])
   end)
 
-  it("carries a running buff's model to its ability's tile, Sunshine's under Solar Charge, and no count", function()
+  it("carries a running buff's model to its ability's tile, Sunshine's under Solar Charge", function()
     local tracker = cooldowns.tracker()
     tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SUNSHINE } })
-    tracker.seed({ RANGED_DEATHS_SWIFTNESS = { name = "Death's Swiftness", icon = 20185 } })
     local running = {
       [id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE] = { sprite = 20184, text = "37", left = 37, full = 37 },
-      [20185] = { sprite = 20185, text = "5" },
     }
-    local shown = tracker.tiles({ "MAGIC_SUNSHINE", "RANGED_DEATHS_SWIFTNESS" }, {}, nil, nil, nil, function(sprite)
+    local shown = tracker.tiles({ "MAGIC_SUNSHINE", "MAGIC_SURGE" }, {}, nil, nil, nil, function(sprite)
       return running[sprite]
     end)
     assert.are.equal("37", shown[1].buff.text)
     assert.is_nil(shown[2].buff)
+  end)
+
+  it("finds the buff of an ability the bar shows under another sprite than the tile's form", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    tracker.seed({ RANGED_DEATHS_SWIFTNESS = { name = "Greater Death's Swiftness", icon = 20186 } })
+    local sprites = id.Sprite
+    local running = {
+      [sprites.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS] = { sprite = 20185, text = "37", left = 37 },
+      [sprites.BUFF_ICON_RANGED_IMBUED_SHADOWS] = { sprite = 31925, text = "20", left = 20 },
+      [sprites.BUFF_ICON_NECROMANCY_SPLIT_SOUL] = { sprite = 30126, text = "15", left = 15 },
+      [sprites.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE] = { sprite = 34179, text = "50", left = 50 },
+    }
+    local keys = {
+      "RANGED_DEATHS_SWIFTNESS",
+      "RANGED_IMBUE_SHADOWS",
+      "NECROMANCY_SPLIT_SOUL",
+      "NECROMANCY_CONJURE_UNDEAD_ARMY",
+    }
+    local shown = tracker.tiles(keys, {}, nil, nil, nil, function(sprite)
+      return running[sprite]
+    end)
+    assert.are.same({ "37", "20", "15", "50" }, {
+      shown[1].buff and shown[1].buff.text,
+      shown[2].buff and shown[2].buff.text,
+      shown[3].buff and shown[3].buff.text,
+      shown[4].buff and shown[4].buff.text,
+    })
+    assert.are.equal(20186, shown[1].icon)
+    tracker.seed({
+      MAGIC_SONIC_BOOM = {
+        name = "Sonic Wave",
+        icon = sprites.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE,
+        forms = { { name = "Greater Sonic Wave", icon = sprites.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE_GREATER } },
+      },
+    })
+    local greater = { sprite = 27432, text = "6", left = 6 }
+    local sonic = tracker.tiles({ "MAGIC_SONIC_BOOM" }, {}, nil, nil, nil, function(sprite)
+      return sprite == sprites.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE_GREATER and greater or nil
+    end)
+    assert.are.equal(greater, sonic[1].buff)
+  end)
+
+  it("shows Galeshot's count of abilities left from Searing Winds, while the label counts or holds", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ RANGED_GALESHOT = { name = "Galeshot", icon = id.Sprite.COMBAT_ABILITY_ICON_RANGED_GALESHOT } })
+    local winds = id.Sprite.BUFF_ICON_RANGED_SEARING_WINDS
+    local bar = auras.tracker()
+    local function tick(label)
+      bar.onTick({ buffs = { { sprite = winds, label = label } }, debuffs = {} })
+      return tracker.tiles({ "RANGED_GALESHOT" }, {}, nil, nil, nil, bar.buff)[1].buff
+    end
+    assert.are.equal("6", tick("6").text)
+    for _ = 1, 9 do
+      assert.are.equal("5", tick("5").text)
+    end
+    bar.onTick({ buffs = {}, debuffs = {} })
+    assert.is_nil(tracker.tiles({ "RANGED_GALESHOT" }, {}, nil, nil, nil, bar.buff)[1].buff)
   end)
 end)

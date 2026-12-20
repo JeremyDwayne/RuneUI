@@ -458,9 +458,8 @@ function cooldowns.tracker()
         break
       end
     end
-    local sprite = icon and buffmatch.sprite(key, icon)
-    local buff = sprite and buffs and buffs(sprite)
-    if buff ~= nil and (buff.left == nil or buff.text == nil) then
+    local buff = buffs and buffmatch.find(buffs, key, icon, a.forms)
+    if buff ~= nil and buff.text == nil then
       buff = nil
     end
     return {
@@ -493,7 +492,7 @@ function cooldowns.tracker()
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
   -- built: the models already built for this update by key, so bars that share an ability share its model.
   -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
-  -- buff runs with a time carries that model as buff, found by src/buffmatch.
+  -- buff runs with a time or a count carries that model as buff, found by src/buffmatch.
   function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs)
     built = built or {}
     local tiles = {}

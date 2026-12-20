@@ -479,7 +479,8 @@ local function showLabel(parts, label, r, shown, content, lift, look, rgb, dark)
 end
 
 -- Shows a tile's running buff, a src/auras model or nil, in buffStyle: the running buff highlight's border, and the
--- buff's time on a plate of its colour, large, or small over a bar that empties as the buff runs. The parts are built
+-- buff's time or count on a plate of its colour, large, or small over a bar that empties as a timed buff runs. A count
+-- has no bar. The parts are built
 -- on the tile's first buff, after its other parts so they draw over them, and hidden with no buff. r is the buff
 -- label's resolved style and lift the height its bottom row clears.
 local function showBuff(parts, layer, buff, buffStyle, r, lift, look)
@@ -511,7 +512,7 @@ local function showBuff(parts, layer, buff, buffStyle, r, lift, look)
     pos(parts.plate, parts.x, y + (h - plateH) // 2)
     draw.size(parts.plate, size, plateH)
   end
-  local bar = buffStyle == "bar"
+  local bar = buffStyle == "bar" and buff.fill ~= nil
   set(parts.drainTrack, "hidden", not bar)
   set(parts.drainFill, "hidden", not bar)
   if bar then
@@ -556,7 +557,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if model.charges ~= nil or model.stacks ~= nil then
     lift = math.max(barH, TILE_BAR) + 1
   end
-  if buff ~= nil and buffStyle == "bar" then
+  if buff ~= nil and buffStyle == "bar" and buff.fill ~= nil then
     lift = math.max(lift, DRAIN_H + 1)
   end
   local usable = model.usable ~= false
@@ -616,7 +617,8 @@ end
 -- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
--- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time a shown tile shows.
+-- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
+-- shows.
 function cooldowngroup.create(root, tooltip, describe)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
@@ -823,7 +825,7 @@ function cooldowngroup.create(root, tooltip, describe)
         placeTile(parts, g.tiles[i].x, g.tiles[i].y, display.size)
         showTile(parts, layer, model, shownSince, look, display, styles)
         flashReady(parts, model)
-        if model.buff ~= nil and display.buffStyle ~= "off" then
+        if model.buff ~= nil and display.buffStyle ~= "off" and styles.buff.on then
           shownBuffs[model.buff.sprite] = true
         end
         local isQueued = model.queued == true and queued == nil

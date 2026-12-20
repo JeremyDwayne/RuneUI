@@ -1,15 +1,52 @@
--- The abilities whose running buff shows on the game's buff bar under a sprite other than the ability's own icon, by
--- cooldown key. Every other ability's buff is found under its icon. Pure data.
+-- Finds an ability's running buff on the game's buff bar for its cooldown tile: under the sprites listed here for its
+-- cooldown key, else under the tile's icon or one of the ability's forms' icons. Pure data and lookup.
 local buffmatch = {}
 
+local S = id.Sprite
+local NONE = {}
+
+-- The buff bar sprites of the abilities whose buff shows under another sprite than the tile's icon, by cooldown key.
 local BY_KEY = {
-  -- Sunshine's buff shows as Solar Charge, as confirmed in the game.
-  MAGIC_SUNSHINE = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE,
+  MAGIC_SUNSHINE = { S.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE },
+  -- Greater Death's Swiftness's tile shows its own icon, and its buff the base ability's.
+  RANGED_DEATHS_SWIFTNESS = { S.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS },
+  -- Searing Winds counts the abilities left that Galeshot buffs.
+  RANGED_GALESHOT = { S.BUFF_ICON_RANGED_SEARING_WINDS },
+  RANGED_IMBUE_SHADOWS = { S.BUFF_ICON_RANGED_IMBUED_SHADOWS },
+  NECROMANCY_SPLIT_SOUL = { S.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
+  NECROMANCY_INVOKE_DEATH = { S.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
+  NECROMANCY_DARKNESS = { S.BUFF_ICON_NECROMANCY_DARKNESS },
+  NECROMANCY_THREADS_OF_FATE = { S.BUFF_ICON_NECROMANCY_THREADS_OF_FATE },
+  NECROMANCY_INVOKE_LORD_OF_BONES = { S.BUFF_ICON_NECROMANCY_LORD_OF_BONES },
+  NECROMANCY_CONJURE_SKELETON_WARRIOR = { S.BUFF_ICON_NECROMANCY_SPIRIT_SKELETON_WARRIOR },
+  NECROMANCY_CONJURE_PUTRID_ZOMBIE = { S.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE },
+  NECROMANCY_CONJURE_VENGEFUL_GHOST = { S.BUFF_ICON_NECROMANCY_SPIRIT_VENGEFUL_GHOST },
+  NECROMANCY_CONJURE_PHANTOM_GUARDIAN = { S.BUFF_ICON_NECROMANCY_SPIRIT_PHANTOM_GUARDIAN },
+  NECROMANCY_CONJURE_UNDEAD_ARMY = {
+    S.BUFF_ICON_NECROMANCY_SPIRIT_SKELETON_WARRIOR,
+    S.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE,
+    S.BUFF_ICON_NECROMANCY_SPIRIT_VENGEFUL_GHOST,
+    S.BUFF_ICON_NECROMANCY_SPIRIT_PHANTOM_GUARDIAN,
+  },
 }
 
--- The buff bar sprite the ability with cooldown key and icon shows its running buff under, or nil.
-function buffmatch.sprite(key, icon)
-  return BY_KEY[key] or icon
+-- The first running buff buffs(sprite) gives for the ability with cooldown key: under its listed sprites, then icon,
+-- then each of forms' icons, a list of { name, icon }. Returns nil when none runs.
+function buffmatch.find(buffs, key, icon, forms)
+  for _, sprite in ipairs(BY_KEY[key] or NONE) do
+    local buff = buffs(sprite)
+    if buff ~= nil then
+      return buff
+    end
+  end
+  local buff = icon ~= nil and buffs(icon) or nil
+  for _, form in ipairs(buff == nil and forms or NONE) do
+    buff = buffs(form.icon)
+    if buff ~= nil then
+      return buff
+    end
+  end
+  return buff
 end
 
 return buffmatch
