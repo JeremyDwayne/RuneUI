@@ -60,6 +60,12 @@ describe("labels", function()
     assert.are.equal(19, labels.points(setting({ size = 19 }), look, "small"))
   end)
 
+  it("cuts text from its end to the width it fits at its size, erring short", function()
+    assert.are.equal("Concentr", labels.fit("Concentrated Blast", 32, 5.5))
+    assert.are.equal("Blast", labels.fit("Blast", 60, 10))
+    assert.are.equal("B", labels.fit("Blast", 2, 10))
+  end)
+
   it("gives a label's own colour, and none while it follows its element's", function()
     assert.is_nil(labels.rgb("hud"))
     assert.are.equal(0xffea00, labels.rgb("yellow"))

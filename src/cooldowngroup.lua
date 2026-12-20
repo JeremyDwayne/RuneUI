@@ -96,9 +96,9 @@ for _, def in ipairs(savedgroups.LABELS) do
   DEFAULT_LABELS[def.id] = def.default
 end
 
--- Each label's { on, setting, spot, font, rgb, grow } for a group's labels, a src/savedgroups record's, on size pixel
--- tiles in look, and whether one of them, or the initials, takes a font the client has no outlined copy of while
--- look outlines text, which takes four more labels under each.
+-- Each label's { on, setting, spot, font, rgb, points, grow } for a group's labels, a src/savedgroups record's, on
+-- size pixel tiles in look, and whether one of them, or the initials, takes a font the client has no outlined copy
+-- of while look outlines text, which takes four more labels under each.
 local function resolve(settings, size, look)
   local out = {}
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
@@ -112,6 +112,7 @@ local function resolve(settings, size, look)
       spot = SPOTS[id](size),
       font = font,
       rgb = labels.rgb(setting.colour),
+      points = labels.points(setting, look, role),
       grow = labels.points(setting, look, role) - style.ROLES[role] - look.step,
     }
     edged = edged or look.outline and style.outlineFont(font) == nil
@@ -512,7 +513,11 @@ local function showTile(parts, layer, model, since, look, display, styles)
     parts.name = labelOf(parts, layer, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
   end
   if parts.name ~= nil then
-    showLabel(parts, parts.name, styles.name, model.name ~= nil, model.name, lift, look, labelColour)
+    local name = model.name
+    if name ~= nil then
+      name = labels.fit(name, size - 4, styles.name.points)
+    end
+    showLabel(parts, parts.name, styles.name, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true)

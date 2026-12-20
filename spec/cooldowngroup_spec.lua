@@ -229,18 +229,18 @@ describe("cooldowngroup", function()
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, keybind.alpha })
   end)
 
-  it("places, sizes and colours each label from its bar's settings, and shows the name only once turned on", function()
+  it("places, sizes and colours each label from its bar's settings, and shows the name, cut to fit, once on", function()
     local g = group(36)
     local tiles = readyTiles(1)
     tiles[1].keybind = "Q"
     g.update(tiles)
-    assert.is_nil(label("Tile 1"))
+    assert.is_nil(label("Tile"))
     local settings = savedgroups.bar({ size = 36, perRow = 7 })
     settings.labels.keybind = { on = true, place = 9, x = 2, y = -1, size = 15, colour = 0x9fd3ee }
     settings.labels.name.on = true
     assert.is_true(g.configure(settings))
     g.update(tiles)
-    local name = label("Tile 1")
+    local name = label("Tile")
     local x, y = name.x, name.y + name.height + 2 - 36
     assert.are.same({ 36, ui.AlignMode.CENTRE }, { name.width, name.alignHorizontal })
     local keybind = label("Q")
