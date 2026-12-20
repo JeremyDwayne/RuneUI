@@ -87,9 +87,24 @@ describe("abilitybook", function()
   it("lists the weapon special, the Essence of Finality and the conjure commands no book holds", function()
     local book = abilitybook.create(client({}))
     readAll(book)
-    assert.are.equal("Weapon Special Attack", rowFor(book, "WEAPON_INSTABILITY").name)
+    assert.are.equal("Weapon Special Attack", rowFor(book, "CONSTITUTION_SPECIAL_ATTACK").name)
     assert.is_not_nil(rowFor(book, "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"))
     assert.is_not_nil(rowFor(book, "NECROMANCY_COMMAND_PUTRID_ZOMBIE"))
+  end)
+
+  it("lists each weapon special under Weapons with its weapon's icon and name, or a name from its key", function()
+    local c = client({})
+    function c.weapon(struct)
+      if struct == "COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN" then
+        return { struct = struct, name = "Instability", icon = -51856, weapon = "Fractured Staff of Armadyl" }
+      end
+    end
+    local book = abilitybook.create(c)
+    readAll(book)
+    local staff = rowFor(book, "WEAPON_INSTABILITY")
+    assert.are.same({ "Instability", -51856, "Weapons" }, { staff.name, staff.sprite, staff.source })
+    assert.are.equal("Fractured Staff of Armadyl", book.info().WEAPON_INSTABILITY.weapon)
+    assert.are.equal("Igneous showdown", rowFor(book, "WEAPON_IGNEOUS_SHOWDOWN").name)
   end)
 
   it("stands a list of its own in until every book has read, and again when one does not", function()

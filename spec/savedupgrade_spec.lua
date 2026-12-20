@@ -114,6 +114,18 @@ describe("savedupgrade", function()
     assert.are.same({ "major", "rotation", "utility", "custom3" }, settings.load(store).groupNames())
   end)
 
+  it("moves the weapon special tile to its own key, leaving Instability's key for its own tile", function()
+    local store = fakeStore({
+      upgraded = { version = 3 },
+      bars = { names = { "custom1" } },
+      ["bar/utility"] = { keys = { "MAGIC_SURGE", "WEAPON_INSTABILITY" } },
+      ["bar/custom1"] = { shared = false, styles = { magic = { "WEAPON_INSTABILITY" } } },
+    })
+    local s = settings.load(store)
+    assert.are.same({ "MAGIC_SURGE", "CONSTITUTION_SPECIAL_ATTACK" }, s.keys("utility", "magic"))
+    assert.are.same({ "CONSTITUTION_SPECIAL_ATTACK" }, s.keys("custom1", "magic"))
+  end)
+
   it("gives each resource bar the old bars' settings, off where a familiar bar was", function()
     local s = settings.load(fakeStore({
       upgraded = { version = 2 },

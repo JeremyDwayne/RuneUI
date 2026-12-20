@@ -23,17 +23,19 @@ local function justUsedChanged(tracker)
 end
 
 describe("cooldowns.loadVars", function()
-  it("lists each ability's vars, a second charge's and every weapon special's", function()
-    local names = cooldowns.loadVars({ { key = "ATTACK_METEOR_STRIKE" }, { key = "MAGIC_SURGE" } })
+  it("lists each ability's vars, a second charge's, and a weapon special's under its own prefix", function()
+    local rows =
+      { { key = "MAGIC_SURGE" }, { key = "WEAPON_INSTABILITY" }, { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" } }
     assert.are.same({
-      "COMBATV2_COOLDOWN_ATTACK_METEOR_STRIKE_START",
-      "COMBATV2_COOLDOWN_ATTACK_METEOR_STRIKE_END",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_START",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_END",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_CHARGE2_START",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_CHARGE2_END",
-    }, { table.unpack(names, 1, 6) })
-    assert.are.equal(6 + 2 * 13, #names)
+      "COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY_START",
+      "COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY_END",
+      "COMBATV2_COOLDOWN_WEAPON_NECRO_RASIAL_ARMGUARD_T95_START",
+      "COMBATV2_COOLDOWN_WEAPON_NECRO_RASIAL_ARMGUARD_T95_END",
+    }, cooldowns.loadVars(rows))
   end)
 end)
 
@@ -109,55 +111,74 @@ describe("cooldowns.tracker", function()
     assert.are.equal(15, tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].cooldown)
   end)
 
-  it("tracks weapon special cooldowns, whose vars carry their own prefix", function()
+  it("tracks each weapon special's cooldown on its own tile", function()
     local tracker = cooldowns.tracker()
     fire(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY", 1000, 100)
+    fire(tracker, "COMBATV2_COOLDOWN_WEAPON_NECRO_RASIAL_ARMGUARD_T95", 1000, 50)
     tracker.onTick(noAbility)
-    local tile = tracker.tiles({ "WEAPON_INSTABILITY" }, {})[1]
-    assert.are.same({ "Instability", 59.4, 60 }, { tile.name, tile.remaining, tile.cooldown })
-    assert.are.same({ "WEAPON_INSTABILITY" }, tracker.known())
+    local tiles = tracker.tiles({ "WEAPON_INSTABILITY", "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, {})
+    assert.are.same({ 59.4, 29.4 }, { tiles[1].remaining, tiles[2].remaining })
   end)
 
-  it("gives a weapon special the shared special attack icon and keeps its own name", function()
-    local tracker = cooldowns.tracker()
-    fire(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY", 1000, 100)
-    justUsedChanged(tracker)
-    local learned = tracker.onTick(function()
-      return { key = "CONSTITUTION_SPECIAL_ATTACK", name = "Weapon Special Attack", icon = 26105 }
-    end)
-    assert.are.same({ key = "WEAPON_INSTABILITY", icon = 26105 }, learned)
-    local tile = tracker.tiles({ "WEAPON_INSTABILITY" }, {})[1]
-    assert.are.same({ "Instability", 26105 }, { tile.name, tile.icon })
-  end)
-
-  it("shows the worn weapon's special on the special attack tile, whichever weapon's special it is", function()
+  describe("the special attack tile", function()
+    local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
+    local EZK = { id = 1, name = "Augmented Ek-ZekKil" }
+    local STAFF = { id = 2, name = "Augmented fractured Staff of Armadyl" }
+    local BOW = { id = 3, name = "Augmented Bow of the Last Guardian" }
     local function special()
-      return { key = "CONSTITUTION_SPECIAL_ATTACK", name = "Weapon Special Attack", icon = 26105 }
+      return { key = SPECIAL, name = "Weapon Special Attack", icon = 26105 }
+    end
+    local function use(tracker, stem, start)
+      if stem ~= nil then
+        fire(tracker, stem, start, 100)
+      end
+      justUsedChanged(tracker)
+      return tracker.onTick(special)
     end
     local function tile(tracker)
-      return tracker.tiles({ "WEAPON_INSTABILITY" }, {})[1]
+      return tracker.tiles({ SPECIAL }, {})[1]
     end
-    local tracker = cooldowns.tracker()
-    tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 5)
-    fire(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN", 1000, 100)
-    justUsedChanged(tracker)
-    tracker.onTick(special)
-    assert.are.same({ 59.4, 60 }, { tile(tracker).remaining, tile(tracker).cooldown })
-    tracker.onVar("COMBATV2_MAINHAND_STYLE", 5, 1)
-    assert.is_true(tile(tracker).ready)
-    tracker.onVar("COMBATV2_MAINHAND_STYLE", 1, 5)
-    assert.are.equal(59.4, tile(tracker).remaining)
+
+    it("counts the special of the weapon worn now", function()
+      local tracker = cooldowns.tracker()
+      tracker.wear({ EZK })
+      assert.is_nil(use(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN", 1000))
+      assert.are.equal(59.4, tile(tracker).remaining)
+      tracker.wear({ STAFF })
+      assert.is_true(tile(tracker).ready)
+      tracker.wear({ EZK })
+      assert.are.equal(59.4, tile(tracker).remaining)
+    end)
+
+    it("shows ready for a weapon whose special starts no cooldown", function()
+      local tracker = cooldowns.tracker()
+      tracker.wear({ EZK })
+      use(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN", 1000)
+      tracker.wear({ BOW })
+      use(tracker, nil)
+      assert.is_true(tile(tracker).ready)
+    end)
+
+    it("finds the worn weapon's special by its name before its first use", function()
+      local tracker = cooldowns.tracker()
+      tracker.seed({ WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" } })
+      tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY_START", 980)
+      tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_INSTABILITY_END", 1080)
+      tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
+      tracker.wear({ STAFF })
+      assert.are.equal(48, tile(tracker).remaining)
+      tracker.wear({ BOW })
+      assert.is_true(tile(tracker).ready)
+    end)
   end)
 
   it("counts cooldowns already running at load from the next global cooldown, without moving the clock", function()
     local tracker = cooldowns.tracker()
     tracker.seedVar(CB .. "_START", 990)
     tracker.seedVar(CB .. "_END", 1010)
-    tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN_START", 980)
-    tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN_END", 1080)
+    assert.is_true(tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].ready)
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
-    local tiles = tracker.tiles({ "MAGIC_CONCENTRATED_BLAST", "WEAPON_INSTABILITY" }, {})
-    assert.are.same({ 6, 48 }, { tiles[1].remaining, tiles[2].remaining })
+    assert.are.equal(6, tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].remaining)
     assert.are.same({}, tracker.known())
   end)
 

@@ -125,6 +125,7 @@ local book = abilitybook.create({
   book = adapter.abilityBook,
   struct = adapter.abilityStruct,
   hasCooldown = adapter.hasCooldown,
+  weapon = adapter.weaponSpecial,
 })
 local look = nil
 local bars = cooldownbars.create({
@@ -933,6 +934,7 @@ Event.ServerLogic.Subscribe("refresh", function()
       end
     end
   end
+  tracker.wear(adapter.weapons())
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)

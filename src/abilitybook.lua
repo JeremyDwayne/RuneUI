@@ -15,7 +15,7 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
 -- The sources in the order the picker lists them.
-abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution" }
+abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Weapons" }
 
 -- Book entries whose cooldown has another name than their struct. Dive and Bladed Dive share one.
 local COOLDOWN_KEYS = {
@@ -35,9 +35,28 @@ local NAMED = {
   { "MAGIC_VENGEANCE", "MAGIC_VENGEANCE", "Magic" },
   { "MAGIC_DISRUPTION_SHIELD", "MAGIC_DISRUPTION_SHIELD", "Magic" },
   { "MAGIC_TEMPORAL_ANOMALY", "MAGIC_TEMPORAL_ANOMALY", "Magic" },
-  { "WEAPON_INSTABILITY", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
+  { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
   { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
 }
+-- Each weapon special with a cooldown, by cooldown key, and the struct naming it and its weapon. Their tiles are
+-- listed under Weapons.
+local WEAPONS = {
+  { "WEAPON_BLACK_HOLE", "COMBATV2_ABILITY_WEAPON_BLACK_HOLE_COOLDOWN" },
+  { "WEAPON_CRYSTAL_RAIN", "COMBATV2_ABILITY_WEAPON_CRYSTAL_RAIN_COOLDOWN" },
+  { "WEAPON_FISHSTABBER", "COMBATV2_ABILITY_WEAPON_FISHSTABBER_COOLDOWN" },
+  { "WEAPON_ICY_TEMPEST", "COMBATV2_ABILITY_WEAPON_ICY_TEMPEST_COOLDOWN" },
+  { "WEAPON_IGNEOUS_SHOWDOWN", "COMBATV2_ABILITY_WEAPON_IGNEOUS_SHOWDOWN_COOLDOWN" },
+  { "WEAPON_INSTABILITY", "COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN" },
+  { "WEAPON_POWER_OF_DARKNESS", "COMBATV2_ABILITY_WEAPON_POWER_OF_DARKNESS_COOLDOWN" },
+  { "WEAPON_SOULFIRE", "COMBATV2_ABILITY_WEAPON_SOULFIRE_COOLDOWN" },
+  { "WEAPON_SUNFALL_SLAM", "COMBATV2_ABILITY_WEAPON_SUNFALL_SLAM_COOLDOWN" },
+  { "WEAPON_VINE_CALL", "COMBATV2_ABILITY_WEAPON_VINE_CALL_COOLDOWN" },
+  { "WEAPON_NECRO_DEVOURER_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_DEVOURER_ARMGUARD_T95_WEAPON_COOLDOWN" },
+  { "WEAPON_NECRO_RASIAL_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_RASIAL_ARMGUARD_T95_WEAPON_COOLDOWN" },
+  { "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", "COMBATV2_DEBUFF_NECRO_UNDERWORLD_ARMGUARD_T70_WEAPON_COOLDOWN" },
+}
+-- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
+local SPECIAL_ICON = 26105
 -- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
 local WEAPON = "WEAPON_"
 local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
@@ -67,9 +86,11 @@ local function plainName(name)
   return (name:gsub("<nbsp>", " "):gsub("<[^>]*>", ""):gsub(" %(Targeted%)$", ""))
 end
 
--- client: { book(enum), struct(name), hasCooldown(key) }. book returns an enum's { struct, name, icon } entries, struct
--- being the config name, or nil when it does not read; struct returns one such entry or nil; and hasCooldown says
--- whether the client has a cooldown var for a key. Returns { step, retry, complete, rows, info, available, version }.
+-- client: { book(enum), struct(name), hasCooldown(key), weapon(struct) }. book returns an enum's { struct, name, icon }
+-- entries, struct being the config name, or nil when it does not read; struct returns one such entry or nil;
+-- hasCooldown says whether the client has a cooldown var for a key; and weapon, which may be left out, returns a
+-- weapon special's struct as { struct, name, icon, weapon }, weapon being its weapon's name, or nil. Returns { step,
+-- retry, complete, rows, info, available, version }.
 function abilitybook.create(client)
   -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
   -- book has been read.
@@ -90,8 +111,15 @@ function abilitybook.create(client)
       known.forms[#known.forms + 1] = { name = name, icon = entry.icon }
       return
     end
-    local row =
-      { key = key, struct = entry.struct, name = name, sprite = entry.icon, source = source, kind = "ability" }
+    local row = {
+      key = key,
+      struct = entry.struct,
+      name = name,
+      sprite = entry.icon,
+      source = source,
+      kind = "ability",
+      weapon = entry.weapon,
+    }
     keys[key] = row
     list[#list + 1] = row
   end
@@ -103,6 +131,17 @@ function abilitybook.create(client)
       local entry = preset and { struct = struct, name = preset.name, icon = preset.icon } or client.struct(struct)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
+      end
+    end
+    for _, weapon in ipairs(WEAPONS) do
+      local key, struct = weapon[1], weapon[2]
+      local entry = client.weapon and client.weapon(struct)
+      if entry == nil or entry.name == nil then
+        local words = key:sub(#WEAPON + 1):lower():gsub("_", " ")
+        entry = { struct = struct, name = words:sub(1, 1):upper() .. words:sub(2), icon = SPECIAL_ICON }
+      end
+      if keys[key] == nil then
+        add(list, keys, key, "Weapons", entry)
       end
     end
   end
@@ -182,7 +221,7 @@ function abilitybook.create(client)
       standIn = {}
       local keys = {}
       for _, source in ipairs(abilitybook.SOURCES) do
-        for word in STAND_IN[source]:gmatch("%S+") do
+        for word in (STAND_IN[source] or ""):gmatch("%S+") do
           local struct = source == "Melee" and word or source:upper() .. "_" .. word
           local key = COOLDOWN_KEYS[struct] or struct
           local preset = presets.INFO[key]
@@ -203,7 +242,7 @@ function abilitybook.create(client)
   function book.info()
     local out = {}
     for key, row in pairs(byKey) do
-      out[key] = { name = row.name, icon = row.sprite, forms = row.forms }
+      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon }
     end
     return out
   end

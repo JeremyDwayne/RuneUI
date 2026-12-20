@@ -223,7 +223,7 @@ local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 local ESSENCE = presets.INFO[ESSENCE_KEY]
 
 -- Saved names and icons by ability key. A stored special saved under the Essence of Finality's name is left
--- out, as the amulet has its own key.
+-- out, as the amulet has its own key, and so is a weapon special's, which took the shared special attack icon.
 local function readKnown(saved)
   local known = {}
   if type(saved) ~= "table" then
@@ -231,6 +231,7 @@ local function readKnown(saved)
   end
   for key, info in pairs(saved) do
     local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ESSENCE_KEY
+      or type(key) == "string" and key:sub(1, 7) == "WEAPON_"
     if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
       known[key] = { name = type(info.name) == "string" and info.name or nil, icon = icon }

@@ -137,6 +137,8 @@ end
 
 -- Cached lanternEquipped() result; nil until the next read rescans.
 local lantern = nil
+-- The worn weapons as { id, name }, main hand first, cached until the worn gear changes.
+local weapons = nil
 -- Whether the worn gear has been read for adapter.hands since it changed, and the hands it gave.
 local handsRead = false
 local hands = nil
@@ -154,6 +156,7 @@ end
 function adapter.gearChanged()
   lantern = nil
   handsRead = false
+  weapons = nil
 end
 
 -- The worn off-hand slot by the client's 1-based index, and COMBATV2_MAINHAND_STYLE with no main-hand weapon.
@@ -164,6 +167,33 @@ local function offhandWorn()
   local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(OFFHAND_SLOT)
   local obj = slot and slot.obj
   return obj ~= nil and obj.id ~= -1
+end
+
+-- The worn main-hand and off-hand slots by the client's 1-based index.
+local MAINHAND_SLOT = 4
+
+local function readWeapons()
+  local inv = Inventory.Find(interfaces.WORN_INV)
+  local out = {}
+  for _, index in ipairs({ MAINHAND_SLOT, OFFHAND_SLOT }) do
+    local slot = inv:GetSlot(index)
+    local obj = slot and slot.obj
+    local objID = obj and read(obj, "id")
+    if objID ~= nil and objID ~= -1 then
+      out[#out + 1] = { id = objID, name = read(obj, "name") or "" }
+    end
+  end
+  return out
+end
+
+-- The worn weapons as src/cooldowns wear takes them: a list of { id, name }, main hand first, or nil when the gear
+-- does not read. The same table comes back until the worn gear changes.
+function adapter.weapons()
+  if weapons == nil then
+    local ok, found = pcall(readWeapons)
+    weapons = ok and found or nil
+  end
+  return weapons
 end
 
 -- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon or defender in the off-hand,
@@ -1148,6 +1178,26 @@ end
 -- The name of an item id, for src/icons, or nil.
 function adapter.itemName(objID)
   return text(readItemName, objID)
+end
+
+local function readWeapon(name)
+  local struct = config.Struct[name]
+  local special = nameAndIcon(struct)
+  local param = config.Param.COMBATV2_ABILITY_OBJECT
+  local obj = struct:HasParam(param) and struct:GetParamValue(param) or nil
+  local objID = type(obj) == "number" and obj or read(obj, "id")
+  if type(special) ~= "string" or type(objID) ~= "number" or objID < 0 then
+    return nil
+  end
+  return { struct = name, name = special, icon = -objID, weapon = readItemName(objID) }
+end
+
+-- A weapon special's struct with config name name, such as COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN, as
+-- { struct, name, icon, weapon }: the special's name, its weapon's item as a negative icon and that item's name, or
+-- nil.
+function adapter.weaponSpecial(name)
+  local ok, entry = pcall(readWeapon, name)
+  return ok and entry or nil
 end
 
 -- The config name of a sprite id, for src/icons, or nil.

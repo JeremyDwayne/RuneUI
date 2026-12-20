@@ -2,7 +2,8 @@
 -- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
 -- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
 -- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
--- its bars. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
+-- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile.
+-- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
 -- specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
@@ -11,7 +12,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 3
+local VERSION = 4
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -135,7 +136,29 @@ local function splitBars(store)
   store.set(savedgroups.INDEX, { names = added })
 end
 
-local UPGRADES = { refreshLists, splitBars, barupgrade.run }
+-- The fourth upgrade: the special attack tile, saved under Instability's key, takes the key of its own.
+local function renameSpecial(store)
+  local function renamed(list)
+    for i, key in ipairs(tableOr(list)) do
+      if key == "WEAPON_INSTABILITY" then
+        list[i] = "CONSTITUTION_SPECIAL_ATTACK"
+      end
+    end
+    return list
+  end
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local group = store.get(savedgroups.PREFIX .. name)
+    if type(group) == "table" then
+      renamed(group.keys)
+      for _, list in pairs(tableOr(group.styles)) do
+        renamed(list)
+      end
+      store.set(savedgroups.PREFIX .. name, group)
+    end
+  end
+end
+
+local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial }
 
 -- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
 -- unknown.
