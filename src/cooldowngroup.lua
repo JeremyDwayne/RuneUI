@@ -75,7 +75,7 @@ local DRAIN_H = 5
 -- large and the small one over a bar.
 local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small" }
 -- Each label's box at that size on a size pixel tile in a buff style, and how far in from the tile's sides it sits;
--- see labels.place. corner is the cooldown's while a buff's time takes its place.
+-- see labels.place.
 local SPOTS = {
   buff = function(size, buffStyle)
     if buffStyle == "large" then
@@ -84,9 +84,6 @@ local SPOTS = {
       return { w = size - 4, h = 12, padX = 2, padY = 2 }
     end
     return { w = size, h = PLATE_H, padX = 0, padY = 0 }
-  end,
-  corner = function()
-    return { w = 21, h = 12, padX = 3, padY = 2 }
   end,
   seconds = function(size)
     return { w = size - 6, h = 18, padX = 3, padY = 2 }
@@ -125,17 +122,12 @@ end
 
 -- Each label's { on, setting, spot, font, rgb, points, grow } for a group's labels, a src/savedgroups record's, on
 -- size pixel tiles in buffStyle and look, and whether one of them, or the initials, takes a font the client has no
--- outlined copy of while look outlines text, which takes four more labels under each. corner is the cooldown's while a
--- buff's time takes its place: small in the top left corner, in its own colour.
+-- outlined copy of while look outlines text, which takes four more labels under each.
 local function resolve(settings, size, look, buffStyle)
   local out = {}
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
-  local seconds = settings.seconds
-  settings = setmetatable({
-    corner = { on = seconds.on, place = 1, x = 0, y = 0, size = "hud", colour = seconds.colour },
-  }, { __index = settings })
-  for _, id in ipairs({ "buff", "corner", "seconds", "keybind", "count", "name" }) do
-    local role = id == "corner" and "small" or cooldowngroup.role(id, size, buffStyle)
+  for _, id in ipairs({ "buff", "seconds", "keybind", "count", "name" }) do
+    local role = cooldowngroup.role(id, size, buffStyle)
     local setting = settings[id]
     local font = labels.font(setting, look, role)
     out[id] = {
@@ -526,13 +518,12 @@ local function showBuff(parts, layer, buff, buffStyle, r, lift, look)
 end
 
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
--- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs in the Plate or
--- Large time style, the icon is not dimmed and the cooldown goes small into a corner.
+-- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
+-- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends.
 local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   local buffStyle = display.buffStyle
   local buff = buffStyle ~= "off" and model.buff or nil
-  local cornered = buff ~= nil and buffStyle ~= "bar"
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
@@ -545,7 +536,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if model.icon ~= nil then
     draw.icon(parts.icon, model.icon)
   end
-  set(parts.dim, "hidden", model.ready or cornered)
+  set(parts.dim, "hidden", model.ready or buff ~= nil)
   set(parts.dim, "alpha", 1 - display.cooling / 100)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
@@ -577,7 +568,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   end
   showLabel(parts, parts.keybind, styles.keybind, model.keybind ~= nil, model.keybind, lift, look, labelColour)
   set(parts.keybind, "alpha", labelAlpha)
-  showLabel(parts, parts.seconds, cornered and styles.corner or styles.seconds, not model.ready, nil, lift, look)
+  showLabel(parts, parts.seconds, styles.seconds, not model.ready and buff == nil, nil, lift, look)
   if parts.count == nil and model.count ~= nil and styles.count.on then
     parts.count = labelOf(parts, layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
   end

@@ -576,6 +576,12 @@ describe("cooldowngroup", function()
           return d.fill and test(d)
         end)
       end
+      -- The shown dimming rect over a cooling icon.
+      local function dimmed()
+        return shownRect(function(d)
+          return d.rgb == 0 and d.alpha ~= nil and d.alpha < 1 and d.width == 34
+        end)
+      end
       for _, buffStyle in ipairs({ "plate", "large", "bar" }) do
         fake.reset()
         local g = group(36)
@@ -595,17 +601,16 @@ describe("cooldowngroup", function()
         if buffStyle == "large" then
           assert.are.equal("MUSEO_SANS_15PT_BOLD", time.font)
         end
-        -- The cooldown goes small into the top left corner beside a plate or a large time, and stays put over a bar.
-        local edge = fake.find(function(_, d)
-          return d.parent == g.layer and d.width == 36 and d.height == 36
-        end)
-        local seconds = label("52")
-        assert.are.same(buffStyle == "bar" and { 0, 36 } or { 3, 21 }, { seconds.x - edge.x, seconds.width }, buffStyle)
+        -- The icon stays lit with no cooldown while the buff runs, and dims with its cooldown once the buff ends.
+        assert.is_nil(label("52"), buffStyle)
+        assert.is_nil(dimmed(), buffStyle)
         fake.writes = 0
         g.update(cooling(buff), 0)
         assert.are.equal(0, fake.writes, buffStyle)
         g.update(cooling(nil), 0)
         assert.is_nil(label("22"))
+        assert.is_not_nil(label("52"), buffStyle)
+        assert.is_not_nil(dimmed(), buffStyle)
         assert.is_nil(g.shownBuffs[20184])
       end
     end
