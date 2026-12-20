@@ -28,10 +28,10 @@ local function group(root, tooltip, name, count)
   return g
 end
 
--- The options window over every HUD element with an earlier profile's sizes, whose unit frames are tall enough for
--- their own header, opened, with the elements extra(root) returns among them when it is given. Returns the elements
--- by name, the settings, the options window and the root.
-local function openOptions(extra)
+-- The options window over every HUD element, opened, with the elements extra(root) returns among them when it is
+-- given. The HUD draws from data, a store's saved tables, or else at an earlier profile's sizes, whose unit frames
+-- are tall enough for their own header. Returns the elements by name, the settings, the options window and the root.
+local function openOptions(extra, data)
   local root = fake.component()
   root:SetSize(1710, 1041)
   local tooltip = view.tooltip(root)
@@ -55,7 +55,7 @@ local function openOptions(extra)
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
-  local saved = settings.load(fakeStore({ appearance = { frameWidth = 250 } }))
+  local saved = settings.load(fakeStore(data or { appearance = { frameWidth = 250 } }))
   view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
     saved = saved,
@@ -71,8 +71,8 @@ local function openOptions(extra)
 end
 
 -- Edit mode entered from the options window, returning as openOptions does.
-local function enterEditMode(extra)
-  local elements, saved, window, root = openOptions(extra)
+local function enterEditMode(extra, data)
+  local elements, saved, window, root = openOptions(extra, data)
   fake.press("Edit mode")
   return elements, saved, window, root
 end
@@ -334,6 +334,17 @@ describe("edit mode", function()
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
     assert.is_false(shows("Combat buffs"))
     assert.is_true(shows("Player"))
+  end)
+
+  it("shows a new install's unit frame's anchor in the header above it while it is hovered", function()
+    local elements, saved = enterEditMode(nil, {})
+    assert.are.equal(38, elements.player.bounds.h)
+    assert.has_error(function()
+      fake.press("Rotation, left, center")
+    end)
+    fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
+    fake.press("Rotation, left, center")
+    assert.is_nil(saved.anchors().player)
   end)
 
   it("removes an anchor when its button is pressed, leaving the element where it is", function()
