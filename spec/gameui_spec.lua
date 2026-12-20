@@ -339,6 +339,21 @@ describe("gameui.placeGroupRows", function()
     gameui.placeGroupRows(nil, 0)
     assert.are.equal(3, moves())
   end)
+
+  it(
+    "puts a row the client lays out again back on its box on the next frame, reading one value while it holds",
+    function()
+      local rows = loadRows()
+      gameui.placeGroupRows({ { x = 300, y = 500, w = 84, h = 40 }, false }, 2)
+      gameui.onFrame()
+      assert.are.equal(196, rows[0].x)
+      -- The client lays the window out again between server ticks.
+      rows[0].x, rows[0].y = 5, 17
+      gameui.onFrame()
+      assert.are.same({ 196, 250 }, { rows[0].x, rows[0].y })
+      gameui.placeGroupRows(nil, 0)
+    end
+  )
 end)
 
 -- Serves frame as interface 1477's statics and window as 1519's.

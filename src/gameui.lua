@@ -412,6 +412,9 @@ end
 -- layer's layoutOf by its place in that list, and buttons each strip's and button's by static id. nil while the
 -- window is not spread.
 local groupHomes = nil
+-- The last spreadGroupWindow and placeGroupButtons calls' arguments, for keepGroupRows to repeat.
+local lastSpread = nil
+local lastColumn = nil
 
 -- The statics placeGroupButtons has on a tile, each with the pass that last placed it, and that pass, which
 -- flips each call so a static the column has dropped its tile for is told apart.
@@ -474,6 +477,10 @@ end
 -- put back. With neither cells nor a column every layer, strip and button goes back to the layout the client
 -- gave it.
 function gameui.spreadGroupWindow(boxes, rows, column, hovered)
+  lastSpread = { boxes, rows, column, hovered }
+  if column == nil then
+    lastColumn = nil
+  end
   local x, y, width, height = around(boxes, rows, column, hovered)
   groupHomes = groupHomes or width ~= nil and readGroupHomes() or nil
   if groupHomes == nil then
@@ -518,6 +525,7 @@ end
 -- strip under another button's tile. Runs each server tick and writes only a part that is out of place.
 -- spreadGroupWindow puts them back.
 function gameui.placeGroupButtons(column)
+  lastColumn = column
   if groupHomes == nil then
     return
   end
@@ -556,12 +564,18 @@ end
 -- for a row left alone, and the highest row moved.
 local rowHomes = {}
 local rowsMoved = 0
+-- The last placeGroupRows call's arguments, and the first moved row with the x it was put at, which keepGroupRows
+-- watches for the client's layout putting it back.
+local lastRows = nil
+local watchedRow = nil
 
 -- Moves the click area of each of the group window's first rows member rows onto boxes[row], a { x, y, w, h }
 -- screen box, so a click, right click or hover there lands on the game's own row. A row with no box, and every
 -- row when boxes is nil, goes back where the client had it. Runs each server tick: it reads nothing while no
 -- row is moved or wanted, and writes only a click area that is out of place.
 function gameui.placeGroupRows(boxes, rows)
+  lastRows = boxes and { boxes, rows } or nil
+  watchedRow = nil
   if boxes == nil and rowsMoved == 0 then
     return
   end
@@ -577,7 +591,9 @@ function gameui.placeGroupRows(boxes, rows)
     if c ~= nil and box then
       rowHomes[row] = home or { x = read(c, "x"), y = read(c, "y"), w = read(c, "width"), h = read(c, "height") }
       rowsMoved = row
-      pcall(setBox, c, math.floor(box.x - left + 0.5), math.floor(box.y - top + 0.5), box.w, box.h)
+      local x = math.floor(box.x - left + 0.5)
+      watchedRow = watchedRow or { dynamic = row - 1, x = x }
+      pcall(setBox, c, x, math.floor(box.y - top + 0.5), box.w, box.h)
     elseif c ~= nil and home then
       rowHomes[row] = false
       pcall(setBox, c, home.x, home.y, home.w, home.h)
@@ -596,6 +612,30 @@ function gameui.varChanged()
   end
 end
 
+-- Runs on every rendered frame while member rows are moved. The client lays the group window out again between
+-- server ticks, putting each row's click area back in the window, where a right click on a party cell would reach
+-- another member. One read of the first moved row finds that, and the window is spread and its rows moved again at
+-- once.
+local function keepGroupRows()
+  if watchedRow == nil then
+    return
+  end
+  local c = component(interfaces.GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, watchedRow.dynamic)
+  if c == nil or read(c, "x") == watchedRow.x then
+    return
+  end
+  if lastSpread ~= nil then
+    gameui.spreadGroupWindow(table.unpack(lastSpread, 1, 4))
+  end
+  if lastColumn ~= nil then
+    gameui.placeGroupButtons(lastColumn)
+  end
+  if passed ~= nil then
+    passGroupClicks(true, passedRows)
+  end
+  gameui.placeGroupRows(lastRows[1], lastRows[2])
+end
+
 -- Runs on every rendered frame, putting back whatever the client rebuilt on a held interface.
 function gameui.onFrame()
   targetPanel.keep()
@@ -603,6 +643,7 @@ function gameui.onFrame()
   castBar.keep()
   groupWindow.keep()
   groupFrame.keep()
+  keepGroupRows()
   actionbars.keepFaded()
   windowskin.onFrame()
 end
