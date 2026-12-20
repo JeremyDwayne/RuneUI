@@ -1,34 +1,54 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
+local cooldowns = require("src/cooldowns")
 local partypage = require("src/partypage")
 local settings = require("src/settings")
+local view = require("src/view")
 
 local label = samples.label
--- A Party page. Returns the page, the settings and a count of HUD refreshes.
+-- A Party page, which opens on the Party size. Returns the page, the settings and a count of HUD refreshes.
 local function open()
   local saved = settings.load(fakeStore())
   local refreshed = { count = 0 }
   local page = partypage.create(fake.component(fake.component()), 884, 552, {
     saved = saved,
+    tracker = cooldowns.tracker(),
+    view = view,
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
   })
+  page.open()
   return page, saved, refreshed
+end
+
+-- Picks name from the shown dropdown that lists it.
+local function pick(name)
+  for _, c in ipairs(fake.created) do
+    for _, entry in ipairs(fake.shown(c) and c.entries or {}) do
+      if entry.label == name then
+        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
+        return
+      end
+    end
+  end
+  error("no dropdown lists " .. name)
 end
 
 describe("partypage", function()
   before_each(fake.reset)
 
-  it("saves a tier's size from its stepper and its Show my frame box, and the sidebar's switch", function()
+  it("saves the chosen group size's cells, and the party frames' switch", function()
     local _, saved = open()
-    -- Steppers run Duo's width, height and columns, then the next tier's.
+    -- Steppers run width, height and the most per line, then the name's and number's sizes.
     fake.press("+", 1)
-    fake.press("-", 6)
-    assert.are.equal(113, saved.partyTiers().duo.w)
-    assert.are.equal(4, saved.partyTiers().party.columns)
-    fake.press("Show my frame", 1)
+    fake.press("-", 3)
+    assert.are.same({ 85, 4 }, { saved.partyTiers().party.w, saved.partyTiers().party.columns })
+    fake.press("Duo")
+    fake.press("+", 1)
+    assert.are.same({ 113, 85 }, { saved.partyTiers().duo.w, saved.partyTiers().party.w })
+    fake.press("Show my frame")
     assert.is_true(saved.partyTiers().duo.showSelf)
     fake.press("Party frames")
     assert.is_false(saved.sidebar().on)
@@ -42,10 +62,56 @@ describe("partypage", function()
     fake.press("Left")
     assert.are.same({ fill = "columns", growX = "left", growY = "up" }, saved.partyGrid())
     assert.is_nil(label("Max per row"))
-    assert.is_truthy(label("Max per col"))
-    -- The third stepper is Duo's limit.
+    assert.is_truthy(label("Max per column"))
     fake.press("+", 3)
-    assert.are.same({ 2, 3 }, { saved.partyTiers().duo.columns, saved.partyTiers().duo.rows })
+    assert.are.same({ 5, 6 }, { saved.partyTiers().party.columns, saved.partyTiers().party.rows })
+  end)
+
+  it("gives both text sizes their own points as one is stepped, and ticks back to the HUD's", function()
+    local _, saved = open()
+    fake.press("Duo")
+    fake.press("+", 4)
+    assert.are.same({ 14, 10 }, { saved.partyTiers().duo.nameSize, saved.partyTiers().duo.numberSize })
+    fake.press("Match HUD text size")
+    assert.are.same({ "hud", "hud" }, { saved.partyTiers().duo.nameSize, saved.partyTiers().duo.numberSize })
+  end)
+
+  it("saves a font, edge, text colour and lifepoints format for the chosen size alone", function()
+    local _, saved = open()
+    for _, name in ipairs({ "Cinzel", "Outline", "Game yellow", "Percent" }) do
+      pick(name)
+    end
+    local tier = saved.partyTiers().party
+    assert.are.same(
+      { "cinzel", "outline", "yellow", "percent" },
+      { tier.font, tier.edge, tier.textColour, tier.lifepoints }
+    )
+    assert.are.equal("hud", saved.partyTiers().raid.font)
+  end)
+
+  it("saves a colour from the popup to the chosen size, and copies it to the rest", function()
+    local page, saved = open()
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK")
+    end)
+    fake.hook(swatch, "ONCLICK", 5, 5)
+    assert.is_true(page.popupOpen())
+    fake.hook(samples.chip("Gold"), "ONCLICK")
+    page.closePopups()
+    assert.are.same({ "gold", "default" }, { saved.partyTiers().party.colour, saved.partyTiers().raid.colour })
+    fake.press("Copy colour and text to every size")
+    assert.are.equal("gold", saved.partyTiers().raid.colour)
+  end)
+
+  it("previews the chosen size's own group with its settings", function()
+    local _, saved = open()
+    assert.is_truthy(label("7,410"))
+    saved.setPartyTier("party", "lifepoints", "percent")
+    fake.press("Party")
+    assert.is_truthy(label("56%"))
+    fake.press("Raid")
+    assert.is_nil(label("56%"))
+    assert.is_truthy(label("Corwin"))
   end)
 
   it("redraws the HUD after each change and writes nothing on a frame where nothing changed", function()

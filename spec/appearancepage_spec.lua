@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
 local appearancepage = require("src/appearancepage")
 local cooldowns = require("src/cooldowns")
 local settings = require("src/settings")
@@ -94,30 +95,7 @@ local function openWindows()
   return saved, refreshed, page
 end
 
--- The shown hit area under the canvas text reading text, such as a colour popup chip's.
-local function chip(text)
-  for _, c in ipairs(fake.created) do
-    for _, t in ipairs(c.texts or {}) do
-      local tx, ty = c.x + t.x, c.y + t.y
-      if t.text == text and fake.shown(c) then
-        local hit = fake.find(function(h, d)
-          return d.parent == c.parent
-            and fake.hasHook(h, "ONCLICK")
-            and fake.shown(h)
-            and d.x <= tx
-            and tx < d.x + d.width
-            and d.y <= ty
-            and ty < d.y + d.height
-            and d.width < 200
-        end)
-        if hit then
-          return hit
-        end
-      end
-    end
-  end
-  error("no chip " .. text)
-end
+local chip = samples.chip
 
 -- The colour popup's shade square and hue strip hit areas.
 local function squareAndStrip()

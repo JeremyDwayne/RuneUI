@@ -44,6 +44,7 @@ local function colour(value)
 end
 
 -- Each setting's check, taking a stored or chosen value for a bar and returning it as the bar holds it, or nil.
+-- src/savedparty reads its colours, fonts and text sizes with them too.
 local CHECKS = {
   on = isBoolean,
   match = isBoolean,
@@ -75,6 +76,8 @@ local CHECKS = {
     return inRange(value, { min = 0, max = def.max or 100 })
   end,
 }
+
+savedbars.CHECKS = CHECKS
 
 local function readBar(saved, def)
   saved = type(saved) == "table" and saved or {}

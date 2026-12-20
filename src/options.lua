@@ -218,7 +218,12 @@ function options.create(root, deps)
       id = "party",
       label = "Party",
       build = function(layer)
-        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, refresh = refresh })
+        return partypage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          view = deps.view,
+          refresh = refresh,
+        })
       end,
       show = open,
     },
@@ -290,17 +295,13 @@ function options.create(root, deps)
 
   -- Closes the popups of every built page, as a click on a page's background or Esc does.
   local function closePopups()
-    if pages.cooldowns ~= nil then
-      pages.cooldowns.closePopups()
-    end
     if pages.buffs ~= nil then
       pages.buffs.close()
     end
-    if pages.bars ~= nil then
-      pages.bars.closePopups()
-    end
     for id, page in pairs(pages) do
-      if PAGES[id].settings then
+      if page.closePopups ~= nil then
+        page.closePopups()
+      elseif PAGES[id].settings then
         page.closePopup()
       end
     end

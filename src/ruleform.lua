@@ -1,8 +1,10 @@
--- The rows that edit a src/showrules rule, shared by the Cooldown manager and Bars pages: a dropdown for when it
--- shows, a check box for each combat style and a dropdown for the hands the weapon takes.
+-- The settings rows the Cooldown manager, Bars and Party pages share, and the form of them that edits a
+-- src/showrules rule: a dropdown for when it shows, a check box for each combat style and a dropdown for the hands the
+-- weapon takes.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local showrules = require("src/showrules")
+local styling = require("src/style")
 
 local ruleform = {}
 
@@ -44,6 +46,31 @@ end
 -- A check box at the right end of the row w by h at x, y; see controls.check.
 function ruleform.check(parent, x, y, w, h, onToggle)
   return controls.check(parent, x + w - PAD - CHECK, y + (h - CHECK) // 2, CHECK, onToggle)
+end
+
+-- A colour setting's box at the right end of the row w by h at x, y on a page: a swatch and the colour's name. A click
+-- opens popup, the page's src/colourpicker, on setting. Returns { show() }, which draws the setting's value, with a
+-- white edge while the popup is open on it.
+function ruleform.swatch(parent, x, y, w, h, popup, setting)
+  local W, boxW = draw.WINDOW, ruleform.DROPDOWN_W
+  local left, top = x + w - PAD - boxW, y + (h - DROPDOWN_H) // 2
+  local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, boxW, DROPDOWN_H))
+  draw.rect(parent, W.border, left + 1, top + 1, boxW - 2, DROPDOWN_H - 2)
+  draw.rect(parent, W.text, left + 8, top + 6, 46, DROPDOWN_H - 12)
+  local fill = draw.rect(parent, W.border, left + 9, top + 7, 44, DROPDOWN_H - 14)
+  local name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, boxW - 66, DROPDOWN_H)
+  local function show()
+    local value = setting.value()
+    local choice = type(value) == "string" and styling.find(setting.choices, value)
+    draw.set(fill, "rgb", setting.rgbOf(value))
+    draw.set(name, "content", choice and choice.label or styling.formatHex(value))
+    draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
+  end
+  draw.on(edge, "ONCLICK", function()
+    popup.openBeside(left + boxW, top, top + DROPDOWN_H, setting)
+    show()
+  end)
+  return { show = show }
 end
 
 -- The form's rows, each w by h from x, y on parent. shows: the showrules.SHOWS the first row offers. onChange(rule)

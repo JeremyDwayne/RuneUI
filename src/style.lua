@@ -3,6 +3,7 @@
 -- text. Also parses and formats hex colours and converts them to and from hue, saturation and value for the
 -- colour picker. Pure: fonts are client font names, which src/view turns into ids.
 local bardefs = require("src/bardefs")
+local party = require("src/party")
 
 local style = {}
 
@@ -63,14 +64,19 @@ style.TEXT_COLOURS = {
   { id = "yellow", label = "Game yellow", rgb = 0xffea00 },
   { id = "auto", label = "Auto", rgb = 0xffffff },
 }
+-- The fonts, edges and text colours of an element that can take its own or follow the HUD's.
+local HUD = { id = "hud", label = "Match HUD" }
+style.OWN_FONTS = { HUD, table.unpack(style.FAMILIES) }
+style.OWN_EDGES = { HUD, table.unpack(style.EDGES) }
+style.OWN_TEXT_COLOURS = { HUD, table.unpack(style.TEXT_COLOURS) }
 style.DARK_TEXT = 0x111316
 style.LIGHT_EDGE = 0xffffff
 style.DARK_EDGE = 0x000000
 
 -- Fill colours by src/cooldowns combat style, shared by the cast bar and Combat style.
 style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0 }
--- Each unit frame's default colour: the game's red for the player's lifepoints and green for the target's.
-style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e }
+-- Each frame's default colour: the game's red for the player's and party's lifepoints and green for the target's.
+style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, party = 0xb3160c }
 
 -- The fixed colours every colour setting offers after Default and Combat style or Game.
 style.COLOURS = {
@@ -282,6 +288,49 @@ local function barLooks(bars, appearance, equippedStyle)
   return looks
 end
 
+-- A party tier's saved colour as rgb, Combat style taking equippedStyle's colour.
+function style.partyRgb(saved, equippedStyle)
+  local default = style.FRAME_COLOURS.party
+  return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
+end
+
+-- The text role a party cell's name or number, field "nameSize" or "numberSize", takes while it follows the HUD.
+function style.partyRole(id, field)
+  return id == "duo" and field == "nameSize" and "body" or "small"
+end
+
+-- Each party tier's look by id; see style.look.
+local function partyLooks(tiers, appearance, equippedStyle)
+  local looks = {}
+  for id, tier in pairs(tiers) do
+    local family = tier.font == "hud" and appearance.font or tier.font
+    local edge = tier.edge == "hud" and appearance.edge or tier.edge
+    local textColour =
+      style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
+    local rgb = style.partyRgb(tier.colour, equippedStyle)
+    local function label(field, role)
+      if tier[field] == "hud" then
+        return {
+          font = style.font(family, role, appearance.textStep),
+          points = style.ROLES[role] + appearance.textStep,
+        }
+      end
+      return { font = style.font(family, "body", tier[field] - style.ROLES.body), points = tier[field] }
+    end
+    looks[id] = {
+      rgb = rgb,
+      name = label("nameSize", style.partyRole(id, "nameSize")),
+      rowName = label("nameSize", "small"),
+      number = label("numberSize", "small"),
+      outline = edge == "outline" or edge == "outlineShadow",
+      shadow = edge == "shadow" or edge == "outlineShadow",
+      text = textColour.rgb,
+      bright = textColour.id == "auto" and style.dark(rgb),
+    }
+  end
+  return looks
+end
+
 -- A resource bar's rgb at value, a percent or a number of stacks, from its style.look bar, whose changed colour takes
 -- over below or at and above the value it names.
 function style.barColourAt(look, value)
@@ -294,7 +343,7 @@ end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, outline, shadow, auto, text, player, target, texture, border, frameWidth,
--- frameHeight, bars, auras, debuffEdge }.
+-- frameHeight, bars, party, auras, debuffEdge }.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, font, text, shape, gold, change = { when, at, rgb } }. The cast bar's rgb is nil for
 -- Combat style, where it takes each channel's style colour. auras holds each aura row's { size, points, font,
@@ -302,8 +351,11 @@ end
 -- debuff icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow }: their font
 -- family and text size before scaling, the rgb of players', bosses', fighting and
 -- other NPCs' names, and their text edge.
+-- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
+-- rgb, name, rowName, number, outline, shadow, text, bright }. name, rowName, a name over a row of the game's group
+-- window, and number are each { font, points }, and bright says whether Auto draws dark text over rgb.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
-function style.look(appearance, equippedStyle, savedBars)
+function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local fonts = {}
   for role in pairs(style.ROLES) do
     fonts[role] = style.font(appearance.font, role, appearance.textStep)
@@ -343,6 +395,7 @@ function style.look(appearance, equippedStyle, savedBars)
     frameWidth = appearance.frameWidth,
     frameHeight = appearance.frameHeight,
     bars = barLooks(savedBars, appearance, equippedStyle),
+    party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     plates = {

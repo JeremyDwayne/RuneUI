@@ -17,7 +17,11 @@ local samples = {}
 function samples.withSelf(tiers)
   local out = {}
   for id, tier in pairs(tiers) do
-    out[id] = { w = tier.w, h = tier.h, columns = tier.columns, rows = tier.rows, showSelf = true }
+    out[id] = {}
+    for field, value in pairs(tier) do
+      out[id][field] = value
+    end
+    out[id].showSelf = true
   end
   return out
 end
@@ -92,8 +96,8 @@ function samples.incite(left)
 end
 
 -- A src/style look from the default appearance with changes, and resource bars with bars, { [name] = { [field] = value
--- } }, over their defaults.
-function samples.look(changes, bars)
+-- } }, over their defaults. tiers are src/party tiers, its defaults when nil.
+function samples.look(changes, bars, tiers)
   local appearance = {}
   for k, v in pairs(savedappearance.defaults()) do
     appearance[k] = v
@@ -108,7 +112,7 @@ function samples.look(changes, bars)
       looks[def.name][k] = v
     end
   end
-  return style.look(appearance, nil, looks)
+  return style.look(appearance, nil, looks, tiers)
 end
 
 -- Shown 1px bar marks on bar, as tall as the cast bar's fill unless height is given: { dark ones over the fill,
@@ -134,6 +138,31 @@ function samples.label(content)
   return fake.find(function(_, d)
     return d.content == content
   end)
+end
+
+-- The shown hit area under the canvas text reading text, such as a colour popup chip's.
+function samples.chip(text)
+  for _, c in ipairs(fake.created) do
+    for _, t in ipairs(c.texts or {}) do
+      local tx, ty = c.x + t.x, c.y + t.y
+      if t.text == text and fake.shown(c) then
+        local hit = fake.find(function(h, d)
+          return d.parent == c.parent
+            and fake.hasHook(h, "ONCLICK")
+            and fake.shown(h)
+            and d.x <= tx
+            and tx < d.x + d.width
+            and d.y <= ty
+            and ty < d.y + d.height
+            and d.width < 200
+        end)
+        if hit then
+          return hit
+        end
+      end
+    end
+  end
+  error("no chip " .. text)
 end
 
 return samples

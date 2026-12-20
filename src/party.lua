@@ -13,12 +13,34 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows.
+-- cell shows, with party.LOOK_DEFAULTS.
 party.TIER_DEFAULTS = {
   duo = { w = 112, h = 46, columns = 2, rows = 2, showSelf = false },
   party = { w = 84, h = 40, columns = 5, rows = 5, showSelf = false },
   large = { w = 80, h = 38, columns = 4, rows = 4, showSelf = false },
   raid = { w = 66, h = 22, columns = 5, rows = 5, showSelf = true },
+}
+-- How each tier's cells look until the player changes them. "hud" follows the Style page's font, text size, edge and
+-- text colour, and lifepoints is one of party.LIFEPOINTS.
+party.LOOK_DEFAULTS = {
+  colour = "default",
+  font = "hud",
+  nameSize = "hud",
+  numberSize = "hud",
+  edge = "hud",
+  textColour = "hud",
+  lifepoints = "amount",
+}
+for _, tier in pairs(party.TIER_DEFAULTS) do
+  for field, value in pairs(party.LOOK_DEFAULTS) do
+    tier[field] = value
+  end
+end
+-- What a cell's number shows of its member's lifepoints. Far and Dead show in its place whichever is picked.
+party.LIFEPOINTS = {
+  { id = "amount", label = "Amount" },
+  { id = "percent", label = "Percent" },
+  { id = "none", label = "None" },
 }
 -- How the grid fills and grows: fill "rows" lays cells along a row of up to a tier's columns before starting
 -- the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or "up":
@@ -72,14 +94,14 @@ end
 --   text or nil, and tag(name) reads it back. Tags live only in memory: read drops the tag of a member missing
 --   from LEFT_READS open reads in a row.
 -- - model(own, tiers, grid) returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier
---   id] = { w, h, columns, rows, showSelf } } and grid is as GRID_DEFAULTS, which it is when nil. The model is
+--   id] = settings } as TIER_DEFAULTS and grid is as GRID_DEFAULTS, which it is when nil. The model is
 --   { hidden } with nothing to show, else { tier, raid, closed, w, h, boxW, boxH, x, y, width, height, cells }:
 --   boxW by boxH fits the largest grid any tier can reach, and x, y, width and height are the shown grid's box
 --   inside it. cells is a list of { name, row, x, y, tag, role, leader, fill, text, state, far, lifepoints }: row
 --   is the member's place in the group window's list, fill is nil for a member whose lifepoints are unknown, text
 --   is nil in a Raid cell, state is "low", "dead" or nil, leader is the rank sprite of the group's leader, and
 --   role and lifepoints are the hover's lines. No member is left out: a full row or column starts the next.
--- - rowModel(own, boxes, left, top) gives the same model with a cell over each of the group window's rows.
+-- - rowModel(own, tiers, boxes, left, top) gives the same model with a cell over each of the group window's rows.
 function party.tracker()
   local t = {}
   local rows = {}
@@ -143,7 +165,18 @@ function party.tracker()
     return tags[party.key(name)]
   end
 
-  local function cell(row, own, raid)
+  -- The text of a member's number in a party.LIFEPOINTS format.
+  local function numberText(c, current, max, format)
+    if c.far or c.state == "dead" then
+      return c.far and "Far" or "Dead"
+    elseif current == nil or max == nil or format == "none" then
+      return ""
+    end
+    return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
+  end
+
+  -- row's cell, with its number in format, or none for nil, and whether it is the player's own.
+  local function cell(row, own, format)
     local key = party.key(row.name)
     local isSelf = own.name ~= nil and key == party.key(own.name)
     local current, max = parse(row.lifepoints)
@@ -166,8 +199,8 @@ function party.tracker()
       c.lifepoints = frames.withCommas(current) .. " / " .. frames.withCommas(max)
       c.state = current == 0 and "dead" or current / max < LOW and "low" or nil
     end
-    if not raid then
-      c.text = c.far and "Far" or not known and "" or c.state == "dead" and "Dead" or frames.formatAmount(current)
+    if format ~= nil then
+      c.text = numberText(c, current, max, format)
     end
     return c, isSelf
   end
@@ -189,7 +222,7 @@ function party.tracker()
     local raid = id == "raid"
     local cells = {}
     for index, row in ipairs(rows) do
-      local c, isSelf = cell(row, own, raid)
+      local c, isSelf = cell(row, own, not raid and tier.lifepoints or nil)
       if (tier.showSelf or not isSelf) and #cells < party.MAX_CELLS then
         c.row = index
         cells[#cells + 1] = c
@@ -232,15 +265,16 @@ function party.tracker()
 
   -- The group window's rows as cells: one per member whose row has a box in boxes, src/adapter's groupRowBoxes,
   -- at that box less left, top, the layer's place on the screen. The player's own row and a large group's
-  -- numbers are kept, unlike the grid. Returns { hidden } while no row has a box, else a model as model gives,
-  -- each cell the size of the first box.
-  function t.rowModel(own, boxes, left, top)
+  -- numbers are kept, unlike the grid. Returns { hidden } while no row has a box, else a model as model gives
+  -- with overRows true, each cell the size of the first box.
+  function t.rowModel(own, tiers, boxes, left, top)
+    local id = party.tier(#rows)
     local cells, first = {}, nil
     for index, row in ipairs(rows) do
       local box = boxes[index]
       if box then
         first = first or box
-        local c = cell(row, own, false)
+        local c = cell(row, own, tiers[id].lifepoints)
         c.row, c.x, c.y = index, box.x - left, box.y - top
         cells[#cells + 1] = c
       end
@@ -254,7 +288,8 @@ function party.tracker()
     end
     return {
       hidden = false,
-      tier = "party",
+      tier = id,
+      overRows = true,
       raid = false,
       closed = false,
       w = first.w,

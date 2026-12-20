@@ -233,7 +233,7 @@ describe("options", function()
     assert.are.same({ 2, 2 }, { saved.profiles().active(), changed })
     assert.is_true(window.configuring())
     assert.is_truthy(fake.find(function(_, d)
-      return d.content == "Frame sizes"
+      return d.content == "Cells"
     end))
     -- Manage profiles stays open through a pick on its own list.
     fake.press("Manage profiles")
@@ -387,7 +387,7 @@ describe("options", function()
     local _, window = optionsOnRoot()
     window.open("party")
     assert.is_true(shows("Party frames"))
-    assert.is_false(shows("Font"))
+    assert.is_false(shows("Frame border"))
   end)
 
   it("draws every page, popup and spare tile again when the window opens a second time", function()

@@ -52,10 +52,9 @@ local OPACITY_COL = 136
 local FADE_COL = 96
 local TOGGLE_W = 72
 local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5" }
--- A colour row's bar, which opens the src/colourpicker popup, and the gap between the bar and the popup.
+-- A colour row's bar, which opens the src/colourpicker popup.
 local COLOUR_BAR_W = 240
 local COLOUR_BAR_H = 26
-local POPUP_GAP = 4
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
@@ -476,13 +475,8 @@ local function settingsPage(page, width, height, deps, define, plain)
       if not shows(row, barY + y) then
         return
       end
-      local h = colourpicker.layout(#choices).h
-      local top = viewY + row.y - scroll
-      local popupY = top + barY + COLOUR_BAR_H + POPUP_GAP
-      if popupY + h > height then
-        popupY = math.max(0, top + barY - POPUP_GAP - h)
-      end
-      colourPopup.open(rowRight - colourpicker.W, popupY, setting)
+      local top = viewY + row.y - scroll + barY
+      colourPopup.openBeside(rowRight, top, top + COLOUR_BAR_H, setting)
       openField = field
       redraw()
     end)

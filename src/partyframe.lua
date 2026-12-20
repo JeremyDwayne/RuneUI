@@ -1,7 +1,7 @@
--- The party grid: one cell per group member from a src/party model, each a lifepoints fill in the game's red and
--- the HUD's bar texture, whatever colour the player frame takes, with the member's name, their lifepoints as a
--- number, their tag and the leader's icon. Raid cells are one line of tag, name and icon. Cells take no clicks,
--- and hovering one shows the member's name, lifepoints and role.
+-- The party grid: one cell per group member from a src/party model, each a lifepoints fill in its group size's
+-- colour and the HUD's bar texture, with the member's name, their lifepoints as a number, their tag and the leader's
+-- icon. Raid cells are one line of tag, name and icon. Cells take no clicks, and hovering one shows the member's
+-- name, lifepoints and role.
 local partyframe = {}
 
 local draw = require("src/draw")
@@ -28,6 +28,8 @@ local TAG_W = 20
 local RAID_TAG_W = 16
 local TAG_CHAR_W = 7
 local TAG_PAD = 6
+-- A character's width in a name or number, as a share of its text size.
+local CHAR_W = 0.7
 local RAID_TAG_PAD = 2
 local LEADER = 12
 -- The opacity of a cell whose member is out of view.
@@ -51,13 +53,18 @@ local function tagWidth(tag, raid)
   return math.max(TAG_W, TAG_CHAR_W * #tag + TAG_PAD)
 end
 
--- Gives a label look's font for role, text colour and shadow, with the font's own outline when the look wants
--- one and the font has it.
-local function styleLabel(label, role, look)
-  local font = look.fonts[role]
-  set(label, "font", id.Font[look.outline and style.outlineFont(font) or font])
-  set(label, "rgb", look.text)
-  set(label, "isShadowed", look.shadow)
+-- Gives a label font and the text colour and shadow of look, a tier's in a src/style look, with the font's own
+-- outline when that wants one and the font has it. dark draws Auto's dark text, plain.
+local function styleLabel(label, font, look, dark)
+  set(label, "font", id.Font[look.outline and not dark and style.outlineFont(font) or font])
+  set(label, "rgb", dark and style.DARK_TEXT or look.text)
+  set(label, "isShadowed", look.shadow and not dark)
+end
+
+-- Whether a fill of a w wide cell reaches past content in text of points size centred on middle, from the cell's left
+-- edge.
+local function covers(fill, w, middle, content, points)
+  return fill ~= nil and fill >= math.min(1, (middle + #content * points * CHAR_W / 2) / w)
 end
 
 -- One cell's components on layer, hidden, in stacking order. edge is a transparent cover that takes the hover.
@@ -65,7 +72,7 @@ local function buildCell(layer)
   local p = {}
   p.border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   p.track = rect(layer, COLOURS.healthTrack, 0, 0, 0, 0)
-  p.fill = draw.bar(layer, style.FRAME_COLOURS.player, COLOURS.healthTrack, 0, 0, 0, 0)
+  p.fill = draw.bar(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
   p.dashes = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -88,8 +95,9 @@ local function buildCell(layer)
   return p
 end
 
--- Fits a cell's parts to a w by h box at x, y. A cell puts the name over the number, the tag bottom left and the
--- leader icon bottom right; a Raid cell puts tag, name and icon on one line.
+-- Fits a cell's parts to a w by h box at x, y, noting how far in its name and number are centred. A cell puts the
+-- name over the number, the tag bottom left and the leader icon bottom right; a Raid cell puts tag, name and icon
+-- on one line.
 local function fit(p, x, y, w, h, raid, tagW, leader)
   pos(p.border, x, y)
   size(p.border, w, h)
@@ -110,18 +118,22 @@ local function fit(p, x, y, w, h, raid, tagW, leader)
   if raid then
     local left = tagW > 0 and tagW + 3 or 3
     pos(p.name, x + left, y + 1)
-    size(p.name, w - left - (leader and LEADER + 5 or 3), h - 2)
+    local nameW = w - left - (leader and LEADER + 5 or 3)
+    size(p.name, nameW, h - 2)
+    p.nameMiddle = left + nameW / 2
     pos(p.leader, x + w - 3 - LEADER, y + (h - LEADER) // 2)
     return
   end
   local half = (h - 2) // 2
   pos(p.name, x + 2, y + 2)
   size(p.name, w - 4, half)
+  p.nameMiddle = w / 2
   -- The number sits between the tag's slot and the icon's, which match unless the tag is a wide one.
   local left = math.max(TAG_W + 2, tagW + 2)
   local right = tagW > TAG_W and LEADER + 6 or TAG_W + 2
   pos(p.number, x + left, y + 1 + half)
   size(p.number, w - left - right, h - 3 - half)
+  p.numberMiddle = left + (w - left - right) / 2
   pos(p.leader, x + w - 3 - LEADER, y + h - 3 - LEADER)
 end
 
@@ -165,8 +177,9 @@ function partyframe.create(root, tooltip)
     local tag = c.tag and shownTag(c.tag, w, raid)
     local tagW = tag and tagWidth(tag, raid) or 0
     local leader = c.leader ~= nil
-    if
-      p.x ~= c.x
+    local own = look.party[model.tier]
+    local name = model.overRows and own.rowName or own.name
+    local refit = p.x ~= c.x
       or p.y ~= c.y
       or p.w ~= w
       or p.h ~= h
@@ -175,13 +188,19 @@ function partyframe.create(root, tooltip)
       or p.hasLeader ~= leader
       or p.tier ~= model.tier
       or p.look ~= lookVersion
-    then
+    if refit then
       p.x, p.y, p.w, p.h, p.raid, p.tagW, p.hasLeader, p.tier, p.look =
         c.x, c.y, w, h, raid, tagW, leader, model.tier, lookVersion
       fit(p, c.x, c.y, w, h, raid, tagW, leader)
-      styleLabel(p.name, model.tier == "duo" and "body" or "small", look)
-      styleLabel(p.number, "small", look)
+      p.fill.setColour(own.rgb)
       p.fill.setTexture(look.texture)
+    end
+    local nameDark = own.bright and covers(c.fill, w, p.nameMiddle, c.name, name.points)
+    local numberDark = own.bright and c.text ~= nil and covers(c.fill, w, p.numberMiddle, c.text, own.number.points)
+    if refit or p.nameDark ~= nameDark or p.numberDark ~= numberDark then
+      p.nameDark, p.numberDark = nameDark, numberDark
+      styleLabel(p.name, name.font, own, nameDark)
+      styleLabel(p.number, own.number.font, own, numberDark)
     end
     local alpha = c.far and FAR_ALPHA or 1
     for _, part in ipairs(p.dimmed) do
@@ -273,7 +292,8 @@ function partyframe.create(root, tooltip)
     return rowBoxes
   end
 
-  -- Takes a src/style look for the cells' fonts, text and fill texture. The bounds never change with it.
+  -- Takes a src/style look for each group size's colours and text, and the fill texture. The bounds never change
+  -- with it.
   function grid.setLook(newLook)
     if newLook ~= look then
       look = newLook

@@ -401,20 +401,28 @@ end)
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("lantern", adapter.inventoryChanged)
 
--- What the look was built from, as it is rebuilt only after an appearance or resource bar change or a weapon swap.
+-- What the look was built from, as it is rebuilt only after an appearance, resource bar or party tier change or a
+-- weapon swap.
 local lookVersion = nil
 local lookBars = nil
+local lookParty = nil
 local lookStyle = nil
 
 -- Gives every element the current look. Returns whether an element's bounds changed.
 local function restyle()
   local equipped = tracker.style()
-  local version, barsVersion = saved.appearanceVersion(), saved.barsVersion()
-  if look ~= nil and lookVersion == version and lookBars == barsVersion and lookStyle == equipped then
+  local version, barsVersion, partyVersion = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
+  if
+    look ~= nil
+    and lookVersion == version
+    and lookBars == barsVersion
+    and lookParty == partyVersion
+    and lookStyle == equipped
+  then
     return false
   end
-  look = styling.look(saved.appearance(), equipped, saved.bars())
-  lookVersion, lookBars = version, barsVersion
+  look = styling.look(saved.appearance(), equipped, saved.bars(), saved.partyTiers())
+  lookVersion, lookBars, lookParty = version, barsVersion, partyVersion
   lookStyle = equipped
   rowCells.setLook(look)
   names.setLook(look.plates)
@@ -493,7 +501,7 @@ local function updateSidebar()
   local model = NO_ROW_CELLS
   if cellBoxes ~= nil then
     local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
-    model = partyTracker.rowModel(own, cellBoxes, left, up)
+    model = partyTracker.rowModel(own, saved.partyTiers(), cellBoxes, left, up)
   end
   rowCells.update(model)
 end

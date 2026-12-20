@@ -17,6 +17,8 @@ local COLOURS = draw.WINDOW
 
 local PAD = 10
 local GAP = 6
+-- The space between the popup and the control it opens beside.
+local OPEN_GAP = 4
 local CHIP_COLUMNS = 3
 local CHIP_H = 24
 local CHIP_SWATCH = 12
@@ -64,13 +66,15 @@ function colourpicker.layout(count)
   }
 end
 
--- A popup on layer, the options page it shows over. Returns { open(x, y, setting), redraw, close, isOpen, follow,
--- cancel, destroy }. setting is { choices, value(), rgbOf(value), preview(value), commit(value), recent() }:
--- choices lists { id, label }, value() is the setting's value, an id or a 0xRRGGBB number, rgbOf gives a chip's
--- or a value's colour, preview(value) shows a value on the HUD unsaved, commit(value) saves one and recent()
--- lists the recent custom colours. open shows the popup with its top left at x, y on layer, closing it first if
--- open, and redraw draws it from the setting's value. deps is { w, h, closed }: the page's size, where a click
--- outside the popup closes it, and a function run as it closes.
+-- A popup on layer, the options page it shows over. Returns { open(x, y, setting), openBeside(right, top, bottom,
+-- setting), shows(setting), redraw, close, isOpen, follow, cancel, destroy }. setting is { choices, value(),
+-- rgbOf(value), preview(value), commit(value), recent() }: choices lists { id, label }, value() is the setting's
+-- value, an id or a 0xRRGGBB number, rgbOf gives a chip's or a value's colour, preview(value) shows a value on the HUD
+-- unsaved, commit(value) saves one and recent() lists the recent custom colours. open shows the popup with its top
+-- left at x, y on layer, closing it first if open, openBeside ends it at right under a control from top to bottom, or
+-- over one too low for it, shows says whether it is open for a setting, and redraw draws it from the setting's value.
+-- deps is { w, h, closed }: the page's size, where a click outside the popup closes it, and a function run as it
+-- closes.
 function colourpicker.create(layer, deps)
   local parts = nil
   local setting = nil
@@ -357,6 +361,19 @@ function colourpicker.create(layer, deps)
     if deps.closed then
       deps.closed()
     end
+  end
+
+  function p.openBeside(right, top, bottom, s)
+    local h = colourpicker.layout(#s.choices).h
+    local y = bottom + OPEN_GAP
+    if y + h > deps.h then
+      y = math.max(0, top - OPEN_GAP - h)
+    end
+    p.open(right - colourpicker.W, y, s)
+  end
+
+  function p.shows(s)
+    return parts ~= nil and setting == s
   end
 
   function p.isOpen()

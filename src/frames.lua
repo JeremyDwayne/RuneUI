@@ -73,6 +73,8 @@ local function percentText(part, whole)
   return math.floor(clamp(part, 0, whole) * 100 / whole) .. "%"
 end
 
+frames.percentText = percentText
+
 -- Adrenaline's base maximum in tenths of a percent.
 local ADRENALINE_BASE = 1000
 

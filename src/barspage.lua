@@ -40,7 +40,6 @@ local ROW_H = 34
 local COLUMN_GAP = 14
 local BUTTON_H = 28
 local PAD = 14
-local POPUP_GAP = 4
 
 -- The shows a resource bar offers: its tick box stands for Never.
 local SHOWS = {}
@@ -49,7 +48,6 @@ for _, show in ipairs(showrules.SHOWS) do
     SHOWS[#SHOWS + 1] = show
   end
 end
-local FONT_CHOICES = { { id = "hud", label = "Match HUD" }, table.unpack(style.FAMILIES) }
 local TEXTS = {
   fill = { { id = "none", label = "None" }, { id = "shown", label = "Percent" } },
   stacks = { { id = "none", label = "None" }, { id = "shown", label = "Number" } },
@@ -235,62 +233,28 @@ function barspage.create(page, width, height, deps)
 
   -- Settings --------------------------------------------------------------------------------------------
 
-  -- The colour setting whose popup is open.
-  local openField = nil
-
-  local function rgbOf(field, value)
-    local def = bardefs.BY_NAME[selected]
-    local default = COLOUR_FIELDS[field].rgb or def.rgb
-    return style.colourRgb(value, default, style.STYLE_COLOURS[deps.tracker.style()] or default)
-  end
-
-  -- A colour setting's box at the right end of the row w wide at x, y: a swatch and the colour's name, opening the
-  -- colour popup. Returns { show(value) }.
-  local function swatch(parent, x, y, w, field)
-    local boxW = ruleform.DROPDOWN_W
-    local left, top = x + w - PAD - boxW, y + (ROW_H - BUTTON_H) // 2
-    local edge = hitArea(rect(parent, COLOURS.bronze, left, top, boxW, BUTTON_H))
-    rect(parent, COLOURS.border, left + 1, top + 1, boxW - 2, BUTTON_H - 2)
-    rect(parent, COLOURS.text, left + 8, top + 6, 46, BUTTON_H - 12)
-    local fill = rect(parent, COLOURS.border, left + 9, top + 7, 44, BUTTON_H - 14)
-    local name = text(parent, FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, boxW - 66, BUTTON_H)
-    local choices = COLOUR_FIELDS[field].choices
-    on(edge, "ONCLICK", function()
-      local h = colourpicker.layout(#choices).h
-      local popupY = top + BUTTON_H + POPUP_GAP
-      if popupY + h > height then
-        popupY = math.max(0, top - POPUP_GAP - h)
-      end
-      popup.open(left + boxW - colourpicker.W, popupY, {
-        choices = choices,
-        rgbOf = function(value)
-          return rgbOf(field, value)
-        end,
-        value = function()
-          return chosen()[field]
-        end,
-        preview = function(value)
-          saved.previewBar(selected, field, value)
-          changed()
-        end,
-        commit = function(value)
-          if type(value) == "number" then
-            saved.addRecentColour(value)
-          end
-          setting(field)(value)
-        end,
-        recent = saved.recentColours,
-      })
-      openField = field
-      redraw()
-    end)
+  -- The src/colourpicker setting for one of the chosen bar's colours.
+  local function colourSetting(field)
     return {
-      show = function(value)
-        local choice = type(value) == "string" and style.find(choices, value)
-        set(fill, "rgb", rgbOf(field, value))
-        set(name, "content", choice and choice.label or style.formatHex(value))
-        set(edge, "rgb", openField == field and COLOURS.ring or COLOURS.bronze)
+      choices = COLOUR_FIELDS[field].choices,
+      rgbOf = function(value)
+        local default = COLOUR_FIELDS[field].rgb or bardefs.BY_NAME[selected].rgb
+        return style.colourRgb(value, default, style.STYLE_COLOURS[deps.tracker.style()] or default)
       end,
+      value = function()
+        return chosen()[field]
+      end,
+      preview = function(value)
+        saved.previewBar(selected, field, value)
+        changed()
+      end,
+      commit = function(value)
+        if type(value) == "number" then
+          saved.addRecentColour(value)
+        end
+        setting(field)(value)
+      end,
+      recent = saved.recentColours,
     }
   end
 
@@ -357,10 +321,7 @@ function barspage.create(page, width, height, deps)
     end
 
     local function colourAt(x, y, field)
-      local box = swatch(layer, x, y, columnW, field)
-      shows[#shows + 1] = function(bar)
-        box.show(bar[field])
-      end
+      shows[#shows + 1] = ruleform.swatch(layer, x, y, columnW, ROW_H, popup, colourSetting(field)).show
     end
 
     local function never()
@@ -403,7 +364,7 @@ function barspage.create(page, width, height, deps)
       end)
     end
     if kind == "cast" then
-      fieldRow("Font", "font", FONT_CHOICES)
+      fieldRow("Font", "font", style.OWN_FONTS)
     end
     if def.role ~= nil then
       local function hudSize()
@@ -499,7 +460,6 @@ function barspage.create(page, width, height, deps)
     w = width,
     h = height,
     closed = function()
-      openField = nil
       redraw()
     end,
   })
