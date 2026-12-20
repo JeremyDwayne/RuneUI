@@ -5,6 +5,8 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local abilitybook = require("src/abilitybook")
+local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local view = require("src/view")
 
@@ -26,6 +28,25 @@ function samples.readyTiles(n)
     out[i] = { key = "K" .. i, name = "Tile " .. i, initials = "T" .. i, ready = true }
   end
   return out
+end
+
+-- A src/abilitybook whose books never read, so it lists its stand-in, each ability src/presets lacks named by its key,
+-- such as "Impact" for MAGIC_IMPACT.
+function samples.book()
+  return abilitybook.create({
+    book = function() end,
+    struct = function(name)
+      local key = name:gsub("^COMBATV2_ABILITY_", "")
+      if presets.INFO[key] ~= nil then
+        return nil
+      end
+      local word = key:gsub("^%u+_", ""):gsub("_", " ")
+      return { struct = name, name = word:sub(1, 1) .. word:sub(2):lower(), icon = 100 }
+    end,
+    hasCooldown = function()
+      return true
+    end,
+  })
 end
 
 -- A cooldown group with display settings of size px tiles, perRow to a row, growing in grow.

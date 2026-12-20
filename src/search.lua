@@ -1,13 +1,15 @@
--- The Buffs page search over the src/catalog rows: which sources list a query's matches, and the effects a source
--- lists.
--- Rows are { sprite, name, struct, source, kind, cause, info }, struct nil for an icon the catalog lacks, and kind
--- "buff" or "debuff" for one on you or "target" for one you inflict. Each call takes one kind. A boss's shared
--- effect is a second row for its struct, so All lists each struct once. Pure.
+-- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists.
+-- Rows are { sprite, name, struct, source, kind, cause, info }, from src/catalog or src/abilitybook, struct nil for
+-- an icon the catalog lacks, and kind "buff" or "debuff" for one on you, "target" for one you inflict or "ability".
+-- Each call takes one kind. A boss's shared effect is a second row for its struct, so All lists each struct once.
+-- Pure.
+local util = require("src/util")
+
 local search = {}
 
--- Sources listed before the bosses, in column order after All: the groups of effects on you, then the styles of
--- those you inflict.
-local GROUPS = {
+-- The Buffs page's sources before the bosses, in column order after All: the groups of effects on you, then the
+-- styles of those you inflict.
+search.GROUPS = {
   "General",
   "Prayers",
   "Curses",
@@ -19,11 +21,6 @@ local GROUPS = {
   "Any style",
   "Weapons and items",
 }
-local GROUP_RANK = {}
-for i, name in ipairs(GROUPS) do
-  GROUP_RANK[name] = i
-end
-
 -- Whether row's effect, source or cause name holds query, a lowercase string, or query is "".
 local function matches(row, query)
   if query == "" then
@@ -60,8 +57,8 @@ function search.withSeen(catalog, kind, seen, name)
 end
 
 -- { name, count } for All, then each source with a row of kind matching query, ignoring case, in column order:
--- the groups, then bosses by name.
-function search.sources(rows, kind, query)
+-- those order lists, then the rest by name.
+function search.sources(rows, kind, query, order)
   query = query:lower()
   local counts = {}
   local all = 0
@@ -81,8 +78,8 @@ function search.sources(rows, kind, query)
     out[#out + 1] = { name = source, count = count }
   end
   table.sort(out, function(a, b)
-    local ra = GROUP_RANK[a.name] or #GROUPS + 1
-    local rb = GROUP_RANK[b.name] or #GROUPS + 1
+    local ra = util.indexOf(order, a.name) or #order + 1
+    local rb = util.indexOf(order, b.name) or #order + 1
     if ra ~= rb then
       return ra < rb
     end
@@ -93,7 +90,7 @@ function search.sources(rows, kind, query)
 end
 
 -- The rows of kind that source lists and that match query, ignoring case, sorted by name, each a copy with
--- tracked set to isTracked(sprite). "All" lists every source, each struct once.
+-- tracked set to isTracked(row). "All" lists every source, each struct once.
 function search.rows(rows, kind, source, query, isTracked)
   query = query:lower()
   local out = {}
@@ -107,7 +104,7 @@ function search.rows(rows, kind, source, query, isTracked)
       for field, value in pairs(row) do
         copy[field] = value
       end
-      copy.tracked = isTracked(row.sprite) == true
+      copy.tracked = isTracked(row) == true
       out[#out + 1] = copy
     end
   end

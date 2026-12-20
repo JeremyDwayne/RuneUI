@@ -47,12 +47,13 @@ local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Reset de
 local FOOTER_GAP = 12
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
--- view = src/view, auraInfo(sprite) naming an aura icon, describe(struct) reading a struct's description,
--- windows = function returning the game windows the Windows page lists, each { name, label }, refresh =
--- function redrawing the HUD, configured = function run as the window or edit mode opens or closes,
--- profileChanged = function redrawing the HUD from a profile just put in use, escape = optional function run
--- first on Esc, returning true when a popup above the window took the key, history = function opening the fight
--- history, run from the Damage meter page }.
+-- view = src/view, book = src/abilitybook, cooldown(struct) reading an ability's cooldown in seconds, room(tiles)
+-- saying whether the game has room for that many more cooldown tiles, auraInfo(sprite) naming an aura icon,
+-- describe(struct) reading a struct's description, windows = function returning the game windows the Windows page
+-- lists, each { name, label }, refresh = function redrawing the HUD, configured = function run as the window or edit
+-- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
+-- optional function run first on Esc, returning true when a popup above the window took the key, history = function
+-- opening the fight history, run from the Damage meter page }.
 -- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
 -- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
 -- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
@@ -136,9 +137,22 @@ function options.create(root, deps)
       id = "cooldowns",
       label = "Cooldown manager",
       build = function(layer)
-        local page = cooldownpage.create(layer, PAGE_W, PAGE_H, { saved = saved, tracker = tracker, refresh = refresh })
+        local page = cooldownpage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          book = deps.book,
+          view = deps.view,
+          tooltip = buffsTooltip,
+          describe = deps.describe,
+          cooldown = deps.cooldown,
+          room = deps.room,
+          refresh = refresh,
+        })
         page.open()
         return page
+      end,
+      show = function(page)
+        page.rebuild()
       end,
     },
     {

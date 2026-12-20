@@ -1,0 +1,290 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local cooldownpage = require("src/cooldownpage")
+local cooldowns = require("src/cooldowns")
+local presets = require("src/presets")
+local samples = require("spec/support/samples")
+local settings = require("src/settings")
+local view = require("src/view")
+
+local MAJOR = presets.STYLES.magic.major
+
+-- The page on a necromancer's, or mainhand's, weapon over a new install's bars, opened. Returns { page, saved, book,
+-- room }: room false refuses new icons.
+local function openPage(mainhand)
+  local root = fake.component()
+  local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true }
+  local tracker = cooldowns.tracker()
+  tracker.seed(presets.INFO)
+  tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, mainhand or 1)
+  h.page = cooldownpage.create(root, 896, 596, {
+    saved = h.saved,
+    tracker = tracker,
+    book = h.book,
+    view = view,
+    tooltip = view.tooltip(root),
+    describe = function()
+      return "What it does."
+    end,
+    cooldown = function()
+      return 10.2
+    end,
+    room = function()
+      return h.room
+    end,
+    refresh = function() end,
+  })
+  h.page.open()
+  return h
+end
+
+local function shows(content)
+  return fake.find(function(_, d)
+    return d.content == content
+  end) ~= nil
+end
+
+-- Picks name from the shown dropdown that lists it.
+local function pick(name)
+  for _, c in ipairs(fake.created) do
+    for _, entry in ipairs(c.entries or {}) do
+      if entry.label == name and fake.shown(c) then
+        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
+        return
+      end
+    end
+  end
+  error("no dropdown lists " .. name)
+end
+
+-- The shown ability tiles' hit areas.
+local function tiles()
+  local out = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 36 then
+      out[#out + 1] = c
+    end
+  end
+  return out
+end
+
+-- Drags tile c by dx, dy from a press near its corner.
+local function drag(h, c, dx, dy)
+  fake.mouse.x, fake.mouse.y = 500, 300
+  fake.hook(c, "ONCLICK", 5, 5)
+  fake.mouse.x, fake.mouse.y = 500 + dx, 300 + dy
+  h.page.follow()
+end
+
+local function with(list, key)
+  local out = { table.unpack(list) }
+  out[#out + 1] = key
+  return out
+end
+
+describe("cooldownpage", function()
+  before_each(fake.reset)
+
+  it("opens on the wielded style and edits another style's list picked from the dropdown", function()
+    local h = openPage(37)
+    assert.are.equal(#presets.STYLES.necromancy.major, #tiles())
+    pick("Magic")
+    assert.are.equal(#MAJOR, #tiles())
+    fake.press("+")
+    fake.press("Add")
+    assert.are.equal(#MAJOR + 1, #h.saved.keys("major", "magic"))
+    assert.are.same(presets.STYLES.necromancy.major, h.saved.keys("major", "necromancy"))
+  end)
+
+  it("adds an ability other bars hold, naming the bars it is on, and takes it off this bar alone", function()
+    local h = openPage()
+    h.page.openPicker()
+    local search = fake.find(function(_, d)
+      return d.emptyText == "Find an ability"
+    end)
+    fake.hook(search, "ONCONTENTCHANGED", 0, "wild magic")
+    assert.is_true(shows("In Rotation"))
+    assert.is_true(shows("10.2s"))
+    fake.press("Add")
+    assert.are.same(with(MAJOR, "MAGIC_WILD_MAGIC"), h.saved.keys("major", "magic"))
+    assert.are.same(presets.STYLES.magic.rotation, h.saved.keys("rotation", "magic"))
+    assert.is_true(shows("In Major and Rotation"))
+    assert.is_true(shows("1 of 1 in Major"))
+    fake.press("Added")
+    assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+    fake.hook(search, "ONCONTENTCHANGED", 0, "zzz")
+    assert.is_true(shows("No ability matches"))
+  end)
+
+  it("lists every ability of every source, and scrolls to the last", function()
+    local h = openPage()
+    h.page.openPicker()
+    for _, source in ipairs({ "All", "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution" }) do
+      assert.is_true(shows(source), source)
+    end
+    local rows = h.book.rows()
+    fake.press("All")
+    assert.is_false(shows(rows[#rows].name))
+    local list = nil
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONSCROLLWHEEL") and c.width > 500 and c.height > 300 then
+        list = c
+      end
+    end
+    fake.hook(list, "ONSCROLLWHEEL", 1000)
+    assert.is_true(shows(rows[#rows].name))
+  end)
+
+  it("refuses an ability and a copy of a bar while the game has no room, and says so", function()
+    local h = openPage()
+    h.room = false
+    h.page.openPicker()
+    fake.press("Add")
+    assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+    assert.is_true(shows("The game has no room for more icons"))
+    h.page.closePopups()
+    local bars = #h.saved.groupNames()
+    fake.press("Duplicate")
+    assert.are.equal(bars, #h.saved.groupNames())
+    assert.is_true(shows("The game has no room for more icons"))
+  end)
+
+  it("keeps the name and icon of an ability RuneUI does not name itself", function()
+    local h = openPage()
+    h.page.openPicker()
+    fake.hook(
+      fake.find(function(_, d)
+        return d.emptyText == "Find an ability"
+      end),
+      "ONCONTENTCHANGED",
+      0,
+      "impact"
+    )
+    fake.press("Add")
+    assert.are.same({ name = "Impact", icon = 100 }, h.saved.known().MAGIC_IMPACT)
+  end)
+
+  it("swaps a tile with the one it is dropped on, and inserts it between two", function()
+    local h = openPage()
+    local first, second, third = table.unpack(MAJOR)
+    local tile = tiles()[1]
+    drag(h, tile, 39 + 13, 13)
+    fake.hook(tile, "ONRELEASE")
+    assert.are.same({ second, first }, { table.unpack(h.saved.keys("major", "magic"), 1, 2) })
+    tile = tiles()[1]
+    drag(h, tile, 3 * 39 - 5, 13)
+    fake.hook(tile, "ONRELEASE")
+    assert.are.same({ first, third, second }, { table.unpack(h.saved.keys("major", "magic"), 1, 3) })
+  end)
+
+  it("keeps the pressed tile under the cursor during a drag, and puts it back on a cancel", function()
+    local h = openPage()
+    local tile = tiles()[1]
+    local x, y = tile.x, tile.y
+    drag(h, tile, 40, 10)
+    assert.is_true(tile.x <= x + 45 - 60 and tile.x + tile.width >= x + 45 + 60)
+    fake.writes = 0
+    h.page.follow()
+    assert.are.equal(0, fake.writes)
+    h.page.close()
+    assert.are.same({ x, y, 1 }, { tile.x, tile.y, tile.alpha })
+  end)
+
+  it("reaches an ability past the rows shown by the wheel, and drops it where it lands in the whole list", function()
+    local h = openPage()
+    for i = 1, 40 do
+      h.saved.add("utility", nil, "MAGIC_K" .. i)
+    end
+    fake.press("Utility")
+    assert.are.equal(24, #tiles())
+    fake.hook(tiles()[1], "ONSCROLLWHEEL", 1000)
+    local keys = h.saved.keys("utility", nil)
+    local last = #keys
+    assert.are.equal(last - (last // 12 + 1 - 2) * 12, #tiles())
+    local moved = keys[last]
+    local tile = tiles()[#tiles()]
+    drag(h, tile, -39, 0)
+    fake.hook(tile, "ONRELEASE")
+    assert.are_not.equal(moved, h.saved.keys("utility", nil)[last])
+  end)
+
+  it("saves each look and show setting of the chosen bar alone", function()
+    local h = openPage()
+    fake.press("+", 2)
+    pick("Right")
+    pick("In combat")
+    pick("Two-handed")
+    pick("On cooldown")
+    local major, rotation = h.saved.group("major"), h.saved.group("rotation")
+    assert.are.same({ 36, "right", "cooling" }, { major.size, major.grow, major.abilities })
+    assert.are.same({ "combat", "two" }, { major.rule.show, major.rule.hands })
+    assert.is_true(shows("Icons per column"))
+    assert.is_true(shows("In combat"))
+    local boxes = {}
+    for _, c in ipairs(fake.created) do
+      if c.check then
+        boxes[#boxes + 1] = c
+      end
+    end
+    for _, box in ipairs(boxes) do
+      fake.tick(box)
+    end
+    assert.are.same({ false, false, true, true }, {
+      major.keybinds,
+      major.seconds,
+      major.readyBorder,
+      major.readyFlash,
+    })
+    assert.are.same({}, major.rule.styles)
+    assert.are.same({ "down", "always", "any" }, { rotation.grow, rotation.rule.show, rotation.rule.hands })
+  end)
+
+  it("switches a bar to every style and back, keeping its abilities for the style", function()
+    local h = openPage()
+    fake.press("Every style")
+    assert.are.same({}, h.saved.keys("major", "magic"))
+    fake.press("Per style", 2)
+    assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+  end)
+
+  it("adds, names, duplicates and deletes bars past the ones its list shows", function()
+    local h = openPage()
+    for _ = 1, 15 do
+      fake.press("New bar")
+    end
+    local names = h.saved.groupNames()
+    assert.are.equal(19, #names)
+    local field = fake.find(function(_, d)
+      return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "Bar 16"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", 0, "Bombs")
+    assert.are.equal("Bombs", h.saved.group("custom16").title)
+    fake.press("Duplicate")
+    assert.are.equal("Bombs copy", h.saved.group("custom17").title)
+    fake.press("Delete")
+    assert.is_not_nil(h.saved.group("custom17"))
+    fake.press("Click to delete")
+    assert.is_nil(h.saved.group("custom17"))
+    assert.is_false(shows("Delete"))
+    assert.is_true(shows("Major"))
+  end)
+
+  it("takes an ability off the bar from its tile's menu", function()
+    local h = openPage()
+    local tile = tiles()[1]
+    fake.mouse.x, fake.mouse.y = 500, 300
+    fake.hook(tile, "ONCLICK", 5, 5)
+    fake.hook(tile, "ONRELEASE")
+    assert.is_true(h.page.popupOpen())
+    fake.press("Remove")
+    assert.are.same({ table.unpack(MAJOR, 2) }, h.saved.keys("major", "magic"))
+  end)
+
+  it("writes nothing redrawing unchanged settings", function()
+    local h = openPage()
+    h.page.rebuild()
+    fake.writes = 0
+    h.page.rebuild()
+    assert.are.equal(0, fake.writes)
+  end)
+end)

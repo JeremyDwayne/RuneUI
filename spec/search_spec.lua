@@ -40,28 +40,28 @@ describe("search.sources", function()
       { name = "Amascut", count = 1 },
       { name = "Telos", count = 2 },
       { name = "Zamorak", count = 1 },
-    }, search.sources(ROWS, "debuff", ""))
+    }, search.sources(ROWS, "debuff", "", search.GROUPS))
   end)
 
   it("lists a debuff you inflict by combat style, styles in their fixed order", function()
     assert.are.same(
       { { name = "All", count = 2 }, { name = "Magic", count = 1 }, { name = "Any style", count = 1 } },
-      search.sources(ROWS, "target", "")
+      search.sources(ROWS, "target", "", search.GROUPS)
     )
   end)
 
   it("counts only matches on effect, source and cause names, ignoring case", function()
     assert.are.same(
       { { name = "All", count = 2 }, { name = "Telos", count = 2 } },
-      search.sources(ROWS, "debuff", "TELOS")
+      search.sources(ROWS, "debuff", "TELOS", search.GROUPS)
     )
     assert.are.same(
       { { name = "All", count = 1 }, { name = "Telos", count = 1 } },
-      search.sources(ROWS, "debuff", "double")
+      search.sources(ROWS, "debuff", "double", search.GROUPS)
     )
     assert.are.same(
       { { name = "All", count = 1 }, { name = "Zamorak", count = 1 } },
-      search.sources(ROWS, "debuff", "flames")
+      search.sources(ROWS, "debuff", "flames", search.GROUPS)
     )
   end)
 end)
@@ -79,8 +79,8 @@ describe("search.rows", function()
   end)
 
   it("reads every row of a tracked sprite as tracked", function()
-    local rows = search.rows(ROWS, "debuff", "All", "", function(sprite)
-      return sprite == 14235
+    local rows = search.rows(ROWS, "debuff", "All", "", function(row)
+      return row.sprite == 14235
     end)
     local tracked = {}
     for _, r in ipairs(rows) do

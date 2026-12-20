@@ -564,6 +564,8 @@ function buffspage.create(page, width, height, deps)
   finder = aurasearch.create(page, MARGIN, SEARCH_Y, width - 2 * MARGIN, math.min(SEARCH_H, height - SEARCH_Y - 16), {
     describe = deps.describe,
     choose = choose,
+    words = { pick = "Track", picked = "Tracked", none = "No effect matches" },
+    sources = search.GROUPS,
   })
 
   function openSearch()
@@ -581,7 +583,12 @@ function buffspage.create(page, width, height, deps)
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
-      tracked = trackedNow,
+      tracked = function(row)
+        return trackedNow(row.sprite)
+      end,
+      count = function(tracked, all)
+        return tracked .. " of " .. all .. " tracked"
+      end,
     })
   end
 

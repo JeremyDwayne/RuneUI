@@ -27,6 +27,16 @@ view.partyGrid = partyframe.create
 view.meter = meter.create
 view.AURA_STYLES = aurarow.STYLES
 
+-- The components a cooldown tile takes with its count, bar and outlined text, and those kept free for what the game
+-- and other plugins build next.
+local TILE_PARTS = 32
+local SPARE = 200
+
+-- Whether root has room for more cooldown tiles, with some to spare. See draw.room.
+function view.roomFor(root, tiles)
+  return draw.room(root, tiles * TILE_PARTS + SPARE)
+end
+
 local NO_ORIGIN = { x = 0, y = 0 }
 
 -- Places an element by its origin, the point inside its layer its bounds are measured from, when it has one.

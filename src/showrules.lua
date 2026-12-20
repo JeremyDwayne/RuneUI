@@ -4,6 +4,7 @@
 local showrules = {}
 
 showrules.STYLES = { "necromancy", "magic", "ranged", "melee" }
+showrules.STYLE_LABELS = { necromancy = "Necromancy", magic = "Magic", ranged = "Ranged", melee = "Melee" }
 showrules.SHOWS = {
   { id = "always", label = "Always" },
   { id = "combat", label = "In combat" },
@@ -74,6 +75,36 @@ function showrules.with(rule, field, value)
   local changed = { show = rule.show, styles = rule.styles, hands = rule.hands }
   changed[field] = value
   return showrules.read(changed)
+end
+
+local function labelOf(list, value)
+  for _, entry in ipairs(list) do
+    if entry.id == value then
+      return entry.label
+    end
+  end
+end
+
+-- The styles rule ticks by name, such as "Magic, Melee", or nil with every style ticked.
+function showrules.styleNames(rule)
+  if rule.styles == nil then
+    return nil
+  end
+  local names = {}
+  for _, style in ipairs(showrules.STYLES) do
+    if rule.styles[style] then
+      names[#names + 1] = showrules.STYLE_LABELS[style]
+    end
+  end
+  return #names == 0 and "No style" or #names == 1 and names[1] .. " only" or table.concat(names, ", ")
+end
+
+-- A few words on when rule shows, such as "In combat" or "Magic only", or nil when it always does.
+function showrules.summary(rule)
+  if rule.show ~= "always" then
+    return labelOf(showrules.SHOWS, rule.show)
+  end
+  return showrules.styleNames(rule) or rule.hands ~= "any" and labelOf(showrules.HANDS, rule.hands) or nil
 end
 
 -- Whether two rules show at the same times.

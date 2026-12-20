@@ -1,12 +1,19 @@
--- The options window's Cooldown manager page: combat style tabs, a group list with New group, and the chosen
--- group's display settings and abilities with a "+" picker, drag to swap or insert, and a Remove menu.
-local abilitypicker = require("src/abilitypicker")
-local dragdrop = require("src/dragdrop")
+-- The options window's Cooldown manager page: the list of cooldown bars, and the chosen bar's name, a preview, its
+-- abilities with a "+" that opens the ability picker, how it looks and when it shows. Both lists scroll over a fixed
+-- set of parts, so any number of bars and abilities costs the page the same.
+local abilitybook = require("src/abilitybook")
+local aurasearch = require("src/aurasearch")
 local controls = require("src/controls")
+local dragdrop = require("src/dragdrop")
 local draw = require("src/draw")
 local editor = require("src/editor")
 local presets = require("src/presets")
+local ruleform = require("src/ruleform")
 local savedgroups = require("src/savedgroups")
+local scrollbar = require("src/scrollbar")
+local showrules = require("src/showrules")
+local style = require("src/style")
+local util = require("src/util")
 
 local cooldownpage = {}
 
@@ -20,195 +27,244 @@ local button = controls.button
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
-local GAP = 2
--- Rows and tiles the page has room for.
-local LIST_ROWS = 7
-local MAX_TILES = 20
--- Style tabs across the top, the group list on the left, and the chosen group's setting rows then its ability
--- tiles, in rows of as many as fit, on the right.
-local STYLE_TABS = {
-  { label = "Necromancy", style = "necromancy", width = 110 },
-  { label = "Magic", style = "magic", width = 80 },
-  { label = "Ranged", style = "ranged", width = 84 },
-  { label = "Melee", style = "melee", width = 76 },
-}
-local TABS_H = 44
-local LIST_W = 170
-local LIST_Y = 56
+-- The list of bars down the left.
+local LIST_W = 150
+local LIST_Y = 8
 local LIST_ROW = 44
-local DETAIL_X = LIST_W + 24
-local SETTING_H = 46
-local SETTING_ROWS = 5
+local LIST_ROWS = 11
+-- The chosen bar's pane: a name row, the preview, its abilities in TILE_ROWS rows of TILES_ACROSS, then the settings
+-- in two columns.
+local DETAIL_X = LIST_W + 14
+local NAME_Y = 10
+local NAME_W = 210
+local BUTTON_H = 28
+local STYLE_W = 170
+local PREVIEW_Y = 48
+local PREVIEW_H = 62
+local PREVIEW_FILL = 0x3c4a40
+local GAP = 3
 local TILE = 36
 local STEP = TILE + GAP
-local GRID_Y = LIST_Y + SETTING_ROWS * SETTING_H + 16
+local GRID_Y = PREVIEW_Y + PREVIEW_H + 8
+local TILE_ROWS = 2
+local TILES_ACROSS = 12
+local GRID_H = TILE_ROWS * STEP - GAP
+local LIST_CHOICE_W = 104
+local HEAD_Y = GRID_Y + GRID_H + 6
+local HEAD_H = 24
+local ROWS_Y = HEAD_Y + HEAD_H
+local ROW_H = 38
+local COLUMN_GAP = 14
+-- The search popup's place on the page.
+local FIND = { x = 14, y = 12 }
+-- The preview's cooling tiles, every third from the first, by the seconds each has left, and its keybinds.
+local SAMPLE_SECONDS = { 24, 8, 71 }
+local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
+-- The opacity of an ability the game no longer has.
+local GONE = 0.3
+-- The longest list of bars an ability's row names before it counts them.
+local WHERE_CHARS = 24
+local GROWS = {
+  { id = "up", label = "Up" },
+  { id = "down", label = "Down" },
+  { id = "left", label = "Left" },
+  { id = "right", label = "Right" },
+}
+
+-- "Major", "Major and Utility", "Major, Utility and Boss", or how many there are when that is too long.
+local function listed(titles)
+  if #titles == 0 then
+    return nil
+  end
+  local line = table.concat(titles, ", ", 1, math.max(1, #titles - 1))
+  if #titles > 1 then
+    line = line .. " and " .. titles[#titles]
+  end
+  return #line <= WHERE_CHARS and "In " .. line or "On " .. #titles .. " bars"
+end
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, follow }: open
--- shows the page on the equipped style; rebuild redraws it from settings; close ends a drag and closes its
--- popups, as when the window closes; popupOpen says whether the picker or menu is open; follow runs every
--- frame to move a drag.
+-- tracker, book = src/abilitybook, view = src/view, tooltip, describe(struct) and cooldown(struct) reading an
+-- ability's description and its cooldown in seconds, room(tiles) saying whether the game has room for that many more
+-- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, follow, destroy }: open
+-- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
+-- when the window closes; popupOpen says whether the picker or the tile menu is open; follow runs every frame to
+-- move a drag; destroy frees what the scrollbars hold outside the page.
 function cooldownpage.create(page, width, height, deps)
   local saved = deps.saved
   local tracker = deps.tracker
-  local DETAIL_W = width - DETAIL_X - 24
-  local GRID_PER_ROW = (DETAIL_W + GAP) // STEP
+  local book = deps.book
   local manager = {}
-  local openPicker, editorDrag, picker
+  local detailW = width - DETAIL_X - 14
+  local detailRight = DETAIL_X + detailW
+  local picker, editorDrag
 
   local function changed()
     manager.rebuild()
     deps.refresh()
   end
 
-  -- The style whose lists the page edits, the group shown in the detail pane, and whether its Delete button
-  -- has been clicked once.
+  -- The style whose lists the page edits, the bar chosen, and whether its Delete button has been clicked once.
   local editStyle = "magic"
   local selected = "major"
   local confirmDelete = false
+  -- The first bar and the first row of abilities the two lists show.
+  local firstBar = 0
+  local firstRow = 0
 
-  -- Shows name's group in the detail pane and closes the page's popups.
-  local function selectGroup(name)
+  local notice
+  local function say(line)
+    set(notice, "content", line or "")
+  end
+
+  local function select(name)
     selected = name
     confirmDelete = false
+    firstRow = 0
+    say(nil)
     manager.closePopups()
   end
 
-  -- Style tabs: the chosen one underlined, the equipped one marked Equipped.
-  local styleTabs = {}
-  local styleX = 16
-  for _, tab in ipairs(STYLE_TABS) do
-    local t = {
-      style = tab.style,
-      hit = hitArea(rect(page, COLOURS.panel, styleX, 0, tab.width, TABS_H)),
-      label = text(page, FONTS.body, ui.AlignMode.CENTRE, styleX, 2, tab.width, 26),
-      equipped = text(page, FONTS.small, ui.AlignMode.CENTRE, styleX, 26, tab.width, 14),
-      underline = rect(page, COLOURS.accent, styleX, TABS_H - 2, tab.width, 2),
-    }
-    set(t.label, "content", tab.label)
-    set(t.equipped, "content", "Equipped")
-    set(t.equipped, "rgb", COLOURS.accent)
-    on(t.hit, "ONCLICK", function()
-      editStyle = t.style
-      manager.closePopups()
-      manager.rebuild()
-    end)
-    styleTabs[#styleTabs + 1] = t
-    styleX = styleX + tab.width + 4
+  -- Saves one of the chosen bar's settings.
+  local function setting(field)
+    return function(value)
+      if saved.setGroup(selected, field, value) then
+        changed()
+      end
+    end
   end
-  rect(page, COLOURS.line, 0, TABS_H, width, 1)
 
-  -- Group list: one row per group in use, the chosen one lit with an accent bar, then New group.
-  rect(page, COLOURS.line, LIST_W, TABS_H + 1, 1, height - TABS_H - 1)
+  -- Bars ------------------------------------------------------------------------------------------------
+
+  rect(page, COLOURS.line, LIST_W, 0, 1, height)
   local listRows = {}
+  local listBar
+  local function scrollBars(to)
+    firstBar = listBar.set(to // LIST_ROW * LIST_ROW, #saved.groupNames() * LIST_ROW) // LIST_ROW
+    manager.rebuild()
+  end
   for i = 1, LIST_ROWS do
     local y = LIST_Y + (i - 1) * LIST_ROW
     local r = {
       hit = hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      bar = rect(page, COLOURS.accent, 0, y, 3, LIST_ROW),
-      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 16, y + 4, LIST_W - 60, 22),
-      shared = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 16, y + 25, LIST_W - 60, 14),
-      count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, LIST_W - 50, y, 38, LIST_ROW),
+      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
+      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 40, 14),
+      count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, LIST_W - 60, y, 40, LIST_ROW),
     }
-    set(r.shared, "content", "Every style")
-    set(r.shared, "rgb", COLOURS.dimText)
-    set(r.count, "rgb", COLOURS.dimText)
     on(r.hit, "ONCLICK", function()
       if r.name ~= nil then
-        selectGroup(r.name)
+        select(r.name)
         manager.rebuild()
       end
     end)
     listRows[i] = r
   end
-  local newGroup = button(page, "New group", 16, 0, LIST_W - 32, 32, "dark", function()
-    local name = saved.addGroup()
-    if name ~= nil then
-      selectGroup(name)
-      changed()
-    end
+  -- A scrollbar h tall at x, y in a layer of its own, hidden while there is nothing to scroll.
+  local function addScrollbar(x, y, h, onScroll)
+    local layer = draw.new(ui.Layer, page)
+    draw.pos(layer, x, y)
+    draw.size(layer, scrollbar.WIDTH, h)
+    return scrollbar.create(layer, 0, 0, h, onScroll), layer
+  end
+  local listBarLayer, gridBarLayer
+  listBar, listBarLayer = addScrollbar(LIST_W - scrollbar.WIDTH, LIST_Y, LIST_ROWS * LIST_ROW, scrollBars)
+  for _, r in ipairs(listRows) do
+    listBar.wheel(r.hit)
+  end
+
+  -- Shows a bar just added, at the end of the list.
+  local function chooseNew(name)
+    select(name)
+    firstBar = math.max(0, #saved.groupNames() - LIST_ROWS)
+    changed()
+  end
+  local newBar = button(page, "New bar", 12, 0, LIST_W - 24, 30, "dark", function()
+    chooseNew(saved.addGroup())
   end)
 
-  -- Detail pane: Name, Icon size, Icons per row, Grow and Abilities rows over the group's ability tiles.
-  local function rowY(i)
-    return LIST_Y + (i - 1) * SETTING_H
-  end
-  local detailRight = DETAIL_X + DETAIL_W - 16
-  for i = 1, SETTING_ROWS do
-    rect(page, i % 2 == 1 and COLOURS.row or COLOURS.rowAlt, DETAIL_X, rowY(i), DETAIL_W, SETTING_H)
-  end
-  local function settingLabel(i, content)
-    local label = text(page, FONTS.body, ui.AlignMode.TOPLEFT, DETAIL_X + 16, rowY(i), 150, SETTING_H)
-    set(label, "content", content)
-    return label
-  end
+  -- Name row --------------------------------------------------------------------------------------------
 
-  settingLabel(1, "Name")
-  local titleText =
-    text(page, FONTS.body, ui.AlignMode.BOTTOMRIGHT, DETAIL_X + 120, rowY(1), detailRight - DETAIL_X - 120, SETTING_H)
-  local nameField = controls.inputField(page, DETAIL_X + 120, rowY(1) + 11, detailRight - 126 - DETAIL_X - 120, 24, 20)
-  -- The group whose title the field shows; a change arriving after another group was chosen is ignored.
+  local nameField = controls.inputField(page, DETAIL_X, NAME_Y, NAME_W, BUTTON_H, 20)
+  -- The bar whose title the field shows; a change arriving after another bar was chosen is ignored.
   local nameFor = nil
   controls.onEdit(nameField, function(_, _, contents)
     if nameFor == selected and saved.setGroup(nameFor, "title", contents or "") then
       changed()
     end
   end)
+  button(page, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
+    if not deps.room(#saved.keys(selected, editStyle)) then
+      say("The game has no room for more icons")
+      return
+    end
+    chooseNew(saved.duplicateGroup(selected))
+  end)
   local deleteButton
-  deleteButton = button(page, "Delete", detailRight - 120, rowY(1) + 9, 120, 28, "dark", function()
+  deleteButton = button(page, "Delete", DETAIL_X + NAME_W + 116, NAME_Y, 110, BUTTON_H, "dark", function()
     if not confirmDelete then
       confirmDelete = true
       set(deleteButton.label, "content", "Click to delete")
       return
     end
-    saved.deleteGroup(selected)
-    selected = "major"
-    confirmDelete = false
+    local name = selected
+    select("major")
+    saved.deleteGroup(name)
     changed()
   end)
 
-  -- A row's - number + stepper moving field by 1 from low to high, its number typed. Returns the stepper.
-  local function stepper(i, field, low, high)
-    return controls.stepper(page, detailRight - controls.STEPPER_W, rowY(i) + 9, low, high, 1, function(n)
-      if saved.setGroup(selected, field, n) then
-        changed()
-      end
-    end)
-  end
-  settingLabel(2, "Icon size")
-  local sizeStepper = stepper(2, "size", savedgroups.SIZE_MIN, savedgroups.SIZE_MAX)
-  local perRowLabel = settingLabel(3, "Icons per row")
-  local perRowStepper = stepper(3, "perRow", 1, savedgroups.PER_ROW_MAX)
+  -- Preview: the bar's first abilities in one row, as its settings draw them --------------------------------
 
-  -- Rows of right-aligned game radio groups that save one display setting, each { radio, field }.
-  local settingChoices = {}
-  local function settingChoice(i, field, choices, optionW)
-    local entries = {}
-    for k, option in ipairs(choices) do
-      entries[k] = { id = option.value, label = option.label }
+  rect(page, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
+  local stage = draw.new(ui.Layer, page)
+  draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
+  draw.size(stage, detailW - 2, PREVIEW_H - 2)
+  rect(stage, PREVIEW_FILL, 0, 0, detailW - 2, PREVIEW_H - 2)
+  local preview = deps.view.cooldownGroup(stage, deps.tooltip)
+
+  local function showPreview(group, models)
+    local count = math.min(#models, (detailW - 20) // (group.size + group.gap))
+    local tiles = {}
+    for i = 1, count do
+      local cooling = i % 3 == 1 and SAMPLE_SECONDS[i // 3 % #SAMPLE_SECONDS + 1] or nil
+      tiles[i] = {
+        key = models[i].key,
+        name = models[i].name,
+        initials = models[i].initials,
+        icon = models[i].icon,
+        keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
+        ready = cooling == nil,
+        remaining = cooling,
+      }
     end
-    local w = #choices * optionW
-    local radio = controls.radio(page, detailRight - w, rowY(i) + 9, w, 28, entries, #choices, function(value)
-      if saved.setGroup(selected, field, value) then
-        changed()
-      end
-    end)
-    settingChoices[#settingChoices + 1] = { radio = radio, field = field }
+    local shown = savedgroups.bar(group)
+    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
+    preview.setLook(style.look(saved.appearance(), editStyle))
+    preview.configure(shown)
+    preview.update(tiles)
+    local b = preview.bounds
+    draw.pos(preview.layer, (detailW - 2 - b.w) // 2 - b.x, (PREVIEW_H - 2 - b.h) // 2 - b.y)
   end
-  settingLabel(4, "Grow")
-  settingChoice(4, "grow", {
-    { value = "up", label = "Up" },
-    { value = "down", label = "Down" },
-    { value = "left", label = "Left" },
-    { value = "right", label = "Right" },
-  }, 80)
-  settingLabel(5, "Abilities")
-  settingChoice(5, "shared", { { value = false, label = "Per style" }, { value = true, label = "Every style" } }, 120)
 
-  -- Page position of grid slot i.
+  -- Abilities -------------------------------------------------------------------------------------------
+
+  -- Page position of the ith tile shown.
   local function slotPos(i)
-    return DETAIL_X + (i - 1) % GRID_PER_ROW * STEP, GRID_Y + (i - 1) // GRID_PER_ROW * STEP
+    return DETAIL_X + (i - 1) % TILES_ACROSS * STEP, GRID_Y + (i - 1) // TILES_ACROSS * STEP
   end
+
+  -- The area the tiles scroll over, which takes the wheel between them.
+  local gridBack = hitArea(rect(page, COLOURS.panel, DETAIL_X, GRID_Y, TILES_ACROSS * STEP, GRID_H))
+  local gridBar
+  local function gridRows()
+    return #saved.keys(selected, editStyle) // TILES_ACROSS + 1
+  end
+  local function scrollGrid(to)
+    local max = math.max(0, gridRows() - TILE_ROWS)
+    firstRow = clamp(to > firstRow * STEP and math.ceil(to / STEP) or to // STEP, 0, max) // 1
+    manager.rebuild()
+  end
+  gridBar, gridBarLayer = addScrollbar(DETAIL_X + TILES_ACROSS * STEP, GRID_Y, GRID_H, scrollGrid)
+  gridBar.wheel(gridBack)
 
   -- An editor tile as a draw.group. Its edge is the hit area, which src/dragdrop drags.
   local function tile()
@@ -221,95 +277,147 @@ function cooldownpage.create(page, width, height, deps)
       icon = group.add(draw.new(ui.Sprite, page), 1, 1),
       initials = group.add(text(page, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, TILE - 6, 12), 4, TILE - 15),
     }
-    t.icon:SetSize(TILE - 2, TILE - 2)
+    draw.size(t.icon, TILE - 2, TILE - 2)
+    gridBar.wheel(t.edge)
     return t
   end
-
   local editorTiles = {}
-  for i = 1, MAX_TILES do
+  for i = 1, TILE_ROWS * TILES_ACROSS do
     editorTiles[i] = tile()
   end
+  -- The number of abilities shown and the number scrolled past.
   local count = 0
+  local skipped = 0
 
-  -- The "+" tile as a draw.group.
   local plus = draw.group()
-  local plusEdge = plus.add(hitArea(rect(page, COLOURS.mutedText, 0, 0, TILE, TILE)), 0, 0)
+  local plusEdge = plus.add(hitArea(rect(page, COLOURS.bronze, 0, 0, TILE, TILE)), 0, 0)
   plus.add(rect(page, COLOURS.sidebar, 0, 0, TILE - 2, TILE - 2), 1, 1)
   local glyph = plus.add(text(page, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, TILE, TILE), 0, 0)
   set(glyph, "content", "+")
   set(glyph, "rgb", COLOURS.accent)
   on(plusEdge, "ONCLICK", function()
-    openPicker()
+    manager.openPicker()
   end)
 
-  local hint = text(page, FONTS.small, ui.AlignMode.TOPLEFT, DETAIL_X, 0, DETAIL_W, 14)
-  set(hint, "content", "Drag to reorder. Click + to add an ability here. Click an icon to remove it.")
-  set(hint, "rgb", COLOURS.mutedText)
-
-  local function knownTiles(keys)
-    return tracker.tiles(keys, {})
+  -- Whether the bar holds a list for each style or one for all of them.
+  local listChoices = {}
+  for i, choice in ipairs({ { false, "Per style" }, { true, "Every style" } }) do
+    local x = detailRight - (3 - i) * LIST_CHOICE_W + 4
+    listChoices[i] = controls.option(page, choice[2], x, GRID_Y, LIST_CHOICE_W - 4, BUTTON_H, function()
+      setting("shared")(choice[1])
+    end)
+    listChoices[i].shared = choice[1]
   end
 
-  -- Marks each choice row's choice for group's value.
-  local function showSettingChoices(group)
-    for _, row in ipairs(settingChoices) do
-      row.radio.show(group[row.field])
-    end
+  -- Settings --------------------------------------------------------------------------------------------
+
+  local columnW = (detailW - COLUMN_GAP) // 2
+  local rightX = DETAIL_X + columnW + COLUMN_GAP
+  for x, title in pairs({ [DETAIL_X] = "Look", [rightX] = "When to show" }) do
+    set(text(page, FONTS.body, ui.AlignMode.TOPLEFT, x, HEAD_Y, 120, HEAD_H), "content", title)
   end
+  notice = text(page, FONTS.body, ui.AlignMode.BOTTOMRIGHT, DETAIL_X + 60, HEAD_Y, columnW - 60, HEAD_H)
+  set(notice, "rgb", COLOURS.accent)
 
-  function manager.rebuild()
-    if saved.group(selected) == nil then
-      selected = "major"
-    end
-    local equipped = tracker.style()
-    for _, t in ipairs(styleTabs) do
-      set(t.label, "rgb", t.style == editStyle and COLOURS.text or COLOURS.mutedText)
-      set(t.underline, "hidden", t.style ~= editStyle)
-      set(t.equipped, "hidden", t.style ~= equipped)
-    end
+  local function rowY(i)
+    return ROWS_Y + (i - 1) * ROW_H
+  end
+  local function leftRow(i, label)
+    return ruleform.row(page, i, DETAIL_X, rowY(i), columnW, ROW_H, label)
+  end
+  local function leftStepper(i, field, low, high, step)
+    local x = DETAIL_X + columnW - 14 - controls.STEPPER_W
+    return controls.stepper(page, x, rowY(i) + (ROW_H - 28) // 2, low, high, step, setting(field))
+  end
+  local controlsBy = {}
+  leftRow(1, "Icon size")
+  controlsBy.size = leftStepper(1, "size", savedgroups.SIZE_MIN, savedgroups.SIZE_MAX, 1)
+  local perRowLabel = leftRow(2, "Icons per row")
+  controlsBy.perRow = leftStepper(2, "perRow", 1, savedgroups.PER_ROW_MAX, 1)
+  leftRow(3, "Spacing")
+  controlsBy.gap = leftStepper(3, "gap", 0, savedgroups.GAP_MAX, 1)
+  leftRow(4, "Grow")
+  leftRow(5, "Keybinds")
+  controlsBy.keybinds = ruleform.check(page, DETAIL_X, rowY(5), columnW, ROW_H, setting("keybinds"))
+  leftRow(6, "Seconds left")
+  controlsBy.seconds = ruleform.check(page, DETAIL_X, rowY(6), columnW, ROW_H, setting("seconds"))
+  leftRow(7, "Cooling opacity %")
+  controlsBy.cooling = leftStepper(7, "cooling", 0, 100, 2)
+  controlsBy.grow = ruleform.dropdown(page, DETAIL_X, rowY(4), columnW, ROW_H, GROWS, setting("grow"))
 
+  -- The rows under the rule's, built before it so its dropdowns open over them.
+  local function rightY(i)
+    return rowY(ruleform.ROWS + i)
+  end
+  for i, label in ipairs({ "Show abilities", "Border when ready", "Flash when ready" }) do
+    ruleform.row(page, ruleform.ROWS + i, rightX, rightY(i), columnW, ROW_H, label)
+  end
+  controlsBy.readyBorder = ruleform.check(page, rightX, rightY(2), columnW, ROW_H, setting("readyBorder"))
+  controlsBy.readyFlash = ruleform.check(page, rightX, rightY(3), columnW, ROW_H, setting("readyFlash"))
+  controlsBy.abilities =
+    ruleform.dropdown(page, rightX, rightY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))
+  controlsBy.rule = ruleform.create(page, rightX, ROWS_Y, columnW, ROW_H, "Show bar", showrules.SHOWS, setting("rule"))
+
+  -- The style whose list a bar with one for each shows here.
+  local styleList = controls.dropdown(page, detailRight - STYLE_W, NAME_Y, STYLE_W, BUTTON_H, function(id)
+    editStyle = id
+    firstRow = 0
+    manager.closePopups()
+    manager.rebuild()
+  end)
+
+  -- Redraw ----------------------------------------------------------------------------------------------
+
+  local function showBars()
     local names = saved.groupNames()
+    firstBar = math.min(firstBar, math.max(0, #names - LIST_ROWS))
+    set(listBarLayer, "hidden", #names <= LIST_ROWS)
+    listBar.set(firstBar * LIST_ROW, #names * LIST_ROW)
     for i, r in ipairs(listRows) do
-      local name = names[i]
+      local name = names[firstBar + i]
       r.name = name
-      hideAll({ r.hit, r.title, r.count }, name == nil)
-      local group = name and saved.group(name)
-      set(r.shared, "hidden", group == nil or not group.shared)
-      set(r.bar, "hidden", name ~= selected)
-      if group ~= nil then
-        set(r.hit, "rgb", name == selected and COLOURS.line or COLOURS.panel)
+      hideAll({ r.hit, r.title, r.note, r.count }, name == nil)
+      if name ~= nil then
+        local group = saved.group(name)
+        local chosen = name == selected
+        set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
         set(r.title, "content", group.title)
-        set(r.title, "rgb", name == selected and COLOURS.text or COLOURS.mutedText)
+        set(r.note, "content", showrules.summary(group.rule) or (group.shared and "" or "Per style"))
         set(r.count, "content", tostring(#saved.keys(name, editStyle)))
+        draw.pos(r.count, LIST_W - (#names > LIST_ROWS and 60 or 50), r.hit.y)
+        for _, label in ipairs({ r.title, r.note, r.count }) do
+          set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
+          set(label, "isShadowed", not chosen)
+        end
       end
     end
-    newGroup.group.set("hidden", #names >= #listRows)
-    newGroup.group.place(16, LIST_Y + #names * LIST_ROW + 12)
+    newBar.group.place(12, LIST_Y + math.min(#names, LIST_ROWS) * LIST_ROW + 10)
+  end
 
-    local group = saved.group(selected)
-    local custom = savedgroups.customNumber(selected) ~= nil
-    set(titleText, "hidden", custom)
-    set(titleText, "content", group.title)
-    set(nameField, "hidden", not custom)
-    if custom and nameFor ~= selected then
-      nameFor = selected
-      nameField.content = group.title
+  -- What the dropdown of styles was last drawn for.
+  local stylesFor = {}
+  local function showStyles(group)
+    set(styleList.list, "hidden", group.shared)
+    local wielded = tracker.style()
+    if stylesFor.wielded == wielded and stylesFor.edited == editStyle then
+      return
     end
-    if not custom then
-      nameFor = nil
+    stylesFor.wielded, stylesFor.edited = wielded, editStyle
+    local entries = {}
+    for i, name in ipairs(showrules.STYLES) do
+      entries[i] = { id = name, name = showrules.STYLE_LABELS[name] .. (name == wielded and ", wielded" or "") }
     end
-    deleteButton.group.set("hidden", not custom)
-    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
-    sizeStepper.show(group.size)
-    perRowStepper.show(group.perRow)
-    local columns = group.grow == "left" or group.grow == "right"
-    set(perRowLabel, "content", columns and "Icons per column" or "Icons per row")
-    showSettingChoices(group)
+    styleList.show(entries, editStyle)
+  end
 
-    local models = knownTiles(saved.keys(selected, editStyle))
-    count = math.min(#models, MAX_TILES)
+  local function showTiles(keys, models)
+    firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
+    set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
+    gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
+    skipped = firstRow * TILES_ACROSS
+    count = math.min(#keys - skipped, #editorTiles)
     for i, t in ipairs(editorTiles) do
-      local model = models[i]
+      local model = models[skipped + i]
       t.key = model and model.key
       if model == nil then
         t.group.set("hidden", true)
@@ -318,41 +426,58 @@ function cooldownpage.create(page, width, height, deps)
         t.group.place(t.x, t.y)
         hideAll({ t.edge, t.bg }, false)
         draw.iconOrInitials(t.icon, t.initials, model)
+        -- An ability the game no longer has stays on the bar, dim, so it can be removed.
+        set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
       end
     end
     plus.place(slotPos(count + 1))
-    plus.set("hidden", count >= MAX_TILES)
-    local rows = math.max(1, (count + (count < MAX_TILES and 1 or 0) + GRID_PER_ROW - 1) // GRID_PER_ROW)
-    draw.pos(hint, DETAIL_X, GRID_Y + rows * STEP + 8)
+    plus.set("hidden", count >= #editorTiles)
   end
 
-  -- The drop target under page position (px, py), or nil off the tile grid.
+  function manager.rebuild()
+    if saved.group(selected) == nil then
+      selected = "major"
+    end
+    local group = saved.group(selected)
+    showBars()
+    if nameFor ~= selected then
+      nameFor = selected
+      draw.forget(nameField, "content")
+      set(nameField, "content", group.title)
+    end
+    deleteButton.group.set("hidden", savedgroups.customNumber(selected) == nil)
+    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
+    showStyles(group)
+    for _, choice in ipairs(listChoices) do
+      controls.showOption(choice, choice.shared == group.shared)
+    end
+    local keys = saved.keys(selected, editStyle)
+    local models = tracker.tiles(keys, {})
+    showTiles(keys, models)
+    showPreview(group, models)
+    for field, control in pairs(controlsBy) do
+      control.show(group[field])
+    end
+    local columns = group.grow == "left" or group.grow == "right"
+    set(perRowLabel, "content", columns and "Icons per column" or "Icons per row")
+  end
+
+  -- Dragging --------------------------------------------------------------------------------------------
+
+  -- The drop target under page position (px, py), or nil off the tile grid. Its slot counts from the first shown.
   local function targetAt(px, py)
-    local gx = px - DETAIL_X
-    local gy = py - GRID_Y
-    local rows = math.max(1, (count + GRID_PER_ROW - 1) // GRID_PER_ROW)
-    if gx < -10 or gx > DETAIL_W or gy < -10 or gy > rows * STEP + 10 then
+    local gx, gy = px - DETAIL_X, py - GRID_Y
+    if gx < -10 or gx > TILES_ACROSS * STEP or gy < -10 or gy > GRID_H + 10 then
       return nil
     end
-    return editor.gridDropTarget({ count = count, step = STEP, size = TILE, perRow = GRID_PER_ROW }, gx, gy)
+    return editor.gridDropTarget({ count = count, step = STEP, size = TILE, perRow = TILES_ACROSS }, gx, gy)
   end
-
-  -- The target under the cursor during a drag, and the feedback drawn at it.
   local dropTarget = nil
   local feedback = dragdrop.feedback(page, TILE, GAP)
 
-  local function showDragFeedback(px, py)
-    dropTarget = targetAt(px, py)
-    local x, y
-    if dropTarget ~= nil then
-      x, y = slotPos(dropTarget.index)
-    end
-    feedback.show(dropTarget, x, y)
-  end
-
   -- Tile menu: one Remove row under the clicked tile.
   local menu = draw.new(ui.Layer, page)
-  menu:SetSize(140, 30)
+  draw.size(menu, 140, 30)
   hitArea(rect(menu, COLOURS.border, 0, 0, 140, 30))
   local menuKey = nil
   button(menu, "Remove", 1, 1, 138, 28, "dark", function()
@@ -363,12 +488,6 @@ function cooldownpage.create(page, width, height, deps)
     end
   end)
 
-  local function openMenu(t)
-    menuKey = t.key
-    menu:SetPos(t.group.x, math.min(t.group.y + TILE + 4, height - 30))
-    set(menu, "hidden", false)
-  end
-
   editorDrag = dragdrop.create(page, TILE // 2, {
     press = function(t)
       if t.key == nil then
@@ -378,19 +497,25 @@ function cooldownpage.create(page, width, height, deps)
       return true
     end,
     ghost = function(t)
-      return knownTiles({ t.key })[1]
+      return tracker.tiles({ t.key }, {})[1]
     end,
     start = function(t)
       t.group.set("alpha", 0.3)
     end,
     move = function(_, px, py)
-      showDragFeedback(px, py)
+      dropTarget = targetAt(px, py)
+      local x, y
+      if dropTarget ~= nil then
+        x, y = slotPos(dropTarget.index)
+      end
+      feedback.show(dropTarget, x, y)
     end,
     drop = function(t)
       if dropTarget == nil then
         return
       end
-      local action = editor.dropAction(saved.keys(selected, editStyle), t.key, dropTarget)
+      local target = { kind = dropTarget.kind, index = dropTarget.index + skipped }
+      local action = editor.dropAction(saved.keys(selected, editStyle), t.key, target)
       if action == nil then
         return
       end
@@ -401,9 +526,14 @@ function cooldownpage.create(page, width, height, deps)
       end
       changed()
     end,
-    click = openMenu,
+    click = function(t)
+      menuKey = t.key
+      draw.pos(menu, t.group.x, t.group.y + TILE + 4)
+      set(menu, "hidden", false)
+    end,
     finish = function(t)
       t.group.set("alpha", 1)
+      set(t.icon, "alpha", (t.key == nil or book.available(t.key)) and 1 or GONE)
       dropTarget = nil
       feedback.hide()
     end,
@@ -411,85 +541,82 @@ function cooldownpage.create(page, width, height, deps)
   for _, t in ipairs(editorTiles) do
     editorDrag.attach(t)
   end
+  listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
+  gridBar.grip(page, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
-  -- Every ability fired this session, saved as seen, or in src/presets, sorted by name, and each one's tile
-  -- model by key.
-  local function allKnownKeys()
-    local keys = {}
-    local seen = {}
-    for _, key in ipairs(tracker.known()) do
-      keys[#keys + 1], seen[key] = key, true
-    end
-    for _, source in ipairs({ saved.known(), presets.INFO }) do
-      for key in pairs(source) do
-        if not seen[key] then
-          keys[#keys + 1], seen[key] = key, true
-        end
-      end
-    end
-    local models = {}
-    for _, t in ipairs(knownTiles(keys)) do
-      models[t.key] = t
-    end
-    table.sort(keys, function(a, b)
-      return models[a].name < models[b].name
-    end)
-    return keys, models
+  -- Picker ----------------------------------------------------------------------------------------------
+
+  local function holds(name, key)
+    return util.indexOf(saved.keys(name, editStyle), key) ~= nil
   end
 
-  -- The picker's rows for query on the style tab: each group's abilities in src/editor's sections, with those
-  -- the chosen group holds left out, as { title } headings and { key, name, icon } rows.
-  local function pickerEntries(query, style)
-    local keys, models = allKnownKeys()
-    if query ~= "" then
-      local matching = {}
-      for _, key in ipairs(keys) do
-        if models[key].name:lower():find(query, 1, true) then
-          matching[#matching + 1] = key
-        end
+  -- Puts row's ability on the chosen bar or takes it off. Returns why not when the game has no room for its icon.
+  local function choose(row, add)
+    if not add then
+      saved.remove(selected, editStyle, row.key)
+    else
+      if not deps.room(1) then
+        return "The game has no room for more icons"
       end
-      keys = matching
-    end
-    local groupLists = {}
-    for _, name in ipairs(saved.groupNames()) do
-      groupLists[#groupLists + 1] = { name = name, title = saved.group(name).title, keys = saved.keys(name, editStyle) }
-    end
-    local entries = {}
-    for _, section in ipairs(editor.pickerSections(selected, groupLists, keys, style)) do
-      if #section.keys > 0 then
-        entries[#entries + 1] = { title = section.title }
-        for _, key in ipairs(section.keys) do
-          entries[#entries + 1] = { key = key, name = models[key].name, icon = models[key].icon }
-        end
+      -- The name and icon are kept for when the game's books cannot be read.
+      if saved.known()[row.key] == nil and presets.INFO[row.key] == nil then
+        saved.learn(row.key, row.name, row.sprite)
+        tracker.seed({ [row.key] = { name = row.name, icon = row.sprite, forms = row.forms } })
       end
+      saved.add(selected, editStyle, row.key)
     end
-    return entries
+    changed()
   end
 
-  picker = abilitypicker.create(page, width, height, {
-    entries = pickerEntries,
-    choose = function(key)
-      saved.add(selected, editStyle, key)
-      changed()
+  -- Cooldowns read by struct name, false for none.
+  local lengths = {}
+
+  picker = aurasearch.create(page, FIND.x, FIND.y, width - 2 * FIND.x, height - 2 * FIND.y, {
+    describe = deps.describe,
+    choose = choose,
+    words = { pick = "Add", picked = "Added", none = "No ability matches" },
+    sources = abilitybook.SOURCES,
+    where = function(row)
+      local titles = {}
+      for _, name in ipairs(saved.groupNames()) do
+        if holds(name, row.key) then
+          titles[#titles + 1] = saved.group(name).title
+        end
+      end
+      return listed(titles)
     end,
-    close = function()
-      manager.closePopups()
+    length = function(row)
+      if lengths[row.struct] == nil then
+        lengths[row.struct] = deps.cooldown(row.struct) or false
+      end
+      return lengths[row.struct] and string.format("%gs", lengths[row.struct])
     end,
   })
 
-  -- The "+" tile opens the picker under itself on the style being edited, or closes it.
-  function openPicker()
-    local wasOpen = picker.isOpen()
+  -- Opens the picker on the style being edited, or on every ability for a bar that shows with every style.
+  function manager.openPicker()
     manager.closePopups()
-    if not wasOpen then
-      picker.open(plus.x, plus.y + TILE + 4, editStyle)
-    end
+    book.retry()
+    local group = saved.group(selected)
+    picker.open({
+      title = "Add to " .. group.title,
+      empty = "Find an ability",
+      kind = "ability",
+      rows = book.rows(),
+      source = not group.shared and showrules.STYLE_LABELS[editStyle] or nil,
+      tracked = function(row)
+        return holds(selected, row.key)
+      end,
+      count = function(added, all)
+        return added .. " of " .. all .. " in " .. saved.group(selected).title
+      end,
+    })
   end
 
   function manager.closePopups()
     set(menu, "hidden", true)
-    picker.close()
     menuKey = nil
+    picker.close()
   end
 
   function manager.open()
@@ -499,6 +626,8 @@ function cooldownpage.create(page, width, height, deps)
 
   function manager.close()
     editorDrag.cancel()
+    listBar.cancel()
+    gridBar.cancel()
     manager.closePopups()
     confirmDelete = false
   end
@@ -507,7 +636,20 @@ function cooldownpage.create(page, width, height, deps)
     return picker.isOpen() or menuKey ~= nil
   end
 
-  manager.follow = editorDrag.follow
+  function manager.follow()
+    editorDrag.follow()
+    listBar.follow()
+    gridBar.follow()
+    picker.follow()
+  end
+
+  function manager.destroy()
+    listBar.destroy()
+    gridBar.destroy()
+    picker.destroy()
+  end
+
+  manager.closePopups()
   return manager
 end
 

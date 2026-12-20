@@ -705,6 +705,11 @@ optionsWindow = options.create(top, {
   view = view,
   auraInfo = auraNames.info,
   describe = adapter.structInfo,
+  book = book,
+  cooldown = adapter.abilityCooldown,
+  room = function(tiles)
+    return view.roomFor(hud, tiles)
+  end,
   windows = windowskin.windows,
   refresh = refresh,
   configured = showHud,
