@@ -57,7 +57,7 @@ local WEAPONS = {
   { "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", "COMBATV2_DEBUFF_NECRO_UNDERWORLD_ARMGUARD_T70_WEAPON_COOLDOWN" },
 }
 -- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
-local SPECIAL_ICON = 26105
+local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
 -- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
 local WEAPON = "WEAPON_"
 local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
