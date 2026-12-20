@@ -1,6 +1,7 @@
--- Saved cooldown bars: each bar's title, look, labels and show rule, its ability list per combat style or shared, and
--- the name and icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the
--- "bars" key lists the added ones. Pure: reads and writes go through a store with get(key), set(key, table) and
+-- Saved cooldown bars: each bar's title, look, labels and show rule, its ability list per combat style or shared, the
+-- tile colours every bar follows until it has its own, and the name and icon learned for each ability. Each bar is
+-- saved under a key of its own, "bar/" and its name, and the "bars" key lists the added ones with the tile colours
+-- for every bar. Pure: reads and writes go through a store with get(key), set(key, table) and
 -- delete(key), so specs use a fake.
 local labels = require("src/labels")
 local presets = require("src/presets")
@@ -58,6 +59,30 @@ savedgroups.LABELS = {
   label("count", "Charges and stacks", 7, true),
   label("name", "Ability name", 8, false),
 }
+-- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
+-- is a dark warm grey near the game's action bar slots, light enough to show an item icon's dark edges.
+savedgroups.TILE_COLOURS = { background = 0x3a342c, border = 0x000000 }
+local TILE_FIELDS = { "background", "border" }
+
+-- value when it is a 0xRRGGBB colour or keyword, or nil.
+local function colourOr(keyword, value)
+  if value == keyword then
+    return value
+  end
+  local rgb = math.tointeger(value)
+  return type(value) == "number" and rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
+end
+
+-- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
+function savedgroups.tileRgb(group, all, field)
+  local own = group[field]
+  if type(own) == "number" then
+    return own
+  end
+  local every = all and all[field]
+  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
+end
+
 -- The list a per-style group shows before any combat style is known.
 local NO_KEYS = {}
 
@@ -136,6 +161,12 @@ local SETTINGS = {
   end,
   readyBorder = isBoolean,
   readyFlash = isBoolean,
+  background = function(value)
+    return colourOr("all", value)
+  end,
+  border = function(value)
+    return colourOr("all", value)
+  end,
 }
 -- The settings every bar starts with, beside its title, size, icons per row, grow and shared.
 local COMMON = {
@@ -144,6 +175,8 @@ local COMMON = {
   abilities = "all",
   readyBorder = false,
   readyFlash = false,
+  background = "all",
+  border = "all",
 }
 
 -- Each of a bar's src/labels settings by LABELS id, from saved, a stored bar or nil.
@@ -271,7 +304,17 @@ end
 function savedgroups.load(store)
   local groups, added, stored = readGroups(store)
   local known = readKnown(store.get("known"))
+  local savedIndex = store.get(savedgroups.INDEX)
+  local all = {}
+  for _, field in ipairs(TILE_FIELDS) do
+    all[field] = colourOr("default", type(savedIndex) == "table" and savedIndex[field]) or "default"
+  end
   version = version + 1
+
+  -- Saves the added bars' names and the tile colours for every bar.
+  local function saveIndex()
+    store.set(savedgroups.INDEX, { names = added, background = all.background, border = all.border })
+  end
 
   -- Saves the bars named, or every bar the first time anything is saved.
   local function save(...)
@@ -283,7 +326,7 @@ function savedgroups.load(store)
       for name in pairs(groups) do
         names[#names + 1] = name
       end
-      store.set(savedgroups.INDEX, { names = added })
+      saveIndex()
     end
     for _, name in ipairs(names) do
       store.set(savedgroups.PREFIX .. name, groups[name])
@@ -305,12 +348,14 @@ function savedgroups.load(store)
     local name = "custom" .. number + 1
     groups[name] = group or readGroup(nil, customDefault(name))
     added[#added + 1] = name
-    store.set(savedgroups.INDEX, { names = added })
+    saveIndex()
     save(name)
     return name
   end
 
   local s = {}
+  -- The bars, and "all" for the tile colours of every bar, holding a previewed value not yet saved.
+  local previewed = {}
 
   -- Puts every bar back to its src/presets lists and settings, with Defensives the one added bar.
   function s.resetGroups()
@@ -318,8 +363,35 @@ function savedgroups.load(store)
       store.delete(savedgroups.PREFIX .. name)
     end
     groups, added = presetGroups()
+    all = { background = "default", border = "default" }
     stored = false
     save()
+  end
+
+  -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
+  -- Read only.
+  function s.tileColours()
+    return all
+  end
+
+  -- Saves the tile colour field, "background" or "border", for every bar, "default" or 0xRRGGBB, or with preview
+  -- shows it until the next save without saving it. Returns whether it changed or saved a previewed value.
+  function s.setTileColour(field, value, preview)
+    value = colourOr("default", value)
+    if all[field] == nil or value == nil or value == all[field] and (preview or not previewed.all) then
+      return false
+    end
+    all[field] = value
+    version = version + 1
+    previewed.all = preview or nil
+    if not preview then
+      if stored then
+        saveIndex()
+      else
+        save()
+      end
+    end
+    return true
   end
 
   -- A number that changes with every change to a bar and with every profile loaded, so callers rebuild what
@@ -343,25 +415,30 @@ function savedgroups.load(store)
     return groups[name]
   end
 
-  -- Saves one of name's settings as its SETTINGS check takes it. A value the check refuses changes nothing.
-  -- Returns whether the setting changed, saving only then.
-  function s.setGroup(name, field, value)
+  -- Saves one of name's settings as its SETTINGS check takes it, or with preview shows it until the next save without
+  -- saving it. A value the check refuses changes nothing. Returns whether the setting changed or a previewed value
+  -- saved, saving only then.
+  function s.setGroup(name, field, value, preview)
     local group = groups[name]
     local check = SETTINGS[field]
     if group == nil or check == nil then
       return false
     end
     value = check(value)
-    if value == nil or value == group[field] or (field == "rule" and showrules.same(value, group.rule)) then
+    local same = value == group[field] or (field == "rule" and showrules.same(value, group.rule))
+    if value == nil or same and (preview or not previewed[name]) then
       return false
     end
     group[field] = value
-    save(name)
+    if preview then
+      previewed[name] = true
+      version = version + 1
+    else
+      previewed[name] = nil
+      save(name)
+    end
     return true
   end
-
-  -- The bars holding a previewed value not yet saved.
-  local previewed = {}
 
   -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
   -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
@@ -425,7 +502,7 @@ function savedgroups.load(store)
     end
     table.remove(added, at)
     groups[name] = nil
-    store.set(savedgroups.INDEX, { names = added })
+    saveIndex()
     store.delete(savedgroups.PREFIX .. name)
     save()
     return true

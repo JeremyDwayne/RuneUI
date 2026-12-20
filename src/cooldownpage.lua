@@ -264,7 +264,7 @@ function cooldownpage.create(page, width, height, deps)
     local shown = savedgroups.bar(group)
     shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
     preview.setLook(style.look(saved.appearance(), editStyle))
-    preview.configure(shown)
+    preview.configure(shown, saved.tileColours())
     preview.update(tiles)
     local b = preview.bounds
     draw.pos(preview.layer, (detailW - 2 - b.w) // 2 - b.x, (PREVIEW_H - 2 - b.h) // 2 - b.y)
@@ -357,6 +357,14 @@ function cooldownpage.create(page, width, height, deps)
 
   -- Look and When to show -----------------------------------------------------------------------------
 
+  local popup = colourpicker.create(page, {
+    w = width,
+    h = height,
+    closed = function()
+      manager.rebuild()
+    end,
+  })
+
   local columnW = (detailW - COLUMN_GAP) // 2
   local rightX = DETAIL_X + columnW + COLUMN_GAP
   local noticeX = DETAIL_X + #TABS * (TAB_W + TAB_GAP)
@@ -380,13 +388,56 @@ function cooldownpage.create(page, width, height, deps)
   controlsBy.size = stepperRow(1, DETAIL_X, "size", savedgroups.SIZE_MIN, savedgroups.SIZE_MAX, 1)
   controlsBy.perRow = stepperRow(2, DETAIL_X, "perRow", 1, savedgroups.PER_ROW_MAX, 1)
   controlsBy.gap = stepperRow(3, DETAIL_X, "gap", 0, savedgroups.GAP_MAX, 1)
-  controlsBy.grow = ruleform.dropdown(lookTab, DETAIL_X, rowY(4), columnW, ROW_H, GROWS, setting("grow"))
   for i, label in ipairs({ "Cooling opacity %", "Border when ready", "Flash when ready" }) do
     ruleform.row(lookTab, i, rightX, rowY(i), columnW, ROW_H, label)
   end
   controlsBy.cooling = stepperRow(1, rightX, "cooling", 0, 100, 2)
   controlsBy.readyBorder = ruleform.check(lookTab, rightX, rowY(2), columnW, ROW_H, setting("readyBorder"))
   controlsBy.readyFlash = ruleform.check(lookTab, rightX, rowY(3), columnW, ROW_H, setting("readyFlash"))
+
+  -- Tile colours: the chosen bar's, which follow every bar's on All bars, and every bar's, Default until set.
+  local swatches = {}
+  local function swatch(x, i, label, choice, value, rgbOf, save)
+    ruleform.row(lookTab, i, x, rowY(i), columnW, ROW_H, label)
+    swatches[#swatches + 1] = ruleform.swatch(lookTab, x, rowY(i), columnW, ROW_H, popup, {
+      choices = { choice },
+      value = value,
+      rgbOf = rgbOf,
+      preview = function(colour)
+        save(colour, true)
+      end,
+      commit = function(colour)
+        if type(colour) == "number" then
+          saved.addRecentColour(colour)
+        end
+        save(colour)
+      end,
+      recent = saved.recentColours,
+    }).show
+  end
+  for i, field in ipairs({ "background", "border" }) do
+    local title = field == "background" and "Background" or "Border"
+    swatch(DETAIL_X, 4 + i, title, { id = "all", label = "All bars" }, function()
+      return saved.group(selected)[field]
+    end, function(colour)
+      return savedgroups.tileRgb({ [field] = colour }, saved.tileColours(), field)
+    end, function(colour, unsaved)
+      if saved.setGroup(selected, field, colour, unsaved) then
+        changed()
+      end
+    end)
+    swatch(rightX, 3 + i, title .. ", all bars", { id = "default", label = "Default" }, function()
+      return saved.tileColours()[field]
+    end, function(colour)
+      return savedgroups.tileRgb({}, { [field] = colour }, field)
+    end, function(colour, unsaved)
+      if saved.setTileColour(field, colour, unsaved) then
+        changed()
+      end
+    end)
+  end
+  -- Built after the rows under it, so it opens over them.
+  controlsBy.grow = ruleform.dropdown(lookTab, DETAIL_X, rowY(4), columnW, ROW_H, GROWS, setting("grow"))
 
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
   controlsBy.abilities =
@@ -396,13 +447,6 @@ function cooldownpage.create(page, width, height, deps)
 
   -- Labels ----------------------------------------------------------------------------------------------
 
-  local popup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      manager.rebuild()
-    end,
-  })
   local labelTable = nil
 
   -- Builds the Labels tab: the table of the chosen bar's labels, and buttons that copy them to every bar and put
@@ -494,7 +538,7 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
-  local function showTiles(keys, models)
+  local function showTiles(keys, models, background)
     firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
     set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
     gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
@@ -509,6 +553,7 @@ function cooldownpage.create(page, width, height, deps)
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
         hideAll({ t.edge, t.bg }, false)
+        set(t.bg, "rgb", background)
         draw.iconOrInitials(t.icon, t.initials, model)
         -- An ability the game no longer has stays on the bar, dim, so it can be removed.
         set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
@@ -537,7 +582,7 @@ function cooldownpage.create(page, width, height, deps)
     end
     local keys = saved.keys(selected, editStyle)
     local models = tracker.tiles(keys, {})
-    showTiles(keys, models)
+    showTiles(keys, models, savedgroups.tileRgb(group, saved.tileColours(), "background"))
     showPreview(group, models)
     for field, control in pairs(controlsBy) do
       control.show(group[field])
@@ -553,6 +598,9 @@ function cooldownpage.create(page, width, height, deps)
     end
     if labelTable ~= nil then
       labelTable.show()
+    end
+    for _, show in ipairs(swatches) do
+      show()
     end
     popup.redraw()
   end

@@ -85,7 +85,7 @@ function cooldownbars.create(deps)
       if swapped then
         element.settle()
       end
-      if element.configure(group) then
+      if element.configure(group, saved.tileColours()) then
         moved = true
       end
       local list = keysOf(name, state.style)

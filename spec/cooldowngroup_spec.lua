@@ -256,6 +256,28 @@ describe("cooldowngroup", function()
     assert.is_nil(label("Q"))
   end)
 
+  it(
+    "fills and edges its tiles in the bar's own colours, or every bar's, and writes nothing on a steady tick",
+    function()
+      local g = group(36)
+      g.update(readyTiles(1))
+      local function shownRect(rgb)
+        return fake.find(function(_, d)
+          return d.rgb == rgb and d.width ~= nil and d.width >= 34 and d.height == d.width
+        end)
+      end
+      assert.is_not_nil(shownRect(savedgroups.TILE_COLOURS.background))
+      local settings = savedgroups.bar({ size = 36, perRow = 7, border = 0x112233 })
+      assert.is_true(g.configure(settings, { background = 0x445566, border = "default" }))
+      g.update(readyTiles(1))
+      assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
+      fake.writes = 0
+      assert.is_false(g.configure(settings, { background = 0x445566, border = "default" }))
+      g.update(readyTiles(1))
+      assert.are.equal(0, fake.writes)
+    end
+  )
+
   it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
     local g = group(36)
     local settings = savedgroups.bar({ size = 36, perRow = 7 })

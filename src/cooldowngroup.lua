@@ -461,7 +461,9 @@ end
 local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   set(parts.edge, "hidden", false)
+  set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
+  set(parts.background, "rgb", display.background)
   if model.icon == nil and parts.initials == nil then
     parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
     placeInitials(parts)
@@ -521,8 +523,9 @@ local function wanted(abilities, model)
   return abilities == "all" or (abilities == "ready") == (model.ready == true)
 end
 
--- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes a src/savedgroups record,
--- returns whether its display settings changed, and redraws on the next update. update takes src/cooldowns tiles and
+-- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes a src/savedgroups record and
+-- the tile colours of every bar, or nil for the defaults, returns whether its display settings changed, and redraws on
+-- the next update. update takes src/cooldowns tiles and
 -- the seconds since the server tick they were read at, and returns whether bounds changed; bounds spans the shown
 -- tiles from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
 -- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
@@ -588,8 +591,10 @@ function cooldowngroup.create(root, tooltip, describe)
     end
   end
 
-  function group.configure(d)
-    local changed = display == nil
+  function group.configure(d, all)
+    local background = savedgroups.tileRgb(d, all, "background")
+    local edge = savedgroups.tileRgb(d, all, "border")
+    local changed = display == nil or display.background ~= background or display.border ~= edge
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
@@ -599,7 +604,7 @@ function cooldowngroup.create(root, tooltip, describe)
       end
     end
     if changed then
-      display = { labels = {} }
+      display = { labels = {}, background = background, border = edge }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
       end

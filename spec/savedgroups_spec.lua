@@ -189,6 +189,39 @@ describe("savedgroups", function()
     })
   end)
 
+  it("colours a bar's tiles as every bar until it has its own, a lighter grey on an earlier save", function()
+    local store = barsStore({ major = {}, rotation = {} })
+    local s = savedgroups.load(store)
+    local function rgb(name, field)
+      return savedgroups.tileRgb(s.group(name), s.tileColours(), field)
+    end
+    assert.are.same({ 0x3a342c, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
+    assert.is_true(s.setTileColour("background", 0x445566))
+    assert.is_true(s.setGroup("major", "border", 0x112233))
+    assert.is_false(s.setGroup("major", "border", "pink"))
+    s = savedgroups.load(store)
+    assert.are.same({ 0x445566, 0x112233, 0x445566, 0x000000 }, {
+      rgb("major", "background"),
+      rgb("major", "border"),
+      rgb("rotation", "background"),
+      rgb("rotation", "border"),
+    })
+    local writes = store.writes
+    assert.is_true(s.setTileColour("background", 0x777777, true))
+    assert.are.equal(writes, store.writes)
+    assert.is_true(s.setTileColour("background", 0x777777))
+    assert.are.equal(0x777777, savedgroups.load(store).tileColours().background)
+    s.setGroup("major", "border", "all")
+    assert.are.equal(0x000000, rgb("major", "border"))
+  end)
+
+  it("keeps the preset bars when every bar's tile colour is the first thing saved", function()
+    local store = fakeStore()
+    savedgroups.load(store).setTileColour("border", 0x222222)
+    local s = savedgroups.load(store)
+    assert.are.same({ 0x222222, presets.STYLES.magic.major }, { s.tileColours().border, s.keys("major", "magic") })
+  end)
+
   it("saves a learned ability only when its name or icon changed", function()
     local store = fakeStore()
     local s = savedgroups.load(store)
