@@ -9,6 +9,13 @@ describe("savedlayout", function()
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, s.positions().player)
   end)
 
+  it("places an element added since the layout was saved at its default", function()
+    local player = { x = 1, y = 2, anchorX = 0, anchorY = 0 }
+    local s = savedlayout.load(fakeStore({ layout = { player = player } }))
+    assert.are.same(player, s.positions().player)
+    assert.are.same(savedlayout.DEFAULT_POSITIONS.ammoIcon, s.positions().ammoIcon)
+  end)
+
   it("round-trips anchors through the store, restoring floats as integers", function()
     local store = fakeStore()
     local s = savedlayout.load(store)

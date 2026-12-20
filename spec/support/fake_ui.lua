@@ -462,6 +462,7 @@ _G.id = {
   Sprite = byName(names.Sprite),
   Interface = names.Interface,
   Component = names.Component,
+  Obj = names.Obj,
   StyleSheet = {},
 }
 _G.log = function() end

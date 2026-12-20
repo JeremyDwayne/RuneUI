@@ -1,0 +1,50 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local samples = require("spec/support/samples")
+local savedammo = require("src/savedammo")
+local view = require("src/view")
+
+local label = samples.label
+local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 }
+
+local function text()
+  local settings = savedammo.load(fakeStore()).ammo().text
+  settings.on = true
+  local element = view.ammoText(fake.component())
+  element.setLook(samples.look())
+  return element, settings
+end
+
+describe("ammotext", function()
+  before_each(fake.reset)
+
+  it("writes the name with its stacks as a number, or with blocks under it, writing nothing when unchanged", function()
+    local element, settings = text()
+    element.update(SPORE, settings, true)
+    assert.is_not_nil(label("Deathspore arrows 7"))
+    settings.stacks = "blocks"
+    settings.short = true
+    element.update(SPORE, settings, true)
+    assert.is_not_nil(label("Spore"))
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rects ~= nil and #d.rects == 24
+    end))
+    fake.writes = 0
+    element.update(SPORE, settings, true)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("puts the earned buff's name and time on a plate in the next hit highlight", function()
+    local element, settings = text()
+    element.update(
+      { icon = 1, name = "Icy Precision", short = "Icy", count = 10, max = 10, earned = { text = "9" } },
+      settings,
+      true
+    )
+    local words = label("Icy Precision 9")
+    assert.are.same({ 0x111316 }, { words.rgb })
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0xf2c66d and d.x == 0 and d.height == words.height
+    end))
+  end)
+end)

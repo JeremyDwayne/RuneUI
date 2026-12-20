@@ -1,11 +1,12 @@
 -- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and
 -- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the
 -- resource bars from src/savedbars, buff and debuff rows, tracking and order from src/savedauras, party tiers and grid
--- from src/savedparty, window opacities from src/savedwindows and hidden NPC names from src/savednpcs, each read from
--- the src/profiles profile in use. Switching profile reloads every part into the same table, so its holders see the
--- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
--- specs use a fake.
+-- from src/savedparty, window opacities from src/savedwindows, hidden NPC names from src/savednpcs and the ammo icon
+-- and text from src/savedammo, each read from the src/profiles profile in use. Switching profile reloads every part
+-- into the same table, so its holders see the new profile at once. Pure: reads and writes go through a store with
+-- get(key), set(key, table) and delete(key), so specs use a fake.
 local profiles = require("src/profiles")
+local savedammo = require("src/savedammo")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
@@ -38,6 +39,7 @@ function settings.load(store, windowHeight, windowWidth)
       savedparty.load(scoped),
       savedwindows.load(scoped),
       savednpcs.load(scoped),
+      savedammo.load(scoped),
     }
     local seen = {}
     for _, part in ipairs(parts) do
@@ -110,6 +112,7 @@ function settings.load(store, windowHeight, windowWidth)
     s.resetPartyLayout()
     s.resetWindowOpacities()
     s.showNpcs()
+    s.resetAmmo()
   end
 
   -- The src/profiles list, for reading profiles, renaming one and exporting one.

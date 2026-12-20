@@ -36,6 +36,8 @@ local function fullBounds()
     party = { x = 0, y = 0, w = 428, h = 40 },
     meter = { x = 0, y = 0, w = 272, h = 64 },
     sidebar = { x = 0, y = 0, w = 64, h = 88 },
+    ammoIcon = none,
+    ammoText = none,
   }
 end
 
@@ -233,12 +235,12 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- Everything but the sidebar and the damage meter hangs off the major group.
+    -- Everything but the ammo icon and text, the sidebar and the damage meter hangs off the major group.
     local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
     table.sort(free, function(a, b)
       return a.w < b.w
     end)
-    assert.are.same({ rects.sidebar, rects.meter }, free)
+    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter }, free)
   end)
 
   it("wraps a down group into centred rows below its first", function()

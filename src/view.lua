@@ -2,6 +2,8 @@
 -- bounds }: setLook takes a src/style look, returns at once for the look the element shows, and returns whether
 -- its bounds changed; bounds is the shown { x, y, w, h } inside the layer. place() positions a layer on the game
 -- window and arrange() places every element from saved positions and anchors.
+local ammoicon = require("src/ammoicon")
+local ammotext = require("src/ammotext")
 local aurarow = require("src/aurarow")
 local bardefs = require("src/bardefs")
 local castbar = require("src/castbar")
@@ -25,6 +27,8 @@ view.cooldownGroup = cooldowngroup.create
 view.auraRow = aurarow.create
 view.partyGrid = partyframe.create
 view.meter = meter.create
+view.ammoIcon = ammoicon.create
+view.ammoText = ammotext.create
 view.AURA_STYLES = aurarow.STYLES
 
 local RESOURCE_BARS = {

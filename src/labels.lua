@@ -113,6 +113,11 @@ end
 -- measure text.
 local CHAR_W = 0.7
 
+-- The width text takes at points, as the client does not measure it, erring wide.
+function labels.width(text, points)
+  return math.ceil(#text * points * CHAR_W)
+end
+
 -- "Ek-ZekKil" -> "EZK", "Fractured Staff of Armadyl" -> "FSoA": the first letter of each part of a name split at
 -- spaces, hyphens and inner capitals, in its own case. Nil for a name of one part.
 local function initials(name)

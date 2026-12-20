@@ -38,6 +38,7 @@ local presets = require("src/presets")
 local profiles = require("src/profiles")
 local resourcebars = require("src/resourcebars")
 local ribbon = require("src/ribbon")
+local savedammo = require("src/savedammo")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
@@ -104,6 +105,8 @@ local elements = {
   target = view.targetFrame(hud),
   party = view.partyGrid(hud, tooltip),
   meter = view.meter(hud, meterDeps),
+  ammoIcon = view.ammoIcon(hud),
+  ammoText = view.ammoText(hud),
 }
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
@@ -282,6 +285,11 @@ local auraFilters = {
 -- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
 -- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
+-- Whether the ammo icon, the ammo text or the ammo stacks bar is on, which read the ammo or spell in use.
+local function ammoShown()
+  local shown = saved.ammo()
+  return saved.bars().ammoStacks.on or shown.icon.on or shown.text.on
+end
 for _, spender in ipairs(frames.SPENDERS) do
   for _, name in ipairs({ spender.var, spender.balanceVar }) do
     local varbit = adapter.varbit(name)
@@ -309,9 +317,9 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
     barsChanged = true
   end
   -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
-  if name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL" then
+  if (name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL") and old ~= new then
     adapter.ammoChanged()
-    barsChanged = true
+    barsChanged = barsChanged or ammoShown()
   end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
@@ -524,10 +532,10 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while nothing
--- shows it, which then reads nothing.
+-- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while neither the
+-- ammo icon, the ammo text nor the ammo stacks bar is on, which then reads nothing.
 local function ammoModel()
-  if not saved.bars().ammoStacks.on then
+  if not ammoShown() then
     return nil
   end
   local style = tracker.style()
@@ -545,10 +553,18 @@ local function updateBars(appearance, debuffs)
   elements.target.update(target)
   hasTarget = not target.hidden
   local resourceReads = adapter.resourceReads(frames.SPENDERS)
-  resourceReads.ammo = ammo.row(ammoModel())
+  local inUse = ammoModel()
+  resourceReads.ammo = ammo.row(inUse)
   local models = frames.resources(resourceReads, saved.markers())
   stacks = models.byAbility
-  return playerReads, targetReads, target, resources.update(models, rules())
+  local state = rules()
+  local moved = resources.update(models, state)
+  for _, def in ipairs(savedammo.ELEMENTS) do
+    local element = saved.ammo()[def.id]
+    local shows = state.configuring or showrules.passes(element.rule, state)
+    moved = elements[def.element].update(inUse, element, shows) or moved
+  end
+  return playerReads, targetReads, target, moved
 end
 
 -- updateBars, then the party grid and the target's debuff timers. Returns the target model and whether an element's

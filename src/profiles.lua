@@ -31,6 +31,7 @@ profiles.KEYS = {
   "party",
   "windows",
   "hiddenNpcs",
+  "ammo",
   "upgraded",
 }
 local PER_PROFILE = {}

@@ -36,6 +36,8 @@ local ABOVE = {
   { name = "combatBuffs", label = "Combat buffs" },
   { name = "party", label = "Party" },
   { name = "meter", label = "Damage meter" },
+  { name = "ammoIcon", label = "Ammo icon" },
+  { name = "ammoText", label = "Ammo text" },
   { name = "sidebar", label = "Group sidebar" },
 }
 local LABELS = {}

@@ -37,6 +37,8 @@ savedlayout.DEFAULT_POSITIONS = {
   combatBuffs = { x = -192, y = -445, anchorX = 0.5, anchorY = 1 },
   party = { x = -842, y = -362, anchorX = 0.5, anchorY = 1 },
   meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
+  ammoIcon = { x = 145, y = -300, anchorX = 0.5, anchorY = 1 },
+  ammoText = { x = 145, y = -240, anchorX = 0.5, anchorY = 1 },
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
