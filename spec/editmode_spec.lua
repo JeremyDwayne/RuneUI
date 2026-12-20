@@ -6,6 +6,7 @@ local options = require("src/options")
 local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
+local style = require("src/style")
 local view = require("src/view")
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
@@ -27,8 +28,9 @@ local function group(root, tooltip, name, count)
   return g
 end
 
--- The options window over every HUD element with default settings, opened, with the elements extra(root) returns
--- among them when it is given. Returns the elements by name, the settings, the options window and the root.
+-- The options window over every HUD element with an earlier profile's sizes, whose unit frames are tall enough for
+-- their own header, opened, with the elements extra(root) returns among them when it is given. Returns the elements
+-- by name, the settings, the options window and the root.
 local function openOptions(extra)
   local root = fake.component()
   root:SetSize(1710, 1041)
@@ -53,7 +55,8 @@ local function openOptions(extra)
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
-  local saved = settings.load(fakeStore())
+  local saved = settings.load(fakeStore({ appearance = { frameWidth = 250 } }))
+  view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
     saved = saved,
     tracker = cooldowns.tracker(),

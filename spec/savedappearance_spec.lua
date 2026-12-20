@@ -82,7 +82,7 @@ describe("savedappearance", function()
       border = "runeui",
       lifepoints = "short",
       frameWidth = 250,
-      frameHeight = 45,
+      frameHeight = 38,
       barOpacity1 = 25,
       barOpacity2 = 25,
       barOpacity3 = 25,
@@ -99,10 +99,10 @@ describe("savedappearance", function()
       hoverBar4 = true,
       hoverBar5 = true,
       hoverAllBars = false,
-      combatBuffsIcon = 36,
-      upkeepBuffsIcon = 26,
-      playerDebuffsIcon = 26,
-      targetDebuffsIcon = 26,
+      combatBuffsIcon = 40,
+      upkeepBuffsIcon = 30,
+      playerDebuffsIcon = 30,
+      targetDebuffsIcon = 30,
       labels = savedappearance.defaults().labels,
       debuffEdge = "orange",
       restyleWindows = true,
@@ -174,7 +174,7 @@ describe("savedappearance", function()
     local a = s.appearance()
     assert.are.same({ "noto", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
-    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 45 }, {
+    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 38 }, {
       a.font,
       a.textStep,
       a.edge,
@@ -239,7 +239,7 @@ describe("savedappearance", function()
     local bad = savedappearance
       .load(fakeStore({ appearance = { combatBuffsIcon = 17, playerDebuffsIcon = 30.5, debuffEdge = "red" } }))
       .appearance()
-    assert.are.same({ 36, 26, "orange" }, { bad.combatBuffsIcon, bad.playerDebuffsIcon, bad.debuffEdge })
+    assert.are.same({ 40, 30, "orange" }, { bad.combatBuffsIcon, bad.playerDebuffsIcon, bad.debuffEdge })
   end)
 
   it("starts an aura row's time and stacks at the text size an earlier save gave the row", function()

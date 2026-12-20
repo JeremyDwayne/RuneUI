@@ -67,7 +67,7 @@ describe("aurarow", function()
     end)
     assert.are.equal(0.35, icon.alpha)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.width == 42 and d.height == 42
+      return d.width == 46 and d.height == 46
     end))
     assert.is_nil(fake.find(function(_, d)
       return d.parent == row.layer and (d.content or "") ~= ""
@@ -79,14 +79,14 @@ describe("aurarow", function()
 
   it("bounds an aura row by its shown icons and at least one, reporting when they change", function()
     local row = auraRow()
-    assert.are.same({ x = 174, y = 3, w = 36, h = 36 }, row.bounds)
+    assert.are.same({ x = 192, y = 3, w = 40, h = 40 }, row.bounds)
     assert.is_false(row.update(incite(12), false))
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m" }
     assert.is_true(row.update(two, false))
-    assert.are.same({ x = 155, y = 3, w = 74, h = 36 }, row.bounds)
+    assert.are.same({ x = 171, y = 3, w = 82, h = 40 }, row.bounds)
     assert.is_true(row.update({}, true))
-    assert.are.same({ x = 174, y = 3, w = 36, h = 41 }, row.bounds)
+    assert.are.same({ x = 192, y = 3, w = 40, h = 45 }, row.bounds)
   end)
 
   it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
@@ -120,7 +120,7 @@ describe("aurarow", function()
     local stacks = fake.find(function(c, d)
       return d.content == "5" and fake.shown(c)
     end)
-    assert.are.same({ 177, 26, 33, 12, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+    assert.are.same({ 195, 30, 37, 12, ui.AlignMode.TOPLEFT, 0xffea00 }, {
       stacks.x,
       stacks.y,
       stacks.width,
@@ -145,10 +145,10 @@ describe("aurarow", function()
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 24 and d.height == 24
+      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 28 and d.height == 28
     end))
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 26 and d.height == 26
+      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30
     end))
   end)
 end)

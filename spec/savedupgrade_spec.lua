@@ -181,4 +181,57 @@ describe("savedupgrade", function()
     settings.load(empty)
     assert.is_nil(empty.get("anchors"))
   end)
+  it("gives a new profile the thinner sizes, as Reset defaults does", function()
+    local s = settings.load(fakeStore({}))
+    local look, bars = s.appearance(), s.bars()
+    assert.are.same(
+      { 38, 40, 30, 30 },
+      { look.frameHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
+    )
+    assert.are.same({ 4, 14, 6, 6, 12, 18 }, {
+      bars.globalbar.height,
+      bars.resource.height,
+      bars.souls.height,
+      bars.ammoStacks.height,
+      bars.familiarLife.height,
+      bars.castbar.height,
+    })
+  end)
+
+  it("keeps the sizes an earlier profile drew with and the ones its player chose, until Reset defaults", function()
+    local store = fakeStore({
+      upgraded = { version = 5 },
+      appearance = { frameHeight = 60, frameWidth = 300 },
+      resourceBars = { castbar = { height = 30 }, souls = { on = false } },
+    })
+    local s = settings.load(store)
+    local look, bars = s.appearance(), s.bars()
+    assert.are.same(
+      { 60, 300, 36, 26 },
+      { look.frameHeight, look.frameWidth, look.combatBuffsIcon, look.playerDebuffsIcon }
+    )
+    assert.are.same({ 5, 20, 8, false, 8, 14, 30 }, {
+      bars.globalbar.height,
+      bars.resource.height,
+      bars.souls.height,
+      bars.souls.on,
+      bars.bow.height,
+      bars.familiarPoints.height,
+      bars.castbar.height,
+    })
+    s.resetDefaults()
+    assert.are.same({ 38, 14 }, { s.appearance().frameHeight, s.bars().resource.height })
+    assert.are.same(
+      { 38, 14 },
+      { settings.load(store).appearance().frameHeight, settings.load(store).bars().resource.height }
+    )
+  end)
+
+  it("keeps the earlier sizes for a profile saved before upgrades, and its windows as they were", function()
+    local s = settings.load(fakeStore({ trackedTarget = { ["30097"] = "seen" } }))
+    assert.are.same(
+      { 45, 22, false },
+      { s.appearance().frameHeight, s.bars().castbar.height, s.appearance().restyleWindows }
+    )
+  end)
 end)

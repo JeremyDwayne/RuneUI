@@ -4,16 +4,20 @@
 -- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
 -- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
 -- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
--- the two new bars join the chain and take no room until they show. Choices a player made stay. Pure: reads and
--- writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
+-- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
+-- never saved anything is new and takes the new sizes. Choices a player made stay. Pure: reads and writes go through a
+-- store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
+local profiles = require("src/profiles")
+local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 5
+local VERSION = 6
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -179,7 +183,45 @@ local function chainNewBars(store)
   end
 end
 
+-- The sizes before the thinner defaults: the appearance fields', and each resource bar's height.
+local OLD_LOOK = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26, playerDebuffsIcon = 26 }
+OLD_LOOK.targetDebuffsIcon = 26
+local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
+OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
+
+-- The sixth upgrade: each size the profile has not saved, which it drew at the old default, saved at that default.
+local function keepSizes(store)
+  local stored = store.get("appearance")
+  -- An appearance saved without the window recolour switch reads it as on, so a new one saves it off as it read.
+  local look = type(stored) == "table" and stored or { restyleWindows = false }
+  for field, size in pairs(OLD_LOOK) do
+    if type(look[field]) ~= "number" then
+      look[field] = size
+    end
+  end
+  store.set("appearance", look)
+  local bars = tableOr(store.get(savedbars.KEY))
+  for name, height in pairs(OLD_BARS) do
+    local bar = tableOr(bars[name])
+    if type(bar.height) ~= "number" then
+      bar.height = height
+    end
+    bars[name] = bar
+  end
+  store.set(savedbars.KEY, bars)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
+
+-- Whether store holds a profile's setting, which a profile new to RuneUI does not.
+local function used(store)
+  for _, key in ipairs(profiles.KEYS) do
+    if store.get(key) ~= nil then
+      return true
+    end
+  end
+  return false
+end
 
 -- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
 -- unknown.
@@ -189,7 +231,10 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version >= VERSION then
     return
   end
-  for i = math.max(0, version) + 1, VERSION do
+  if version < 6 and used(store) then
+    keepSizes(store)
+  end
+  for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
   end
   store.set(KEY, { version = VERSION })

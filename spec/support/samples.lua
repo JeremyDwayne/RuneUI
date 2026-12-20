@@ -147,7 +147,7 @@ function samples.marks(bar, height)
   local dark = 0
   local light = 0
   for _, c in ipairs(fake.created) do
-    if fake.shown(c) and c.parent == bar.layer and c.width == 1 and c.height == (height or 20) then
+    if fake.shown(c) and c.parent == bar.layer and c.width == 1 and c.height == (height or 16) then
       if c.rgb == draw.COLOURS.border then
         dark = dark + 1
       end

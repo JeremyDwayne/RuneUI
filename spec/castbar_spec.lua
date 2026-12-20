@@ -34,7 +34,7 @@ describe("castbar", function()
     fake.writes = 0
     bar.update(nil)
     assert.are.equal(0, fake.writes)
-    assert.are.same({ x = 0, y = 0, w = 278, h = 22 }, bar.bounds)
+    assert.are.same({ x = 0, y = 0, w = 278, h = 18 }, bar.bounds)
   end)
 
   it("places, aligns and colours its name and time as their labels say, in its own font", function()
@@ -44,7 +44,7 @@ describe("castbar", function()
     bar.setLook(look({}, { castbar = { font = "cinzel", labels = own } }))
     bar.update(asphyxiate())
     local name = label("Asphyxiate")
-    assert.are.same({ 13, 1, 179, 20, ui.AlignMode.BOTTOMRIGHT, "CINZEL_13PT_BOLD", 0xffea00 }, {
+    assert.are.same({ 9, 1, 183, 16, ui.AlignMode.BOTTOMRIGHT, "CINZEL_13PT_BOLD", 0xffea00 }, {
       name.x,
       name.y,
       name.width,
@@ -155,14 +155,14 @@ describe("castbar", function()
     bar.update(asphyxiate())
     bar.step(0.3)
     local core = fake.find(function(_, d)
-      return d.rgb == draw.COLOURS.highlight and d.width == 2 and d.height == 20
+      return d.rgb == draw.COLOURS.highlight and d.width == 2 and d.height == 16
     end)
     local x = core.parent.x
     bar.step(0.2)
     assert.is_true(core.parent.x < x)
     local function glow(alpha)
       return fake.find(function(_, d)
-        return d.width == 1 and d.height == 20 and d.alpha == alpha
+        return d.width == 1 and d.height == 16 and d.alpha == alpha
       end)
     end
     bar.update(asphyxiate(nil, 6))

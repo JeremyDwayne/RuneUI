@@ -30,7 +30,7 @@ savedappearance.TEXT_SIZE = {
   max = styling.ROLES.body + savedappearance.TEXT_STEP_MAX,
 }
 -- Each aura row's default icon size, and the range of one.
-savedappearance.AURA_ICONS = { combatBuffs = 36, upkeepBuffs = 26, playerDebuffs = 26, targetDebuffs = 26 }
+savedappearance.AURA_ICONS = { combatBuffs = 40, upkeepBuffs = 30, playerDebuffs = 30, targetDebuffs = 30 }
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5, and the percent their faded opacity moves by.
 savedappearance.ACTION_BARS = 5
@@ -133,7 +133,7 @@ local FIELDS = {
   border = { "runeui", option(styling.BORDERS) },
   lifepoints = { "short", option(frames.LIFEPOINTS) },
   frameWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
-  frameHeight = { 45, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
+  frameHeight = { 38, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },

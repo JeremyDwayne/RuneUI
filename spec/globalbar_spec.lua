@@ -34,7 +34,7 @@ describe("globalbar", function()
     bar.setGlobal(0.6, 0.6, 1.8)
     assert.are.equal(inner, gold.width)
     bar.setGlobal(0, nil)
-    assert.are.same({ false, 278, 5 }, { fake.shown(gold), bar.bounds.w, bar.bounds.h })
+    assert.are.same({ false, 278, 4 }, { fake.shown(gold), bar.bounds.w, bar.bounds.h })
   end)
 
   it("stays hidden through a global cooldown while concealed", function()

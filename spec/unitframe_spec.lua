@@ -76,7 +76,7 @@ describe("unitframe", function()
     local moved = samples.labels({ targetName = { place = 6, x = -55 }, targetValue = { colour = "white" } })
     view.setLook(elements, look({ targetColour = 0xffea00, labels = moved }))
     local name = label("Aviansie")
-    assert.are.same({ 49, 1, 140, 43, ui.AlignMode.BOTTOMRIGHT }, {
+    assert.are.same({ 49, 1, 140, 36, ui.AlignMode.BOTTOMRIGHT }, {
       name.x,
       name.y,
       name.width,

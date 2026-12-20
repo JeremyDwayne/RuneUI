@@ -111,8 +111,8 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
-HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 14, 14, 22
+local HEIGHT = { globalbar = 4, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6, ammoStacks = 6 }
+HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
 -- the adrenaline bar's width. texture is "hud" to follow the Style page, and labels holds each of the kind's LABELS

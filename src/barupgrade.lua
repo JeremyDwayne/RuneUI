@@ -35,14 +35,20 @@ local function tableOr(value)
   return type(value) == "table" and value or {}
 end
 
--- Saves each bar's settings from the old appearance fields, malformed ones included, which src/savedbars drops.
+-- A saved height, or nil when it is not a number, which leaves the height src/savedupgrade kept.
+local function height(value)
+  return type(value) == "number" and value or nil
+end
+
+-- Saves each bar's settings from the old appearance fields over those already saved, malformed ones included, which
+-- src/savedbars drops.
 local function saveBars(store, old)
   local bars = {
-    resource = { width = old.barWidth, height = old.barHeight },
+    resource = { width = old.barWidth, height = height(old.barHeight) },
     castbar = {
       match = old.castMatchWidth,
       width = old.castWidth,
-      height = old.castHeight,
+      height = height(old.castHeight),
       colour = old.castColour,
       font = old.castFont,
       textSize = old.castTextSize,
@@ -56,7 +62,15 @@ local function saveBars(store, old)
       bars[name] = { match = false, width = width }
     end
   end
-  store.set(savedbars.KEY, bars)
+  local saved = tableOr(store.get(savedbars.KEY))
+  for name, bar in pairs(bars) do
+    local into = tableOr(saved[name])
+    for field, value in pairs(bar) do
+      into[field] = value
+    end
+    saved[name] = into
+  end
+  store.set(savedbars.KEY, saved)
 end
 
 -- The layout as the old version read it: src/savedlayout's functions over the saved anchors with the old defaults.

@@ -28,11 +28,11 @@ describe("resourcebar", function()
   it("draws each marker as a faint line across the bar, dark once the fill reaches it", function()
     local bar = adrenaline()
     bar.show({ fill = 0.6, text = "60%", markers = { { at = 0.5 }, { at = 1 } } })
-    assert.are.same({ 1, 1 }, marks(bar, 18))
+    assert.are.same({ 1, 1 }, marks(bar, 12))
     bar.show({ fill = 1, text = "100%", markers = { { at = 0.5 }, { at = 1 } } })
-    assert.are.same({ 1, 1 }, marks(bar, 18), "the fill has yet to move")
+    assert.are.same({ 1, 1 }, marks(bar, 12), "the fill has yet to move")
     bar.ease(1)
-    assert.are.same({ 2, 0 }, marks(bar, 18))
+    assert.are.same({ 2, 0 }, marks(bar, 12))
     fake.writes = 0
     bar.ease(0.02)
     assert.are.equal(0, fake.writes)
@@ -76,7 +76,7 @@ describe("resourcebar", function()
     bar.show({ fill = 0.1, text = "50%" })
     local text = samples.label("50%")
     assert.are.same(
-      { 4, 0, 270, 20, ui.AlignMode.TOPLEFT },
+      { 4, 0, 270, 14, ui.AlignMode.TOPLEFT },
       { text.x, text.y, text.width, text.height, text.alignHorizontal }
     )
     assert.are.equal(0xffffff, text.rgb)
@@ -91,7 +91,7 @@ describe("resourcebar", function()
     bar.show({ fill = 0.5, text = "50%" })
     local width = filled(AMBER).width
     assert.is_false(bar.conceal(true))
-    assert.are.same({ true, 278, 20 }, { bar.layer.hidden, bar.bounds.w, bar.bounds.h })
+    assert.are.same({ true, 278, 14 }, { bar.layer.hidden, bar.bounds.w, bar.bounds.h })
     assert.is_true(bar.conceal(false))
     assert.are.same({ 0, 0 }, { bar.bounds.w, bar.bounds.h })
     assert.is_true(bar.show({ fill = 1, text = "100%" }))
