@@ -933,3 +933,59 @@ describe("adapter.image and adapter.minimapBox", function()
     assert.are.same({}, { adapter.minimapBox() })
   end)
 end)
+
+describe("adapter.abilityBook", function()
+  it("reads a book's abilities, passing over one without a name or icon, or nil when the book is missing", function()
+    local name, icon = { id = 1 }, { id = 2 }
+    local function struct(configName, params)
+      return {
+        configName = configName,
+        HasParam = function(_, p)
+          return params[p] ~= nil
+        end,
+        GetParamValue = function(_, p)
+          return params[p]
+        end,
+      }
+    end
+    local surge = struct("COMBATV2_ABILITY_MAGIC_SURGE", { [name] = "Surge", [icon] = 14233.0 })
+    _G.config = {
+      Param = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = icon },
+      Enum = { BOOK = { values = { { 0, surge }, { 1, struct("COMBATV2_ABILITY_BARE", {}) } } } },
+      Struct = { COMBATV2_ABILITY_MAGIC_SURGE = surge },
+    }
+    local entry = { struct = "COMBATV2_ABILITY_MAGIC_SURGE", name = "Surge", icon = 14233 }
+    assert.are.same({ entry }, adapter.abilityBook("BOOK"))
+    assert.is_nil(adapter.abilityBook("MISSING"))
+    assert.are.same(entry, adapter.abilityStruct("COMBATV2_ABILITY_MAGIC_SURGE"))
+    assert.is_nil(adapter.abilityStruct("MISSING"))
+  end)
+end)
+
+describe("adapter.hands", function()
+  -- Wears an off-hand item with id offhand, -1 for none, with the main and off-hand attack types given.
+  local function wield(main, off, offhand)
+    _G.var = { VarPlayer = { COMBATV2_MAINHAND_STYLE = { value = main }, COMBATV2_OFFHAND_STYLE = { value = off } } }
+    _G.Inventory = {
+      Find = function()
+        return {
+          GetSlot = function(_, i)
+            return { obj = { id = i == 6 and offhand or -1 } }
+          end,
+        }
+      end,
+    }
+    adapter.gearChanged()
+    return adapter.hands()
+  end
+
+  it("tells dual wield, two-handed and a shield apart, and nothing before the gear reads", function()
+    assert.are.same({ "dual", "two", "one", "one" }, {
+      wield(6, 5, 100),
+      wield(6, -1, -1),
+      wield(6, -1, 200),
+      wield(7, -1, -1),
+    })
+    assert.is_nil(wield(nil, nil, -1))
+  end)
+end)

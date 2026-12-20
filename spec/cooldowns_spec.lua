@@ -501,4 +501,12 @@ describe("cooldowns.tracker spender tiles", function()
     assert.are.same({ false, true }, { shown[1].queued, shown[2].queued })
     assert.is_false(tracker.tiles(keys, {})[2].queued)
   end)
+
+  it("gives bars that share an ability the one model built for it", function()
+    local tracker = cooldowns.tracker()
+    local built = {}
+    local first = tracker.tiles({ "MAGIC_SURGE", "MAGIC_COMBUST" }, {}, nil, nil, built)
+    local second = tracker.tiles({ "MAGIC_COMBUST" }, {}, nil, nil, built)
+    assert.are.equal(first[2], second[1])
+  end)
 end)

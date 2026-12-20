@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/cooldowns")
 local options = require("src/options")
 local ribbon = require("src/ribbon")
@@ -6,18 +7,6 @@ local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local settings = require("src/settings")
 local view = require("src/view")
-
-local function fakeStore()
-  local data = {}
-  return {
-    get = function(key)
-      return data[key]
-    end,
-    set = function(key, value)
-      data[key] = value
-    end,
-  }
-end
 
 -- The options window over a player frame and a major group, with groups filled from src/presets, after
 -- Sunshine, Soul Sap and then Wild Magic fired, so magic is the current style unless mainhand gives the worn
@@ -734,7 +723,7 @@ describe("options", function()
     assert.are.same(presets.STYLES.magic.major, saved.keys("major", "magic"))
   end)
 
-  it("moves an ability picked from another group's section into the chosen group", function()
+  it("adds an ability another group holds to the chosen group too", function()
     local saved = openWindow()
     openPicker()
     assert.is_true(shows("In Rotation"))
@@ -742,8 +731,7 @@ describe("options", function()
     local major = { table.unpack(presets.STYLES.magic.major) }
     major[#major + 1] = "MAGIC_WILD_MAGIC"
     assert.are.same(major, saved.keys("major", "magic"))
-    assert.is_false(saved.keys("rotation", "magic")[2] == "MAGIC_WILD_MAGIC")
-    assert.are.equal(#presets.STYLES.magic.rotation - 1, #saved.keys("rotation", "magic"))
+    assert.are.same(presets.STYLES.magic.rotation, saved.keys("rotation", "magic"))
   end)
 
   it("adds new groups after Defensives and hides New group once all four are in use", function()

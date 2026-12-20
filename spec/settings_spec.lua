@@ -1,5 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local profiles = require("src/profiles")
+local profilestring = require("src/profilestring")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
 
@@ -109,5 +110,47 @@ describe("settings", function()
     assert.are.equal(25, reloaded.markers().threshold)
     assert.is_true(reloaded.setCharacter("Main"))
     assert.are.equal(70, reloaded.markers().threshold)
+  end)
+
+  it("gives each profile its own bars, and deletes them with it", function()
+    local store = groupsStore()
+    local s = settings.load(store)
+    s.newProfile()
+    local id = s.profiles().active()
+    local name = s.addGroup()
+    s.setGroup(name, "title", "Mine")
+    assert.are.equal("Mine", store.data["p" .. id .. "/bar/" .. name].title)
+    s.useProfile(profiles.DEFAULT)
+    assert.is_nil(s.group(name))
+    s.deleteProfile(id)
+    for key in pairs(store.data) do
+      assert.is_nil(key:find("^p" .. id .. "/"), key)
+    end
+  end)
+
+  it("imports bars exported now, and those an earlier version exported", function()
+    local s = settings.load(groupsStore())
+    local name = s.addGroup()
+    s.setGroup(name, "title", "Shared")
+    s.add(name, nil, "MAGIC_SURGE")
+    s.importProfile(s.profiles().export(profiles.DEFAULT), "Copy")
+    assert.are.same({ "Shared", { "MAGIC_SURGE" } }, { s.group(name).title, s.keys(name, nil) })
+    local old = { cooldownGroups = { groups = { custom2 = { title = "Old", keys = { "MAGIC_SURGE" } } } } }
+    s.importProfile(profilestring.write("Old", old), "")
+    assert.are.same({ "Old", { "MAGIC_SURGE" } }, { s.group("custom2").title, s.keys("custom2", nil) })
+  end)
+
+  it("lets go of a bar's anchors as it is deleted, and of ones to bars that are not there", function()
+    local s = settings.load(fakeStore({
+      bars = { names = { "custom9" } },
+      anchors = {
+        utility = { target = "custom9", side = "bottom", align = "center", gap = 3, offset = 0 },
+        castbar = { target = "custom7", side = "bottom", align = "center", gap = 3, offset = 0 },
+      },
+    }))
+    assert.is_nil(s.anchors().castbar)
+    assert.are.equal("custom9", s.anchors().utility.target)
+    s.deleteGroup("custom9")
+    assert.is_nil(s.anchors().utility)
   end)
 end)

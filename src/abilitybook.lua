@@ -1,0 +1,208 @@
+-- Every ability a cooldown bar can hold, read from the game's own ability books, so an ability the game adds or
+-- removes needs no update here. One book is read a call, and until all of them have been, a list kept here stands
+-- in. An ability is known by its cooldown key, as in src/cooldowns. Pure: client reads the books.
+local presets = require("src/presets")
+
+local abilitybook = {}
+
+-- The client's enum of each book and the source its abilities are listed under.
+local BOOKS = {
+  { enum = "COMBATV2_ABILITIES_NECROMANCY_ABILITY_DISPLAY_LIST", source = "Necromancy" },
+  { enum = "COMBATV2_ABILITIES_NECROMANCY", source = "Necromancy" },
+  { enum = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST", source = "Magic" },
+  { enum = "COMBATV2_ABILITIES_RANGED_ABILITY_DISPLAY_LIST", source = "Ranged" },
+  { enum = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST", source = "Melee" },
+  { enum = "COMBATV2_ABILITIES_DEFENCE_ABILITY_DISPLAY_LIST", source = "Defence" },
+  { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
+}
+-- The sources in the order the picker lists them.
+abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution" }
+
+-- Book entries whose cooldown has another name than their struct. Dive and Bladed Dive share one.
+local COOLDOWN_KEYS = {
+  MAGIC_DRAGONBREATH = "MAGIC_DRAGON_BREATH",
+  MAGIC_MAGMA_TEMPEST_REVOLUTION = "MAGIC_MAGMA_TEMPEST",
+  STRENGTH_DISMEMBER = "MELEE_DISMEMBER",
+  ATTACK_DIVE = "ATTACK_BLADED_DIVE",
+}
+local STRUCT = "COMBATV2_ABILITY_"
+local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+-- Abilities with a cooldown that no book read here holds, by source: { key, struct }.
+local NAMED = {
+  { "NECROMANCY_COMMAND_SKELETON_WARRIOR", STRUCT .. "NECROMANCY_COMMAND_SKELETON_WARRIOR", "Necromancy" },
+  { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", STRUCT .. "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
+  { "NECROMANCY_COMMAND_VENGEFUL_GHOST", STRUCT .. "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
+  { "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", STRUCT .. "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", "Necromancy" },
+  { "MAGIC_VENGEANCE", "MAGIC_VENGEANCE", "Magic" },
+  { "MAGIC_DISRUPTION_SHIELD", "MAGIC_DISRUPTION_SHIELD", "Magic" },
+  { "MAGIC_TEMPORAL_ANOMALY", "MAGIC_TEMPORAL_ANOMALY", "Magic" },
+  { "WEAPON_INSTABILITY", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
+  { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
+}
+-- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
+local WEAPON = "WEAPON_"
+local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
+
+-- The books' abilities by source and cooldown key, for when they cannot be read.
+local STAND_IN = {
+  Necromancy = [[DEATH_TOUCH SOUL_SAP FINGER_OF_DEATH CONJURE_SKELETON_WARRIOR BLOOD_SIPHON CONJURE_PUTRID_ZOMBIE
+    CONJURE_VENGEFUL_GHOST BLOAT SOUL_STRIKE SPECTRAL_SCYTHE VOLLEY_OF_SOULS CONJURE_PHANTOM_GUARDIAN
+    CONJURE_UNDEAD_ARMY DEATH_SKULLS LIVING_DEATH LIFE_TRANSFER THREADS_OF_FATE INVOKE_DEATH DARKNESS SPLIT_SOUL
+    INVOKE_LORD_OF_BONES]],
+  Magic = [[SONIC_BOOM DRAGONBREATH IMPACT COMBUST CHAIN CONCENTRATED_BLAST WILD_MAGIC CHOKE SMOKE_TENDRILS
+    MAGMA_TEMPEST CORRUPTION OVERLOAD SUNSHINE TSUNAMI SURGE CHASTISE GOLDEN_TOUCH]],
+  Ranged = [[PIERCING_SHOT BINDING_SHOT GALESHOT RICOCHET SNAP_SHOT SNIPE BOMBARDMENT RAPID_FIRE SHADOW_TENDRILS
+    CORRUPTION IMBUE_SHADOWS HEADSHOT DEATHS_SWIFTNESS ESCAPE]],
+  Melee = [[ATTACK_SEVER ATTACK_ADAPTIVE_SWEEP STRENGTH_FURY ATTACK_BACKHAND STRENGTH_PUNISH ATTACK_CHARGE
+    STRENGTH_CHAOS_ROAR ATTACK_BLADED_DIVE STRENGTH_ASSAULT ATTACK_WHIRLWIND ATTACK_FLURRY STRENGTH_DISMEMBER
+    ATTACK_OVERPOWER STRENGTH_PULVERISE STRENGTH_BERSERK ATTACK_METEOR_STRIKE]],
+  Defence = [[FREEDOM BASH TAUNT ANTICIPATION RESONANCE DIVERT PREPARATION DEVOTION REVENGE REFLECT DEBILITATE HEROISM
+    RESURGENCE BARRICADE NATURAL_INSTINCT STOP_ATTACKING UNSULLIED AGGRESSION]],
+  Constitution = [[SACRIFICE SIPHON TUSKA_WRATH STORM_SHARDS SHATTER REPRISAL GUTHIX_BLESSING SURGING_ONSLAUGHT
+    ICE_ASYLUM INGENUITY_OF_THE_HUMANS DEMON_SLAYER DRAGON_SLAYER UNDEAD_SLAYER LIMITLESS SLAYING FEROCIOUS]],
+}
+
+-- An ability's name as the game's books show it, without markup or the casting mode in brackets.
+local function plainName(name)
+  return (name:gsub("<nbsp>", " "):gsub("<[^>]*>", ""):gsub(" %(Targeted%)$", ""))
+end
+
+-- client: { book(enum), struct(name), hasCooldown(key) }. book returns an enum's { struct, name, icon } entries, struct
+-- being the config name, or nil when it does not read; struct returns one such entry or nil; and hasCooldown says
+-- whether the client has a cooldown var for a key. Returns { step, retry, complete, rows, info, available, version }.
+function abilitybook.create(client)
+  -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
+  -- book has been read.
+  local read, byKey = {}, {}
+  local nextBook = 1
+  local complete = false
+  -- The stand-in rows, built when first asked for.
+  local standIn = nil
+  local version = 0
+  local book = {}
+
+  -- Adds an ability to list, or its name and icon to the forms of the one already there with its key.
+  local function add(list, keys, key, source, entry)
+    local name = plainName(entry.name)
+    local known = keys[key]
+    if known ~= nil then
+      known.forms = known.forms or { { name = known.name, icon = known.sprite } }
+      known.forms[#known.forms + 1] = { name = name, icon = entry.icon }
+      return
+    end
+    local row =
+      { key = key, struct = entry.struct, name = name, sprite = entry.icon, source = source, kind = "ability" }
+    keys[key] = row
+    list[#list + 1] = row
+  end
+
+  local function addNamed(list, keys)
+    for _, named in ipairs(NAMED) do
+      local key, struct, source = named[1], named[2], named[3]
+      local preset = presets.INFO[key]
+      local entry = preset and { struct = struct, name = preset.name, icon = preset.icon } or client.struct(struct)
+      if keys[key] == nil and entry ~= nil then
+        add(list, keys, key, source, entry)
+      end
+    end
+  end
+
+  local function byName(a, b)
+    if a.name ~= b.name then
+      return a.name < b.name
+    end
+    return a.key < b.key
+  end
+
+  -- Reads the next book, if any is left. A book that does not read stops the reading until retry. Returns whether
+  -- this call read the last one.
+  function book.step()
+    if nextBook == nil then
+      return false
+    end
+    local entries = client.book(BOOKS[nextBook].enum)
+    if entries == nil or #entries == 0 then
+      read, byKey, nextBook = {}, {}, nil
+      return false
+    end
+    for _, entry in ipairs(entries) do
+      local struct = entry.struct:gsub("^" .. STRUCT, "")
+      local key = COOLDOWN_KEYS[struct] or struct
+      if client.hasCooldown(key) then
+        add(read, byKey, key, BOOKS[nextBook].source, entry)
+      end
+    end
+    nextBook = nextBook + 1
+    if BOOKS[nextBook] ~= nil then
+      return false
+    end
+    nextBook = nil
+    complete = true
+    addNamed(read, byKey)
+    table.sort(read, byName)
+    version = version + 1
+    return true
+  end
+
+  -- Reads the books from the first again, unless they have all been read or are being read.
+  function book.retry()
+    if not complete and nextBook == nil then
+      nextBook = 1
+    end
+  end
+
+  function book.complete()
+    return complete
+  end
+
+  -- A number that changes when the list does.
+  function book.version()
+    return version
+  end
+
+  -- Every ability as a src/search row { key, struct, name, sprite, source, kind, forms }, by name: the books', or
+  -- the stand-in's while they have not been read. A stand-in the client has no struct for is left out, unless
+  -- src/presets names it. Read only.
+  function book.rows()
+    if complete then
+      return read
+    end
+    if standIn == nil then
+      standIn = {}
+      local keys = {}
+      for _, source in ipairs(abilitybook.SOURCES) do
+        for word in STAND_IN[source]:gmatch("%S+") do
+          local struct = source == "Melee" and word or source:upper() .. "_" .. word
+          local key = COOLDOWN_KEYS[struct] or struct
+          local preset = presets.INFO[key]
+          local entry = client.struct(STRUCT .. struct)
+            or preset and { struct = STRUCT .. struct, name = preset.name, icon = preset.icon }
+          if entry and entry.name ~= nil and entry.icon ~= nil then
+            add(standIn, keys, key, source, entry)
+          end
+        end
+      end
+      addNamed(standIn, keys)
+      table.sort(standIn, byName)
+    end
+    return standIn
+  end
+
+  -- { [key] = { name, icon, forms } } of every ability read, for src/cooldowns' seed.
+  function book.info()
+    local out = {}
+    for key, row in pairs(byKey) do
+      out[key] = { name = row.name, icon = row.sprite, forms = row.forms }
+    end
+    return out
+  end
+
+  -- Whether the game still has the ability with key. Only a complete read says it has not.
+  function book.available(key)
+    return not complete or byKey[key] ~= nil or key == SHARED_SPELL or key:sub(1, #WEAPON) == WEAPON
+  end
+
+  return book
+end
+
+return abilitybook

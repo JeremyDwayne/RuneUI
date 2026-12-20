@@ -92,4 +92,25 @@ describe("savedupgrade", function()
     savedupgrade.run(store)
     assert.are.equal(writes, store.writes)
   end)
+
+  it("gives each bar its own key, keeping the old value, and leaves bars saved since alone", function()
+    local store = fakeStore({
+      upgraded = { version = 1 },
+      cooldownGroups = {
+        groups = {
+          rotation = { styles = { magic = { "A" } }, size = 50 },
+          custom3 = { title = "Third", keys = { "C" } },
+          custom1 = { title = "First", keys = { "B" } },
+        },
+      },
+    })
+    local s = settings.load(store)
+    assert.are.same({ "major", "rotation", "utility", "custom1", "custom3" }, s.groupNames())
+    assert.are.same({ 50, { "A" } }, { s.group("rotation").size, s.keys("rotation", "magic") })
+    assert.are.same({ "Third", { "C" } }, { s.group("custom3").title, s.keys("custom3", "magic") })
+    assert.is_not_nil(store.data.cooldownGroups.groups.custom1)
+    s.deleteGroup("custom1")
+    store.data.upgraded = nil
+    assert.are.same({ "major", "rotation", "utility", "custom3" }, settings.load(store).groupNames())
+  end)
 end)

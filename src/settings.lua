@@ -45,7 +45,43 @@ function settings.load(store, windowHeight, windowWidth)
       end
     end
   end
-  loadParts()
+
+  -- Hands what is anchored to an added bar no longer in use to that bar's own anchor.
+  local function pruneAnchors()
+    local targets = {}
+    for name, anchor in pairs(s.anchors()) do
+      local inUse = savedgroups.customNumber(name) == nil or s.group(name) ~= nil
+      if inUse and savedgroups.customNumber(anchor.target) ~= nil and s.group(anchor.target) == nil then
+        targets[#targets + 1] = anchor.target
+      end
+    end
+    for _, target in ipairs(targets) do
+      s.removeElement(target)
+    end
+    if #targets > 0 then
+      pruneAnchors()
+    end
+  end
+
+  -- Loads every part, then settles anchors and the bars' names between them.
+  local function reload()
+    loadParts()
+    pruneAnchors()
+    local resetPositions = s.resetPositions
+    -- Restores the default positions and anchors, around the bars in use.
+    function s.resetPositions()
+      resetPositions()
+      pruneAnchors()
+    end
+    local deleteGroup = s.deleteGroup
+    -- Deletes an added bar and its place, as src/savedgroups and src/savedlayout do.
+    function s.deleteGroup(name)
+      if deleteGroup(name) then
+        s.removeElement(name)
+      end
+    end
+  end
+  reload()
 
   -- Puts every setting of the profile in use back to its default: the appearance, positions, cooldown groups,
   -- buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for abilities
@@ -54,6 +90,7 @@ function settings.load(store, windowHeight, windowWidth)
     s.resetAppearance()
     s.resetPositions()
     s.resetGroups()
+    pruneAnchors()
     s.resetAuras()
     s.resetPartyLayout()
     s.resetWindowOpacities()
@@ -69,7 +106,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- list, takes the new one after this.
   function s.useProfile(id)
     list.use(id)
-    loadParts()
+    reload()
   end
 
   -- Adds a profile starting as a copy of the one in use and puts it in use.
@@ -82,7 +119,7 @@ function settings.load(store, windowHeight, windowWidth)
     local inUse = id == list.active()
     local deleted = list.delete(id)
     if deleted and inUse then
-      loadParts()
+      reload()
     end
     return deleted
   end

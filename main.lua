@@ -10,6 +10,7 @@ if #interfaces.missing > 0 then
   return
 end
 
+local abilitybook = require("src/abilitybook")
 local adapter = require("src/adapter")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
@@ -17,6 +18,7 @@ local auras = require("src/auras")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
+local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
 local fightlist = require("src/fightlist")
 local fights = require("src/fights")
@@ -106,11 +108,6 @@ local elements = {
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
 local minimapIcon = minimapicon.create(hud, minimapDeps)
--- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
-local GROUP_NAMES = view.GROUP_NAMES
-for _, name in ipairs(GROUP_NAMES) do
-  elements[name] = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
-end
 for name, style in pairs(view.AURA_STYLES) do
   elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
 end
@@ -120,6 +117,27 @@ end
 view.holdable(elements)
 view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker()
+-- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
+local book = abilitybook.create({
+  book = adapter.abilityBook,
+  struct = adapter.abilityStruct,
+  hasCooldown = adapter.hasCooldown,
+})
+local look = nil
+local bars = cooldownbars.create({
+  elements = elements,
+  saved = saved,
+  tracker = tracker,
+  book = book,
+  create = function()
+    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
+    view.holdable({ bar })
+    if look ~= nil then
+      bar.setLook(look)
+    end
+    return bar
+  end,
+})
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
@@ -263,6 +281,9 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   if name == "TELEMETRY_SETUP" then
     preciseStale = true
   end
+  if name == "COMBATV2_MAINHAND_STYLE" or name == "COMBATV2_OFFHAND_STYLE" then
+    adapter.gearChanged()
+  end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
@@ -276,29 +297,27 @@ local LOGIC_SECONDS = 0.02
 local logicTicks = 0
 local slots = {}
 local stacks = nil
--- The key list of a custom group not in use.
-local NO_KEYS = {}
+-- What the show rules of bars and buffs are checked against, refilled on each use.
+local ruleState = {}
+local function rules()
+  ruleState.style = tracker.style()
+  ruleState.hands = adapter.hands()
+  ruleState.inCombat = nil
+  if inCombat ~= nil then
+    ruleState.inCombat = inCombat == 1
+  end
+  ruleState.hasTarget = hasTarget
+  ruleState.configuring = optionsWindow ~= nil and optionsWindow.configuring()
+  return ruleState
+end
 
--- Shows each group's tiles for the worn weapon's style, with the queued ability's tile marked, and runs the
--- resource bar's strip through the global cooldown. Returns whether a group's bounds changed.
+-- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, and runs the resource
+-- bar's strip through the global cooldown. Returns whether a bar's bounds changed.
 local function updateGroups()
-  local style = tracker.style()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
   elements.resource.setGlobal(since, tracker.globalCooldown())
-  local moved = false
-  for _, name in ipairs(GROUP_NAMES) do
-    local element = elements[name]
-    local group = saved.group(name)
-    element.setInUse(group ~= nil)
-    if group ~= nil and element.configure(group) then
-      moved = true
-    end
-    if element.update(tracker.tiles(saved.keys(name, style) or NO_KEYS, slots, stacks, queuedIcon), since) then
-      moved = true
-    end
-  end
-  return moved
+  return bars.update(rules(), slots, stacks, queuedIcon, since)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
@@ -320,18 +339,14 @@ Event.Logic.Subscribe("hud", function()
   elements.player.ease(LOGIC_SECONDS)
   elements.target.ease(LOGIC_SECONDS)
   elements.resource.ease(LOGIC_SECONDS)
-  for _, name in ipairs(GROUP_NAMES) do
-    elements[name].step(since)
-  end
+  bars.step(since, LOGIC_SECONDS)
 end)
 -- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
 local presses = keypress.tracker(function()
   return adapter.typedLength() + controls.edits()
 end)
 local function showPress()
-  for _, name in ipairs(GROUP_NAMES) do
-    elements[name].press(presses.shown())
-  end
+  bars.press(presses.shown())
 end
 Event.KeyDown.Subscribe("press", function(e)
   if not e.isRepeat then
@@ -374,8 +389,7 @@ end)
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("lantern", adapter.inventoryChanged)
 
--- The src/style look every element shows, rebuilt only after an appearance change or a weapon swap.
-local look = nil
+-- What the look was built from, as it is rebuilt only after an appearance change or a weapon swap.
 local lookVersion = nil
 local lookStyle = nil
 
@@ -527,7 +541,7 @@ local function updateCooldowns()
 end
 
 -- Redraws each aura row for the target shown. Returns whether a row's bounds changed.
-local function updateAuras(target, bars)
+local function updateAuras(target, asBars)
   local targetDebuffs = target.debuffs or {}
   auraFilters.hasTarget = not target.hidden
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
@@ -536,7 +550,7 @@ local function updateAuras(target, bars)
   end
   local moved = false
   for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
-    if elements[name].update(models, bars) then
+    if elements[name].update(models, asBars) then
       moved = true
     end
   end
@@ -625,9 +639,9 @@ local function refresh()
   local moved = restyle()
   local target, framesMoved = updateFrames(appearance)
   moved = moved or framesMoved
+  hasTarget = not target.hidden
   moved = updateCooldowns() or moved
   moved = updateAuras(target, appearance.auraBars) or moved
-  hasTarget = not target.hidden
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
   moved = updateMeter(appearance) or moved
   updateMinimap(appearance)
@@ -834,6 +848,7 @@ Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
     preciseStale = true
+    book.retry()
   end
 end)
 
@@ -845,12 +860,12 @@ Event.ServerLogic.Subscribe("refresh", function()
   channelTracker.onTick()
   effectsTracker.onTick(adapter.iconStruct)
   channelTracker.read(adapter.iconStruct)
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting or the damage
-  -- meter uses it.
-  local fades = autohide.reads(saved.appearance())
+  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting, a bar's show rule
+  -- or the damage meter uses it.
+  local needed = autohide.reads(saved.appearance()) or bars.usesCombat()
   local metered = saved.appearance().meter
-  local combat = (fades or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
-  inCombat = fades and combat or nil
+  local combat = (needed or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  inCombat = needed and combat or nil
   if metered then
     tickMeter(combat)
   end
@@ -880,6 +895,10 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.tick(nil)
   end
   rolePicker.tick()
+  if book.step() then
+    tracker.seed(book.info())
+    tracker.seed(saved.known())
+  end
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)

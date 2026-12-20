@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local savedgroups = require("src/savedgroups")
 local settings = require("src/settings")
@@ -113,7 +114,7 @@ describe("view", function()
 
   it("moves anchored frames on the tick the rotation group gains a tile, and makes no writes when steady", function()
     local elements = hud()
-    local saved = settings.load({ get = function() end, set = function() end })
+    local saved = settings.load(fakeStore())
     local function tick(count)
       local moved = elements.rotation.update(readyTiles(count))
       if moved then

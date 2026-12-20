@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local options = require("src/options")
@@ -6,18 +7,6 @@ local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
 local view = require("src/view")
-
-local function fakeStore()
-  local data = {}
-  return {
-    get = function(key)
-      return data[key]
-    end,
-    set = function(key, value)
-      data[key] = value
-    end,
-  }
-end
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
 -- number. A custom group starts not in use.
@@ -29,7 +18,7 @@ local function group(root, tooltip, name, count)
       display = default
     end
   end
-  g.configure(display)
+  g.configure(savedgroups.bar(display))
   local tiles = {}
   for i = 1, count or display.perRow do
     tiles[i] = { key = "K" .. i, name = "K", initials = "K", ready = true }
@@ -55,8 +44,7 @@ local function openOptions(extra)
     custom1 = group(root, tooltip, "custom1", 0),
     combatBuffs = view.auraRow(root, view.AURA_STYLES.combatBuffs, tooltip, function() end),
   }
-  elements.custom1.setInUse(false)
-  elements.custom1.update({})
+  elements.custom1.conceal(nil)
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end

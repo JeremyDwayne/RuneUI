@@ -5,6 +5,7 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local savedgroups = require("src/savedgroups")
 local view = require("src/view")
 
 local samples = {}
@@ -30,7 +31,7 @@ end
 -- A cooldown group with display settings of size px tiles, perRow to a row, growing in grow.
 function samples.group(size, perRow, grow, root, tooltip)
   local g = view.cooldownGroup(root or fake.component(), tooltip or view.tooltip(fake.component()))
-  g.configure({ size = size or 36, perRow = perRow or 7, grow = grow or "down" })
+  g.configure(savedgroups.bar({ size = size, perRow = perRow or 7, grow = grow }))
   return g
 end
 

@@ -321,6 +321,72 @@ function cooldowns.tracker()
     return left * 6 / 10, (finish - globalStart) * 6 / 10
   end
 
+  -- The tile model of the ability with key, as tracker.tiles describes it.
+  local function tile(key, slots, stacks, queuedIcon)
+    local a = abilities[key] or {}
+    local name = a.name or nameFromKey(key)
+    local icon = a.icon
+    local timed = a
+    if key == ESSENCE then
+      local stored = essenceStored[tracker.style() or ESSENCE]
+      if stored == nil then
+        stored = essenceStored[ESSENCE]
+      end
+      timed = abilities[stored] or NO_COOLDOWN
+    end
+    local left = ticksTo(timed.finish)
+    local cooldown = (timed.start ~= nil and timed.finish ~= nil) and secondsLeft(timed.finish - timed.start) or nil
+    local count = nil
+    local charges = nil
+    local recharge = nil
+    local spender = stacks[key]
+    if spender ~= nil then
+      count = tostring(spender.count)
+    elseif CHARGES[key] then
+      local second = ticksTo(a.charged)
+      charges = 2
+      if left > 0 then
+        charges = 0
+      elseif second > 0 then
+        charges = 1
+      end
+      count = tostring(charges)
+      if charges < 2 then
+        local returning = charges == 0 and left or second
+        recharge = { remaining = returning * 6 / 10, length = RECHARGE_TICKS * 6 / 10 }
+      end
+      cooldown = secondsLeft(RECHARGE_TICKS)
+    elseif RECASTS[key] and a.stage ~= nil then
+      left = ticksTo(a.lockout)
+      count = (a.stage + 1) .. "/" .. RECASTS[key]
+    end
+    local slot = icon and slots[icon]
+    for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
+      if slots[form.icon] ~= nil then
+        name = form.name
+        icon = form.icon
+        slot = slots[form.icon]
+        break
+      end
+    end
+    return {
+      key = key,
+      name = name,
+      initials = initials(name),
+      icon = icon,
+      keybind = slot and slot.keybind,
+      usable = not slot or slot.usable,
+      ready = left <= 0,
+      remaining = left > 0 and left * 6 / 10 or nil,
+      cooldown = cooldown,
+      count = count,
+      charges = charges,
+      recharge = recharge,
+      stacks = spender,
+      queued = queuedIcon ~= nil and icon == queuedIcon,
+    }
+  end
+
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
   -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge is left,
@@ -330,72 +396,15 @@ function cooldowns.tracker()
   -- and stacks.
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
-  function tracker.tiles(keys, slots, stacks, queuedIcon)
-    stacks = stacks or NO_STACKS
+  -- built: the models already built for this update by key, so bars that share an ability share its model.
+  function tracker.tiles(keys, slots, stacks, queuedIcon, built)
+    built = built or {}
     local tiles = {}
-    for _, key in ipairs(keys) do
-      local a = abilities[key] or {}
-      local name = a.name or nameFromKey(key)
-      local icon = a.icon
-      local timed = a
-      if key == ESSENCE then
-        local stored = essenceStored[tracker.style() or ESSENCE]
-        if stored == nil then
-          stored = essenceStored[ESSENCE]
-        end
-        timed = abilities[stored] or NO_COOLDOWN
+    for i, key in ipairs(keys) do
+      if built[key] == nil then
+        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon)
       end
-      local left = ticksTo(timed.finish)
-      local cooldown = (timed.start ~= nil and timed.finish ~= nil) and secondsLeft(timed.finish - timed.start) or nil
-      local count = nil
-      local charges = nil
-      local recharge = nil
-      local spender = stacks[key]
-      if spender ~= nil then
-        count = tostring(spender.count)
-      elseif CHARGES[key] then
-        local second = ticksTo(a.charged)
-        charges = 2
-        if left > 0 then
-          charges = 0
-        elseif second > 0 then
-          charges = 1
-        end
-        count = tostring(charges)
-        if charges < 2 then
-          local returning = charges == 0 and left or second
-          recharge = { remaining = returning * 6 / 10, length = RECHARGE_TICKS * 6 / 10 }
-        end
-        cooldown = secondsLeft(RECHARGE_TICKS)
-      elseif RECASTS[key] and a.stage ~= nil then
-        left = ticksTo(a.lockout)
-        count = (a.stage + 1) .. "/" .. RECASTS[key]
-      end
-      local slot = icon and slots[icon]
-      for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
-        if slots[form.icon] ~= nil then
-          name = form.name
-          icon = form.icon
-          slot = slots[form.icon]
-          break
-        end
-      end
-      tiles[#tiles + 1] = {
-        key = key,
-        name = name,
-        initials = initials(name),
-        icon = icon,
-        keybind = slot and slot.keybind,
-        usable = not slot or slot.usable,
-        ready = left <= 0,
-        remaining = left > 0 and left * 6 / 10 or nil,
-        cooldown = cooldown,
-        count = count,
-        charges = charges,
-        recharge = recharge,
-        stacks = spender,
-        queued = queuedIcon ~= nil and icon == queuedIcon,
-      }
+      tiles[i] = built[key]
     end
     return tiles
   end

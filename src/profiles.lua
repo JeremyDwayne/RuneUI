@@ -5,16 +5,18 @@
 -- name, so no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys,
 -- delete(key).
 local profilestring = require("src/profilestring")
+local savedgroups = require("src/savedgroups")
 
 local profiles = {}
 
--- The keys each profile holds its own copy of. Every other key, such as learned abilities and recent colours, is
--- shared by all profiles.
+-- The keys each profile holds its own copy of, beside one for each cooldown bar. Every other key, such as learned
+-- abilities and recent colours, is shared by all profiles.
 profiles.KEYS = {
   "layout",
   "anchors",
   "editMode",
   "cooldownGroups",
+  savedgroups.INDEX,
   "appearance",
   "markers",
   "auras",
@@ -33,6 +35,32 @@ local PER_PROFILE = {}
 for _, key in ipairs(profiles.KEYS) do
   PER_PROFILE[key] = true
 end
+
+-- Whether key is a cooldown bar's, such as "bar/major" or "bar/custom7".
+local function isBar(key)
+  local name = type(key) == "string"
+    and key:sub(1, #savedgroups.PREFIX) == savedgroups.PREFIX
+    and key:sub(#savedgroups.PREFIX + 1)
+  if not name then
+    return false
+  end
+  for _, group in ipairs(savedgroups.GROUPS) do
+    if group.name == name then
+      return true
+    end
+  end
+  return savedgroups.customNumber(name) ~= nil
+end
+
+-- Every key a profile's store holds settings under: KEYS, then its bars'.
+local function keysIn(store)
+  local keys = { table.unpack(profiles.KEYS) }
+  for _, name in ipairs(savedgroups.saved(store)) do
+    keys[#keys + 1] = savedgroups.PREFIX .. name
+  end
+  return keys
+end
+
 profiles.DEFAULT = 1
 profiles.NAME_MAX = 24
 local INDEX = "profiles"
@@ -174,7 +202,7 @@ function profiles.load(store)
   function p.store(id)
     local at = prefix(id)
     local function keyOf(key)
-      return PER_PROFILE[key] and at .. key or key
+      return (PER_PROFILE[key] or isBar(key)) and at .. key or key
     end
     return {
       get = function(key)
@@ -182,6 +210,9 @@ function profiles.load(store)
       end,
       set = function(key, value)
         store.set(keyOf(key), value)
+      end,
+      delete = function(key)
+        store.delete(keyOf(key))
       end,
     }
   end
@@ -208,7 +239,7 @@ function profiles.load(store)
   function p.copy(id)
     local copy = p.add()
     local from, to = p.store(id), p.store(copy)
-    for _, key in ipairs(profiles.KEYS) do
+    for _, key in ipairs(keysIn(from)) do
       local value = from.get(key)
       if value ~= nil then
         to.set(key, value)
@@ -238,6 +269,10 @@ function profiles.load(store)
     if e == nil or id == profiles.DEFAULT then
       return false
     end
+    local from = p.store(id)
+    for _, key in ipairs(keysIn(from)) do
+      from.delete(key)
+    end
     table.remove(index.list, at)
     index.known[id] = nil
     for key, used in pairs(index.characters) do
@@ -247,9 +282,6 @@ function profiles.load(store)
     end
     if index.active == id then
       index.active = profiles.DEFAULT
-    end
-    for _, key in ipairs(profiles.KEYS) do
-      store.delete(prefix(id) .. key)
     end
     save()
     return true
@@ -279,13 +311,16 @@ function profiles.load(store)
     return index.characters[character] or profiles.DEFAULT
   end
 
-  -- Profile id as a src/profilestring string, leaving out debuffs only seen with no choice made, or nil and
-  -- "long" when it is longer than a text field holds.
+  -- Profile id as a src/profilestring string, leaving out debuffs only seen with no choice made and the bars as
+  -- an earlier version saved them, or nil and "long" when it is longer than a text field holds.
   function p.export(id)
     local data = {}
     local from = p.store(id)
-    for _, key in ipairs(profiles.KEYS) do
+    for _, key in ipairs(keysIn(from)) do
       data[key] = from.get(key)
+    end
+    if data[savedgroups.INDEX] ~= nil then
+      data.cooldownGroups = nil
     end
     for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
       local tracked = data[key]
@@ -306,8 +341,8 @@ function profiles.load(store)
     return text
   end
 
-  -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS, named name or, when
-  -- name is empty, the name in the string. Returns its id, or nil and src/profilestring's reason.
+  -- Adds the profile a src/profilestring string holds, keeping only the tables under KEYS and its bars', named
+  -- name or, when name is empty, the name in the string. Returns its id, or nil and src/profilestring's reason.
   function p.import(text, name)
     local named, data = profilestring.read(text)
     if named == nil then
@@ -315,9 +350,9 @@ function profiles.load(store)
     end
     local id = p.add(cleanName(name) or cleanName(named) or "Imported")
     local to = p.store(id)
-    for _, key in ipairs(profiles.KEYS) do
-      if type(data[key]) == "table" then
-        to.set(key, data[key])
+    for key, value in pairs(data) do
+      if type(value) == "table" and (PER_PROFILE[key] or isBar(key)) then
+        to.set(key, value)
       end
     end
     return id

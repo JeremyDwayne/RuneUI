@@ -4,13 +4,13 @@
 -- window and arrange() places every element from saved positions and anchors.
 local aurarow = require("src/aurarow")
 local castbar = require("src/castbar")
+local cooldownbars = require("src/cooldownbars")
 local cooldowngroup = require("src/cooldowngroup")
 local draw = require("src/draw")
 local layout = require("src/layout")
 local meter = require("src/meter")
 local partyframe = require("src/partyframe")
 local resourcebar = require("src/resourcebar")
-local savedgroups = require("src/savedgroups")
 local tooltip = require("src/tooltip")
 local unitframe = require("src/unitframe")
 
@@ -27,19 +27,13 @@ view.partyGrid = partyframe.create
 view.meter = meter.create
 view.AURA_STYLES = aurarow.STYLES
 
--- at: { x, y, anchorX, anchorY }, with anchors as fractions of the game window.
-function view.place(layer, at)
-  draw.place(layer, at.x, at.y, at.anchorX, at.anchorY)
-end
+local NO_ORIGIN = { x = 0, y = 0 }
 
--- Every cooldown group's element name, built-in then custom.
-local GROUP_NAMES = {}
-view.GROUP_NAMES = GROUP_NAMES
-for _, group in ipairs(savedgroups.GROUPS) do
-  GROUP_NAMES[#GROUP_NAMES + 1] = group.name
-end
-for _, name in ipairs(savedgroups.CUSTOM_GROUPS) do
-  GROUP_NAMES[#GROUP_NAMES + 1] = name
+-- Places an element by its origin, the point inside its layer its bounds are measured from, when it has one.
+-- at: { x, y, anchorX, anchorY }, with anchors as fractions of the game window.
+function view.place(element, at)
+  local origin = element.origin or NO_ORIGIN
+  draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
 end
 
 -- Turning the strip moves a bar anchored by its bounds by the strip's room, so a group on the other side has to
@@ -53,9 +47,8 @@ local function stripSide(elements, resolved)
   local bar = layout.rect(resolved.resource, elements.resource.bounds)
   local barMid = resolved.resource.y + elements.resource.middle
   local top, bottom = nil, nil
-  for _, name in ipairs(GROUP_NAMES) do
-    local group = elements[name]
-    if group ~= nil and group.inUse and group.bounds.w > 0 then
+  for name, group in pairs(elements) do
+    if cooldownbars.isBar(name) and group.inUse and group.bounds.w > 0 then
       local r = layout.rect(resolved[name], group.bounds)
       local dx = r.x + r.w / 2 - (bar.x + bar.w / 2)
       local dy = r.y + r.h / 2 - barMid
@@ -90,7 +83,7 @@ function view.arrange(elements, positions, anchors)
     resolved = layout.resolve(positions, anchors, bounds)
   end
   for name, element in pairs(elements) do
-    view.place(element.layer, resolved[name])
+    view.place(element, resolved[name])
   end
   return resolved
 end

@@ -236,4 +236,16 @@ describe("layout", function()
   it("bounds an empty group one row deep with its sides meeting at the axis", function()
     assert.are.same({ x = 132, y = 0, w = 0, h = 36 }, layout.grid(0, 36, 2, 7, "down", 14).bounds)
   end)
+
+  it("hangs what is anchored to an element with no size from that element's own target", function()
+    local positions = layout.resolve({ rotation = at(-100, -400) }, {
+      major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
+      utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
+    }, {
+      rotation = { x = 0, y = 0, w = 200, h = 40 },
+      major = { x = 0, y = 0, w = 0, h = 0 },
+      utility = { x = 0, y = 0, w = 100, h = 20 },
+    })
+    assert.are.same(at(-50, -356), positions.utility)
+  end)
 end)

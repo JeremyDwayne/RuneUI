@@ -137,14 +137,53 @@ end
 
 -- Cached lanternEquipped() result; nil until the next read rescans.
 local lantern = nil
+-- Whether the worn gear has been read for adapter.hands since it changed, and the hands it gave.
+local handsRead = false
+local hands = nil
 
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
 function adapter.inventoryChanged(e)
   local id = read(e.inv, "id")
   if id == nil or id == interfaces.WORN_INV then
-    lantern = nil
+    adapter.gearChanged()
   end
+end
+
+-- Makes the next read of the worn gear read the client again.
+function adapter.gearChanged()
+  lantern = nil
+  handsRead = false
+end
+
+-- The worn off-hand slot by the client's 1-based index, and COMBATV2_MAINHAND_STYLE with no main-hand weapon.
+local OFFHAND_SLOT = 6
+local BARE_HANDED = 7
+
+local function offhandWorn()
+  local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(OFFHAND_SLOT)
+  local obj = slot and slot.obj
+  return obj ~= nil and obj.id ~= -1
+end
+
+-- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon in each, "two" with a main-hand
+-- weapon and an empty off-hand, "one" with a shield or no weapon, or nil when the gear does not read. Reads the
+-- client once after each gear change.
+function adapter.hands()
+  if not handsRead then
+    local main, off = adapter.playerVar("COMBATV2_MAINHAND_STYLE"), adapter.playerVar("COMBATV2_OFFHAND_STYLE")
+    local ok, filled = pcall(offhandWorn)
+    if not ok or main == nil or off == nil then
+      return nil
+    end
+    handsRead = true
+    if off ~= -1 then
+      hands = "dual"
+    else
+      hands = (main ~= BARE_HANDED and not filled) and "two" or "one"
+    end
+  end
+  return hands
 end
 
 -- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
@@ -992,6 +1031,58 @@ end
 function adapter.iconStruct(structID)
   local ok, struct = pcall(readIconStruct, structID)
   return ok and struct or nil
+end
+
+local function readEntry(struct)
+  local name, icon = nameAndIcon(struct)
+  local configName = struct.configName
+  if type(name) ~= "string" or name == "" or type(icon) ~= "number" or type(configName) ~= "string" then
+    return nil
+  end
+  return { struct = configName, name = name, icon = math.tointeger(icon) }
+end
+
+local function readBook(enum)
+  local entries = {}
+  for _, pair in ipairs(config.Enum[enum].values) do
+    entries[#entries + 1] = readEntry(pair[2])
+  end
+  return entries
+end
+
+-- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon }, struct being the
+-- config name, or nil when it does not read. Reads the client once for each entry, so src/abilitybook asks for one
+-- book a tick and keeps what it gets.
+function adapter.abilityBook(enum)
+  local ok, entries = pcall(readBook, enum)
+  return ok and entries or nil
+end
+
+local function readNamed(name)
+  return readEntry(config.Struct[name])
+end
+
+-- The ability struct with config name name as { struct, name, icon }, or nil.
+function adapter.abilityStruct(name)
+  local ok, entry = pcall(readNamed, name)
+  return ok and entry or nil
+end
+
+-- Whether the client has a cooldown var for a src/cooldowns key.
+function adapter.hasCooldown(key)
+  local ok, found = pcall(read, var.VarPlayer, "COMBATV2_COOLDOWN_" .. key .. "_START")
+  return ok and found ~= nil
+end
+
+local function readCooldown(name)
+  local struct, param = config.Struct[name], config.Param.COMBATV2_ABILITY_COOLDOWN
+  return struct:HasParam(param) and struct:GetParamValue(param) or nil
+end
+
+-- The cooldown of the ability struct with config name name in seconds, or nil when it has none.
+function adapter.abilityCooldown(name)
+  local ok, ticks = pcall(readCooldown, name)
+  return ok and type(ticks) == "number" and ticks > 0 and ticks * 6 / 10 or nil
 end
 
 -- A struct's COMBATV2_ABILITY_INFO text, or the text after " - " in its name when it has none, or nil.

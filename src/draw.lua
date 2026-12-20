@@ -265,6 +265,21 @@ function draw.refused()
   return was
 end
 
+-- Whether the root layer still takes n more components, found by building and destroying them. A full pool refuses
+-- whichever plugin asks, so this counts what every plugin holds. For a click, never a tick.
+function draw.room(root, n)
+  local ok, layer = pcall(create, ui.Layer, root)
+  if not ok then
+    return false
+  end
+  local built = 1
+  while built < n and pcall(create, ui.Rectangle, layer) do
+    built = built + 1
+  end
+  layer:Destroy()
+  return built >= n
+end
+
 -- Lets draw.hold hide layer, an element's root layer, whose hidden state the element sets through draw.set,
 -- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and is
 -- hidden only when draw.hold holds every layer.
@@ -283,6 +298,35 @@ local function under(c, layer)
     c = parents[c]
   end
   return false
+end
+
+-- Destroys c, a component that holds no others, with a draw.edgedText label's copies.
+function draw.drop(c)
+  local edge = edges[c]
+  if edge ~= nil then
+    for _, copy in ipairs(edge.copies) do
+      parents[copy] = nil
+      copy:Destroy()
+    end
+  end
+  parents[c] = nil
+  c:Destroy()
+end
+
+-- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hold and draw.fade.
+function draw.destroy(layer)
+  local gone = {}
+  for c in pairs(parents) do
+    if under(c, layer) then
+      gone[#gone + 1] = c
+    end
+  end
+  for _, c in ipairs(gone) do
+    parents[c] = nil
+  end
+  holdable[layer], steady[layer] = nil, nil
+  roots = setmetatable({}, { __mode = "k" })
+  layer:Destroy()
 end
 
 -- Draws every component under layer at level, from 0 to 1, times the alpha its element gave it, apart from
@@ -463,10 +507,10 @@ function draw.edgedText(parent, font, horizontal, x, y, width, height)
 end
 
 -- Shows a draw.edgedText label's outline in rgb, or hides it when rgb is nil. Once on, the copies take every
--- change to the label's content, font, visibility, alpha, shadow, position and size.
+-- change to the label's content, font, visibility, alpha, shadow, position and size. A draw.text label takes none.
 function draw.setEdge(label, rgb)
   local edge = edges[label]
-  if edge.rgb == rgb and edge.on == (rgb ~= nil) then
+  if edge == nil or edge.rgb == rgb and edge.on == (rgb ~= nil) then
     return
   end
   edge.on = rgb ~= nil
