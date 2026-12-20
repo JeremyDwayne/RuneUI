@@ -37,6 +37,7 @@ local function skilling(s)
       s.setBar(def.name, "on", false)
     end
   end
+  s.setAppearance("playerFrame", false)
   s.setAppearance("targetFrame", false)
   for kind, list in pairs({ target = auralists.TARGET_DEFAULTS, player = auralists.PLAYER_DEFAULTS }) do
     for _, sprite in ipairs(list) do

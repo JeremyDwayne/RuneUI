@@ -48,8 +48,8 @@ describe("templates", function()
     end
     assert.are.same({ familiarLife = true, familiarPoints = true }, on)
     local look = s.appearance()
-    assert.are.same({ false, false, 38 }, { look.targetFrame, look.meter, look.frameHeight })
-    look.targetFrame = true
+    assert.are.same({ false, false, false, 38 }, { look.playerFrame, look.targetFrame, look.meter, look.frameHeight })
+    look.playerFrame, look.targetFrame = true, true
     assert.are.same(defaults.appearance(), look)
     for _, sprite in ipairs(auralists.TARGET_DEFAULTS) do
       assert.is_false(auralists.tracked("target", s.tracked("target"), sprite))

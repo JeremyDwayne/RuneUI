@@ -560,18 +560,19 @@ local function ammoModel()
   return ammo.model(reads, auraTracker.buff, auraTracker.debuff)
 end
 
--- The target frame's model while the profile turns it off, as the Skilling template does.
-local NO_TARGET = { hidden = true }
+-- A unit frame's model while the profile turns it off, as the Skilling template does.
+local NO_FRAME = { hidden = true }
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
 local function updateBars(appearance, debuffs)
   local playerReads = adapter.playerReads()
-  elements.player.update(frames.player(playerReads, appearance.lifepoints))
+  elements.player.inUse = appearance.playerFrame
+  elements.player.update(appearance.playerFrame and frames.player(playerReads, appearance.lifepoints) or NO_FRAME)
   local targetReads = adapter.targetReads(debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.inUse = appearance.targetFrame
-  elements.target.update(appearance.targetFrame and target or NO_TARGET)
+  elements.target.update(appearance.targetFrame and target or NO_FRAME)
   hasTarget = not target.hidden
   local resourceReads = adapter.resourceReads(frames.SPENDERS)
   local inUse = ammoModel()
