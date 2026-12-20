@@ -455,7 +455,7 @@ function barspage.create(page, width, height, deps)
   end
 
   -- The table of a kind of bar's labels with its Reset labels button, on a layer of its own. Returns { layer, show }.
-  local function buildLabels(kind, role)
+  local function buildLabels(kind)
     local layer = draw.new(ui.Layer, page)
     draw.size(layer, width, height)
     local labelTable = labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[kind], {
@@ -469,7 +469,7 @@ function barspage.create(page, width, height, deps)
         end
       end,
       points = function()
-        return style.ROLES[role] + saved.appearance().textStep
+        return style.ROLES[bardefs.BY_NAME[selected].role] + saved.appearance().textStep
       end,
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
@@ -521,7 +521,7 @@ function barspage.create(page, width, height, deps)
     end
     local pane = tab == "settings" and paneFor(def) or nil
     if tab == "labels" and labelPanes[def.kind] == nil then
-      labelPanes[def.kind] = buildLabels(def.kind, def.role)
+      labelPanes[def.kind] = buildLabels(def.kind)
     end
     local labelPane = tab == "labels" and labelPanes[def.kind] or nil
     for _, other in pairs(panes) do

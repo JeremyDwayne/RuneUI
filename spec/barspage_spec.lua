@@ -133,6 +133,18 @@ describe("barspage", function()
     assert.are.same({ false, true }, { shows("Labels"), shows("Height") })
   end)
 
+  it("unticks HUD on a label at the points its own bar draws it at", function()
+    local h = openPage()
+    fake.press("Adrenaline")
+    fake.press("Labels")
+    fake.press("Familiar lifepoints")
+    local hud = fake.find(function(_, d)
+      return d.check and d.x > 600
+    end)
+    fake.tick(hud)
+    assert.are.equal(10, h.saved.bars().familiarLife.labels.value.size)
+  end)
+
   it("enters edit mode from its button", function()
     local h = openPage()
     fake.press("Move in edit mode")

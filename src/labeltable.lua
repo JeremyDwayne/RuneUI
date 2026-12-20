@@ -15,10 +15,10 @@ labeltable.ROW_H = 40
 local CHECK_X = 14
 local NAME_X = 44
 local PAD = 14
-local GAP = 6
-local NUDGE_W = 92
-local SIZE_W = 84
-local HUD_W = 36
+local GAP = 4
+local NUDGE_W = 100
+local SIZE_W = 92
+local HUD_W = 28
 local CHECK = 20
 local BUTTON_H = 28
 
