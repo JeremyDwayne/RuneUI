@@ -1,5 +1,6 @@
 -- The options window's Manage profiles page. On the left, every profile in the game's list, a click on one putting
--- it in use, then for the profile in use its name field with Rename, New and Delete. On the right, an Export field
+-- it in use, then for the profile in use its name field with Rename, New and Delete, and a button that adds a profile
+-- from each src/templates template. On the right, an Export field
 -- that fills with the profile's src/profilestring string, an Import field that takes one with a name field it
 -- fills from the string, and a line saying what went wrong. src/options builds it on its first visit and again
 -- after each profile change.
@@ -7,6 +8,7 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local profilestring = require("src/profilestring")
 local profiles = require("src/profiles")
+local templates = require("src/templates")
 
 local profilepage = {}
 
@@ -104,8 +106,18 @@ function profilepage.create(layer, w, h, deps)
     })
   end)
 
+  local templatesY = actionsY + ROW + GAP
+  local templateW = (LIST_W - GAP * (#templates.LIST - 1)) // #templates.LIST
+  for i, template in ipairs(templates.LIST) do
+    local x = MARGIN + (i - 1) * (templateW + GAP)
+    controls.gameButton(layer, "New " .. template.name, x, templatesY, templateW, ROW, function()
+      saved.newProfile(template)
+      deps.switched()
+    end)
+  end
+
   -- Right: Export and Import.
-  rect(layer, COLOURS.line, rightX - SPLIT // 2, TOP, 1, actionsY + ROW - TOP)
+  rect(layer, COLOURS.line, rightX - SPLIT // 2, TOP, 1, templatesY + ROW - TOP)
   local fieldW = rightW - GAP - BUTTON_W
   local buttonX = rightX + fieldW + GAP
   label("Share Profile", rightX, TOP, rightW)

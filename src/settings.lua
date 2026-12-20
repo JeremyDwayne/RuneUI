@@ -16,6 +16,7 @@ local savednpcs = require("src/savednpcs")
 local savedparty = require("src/savedparty")
 local savedupgrade = require("src/savedupgrade")
 local savedwindows = require("src/savedwindows")
+local templates = require("src/templates")
 
 local settings = {}
 
@@ -127,9 +128,16 @@ function settings.load(store, windowHeight, windowWidth)
     reload()
   end
 
-  -- Adds a profile starting as a copy of the one in use and puts it in use.
-  function s.newProfile()
-    s.useProfile(list.copy(list.active()))
+  -- Adds a profile and puts it in use: one starting from template, a src/templates entry, named after it, or with
+  -- none a copy of the one in use.
+  function s.newProfile(template)
+    if template == nil then
+      s.useProfile(list.copy(list.active()))
+      return
+    end
+    local id = list.add(template.name)
+    templates.write(list.store(id), template)
+    s.useProfile(id)
   end
 
   -- Deletes profile id, loading Default when id was in use. Returns whether it was deleted.
