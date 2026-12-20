@@ -100,6 +100,24 @@ local function dragTo(page, sprite, x, y)
   fake.hook(edge, "ONRELEASE")
 end
 
+-- Clicks the nth shown + tile, default the first, which opens the search for its group.
+local function add(nth)
+  local seen, at = 0, nil
+  fake.find(function(_, d)
+    if d.content == "+" then
+      seen, at = seen + 1, d
+    end
+    return seen == (nth or 1)
+  end)
+  assert(seen == (nth or 1), "no + tile")
+  fake.hook(
+    fake.find(function(c, d)
+      return fake.hasHook(c, "ONCLICK") and d.x == at.x and d.y == at.y and d.width == at.width
+    end),
+    "ONCLICK"
+  )
+end
+
 local function click(edge)
   fake.mouse.x = 100
   fake.mouse.y = 100
@@ -246,7 +264,7 @@ describe("buffspage", function()
   it("tracks a debuff from the search and stops tracking it from Tracked", function()
     local _, saved, _, layer = open()
     fake.press("Debuffs on you")
-    fake.press("Find debuffs")
+    add()
     assert.is_true(searchShows("Find a debuff or boss"))
     assert.is_false(shows("Smoke Cloud"))
     assert.is_true(shows("Chills you."))
@@ -261,9 +279,48 @@ describe("buffspage", function()
     assert.is_false(saved.tracked("player")[tostring(HOARY_CHILL)])
   end)
 
+  it("gives a + to each group shown on the HUD and no other", function()
+    open()
+    assert.are.equal(2, count("+"))
+    fake.press("Debuffs on you")
+    assert.are.equal(1, count("+"))
+    fake.press("Labels")
+    assert.are.equal(0, count("+"))
+  end)
+
+  it("puts a buff picked from upkeep's + in upkeep buffs, and hides it when unpicked", function()
+    local _, saved = open()
+    add(2)
+    fake.press("Track")
+    assert.are.equal("upkeep", saved.auras()[tostring(SUNSHINE)])
+    assert.is_true(shows("3 of 3 tracked"))
+    -- Bone Shield and Antifire list first.
+    fake.press("Tracked", 3)
+    assert.are.equal("hidden", saved.auras()[tostring(SUNSHINE)])
+  end)
+
+  it("puts no button over the tab buttons on any tab", function()
+    local _, _, _, layer = open()
+    for _, tab in ipairs({ "Buffs on you", "Debuffs on you", "You inflict", "Display", "Labels" }) do
+      fake.press(tab)
+      local inRow = {}
+      fake.find(function(c, d)
+        local hooked = fake.hasHook(c, "ONCLICK") or fake.hasHook(c, "ONBUTTONPRESSED")
+        if hooked and d.parent == layer and d.y < 42 and d.y + d.height > 14 then
+          for _, other in ipairs(inRow) do
+            assert.is_true(d.x >= other.x + other.width or other.x >= d.x + d.width, tab)
+          end
+          inRow[#inRow + 1] = d
+        end
+        return false
+      end)
+      assert.are.equal(5, #inRow)
+    end
+  end)
+
   it("tracks a buff from the search into combat buffs, listing no debuff", function()
     local _, saved = open()
-    fake.press("Find buffs")
+    add()
     assert.is_false(shows("Hoary Chill"))
     fake.press("Track")
     assert.are.equal("combat", saved.auras()[tostring(SUNSHINE)])
@@ -272,7 +329,7 @@ describe("buffspage", function()
   it("lists only debuffs you inflict on the target tab, by combat style", function()
     local _, saved = open()
     fake.press("You inflict")
-    fake.press("Find debuffs")
+    add()
     assert.is_true(searchShows("Find a debuff or ability"))
     assert.are.same({ true, false }, { shows("From Smoke Cloud"), shows("Hoary Chill") })
     fake.press("Magic")
@@ -282,7 +339,7 @@ describe("buffspage", function()
 
   it("closes the search by its X, and with the page's popups", function()
     local page = open()
-    fake.press("Find buffs")
+    add()
     assert.is_true(page.popupOpen())
     fake.hook(
       fake.find(function(c, d)
@@ -291,7 +348,7 @@ describe("buffspage", function()
       "ONCLICK"
     )
     assert.is_false(searchShows("Find a buff or boss"))
-    fake.press("Find buffs")
+    add()
     page.close()
     assert.is_false(page.popupOpen())
     assert.is_false(searchShows("Find a buff or boss"))
@@ -299,7 +356,7 @@ describe("buffspage", function()
 
   it("closes the search on a click on an icon beside it, choosing nothing", function()
     local page = open()
-    fake.press("Find buffs")
+    add()
     click(tileEdge(BONE_SHIELD))
     assert.is_false(page.popupOpen())
   end)
@@ -333,7 +390,7 @@ describe("buffspage", function()
         { sprite = 50000 + i, name = string.format("Effect %02d", i), struct = i, source = "General", kind = "buff" }
     end
     open(nil, catalog)
-    fake.press("Find buffs")
+    add()
     local first = fake.find(function(_, d)
       return d.content == "Effect 01"
     end)
@@ -349,7 +406,7 @@ describe("buffspage", function()
 
   it("makes no client writes on a steady redraw with the search open", function()
     local page = open()
-    fake.press("Find buffs")
+    add()
     fake.writes = 0
     page.redraw()
     assert.are.equal(0, fake.writes)

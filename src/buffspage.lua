@@ -3,8 +3,9 @@
 -- their sorted order. Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group
 -- or into another, as the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group,
 -- Keep up for upkeep buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering
--- shows its name. A group that is a HUD aura row sets its Icon size between its heading and its icons. Each icon tab's
--- Find button opens a src/aurasearch popup over every effect of the tab's kind the game defines.
+-- shows its name. A group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its
+-- icons with a + tile that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which
+-- puts what is picked in that group.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
@@ -51,8 +52,6 @@ local LETTERS = { necromancy = "N", magic = "MG", ranged = "R", melee = "ML" }
 -- A tag's height and the width of a character in it.
 local TAG_H = 11
 local TAG_CHAR_W = 6
-local FIND_W = 130
-local FIND_H = 24
 local SEARCH_Y = 84
 local SEARCH_H = 440
 -- A sized group's Icon size line: its height, and the stepper's x from the group's left.
@@ -69,14 +68,14 @@ local LABEL_ROWS = {
 local ROW_PICK_W = 140
 
 -- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
--- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets. A tab's search
--- lists catalog rows of its kind.
+-- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets and whose + adds to it.
+-- A tab's search lists catalog rows of its kind.
 local TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
     w = 112,
-    find = { label = "Find buffs", kind = "buff", empty = "Find a buff or boss" },
+    find = { kind = "buff", empty = "Find a buff or boss" },
     groups = {
       {
         label = "Combat buffs",
@@ -99,7 +98,7 @@ local TABS = {
     id = "player",
     label = "Debuffs on you",
     w = 128,
-    find = { label = "Find debuffs", kind = "debuff", empty = "Find a debuff or boss" },
+    find = { kind = "debuff", empty = "Find a debuff or boss" },
     groups = {
       {
         label = "Tracked",
@@ -115,7 +114,7 @@ local TABS = {
     id = "target",
     label = "You inflict",
     w = 92,
-    find = { label = "Find debuffs", kind = "target", empty = "Find a debuff or ability" },
+    find = { kind = "target", empty = "Find a debuff or ability" },
     groups = {
       {
         label = "Tracked",
@@ -220,18 +219,19 @@ function buffspage.create(page, width, height, deps)
     slots[i] = slot
   end
 
-  local findButton = controls.button(
-    page,
-    "",
-    bodyW - MARGIN - FIND_W,
-    TAB_Y + (TAB_H - FIND_H) // 2,
-    FIND_W,
-    FIND_H,
-    "dark",
-    function()
-      openSearch()
-    end
-  )
+  -- Each slot's + tile after its icons, which opens the search for its group. Built before the search, which draws
+  -- over it.
+  for _, slot in ipairs(slots) do
+    slot.plus = draw.group()
+    local edge = slot.plus.add(hitArea(rect(page, COLOURS.bronze, 0, 0, SIZE, SIZE)), 0, 0)
+    slot.plus.add(rect(page, COLOURS.sidebar, 0, 0, SIZE - 2, SIZE - 2), 1, 1)
+    local glyph = slot.plus.add(text(page, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, SIZE, SIZE), 0, 0)
+    set(glyph, "content", "+")
+    set(glyph, "rgb", COLOURS.accent)
+    draw.on(edge, "ONCLICK", function()
+      openSearch(slot.def)
+    end)
+  end
 
   local tiles = {}
   for i = 1, TILES do
@@ -359,10 +359,6 @@ function buffspage.create(page, width, height, deps)
       set(labelsTab.layer, "hidden", tab ~= "labels")
       labelsTab.show()
     end
-    findButton.group.set("hidden", tabDef.find == nil)
-    if tabDef.find ~= nil then
-      set(findButton.label, "content", tabDef.find.label)
-    end
     local keepUp = saved.keepUp()
     local appearance = saved.appearance()
     local y = top
@@ -373,9 +369,12 @@ function buffspage.create(page, width, height, deps)
       draw.hideAll({ slot.label, slot.note, slot.box, slot.dashes }, def == nil)
       set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
       slot.def = def
+      local addable = def ~= nil and def.row ~= nil
+      slot.plus.set("hidden", not addable)
       if def ~= nil then
         local list = sprites(groups, def)
-        local lines = math.max(1, (#list + cols - 1) // cols)
+        local spots = #list + (addable and 1 or 0)
+        local lines = math.max(1, (spots + cols - 1) // cols)
         local boxY = y + HEADER
         if def.row ~= nil then
           draw.pos(slot.sizes.layer, MARGIN, boxY)
@@ -426,6 +425,9 @@ function buffspage.create(page, width, height, deps)
             local ty = boxY + PAD + ((k - 1) // cols) * STEP
             draw.dashedBoxAt(slot.dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
           end
+        end
+        if addable then
+          slot.plus.place(MARGIN + PAD + #list % cols * STEP, boxY + PAD + #list // cols * STEP)
         end
         y = slot.bottom + 12
       end
@@ -642,6 +644,9 @@ function buffspage.create(page, width, height, deps)
 
   -- Search ----------------------------------------------------------------------------------------------
 
+  -- The group def the open search adds to.
+  local adding = nil
+
   -- Whether the current tab shows sprite: a buff in combat or upkeep, or a tracked debuff.
   local function trackedNow(sprite)
     if tab == "buffs" then
@@ -651,10 +656,10 @@ function buffspage.create(page, width, height, deps)
     return auralists.tracked(tab, saved.tracked(tab), sprite)
   end
 
-  -- Tracks or untracks a search row on the current tab.
+  -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff.
   local function choose(row, track)
-    if tab == "buffs" then
-      saved.setAuraCategory(row.sprite, track and "combat" or "hidden")
+    if adding.kind == "buff" then
+      saved.setAuraCategory(row.sprite, track and adding.value or "hidden")
     else
       saved.setTracked(tab, row.sprite, track)
     end
@@ -668,7 +673,9 @@ function buffspage.create(page, width, height, deps)
     sources = search.GROUPS,
   })
 
-  function openSearch()
+  -- Opens the search over the current tab's kind, adding to the group def.
+  function openSearch(def)
+    adding = def
     local seen = {}
     for key in pairs(tab == "buffs" and saved.auras() or saved.tracked(tab)) do
       seen[#seen + 1] = tonumber(key)
@@ -678,7 +685,7 @@ function buffspage.create(page, width, height, deps)
       return deps.info(sprite).name
     end)
     finder.open({
-      title = tabDef.label,
+      title = def.kind == "buff" and def.label or tabDef.label,
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
