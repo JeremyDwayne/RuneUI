@@ -188,6 +188,7 @@ end
 
 -- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
 -- familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as no lifepoints.
+-- berserk says whether Berserk is running.
 function adapter.resourceReads(spenders)
   local counts = {}
   for _, spender in ipairs(spenders) do
@@ -209,6 +210,7 @@ function adapter.resourceReads(spenders)
     adrenaline = varValue("VarPlayer", "SA_ENERGY"),
     spenders = counts,
     lantern = lantern,
+    berserk = (varValue("VarPlayer", "COMBATV2_BUFF_MELEE_BERSERK_ACTIVE") or 0) > 0,
     familiar = familiar,
   }
 end

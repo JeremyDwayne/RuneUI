@@ -13,9 +13,9 @@ frames.LIFEPOINTS = {
 
 -- Stacks that show on a bar of their own, by its src/bardefs name, read by their VarPlayer name, with the cooldown key
 -- of the ability that spends them when one does, the stacks it spends per cast, its cap when nil, and the stacks one
--- block of the bar stands for, 1 when nil. Residual
--- souls cap at 3, or 5 with a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6
--- blocks for 12 stacks. Bloodlust builds to 4 stacks and empowers the next Flurry, Hurricane or Assault.
+-- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
+-- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
+-- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -36,6 +36,7 @@ frames.SPENDERS = {
     key = "bloodlust",
     var = "COMBATV2_BUFF_MELEE_BLOODLUST_STACKS",
     max = 4,
+    berserkMax = 8,
   },
 }
 
@@ -46,6 +47,7 @@ frames.VARS = {
   SA_ENERGY = true,
   NPCTARGET = true,
   COMBATV2_TARGET_SIDE_PANEL_HEALTH = true,
+  COMBATV2_BUFF_MELEE_BERSERK_ACTIVE = true,
 }
 for _, spender in ipairs(frames.SPENDERS) do
   frames.VARS[spender.var] = true
@@ -205,14 +207,18 @@ function frames.resources(reads, markers)
     models.familiarPoints = familiarBar(reads.familiar.points, frames.FAMILIAR_POINTS)
   end
   for _, spender in ipairs(frames.SPENDERS) do
+    local held = reads.spenders[spender.var] or 0
     local max = reads.lantern and spender.lanternMax or spender.max
+    if spender.berserkMax ~= nil and (reads.berserk or held > max) then
+      max = spender.berserkMax
+    end
     local perCast = spender.perCast or max
-    local count = math.min(reads.spenders[spender.var] or 0, max)
+    local count = math.min(held, max)
     local row = {
       key = spender.key,
       count = count,
       max = max,
-      gold = count // perCast * perCast,
+      gold = spender.ability and count // perCast * perCast or 0,
       notch = perCast < max and perCast or nil,
       perBlock = spender.perBlock,
     }

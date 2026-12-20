@@ -35,7 +35,7 @@ bardefs.BARS = {
     rgb = 0xc8281c,
     role = "small",
     style = "melee",
-    max = 4,
+    max = 8,
   },
   {
     name = "familiarLife",
