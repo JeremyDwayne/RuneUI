@@ -39,6 +39,7 @@ local ribbon = require("src/ribbon")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
+local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
@@ -254,11 +255,17 @@ local function rank(kind)
   end
   return auraRanks[kind]
 end
+-- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
+local ruleState = {}
 -- What the aura rows show: tracked debuffs in their sorted order, and Keep up tiles while the player has a
 -- target. keepUp is the saved table itself, which setKeepUp changes in place.
 local auraFilters = {
   tracked = function(kind, sprite)
     return auralists.tracked(kind, saved.tracked(kind), sprite)
+  end,
+  -- ruleState is refilled before the rows are built.
+  shows = function(kind, sprite)
+    return showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
   end,
   keepUp = saved.keepUp(),
   hasTarget = false,
@@ -297,8 +304,7 @@ local LOGIC_SECONDS = 0.02
 local logicTicks = 0
 local slots = {}
 local stacks = nil
--- What the show rules of bars and buffs are checked against, refilled on each use.
-local ruleState = {}
+-- Refills ruleState from the weapon worn and the fight, and returns it.
 local function rules()
   ruleState.style = tracker.style()
   ruleState.hands = adapter.hands()
@@ -544,6 +550,7 @@ end
 local function updateAuras(target, asBars)
   local targetDebuffs = target.debuffs or {}
   auraFilters.hasTarget = not target.hidden
+  rules()
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
   for _, sprite in ipairs(targetDebuffs) do
     saved.seeDebuff("target", sprite)

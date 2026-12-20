@@ -15,4 +15,18 @@ function util.whole(n)
   return math.tointeger(n) or n
 end
 
+-- line cut at a word to fit chars, ending "..." when cut.
+function util.cut(line, chars)
+  if #line <= chars then
+    return line
+  end
+  return line:sub(1, chars - 3):gsub("[%s,]+%S*$", "") .. "..."
+end
+
+-- The first paragraph of a description, without tags or surrounding quotes.
+function util.firstLine(info)
+  local line = (info:match("^(.-)<br>") or info):gsub("<[^>]*>", "")
+  return line:match('^[%s"]*(.-)[%s";]*$')
+end
+
 return util

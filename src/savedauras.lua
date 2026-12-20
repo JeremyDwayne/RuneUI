@@ -1,6 +1,8 @@
 -- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs
--- kept up, and the order of each kind of aura icon. Pure: reads and writes go through a store with get(key) and
--- set(key, table), so specs use a fake.
+-- kept up, the order of each kind of aura icon and the weapons each icon shows with. Pure: reads and writes go
+-- through a store with get(key) and set(key, table), so specs use a fake.
+local showrules = require("src/showrules")
+
 local savedauras = {}
 
 -- Aura rows a buff icon can be sorted into.
@@ -55,6 +57,23 @@ local function readOrder(saved)
   return out
 end
 
+-- The rules of each kind's icons, { [kind] = { [tostring(sprite)] = rule } }, leaving out those that show with any
+-- weapon.
+local function readRules(saved)
+  saved = type(saved) == "table" and saved or {}
+  local out = {}
+  for kind in pairs(ORDER_KEYS) do
+    out[kind] = readMap(saved[kind], function(rule)
+      return type(rule) == "table"
+    end)
+    for sprite, rule in pairs(out[kind]) do
+      rule = showrules.with(showrules.read(rule), "show", "always")
+      out[kind][sprite] = not showrules.anyWeapon(rule) and rule or nil
+    end
+  end
+  return out
+end
+
 -- Loads the aura choices from store, dropping malformed entries.
 function savedauras.load(store)
   local auras = readMap(store.get("auras"), isCategory)
@@ -67,6 +86,8 @@ function savedauras.load(store)
   for kind, key in pairs(ORDER_KEYS) do
     orders[kind] = readOrder(store.get(key))
   end
+  local rules = readRules(store.get("auraRules"))
+  local anyWeapon = showrules.read(nil)
   -- Counts changes to aura rows, tracking and order, so callers rebuild what depends on them only after one.
   local auraVersion = 0
 
@@ -135,7 +156,18 @@ function savedauras.load(store)
     store.set("keepUp", keepUp)
   end
 
-  -- Forgets every aura row, tracking, keep up and order choice, so each icon starts over as it is next seen.
+  -- The src/showrules rule of kind's icon for sprite, "buffs", "target" or "player", which names the weapons it shows
+  -- with. Read only.
+  function s.auraRule(kind, sprite)
+    return rules[kind][tostring(sprite)] or anyWeapon
+  end
+
+  function s.setAuraRule(kind, sprite, rule)
+    rules[kind][tostring(sprite)] = not showrules.anyWeapon(rule) and rule or nil
+    store.set("auraRules", rules)
+  end
+
+  -- Forgets every aura row, tracking, keep up, weapon and order choice, so each icon starts over as it is next seen.
   -- Each table is emptied in place, since callers hold them.
   function s.resetAuras()
     local function empty(t, key)
@@ -151,8 +183,10 @@ function savedauras.load(store)
     end
     for kind, key in pairs(ORDER_KEYS) do
       orders[kind] = {}
+      rules[kind] = {}
       store.set(key, orders[kind])
     end
+    store.set("auraRules", rules)
     auraVersion = auraVersion + 1
   end
 

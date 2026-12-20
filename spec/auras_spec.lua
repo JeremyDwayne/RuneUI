@@ -22,6 +22,9 @@ local ALL = {
   tracked = function()
     return true
   end,
+  shows = function()
+    return true
+  end,
   keepUp = {},
   hasTarget = false,
   rank = function()
@@ -210,7 +213,7 @@ describe("auras.tracker", function()
     local function tracked(kind, sprite)
       return kind == "player" and sprite == STUN or sprite == 30098
     end
-    local filters = { tracked = tracked, keepUp = {}, hasTarget = true, rank = ALL.rank }
+    local filters = { tracked = tracked, keepUp = {}, hasTarget = true, shows = ALL.shows, rank = ALL.rank }
     local rows = tracker.rows({}, { 30098, 26104 }, filters)
     assert.are.same({ { STUN }, { 30098 } }, {
       { rows.playerDebuffs[1].sprite, rows.playerDebuffs[2] and rows.playerDebuffs[2].sprite },
@@ -223,7 +226,7 @@ describe("auras.tracker", function()
     tracker.onTick(buffs(14695, "5m"))
     local categories = { [tostring(ANTIFIRE)] = "upkeep", ["14695"] = "upkeep" }
     local keepUp = { [tostring(ANTIFIRE)] = true, ["14695"] = true }
-    local filters = { tracked = ALL.tracked, keepUp = keepUp, hasTarget = true, rank = ALL.rank }
+    local filters = { tracked = ALL.tracked, keepUp = keepUp, hasTarget = true, shows = ALL.shows, rank = ALL.rank }
     local upkeep = tracker.rows(categories, {}, filters).upkeepBuffs
     assert.are.same({ 14695, ANTIFIRE }, { upkeep[1].sprite, upkeep[2].sprite })
     assert.are.same({ nil, true }, { upkeep[1].missing, upkeep[2].missing })
@@ -237,6 +240,7 @@ describe("auras.tracker", function()
     tracker.onTick(buffs(SONIC, "30", INCITE, "20", 20184, "10"))
     local ranks = { buffs = { [20184] = 1 }, target = { [30212] = 1, [30098] = 2 } }
     local filters = {
+      shows = ALL.shows,
       tracked = ALL.tracked,
       keepUp = {},
       hasTarget = false,
@@ -263,6 +267,7 @@ describe("auras.tracker", function()
     local ranks = { [ANTIFIRE] = 1, [14695] = 2 }
     local filters = {
       tracked = ALL.tracked,
+      shows = ALL.shows,
       keepUp = { [tostring(ANTIFIRE)] = true },
       hasTarget = true,
       rank = function()
@@ -271,5 +276,30 @@ describe("auras.tracker", function()
     }
     local upkeep = tracker.rows(categories, {}, filters).upkeepBuffs
     assert.are.same({ ANTIFIRE, true, 14695 }, { upkeep[1].sprite, upkeep[1].missing, upkeep[2].sprite })
+  end)
+
+  it("leaves out icons the weapon worn does not show, with the tile a missing Keep up buff would take", function()
+    local tracker = auras.tracker()
+    tracker.onTick({
+      buffs = { { sprite = BLOODLUST, label = "20" }, { sprite = SONIC, label = "20" } },
+      debuffs = { { sprite = STUN, label = "5" } },
+    })
+    local hidden =
+      { buffs = { [BLOODLUST] = true, [ANTIFIRE] = true }, player = { [STUN] = true }, target = { [1] = true } }
+    local rows = tracker.rows({ [tostring(ANTIFIRE)] = "upkeep" }, { 1, 2 }, {
+      tracked = ALL.tracked,
+      shows = function(kind, sprite)
+        return not hidden[kind][sprite]
+      end,
+      keepUp = { [tostring(ANTIFIRE)] = true },
+      hasTarget = true,
+      rank = ALL.rank,
+    })
+    assert.are.same({ SONIC, 2, 0, 0 }, {
+      rows.combatBuffs[1].sprite,
+      rows.targetDebuffs[1].sprite,
+      #rows.playerDebuffs,
+      #rows.upkeepBuffs,
+    })
   end)
 end)

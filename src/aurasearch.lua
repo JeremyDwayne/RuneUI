@@ -7,6 +7,7 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local scrollbar = require("src/scrollbar")
 local search = require("src/search")
+local util = require("src/util")
 
 local aurasearch = {}
 
@@ -35,20 +36,6 @@ local LENGTH_W = 58
 -- The most characters of a row's second line, and the width that surely fits one.
 local INFO_CHARS = 42
 local INFO_CHAR_W = 7
-
--- line cut at a word to fit chars, ending "..." when cut.
-local function cut(line, chars)
-  if #line <= chars then
-    return line
-  end
-  return line:sub(1, chars - 3):gsub("[%s,]+%S*$", "") .. "..."
-end
-
--- The first paragraph of a description, without tags or surrounding quotes.
-local function firstLine(info)
-  local line = (info:match("^(.-)<br>") or info):gsub("<[^>]*>", "")
-  return line:match('^[%s"]*(.-)[%s";]*$')
-end
 
 -- A w by h popup at x, y on parent, hidden until opened. deps:
 -- - describe(struct) returns a description or nil.
@@ -192,14 +179,14 @@ function aurasearch.create(parent, x, y, w, h, deps)
   local infoChars
   local function infoOf(item)
     if item.cause ~= nil then
-      return cut("From " .. item.cause, infoChars)
+      return util.cut("From " .. item.cause, infoChars)
     end
     if item.struct == nil then
       return ""
     end
     if infos[item.struct] == nil then
       local info = deps.describe(item.struct) or item.info
-      infos[item.struct] = info and cut(firstLine(info), infoChars) or false
+      infos[item.struct] = info and util.cut(util.firstLine(info), infoChars) or false
     end
     return infos[item.struct] or ""
   end

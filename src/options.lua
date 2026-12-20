@@ -162,6 +162,7 @@ function options.create(root, deps)
         local page = buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
           info = deps.auraInfo,
+          wielded = tracker.style,
           catalog = catalog.rows,
           describe = deps.describe,
           tooltip = buffsTooltip,

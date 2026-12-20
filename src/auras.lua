@@ -179,9 +179,10 @@ function auras.tracker()
 
   -- categories: { [tostring(sprite)] = "combat" | "upkeep" | "hidden" } from settings; a buff missing from it
   -- goes where its first time left put it. targetDebuffs: target debuff sprites. filters: { tracked(kind,
-  -- sprite), keepUp, hasTarget, rank(kind) }, where tracked says whether the "target" or "player" debuff row
-  -- shows a sprite, keepUp is settings' { [tostring(sprite)] = true }, and rank returns the "buffs", "target"
-  -- or "player" sorted order as { [sprite] = position }. Returns { targetDebuffs, playerDebuffs, upkeepBuffs,
+  -- sprite), shows(kind, sprite), keepUp, hasTarget, rank(kind) }, where tracked says whether the "target" or
+  -- "player" debuff row shows a sprite, shows whether a "buffs", "target" or "player" icon shows with the weapon
+  -- worn, keepUp is settings' { [tostring(sprite)] = true }, and rank returns the "buffs", "target" or "player"
+  -- sorted order as { [sprite] = position }. Returns { targetDebuffs, playerDebuffs, upkeepBuffs,
   -- combatBuffs }, keyed by HUD element, each a list of up to 10 models in rank order, with unranked icons
   -- after in bar order. timers: { [sprite] = { left, full } } in ticks for the target debuffs with a time;
   -- the rest carry only their sprite. While hasTarget, each Keep up upkeep buff missing from the bar joins the
@@ -189,20 +190,20 @@ function auras.tracker()
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
-      if filters.tracked("target", sprite) then
+      if filters.tracked("target", sprite) and filters.shows("target", sprite) then
         local timer = timers and timers[sprite]
         rows.targetDebuffs[#rows.targetDebuffs + 1] = timer and timedModel(sprite, timer) or { sprite = sprite }
       end
     end
     for _, sprite in ipairs(bars.debuffs.order) do
-      if filters.tracked("player", sprite) then
+      if filters.tracked("player", sprite) and filters.shows("player", sprite) then
         rows.playerDebuffs[#rows.playerDebuffs + 1] = model(bars.debuffs.states[sprite])
       end
     end
     for _, sprite in ipairs(bars.buffs.order) do
       local state = bars.buffs.states[sprite]
       local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
-      if row ~= nil then
+      if row ~= nil and filters.shows("buffs", sprite) then
         row[#row + 1] = model(state)
       end
     end
@@ -210,7 +211,8 @@ function auras.tracker()
       local missing = {}
       for key in pairs(filters.keepUp) do
         local sprite = tonumber(key)
-        if categories[key] == "upkeep" and bars.buffs.states[sprite] == nil then
+        local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
+        if wanted and bars.buffs.states[sprite] == nil then
           missing[#missing + 1] = sprite
         end
       end

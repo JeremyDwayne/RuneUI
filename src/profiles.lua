@@ -23,6 +23,7 @@ profiles.KEYS = {
   "trackedTarget",
   "trackedPlayer",
   "keepUp",
+  "auraRules",
   "orderBuffs",
   "orderTarget",
   "orderPlayer",
