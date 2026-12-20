@@ -34,6 +34,15 @@ describe("ammotext", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("keeps a small room before it first shows, and none while off", function()
+    local element, settings = text()
+    element.update(nil, settings, true)
+    assert.are.same({ 60, 18, true }, { element.bounds.w, element.bounds.h, element.inUse })
+    settings.on = false
+    element.update(nil, settings, true)
+    assert.are.same({ 0, false }, { element.bounds.w, element.inUse })
+  end)
+
   it("puts the earned buff's name and time on a plate in the next hit highlight", function()
     local element, settings = text()
     element.update(

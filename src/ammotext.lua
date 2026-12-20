@@ -16,10 +16,12 @@ local INSET = 4
 local PAD = 2
 local BLOCKS_H = 6
 local BLOCK_W = 9
+-- The room it keeps before it first shows, so edit mode has something to drag.
+local ROOM_W, ROOM_H = 60, 18
 
 -- root: the HUD layer. Returns a src/view element as src/ammoicon's does, with update(model, settings, shows) taking
 -- the src/savedammo text's settings. The text draws in its name label's size and colour. Its parts build on the first
--- model.
+-- model, and until then it keeps a small room.
 function ammotext.create(root)
   local layer = draw.new(ui.Layer, root)
   set(layer, "hidden", true)
@@ -86,6 +88,9 @@ function ammotext.create(root)
     lastModel = nil
     if not room then
       return setBounds(0, 0)
+    end
+    if bounds.w == 0 then
+      return setBounds(ROOM_W, ROOM_H)
     end
     return false
   end

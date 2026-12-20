@@ -100,18 +100,11 @@ function savedammo.load(store)
   for _, def in ipairs(savedammo.ELEMENTS) do
     elements[def.id] = readElement(saved[def.id], def.id)
   end
-  local version = 0
-
   local s = {}
 
   -- { icon, text }, each { on, stacks, short, rule, labels } and the icon's size and name. Read only.
   function s.ammo()
     return elements
-  end
-
-  -- A number that changes with every change to the ammo icon or text.
-  function s.ammoVersion()
-    return version
   end
 
   -- Saves one of an element's settings. A value its check refuses changes nothing.
@@ -121,7 +114,6 @@ function savedammo.load(store)
       return
     end
     elements[id][field] = value
-    version = version + 1
     store.set(savedammo.KEY, elements)
   end
 
@@ -134,7 +126,6 @@ function savedammo.load(store)
       return false
     end
     setting[field] = value
-    version = version + 1
     if not unsaved then
       store.set(savedammo.KEY, elements)
     end
@@ -143,7 +134,6 @@ function savedammo.load(store)
 
   function s.resetAmmoLabels(id)
     elements[id].labels = readLabels(nil)
-    version = version + 1
     store.set(savedammo.KEY, elements)
   end
 
@@ -151,7 +141,6 @@ function savedammo.load(store)
     for _, def in ipairs(savedammo.ELEMENTS) do
       elements[def.id] = readElement(nil, def.id)
     end
-    version = version + 1
     store.set(savedammo.KEY, elements)
   end
 

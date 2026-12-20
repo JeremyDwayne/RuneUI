@@ -24,8 +24,12 @@ describe("ammo", function()
   it("reads Deathspore's count and free cast from the game's buff bar labels", function()
     local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
     local tracker = auras.tracker()
-    tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "30<br>(7)" } }, debuffs = {} })
+    for _ = 1, 4 do
+      tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "30<br>(7)" } }, debuffs = {} })
+    end
     assert.are.equal(7, ammo.model(reads, tracker.buff).count)
+    tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "30<br>(8)" } }, debuffs = {} })
+    assert.are.equal(8, ammo.model(reads, tracker.buff).count)
     for _ = 1, 4 do
       tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = "9" } }, debuffs = {} })
     end

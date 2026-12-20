@@ -178,10 +178,7 @@ function ammopage.create(page, width, height, deps)
     local function stepperRow(label, limits, value, save)
       local y = leftRow(label)
       local left = DETAIL_X + columnW - PAD - controls.STEPPER_W
-      local stepper = controls.stepper(layer, left, y + (ROW_H - BUTTON_H) // 2, limits.min, limits.max, 1, function(n)
-        save(n)
-        changed()
-      end)
+      local stepper = controls.stepper(layer, left, y + (ROW_H - BUTTON_H) // 2, limits.min, limits.max, 1, save)
       shows[#shows + 1] = function(settings)
         stepper.show(value(settings))
       end
@@ -205,12 +202,48 @@ function ammopage.create(page, width, height, deps)
       end, setting("size"))
       dropdownRow("Name", savedammo.NAMES, "name")
     else
+      local function setName(field, unsaved)
+        return function(value)
+          if saved.setAmmoLabel(id, "name", field, value, unsaved) then
+            changed()
+          end
+        end
+      end
+      local matchCheck = ruleform.check(
+        layer,
+        DETAIL_X,
+        leftRow("Match HUD text size"),
+        columnW,
+        ROW_H,
+        function(ticked)
+          setName("size")(ticked and "hud" or hudPoints("body"))
+        end
+      )
       stepperRow("Text size", labels.SIZE, function(settings)
         local size = settings.labels.name.size
         return size == "hud" and hudPoints("body") or size
-      end, function(n)
-        saved.setAmmoLabel(id, "name", "size", n)
-      end)
+      end, setName("size"))
+      local colour = ruleform.swatch(layer, DETAIL_X, leftRow("Colour"), columnW, ROW_H, popup, {
+        choices = labels.COLOURS,
+        value = function()
+          return saved.ammo().text.labels.name.colour
+        end,
+        rgbOf = function(value)
+          return labels.rgb(value) or style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+        end,
+        preview = setName("colour", true),
+        commit = function(value)
+          if type(value) == "number" then
+            saved.addRecentColour(value)
+          end
+          setName("colour")(value)
+        end,
+        recent = saved.recentColours,
+      })
+      shows[#shows + 1] = function(settings)
+        matchCheck.show(settings.labels.name.size == "hud")
+        colour.show()
+      end
     end
     dropdownRow("Stacks", savedammo.STACKS, "stacks")
     checkRow("Short names", "short")
