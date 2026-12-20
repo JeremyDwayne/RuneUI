@@ -1,5 +1,5 @@
 -- Client stand-ins for specs that drive src/view, src/options and src/editmode. require() sets the ui, Event,
--- Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set, Add, Clear
+-- Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set, Add, Align, Clear
 -- and MoveToFront calls, and each component's clears counts its Clear calls; component() builds a root;
 -- fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
 -- component's hook; find(predicate) returns the first created component that is shown and matches;
@@ -18,10 +18,17 @@ local dataOf = setmetatable({}, { __mode = "k" })
 
 local function call(method)
   return function(c, a, b, ...)
-    if method:match("^Set") or method:match("^Add") or method == "Clear" or method == "MoveToFront" then
+    local counted = method:match("^Set") or method:match("^Add") or method:match("^Align")
+    if counted or method == "Clear" or method == "MoveToFront" then
       fake.writes = fake.writes + 1
     end
     local data = dataOf[c]
+    -- AlignTo(both) or AlignTo(horizontal, vertical) makes the alignment readable as alignHorizontal and
+    -- alignVertical, as on the client.
+    if method == "AlignTo" then
+      data.alignHorizontal = a
+      data.alignVertical = b or a
+    end
     if method == "SetPos" then
       data.x = a
       data.y = b
