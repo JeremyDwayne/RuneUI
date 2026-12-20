@@ -8,7 +8,8 @@ local cooldownbars = {}
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
 -- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
--- usesCombat }.
+-- usesCombat, hidden }: hidden holds as keys the sprites of the buffs the buff rows leave out, because an icon on a bar
+-- whose setting says so shows its time.
 function cooldownbars.create(deps)
   local elements, saved, tracker, book = deps.elements, deps.saved, deps.tracker, deps.book
   -- The bars shown, by name, and the saved bars' version they were matched to.
@@ -68,17 +69,20 @@ function cooldownbars.create(deps)
     return keys[name]
   end
 
-  local bars = {}
+  local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
-  -- server tick. slots, stacks and queuedIcon are as src/cooldowns tiles takes them. A bar its rule hides keeps its
-  -- room, unless the rule is never. Returns whether a bar's bounds changed.
-  function bars.update(state, slots, stacks, queuedIcon, since)
+  -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them. A bar its rule hides keeps
+  -- its room, unless the rule is never. Returns whether a bar's bounds changed.
+  function bars.update(state, slots, stacks, queuedIcon, since, buffs)
     local moved = match()
     local swapped = state.style ~= shownStyle
     shownStyle = state.style
     for key in pairs(models) do
       models[key] = nil
+    end
+    for sprite in pairs(bars.hidden) do
+      bars.hidden[sprite] = nil
     end
     for _, name in ipairs(names) do
       local group, element = saved.group(name), elements[name]
@@ -91,7 +95,12 @@ function cooldownbars.create(deps)
       local list = keysOf(name, state.style)
       local changed
       if showrules.passes(group.rule, state) then
-        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models), since)
+        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models, buffs), since)
+        if not group.buffRow then
+          for sprite in pairs(element.shownBuffs) do
+            bars.hidden[sprite] = true
+          end
+        end
       else
         changed = element.conceal(group.rule.show ~= "never" and #list or nil)
       end

@@ -73,6 +73,8 @@ local FIND = { x = 14, y = 12 }
 local SAMPLE_SECONDS = { 24, 8, 71 }
 local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 local SAMPLE_COUNT = 3
+-- The running buff the preview's first icon shows, 22 s of 30 left.
+local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 / 30 }
 -- The opacity of an ability the game no longer has.
 local GONE = 0.3
 -- The longest list of bars an ability's row names before it counts them.
@@ -259,6 +261,7 @@ function cooldownpage.create(page, width, height, deps)
         count = i == SAMPLE_COUNT and "2" or nil,
         ready = cooling == nil,
         remaining = cooling,
+        buff = i == 1 and SAMPLE_BUFF or nil,
       }
     end
     local shown = savedgroups.bar(group)
@@ -448,9 +451,10 @@ function cooldownpage.create(page, width, height, deps)
   -- Labels ----------------------------------------------------------------------------------------------
 
   local labelTable = nil
+  local buffControls = {}
 
-  -- Builds the Labels tab: the table of the chosen bar's labels, and buttons that copy them to every bar and put
-  -- them back to their defaults.
+  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff and whether the buff
+  -- rows still show it, and buttons that copy them to every bar and put them back to their defaults.
   local function buildLabels()
     local layer = tabLayers.labels
     labelTable = labeltable.create(layer, DETAIL_X, CONTENT_Y, detailW, savedgroups.LABELS, {
@@ -464,7 +468,8 @@ function cooldownpage.create(page, width, height, deps)
         end
       end,
       points = function(id)
-        local role = cooldowngroup.role(id, saved.group(selected).size)
+        local group = saved.group(selected)
+        local role = cooldowngroup.role(id, group.size, group.buffStyle)
         return style.ROLES[role] + saved.appearance().textStep
       end,
       hudRgb = function()
@@ -473,7 +478,11 @@ function cooldownpage.create(page, width, height, deps)
       recent = saved.recentColours,
       addRecent = saved.addRecentColour,
     })
-    local buttonsY = CONTENT_Y + labelTable.h + 12
+    local buffY = CONTENT_Y + labelTable.h + 8
+    local buttonsY = buffY + ROW_H + 12
+    ruleform.row(layer, 1, DETAIL_X, buffY, columnW, ROW_H, "While a buff runs")
+    ruleform.row(layer, 1, rightX, buffY, columnW, ROW_H, "Also show the buff in its buff row")
+    buffControls.buffRow = ruleform.check(layer, rightX, buffY, columnW, ROW_H, setting("buffRow"))
     button(layer, "Copy to every bar", DETAIL_X, buttonsY, 170, BUTTON_H, "dark", function()
       popup.close()
       saved.copyLabels(selected)
@@ -484,6 +493,22 @@ function cooldownpage.create(page, width, height, deps)
       saved.resetLabels(selected)
       changed()
     end)
+    -- Picking a style also moves the buff's time to where that style puts it.
+    buffControls.buffStyle = ruleform.dropdown(
+      layer,
+      DETAIL_X,
+      buffY,
+      columnW,
+      ROW_H,
+      savedgroups.BUFF_STYLES,
+      function(id)
+        local choice = style.find(savedgroups.BUFF_STYLES, id)
+        local moved = choice.place ~= nil and saved.setLabel(selected, "buff", "place", choice.place)
+        if saved.setGroup(selected, "buffStyle", id) or moved then
+          changed()
+        end
+      end
+    )
   end
 
   -- The style whose list a bar with one for each shows here.
@@ -598,6 +623,9 @@ function cooldownpage.create(page, width, height, deps)
     end
     if labelTable ~= nil then
       labelTable.show()
+    end
+    for field, control in pairs(buffControls) do
+      control.show(group[field])
     end
     for _, show in ipairs(swatches) do
       show()

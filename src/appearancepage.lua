@@ -58,8 +58,8 @@ local COLOUR_BAR_H = 26
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
--- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling, an aura with its
--- timer, and the two unit frames.
+-- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running and
+-- one queued, an aura with its timer, and the two unit frames.
 local SAMPLE_TILES = {
   {
     key = "A",
@@ -85,6 +85,7 @@ local SAMPLE_TILES = {
     keybind = "V",
     remaining = 12,
     ready = false,
+    buff = { sprite = 0, text = "9", left = 9, full = 12, fill = 0.75 },
   },
   {
     key = "D",

@@ -1,8 +1,8 @@
--- Saved cooldown bars: each bar's title, look, labels and show rule, its ability list per combat style or shared, the
--- tile colours every bar follows until it has its own, and the name and icon learned for each ability. Each bar is
--- saved under a key of its own, "bar/" and its name, and the "bars" key lists the added ones with the tile colours
--- for every bar. Pure: reads and writes go through a store with get(key), set(key, table) and
--- delete(key), so specs use a fake.
+-- Saved cooldown bars: each bar's title, look, labels, how its icons show a running buff and its show rule, its
+-- ability list per combat style or shared, the tile colours every bar follows until it has its own, and the name and
+-- icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the "bars" key
+-- lists the added ones with the tile colours for every bar. Pure: reads and writes go through a store with get(key),
+-- set(key, table) and delete(key), so specs use a fake.
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
@@ -54,10 +54,20 @@ local function label(id, title, place, on, legacy)
   }
 end
 savedgroups.LABELS = {
+  label("buff", "Buff time", 8, true),
   label("seconds", "Cooldown", 5, true, "seconds"),
   label("keybind", "Keybind", 3, true, "keybinds"),
   label("count", "Charges and stacks", 7, true),
   label("name", "Ability name", 8, false),
+}
+-- How an icon shows its ability's running buff: the time on a strip in the running buff highlight's colour, large,
+-- or small over a bar that empties as it runs, each with the highlight's border, or not at all. place is where each
+-- puts the buff's time when picked.
+savedgroups.BUFF_STYLES = {
+  { id = "plate", label = "Plate", place = 8 },
+  { id = "large", label = "Large time", place = 5 },
+  { id = "bar", label = "Bar", place = 7 },
+  { id = "off", label = "Off" },
 }
 -- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
 -- is a dark warm grey near the game's action bar slots, light enough to show an item icon's dark edges.
@@ -130,7 +140,8 @@ end
 
 -- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
 -- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
--- abilities an ABILITIES id, grow one of GROWS, and the rest booleans.
+-- abilities an ABILITIES id, grow one of GROWS, buffStyle a BUFF_STYLES id, and the rest booleans. buffRow says
+-- whether the buff rows still show a buff while one of the bar's icons shows its time.
 local SETTINGS = {
   title = title,
   size = function(value)
@@ -161,6 +172,14 @@ local SETTINGS = {
   end,
   readyBorder = isBoolean,
   readyFlash = isBoolean,
+  buffStyle = function(value)
+    for _, choice in ipairs(savedgroups.BUFF_STYLES) do
+      if choice.id == value then
+        return value
+      end
+    end
+  end,
+  buffRow = isBoolean,
   background = function(value)
     return colourOr("all", value)
   end,
@@ -175,6 +194,8 @@ local COMMON = {
   abilities = "all",
   readyBorder = false,
   readyFlash = false,
+  buffStyle = "plate",
+  buffRow = true,
   background = "all",
   border = "all",
 }
@@ -460,24 +481,27 @@ function savedgroups.load(store)
     return true
   end
 
-  -- Gives every other bar name's label settings, saving the bars that change.
+  -- Gives every other bar name's label settings and buff style, saving the bars that change.
   function s.copyLabels(name)
-    local from = groups[name].labels
+    local source = groups[name]
     for other, group in pairs(groups) do
-      local same = true
-      for id, setting in pairs(from) do
+      local same = group.buffStyle == source.buffStyle and group.buffRow == source.buffRow
+      for id, setting in pairs(source.labels) do
         same = same and labels.same(setting, group.labels[id])
       end
       if not same then
-        group.labels = readLabels({ labels = from })
+        group.labels = readLabels({ labels = source.labels })
+        group.buffStyle, group.buffRow = source.buffStyle, source.buffRow
         save(other)
       end
     end
   end
 
-  -- Puts name's labels back to their defaults.
+  -- Puts name's labels and buff style back to their defaults.
   function s.resetLabels(name)
-    groups[name].labels = readLabels({})
+    local group = groups[name]
+    group.labels = readLabels({})
+    group.buffStyle, group.buffRow = COMMON.buffStyle, COMMON.buffRow
     save(name)
   end
 

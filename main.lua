@@ -267,9 +267,11 @@ local auraFilters = {
   tracked = function(kind, sprite)
     return auralists.tracked(kind, saved.tracked(kind), sprite)
   end,
-  -- ruleState is refilled before the rows are built.
+  -- ruleState is refilled before the rows are built. A buff whose time a cooldown icon shows leaves the rows when that
+  -- icon's bar says so.
   shows = function(kind, sprite)
-    return showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
+    return not (kind == "buffs" and bars.hidden[sprite])
+      and showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
   end,
   keepUp = saved.keepUp(),
   hasTarget = false,
@@ -322,13 +324,13 @@ local function rules()
   return ruleState
 end
 
--- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, and runs the global
--- cooldown bar. Returns whether a bar's bounds changed.
+-- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked and each running buff's
+-- time, and runs the global cooldown bar. Returns whether a bar's bounds changed.
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
   elements.globalbar.setGlobal(since, tracker.globalCooldown())
-  return bars.update(rules(), slots, stacks, queuedIcon, since)
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and

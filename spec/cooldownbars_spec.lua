@@ -22,7 +22,7 @@ local function setup()
     elements = h.elements,
     saved = h.saved,
     tracker = {
-      tiles = function(keys, slots, stacks, queued, models)
+      tiles = function(keys, slots, stacks, queued, models, buffs)
         if h.tiles ~= nil then
           return h.tiles
         end
@@ -30,7 +30,7 @@ local function setup()
         for key in pairs(models) do
           before[key] = true
         end
-        local tiles = tracker.tiles(keys, slots, stacks, queued, models)
+        local tiles = tracker.tiles(keys, slots, stacks, queued, models, buffs)
         for key in pairs(models) do
           h.built = h.built + (before[key] and 0 or 1)
         end
@@ -52,8 +52,8 @@ local function setup()
     end,
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
-  function h.update()
-    return h.bars.update(h.state, {}, nil, nil, 0)
+  function h.update(buffs)
+    return h.bars.update(h.state, {}, nil, nil, 0, buffs)
   end
   return h
 end
@@ -88,6 +88,24 @@ describe("cooldownbars", function()
     h.bars.step(0.02, 0.02)
     h.bars.press(nil)
     assert.are.same({ 0, created }, { fake.writes, #fake.created })
+  end)
+
+  it("leaves a buff out of the buff rows only while a bar that says so shows its time", function()
+    local h = setup()
+    h.tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "MAGIC_A")
+    local function running(sprite)
+      return sprite == 500 and { sprite = 500, text = "9", left = 9, full = 30, fill = 0.3 } or nil
+    end
+    h.update(running)
+    assert.is_nil(h.bars.hidden[500])
+    h.saved.setGroup(name, "buffRow", false)
+    h.update(running)
+    assert.is_true(h.bars.hidden[500])
+    h.saved.setGroup(name, "buffStyle", "off")
+    h.update(running)
+    assert.is_nil(h.bars.hidden[500])
   end)
 
   it("makes a bar's element as it is added and frees it as it is deleted", function()

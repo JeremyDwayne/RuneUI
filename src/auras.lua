@@ -137,6 +137,12 @@ function auras.tracker()
     return m
   end
 
+  -- The model of the buff on the game's buff bar under sprite, as rows gives it, or nil while none shows.
+  function tracker.buff(sprite)
+    local state = bars.buffs.states[sprite]
+    return state and model(state)
+  end
+
   -- A target debuff's model from its timer, { left, full } in ticks, labelled as the game's bars label a time:
   -- whole seconds rounded up to 60, whole minutes above.
   local function timedModel(sprite, timer)

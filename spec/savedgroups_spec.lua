@@ -181,11 +181,17 @@ describe("savedgroups", function()
     assert.are.same(s.group("major").labels, s.group("utility").labels)
     s.setLabel("utility", "keybind", "x", 4)
     assert.are.equal(-3, s.group("major").labels.keybind.x)
+    s.setGroup("major", "buffStyle", "bar")
+    s.setGroup("major", "buffRow", false)
+    s.copyLabels("major")
+    assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
     s.resetLabels("major")
-    assert.are.same({ false, 0, "hud" }, {
+    assert.are.same({ false, 0, "hud", "plate", true }, {
       s.group("major").labels.name.on,
       s.group("major").labels.keybind.x,
       s.group("major").labels.keybind.colour,
+      s.group("major").buffStyle,
+      s.group("major").buffRow,
     })
   end)
 

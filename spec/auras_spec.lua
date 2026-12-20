@@ -302,4 +302,15 @@ describe("auras.tracker", function()
       #rows.upkeepBuffs,
     })
   end)
+
+  it("gives a running buff's model by its sprite, and nothing once it leaves the bar", function()
+    local tracker = auras.tracker()
+    tracker.onTick(buffs(INCITE, "20<br>(3)"))
+    assert.are.same(
+      { "20", 20, "3" },
+      { tracker.buff(INCITE).text, tracker.buff(INCITE).left, tracker.buff(INCITE).stacks }
+    )
+    tracker.onTick(buffs())
+    assert.is_nil(tracker.buff(INCITE))
+  end)
 end)

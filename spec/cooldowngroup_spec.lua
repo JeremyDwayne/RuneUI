@@ -539,6 +539,56 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it(
+    "shows a running buff's time in each style with the running highlight, and its cooldown again once it ends",
+    function()
+      local buff = { sprite = 20184, text = "22", left = 22, full = 30, fill = 22 / 30 }
+      local function cooling(withBuff)
+        return {
+          { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, remaining = 52, buff = withBuff },
+        }
+      end
+      local look = samples.look({ runColour = 0x5fd3ff })
+      local function shownRect(test)
+        return fake.find(function(_, d)
+          return d.fill and test(d)
+        end)
+      end
+      for _, buffStyle in ipairs({ "plate", "large", "bar" }) do
+        fake.reset()
+        local g = group(36)
+        g.setLook(look)
+        g.configure(savedgroups.bar({ size = 36, buffStyle = buffStyle }))
+        g.update(cooling(buff), 0)
+        local time = label("22")
+        assert.is_not_nil(time, buffStyle)
+        assert.is_true(g.shownBuffs[20184], buffStyle)
+        local plate = shownRect(function(d)
+          return d.rgb == 0x5fd3ff and d.width == 36
+        end)
+        local drain = shownRect(function(d)
+          return d.rgb == 0x5fd3ff and d.height == 3
+        end)
+        assert.are.same({ buffStyle == "plate", buffStyle == "bar" }, { plate ~= nil, drain ~= nil })
+        if buffStyle == "large" then
+          assert.are.equal("MUSEO_SANS_15PT_BOLD", time.font)
+        end
+        -- The cooldown goes small into the top left corner beside a plate or a large time, and stays put over a bar.
+        local edge = fake.find(function(_, d)
+          return d.parent == g.layer and d.width == 36 and d.height == 36
+        end)
+        local seconds = label("52")
+        assert.are.same(buffStyle == "bar" and { 0, 36 } or { 3, 21 }, { seconds.x - edge.x, seconds.width }, buffStyle)
+        fake.writes = 0
+        g.update(cooling(buff), 0)
+        assert.are.equal(0, fake.writes, buffStyle)
+        g.update(cooling(nil), 0)
+        assert.is_nil(label("22"))
+        assert.is_nil(g.shownBuffs[20184])
+      end
+    end
+  )
+
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
     local g = group(36, 7, "down", root)

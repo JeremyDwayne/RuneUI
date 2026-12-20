@@ -576,4 +576,19 @@ describe("cooldowns.tracker spender tiles", function()
     local second = tracker.tiles({ "MAGIC_COMBUST" }, {}, nil, nil, built)
     assert.are.equal(first[2], second[1])
   end)
+
+  it("carries a running buff's model to its ability's tile, Sunshine's under Solar Charge, and no count", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SUNSHINE } })
+    tracker.seed({ RANGED_DEATHS_SWIFTNESS = { name = "Death's Swiftness", icon = 20185 } })
+    local running = {
+      [id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE] = { sprite = 20184, text = "37", left = 37, full = 37 },
+      [20185] = { sprite = 20185, text = "5" },
+    }
+    local shown = tracker.tiles({ "MAGIC_SUNSHINE", "RANGED_DEATHS_SWIFTNESS" }, {}, nil, nil, nil, function(sprite)
+      return running[sprite]
+    end)
+    assert.are.equal("37", shown[1].buff.text)
+    assert.is_nil(shown[2].buff)
+  end)
 end)

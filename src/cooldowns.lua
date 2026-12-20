@@ -1,5 +1,7 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
+local buffmatch = require("src/buffmatch")
+
 local cooldowns = {}
 
 -- Cooldown key prefixes that name a combat style. Melee abilities are split by skill, such as
@@ -404,7 +406,7 @@ function cooldowns.tracker()
   end
 
   -- The tile model of the ability with key, as tracker.tiles describes it.
-  local function tile(key, slots, stacks, queuedIcon)
+  local function tile(key, slots, stacks, queuedIcon, buffs)
     local a = abilities[key] or {}
     local name = a.name or nameFromKey(key)
     local icon = a.icon
@@ -453,10 +455,16 @@ function cooldowns.tracker()
         break
       end
     end
+    local sprite = icon and buffmatch.sprite(key, icon)
+    local buff = sprite and buffs and buffs(sprite)
+    if buff ~= nil and (buff.left == nil or buff.text == nil) then
+      buff = nil
+    end
     return {
       key = key,
       name = name,
       initials = initials(name),
+      buff = buff,
       icon = icon,
       keybind = slot and slot.keybind,
       usable = not slot or slot.usable,
@@ -481,12 +489,14 @@ function cooldowns.tracker()
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
   -- built: the models already built for this update by key, so bars that share an ability share its model.
-  function tracker.tiles(keys, slots, stacks, queuedIcon, built)
+  -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
+  -- buff runs with a time carries that model as buff, found by src/buffmatch.
+  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs)
     built = built or {}
     local tiles = {}
     for i, key in ipairs(keys) do
       if built[key] == nil then
-        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon)
+        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon, buffs)
       end
       tiles[i] = built[key]
     end
