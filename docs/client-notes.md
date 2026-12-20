@@ -44,6 +44,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - The game's cast bar empties from right to left over a channel such as Rapid Fire, and fills from left to right for a cast such as Snipe. The boolean param `COMBATV2_ABILITY_CHANNEL_IS_CAST` tells the two apart, true for a cast.
 - On the cast bar 764, the client fades the spark's glow `:19` in from opaque around each tick, so alpha 0 does not hold there. Hiding it holds.
 - On the buff bars 284 and 291, the client sets each filled slot's icon `:0:0` and `:0:2` opaque several times a tick, so alpha 0 does not hold there. Hiding those two keeps the label counting and the slot filling, and the client shows them again only when it fills the slot. A hidden icon reads `visibleGlobal` false, so read a slot's visibility from its label `:0:1`.
+- A buff bar slot can fill between server ticks, when the buff's var arrives, and shows its icon until it is hidden again.
 - An ability's buff on the buff bar mostly shows under the ability's own icon, as Death's Swiftness's does on 20185, labelled with whole seconds from `37`. Sunshine's shows under Solar Charge's sprite 20184, not Sunshine's 20183.
 - Greater Death's Swiftness, whose action bar icon is 20186 `COMBAT_ABILITY_ICON_RANGED_DEATHS_SHROUD`, shows its buff under the base ability's 20185.
 - Galeshot's buff shows under 23877 `BUFF_ICON_RANGED_SEARING_WINDS`, labelled with the abilities it has left, `6` down to `1`.

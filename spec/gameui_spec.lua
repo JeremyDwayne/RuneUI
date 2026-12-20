@@ -197,6 +197,20 @@ describe("gameui.apply with hideBuffBars", function()
     gameui.apply({ hideBuffBars = false })
   end)
 
+  it("hides a slot the client fills long after a tick, on the frame after a var changes", function()
+    local bar = loadBuffBar()
+    gameui.apply({ hideBuffBars = true })
+    gameui.apply({ hideBuffBars = true })
+    for _ = 1, 20 do
+      gameui.onFrame()
+    end
+    local slot = bar.fill(19)
+    gameui.varChanged()
+    gameui.onFrame()
+    assert.is_true(slot[0].hidden)
+    gameui.apply({ hideBuffBars = false })
+  end)
+
   it("hides a slot a potion fills several slots past the last buff", function()
     local bar = loadBuffBar()
     gameui.apply({ hideBuffBars = true })

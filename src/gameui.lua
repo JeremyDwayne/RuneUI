@@ -14,7 +14,7 @@ local read = interfaces.read
 local write = interfaces.write
 local component = interfaces.component
 local BUFF_BARS = interfaces.BUFF_BARS
--- Rendered frames after each server tick in which a buff bar can fill a slot.
+-- Rendered frames after each server tick or var change in which a buff bar can fill a slot.
 local FILL_FRAMES = 8
 
 -- Whether c reads an alpha above 0.
@@ -585,6 +585,14 @@ function gameui.placeGroupRows(boxes, rows)
       -- The row is unloaded: keep its home for a later tick.
       rowsMoved = row
     end
+  end
+end
+
+-- Runs on each var change. A buff can fill a buff bar slot when its var arrives between server ticks, so the frames
+-- after one watch the slots as the frames after a tick do.
+function gameui.varChanged()
+  if barAlpha ~= nil then
+    framesSinceTick = 0
   end
 end
 

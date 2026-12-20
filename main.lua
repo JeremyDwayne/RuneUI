@@ -300,6 +300,7 @@ for _, spender in ipairs(frames.SPENDERS) do
 end
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
+  gameui.varChanged()
   if frames.VARS[name] and old ~= new then
     barsChanged = true
   end
