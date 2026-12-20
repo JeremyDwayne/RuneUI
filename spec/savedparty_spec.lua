@@ -31,7 +31,7 @@ describe("savedparty", function()
   end)
 
   it("keeps each tier's size, columns and Show my frame, dropping values out of range", function()
-    local store = fakeStore({ party = { tiers = { duo = { w = 9000, columns = 3.0, showSelf = "yes" } } } })
+    local store = fakeStore({ party = { tiers = { duo = { w = 9000, h = 40.5, columns = 3.0, showSelf = "yes" } } } })
     local s = savedparty.load(store)
     assert.are.same(tier("duo", { columns = 3 }), s.partyTiers().duo)
     s.setPartyTier("duo", "showSelf", true)

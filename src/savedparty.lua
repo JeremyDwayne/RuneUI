@@ -50,7 +50,7 @@ local CHECKS = {
 }
 for field, range in pairs(savedparty.TIER_RANGES) do
   CHECKS[field] = function(value)
-    return type(value) == "number" and value >= range[1] and value <= range[2] and util.whole(value) or nil
+    return type(value) == "number" and value >= range[1] and value <= range[2] and math.tointeger(value) or nil
   end
 end
 
