@@ -45,6 +45,7 @@ describe("savedappearance", function()
       hideCastBar = false,
       hideBuffBars = true,
       auraBars = true,
+      targetFrame = true,
       nameplates = true,
       enemyNames = true,
       meter = false,

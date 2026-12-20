@@ -223,6 +223,11 @@ local function used(store)
   return false
 end
 
+-- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.
+function savedupgrade.markCurrent(store)
+  store.set(KEY, { version = VERSION })
+end
+
 -- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
 -- unknown.
 function savedupgrade.run(store, windowHeight, windowWidth)
@@ -237,7 +242,7 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
   end
-  store.set(KEY, { version = VERSION })
+  savedupgrade.markCurrent(store)
 end
 
 return savedupgrade

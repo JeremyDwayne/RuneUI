@@ -558,6 +558,9 @@ local function ammoModel()
   return ammo.model(reads, auraTracker.buff, auraTracker.debuff)
 end
 
+-- The target frame's model while the Style page turns it off.
+local NO_TARGET = { hidden = true }
+
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
 local function updateBars(appearance, debuffs)
@@ -565,7 +568,8 @@ local function updateBars(appearance, debuffs)
   elements.player.update(frames.player(playerReads, appearance.lifepoints))
   local targetReads = adapter.targetReads(debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
-  elements.target.update(target)
+  elements.target.inUse = appearance.targetFrame
+  elements.target.update(appearance.targetFrame and target or NO_TARGET)
   hasTarget = not target.hidden
   local resourceReads = adapter.resourceReads(frames.SPENDERS)
   local inUse = ammoModel()

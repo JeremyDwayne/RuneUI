@@ -104,6 +104,8 @@ local FIELDS = {
   minimapSpot = { 875, range(0, 999) },
   minimapX = { 0, range(-20000, 20000) },
   minimapY = { 0, range(-20000, 20000) },
+  -- Draws the target frame while the player has a target.
+  targetFrame = { true, isBoolean },
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
   enemyNames = { true, isBoolean },
