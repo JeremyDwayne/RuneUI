@@ -360,19 +360,24 @@ function savedgroups.load(store)
     return true
   end
 
+  -- The bars holding a previewed value not yet saved.
+  local previewed = {}
+
   -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
-  -- saving it, as a colour drag does before its release. Returns whether it changed.
+  -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
   function s.setLabel(name, id, field, value, preview)
     local group = groups[name]
     local setting = group and group.labels[id]
     value = labels.check(field, value)
-    if setting == nil or value == nil or value == setting[field] then
+    if setting == nil or value == nil or value == setting[field] and (preview or not previewed[name]) then
       return false
     end
     setting[field] = value
     if preview then
+      previewed[name] = true
       version = version + 1
     else
+      previewed[name] = nil
       save(name)
     end
     return true

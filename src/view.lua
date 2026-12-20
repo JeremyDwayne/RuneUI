@@ -44,9 +44,9 @@ function view.resourceBars(root)
   return bars
 end
 
--- The components a cooldown tile takes with its count, bar and outlined text, and those kept free for what the game
--- and other plugins build next.
-local TILE_PARTS = 32
+-- The components a cooldown tile takes with its count, name, bar and outlined text, and those kept free for what the
+-- game and other plugins build next.
+local TILE_PARTS = 37
 local SPARE = 200
 
 -- Whether root has room for more cooldown tiles, with some to spare. See draw.room.

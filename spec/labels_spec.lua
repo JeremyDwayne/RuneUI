@@ -47,8 +47,9 @@ describe("labels", function()
     }, spots)
   end)
 
-  it("widens a label's box to its element and grows it by the points it is above the Style page's size", function()
+  it("widens a label's box to its element and grows it by its points over the Style page's, never shrinking", function()
     assert.are.same({ 3, 2, 29, 16, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, 0, 4) })
+    assert.are.same({ 3, 2, 29, 12, 0 }, { labels.place(setting({ place = 1 }), KEYBIND, 0, 0, 35, 35, 0, -2) })
   end)
 
   it("draws a label in the Style page's font for its role until it has a size of its own", function()

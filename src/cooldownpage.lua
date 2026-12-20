@@ -637,7 +637,7 @@ function cooldownpage.create(page, width, height, deps)
     editorDrag.attach(t)
   end
   listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
-  gridBar.grip(page, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
+  gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
   -- Picker ----------------------------------------------------------------------------------------------
 

@@ -109,13 +109,13 @@ end
 -- the label's { w, h, padX, padY }, gives its box at the Style page's size and how far it sits in from the
 -- element's sides. lift raises the bottom row further, as over a bar along the element's bottom. grow is how many
 -- points the label is above the Style page's size, which widens its box to the element's and makes it that much
--- taller. The text is centred down its box.
+-- taller, never shorter. The text is centred down its box.
 function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
   local column = (setting.place - 1) % 3
   local row = (setting.place - 1) // 3
   local w, h = spot.w, spot.h
   if grow ~= 0 then
-    w, h = math.max(w, bw - 2 * spot.padX), h + grow
+    w, h = math.max(w, bw - 2 * spot.padX), h + math.max(0, grow)
   end
   local x, y = bx + spot.padX, by + spot.padY
   if column == 1 then
