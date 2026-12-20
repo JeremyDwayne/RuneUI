@@ -271,8 +271,8 @@ local function rank(kind)
 end
 -- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
 local ruleState = {}
--- What the aura rows show: tracked debuffs in their sorted order, and Keep up tiles while the player has a
--- target. keepUp is the saved table itself, which setKeepUp changes in place.
+-- What the aura rows show: tracked debuffs in their sorted order, and Keep up and missing family tiles while the
+-- player has a target. keepUp, missing and seen are the saved tables themselves, which their setters change in place.
 local auraFilters = {
   tracked = function(kind, sprite)
     return auralists.tracked(kind, saved.tracked(kind), sprite)
@@ -284,6 +284,8 @@ local auraFilters = {
       and showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
   end,
   keepUp = saved.keepUp(),
+  missing = saved.missingBuffs(),
+  seen = saved.seenFamilies(),
   hasTarget = false,
   rank = rank,
 }
@@ -738,11 +740,13 @@ local function refresh()
 end
 
 -- Redraws the HUD from the profile now in use, dropping the look and buff orders built from the last one and
--- taking its Keep up list.
+-- taking its Keep up list and families.
 local function profileChanged()
   look = nil
   ranksVersion = nil
   auraFilters.keepUp = saved.keepUp()
+  auraFilters.missing = saved.missingBuffs()
+  auraFilters.seen = saved.seenFamilies()
   refresh()
   optionsWindow.placeAll()
 end
@@ -1013,6 +1017,7 @@ Event.ServerLogic.Subscribe("refresh", function()
   local auraReads = adapter.auraReads()
   for _, found in ipairs(auraTracker.onTick(auraReads)) do
     saved.learnAura(found.sprite, found.category)
+    saved.seeBuff(found.sprite)
   end
   for _, read in ipairs(auraReads.debuffs) do
     saved.seeDebuff("player", read.sprite)

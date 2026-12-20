@@ -1,6 +1,8 @@
--- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs
--- kept up, the order of each kind of aura icon and the weapons each icon shows with. Pure: reads and writes go
--- through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs and
+-- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, and the
+-- member of each family last seen, which every profile shares. Pure: reads and writes go through a store with
+-- get(key) and set(key, table), so specs use a fake.
+local families = require("src/families")
 local showrules = require("src/showrules")
 
 local savedauras = {}
@@ -74,6 +76,34 @@ local function readRules(saved)
   return out
 end
 
+-- The families a profile keeps up, { families, always }: the ids of families listed, each once, and whether their
+-- missing tiles show with no target.
+local function readMissing(saved)
+  saved = type(saved) == "table" and saved or {}
+  local out = { families = {}, always = saved.always == true }
+  local listed = {}
+  for _, familyID in ipairs(type(saved.families) == "table" and saved.families or {}) do
+    if families.BY_ID[familyID] ~= nil and not listed[familyID] then
+      listed[familyID] = true
+      out.families[#out.families + 1] = familyID
+    end
+  end
+  return out
+end
+
+-- The member of each family seen, { [family] = member }, keeping only members of their family.
+local function readSeen(saved)
+  local out = {}
+  for familyID, member in pairs(type(saved) == "table" and saved or {}) do
+    for _, of in ipairs(families.of(math.tointeger(member))) do
+      if of == familyID then
+        out[familyID] = math.tointeger(member)
+      end
+    end
+  end
+  return out
+end
+
 -- Loads the aura choices from store, dropping malformed entries.
 function savedauras.load(store)
   local auras = readMap(store.get("auras"), isCategory)
@@ -87,6 +117,8 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
+  local missing = readMissing(store.get("missingBuffs"))
+  local seen = readSeen(store.get("seenFamilies"))
   local anyWeapon = showrules.read(nil)
   -- Counts changes to aura rows, tracking and order, so callers rebuild what depends on them only after one.
   local auraVersion = 0
@@ -156,6 +188,40 @@ function savedauras.load(store)
     store.set("keepUp", keepUp)
   end
 
+  -- { families, always }: the src/families ids whose missing tiles the upkeep row shows once seen, and whether
+  -- they show with no target. Read only; holders keep it, as setMissingBuffs changes it in place.
+  function s.missingBuffs()
+    return missing
+  end
+
+  function s.setMissingBuffs(list, always)
+    local read = readMissing({ families = list, always = always })
+    missing.families, missing.always = read.families, read.always
+    store.set("missingBuffs", { families = missing.families, always = missing.always or nil })
+  end
+
+  -- { [family] = member }: the member of each src/families family that showed last, by family id. Read only.
+  function s.seenFamilies()
+    return seen
+  end
+
+  -- Records sprite, a buff icon that just appeared, as the member seen of each family it keeps up. A member that
+  -- keeps up several, such as an elder overload salve, is taken only by those with none seen, so each family
+  -- keeps the icon of its own. Saves only a change.
+  function s.seeBuff(sprite)
+    local of = families.of(sprite)
+    local changed = false
+    for _, familyID in ipairs(of) do
+      if seen[familyID] ~= sprite and (#of == 1 or seen[familyID] == nil) then
+        seen[familyID] = sprite
+        changed = true
+      end
+    end
+    if changed then
+      store.set("seenFamilies", seen)
+    end
+  end
+
   -- The src/showrules rule of kind's icon for sprite, "buffs", "target" or "player", which names the weapons it shows
   -- with. Read only.
   function s.auraRule(kind, sprite)
@@ -167,7 +233,8 @@ function savedauras.load(store)
     store.set("auraRules", rules)
   end
 
-  -- Forgets every aura row, tracking, keep up, weapon and order choice, so each icon starts over as it is next seen.
+  -- Forgets every aura row, tracking, keep up, family, weapon and order choice, so each icon starts over as it is next
+  -- seen. The family members seen stay.
   -- Each table is emptied in place, since callers hold them.
   function s.resetAuras()
     local function empty(t, key)
@@ -178,6 +245,7 @@ function savedauras.load(store)
     end
     empty(auras, "auras")
     empty(keepUp, "keepUp")
+    s.setMissingBuffs({}, false)
     for kind, key in pairs(TRACKED_KEYS) do
       empty(tracked[kind], key)
     end

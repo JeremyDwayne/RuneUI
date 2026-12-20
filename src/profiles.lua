@@ -10,7 +10,7 @@ local savedgroups = require("src/savedgroups")
 local profiles = {}
 
 -- The keys each profile holds its own copy of, beside one for each cooldown bar. Every other key, such as learned
--- abilities and recent colours, is shared by all profiles.
+-- abilities, recent colours and the buff family members seen, is shared by all profiles.
 profiles.KEYS = {
   "layout",
   "anchors",
@@ -24,6 +24,7 @@ profiles.KEYS = {
   "trackedTarget",
   "trackedPlayer",
   "keepUp",
+  "missingBuffs",
   "auraRules",
   "orderBuffs",
   "orderTarget",
