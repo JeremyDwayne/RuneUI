@@ -1,13 +1,17 @@
--- Brings a saved profile up to the current defaults, once per profile: takes abilities the game removed out of
--- the cooldown groups, gives a style whose lists were never changed the current src/presets lists, and moves
--- Bone Shield to the upkeep row. Choices a player made stay. Pure: reads and writes go through a store with
--- get(key) and set(key, table), so specs use a fake.
+-- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first
+-- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
+-- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
+-- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
+-- its bars. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
+-- specs use a fake.
+local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
+local savedgroups = require("src/savedgroups")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 1
+local VERSION = 3
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -95,12 +99,8 @@ local function upgradeGroups(groups)
   end
 end
 
--- Upgrades the profile store reads, unless it has been.
-function savedupgrade.run(store)
-  local version = tableOr(store.get(KEY)).version
-  if type(version) == "number" and version >= VERSION then
-    return
-  end
+-- The first upgrade: abilities the game removed, the current starting lists and Bone Shield's row.
+local function refreshLists(store)
   local saved = store.get("cooldownGroups")
   if type(saved) == "table" and type(saved.groups) == "table" then
     upgradeGroups(saved.groups)
@@ -110,6 +110,43 @@ function savedupgrade.run(store)
   if type(auras) == "table" and auras[BONE_SHIELD] == "combat" then
     auras[BONE_SHIELD] = "upkeep"
     store.set("auras", auras)
+  end
+end
+
+-- The second upgrade: each bar in "cooldownGroups" under its own key, unless bars are saved that way already.
+local function splitBars(store)
+  local saved = tableOr(store.get("cooldownGroups")).groups
+  if type(saved) ~= "table" or type(store.get(savedgroups.INDEX)) == "table" then
+    return
+  end
+  local added = {}
+  for name, group in pairs(saved) do
+    if type(group) == "table" then
+      local number = savedgroups.customNumber(name)
+      if number ~= nil then
+        added[#added + 1] = name
+      end
+      store.set(savedgroups.PREFIX .. name, group)
+    end
+  end
+  table.sort(added, function(a, b)
+    return savedgroups.customNumber(a) < savedgroups.customNumber(b)
+  end)
+  store.set(savedgroups.INDEX, { names = added })
+end
+
+local UPGRADES = { refreshLists, splitBars, barupgrade.run }
+
+-- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
+-- unknown.
+function savedupgrade.run(store, windowHeight, windowWidth)
+  local version = tableOr(store.get(KEY)).version
+  version = type(version) == "number" and math.floor(version) or 0
+  if version >= VERSION then
+    return
+  end
+  for i = math.max(0, version) + 1, VERSION do
+    UPGRADES[i](store, windowHeight, windowWidth)
   end
   store.set(KEY, { version = VERSION })
 end

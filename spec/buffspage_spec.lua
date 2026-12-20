@@ -57,6 +57,9 @@ local function open(info, catalog)
     info = info or function()
       return { name = "Icon" }
     end,
+    wielded = function()
+      return "magic"
+    end,
     tooltip = view.tooltip(root),
     toScreen = function(x, y)
       return x, y
@@ -154,11 +157,11 @@ describe("buffspage", function()
     assert.are.same({ BONE_SHIELD, ANTIFIRE }, saved.orders().buffs)
   end)
 
-  it("stops tracking a target debuff from the menu a click opens", function()
+  it("stops tracking a target debuff from the panel a click opens", function()
     local _, saved = open()
-    fake.press("Debuffs you inflict")
+    fake.press("You inflict")
     click(tileEdge(BLOATED))
-    fake.press("Stop tracking")
+    fake.press("Not tracked", 2)
     assert.is_false(saved.tracked("target")[tostring(BLOATED)])
     assert.are.equal(
       0.38,
@@ -168,13 +171,18 @@ describe("buffspage", function()
     )
   end)
 
-  it("marks an upkeep buff Keep up from its menu", function()
+  it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
     local _, saved = open()
     assert.is_nil(fake.find(function(_, d)
       return d.content == "K"
     end))
+    click(tileEdge(BONE_SHIELD))
+    assert.is_false(shows("Keep a tile while missing"))
     click(tileEdge(ANTIFIRE))
-    fake.press("Keep up: off")
+    assert.is_true(shows("Keep a tile while missing"))
+    fake.tick(fake.find(function(_, d)
+      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20
+    end))
     assert.is_true(saved.keepUp()[tostring(ANTIFIRE)])
     assert.is_not_nil(fake.find(function(_, d)
       return d.content == "K"
@@ -214,7 +222,7 @@ describe("buffspage", function()
 
   it("sizes only the tracked row on a debuff tab", function()
     local _, saved = open()
-    fake.press("Debuffs you inflict")
+    fake.press("You inflict")
     assert.are.same({ 1, 1 }, { count("Icon size"), count("Text size") })
     fake.press("+", 1)
     assert.are.same({ 27, 26 }, { saved.appearance().targetDebuffsIcon, saved.appearance().playerDebuffsIcon })
@@ -255,7 +263,7 @@ describe("buffspage", function()
 
   it("lists only debuffs you inflict on the target tab, by combat style", function()
     local _, saved = open()
-    fake.press("Debuffs you inflict")
+    fake.press("You inflict")
     fake.press("Find debuffs")
     assert.is_true(searchShows("Find a debuff or ability"))
     assert.are.same({ true, false }, { shows("From Smoke Cloud"), shows("Hoary Chill") })
@@ -281,11 +289,33 @@ describe("buffspage", function()
     assert.is_false(searchShows("Find a buff or boss"))
   end)
 
-  it("closes the search on a click on an icon beside it, opening no menu", function()
+  it("closes the search on a click on an icon beside it, choosing nothing", function()
     local page = open()
     fake.press("Find buffs")
     click(tileEdge(BONE_SHIELD))
     assert.is_false(page.popupOpen())
+  end)
+
+  it("shows a buff only with the styles and hands picked in its panel, tagging its icon", function()
+    local _, saved = open()
+    click(tileEdge(BONE_SHIELD))
+    fake.press("Only these")
+    assert.are.same({ magic = true }, saved.auraRule("buffs", BONE_SHIELD).styles)
+    assert.is_true(shows("MG"))
+    local boxes = {}
+    for _, c in ipairs(fake.created) do
+      if c.check and c.width == 20 and fake.shown(c) then
+        boxes[#boxes + 1] = c
+      end
+    end
+    fake.tick(boxes[4])
+    assert.is_true(shows("MGML"))
+    fake.press("Two-handed")
+    fake.press("Any weapon")
+    assert.is_true(shows("2H"))
+    assert.are.same({ show = "always", hands = "two" }, saved.auraRule("buffs", BONE_SHIELD))
+    assert.are.same({ show = "always", hands = "any" }, saved.auraRule("buffs", ANTIFIRE))
+    assert.are.same({ show = "always", hands = "any" }, saved.auraRule("player", BONE_SHIELD))
   end)
 
   it("scrolls the effect list by the wheel, hiding rows out of view", function()

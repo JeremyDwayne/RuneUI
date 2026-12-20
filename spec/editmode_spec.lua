@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local options = require("src/options")
@@ -6,18 +7,6 @@ local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
 local view = require("src/view")
-
-local function fakeStore()
-  local data = {}
-  return {
-    get = function(key)
-      return data[key]
-    end,
-    set = function(key, value)
-      data[key] = value
-    end,
-  }
-end
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
 -- number. A custom group starts not in use.
@@ -29,7 +18,7 @@ local function group(root, tooltip, name, count)
       display = default
     end
   end
-  g.configure(display)
+  g.configure(savedgroups.bar(display))
   local tiles = {}
   for i = 1, count or display.perRow do
     tiles[i] = { key = "K" .. i, name = "K", initials = "K", ready = true }
@@ -47,16 +36,20 @@ local function openOptions(extra)
   local elements = {
     player = view.playerFrame(root),
     target = view.targetFrame(root),
-    resource = view.resourceBar(root),
-    castbar = view.castBar(root),
     major = group(root, tooltip, "major"),
     rotation = group(root, tooltip, "rotation"),
     utility = group(root, tooltip, "utility"),
     custom1 = group(root, tooltip, "custom1", 0),
     combatBuffs = view.auraRow(root, view.AURA_STYLES.combatBuffs, tooltip, function() end),
   }
-  elements.custom1.setInUse(false)
-  elements.custom1.update({})
+  elements.custom1.conceal(nil)
+  for name, bar in pairs(view.resourceBars(root)) do
+    elements[name] = bar
+  end
+  for _, name in ipairs({ "souls", "necrosis", "bloodlust", "familiarLife", "familiarPoints" }) do
+    elements[name].inUse = false
+    elements[name].conceal(false)
+  end
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
@@ -390,11 +383,11 @@ describe("edit mode", function()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
-      fake.mouse.y = 301
+      fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
       local bottom = saved.positions().player.y + elements.player.height
-      assert.are.equal(held and -311 or -312, bottom)
+      assert.are.equal(held and -313 or -312, bottom)
     end
   end)
 
@@ -466,5 +459,20 @@ describe("edit mode", function()
     local layer = elements.player.layer
     local overlay = overlayOf(elements.player)
     assert.are.same({ layer.x, layer.y }, { overlay.x, overlay.y })
+  end)
+
+  it("outlines the bars in use again as one is deleted or added while it is open", function()
+    local elements, saved, window, root = enterEditMode()
+    elements.custom1.destroy()
+    elements.custom1 = nil
+    saved.deleteGroup("custom1")
+    window.placeAll()
+    assert.is_true(window.editing())
+    local name = saved.addGroup()
+    elements[name] = group(root, view.tooltip(root), "major")
+    window.placeAll()
+    assert.is_not_nil(overlayOf(elements[name]))
+    fake.press("Done")
+    assert.is_false(window.editing())
   end)
 end)

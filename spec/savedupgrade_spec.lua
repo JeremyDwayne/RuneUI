@@ -92,4 +92,65 @@ describe("savedupgrade", function()
     savedupgrade.run(store)
     assert.are.equal(writes, store.writes)
   end)
+
+  it("gives each bar its own key, keeping the old value, and leaves bars saved since alone", function()
+    local store = fakeStore({
+      upgraded = { version = 1 },
+      cooldownGroups = {
+        groups = {
+          rotation = { styles = { magic = { "A" } }, size = 50 },
+          custom3 = { title = "Third", keys = { "C" } },
+          custom1 = { title = "First", keys = { "B" } },
+        },
+      },
+    })
+    local s = settings.load(store)
+    assert.are.same({ "major", "rotation", "utility", "custom1", "custom3" }, s.groupNames())
+    assert.are.same({ 50, { "A" } }, { s.group("rotation").size, s.keys("rotation", "magic") })
+    assert.are.same({ "Third", { "C" } }, { s.group("custom3").title, s.keys("custom3", "magic") })
+    assert.is_not_nil(store.data.cooldownGroups.groups.custom1)
+    s.deleteGroup("custom1")
+    store.data.upgraded = nil
+    assert.are.same({ "major", "rotation", "utility", "custom3" }, settings.load(store).groupNames())
+  end)
+
+  it("gives each resource bar the old bars' settings, off where a familiar bar was", function()
+    local s = settings.load(fakeStore({
+      upgraded = { version = 2 },
+      appearance = {
+        barWidth = 333,
+        barHeight = 13,
+        castMatchWidth = false,
+        castWidth = 410,
+        castHeight = "tall",
+        castColour = "purple",
+        castFont = "cinzel",
+        castTextSize = 16,
+        familiarLife = false,
+        spenders = "player",
+        frameWidth = 300,
+      },
+    }))
+    local bars = s.bars()
+    assert.are.same({ 333, 13 }, { bars.resource.width, bars.resource.height })
+    local cast = bars.castbar
+    assert.are.same(
+      { false, 410, 22, "purple", "cinzel", 16 },
+      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.textSize }
+    )
+    assert.are.same({ false, true }, { bars.familiarLife.on, bars.familiarPoints.on })
+    assert.are.same({ false, 300 }, { bars.necrosis.match, bars.necrosis.width })
+  end)
+
+  it("keeps what was anchored beside the resource bar where it was, and the bar where it was dragged", function()
+    local beside = { target = "resource", side = "right", align = "center", gap = 6, offset = 0 }
+    local held = { target = "major", side = "left", align = "top", gap = 8, offset = 3 }
+    local s = settings.load(fakeStore({ anchors = { target = beside, resource = held } }))
+    local anchors = s.anchors()
+    -- Utility under it was the nearest cooldown bar, so the global cooldown sat below.
+    assert.are.same({ target = "major", side = "left", align = "top", gap = 8, offset = 3 }, anchors.resource)
+    assert.are.same({ target = "resource", side = "right", align = "center", gap = 6, offset = 5 }, anchors.target)
+    assert.are.same({ target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 }, anchors.globalbar)
+    assert.are.equal("familiarPoints", anchors.castbar.target)
+  end)
 end)

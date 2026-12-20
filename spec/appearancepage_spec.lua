@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
 local appearancepage = require("src/appearancepage")
 local cooldowns = require("src/cooldowns")
 local settings = require("src/settings")
@@ -50,12 +51,12 @@ local function label(content)
   end)
 end
 
--- An open page built by build, Bars unless given, on a 698 by 562 page layer, with history run by the page's
--- Fight history button. Returns its settings.
+-- An open page built by build, an appearancepage constructor, on a 698 by 562 page layer, with history run by the
+-- page's Fight history button. Returns its settings.
 local function openBars(build, saved, history)
   local root = fake.component()
   saved = saved or settings.load(fakeStore())
-  local page = (build or appearancepage.bars)(root, 698, 562, {
+  local page = build(root, 698, 562, {
     history = history,
     saved = saved,
     view = view,
@@ -94,30 +95,7 @@ local function openWindows()
   return saved, refreshed, page
 end
 
--- The shown hit area under the canvas text reading text, such as a colour popup chip's.
-local function chip(text)
-  for _, c in ipairs(fake.created) do
-    for _, t in ipairs(c.texts or {}) do
-      local tx, ty = c.x + t.x, c.y + t.y
-      if t.text == text and fake.shown(c) then
-        local hit = fake.find(function(h, d)
-          return d.parent == c.parent
-            and fake.hasHook(h, "ONCLICK")
-            and fake.shown(h)
-            and d.x <= tx
-            and tx < d.x + d.width
-            and d.y <= ty
-            and ty < d.y + d.height
-            and d.width < 200
-        end)
-        if hit then
-          return hit
-        end
-      end
-    end
-  end
-  error("no chip " .. text)
-end
+local chip = samples.chip
 
 -- The colour popup's shade square and hue strip hit areas.
 local function squareAndStrip()
@@ -629,33 +607,6 @@ describe("appearance page", function()
     fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "35")
     assert.are.equal(35, saved.appearance().barOpacity1)
   end)
-
-  it(
-    "lets the cast bar take its own width or the adrenaline bar's, and the HUD's text size, fading each stepper",
-    function()
-      local saved = openBars()
-      -- Scrolls 400 px, which shows the cast bar's rows from Width to Text size.
-      wheel(1, 50)
-      local width = fake.find(function(c, d)
-        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "278"
-      end)
-      assert.is_true(width.alpha < 1)
-      fake.press("Own width")
-      assert.are.same({ false, 1 }, { saved.appearance().castMatchWidth, width.alpha })
-      fake.press("Same as adrenaline")
-      assert.is_true(saved.appearance().castMatchWidth)
-      assert.is_true(width.alpha < 1)
-      local size = fake.find(function(c, d)
-        return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
-      end)
-      size.content = "16"
-      assert.is_true(size.alpha < 1)
-      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "16")
-      assert.are.same({ 16, 1 }, { saved.appearance().castTextSize, size.alpha })
-      fake.press("Match HUD", 2)
-      assert.are.same({ "hud", "13" }, { saved.appearance().castTextSize, size.content })
-    end
-  )
 
   it("builds the page and its preview in at most 348 components, since the plugin layer's ids are shared", function()
     local _, _, _, built = open()

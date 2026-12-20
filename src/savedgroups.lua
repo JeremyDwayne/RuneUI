@@ -1,33 +1,46 @@
--- Saved cooldown groups: each group's title and display settings, its ability list per combat style or shared,
--- and the name and icon learned for each ability. Pure: reads and writes go through a store with get(key) and
--- set(key, table), so specs use a fake.
+-- Saved cooldown bars: each bar's title, look and show rule, its ability list per combat style or shared, and the
+-- name and icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the
+-- "bars" key lists the added ones. Pure: reads and writes go through a store with get(key), set(key, table) and
+-- delete(key), so specs use a fake.
 local presets = require("src/presets")
+local showrules = require("src/showrules")
 local util = require("src/util")
 
 local savedgroups = {}
 
+-- Counts every change to the bars and every load of them, so a version from another profile never matches.
+local version = 0
+
 local whole = util.whole
 local indexOf = util.indexOf
 
--- Combat styles a cooldown group keeps a separate ability list for, and the directions a group grows in.
-savedgroups.STYLES = { "necromancy", "magic", "ranged", "melee" }
+-- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
+savedgroups.STYLES = showrules.STYLES
 savedgroups.GROWS = { "up", "down", "left", "right" }
--- The most abilities one group list holds, the range of a group's icon size, and its title length.
-savedgroups.MAX_GROUP_KEYS = 20
+-- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
+savedgroups.ABILITIES = {
+  { id = "all", label = "All" },
+  { id = "ready", label = "Ready" },
+  { id = "cooling", label = "On cooldown" },
+}
+-- The ranges of a bar's icon size, icons per row, spacing and cooling opacity in percent, and its title length.
 savedgroups.SIZE_MIN = 24
 savedgroups.SIZE_MAX = 56
+savedgroups.PER_ROW_MAX = 40
+savedgroups.GAP_MAX = 20
 local TITLE_MAX = 20
--- Built-in cooldown groups in list order, with their default title and display settings. A shared group
+-- The store key of the added bars' names, and what a bar's name follows in its own key.
+savedgroups.INDEX = "bars"
+savedgroups.PREFIX = "bar/"
+-- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
   { name = "major", title = "Major", size = 35, perRow = 6, grow = "down", shared = false },
   { name = "rotation", title = "Rotation", size = 45, perRow = 6, grow = "down", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
 }
--- The first custom group a new install starts with, holding the defensive abilities.
+-- The added bar a new install starts with, holding the defensive abilities.
 local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 8, grow = "down", shared = true }
--- Element names of the groups a player can add, in the order they fill.
-savedgroups.CUSTOM_GROUPS = { "custom1", "custom2", "custom3", "custom4" }
 -- The list a per-style group shows before any combat style is known.
 local NO_KEYS = {}
 
@@ -67,40 +80,72 @@ local function inRange(value, low, high)
   end
 end
 
--- Each display setting's rule, taking a stored or chosen value and returning it as the group holds it, or nil
--- when it is not one: a title cut to TITLE_MAX characters and trimmed, size and perRow clamped to their
--- ranges, grow one of GROWS, and shared a boolean.
+local function isBoolean(value)
+  if type(value) == "boolean" then
+    return value
+  end
+end
+
+-- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
+-- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
+-- abilities an ABILITIES id, grow one of GROWS, and the rest booleans.
 local SETTINGS = {
   title = title,
   size = function(value)
     return inRange(value, savedgroups.SIZE_MIN, savedgroups.SIZE_MAX)
   end,
   perRow = function(value)
-    return inRange(value, 1, savedgroups.MAX_GROUP_KEYS)
+    return inRange(value, 1, savedgroups.PER_ROW_MAX)
+  end,
+  gap = function(value)
+    return inRange(value, 0, savedgroups.GAP_MAX)
   end,
   grow = function(value)
     if isGrow(value) then
       return value
     end
   end,
-  shared = function(value)
-    if type(value) == "boolean" then
-      return value
+  shared = isBoolean,
+  keybinds = isBoolean,
+  seconds = isBoolean,
+  cooling = function(value)
+    return inRange(value, 0, 100)
+  end,
+  rule = showrules.read,
+  abilities = function(value)
+    for _, choice in ipairs(savedgroups.ABILITIES) do
+      if choice.id == value then
+        return value
+      end
     end
   end,
+  readyBorder = isBoolean,
+  readyFlash = isBoolean,
+}
+-- The settings every bar starts with, beside its title, size, icons per row, grow and shared.
+local COMMON = {
+  gap = 2,
+  keybinds = true,
+  seconds = true,
+  cooling = 38,
+  abilities = "all",
+  readyBorder = false,
+  readyFlash = false,
 }
 
--- A group record from saved, a stored table or nil, with default's title and display settings for anything
--- missing or malformed: { title, size, perRow, grow, shared, keys, styles = { [style] = { key } } }. keys is
--- the shared list.
+-- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
+-- malformed: every SETTINGS field, keys and styles = { [style] = { key } }. keys is the shared list.
 local function readGroup(saved, default)
   saved = type(saved) == "table" and saved or {}
   local styles = type(saved.styles) == "table" and saved.styles or {}
   local group = { keys = stringsOnly(saved.keys), styles = {} }
-  for field, rule in pairs(SETTINGS) do
-    local value = rule(saved[field])
+  for field, check in pairs(SETTINGS) do
+    local value = check(saved[field])
     if value == nil then
       value = default[field]
+    end
+    if value == nil then
+      value = COMMON[field]
     end
     group[field] = value
   end
@@ -110,36 +155,68 @@ local function readGroup(saved, default)
   return group
 end
 
--- A new custom group's title and display settings.
-local function customDefault(name)
-  return { title = "Group " .. name:match("%d+$"), size = 36, perRow = 8, grow = "down", shared = true }
+-- The number in an added bar's name, such as 7 for "custom7", or nil for any other name.
+function savedgroups.customNumber(name)
+  return type(name) == "string" and math.tointeger(tonumber(name:match("^custom(%d+)$"))) or nil
 end
 
--- { [name] = group record } from the saved cooldownGroups. Every built-in group is present, and a custom one
--- only once added. With nothing saved, each group starts with its src/presets lists and the first custom group
--- holds the Defensives preset.
-local function readCooldownGroups(saved)
-  local stored = type(saved) == "table" and type(saved.groups) == "table" and saved.groups or nil
+-- An added bar's title and settings to start with.
+local function customDefault(name)
+  local number = savedgroups.customNumber(name)
+  return { title = "Bar " .. number, size = 36, perRow = 8, grow = "down", shared = true }
+end
+
+-- The record of a bar with settings, and an added bar's default for each one left out.
+function savedgroups.bar(settings)
+  return readGroup(settings, customDefault("custom1"))
+end
+
+-- The names of every bar store holds: the built-in ones, then the added ones in saved order.
+function savedgroups.saved(store)
+  local names = {}
+  for _, default in ipairs(savedgroups.GROUPS) do
+    names[#names + 1] = default.name
+  end
+  local index = store.get(savedgroups.INDEX)
+  for _, name in ipairs(type(index) == "table" and type(index.names) == "table" and index.names or {}) do
+    if savedgroups.customNumber(name) ~= nil and indexOf(names, name) == nil then
+      names[#names + 1] = name
+    end
+  end
+  return names
+end
+
+-- The bars a new install starts with: the built-in ones holding their src/presets lists, and Defensives.
+local function presetGroups()
   local groups = {}
   for _, default in ipairs(savedgroups.GROUPS) do
-    groups[default.name] = readGroup(stored and stored[default.name], default)
+    groups[default.name] = readGroup(nil, default)
   end
-  if stored == nil then
-    for style, lists in pairs(presets.STYLES) do
-      for name, keys in pairs(lists) do
-        groups[name].styles[style] = { table.unpack(keys) }
-      end
-    end
-    groups.utility.keys = { table.unpack(presets.UTILITY) }
-    groups[DEFENSIVES.name] = readGroup({ keys = presets.DEFENSIVES }, DEFENSIVES)
-    return groups
-  end
-  for _, name in ipairs(savedgroups.CUSTOM_GROUPS) do
-    if type(stored[name]) == "table" then
-      groups[name] = readGroup(stored[name], customDefault(name))
+  for style, lists in pairs(presets.STYLES) do
+    for name, keys in pairs(lists) do
+      groups[name].styles[style] = { table.unpack(keys) }
     end
   end
-  return groups
+  groups.utility.keys = { table.unpack(presets.UTILITY) }
+  groups[DEFENSIVES.name] = readGroup({ keys = presets.DEFENSIVES }, DEFENSIVES)
+  return groups, { DEFENSIVES.name }
+end
+
+-- { [name] = record } of the bars store holds, the added ones' names in order, and whether any were saved.
+local function readGroups(store)
+  if type(store.get(savedgroups.INDEX)) ~= "table" then
+    local groups, added = presetGroups()
+    return groups, added, false
+  end
+  local groups, added = {}, {}
+  for i, name in ipairs(savedgroups.saved(store)) do
+    local default = savedgroups.GROUPS[i]
+    groups[name] = readGroup(store.get(savedgroups.PREFIX .. name), default or customDefault(name))
+    if default == nil then
+      added[#added + 1] = name
+    end
+  end
+  return groups, added, true
 end
 
 local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
@@ -162,94 +239,124 @@ local function readKnown(saved)
   return known
 end
 
--- Loads the groups and known abilities from store, dropping malformed values.
+-- Loads the bars and known abilities from store, dropping malformed values.
 function savedgroups.load(store)
-  local groups = readCooldownGroups(store.get("cooldownGroups"))
+  local groups, added, stored = readGroups(store)
   local known = readKnown(store.get("known"))
+  version = version + 1
 
-  local function saveGroups()
-    store.set("cooldownGroups", { groups = groups })
+  -- Saves the bars named, or every bar the first time anything is saved.
+  local function save(...)
+    version = version + 1
+    local names = { ... }
+    if not stored then
+      stored = true
+      names = {}
+      for name in pairs(groups) do
+        names[#names + 1] = name
+      end
+      store.set(savedgroups.INDEX, { names = added })
+    end
+    for _, name in ipairs(names) do
+      store.set(savedgroups.PREFIX .. name, groups[name])
+    end
   end
 
-  -- The list of name's group that shows with style: its shared list, or style's own.
+  -- The list of name's bar that shows with style: its shared list, or style's own.
   local function listFor(name, style)
     local group = groups[name]
     return group.shared and group.keys or group.styles[style]
   end
 
-  -- Takes key out of every list that shows with style.
-  local function removeKey(key, style)
-    for name in pairs(groups) do
-      local list = listFor(name, style)
-      local i = indexOf(list, key)
-      if i ~= nil then
-        table.remove(list, i)
-      end
+  -- Adds group as a new bar after every other and returns its name.
+  local function addNew(group)
+    local number = 0
+    for _, name in ipairs(added) do
+      number = math.max(number, savedgroups.customNumber(name))
     end
+    local name = "custom" .. number + 1
+    groups[name] = group or readGroup(nil, customDefault(name))
+    added[#added + 1] = name
+    store.set(savedgroups.INDEX, { names = added })
+    save(name)
+    return name
   end
 
   local s = {}
 
-  -- Puts every group back to its src/presets lists and display settings, with Defensives the one custom group.
+  -- Puts every bar back to its src/presets lists and settings, with Defensives the one added bar.
   function s.resetGroups()
-    groups = readCooldownGroups(nil)
-    saveGroups()
+    for _, name in ipairs(added) do
+      store.delete(savedgroups.PREFIX .. name)
+    end
+    groups, added = presetGroups()
+    stored = false
+    save()
   end
 
-  -- Names of the groups in use, built-in ones first, then custom ones in slot order.
+  -- A number that changes with every change to a bar and with every profile loaded, so callers rebuild what
+  -- depends on the bars only after one.
+  function s.groupsVersion()
+    return version
+  end
+
+  -- Names of the bars in use, built-in ones first, then added ones in the order added.
   function s.groupNames()
     local names = {}
     for _, default in ipairs(savedgroups.GROUPS) do
       names[#names + 1] = default.name
     end
-    for _, name in ipairs(savedgroups.CUSTOM_GROUPS) do
-      if groups[name] ~= nil then
-        names[#names + 1] = name
-      end
-    end
+    table.move(added, 1, #added, #names + 1, names)
     return names
   end
 
-  -- name's group as { title, size, perRow, grow, shared }, or nil for a custom group not in use. Read only.
+  -- name's bar as its SETTINGS fields, or nil for one not in use. Read only.
   function s.group(name)
     return groups[name]
   end
 
-  -- Saves one of name's display settings as its SETTINGS rule takes it. A value the rule refuses changes
-  -- nothing. Returns whether the setting changed, saving only then.
+  -- Saves one of name's settings as its SETTINGS check takes it. A value the check refuses changes nothing.
+  -- Returns whether the setting changed, saving only then.
   function s.setGroup(name, field, value)
     local group = groups[name]
-    local rule = SETTINGS[field]
-    if group == nil or rule == nil then
+    local check = SETTINGS[field]
+    if group == nil or check == nil then
       return false
     end
-    value = rule(value)
-    if value == nil or value == group[field] then
+    value = check(value)
+    if value == nil or value == group[field] or (field == "rule" and showrules.same(value, group.rule)) then
       return false
     end
     group[field] = value
-    saveGroups()
+    save(name)
     return true
   end
 
-  -- Adds a custom group in the first free slot and returns its name, or nil when all are in use.
+  -- Adds an empty bar and returns its name.
   function s.addGroup()
-    for _, name in ipairs(savedgroups.CUSTOM_GROUPS) do
-      if groups[name] == nil then
-        groups[name] = readGroup(nil, customDefault(name))
-        saveGroups()
-        return name
-      end
-    end
+    return addNew()
   end
 
-  -- Deletes a custom group with its abilities. Built-in groups stay.
+  -- Adds a copy of name's bar, abilities and settings included, and returns its name.
+  function s.duplicateGroup(name)
+    local group = groups[name]
+    local copy = readGroup(group, group)
+    copy.title = title(group.title:sub(1, TITLE_MAX - 5) .. " copy")
+    return addNew(copy)
+  end
+
+  -- Deletes an added bar with its abilities. Built-in bars stay. Returns whether it was deleted.
   function s.deleteGroup(name)
-    if groups[name] == nil or indexOf(savedgroups.CUSTOM_GROUPS, name) == nil then
-      return
+    local at = indexOf(added, name)
+    if at == nil then
+      return false
     end
+    table.remove(added, at)
     groups[name] = nil
-    saveGroups()
+    store.set(savedgroups.INDEX, { names = added })
+    store.delete(savedgroups.PREFIX .. name)
+    save()
+    return true
   end
 
   -- The keys name's group shows with style, empty for a per-style group while style is nil, or nil when name
@@ -265,23 +372,26 @@ function savedgroups.load(store)
     return listFor(name, style)
   end
 
-  -- Adds key to the end of name's list for style, taking it out of every other list that shows with style.
-  -- Returns false, changing nothing, when that list is full.
+  -- Adds key to the end of name's list for style, leaving every other bar as it is. Returns false, changing nothing,
+  -- when the list holds it already.
   function s.add(name, style, key)
     local list = listFor(name, style)
-    if indexOf(list, key) == nil and #list >= savedgroups.MAX_GROUP_KEYS then
+    if indexOf(list, key) ~= nil then
       return false
     end
-    removeKey(key, style)
     table.insert(list, key)
-    saveGroups()
+    save(name)
     return true
   end
 
-  -- Takes key out of every list that shows with style.
-  function s.remove(key, style)
-    removeKey(key, style)
-    saveGroups()
+  -- Takes key out of name's list for style, leaving every other bar as it is.
+  function s.remove(name, style, key)
+    local list = listFor(name, style)
+    local at = indexOf(list, key)
+    if at ~= nil then
+      table.remove(list, at)
+      save(name)
+    end
   end
 
   -- Moves key to index within name's list for style.
@@ -293,7 +403,7 @@ function savedgroups.load(store)
     end
     table.remove(list, from)
     table.insert(list, whole(clamp(index, 1, #list + 1)), key)
-    saveGroups()
+    save(name)
   end
 
   -- Swaps keys a and b within name's list for style.
@@ -305,7 +415,7 @@ function savedgroups.load(store)
       return
     end
     list[i], list[j] = b, a
-    saveGroups()
+    save(name)
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.

@@ -58,12 +58,21 @@ describe("party model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
     local grid = { fill = "columns", growX = "left", growY = "up" }
-    local model = tracker.model(ME, samples.withSelf(TIERS), grid)
+    local model = tracker.model(ME, samples.withSelf(TIERS, grid))
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
     assert.are.same({ 326, 130 }, { model.cells[2].x, model.cells[2].y })
     assert.are.same({ 244, 170 }, { model.cells[5].x, model.cells[5].y })
     assert.are.same({ 244, 50, 162, 158 }, { model.x, model.y, model.width, model.height })
+  end)
+
+  it("fills and grows each group size its own way, in a box that fits them all", function()
+    local tiers = samples.withSelf(TIERS)
+    tiers.party.fill, tiers.party.growX = "columns", "left"
+    local five = shown(reads("Oakhelm", "Mirelle", "Brunt"), tiers)
+    local two = shown(reads("Oakhelm", "Mirelle"), tiers)
+    assert.are.same({ five.boxW - 84, 42 }, { five.cells[2].x, five.cells[2].y })
+    assert.are.same({ 114, 0, five.boxW }, { two.cells[2].x, two.cells[2].y, two.boxW })
   end)
 
   it("hides with no members listed, and with only the player's own cell turned off", function()
@@ -139,6 +148,23 @@ describe("party model", function()
     assert.are.same({ nil, nil, 25850 }, { cells[1].leader, cells[2].leader, cells[3].leader })
   end)
 
+  it("shows each number as its group size's lifepoints format, with Far and Dead whichever is picked", function()
+    local group = reads("Oakhelm", "Mirelle", "Tamsin")
+    group.rows[3].lifepoints = "0/12000"
+    local function texts(format)
+      local tiers = samples.withSelf(TIERS)
+      tiers.party.lifepoints = format
+      local out = {}
+      for i, c in ipairs(shown(group, tiers).cells) do
+        out[i] = c.text
+      end
+      return out
+    end
+    assert.are.same({ "9,400", "9,372", "Dead" }, texts("amount"))
+    assert.are.same({ "78%", "71%", "Dead" }, texts("percent"))
+    assert.are.same({ "", "", "Dead" }, texts("none"))
+  end)
+
   it("stops at 30 cells", function()
     local list = {}
     for i = 1, 34 do
@@ -152,13 +178,13 @@ describe("party row model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Tamsin"))
     local boxes = { { x = 70, y = 107, w = 185, h = 34 }, { x = 70, y = 147, w = 185, h = 34 }, false }
-    local model = tracker.rowModel(ME, boxes, 10, 7)
+    local model = tracker.rowModel(ME, TIERS, boxes, 10, 7)
     assert.are.same({ "Oakhelm", "Mirelle" }, names(model))
     local other, own = model.cells[1], model.cells[2]
     assert.are.same({ 60, 100, 1, "Far" }, { other.x, other.y, other.row, other.text })
     assert.are.same({ 60, 140, 2, "9,372" }, { own.x, own.y, own.row, own.text })
     assert.are.same({ false, false, 185, 34 }, { model.hidden, model.raid, model.w, model.h })
-    assert.is_true(tracker.rowModel(ME, { false, false }, 0, 0).hidden)
+    assert.is_true(tracker.rowModel(ME, TIERS, { false, false }, 0, 0).hidden)
   end)
 end)
 
@@ -174,8 +200,8 @@ describe("party tags", function()
     assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
     assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
     assert.are.same({ "BT", "NT" }, {
-      tracker.rowModel(ME, BOXES, 0, 0).cells[1].tag,
-      tracker.rowModel(ME, BOXES, 0, 0).cells[2].tag,
+      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[1].tag,
+      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[2].tag,
     })
     tracker.setTag("Brunt", " ")
     tracker.setTag("Oakhelm", nil)

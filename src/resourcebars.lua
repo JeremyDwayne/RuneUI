@@ -1,0 +1,63 @@
+-- The resource bars on the HUD: each src/bardefs bar shown, hidden in place or given no room, as its settings and what
+-- the player has say.
+local bardefs = require("src/bardefs")
+local showrules = require("src/showrules")
+
+local resourcebars = {}
+
+-- deps: { elements = the HUD's elements, each bar under its name, saved = src/settings }. Returns { update,
+-- usesCombat }.
+function resourcebars.create(deps)
+  local elements, saved = deps.elements, deps.saved
+  -- The combat styles wielded since the plugin loaded. A stack bar shows from its style's first use on.
+  local wielded = {}
+  local bars = {}
+
+  -- Whether the player has what def's bar shows: a style that builds its stacks, or a familiar.
+  local function present(def, bar, model, configuring)
+    if def.kind == "stacks" then
+      return configuring or wielded[def.style] and not (bar.hideEmpty and model.count == 0)
+    end
+    return model ~= nil or def.kind ~= "fill"
+  end
+
+  -- Redraws every bar from models, a src/frames resources result, for state, a src/showrules state. A bar that is off
+  -- takes no room, nor does one whose stacks or familiar the player lacks, unless state is configuring. One its rule
+  -- hides keeps its room. Returns whether a bar's bounds changed.
+  function bars.update(models, state)
+    if state.style ~= nil then
+      wielded[state.style] = true
+    end
+    local moved = false
+    for _, def in ipairs(bardefs.BARS) do
+      local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
+      element.inUse = bar.on
+      local changed
+      if not bar.on then
+        changed = element.conceal(false)
+      elseif not present(def, bar, model, state.configuring) then
+        changed = element.conceal(state.configuring or def.name == "resource")
+      elseif not showrules.passes(bar.rule, state) then
+        changed = element.conceal(true)
+      else
+        changed = element.show(model)
+      end
+      moved = changed or moved
+    end
+    return moved
+  end
+
+  -- Whether a bar shows only in combat, so the caller reads whether the player is.
+  function bars.usesCombat()
+    for _, bar in pairs(saved.bars()) do
+      if bar.on and bar.rule.show == "combat" then
+        return true
+      end
+    end
+    return false
+  end
+
+  return bars
+end
+
+return resourcebars

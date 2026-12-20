@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedgroups = require("src/savedgroups")
 local savedappearance = require("src/savedappearance")
@@ -27,7 +28,7 @@ describe("cooldowngroup", function()
       local g = group(36, 7, grow)
       g.update(tiles)
       fake.writes = 0
-      assert.is_false(g.configure({ size = 36, perRow = 7, grow = grow }))
+      assert.is_false(g.configure(savedgroups.bar({ perRow = 7, grow = grow })))
       g.update(tiles)
       assert.are.equal(0, fake.writes, grow)
     end
@@ -114,7 +115,7 @@ describe("cooldowngroup", function()
         return d.rgb == rgb and d.height ~= nil and d.height <= 8
       end)
     end
-    local fill = shownRect(draw.COLOURS.necrosis)
+    local fill = shownRect(bardefs.BY_NAME.necrosis.rgb)
     assert.are.same({ 14, 3 }, { fill.width, fill.height })
     assert.is_nil(shownRect(draw.WINDOW.accent))
     local notch = shownRect(draw.COLOURS.highlight)
@@ -233,7 +234,7 @@ describe("cooldowngroup", function()
     local g = view.cooldownGroup(fake.component(), tooltip, function(key)
       return key == "K1" and "Inflict searing pain on the target." or nil
     end)
-    g.configure({ size = 36, perRow = 7, grow = "down" })
+    g.configure(savedgroups.bar())
     g.update(readyTiles(1))
     fake.hook(
       fake.find(function(c)
@@ -267,7 +268,7 @@ describe("cooldowngroup", function()
     local g = group(36, 7, "down")
     g.update(readyTiles(3))
     local built = #fake.created
-    assert.is_true(g.configure({ size = 44, perRow = 7, grow = "down" }))
+    assert.is_true(g.configure(savedgroups.bar({ perRow = 7, size = 44 })))
     g.update(readyTiles(3))
     assert.are.equal(built, #fake.created)
     assert.is_not_nil(fake.find(function(_, d)
@@ -307,26 +308,149 @@ describe("cooldowngroup", function()
     g.press(nil)
     assert.is_nil(lit())
     g.press("c-E")
-    g.setInUse(false)
-    g.update(tiles, 0)
+    g.conceal(nil)
     assert.is_nil(lit())
   end)
 
-  it("hides a group not in use and collapses its bounds", function()
+  it("hides in place of an update, keeping its tiles' room or giving it up", function()
     local g = group()
-    g.update(readyTiles(3))
-    g.setInUse(false)
-    assert.is_true(g.update(readyTiles(3)))
-    assert.are.same({ 0, 0 }, { g.bounds.w, g.bounds.h })
+    g.update(readyTiles(9))
+    local full = { g.bounds.w, g.bounds.h }
+    assert.is_false(g.conceal(9))
     assert.is_true(g.layer.hidden)
+    assert.are.same(full, { g.bounds.w, g.bounds.h })
+    fake.writes = 0
+    g.conceal(9)
+    assert.are.equal(0, fake.writes)
+    assert.is_true(g.conceal(nil))
+    assert.are.same({ 0, 0, false }, { g.bounds.w, g.bounds.h, g.inUse })
+    assert.is_true(g.update(readyTiles(9)))
+    assert.is_false(g.layer.hidden)
   end)
 
-  it("updates a custom group that was never configured while it is not in use", function()
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-    g.setInUse(false)
-    assert.has_no.errors(function()
-      g.update({})
+  it("builds a plain tile from 14 components or fewer, and one the client refuses not at all", function()
+    local root = fake.component()
+    local g = group(36, 10, "down", root)
+    local tiles = readyTiles(20)
+    for _, tile in ipairs(tiles) do
+      tile.icon = 13309
+    end
+    g.update({ tiles[1] })
+    local one = fake.live(root)
+    g.update({ table.unpack(tiles, 1, 11) })
+    local each = (fake.live(root) - one) / 10
+    assert.is_true(each <= 14, "a tile takes " .. each)
+    local eleven = fake.live(root)
+    fake.limit = eleven + math.floor(each * 3.5)
+    g.update(tiles)
+    assert.are.equal(eleven + 3 * each, fake.live(root))
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("keeps the first tiles of an up or left group in place as it grows past 20", function()
+    for grow, axis in pairs({ up = "y", left = "x" }) do
+      local g = group(36, 7, grow)
+      local function firstEdge()
+        return fake.find(function(c, d)
+          return c.parent == g.layer and d.width == 36 and d.rgb == draw.COLOURS.border
+        end)[axis] - g.origin[axis]
+      end
+      g.update(readyTiles(20))
+      local at, far = firstEdge(), g.bounds[axis] + g.bounds[axis == "x" and "w" or "h"]
+      assert.is_true(g.update(readyTiles(40)))
+      assert.are.same({ at, far }, { firstEdge(), g.bounds[axis] + g.bounds[axis == "x" and "w" or "h"] }, grow)
+    end
+  end)
+
+  it("shows only its ready or its cooling abilities in their own places", function()
+    local tiles = readyTiles(3)
+    tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 3.6 }
+    local function shownAt(abilities)
+      local g = group()
+      g.configure(savedgroups.bar({ abilities = abilities }))
+      g.update(tiles)
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        if c.parent == g.layer and fake.shown(c) and c.rgb == draw.COLOURS.border and c.width == 36 then
+          count = count + 1
+        end
+      end
+      return count
+    end
+    assert.are.same({ 3, 2, 1 }, { shownAt("all"), shownAt("ready"), shownAt("cooling") })
+  end)
+
+  it("flashes a tile once as its ability comes off cooldown, and not when its tiles change", function()
+    local g = group()
+    g.configure(savedgroups.bar({ readyFlash = true }))
+    local cooling = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 0.6 }
+    local ready = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, ready = true }
+    local function flash()
+      return fake.find(function(c, d)
+        return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 36
+      end)
+    end
+    g.update({ cooling })
+    g.update(readyTiles(1))
+    assert.is_nil(flash())
+    g.update({ ready })
+    assert.is_nil(flash())
+    g.update({ cooling })
+    g.update({ ready })
+    local first = flash().alpha
+    g.step(0.2, 0.2)
+    assert.is_true(flash().alpha < first)
+    g.step(0.5, 0.3)
+    assert.is_nil(flash())
+    fake.writes = 0
+    g.step(0.52, 0.02)
+    g.update({ ready })
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("keeps a recharge bar moving past the flash on its tile", function()
+    local g = group()
+    g.configure(savedgroups.bar({ readyFlash = true }))
+    local surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, remaining = 0.6 }
+    g.update({ surge })
+    surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, ready = true }
+    surge.recharge = { remaining = 10, length = 20 }
+    g.update({ surge })
+    g.step(0.5, 0.5)
+    fake.writes = 0
+    g.step(5, 0.02)
+    assert.is_true(fake.writes > 0)
+  end)
+
+  it("hides a hovered tile's tooltip as its ability leaves a bar of ready ones", function()
+    local root = fake.component()
+    local g = group(36, 7, "down", root, view.tooltip(root))
+    g.configure(savedgroups.bar({ abilities = "ready" }))
+    g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
+    local tile = fake.find(function(c, d)
+      return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
     end)
-    assert.are.same({ 0, 0 }, { g.bounds.w, g.bounds.h })
+    fake.hook(tile, "ONMOUSEOVER")
+    assert.is_not_nil(samples.label("Blast"))
+    g.update({ { key = "A", name = "Blast", initials = "B", remaining = 5 } })
+    assert.is_nil(samples.label("Blast"))
+  end)
+
+  it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
+    local root = fake.component()
+    local g = group(36, 7, "down", root)
+    g.configure(savedgroups.bar({ readyBorder = true }))
+    g.update(readyTiles(2))
+    local frames = 0
+    for _, c in ipairs(fake.created) do
+      if c.parent == g.layer and c.rects ~= nil and fake.shown(c) then
+        frames = frames + 1
+      end
+    end
+    assert.are.equal(2, frames)
+    g.destroy()
+    assert.are.equal(0, fake.live(root))
   end)
 end)

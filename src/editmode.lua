@@ -2,6 +2,7 @@
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
 -- over a grid, and a toolbar with a snap toggle, Reset positions and Done.
 local anchormenu = require("src/anchormenu")
+local bardefs = require("src/bardefs")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local layout = require("src/layout")
@@ -19,19 +20,16 @@ local hideAll = draw.hideAll
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
--- HUD elements in stacking order, later ones on top. Cooldown groups take their label from deps.label.
-local ELEMENTS = {
+-- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE. A
+-- cooldown bar takes its label from deps.label.
+local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
-  { name = "resource", label = "Resource bar" },
-  { name = "castbar", label = "Cast bar" },
-  { name = "major" },
-  { name = "rotation" },
-  { name = "utility" },
-  { name = "custom1" },
-  { name = "custom2" },
-  { name = "custom3" },
-  { name = "custom4" },
+}
+for _, def in ipairs(bardefs.BARS) do
+  BELOW[#BELOW + 1] = { name = def.name, label = def.label }
+end
+local ABOVE = {
   { name = "targetDebuffs", label = "Target debuffs" },
   { name = "playerDebuffs", label = "Player debuffs" },
   { name = "upkeepBuffs", label = "Upkeep buffs" },
@@ -41,8 +39,10 @@ local ELEMENTS = {
   { name = "sidebar", label = "Group sidebar" },
 }
 local LABELS = {}
-for _, entry in ipairs(ELEMENTS) do
-  LABELS[entry.name] = entry.label
+for _, list in ipairs({ BELOW, ABOVE }) do
+  for _, entry in ipairs(list) do
+    LABELS[entry.name] = entry.label
+  end
 end
 
 -- Rough width of a small-font character, for sizing tags to their text.
@@ -68,8 +68,8 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 -- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
 -- function run by the toolbar's Done, changed = function run as edit mode opens or closes }. Returns
--- { open, editing, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
--- false, such as a custom group not added, gets no overlay while editing. An element with a resize, { start,
+-- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
+-- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
 -- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
 -- on release and put back by leaving edit mode mid drag. src/options builds edit mode as it
 -- opens, since the plugin layer's dynamic ids are shared by every plugin, and leaving destroys it.
@@ -144,8 +144,8 @@ function editmode.create(root, deps)
     draw.pos(o.buttonText, 8 + o.tagW, 2)
   end
 
-  local function overlay(entry, element)
-    local o = { name = entry.name, element = element }
+  local function overlay(name, element)
+    local o = { name = name, element = element }
     -- The clear hit area under the overlay, which takes its hover and its press. While pressed it covers the
     -- window, since the client releases a press as soon as the cursor leaves the pressed component.
     o.grab = hitArea(rect(root, COLOURS.accent, 0, 0, 0, 0))
@@ -197,11 +197,19 @@ function editmode.create(root, deps)
     return o
   end
 
-  for _, entry in ipairs(ELEMENTS) do
-    local element = elements[entry.name]
-    if element ~= nil then
-      overlays[entry.name] = overlay(entry, element)
+  local function addOverlay(name)
+    if elements[name] ~= nil then
+      overlays[name] = overlay(name, elements[name])
     end
+  end
+  for _, entry in ipairs(BELOW) do
+    addOverlay(entry.name)
+  end
+  for _, name in ipairs(saved.groupNames()) do
+    addOverlay(name)
+  end
+  for _, entry in ipairs(ABOVE) do
+    addOverlay(entry.name)
   end
 
   -- Fills a header button and colours its text to read on that fill: light text on the dark panel, dark text
@@ -300,7 +308,7 @@ function editmode.create(root, deps)
   -- Places every element and overlay at r, positions by name.
   local function placeAt(r)
     for name, o in pairs(overlays) do
-      deps.view.place(elements[name].layer, r[name])
+      deps.view.place(elements[name], r[name])
       placeOverlay(o, r[name])
     end
   end
@@ -683,6 +691,21 @@ function editmode.create(root, deps)
     return editing
   end
 
+  -- Whether the bars in use are no longer the ones outlined, so edit mode has to be built again.
+  function mode.stale()
+    for name, o in pairs(overlays) do
+      if elements[name] ~= o.element then
+        return true
+      end
+    end
+    for _, name in ipairs(saved.groupNames()) do
+      if elements[name] ~= nil and overlays[name] == nil then
+        return true
+      end
+    end
+    return false
+  end
+
   -- Esc cancels a pick, or leaves edit mode.
   function mode.escape()
     if pick ~= nil then
@@ -758,6 +781,10 @@ function editmode.create(root, deps)
     end
     destroyed = true
     editing = false
+    if sizing ~= nil then
+      overlays[sizing.name].element.resize.cancel()
+      sizing = nil
+    end
     for _, c in ipairs({ toolbar, dim, pickOutline, grid, guideX, guideY, landing, float }) do
       c:Destroy()
     end

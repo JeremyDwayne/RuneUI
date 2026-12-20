@@ -1,5 +1,4 @@
--- Pure rules for the options window's cooldown editor: where a dragged tile lands and what the picker lists.
-local cooldowns = require("src/cooldowns")
+-- Pure rules for the options window's cooldown editor: where a dragged tile lands.
 local util = require("src/util")
 
 local editor = {}
@@ -57,40 +56,6 @@ function editor.dropAction(list, key, target)
     return nil
   end
   return { op = "move", index = index }
-end
-
--- Picker sections for groupName's "+" tile: abilities in no group, then one section per other group with the
--- abilities it holds, which adding moves across. groups lists every group in order as { name, title, keys },
--- keys being what it shows with the style being edited. keys is every known ability in display order. A
--- style, such as "magic", keeps that style's abilities and the style-free ones.
-function editor.pickerSections(groupName, groups, keys, style)
-  local holder = {}
-  for _, group in ipairs(groups) do
-    for _, key in ipairs(group.keys) do
-      holder[key] = group.name
-    end
-  end
-  local notShown = {}
-  local held = {}
-  for _, key in ipairs(keys) do
-    local keyStyle = style and cooldowns.styleOf(key)
-    if keyStyle == nil or keyStyle == style then
-      local name = holder[key]
-      if name == nil then
-        notShown[#notShown + 1] = key
-      elseif name ~= groupName then
-        held[name] = held[name] or {}
-        table.insert(held[name], key)
-      end
-    end
-  end
-  local sections = { { title = "Not shown", keys = notShown } }
-  for _, group in ipairs(groups) do
-    if group.name ~= groupName then
-      sections[#sections + 1] = { title = "In " .. group.title, keys = held[group.name] or {} }
-    end
-  end
-  return sections
 end
 
 return editor

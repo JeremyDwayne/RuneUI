@@ -14,7 +14,7 @@ local whole = util.whole
 
 -- Bar fills: one flat colour, or a gradient from top to bottom or across the bar.
 savedappearance.TEXTURES = { "flat", "vertical", "horizontal" }
--- Points every HUD text role moves from its size, and unit frame, adrenaline bar and cast bar sizes.
+-- Points every HUD text role moves from its size, and unit frame sizes.
 savedappearance.TEXT_STEP_MIN = -3
 savedappearance.TEXT_STEP_MAX = 6
 savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
@@ -22,11 +22,7 @@ savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
 savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
-savedappearance.BAR_WIDTH = { min = 120, max = 500 }
-savedappearance.BAR_HEIGHT = { min = 12, max = 40 }
-savedappearance.CAST_WIDTH = { min = 150, max = 500 }
-savedappearance.CAST_HEIGHT = { min = 14, max = 40 }
--- An own text size in points, for the cast bar and the aura rows.
+-- An own text size in points, for the aura rows.
 savedappearance.TEXT_SIZE = {
   min = styling.ROLES.body + savedappearance.TEXT_STEP_MIN,
   max = styling.ROLES.body + savedappearance.TEXT_STEP_MAX,
@@ -141,23 +137,6 @@ local FIELDS = {
   lifepoints = { "short", option(frames.LIFEPOINTS) },
   frameWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
   frameHeight = { 45, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
-  barWidth = { 278, range(savedappearance.BAR_WIDTH.min, savedappearance.BAR_WIDTH.max) },
-  barHeight = { 20, range(savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max) },
-  castWidth = { 278, range(savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max) },
-  castHeight = { 22, range(savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max) },
-  castMatchWidth = { true, isBoolean },
-  castColour = { "default", colour(styling.BAR_COLOURS) },
-  castFont = {
-    "hud",
-    function(value)
-      return value == "hud" or styling.find(styling.FAMILIES, value) ~= nil
-    end,
-  },
-  spenders = { "below", option(styling.SPENDER_PLACES) },
-  -- Whether a familiar's lifepoints and special move points each get a bar by the adrenaline bar.
-  familiarLife = { true, isBoolean },
-  familiarPoints = { true, isBoolean },
-  castTextSize = { "hud", textSize },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },
@@ -283,6 +262,12 @@ function savedappearance.load(store)
     store.set("markers", markers)
   end
 
+  -- Puts both markers back to their defaults.
+  function s.resetMarkers()
+    markers = readMarkers(nil)
+    store.set("markers", markers)
+  end
+
   -- The custom colours set last, newest first. Read-only.
   function s.recentColours()
     return recent
@@ -307,10 +292,9 @@ function savedappearance.load(store)
     for field, spec in pairs(FIELDS) do
       appearance[field] = spec[1]
     end
-    markers = readMarkers(nil)
     appearanceVersion = appearanceVersion + 1
     store.set("appearance", appearance)
-    store.set("markers", markers)
+    s.resetMarkers()
   end
 
   return s

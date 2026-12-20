@@ -1,0 +1,143 @@
+local abilitybook = require("src/abilitybook")
+local presets = require("src/presets")
+
+-- The names of the books src/abilitybook asks for, in order.
+local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
+local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
+local BOOKS = 6
+
+local function entry(struct, name, icon)
+  return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon }
+end
+
+-- A client whose books hold books, { [enum] = entries }, and one filler ability each otherwise. reads counts them.
+local function client(books)
+  local c = { reads = 0, refuses = false, uncooled = {} }
+  function c.book(enum)
+    c.reads = c.reads + 1
+    if c.refuses then
+      return nil
+    end
+    return books[enum] or { entry("FILLER", "Filler", 1) }
+  end
+  function c.struct(name)
+    local key = name:gsub("^COMBATV2_ABILITY_", "")
+    return { struct = name, name = key, icon = 2 }
+  end
+  function c.hasCooldown(key)
+    return not c.uncooled[key]
+  end
+  return c
+end
+
+local function readAll(book)
+  for _ = 1, BOOKS do
+    book.step()
+  end
+end
+
+local function rowFor(book, key)
+  for _, row in ipairs(book.rows()) do
+    if row.key == key then
+      return row
+    end
+  end
+end
+
+describe("abilitybook", function()
+  it("reads one book a call, then no more", function()
+    local c = client({})
+    local book = abilitybook.create(c)
+    for i = 1, BOOKS do
+      assert.are.equal(i == BOOKS, book.step())
+      assert.are.equal(i, c.reads)
+    end
+    assert.is_false(book.step())
+    book.retry()
+    book.step()
+    assert.are.equal(BOOKS, c.reads)
+  end)
+
+  it("lists the books' abilities that have a cooldown under their cooldown's key and their book's source", function()
+    local c = client({
+      [MAGIC] = {
+        entry("MAGIC_DRAGONBREATH", "Dragon<nbsp>Breath", 10),
+        entry("MAGIC_BASIC_ATTACK", "Basic Attack", 11),
+        entry("MAGIC_NEW_ONE", "New One", 12),
+      },
+      [MELEE] = { entry("ATTACK_BLADED_DIVE", "Bladed Dive", 13), entry("ATTACK_DIVE", "Dive (Targeted)", 14) },
+    })
+    c.uncooled.MAGIC_BASIC_ATTACK = true
+    local book = abilitybook.create(c)
+    readAll(book)
+    local breath = rowFor(book, "MAGIC_DRAGON_BREATH")
+    assert.are.same({ "Dragon Breath", 10, "Magic", "ability" }, {
+      breath.name,
+      breath.sprite,
+      breath.source,
+      breath.kind,
+    })
+    assert.is_not_nil(rowFor(book, "MAGIC_NEW_ONE"))
+    assert.is_nil(rowFor(book, "MAGIC_BASIC_ATTACK"))
+    local dive = { { name = "Bladed Dive", icon = 13 }, { name = "Dive", icon = 14 } }
+    assert.are.same(dive, rowFor(book, "ATTACK_BLADED_DIVE").forms)
+    assert.are.same(dive, book.info().ATTACK_BLADED_DIVE.forms)
+  end)
+
+  it("lists the weapon special, the Essence of Finality and the conjure commands no book holds", function()
+    local book = abilitybook.create(client({}))
+    readAll(book)
+    assert.are.equal("Weapon Special Attack", rowFor(book, "WEAPON_INSTABILITY").name)
+    assert.is_not_nil(rowFor(book, "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"))
+    assert.is_not_nil(rowFor(book, "NECROMANCY_COMMAND_PUTRID_ZOMBIE"))
+  end)
+
+  it("stands a list of its own in until every book has read, and again when one does not", function()
+    local c = client({})
+    c.refuses = true
+    local book = abilitybook.create(c)
+    readAll(book)
+    assert.are.same({ 1, false }, { c.reads, book.complete() })
+    for _, lists in pairs(presets.STYLES) do
+      for _, keys in pairs(lists) do
+        for _, key in ipairs(keys) do
+          assert.is_not_nil(rowFor(book, key), key)
+        end
+      end
+    end
+    assert.is_true(book.available("MAGIC_GONE"))
+    c.refuses = false
+    book.retry()
+    readAll(book)
+    assert.is_true(book.complete())
+  end)
+
+  it("calls an ability gone only once every book has read, and weapon specials never", function()
+    local book = abilitybook.create(client({ [MAGIC] = { entry("MAGIC_CHAIN", "Chain", 3) } }))
+    local version = book.version()
+    assert.is_true(book.available("MAGIC_GONE"))
+    readAll(book)
+    assert.are_not.equal(version, book.version())
+    assert.is_false(book.available("MAGIC_GONE"))
+    assert.is_true(book.available("MAGIC_CHAIN"))
+    assert.is_true(book.available("WEAPON_ANYTHING"))
+    assert.is_true(book.available("MAGIC_COMBAT_SPELL_SHARED"))
+  end)
+
+  it("takes a book none of whose abilities has a cooldown yet as unread, and reads again on retry", function()
+    local c = client({ [MAGIC] = { entry("MAGIC_CHAIN", "Chain", 3) } })
+    local uncooled = c.uncooled
+    c.uncooled = setmetatable({}, {
+      __index = function()
+        return true
+      end,
+    })
+    local book = abilitybook.create(c)
+    readAll(book)
+    assert.are.same({ false, true }, { book.complete(), book.available("MAGIC_CHAIN") })
+    c.uncooled = uncooled
+    book.retry()
+    readAll(book)
+    assert.is_true(book.complete())
+  end)
+end)

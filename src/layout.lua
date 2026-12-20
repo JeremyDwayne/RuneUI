@@ -5,6 +5,9 @@ local util = require("src/util")
 
 local layout = {}
 
+-- The tiles a cooldown group's box fits before it grows, which fixes where its edges sit.
+layout.BASE_TILES = 20
+
 -- Alignments each side offers, in the order edit mode lists them.
 layout.ALIGNS = {
   left = { "top", "center", "bottom" },
@@ -42,10 +45,21 @@ function layout.place(anchor, target, w, h)
   return aligned(anchor.align, target.x, target.w, w) + offset, y
 end
 
+-- The edge of target, a rect, that anchor's side faces, moved along by its offset, as a rect with no depth.
+local function edgeOf(target, anchor)
+  local side, offset = anchor.side, anchor.offset
+  if side == "left" or side == "right" then
+    return { x = side == "left" and target.x or target.x + target.w, y = target.y + offset, w = 0, h = target.h }
+  end
+  return { x = target.x + offset, y = side == "top" and target.y or target.y + target.h, w = target.w, h = 0 }
+end
+
 -- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the
--- rest at their entry in positions. bounds holds each element's shown rect inside its layer.
+-- rest at their entry in positions. bounds holds each element's shown rect inside its layer. An anchored element
+-- with no size takes no gap either: what is anchored to it meets its target's edge.
 function layout.resolve(positions, anchors, bounds)
   local out = {}
+  local rects = {}
   local visiting = {}
 
   local function resolveOne(name)
@@ -58,9 +72,16 @@ function layout.resolve(positions, anchors, bounds)
       return out[name]
     end
     visiting[name] = true
-    local target = layout.rect(resolveOne(anchor.target), bounds[anchor.target])
+    local position = resolveOne(anchor.target)
+    local target = rects[anchor.target] or layout.rect(position, bounds[anchor.target])
     local b = bounds[name]
-    local x, y = layout.place(anchor, target, b.w, b.h)
+    local x, y
+    if b.w == 0 and b.h == 0 then
+      rects[name] = edgeOf(target, anchor)
+      x, y = rects[name].x, rects[name].y
+    else
+      x, y = layout.place(anchor, target, b.w, b.h)
+    end
     out[name] = { x = x - b.x, y = y - b.y, anchorX = 0.5, anchorY = 1 }
     return out[name]
   end
@@ -87,14 +108,17 @@ end
 
 -- Tile layout for a cooldown group of count tiles, each size wide with gap between, in rows of up to perRow
 -- that stack in the grow direction: "down" or "up" rows, or "left" or "right" columns. Every row is centred on
--- the group's axis. The box fits max tiles, and the edge opposite grow stays put as rows are added. Returns
--- { w, h, tiles = { { x, y } }, bounds = { x, y, w, h } }, bounds spanning the shown tiles; an empty group's
--- bounds are one row deep with their sides meeting at the axis.
+-- the group's axis. The box fits max tiles, or more when count or perRow is larger, and the edge opposite grow
+-- stays put as rows are added. Returns { w, h, originX, originY, tiles = { { x, y } }, bounds = { x, y, w, h } }:
+-- the group's place is the box's point at the origin, which keeps that edge still when an up or left group grows
+-- past max, and bounds spans the shown tiles from there. An empty group's bounds are one row deep with their sides
+-- meeting at the axis.
 function layout.grid(count, size, gap, perRow, grow, max)
   local step = size + gap
   local vertical = grow == "up" or grow == "down"
-  local along = math.min(max, perRow) * step - gap
-  local across = math.ceil(max / perRow) * step - gap
+  local along = (perRow > max and perRow or math.min(max, perRow)) * step - gap
+  local across = math.ceil(math.max(max, count) / perRow) * step - gap
+  local extra = across - (math.ceil(max / perRow) * step - gap)
   local w = vertical and along or across
   local h = vertical and across or along
 
@@ -123,8 +147,14 @@ function layout.grid(count, size, gap, perRow, grow, max)
   local widest = count == 0 and 0 or math.min(count, perRow) * step - gap
   local deep = math.max(1, math.ceil(count / perRow)) * step - gap
   local bx, by = place((along - widest) // 2, 0, deep)
-  local bounds = { x = bx, y = by, w = vertical and widest or deep, h = vertical and deep or widest }
-  return { w = w, h = h, tiles = tiles, bounds = bounds }
+  local originX, originY = grow == "left" and extra or 0, grow == "up" and extra or 0
+  local bounds = {
+    x = bx - originX,
+    y = by - originY,
+    w = vertical and widest or deep,
+    h = vertical and deep or widest,
+  }
+  return { w = w, h = h, originX = originX, originY = originY, tiles = tiles, bounds = bounds }
 end
 
 -- Every element anchored to name, directly or through a chain.

@@ -1,0 +1,136 @@
+-- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
+-- destroyed with it, showing as its rule says. The elements sit in the HUD's element table under the bars' names, so
+-- view.arrange and edit mode place them like any other.
+local savedgroups = require("src/savedgroups")
+local showrules = require("src/showrules")
+
+local cooldownbars = {}
+
+-- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
+-- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
+-- usesCombat }.
+function cooldownbars.create(deps)
+  local elements, saved, tracker, book = deps.elements, deps.saved, deps.tracker, deps.book
+  -- The bars shown, by name, and the saved bars' version they were matched to.
+  local names = {}
+  local matched = nil
+  local pressed = nil
+  -- Each bar's keys the game still has, kept until a bar, the ability books or the combat style changes.
+  local keys = {}
+  local keysVersion, keysBook, keysStyle = nil, nil, nil
+  -- The models built in one update, by key, so an ability on many bars builds one.
+  local models = {}
+  local combat = false
+  -- The combat style of the last update.
+  local shownStyle = nil
+
+  -- Makes the elements match the saved bars. Returns whether one went.
+  local function match()
+    if matched == saved.groupsVersion() then
+      return false
+    end
+    local went = false
+    matched = saved.groupsVersion()
+    for _, name in ipairs(names) do
+      if saved.group(name) == nil then
+        elements[name].destroy()
+        elements[name] = nil
+        went = true
+      end
+    end
+    names = saved.groupNames()
+    combat = false
+    for _, name in ipairs(names) do
+      combat = combat or saved.group(name).rule.show == "combat"
+      if elements[name] == nil then
+        elements[name] = deps.create()
+        elements[name].press(pressed)
+      end
+      elements[name].retry()
+    end
+    return went
+  end
+
+  local function keysOf(name, style)
+    if keysVersion ~= matched or keysBook ~= book.version() or keysStyle ~= style then
+      keysVersion, keysBook, keysStyle = matched, book.version(), style
+      keys = {}
+    end
+    if keys[name] == nil then
+      local list = {}
+      for _, key in ipairs(saved.keys(name, style)) do
+        if book.available(key) then
+          list[#list + 1] = key
+        end
+      end
+      keys[name] = list
+    end
+    return keys[name]
+  end
+
+  local bars = {}
+
+  -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
+  -- server tick. slots, stacks and queuedIcon are as src/cooldowns tiles takes them. A bar its rule hides keeps its
+  -- room, unless the rule is never. Returns whether a bar's bounds changed.
+  function bars.update(state, slots, stacks, queuedIcon, since)
+    local moved = match()
+    local swapped = state.style ~= shownStyle
+    shownStyle = state.style
+    for key in pairs(models) do
+      models[key] = nil
+    end
+    for _, name in ipairs(names) do
+      local group, element = saved.group(name), elements[name]
+      if swapped then
+        element.settle()
+      end
+      if element.configure(group) then
+        moved = true
+      end
+      local list = keysOf(name, state.style)
+      local changed
+      if showrules.passes(group.rule, state) then
+        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models), since)
+      else
+        changed = element.conceal(group.rule.show ~= "never" and #list or nil)
+      end
+      moved = moved or changed
+    end
+    return moved
+  end
+
+  -- Counts every bar's tiles down, since seconds after the server tick and seconds after the last step.
+  function bars.step(since, seconds)
+    for _, name in ipairs(names) do
+      elements[name].step(since, seconds)
+    end
+  end
+
+  -- Lights the tiles with keybind until the next press, nil for none.
+  function bars.press(keybind)
+    pressed = keybind
+    for _, name in ipairs(names) do
+      elements[name].press(keybind)
+    end
+  end
+
+  -- Whether a bar shows only in combat, so the caller reads whether the player is.
+  function bars.usesCombat()
+    return combat
+  end
+
+  return bars
+end
+
+-- Whether name is a cooldown bar's element name.
+function cooldownbars.isBar(name)
+  for _, group in ipairs(savedgroups.GROUPS) do
+    if group.name == name then
+      return true
+    end
+  end
+  return savedgroups.customNumber(name) ~= nil
+end
+
+return cooldownbars

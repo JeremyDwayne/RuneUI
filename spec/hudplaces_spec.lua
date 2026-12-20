@@ -1,0 +1,170 @@
+-- Where the HUD draws each resource bar and what is anchored around them, for settings saved by version 1.0 and
+-- before: the places an update must keep. With the stacks under the player frame, the frame itself now stays still as
+-- they show, 10 px lower than version 1.0 moved it.
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local frames = require("src/frames")
+local resourcebars = require("src/resourcebars")
+local samples = require("spec/support/samples")
+local settings = require("src/settings")
+local style = require("src/style")
+local view = require("src/view")
+
+local READS = {
+  adrenaline = 800,
+  spenders = {
+    COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2,
+    COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 4,
+  },
+  familiar = { life = 50, lifeMax = 100, points = 30 },
+}
+
+local function anchor(target, side, align, gap)
+  return { target = target, side = side, align = align, gap = gap or 0, offset = 0 }
+end
+
+local SAVES = {
+  default = {},
+  above = { appearance = { spenders = "above" } },
+  player = { appearance = { spenders = "player" } },
+  familiarOff = { appearance = { familiarLife = false, barWidth = 320, barHeight = 26 } },
+  free = {
+    layout = { resource = { x = -50, y = -600, anchorX = 0.5, anchorY = 1 } },
+    anchors = { castbar = anchor("resource", "bottom", "center"), rotation = anchor("major", "bottom", "center", 4) },
+  },
+  groupsBelow = {
+    layout = {
+      resource = { x = -139, y = -700, anchorX = 0.5, anchorY = 1 },
+      major = { x = -110, y = -400, anchorX = 0.5, anchorY = 1 },
+    },
+    anchors = {
+      rotation = anchor("major", "bottom", "center", 4),
+      castbar = anchor("resource", "top", "center", 3),
+      target = anchor("resource", "right", "center", 10),
+      utility = anchor("castbar", "bottom", "center", 16),
+    },
+  },
+}
+
+-- The window boxes of each save in SAVES, as { x, y, w, h }.
+local PLACES = {
+  default = {
+    resource = { -140, -303, 278, 20 },
+    castbar = { -140, -231, 278, 22 },
+    globalbar = { -140, -310, 278, 5 },
+    familiarLife = { -140, -261, 278, 14 },
+    necrosis = { -140, -271, 278, 8 },
+    player = { -391, -357, 250, 45 },
+    rotation = { -141, -357, 280, 45 },
+    souls = { -140, -281, 278, 8 },
+    upkeepBuffs = { -391, -310, 26, 26 },
+    utility = { -80, -193, 158, 30 },
+  },
+  above = {
+    resource = { -140, -260, 278, 20 },
+    castbar = { -140, -231, 278, 22 },
+    globalbar = { -140, -238, 278, 5 },
+    familiarLife = { -140, -312, 278, 14 },
+    necrosis = { -140, -270, 278, 8 },
+    player = { -391, -357, 250, 45 },
+    rotation = { -141, -357, 280, 45 },
+    souls = { -140, -280, 278, 8 },
+    upkeepBuffs = { -391, -310, 26, 26 },
+    utility = { -80, -193, 158, 30 },
+  },
+  player = {
+    resource = { -140, -303, 278, 20 },
+    castbar = { -140, -251, 278, 22 },
+    globalbar = { -140, -310, 278, 5 },
+    familiarLife = { -140, -281, 278, 14 },
+    necrosis = { -391, -300, 250, 8 },
+    player = { -391, -357, 250, 45 },
+    rotation = { -141, -357, 280, 45 },
+    souls = { -391, -310, 250, 8 },
+    upkeepBuffs = { -391, -290, 26, 26 },
+    utility = { -80, -213, 158, 30 },
+  },
+  familiarOff = {
+    resource = { -161, -303, 320, 26 },
+    castbar = { -161, -241, 320, 22 },
+    globalbar = { -161, -310, 320, 5 },
+    familiarPoints = { -161, -255, 320, 14 },
+    necrosis = { -161, -265, 320, 8 },
+    player = { -391, -357, 250, 45 },
+    rotation = { -141, -357, 280, 45 },
+    souls = { -161, -275, 320, 8 },
+    upkeepBuffs = { -391, -310, 26, 26 },
+    utility = { -80, -203, 158, 30 },
+  },
+  free = {
+    resource = { -50, -529, 278, 20 },
+    castbar = { -50, -448, 278, 22 },
+    globalbar = { -50, -507, 278, 5 },
+    familiarLife = { -50, -478, 278, 14 },
+    necrosis = { -50, -488, 278, 8 },
+    player = { -391, -357, 250, 45 },
+    rotation = { -141, -357, 280, 45 },
+    souls = { -50, -498, 278, 8 },
+    upkeepBuffs = { -391, -310, 26, 26 },
+    utility = { 10, -410, 158, 30 },
+  },
+  groupsBelow = {
+    resource = { -139, -629, 278, 20 },
+    castbar = { -139, -654, 278, 22 },
+    globalbar = { -139, -607, 278, 5 },
+    familiarLife = { -139, -578, 278, 14 },
+    necrosis = { -139, -588, 278, 8 },
+    player = { -391, -361, 250, 45 },
+    rotation = { -141, -361, 280, 45 },
+    souls = { -139, -598, 278, 8 },
+    upkeepBuffs = { -391, -314, 26, 26 },
+    utility = { -79, -616, 158, 30 },
+  },
+}
+
+local function bounds(element)
+  local b = element.bounds
+  return { element.layer.x + b.x, element.layer.y + b.y, b.w, b.h }
+end
+
+-- The HUD a store's settings give a necromancer with a familiar out, 2 souls and 4 necrosis, as window boxes.
+local function places(save)
+  fake.reset()
+  local s = settings.load(fakeStore(SAVES[save]))
+  local root = fake.component()
+  local tooltip = view.tooltip(root)
+  local elements = {
+    player = view.playerFrame(root),
+    target = view.targetFrame(root),
+    upkeepBuffs = view.auraRow(root, view.AURA_STYLES.upkeepBuffs, tooltip, function()
+      return {}
+    end),
+  }
+  for name, bar in pairs(view.resourceBars(root)) do
+    elements[name] = bar
+  end
+  for _, name in ipairs(s.groupNames()) do
+    local group = view.cooldownGroup(root, tooltip)
+    group.configure(s.group(name))
+    group.update(samples.readyTiles(#s.keys(name, "necromancy")), 0)
+    elements[name] = group
+  end
+  view.setLook(elements, style.look(s.appearance(), "necromancy", s.bars()))
+  resourcebars
+    .create({ elements = elements, saved = s })
+    .update(frames.resources(READS, s.markers()), { style = "necromancy" })
+  view.arrange(elements, s.positions(), s.anchors())
+  local boxes = {}
+  for name in pairs(PLACES[save]) do
+    boxes[name] = bounds(elements[name])
+  end
+  return boxes
+end
+
+describe("the HUD's places", function()
+  for name in pairs(SAVES) do
+    it("draws every bar of the " .. name .. " save where version 1.0 drew it", function()
+      assert.are.same(PLACES[name], places(name))
+    end)
+  end
+end)

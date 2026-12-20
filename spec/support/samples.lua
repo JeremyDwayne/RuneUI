@@ -1,19 +1,30 @@
 -- Sample models and elements the HUD element specs share: ready cooldown tiles, a configured cooldown group, a
 -- combat buffs row, the Asphyxiate channel, a combat buff with time left, a look from the default appearance
--- with changes, and ways to find a bar's marks and strip and a label among the fake's components.
+-- with changes, and ways to find a bar's marks and a label among the fake's components.
 local fake = require("spec/support/fake_ui")
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local abilitybook = require("src/abilitybook")
+local presets = require("src/presets")
+local savedgroups = require("src/savedgroups")
 local view = require("src/view")
 
 local samples = {}
 
--- Party tiers with every tier showing the player's own cell.
-function samples.withSelf(tiers)
+-- Party tiers with every tier showing the player's own cell, and taking changes when given.
+function samples.withSelf(tiers, changes)
   local out = {}
   for id, tier in pairs(tiers) do
-    out[id] = { w = tier.w, h = tier.h, columns = tier.columns, rows = tier.rows, showSelf = true }
+    out[id] = {}
+    for field, value in pairs(tier) do
+      out[id][field] = value
+    end
+    out[id].showSelf = true
+    for field, value in pairs(changes or {}) do
+      out[id][field] = value
+    end
   end
   return out
 end
@@ -27,10 +38,29 @@ function samples.readyTiles(n)
   return out
 end
 
+-- A src/abilitybook whose books never read, so it lists its stand-in, each ability src/presets lacks named by its key,
+-- such as "Impact" for MAGIC_IMPACT.
+function samples.book()
+  return abilitybook.create({
+    book = function() end,
+    struct = function(name)
+      local key = name:gsub("^COMBATV2_ABILITY_", "")
+      if presets.INFO[key] ~= nil then
+        return nil
+      end
+      local word = key:gsub("^%u+_", ""):gsub("_", " ")
+      return { struct = name, name = word:sub(1, 1) .. word:sub(2):lower(), icon = 100 }
+    end,
+    hasCooldown = function()
+      return true
+    end,
+  })
+end
+
 -- A cooldown group with display settings of size px tiles, perRow to a row, growing in grow.
 function samples.group(size, perRow, grow, root, tooltip)
   local g = view.cooldownGroup(root or fake.component(), tooltip or view.tooltip(fake.component()))
-  g.configure({ size = size or 36, perRow = perRow or 7, grow = grow or "down" })
+  g.configure(savedgroups.bar({ size = size, perRow = perRow or 7, grow = grow }))
   return g
 end
 
@@ -68,8 +98,9 @@ function samples.incite(left)
   }
 end
 
--- A src/style look from the default appearance with changes.
-function samples.look(changes)
+-- A src/style look from the default appearance with changes, and resource bars with bars, { [name] = { [field] = value
+-- } }, over their defaults. tiers are src/party tiers, its defaults when nil.
+function samples.look(changes, bars, tiers)
   local appearance = {}
   for k, v in pairs(savedappearance.defaults()) do
     appearance[k] = v
@@ -77,7 +108,14 @@ function samples.look(changes)
   for k, v in pairs(changes or {}) do
     appearance[k] = v
   end
-  return style.look(appearance, nil)
+  local looks = {}
+  for _, def in ipairs(bardefs.BARS) do
+    looks[def.name] = bardefs.defaults(def.name)
+    for k, v in pairs(bars and bars[def.name] or {}) do
+      looks[def.name][k] = v
+    end
+  end
+  return style.look(appearance, nil, looks, tiers)
 end
 
 -- Shown 1px bar marks on bar, as tall as the cast bar's fill unless height is given: { dark ones over the fill,
@@ -98,23 +136,36 @@ function samples.marks(bar, height)
   return { dark, light }
 end
 
--- The adrenaline bar's strip track and gold fill.
-function samples.strip(bar)
-  local function part(rgb, height)
-    for _, c in ipairs(fake.created) do
-      if c.parent == bar.layer and c.rgb == rgb and c.height == height then
-        return c
-      end
-    end
-  end
-  return part(draw.COLOURS.border, 5), part(draw.WINDOW.accent, 3)
-end
-
 -- The shown label reading content, or nil.
 function samples.label(content)
   return fake.find(function(_, d)
     return d.content == content
   end)
+end
+
+-- The shown hit area under the canvas text reading text, such as a colour popup chip's.
+function samples.chip(text)
+  for _, c in ipairs(fake.created) do
+    for _, t in ipairs(c.texts or {}) do
+      local tx, ty = c.x + t.x, c.y + t.y
+      if t.text == text and fake.shown(c) then
+        local hit = fake.find(function(h, d)
+          return d.parent == c.parent
+            and fake.hasHook(h, "ONCLICK")
+            and fake.shown(h)
+            and d.x <= tx
+            and tx < d.x + d.width
+            and d.y <= ty
+            and ty < d.y + d.height
+            and d.width < 200
+        end)
+        if hit then
+          return hit
+        end
+      end
+    end
+  end
+  error("no chip " .. text)
 end
 
 return samples

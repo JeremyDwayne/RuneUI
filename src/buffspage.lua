@@ -1,8 +1,9 @@
 -- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict and display
 -- options. Each icon tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with
 -- the icon it lands on or inserts it between two, within its group or into another, as the cooldown editor
--- does; clicking one opens a menu of the group moves, plus Keep up for upkeep buffs. Hovering shows the icon's
--- name. A group that is a HUD aura row sets its Icon size and Text size between its heading and its icons.
+-- does. Clicking one shows it in the panel on the right, which sets its group, Keep up for upkeep buffs and the
+-- weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows its name. A group that
+-- is a HUD aura row sets its Icon size and Text size between its heading and its icons.
 -- Each icon tab's Find button opens a src/aurasearch popup over every effect of the tab's kind the game
 -- defines.
 local auralists = require("src/auralists")
@@ -13,7 +14,9 @@ local draw = require("src/draw")
 local editor = require("src/editor")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
+local showrules = require("src/showrules")
 local style = require("src/style")
+local util = require("src/util")
 
 local buffspage = {}
 
@@ -21,15 +24,13 @@ local set = draw.set
 local rect = draw.rect
 local text = draw.windowText
 local hitArea = draw.hitArea
-local on = draw.on
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 local SIZE = 30
 local GAP = 3
 local STEP = SIZE + GAP
--- Icons a tab can show, and Keep up marks the upkeep group can show.
+-- Icons a tab can show, and the side of a Keep up mark.
 local TILES = 120
-local KEEP_MARKS = 24
 local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
@@ -38,8 +39,17 @@ local TAB_Y = 14
 local TAB_H = 28
 local HEADER = 20
 local PAD = 6
-local MENU_W = 160
-local MENU_ROW = 28
+-- The panel on the right that edits the icon chosen: its width, its padding and the characters of an icon's
+-- description it has room for.
+local PANEL_W = 268
+local PANEL_PAD = 14
+local PANEL_ICON = 44
+local INFO_CHARS = 100
+local HANDS_TAGS = { two = "2H", dual = "DW" }
+local LETTERS = { necromancy = "N", magic = "MG", ranged = "R", melee = "ML" }
+-- A tag's height and the width of a character in it.
+local TAG_H = 11
+local TAG_CHAR_W = 6
 local FIND_W = 130
 local FIND_H = 24
 local SEARCH_Y = 84
@@ -61,7 +71,7 @@ local TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
-    w = 130,
+    w = 112,
     find = { label = "Find buffs", kind = "buff", empty = "Find a buff or boss" },
     groups = {
       {
@@ -73,7 +83,7 @@ local TABS = {
       },
       {
         label = "Upkeep buffs",
-        note = "Below the player frame. K keeps a tile while missing",
+        note = "Below the player frame. K marks Keep up",
         kind = "buff",
         value = "upkeep",
         row = "upkeepBuffs",
@@ -84,7 +94,7 @@ local TABS = {
   {
     id = "player",
     label = "Debuffs on you",
-    w = 140,
+    w = 128,
     find = { label = "Find debuffs", kind = "debuff", empty = "Find a debuff or boss" },
     groups = {
       {
@@ -99,8 +109,8 @@ local TABS = {
   },
   {
     id = "target",
-    label = "Debuffs you inflict",
-    w = 160,
+    label = "You inflict",
+    w = 92,
     find = { label = "Find debuffs", kind = "target", empty = "Find a debuff or ability" },
     groups = {
       {
@@ -113,24 +123,29 @@ local TABS = {
       { label = "Not tracked", note = "Seen but not shown", kind = "target", value = false, dim = true },
     },
   },
-  { id = "display", label = "Display", w = 100 },
+  { id = "display", label = "Display", w = 76 },
 }
 local MAX_GROUPS = 3
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
--- an icon as src/icons does, tooltip = view.tooltip, toScreen(x, y) turning page into screen coordinates,
--- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description }.
+-- an icon as src/icons does, wielded() giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y)
+-- turning page into screen coordinates, refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct)
+-- reading a struct's description }.
 -- Returns { display, redraw, follow, close, popupOpen, destroy }: display is the Display tab's layer for option
 -- rows; redraw draws the page from settings; follow runs each frame to move a drag; close ends a drag and closes
--- the menu and the search; popupOpen says whether either is open; destroy frees what the search's scrollbars
--- built on the screen layer.
+-- the search; popupOpen says whether the search is open; destroy frees what the search's scrollbars built on the
+-- screen layer.
 function buffspage.create(page, width, height, deps)
   local saved = deps.saved
-  local cols = (width - 2 * MARGIN - 2 * PAD + GAP) // STEP
+  -- The width left of the panel.
+  local bodyW = width - PANEL_W
+  local cols = (bodyW - 2 * MARGIN - 2 * PAD + GAP) // STEP
   local tab = "buffs"
   -- The TABS entry of tab, from the last redraw.
   local tabDef = nil
-  local redraw, closeMenu, drag, finder, openSearch
+  local redraw, drag, finder, openSearch, showPanel
+  -- The icon the panel edits, on the current tab, or nil.
+  local chosen = nil
 
   -- Tabs ------------------------------------------------------------------------------------------------
 
@@ -139,8 +154,8 @@ function buffspage.create(page, width, height, deps)
   local tabGroup = controls.optionGroup(page)
   for _, def in ipairs(TABS) do
     tabParts[def.id] = controls.option(page, def.label, tabX, TAB_Y, def.w, TAB_H, function()
-      closeMenu()
       finder.close()
+      chosen = nil
       tab = def.id
       redraw()
     end, tabGroup)
@@ -163,7 +178,7 @@ function buffspage.create(page, width, height, deps)
   -- { layer, show(appearance) }.
   local function sizeLine(slot)
     local layer = draw.new(ui.Layer, page)
-    layer:SetSize(width - 2 * MARGIN, SIZES_H)
+    layer:SetSize(bodyW - 2 * MARGIN, SIZES_H)
     local function field(name)
       return slot.def.row .. name
     end
@@ -212,8 +227,8 @@ function buffspage.create(page, width, height, deps)
   for i = 1, MAX_GROUPS do
     local slot = {
       label = text(page, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, 0, 200, 18),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, MARGIN + 140, 0, width - 2 * MARGIN - 140, 18),
-      box = rect(page, COLOURS.row, MARGIN, 0, width - 2 * MARGIN, 0),
+      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, MARGIN + 140, 0, bodyW - 2 * MARGIN - 140, 18),
+      box = rect(page, COLOURS.row, MARGIN, 0, bodyW - 2 * MARGIN, 0),
       dashes = draw.new(ui.Canvas, page),
     }
     set(slot.note, "rgb", COLOURS.mutedText)
@@ -223,9 +238,18 @@ function buffspage.create(page, width, height, deps)
     slots[i] = slot
   end
 
-  local findButton = controls.button(page, "", width - MARGIN - FIND_W, top - 4, FIND_W, FIND_H, "dark", function()
-    openSearch()
-  end)
+  local findButton = controls.button(
+    page,
+    "",
+    bodyW - MARGIN - FIND_W,
+    TAB_Y + (TAB_H - FIND_H) // 2,
+    FIND_W,
+    FIND_H,
+    "dark",
+    function()
+      openSearch()
+    end
+  )
 
   local tiles = {}
   for i = 1, TILES do
@@ -238,15 +262,38 @@ function buffspage.create(page, width, height, deps)
     tiles[i] = t
   end
 
-  local marks = {}
-  for i = 1, KEEP_MARKS do
-    local m = { bg = rect(page, COLOURS.highlight, 0, 0, MARK, MARK) }
-    m.label = text(page, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
-    set(m.label, "content", "K")
-    set(m.label, "rgb", COLOURS.darkText)
-    set(m.label, "isShadowed", false)
-    marks[i] = m
+  -- Shows content on a white mark on tile t, name "tag" at its bottom left or "keep" at its top right, or hides it
+  -- when nil. Built when a tile first shows one.
+  local function showMark(t, name, content)
+    local m = t[name]
+    if m == nil then
+      if content == nil then
+        return
+      end
+      m = { bg = rect(page, COLOURS.highlight, 0, 0, MARK, MARK) }
+      m.label = text(page, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
+      set(m.label, "rgb", COLOURS.darkText)
+      set(m.label, "isShadowed", false)
+      t[name] = m
+    end
+    draw.hideAll({ m.bg, m.label }, content == nil)
+    if content ~= nil then
+      local w = name == "keep" and MARK or math.min(SIZE, #content * TAG_CHAR_W + 5)
+      local x, y = t.x, t.y + SIZE - TAG_H
+      if name == "keep" then
+        x, y = t.x + SIZE - MARK, t.y
+      end
+      for _, part in pairs(m) do
+        draw.pos(part, x, y)
+        draw.size(part, w, TAG_H)
+      end
+      set(m.label, "content", content)
+    end
   end
+
+  -- The outline round the chosen icon.
+  local ring = draw.outline(page, COLOURS.ring, 2)
+  draw.hideAll(ring, true)
 
   local feedback = dragdrop.feedback(page, SIZE, GAP)
 
@@ -263,6 +310,21 @@ function buffspage.create(page, width, height, deps)
   -- The saved order kind of a group def: "buffs", "target" or "player".
   local function kindOf(def)
     return def.kind == "buff" and "buffs" or def.kind
+  end
+
+  -- The tag of an icon that shows with rule: its styles' letters, then its hands, or nil for any weapon.
+  local function tagOf(rule)
+    if showrules.anyWeapon(rule) then
+      return nil
+    end
+    local tag = ""
+    for _, name in ipairs(rule.styles and showrules.STYLES or {}) do
+      tag = tag .. (rule.styles[name] and LETTERS[name] or "")
+    end
+    if rule.styles ~= nil and tag == "" then
+      return "-"
+    end
+    return tag ~= "" and tag or HANDS_TAGS[rule.hands]
   end
 
   -- Puts sprite in the group def describes.
@@ -316,7 +378,7 @@ function buffspage.create(page, width, height, deps)
     local appearance = saved.appearance()
     local y = top
     local used = 0
-    local marked = 0
+    local ringAt = nil
     for i, slot in ipairs(slots) do
       local def = tabDef.groups and tabDef.groups[i]
       draw.hideAll({ slot.label, slot.note, slot.box, slot.dashes }, def == nil)
@@ -337,7 +399,7 @@ function buffspage.create(page, width, height, deps)
         set(slot.note, "content", #list .. ". " .. def.note)
         draw.pos(slot.note, MARGIN + 140, y + 2)
         draw.pos(slot.box, MARGIN, boxY)
-        draw.size(slot.box, width - 2 * MARGIN, boxH)
+        draw.size(slot.box, bodyW - 2 * MARGIN, boxH)
         slot.top = boxY
         slot.bottom = boxY + boxH
         slot.list = list
@@ -359,12 +421,10 @@ function buffspage.create(page, width, height, deps)
           draw.hideAll({ t.edge, t.icon }, false)
           draw.icon(t.icon, sprite)
           set(t.icon, "alpha", def.dim and DIM or 1)
-          if def.value == "upkeep" and keepUp[tostring(sprite)] and marked < KEEP_MARKS then
-            marked = marked + 1
-            local m = marks[marked]
-            draw.pos(m.bg, t.x + SIZE - MARK, t.y + SIZE - MARK)
-            draw.pos(m.label, t.x + SIZE - MARK, t.y + SIZE - MARK)
-            draw.hideAll({ m.bg, m.label }, false)
+          showMark(t, "keep", def.value == "upkeep" and keepUp[tostring(sprite)] and "K" or nil)
+          showMark(t, "tag", tagOf(saved.auraRule(kindOf(def), sprite)))
+          if sprite == chosen then
+            ringAt = t
           end
         end
         -- Dim groups draw a dashed box around each icon, redrawn only when their icons moved.
@@ -384,95 +444,144 @@ function buffspage.create(page, width, height, deps)
     for i = used + 1, TILES do
       tiles[i].sprite, tiles[i].def = nil, nil
       draw.hideAll({ tiles[i].edge, tiles[i].icon }, true)
+      showMark(tiles[i], "keep", nil)
+      showMark(tiles[i], "tag", nil)
     end
-    for i = marked + 1, KEEP_MARKS do
-      draw.hideAll({ marks[i].bg, marks[i].label }, true)
+    draw.hideAll(ring, ringAt == nil)
+    if ringAt ~= nil then
+      draw.placeOutline(ring, ringAt.x, ringAt.y, SIZE, SIZE)
     end
+    showPanel(ringAt)
   end
 
-  -- Menu ------------------------------------------------------------------------------------------------
+  -- Panel -----------------------------------------------------------------------------------------------
 
-  local menu = draw.new(ui.Layer, page)
-  local menuEdge = hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, MENU_ROW))
-  local menuRows = {}
-  local menuTile = nil
-  for i = 1, 4 do
-    local r = {
-      bg = hitArea(rect(menu, COLOURS.popup, 1, 1 + (i - 1) * MENU_ROW, MENU_W - 2, MENU_ROW)),
-      label = text(menu, FONTS.body, ui.AlignMode.TOPLEFT, 12, 1 + (i - 1) * MENU_ROW, MENU_W - 20, MENU_ROW),
-    }
-    on(r.bg, "ONCLICK", function()
-      local action = r.action
-      local t = menuTile
-      closeMenu()
-      if action ~= nil and t ~= nil and t.sprite ~= nil then
-        action(t)
-      end
+  local panel = draw.new(ui.Layer, page)
+  draw.pos(panel, bodyW, 0)
+  draw.size(panel, PANEL_W, height)
+  hitArea(rect(panel, COLOURS.row, 0, 0, PANEL_W, height))
+  rect(panel, COLOURS.line, 0, 0, 1, height)
+  local innerW = PANEL_W - 2 * PANEL_PAD
+  local hint = text(panel, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, 14, innerW, 60)
+  set(hint, "content", "Click an icon to choose its row and the weapons it shows with.")
+  -- Everything the panel shows for an icon.
+  local form = draw.new(ui.Layer, panel)
+  draw.size(form, PANEL_W, height)
+  rect(form, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
+  local formIcon = draw.new(ui.Sprite, form)
+  draw.pos(formIcon, PANEL_PAD + 1, 13)
+  draw.size(formIcon, PANEL_ICON - 2, PANEL_ICON - 2)
+  local nameX = PANEL_PAD + PANEL_ICON + 12
+  local formName = text(form, FONTS.body, ui.AlignMode.TOPLEFT, nameX, 12, PANEL_W - nameX - 8, PANEL_ICON)
+  set(formName, "rgb", COLOURS.accent)
+  local formInfo = text(form, FONTS.small, ui.AlignMode.TOPLEFT, PANEL_PAD, 64, innerW, 42)
+  set(formInfo, "rgb", COLOURS.mutedText)
+  local function heading(y, content)
+    set(text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", content)
+  end
+
+  -- The tile of the icon shown and its src/showrules rule.
+  local shownTile, shownRule = nil, nil
+  local function saveRule(rule)
+    saved.setAuraRule(kindOf(shownTile.def), shownTile.sprite, rule)
+    changed()
+  end
+
+  -- One button for each group of a tab, in a layer for each way the tabs name theirs.
+  local ROW_Y = 136
+  heading(ROW_Y - 26, "Row")
+  local rowChoices = {}
+  for id, labels in pairs({ buff = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
+    local layer = draw.new(ui.Layer, form)
+    draw.pos(layer, 0, ROW_Y - 4)
+    draw.size(layer, PANEL_W, OPTION_H + 8)
+    local options = {}
+    local x = PANEL_PAD
+    for i, label in ipairs(labels) do
+      local w = #label * 8 + 18
+      options[i] = controls.option(layer, label, x, 4, w, OPTION_H, function()
+        local slot = slots[i]
+        if slot.def ~= shownTile.def then
+          place(shownTile, slot, { kind = "insert", index = #slot.list + 1 })
+        end
+      end)
+      x = x + w + 4
+    end
+    rowChoices[id] = { layer = layer, options = options }
+  end
+  local KEEP_Y = ROW_Y + OPTION_H + 10
+  local keepCheck = controls.check(form, PANEL_PAD, KEEP_Y, 20, function(ticked)
+    saved.setKeepUp(shownTile.sprite, ticked)
+    changed()
+  end)
+  local keepLabel = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, KEEP_Y - 1, innerW - 30, 22)
+  set(keepLabel, "content", "Keep a tile while missing")
+
+  local STYLES_Y = KEEP_Y + 60
+  heading(STYLES_Y - 26, "Show while wielding")
+  local anyStyle = controls.option(form, "Any weapon", PANEL_PAD, STYLES_Y, 114, OPTION_H, function()
+    saveRule(showrules.with(shownRule, "styles", nil))
+  end)
+  -- Starts on the style worn, since ticking every style is the same as any weapon.
+  local onlyThese = controls.option(form, "Only these", PANEL_PAD + 118, STYLES_Y, 114, OPTION_H, function()
+    if shownRule.styles == nil then
+      saveRule(showrules.with(shownRule, "styles", { [deps.wielded() or showrules.STYLES[1]] = true }))
+    end
+  end)
+  local styleChecks = {}
+  for i, name in ipairs(showrules.STYLES) do
+    local y = STYLES_Y + OPTION_H + 10 + (i - 1) * 30
+    styleChecks[name] = controls.check(form, PANEL_PAD, y, 20, function(ticked)
+      saveRule(showrules.withStyle(shownRule, name, ticked))
     end)
-    menuRows[i] = r
-  end
-  set(menu, "hidden", true)
-
-  function closeMenu()
-    set(menu, "hidden", true)
-    menuTile = nil
+    local label = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, y - 1, innerW - 30, 22)
+    set(label, "content", showrules.STYLE_LABELS[name])
   end
 
-  -- The menu's rows for t: every other group on its tab, and Keep up for an upkeep buff.
-  local function menuEntries(t)
-    local entries = {}
-    for _, slot in ipairs(slots) do
-      local def = slot.def
-      if def ~= nil then
-        local current = def == t.def
-        local label
-        if def.kind == "buff" then
-          label = def.label
-        elseif def.value then
-          label = "Track"
-        else
-          label = "Stop tracking"
-        end
-        local action = nil
-        if not current then
-          action = function(tile)
-            place(tile, slot, { kind = "insert", index = #slot.list + 1 })
-          end
-        end
-        if not current or t.def.kind == "buff" then
-          entries[#entries + 1] = { label = label, current = current, action = action }
-        end
+  local HANDS_Y = STYLES_Y + OPTION_H + 10 + #showrules.STYLES * 30 + 32
+  heading(HANDS_Y - 26, "Hands")
+  local handsChoices = {}
+  local handsX = PANEL_PAD
+  for i, choice in ipairs(showrules.HANDS) do
+    local w = #choice.label * 8 + 16
+    handsChoices[i] = controls.option(form, choice.label, handsX, HANDS_Y, w, OPTION_H, function()
+      saveRule(showrules.with(shownRule, "hands", choice.id))
+    end)
+    handsX = handsX + w + 4
+  end
+
+  -- Shows t's icon in the panel, or the hint when nil.
+  function showPanel(t)
+    set(panel, "hidden", tabDef.groups == nil)
+    set(form, "hidden", t == nil)
+    set(hint, "hidden", t ~= nil)
+    if t == nil then
+      return
+    end
+    shownTile = t
+    shownRule = saved.auraRule(kindOf(t.def), t.sprite)
+    local info = deps.info(t.sprite)
+    draw.icon(formIcon, t.sprite)
+    set(formName, "content", info.name or "Unknown effect")
+    set(formInfo, "content", info.info and util.cut(util.firstLine(info.info), INFO_CHARS) or "")
+    local kind = t.def.kind == "buff" and "buff" or "debuff"
+    for id, choices in pairs(rowChoices) do
+      set(choices.layer, "hidden", id ~= kind)
+      for i, option in ipairs(choices.options) do
+        controls.showOption(option, id == kind and slots[i].def == t.def)
       end
     end
-    if t.def.value == "upkeep" then
-      local keeping = saved.keepUp()[tostring(t.sprite)] == true
-      entries[#entries + 1] = {
-        label = keeping and "Keep up: on" or "Keep up: off",
-        action = function(tile)
-          saved.setKeepUp(tile.sprite, not keeping)
-          changed()
-        end,
-      }
+    local upkeep = t.def.value == "upkeep"
+    draw.hideAll({ keepCheck.check, keepLabel }, not upkeep)
+    keepCheck.show(saved.keepUp()[tostring(t.sprite)] == true)
+    controls.showOption(anyStyle, shownRule.styles == nil)
+    controls.showOption(onlyThese, shownRule.styles ~= nil)
+    for name, check in pairs(styleChecks) do
+      check.show(showrules.hasStyle(shownRule, name))
     end
-    return entries
-  end
-
-  local function openMenu(t)
-    menuTile = t
-    local entries = menuEntries(t)
-    for i, r in ipairs(menuRows) do
-      local e = entries[i]
-      r.action = e and e.action
-      draw.hideAll({ r.bg, r.label }, e == nil)
-      if e ~= nil then
-        set(r.label, "content", e.label)
-        set(r.label, "rgb", e.current and COLOURS.accent or COLOURS.text)
-      end
+    for i, choice in ipairs(showrules.HANDS) do
+      controls.showOption(handsChoices[i], choice.id == shownRule.hands)
     end
-    draw.size(menuEdge, MENU_W, #entries * MENU_ROW + 2)
-    menu:SetSize(MENU_W, #entries * MENU_ROW + 2)
-    menu:SetPos(math.min(t.x, width - MENU_W - MARGIN), t.y + SIZE + 4)
-    set(menu, "hidden", false)
   end
 
   -- Drag ------------------------------------------------------------------------------------------------
@@ -501,7 +610,6 @@ function buffspage.create(page, width, height, deps)
       if t.sprite == nil then
         return false
       end
-      closeMenu()
       deps.tooltip.hide()
       return true
     end,
@@ -528,7 +636,10 @@ function buffspage.create(page, width, height, deps)
         place(t, dropSlot, dropTarget)
       end
     end,
-    click = openMenu,
+    click = function(t)
+      chosen = t.sprite
+      redraw()
+    end,
     finish = function(t)
       set(t.icon, "alpha", t.def.dim and DIM or 1)
       feedback.hide()
@@ -564,10 +675,11 @@ function buffspage.create(page, width, height, deps)
   finder = aurasearch.create(page, MARGIN, SEARCH_Y, width - 2 * MARGIN, math.min(SEARCH_H, height - SEARCH_Y - 16), {
     describe = deps.describe,
     choose = choose,
+    words = { pick = "Track", picked = "Tracked", none = "No effect matches" },
+    sources = search.GROUPS,
   })
 
   function openSearch()
-    closeMenu()
     local seen = {}
     for key in pairs(tab == "buffs" and saved.auras() or saved.tracked(tab)) do
       seen[#seen + 1] = tonumber(key)
@@ -581,7 +693,12 @@ function buffspage.create(page, width, height, deps)
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
-      tracked = trackedNow,
+      tracked = function(row)
+        return trackedNow(row.sprite)
+      end,
+      count = function(tracked, all)
+        return tracked .. " of " .. all .. " tracked"
+      end,
     })
   end
 
@@ -609,12 +726,11 @@ function buffspage.create(page, width, height, deps)
     end,
     close = function()
       drag.cancel()
-      closeMenu()
       finder.close()
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return menuTile ~= nil or finder.isOpen()
+      return finder.isOpen()
     end,
     destroy = finder.destroy,
   }

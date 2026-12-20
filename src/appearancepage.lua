@@ -1,8 +1,7 @@
--- The options window's settings pages: Style, Bars and Nameplates, each with a preview strip of HUD elements, drawn
--- by src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames and Out
--- of combat on Style, the adrenaline bar and the cast bar on Bars, and which names show and how plates look on
--- Nameplates. Damage meter is a plain page, as are Windows, Action bars and Hidden interfaces, the game interfaces
--- RuneUI changes.
+-- The options window's settings pages: Style and Nameplates, each with a preview strip of HUD elements, drawn by
+-- src/view from sample models over a Dark or Light backdrop, fixed above its settings: Text, Unit frames and Out of
+-- combat on Style, and which names show and how plates look on Nameplates. Damage meter is a plain page, as are
+-- Windows, Action bars and Hidden interfaces, the game interfaces RuneUI changes.
 -- Choices are the game's radio groups, switches its check boxes and numbers steppers of game buttons. The settings
 -- scroll by pixels inside a clipping layer, moved by the wheel and a scrollbar. Rows wholly out of view hide, a text
 -- field reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
@@ -15,6 +14,7 @@ local frames = require("src/frames")
 local plateView = require("src/plate")
 local scrollbar = require("src/scrollbar")
 local savedappearance = require("src/savedappearance")
+local savedgroups = require("src/savedgroups")
 local style = require("src/style")
 local windowframes = require("src/windowframes")
 local windowpicker = require("src/windowpicker")
@@ -30,9 +30,8 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 local STRIP_H = 168
--- Widths of a font choice in a row of every family, and of one in the cast bar's row, which adds Match HUD.
+-- The width of a font choice in a row of every family.
 local FONT_W = 104
-local CAST_FONT_W = 98
 -- Preview backdrops: black or light lilac.
 local BACKDROPS = {
   { id = "dark", label = "Dark", rgb = 0x15120f },
@@ -53,10 +52,9 @@ local OPACITY_COL = 136
 local FADE_COL = 96
 local TOGGLE_W = 72
 local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action bar 4", "Action bar 5" }
--- A colour row's bar, which opens the src/colourpicker popup, and the gap between the bar and the popup.
+-- A colour row's bar, which opens the src/colourpicker popup.
 local COLOUR_BAR_W = 240
 local COLOUR_BAR_H = 26
-local POPUP_GAP = 4
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
@@ -127,32 +125,11 @@ local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
 local PREVIEW_GAP = 6
--- The Bars preview: adrenaline at 89% with two souls and six necrosis stacks, a familiar short of full
--- lifepoints and special move points, and a channel two ticks from its end with two hits ahead.
-local SAMPLE_ADRENALINE = {
-  adrenaline = 890,
-  style = "necromancy",
-  spenders = { COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 2, COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 6 },
-  familiar = { life = 9500, lifeMax = 11000, points = 44 },
-}
-local SAMPLE_CAST = {
-  start = 1,
-  name = "Greater Concentrated Blast",
-  icon = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER,
-  style = "magic",
-  duration = 3.6,
-  ticksLeft = 2,
-  hits = { 0, 1.2, 2.4 },
-}
-
 local TEXTURES = {
   { id = "flat", label = "Flat" },
   { id = "vertical", label = "Vertical" },
   { id = "horizontal", label = "Horizontal" },
 }
-local WIDTH_FROM = { { id = false, label = "Own width" }, { id = true, label = "Same as adrenaline" } }
-local MATCH_HUD = { id = "hud", label = "Match HUD" }
-local MATCH_W = 90
 -- The Windows page's Add window and Remove buttons, and its popup's size; the popup opens under the Overrides
 -- heading.
 local ADD_W = 120
@@ -498,13 +475,8 @@ local function settingsPage(page, width, height, deps, define, plain)
       if not shows(row, barY + y) then
         return
       end
-      local h = colourpicker.layout(#choices).h
-      local top = viewY + row.y - scroll
-      local popupY = top + barY + COLOUR_BAR_H + POPUP_GAP
-      if popupY + h > height then
-        popupY = math.max(0, top + barY - POPUP_GAP - h)
-      end
-      colourPopup.open(rowRight - colourpicker.W, popupY, setting)
+      local top = viewY + row.y - scroll + barY
+      colourPopup.openBeside(rowRight, top, top + COLOUR_BAR_H, setting)
       openField = field
       redraw()
     end)
@@ -645,7 +617,7 @@ function appearancepage.create(page, width, height, deps)
   local view = deps.view
   return settingsPage(page, width, height, deps, function(b)
     local tiles = view.cooldownGroup(b.preview, deps.tooltip)
-    tiles.configure({ size = TILE_SIZE, perRow = #SAMPLE_TILES, grow = "down" })
+    tiles.configure(savedgroups.bar({ size = TILE_SIZE, perRow = #SAMPLE_TILES }))
     local aura = view.auraRow(b.preview, view.AURA_STYLES.combatBuffs, deps.tooltip, deps.auraInfo)
     local player = view.playerFrame(b.preview)
     local target = view.targetFrame(b.preview)
@@ -695,82 +667,6 @@ function appearancepage.create(page, width, height, deps)
       local framesY = PREVIEW_Y + TILE_SIZE + 2 * PREVIEW_GAP
       draw.pos(player.layer, PREVIEW_X, framesY)
       draw.pos(target.layer, PREVIEW_X + player.width + PREVIEW_GAP, framesY)
-    end
-  end)
-end
-
--- The Bars page: the adrenaline bar's markers and size, where the spender rows sit, which familiar bars show,
--- and the cast bar's width,
--- height, colour, font and text size; see settingsPage.
-function appearancepage.bars(page, width, height, deps)
-  local view = deps.view
-  local saved = deps.saved
-  return settingsPage(page, width, height, deps, function(b)
-    local resource = view.resourceBar(b.preview)
-    local cast = view.castBar(b.preview)
-
-    b.heading("Adrenaline bar")
-    for _, marker in ipairs({
-      { id = "threshold", label = "Threshold marker" },
-      { id = "ultimate", label = "Ultimate marker" },
-    }) do
-      b.stepperRow(marker.label, 0, 100, function()
-        return saved.markers()[marker.id]
-      end, function(n)
-        if n == saved.markers()[marker.id] then
-          return
-        end
-        saved.setMarker(marker.id, n)
-        b.changed()
-      end)
-    end
-    b.stepperSetting("Bar width", "barWidth", savedappearance.BAR_WIDTH.min, savedappearance.BAR_WIDTH.max)
-    b.stepperSetting("Bar height", "barHeight", savedappearance.BAR_HEIGHT.min, savedappearance.BAR_HEIGHT.max)
-    b.choiceSetting("Spenders", style.SPENDER_PLACES, "spenders", 150)
-
-    b.heading("Familiar")
-    b.checkSetting("Lifepoints bar", "familiarLife")
-    b.checkSetting("Special move points bar", "familiarPoints")
-
-    b.heading("Cast bar")
-    b.choiceSetting("Width from", WIDTH_FROM, "castMatchWidth", 180)
-    local widthRow =
-      b.stepperSetting("Width", "castWidth", savedappearance.CAST_WIDTH.min, savedappearance.CAST_WIDTH.max)
-    b.stepperSetting("Height", "castHeight", savedappearance.CAST_HEIGHT.min, savedappearance.CAST_HEIGHT.max)
-    b.colour("Colour", "castColour", style.BAR_COLOURS, function(value)
-      return style.barRgb("castColour", value, deps.tracker.style())
-    end)
-    local fontChoices = { MATCH_HUD }
-    for _, family in ipairs(style.FAMILIES) do
-      fontChoices[#fontChoices + 1] = family
-    end
-    b.choiceSetting("Font", fontChoices, "castFont", CAST_FONT_W)
-    local textSize = savedappearance.TEXT_SIZE
-    local size = b.stepperRow("Text size", textSize.min, textSize.max, function(appearance)
-      return appearance.castTextSize == "hud" and style.ROLES.body + appearance.textStep or appearance.castTextSize
-    end, function(n)
-      b.choose("castTextSize", n)
-    end)
-    local matchX = b.rowRight - controls.STEPPER_W - 16 - CHECK
-    b.checkOn(size, matchX, function(appearance)
-      return appearance.castTextSize == "hud"
-    end, function(ticked)
-      b.choose("castTextSize", ticked and "hud" or style.ROLES.body + saved.appearance().textStep)
-    end)
-    set(
-      text(size.layer, FONTS.body, ui.AlignMode.TOPLEFT, matchX - MATCH_W, 0, MATCH_W, ROW_H),
-      "content",
-      MATCH_HUD.label
-    )
-
-    return function(look, appearance)
-      widthRow.fade(appearance.castMatchWidth)
-      size.fade(appearance.castTextSize == "hud")
-      view.setLook({ resource, cast }, look)
-      resource.update(frames.resource(SAMPLE_ADRENALINE, saved.markers()))
-      cast.update(SAMPLE_CAST)
-      draw.pos(resource.layer, PREVIEW_X, PREVIEW_Y - resource.bounds.y)
-      draw.pos(cast.layer, PREVIEW_X, PREVIEW_Y + resource.bounds.h + PREVIEW_GAP)
     end
   end)
 end

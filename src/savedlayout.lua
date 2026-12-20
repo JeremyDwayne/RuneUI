@@ -1,6 +1,7 @@
 -- Saved HUD layout: each element's position and anchor, and whether edit mode snaps. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
 local layout = require("src/layout")
+local savedgroups = require("src/savedgroups")
 local util = require("src/util")
 
 local savedlayout = {}
@@ -8,20 +9,26 @@ local savedlayout = {}
 local whole = util.whole
 
 -- Offsets from the bottom center of the game window with full first rows: 6 major, 6 rotation, 8 utility and 8
--- Defensives tiles, and no spender rows. The major group sits on top, the rotation row under it with a frame either
--- side, then the adrenaline bar, the cast bar, utility and the custom groups stack centred below.
+-- Defensives tiles, and no stacks or familiar. The major group sits on top, the rotation row under it with a frame
+-- either side, then the resource bars, utility and the custom groups stack centred below.
 savedlayout.DEFAULT_POSITIONS = {
   major = { x = -110, y = -396, anchorX = 0.5, anchorY = 1 },
   rotation = { x = -140, y = -357, anchorX = 0.5, anchorY = 1 },
   player = { x = -390, y = -362, anchorX = 0.5, anchorY = 1 },
   target = { x = 140, y = -362, anchorX = 0.5, anchorY = 1 },
-  resource = { x = -139, y = -332, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -139, y = -292, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -127, y = -254, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -127, y = -224, anchorX = 0.5, anchorY = 1 },
-  custom2 = { x = -151, y = -188, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -146, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -104, anchorX = 0.5, anchorY = 1 },
+  globalbar = { x = -139, y = -310, anchorX = 0.5, anchorY = 1 },
+  resource = { x = -139, y = -303, anchorX = 0.5, anchorY = 1 },
+  souls = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  necrosis = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  bloodlust = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  familiarLife = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  familiarPoints = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  castbar = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
+  utility = { x = -127, y = -245, anchorX = 0.5, anchorY = 1 },
+  custom1 = { x = -127, y = -215, anchorX = 0.5, anchorY = 1 },
+  custom2 = { x = -151, y = -179, anchorX = 0.5, anchorY = 1 },
+  custom3 = { x = -151, y = -137, anchorX = 0.5, anchorY = 1 },
+  custom4 = { x = -151, y = -95, anchorX = 0.5, anchorY = 1 },
   targetDebuffs = { x = 109, y = -395, anchorX = 0.5, anchorY = 1 },
   playerDebuffs = { x = -393, y = -395, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
@@ -32,14 +39,20 @@ savedlayout.DEFAULT_POSITIONS = {
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
 -- src/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so
--- dragging it moves them all. Utility hangs under the cast bar, so spender rows below the adrenaline bar push it
--- and the custom groups down.
+-- dragging it moves them all. The resource bars hang from one another, so stacks and a familiar push the cast bar,
+-- utility and the custom groups down as they show.
 savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
   target = { target = "rotation", side = "right", align = "center", gap = 0, offset = 0 },
-  resource = { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 },
-  castbar = { target = "resource", side = "bottom", align = "center", gap = 0, offset = 0 },
+  globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+  resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+  souls = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
+  necrosis = { target = "souls", side = "bottom", align = "center", gap = 2, offset = 0 },
+  bloodlust = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarLife = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
+  castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
   custom1 = { target = "utility", side = "bottom", align = "center", gap = 0, offset = 0 },
   custom2 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
@@ -51,12 +64,29 @@ savedlayout.DEFAULT_ANCHORS = {
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
 }
+-- A cooldown bar added past those starts mid window, each a step from the last so none covers another.
+local ADDED = { x = -150, y = -600, step = 24, steps = 6 }
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
+
+-- An added bar's starting position, or nil when name is not one.
+local function addedPosition(name)
+  local number = savedgroups.customNumber(name)
+  if number == nil then
+    return nil
+  end
+  local step = number % ADDED.steps * ADDED.step
+  return { x = ADDED.x + step, y = ADDED.y + step, anchorX = 0.5, anchorY = 1 }
+end
+
+-- Whether name is an element's: one with a default place, or any added cooldown bar.
+local function isElement(name)
+  return savedlayout.DEFAULT_POSITIONS[name] ~= nil or savedgroups.customNumber(name) ~= nil
+end
 
 -- A saved position with every field a number, as integers, or nil.
 local function copyPosition(pos)
@@ -75,7 +105,7 @@ end
 
 -- A saved anchor naming a known element, side and alignment, or nil.
 local function copyAnchor(anchor)
-  if type(anchor) ~= "table" or savedlayout.DEFAULT_POSITIONS[anchor.target] == nil then
+  if type(anchor) ~= "table" or not isElement(anchor.target) then
     return nil
   end
   local aligns = layout.ALIGNS[anchor.side]
@@ -96,8 +126,10 @@ end
 
 local function copyAnchors(saved)
   local anchors = {}
-  for name in pairs(savedlayout.DEFAULT_POSITIONS) do
-    anchors[name] = copyAnchor(saved[name])
+  for name, anchor in pairs(saved) do
+    if isElement(name) then
+      anchors[name] = copyAnchor(anchor)
+    end
   end
   return anchors
 end
@@ -146,8 +178,10 @@ local function readPositions(saved)
   if type(saved) ~= "table" then
     return positions
   end
-  for name in pairs(savedlayout.DEFAULT_POSITIONS) do
-    positions[name] = copyPosition(saved[name])
+  for name, pos in pairs(saved) do
+    if isElement(name) then
+      positions[name] = copyPosition(pos)
+    end
   end
   return positions
 end
@@ -182,13 +216,20 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   local s = {}
 
-  -- Every element's position, saved or default.
+  -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed.
   function s.positions()
     local out = {}
     for name, default in pairs(defaults) do
-      out[name] = positions[name] or default
+      out[name] = default
     end
-    return out
+    for name, pos in pairs(positions) do
+      out[name] = pos
+    end
+    return setmetatable(out, {
+      __index = function(_, name)
+        return addedPosition(name)
+      end,
+    })
   end
 
   function s.setPosition(name, pos)
@@ -213,6 +254,26 @@ function savedlayout.load(store, windowHeight, windowWidth)
   -- layout.canAnchor first.
   function s.setAnchor(name, anchor)
     anchors[name] = copyAnchor(anchor)
+    store.set("anchors", anchors)
+  end
+
+  -- Forgets a deleted bar's place. What was anchored to it takes its anchor, or its position when it had none.
+  function s.removeElement(name)
+    local anchor = anchors[name]
+    local position = s.positions()[name]
+    for child, held in pairs(anchors) do
+      if held.target == name then
+        if anchor == nil then
+          positions[child] = copyPosition(position)
+          anchors[child] = nil
+        else
+          anchors[child] = copyAnchor(anchor)
+        end
+      end
+    end
+    anchors[name] = nil
+    positions[name] = nil
+    store.set("layout", positions)
     store.set("anchors", anchors)
   end
 

@@ -1,9 +1,10 @@
 -- The options window and the src/ribbon panel that opens it: a src/popupwindow with a Profile dropdown over a
 -- src/pagenav list of pages down its left side, the src/profilepage Manage profiles page, the src/appearancepage
--- Style and Bars pages, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
+-- Style page, the src/barspage Bars page, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
 -- page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset defaults, Reset
 -- positions and Done.
 local appearancepage = require("src/appearancepage")
+local barspage = require("src/barspage")
 local buffspage = require("src/buffspage")
 local catalog = require("src/catalog")
 local controls = require("src/controls")
@@ -47,12 +48,13 @@ local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Reset de
 local FOOTER_GAP = 12
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
--- view = src/view, auraInfo(sprite) naming an aura icon, describe(struct) reading a struct's description,
--- windows = function returning the game windows the Windows page lists, each { name, label }, refresh =
--- function redrawing the HUD, configured = function run as the window or edit mode opens or closes,
--- profileChanged = function redrawing the HUD from a profile just put in use, escape = optional function run
--- first on Esc, returning true when a popup above the window took the key, history = function opening the fight
--- history, run from the Damage meter page }.
+-- view = src/view, book = src/abilitybook, cooldown(struct) reading an ability's cooldown in seconds, room(tiles)
+-- saying whether the game has room for that many more cooldown tiles, auraInfo(sprite) naming an aura icon,
+-- describe(struct) reading a struct's description, windows = function returning the game windows the Windows page
+-- lists, each { name, label }, refresh = function redrawing the HUD, configured = function run as the window or edit
+-- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
+-- optional function run first on Esc, returning true when a popup above the window took the key, history = function
+-- opening the fight history, run from the Damage meter page }.
 -- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
 -- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
 -- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
@@ -85,7 +87,7 @@ function options.create(root, deps)
   local windowAt = nil
   local scrolls = {}
 
-  -- What the Appearance and Bars pages take.
+  -- What the Style page and the others src/appearancepage builds take.
   local function settingsDeps()
     return {
       saved = saved,
@@ -102,12 +104,19 @@ function options.create(root, deps)
     page.open()
   end
 
+  -- The screen position of the point px, py on the page shown.
+  local function toScreen(px, py)
+    return window.root.x + PAGE_X + px, window.root.y + PAGE_Y + py
+  end
+
   -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
   -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends. The Buffs
   -- page's Display tab takes rows from the Style page, which builds as the window opens.
   -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
   -- Delete confirm run.
   local pickedProfile, profileSwitched, confirmFor
+  -- Closes the window for edit mode, whose Done opens it again. Set under Edit mode below.
+  local editFromWindow
   local PAGE_LIST = {
     {
       id = "profiles",
@@ -136,9 +145,23 @@ function options.create(root, deps)
       id = "cooldowns",
       label = "Cooldown manager",
       build = function(layer)
-        local page = cooldownpage.create(layer, PAGE_W, PAGE_H, { saved = saved, tracker = tracker, refresh = refresh })
+        local page = cooldownpage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          book = deps.book,
+          view = deps.view,
+          tooltip = buffsTooltip,
+          toScreen = toScreen,
+          describe = deps.describe,
+          cooldown = deps.cooldown,
+          room = deps.room,
+          refresh = refresh,
+        })
         page.open()
         return page
+      end,
+      show = function(page)
+        page.rebuild()
       end,
     },
     {
@@ -148,12 +171,11 @@ function options.create(root, deps)
         local page = buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
           info = deps.auraInfo,
+          wielded = tracker.style,
           catalog = catalog.rows,
           describe = deps.describe,
           tooltip = buffsTooltip,
-          toScreen = function(px, py)
-            return window.root.x + PAGE_X + px, window.root.y + PAGE_Y + py
-          end,
+          toScreen = toScreen,
           refresh = refresh,
         })
         local appearance = pages.appearance
@@ -172,9 +194,14 @@ function options.create(root, deps)
     {
       id = "bars",
       label = "Bars",
-      settings = true,
       build = function(layer)
-        return appearancepage.bars(layer, PAGE_W, PAGE_H, settingsDeps())
+        return barspage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          view = deps.view,
+          refresh = refresh,
+          edit = editFromWindow,
+        })
       end,
       show = open,
     },
@@ -191,7 +218,12 @@ function options.create(root, deps)
       id = "party",
       label = "Party",
       build = function(layer)
-        return partypage.create(layer, PAGE_W, PAGE_H, { saved = saved, refresh = refresh })
+        return partypage.create(layer, PAGE_W, PAGE_H, {
+          saved = saved,
+          tracker = tracker,
+          view = deps.view,
+          refresh = refresh,
+        })
       end,
       show = open,
     },
@@ -263,14 +295,13 @@ function options.create(root, deps)
 
   -- Closes the popups of every built page, as a click on a page's background or Esc does.
   local function closePopups()
-    if pages.cooldowns ~= nil then
-      pages.cooldowns.closePopups()
-    end
     if pages.buffs ~= nil then
       pages.buffs.close()
     end
     for id, page in pairs(pages) do
-      if PAGES[id].settings then
+      if page.closePopups ~= nil then
+        page.closePopups()
+      elseif PAGES[id].settings then
         page.closePopup()
       end
     end
@@ -304,15 +335,21 @@ function options.create(root, deps)
   -- Edit mode ----------------------------------------------------------------------------------------
 
   local resetPositions, resetDefaults, openWindow
-  -- Edit mode while it is open, nil otherwise.
+  -- Edit mode while it is open, nil otherwise, and whether its Done returns to the window.
   local editMode = nil
+  local returns = false
 
   local function editing()
     return editMode ~= nil and editMode.editing()
   end
 
-  -- Enters edit mode. Its Done returns to the window when back is true, and only leaves it otherwise.
+  -- Enters edit mode, in place of one already open. Its Done returns to the window when back is true, and only leaves
+  -- it otherwise.
   local function openEditMode(back)
+    if editMode ~= nil then
+      editMode.destroy()
+    end
+    returns = back
     editMode = editmode.create(root, {
       saved = saved,
       elements = elements,
@@ -339,10 +376,17 @@ function options.create(root, deps)
     editMode.open()
   end
 
+  function editFromWindow()
+    window.close()
+    openEditMode(true)
+  end
+
   -- Places the HUD from the saved positions and anchors, through edit mode while it is open so its overlays
   -- follow.
   local function placeAll()
-    if editing() then
+    if editing() and editMode.stale() then
+      openEditMode(returns)
+    elseif editing() then
       editMode.placeAll()
     else
       deps.view.arrange(elements, saved.positions(), saved.anchors())
@@ -523,10 +567,7 @@ function options.create(root, deps)
       end,
       ["Reset positions"] = resetPositions,
       ["Reset defaults"] = resetDefaults,
-      ["Edit mode"] = function()
-        window.close()
-        openEditMode(true)
-      end,
+      ["Edit mode"] = editFromWindow,
     }
     local footerX = CONTENT_W - FOOTER_GAP
     for _, button in ipairs(FOOTER_BUTTONS) do

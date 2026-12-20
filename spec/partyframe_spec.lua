@@ -9,6 +9,15 @@ local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 local TIERS = samples.withSelf(party.TIER_DEFAULTS)
 
+-- The default tiers with changes to the Party size's settings, each tier showing the player's cell.
+local function partyTiers(changes)
+  local tiers = samples.withSelf(party.TIER_DEFAULTS)
+  for field, value in pairs(changes) do
+    tiers.party[field] = value
+  end
+  return tiers
+end
+
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
 local function grid()
   local root = fake.component()
@@ -42,20 +51,58 @@ local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
 describe("partyframe", function()
   before_each(fake.reset)
 
-  it("fills every cell in the game's red whatever the player frame's colour, in the HUD's bar texture", function()
-    local element, tracker = grid()
-    element.setLook(samples.look({ playerColour = 0x123456, texture = "flat" }))
-    draws(element, tracker, reads(PARTY))
-    local function shownRgb(rgb)
-      return fake.find(function(c, d)
-        return d.rgb == rgb and fake.shown(c)
-      end)
+  it(
+    "fills every cell in its group size's colour, the game's red until one is picked, in the HUD's bar texture",
+    function()
+      local element, tracker = grid()
+      element.setLook(samples.look({ playerColour = 0x123456, texture = "flat" }))
+      draws(element, tracker, reads(PARTY))
+      local function shownRgb(rgb)
+        return fake.find(function(c, d)
+          return d.rgb == rgb and fake.shown(c)
+        end)
+      end
+      assert.are.same({ true, false }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x123456) ~= nil })
+      element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ colour = 0x654321 })))
+      draws(element, tracker, reads(PARTY))
+      assert.are.same({ false, true }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x654321) ~= nil })
+      element.setLook(samples.look({ texture = "vertical" }))
+      draws(element, tracker, reads(PARTY))
+      -- The flat fill gives way to the gradient canvas src/draw's bar paints.
+      assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
     end
-    assert.are.same({ true, false }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x123456) ~= nil })
-    element.setLook(samples.look({ texture = "vertical" }))
-    draws(element, tracker, reads(PARTY))
-    -- The flat fill gives way to the gradient canvas src/draw's bar paints.
-    assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
+  )
+
+  it("draws Auto text dark over a bright party colour only where the fill reaches past it", function()
+    local element, tracker = grid()
+    element.setLook(samples.look({}, nil, partyTiers({ colour = 0xffea00 })))
+    draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
+    assert.are.same({ style.DARK_TEXT, 0xffffff }, { label("Oakhelm").rgb, label("Brunt").rgb })
+    draws(element, tracker, reads(PARTY, { Oakhelm = 3000, Brunt = 3000 }))
+    assert.are.equal(0xffffff, label("Oakhelm").rgb)
+    fake.writes = 0
+    draws(element, tracker, reads(PARTY, { Oakhelm = 3000, Brunt = 3000 }))
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("draws a group size's own font, text sizes, edge and text colour, and the HUD's until it has them", function()
+    local element, tracker = grid()
+    local group = reads(PARTY)
+    local function text(content)
+      local l = label(content)
+      return { l.font, l.rgb, l.isShadowed }
+    end
+    element.setLook(samples.look({ font = "noto", textStep = 1, edge = "none", textColour = "yellow" }))
+    draws(element, tracker, group)
+    assert.are.same({ "NOTOSANS_BOLD_11", 0xffea00, false }, text("Brunt"))
+    local own =
+      { font = "verdana", nameSize = 13, numberSize = 11, edge = "shadow", textColour = "white", colour = "gold" }
+    element.setLook(samples.look({ font = "noto", edge = "none", textColour = "yellow" }, nil, partyTiers(own)))
+    draws(element, tracker, group)
+    assert.are.same({ "VERDANA_13PT_BOLD", 0xffffff, true }, text("Brunt"))
+    assert.are.same({ "VERDANA_11PT_BOLD", 0xffffff, true }, text("9,372"))
+    draws(element, tracker, reads({ "Brunt", "Mirelle" }))
+    assert.are.same({ "NOTOSANS_BOLD_13", 0xffea00, false }, text("Brunt"))
   end)
 
   it("makes no writes on a tick where nothing changed", function()
@@ -108,10 +155,10 @@ describe("partyframe", function()
 
   it("keeps its bottom right corner in place as a grid growing up and left gains members", function()
     local element, tracker = grid()
-    local grow = { fill = "rows", growX = "left", growY = "up" }
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { growX = "left", growY = "up" })
     local function corner(group)
       tracker.read(reads(group))
-      element.update(tracker.model(ME, TIERS, grow))
+      element.update(tracker.model(ME, tiers))
       local b = element.bounds
       return { b.x + b.w, b.y + b.h }
     end

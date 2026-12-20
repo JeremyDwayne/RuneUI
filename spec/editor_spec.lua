@@ -52,33 +52,3 @@ describe("editor.dropAction", function()
     assert.is_nil(editor.dropAction(list, "B", { kind = "insert", index = 3 }))
   end)
 end)
-
-describe("editor.pickerSections", function()
-  local function groups(rotation, utility)
-    return {
-      { name = "major", title = "Major", keys = {} },
-      { name = "rotation", title = "Rotation", keys = rotation },
-      { name = "utility", title = "Utility", keys = utility },
-    }
-  end
-
-  it("lists abilities in no group, then each other group's, leaving out the open group's", function()
-    assert.are.same({
-      { title = "Not shown", keys = { "N" } },
-      { title = "In Major", keys = {} },
-      { title = "In Utility", keys = { "X" } },
-    }, editor.pickerSections("rotation", groups({ "A" }, { "X" }), { "A", "N", "X" }))
-  end)
-
-  it("keeps a style's abilities and the style-free ones when given a style", function()
-    local keys = { "MAGIC_SUNSHINE", "NECROMANCY_SOUL_SAP", "DEFENCE_FREEDOM", "STRENGTH_DESTROY" }
-    assert.are.same(
-      { "MAGIC_SUNSHINE", "DEFENCE_FREEDOM" },
-      editor.pickerSections("rotation", groups({}, {}), keys, "magic")[1].keys
-    )
-    assert.are.same(
-      { "DEFENCE_FREEDOM", "STRENGTH_DESTROY" },
-      editor.pickerSections("rotation", groups({}, {}), keys, "melee")[1].keys
-    )
-  end)
-end)

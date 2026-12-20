@@ -1,4 +1,4 @@
--- RuneUI: player frame, target frame, resource bar, cast bar, cooldown groups, aura rows and party grid drawn
+-- RuneUI: player frame, target frame, resource bars, cast bar, cooldown groups, aura rows and party grid drawn
 -- over the game. Each server tick reads the client through src/adapter and redraws from the src/frames,
 -- src/cooldowns, src/channel, src/auras and src/party models. The cast bar and cooldown groups also redraw on
 -- the Logic tick after their vars change, and count down on every Logic tick.
@@ -10,6 +10,7 @@ if #interfaces.missing > 0 then
   return
 end
 
+local abilitybook = require("src/abilitybook")
 local adapter = require("src/adapter")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
@@ -17,6 +18,7 @@ local auras = require("src/auras")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
+local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
 local fightlist = require("src/fightlist")
 local fights = require("src/fights")
@@ -33,10 +35,12 @@ local party = require("src/party")
 local platemenu = require("src/platemenu")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
+local resourcebars = require("src/resourcebars")
 local ribbon = require("src/ribbon")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolepicker = require("src/rolepicker")
+local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
@@ -97,20 +101,16 @@ local meterDeps = { menuOpen = adapter.menuOpen }
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
-  resource = view.resourceBar(hud),
-  castbar = view.castBar(hud),
   party = view.partyGrid(hud, tooltip),
   meter = view.meter(hud, meterDeps),
 }
+for name, bar in pairs(view.resourceBars(hud)) do
+  elements[name] = bar
+end
 -- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
 local minimapIcon = minimapicon.create(hud, minimapDeps)
--- Every cooldown group element, built-in then custom. A custom group not in use stays hidden.
-local GROUP_NAMES = view.GROUP_NAMES
-for _, name in ipairs(GROUP_NAMES) do
-  elements[name] = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
-end
 for name, style in pairs(view.AURA_STYLES) do
   elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
 end
@@ -120,6 +120,28 @@ end
 view.holdable(elements)
 view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker()
+-- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
+local book = abilitybook.create({
+  book = adapter.abilityBook,
+  struct = adapter.abilityStruct,
+  hasCooldown = adapter.hasCooldown,
+})
+local look = nil
+local bars = cooldownbars.create({
+  elements = elements,
+  saved = saved,
+  tracker = tracker,
+  book = book,
+  create = function()
+    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
+    view.holdable({ bar })
+    if look ~= nil then
+      bar.setLook(look)
+    end
+    return bar
+  end,
+})
+local resources = resourcebars.create({ elements = elements, saved = saved })
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
@@ -236,11 +258,17 @@ local function rank(kind)
   end
   return auraRanks[kind]
 end
+-- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
+local ruleState = {}
 -- What the aura rows show: tracked debuffs in their sorted order, and Keep up tiles while the player has a
 -- target. keepUp is the saved table itself, which setKeepUp changes in place.
 local auraFilters = {
   tracked = function(kind, sprite)
     return auralists.tracked(kind, saved.tracked(kind), sprite)
+  end,
+  -- ruleState is refilled before the rows are built.
+  shows = function(kind, sprite)
+    return showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
   end,
   keepUp = saved.keepUp(),
   hasTarget = false,
@@ -263,6 +291,10 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   if name == "TELEMETRY_SETUP" then
     preciseStale = true
   end
+  if name == "COMBATV2_MAINHAND_STYLE" or name == "COMBATV2_OFFHAND_STYLE" then
+    adapter.gearChanged()
+    barsChanged = true
+  end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
@@ -272,39 +304,36 @@ Event.Draw.Subscribe("gameui", gameui.onFrame)
 
 -- Event.Logic runs 50 times a second, so each of its ticks is 0.02 s.
 local LOGIC_SECONDS = 0.02
--- Logic ticks since the last server tick, and the action bar slots and spender rows read on it.
+-- Logic ticks since the last server tick, and the action bar slots and stacks read on it.
 local logicTicks = 0
 local slots = {}
 local stacks = nil
--- The key list of a custom group not in use.
-local NO_KEYS = {}
+-- Refills ruleState from the weapon worn and the fight, and returns it.
+local function rules()
+  ruleState.style = tracker.style()
+  ruleState.hands = adapter.hands()
+  ruleState.inCombat = nil
+  if inCombat ~= nil then
+    ruleState.inCombat = inCombat == 1
+  end
+  ruleState.hasTarget = hasTarget
+  ruleState.configuring = optionsWindow ~= nil and optionsWindow.configuring()
+  return ruleState
+end
 
--- Shows each group's tiles for the worn weapon's style, with the queued ability's tile marked, and runs the
--- resource bar's strip through the global cooldown. Returns whether a group's bounds changed.
+-- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, and runs the global
+-- cooldown bar. Returns whether a bar's bounds changed.
 local function updateGroups()
-  local style = tracker.style()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
-  elements.resource.setGlobal(since, tracker.globalCooldown())
-  local moved = false
-  for _, name in ipairs(GROUP_NAMES) do
-    local element = elements[name]
-    local group = saved.group(name)
-    element.setInUse(group ~= nil)
-    if group ~= nil and element.configure(group) then
-      moved = true
-    end
-    if element.update(tracker.tiles(saved.keys(name, style) or NO_KEYS, slots, stacks, queuedIcon), since) then
-      moved = true
-    end
-  end
-  return moved
+  elements.globalbar.setGlobal(since, tracker.globalCooldown())
+  return bars.update(rules(), slots, stacks, queuedIcon, since)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
--- cooling tiles down each tick, filling the strip through the global cooldown, running the queued tile's border
--- and easing the health, prayer and adrenaline bars to their new fills. With nothing channelling, cooling, queued,
--- easing or in the global cooldown it makes no client calls.
+-- cooling tiles down each tick, filling the global cooldown bar, running the queued tile's border and easing the
+-- health, prayer, adrenaline and familiar bars to their new fills. With nothing channelling, cooling, queued, easing
+-- or in the global cooldown it makes no client calls.
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if channelTracker.changed() then
@@ -316,22 +345,20 @@ Event.Logic.Subscribe("hud", function()
     optionsWindow.placeAll()
   end
   local since = logicTicks * LOGIC_SECONDS
-  elements.resource.step(since)
+  elements.globalbar.step(since)
   elements.player.ease(LOGIC_SECONDS)
   elements.target.ease(LOGIC_SECONDS)
   elements.resource.ease(LOGIC_SECONDS)
-  for _, name in ipairs(GROUP_NAMES) do
-    elements[name].step(since)
-  end
+  elements.familiarLife.ease(LOGIC_SECONDS)
+  elements.familiarPoints.ease(LOGIC_SECONDS)
+  bars.step(since, LOGIC_SECONDS)
 end)
 -- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
 local presses = keypress.tracker(function()
   return adapter.typedLength() + controls.edits()
 end)
 local function showPress()
-  for _, name in ipairs(GROUP_NAMES) do
-    elements[name].press(presses.shown())
-  end
+  bars.press(presses.shown())
 end
 Event.KeyDown.Subscribe("press", function(e)
   if not e.isRepeat then
@@ -374,19 +401,28 @@ end)
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("lantern", adapter.inventoryChanged)
 
--- The src/style look every element shows, rebuilt only after an appearance change or a weapon swap.
-local look = nil
+-- What the look was built from, as it is rebuilt only after an appearance, resource bar or party tier change or a
+-- weapon swap.
 local lookVersion = nil
+local lookBars = nil
+local lookParty = nil
 local lookStyle = nil
 
--- Gives every element the current look. Returns whether a unit frame's bounds changed.
+-- Gives every element the current look. Returns whether an element's bounds changed.
 local function restyle()
   local equipped = tracker.style()
-  if look ~= nil and lookVersion == saved.appearanceVersion() and lookStyle == equipped then
+  local version, barsVersion, partyVersion = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
+  if
+    look ~= nil
+    and lookVersion == version
+    and lookBars == barsVersion
+    and lookParty == partyVersion
+    and lookStyle == equipped
+  then
     return false
   end
-  look = styling.look(saved.appearance(), equipped)
-  lookVersion = saved.appearanceVersion()
+  look = styling.look(saved.appearance(), equipped, saved.bars(), saved.partyTiers())
+  lookVersion, lookBars, lookParty = version, barsVersion, partyVersion
   lookStyle = equipped
   rowCells.setLook(look)
   names.setLook(look.plates)
@@ -415,7 +451,7 @@ local function updateParty(playerReads)
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
+  return elements.party.update(partyTracker.model(own, saved.partyTiers()))
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
@@ -465,12 +501,12 @@ local function updateSidebar()
   local model = NO_ROW_CELLS
   if cellBoxes ~= nil then
     local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
-    model = partyTracker.rowModel(own, cellBoxes, left, up)
+    model = partyTracker.rowModel(own, saved.partyTiers(), cellBoxes, left, up)
   end
   rowCells.update(model)
 end
 
--- Redraws the player frame, target frame and resource bar from the client, the target with a src/targeteffects
+-- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
 local function updateBars(appearance, debuffs)
   local playerReads = adapter.playerReads()
@@ -478,15 +514,10 @@ local function updateBars(appearance, debuffs)
   local targetReads = adapter.targetReads(debuffs)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.update(target)
-  local reads = adapter.resourceReads(frames.SPENDERS)
-  reads.style = tracker.style()
-  local resource = frames.resource(reads, saved.markers())
-  stacks = resource.byAbility
-  local moved = elements.resource.update(resource)
-  if elements.player.showSpenders(resource.spenders) then
-    moved = true
-  end
-  return playerReads, targetReads, target, moved
+  hasTarget = not target.hidden
+  local models = frames.resources(adapter.resourceReads(frames.SPENDERS), saved.markers())
+  stacks = models.byAbility
+  return playerReads, targetReads, target, resources.update(models, rules())
 end
 
 -- updateBars, then the party grid and the target's debuff timers. Returns the target model and whether an element's
@@ -509,7 +540,12 @@ Event.Logic.Subscribe("bars", function()
     return
   end
   barsChanged = false
+  local had = hasTarget
   local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
+  -- A cooldown bar can show only with a target.
+  if hasTarget ~= had and updateGroups() then
+    moved = true
+  end
   if moved then
     optionsWindow.placeAll()
   end
@@ -527,16 +563,17 @@ local function updateCooldowns()
 end
 
 -- Redraws each aura row for the target shown. Returns whether a row's bounds changed.
-local function updateAuras(target, bars)
+local function updateAuras(target, asBars)
   local targetDebuffs = target.debuffs or {}
   auraFilters.hasTarget = not target.hidden
+  rules()
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
   for _, sprite in ipairs(targetDebuffs) do
     saved.seeDebuff("target", sprite)
   end
   local moved = false
   for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
-    if elements[name].update(models, bars) then
+    if elements[name].update(models, asBars) then
       moved = true
     end
   end
@@ -627,7 +664,6 @@ local function refresh()
   moved = moved or framesMoved
   moved = updateCooldowns() or moved
   moved = updateAuras(target, appearance.auraBars) or moved
-  hasTarget = not target.hidden
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
   moved = updateMeter(appearance) or moved
   updateMinimap(appearance)
@@ -691,6 +727,11 @@ optionsWindow = options.create(top, {
   view = view,
   auraInfo = auraNames.info,
   describe = adapter.structInfo,
+  book = book,
+  cooldown = adapter.abilityCooldown,
+  room = function(tiles)
+    return view.roomFor(hud, tiles)
+  end,
   windows = windowskin.windows,
   refresh = refresh,
   configured = showHud,
@@ -834,6 +875,7 @@ Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
     preciseStale = true
+    book.retry()
   end
 end)
 
@@ -845,12 +887,12 @@ Event.ServerLogic.Subscribe("refresh", function()
   channelTracker.onTick()
   effectsTracker.onTick(adapter.iconStruct)
   channelTracker.read(adapter.iconStruct)
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting or the damage
-  -- meter uses it.
-  local fades = autohide.reads(saved.appearance())
+  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting, a bar's show rule
+  -- or the damage meter uses it.
+  local needed = autohide.reads(saved.appearance()) or bars.usesCombat() or resources.usesCombat()
   local metered = saved.appearance().meter
-  local combat = (fades or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
-  inCombat = fades and combat or nil
+  local combat = (needed or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
+  inCombat = needed and combat or nil
   if metered then
     tickMeter(combat)
   end
@@ -880,6 +922,10 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.tick(nil)
   end
   rolePicker.tick()
+  if not characterPending and book.step() then
+    tracker.seed(book.info())
+    tracker.seed(saved.known())
+  end
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)

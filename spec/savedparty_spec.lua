@@ -1,5 +1,17 @@
 local fakeStore = require("spec/support/fake_store")
+local party = require("src/party")
 local savedparty = require("src/savedparty")
+
+-- The default settings of tier id with changes.
+local function tier(id, changes)
+  local out = {}
+  for _, from in ipairs({ party.TIER_DEFAULTS[id], changes }) do
+    for field, value in pairs(from) do
+      out[field] = value
+    end
+  end
+  return out
+end
 
 describe("savedparty", function()
   it("empties the keys that held other players' names and leaves everything else", function()
@@ -19,22 +31,25 @@ describe("savedparty", function()
   end)
 
   it("keeps each tier's size, columns and Show my frame, dropping values out of range", function()
-    local store = fakeStore({ party = { tiers = { duo = { w = 9000, columns = 3.0, showSelf = "yes" } } } })
+    local store = fakeStore({ party = { tiers = { duo = { w = 9000, h = 40.5, columns = 3.0, showSelf = "yes" } } } })
     local s = savedparty.load(store)
-    assert.are.same({ w = 112, h = 46, columns = 3, rows = 2, showSelf = false }, s.partyTiers().duo)
+    assert.are.same(tier("duo", { columns = 3 }), s.partyTiers().duo)
     s.setPartyTier("duo", "showSelf", true)
     s.setPartyTier("raid", "w", 70)
     local tiers = savedparty.load(store).partyTiers()
     assert.is_true(tiers.duo.showSelf)
-    assert.are.same({ w = 70, h = 22, columns = 5, rows = 5, showSelf = true }, tiers.raid)
+    assert.are.same(tier("raid", { w = 70 }), tiers.raid)
   end)
 
-  it("keeps how the grid fills and grows, with the default for a value it does not know", function()
+  it("keeps how each tier's grid fills and grows, starting from the one every tier shared in earlier saves", function()
     local store = fakeStore({ party = { grid = { fill = "columns", growX = "sideways" } } })
     local s = savedparty.load(store)
-    assert.are.same({ fill = "columns", growX = "right", growY = "down" }, s.partyGrid())
-    s.setPartyGrid("growY", "up")
-    assert.are.same({ fill = "columns", growX = "right", growY = "up" }, savedparty.load(store).partyGrid())
+    assert.are.same(tier("raid", { fill = "columns" }), s.partyTiers().raid)
+    s.setPartyTier("duo", "fill", "rows")
+    s.setPartyTier("duo", "growY", "up")
+    local tiers = savedparty.load(store).partyTiers()
+    assert.are.same(tier("duo", { fill = "rows", growY = "up" }), tiers.duo)
+    assert.are.same(tier("raid", { fill = "columns" }), tiers.raid)
   end)
 
   it("keeps the sidebar on and open until changed, and saves once per change", function()
@@ -45,5 +60,31 @@ describe("savedparty", function()
     s.setSidebar("collapsed", true)
     assert.are.equal(1, store.writes)
     assert.are.same({ on = true, collapsed = true }, savedparty.load(store).sidebar())
+  end)
+
+  it("keeps each tier's colour and text, dropping ones it does not know", function()
+    local good = { colour = 0x123456, font = "noto", nameSize = 14, edge = "outline", textColour = "yellow" }
+    local bad = { colour = "teal", font = "comic", numberSize = "big", edge = 3, lifepoints = "all" }
+    local s = savedparty.load(fakeStore({ party = { tiers = { duo = good, raid = bad } } }))
+    assert.are.same(tier("duo", good), s.partyTiers().duo)
+    assert.are.same(tier("raid", {}), s.partyTiers().raid)
+  end)
+
+  it("shows a previewed colour without saving it, and moves its version with each change", function()
+    local store = fakeStore()
+    local s = savedparty.load(store)
+    local version = s.partyVersion()
+    s.previewPartyTier("duo", "colour", 0x123456)
+    assert.are.same({ 0x123456, 0 }, { s.partyTiers().duo.colour, store.writes })
+    assert.are_not.equal(version, s.partyVersion())
+  end)
+
+  it("copies a tier's colour and text to every size, leaving cell sizes", function()
+    local store = fakeStore()
+    local s = savedparty.load(store)
+    s.setPartyTier("duo", "colour", "gold")
+    s.setPartyTier("duo", "w", 150)
+    s.copyPartyLook("duo")
+    assert.are.same(tier("raid", { colour = "gold" }), savedparty.load(store).partyTiers().raid)
   end)
 end)

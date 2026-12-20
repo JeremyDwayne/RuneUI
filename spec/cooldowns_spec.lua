@@ -439,7 +439,7 @@ describe("cooldowns.tracker spender tiles", function()
 
   local function tiles(spenders, lantern)
     local reads = { adrenaline = 0, spenders = spenders, lantern = lantern }
-    local stacks = frames.resource(reads, { threshold = 50, ultimate = 100 }).byAbility
+    local stacks = frames.resources(reads, { threshold = 50, ultimate = 100 }).byAbility
     return cooldowns.tracker().tiles(KEYS, {}, stacks)
   end
 
@@ -500,5 +500,13 @@ describe("cooldowns.tracker spender tiles", function()
     local shown = tracker.tiles(keys, { [52690] = { keybind = "G", usable = true } }, nil, 52690)
     assert.are.same({ false, true }, { shown[1].queued, shown[2].queued })
     assert.is_false(tracker.tiles(keys, {})[2].queued)
+  end)
+
+  it("gives bars that share an ability the one model built for it", function()
+    local tracker = cooldowns.tracker()
+    local built = {}
+    local first = tracker.tiles({ "MAGIC_SURGE", "MAGIC_COMBUST" }, {}, nil, nil, built)
+    local second = tracker.tiles({ "MAGIC_COMBUST" }, {}, nil, nil, built)
+    assert.are.equal(first[2], second[1])
   end)
 end)

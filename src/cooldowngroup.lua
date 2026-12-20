@@ -1,12 +1,12 @@
 -- A cooldown group: a grid of ability tiles, each with its icon or initials, keybind, seconds left while
--- cooling, a count or bar for charges, recast stages and spender stacks, and a gold border while its ability
--- is queued.
+-- cooling, a count or bar for charges, recast stages and spender stacks, a gold border while its ability is
+-- queued, and, where the group asks for them, a gold frame while it is ready and a flash as it becomes so.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local layout = require("src/layout")
-local savedgroups = require("src/savedgroups")
+local style = require("src/style")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -16,14 +16,29 @@ local styleText = hudparts.styleText
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local GOLD = hudparts.GOLD
-local SPENDER_COLOURS = hudparts.SPENDER_COLOURS
+local STACK_COLOURS = hudparts.STACK_COLOURS
 -- Tile backgrounds are translucent so the game shows through empty tiles.
 local TILE_ALPHA = 0.6
 
-local TILE_GAP = 2
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
-local COOLING_DIM = 0.62
+-- The settings of a group that redraw its tiles when they change.
+local DISPLAY = {
+  "size",
+  "perRow",
+  "grow",
+  "gap",
+  "keybinds",
+  "seconds",
+  "cooling",
+  "abilities",
+  "readyBorder",
+  "readyFlash",
+}
+-- A ready flash: white over the tile, stepping down from FLASH_ALPHA over FLASH seconds.
+local FLASH = 0.4
+local FLASH_STEPS = 5
+local FLASH_ALPHA = 0.8
 -- A tile whose ability can't be cast takes the native action bar's look: a dark icon tint and a faded grey
 -- keybind.
 local UNTINTED = 0xffffff
@@ -47,34 +62,72 @@ local KEY_H = 14
 local KEY_CHAR = 7
 local KEY_PAD = 5
 
--- Builds one cooldown tile's components. placeTile positions and sizes them.
-local function tile(layer)
+-- The text roles a tile draws in.
+local TILE_ROLES = { "small", "body", "seconds", "smallSeconds" }
+
+-- Whether look outlines a font the client has no outlined copy of, which takes four more labels under each.
+local function needsEdges(look)
+  if look.outline then
+    for _, role in ipairs(TILE_ROLES) do
+      if style.outlineFont(look.fonts[role]) == nil then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Adds part, built after the tile, to the parts hidden with it.
+local function addPart(parts, part)
+  parts.all[#parts.all + 1] = part
+  return part
+end
+
+-- Builds one cooldown tile's components, or returns nil when the client refuses one. placeTile positions and sizes
+-- them. What few tiles show, such as initials, a count and a bar, is built when first needed. edged builds labels
+-- that can take an outline.
+local function tile(layer, edged)
+  draw.refused()
+  local label = edged and draw.edgedText or draw.text
   local parts = {
+    edged = edged,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     background = rect(layer, COLOURS.tile, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
-    initials = draw.edgedText(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 12),
     dim = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    track = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0),
-    gold = rect(layer, GOLD, 0, 0, 0, 0),
-    notchEdge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    notch = rect(layer, COLOURS.highlight, 0, 0, 0, 0),
-    count = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, COUNT_HEIGHT),
-    keybind = draw.edgedText(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 21, 12),
-    seconds = draw.edgedText(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0),
+    keybind = label(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 21, 12),
+    seconds = label(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0),
   }
-  local all = {}
-  for _, part in pairs(parts) do
-    all[#all + 1] = part
+  parts.all = { parts.edge, parts.background, parts.icon, parts.dim, parts.keybind, parts.seconds }
+  if draw.refused() then
+    for _, part in ipairs(parts.all) do
+      draw.drop(part)
+    end
+    return nil
   end
-  parts.all = all
-  parts.bar = { parts.track, parts.fill, parts.gold, parts.notchEdge, parts.notch }
   parts.inner = { parts.background, parts.icon, parts.dim }
-  draw.hideAll(parts.bar, true)
   set(parts.background, "alpha", TILE_ALPHA)
-  set(parts.dim, "alpha", COOLING_DIM)
   return parts
+end
+
+local function labelOf(parts, layer, font, horizontal, width, height)
+  local label = parts.edged and draw.edgedText or draw.text
+  return addPart(parts, label(layer, font, horizontal, 0, 0, width, height))
+end
+
+local function placeInitials(parts)
+  pos(parts.initials, parts.x + 4, parts.y + parts.size - 15)
+  draw.size(parts.initials, parts.size - 8, 12)
+end
+
+-- Builds the bar along a tile's bottom edge.
+local function buildBar(parts, layer)
+  parts.track = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
+  parts.fill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
+  parts.gold = addPart(parts, rect(layer, GOLD, 0, 0, 0, 0))
+  parts.notchEdge = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
+  parts.notch = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
+  parts.bar = { parts.track, parts.fill, parts.gold, parts.notchEdge, parts.notch }
 end
 
 -- Builds a tile's queued border on its first queue, over the tile's other parts: four gold band sides and the
@@ -92,6 +145,9 @@ local function border(layer)
   return { sides = sides, chase = chase, all = all }
 end
 
+-- Parts drawn over the whole tile, each built when first shown.
+local OVERLAYS = { "lit", "ready", "flash" }
+
 -- Moves and sizes a tile's parts for a size pixel tile at x, y.
 local function placeTile(parts, x, y, size)
   parts.x = x
@@ -103,13 +159,16 @@ local function placeTile(parts, x, y, size)
     pos(inner, x + 1, y + 1)
     draw.size(inner, size - 2, size - 2)
   end
-  pos(parts.initials, x + 4, y + size - 15)
-  draw.size(parts.initials, size - 8, 12)
+  if parts.initials ~= nil then
+    placeInitials(parts)
+  end
   pos(parts.keybind, x + size - 24, y + 2)
   pos(parts.seconds, x, y)
   draw.size(parts.seconds, size, size)
-  if parts.lit ~= nil then
-    pos(parts.lit, x, y)
+  for _, over in ipairs(OVERLAYS) do
+    if parts[over] ~= nil then
+      pos(parts[over], x, y)
+    end
   end
   local b = parts.border
   if b ~= nil then
@@ -187,6 +246,59 @@ local function showQueued(parts, layer, queued, since)
   showChase(parts, since)
 end
 
+-- Shows or hides a ready tile's gold frame, one canvas built when first shown and redrawn only for another size.
+local function showReady(parts, layer, on)
+  local frame = parts.ready
+  if not on then
+    if frame ~= nil then
+      set(frame, "hidden", true)
+    end
+    return
+  end
+  if frame == nil then
+    frame = draw.new(ui.Canvas, layer)
+    parts.ready = frame
+    pos(frame, parts.x, parts.y)
+  end
+  local size = parts.size
+  if parts.readySize ~= size then
+    parts.readySize = size
+    draw.size(frame, size, size)
+    frame:Clear()
+    frame:AddRectangle(0, 0, size, BAND, LIT)
+    frame:AddRectangle(0, size - BAND, size, BAND, LIT)
+    frame:AddRectangle(0, 0, BAND, size, LIT)
+    frame:AddRectangle(size - BAND, 0, BAND, size, LIT)
+  end
+  set(frame, "hidden", false)
+end
+
+-- Draws a tile's flash with left of its FLASH seconds to go, in FLASH_STEPS steps, or hides it once none is.
+local function showFlash(parts, left)
+  parts.flashLeft = left > 0 and left or nil
+  if left > 0 then
+    draw.size(parts.flash, parts.size, parts.size)
+    set(parts.flash, "alpha", FLASH_ALPHA * math.ceil(left / FLASH * FLASH_STEPS - 1e-6) / FLASH_STEPS)
+  end
+  set(parts.flash, "hidden", left <= 0)
+end
+
+local function endFlash(parts)
+  if parts.flashLeft ~= nil then
+    showFlash(parts, 0)
+  end
+end
+
+-- Hides a tile with all that is drawn over it, and forgets that it was cooling, so showing it again never flashes.
+local function hideTile(parts, layer)
+  draw.hideAll(parts.all, true)
+  showQueued(parts, layer, false)
+  showReady(parts, layer, false)
+  endFlash(parts)
+  parts.visible = false
+  parts.remaining, parts.recharge, parts.cooling = nil, nil, nil
+end
+
 -- Lights a tile while the key its keybind names is pressed, or puts it out with keybind nil. The canvas is built on
 -- the tile's first press, and redrawn only for another size or keybind.
 local function showLit(parts, layer, keybind)
@@ -240,12 +352,17 @@ end
 
 -- Draws a tile's bar along its bottom edge: a spender's stacks in its row colour with whole casts gold and a
 -- notch at one cast, or a charge's recharge in white. Returns the bar's height, 0 with none.
-local function showBar(parts, model, since, size)
+local function showBar(parts, layer, model, since, size)
   local stacks = model.stacks
   parts.recharge = model.recharge
   if stacks == nil and model.recharge == nil then
-    draw.hideAll(parts.bar, true)
+    if parts.bar ~= nil then
+      draw.hideAll(parts.bar, true)
+    end
     return 0
+  end
+  if parts.bar == nil then
+    buildBar(parts, layer)
   end
   local w = size - 2
   local h = (stacks ~= nil and stacks.gold > 0) and LIT_TILE_BAR or TILE_BAR
@@ -265,7 +382,7 @@ local function showBar(parts, model, since, size)
     draw.size(parts.fill, rechargeWidth(parts, since), h)
     return h
   end
-  set(parts.fill, "rgb", SPENDER_COLOURS[stacks.key])
+  set(parts.fill, "rgb", STACK_COLOURS[stacks.key])
   draw.size(parts.fill, w * stacks.count // stacks.max, h)
   if stacks.gold > 0 then
     pos(parts.gold, x, top)
@@ -281,32 +398,53 @@ local function showBar(parts, model, since, size)
   return h
 end
 
--- Shows a src/cooldowns tile model on a size pixel tile's parts in a src/style look, since seconds after the
--- server tick it was read at. A count sits at bottom left, raised over the bar on a tile that can show one.
-local function showTile(parts, model, since, look, size)
+-- Shows a tile's count at bottom left, over a bar barH tall, and raised by one on a tile that can show one.
+local function showCount(parts, layer, model, barH, look, size)
+  if model.count == nil then
+    if parts.count ~= nil then
+      set(parts.count, "hidden", true)
+    end
+    return
+  end
+  if parts.count == nil then
+    parts.count = labelOf(parts, layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
+  end
+  set(parts.count, "hidden", false)
+  set(parts.count, "content", model.count)
+  local lift = 0
+  if model.charges ~= nil or model.stacks ~= nil then
+    lift = math.max(barH, TILE_BAR) + 1
+  end
+  pos(parts.count, parts.x + 4, parts.y + size - 3 - lift - COUNT_HEIGHT)
+  draw.size(parts.count, size - 8, COUNT_HEIGHT)
+  styleText(parts.count, "body", look, false)
+end
+
+-- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings, since
+-- seconds after the server tick it was read at.
+local function showTile(parts, layer, model, since, look, display)
+  local size = display.size
   set(parts.edge, "hidden", false)
   set(parts.background, "hidden", false)
-  draw.iconOrInitials(parts.icon, parts.initials, model)
+  if model.icon == nil and parts.initials == nil then
+    parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
+    placeInitials(parts)
+  end
+  set(parts.icon, "hidden", model.icon == nil)
+  if model.icon ~= nil then
+    draw.icon(parts.icon, model.icon)
+  end
   set(parts.dim, "hidden", model.ready)
-  set(parts.keybind, "hidden", model.keybind == nil)
+  set(parts.dim, "alpha", 1 - display.cooling / 100)
+  set(parts.keybind, "hidden", model.keybind == nil or not display.keybinds)
   set(parts.keybind, "content", model.keybind or "")
-  set(parts.seconds, "hidden", model.ready)
+  set(parts.seconds, "hidden", model.ready or not display.seconds)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
     showSeconds(parts, since)
   end
-  local barH = showBar(parts, model, since, size)
-  set(parts.count, "hidden", model.count == nil)
-  if model.count ~= nil then
-    set(parts.count, "content", model.count)
-    local lift = 0
-    if model.charges ~= nil or model.stacks ~= nil then
-      lift = math.max(barH, TILE_BAR) + 1
-    end
-    pos(parts.count, parts.x + 4, parts.y + size - 3 - lift - COUNT_HEIGHT)
-    draw.size(parts.count, size - 8, COUNT_HEIGHT)
-    styleText(parts.count, "body", look, false)
-  end
+  local barH = showBar(parts, layer, model, since, size)
+  showCount(parts, layer, model, barH, look, size)
   local usable = model.usable ~= false
   set(parts.icon, "rgb", usable and UNTINTED or BLOCKED_ICON)
   local labelColour = COLOURS.dimText
@@ -316,32 +454,42 @@ local function showTile(parts, model, since, look, size)
     labelColour = look.text
   end
   local labelAlpha = usable and 1 or BLOCKED_ALPHA
-  styleText(parts.initials, "small", look, false, labelColour)
+  if parts.initials ~= nil then
+    set(parts.initials, "hidden", model.icon ~= nil)
+    set(parts.initials, "content", model.initials)
+    styleText(parts.initials, "small", look, false, labelColour)
+    set(parts.initials, "alpha", labelAlpha)
+  end
   styleText(parts.keybind, "small", look, false, labelColour)
   styleText(parts.seconds, size >= LARGE_TILE and "seconds" or "smallSeconds", look, false)
-  set(parts.initials, "alpha", labelAlpha)
   set(parts.keybind, "alpha", labelAlpha)
+  showReady(parts, layer, display.readyBorder and model.ready == true)
 end
 
--- A cooldown group of up to savedgroups.MAX_GROUP_KEYS ability tiles laid out by layout.grid. configure takes
--- { size, perRow, grow }, returns whether it changed, and redraws on the next update. update takes src/cooldowns
--- tiles and the seconds since the server tick they were read at, and returns whether bounds changed; bounds spans
--- the shown tiles, and an empty group's sides meet at its axis. step(since) counts the cooling tiles down, moves
--- recharge bars and runs the queued tile's border from that tick, and returns at once when none moves.
--- setInUse(false) hides a custom group that is not in use and collapses its bounds. Tiles are built as the group
--- first needs them, inside its layer, and never destroyed. Ready tiles are bright with their keybind; cooling tiles
--- are dimmed with whole seconds left; tiles whose ability can't be cast are tinted dark. The queued ability's tile
--- has a gold border with a light segment running round it. press(keybind) lights the tiles with that keybind until
--- the next press, nil for none. Hovering a tile shows its tooltip, with the
--- description describe(key) returns, when given. setLook(look) restyles the tiles' text and returns false, as it
--- moves no bounds.
+-- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
+local function wanted(abilities, model)
+  return abilities == "all" or (abilities == "ready") == (model.ready == true)
+end
+
+-- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes a src/savedgroups record,
+-- returns whether its display settings changed, and redraws on the next update. update takes src/cooldowns tiles and
+-- the seconds since the server tick they were read at, and returns whether bounds changed; bounds spans the shown
+-- tiles from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
+-- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
+-- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
+-- tile's border from that tick, plays flashes on by seconds, and returns at once when none moves. Tiles are built as
+-- the group first needs them, inside its layer, and go with it on destroy; one the client refuses is left out whole.
+-- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
+-- can't be cast are tinted dark. The queued ability's tile has a gold border with a light segment running round it.
+-- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
+-- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
+-- returns false, as it moves no bounds.
 function cooldowngroup.create(root, tooltip, describe)
-  local max = savedgroups.MAX_GROUP_KEYS
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
   local display = nil
   local current = {}
-  -- Shown tiles, how many of them are cooling, recharging or queued, and the queued tile's index or nil.
+  -- Shown tiles, how many of them are cooling, recharging, queued or flashing, and the queued tile's index or nil.
   local count = 0
   local moving = 0
   local queued = nil
@@ -350,11 +498,14 @@ function cooldowngroup.create(root, tooltip, describe)
   local look = DEFAULT_LOOK
   local shownSince = 0
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
-  local group = { layer = layer, bounds = bounds, inUse = true }
+  local origin = { x = 0, y = 0 }
+  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true }
+  -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
+  local refusedFor = nil
 
   local function showTooltip(i)
     local model = current[i]
-    if model == nil then
+    if model == nil or not tiles[i].visible then
       tooltip.hide()
       return
     end
@@ -372,7 +523,7 @@ function cooldowngroup.create(root, tooltip, describe)
 
   local function showPressed()
     for i, parts in ipairs(tiles) do
-      local keybind = i <= count and current[i].keybind or nil
+      local keybind = i <= count and parts.visible and current[i].keybind or nil
       showLit(parts, layer, keybind == pressed and pressed or nil)
     end
   end
@@ -385,71 +536,135 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   function group.configure(d)
-    if display ~= nil and display.size == d.size and display.perRow == d.perRow and display.grow == d.grow then
-      return false
+    local changed = display == nil
+    for _, field in ipairs(DISPLAY) do
+      changed = changed or display[field] ~= d[field]
     end
-    display = { size = d.size, perRow = d.perRow, grow = d.grow }
-    local extent = layout.grid(max, display.size, TILE_GAP, display.perRow, display.grow, max)
-    draw.size(layer, extent.w, extent.h)
-    return true
+    if changed then
+      display = {}
+      for _, field in ipairs(DISPLAY) do
+        display[field] = d[field]
+      end
+    end
+    return changed
   end
 
-  function group.setInUse(on)
-    group.inUse = on
-    set(layer, "hidden", not on)
+  -- Takes shown, the bounds layout.grid gives, or none at all for nil. Returns whether they changed.
+  local function setBounds(shown)
+    local x, y, w, h = 0, 0, 0, 0
+    if shown ~= nil then
+      x, y, w, h = shown.x, shown.y, shown.w, shown.h
+    end
+    local moved = bounds.x ~= x or bounds.y ~= y or bounds.w ~= w or bounds.h ~= h
+    bounds.x, bounds.y, bounds.w, bounds.h = x, y, w, h
+    return moved
+  end
+
+  local function grid(n)
+    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES)
+  end
+
+  function group.conceal(room)
+    group.inUse = room ~= nil
+    set(layer, "hidden", true)
+    if count > 0 then
+      for _, parts in ipairs(tiles) do
+        hideTile(parts, layer)
+      end
+    end
+    current = {}
+    count = 0
+    moving = 0
+    queued = nil
+    if hover.index ~= nil then
+      hover.index = nil
+      tooltip.hide()
+    end
+    showPressed()
+    return setBounds(room and grid(room).bounds)
+  end
+
+  -- Builds tiles up to n, or as many as the client allows, and returns how many of the n there are.
+  local function build(n)
+    if refusedFor ~= n then
+      refusedFor = nil
+    end
+    while #tiles < n and refusedFor == nil do
+      local parts = tile(layer, needsEdges(look))
+      if parts == nil then
+        refusedFor = n
+      else
+        tiles[#tiles + 1] = parts
+        hover.add(parts)
+      end
+    end
+    return math.min(n, #tiles)
+  end
+
+  -- Builds every tile again, as a new text edge needs.
+  local function rebuild()
+    for _, parts in ipairs(tiles) do
+      for _, part in ipairs(parts.all) do
+        draw.drop(part)
+      end
+      for _, part in ipairs(parts.border and parts.border.all or {}) do
+        draw.drop(part)
+      end
+      for _, over in ipairs(OVERLAYS) do
+        if parts[over] ~= nil then
+          draw.drop(parts[over])
+        end
+      end
+    end
+    tiles = {}
+    hover = tooltip.hover({}, showTooltip)
+    refusedFor = nil
+    group.update(current, shownSince)
+  end
+
+  -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown.
+  local function flashReady(parts, model)
+    if display.readyFlash and model.ready and parts.cooling == model.key then
+      if parts.flash == nil then
+        parts.flash = rect(layer, COLOURS.highlight, parts.x, parts.y, 0, 0)
+      end
+      showFlash(parts, FLASH)
+    elseif not model.ready then
+      endFlash(parts)
+    end
+    parts.cooling = not model.ready and model.key or nil
   end
 
   function group.update(models, since)
-    if not group.inUse then
-      current = {}
-      count = 0
-      moving = 0
-      queued = nil
-      for _, parts in ipairs(tiles) do
-        draw.hideAll(parts.all, true)
-        showQueued(parts, layer, false)
-      end
-      local moved = bounds.w ~= 0 or bounds.h ~= 0
-      bounds.w = 0
-      bounds.h = 0
-      if hover.index ~= nil then
-        hover.index = nil
-        tooltip.hide()
-      end
-      showPressed()
-      return moved
-    end
+    group.inUse = true
+    set(layer, "hidden", false)
     current = models
     shownSince = since or 0
-    count = math.min(#models, max)
+    count = build(#models)
     moving = 0
     queued = nil
-    while #tiles < count do
-      tiles[#tiles + 1] = tile(layer)
-      hover.add(tiles[#tiles])
-    end
-    local g = layout.grid(count, display.size, TILE_GAP, display.perRow, display.grow, max)
-    local shown = g.bounds
-    local moved = bounds.x ~= shown.x or bounds.y ~= shown.y or bounds.w ~= shown.w or bounds.h ~= shown.h
-    bounds.x = shown.x
-    bounds.y = shown.y
-    bounds.w = shown.w
-    bounds.h = shown.h
+    local g = grid(count)
+    draw.size(layer, g.w, g.h)
+    local moved = setBounds(g.bounds)
+    moved = moved or origin.x ~= g.originX or origin.y ~= g.originY
+    origin.x, origin.y = g.originX, g.originY
     for i, parts in ipairs(tiles) do
-      if i > count then
-        draw.hideAll(parts.all, true)
-        showQueued(parts, layer, false)
+      local model = i <= count and models[i] or nil
+      if model == nil or not wanted(display.abilities, model) then
+        hideTile(parts, layer)
+        -- A group that shows only ready tiles still flashes one as it appears.
+        parts.cooling = model ~= nil and not model.ready and model.key or nil
       else
-        local model = models[i]
+        parts.visible = true
         placeTile(parts, g.tiles[i].x, g.tiles[i].y, display.size)
-        showTile(parts, model, shownSince, look, display.size)
+        showTile(parts, layer, model, shownSince, look, display)
+        flashReady(parts, model)
         local isQueued = model.queued == true and queued == nil
         if isQueued then
           queued = i
         end
         showQueued(parts, layer, isQueued, shownSince)
-        local counting = model.remaining ~= nil or model.recharge ~= nil
-        if counting or isQueued then
+        if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.flashLeft ~= nil then
           moving = moving + 1
         end
       end
@@ -461,18 +676,36 @@ function cooldowngroup.create(root, tooltip, describe)
     return moved
   end
 
+  -- Forgets which abilities were cooling, so the next update flashes none, as after a weapon swap.
+  function group.settle()
+    for _, parts in ipairs(tiles) do
+      parts.cooling = nil
+    end
+  end
+
+  -- Lets the next update ask again for tiles the client refused, as once another bar has made room.
+  function group.retry()
+    refusedFor = nil
+  end
+
   function group.setLook(newLook)
     if newLook == look then
       return false
     end
     look = newLook
+    if #tiles > 0 and tiles[1].edged ~= needsEdges(look) then
+      -- The labels of the tiles built cannot take the new edge, or hold copies they no longer need.
+      rebuild()
+    end
     for i = 1, count do
-      showTile(tiles[i], current[i], shownSince, look, display.size)
+      if tiles[i].visible then
+        showTile(tiles[i], layer, current[i], shownSince, look, display)
+      end
     end
     return false
   end
 
-  function group.step(since)
+  function group.step(since, seconds)
     if moving == 0 then
       return
     end
@@ -484,10 +717,24 @@ function cooldowngroup.create(root, tooltip, describe)
       if parts.recharge ~= nil then
         draw.width(parts.fill, rechargeWidth(parts, since))
       end
+      if parts.flashLeft ~= nil then
+        showFlash(parts, parts.flashLeft - seconds)
+        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued then
+          moving = moving - 1
+        end
+      end
     end
     if queued ~= nil then
       showChase(tiles[queued], since)
     end
+  end
+
+  function group.destroy()
+    if hover.index ~= nil then
+      hover.index = nil
+      tooltip.hide()
+    end
+    draw.destroy(layer)
   end
 
   return group

@@ -348,4 +348,10 @@ describe("draw.fadeLayer", function()
     draw.fadeLayer(layer, nil)
     assert.are.same({ 1, 0.4 }, { part.alpha, clear.alpha })
   end)
+
+  it("says whether a layer has room for more components, leaving none behind", function()
+    local root = fake.component()
+    fake.limit = 10
+    assert.are.same({ true, false, 0 }, { draw.room(root, 10), draw.room(root, 11), fake.live(root) })
+  end)
 end)
