@@ -155,10 +155,10 @@ describe("partyframe", function()
 
   it("keeps its bottom right corner in place as a grid growing up and left gains members", function()
     local element, tracker = grid()
-    local grow = { fill = "rows", growX = "left", growY = "up" }
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { growX = "left", growY = "up" })
     local function corner(group)
       tracker.read(reads(group))
-      element.update(tracker.model(ME, TIERS, grow))
+      element.update(tracker.model(ME, tiers))
       local b = element.bounds
       return { b.x + b.w, b.y + b.h }
     end

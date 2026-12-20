@@ -451,7 +451,7 @@ local function updateParty(playerReads)
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  return elements.party.update(partyTracker.model(own, saved.partyTiers(), saved.partyGrid()))
+  return elements.party.update(partyTracker.model(own, saved.partyTiers()))
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by

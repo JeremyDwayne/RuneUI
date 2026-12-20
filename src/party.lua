@@ -13,13 +13,17 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows, with party.LOOK_DEFAULTS.
+-- cell shows, with party.GRID_DEFAULTS and party.LOOK_DEFAULTS.
 party.TIER_DEFAULTS = {
   duo = { w = 112, h = 46, columns = 2, rows = 2, showSelf = false },
   party = { w = 84, h = 40, columns = 5, rows = 5, showSelf = false },
   large = { w = 80, h = 38, columns = 4, rows = 4, showSelf = false },
   raid = { w = 66, h = 22, columns = 5, rows = 5, showSelf = true },
 }
+-- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before starting
+-- the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or "up":
+-- the grid starts at the opposite corner, which stays put as the group grows.
+party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, text size, edge and
 -- text colour, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
@@ -32,8 +36,10 @@ party.LOOK_DEFAULTS = {
   lifepoints = "amount",
 }
 for _, tier in pairs(party.TIER_DEFAULTS) do
-  for field, value in pairs(party.LOOK_DEFAULTS) do
-    tier[field] = value
+  for _, defaults in ipairs({ party.GRID_DEFAULTS, party.LOOK_DEFAULTS }) do
+    for field, value in pairs(defaults) do
+      tier[field] = value
+    end
   end
 end
 -- What a cell's number shows of its member's lifepoints. Far and Dead show in its place whichever is picked.
@@ -42,10 +48,6 @@ party.LIFEPOINTS = {
   { id = "percent", label = "Percent" },
   { id = "none", label = "None" },
 }
--- How the grid fills and grows: fill "rows" lays cells along a row of up to a tier's columns before starting
--- the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or "up":
--- the grid starts at the opposite corner, which stays put as the group grows.
-party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
 -- The most cells the grid shows, and the space between two.
 party.MAX_CELLS = 30
 party.GAP = 2
@@ -93,8 +95,8 @@ end
 -- - setTag(name, tag) gives a member of that roster a tag of 1 to MAX_TAG characters, or clears it for any other
 --   text or nil, and tag(name) reads it back. Tags live only in memory: read drops the tag of a member missing
 --   from LEFT_READS open reads in a row.
--- - model(own, tiers, grid) returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier
---   id] = settings } as TIER_DEFAULTS and grid is as GRID_DEFAULTS, which it is when nil. The model is
+-- - model(own, tiers) returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier
+--   id] = settings } as TIER_DEFAULTS. The model is
 --   { hidden } with nothing to show, else { tier, raid, closed, w, h, boxW, boxH, x, y, width, height, cells }:
 --   boxW by boxH fits the largest grid any tier can reach, and x, y, width and height are the shown grid's box
 --   inside it. cells is a list of { name, row, x, y, tag, role, leader, fill, text, state, far, lifepoints }: row
@@ -205,9 +207,9 @@ function party.tracker()
     return c, isSelf
   end
 
-  -- The width and height of count cells of tier filled as grid says, and the cells in a line.
-  local function extent(tier, count, grid)
-    local byRows = grid.fill == "rows"
+  -- The width and height of count cells of tier filled as it says, and the cells in a line.
+  local function extent(tier, count)
+    local byRows = tier.fill == "rows"
     local perLine = byRows and tier.columns or tier.rows
     local along = math.min(perLine, count)
     local lines = (count - 1) // perLine + 1
@@ -215,8 +217,7 @@ function party.tracker()
     return across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP, perLine
   end
 
-  function t.model(own, tiers, grid)
-    grid = grid or party.GRID_DEFAULTS
+  function t.model(own, tiers)
     local id = party.tier(#rows)
     local tier = tiers[id]
     local raid = id == "raid"
@@ -233,12 +234,12 @@ function party.tracker()
     end
     local boxW, boxH = 0, 0
     for _, each in ipairs(party.TIERS) do
-      local w, h = extent(tiers[each.id], each.upTo or party.MAX_CELLS, grid)
+      local w, h = extent(tiers[each.id], each.upTo or party.MAX_CELLS)
       boxW, boxH = math.max(boxW, w), math.max(boxH, h)
     end
-    local width, height, perLine = extent(tier, #cells, grid)
-    local byRows = grid.fill == "rows"
-    local left, up = grid.growX == "left", grid.growY == "up"
+    local width, height, perLine = extent(tier, #cells)
+    local byRows = tier.fill == "rows"
+    local left, up = tier.growX == "left", tier.growY == "up"
     for i, c in ipairs(cells) do
       local along, line = (i - 1) % perLine, (i - 1) // perLine
       local x = (byRows and along or line) * (tier.w + party.GAP)

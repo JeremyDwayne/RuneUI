@@ -54,17 +54,22 @@ describe("partypage", function()
     assert.is_false(saved.sidebar().on)
   end)
 
-  it("saves how the grid fills and grows, and steps the limit of the fill in use", function()
+  it("saves how the chosen size fills and grows, and steps the limit of its fill", function()
     local _, saved = open()
     assert.is_truthy(label("Max per row"))
-    fake.press("Columns")
-    fake.press("Up")
-    fake.press("Left")
-    assert.are.same({ fill = "columns", growX = "left", growY = "up" }, saved.partyGrid())
+    pick("Columns")
+    pick("Up and left")
     assert.is_nil(label("Max per row"))
     assert.is_truthy(label("Max per column"))
     fake.press("+", 3)
-    assert.are.same({ 5, 6 }, { saved.partyTiers().party.columns, saved.partyTiers().party.rows })
+    local tiers = saved.partyTiers()
+    assert.are.same(
+      { "columns", "left", "up", 5, 6 },
+      { tiers.party.fill, tiers.party.growX, tiers.party.growY, tiers.party.columns, tiers.party.rows }
+    )
+    assert.are.same({ "rows", "right", "down" }, { tiers.raid.fill, tiers.raid.growX, tiers.raid.growY })
+    fake.press("Raid")
+    assert.is_truthy(label("Max per row"))
   end)
 
   it("gives both text sizes their own points as one is stepped, and ticks back to the HUD's", function()
@@ -116,7 +121,7 @@ describe("partypage", function()
 
   it("redraws the HUD after each change and writes nothing on a frame where nothing changed", function()
     local page, _, refreshed = open()
-    fake.press("Columns")
+    pick("Columns")
     assert.are.equal(1, refreshed.count)
     fake.writes = 0
     page.follow()

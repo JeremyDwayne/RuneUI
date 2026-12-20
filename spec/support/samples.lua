@@ -13,8 +13,8 @@ local view = require("src/view")
 
 local samples = {}
 
--- Party tiers with every tier showing the player's own cell.
-function samples.withSelf(tiers)
+-- Party tiers with every tier showing the player's own cell, and taking changes when given.
+function samples.withSelf(tiers, changes)
   local out = {}
   for id, tier in pairs(tiers) do
     out[id] = {}
@@ -22,6 +22,9 @@ function samples.withSelf(tiers)
       out[id][field] = value
     end
     out[id].showSelf = true
+    for field, value in pairs(changes or {}) do
+      out[id][field] = value
+    end
   end
   return out
 end

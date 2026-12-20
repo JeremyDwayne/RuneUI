@@ -58,12 +58,21 @@ describe("party model", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
     local grid = { fill = "columns", growX = "left", growY = "up" }
-    local model = tracker.model(ME, samples.withSelf(TIERS), grid)
+    local model = tracker.model(ME, samples.withSelf(TIERS, grid))
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
     assert.are.same({ 326, 130 }, { model.cells[2].x, model.cells[2].y })
     assert.are.same({ 244, 170 }, { model.cells[5].x, model.cells[5].y })
     assert.are.same({ 244, 50, 162, 158 }, { model.x, model.y, model.width, model.height })
+  end)
+
+  it("fills and grows each group size its own way, in a box that fits them all", function()
+    local tiers = samples.withSelf(TIERS)
+    tiers.party.fill, tiers.party.growX = "columns", "left"
+    local five = shown(reads("Oakhelm", "Mirelle", "Brunt"), tiers)
+    local two = shown(reads("Oakhelm", "Mirelle"), tiers)
+    assert.are.same({ five.boxW - 84, 42 }, { five.cells[2].x, five.cells[2].y })
+    assert.are.same({ 114, 0, five.boxW }, { two.cells[2].x, two.cells[2].y, two.boxW })
   end)
 
   it("hides with no members listed, and with only the player's own cell turned off", function()

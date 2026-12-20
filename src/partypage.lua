@@ -1,5 +1,5 @@
--- The options window's Party page: the switch for the party frames and the sidebar, how the party grid fills and
--- grows, and the list of group sizes beside the chosen one's preview, cell size, colour and text.
+-- The options window's Party page: the switch for the party frames and the sidebar, and the list of group
+-- sizes beside the chosen one's preview, cell size, fill, growth, colour and text.
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -34,21 +34,19 @@ local ROWS_Y = HEAD_Y + HEAD_H
 local ROW_H = 34
 local COLUMN_GAP = 14
 local BUTTON_H = 28
-local TEXT_ROWS = 7
+local ROWS = 7
 -- The group sizes each tier covers, as the list says them, and how many members its preview has.
 local SIZES = { duo = "2 players", party = "3 to 5 players", large = "6 to 7 players", raid = "8 or more players" }
 local SAMPLE_SIZES = { duo = 2, party = 5, large = 7, raid = 8 }
--- The grid's choices under the list, each { field, value, label, x, y, width }, and the labels over them.
-local GRID_OPTIONS = {
-  { "fill", "rows", "Rows", 14, 258, 74 },
-  { "fill", "columns", "Columns", 92, 258, 82 },
-  { "growY", "down", "Down", 14, 310, 74 },
-  { "growY", "up", "Up", 92, 310, 82 },
-  { "growX", "right", "Right", 14, 338, 74 },
-  { "growX", "left", "Left", 92, 338, 82 },
+-- The ways a grid fills, and the directions it grows in with the growY and growX of each.
+local FILLS = { { id = "rows", label = "Rows" }, { id = "columns", label = "Columns" } }
+local GROWS = {
+  { id = "downright", label = "Down and right", growY = "down", growX = "right" },
+  { id = "downleft", label = "Down and left", growY = "down", growX = "left" },
+  { id = "upright", label = "Up and right", growY = "up", growX = "right" },
+  { id = "upleft", label = "Up and left", growY = "up", growX = "left" },
 }
-local GRID_LABELS = { { "Fill", 236 }, { "Grow", 288 } }
--- The tier setting the third Cells row steps, by how the grid fills, and its label.
+-- The tier setting the fourth Cells row steps, by how the grid fills, and its label.
 local LINES = { rows = { "columns", "Max per row" }, columns = { "rows", "Max per column" } }
 
 -- The player, and the preview's group in the window's order: a leader tagged as the base tank, the player, a member
@@ -139,7 +137,7 @@ function partypage.create(page, width, height, deps)
     end,
   })
 
-  -- Group sizes and the grid ------------------------------------------------------------------------------
+  -- Group sizes ------------------------------------------------------------------------------------------
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
   local sidebarCheck = controls.check(page, PAD, 14, 20, function(ticked)
@@ -167,18 +165,6 @@ function partypage.create(page, width, height, deps)
     }
   end
 
-  for _, entry in ipairs(GRID_LABELS) do
-    label(entry[1], PAD, entry[2], 80, 20, FONTS.small, COLOURS.mutedText)
-  end
-  local gridOptions = {}
-  local optionFrames = controls.optionGroup(page)
-  for i, option in ipairs(GRID_OPTIONS) do
-    gridOptions[i] = controls.option(page, option[3], option[4], option[5], option[6], 22, function()
-      saved.setPartyGrid(option[1], option[2])
-      changed()
-    end, optionFrames)
-  end
-
   -- Preview -----------------------------------------------------------------------------------------------
 
   rect(page, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
@@ -197,7 +183,7 @@ function partypage.create(page, width, height, deps)
   local function showPreview()
     local tiers = saved.partyTiers()
     preview.setLook(style.look(saved.appearance(), deps.tracker.style(), nil, tiers))
-    preview.update(groups[selected].model(OWN, tiers, saved.partyGrid()))
+    preview.update(groups[selected].model(OWN, tiers))
     local b = preview.bounds
     draw.pos(
       preview.layer,
@@ -233,14 +219,14 @@ function partypage.create(page, width, height, deps)
       step.show(tier[entry[1]])
     end
   end
-  local lineLabel = cellRow(3, "")
-  local line = stepper(DETAIL_X, rowY(3), savedparty.TIER_RANGES.columns, function(n)
-    setting(LINES[saved.partyGrid().fill][1])(n)
+  local lineLabel = cellRow(4, "")
+  local line = stepper(DETAIL_X, rowY(4), savedparty.TIER_RANGES.columns, function(n)
+    setting(LINES[chosen().fill][1])(n)
   end)
-  cellRow(4, "Show my frame")
-  local showSelf = ruleform.check(page, DETAIL_X, rowY(4), columnW, ROW_H, setting("showSelf"))
-  cellRow(5, "Colour")
-  local swatch = ruleform.swatch(page, DETAIL_X, rowY(5), columnW, ROW_H, popup, {
+  cellRow(6, "Show my frame")
+  local showSelf = ruleform.check(page, DETAIL_X, rowY(6), columnW, ROW_H, setting("showSelf"))
+  cellRow(7, "Colour")
+  local swatch = ruleform.swatch(page, DETAIL_X, rowY(7), columnW, ROW_H, popup, {
     choices = style.BAR_COLOURS,
     rgbOf = function(value)
       return style.partyRgb(value, deps.tracker.style())
@@ -261,7 +247,7 @@ function partypage.create(page, width, height, deps)
     recent = saved.recentColours,
   })
   shows[#shows + 1] = function(tier)
-    local lineOf = LINES[saved.partyGrid().fill]
+    local lineOf = LINES[tier.fill]
     set(lineLabel, "content", lineOf[2])
     line.show(tier[lineOf[1]])
     showSelf.show(tier.showSelf)
@@ -312,7 +298,7 @@ function partypage.create(page, width, height, deps)
     end
   end
 
-  local footY = rowY(TEXT_ROWS + 1) + 10
+  local footY = rowY(ROWS + 1) + 10
   controls.button(page, "Copy colour and text to every size", DETAIL_X, footY, 270, BUTTON_H, "dark", function()
     popup.close()
     saved.copyPartyLook(selected)
@@ -328,6 +314,18 @@ function partypage.create(page, width, height, deps)
   )
 
   -- Last and the lowest first, so each dropdown opens over what is under it.
+  cellRow(5, "Grow")
+  local grow = ruleform.dropdown(page, DETAIL_X, rowY(5), columnW, ROW_H, GROWS, function(id)
+    local picked = style.find(GROWS, id)
+    saved.setPartyTier(selected, "growY", picked.growY)
+    setting("growX")(picked.growX)
+  end)
+  cellRow(3, "Fill")
+  local fill = ruleform.dropdown(page, DETAIL_X, rowY(3), columnW, ROW_H, FILLS, setting("fill"))
+  shows[#shows + 1] = function(tier)
+    grow.show(tier.growY .. tier.growX)
+    fill.show(tier.fill)
+  end
   for _, entry in ipairs({
     { 7, "Lifepoints", "lifepoints", party.LIFEPOINTS },
     { 6, "Text colour", "textColour", style.OWN_TEXT_COLOURS },
@@ -344,10 +342,6 @@ function partypage.create(page, width, height, deps)
 
   function redraw()
     sidebarCheck.show(saved.sidebar().on)
-    local grid = saved.partyGrid()
-    for i, option in ipairs(GRID_OPTIONS) do
-      controls.showOption(gridOptions[i], grid[option[1]] == option[2])
-    end
     for _, row in ipairs(listRows) do
       local picked = row.id == selected
       set(row.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
