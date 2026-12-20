@@ -96,6 +96,23 @@ style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.u
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
 -- Game leaves a window's sprites untinted.
 style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
+-- A highlight's colours, Default reading as Gold.
+style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
+for _, choice in ipairs(style.COLOURS) do
+  if choice.id ~= "gold" then
+    style.HIGHLIGHT_COLOURS[#style.HIGHLIGHT_COLOURS + 1] = choice
+  end
+end
+-- The borders a highlight draws round an icon, each a fixed shape.
+style.HIGHLIGHT_BORDERS = {
+  { id = "solid", label = "Solid" },
+  { id = "double", label = "Double" },
+  { id = "dashed", label = "Dashed" },
+  { id = "corners", label = "Corners" },
+  { id = "none", label = "None" },
+}
+-- What every highlight's Default colour is.
+style.HIGHLIGHT_GOLD = bardefs.GOLD
 
 -- What Default means for each colour field of the appearance.
 style.DEFAULT_COLOURS = {
@@ -248,8 +265,25 @@ function style.dark(rgb)
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > DARK_TEXT_LUMINANCE
 end
 
--- Each resource bar's look by name; see style.look.
+-- The rgb of the appearance's highlight colour field, such as "nextColour".
+function style.highlightRgb(appearance, field)
+  return style.colourRgb(appearance[field], style.HIGHLIGHT_GOLD, nil)
+end
+
+-- Each highlight's { rgb, border } by kind: run for a running buff, next for a buffed next hit or cast, ready for a
+-- ready ability, and queued for a queued ability or a pressed key, which keeps its own shapes and has no border.
+local function highlights(appearance)
+  local out = {}
+  for _, kind in ipairs({ "run", "next", "ready", "queued" }) do
+    out[kind] = { rgb = style.highlightRgb(appearance, kind .. "Colour"), border = appearance[kind .. "Border"] }
+  end
+  return out
+end
+
+-- Each resource bar's look by name; see style.look. A stack bar's whole casts take the next hit highlight's colour
+-- until it has its own.
 local function barLooks(bars, appearance, equippedStyle)
+  local nextRgb = style.highlightRgb(appearance, "nextColour")
   local looks = {}
   for _, def in ipairs(bardefs.BARS) do
     local bar = bars and bars[def.name] or bardefs.defaults(def.name)
@@ -278,7 +312,7 @@ local function barLooks(bars, appearance, equippedStyle)
       end
     end
     if bar.goldColour ~= nil then
-      look.gold = rgb(bar.goldColour, bardefs.GOLD)
+      look.gold = rgb(bar.goldColour, nextRgb)
     end
     if bar.changeWhen ~= nil then
       look.change = { when = bar.changeWhen, at = bar.changeAt, rgb = rgb(bar.changeColour, bardefs.CHANGED) }
@@ -343,8 +377,8 @@ end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, family, step, outline, shadow, auto, text, player, target, texture, border,
--- frameWidth, frameHeight, bars, party, auras, debuffEdge }. family and step are the HUD's font family and text
--- step, which a label with a size of its own takes its font from.
+-- frameWidth, frameHeight, bars, party, auras, debuffEdge, highlights }. family and step are the HUD's font family and
+-- text step, which a label with a size of its own takes its font from.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, font, text, shape, gold, change = { when, at, rgb } }. The cast bar's rgb is nil for
 -- Combat style, where it takes each channel's style colour. auras holds each aura row's { size, points, font,
@@ -355,6 +389,7 @@ end
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
 -- rgb, name, rowName, number, outline, shadow, text, bright }. name, rowName, a name over a row of the game's group
 -- window, and number are each { font, points }, and bright says whether Auto draws dark text over rgb.
+-- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local fonts = {}
@@ -401,6 +436,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
+    highlights = highlights(appearance),
     plates = {
       family = appearance.plateFont,
       size = appearance.plateTextSize,

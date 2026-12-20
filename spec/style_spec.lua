@@ -122,6 +122,21 @@ describe("style.look", function()
     assert.are.equal(0xffffff, look.text)
   end)
 
+  it("draws every highlight in gold until it has a colour, and a stack bar's whole casts in the next hit's", function()
+    local changed = require("src/savedappearance").defaults()
+    local look = style.look(changed, nil)
+    assert.are.same({ rgb = 0xf2c66d, border = "solid" }, look.highlights.run)
+    assert.are.same({ rgb = 0xf2c66d, border = "double" }, look.highlights.next)
+    assert.are.equal(0xf2c66d, look.bars.necrosis.gold)
+    changed.nextColour = 0x5fd3ff
+    changed.queuedColour = "steel"
+    local necrosis = bardefs.defaults("necrosis")
+    necrosis.goldColour = "red"
+    look = style.look(changed, nil, { necrosis = necrosis })
+    assert.are.same({ 0x5fd3ff, 0x8a96a3 }, { look.highlights.next.rgb, look.highlights.queued.rgb })
+    assert.are.same({ 0x5fd3ff, 0xc8281c }, { look.bars.souls.gold, look.bars.necrosis.gold })
+  end)
+
   it("gives each resource bar the HUD's text and the adrenaline bar's width until it has its own", function()
     local bars = {}
     for _, def in ipairs(bardefs.BARS) do

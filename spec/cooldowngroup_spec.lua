@@ -507,6 +507,38 @@ describe("cooldowngroup", function()
     assert.is_nil(samples.label("Blast"))
   end)
 
+  it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    local tiles = readyTiles(2)
+    tiles[2].queued = true
+    tiles[2].keybind = "Q"
+    tiles[1].count = "6"
+    tiles[1].stacks = { key = "necrosis", count = 6, max = 12, gold = 6, notch = 6 }
+    g.update(tiles, 0)
+    g.press("Q")
+    local custom = { readyColour = 0x5fd3ff, readyBorder = "corners", queuedColour = 0xffffff, nextColour = 0xc8281c }
+    g.setLook(samples.look(custom))
+    local frames = {}
+    for _, c in ipairs(fake.created) do
+      if c.parent == g.layer and c.rects ~= nil and fake.shown(c) then
+        frames[#frames + 1] = c
+      end
+    end
+    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box.
+    assert.are.equal(3, #frames)
+    local band = fake.find(function(_, d)
+      return d.rgb == 0xffffff and d.width == 36 and d.height == 2
+    end)
+    assert.is_not_nil(band)
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0xc8281c and d.height == 5
+    end))
+    fake.writes = 0
+    g.update(tiles, 0)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
     local g = group(36, 7, "down", root)

@@ -63,10 +63,11 @@ local function coloursFrom(label)
   end
   return choices
 end
--- Each colour setting's choices, and what Default means when it is not the bar's own colour.
+-- Each colour setting's choices, and what Default means when it is not the bar's own colour. Full cast colour's
+-- Default is the Style page's next hit highlight.
 local COLOUR_FIELDS = {
   colour = { choices = style.BAR_COLOURS },
-  goldColour = { choices = coloursFrom("Gold"), rgb = bardefs.GOLD },
+  goldColour = { choices = coloursFrom("Next hit") },
   changeColour = { choices = coloursFrom("White"), rgb = bardefs.CHANGED },
 }
 
@@ -239,6 +240,9 @@ function barspage.create(page, width, height, deps)
       choices = COLOUR_FIELDS[field].choices,
       rgbOf = function(value)
         local default = COLOUR_FIELDS[field].rgb or bardefs.BY_NAME[selected].rgb
+        if field == "goldColour" then
+          default = style.highlightRgb(saved.appearance(), "nextColour")
+        end
         return style.colourRgb(value, default, style.STYLE_COLOURS[deps.tracker.style()] or default)
       end,
       value = function()

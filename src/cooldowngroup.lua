@@ -1,10 +1,12 @@
 -- A cooldown group: a grid of ability tiles, each with its icon or initials, labels for its keybind, seconds left
 -- while cooling, count of charges, recast stages and spender stacks, and name, each placed, sized and coloured as the
--- group's src/labels settings say, a bar for charges and stacks, a gold border while its ability is queued, and,
--- where the group asks for them, a gold frame while it is ready and a flash as it becomes so.
+-- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
+-- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
+-- becomes so. Highlight colours and borders come from the look's highlights.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
+local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local layout = require("src/layout")
@@ -19,7 +21,6 @@ local styleText = hudparts.styleText
 local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
-local GOLD = hudparts.GOLD
 local STACK_COLOURS = hudparts.STACK_COLOURS
 -- Tile backgrounds are translucent so the game shows through empty tiles.
 local TILE_ALPHA = 0.6
@@ -47,19 +48,19 @@ local UNTINTED = 0xffffff
 local BLOCKED_ICON = 0x333333
 local BLOCKED_TEXT = 0xa5a5a5
 local BLOCKED_ALPHA = 0.6
--- A tile bar's height, and while any of it is gold.
+-- A tile bar's height, and while any of it holds a whole cast.
 local TILE_BAR = 3
 local LIT_TILE_BAR = 5
 local COUNT_HEIGHT = 14
--- A queued tile's border: a steady gold band, and a light segment that runs once around it each server tick.
+-- A queued tile's border: a steady band, and a light segment that runs once around it each server tick.
 local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
--- A tile whose key is pressed: a thin gold frame, a gold wash over its icon, and its keybind in black on a gold box
--- KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more.
-local LIT = draw.opaque(GOLD)
-local LIT_WASH = GOLD << 8 | 0x40
+-- A tile whose key is pressed: a thin frame and a wash over its icon in the queued highlight's colour, and its keybind
+-- on a box of that colour KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more, in dark or light text as the
+-- colour needs.
+local WASH_ALPHA = 0x40
 local KEY_H = 14
 local KEY_CHAR = 7
 local KEY_PAD = 5
@@ -167,18 +168,18 @@ end
 local function buildBar(parts, layer)
   parts.track = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.fill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
-  parts.gold = addPart(parts, rect(layer, GOLD, 0, 0, 0, 0))
+  parts.gold = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
   parts.notchEdge = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.notch = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
   parts.bar = { parts.track, parts.fill, parts.gold, parts.notchEdge, parts.notch }
 end
 
--- Builds a tile's queued border on its first queue, over the tile's other parts: four gold band sides and the
--- three pieces the running segment can span.
+-- Builds a tile's queued border on its first queue, over the tile's other parts: four band sides and the three
+-- pieces the running segment can span.
 local function border(layer)
   local sides, chase, all = {}, {}, {}
   for i = 1, 4 do
-    sides[i] = rect(layer, GOLD, 0, 0, 0, 0)
+    sides[i] = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     all[i] = sides[i]
   end
   for i = 1, 3 do
@@ -270,8 +271,8 @@ local function showChase(parts, since)
   end
 end
 
--- Shows or hides a tile's queued border, building it on the tile's first queue.
-local function showQueued(parts, layer, queued, since)
+-- Shows or hides a tile's queued border in rgb, building it on the tile's first queue.
+local function showQueued(parts, layer, queued, since, rgb)
   if not queued then
     if parts.border ~= nil then
       draw.hideAll(parts.border.all, true)
@@ -282,35 +283,17 @@ local function showQueued(parts, layer, queued, since)
     parts.border = border(layer)
     placeTile(parts, parts.x, parts.y, parts.size)
   end
+  for _, side in ipairs(parts.border.sides) do
+    set(side, "rgb", rgb)
+  end
   draw.hideAll(parts.border.sides, false)
   showChase(parts, since)
 end
 
--- Shows or hides a ready tile's gold frame, one canvas built when first shown and redrawn only for another size.
-local function showReady(parts, layer, on)
-  local frame = parts.ready
-  if not on then
-    if frame ~= nil then
-      set(frame, "hidden", true)
-    end
-    return
-  end
-  if frame == nil then
-    frame = draw.new(ui.Canvas, layer)
-    parts.ready = frame
-    pos(frame, parts.x, parts.y)
-  end
-  local size = parts.size
-  if parts.readySize ~= size then
-    parts.readySize = size
-    draw.size(frame, size, size)
-    frame:Clear()
-    frame:AddRectangle(0, 0, size, BAND, LIT)
-    frame:AddRectangle(0, size - BAND, size, BAND, LIT)
-    frame:AddRectangle(0, 0, BAND, size, LIT)
-    frame:AddRectangle(size - BAND, 0, BAND, size, LIT)
-  end
-  set(frame, "hidden", false)
+-- Shows or hides a ready tile's highlight, a src/highlight border in its colour.
+local function showReady(parts, layer, on, look)
+  local ready = look.highlights.ready
+  highlight.show(parts, "ready", layer, on, parts.x, parts.y, parts.size, parts.size, ready.rgb, ready.border)
 end
 
 -- Draws a tile's flash with left of its FLASH seconds to go, in FLASH_STEPS steps, or hides it once none is.
@@ -333,15 +316,15 @@ end
 local function hideTile(parts, layer)
   draw.hideAll(parts.all, true)
   showQueued(parts, layer, false)
-  showReady(parts, layer, false)
+  showReady(parts, layer, false, DEFAULT_LOOK)
   endFlash(parts)
   parts.visible = false
   parts.remaining, parts.recharge, parts.cooling = nil, nil, nil
 end
 
--- Lights a tile while the key its keybind names is pressed, or puts it out with keybind nil. The canvas is built on
--- the tile's first press, and redrawn only for another size or keybind.
-local function showLit(parts, layer, keybind)
+-- Lights a tile in rgb while the key its keybind names is pressed, or puts it out with keybind nil. The canvas is
+-- built on the tile's first press, and redrawn only for another size, keybind or colour.
+local function showLit(parts, layer, keybind, rgb)
   local lit = parts.lit
   if keybind == nil then
     if lit ~= nil then
@@ -355,18 +338,21 @@ local function showLit(parts, layer, keybind)
     pos(lit, parts.x, parts.y)
   end
   local size = parts.size
-  if parts.litSize ~= size or parts.litKey ~= keybind then
-    parts.litSize, parts.litKey = size, keybind
+  if parts.litSize ~= size or parts.litKey ~= keybind or parts.litRgb ~= rgb then
+    parts.litSize, parts.litKey, parts.litRgb = size, keybind, rgb
+    local solid = draw.opaque(rgb)
     draw.size(lit, size, size)
     lit:Clear()
-    lit:AddRectangle(0, 0, size, size, LIT_WASH)
-    lit:AddRectangle(0, 0, size, 1, LIT)
-    lit:AddRectangle(0, size - 1, size, 1, LIT)
-    lit:AddRectangle(0, 0, 1, size, LIT)
-    lit:AddRectangle(size - 1, 0, 1, size, LIT)
+    lit:AddRectangle(0, 0, size, size, rgb << 8 | WASH_ALPHA)
+    lit:AddRectangle(0, 0, size, 1, solid)
+    lit:AddRectangle(0, size - 1, size, 1, solid)
+    lit:AddRectangle(0, 0, 1, size, solid)
+    lit:AddRectangle(size - 1, 0, 1, size, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
-    lit:AddRectangle(size - w, 0, w, KEY_H, LIT)
-    draw.addEdgedText(lit, size - w, 0, w, KEY_H, keybind, FONTS.small, COLOURS.border, GOLD)
+    lit:AddRectangle(size - w, 0, w, KEY_H, solid)
+    local dark = style.dark(rgb)
+    local textRgb = dark and COLOURS.border or COLOURS.highlight
+    draw.addEdgedText(lit, size - w, 0, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
   end
   set(lit, "hidden", false)
 end
@@ -390,9 +376,10 @@ local function rechargeWidth(parts, since)
   return math.floor((parts.size - 2) * math.max(0, math.min(1, done)))
 end
 
--- Draws a tile's bar along its bottom edge: a spender's stacks in its row colour with whole casts gold and a
--- notch at one cast, or a charge's recharge in white. Returns the bar's height, 0 with none.
-local function showBar(parts, layer, model, since, size)
+-- Draws a tile's bar along its bottom edge: a spender's stacks in its row colour with whole casts in the next hit
+-- highlight's colour, nextRgb, and a notch at one cast, or a charge's recharge in white. Returns the bar's height, 0
+-- with none.
+local function showBar(parts, layer, model, since, size, nextRgb)
   local stacks = model.stacks
   parts.recharge = model.recharge
   if stacks == nil and model.recharge == nil then
@@ -425,6 +412,7 @@ local function showBar(parts, layer, model, since, size)
   set(parts.fill, "rgb", STACK_COLOURS[stacks.key])
   draw.size(parts.fill, w * stacks.count // stacks.max, h)
   if stacks.gold > 0 then
+    set(parts.gold, "rgb", nextRgb)
     pos(parts.gold, x, top)
     draw.size(parts.gold, w * stacks.gold // stacks.max, h)
   end
@@ -479,7 +467,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if model.remaining ~= nil then
     showSeconds(parts, since)
   end
-  local barH = showBar(parts, layer, model, since, size)
+  local barH = showBar(parts, layer, model, since, size, look.highlights.next.rgb)
   -- Labels along the bottom clear a bar that can show, by one more than its height.
   local lift = 0
   if model.charges ~= nil or model.stacks ~= nil then
@@ -520,7 +508,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
     showLabel(parts, parts.name, styles.name, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
-  showReady(parts, layer, display.readyBorder and model.ready == true)
+  showReady(parts, layer, display.readyBorder and model.ready == true, look)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -538,7 +526,7 @@ end
 -- tile's border from that tick, plays flashes on by seconds, and returns at once when none moves. Tiles are built as
 -- the group first needs them, inside its layer, and go with it on destroy; one the client refuses is left out whole.
 -- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
--- can't be cast are tinted dark. The queued ability's tile has a gold border with a light segment running round it.
+-- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds.
@@ -585,7 +573,7 @@ function cooldowngroup.create(root, tooltip, describe)
   local function showPressed()
     for i, parts in ipairs(tiles) do
       local keybind = i <= count and parts.visible and current[i].keybind or nil
-      showLit(parts, layer, keybind == pressed and pressed or nil)
+      showLit(parts, layer, keybind == pressed and pressed or nil, look.highlights.queued.rgb)
     end
   end
 
@@ -744,7 +732,7 @@ function cooldowngroup.create(root, tooltip, describe)
         if isQueued then
           queued = i
         end
-        showQueued(parts, layer, isQueued, shownSince)
+        showQueued(parts, layer, isQueued, shownSince, look.highlights.queued.rgb)
         if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.flashLeft ~= nil then
           moving = moving + 1
         end
@@ -780,6 +768,10 @@ function cooldowngroup.create(root, tooltip, describe)
         showTile(tiles[i], layer, current[i], shownSince, look, display, styles)
       end
     end
+    if queued ~= nil then
+      showQueued(tiles[queued], layer, true, shownSince, look.highlights.queued.rgb)
+    end
+    showPressed()
     return false
   end
 

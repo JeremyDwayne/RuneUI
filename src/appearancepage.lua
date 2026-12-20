@@ -101,6 +101,7 @@ local SAMPLE_TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP,
     keybind = "Q",
     ready = true,
+    queued = true,
   },
 }
 local SAMPLE_AURAS =
@@ -138,6 +139,14 @@ local SHOW_ALL_W = 120
 local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
+local RESET_W = 160
+-- The Style page's highlight rows: each highlight's name, and whether it has a border of its own.
+local HIGHLIGHT_ROWS = {
+  { kind = "run", label = "Running buff", border = true },
+  { kind = "next", label = "Next hit buffed", border = true },
+  { kind = "ready", label = "Ready", border = true },
+  { kind = "queued", label = "Queued or key pressed", border = false },
+}
 -- Every window frame by name.
 local FRAMES = {}
 for _, frame in ipairs(windowframes) do
@@ -617,7 +626,7 @@ function appearancepage.create(page, width, height, deps)
   local view = deps.view
   return settingsPage(page, width, height, deps, function(b)
     local tiles = view.cooldownGroup(b.preview, deps.tooltip)
-    tiles.configure(savedgroups.bar({ size = TILE_SIZE, perRow = #SAMPLE_TILES }))
+    tiles.configure(savedgroups.bar({ size = TILE_SIZE, perRow = #SAMPLE_TILES, readyBorder = true }))
     local aura = view.auraRow(b.preview, view.AURA_STYLES.combatBuffs, deps.tooltip, deps.auraInfo)
     local player = view.playerFrame(b.preview)
     local target = view.targetFrame(b.preview)
@@ -645,6 +654,29 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
     b.stepperSetting("Frame width", "frameWidth", savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max)
     b.stepperSetting("Frame height", "frameHeight", savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max)
+
+    -- Every highlight's colour and border, set once for the whole HUD.
+    local head = b.heading("Highlights")
+    local resetY = HEADING_H - ADD_H - 4
+    local function reset(_, cy)
+      if b.shows(head, resetY + cy) then
+        for _, field in ipairs(savedappearance.HIGHLIGHTS) do
+          deps.saved.setAppearance(field, nil)
+        end
+        b.changed()
+      end
+    end
+    local resetX = b.rowRight - RESET_W
+    b.wheel(controls.button(head.layer, "Reset highlights", resetX, resetY, RESET_W, ADD_H, "dark", reset).bg)
+    for _, row in ipairs(HIGHLIGHT_ROWS) do
+      local field = row.kind .. "Colour"
+      b.colour(row.label, field, style.HIGHLIGHT_COLOURS, function(value)
+        return style.colourRgb(value, style.HIGHLIGHT_GOLD, nil)
+      end)
+      if row.border then
+        b.choiceSetting(row.label .. " border", style.HIGHLIGHT_BORDERS, row.kind .. "Border", 92)
+      end
+    end
 
     b.heading("Out of combat")
     b.choiceSetting("HUD out of combat", autohide.MODES, "outOfCombat", 90)

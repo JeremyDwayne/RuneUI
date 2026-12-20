@@ -1,4 +1,4 @@
--- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes,
+-- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes, highlights,
 -- action bar fading, game window colours and opacity, the nameplates' look, whether the game's target panel, buff
 -- bars and cast bar are hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the
 -- recent custom colours.
@@ -152,7 +152,19 @@ local FIELDS = {
   showWithTarget = { true, isBoolean },
   -- The last Fade or Hide picked for outOfCombat.
   outOfCombatPick = { "fade", oneOf({ "fade", "hide" }) },
+  -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
+  -- ability or pressed key, which keeps its own shapes.
+  runColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
+  runBorder = { "solid", option(styling.HIGHLIGHT_BORDERS) },
+  nextColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
+  nextBorder = { "double", option(styling.HIGHLIGHT_BORDERS) },
+  readyColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
+  readyBorder = { "solid", option(styling.HIGHLIGHT_BORDERS) },
+  queuedColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
 }
+-- The highlight fields, which the Style page's Reset highlights puts back.
+savedappearance.HIGHLIGHTS =
+  { "runColour", "runBorder", "nextColour", "nextBorder", "readyColour", "readyBorder", "queuedColour" }
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
 for bar = 1, savedappearance.ACTION_BARS do

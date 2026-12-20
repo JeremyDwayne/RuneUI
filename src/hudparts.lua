@@ -46,8 +46,6 @@ hudparts.STACK_COLOURS = {}
 for _, def in ipairs(bardefs.BARS) do
   hudparts.STACK_COLOURS[def.name] = def.kind == "stacks" and def.rgb or nil
 end
--- Stacks that make a whole cast, on tile bars.
-hudparts.GOLD = bardefs.GOLD
 
 -- Left edges and widths of count blocks spread evenly across width with 2px gaps, using every pixel.
 function hudparts.blockSpans(count, width)
