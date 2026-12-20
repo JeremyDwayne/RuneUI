@@ -32,6 +32,10 @@ local function label(id, name, place)
   return { id = id, label = name, default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
 end
 savedammo.LABELS = { label("name", "Name", 8), label("stacks", "Stacks", 3), label("earned", "Earned buff time", 5) }
+local LABEL_DEFAULTS = {}
+for _, def in ipairs(savedammo.LABELS) do
+  LABEL_DEFAULTS[def.id] = def.default
+end
 
 -- Which edge of the text stays still as it grows: its left, its middle or its right.
 savedammo.ALIGNS = {
@@ -108,6 +112,15 @@ function savedammo.load(store)
   for _, def in ipairs(savedammo.ELEMENTS) do
     elements[def.id] = readElement(saved[def.id], def.id)
   end
+  -- Saves both elements, each one's labels as only what differs from their defaults.
+  local function save()
+    local saving = {}
+    for id, element in pairs(elements) do
+      saving[id] = labels.saving(element, LABEL_DEFAULTS)
+    end
+    store.set(savedammo.KEY, saving)
+  end
+
   local s = {}
 
   -- { icon, text }, each { on, stacks, short, rule, labels } and the icon's size and name. Read only.
@@ -122,7 +135,7 @@ function savedammo.load(store)
       return
     end
     elements[id][field] = value
-    store.set(savedammo.KEY, elements)
+    save()
   end
 
   -- Saves one field of an element's label, or with unsaved only shows it until the next save. Returns whether it
@@ -135,21 +148,21 @@ function savedammo.load(store)
     end
     setting[field] = value
     if not unsaved then
-      store.set(savedammo.KEY, elements)
+      save()
     end
     return true
   end
 
   function s.resetAmmoLabels(id)
     elements[id].labels = readLabels(nil)
-    store.set(savedammo.KEY, elements)
+    save()
   end
 
   function s.resetAmmo()
     for _, def in ipairs(savedammo.ELEMENTS) do
       elements[def.id] = readElement(nil, def.id)
     end
-    store.set(savedammo.KEY, elements)
+    save()
   end
 
   return s

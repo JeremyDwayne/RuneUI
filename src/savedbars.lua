@@ -115,6 +115,15 @@ function savedbars.load(store)
   end
   local version = 0
 
+  -- Saves every bar, each bar's labels as only what differs from its defaults.
+  local function save()
+    local out = {}
+    for name, bar in pairs(bars) do
+      out[name] = bar.labels and labels.saving(bar, bardefs.defaults(name).labels) or bar
+    end
+    store.set(KEY, out)
+  end
+
   local function take(name, field, value)
     local bar = bars[name]
     value = CHECKS[field](value, bardefs.BY_NAME[name])
@@ -140,7 +149,7 @@ function savedbars.load(store)
   -- Saves one of name's settings. A value its check refuses changes nothing.
   function s.setBar(name, field, value)
     take(name, field, value)
-    store.set(KEY, bars)
+    save()
   end
 
   -- Shows value until the next save without saving it, as a colour drag does before its release.
@@ -159,7 +168,7 @@ function savedbars.load(store)
     previewed = preview == true
     version = version + 1
     if not preview then
-      store.set(KEY, bars)
+      save()
     end
     return true
   end
@@ -168,13 +177,13 @@ function savedbars.load(store)
   function s.resetBarLabels(name)
     bars[name].labels = bardefs.defaults(name).labels
     version = version + 1
-    store.set(KEY, bars)
+    save()
   end
 
   function s.resetBar(name)
     bars[name] = bardefs.defaults(name)
     version = version + 1
-    store.set(KEY, bars)
+    save()
   end
 
   function s.resetBars()
@@ -182,7 +191,7 @@ function savedbars.load(store)
       bars[name] = bardefs.defaults(name)
     end
     version = version + 1
-    store.set(KEY, bars)
+    save()
   end
 
   return s

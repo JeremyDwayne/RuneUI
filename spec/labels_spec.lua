@@ -77,6 +77,16 @@ describe("labels", function()
     assert.are.equal("NOTOSANS_9", labels.font(setting({ size = 9 }), look, "small"))
   end)
 
+  it("saves only the fields that differ from each label's default, which a read takes back", function()
+    local record = { size = 30, labels = { keybind = setting({ on = false }), seconds = setting() } }
+    local defaults = { keybind = DEFAULT, seconds = DEFAULT }
+    local saving = labels.saving(record, defaults)
+    assert.are.same({ size = 30, labels = { keybind = { on = false } } }, saving)
+    assert.are.same(record.labels.keybind, labels.read(saving.labels.keybind, DEFAULT))
+    assert.is_true(record.labels.seconds.on)
+    assert.is_nil(labels.saving({ labels = { seconds = setting() } }, defaults).labels)
+  end)
+
   it("gives a label's own colour, and none while it follows its element's", function()
     assert.is_nil(labels.rgb("hud"))
     assert.are.equal(0xffea00, labels.rgb("yellow"))

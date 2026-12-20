@@ -207,9 +207,11 @@ for row in pairs(savedappearance.AURA_ICONS) do
   }
 end
 local LABELS = {}
+local LABEL_DEFAULTS = {}
 for _, group in pairs(savedappearance.LABEL_GROUPS) do
   for _, def in ipairs(group) do
     LABELS[def.id] = def
+    LABEL_DEFAULTS[def.id] = def.default
   end
 end
 
@@ -280,6 +282,11 @@ function savedappearance.load(store)
   end
   local appearanceVersion = 0
 
+  -- Saves the appearance, its labels as only what differs from their defaults.
+  local function save()
+    store.set("appearance", labels.saving(appearance, LABEL_DEFAULTS))
+  end
+
   local s = {}
 
   -- Every field in FIELDS by name with its value, and labels, each label's setting by id. Read-only.
@@ -295,7 +302,7 @@ function savedappearance.load(store)
       appearance.outOfCombatPick = appearance.outOfCombat
     end
     appearanceVersion = appearanceVersion + 1
-    store.set("appearance", appearance)
+    save()
   end
 
   -- Shows value for field until the next save without saving it, as a colour drag does before its release.
@@ -317,7 +324,7 @@ function savedappearance.load(store)
     previewed = preview == true
     appearanceVersion = appearanceVersion + 1
     if not preview then
-      store.set("appearance", appearance)
+      save()
     end
     return true
   end
@@ -328,7 +335,7 @@ function savedappearance.load(store)
       appearance.labels[def.id] = labels.read(nil, def.default)
     end
     appearanceVersion = appearanceVersion + 1
-    store.set("appearance", appearance)
+    save()
   end
 
   -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
@@ -383,7 +390,7 @@ function savedappearance.load(store)
     end
     appearance.labels = readLabels({})
     appearanceVersion = appearanceVersion + 1
-    store.set("appearance", appearance)
+    save()
     s.resetMarkers()
   end
 

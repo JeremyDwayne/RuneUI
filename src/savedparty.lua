@@ -53,6 +53,9 @@ for field, range in pairs(savedparty.TIER_RANGES) do
   end
 end
 
+-- Each label's default setting by id.
+local LABEL_DEFAULTS = party.defaultLabels()
+
 -- A tier's labels from saved, a stored tier. A tier saved before labels had settings kept its name's and number's
 -- sizes under nameSize and numberSize.
 local function readLabels(saved)
@@ -104,9 +107,14 @@ function savedparty.load(store)
     end
   end
 
+  -- Saves every tier, each tier's labels as only what differs from their defaults.
   local function saveParty()
+    local saving = {}
+    for id, tier in pairs(tiers) do
+      saving[id] = labels.saving(tier, LABEL_DEFAULTS)
+    end
     store.set("party", {
-      tiers = tiers,
+      tiers = saving,
       sidebar = sidebar.on,
       collapsed = sidebar.collapsed,
     })

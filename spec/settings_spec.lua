@@ -140,6 +140,19 @@ describe("settings", function()
     assert.are.same({ "Old", { "MAGIC_SURGE" } }, { s.group("custom2").title, s.keys("custom2", nil) })
   end)
 
+  it("exports a profile with every part saved and a bar added within a text field's length", function()
+    local s = settings.load(fakeStore({}))
+    s.resetDefaults()
+    s.addGroup()
+    s.setLabel("major", "keybind", "on", false)
+    local text = s.profiles().export(profiles.DEFAULT)
+    assert.is_not_nil(text)
+    s.importProfile(text, "Copy")
+    local imported = s.group("major").labels
+    assert.is_false(imported.keybind.on)
+    assert.are.same({ on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" }, imported.seconds)
+  end)
+
   it("lets go of a bar's anchors as it is deleted, and of ones to bars that are not there", function()
     local s = settings.load(fakeStore({
       bars = { names = { "custom9" } },

@@ -71,6 +71,27 @@ function labels.read(saved, default)
   return setting
 end
 
+-- A copy of record, an element's saved settings, for saving, its labels, settings by id, holding only the fields that
+-- differ from defaults, the default settings by id, so a profile string stays short. labels.read takes each setting
+-- back over its default. With none differing the copy holds no labels.
+function labels.saving(record, defaults)
+  local out = {}
+  for field, value in pairs(record) do
+    out[field] = value
+  end
+  out.labels = nil
+  for id, setting in pairs(record.labels) do
+    for _, field in ipairs(labels.FIELDS) do
+      if setting[field] ~= defaults[id][field] then
+        out.labels = out.labels or {}
+        out.labels[id] = out.labels[id] or {}
+        out.labels[id][field] = setting[field]
+      end
+    end
+  end
+  return out
+end
+
 -- Whether two settings hold the same values.
 function labels.same(a, b)
   for _, field in ipairs(labels.FIELDS) do

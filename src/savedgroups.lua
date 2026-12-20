@@ -60,6 +60,11 @@ savedgroups.LABELS = {
   label("count", "Charges and stacks", 7, true),
   label("name", "Ability name", 8, false),
 }
+-- Each label's default setting by id.
+local LABEL_DEFAULTS = {}
+for _, def in ipairs(savedgroups.LABELS) do
+  LABEL_DEFAULTS[def.id] = def.default
+end
 -- How an icon shows its ability's running buff: the time on a strip in the running buff highlight's colour, large,
 -- or small over a bar that empties as it runs, each with the highlight's border, or not at all. place is where each
 -- puts the buff's time when picked.
@@ -350,7 +355,7 @@ function savedgroups.load(store)
       saveIndex()
     end
     for _, name in ipairs(names) do
-      store.set(savedgroups.PREFIX .. name, groups[name])
+      store.set(savedgroups.PREFIX .. name, labels.saving(groups[name], LABEL_DEFAULTS))
     end
   end
 
