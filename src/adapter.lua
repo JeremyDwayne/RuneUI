@@ -166,9 +166,9 @@ local function offhandWorn()
   return obj ~= nil and obj.id ~= -1
 end
 
--- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon in each, "two" with a main-hand
--- weapon and an empty off-hand, "one" with a shield or no weapon, or nil when the gear does not read. Reads the
--- client once after each gear change.
+-- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon or defender in the off-hand,
+-- "two" with a main-hand weapon and an empty off-hand, so a one-hander held alone too, "one" with a shield or no
+-- weapon, or nil when the gear does not read. Reads the client once after each gear change.
 function adapter.hands()
   if not handsRead then
     local main, off = adapter.playerVar("COMBATV2_MAINHAND_STYLE"), adapter.playerVar("COMBATV2_OFFHAND_STYLE")

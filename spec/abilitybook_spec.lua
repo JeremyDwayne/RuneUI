@@ -4,7 +4,7 @@ local presets = require("src/presets")
 -- The names of the books src/abilitybook asks for, in order.
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
-local BOOKS = 7
+local BOOKS = 6
 
 local function entry(struct, name, icon)
   return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon }
