@@ -1,6 +1,6 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
--- destroyed with it, showing as its rule says. The elements sit in the HUD's element table under the bars' names, so
--- view.arrange and edit mode place them like any other.
+-- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked. The elements sit
+-- in the HUD's element table under the bars' names, so view.arrange and edit mode place them like any other.
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
 
@@ -16,9 +16,10 @@ function cooldownbars.create(deps)
   local names = {}
   local matched = nil
   local pressed = nil
-  -- Each bar's keys the game still has, kept until a bar, the ability books or the combat style changes.
+  -- Each bar's keys the game still has and the player has unlocked, kept until a bar, the ability books, what is
+  -- unlocked or the combat style changes.
   local keys = {}
-  local keysVersion, keysBook, keysStyle = nil, nil, nil
+  local keysVersion, keysBook, keysLocks, keysStyle = nil, nil, nil, nil
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
@@ -53,14 +54,15 @@ function cooldownbars.create(deps)
   end
 
   local function keysOf(name, style)
-    if keysVersion ~= matched or keysBook ~= book.version() or keysStyle ~= style then
-      keysVersion, keysBook, keysStyle = matched, book.version(), style
+    local locks = book.lockVersion()
+    if keysVersion ~= matched or keysBook ~= book.version() or keysLocks ~= locks or keysStyle ~= style then
+      keysVersion, keysBook, keysLocks, keysStyle = matched, book.version(), locks, style
       keys = {}
     end
     if keys[name] == nil then
       local list = {}
       for _, key in ipairs(saved.keys(name, style)) do
-        if book.available(key) then
+        if book.available(key) and book.unlocked(key) then
           list[#list + 1] = key
         end
       end

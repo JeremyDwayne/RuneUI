@@ -10,10 +10,11 @@ local view = require("src/view")
 
 local KEYS = { "MAGIC_A", "MAGIC_B", "MAGIC_C", "MAGIC_D", "MAGIC_E", "MAGIC_F", "MAGIC_G", "MAGIC_H", "MAGIC_I" }
 
--- The bars of a store holding only empty built-in ones, with the element table, settings, root, tile models built and
--- abilities the game no longer has.
+-- The bars of a store holding only empty built-in ones, with the element table, settings, root, tile models built,
+-- abilities the game no longer has and abilities the player has not unlocked.
 local function setup()
-  local h = { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0 }
+  local h =
+    { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0, locked = {}, lockVersion = 0 }
   h.saved = settings.load(fakeStore({ bars = { names = {} } }))
   local tracker = cooldowns.tracker()
   h.tracker = tracker
@@ -43,6 +44,12 @@ local function setup()
       end,
       available = function(key)
         return not h.gone[key]
+      end,
+      unlocked = function(key)
+        return not h.locked[key]
+      end,
+      lockVersion = function()
+        return h.lockVersion
       end,
     },
     create = function()
@@ -166,6 +173,20 @@ describe("cooldownbars", function()
     h.bookVersion = 1
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
+    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+  end)
+
+  it("leaves out an ability the player has not unlocked, and shows it once they have", function()
+    local h = setup()
+    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.add("major", "magic", "MAGIC_B")
+    h.locked.MAGIC_B = true
+    h.update()
+    assert.are.equal(1, shownTiles(h, "major"))
+    h.locked.MAGIC_B = nil
+    h.lockVersion = 1
+    h.update()
+    assert.are.equal(2, shownTiles(h, "major"))
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
   end)
 

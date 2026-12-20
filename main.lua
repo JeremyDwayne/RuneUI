@@ -130,7 +130,13 @@ local book = abilitybook.create({
   struct = adapter.abilityStruct,
   hasCooldown = adapter.hasCooldown,
   weapon = adapter.weaponSpecial,
+  level = adapter.skillLevel,
+  varbit = adapter.varbit,
+  var = adapter.playerVar,
 })
+-- Whether the abilities the player has unlocked are read again on the next server tick: after a login, a level that
+-- changed or an unlock var that changed.
+local unlocksStale = false
 local look = nil
 local bars = cooldownbars.create({
   elements = elements,
@@ -316,6 +322,9 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   if name == "COMBATV2_MAINHAND_STYLE" or name == "COMBATV2_OFFHAND_STYLE" then
     adapter.gearChanged()
     barsChanged = true
+  end
+  if old ~= new and book.watches(name) then
+    unlocksStale = true
   end
   -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
   if (name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL") and old ~= new then
@@ -923,7 +932,15 @@ Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
     characterPending = true
     preciseStale = true
+    unlocksStale = true
     book.retry()
+  end
+end)
+
+-- XP sends a change on every hit, and only a level that changed can unlock an ability.
+Event.SkillTransmit.Subscribe("unlocks", function(e)
+  if e.oldGameplayLevel ~= e.newGameplayLevel then
+    unlocksStale = true
   end
 end)
 
@@ -980,6 +997,9 @@ Event.ServerLogic.Subscribe("refresh", function()
         tracker.seedVar(name, math.floor(value))
       end
     end
+  elseif unlocksStale and not characterPending then
+    unlocksStale = false
+    book.relock()
   end
   tracker.wear(adapter.weapons())
   local learned = tracker.onTick(adapter.justUsed)

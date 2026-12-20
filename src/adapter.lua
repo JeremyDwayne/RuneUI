@@ -1157,7 +1157,10 @@ local function readEntry(struct)
   if type(name) ~= "string" or name == "" or type(icon) ~= "number" or type(configName) ~= "string" then
     return nil
   end
-  return { struct = configName, name = name, icon = math.tointeger(icon) }
+  local levelParam = config.Param.COMBATV2_ABILITY_LEVEL_REQ
+  local level = struct:HasParam(levelParam) and struct:GetParamValue(levelParam) or nil
+  level = type(level) == "number" and math.tointeger(level) or nil
+  return { struct = configName, name = name, icon = math.tointeger(icon), level = level and level > 1 and level or nil }
 end
 
 local function readBook(enum)
@@ -1168,9 +1171,9 @@ local function readBook(enum)
   return entries
 end
 
--- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon }, struct being the
--- config name, or nil when it does not read. Reads the client once for each entry, so src/abilitybook asks for one
--- book a tick and keeps what it gets.
+-- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon, level }, struct
+-- being the config name and level the one its COMBATV2_ABILITY_LEVEL_REQ param asks, or nil when it does not read.
+-- Reads the client once for each entry, so src/abilitybook asks for one book a tick and keeps what it gets.
 function adapter.abilityBook(enum)
   local ok, entries = pcall(readBook, enum)
   return ok and entries or nil
@@ -1180,10 +1183,21 @@ local function readNamed(name)
   return readEntry(config.Struct[name])
 end
 
--- The ability struct with config name name as { struct, name, icon }, or nil.
+-- The ability struct with config name name as { struct, name, icon, level }, or nil.
 function adapter.abilityStruct(name)
   local ok, entry = pcall(readNamed, name)
   return ok and entry or nil
+end
+
+local function readLevel(skill)
+  return Player.GetLevelCapped(SkillType[skill])
+end
+
+-- The player's level in skill, a SkillType name such as MAGIC, from their experience and not boosted or drained, or
+-- nil when it does not read.
+function adapter.skillLevel(skill)
+  local ok, level = pcall(readLevel, skill)
+  return ok and type(level) == "number" and level or nil
 end
 
 -- Whether the client has a cooldown var for a src/cooldowns key.

@@ -6,13 +6,23 @@ local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
 local BOOKS = 6
 
-local function entry(struct, name, icon)
-  return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon }
+local function entry(struct, name, icon, level)
+  return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon, level = level }
 end
 
 -- A client whose books hold books, { [enum] = entries }, and one filler ability each otherwise. reads counts them.
+-- levels holds the level in each skill, varbits the base var of each unlock varbit, vars each var's value.
 local function client(books)
-  local c = { reads = 0, refuses = false, uncooled = {} }
+  local c = { reads = 0, refuses = false, uncooled = {}, levels = {}, varbits = {}, vars = {} }
+  function c.level(skill)
+    return c.levels[skill]
+  end
+  function c.varbit(name)
+    return c.varbits[name] and { base = c.varbits[name], mask = 1 }
+  end
+  function c.var(name)
+    return c.vars[name]
+  end
   function c.book(enum)
     c.reads = c.reads + 1
     if c.refuses then
@@ -155,5 +165,62 @@ describe("abilitybook", function()
     book.retry()
     readAll(book)
     assert.is_true(book.complete())
+  end)
+
+  it(
+    "leaves out an ability below its level until the skill reaches it, keeping one whose level does not read",
+    function()
+      local c = client({
+        [MAGIC] = { entry("MAGIC_SUNSHINE", "Sunshine", 3, 80), entry("MAGIC_CHAIN", "Chain", 4) },
+        [MELEE] = {
+          entry("STRENGTH_BERSERK", "Berserk", 5, 80),
+          entry("ATTACK_FLURRY", "Flurry", 6, 30),
+          entry("ATTACK_BLADED_DIVE", "Bladed Dive", 7, 60),
+          entry("ATTACK_DIVE", "Dive", 8, 15),
+        },
+      })
+      c.levels = { MAGIC = 79, ATTACK = 20 }
+      local book = abilitybook.create(c)
+      assert.is_true(book.unlocked("MAGIC_SUNSHINE"))
+      readAll(book)
+      -- Dive and Bladed Dive share a tile, which the lower of their levels unlocks.
+      assert.are.same({ false, true, true, false, true }, {
+        book.unlocked("MAGIC_SUNSHINE"),
+        book.unlocked("MAGIC_CHAIN"),
+        book.unlocked("STRENGTH_BERSERK"),
+        book.unlocked("ATTACK_FLURRY"),
+        book.unlocked("ATTACK_BLADED_DIVE"),
+      })
+      local version = book.lockVersion()
+      assert.is_false(book.relock())
+      c.levels.MAGIC = 80
+      assert.is_true(book.relock())
+      assert.are.same({ true, false }, { book.unlocked("MAGIC_SUNSHINE"), version == book.lockVersion() })
+    end
+  )
+
+  it("leaves out an ability whose unlock var reads 0, named by its struct or its key, and watches its base", function()
+    local c = client({
+      [MAGIC] = { entry("MAGIC_MAGMA_TEMPEST_REVOLUTION", "Magma Tempest", 3), entry("MAGIC_SUNSHINE", "Sunshine", 4) },
+      [MELEE] = { entry("STRENGTH_CHAOS_ROAR", "Chaos Roar", 5) },
+    })
+    c.varbits = {
+      COMBATV2_ABILITY_MAGIC_MAGMA_TEMPEST_UNLOCKED = "COMBATV2_ABILITY_UNLOCKED",
+      COMBATV2_ABILITY_STRENGTH_CHAOS_ROAR_UNLOCKED = "COMBATV2_ABILITY_UNLOCKED",
+      COMBATV2_ABILITY_MAGIC_GREATER_SUNSHINE_UNLOCKED = "COMBATV2_ABILITY_UNLOCKED",
+    }
+    c.vars = { COMBATV2_ABILITY_MAGIC_MAGMA_TEMPEST_UNLOCKED = 0, COMBATV2_ABILITY_MAGIC_GREATER_SUNSHINE_UNLOCKED = 0 }
+    local book = abilitybook.create(c)
+    readAll(book)
+    assert.are.same(
+      { false, true, true },
+      { book.unlocked("MAGIC_MAGMA_TEMPEST"), book.unlocked("STRENGTH_CHAOS_ROAR"), book.unlocked("MAGIC_SUNSHINE") }
+    )
+    assert.are.same({ true, false }, { book.watches("COMBATV2_ABILITY_UNLOCKED"), book.watches("LIFEPOINTS") })
+    c.vars.COMBATV2_ABILITY_MAGIC_MAGMA_TEMPEST_UNLOCKED = 1
+    book.relock()
+    assert.is_true(book.unlocked("MAGIC_MAGMA_TEMPEST"))
+    assert.is_true(book.unlocked("WEAPON_INSTABILITY"))
+    assert.is_true(book.unlocked("MAGIC_COMBAT_SPELL_SHARED"))
   end)
 end)

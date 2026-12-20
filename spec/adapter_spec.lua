@@ -1008,8 +1008,8 @@ describe("adapter.image and adapter.minimapBox", function()
 end)
 
 describe("adapter.abilityBook", function()
-  it("reads a book's abilities, passing over one without a name or icon, or nil when the book is missing", function()
-    local name, icon = { id = 1 }, { id = 2 }
+  it("reads a book's abilities and the level each needs, passing over one without a name or icon", function()
+    local name, icon, level = { id = 1 }, { id = 2 }, { id = 3 }
     local function struct(configName, params)
       return {
         configName = configName,
@@ -1021,13 +1021,13 @@ describe("adapter.abilityBook", function()
         end,
       }
     end
-    local surge = struct("COMBATV2_ABILITY_MAGIC_SURGE", { [name] = "Surge", [icon] = 14233.0 })
+    local surge = struct("COMBATV2_ABILITY_MAGIC_SURGE", { [name] = "Surge", [icon] = 14233.0, [level] = 7.0 })
     _G.config = {
-      Param = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = icon },
+      Param = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = icon, COMBATV2_ABILITY_LEVEL_REQ = level },
       Enum = { BOOK = { values = { { 0, surge }, { 1, struct("COMBATV2_ABILITY_BARE", {}) } } } },
       Struct = { COMBATV2_ABILITY_MAGIC_SURGE = surge },
     }
-    local entry = { struct = "COMBATV2_ABILITY_MAGIC_SURGE", name = "Surge", icon = 14233 }
+    local entry = { struct = "COMBATV2_ABILITY_MAGIC_SURGE", name = "Surge", icon = 14233, level = 7 }
     assert.are.same({ entry }, adapter.abilityBook("BOOK"))
     assert.is_nil(adapter.abilityBook("MISSING"))
     assert.are.same(entry, adapter.abilityStruct("COMBATV2_ABILITY_MAGIC_SURGE"))
