@@ -114,23 +114,34 @@ function abilitybook.create(client)
     return a.key < b.key
   end
 
-  -- Reads the next book, if any is left. A book that does not read stops the reading until retry. Returns whether
+  -- Drops what was read and waits for retry.
+  local function stop()
+    read, byKey, nextBook = {}, {}, nil
+    return false
+  end
+
+  -- Reads the next book, if any is left. One that does not read, or holds no ability with a cooldown, as before the
+  -- character's vars arrive, stops the reading until retry. Returns whether
   -- this call read the last one.
   function book.step()
     if nextBook == nil then
       return false
     end
     local entries = client.book(BOOKS[nextBook].enum)
-    if entries == nil or #entries == 0 then
-      read, byKey, nextBook = {}, {}, nil
-      return false
+    if entries == nil then
+      return stop()
     end
+    local found = false
     for _, entry in ipairs(entries) do
       local struct = entry.struct:gsub("^" .. STRUCT, "")
       local key = COOLDOWN_KEYS[struct] or struct
       if client.hasCooldown(key) then
+        found = true
         add(read, byKey, key, BOOKS[nextBook].source, entry)
       end
+    end
+    if not found then
+      return stop()
     end
     nextBook = nextBook + 1
     if BOOKS[nextBook] ~= nil then

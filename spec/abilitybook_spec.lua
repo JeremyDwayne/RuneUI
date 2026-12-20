@@ -123,4 +123,21 @@ describe("abilitybook", function()
     assert.is_true(book.available("WEAPON_ANYTHING"))
     assert.is_true(book.available("MAGIC_COMBAT_SPELL_SHARED"))
   end)
+
+  it("takes a book none of whose abilities has a cooldown yet as unread, and reads again on retry", function()
+    local c = client({ [MAGIC] = { entry("MAGIC_CHAIN", "Chain", 3) } })
+    local uncooled = c.uncooled
+    c.uncooled = setmetatable({}, {
+      __index = function()
+        return true
+      end,
+    })
+    local book = abilitybook.create(c)
+    readAll(book)
+    assert.are.same({ false, true }, { book.complete(), book.available("MAGIC_CHAIN") })
+    c.uncooled = uncooled
+    book.retry()
+    readAll(book)
+    assert.is_true(book.complete())
+  end)
 end)
