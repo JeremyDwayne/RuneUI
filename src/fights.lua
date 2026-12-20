@@ -136,18 +136,21 @@ end
 
 -- Returns a tracker. onVar takes every var change and counts each send of the just-used ability as a cast, a
 -- repeat of the same ability included. onTick(reads, readJustUsed) runs once per server tick with
--- { inCombat, total, shown, boss, target }: total is the Metrics total's text and shown whether its label shows,
--- since a hidden label is stale; boss is the boss bar's name and target the target's, each nil or false for
--- none. readJustUsed returns { key, name, icon } for the ability just used and is called only on a tick with a
--- cast. A fight starts on combat and ends after GRACE ticks out of it, unless the boss bar still names its boss.
+-- { inCombat, total, shown, open, boss, target }: total is the Metrics total's text, shown whether its label shows,
+-- since a hidden label is stale, and open whether the Metrics window is open; boss is the boss bar's name and target
+-- the target's, each nil or false for none. readJustUsed returns { key, name, icon } for the ability just used and is
+-- called only on a tick with a cast. A fight starts on combat and ends after GRACE ticks out of it, unless the boss
+-- bar still names its boss.
 -- onTick returns the fight on the tick it ends: { name, boss, ticks, damage, casts, abilities }, with boss
 -- whether a boss bar showed, ticks running to its last cast or hit, casts a list of { ticks since the start, key }
 -- and abilities { name, icon } by key. damage is nil unless the total showed on that tick, so it counts every
 -- hit, and unless the fight had a total to count from: the one before it, or one read within LEAD ticks.
 -- model() is nil before the first fight, then one table kept between calls: { name, active, ticks, damage, dps,
--- dpm, casts, abilities }, with damage and its two rates nil as above and abilities every one cast, most cast
--- first, as { key, name, icon, casts }. A fight that ended without its damage takes it from a total that shows before
--- the next fight.
+-- dpm, missing, casts, abilities }, with abilities every one cast, most cast first, as { key, name, icon, casts }. Its
+-- damage counts from the first total shown in the fight, and its rates run over the ticks since, so Metrics opened mid
+-- fight still measures the rest. damage is nil while no total shows, and missing then says why: "closed" for Metrics
+-- closed, "column" for open with no damage column, and "missed" for a fight that ended and can no longer be measured.
+-- A fight that ended without its damage takes it from a total that shows before the next fight.
 -- wantsTotal() says whether the total is worth reading this tick, and changed() reports once whether the model
 -- changed.
 function fights.tracker()
@@ -179,9 +182,10 @@ function fights.tracker()
       start = now,
       lastActive = now,
       active = true,
-      -- The total the fight counts from, and whether it has one that came before its first hit.
+      -- The total and tick the fight counts from, and whether that is before its first hit.
       baseline = fresh and total or nil,
-      measured = fresh and total ~= nil,
+      from = now,
+      whole = fresh and total ~= nil,
       counted = 0,
       bossName = nil,
       name = nil,
@@ -195,7 +199,7 @@ function fights.tracker()
   end
 
   local function damage()
-    if not (fight.measured and fresh) then
+    if fight.baseline == nil or not fresh then
       return nil
     end
     return fight.counted + math.max(total - fight.baseline, 0)
@@ -207,8 +211,11 @@ function fights.tracker()
   local function measure(value, read)
     local reformed = read ~= nil and form ~= nil and read ~= form
     if fight.baseline == nil then
-      fight.baseline = value
-      fight.measured = fight.active and now - fight.start <= fights.LEAD
+      if fight.active then
+        fight.baseline = value
+        fight.whole = now - fight.start <= fights.LEAD
+        fight.from = fight.whole and fight.start or now
+      end
     elseif reformed then
       fight.counted = fight.counted + math.max(total - fight.baseline, 0)
       fight.baseline = value
@@ -258,10 +265,18 @@ function fights.tracker()
       name = fight.name or "",
       boss = fight.bossName ~= nil,
       ticks = fight.lastActive - fight.start + 1,
-      damage = damage(),
+      damage = fight.whole and damage() or nil,
       casts = fight.casts,
       abilities = abilities,
     }
+  end
+
+  -- Why the fight shows no damage.
+  local function missing(reads)
+    if reads.open then
+      return "column"
+    end
+    return (fight.active or tracker.wantsTotal()) and "closed" or "missed"
   end
 
   function tracker.onTick(reads, readJustUsed)
@@ -323,17 +338,21 @@ function fights.tracker()
       end
     end
 
-    local ticks = fight.active and now - fight.start + 1 or fight.lastActive - fight.start + 1
+    local last = fight.active and now or fight.lastActive
+    local ticks = last - fight.start + 1
+    local counted = last - fight.from + 1
     local dealt = damage()
-    if model.ticks ~= ticks or model.damage ~= dealt then
+    local why = dealt == nil and missing(reads) or nil
+    if model.ticks ~= ticks or model.damage ~= dealt or model.missing ~= why then
       changed = true
     end
     model.name = fight.name or ""
     model.active = fight.active
     model.ticks = ticks
     model.damage = dealt
-    model.dps = dealt and fights.dps(dealt, ticks) or nil
-    model.dpm = dealt and fights.dpm(dealt, ticks) or nil
+    model.dps = dealt and fights.dps(dealt, counted) or nil
+    model.dpm = dealt and fights.dpm(dealt, counted) or nil
+    model.missing = why
     model.casts = #fight.casts
     return ended
   end
@@ -346,7 +365,7 @@ function fights.tracker()
     if fight == nil then
       return false
     end
-    return fight.active or (fight.measured and not fresh and sinceEnd < fights.CATCH_UP)
+    return fight.active or (fight.baseline ~= nil and not fresh and sinceEnd < fights.CATCH_UP)
   end
 
   function tracker.changed()

@@ -25,6 +25,7 @@ local PAD = 8
 local HEADER_H = 18
 local TOTALS_H = 28
 local TOTALS_Y = PAD + HEADER_H + 2
+local MISSING_Y = TOTALS_Y + 2
 -- Where the panel's content ends with abilities off, and the abilities' top with them on.
 local TOTALS_END = TOTALS_Y + TOTALS_H
 local VIEW_Y = TOTALS_END + 7
@@ -58,7 +59,12 @@ local WARN = 0xffb347
 -- The grip's squares, each { x, y } of a 2 px square, as steps up to its corner.
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 
-meter.OPEN_METRICS = "Open Metrics to measure"
+-- What stands in for a fight's numbers, by why its src/fights model is missing them.
+meter.MISSING = {
+  closed = "Open Metrics to measure",
+  column = "Add a damage column in Metrics",
+  missed = "Metrics was closed for this fight",
+}
 meter.PRECISE_VALUES = "Turn on precise values in Metrics"
 meter.TITLE = "Damage meter"
 meter.NO_FIGHT = "No fight yet"
@@ -80,7 +86,7 @@ end
 -- right click menu is open, which lets go of a press on the grip }. Returns a src/view element with:
 -- update(settings, model, precise): settings is the appearance, read for meter, meterRate, meterAbilities,
 -- meterWidth and meterRows, model a src/fights model, nil before the first fight, and precise whether Metrics
--- shows precise values. A fight with no damage in its model shows OPEN_METRICS in place of the numbers. Returns
+-- shows precise values. A fight with no damage in its model shows a MISSING line in place of the numbers. Returns
 -- whether the panel's bounds changed. inUse is false while the meter is off, which keeps edit mode off it.
 -- resize: { start(), by(dx, dy), finish(), cancel() }, a drag of the panel's bottom right corner from where
 -- start found it: by returns whether the bounds changed, finish saves through deps.resized and cancel puts the
@@ -144,23 +150,24 @@ function meter.create(root, deps)
   local barShown = false
   local barScroll, barContent = nil, nil
   -- What the canvases show. A canvas is redrawn only when one of these changes.
-  local openAt, preciseAt, warnW, warnH = nil, nil, nil, nil
+  local missingAt, preciseAt, warnW, warnH = nil, nil, nil, nil
   local rowsAt, rowsFirst, rowsW, rowsRight, rowsTop = nil, nil, nil, nil, nil
   local shownKeys = {}
   local shownCasts = {}
   local render
 
-  local function drawWarnings(w, h, open, preciseY, preciseH)
-    if open == openAt and preciseY == preciseAt and w == warnW and preciseH == warnH then
+  -- missing is the line in place of the numbers, nil for none.
+  local function drawWarnings(w, h, missing, preciseY, preciseH)
+    if missing == missingAt and preciseY == preciseAt and w == warnW and preciseH == warnH then
       return
     end
-    openAt, preciseAt, warnW, warnH = open, preciseY, w, preciseH
+    missingAt, preciseAt, warnW, warnH = missing, preciseY, w, preciseH
     local inner = w - 2 * PAD
     size(warnings, w, h)
     warnings:Clear()
-    if open ~= nil then
-      draw.dashedBoxAt(warnings, PAD, open, inner, WARNING_H, 1, opaque(WARN))
-      warnings:AddText(PAD, open, inner, WARNING_H, meter.OPEN_METRICS, configs.warning)
+    if missing ~= nil then
+      draw.dashedBoxAt(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
+      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, configs.warning)
     end
     if preciseY ~= nil then
       draw.dashedBoxAt(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
@@ -351,7 +358,7 @@ function meter.create(root, deps)
     size(line, inner, 1)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
     pos(corner, w - GRIP, h - GRIP)
-    drawWarnings(w, h, open and TOTALS_Y + 2 or nil, preciseY, preciseH)
+    drawWarnings(w, h, open and meter.MISSING[model.missing] or nil, preciseY, preciseH)
     drawRows(w, h, rowsY, abilities, first, fit, scrolls and scrollbar.WIDTH + 2 or 0)
     return moved
   end

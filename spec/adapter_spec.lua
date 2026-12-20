@@ -810,8 +810,8 @@ describe("adapter.groupRowEntry", function()
   end)
 end)
 
--- Loads the Metrics window with a combat row of the given headers and values, as dynamic labels from id 6, each
--- value shown or not, and names statistic 15 Dmg and Damage as the game's enums do. Returns the row's labels by
+-- Loads the Metrics window, shown or not, with a combat row of the given headers and values, as dynamic labels from
+-- id 6, and names statistic 15 Dmg and Damage as the game's enums do. Returns the row's labels by
 -- dynamic id and a count of the walks of the row.
 local function metricsRow(headers, values, shown)
   local labels = {}
@@ -838,6 +838,9 @@ local function metricsRow(headers, values, shown)
           end
           return labels[dynamicID]
         end
+        if interfaceID == 1588 and staticID == 0 then
+          return { visibleGlobal = shown }
+        end
       end,
     },
   }
@@ -855,9 +858,9 @@ end
 describe("adapter.metricsDamage", function()
   it("reads the damage total under its header and whether it shows, walking the row once", function()
     local row = metricsRow({ "Dmg", "DPM", "Max hit" }, { "401K", "195K", "13.7K" }, true)
-    assert.are.same({ "401K", true }, { adapter.metricsDamage() })
+    assert.are.same({ "401K", true, true }, { adapter.metricsDamage() })
     row.labels[13].content = "527K"
-    assert.are.same({ "527K", true }, { adapter.metricsDamage() })
+    assert.are.same({ "527K", true, true }, { adapter.metricsDamage() })
     assert.are.equal(1, row.walks)
   end)
 
@@ -865,7 +868,18 @@ describe("adapter.metricsDamage", function()
     metricsRow({ "Dmg", "DPM", "Max hit" }, { "401K", "195K", "13.7K" }, true)
     adapter.metricsDamage()
     metricsRow({ "Kills", "Damage" }, { "3", "101,813" }, false)
-    assert.are.same({ "101,813", false }, { adapter.metricsDamage() })
+    assert.are.same({ "101,813", false, false }, { adapter.metricsDamage() })
+  end)
+
+  it("tells an open window with no damage column from a closed one, and looks again as the window opens", function()
+    metricsRow({ "Kills", "DPM" }, { "3", "195K" }, false)
+    assert.are.same({ nil, false, false }, { adapter.metricsDamage() })
+    metricsRow({ "Kills", "DPM" }, { "3", "195K" }, true)
+    assert.are.same({ nil, false, true }, { adapter.metricsDamage() })
+    metricsRow({ "Dmg", "DPM" }, { "401K", "195K" }, false)
+    adapter.metricsDamage()
+    metricsRow({ "Dmg", "DPM" }, { "401K", "195K" }, true)
+    assert.are.same({ "401K", true, true }, { adapter.metricsDamage() })
   end)
 
   it("reads nothing while the window is unloaded", function()
@@ -874,7 +888,7 @@ describe("adapter.metricsDamage", function()
         return nil
       end,
     } }
-    assert.are.same({ nil, false }, { adapter.metricsDamage() })
+    assert.are.same({ nil, false, false }, { adapter.metricsDamage() })
   end)
 end)
 

@@ -347,10 +347,18 @@ describe("view.meter", function()
     function()
       local meter = view.meter(fake.component())
       local unmeasured = fightModel()
-      unmeasured.damage, unmeasured.dps, unmeasured.dpm = nil, nil, nil
+      unmeasured.damage, unmeasured.dps, unmeasured.dpm, unmeasured.missing = nil, nil, nil, "closed"
       meter.update(meterSettings({ meterAbilities = false }), unmeasured, true)
       assert.is_nil(meterLabel(meter, "1.6M total"))
-      assert.are.same({ "Open Metrics to measure" }, canvasTexts(meter.layer))
+      for missing, line in pairs({
+        closed = "Open Metrics to measure",
+        column = "Add a damage column in Metrics",
+        missed = "Metrics was closed for this fight",
+      }) do
+        unmeasured.missing = missing
+        meter.update(meterSettings({ meterAbilities = false }), unmeasured, true)
+        assert.are.same({ line }, canvasTexts(meter.layer))
+      end
       assert.is_true(meter.update(meterSettings({ meterAbilities = false }), fightModel(), false))
       assert.is_truthy(meterLabel(meter, "1.6M total"))
       assert.are.same({ "Turn on precise values in Metrics" }, canvasTexts(meter.layer))

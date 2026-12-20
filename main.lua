@@ -148,7 +148,7 @@ local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
 -- precise values, read again on the tick after preciseStale is set.
 local fightTracker = fights.tracker()
-local fightReads = { inCombat = false, total = nil, shown = false, boss = nil, target = nil }
+local fightReads = { inCombat = false, total = nil, shown = false, open = false, boss = nil, target = nil }
 local precise = false
 local preciseStale = true
 -- The group's roster and the players in view, which the party grid dims members out of and the nameplates
@@ -643,10 +643,10 @@ local function tickMeter(combat)
   end
   fightReads.inCombat = combat == 1
   if fightReads.inCombat or fightTracker.wantsTotal() then
-    fightReads.total, fightReads.shown = adapter.metricsDamage()
+    fightReads.total, fightReads.shown, fightReads.open = adapter.metricsDamage()
     fightReads.boss = adapter.bossName()
   else
-    fightReads.total, fightReads.shown, fightReads.boss = nil, false, nil
+    fightReads.total, fightReads.shown, fightReads.open, fightReads.boss = nil, false, false, nil
   end
   local finished = fightTracker.onTick(fightReads, adapter.justUsed)
   -- A fight is saved when a boss bar showed in it and its damage was read.

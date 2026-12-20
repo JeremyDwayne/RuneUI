@@ -629,9 +629,10 @@ local DAMAGE_STATISTIC = 15
 -- Calls that read nothing after a walk of the combat row found no damage column, before it is walked again.
 local FIND_WAIT = 8
 -- The damage column of the Metrics combat row as { header, value, text }: the dynamic ids of its header and value
--- labels and the header's text. findWait counts FIND_WAIT down.
+-- labels and the header's text. findWait counts FIND_WAIT down, and metricsOpen is whether the window last read open.
 local damageColumn = nil
 local findWait = 0
+local metricsOpen = false
 
 local function enumValue(name, key)
   return config.Enum[name]:GetOutputValue(key)
@@ -700,14 +701,21 @@ end
 
 -- The damage total of the game's Metrics window as its label reads, such as "401K" or "101,813", and whether the
 -- label shows. The game refreshes the label only while the window is open, so a total that does not show is
--- stale. nil and false while the window is unloaded or its combat row has no damage column. The column is found
--- by its header once and again when that header moves, as it does when the player changes the row's columns.
+-- stale. nil and false while the window is unloaded or its combat row has no damage column. The third result is
+-- whether the window is open. The column is found by its header once, and again when that header moves, as it does
+-- when the player changes the row's columns, or when the window opens.
 function adapter.metricsDamage()
+  local content = component(METRICS, interfaces.METRICS_CONTENT)
+  local open = content ~= nil and read(content, "visibleGlobal") == true
+  if open and not metricsOpen then
+    findWait = 0
+  end
+  metricsOpen = open
   local ok, text, shown = pcall(readDamage)
   if ok then
-    return text, shown
+    return text, shown, open
   end
-  return nil, false
+  return nil, false, open
 end
 
 -- Whether the Metrics window shows precise values, so its totals read whole numbers and not "401K".
