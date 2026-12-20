@@ -6,7 +6,17 @@
 local dumps = assert(arg[1], "usage: lua5.4 tools/names.lua <name dump folder>")
 
 -- The modules whose names resolve to numbers in specs. Other modules' names stay names in spec/support/fake_ui.
-local DATA = { "auralists", "auras", "catalog", "presets", "interfaces", "windowframes", "targeteffects", "frames" }
+local DATA = {
+  "auralists",
+  "auras",
+  "catalog",
+  "presets",
+  "interfaces",
+  "windowframes",
+  "targeteffects",
+  "frames",
+  "partypage",
+}
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {} }
 local varbits = {}
