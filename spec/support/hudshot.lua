@@ -1,7 +1,8 @@
 -- A record of what the HUD draws for a saved profile: every element's place and bounds, and every shown label's
--- box, alignment, font, colour, alpha and shadow, edge copies included. take(data) loads data, { [store key] =
--- saved table }, through src/settings, builds every element as main.lua does, draws sample models and returns the
--- record. FIXTURES are saves from before label settings, which spec/support/hudrecord.lua holds the record of.
+-- box, alignment, font, colour, alpha and shadow, edge copies included. take(data, members) loads data, { [store key]
+-- = saved table }, through src/settings, builds every element as main.lua does, draws sample models with a group of
+-- members, 3 when nil, and returns the record. FIXTURES are saves from before label settings, which
+-- spec/support/hudrecord.lua holds the record of, and MEMBERS the group size each draws when not 3.
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local party = require("src/party")
@@ -36,7 +37,34 @@ hudshot.FIXTURES = {
     upgraded = { version = 4 },
     appearance = { font = "noto", edge = "outlineShadow", textStep = -2, textColour = "white" },
   },
+  -- A duo with its own font, edge and name size, a cast bar with its own font at the HUD's size, and larger frames.
+  duo = {
+    upgraded = { version = 4 },
+    appearance = { frameWidth = 300, frameHeight = 60 },
+    resourceBars = { castbar = { font = "cinzel" } },
+    party = { tiers = { duo = { font = "noto", edge = "outline", nameSize = 15 } } },
+  },
+  -- A large group with its own text sizes and colour, a cast bar with its own font and size, counts on the stack bars,
+  -- smaller frames, and a debuff row's own size above the HUD's.
+  large = {
+    upgraded = { version = 4 },
+    appearance = { frameWidth = 200, frameHeight = 32, playerDebuffsText = 12, upkeepBuffsText = 16 },
+    resourceBars = {
+      castbar = { font = "verdana", textSize = 12 },
+      souls = { text = true, textSize = 14 },
+      necrosis = { text = true },
+      resource = { text = false },
+    },
+    party = { tiers = { large = { nameSize = 12, numberSize = 15, textColour = "yellow" } } },
+  },
+  -- A raid with its own font and name size, at a smaller HUD text step.
+  raid = {
+    upgraded = { version = 4 },
+    appearance = { textStep = -1, edge = "outline" },
+    party = { tiers = { raid = { font = "cinzel", nameSize = 13 } } },
+  },
 }
+hudshot.MEMBERS = { duo = 2, large = 6, raid = 9 }
 
 -- Sample tiles: ready with a keybind, cooling, blocked, a spender's count over its bar, a charge recharging, and one
 -- with no icon showing initials.
@@ -135,11 +163,13 @@ local function labelsUnder(layer)
   return out
 end
 
--- The party model of a group of three, the player among them.
-local function partyModel(tiers)
+local NAMES = { "Oakhelm", "Mirelle", "Brunt", "Tamsin", "Corvale", "Ysolde", "Hask", "Corwin", "Edda" }
+
+-- The party model of a group of the first count NAMES, the player among them.
+local function partyModel(tiers, count)
   local tracker = party.tracker()
   local rows = {}
-  for i, name in ipairs({ "Oakhelm", "Mirelle", "Brunt" }) do
+  for i, name in ipairs({ table.unpack(NAMES, 1, count) }) do
     rows[i] = { name = name, rank = 25847, lifepoints = "9400/12000" }
     tracker.near(name, true)
     tracker.near(name, false)
@@ -165,7 +195,7 @@ local function copy(value)
   return out
 end
 
-function hudshot.take(data)
+function hudshot.take(data, members)
   fake.reset()
   local saved = settings.load(fakeStore(copy(data)))
   local root = fake.component()
@@ -198,7 +228,7 @@ function hudshot.take(data)
   for name in pairs(view.AURA_STYLES) do
     elements[name].update(INCITE, false)
   end
-  elements.party.update(partyModel(saved.partyTiers()))
+  elements.party.update(partyModel(saved.partyTiers(), members or 3))
   local meterShown = setmetatable({ meter = true }, { __index = saved.appearance() })
   elements.meter.update(meterShown, FIGHT, true)
   for _, name in ipairs(saved.groupNames()) do

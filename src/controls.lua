@@ -313,7 +313,8 @@ local PLACE_STEP = 12
 
 -- A picker of nine places on an element at x, y on parent, controls.PLACES_W square: three rows of three cells
 -- drawn on one canvas, the chosen one filled gold and the rest hollow. onPick(place) takes the place clicked, 1 to 9
--- across then down from the top left. Returns { show(place) }, which redraws the canvas only for another place.
+-- across then down from the top left. Returns { show(place), hit }: show redraws the canvas only for another place,
+-- and hit is the area that takes the click.
 function controls.places(parent, x, y, onPick)
   local W = draw.WINDOW
   local canvas = draw.new(ui.Canvas, parent)
@@ -328,6 +329,7 @@ function controls.places(parent, x, y, onPick)
   end)
   local shown = nil
   return {
+    hit = hit,
     show = function(place)
       if place == shown then
         return

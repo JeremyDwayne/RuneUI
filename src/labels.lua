@@ -89,15 +89,16 @@ function labels.points(setting, look, role)
   return setting.size
 end
 
--- The font name a label in role draws in.
-function labels.font(setting, look, role)
+-- The font name a label in role draws in, from family, the look's when nil.
+function labels.font(setting, look, role, family)
+  family = family or look.family
   if setting.size == "hud" then
-    return look.fonts[role]
+    return family == look.family and look.fonts[role] or style.font(family, role, look.step)
   end
   if setting.size <= SMALLEST.size then
     return SMALLEST.font
   end
-  return style.font(look.family, "body", setting.size - style.ROLES.body)
+  return style.font(family, "body", setting.size - style.ROLES.body)
 end
 
 -- The rgb of a label's colour setting, or nil for "hud", which follows its element's text colour.

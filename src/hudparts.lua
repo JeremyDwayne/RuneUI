@@ -1,9 +1,11 @@
--- Pieces the HUD elements share: the look an element shows until it is given one, text styling for a look, how a
--- row of blocks divides its width, and the faint bar marks the adrenaline bar and cast bar draw.
+-- Pieces the HUD elements share: the look an element shows until it is given one, text styling for a look, placing a
+-- label as its settings say, how a row of blocks divides its width, and the faint bar marks the adrenaline bar and cast
+-- bar draw.
 local hudparts = {}
 
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
+local labels = require("src/labels")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local set = draw.set
@@ -39,6 +41,17 @@ end
 -- styleFont with look's font for role.
 function hudparts.styleText(label, role, look, dark, rgb)
   hudparts.styleFont(label, look.fonts[role], look, dark, rgb)
+end
+
+-- Moves, sizes and aligns label where its src/labels setting puts it in the box bx, by, bw, bh, as labels.place does
+-- with spot and no lift or growth: its text aligns to its place's column. Every write skips an unchanged value.
+-- Returns the label's x, y, w, h and column.
+function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
+  local x, y, w, h, column = labels.place(setting, spot, bx, by, bw, bh, 0, 0)
+  draw.pos(label, x, y)
+  draw.size(label, w, h)
+  draw.align(label, draw.COLUMNS[column])
+  return x, y, w, h, column
 end
 
 -- Each stack's colour on the bar of a cooldown tile.

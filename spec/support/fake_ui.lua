@@ -448,11 +448,13 @@ _G.GameKey = {
   PAGE_DOWN = 105,
 }
 -- Each font and sprite id is its name, so specs can read which font a label holds or which sprite shows, except
--- the data modules' sprites, which keep the ids spec/support/globals gives them.
+-- the data modules' sprites, which keep the ids spec/support/globals gives them. A name that is not a string fails,
+-- as the client's tables do.
 local names = require("spec/support/names").id
 local function byName(ids)
   return setmetatable({}, {
     __index = function(_, name)
+      assert(type(name) == "string", "stack index 2, expected string, received " .. type(name))
       return ids[name] or name
     end,
   })

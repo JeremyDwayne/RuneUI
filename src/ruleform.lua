@@ -49,8 +49,8 @@ function ruleform.check(parent, x, y, w, h, onToggle)
 end
 
 -- A colour setting's box at the right end of the row w by h at x, y on a page: a swatch and the colour's name. A click
--- opens popup, the page's src/colourpicker, on setting. Returns { show() }, which draws the setting's value, with a
--- white edge while the popup is open on it.
+-- opens popup, the page's src/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, with
+-- a white edge while the popup is open on it, and edge is the box that takes the click.
 function ruleform.swatch(parent, x, y, w, h, popup, setting)
   local W, boxW = draw.WINDOW, ruleform.DROPDOWN_W
   local left, top = x + w - PAD - boxW, y + (h - DROPDOWN_H) // 2
@@ -70,7 +70,7 @@ function ruleform.swatch(parent, x, y, w, h, popup, setting)
     popup.openBeside(left + boxW, top, top + DROPDOWN_H, setting)
     show()
   end)
-  return { show = show }
+  return { show = show, edge = edge }
 end
 
 -- The form's rows, each w by h from x, y on parent. shows: the showrules.SHOWS the first row offers. onChange(rule)
