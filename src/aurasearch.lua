@@ -178,6 +178,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
   -- The most characters of a row's second line, set with the columns below.
   local infoChars
   local function infoOf(item)
+    if item.subtitle ~= nil then
+      return util.cut(item.subtitle, infoChars)
+    end
     if item.cause ~= nil then
       return util.cut("From " .. item.cause, infoChars)
     end

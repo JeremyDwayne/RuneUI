@@ -1,6 +1,7 @@
 -- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists.
--- Rows are { sprite, name, struct, source, kind, cause, info }, from src/catalog or src/abilitybook, struct nil for
--- an icon the catalog lacks, and kind "buff" or "debuff" for one on you, "target" for one you inflict or "ability".
+-- Rows are { sprite, name, struct, source, kind, cause, info, subtitle }, from src/catalog or src/abilitybook, struct
+-- nil for an icon the catalog lacks, kind "buff" or "debuff" for one on you, "target" for one you inflict or "ability",
+-- and subtitle the line under a weapon special's weapon name.
 -- Each call takes one kind. A boss's shared effect is a second row for its struct, so All lists each struct once.
 -- Pure.
 local util = require("src/util")
@@ -21,7 +22,7 @@ search.GROUPS = {
   "Any style",
   "Weapons and items",
 }
--- Whether row's effect, source or cause name holds query, a lowercase string, or query is "".
+-- Whether row's effect, source, cause or subtitle holds query, a lowercase string, or query is "".
 local function matches(row, query)
   if query == "" then
     return true
@@ -29,6 +30,7 @@ local function matches(row, query)
   return row.name:lower():find(query, 1, true) ~= nil
     or row.source:lower():find(query, 1, true) ~= nil
     or (row.cause ~= nil and row.cause:lower():find(query, 1, true) ~= nil)
+    or (row.subtitle ~= nil and row.subtitle:lower():find(query, 1, true) ~= nil)
 end
 
 -- What identifies a row in All: its struct's config name, or its negated sprite when it has none.

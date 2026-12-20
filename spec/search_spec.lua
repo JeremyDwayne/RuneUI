@@ -64,6 +64,21 @@ describe("search.sources", function()
       search.sources(ROWS, "debuff", "flames", search.GROUPS)
     )
   end)
+
+  it("matches a weapon special by the special's name under its weapon's", function()
+    local staff = {
+      sprite = -51856,
+      name = "Fractured Staff of Armadyl",
+      subtitle = "Instability",
+      struct = "STRUCT_400",
+      source = "Weapons",
+      kind = "ability",
+    }
+    assert.are.same(
+      { { name = "All", count = 1 }, { name = "Weapons", count = 1 } },
+      search.sources({ staff }, "ability", "instab", { "Weapons" })
+    )
+  end)
 end)
 
 describe("search.rows", function()

@@ -38,8 +38,9 @@ local NAMED = {
   { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
   { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
 }
--- Each weapon special with a cooldown, by cooldown key, and the struct naming it and its weapon. Their tiles are
--- listed under Weapons.
+-- Each weapon special with a cooldown, by cooldown key, and the struct naming it and its weapon. Their rows are listed
+-- under Weapons by the weapon's name, as players know weapons better than their specials, with the special's name below
+-- and found by search.
 local WEAPONS = {
   { "WEAPON_BLACK_HOLE", "COMBATV2_ABILITY_WEAPON_BLACK_HOLE_COOLDOWN" },
   { "WEAPON_CRYSTAL_RAIN", "COMBATV2_ABILITY_WEAPON_CRYSTAL_RAIN_COOLDOWN" },
@@ -119,6 +120,7 @@ function abilitybook.create(client)
       source = source,
       kind = "ability",
       weapon = entry.weapon,
+      subtitle = entry.subtitle,
     }
     keys[key] = row
     list[#list + 1] = row
@@ -135,8 +137,12 @@ function abilitybook.create(client)
     end
     for _, weapon in ipairs(WEAPONS) do
       local key, struct = weapon[1], weapon[2]
-      local entry = client.weapon and client.weapon(struct)
-      if entry == nil or entry.name == nil then
+      local found = client.weapon and client.weapon(struct)
+      local entry
+      if found ~= nil and found.name ~= nil and found.weapon ~= nil then
+        entry =
+          { struct = struct, name = found.weapon, subtitle = found.name, icon = found.icon, weapon = found.weapon }
+      else
         local words = key:sub(#WEAPON + 1):lower():gsub("_", " ")
         entry = { struct = struct, name = words:sub(1, 1):upper() .. words:sub(2), icon = SPECIAL_ICON }
       end

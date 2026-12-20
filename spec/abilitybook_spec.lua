@@ -92,7 +92,7 @@ describe("abilitybook", function()
     assert.is_not_nil(rowFor(book, "NECROMANCY_COMMAND_PUTRID_ZOMBIE"))
   end)
 
-  it("lists each weapon special under Weapons with its weapon's icon and name, or a name from its key", function()
+  it("lists each weapon special under Weapons by its weapon, with the special's name below, or by its key", function()
     local c = client({})
     function c.weapon(struct)
       if struct == "COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN" then
@@ -102,7 +102,8 @@ describe("abilitybook", function()
     local book = abilitybook.create(c)
     readAll(book)
     local staff = rowFor(book, "WEAPON_INSTABILITY")
-    assert.are.same({ "Instability", -51856, "Weapons" }, { staff.name, staff.sprite, staff.source })
+    local shown = { staff.name, staff.subtitle, staff.sprite, staff.source }
+    assert.are.same({ "Fractured Staff of Armadyl", "Instability", -51856, "Weapons" }, shown)
     assert.are.equal("Fractured Staff of Armadyl", book.info().WEAPON_INSTABILITY.weapon)
     assert.are.equal("Igneous showdown", rowFor(book, "WEAPON_IGNEOUS_SHOWDOWN").name)
   end)
