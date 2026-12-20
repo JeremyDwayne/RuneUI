@@ -202,7 +202,8 @@ function auras.tracker()
   -- the rest carry only their sprite. While hasTarget, each Keep up upkeep buff missing from the bar joins the
   -- upkeep row as { sprite, missing = true }. filters may add missing, settings' { families, always }, and seen,
   -- settings' { [family] = member }: each family listed that has been seen and has no member on the bar joins the
-  -- upkeep row the same way under the member last seen, while hasTarget or always.
+  -- upkeep row the same way under a member seen, while hasTarget or always, whichever row the member shows in
+  -- while running, since a buff with no timer such as a charge count starts hidden.
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -243,8 +244,8 @@ function auras.tracker()
       end
       for _, family in ipairs(kept.families) do
         local sprite = filters.seen[family]
-        local wanted = sprite ~= nil and not listed[sprite] and categories[tostring(sprite)] ~= "hidden"
-        if wanted and filters.shows("buffs", sprite) and not families.up(family, states) then
+        local wanted = sprite ~= nil and not listed[sprite] and filters.shows("buffs", sprite)
+        if wanted and not families.up(family, states) then
           missing[#missing + 1] = sprite
           listed[sprite] = true
         end

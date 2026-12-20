@@ -258,7 +258,7 @@ describe("auras.tracker", function()
     assert.are.equal(2, #upkeep)
   end)
 
-  it("shows a missing family's tile with no target only when the profile shows them always", function()
+  it("shows a missing family's tile with no target only when the profile shows them always, from any row", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs())
     local filters = {
@@ -273,7 +273,7 @@ describe("auras.tracker", function()
     assert.are.equal(0, #tracker.rows({}, {}, filters).upkeepBuffs)
     filters.missing.always = true
     assert.are.equal(1, #tracker.rows({}, {}, filters).upkeepBuffs)
-    assert.are.equal(0, #tracker.rows({ [tostring(ANTIFIRE)] = "hidden" }, {}, filters).upkeepBuffs)
+    assert.are.equal(1, #tracker.rows({ [tostring(ANTIFIRE)] = "hidden" }, {}, filters).upkeepBuffs)
   end)
 
   it("orders each row by the sorted rank, after which unranked icons keep the bar's order", function()
