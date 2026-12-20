@@ -505,7 +505,7 @@ function cooldowngroup.create(root, tooltip, describe)
 
   local function showTooltip(i)
     local model = current[i]
-    if model == nil then
+    if model == nil or not tiles[i].visible then
       tooltip.hide()
       return
     end
@@ -676,6 +676,18 @@ function cooldowngroup.create(root, tooltip, describe)
     return moved
   end
 
+  -- Forgets which abilities were cooling, so the next update flashes none, as after a weapon swap.
+  function group.settle()
+    for _, parts in ipairs(tiles) do
+      parts.cooling = nil
+    end
+  end
+
+  -- Lets the next update ask again for tiles the client refused, as once another bar has made room.
+  function group.retry()
+    refusedFor = nil
+  end
+
   function group.setLook(newLook)
     if newLook == look then
       return false
@@ -707,7 +719,7 @@ function cooldowngroup.create(root, tooltip, describe)
       end
       if parts.flashLeft ~= nil then
         showFlash(parts, parts.flashLeft - seconds)
-        if parts.flashLeft == nil then
+        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued then
           moving = moving - 1
         end
       end

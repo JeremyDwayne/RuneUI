@@ -532,7 +532,12 @@ Event.Logic.Subscribe("bars", function()
     return
   end
   barsChanged = false
+  local had = hasTarget
   local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
+  -- A cooldown bar can show only with a target.
+  if hasTarget ~= had and updateGroups() then
+    moved = true
+  end
   if moved then
     optionsWindow.placeAll()
   end
@@ -909,7 +914,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     names.tick(nil)
   end
   rolePicker.tick()
-  if book.step() then
+  if not characterPending and book.step() then
     tracker.seed(book.info())
     tracker.seed(saved.known())
   end

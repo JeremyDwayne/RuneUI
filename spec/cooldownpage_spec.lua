@@ -10,10 +10,10 @@ local view = require("src/view")
 local MAJOR = presets.STYLES.magic.major
 
 -- The page on a necromancer's, or mainhand's, weapon over a new install's bars, opened. Returns { page, saved, book,
--- room }: room false refuses new icons.
+-- root, room }: room false refuses new icons.
 local function openPage(mainhand)
   local root = fake.component()
-  local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true }
+  local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true, root = root }
   local tracker = cooldowns.tracker()
   tracker.seed(presets.INFO)
   tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, mainhand or 1)
@@ -23,6 +23,9 @@ local function openPage(mainhand)
     book = h.book,
     view = view,
     tooltip = view.tooltip(root),
+    toScreen = function(x, y)
+      return 200 + x, 30 + y
+    end,
     describe = function()
       return "What it does."
     end,
@@ -286,5 +289,18 @@ describe("cooldownpage", function()
     fake.writes = 0
     h.page.rebuild()
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("opens a preview icon's tooltip at the icon's place on the screen", function()
+    local h = openPage()
+    local icon = fake.find(function(c, d)
+      local stage = d.parent and d.parent.parent
+      return fake.hasHook(c, "ONMOUSEOVER") and stage ~= nil and stage.parent == h.root
+    end)
+    fake.hook(icon, "ONMOUSEOVER")
+    local title = fake.find(function(_, d)
+      return d.content == presets.INFO[MAJOR[1]].name and d.parent ~= h.root
+    end)
+    assert.is_true(title.parent.x > 200, title.parent.x)
   end)
 end)

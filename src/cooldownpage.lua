@@ -84,7 +84,8 @@ local function listed(titles)
 end
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, book = src/abilitybook, view = src/view, tooltip, describe(struct) and cooldown(struct) reading an
+-- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page
+-- position's place on the screen, describe(struct) and cooldown(struct) reading an
 -- ability's description and its cooldown in seconds, room(tiles) saying whether the game has room for that many more
 -- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, follow, destroy }: open
 -- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
@@ -219,7 +220,14 @@ function cooldownpage.create(page, width, height, deps)
   draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
   draw.size(stage, detailW - 2, PREVIEW_H - 2)
   rect(stage, PREVIEW_FILL, 0, 0, detailW - 2, PREVIEW_H - 2)
-  local preview = deps.view.cooldownGroup(stage, deps.tooltip)
+  -- The page's tooltip for the preview's icons, which know only their place on the stage.
+  local stageTooltip = setmetatable({
+    show = function(content, x, y, size)
+      local px, py = deps.toScreen(DETAIL_X + 1 + x, PREVIEW_Y + 1 + y)
+      deps.tooltip.show(content, px, py, size)
+    end,
+  }, { __index = deps.tooltip })
+  local preview = deps.view.cooldownGroup(stage, stageTooltip)
 
   local function showPreview(group, models)
     local count = math.min(#models, (detailW - 20) // (group.size + group.gap))

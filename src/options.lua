@@ -104,6 +104,11 @@ function options.create(root, deps)
     page.open()
   end
 
+  -- The screen position of the point px, py on the page shown.
+  local function toScreen(px, py)
+    return window.root.x + PAGE_X + px, window.root.y + PAGE_Y + py
+  end
+
   -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
   -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends. The Buffs
   -- page's Display tab takes rows from the Style page, which builds as the window opens.
@@ -146,6 +151,7 @@ function options.create(root, deps)
           book = deps.book,
           view = deps.view,
           tooltip = buffsTooltip,
+          toScreen = toScreen,
           describe = deps.describe,
           cooldown = deps.cooldown,
           room = deps.room,
@@ -169,9 +175,7 @@ function options.create(root, deps)
           catalog = catalog.rows,
           describe = deps.describe,
           tooltip = buffsTooltip,
-          toScreen = function(px, py)
-            return window.root.x + PAGE_X + px, window.root.y + PAGE_Y + py
-          end,
+          toScreen = toScreen,
           refresh = refresh,
         })
         local appearance = pages.appearance
@@ -330,15 +334,21 @@ function options.create(root, deps)
   -- Edit mode ----------------------------------------------------------------------------------------
 
   local resetPositions, resetDefaults, openWindow
-  -- Edit mode while it is open, nil otherwise.
+  -- Edit mode while it is open, nil otherwise, and whether its Done returns to the window.
   local editMode = nil
+  local returns = false
 
   local function editing()
     return editMode ~= nil and editMode.editing()
   end
 
-  -- Enters edit mode. Its Done returns to the window when back is true, and only leaves it otherwise.
+  -- Enters edit mode, in place of one already open. Its Done returns to the window when back is true, and only leaves
+  -- it otherwise.
   local function openEditMode(back)
+    if editMode ~= nil then
+      editMode.destroy()
+    end
+    returns = back
     editMode = editmode.create(root, {
       saved = saved,
       elements = elements,
@@ -373,7 +383,9 @@ function options.create(root, deps)
   -- Places the HUD from the saved positions and anchors, through edit mode while it is open so its overlays
   -- follow.
   local function placeAll()
-    if editing() then
+    if editing() and editMode.stale() then
+      openEditMode(returns)
+    elseif editing() then
       editMode.placeAll()
     else
       deps.view.arrange(elements, saved.positions(), saved.anchors())

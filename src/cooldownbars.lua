@@ -21,17 +21,21 @@ function cooldownbars.create(deps)
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
+  -- The combat style of the last update.
+  local shownStyle = nil
 
-  -- Makes the elements match the saved bars.
+  -- Makes the elements match the saved bars. Returns whether one went.
   local function match()
     if matched == saved.groupsVersion() then
-      return
+      return false
     end
+    local went = false
     matched = saved.groupsVersion()
     for _, name in ipairs(names) do
       if saved.group(name) == nil then
         elements[name].destroy()
         elements[name] = nil
+        went = true
       end
     end
     names = saved.groupNames()
@@ -42,7 +46,9 @@ function cooldownbars.create(deps)
         elements[name] = deps.create()
         elements[name].press(pressed)
       end
+      elements[name].retry()
     end
+    return went
   end
 
   local function keysOf(name, style)
@@ -68,13 +74,17 @@ function cooldownbars.create(deps)
   -- server tick. slots, stacks and queuedIcon are as src/cooldowns tiles takes them. A bar its rule hides keeps its
   -- room, unless the rule is never. Returns whether a bar's bounds changed.
   function bars.update(state, slots, stacks, queuedIcon, since)
-    match()
-    local moved = false
+    local moved = match()
+    local swapped = state.style ~= shownStyle
+    shownStyle = state.style
     for key in pairs(models) do
       models[key] = nil
     end
     for _, name in ipairs(names) do
       local group, element = saved.group(name), elements[name]
+      if swapped then
+        element.settle()
+      end
       if element.configure(group) then
         moved = true
       end

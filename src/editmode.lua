@@ -68,7 +68,7 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 -- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
 -- function run by the toolbar's Done, changed = function run as edit mode opens or closes }. Returns
--- { open, editing, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
+-- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
 -- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
 -- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
 -- on release and put back by leaving edit mode mid drag. src/options builds edit mode as it
@@ -691,6 +691,21 @@ function editmode.create(root, deps)
     return editing
   end
 
+  -- Whether the bars in use are no longer the ones outlined, so edit mode has to be built again.
+  function mode.stale()
+    for name, o in pairs(overlays) do
+      if elements[name] ~= o.element then
+        return true
+      end
+    end
+    for _, name in ipairs(saved.groupNames()) do
+      if elements[name] ~= nil and overlays[name] == nil then
+        return true
+      end
+    end
+    return false
+  end
+
   -- Esc cancels a pick, or leaves edit mode.
   function mode.escape()
     if pick ~= nil then
@@ -766,6 +781,10 @@ function editmode.create(root, deps)
     end
     destroyed = true
     editing = false
+    if sizing ~= nil then
+      overlays[sizing.name].element.resize.cancel()
+      sizing = nil
+    end
     for _, c in ipairs({ toolbar, dim, pickOutline, grid, guideX, guideY, landing, float }) do
       c:Destroy()
     end

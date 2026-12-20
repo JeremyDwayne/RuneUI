@@ -410,6 +410,34 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("keeps a recharge bar moving past the flash on its tile", function()
+    local g = group()
+    g.configure(savedgroups.bar({ readyFlash = true }))
+    local surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, remaining = 0.6 }
+    g.update({ surge })
+    surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, ready = true }
+    surge.recharge = { remaining = 10, length = 20 }
+    g.update({ surge })
+    g.step(0.5, 0.5)
+    fake.writes = 0
+    g.step(5, 0.02)
+    assert.is_true(fake.writes > 0)
+  end)
+
+  it("hides a hovered tile's tooltip as its ability leaves a bar of ready ones", function()
+    local root = fake.component()
+    local g = group(36, 7, "down", root, view.tooltip(root))
+    g.configure(savedgroups.bar({ abilities = "ready" }))
+    g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
+    local tile = fake.find(function(c, d)
+      return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+    end)
+    fake.hook(tile, "ONMOUSEOVER")
+    assert.is_not_nil(samples.label("Blast"))
+    g.update({ { key = "A", name = "Blast", initials = "B", remaining = 5 } })
+    assert.is_nil(samples.label("Blast"))
+  end)
+
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
     local g = group(36, 7, "down", root)

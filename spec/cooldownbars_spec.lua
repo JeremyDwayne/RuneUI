@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
+local draw = require("src/draw")
 local editmode = require("src/editmode")
 local settings = require("src/settings")
 local showrules = require("src/showrules")
@@ -22,6 +23,9 @@ local function setup()
     saved = h.saved,
     tracker = {
       tiles = function(keys, slots, stacks, queued, models)
+        if h.tiles ~= nil then
+          return h.tiles
+        end
         local before = {}
         for key in pairs(models) do
           before[key] = true
@@ -145,5 +149,49 @@ describe("cooldownbars", function()
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+  end)
+
+  it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "MAGIC_A")
+    h.update()
+    h.saved.deleteGroup(name)
+    assert.is_true(h.update())
+    assert.is_false(h.update())
+  end)
+
+  it("flashes nothing on a weapon swap, when one ability's cooldown differs by style", function()
+    local h = setup()
+    h.saved.setGroup("major", "shared", true)
+    h.saved.setGroup("major", "readyFlash", true)
+    h.saved.add("major", nil, "MAGIC_A")
+    local tile = { key = "MAGIC_A", name = "A", initials = "A", remaining = 5 }
+    h.tiles = { tile }
+    h.update()
+    h.state.style = "ranged"
+    h.tiles = { { key = "MAGIC_A", name = "A", initials = "A", ready = true } }
+    h.update()
+    assert.is_nil(fake.find(function(_, d)
+      return d.parent == h.elements.major.layer and d.rgb == draw.COLOURS.highlight and d.width == d.height
+    end))
+  end)
+
+  it("draws the icons the game refused once a deleted bar makes room", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    for _, key in ipairs(KEYS) do
+      h.saved.add(name, "magic", key)
+    end
+    h.update()
+    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.add("major", "magic", "MAGIC_B")
+    fake.limit = fake.live(h.root) + 8
+    h.update()
+    assert.is_true(shownTiles(h, "major") < 2)
+    h.saved.deleteGroup(name)
+    h.update()
+    h.update()
+    assert.are.equal(2, shownTiles(h, "major"))
   end)
 end)
