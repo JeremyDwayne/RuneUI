@@ -21,8 +21,9 @@ local METRICS = interfaces.METRICS
 local METRICS_COMBAT = interfaces.METRICS_COMBAT
 -- Member rows read from the group window, the most the party grid shows.
 local MAX_GROUP_ROWS = 30
--- Empty slots in a row after which a buff bar holds no more icons.
-local EMPTY_RUN = 4
+-- Empty slots in a row after which a buff bar holds no more icons. The game leaves gaps of up to four empty slots
+-- between groups of buffs.
+local EMPTY_RUN = 8
 -- Slots past the last filled one that a buff can fill at once, such as a potion's several effects.
 local FILL_AHEAD = 8
 -- Server ticks between reads of every action bar keybind label. A slot's label is also read when its icon

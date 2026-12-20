@@ -171,35 +171,44 @@ describe("adapter.spriteName", function()
 end)
 
 describe("adapter.auraReads", function()
-  it("reads shown icons with their labels, skipping item icons, hidden slots and slots past an empty run", function()
-    -- { sprite, label, label visibleGlobal } per 284 slot from :19. Visibility comes from the label, since
-    -- RuneUI hides the icons themselves.
-    local slots = {
-      [19] = { 30093, "6m", true },
-      [20] = { -1, "5m", true },
-      [21] = { 18857, "", false },
-      [22] = { 14766, "20<br>(5)", true },
-      [27] = { 27432, "9", true },
-    }
-    _G.ui = {
-      Interfaces = {
-        GetComponent = function(_, interfaceID, staticID, _, dynamicID)
-          local slot = interfaceID == 284 and slots[staticID]
-          if not slot then
-            return nil
-          end
-          if dynamicID == 0 then
-            return { spriteID = slot[1], visibleGlobal = false }
-          end
-          return { content = slot[2], visibleGlobal = slot[3] }
-        end,
-      },
-    }
-    assert.are.same({
-      buffs = { { sprite = 30093, label = "6m" }, { sprite = 14766, label = "20<br>(5)" } },
-      debuffs = {},
-    }, adapter.auraReads())
-  end)
+  it(
+    "reads shown icons with their labels past the game's gaps, skipping hidden slots and slots past a long run",
+    function()
+      -- { sprite, label, label visibleGlobal } per 284 slot from :19. Visibility comes from the label, since
+      -- RuneUI hides the icons themselves.
+      local slots = {
+        [19] = { 30093, "6m", true },
+        [20] = { -1, "5m", true },
+        [21] = { 18857, "", false },
+        [22] = { 14766, "20<br>(5)", true },
+        -- The game leaves four empty slots before a later group of buffs.
+        [27] = { 27432, "9", true },
+        [36] = { 31925, "14", true },
+      }
+      _G.ui = {
+        Interfaces = {
+          GetComponent = function(_, interfaceID, staticID, _, dynamicID)
+            local slot = interfaceID == 284 and slots[staticID]
+            if not slot then
+              return nil
+            end
+            if dynamicID == 0 then
+              return { spriteID = slot[1], visibleGlobal = false }
+            end
+            return { content = slot[2], visibleGlobal = slot[3] }
+          end,
+        },
+      }
+      assert.are.same({
+        buffs = {
+          { sprite = 30093, label = "6m" },
+          { sprite = 14766, label = "20<br>(5)" },
+          { sprite = 27432, label = "9" },
+        },
+        debuffs = {},
+      }, adapter.auraReads())
+    end
+  )
 end)
 
 -- Action bars as the client builds them: { [interfaceID] = { [staticID] = component } }, counting label reads.
