@@ -59,8 +59,8 @@ local function setup()
     end,
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
-  function h.update(buffs)
-    return h.bars.update(h.state, {}, nil, nil, 0, buffs)
+  function h.update(buffs, inUse)
+    return h.bars.update(h.state, {}, nil, nil, 0, buffs, inUse)
   end
   return h
 end
@@ -113,6 +113,22 @@ describe("cooldownbars", function()
     h.saved.setGroup(name, "buffStyle", "off")
     h.update(running)
     assert.is_nil(h.bars.hidden[500])
+  end)
+
+  it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    h.saved.setGroup(name, "shared", false)
+    assert.is_false(h.bars.holdsAmmo("magic"))
+    h.saved.add(name, "magic", "AMMO_IN_USE")
+    assert.are.same({ true, false }, { h.bars.holdsAmmo("magic"), h.bars.holdsAmmo("ranged") })
+    h.update(nil, { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 })
+    local count = fake.find(function(c, d)
+      return c.parent == h.elements[name].layer and fake.shown(c) and d.content == "7"
+    end)
+    assert.is_not_nil(count)
+    h.update(nil, nil)
+    assert.is_false(fake.shown(count))
   end)
 
   it("makes a bar's element as it is added and frees it as it is deleted", function()

@@ -1,7 +1,10 @@
 -- The options window's Cooldown manager page: the list of cooldown bars, and the chosen bar's name, a preview, and
 -- tabs for its abilities with a "+" that opens the ability picker, how it looks, its labels and when it shows. Both
--- lists scroll over a fixed set of parts, so any number of bars and abilities costs the page the same.
+-- lists scroll over a fixed set of parts, so any number of bars and abilities costs the page the same. The list ends
+-- with an Ammo entry, the src/ammopane settings of the free-placed ammo icon and ammo text.
 local abilitybook = require("src/abilitybook")
+local ammo = require("src/ammo")
+local ammopane = require("src/ammopane")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
@@ -35,6 +38,8 @@ local LIST_W = 150
 local LIST_Y = 8
 local LIST_ROW = 44
 local LIST_ROWS = 11
+-- The list's last entry, which is no bar.
+local AMMO = "ammo"
 -- The chosen bar's pane: a name row, the preview, then the tabs, whose settings sit in two columns, and its abilities
 -- in TILE_ROWS rows of TILES_ACROSS.
 local DETAIL_X = LIST_W + 14
@@ -75,6 +80,8 @@ local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 local SAMPLE_COUNT = 3
 -- The running buff the preview's first icon shows, 22 s of 30 left.
 local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 / 30 }
+-- The Ammo in use tile the editor and preview show: the sample ammo.
+local AMMO_TILE = ammo.tile(ammo.SAMPLE)
 -- The opacity of an ability the game no longer has.
 local GONE = 0.3
 -- The longest list of bars an ability's row names before it counts them.
@@ -106,7 +113,7 @@ end
 -- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
 -- when the window closes; popupOpen says whether the picker, the tile menu or the colour popup is open; follow runs
 -- every frame to move a drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the
--- page. The Labels tab's settings build on its first visit.
+-- page. The Labels tab's settings and the Ammo entry's pane build on their first visit.
 function cooldownpage.create(page, width, height, deps)
   local saved = deps.saved
   local tracker = deps.tracker
@@ -153,13 +160,25 @@ function cooldownpage.create(page, width, height, deps)
     end
   end
 
+  -- The tile models of keys with no action bar slots, the Ammo in use tile showing the sample ammo.
+  local function sampleTiles(keys)
+    return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = AMMO_TILE })
+  end
+
   -- Bars ------------------------------------------------------------------------------------------------
+
+  -- The list's entries: every bar's name, then the Ammo entry.
+  local function listEntries()
+    local names = saved.groupNames()
+    names[#names + 1] = AMMO
+    return names
+  end
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
   local listRows = {}
   local listBar
   local function scrollBars(to)
-    firstBar = listBar.set(to // LIST_ROW * LIST_ROW, #saved.groupNames() * LIST_ROW) // LIST_ROW
+    firstBar = listBar.set(to // LIST_ROW * LIST_ROW, #listEntries() * LIST_ROW) // LIST_ROW
     manager.rebuild()
   end
   for i = 1, LIST_ROWS do
@@ -194,16 +213,24 @@ function cooldownpage.create(page, width, height, deps)
   -- Shows a bar just added, at the end of the list.
   local function chooseNew(name)
     select(name)
-    firstBar = math.max(0, #saved.groupNames() - LIST_ROWS)
+    firstBar = math.max(0, #listEntries() - LIST_ROWS)
     changed()
   end
   local newBar = button(page, "New bar", 12, 0, LIST_W - 24, 30, "dark", function()
     chooseNew(saved.addGroup())
   end)
 
+  -- The chosen bar's settings, hidden while the Ammo entry is chosen, and the Ammo entry's pane, built on its first
+  -- visit, both under the popups built after them.
+  local detail = draw.new(ui.Layer, page)
+  draw.size(detail, width, height)
+  local ammoLayer = draw.new(ui.Layer, page)
+  draw.size(ammoLayer, width, height)
+  local ammoPane = nil
+
   -- Name row --------------------------------------------------------------------------------------------
 
-  local nameField = controls.inputField(page, DETAIL_X, NAME_Y, NAME_W, BUTTON_H, 20)
+  local nameField = controls.inputField(detail, DETAIL_X, NAME_Y, NAME_W, BUTTON_H, 20)
   -- The bar whose title the field shows; a change arriving after another bar was chosen is ignored.
   local nameFor = nil
   controls.onEdit(nameField, function(_, _, contents)
@@ -211,7 +238,7 @@ function cooldownpage.create(page, width, height, deps)
       changed()
     end
   end)
-  button(page, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
+  button(detail, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
     if not deps.room(#saved.keys(selected, editStyle)) then
       say("The game has no room for more icons")
       return
@@ -219,7 +246,7 @@ function cooldownpage.create(page, width, height, deps)
     chooseNew(saved.duplicateGroup(selected))
   end)
   local deleteButton
-  deleteButton = button(page, "Delete", DETAIL_X + NAME_W + 116, NAME_Y, 110, BUTTON_H, "dark", function()
+  deleteButton = button(detail, "Delete", DETAIL_X + NAME_W + 116, NAME_Y, 110, BUTTON_H, "dark", function()
     if not confirmDelete then
       confirmDelete = true
       set(deleteButton.label, "content", "Click to delete")
@@ -233,8 +260,8 @@ function cooldownpage.create(page, width, height, deps)
 
   -- Preview: the bar's first abilities in one row, as its settings draw them --------------------------------
 
-  rect(page, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
-  local stage = draw.new(ui.Layer, page)
+  rect(detail, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
+  local stage = draw.new(ui.Layer, detail)
   draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
   draw.size(stage, detailW - 2, PREVIEW_H - 2)
   rect(stage, PREVIEW_FILL, 0, 0, detailW - 2, PREVIEW_H - 2)
@@ -252,17 +279,18 @@ function cooldownpage.create(page, width, height, deps)
     local tiles = {}
     for i = 1, count do
       local cooling = i % 3 == 1 and SAMPLE_SECONDS[i // 3 % #SAMPLE_SECONDS + 1] or nil
-      tiles[i] = {
-        key = models[i].key,
-        name = models[i].name,
-        initials = models[i].initials,
-        icon = models[i].icon,
-        keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
-        count = i == SAMPLE_COUNT and "2" or nil,
-        ready = cooling == nil,
-        remaining = cooling,
-        buff = i == 1 and SAMPLE_BUFF or nil,
-      }
+      tiles[i] = models[i].key == ammo.KEY and models[i]
+        or {
+          key = models[i].key,
+          name = models[i].name,
+          initials = models[i].initials,
+          icon = models[i].icon,
+          keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
+          count = i == SAMPLE_COUNT and "2" or nil,
+          ready = cooling == nil,
+          remaining = cooling,
+          buff = i == 1 and SAMPLE_BUFF or nil,
+        }
     end
     local shown = savedgroups.bar(group)
     shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
@@ -278,14 +306,14 @@ function cooldownpage.create(page, width, height, deps)
   -- Each tab's settings on a layer of their own, all built under the style dropdown so it opens over them.
   local tabLayers = {}
   for _, t in ipairs(TABS) do
-    tabLayers[t.id] = draw.new(ui.Layer, page)
+    tabLayers[t.id] = draw.new(ui.Layer, detail)
     draw.size(tabLayers[t.id], width, height)
   end
-  local tabGroup = controls.optionGroup(page)
+  local tabGroup = controls.optionGroup(detail)
   local tabButtons = {}
   for i, t in ipairs(TABS) do
     local x = DETAIL_X + (i - 1) * (TAB_W + TAB_GAP)
-    tabButtons[i] = controls.option(page, t.label, x, TABS_Y, TAB_W, BUTTON_H, function()
+    tabButtons[i] = controls.option(detail, t.label, x, TABS_Y, TAB_W, BUTTON_H, function()
       manager.closePopups()
       tab = t.id
       manager.rebuild()
@@ -371,7 +399,7 @@ function cooldownpage.create(page, width, height, deps)
   local columnW = (detailW - COLUMN_GAP) // 2
   local rightX = DETAIL_X + columnW + COLUMN_GAP
   local noticeX = DETAIL_X + #TABS * (TAB_W + TAB_GAP)
-  notice = text(page, FONTS.body, ui.AlignMode.BOTTOMRIGHT, noticeX, TABS_Y, detailRight - noticeX, BUTTON_H)
+  notice = text(detail, FONTS.body, ui.AlignMode.BOTTOMRIGHT, noticeX, TABS_Y, detailRight - noticeX, BUTTON_H)
   set(notice, "rgb", COLOURS.accent)
 
   local function rowY(i)
@@ -512,7 +540,7 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   -- The style whose list a bar with one for each shows here.
-  local styleList = controls.dropdown(page, detailRight - STYLE_W, NAME_Y, STYLE_W, BUTTON_H, function(id)
+  local styleList = controls.dropdown(detail, detailRight - STYLE_W, NAME_Y, STYLE_W, BUTTON_H, function(id)
     editStyle = id
     firstRow = 0
     manager.closePopups()
@@ -522,7 +550,7 @@ function cooldownpage.create(page, width, height, deps)
   -- Redraw ----------------------------------------------------------------------------------------------
 
   local function showBars()
-    local names = saved.groupNames()
+    local names = listEntries()
     firstBar = math.min(firstBar, math.max(0, #names - LIST_ROWS))
     set(listBarLayer, "hidden", #names <= LIST_ROWS)
     listBar.set(firstBar * LIST_ROW, #names * LIST_ROW)
@@ -530,13 +558,19 @@ function cooldownpage.create(page, width, height, deps)
       local name = names[firstBar + i]
       r.name = name
       hideAll({ r.hit, r.title, r.note, r.count }, name == nil)
-      if name ~= nil then
+      if name == AMMO then
+        set(r.title, "content", "Ammo")
+        set(r.note, "content", ammopane.note(saved.ammo()))
+        set(r.count, "content", "")
+      elseif name ~= nil then
         local group = saved.group(name)
-        local chosen = name == selected
-        set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
         set(r.title, "content", group.title)
         set(r.note, "content", showrules.summary(group.rule) or (group.shared and "" or "Per style"))
         set(r.count, "content", tostring(#saved.keys(name, editStyle)))
+      end
+      if name ~= nil then
+        local chosen = name == selected
+        set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
         draw.pos(r.count, LIST_W - (#names > LIST_ROWS and 60 or 50), r.hit.y)
         for _, label in ipairs({ r.title, r.note, r.count }) do
           set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
@@ -588,12 +622,40 @@ function cooldownpage.create(page, width, height, deps)
     plus.set("hidden", count >= #editorTiles)
   end
 
+  -- Shows the Ammo entry's pane in place of the chosen bar's settings, building it on its first visit.
+  local function showAmmo()
+    if ammoPane == nil then
+      ammoPane = ammopane.create(ammoLayer, width, height, {
+        x = DETAIL_X,
+        w = detailW,
+        previewY = NAME_Y,
+        previewH = PREVIEW_Y + PREVIEW_H - NAME_Y,
+        tabsY = TABS_Y,
+        contentY = CONTENT_Y,
+      }, {
+        saved = saved,
+        tracker = tracker,
+        view = deps.view,
+        popup = popup,
+        changed = changed,
+      })
+    end
+    ammoPane.show()
+    popup.redraw()
+  end
+
   function manager.rebuild()
-    if saved.group(selected) == nil then
+    if selected ~= AMMO and saved.group(selected) == nil then
       selected = "major"
     end
-    local group = saved.group(selected)
     showBars()
+    set(detail, "hidden", selected == AMMO)
+    set(ammoLayer, "hidden", selected ~= AMMO)
+    if selected == AMMO then
+      showAmmo()
+      return
+    end
+    local group = saved.group(selected)
     if nameFor ~= selected then
       nameFor = selected
       draw.forget(nameField, "content")
@@ -606,7 +668,7 @@ function cooldownpage.create(page, width, height, deps)
       controls.showOption(choice, choice.shared == group.shared)
     end
     local keys = saved.keys(selected, editStyle)
-    local models = tracker.tiles(keys, {})
+    local models = sampleTiles(keys)
     showTiles(keys, models, savedgroups.tileRgb(group, saved.tileColours(), "background"))
     showPreview(group, models)
     for field, control in pairs(controlsBy) do
@@ -668,7 +730,7 @@ function cooldownpage.create(page, width, height, deps)
       return true
     end,
     ghost = function(t)
-      return tracker.tiles({ t.key }, {})[1]
+      return sampleTiles({ t.key })[1]
     end,
     start = function(t)
       t.group.set("alpha", 0.3)
@@ -729,8 +791,8 @@ function cooldownpage.create(page, width, height, deps)
       if not deps.room(1) then
         return "The game has no room for more icons"
       end
-      -- The name and icon are kept for when the game's books cannot be read.
-      if saved.known()[row.key] == nil and presets.INFO[row.key] == nil then
+      -- The name and icon are kept for when the game's books cannot be read. Ammo in use has no book.
+      if row.struct ~= nil and saved.known()[row.key] == nil and presets.INFO[row.key] == nil then
         saved.learn(row.key, row.name, row.sprite)
         tracker.seed({ [row.key] = { name = row.name, icon = row.sprite, forms = row.forms } })
       end
@@ -757,6 +819,9 @@ function cooldownpage.create(page, width, height, deps)
       return listed(titles)
     end,
     length = function(row)
+      if row.struct == nil then
+        return nil
+      end
       if lengths[row.struct] == nil then
         lengths[row.struct] = deps.cooldown(row.struct) or false
       end

@@ -536,7 +536,8 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if model.icon ~= nil then
     draw.icon(parts.icon, model.icon)
   end
-  set(parts.dim, "hidden", model.ready or buff ~= nil)
+  -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
+  set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
   set(parts.dim, "alpha", 1 - display.cooling / 100)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
@@ -587,7 +588,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
     showLabel(parts, parts.name, styles.name, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
-  showReady(parts, layer, display.readyBorder and model.ready == true, look)
+  showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
   showBuff(parts, layer, buff, buffStyle, styles.buff, lift, look)
 end
 

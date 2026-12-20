@@ -1,5 +1,6 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
+local ammo = require("src/ammo")
 local buffmatch = require("src/buffmatch")
 
 local cooldowns = {}
@@ -59,13 +60,15 @@ local function varStem(key)
 end
 
 -- The cooldown vars to read at load for rows, src/abilitybook rows: each ability's _START and _END, and a second
--- charge's.
+-- charge's. Ammo in use has none.
 function cooldowns.loadVars(rows)
   local names = {}
   for _, row in ipairs(rows) do
     local stem = varStem(row.key)
-    names[#names + 1] = stem .. "_START"
-    names[#names + 1] = stem .. "_END"
+    if row.key ~= ammo.KEY then
+      names[#names + 1] = stem .. "_START"
+      names[#names + 1] = stem .. "_END"
+    end
     if CHARGES[row.key] then
       names[#names + 1] = stem .. "_CHARGE2_START"
       names[#names + 1] = stem .. "_CHARGE2_END"

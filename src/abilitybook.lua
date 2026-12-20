@@ -3,6 +3,7 @@
 -- in. An ability is known by its cooldown key, as in src/cooldowns. Which abilities the player has unlocked comes
 -- from each one's level against the player's level, and from the game's unlock var for those it has one for. Pure:
 -- client reads the books, levels and vars.
+local ammo = require("src/ammo")
 local presets = require("src/presets")
 
 local abilitybook = {}
@@ -60,6 +61,12 @@ local WEAPONS = {
 }
 -- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
 local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
+-- The Ammo in use tile's row: the ammo or spell in use, which has no struct or cooldown, under the quiver's icon.
+local AMMO_ENTRY = {
+  name = ammo.NAME,
+  subtitle = "The ammo or spell in use",
+  icon = id.Sprite.COMBAT_ABILITY_ICON_RANGED_AMMO_SLOT_1_2,
+}
 -- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
 local WEAPON = "WEAPON_"
 local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
@@ -187,6 +194,7 @@ function abilitybook.create(client)
         add(list, keys, key, "Weapons", entry)
       end
     end
+    add(list, keys, ammo.KEY, "Weapons", AMMO_ENTRY)
   end
 
   local function byName(a, b)

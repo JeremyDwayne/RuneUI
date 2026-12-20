@@ -1,15 +1,17 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
 -- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked. The elements sit
 -- in the HUD's element table under the bars' names, so view.arrange and edit mode place them like any other.
+local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
+local util = require("src/util")
 
 local cooldownbars = {}
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
 -- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
--- usesCombat, hidden }: hidden holds as keys the sprites of the buffs the buff rows leave out, because an icon on a bar
--- whose setting says so shows its time.
+-- usesCombat, holdsAmmo, hidden }: hidden holds as keys the sprites of the buffs the buff rows leave out, because an
+-- icon on a bar whose setting says so shows its time.
 function cooldownbars.create(deps)
   local elements, saved, tracker, book = deps.elements, deps.saved, deps.tracker, deps.book
   -- The bars shown, by name, and the saved bars' version they were matched to.
@@ -74,14 +76,18 @@ function cooldownbars.create(deps)
   local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
-  -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them. A bar its rule hides keeps
-  -- its room, unless the rule is never. Returns whether a bar's bounds changed.
-  function bars.update(state, slots, stacks, queuedIcon, since, buffs)
+  -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them, and inUse is the src/ammo
+  -- model the Ammo in use tile shows, or nil. A bar its rule hides keeps its room, unless the rule is never. Returns
+  -- whether a bar's bounds changed.
+  function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse)
     local moved = match()
     local swapped = state.style ~= shownStyle
     shownStyle = state.style
     for key in pairs(models) do
       models[key] = nil
+    end
+    if bars.holdsAmmo(state.style) then
+      models[ammo.KEY] = ammo.tile(inUse)
     end
     for sprite in pairs(bars.hidden) do
       bars.hidden[sprite] = nil
@@ -124,6 +130,20 @@ function cooldownbars.create(deps)
     for _, name in ipairs(names) do
       elements[name].press(keybind)
     end
+  end
+
+  -- Whether a bar holds the Ammo in use tile for style, so the caller reads the ammo in use, from the saved bars
+  -- version and style it was last worked out for.
+  local ammoHeld, ammoVersion, ammoStyle = false, nil, nil
+  function bars.holdsAmmo(style)
+    if ammoVersion ~= saved.groupsVersion() or ammoStyle ~= style then
+      ammoVersion, ammoStyle = saved.groupsVersion(), style
+      ammoHeld = false
+      for _, name in ipairs(saved.groupNames()) do
+        ammoHeld = ammoHeld or util.indexOf(saved.keys(name, style) or {}, ammo.KEY) ~= nil
+      end
+    end
+    return ammoHeld
   end
 
   -- Whether a bar shows only in combat, so the caller reads whether the player is.

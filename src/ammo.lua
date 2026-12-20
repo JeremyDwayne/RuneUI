@@ -97,6 +97,45 @@ function ammo.model(reads, buff, debuff)
   return model
 end
 
+-- The model the options window's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's icon
+-- where the client lacks the arrows' item.
+local SPORE = itemID(id.Obj.EGWD_BIK_CRITICAL_ARROW)
+ammo.SAMPLE = {
+  icon = SPORE and -SPORE or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
+  name = "Deathspore arrows",
+  short = "Spore",
+  count = 7,
+  max = 12,
+}
+
+-- The cooldown key of the Ammo in use tile a cooldown bar can hold, and its name.
+ammo.KEY = "AMMO_IN_USE"
+ammo.NAME = "Ammo in use"
+
+-- The src/cooldowns tile model of the Ammo in use tile for model, an ammo.model or nil. It is always ready, counts the
+-- stacks, and shows the earned buff's time, or the cooldown before stacks build again, as its running buff. With no
+-- ammo or spell it is an empty, dimmed tile.
+function ammo.tile(model)
+  if model == nil then
+    return { key = ammo.KEY, name = ammo.NAME, initials = "", ready = true, empty = true }
+  end
+  local buff = nil
+  if model.earned ~= nil then
+    buff = { sprite = model.icon, text = model.earned.text, fill = model.earned.fill }
+  elseif model.cooldown ~= nil then
+    buff = { sprite = model.icon, text = model.cooldown }
+  end
+  return {
+    key = ammo.KEY,
+    name = model.name,
+    initials = model.short,
+    icon = model.icon,
+    ready = true,
+    count = buff == nil and model.count ~= nil and tostring(model.count) or nil,
+    buff = buff,
+  }
+end
+
 -- The src/frames stack row the ammo stacks bar shows for model, an ammo.model, or nil for ammo with no stacks. While
 -- the earned buff runs the row is full, in the next hit highlight, with its words, and while the cooldown runs it is
 -- empty, with text such as "cooldown 28".

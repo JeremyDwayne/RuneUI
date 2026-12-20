@@ -3,7 +3,6 @@
 -- Style page, the src/barspage Bars page, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
 -- page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset defaults, Reset
 -- positions and Done.
-local ammopage = require("src/ammopage")
 local appearancepage = require("src/appearancepage")
 local barspage = require("src/barspage")
 local buffspage = require("src/buffspage")
@@ -207,20 +206,6 @@ function options.create(root, deps)
       show = open,
     },
     {
-      id = "ammo",
-      label = "Ammo and spell",
-      build = function(layer)
-        return ammopage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          tracker = tracker,
-          view = deps.view,
-          refresh = refresh,
-          edit = editFromWindow,
-        })
-      end,
-      show = open,
-    },
-    {
       id = "nameplates",
       label = "Nameplates",
       settings = true,
@@ -291,7 +276,7 @@ function options.create(root, deps)
     { pages = { "profiles" } },
     {
       label = "RuneUI HUD",
-      pages = { "appearance", "bars", "ammo", "nameplates", "cooldowns", "buffs", "party", "meter" },
+      pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party", "meter" },
     },
     { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
   }) do

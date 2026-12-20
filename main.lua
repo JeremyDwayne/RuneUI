@@ -291,11 +291,14 @@ local auraFilters = {
 -- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
 -- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
--- Whether the ammo icon, the ammo text or the ammo stacks bar is on, which read the ammo or spell in use.
+-- Whether the ammo icon, the ammo text or the ammo stacks bar is on, or a cooldown bar holds the Ammo in use tile,
+-- which read the ammo or spell in use.
 local function ammoShown()
   local shown = saved.ammo()
-  return saved.bars().ammoStacks.on or shown.icon.on or shown.text.on
+  return saved.bars().ammoStacks.on or shown.icon.on or shown.text.on or bars.holdsAmmo(tracker.style())
 end
+-- The src/ammo model last read, which the Ammo in use tile shows.
+local ammoInUse = nil
 for _, spender in ipairs(frames.SPENDERS) do
   for _, name in ipairs({ spender.var, spender.balanceVar }) do
     local varbit = adapter.varbit(name)
@@ -357,13 +360,13 @@ local function rules()
   return ruleState
 end
 
--- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked and each running buff's
--- time, and runs the global cooldown bar. Returns whether a bar's bounds changed.
+-- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running buff's
+-- time and the ammo in use as last read, and runs the global cooldown bar. Returns whether a bar's bounds changed.
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
   elements.globalbar.setGlobal(since, tracker.globalCooldown())
-  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff)
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
@@ -564,6 +567,7 @@ local function updateBars(appearance, debuffs)
   hasTarget = not target.hidden
   local resourceReads = adapter.resourceReads(frames.SPENDERS)
   local inUse = ammoModel()
+  ammoInUse = inUse
   resourceReads.ammo = ammo.row(inUse)
   local models = frames.resources(resourceReads, saved.markers())
   stacks = models.byAbility

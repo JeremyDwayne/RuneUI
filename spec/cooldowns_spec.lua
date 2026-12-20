@@ -25,9 +25,9 @@ local function justUsedChanged(tracker)
 end
 
 describe("cooldowns.loadVars", function()
-  it("lists each ability's vars, a second charge's, and a weapon special's under its own prefix", function()
-    local rows =
-      { { key = "MAGIC_SURGE" }, { key = "WEAPON_INSTABILITY" }, { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" } }
+  it("lists each ability's vars, a second charge's, a weapon special's under its prefix, none for ammo", function()
+    local rows = { { key = "MAGIC_SURGE" }, { key = "WEAPON_INSTABILITY" } }
+    rows[3], rows[4] = { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, { key = "AMMO_IN_USE" }
     assert.are.same({
       "COMBATV2_COOLDOWN_MAGIC_SURGE_START",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_END",

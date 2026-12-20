@@ -70,4 +70,26 @@ describe("ammo", function()
     assert.are.same({ 14738, "Fire" }, { spell.icon, spell.short })
     assert.is_nil(ammo.model(nil, bar({})))
   end)
+
+  it(
+    "makes the Ammo in use tile: stacks as its count, the earned buff or cooldown as its buff, empty with none",
+    function()
+      local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
+      local building =
+        ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, stacks = "7" } }), bar({})))
+      assert.are.same(
+        { ammo.KEY, -DEATHSPORE, "7", true, nil },
+        { building.key, building.icon, building.count, building.ready, building.buff }
+      )
+      local earned = { sprite = SPORE_BUFF, text = "9", fill = 1 }
+      local free = ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = earned }), bar({})))
+      assert.are.same({ SPORE_BUFF, "9", 1 }, { free.buff.sprite, free.buff.text, free.buff.fill })
+      assert.is_nil(free.count)
+      local waiting =
+        ammo.tile(ammo.model(reads, bar({}), bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, text = "28" } })))
+      assert.are.same({ "28", nil }, { waiting.buff.text, waiting.count })
+      local none = ammo.tile(nil)
+      assert.are.same({ ammo.KEY, nil, true, true }, { none.key, none.icon, none.ready, none.empty })
+    end
+  )
 end)

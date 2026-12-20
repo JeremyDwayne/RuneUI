@@ -118,6 +118,16 @@ describe("abilitybook", function()
     assert.are.equal("Igneous showdown", rowFor(book, "WEAPON_IGNEOUS_SHOWDOWN").name)
   end)
 
+  it("lists Ammo in use under Weapons with no struct, which stays available once every book has read", function()
+    local book = abilitybook.create(client({}))
+    local row = rowFor(book, "AMMO_IN_USE")
+    assert.are.same({ "Ammo in use", "Weapons", nil }, { row.name, row.source, row.struct })
+    readAll(book)
+    assert.is_not_nil(rowFor(book, "AMMO_IN_USE"))
+    assert.is_true(book.available("AMMO_IN_USE"))
+    assert.are.equal("Ammo in use", book.info().AMMO_IN_USE.name)
+  end)
+
   it("stands a list of its own in until every book has read, and again when one does not", function()
     local c = client({})
     c.refuses = true

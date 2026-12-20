@@ -79,6 +79,17 @@ local function drag(h, c, dx, dy)
   h.page.follow()
 end
 
+-- The shown check box on the row reading label.
+local function checkOn(label)
+  local row = fake.find(function(_, d)
+    return d.content == label
+  end)
+  local y = row.y
+  return fake.find(function(c, d)
+    return d.check and c.parent == row.parent and d.y >= y and d.y < y + 38
+  end)
+end
+
 local function with(list, key)
   local out = { table.unpack(list) }
   out[#out + 1] = key
@@ -333,12 +344,104 @@ describe("cooldownpage", function()
     local h = openPage()
     local icon = fake.find(function(c, d)
       local stage = d.parent and d.parent.parent
-      return fake.hasHook(c, "ONMOUSEOVER") and stage ~= nil and stage.parent == h.root
+      return fake.hasHook(c, "ONMOUSEOVER") and stage ~= nil and stage.parent ~= nil and stage.parent.parent == h.root
     end)
     fake.hook(icon, "ONMOUSEOVER")
     local title = fake.find(function(_, d)
       return d.content == presets.INFO[MAJOR[1]].name and d.parent ~= h.root
     end)
     assert.is_true(title.parent.x > 200, title.parent.x)
+  end)
+
+  it(
+    "lists Ammo after the bars, with no name, copy or delete, and turns the icon and text on from its Ammo tab",
+    function()
+      local h = openPage()
+      assert.is_true(shows("Off"))
+      fake.press("Ammo")
+      for _, hidden in ipairs({ "Duplicate", "Delete", "Abilities" }) do
+        assert.is_false(shows(hidden), hidden)
+      end
+      fake.tick(checkOn("Show icon"))
+      assert.is_true(shows("Icon"))
+      fake.tick(checkOn("Show text"))
+      pick("Right")
+      local ammo = h.saved.ammo()
+      assert.are.same({ true, true, "right" }, { ammo.icon.on, ammo.text.on, ammo.text.align })
+      assert.is_true(shows("Icon and text"))
+    end
+  )
+
+  it(
+    "steps the ammo text's size off the HUD's and back, and sets each element's stacks and short name alone",
+    function()
+      local h = openPage()
+      fake.press("Ammo")
+      fake.tick(checkOn("Match HUD text size"))
+      assert.are.equal("number", type(h.saved.ammo().text.labels.name.size))
+      fake.tick(checkOn("Match HUD text size"))
+      assert.are.equal("hud", h.saved.ammo().text.labels.name.size)
+      fake.tick(checkOn("Short name on icon"))
+      pick("Blocks")
+      local ammo = h.saved.ammo()
+      assert.are.same(
+        { false, false, "number", "blocks" },
+        { ammo.icon.short, ammo.text.short, ammo.icon.stacks, ammo.text.stacks }
+      )
+    end
+  )
+
+  it(
+    "sets where the ammo icon's name goes, puts its labels back, and shows the icon and text each by its own rule",
+    function()
+      local h = openPage()
+      fake.press("Ammo")
+      fake.press("Look")
+      pick("Under the icon")
+      assert.are.equal("under", h.saved.ammo().icon.name)
+      h.saved.setAmmoLabel("icon", "name", "place", 2)
+      fake.press("Labels")
+      fake.press("Reset labels")
+      assert.are.equal(8, h.saved.ammo().icon.labels.name.place)
+      fake.press("When to show")
+      pick("In combat")
+      assert.are.same({ "combat", "always" }, { h.saved.ammo().icon.rule.show, h.saved.ammo().text.rule.show })
+    end
+  )
+
+  it("adds Ammo in use to a bar from the search, showing the sample ammo's icon", function()
+    local h = openPage()
+    h.page.openPicker()
+    fake.hook(
+      fake.find(function(_, d)
+        return d.emptyText == "Find an ability"
+      end),
+      "ONCONTENTCHANGED",
+      0,
+      "ammo in use"
+    )
+    fake.press("Add")
+    assert.are.same(with(MAJOR, "AMMO_IN_USE"), h.saved.keys("major", "magic"))
+    assert.is_nil(h.saved.known().AMMO_IN_USE)
+    h.page.closePopups()
+    local icon = fake.find(function(_, d)
+      return d.object == 52299
+    end)
+    assert.is_not_nil(icon)
+  end)
+
+  it("writes nothing redrawing the Ammo entry with every tab built, and builds it on its first visit", function()
+    local h = openPage()
+    local before = fake.live(h.root)
+    fake.press("Ammo")
+    for _, tab in ipairs({ "Look", "Labels", "When to show", "Ammo" }) do
+      fake.press(tab)
+    end
+    h.page.rebuild()
+    fake.writes = 0
+    h.page.rebuild()
+    h.page.follow()
+    assert.are.equal(0, fake.writes)
+    assert.is_true(fake.live(h.root) - before <= 330, fake.live(h.root) - before)
   end)
 end)

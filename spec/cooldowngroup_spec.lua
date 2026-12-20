@@ -584,6 +584,23 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("dims an empty tile, such as Ammo in use with none, and draws no ready border round it", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    g.update({ { key = "AMMO_IN_USE", name = "Ammo in use", initials = "", ready = true, empty = true } }, 0)
+    local function shown(test)
+      return fake.find(function(c, d)
+        return c.parent == g.layer and fake.shown(c) and test(d)
+      end)
+    end
+    assert.is_not_nil(shown(function(d)
+      return d.fill and d.rgb == 0 and d.alpha ~= nil and d.alpha < 1 and d.width == 34
+    end))
+    assert.is_nil(shown(function(d)
+      return d.rects ~= nil
+    end))
+  end)
+
   it(
     "shows a running buff's time in each style with the running highlight, and its cooldown again once it ends",
     function()
