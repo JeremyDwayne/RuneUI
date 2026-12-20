@@ -925,6 +925,13 @@ Event.ServerLogic.Subscribe("refresh", function()
   if not characterPending and book.step() then
     tracker.seed(book.info())
     tracker.seed(saved.known())
+    -- Cooldowns running since before the plugin loaded send no change until they next fire.
+    for _, name in ipairs(cooldowns.loadVars(book.rows())) do
+      local value = adapter.playerVar(name)
+      if type(value) == "number" then
+        tracker.seedVar(name, math.floor(value))
+      end
+    end
   end
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then

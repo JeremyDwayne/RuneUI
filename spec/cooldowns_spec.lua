@@ -22,6 +22,21 @@ local function justUsedChanged(tracker)
   tracker.onVar("COMBATV2_JUST_USED_ABILITY", 14730, 45450)
 end
 
+describe("cooldowns.loadVars", function()
+  it("lists each ability's vars, a second charge's and every weapon special's", function()
+    local names = cooldowns.loadVars({ { key = "ATTACK_METEOR_STRIKE" }, { key = "MAGIC_SURGE" } })
+    assert.are.same({
+      "COMBATV2_COOLDOWN_ATTACK_METEOR_STRIKE_START",
+      "COMBATV2_COOLDOWN_ATTACK_METEOR_STRIKE_END",
+      "COMBATV2_COOLDOWN_MAGIC_SURGE_START",
+      "COMBATV2_COOLDOWN_MAGIC_SURGE_END",
+      "COMBATV2_COOLDOWN_MAGIC_SURGE_CHARGE2_START",
+      "COMBATV2_COOLDOWN_MAGIC_SURGE_CHARGE2_END",
+    }, { table.unpack(names, 1, 6) })
+    assert.are.equal(6 + 2 * 13, #names)
+  end)
+end)
+
 describe("cooldowns.tracker", function()
   it("gives the seconds left at each server tick and turns ready at the end", function()
     local tracker = cooldowns.tracker()
@@ -113,6 +128,37 @@ describe("cooldowns.tracker", function()
     assert.are.same({ key = "WEAPON_INSTABILITY", icon = 26105 }, learned)
     local tile = tracker.tiles({ "WEAPON_INSTABILITY" }, {})[1]
     assert.are.same({ "Instability", 26105 }, { tile.name, tile.icon })
+  end)
+
+  it("shows the worn weapon's special on the special attack tile, whichever weapon's special it is", function()
+    local function special()
+      return { key = "CONSTITUTION_SPECIAL_ATTACK", name = "Weapon Special Attack", icon = 26105 }
+    end
+    local function tile(tracker)
+      return tracker.tiles({ "WEAPON_INSTABILITY" }, {})[1]
+    end
+    local tracker = cooldowns.tracker()
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 5)
+    fire(tracker, "COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN", 1000, 100)
+    justUsedChanged(tracker)
+    tracker.onTick(special)
+    assert.are.same({ 59.4, 60 }, { tile(tracker).remaining, tile(tracker).cooldown })
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 5, 1)
+    assert.is_true(tile(tracker).ready)
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 1, 5)
+    assert.are.equal(59.4, tile(tracker).remaining)
+  end)
+
+  it("counts cooldowns already running at load from the next global cooldown, without moving the clock", function()
+    local tracker = cooldowns.tracker()
+    tracker.seedVar(CB .. "_START", 990)
+    tracker.seedVar(CB .. "_END", 1010)
+    tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN_START", 980)
+    tracker.seedVar("COMBATV2_ABILITY_WEAPON_COOLDOWN_IGNEOUS_SHOWDOWN_END", 1080)
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
+    local tiles = tracker.tiles({ "MAGIC_CONCENTRATED_BLAST", "WEAPON_INSTABILITY" }, {})
+    assert.are.same({ 6, 48 }, { tiles[1].remaining, tiles[2].remaining })
+    assert.are.same({}, tracker.known())
   end)
 
   it(
