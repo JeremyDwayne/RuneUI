@@ -229,10 +229,11 @@ describe("cooldowngroup", function()
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, keybind.alpha })
   end)
 
-  it("places, sizes and colours each label from its bar's settings, and shows the name, cut to fit, once on", function()
+  it("places, sizes and colours each label from its bar's settings, and shows the name once on", function()
     local g = group(36)
     local tiles = readyTiles(1)
     tiles[1].keybind = "Q"
+    tiles[1].name = "Tile"
     g.update(tiles)
     assert.is_nil(label("Tile"))
     local settings = savedgroups.bar({ size = 36, perRow = 7 })
@@ -254,6 +255,27 @@ describe("cooldowngroup", function()
     assert.is_true(g.configure(settings))
     g.update(tiles)
     assert.is_nil(label("Q"))
+  end)
+
+  it("shortens each name to its initials on a 45 px tile, at 9 pt in the 9 pt font", function()
+    local g = group(45)
+    local settings = savedgroups.bar({ size = 45, perRow = 7 })
+    settings.labels.name.on = true
+    g.configure(settings)
+    local tiles = {
+      { key = "A", name = "Fractured Staff of Armadyl", initials = "F", icon = 1, ready = true },
+      { key = "B", name = "Ek-ZekKil", initials = "E", icon = 2, ready = true },
+    }
+    g.update(tiles)
+    assert.is_not_nil(label("FSoA"))
+    assert.is_not_nil(label("EZK"))
+    settings.labels.name.size = 9
+    g.configure(settings)
+    g.update(tiles)
+    assert.are.equal("NOTOSANS_9", label("FSoA").font)
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
   end)
 
   it(

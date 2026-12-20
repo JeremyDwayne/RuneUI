@@ -8,7 +8,9 @@ local labels = {}
 
 labels.PLACES = 9
 labels.NUDGE = { min = -40, max = 40 }
-labels.SIZE = { min = 10, max = 27 }
+labels.SIZE = { min = 9, max = 27 }
+-- The client's one font below 10 pt, which every family takes at size 9.
+local SMALLEST = { size = 9, font = "NOTOSANS_9" }
 -- The colours a label offers before a custom one.
 labels.COLOURS = {
   { id = "hud", label = "Match HUD" },
@@ -92,6 +94,9 @@ function labels.font(setting, look, role)
   if setting.size == "hud" then
     return look.fonts[role]
   end
+  if setting.size <= SMALLEST.size then
+    return SMALLEST.font
+  end
   return style.font(look.family, "body", setting.size - style.ROLES.body)
 end
 
@@ -108,9 +113,24 @@ end
 -- measure text.
 local CHAR_W = 0.7
 
--- text cut from its end to what fits w pixels at points, erring short.
+-- "Ek-ZekKil" -> "EZK", "Fractured Staff of Armadyl" -> "FSoA": the first letter of each part of a name split at
+-- spaces, hyphens and inner capitals, in its own case. Nil for a name of one part.
+local function initials(name)
+  local out = {}
+  for part in name:gsub("(%l)(%u)", "%1 %2"):gmatch("[^%s%-]+") do
+    out[#out + 1] = part:match("%w")
+  end
+  return #out > 1 and table.concat(out) or nil
+end
+
+-- text as it fits w pixels at points, erring short: whole when it fits, else its initials, and cut from the end
+-- when those still do not fit.
 function labels.fit(text, w, points)
-  return text:sub(1, math.max(1, math.floor(w / (points * CHAR_W))))
+  local fits = math.max(1, math.floor(w / (points * CHAR_W)))
+  if #text <= fits then
+    return text
+  end
+  return (initials(text) or text):sub(1, fits)
 end
 
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
