@@ -1,7 +1,7 @@
 -- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it,
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
--- over a grid, a Shift click that locks onto an element, and a toolbar with a snap toggle, Reset positions and
--- Done.
+-- over a grid, a Shift click that locks onto an element for the arrow keys to nudge, and a toolbar with a snap
+-- toggle, Reset positions and Done.
 local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
 local controls = require("src/controls")
@@ -770,12 +770,33 @@ function editmode.create(root, deps)
     end
   end
 
-  Event.KeyDown.Subscribe("runeuiEditModeShift", function(e)
+  -- Moves the locked element by dx, dy and saves it as a drop does, unless a move, resize or pick is under way.
+  local function nudge(dx, dy)
+    if locked == nil or move ~= nil or sizing ~= nil or pick ~= nil then
+      return
+    end
+    local from = resolved[locked.name]
+    drop(locked, { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY })
+  end
+
+  -- The UI units each arrow key moves a locked element by, on every press and key repeat.
+  local nudges = {
+    [GameKey.LEFT] = { -1, 0 },
+    [GameKey.RIGHT] = { 1, 0 },
+    [GameKey.UP] = { 0, -1 },
+    [GameKey.DOWN] = { 0, 1 },
+  }
+  -- Shift held, tracked for a drag, and the arrow keys, which nudge the locked element.
+  Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = true
     end
+    local step = nudges[e.gameKey]
+    if step ~= nil then
+      nudge(step[1], step[2])
+    end
   end)
-  Event.KeyUp.Subscribe("runeuiEditModeShift", function(e)
+  Event.KeyUp.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = false
     end
@@ -851,8 +872,8 @@ function editmode.create(root, deps)
       end
     end
     Event.Draw.Unsubscribe("runeuiEditMode")
-    Event.KeyDown.Unsubscribe("runeuiEditModeShift")
-    Event.KeyUp.Unsubscribe("runeuiEditModeShift")
+    Event.KeyDown.Unsubscribe("runeuiEditModeKeys")
+    Event.KeyUp.Unsubscribe("runeuiEditModeKeys")
   end
 
   return mode

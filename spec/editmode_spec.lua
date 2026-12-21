@@ -553,6 +553,33 @@ describe("edit mode", function()
     assert.is_true(shows("Click the element to anchor Major to"))
   end)
 
+  it("nudges the locked element 1 px per arrow press and repeat, saving it and moving what hangs from it", function()
+    local elements, saved = enterEditMode()
+    local major = savedlayout.DEFAULT_POSITIONS.major
+    local rotationX = elements.rotation.layer.x
+    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    assert.are.same(major, saved.positions().major)
+
+    shiftClick(elements.major)
+    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    fake.fire("KeyDown", { gameKey = GameKey.RIGHT, isRepeat = true })
+    fake.fire("KeyDown", { gameKey = GameKey.UP })
+    assert.are.same({ major.x + 2, major.y - 1 }, { saved.positions().major.x, saved.positions().major.y })
+    assert.are.equal(rotationX + 2, elements.rotation.layer.x)
+    assert.is_true(shows("Major locked"))
+  end)
+
+  it("nudges a locked anchored element by saving its new gap and offset", function()
+    local elements, saved = enterEditMode()
+    shiftClick(elements.player)
+    fake.fire("KeyDown", { gameKey = GameKey.LEFT })
+    fake.fire("KeyDown", { gameKey = GameKey.DOWN })
+    assert.are.same(
+      { target = "rotation", side = "left", align = "center", gap = 1, offset = 1 },
+      saved.anchors().player
+    )
+  end)
+
   it("unlocks on a Shift click on the element again, a click on empty space or Esc, before Esc leaves", function()
     local elements, _, window = enterEditMode()
     shiftClick(elements.major)

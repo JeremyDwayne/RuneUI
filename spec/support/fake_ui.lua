@@ -444,6 +444,10 @@ _G.GameKey = {
   SHIFT = 81,
   CONTROL = 82,
   ALT = 86,
+  LEFT = 96,
+  RIGHT = 97,
+  UP = 98,
+  DOWN = 99,
   HOME = 102,
   PAGE_DOWN = 105,
 }
