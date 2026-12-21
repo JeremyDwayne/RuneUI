@@ -432,14 +432,15 @@ function cooldowns.tracker()
 
   -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
   -- A weapon special's is the Weapon Special Attack slot while its weapon is worn, and else the Essence of
-  -- Finality's, which is the only way left to use it, when the bars hold one. nil for any other tile.
+  -- Finality's, which is the only way left to use it, or false with no Essence of Finality on the bars, as no key
+  -- uses it. nil for any other tile.
   local function specialSlot(key, slots)
     if key == ESSENCE then
       return slots[ESSENCE_SLOT]
     elseif key:sub(1, #WEAPON) == WEAPON then
       local weapon = abilities[key] and abilities[key].weapon
-      if weapon ~= nil and not wearing(weapon) and slots[ESSENCE_SLOT] ~= nil then
-        return slots[ESSENCE_SLOT]
+      if weapon ~= nil and not wearing(weapon) then
+        return slots[ESSENCE_SLOT] or false
       end
       return slots[SPECIAL_SLOT]
     elseif key == SPECIAL then
@@ -490,7 +491,10 @@ function cooldowns.tracker()
       left = ticksTo(a.lockout)
       count = (a.stage + 1) .. "/" .. RECASTS[key]
     end
-    local slot = specialSlot(key, slots) or icon and slots[icon]
+    local slot = specialSlot(key, slots)
+    if slot == nil then
+      slot = icon and slots[icon]
+    end
     for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
       if slots[form.icon] ~= nil then
         name = form.name
@@ -511,7 +515,7 @@ function cooldowns.tracker()
       short = key == SPECIAL and "Spec" or nil,
       buff = buff,
       icon = icon,
-      keybind = slot and slot.keybind,
+      keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
       ready = left <= 0,
       remaining = left > 0 and left * 6 / 10 or nil,

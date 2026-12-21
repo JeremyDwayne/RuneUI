@@ -368,9 +368,9 @@ describe("cooldowns.tracker", function()
       return out
     end
     assert.are.same({ "3", "3", "4", "4" }, keybinds())
-    -- With no Essence of Finality on the bars, a special not worn takes the special attack slot's.
+    -- With no Essence of Finality on the bars, a special not worn has no key that uses it.
     slots[id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = nil
-    assert.are.same({ "3", "3", "3" }, keybinds())
+    assert.are.same({ "3", "3" }, keybinds())
   end)
 
   it("ignores a just-used ability that did not change on that tick", function()
