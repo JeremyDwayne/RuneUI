@@ -177,7 +177,8 @@ function cooldowns.tracker()
   -- specials such as Instability use COMBATV2_ABILITY_WEAPON_COOLDOWN_<NAME> vars and take the key
   -- WEAPON_<NAME>. A second charge's and a recast stage's vars fold into their ability's key, and a stage's
   -- start does not count as the ability starting. COMBATV2_MAINHAND_STYLE sets the weapon's style. The global
-  -- cooldown's START sets the clock, back as well as on, since another world's ticks can be behind.
+  -- cooldown's START sets the clock, back as well as on, since another world's ticks can be behind. A START of 0, as
+  -- a cooldown reset sends, ends the global cooldown and leaves the clock where it was.
   -- COMBATV2_QUEUED_BAR and _SLOT name the queued ability. seeding marks a value read at load, which sets its
   -- cooldown but neither moves the clock nor counts as the ability firing.
   function tracker.onVar(name, old, new, seeding)
@@ -189,8 +190,12 @@ function cooldowns.tracker()
       return
     end
     if name == "COMBATV2_GLOBAL_COOLDOWN_START" then
-      globalStart = new
-      now = new
+      if new == 0 then
+        globalStart = nil
+      else
+        globalStart = new
+        now = new
+      end
       changed = true
       return
     end
@@ -427,7 +432,9 @@ function cooldowns.tracker()
       timed = abilities[stored] or NO_COOLDOWN
     end
     local left = ticksTo(timed.finish)
-    local cooldown = (timed.start ~= nil and timed.finish ~= nil) and secondsLeft(timed.finish - timed.start) or nil
+    local cooldown = (timed.start ~= nil and timed.finish ~= nil and timed.finish > timed.start)
+        and secondsLeft(timed.finish - timed.start)
+      or nil
     local count = nil
     local charges = nil
     local recharge = nil
