@@ -197,8 +197,9 @@ describe("savedgroups", function()
     s.setLabel("utility", "keybind", "x", 4)
     assert.are.equal(-3, s.group("major").labels.keybind.x)
     s.setGroup("major", "buffStyle", "bar")
-    s.setGroup("major", "buffRow", false)
+    s.setGroup("major", "buffRow", true)
     s.copyLabels("major")
+    -- Whether the buff rows also show a buff is When to show's, which the labels leave alone.
     assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
     s.resetLabels("major")
     assert.are.same({ false, 0, "hud", "plate", true }, {

@@ -102,6 +102,7 @@ describe("cooldownbars", function()
     h.tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
     local name = h.saved.addGroup()
     h.saved.add(name, "magic", "MAGIC_A")
+    h.saved.setGroup(name, "buffRow", true)
     local function running(sprite)
       return sprite == 500 and { sprite = 500, text = "9", left = 9, full = 30, fill = 0.3 } or nil
     end

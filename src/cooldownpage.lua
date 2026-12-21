@@ -508,6 +508,9 @@ function cooldownpage.create(page, width, height, deps)
   })
 
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
+  ruleform.row(showTab, 2, rightX, rowY(2), columnW, ROW_H, "Also show the buff in its buff row")
+  controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
+  -- Built after the rows under it, so its list opens over them.
   controlsBy.abilities =
     ruleform.dropdown(showTab, rightX, rowY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))
   controlsBy.rule =
@@ -518,8 +521,8 @@ function cooldownpage.create(page, width, height, deps)
   local labelTable = nil
   local buffControls = {}
 
-  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff and whether the buff
-  -- rows still show it, and buttons that copy them to every bar and put them back to their defaults.
+  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff, and buttons that
+  -- copy them to every bar and put them back to their defaults.
   local function buildLabels()
     local layer = tabLayers.labels
     labelTable = labeltable.create(layer, DETAIL_X, CONTENT_Y, detailW, savedgroups.LABELS, {
@@ -546,8 +549,6 @@ function cooldownpage.create(page, width, height, deps)
     local buffY = CONTENT_Y + labelTable.h + 8
     local buttonsY = buffY + ROW_H + 12
     ruleform.row(layer, 1, DETAIL_X, buffY, columnW, ROW_H, "While a buff runs")
-    ruleform.row(layer, 1, rightX, buffY, columnW, ROW_H, "Also show the buff in its buff row")
-    buffControls.buffRow = ruleform.check(layer, rightX, buffY, columnW, ROW_H, setting("buffRow"))
     button(layer, "Copy to every bar", DETAIL_X, buttonsY, 170, BUTTON_H, "dark", function()
       popup.close()
       saved.copyLabels(selected)

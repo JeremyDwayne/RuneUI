@@ -7,7 +7,9 @@
 -- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
 -- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
 -- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
--- which it drew at before it started at 12 pt, and runs after the sixth. Choices a player made stay. Pure: reads and
+-- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
+-- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
+-- Choices a player made stay. Pure: reads and
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
@@ -18,7 +20,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 7
+local VERSION = 8
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -227,6 +229,22 @@ local function keepAdrenalineText(store)
   store.set(savedbars.KEY, bars)
 end
 
+-- The eighth upgrade: each bar that never saved whether the buff rows also show its buffs, which an earlier profile
+-- drew them in, saves that they do.
+local function keepBuffRow(store)
+  local bars = savedgroups.load(store)
+  local unset = {}
+  for _, name in ipairs(bars.groupNames()) do
+    local saved = store.get(savedgroups.PREFIX .. name)
+    if type(saved) ~= "table" or type(saved.buffRow) ~= "boolean" then
+      unset[#unset + 1] = name
+    end
+  end
+  for _, name in ipairs(unset) do
+    bars.setGroup(name, "buffRow", true)
+  end
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -252,14 +270,18 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version >= VERSION then
     return
   end
-  if version < 6 and used(store) then
+  local earlier = used(store)
+  if version < 6 and earlier then
     keepSizes(store)
   end
-  if version < 7 and used(store) then
+  if version < 7 and earlier then
     keepAdrenalineText(store)
   end
   for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
+  end
+  if earlier then
+    keepBuffRow(store)
   end
   savedupgrade.markCurrent(store)
 end

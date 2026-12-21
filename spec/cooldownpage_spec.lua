@@ -274,8 +274,15 @@ describe("cooldownpage", function()
     assert.are.equal(8, h.saved.group("major").labels.buff.place)
     pick("Large time")
     assert.are.same({ "large", 5 }, { h.saved.group("major").buffStyle, h.saved.group("major").labels.buff.place })
-    fake.press("Also show the buff in its buff row")
-    assert.is_false(h.saved.group("major").buffRow)
+    assert.is_false(shows("Also show the buff in its buff row"))
+  end)
+
+  it("sets from When to show whether a running buff also shows in its buff row", function()
+    local h = openPage()
+    local before = h.saved.group("major").buffRow
+    fake.press("When to show")
+    fake.tick(checkOn("Also show the buff in its buff row"))
+    assert.are.equal(not before, h.saved.group("major").buffRow)
   end)
 
   it("sets the tile background for every bar from the Look tab, which a bar follows on All bars", function()

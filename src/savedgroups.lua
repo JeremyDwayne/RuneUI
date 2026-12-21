@@ -202,7 +202,7 @@ local COMMON = {
   readyBorder = false,
   readyFlash = false,
   buffStyle = "plate",
-  buffRow = true,
+  buffRow = false,
   background = "all",
   border = "all",
 }
@@ -505,13 +505,13 @@ function savedgroups.load(store)
   function s.copyLabels(name)
     local source = groups[name]
     for other, group in pairs(groups) do
-      local same = group.buffStyle == source.buffStyle and group.buffRow == source.buffRow
+      local same = group.buffStyle == source.buffStyle
       for id, setting in pairs(source.labels) do
         same = same and labels.same(setting, group.labels[id])
       end
       if not same then
         group.labels = readLabels({ labels = source.labels })
-        group.buffStyle, group.buffRow = source.buffStyle, source.buffRow
+        group.buffStyle = source.buffStyle
         save(other)
       end
     end
@@ -521,7 +521,7 @@ function savedgroups.load(store)
   function s.resetLabels(name)
     local group = groups[name]
     group.labels = readLabels({})
-    group.buffStyle, group.buffRow = COMMON.buffStyle, COMMON.buffRow
+    group.buffStyle = COMMON.buffStyle
     save(name)
   end
 

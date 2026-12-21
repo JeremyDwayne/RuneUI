@@ -239,6 +239,27 @@ describe("savedupgrade", function()
     assert.are.equal(15, settings.load(chosen).bars().resource.labels.value.size)
   end)
 
+  it("keeps earlier bars showing a buff in its row too, which templates and new bars start without", function()
+    local stored = settings.load(fakeStore({
+      upgraded = { version = 7 },
+      bars = { names = { "custom1" } },
+      ["bar/major"] = { title = "Major" },
+      ["bar/custom1"] = { title = "Mine", buffRow = false },
+    }))
+    assert.are.same({ true, true, false }, {
+      stored.group("major").buffRow,
+      stored.group("rotation").buffRow,
+      stored.group("custom1").buffRow,
+    })
+    local unsaved = settings.load(fakeStore({ upgraded = { version = 7 }, appearance = { frameHeight = 40 } }))
+    assert.are.same({ true, true }, { unsaved.group("major").buffRow, unsaved.group("custom1").buffRow })
+    local made = fakeStore()
+    templates.write(made, templates.LIST[1])
+    local template = settings.load(made)
+    assert.are.same({ false, false }, { template.group("major").buffRow, template.group("custom1").buffRow })
+    assert.is_false(template.group(template.addGroup()).buffRow)
+  end)
+
   it("keeps the earlier sizes for a profile saved before upgrades, and its windows as they were", function()
     local s = settings.load(fakeStore({ trackedTarget = { ["30097"] = "seen" } }))
     assert.are.same(
