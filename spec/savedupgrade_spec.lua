@@ -227,6 +227,17 @@ describe("savedupgrade", function()
     )
   end)
 
+  it("writes adrenaline's percent at 12 pt on a new profile, and keeps an earlier one on the HUD text size", function()
+    assert.are.equal(12, settings.load(fakeStore({})).bars().resource.labels.value.size)
+    local earlier = fakeStore({ upgraded = { version = 6 }, resourceBars = { resource = { width = 300 } } })
+    assert.are.equal("hud", settings.load(earlier).bars().resource.labels.value.size)
+    local chosen = fakeStore({
+      upgraded = { version = 6 },
+      resourceBars = { resource = { labels = { value = { size = 15 } } } },
+    })
+    assert.are.equal(15, settings.load(chosen).bars().resource.labels.value.size)
+  end)
+
   it("keeps the earlier sizes for a profile saved before upgrades, and its windows as they were", function()
     local s = settings.load(fakeStore({ trackedTarget = { ["30097"] = "seen" } }))
     assert.are.same(

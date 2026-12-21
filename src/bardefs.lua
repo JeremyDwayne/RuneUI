@@ -135,6 +135,10 @@ function bardefs.defaults(name)
     end
     bar.labels[each.id] = setting
   end
+  -- Adrenaline's percent fits its thinner bar at 12 pt.
+  if name == "resource" then
+    bar.labels.value.size = 12
+  end
   if def.kind ~= "stacks" then
     bar.texture = def.role == "small" and "flat" or "hud"
   end

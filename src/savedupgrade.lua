@@ -17,7 +17,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 6
+local VERSION = 7
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -211,6 +211,21 @@ local function keepSizes(store)
   store.set(savedbars.KEY, bars)
 end
 
+-- The seventh upgrade: adrenaline's percent, which the profile drew at the HUD text size, keeps it now that it starts
+-- at 12 pt. A size the player chose, or one saved before labels, stays.
+local function keepAdrenalineText(store)
+  local bars = tableOr(store.get(savedbars.KEY))
+  local bar = tableOr(bars.resource)
+  local labelSet = tableOr(bar.labels)
+  local value = tableOr(labelSet.value)
+  if value.size ~= nil or bar.textSize ~= nil then
+    return
+  end
+  value.size = "hud"
+  labelSet.value, bar.labels, bars.resource = value, labelSet, bar
+  store.set(savedbars.KEY, bars)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -238,6 +253,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 6 and used(store) then
     keepSizes(store)
+  end
+  if version < 7 and used(store) then
+    keepAdrenalineText(store)
   end
   for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
