@@ -72,10 +72,12 @@ local COLOUR_FIELDS = {
   colour = { choices = style.BAR_COLOURS },
   goldColour = { choices = coloursFrom("Next hit") },
   changeColour = { choices = coloursFrom("White"), rgb = bardefs.CHANGED },
+  timerColour = { choices = coloursFrom("Gold"), rgb = bardefs.GOLD },
+  cooldownColour = { choices = style.BAR_COLOURS, rgb = bardefs.COOLDOWN },
 }
 
--- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 2 Bloodlust, 5 bow stacks, 7 of 12 ammo stacks, a
--- familiar short of full, 1.1 s of a global cooldown gone and a channel two ticks from its end.
+-- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 2 Bloodlust, 5 bow stacks, 7 Deathspore stacks,
+-- 7 s of Icy Precision, a familiar short of full, 1.1 s of a global cooldown gone and a channel two ticks from its end.
 local SAMPLE = {
   adrenaline = 820,
   lantern = true,
@@ -87,7 +89,10 @@ local SAMPLE = {
   },
   familiar = { life = 73, lifeMax = 100, points = 24 },
   wearing = { bow = true },
-  ammo = { key = "ammoStacks", count = 7, max = 12, gold = 0 },
+  ammo = {
+    ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
+    wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
+  },
 }
 local SAMPLE_GLOBAL = { left = 0.7, length = 1.8 }
 local SAMPLE_CAST = {
@@ -368,9 +373,15 @@ function barspage.create(page, width, height, deps)
     if kind == "stacks" then
       fieldRow("Shape", "shape", bardefs.SHAPES)
     end
-    colourAt(DETAIL_X, leftRow("Colour"), "colour")
+    colourAt(DETAIL_X, leftRow(def.ammo and "Stacks colour" or "Colour"), "colour")
     if kind == "stacks" then
-      colourAt(DETAIL_X, leftRow("Full cast colour"), "goldColour")
+      colourAt(DETAIL_X, leftRow(def.ammo and "Full stacks colour" or "Full cast colour"), "goldColour")
+      if def.ammo then
+        colourAt(DETAIL_X, leftRow("Buff timer colour"), "timerColour")
+      end
+      if def.cooldown then
+        colourAt(DETAIL_X, leftRow("Cooldown colour"), "cooldownColour")
+      end
     elseif kind ~= "global" then
       fieldRow("Shading", "texture", savedbars.TEXTURES)
     end
@@ -441,10 +452,11 @@ function barspage.create(page, width, height, deps)
     }
   end
 
-  -- The panes built, by what their bars share: adrenaline has one of its own for its markers.
+  -- The panes built, by what their bars share: adrenaline has one of its own for its markers, and
+  -- each ammo's stacks for the colours of its timers.
   local panes = {}
   local function paneFor(def)
-    local key = def.name == "resource" and def.name or def.kind
+    local key = (def.name == "resource" or def.ammo) and def.name or def.kind
     if panes[key] == nil then
       panes[key] = buildPane(def)
     end

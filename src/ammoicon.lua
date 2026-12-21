@@ -116,7 +116,7 @@ function ammoicon.create(root)
       end
       pos(parts.blocks, bx, by)
       draw.size(parts.blocks, bw, BLOCKS_H)
-      local rgb = look.bars.ammoStacks.rgb
+      local rgb = look.bars[model.bar].rgb
       if painted.count ~= model.count or painted.max ~= model.max or painted.w ~= bw or painted.rgb ~= rgb then
         painted.count, painted.max, painted.w, painted.rgb = model.count, model.max, bw, rgb
         hudparts.blocks(parts.blocks, model.count, model.max, bw, BLOCKS_H, rgb)

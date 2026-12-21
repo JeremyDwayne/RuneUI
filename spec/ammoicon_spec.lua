@@ -5,7 +5,7 @@ local savedammo = require("src/savedammo")
 local view = require("src/view")
 
 local label = samples.label
-local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 }
+local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", bar = "ammoStacks", count = 7, max = 12 }
 local FREE = {
   icon = -52303,
   name = "Free ability",
@@ -83,22 +83,30 @@ describe("ammoicon", function()
 
   it("shows the ammo's cooldown time where the earned time goes, with no stacks or highlight", function()
     local element, settings = icon()
-    element.update(
-      { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" },
-      settings,
-      true
-    )
+    element.update({
+      icon = -52299,
+      name = "Deathspore arrows",
+      short = "Spore",
+      bar = "ammoStacks",
+      count = 0,
+      max = 12,
+      cooldown = "28",
+    }, settings, true)
     assert.is_not_nil(label("28"))
     assert.is_nil(label("0"))
     assert.is_nil(fake.find(function(_, d)
       return d.rgb == 0xf2c66d
     end))
     fake.writes = 0
-    element.update(
-      { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" },
-      settings,
-      true
-    )
+    element.update({
+      icon = -52299,
+      name = "Deathspore arrows",
+      short = "Spore",
+      bar = "ammoStacks",
+      count = 0,
+      max = 12,
+      cooldown = "28",
+    }, settings, true)
     assert.are.equal(0, fake.writes)
   end)
 

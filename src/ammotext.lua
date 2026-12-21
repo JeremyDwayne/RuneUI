@@ -87,7 +87,7 @@ function ammotext.create(root)
     local showBlocks = bw > 0
     set(blocks, "hidden", not showBlocks)
     if showBlocks then
-      local blockRgb = look.bars.ammoStacks.rgb
+      local blockRgb = look.bars[model.bar].rgb
       pos(blocks, INSET + lineUp(bw, inner, settings.align), h + PAD)
       draw.size(blocks, bw, BLOCKS_H)
       if painted.count ~= model.count or painted.max ~= model.max or painted.rgb ~= blockRgb then

@@ -310,6 +310,12 @@ local function barLooks(bars, appearance, equippedStyle)
     if bar.goldColour ~= nil then
       look.gold = rgb(bar.goldColour, nextRgb)
     end
+    if bar.timerColour ~= nil then
+      look.timer = {
+        buff = rgb(bar.timerColour, bardefs.GOLD),
+        cooldown = rgb(bar.cooldownColour or "default", bardefs.COOLDOWN),
+      }
+    end
     if bar.changeWhen ~= nil then
       look.change = { when = bar.changeWhen, at = bar.changeAt, rgb = rgb(bar.changeColour, bardefs.CHANGED) }
     end
@@ -367,12 +373,12 @@ end
 -- family and step are the HUD's font family and text step, which a label with a size of its own takes its font from.
 -- frames holds the player and target frames' { width, height } by kind.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
--- { width, height, rgb, texture, labels, family, shape, gold, change = { when, at, rgb } }, labels its labels'
--- settings by id and family the font family they take. The cast bar's rgb is nil for Combat style, where it takes
--- each channel's style colour. auras holds each aura row's { size }, its icon size. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow, shortNames }:
--- their font family and text size before scaling, the rgb of players', bosses', fighting and other NPCs' names,
--- their text edge, and whether a boss shows its short name.
+-- { width, height, rgb, texture, labels, family, shape, gold, timer = { buff, cooldown }, change = { when, at,
+-- rgb } }, labels its labels' settings by id and family the font family they take. The cast bar's rgb is nil for Combat
+-- style, where it takes each channel's style colour. auras holds each aura row's { size }, its icon size. debuffEdge is
+-- the rgb of debuff icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow,
+-- shortNames }: their font family and text size before scaling, the rgb of players', bosses', fighting and other NPCs'
+-- names, their text edge, and whether a boss shows its short name.
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
 -- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
 -- family they take, and bright says whether Auto draws dark text over rgb.

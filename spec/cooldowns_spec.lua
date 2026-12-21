@@ -344,7 +344,7 @@ describe("cooldowns.tracker", function()
   end)
 
   it(
-    "shows the special attack slot's keybind on a worn weapon's special, and the Essence of Finality's on one set to it",
+    "shows the special attack keybind on a worn weapon's special, the Essence of Finality's on one set to it",
     function()
       local stored = {}
       local tracker = cooldowns.tracker(function(key)

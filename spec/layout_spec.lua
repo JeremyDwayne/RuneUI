@@ -19,6 +19,7 @@ local function fullBounds()
     bloodlust = none,
     bow = none,
     ammoStacks = none,
+    wenStacks = none,
     familiarLife = none,
     familiarPoints = none,
     castbar = { x = 0, y = 0, w = 278, h = 22 },
@@ -166,6 +167,7 @@ describe("layout", function()
       "necrosis",
       "souls",
       "utility",
+      "wenStacks",
     }, chain)
     local rotationChain = layout.chain(anchors, "rotation")
     table.sort(rotationChain)
@@ -190,6 +192,7 @@ describe("layout", function()
       "targetDebuffs",
       "upkeepBuffs",
       "utility",
+      "wenStacks",
     }, rotationChain)
     assert.is_false(layout.canAnchor(anchors, "major", "major"))
     assert.is_false(layout.canAnchor(anchors, "major", "utility"))

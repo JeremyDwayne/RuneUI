@@ -2,6 +2,7 @@ local ammo = require("src/ammo")
 local auras = require("src/auras")
 
 local DEATHSPORE = id.Obj.EGWD_BIK_CRITICAL_ARROW
+local CHILL = id.Sprite.BUFF_ICON_WEN_ICY_CHILL
 local SPORE_BUFF = -id.Obj.EGWD_BIK_CRITICAL_ARROW_5
 
 -- A buff lookup over the src/auras models given by sprite.
@@ -17,7 +18,6 @@ describe("ammo", function()
     local building =
       ammo.model(reads, bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, text = "30", stacks = "7", left = 30 } }), bar({}))
     assert.are.same({ -DEATHSPORE, "Spore", 7, 12 }, { building.icon, building.short, building.count, building.max })
-    assert.are.same({ key = "ammoStacks", count = 7, max = 12, gold = 0 }, ammo.row(building))
     assert.are.equal(0, ammo.model(reads, bar({}), bar({})).count)
   end)
 
@@ -41,40 +41,72 @@ describe("ammo", function()
     tick({}, spore("29"))
     local waiting = tick({}, spore("29"))
     assert.are.same({ "Spore", 0, "29", nil }, { waiting.short, waiting.count, waiting.cooldown, waiting.earned })
-    local row = ammo.row(tick({}, spore("28")))
-    assert.are.same({ "28", true }, { row.text, row.cooling })
+    tick({}, spore("28"))
+    local row = ammo.rows(tracker.buff, tracker.debuff).ammoStacks
+    assert.are.same({ "Spore wait 28s", "cooldown" }, { row.text, row.timer })
     tick({}, spore("1"))
     tick({}, {})
     local building = tick(spore("30<br>(1)"), {})
     assert.are.same({ 1, nil }, { building.count, building.cooldown })
   end)
 
-  it("shows the cooldown as red blocks for the time left of its full length, with its seconds", function()
-    local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
-    local function row(text, fill)
-      local waiting = { sprite = SPORE_BUFF, text = text, left = fill * 30, full = 30, fill = fill }
-      return ammo.row(ammo.model(reads, bar({}), bar({ [SPORE_BUFF] = waiting })))
-    end
-    assert.are.same(
-      { key = "ammoStacks", count = 8, max = 12, gold = 0, cooling = true, text = "20" },
-      row("20", 20 / 30)
+  it("gives each ammo's stacks bar a row whatever ammo is in use, gold at full", function()
+    local rows = ammo.rows(
+      bar({ [SPORE_BUFF] = { text = "30", stacks = "7" }, [CHILL] = { text = "30", stacks = "10" } }),
+      bar({})
     )
-    assert.are.equal(1, row("1", 1 / 30).count)
+    assert.are.same({
+      ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
+      wenStacks = { key = "wenStacks", count = 10, max = 10, gold = 10, name = "Wen" },
+    }, rows)
+    rows = ammo.rows(bar({}), bar({}))
+    assert.are.same({ 0, 0 }, { rows.ammoStacks.count, rows.wenStacks.count })
   end)
 
-  it("becomes the earned buff with its time while it runs, the stacks bar full with words", function()
+  it("drains a bar over its earned buff's time and over its cooldown", function()
+    local rows = ammo.rows(
+      bar({ [id.Sprite.BUFF_ICON_WEN_PRECISION] = { text = "7", fill = 7 / 9 } }),
+      bar({ [SPORE_BUFF] = { text = "18", fill = 18 / 30 } })
+    )
+    assert.are.same({
+      ammoStacks = {
+        key = "ammoStacks",
+        count = 8,
+        max = 12,
+        gold = 0,
+        timer = "cooldown",
+        text = "Spore wait 18s",
+      },
+      wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
+    }, rows)
+    local free = bar({ [SPORE_BUFF] = { text = "9" } })
+    local row = ammo.rows(free, free).ammoStacks
+    assert.are.same({ 12, "buff", "Free cast 9s" }, { row.count, row.timer, row.text })
+  end)
+
+  it("drains Deathspore's free cast over its own 9 s, though its 30 s stacks showed on the same icon", function()
+    local tracker = auras.tracker()
+    local function count(label)
+      tracker.onTick({ buffs = { { sprite = SPORE_BUFF, label = label } }, debuffs = {} })
+      return ammo.rows(tracker.buff, tracker.debuff).ammoStacks.count
+    end
+    for _ = 1, 6 do
+      count("30<br>(11)")
+    end
+    assert.are.same({ 12, 8, 2 }, { count("9"), count("6"), count("1") })
+  end)
+
+  it("becomes the earned buff with its time while it runs", function()
     local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
     local earned = { sprite = SPORE_BUFF, text = "9", left = 9, full = 9, fill = 1 }
     local model =
       ammo.model(reads, bar({ [SPORE_BUFF] = earned }), bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, text = "30" } }))
     assert.are.same({ "Free ability", "Free", "9" }, { model.name, model.short, model.earned.text })
-    assert.are.same({ key = "ammoStacks", count = 12, max = 12, gold = 12, words = "next cast" }, ammo.row(model))
   end)
 
-  it("shows ammo with no stacks and a spell by name alone, with no stacks bar", function()
+  it("shows ammo with no stacks and a spell by name alone", function()
     local ful = ammo.model({ item = id.Obj.DINARROW_FUL, name = "Ful arrows" }, bar({}))
     assert.are.same({ "Ful", nil }, { ful.short, ful.count })
-    assert.is_nil(ammo.row(ful))
     local bolts = ammo.model({ item = 9244, name = "Ruby bolts (e)" }, bar({}))
     assert.are.equal("Ruby", bolts.short)
     local spell = ammo.model({ icon = 14738, name = "Fire Surge" }, bar({}))

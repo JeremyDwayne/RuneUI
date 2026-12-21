@@ -105,18 +105,38 @@ describe("stackbar", function()
 
   it("grows its layer round a label taller than the bar, keeping the bar where it is placed", function()
     local bar = stackbar.create(fake.component(), "ammoStacks")
-    bar.show({ key = "ammoStacks", count = 3, max = 12, gold = 0, cooling = true, text = "20" })
-    local label = samples.label("20")
+    bar.setLook(samples.look(nil, { ammoStacks = { height = 6 } }))
+    bar.show({ key = "ammoStacks", count = 3, max = 12, gold = 0, timer = "cooldown", text = "Spore wait 8s" })
+    local label = samples.label("Spore wait 8s")
     local layerH = bar.layer.height
     assert.is_true(label.y >= 0 and label.y + label.height <= layerH)
     assert.are.same({ 6, (layerH - 6) // 2 }, { bar.bounds.h, bar.bounds.y })
   end)
 
-  it("fills a cooling row's blocks in the cooldown red", function()
-    local bar, _, drawn = necrosis()
-    bar.show({ key = "ammoStacks", count = 2, max = 12, gold = 0, cooling = true, text = "5" })
-    local fills = drawn()
-    assert.are.same({ draw.COLOURS.cooldown, draw.COLOURS.cooldown, EMPTY }, { fills[1], fills[2], fills[3] })
+  it("fills a timer's blocks in its own colour, striped for a cooldown, and names a count", function()
+    local bar = stackbar.create(fake.component(), "ammoStacks")
+    bar.setLook(samples.look(nil, { ammoStacks = { timerColour = 0x112233, changeWhen = "above", changeAt = 1 } }))
+    local canvas
+    for _, c in ipairs(fake.created) do
+      canvas = canvas or c.parent == bar.layer and c or nil
+    end
+    local fills, lines = {}, 0
+    canvas.AddRectangle = function(_, _, _, _, _, rgba)
+      if rgba ~= draw.opaque(draw.COLOURS.border) then
+        fills[#fills + 1] = rgba >> 8
+      end
+    end
+    canvas.AddLine = function()
+      lines = lines + 1
+    end
+    bar.show({ key = "ammoStacks", count = 2, max = 12, gold = 0, timer = "buff", text = "Free cast 2s" })
+    assert.are.same({ 0x112233, 0x112233, EMPTY, 0 }, { fills[1], fills[2], fills[3], lines })
+    fills = {}
+    bar.show({ key = "ammoStacks", count = 2, max = 12, gold = 0, timer = "cooldown", text = "Spore wait 5s" })
+    assert.are.same({ bardefs.COOLDOWN, bardefs.COOLDOWN, EMPTY }, { fills[1], fills[2], fills[3] })
+    assert.is_true(lines > 0)
+    bar.show({ key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" })
+    assert.is_not_nil(samples.label("Spore 7"))
   end)
 
   it("shows its count when asked, and takes a look without a model", function()

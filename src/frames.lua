@@ -194,20 +194,22 @@ local function familiarBar(value, max)
   return { fill = fill, text = string.format("%d%%", math.floor(fill * 100 + 0.5)) }
 end
 
+local NO_ROWS = {}
+
 -- The resource bars' models by src/bardefs name, nil for one with nothing to show.
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
 --         lantern = whether a Soulbound lantern is equipped, familiar = the familiar's { life, lifeMax, points }, nil
 --         with none out, wearing = { [spender key] = true } for each weapon a spender needs that is worn, balance =
---         whether Balance by Force runs, ammo = the src/ammo stack row of the ammo or spell in use, nil with none }
+--         whether Balance by Force runs, ammo = src/ammo rows, nil while no ammo bar is on }
 -- markers: { threshold = percent, ultimate = percent }
 -- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
--- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%".
--- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock,
--- words, text }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, notch marks
--- one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say what the next
--- hit or cast gains, and text, such as the ammo's "cooldown 28", shows in place of the count. A weapon's bar is nil
--- while the weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the cooldown key of
--- the ability that spends it.
+-- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%". familiarLife
+-- and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock, words, text }:
+-- gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, notch marks one cast when
+-- the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say what the next hit or cast
+-- gains, name shows before the count, and text, such as an ammo's "Icy 7s", in place of both. timer says what a row
+-- that drains with time shows, "buff" or "cooldown". A weapon's bar is nil while the weapon is not worn. byAbility
+-- holds each by the cooldown key of the ability that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
@@ -253,7 +255,9 @@ function frames.resources(reads, markers)
       end
     end
   end
-  models.ammoStacks = reads.ammo
+  for name, row in pairs(reads.ammo or NO_ROWS) do
+    models[name] = row
+  end
   return models
 end
 
