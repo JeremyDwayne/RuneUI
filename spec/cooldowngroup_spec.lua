@@ -656,6 +656,72 @@ describe("cooldowngroup", function()
     end
   )
 
+  it("flashes a buffed tile a reset brings back and runs a dark marquee round it until the buff ends", function()
+    local g = group(38)
+    local buff = { sprite = 20184, text = "22" }
+    local function sunshine(ready, withBuff, reset)
+      local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, buff = withBuff }
+      model.ready, model.remaining, model.reset = ready or nil, not ready and 52 or nil, reset
+      return { model }
+    end
+    local function marquee()
+      local list = {}
+      for _, c in ipairs(fake.created) do
+        if fake.shown(c) and c.rgb == 0x111111 then
+          list[#list + 1] = { c.x, c.y, c.width, c.height }
+        end
+      end
+      return list
+    end
+    local function flash()
+      return fake.find(function(c, d)
+        return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 38 and d.height == 38
+      end)
+    end
+    -- A cooldown that ends on its own while the buff still runs gets neither.
+    g.update(sunshine(false, buff), 0)
+    g.update(sunshine(true, buff), 0)
+    assert.are.same({}, marquee())
+    assert.is_nil(flash())
+    g.update(sunshine(false, buff), 0)
+    g.update(sunshine(true, buff, true), 0)
+    assert.is_not_nil(flash())
+    local x = fake.find(function(_, d)
+      return d.width == 38 and d.rgb == draw.COLOURS.border
+    end).x
+    -- At the tick the segments, each a fifth of the way round, start the top and the bottom.
+    assert.are.same({ { x, 0, 30, 2 }, { x + 8, 36, 30, 2 } }, marquee())
+    -- Half a tick later each has gone a quarter of the way round.
+    g.step(0.3, 0.3)
+    assert.are.same({ { x + 36, 0, 2, 30 }, { x, 8, 2, 30 } }, marquee())
+    g.step(0.5, 0.2)
+    assert.is_nil(flash())
+    fake.writes = 0
+    g.step(0.5, 0.02)
+    assert.are.equal(0, fake.writes)
+    g.update(sunshine(true, nil, true), 0)
+    assert.are.same({}, marquee())
+    fake.writes = 0
+    g.step(0.3, 0.3)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("runs the marquee white over a dark running buff band, and in the band's colour where none is drawn", function()
+    local reset =
+      { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true, reset = true }
+    reset.buff = { sprite = 20184, text = "22" }
+    for _, case in ipairs({ { 0x202060, "solid", 0xffffff }, { 0x5fd3ff, "corners", 0x5fd3ff } }) do
+      fake.reset()
+      local g = group(38)
+      g.setLook(samples.look({ runColour = case[1], runBorder = case[2] }))
+      g.update({ reset }, 0)
+      local piece = fake.find(function(_, d)
+        return d.height == 2 and d.width == 30
+      end)
+      assert.are.equal(case[3], piece.rgb, case[2])
+    end
+  end)
+
   -- Galeshot cooling with Searing Winds' count of abilities left running.
   local function galeshot()
     return {
