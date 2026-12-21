@@ -437,7 +437,8 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Hides name's display until the overlap panel closes, with its overlay and the hit areas over it, or shows it again.
+  -- Hides name's display until the overlap panel closes, with its overlay and the hit areas over it, or shows it
+  -- again. placeHidden then redraws the outlines.
   local function setShown(name, shown)
     local o = overlays[name]
     hiddenNames[name] = not shown or nil
@@ -454,7 +455,6 @@ function editmode.create(root, deps)
       floatOwner = nil
       placeFloat()
     end
-    placeHidden()
   end
 
   -- Shows every display the overlap panel hid.
@@ -462,6 +462,7 @@ function editmode.create(root, deps)
     for name in pairs(hiddenNames) do
       setShown(name, true)
     end
+    placeHidden()
   end
 
   -- The overlap panel, built on the first Ctrl and Shift click and docked under the toolbar's right end: the
@@ -493,6 +494,7 @@ function editmode.create(root, deps)
       r.label = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, y + 5, PANEL_W - 50, PANEL_ROW - 6)
       r.check = controls.check(layer, PANEL_W - 30, y + 3, 20, function(ticked)
         setShown(r.name, ticked)
+        placeHidden()
         p.show()
       end)
       on(r.hit, "ONMOUSEOVER", function()

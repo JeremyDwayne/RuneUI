@@ -632,7 +632,16 @@ describe("edit mode", function()
     fake.tick(panelTicks()[1])
     fake.tick(panelTicks()[2])
     assert.are_not.same(before, hidden())
+    local function clears()
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + (c.clears or 0)
+      end
+      return n
+    end
+    local drawn = clears()
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.equal(drawn, clears())
     assert.are.same({ false, true }, { shows("Displays at the click"), window.editing() })
     assert.are.same(before, hidden())
   end)

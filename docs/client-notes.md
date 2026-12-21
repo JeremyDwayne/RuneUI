@@ -10,7 +10,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A component hidden during its own press gets no `ONRELEASE`.
 - While a component holds a press, a hit area under it gets `ONRELEASE` as the cursor leaves that hit area's box, though it took no `ONCLICK`. End a drag only on the release of the component that was pressed.
 - A press is held with the cursor anywhere in the game window only by a component that sits straight on a root layer, sized to that layer in its `ONCLICK`. A component inside another layer loses the press at that layer's edge. A hidden component on the root layer, moved over a hit area and shown from that hit area's `ONMOUSEOVER`, takes the next press there, and its `xyGlobal` reads the new place at once.
-- Hooks cannot tell mouse buttons apart, so a right click fires `ONCLICK` too. A destructive action needs a second step. A Ctrl and click on a Mac fires `ONCLICK` and `ONRELEASE` as a plain click does.
+- Hooks cannot tell mouse buttons apart, so a right click fires `ONCLICK` too. A destructive action needs a second step. A Ctrl, Shift and click on a Mac fires `ONCLICK` and `ONRELEASE` as a plain click does.
 - `Mouse.GetX` and `GetY` report physical pixels, twice the UI units on a Retina display. Convert with the ratio taken in a press hook.
 - Plain components start with `enabled = false` and `clickthrough = true`. Hover still fires on them. Each clickable thing has one hit area with both flipped, drawn under its label.
 - A hit area stops a click from reaching hit areas under it, on other layers too, so a click on a popup row never also clicks the page behind it.
