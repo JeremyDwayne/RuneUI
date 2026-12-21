@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local buffspage = require("src/buffspage")
 local settings = require("src/settings")
+local templates = require("src/templates")
 local view = require("src/view")
 
 local BONE_SHIELD = 30099
@@ -43,7 +44,7 @@ end
 
 -- A Buffs page with Bone Shield in combat buffs, an antifire in upkeep, and Stun Immune seen on a target.
 -- info names every icon "Icon" unless given, and the search lists catalog, CATALOG unless given. Returns the
--- page, the settings, a count of HUD refreshes, and the page layer.
+-- page, the settings, a count of HUD refreshes, the page layer, and the layer right of the list, which holds the icons.
 local function open(info, catalog)
   local saved = settings.load(fakeStore())
   saved.learnAura(BONE_SHIELD, "combat")
@@ -76,7 +77,10 @@ local function open(info, catalog)
     end,
   })
   page.redraw()
-  return page, saved, refreshed, layer
+  local body = fake.find(function(_, d)
+    return d.parent == layer and d.height == 498 and d.width > 1
+  end)
+  return page, saved, refreshed, layer, body
 end
 
 local function shows(content)
@@ -197,7 +201,7 @@ describe("buffspage", function()
   end)
 
   it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
-    local _, saved = open()
+    local _, saved, _, layer = open()
     assert.is_nil(fake.find(function(_, d)
       return d.content == "K"
     end))
@@ -206,7 +210,7 @@ describe("buffspage", function()
     click(tileEdge(ANTIFIRE))
     assert.is_true(shows("Keep a tile while missing"))
     fake.tick(fake.find(function(_, d)
-      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20
+      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer
     end))
     assert.is_true(saved.keepUp()[tostring(ANTIFIRE)])
     assert.is_not_nil(fake.find(function(_, d)
@@ -271,7 +275,7 @@ describe("buffspage", function()
   end)
 
   it("tracks a debuff from the search and stops tracking it from Tracked", function()
-    local _, saved, _, layer = open()
+    local _, saved, _, _, body = open()
     fake.press("Debuffs on you")
     add()
     assert.is_true(searchShows("Find a debuff or boss"))
@@ -280,7 +284,7 @@ describe("buffspage", function()
     fake.press("Track", 2)
     assert.is_true(saved.tracked("player")[tostring(HOARY_CHILL)])
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == layer and d.sprite == HOARY_CHILL
+      return d.parent == body and d.sprite == HOARY_CHILL
     end))
     assert.is_true(shows("1 of 2 tracked"))
     -- The first "Tracked" is the group heading; the second is the row's button.
@@ -421,14 +425,14 @@ describe("buffspage", function()
   end)
 
   it("shows a buff only with the styles and hands picked in its panel, tagging its icon", function()
-    local _, saved = open()
+    local _, saved, _, layer = open()
     click(tileEdge(BONE_SHIELD))
     fake.press("Only these")
     assert.are.same({ magic = true }, saved.auraRule("buffs", BONE_SHIELD).styles)
     assert.is_true(shows("MG"))
     local boxes = {}
     for _, c in ipairs(fake.created) do
-      if c.check and c.width == 20 and fake.shown(c) then
+      if c.check and c.width == 20 and fake.shown(c) and c.parent ~= layer then
         boxes[#boxes + 1] = c
       end
     end
@@ -488,9 +492,76 @@ describe("buffspage", function()
     assert.is_true(shows("Resonance"))
   end)
 
+  it("lists the rows, the buff groups and New buff bar down the left, each with a tick box and count", function()
+    local page, saved = open()
+    local name = saved.addBuffGroup()
+    saved.setInBuffGroup(name, 26466, true)
+    saved.setInBuffGroup(name, "DEFENCE_RESONANCE", true)
+    page.redraw()
+    for _, line in ipairs({ "Buffs on you", "2 rows", "Debuffs on you", "Group 1", "2 buffs", "New buff bar" }) do
+      assert.is_true(shows(line), line)
+    end
+    local function tickRow(label)
+      local row = fake.find(function(_, d)
+        return d.content == label
+      end)
+      fake.tick(fake.find(function(c, d)
+        return d.check and c.parent == row.parent and d.y >= row.y - 12 and d.y < row.y + 30
+      end))
+    end
+    tickRow("Debuffs on you")
+    tickRow("Group 1")
+    assert.are.same({ false, false }, { saved.appearance().playerDebuffs, saved.buffGroup(name).on })
+    assert.is_true(shows("Off"))
+    -- With three groups there is no room for another.
+    saved.addBuffGroup()
+    saved.addBuffGroup()
+    page.redraw()
+    assert.is_false(shows("New buff bar"))
+  end)
+
+  it("fits every icon of a template's Buffs on you lists on the page", function()
+    local store = fakeStore()
+    templates.write(store, templates.LIST[1])
+    local saved = settings.load(store)
+    local root = fake.component()
+    local height = 594
+    local page = buffspage.create(fake.component(root), 884, height, {
+      saved = saved,
+      catalog = CATALOG,
+      describe = function() end,
+      info = function()
+        return {}
+      end,
+      ability = function()
+        return {}
+      end,
+      wielded = function() end,
+      tooltip = view.tooltip(root),
+      toScreen = function(x, y)
+        return x, y
+      end,
+      refresh = function() end,
+    })
+    page.redraw()
+    local listed, shown, bottom = 0, 0, 0
+    for _ in pairs(saved.auras()) do
+      listed = listed + 1
+    end
+    fake.find(function(_, d)
+      if (d.sprite ~= nil or d.object ~= nil) and d.width == 28 then
+        shown = shown + 1
+        bottom = math.max(bottom, d.y + d.height)
+      end
+      return false
+    end)
+    assert.are.equal(listed, shown)
+    assert.is_true(bottom < height, bottom)
+  end)
+
   it("makes a custom group with its own tab, fills it from its +, shows it as bars, renames and deletes it", function()
     local page, saved, refreshed = open(nil, nil)
-    fake.press("New group")
+    fake.press("New buff bar")
     local name = saved.buffGroupNames()[1]
     assert.are.same({ "buffs1", true }, { name, shows("Group 1") })
     assert.is_true(refreshed.count > 0)

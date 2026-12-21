@@ -59,7 +59,8 @@ function buffgroups.create(deps)
 
   -- Redraws every group from buff(sprite), the src/auras model of a buff on the game's buff bar or nil, and
   -- abilityBuff(key), the model of an ability's running buff or nil, with the buff icons' bars when asBars. A group
-  -- shows nothing while on is false, as with the Buff rows module off. Returns whether a group's bounds changed.
+  -- shows nothing while on is false, as with the Buff rows module off, or while it is turned off itself. Returns
+  -- whether a group's bounds changed.
   function groups.update(buff, asBars, on, abilityBuff)
     local moved = match()
     for _, name in ipairs(names) do
@@ -67,8 +68,10 @@ function buffgroups.create(deps)
       for i = #list, 1, -1 do
         list[i], from[i] = nil, nil
       end
-      if on then
-        for _, entry in ipairs(saved.buffGroup(name).sprites) do
+      local group = saved.buffGroup(name)
+      local shown = on and group.on
+      if shown then
+        for _, entry in ipairs(group.sprites) do
           local model
           if #list >= MAX_SHOWN then
             break
@@ -84,7 +87,7 @@ function buffgroups.create(deps)
         end
       end
       local element = elements[name]
-      element.inUse = on
+      element.inUse = shown
       if element.update(list, asBars, saved.auraTimers(name)) then
         moved = true
       end

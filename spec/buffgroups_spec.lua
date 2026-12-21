@@ -90,8 +90,15 @@ describe("buffgroups", function()
     assert.is_not_nil(fake.find(function(_, d)
       return d.content == "Barricade"
     end))
-    -- With its module off it shows nothing and takes no place in edit mode.
+    -- With its module off, or itself, it shows nothing and takes no place in edit mode.
     groups.update(running, false, false)
+    assert.is_false(elements[name].inUse)
+    assert.is_nil(fake.find(function(_, d)
+      return d.content == "Barricade"
+    end))
+    groups.update(running, false, true)
+    saved.setBuffGroupOn(name, false)
+    groups.update(running, false, true)
     assert.is_false(elements[name].inUse)
     assert.is_nil(fake.find(function(_, d)
       return d.content == "Barricade"

@@ -1,13 +1,14 @@
--- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict and each custom buff
--- group, made with New group, renamed and deleted on its tab, each with an Icons and a Look tab. Look holds, for each
--- of the tab's HUD aura rows, whether it shows as icons or src/timerbars bars, with the tab's icon style beside it,
--- and the row's labels, built on its first visit. Each Icons tab holds wrapping groups of icons in their sorted order.
--- Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group or into another, as
--- the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group, Keep up for upkeep
--- buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows its name. A
--- group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its icons with a + tile
--- that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which puts what is picked in
--- that group. A custom group's tab has no panel, and its + adds buffs to it or takes them out.
+-- The options window's Buffs page: a list down the left of buffs on you, debuffs on you, debuffs you inflict, a
+-- line, then each custom buff group, made with New buff bar, each entry with a tick box that turns it on or off and a
+-- count under its name. The chosen entry shows an Icons and a Look tab, and a custom group's its name and Delete. Look
+-- holds, for each of the tab's HUD aura rows, whether it shows as icons or src/timerbars bars, with the tab's icon
+-- style beside it, and the row's labels, built on its first visit. Each Icons tab holds wrapping groups of icons in
+-- their sorted order. Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group
+-- or into another, as the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group,
+-- Keep up for upkeep buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering
+-- shows its name. A group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its
+-- icons with a + tile that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which
+-- puts what is picked in that group. A custom group's tab has no panel, and its + adds buffs to it or takes them out.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
@@ -16,6 +17,7 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
 local labeltable = require("src/labeltable")
+local modules = require("src/modules")
 local presets = require("src/presets")
 local ruleform = require("src/ruleform")
 local search = require("src/search")
@@ -43,6 +45,13 @@ local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
 local MARGIN = 24
+-- The list down the left: its width, where it starts, each entry's height and tick box, and the gap each side of the
+-- line between the rows and the buff groups.
+local LIST_W = 170
+local LIST_Y = 8
+local LIST_ROW = 44
+local LIST_CHECK = 20
+local LINE_GAP = 6
 local TAB_Y = 14
 local TAB_H = 28
 local HEADER = 20
@@ -82,7 +91,8 @@ for i, choice in ipairs(style.DEBUFF_EDGES) do
 end
 local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = DEBUFF_EDGES }
 
--- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
+-- Each list entry's tab, by the src/modules module its tick box turns on or off. Each group lists the sprites
+-- groups(...) files under kind and value: a buff row, or a debuff kind's
 -- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets and whose + adds to it.
 -- A tab's search lists catalog rows of its kind. Its Look tab sets the icon style iconStyle names and the labels of
 -- its labelRows, each an aura row with its name in edit mode.
@@ -90,7 +100,7 @@ local TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
-    w = 112,
+    module = "buffRows",
     find = { kind = "buff", empty = "Find a buff or boss" },
     iconStyle = AURA_ICONS_STYLE,
     labelRows = { { row = "combatBuffs", label = "Combat buffs" }, { row = "upkeepBuffs", label = "Upkeep buffs" } },
@@ -115,7 +125,7 @@ local TABS = {
   {
     id = "player",
     label = "Debuffs on you",
-    w = 128,
+    module = "playerDebuffs",
     find = { kind = "debuff", empty = "Find a debuff or boss" },
     iconStyle = DEBUFF_EDGE_STYLE,
     labelRows = { { row = "playerDebuffs", label = "Player debuffs" } },
@@ -133,7 +143,7 @@ local TABS = {
   {
     id = "target",
     label = "You inflict",
-    w = 92,
+    module = "targetDebuffs",
     find = { kind = "target", empty = "Find a debuff or ability" },
     iconStyle = DEBUFF_EDGE_STYLE,
     labelRows = { { row = "targetDebuffs", label = "Target debuffs" } },
@@ -150,9 +160,8 @@ local TABS = {
   },
 }
 local MAX_GROUPS = 3
--- A custom group's tab width, and the rename field and Delete button on its sub-tab row.
-local CUSTOM_TAB_W = 120
-local NEW_GROUP_W = 104
+local SIZED = 2
+-- The rename field and Delete button on a custom group's sub-tab row.
 local NAME_W = 200
 local DELETE_W = 110
 local GROUP_NOTE = "Placed in edit mode"
@@ -166,8 +175,16 @@ local ABILITY = "Its buff, whatever icon it shows"
 -- Returns { redraw, follow, close, popupOpen, destroy }: redraw draws the page from settings; follow runs each frame to
 -- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
 -- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
-function buffspage.create(page, width, height, deps)
+function buffspage.create(window, windowWidth, height, deps)
   local saved = deps.saved
+  -- Everything but the list draws on page, the part of the window right of it.
+  local page = draw.new(ui.Layer, window)
+  draw.pos(page, LIST_W + 1, 0)
+  local width = windowWidth - LIST_W - 1
+  draw.size(page, width, height)
+  local function toScreen(x, y)
+    return deps.toScreen(LIST_W + 1 + x, y)
+  end
   -- The width left of the panel.
   local bodyW = width - PANEL_W
   local cols = (bodyW - 2 * MARGIN - 2 * PAD + GAP) // STEP
@@ -183,43 +200,67 @@ function buffspage.create(page, width, height, deps)
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
 
-  -- Tabs ------------------------------------------------------------------------------------------------
+  local function changed()
+    redraw()
+    deps.refresh()
+  end
 
-  local tabParts = {}
-  local tabX = MARGIN
-  local tabGroup = controls.optionGroup(page)
+  -- List ------------------------------------------------------------------------------------------------
+
   local function showTab(id)
     finder.close()
     chosen = nil
     tab = id
     redraw()
   end
-  for _, def in ipairs(TABS) do
-    tabParts[def.id] = controls.option(page, def.label, tabX, TAB_Y, def.w, TAB_H, function()
-      showTab(def.id)
-    end, tabGroup)
-    tabX = tabX + def.w + 6
-  end
-  -- Each custom group's tab, in the order made, on a layer of its own that hides while it has no group, and its tab's
-  -- TABS entry, reused.
-  local customTabs = {}
-  for i = 1, savedauras.GROUP_MAX do
-    local layer = draw.new(ui.Layer, page)
-    layer:SetSize(width, TAB_Y + TAB_H + 4)
-    local x = tabX + (i - 1) * (CUSTOM_TAB_W + 6)
-    local custom = { layer = layer, x = x }
-    custom.option = controls.option(layer, "", x, TAB_Y, CUSTOM_TAB_W, TAB_H, function()
-      showTab(custom.name)
+  -- An entry of the list at y: a hit area that shows its tab, its name, its count and a tick box calling onTick.
+  local function listEntry(y, onTick)
+    local r = {
+      hit = hitArea(rect(window, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
+      title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
+      count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
+    }
+    r.check = controls.check(window, LIST_W - 12 - LIST_CHECK, y + (LIST_ROW - LIST_CHECK) // 2, LIST_CHECK, onTick)
+    draw.on(r.hit, "ONCLICK", function()
+      if r.id ~= nil then
+        showTab(r.id)
+      end
     end)
-    custom.def = {
+    return r
+  end
+  local rowEntries = {}
+  for i, def in ipairs(TABS) do
+    rowEntries[i] = listEntry(LIST_Y + (i - 1) * LIST_ROW, function(ticked)
+      modules.set(saved, def.module, ticked)
+      changed()
+    end)
+    rowEntries[i].id = def.id
+    set(rowEntries[i].title, "content", def.label)
+  end
+  -- The list's edge and the line under the rows, on one canvas.
+  local lineY = LIST_Y + #TABS * LIST_ROW + LINE_GAP
+  local edges = draw.new(ui.Canvas, window)
+  draw.pos(edges, 0, 0)
+  draw.size(edges, LIST_W + 1, height)
+  edges:AddRectangle(LIST_W, 0, 1, height, draw.opaque(COLOURS.line))
+  edges:AddRectangle(0, lineY, LIST_W, 2, draw.opaque(COLOURS.line))
+  -- Each custom group's entry, in the order made, hidden while it has no group, and its tab's TABS entry, reused.
+  local groupEntries = {}
+  for i = 1, savedauras.GROUP_MAX do
+    local r
+    r = listEntry(lineY + 2 + LINE_GAP + (i - 1) * LIST_ROW, function(ticked)
+      saved.setBuffGroupOn(r.id, ticked)
+      changed()
+    end)
+    r.def = {
       custom = true,
       find = { kind = "buff", empty = "Find a buff or boss" },
       labelRows = { { label = "" } },
       groups = { { note = GROUP_NOTE, kind = "custom" } },
     }
-    customTabs[i] = custom
+    groupEntries[i] = r
   end
-  local newGroup = controls.button(page, "New group", tabX, TAB_Y, NEW_GROUP_W, TAB_H, "dark", function()
+  local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
     local name = saved.addBuffGroup()
     if name ~= nil then
       sub = "icons"
@@ -227,7 +268,60 @@ function buffspage.create(page, width, height, deps)
       deps.refresh()
     end
   end)
-  local subY = TAB_Y + TAB_H + 12
+
+  -- Shows entry r chosen or not, with count under its name and its tick box ticked while on.
+  local function showEntry(r, count, on)
+    local picked = r.id == tab
+    set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
+    set(r.count, "content", on and count or "Off")
+    r.check.show(on)
+    for _, label in ipairs({ r.title, r.count }) do
+      set(label, "rgb", picked and COLOURS.accentText or COLOURS.text)
+      set(label, "isShadowed", not picked)
+    end
+  end
+
+  -- The number of debuffs of kind tracked.
+  local function trackedCount(kind)
+    local n = 0
+    for _, choice in pairs(saved.tracked(kind)) do
+      n = n + (choice == true and 1 or 0)
+    end
+    return n .. " tracked"
+  end
+
+  -- Draws the list, and gives each custom group's tab its group.
+  local function showList()
+    local counts = { buffs = "2 rows", player = trackedCount("player"), target = trackedCount("target") }
+    for i, def in ipairs(TABS) do
+      showEntry(rowEntries[i], counts[def.id], modules.BY_ID[def.module].get(saved) == true)
+    end
+    local names = saved.buffGroupNames()
+    for i, r in ipairs(groupEntries) do
+      local group = saved.buffGroup(names[i])
+      r.id = names[i]
+      draw.hideAll({ r.hit, r.title, r.count, r.check.check }, group == nil)
+      if group ~= nil then
+        local def = r.def
+        def.id, def.label = group.name, group.title
+        def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
+        local slot = def.groups[1]
+        slot.label, slot.value, slot.row = group.title, group.name, group.name
+        set(r.title, "content", util.cut(group.title, 16))
+        local n = #group.sprites
+        showEntry(r, n .. (n == 1 and " buff" or " buffs"), group.on)
+      end
+    end
+    local full = #names >= savedauras.GROUP_MAX
+    newGroup.group.set("hidden", full)
+    if not full then
+      newGroup.group.place(12, lineY + 2 + LINE_GAP + #names * LIST_ROW + 10)
+    end
+  end
+
+  -- Tabs ------------------------------------------------------------------------------------------------
+
+  local subY = TAB_Y
   local subParts = {}
   local subGroup = controls.optionGroup(page)
   for i, def in ipairs(SUB_TABS) do
@@ -267,11 +361,6 @@ function buffspage.create(page, width, height, deps)
   end)
 
   -- Sizes ----------------------------------------------------------------------------------------------
-
-  local function changed()
-    redraw()
-    deps.refresh()
-  end
 
   -- The icon size of the HUD row a group def shows, from the appearance or a custom group's own.
   local function iconSize(def)
@@ -321,20 +410,23 @@ function buffspage.create(page, width, height, deps)
 
   -- Groups ----------------------------------------------------------------------------------------------
 
+  -- Each group's heading, box and, for the first SIZED, which are the only HUD rows a tab lists, its Icon size line.
   local slots = {}
   for i = 1, MAX_GROUPS do
     local slot = {
       label = text(page, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, 0, 200, 18),
       note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, MARGIN + 140, 0, bodyW - 2 * MARGIN - 140, 18),
       box = rect(page, COLOURS.row, MARGIN, 0, bodyW - 2 * MARGIN, 0),
-      dashes = draw.new(ui.Canvas, page),
     }
     set(slot.note, "rgb", COLOURS.mutedText)
-    slot.dashes:SetSize(width, height)
-    slot.dashes:SetPos(0, 0)
-    slot.sizes = sizeLine(slot)
+    slot.sizes = i <= SIZED and sizeLine(slot) or nil
     slots[i] = slot
   end
+  -- The dashed box round each icon of a dim group, on one canvas over the boxes, as a tab lists one at most.
+  local dashes = draw.new(ui.Canvas, page)
+  dashes:SetSize(width, height)
+  dashes:SetPos(0, 0)
+  local dashKey = nil
 
   -- Each slot's + tile after its icons, which opens the search for its group. Built before the search, which draws
   -- over it.
@@ -484,36 +576,13 @@ function buffspage.create(page, width, height, deps)
     if savedauras.groupNumber(tab) ~= nil and saved.buffGroup(tab) == nil then
       tab = "buffs"
     end
+    showList()
     tabDef = nil
-    local names = saved.buffGroupNames()
-    for i, custom in ipairs(customTabs) do
-      local group = saved.buffGroup(names[i])
-      set(custom.layer, "hidden", group == nil)
-      custom.name = names[i]
-      if group ~= nil then
-        local def = custom.def
-        def.id, def.label = group.name, group.title
-        def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
-        local slot = def.groups[1]
-        slot.label, slot.value, slot.row = group.title, group.name, group.name
-        set(custom.option.label, "content", util.cut(group.title, 14))
-        controls.showOption(custom.option, group.name == tab)
-        if group.name == tab then
-          tabDef = def
-        end
-      end
-    end
-    local full = #names >= savedauras.GROUP_MAX
-    newGroup.group.set("hidden", full)
-    if not full then
-      newGroup.group.place(customTabs[#names + 1].x, TAB_Y)
-    end
     for _, def in ipairs(TABS) do
-      local active = def.id == tab
-      if active then
-        tabDef = def
-      end
-      controls.showOption(tabParts[def.id], active)
+      tabDef = def.id == tab and def or tabDef
+    end
+    for _, r in ipairs(groupEntries) do
+      tabDef = r.id == tab and r.def or tabDef
     end
     local custom = tabDef.custom == true
     set(nameField, "hidden", not custom)
@@ -542,10 +611,13 @@ function buffspage.create(page, width, height, deps)
     local y = top
     local used = 0
     local ringAt = nil
+    local dim = false
     for i, slot in ipairs(slots) do
       local def = shownGroups and shownGroups[i]
-      draw.hideAll({ slot.label, slot.note, slot.box, slot.dashes }, def == nil)
-      set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
+      draw.hideAll({ slot.label, slot.note, slot.box }, def == nil)
+      if slot.sizes ~= nil then
+        set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
+      end
       slot.def = def
       local addable = def ~= nil and def.row ~= nil
       slot.plus.set("hidden", not addable)
@@ -597,23 +669,25 @@ function buffspage.create(page, width, height, deps)
             ringAt = t
           end
         end
-        -- Dim groups draw a dashed box around each icon, redrawn only when their icons moved.
-        local dashKey = def.dim and (boxY .. ":" .. shown) or ""
-        if slot.dashKey ~= dashKey then
-          slot.dashKey = dashKey
-          slot.dashes:Clear()
-          for k = 1, def.dim and shown or 0 do
+        -- A dim group draws a dashed box around each icon, redrawn only when its icons moved.
+        local key = boxY .. ":" .. shown
+        if def.dim and dashKey ~= key then
+          dashKey = key
+          dashes:Clear()
+          for k = 1, shown do
             local x = MARGIN + PAD + ((k - 1) % cols) * STEP
             local ty = boxY + PAD + ((k - 1) // cols) * STEP
-            draw.dashedBoxAt(slot.dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
+            draw.dashedBoxAt(dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
           end
         end
+        dim = dim or def.dim == true
         if addable then
           slot.plus.place(MARGIN + PAD + #list % cols * STEP, boxY + PAD + #list // cols * STEP)
         end
         y = slot.bottom + 12
       end
     end
+    set(dashes, "hidden", not dim)
     for i = used + 1, TILES do
       tiles[i].sprite, tiles[i].def = nil, nil
       draw.hideAll({ tiles[i].edge, tiles[i].icon }, true)
@@ -861,7 +935,9 @@ function buffspage.create(page, width, height, deps)
     changed()
   end
 
-  finder = aurasearch.create(page, MARGIN, SEARCH_Y, width - 2 * MARGIN, math.min(SEARCH_H, height - SEARCH_Y - 16), {
+  -- Over the whole window, list included, as the popup it is.
+  local findH = math.min(SEARCH_H, height - SEARCH_Y - 16)
+  finder = aurasearch.create(window, MARGIN, SEARCH_Y, windowWidth - 2 * MARGIN, findH, {
     describe = deps.describe,
     choose = choose,
     words = { pick = "Track", picked = "Tracked", none = "No effect matches" },
@@ -1081,7 +1157,7 @@ function buffspage.create(page, width, height, deps)
       deps.tooltip.hide()
       return
     end
-    local x, y = deps.toScreen(t.x, t.y)
+    local x, y = toScreen(t.x, t.y)
     deps.tooltip.show({
       title = entryName(t.sprite) or "Unknown",
       info = tabDef.custom and "Drag to sort it" or "Drag to sort or move it, or click for options",

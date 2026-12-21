@@ -148,8 +148,9 @@ local function readEntries(saved)
   return out
 end
 
--- A custom group's record from saved: { name, title, sprites, size, labels, timers }, or nil when saved has no number.
--- sprites lists its buffs as sprite ids, minus item ids, or the cooldown keys of abilities whose buff it shows.
+-- A custom group's record from saved: { name, title, sprites, size, labels, timers, on }, or nil when saved has no
+-- number. sprites lists its buffs as sprite ids, minus item ids, or the cooldown keys of abilities whose buff it shows,
+-- and on whether it shows on the HUD.
 local function readGroup(saved)
   local number = type(saved) == "table" and math.tointeger(saved.id)
   if not number or number < 1 then
@@ -166,6 +167,7 @@ local function readGroup(saved)
     size = size and clamp(size, limits.min, limits.max) or limits.default,
     labels = {},
     timers = timerbars.read(saved.timers),
+    on = saved.on ~= false,
   }
   for id, default in pairs(savedauras.GROUP_LABELS) do
     record.labels[id] = labels.read(own[id], default)
@@ -356,6 +358,9 @@ function savedauras.load(store)
         entry.size = group.size
       end
       entry.timers = timerbars.saving(group.timers)
+      if not group.on then
+        entry.on = false
+      end
       entry.labels = labels.saving({ labels = group.labels }, savedauras.GROUP_LABELS).labels
       out[i] = entry
     end
@@ -377,7 +382,7 @@ function savedauras.load(store)
     return names
   end
 
-  -- Custom group name's { name, title, sprites, size, labels, timers }, or nil for none. Read only.
+  -- Custom group name's { name, title, sprites, size, labels, timers, on }, or nil for none. Read only.
   function s.buffGroup(name)
     return (groupOf(name))
   end
@@ -450,6 +455,15 @@ function savedauras.load(store)
     local group = groupOf(name)
     if group ~= nil then
       group.sprites = readEntries(list)
+      saveGroups()
+    end
+  end
+
+  -- Turns custom group name on or off the HUD, saving only a change.
+  function s.setBuffGroupOn(name, on)
+    local group = groupOf(name)
+    if group ~= nil and group.on ~= on then
+      group.on = on
       saveGroups()
     end
   end
