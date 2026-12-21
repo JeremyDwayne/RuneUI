@@ -61,6 +61,7 @@ presets.STYLES = {
       { "MAGIC_TSUNAMI", "Tsunami", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_9 },
       { "MAGIC_OVERLOAD", "Omnipower", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_11 },
       { "MAGIC_SMOKE_TENDRILS", "Smoke Tendrils", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_15 },
+      { "MAGIC_CHASTISE", "Runic Charge", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_RUNIC_CHARGE },
     }),
     rotation = list({
       {
