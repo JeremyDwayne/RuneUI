@@ -230,35 +230,41 @@ describe("buffspage", function()
     error("no entry " .. text)
   end
 
-  it("offers Remove and Bar colour in the game's right click menu over an icon, and none over a hidden one", function()
-    local page, saved = open()
-    assert.are.same({}, entries(page))
-    -- A left click only chooses the icon for the panel.
-    click(tileEdge(BONE_SHIELD))
-    assert.is_false(shows("Remove"))
-    fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
-    pickEntry(page, "Bar colour")
-    assert.is_true(page.popupOpen())
-    page.close()
-    pickEntry(page, "Remove Icon")
-    assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
-    fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
-    assert.are.same({}, entries(page))
+  it(
+    "offers Remove and Bar colour in the game's right click menu over an icon, and only Remove over a hidden one",
+    function()
+      local page, saved = open()
+      assert.are.same({}, entries(page))
+      -- A left click only chooses the icon for the panel.
+      click(tileEdge(BONE_SHIELD))
+      assert.is_false(shows("Remove"))
+      fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
+      pickEntry(page, "Bar colour")
+      assert.is_true(page.popupOpen())
+      page.close()
+      pickEntry(page, "Remove Icon")
+      assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
+      -- Removed from Hidden, it goes back to the row its time left gives it.
+      fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
+      assert.are.equal(1, #entries(page))
+      pickEntry(page, "Remove Icon")
+      assert.is_nil(saved.auras()[tostring(BONE_SHIELD)])
 
-    fake.press("You inflict")
-    fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
-    pickEntry(page, "Remove Icon")
-    assert.is_false(saved.tracked("target")[tostring(BLOATED)])
+      fake.press("You inflict")
+      fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
+      pickEntry(page, "Remove Icon")
+      assert.is_false(saved.tracked("target")[tostring(BLOATED)])
 
-    fake.press("New buff bar")
-    local name = saved.buffGroupNames()[1]
-    add()
-    fake.press("Track")
-    page.close()
-    fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
-    pickEntry(page, "Remove Icon")
-    assert.are.same({}, saved.buffGroup(name).sprites)
-  end)
+      fake.press("New buff bar")
+      local name = saved.buffGroupNames()[1]
+      add()
+      fake.press("Track")
+      page.close()
+      fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
+      pickEntry(page, "Remove Icon")
+      assert.are.same({}, saved.buffGroup(name).sprites)
+    end
+  )
 
   it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
     local _, saved, _, layer = open()

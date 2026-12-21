@@ -1294,7 +1294,12 @@ function buffspage.create(window, windowWidth, height, deps)
     if def.kind == "custom" then
       saved.setInBuffGroup(def.value, entry, on)
     elseif def.kind == "buff" then
-      saved.setAuraCategory(entry, on and def.value or "hidden")
+      -- Off a row a buff goes to Hidden, and off Hidden back to the row its time left gives it.
+      local category = def.value
+      if not on then
+        category = def.value ~= "hidden" and "hidden" or nil
+      end
+      saved.setAuraCategory(entry, category)
     else
       saved.setTracked(def.kind, entry, on)
     end
@@ -1509,10 +1514,10 @@ function buffspage.create(window, windowWidth, height, deps)
   return {
     redraw = redraw,
     -- Adds the right click menu's entries over the hovered icon to e through add(e, text, action, arg): Remove, and
-    -- Bar colour for a buff shown by its own icon. None over a hidden buff or an untracked debuff, or during a drag.
+    -- Bar colour for a shown buff by its own icon. None over an untracked debuff or during a drag.
     menuEntries = function(e, add)
       local t = iconHover.index and tiles[iconHover.index]
-      if t == nil or t.sprite == nil or t.def == nil or t.def.dim or drag.dragging() then
+      if t == nil or t.sprite == nil or t.def == nil or t.def.dim and t.def.kind ~= "buff" or drag.dragging() then
         return
       end
       local name = entryName(t.sprite) or "this effect"
@@ -1523,7 +1528,7 @@ function buffspage.create(window, windowWidth, height, deps)
       end
       add(e, entry, removeTile, t)
       -- An ability a custom group holds by its key has no buff icon of its own to colour.
-      if type(t.sprite) == "number" then
+      if type(t.sprite) == "number" and not t.def.dim then
         add(e, "Bar colour", colourTile, t)
       end
     end,
