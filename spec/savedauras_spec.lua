@@ -164,7 +164,7 @@ describe("savedauras", function()
   it("keeps each buff's bar colour and each combat style's across loads, a style's starting as the game's", function()
     local store = fakeStore({ auraColours = { ["1"] = "red" }, styleColours = { magic = -5, bogus = 1 } })
     local s = savedauras.load(store)
-    assert.are.same({ nil, style.BUFF_STYLE_COLOURS.magic }, { s.auraColour(30099), s.styleColour("magic") })
+    assert.are.same({ nil, style.STYLE_COLOURS.magic }, { s.auraColour(30099), s.styleColour("magic") })
     assert.is_true(s.setAuraColour(30099, 0x123456))
     assert.is_false(s.setAuraColour(30099, 0x123456))
     assert.is_true(s.setAuraColour(26466, 0x222222, true))
@@ -173,7 +173,7 @@ describe("savedauras", function()
     assert.is_false(s.setStyleColour("bogus", 0x00ff00))
     local reloaded = savedauras.load(store)
     assert.are.same(
-      { 0x123456, 0x00ff00, style.BUFF_STYLE_COLOURS.defensive },
+      { 0x123456, 0x00ff00, style.STYLE_COLOURS.defensive },
       { reloaded.auraColour(30099), reloaded.styleColour("ranged"), reloaded.styleColour("defensive") }
     )
     assert.is_nil(reloaded.auraColour(26466))

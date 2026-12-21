@@ -61,7 +61,7 @@ end
 -- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
 local function readStyleColours(saved)
   local out = {}
-  for name in pairs(style.BUFF_STYLE_COLOURS) do
+  for name in pairs(style.STYLE_COLOURS) do
     if type(saved) == "table" and isRgb(saved[name]) then
       out[name] = math.tointeger(saved[name])
     end
@@ -426,14 +426,14 @@ function savedauras.load(store)
     return true
   end
 
-  -- The bar colour of a combat style, one of src/style's BUFF_STYLE_COLOURS names: the one saved or the game's.
+  -- The bar colour of a combat style, one of src/style's STYLE_COLOURS names: the one saved or the game's.
   function s.styleColour(name)
-    return previewStyles[name] or styleColours[name] or style.BUFF_STYLE_COLOURS[name]
+    return previewStyles[name] or styleColours[name] or style.STYLE_COLOURS[name]
   end
 
   -- Saves a combat style's bar colour, or with preview shows it until the next save. Returns whether it changed.
   function s.setStyleColour(name, rgb, preview)
-    if style.BUFF_STYLE_COLOURS[name] == nil or not isRgb(rgb) then
+    if style.STYLE_COLOURS[name] == nil or not isRgb(rgb) then
       return false
     end
     if s.styleColour(name) == rgb and (preview or previewStyles[name] == nil) then
