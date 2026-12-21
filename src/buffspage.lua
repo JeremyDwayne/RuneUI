@@ -210,13 +210,14 @@ function buffspage.create(window, windowWidth, height, deps)
   local redraw, drag, finder, openSearch, showPanel, showDisplay, withAbilities, labelsPopup
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
-  -- The menu a click on an icon opens under it, built after the icons so it draws over them, and the icon's tile
-  -- while it is open.
-  local menu, menuTile = nil, nil
+  -- The menu a click on an icon opens under it, built after the icons so it draws over them, and while it is open
+  -- { sprite, def, y }: the icon it removes, its group def and the content y of its top. It stays open through the
+  -- page's redraw each server tick.
+  local menu, menuFor = nil, nil
   local function hideMenu()
     if menu ~= nil then
       set(menu, "hidden", true)
-      menuTile = nil
+      menuFor = nil
     end
   end
   -- How far the tab is scrolled.
@@ -230,6 +231,7 @@ function buffspage.create(window, windowWidth, height, deps)
   -- List ------------------------------------------------------------------------------------------------
 
   local function showTab(id)
+    hideMenu()
     finder.close()
     labelsPopup.close()
     chosen = nil
@@ -684,7 +686,6 @@ function buffspage.create(window, windowWidth, height, deps)
     if drag ~= nil and drag.dragging() then
       return
     end
-    hideMenu()
     local choices = { target = saved.tracked("target"), player = saved.tracked("player") }
     local groups = auralists.groups(saved.auras(), choices, saved.orders())
     orders = groups.order
@@ -1219,8 +1220,10 @@ function buffspage.create(window, windowWidth, height, deps)
   set(menu, "hidden", true)
   hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, TAB_H + 2))
   controls.button(menu, "Remove", 1, 1, MENU_W - 2, TAB_H, "dark", function(_, cy)
-    if menuTile ~= nil and inView(menuTile.y + SIZE + 4 + cy) then
-      track(menuTile.def, menuTile.sprite, false)
+    if menuFor ~= nil and inView(menuFor.y + cy) then
+      local def, sprite = menuFor.def, menuFor.sprite
+      hideMenu()
+      track(def, sprite, false)
     end
   end)
 
@@ -1281,9 +1284,12 @@ function buffspage.create(window, windowWidth, height, deps)
     click = function(t)
       chosen = t.sprite
       redraw()
-      menuTile = t
-      draw.pos(menu, t.x, t.y + SIZE + 4)
-      set(menu, "hidden", false)
+      -- A hidden buff or untracked debuff has nothing to remove it from.
+      if not t.def.dim then
+        menuFor = { sprite = t.sprite, def = t.def, y = t.y + SIZE + 4 }
+        draw.pos(menu, t.x, menuFor.y)
+        set(menu, "hidden", false)
+      end
     end,
     finish = function(t)
       set(t.icon, "alpha", t.def.dim and DIM or 1)
@@ -1427,7 +1433,7 @@ function buffspage.create(window, windowWidth, height, deps)
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return finder.isOpen() or labelsPopup.isOpen() or menuTile ~= nil
+      return finder.isOpen() or labelsPopup.isOpen() or menuFor ~= nil
     end,
     destroy = function()
       finder.destroy()

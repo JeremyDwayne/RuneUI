@@ -216,6 +216,8 @@ describe("buffspage", function()
     local page, saved = open()
     assert.is_false(shows("Remove"))
     click(tileEdge(BONE_SHIELD))
+    -- The page redraws each server tick with the menu open.
+    page.redraw()
     assert.is_true(page.popupOpen())
     fake.press("Remove")
     assert.are.same({ "hidden", false }, { saved.auras()[tostring(BONE_SHIELD)], page.popupOpen() })
