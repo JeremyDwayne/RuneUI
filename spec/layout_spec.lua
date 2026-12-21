@@ -281,4 +281,24 @@ describe("layout", function()
     })
     assert.are.same(at(-50, -356), positions.utility)
   end)
+
+  it("places what is anchored to an element not built, such as an empty buff group, as if it had no size", function()
+    local positions = { rotation = at(-100, -400), buffs1 = at(300, -300), upkeepBuffs = at(-999, -999) }
+    local anchors = {
+      major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
+      utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
+      upkeepBuffs = { target = "buffs1", side = "top", align = "left", gap = 0, offset = 0 },
+    }
+    local none = { x = 0, y = 0, w = 0, h = 0 }
+    local bounds = {
+      rotation = { x = 0, y = 0, w = 200, h = 40 },
+      utility = { x = 0, y = 0, w = 100, h = 20 },
+      upkeepBuffs = { x = 0, y = 0, w = 100, h = 30 },
+    }
+    local missing = layout.resolve(positions, anchors, bounds)
+    bounds.major, bounds.buffs1 = none, none
+    local empty = layout.resolve(positions, anchors, bounds)
+    assert.are.same(empty.utility, missing.utility)
+    assert.are.same(empty.upkeepBuffs, missing.upkeepBuffs)
+  end)
 end)
