@@ -566,7 +566,8 @@ end
 
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
 -- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
--- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends. While a reset has
+-- Off, it shows the buff's icon lit with no cooldown shown, and its own icon dims with its cooldown once the buff
+-- ends. While a reset has
 -- brought its ability back meanwhile, its marquee runs: over the running buff band where the look draws one, else in
 -- the band's colour.
 local function showTile(parts, layer, model, since, look, display, styles)
@@ -581,9 +582,11 @@ local function showTile(parts, layer, model, since, look, display, styles)
     parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
     placeInitials(parts)
   end
-  set(parts.icon, "hidden", model.icon == nil)
-  if model.icon ~= nil then
-    draw.icon(parts.icon, model.icon)
+  -- A running buff shows its own icon, such as Balance by Force's, in place of its ability's.
+  local icon = buff and buff.sprite or model.icon
+  set(parts.icon, "hidden", icon == nil)
+  if icon ~= nil then
+    draw.icon(parts.icon, icon)
   end
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)

@@ -243,8 +243,9 @@ describe("cooldowngroup", function()
       buff = { sprite = 20185, text = "24", left = 24, full = 30, fill = 0.8 },
     }
     g.update({ tile })
+    -- The tile shows the buff's icon while it runs, the same component as its own.
     local icon = fake.find(function(_, d)
-      return d.sprite == 20186
+      return d.sprite == 20185
     end)
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, label("V").alpha })
     tile.buff = nil
@@ -692,6 +693,22 @@ describe("cooldowngroup", function()
       end
     end
   )
+
+  it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()
+    local g = group(38)
+    local function shows(sprite)
+      return fake.find(function(c, d)
+        return c.parent == g.layer and d.sprite == sprite
+      end) ~= nil
+    end
+    local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true }
+    model.buff = { sprite = 20184, text = "22" }
+    g.update({ model })
+    assert.are.same({ true, false }, { shows(20184), shows(20183) })
+    model.buff = nil
+    g.update({ model })
+    assert.are.same({ false, true }, { shows(20184), shows(20183) })
+  end)
 
   it("flashes a buffed tile a reset brings back and runs a dark marquee round it until the buff ends", function()
     local g = group(38)
