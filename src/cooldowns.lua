@@ -477,6 +477,7 @@ function cooldowns.tracker()
       key = key,
       name = name,
       initials = initials(name),
+      item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON,
       buff = buff,
       icon = icon,
       keybind = slot and slot.keybind,

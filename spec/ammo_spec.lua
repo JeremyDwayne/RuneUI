@@ -89,8 +89,8 @@ describe("ammo", function()
       local building =
         ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, stacks = "7" } }), bar({})))
       assert.are.same(
-        { ammo.KEY, -DEATHSPORE, "7", true, nil },
-        { building.key, building.icon, building.count, building.ready, building.buff }
+        { ammo.KEY, -DEATHSPORE, "7", true, nil, true },
+        { building.key, building.icon, building.count, building.ready, building.buff, building.item }
       )
       local earned = { sprite = SPORE_BUFF, text = "9", fill = 1 }
       local free = ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = earned }), bar({})))

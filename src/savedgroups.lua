@@ -77,8 +77,11 @@ savedgroups.BUFF_STYLES = {
   { id = "off", label = "Off" },
 }
 -- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
--- is a dark warm grey near the game's action bar slots, light enough to show an item icon's dark edges.
+-- is a dark warm grey near the game's action bar slots.
 savedgroups.TILE_COLOURS = { background = 0x3a342c, border = 0x000000 }
+-- The background an item tile, such as a weapon special's or Ammo in use, takes by default: a light stone grey, so
+-- the dark item sprites show on it.
+savedgroups.ITEM_BACKGROUND = 0xcfc8ba
 local TILE_FIELDS = { "background", "border" }
 
 -- value when it is a 0xRRGGBB colour or keyword, or nil.
@@ -90,14 +93,15 @@ local function colourOr(keyword, value)
   return type(value) == "number" and rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
 end
 
--- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
-function savedgroups.tileRgb(group, all, field)
+-- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or fallback, which
+-- is the field's default when nil.
+function savedgroups.tileRgb(group, all, field, fallback)
   local own = group[field]
   if type(own) == "number" then
     return own
   end
   local every = all and all[field]
-  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
+  return type(every) == "number" and every or fallback or savedgroups.TILE_COLOURS[field]
 end
 
 -- The list a per-style group shows before any combat style is known.

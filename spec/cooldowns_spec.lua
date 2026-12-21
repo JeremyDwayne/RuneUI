@@ -142,6 +142,11 @@ describe("cooldowns.tracker", function()
     assert.are.same({ 59.4, 29.4 }, { tiles[1].remaining, tiles[2].remaining })
   end)
 
+  it("marks the weapon special and special attack tiles as items, and no ability's", function()
+    local tiles = cooldowns.tracker().tiles({ "WEAPON_INSTABILITY", "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_SURGE" }, {})
+    assert.are.same({ true, true, false }, { tiles[1].item, tiles[2].item, tiles[3].item })
+  end)
+
   describe("the special attack tile", function()
     local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
     local EZK = { id = 1, name = "Augmented Ek-ZekKil" }

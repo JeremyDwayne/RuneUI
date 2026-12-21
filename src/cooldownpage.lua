@@ -635,7 +635,8 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
-  local function showTiles(keys, models, background)
+  -- Shows the chosen bar's tiles in its background colours: itemBackground for an item tile, background for others.
+  local function showTiles(keys, models, background, itemBackground)
     firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
     set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
     gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
@@ -650,7 +651,7 @@ function cooldownpage.create(page, width, height, deps)
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
         hideAll({ t.edge, t.bg }, false)
-        set(t.bg, "rgb", background)
+        set(t.bg, "rgb", model.item and itemBackground or background)
         draw.iconOrInitials(t.icon, t.initials, model)
         -- An ability the game no longer has stays on the bar, dim, so it can be removed.
         set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
@@ -707,7 +708,13 @@ function cooldownpage.create(page, width, height, deps)
     end
     local keys = saved.keys(selected, editStyle)
     local models = sampleTiles(keys)
-    showTiles(keys, models, savedgroups.tileRgb(group, saved.tileColours(), "background"))
+    local all = saved.tileColours()
+    showTiles(
+      keys,
+      models,
+      savedgroups.tileRgb(group, all, "background"),
+      savedgroups.tileRgb(group, all, "background", savedgroups.ITEM_BACKGROUND)
+    )
     showPreview(group, models)
     for field, control in pairs(controlsBy) do
       control.show(group[field])

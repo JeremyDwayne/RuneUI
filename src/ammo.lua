@@ -114,11 +114,11 @@ ammo.KEY = "AMMO_IN_USE"
 ammo.NAME = "Ammo in use"
 
 -- The src/cooldowns tile model of the Ammo in use tile for model, an ammo.model or nil. It is always ready, counts the
--- stacks, and shows the earned buff's time, or the cooldown before stacks build again, as its running buff. With no
--- ammo or spell it is an empty, dimmed tile.
+-- stacks, and shows the earned buff's time, or the cooldown before stacks build again, as its running buff. It is an
+-- item tile, and with no ammo or spell an empty, dimmed one.
 function ammo.tile(model)
   if model == nil then
-    return { key = ammo.KEY, name = ammo.NAME, initials = "", ready = true, empty = true }
+    return { key = ammo.KEY, name = ammo.NAME, initials = "", ready = true, empty = true, item = true }
   end
   local buff = nil
   if model.earned ~= nil then
@@ -131,6 +131,7 @@ function ammo.tile(model)
     name = model.name,
     initials = model.short,
     icon = model.icon,
+    item = true,
     ready = true,
     count = buff == nil and model.count ~= nil and tostring(model.count) or nil,
     buff = buff,

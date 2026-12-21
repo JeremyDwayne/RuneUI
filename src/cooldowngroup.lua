@@ -575,7 +575,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", display.background)
+  set(parts.background, "rgb", model.item and display.itemBackground or display.background)
   if model.icon == nil and parts.initials == nil then
     parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
     placeInitials(parts)
@@ -733,8 +733,12 @@ function cooldowngroup.create(root, tooltip, describe)
 
   function group.configure(d, all)
     local background = savedgroups.tileRgb(d, all, "background")
+    local itemBackground = savedgroups.tileRgb(d, all, "background", savedgroups.ITEM_BACKGROUND)
     local edge = savedgroups.tileRgb(d, all, "border")
-    local changed = display == nil or display.background ~= background or display.border ~= edge
+    local changed = display == nil
+      or display.background ~= background
+      or display.itemBackground ~= itemBackground
+      or display.border ~= edge
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
@@ -745,7 +749,13 @@ function cooldowngroup.create(root, tooltip, describe)
       changed = changed or not timerbars.same(display.timers, d.timers)
     end
     if changed then
-      display = { labels = {}, background = background, border = edge, timers = timerbars.read(d.timers) }
+      display = {
+        labels = {},
+        background = background,
+        itemBackground = itemBackground,
+        border = edge,
+        timers = timerbars.read(d.timers),
+      }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
       end

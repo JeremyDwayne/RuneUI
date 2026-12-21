@@ -301,6 +301,25 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("fills an item tile, such as a weapon special's, in the lighter item colour until the bar has its own", function()
+    local g = group(36)
+    local tiles = readyTiles(2)
+    tiles[2].item = true
+    g.update(tiles)
+    local function filled(rgb)
+      local n = 0
+      fake.find(function(_, d)
+        n = n + ((d.rgb == rgb and d.width == 34 and d.height == 34) and 1 or 0)
+        return false
+      end)
+      return n
+    end
+    assert.are.same({ 1, 1 }, { filled(savedgroups.TILE_COLOURS.background), filled(savedgroups.ITEM_BACKGROUND) })
+    g.configure(savedgroups.bar({ size = 36, perRow = 7 }), { background = 0x445566, border = "default" })
+    g.update(tiles)
+    assert.are.equal(2, filled(0x445566))
+  end)
+
   it(
     "fills and edges its tiles in the bar's own colours, or every bar's, and writes nothing on a steady tick",
     function()
