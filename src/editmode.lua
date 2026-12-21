@@ -94,8 +94,10 @@ function editmode.create(root, deps)
     return labelOf(anchor.target) .. ", " .. anchor.side .. ", " .. anchor.align
   end
 
-  -- Every element's position resolved through its anchor, set by mode.placeAll as edit mode opens.
+  -- Every element's position resolved through its anchor, and the rect each anchored one was placed against, set by
+  -- mode.placeAll as edit mode opens.
   local resolved = saved.positions()
+  local against = {}
   local overlays = {}
   -- move: the element being dragged, with whether Shift was held at the press and the cursor has strayed past
   -- CLICK_SLOP; pick: { name, hover, target } while choosing what name anchors to.
@@ -363,7 +365,7 @@ function editmode.create(root, deps)
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
-    resolved = deps.view.arrange(elements, saved.positions(), saved.anchors())
+    resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors())
     for name, o in pairs(overlays) do
       placeOverlay(o, resolved[name])
     end
@@ -684,12 +686,18 @@ function editmode.create(root, deps)
     mode.placeAll()
   end
 
-  -- Saves o's element at position to, or its new gap and offset when it is anchored, and places everything again.
+  -- Saves o's element at position to, or its new gap and offset when it is anchored, captured against the rect it
+  -- was placed against, as a target with no size or none built places it against its own target's edge, and places
+  -- everything again.
   local function drop(o, to)
     local anchor = saved.anchors()[o.name]
     if anchor ~= nil then
-      local captured =
-        layout.capture(layout.rect(to, o.element.bounds), rectOf(anchor.target), anchor.side, anchor.align)
+      local captured = layout.capture(
+        layout.rect(to, o.element.bounds),
+        against[o.name] or rectOf(anchor.target),
+        anchor.side,
+        anchor.align
+      )
       captured.target = anchor.target
       saved.setAnchor(o.name, captured)
     else

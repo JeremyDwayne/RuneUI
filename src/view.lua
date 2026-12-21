@@ -68,17 +68,18 @@ function view.place(element, at)
 end
 
 -- Places elements, by name, at positions resolved from src/layout anchors against their bounds. Called at load and on
--- a tick where an element's bounds changed. Returns the resolved positions.
+-- a tick where an element's bounds changed. Returns the resolved positions and, by name, the rect each anchored
+-- element was placed against.
 function view.arrange(elements, positions, anchors)
   local bounds = {}
   for name, element in pairs(elements) do
     bounds[name] = element.bounds
   end
-  local resolved = layout.resolve(positions, anchors, bounds)
+  local resolved, against = layout.resolve(positions, anchors, bounds)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end
-  return resolved
+  return resolved, against
 end
 
 -- Lets view.hold hide and view.fade fade every element, by name: the world map hides the HUD, and the Out of

@@ -608,6 +608,27 @@ describe("edit mode", function()
     )
   end)
 
+  it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()
+    local elements, saved = openOptions()
+    local buffGroup = saved.addBuffGroup()
+    saved.setAnchor("utility", { target = buffGroup, side = "bottom", align = "center", gap = 0, offset = 0 })
+    fake.press("Edit mode")
+    -- The cast bar hangs from Familiar points, which is turned off.
+    local castbar = saved.anchors().castbar
+    shiftClick(elements.castbar)
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    fake.fire("KeyDown", { gameKey = GameKey.H })
+    assert.are.same(castbar, saved.anchors().castbar)
+    shiftClick(elements.castbar)
+    shiftClick(elements.utility)
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.same({ buffGroup, 0, 1 }, {
+      saved.anchors().utility.target,
+      saved.anchors().utility.gap,
+      saved.anchors().utility.offset,
+    })
+  end)
+
   it("unlocks on a Shift click on the element again, a click on empty space or Esc, before Esc leaves", function()
     local elements, _, window = enterEditMode()
     shiftClick(elements.major)

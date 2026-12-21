@@ -58,10 +58,12 @@ end
 
 -- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the
 -- rest at their entry in positions. bounds holds each element's shown rect inside its layer. An anchored element
--- with no size, or not built, takes no gap either: what is anchored to it meets its target's edge.
+-- with no size, or not built, takes no gap either: what is anchored to it meets its target's edge. Also returns
+-- the rect each anchored element was placed against, by name, for capturing its gap and offset back.
 function layout.resolve(positions, anchors, bounds)
   local out = {}
   local rects = {}
+  local against = {}
   local visiting = {}
 
   -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff group.
@@ -81,6 +83,7 @@ function layout.resolve(positions, anchors, bounds)
     visiting[name] = true
     local position = resolveOne(anchor.target)
     local target = rects[anchor.target] or layout.rect(position, boundsOf(anchor.target))
+    against[name] = target
     local b = boundsOf(name)
     local x, y
     if b.w == 0 and b.h == 0 then
@@ -96,7 +99,7 @@ function layout.resolve(positions, anchors, bounds)
   for name in pairs(bounds) do
     resolveOne(name)
   end
-  return out
+  return out, against
 end
 
 -- The { side, align, gap, offset } that resolve turns back into child, a rect, against target, a rect.
