@@ -39,17 +39,22 @@ local SHORT = {
   ["Linza the Disgraced"] = "Linza",
 }
 
--- Each short name by its full name as src/party keys a name, so case and the game's other spaces do not matter.
+-- name as the list matches it: src/party's key without commas and colons, so case, the game's other spaces and a
+-- comma the game leaves out do not matter.
+local function key(name)
+  return (party.key(name):gsub("[,:]", ""))
+end
+
 local BY_KEY = {}
 for full, short in pairs(SHORT) do
-  BY_KEY[party.key(full)] = short
+  BY_KEY[key(full)] = short
 end
 
 local bossnames = {}
 
 -- The short name of the NPC named name, or name itself when the list has none.
 function bossnames.short(name)
-  return BY_KEY[party.key(name)] or name
+  return BY_KEY[key(name)] or name
 end
 
 return bossnames
