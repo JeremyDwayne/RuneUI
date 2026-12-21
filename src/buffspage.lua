@@ -1000,8 +1000,8 @@ function buffspage.create(page, width, height, deps)
         local appearance = saved.appearance()
         local asBars = saved.auraTimers(labelsRow).show == "bars"
         for field, row in pairs(styleRows) do
-          local own = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
-          set(row.layer, "hidden", not own or asBars and row.style.iconsOnly == true)
+          local shared = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
+          set(row.layer, "hidden", not shared or asBars and row.style.iconsOnly == true)
           for _, choice in ipairs(row.style.choices) do
             if choice.value == appearance[field] then
               row.dropdown.show(choice.id)
@@ -1032,7 +1032,7 @@ function buffspage.create(page, width, height, deps)
     local x, y = deps.toScreen(t.x, t.y)
     deps.tooltip.show({
       title = deps.info(t.sprite).name or "Unknown",
-      info = "Drag to sort or move it, or click for options",
+      info = tabDef.custom and "Drag to sort it" or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)
 
