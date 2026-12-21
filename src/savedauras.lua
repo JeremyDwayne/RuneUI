@@ -13,7 +13,7 @@ local util = require("src/util")
 local savedauras = {}
 
 -- Aura rows a buff icon can be sorted into.
-local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true }
+local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true, removed = true }
 -- Saved keys of each debuff row's tracked choices, by kind.
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
 -- Saved keys of each aura kind's icon order.
@@ -260,7 +260,8 @@ function savedauras.load(store)
 
   local s = {}
 
-  -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" }: the aura row each buff icon seen so far joins.
+  -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" | "removed" }: the aura row each buff icon seen so far
+  -- joins, or removed for one taken off Hidden, which stays off the HUD and the Buffs page until tracked again.
   function s.auras()
     return auras
   end

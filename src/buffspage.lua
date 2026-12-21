@@ -1294,10 +1294,10 @@ function buffspage.create(window, windowWidth, height, deps)
     if def.kind == "custom" then
       saved.setInBuffGroup(def.value, entry, on)
     elseif def.kind == "buff" then
-      -- Off a row a buff goes to Hidden, and off Hidden back to the row its time left gives it.
+      -- Off a row a buff goes to Hidden, and off Hidden it is removed, kept off until tracked again.
       local category = def.value
       if not on then
-        category = def.value ~= "hidden" and "hidden" or nil
+        category = def.value ~= "hidden" and "hidden" or "removed"
       end
       saved.setAuraCategory(entry, category)
     else

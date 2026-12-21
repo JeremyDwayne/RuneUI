@@ -244,11 +244,15 @@ describe("buffspage", function()
       page.close()
       pickEntry(page, "Remove Icon")
       assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
-      -- Removed from Hidden, it goes back to the row its time left gives it.
+      -- Removed from Hidden, it leaves the page and stays off the HUD when seen again, until tracked by hand.
       fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
       assert.are.equal(1, #entries(page))
       pickEntry(page, "Remove Icon")
-      assert.is_nil(saved.auras()[tostring(BONE_SHIELD)])
+      saved.learnAura(BONE_SHIELD, "combat")
+      assert.are.equal("removed", saved.auras()[tostring(BONE_SHIELD)])
+      assert.is_nil(fake.find(function(_, d)
+        return d.sprite == BONE_SHIELD and not d.hidden
+      end))
 
       fake.press("You inflict")
       fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
