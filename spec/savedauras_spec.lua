@@ -17,20 +17,36 @@ describe("savedauras", function()
     local s = savedauras.load(store)
     s.learnAura(30099, "combat")
     s.setAuraCategory(30099, "hidden")
-    s.setKeepUp(30093, true)
-    s.setKeepUp(14695, true)
-    s.setKeepUp(14695, false)
+    s.setKeepUp(30099, true)
+    s.setKeepUp(26466, true)
+    s.setKeepUp(26466, false)
     local reloaded = savedauras.load(store)
-    assert.are.same({ { ["30099"] = "hidden" }, { ["30093"] = true } }, { reloaded.auras(), reloaded.keepUp() })
+    assert.are.same({ { ["30099"] = "hidden" }, { ["30099"] = true } }, { reloaded.auras(), reloaded.keepUp() })
   end)
+
+  it(
+    "keeps a family up from Keep up on any of its members, reading an older Keep up on a member as its family",
+    function()
+      local antifire, antipoison, salve = 30093, 30094, -49039
+      local store = fakeStore({ keepUp = { [tostring(antipoison)] = true } })
+      local s = savedauras.load(store)
+      assert.are.same({ { "antipoison" }, {} }, { s.missingBuffs().families, s.keepUp() })
+      s.setKeepUp(antifire, true)
+      assert.are.same({ true, true, false }, { s.keepsUp(antifire), s.keepsUp(antipoison), s.keepsUp(salve) })
+      s.setKeepUp(salve, true)
+      s.setKeepUp(antipoison, false)
+      assert.are.same({ "antifire", "overload" }, savedauras.load(store).missingBuffs().families)
+      assert.is_true(savedauras.load(store).keepsUp(salve))
+    end
+  )
 
   it("keeps the families a profile keeps up across loads, dropping unknown ones", function()
     local store = fakeStore({ missingBuffs = { families = { "antifire", "nope", "antifire", 5 }, always = 1 } })
-    assert.are.same({ families = { "antifire" }, always = false }, savedauras.load(store).missingBuffs())
+    assert.are.same({ families = { "antifire" } }, savedauras.load(store).missingBuffs())
     local s = savedauras.load(store)
     local held = s.missingBuffs()
-    s.setMissingBuffs({ "overload", "familiar" }, true)
-    assert.are.same({ families = { "overload", "familiar" }, always = true }, held)
+    s.setMissingBuffs({ "overload", "familiar" })
+    assert.are.same({ families = { "overload", "familiar" } }, held)
     assert.are.same(held, savedauras.load(store).missingBuffs())
   end)
 
@@ -67,12 +83,12 @@ describe("savedauras", function()
   it("drops icon keys that are not whole numbers from every icon map, keeping item icons", function()
     local s = savedauras.load(fakeStore({
       auras = { abc = "upkeep", ["-49039"] = "upkeep" },
-      keepUp = { ["1.5"] = true, ["-49039"] = true },
+      keepUp = { ["1.5"] = true, ["-52299"] = true },
       trackedTarget = { abc = true, ["30098"] = "seen" },
     }))
     assert.are.same({
       { ["-49039"] = "upkeep" },
-      { ["-49039"] = true },
+      { ["-52299"] = true },
       { ["30098"] = "seen" },
     }, { s.auras(), s.keepUp(), s.tracked("target") })
   end)

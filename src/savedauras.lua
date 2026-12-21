@@ -98,11 +98,10 @@ local function readRules(saved)
   return out
 end
 
--- The families a profile keeps up, { families, always }: the ids of families listed, each once, and whether their
--- missing tiles show with no target.
+-- The families a profile keeps up, { families }: the ids of families listed, each once.
 local function readMissing(saved)
   saved = type(saved) == "table" and saved or {}
-  local out = { families = {}, always = saved.always == true }
+  local out = { families = {} }
   local listed = {}
   for _, familyID in ipairs(type(saved.families) == "table" and saved.families or {}) do
     if families.BY_ID[familyID] ~= nil and not listed[familyID] then
@@ -213,6 +212,19 @@ function savedauras.load(store)
   end
   local rules = readRules(store.get("auraRules"))
   local missing = readMissing(store.get("missingBuffs"))
+  -- A Keep up saved on a family's member before Keep up kept up whole families keeps up its family, and leaves the
+  -- saved Keep up list at the next save of the families.
+  local movedKeepUp = false
+  for key in pairs(keepUp) do
+    local family = families.of(math.tointeger(tonumber(key)))[1]
+    if family ~= nil then
+      keepUp[key] = nil
+      movedKeepUp = true
+      if util.indexOf(missing.families, family) == nil then
+        missing.families[#missing.families + 1] = family
+      end
+    end
+  end
   local seen = readSeen(store.get("seenFamilies"))
   local timers = readTimers(store.get("auraTimers"))
   local groups = readGroups(store.get("buffGroups"))
@@ -276,26 +288,54 @@ function savedauras.load(store)
     return auraVersion
   end
 
-  -- { [tostring(sprite)] = true } for each upkeep buff that keeps a tile while missing.
+  -- { [tostring(sprite)] = true } for each upkeep buff of no src/families family that keeps a tile while missing.
   function s.keepUp()
     return keepUp
   end
 
-  function s.setKeepUp(sprite, on)
-    keepUp[tostring(sprite)] = on or nil
-    store.set("keepUp", keepUp)
+  -- Whether sprite keeps a tile while missing: its family, the first it belongs to, such as Overload for an elder
+  -- overload salve, or for a buff of no family the buff itself.
+  function s.keepsUp(sprite)
+    local family = families.of(sprite)[1]
+    if family ~= nil then
+      return util.indexOf(missing.families, family) ~= nil
+    end
+    return keepUp[tostring(sprite)] == true
   end
 
-  -- { families, always }: the src/families ids whose missing tiles the upkeep row shows once seen, and whether
-  -- they show with no target. Read only; holders keep it, as setMissingBuffs changes it in place.
+  -- Keeps up sprite's family, or sprite itself for a buff of no family, or stops.
+  function s.setKeepUp(sprite, on)
+    local family = families.of(sprite)[1]
+    if family == nil then
+      keepUp[tostring(sprite)] = on or nil
+      store.set("keepUp", keepUp)
+      return
+    end
+    local list = {}
+    for _, id in ipairs(missing.families) do
+      if id ~= family then
+        list[#list + 1] = id
+      end
+    end
+    if on then
+      list[#list + 1] = family
+    end
+    s.setMissingBuffs(list)
+  end
+
+  -- { families }: the src/families ids whose missing tiles the upkeep row shows once seen. Read only; holders keep
+  -- it, as setMissingBuffs changes it in place.
   function s.missingBuffs()
     return missing
   end
 
-  function s.setMissingBuffs(list, always)
-    local read = readMissing({ families = list, always = always })
-    missing.families, missing.always = read.families, read.always
-    store.set("missingBuffs", { families = missing.families, always = missing.always or nil })
+  function s.setMissingBuffs(list)
+    missing.families = readMissing({ families = list }).families
+    store.set("missingBuffs", { families = missing.families })
+    if movedKeepUp then
+      movedKeepUp = false
+      store.set("keepUp", keepUp)
+    end
   end
 
   -- { [family] = member }: the member of each src/families family that showed last, by family id. Read only.

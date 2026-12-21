@@ -698,7 +698,6 @@ function buffspage.create(window, windowWidth, height, deps)
       end
     end
     set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
-    local keepUp = saved.keepUp()
     local y = custom and GROUPS_Y + TAB_H + 12 or GROUPS_Y
     local used = 0
     local ringAt = nil
@@ -755,7 +754,7 @@ function buffspage.create(window, windowWidth, height, deps)
             draw.icon(t.icon, icon)
           end
           set(t.icon, "alpha", def.dim and DIM or 1)
-          showMark(t, "keep", def.value == "upkeep" and keepUp[tostring(sprite)] and "K" or nil)
+          showMark(t, "keep", def.value == "upkeep" and saved.keepsUp(sprite) and "K" or nil)
           showMark(t, "tag", tagOf(saved.auraRule(kindOf(def), sprite)))
           if sprite == chosen then
             ringAt = t
@@ -962,7 +961,7 @@ function buffspage.create(window, windowWidth, height, deps)
     end
     local upkeep = t.def.value == "upkeep"
     draw.hideAll({ keepCheck.check, keepLabel }, not upkeep)
-    keepCheck.show(saved.keepUp()[tostring(t.sprite)] == true)
+    keepCheck.show(saved.keepsUp(t.sprite))
     controls.showOption(anyStyle, shownRule.styles == nil)
     controls.showOption(onlyThese, shownRule.styles ~= nil)
     for name, check in pairs(styleChecks) do

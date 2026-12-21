@@ -197,18 +197,18 @@ function auras.tracker()
 
   -- categories: { [tostring(sprite)] = "combat" | "upkeep" | "hidden" } from settings; a buff missing from it
   -- goes where its first time left put it. targetDebuffs: target debuff sprites. filters: { tracked(kind,
-  -- sprite), shows(kind, sprite), keepUp, hasTarget, rank(kind) }, where tracked says whether the "target" or
+  -- sprite), shows(kind, sprite), keepUp, rank(kind) }, where tracked says whether the "target" or
   -- "player" debuff row shows a sprite, shows whether a "buffs", "target" or "player" icon shows with the weapon
   -- worn, keepUp is settings' { [tostring(sprite)] = true }, and rank returns the "buffs", "target" or "player"
   -- sorted order as { [sprite] = position }. Returns { targetDebuffs, playerDebuffs, upkeepBuffs,
   -- combatBuffs }, keyed by HUD element, each a list of up to 10 models in rank order, with unranked icons
   -- after in bar order. timers: { [sprite] = { left, full } } in ticks for the target debuffs with a time;
-  -- the rest carry only their sprite. While hasTarget, each Keep up upkeep buff missing from the bar joins the
-  -- upkeep row as { sprite, missing = true }. filters may add missing, settings' { families, always }, and seen,
-  -- settings' { [family] = member }: each family listed that has been seen and has no member on the bar joins the
-  -- upkeep row the same way under a member seen, while hasTarget or always, whichever row the member shows in
-  -- while running, since a buff with no timer such as a charge count starts hidden. filters.buffs false leaves the
-  -- running buffs out of both buff rows, keeping the missing tiles.
+  -- the rest carry only their sprite. Each Keep up upkeep buff missing from the bar joins the upkeep row as
+  -- { sprite, missing = true }. filters may add missing, settings' { families }, and seen, settings'
+  -- { [family] = member }: each family listed that has been seen and has no member on the bar joins the upkeep row
+  -- the same way under a member seen, whichever row the member shows in while running, since a buff with no timer
+  -- such as a charge count starts hidden. filters.buffs false leaves the running buffs out of both buff rows,
+  -- keeping the missing tiles.
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -231,18 +231,16 @@ function auras.tracker()
     end
     local states = bars.buffs.states
     local missing = {}
-    if filters.hasTarget then
-      for key in pairs(filters.keepUp) do
-        local sprite = tonumber(key)
-        local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
-        if wanted and states[sprite] == nil then
-          missing[#missing + 1] = sprite
-        end
+    for key in pairs(filters.keepUp) do
+      local sprite = tonumber(key)
+      local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
+      if wanted and states[sprite] == nil then
+        missing[#missing + 1] = sprite
       end
-      table.sort(missing)
     end
+    table.sort(missing)
     local kept = filters.missing
-    if kept ~= nil and (filters.hasTarget or kept.always) then
+    if kept ~= nil then
       local listed = {}
       for _, sprite in ipairs(missing) do
         listed[sprite] = true

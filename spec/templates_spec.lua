@@ -24,14 +24,14 @@ describe("templates", function()
   it("keeps up the upkeep families in Endgame and the combat potions too in Leveling, with a target", function()
     local defaults = settings.load(fakeStore())
     local endgame = loaded("Endgame")
-    assert.are.same({ families = ENDGAME, always = false }, endgame.missingBuffs())
+    assert.are.same({ families = ENDGAME }, endgame.missingBuffs())
     local look = defaults.appearance()
     look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 45, 220, 45
     look.combatBuffsIcon, look.font, look.plateFont = 32, "verdana", "verdana"
     assert.are.same(look, endgame.appearance())
     assert.are.same(defaults.bars(), endgame.bars())
     local leveling = loaded("Leveling").missingBuffs()
-    assert.are.same({ "combat", false }, { leveling.families[#leveling.families], leveling.always })
+    assert.are.equal("combat", leveling.families[#leveling.families])
     assert.are.equal(#ENDGAME + 7, #leveling.families)
   end)
 
@@ -163,7 +163,7 @@ describe("templates", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
-    assert.are.same({ { "porter", "juju", "perfectPlus", "familiar" }, true }, { missing.families, missing.always })
+    assert.are.same({ "porter", "juju", "perfectPlus", "familiar" }, missing.families)
     local on = {}
     for name, bar in pairs(s.bars()) do
       on[name] = bar.on or nil
@@ -225,7 +225,7 @@ describe("templates.install", function()
     assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
     assert.are.same({ profiles.DEFAULT, ENDGAME }, { list.active(), s.missingBuffs().families })
     s.useProfile(list.list()[3].id)
-    assert.is_true(s.missingBuffs().always)
+    assert.are.equal("porter", s.missingBuffs().families[1])
     assert.is_false(templates.install(store))
   end)
 

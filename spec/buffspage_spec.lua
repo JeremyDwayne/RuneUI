@@ -224,7 +224,7 @@ describe("buffspage", function()
     fake.tick(fake.find(function(_, d)
       return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer
     end))
-    assert.is_true(saved.keepUp()[tostring(ANTIFIRE)])
+    assert.is_true(saved.keepsUp(ANTIFIRE))
     assert.is_not_nil(fake.find(function(_, d)
       return d.content == "K"
     end))

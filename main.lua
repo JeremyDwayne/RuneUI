@@ -311,7 +311,7 @@ end
 -- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
 local ruleState = {}
 -- What the aura rows show: tracked debuffs in their sorted order, the buffs while the Buff rows module is on, and
--- Keep up and missing family tiles while the player has a target. keepUp, missing and seen are the saved tables
+-- Keep up and missing family tiles. keepUp, missing and seen are the saved tables
 -- themselves, which their setters change in place, and updateAuras sets keepUp and missing each redraw.
 local auraFilters = {
   tracked = function(kind, sprite)
@@ -327,7 +327,6 @@ local auraFilters = {
   keepUp = NONE,
   missing = nil,
   seen = saved.seenFamilies(),
-  hasTarget = false,
   rank = rank,
 }
 
@@ -711,7 +710,6 @@ end
 -- Returns whether a row's bounds changed.
 local function updateAuras(target, asBars)
   local targetDebuffs = on.targetDebuffs and target.debuffs or NONE
-  auraFilters.hasTarget = not target.hidden
   auraFilters.buffs = on.buffRows
   auraFilters.keepUp = on.missingBuffs and saved.keepUp() or NONE
   auraFilters.missing = on.missingBuffs and saved.missingBuffs() or nil

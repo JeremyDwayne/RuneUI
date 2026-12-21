@@ -1,7 +1,7 @@
 -- The profiles a player can start from. Each starts from one base, the HUD in Verdana with 220 by 45 unit frames, every
 -- party size showing the player's own cell and a Defensives buff group, and fills the Buffs page's lists. Endgame keeps
--- the upkeep potions, aura and familiar up, Leveling adds the combat potions a player levels with, and Skilling hides
--- the combat HUD and keeps up skilling boosts with or without a target. A new install gets all three
+-- an overload up, Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and keeps
+-- up skilling boosts. A new install gets all three
 -- with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go through
 -- a store with get(key), set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/bardefs")
@@ -127,7 +127,7 @@ local function skilling(s)
       s.setBar(def.name, "on", false)
     end
   end
-  s.setMissingBuffs(SKILLING, true)
+  s.setMissingBuffs(SKILLING)
   fillAuras(s, true, SKILLING_ROWS)
 end
 
@@ -168,14 +168,14 @@ templates.LIST = {
   {
     name = "Endgame",
     build = function(s)
-      s.setMissingBuffs(ENDGAME, false)
+      s.setMissingBuffs(ENDGAME)
       fillAuras(s, true)
     end,
   },
   {
     name = "Leveling",
     build = function(s)
-      s.setMissingBuffs(LEVELING, false)
+      s.setMissingBuffs(LEVELING)
       fillAuras(s, false)
     end,
   },

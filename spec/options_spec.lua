@@ -499,7 +499,7 @@ describe("options", function()
       saved.partyTiers().duo.w,
       saved.windowOpacities().CHAT_WINDOW,
       saved.appearance().targetFrame,
-      saved.missingBuffs().always,
+      saved.missingBuffs().families[1] == "porter",
     })
     assert.are_not.equal(10, saved.positions().player.x)
     assert.are.same({ true, false }, { shows("RuneUI"), shows("Reset Default?") })
