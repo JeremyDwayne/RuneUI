@@ -125,6 +125,24 @@ describe("cooldowns.tracker", function()
     assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
   end)
 
+  it("readies and marks reset an ability whose END var a reset brings to the current tick, not only to 0", function()
+    local TSUNAMI = "COMBATV2_COOLDOWN_MAGIC_TSUNAMI"
+    local tracker = cooldowns.tracker()
+    fire(tracker, TSUNAMI, 1000, 100)
+    tracker.onTick(noAbility)
+    tracker.onTick(noAbility)
+    tracker.onVar(TSUNAMI .. "_END", 1100, 1002)
+    tracker.onTick(noAbility)
+    local tile = tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1]
+    assert.are.same({ true, true }, { tile.ready, tile.reset })
+    -- A cut that leaves it cooling is no reset.
+    fire(tracker, TSUNAMI, 1003, 100)
+    tracker.onTick(noAbility)
+    tracker.onVar(TSUNAMI .. "_END", 1103, 1050)
+    tracker.onTick(noAbility)
+    assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
+  end)
+
   it("marks no reset when every cooldown resets at once, as at an altar, or one that was not cooling", function()
     local tracker = cooldowns.tracker()
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)

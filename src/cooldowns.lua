@@ -135,8 +135,8 @@ function cooldowns.tracker()
   local order = {}
   local now = nil
   local startedThisTick = {}
-  -- Cooling abilities whose END var went to 0 this tick, marked reset at the tick's end unless too many did, as at an
-  -- altar that resets every cooldown.
+  -- Cooling abilities whose END var went to 0 or the current tick this tick, marked reset at the tick's end unless
+  -- too many did, as at an altar that resets every cooldown.
   local resetThisTick = {}
   local justUsedChanged = false
   local changed = false
@@ -273,7 +273,7 @@ function cooldowns.tracker()
     elseif recast then
       a.lockout = new
     elseif key == base then
-      if new == 0 and not seeding and now ~= nil and (a.finish or 0) > now then
+      if not seeding and now ~= nil and new <= now + 1 and (a.finish or 0) > now + 1 then
         resetThisTick[#resetThisTick + 1] = a
       end
       a.finish = new
@@ -332,7 +332,7 @@ function cooldowns.tracker()
     end
     if #resetThisTick <= MAX_RESETS then
       for _, reset in ipairs(resetThisTick) do
-        reset.reset = reset.finish == 0 or nil
+        reset.reset = reset.finish <= now + 1 or nil
         changed = true
       end
     end
@@ -550,11 +550,11 @@ function cooldowns.tracker()
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
-  -- A tile with no matching slot counts as usable. A tile whose ability a reset brought back, its END var set to 0
-  -- this session, is reset until it fires again. A charge ability's tile is ready while a charge is left,
-  -- with charges and count its charges left and, below two, recharge = { remaining, length } in seconds for
-  -- the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such as
-  -- "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
+  -- A tile with no matching slot counts as usable. A tile whose ability a reset brought back, its END var set to 0 or
+  -- the current tick this session, is reset until it fires again. A charge ability's tile is ready while a charge
+  -- is left, with charges and count its charges left and, below two, recharge = { remaining, length } in seconds
+  -- for the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such
+  -- as "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
   -- and stacks.
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
