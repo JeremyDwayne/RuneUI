@@ -1088,26 +1088,34 @@ describe("adapter.hands", function()
   end)
 end)
 
-describe("adapter.weapons", function()
-  it("lists the worn weapons main hand first, with the worn Essence of Finality's item id", function()
-    local worn = {
-      [3] = { id = 51051, name = "Essence of Finality amulet (red)" },
-      [4] = { id = 1, name = "Augmented Seren godbow" },
-    }
+describe("adapter.amuletChange", function()
+  local PLAIN, BOW = 50467, 1
+  local names = { [PLAIN] = "Essence of Finality amulet", [BOW] = "Augmented Seren godbow", [2] = "Amulet of souls" }
+  local BACKPACK, WORN = 93, 94
+  -- Holds the items at the given slots of the backpack and the worn gear.
+  local function hold(pack, worn)
     _G.Inventory = {
-      Find = function()
+      Find = function(invID)
         return {
           GetSlot = function(_, i)
-            return { obj = worn[i] or { id = -1, name = "" } }
+            local item = (invID == WORN and worn or pack)[i] or -1
+            return { obj = { id = item, name = names[item] or "" } }
           end,
         }
       end,
     }
-    adapter.gearChanged()
-    local bow = { id = 1, name = "Augmented Seren godbow", lower = "augmented seren godbow" }
-    assert.are.same({ bow, amulet = 51051 }, adapter.weapons())
-    worn[3] = { id = 2, name = "Amulet of souls" }
-    adapter.gearChanged()
-    assert.are.same({ bow }, adapter.weapons())
+  end
+
+  it("gives the worn amulet and which changed backpack slots hold one, once a change", function()
+    hold({ [5] = PLAIN, [6] = BOW }, { [3] = PLAIN })
+    adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 3 } })
+    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = { 5, 6 } })
+    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN, [6] = false } }, adapter.amuletChange())
+    assert.is_nil(adapter.amuletChange())
+    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = { 7 } })
+    assert.are.same({ geared = false, worn = PLAIN, slots = { [7] = false } }, adapter.amuletChange())
+    hold({}, { [3] = 2 })
+    adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 3 } })
+    assert.are.same({ geared = true, slots = {} }, adapter.amuletChange())
   end)
 end)

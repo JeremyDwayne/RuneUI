@@ -283,7 +283,7 @@ describe("cooldowns.tracker", function()
   describe("the Essence of Finality tile", function()
     local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
     local RAIN = "COMBATV2_ABILITY_WEAPON_COOLDOWN_CRYSTAL_RAIN"
-    local RED, BLUE = 51051, 51053
+    local RED, BLUE = { item = 51051 }, { item = 51053 }
     -- Uses the worn amulet's special at tick start, which starts the cooldown var stem, or none for nil.
     local function use(tracker, stem, start)
       if stem ~= nil then
@@ -300,23 +300,21 @@ describe("cooldowns.tracker", function()
 
     it("takes a second use in a row, which the client sends with the same value, as a new special", function()
       local tracker = cooldowns.tracker()
-      tracker.wear({ amulet = RED })
+      tracker.wear(nil, RED)
       use(tracker, RAIN, 1000)
       assert.is_false(ready(tracker))
       use(tracker, nil)
       assert.is_true(ready(tracker))
     end)
 
-    it("keeps each amulet's cooldown to itself, and the last amulet's under another necklace", function()
+    it("keeps each amulet's cooldown to itself", function()
       local tracker = cooldowns.tracker()
       tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 8)
-      tracker.wear({ amulet = RED })
+      tracker.wear(nil, RED)
       use(tracker, RAIN, 1000)
-      tracker.wear({ amulet = BLUE })
+      tracker.wear(nil, BLUE)
       assert.is_true(ready(tracker))
-      tracker.wear({ amulet = RED })
-      assert.is_false(ready(tracker))
-      tracker.wear({})
+      tracker.wear(nil, RED)
       assert.is_false(ready(tracker))
     end)
 

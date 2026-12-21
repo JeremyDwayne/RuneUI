@@ -285,8 +285,9 @@ interfaces.MINIMAP = id.Interface.TOPLEVEL_V2_MINIMAP
 interfaces.MINIMAP_ROOT = static(id.Component.TOPLEVEL_V2_MINIMAP__MINIMAP)
 interfaces.CLOCK_TEXT = static(id.Component.TOPLEVEL_V2_MINIMAP__CLOCK_TEXT)
 
--- The worn-equipment inventory.
+-- The worn-equipment inventory and the backpack.
 interfaces.WORN_INV = id.Inv.WORN
+interfaces.BACKPACK_INV = id.Inv.INV
 
 local function index(obj, field)
   return obj[field]

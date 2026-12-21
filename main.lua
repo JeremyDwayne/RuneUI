@@ -14,6 +14,7 @@ end
 local abilitybook = require("src/abilitybook")
 local adapter = require("src/adapter")
 local ammo = require("src/ammo")
+local amulets = require("src/amulets")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
@@ -152,6 +153,7 @@ view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker(function(key)
   return saved.fromEssence(key)
 end)
+local essences = amulets.follower()
 -- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
 local book = abilitybook.create({
   book = adapter.abilityBook,
@@ -1135,7 +1137,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     unlocksStale = false
     book.relock()
   end
-  tracker.wear(adapter.weapons())
+  tracker.wear(adapter.weapons(), essences.update(adapter.amuletChange()))
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)

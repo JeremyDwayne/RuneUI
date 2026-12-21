@@ -388,6 +388,7 @@ return {
       TOPLEVEL_V2_TARGET_INFO = 1490,
     },
     Inv = {
+      INV = 93,
       WORN = 94,
     },
     Obj = {

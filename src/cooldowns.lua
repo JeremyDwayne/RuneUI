@@ -29,7 +29,7 @@ local NO_STACKS = {}
 -- The just-used struct key of an Essence of Finality special, which is also its tile's key. It has no cooldown
 -- vars of its own: a stored special with a cooldown starts that special's vars, and one without starts none.
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
-local NO_AMULET = 0
+local NO_AMULET = {}
 local NO_COOLDOWN = {}
 -- The slot of a weapon special whose weapon has to be equipped first: no key, and not usable.
 local UNWORN = { usable = false }
@@ -148,12 +148,11 @@ function cooldowns.tracker(fromEssence)
   local queuedBar = 0
   local queuedSlot = 0
 
-  -- By the worn Essence of Finality's item id, which its dye sets, then by weapon style, the cooldown key its last
-  -- special started, or false for a special that started none. The client does not say which special an amulet holds,
-  -- so two of one colour differ only by the style they are used in. A use before the style is known is filed under
-  -- ESSENCE, which a style with no use of its own falls back to.
+  -- By Essence of Finality, as src/amulets follows them, then by weapon style, the cooldown key its last special
+  -- started, or false for a special that started none. A use before the style is known is filed under ESSENCE, which a
+  -- style with no use of its own falls back to.
   local essenceStored = {}
-  -- The item id of the Essence of Finality worn, or last worn under another necklace, or NO_AMULET before one reads.
+  -- The Essence of Finality worn, or last worn under another necklace, or NO_AMULET before one reads.
   local amulet = NO_AMULET
   -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
   -- the cooldown key its last special started, or false for a special that started none.
@@ -364,10 +363,14 @@ function cooldowns.tracker(fromEssence)
     return queuedBar, queuedSlot
   end
 
-  -- Sets the worn weapons, a list of { id, name } with the main hand first and the worn Essence of Finality's item id
-  -- as amulet, as src/adapter weapons reads them. The same list again, as the adapter gives until the gear changes,
-  -- changes nothing.
-  function tracker.wear(weapons)
+  -- Sets the worn weapons, a list of { id, name } with the main hand first, as src/adapter weapons reads them, and the
+  -- Essence of Finality src/amulets says is worn, or nil before one is. The same list and amulet again, as they stay
+  -- until the gear changes, change nothing.
+  function tracker.wear(weapons, essence)
+    if essence ~= nil and essence ~= amulet then
+      amulet = essence
+      changed = true
+    end
     if weapons == wornFrom then
       return
     end
@@ -376,7 +379,6 @@ function cooldowns.tracker(fromEssence)
     for i, weapon in ipairs(weapons or {}) do
       worn[i] = { id = weapon.id, name = weapon.name:lower() }
     end
-    amulet = weapons and weapons.amulet or amulet
     changed = true
   end
 

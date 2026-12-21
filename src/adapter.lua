@@ -144,12 +144,23 @@ local weapons = nil
 local handsRead = false
 local hands = nil
 
+-- Whether the worn gear and which backpack slots changed since adapter.amuletChange last ran.
+local geared = true
+local packSlots = {}
+
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
 function adapter.inventoryChanged(e)
   local id = read(e.inv, "id")
   if id == nil or id == interfaces.WORN_INV then
+    geared = true
     adapter.gearChanged()
+  elseif id == interfaces.BACKPACK_INV then
+    pcall(function()
+      for _, slot in pairs(e.slotsUpdated) do
+        packSlots[slot] = true
+      end
+    end)
   end
 end
 
@@ -226,13 +237,13 @@ local function offhandWorn()
 end
 
 -- The worn main-hand and neck slots by the client's 1-based index, and what every Essence of Finality's name holds, in
--- lower case. Each dye colour of the amulet is an item of its own.
+-- lower case. Each dye colour of the amulet is an item of its own, and two of one colour are the same item.
 local MAINHAND_SLOT = 4
 local NECK_SLOT = 3
 local ESSENCE_NAME = "essence of finality"
 
--- The item worn in the slot at index of inv as { id, name, lower }, or nil when it is empty.
-local function readWorn(inv, index)
+-- The item in the slot at index of inv as { id, name, lower }, or nil when it is empty.
+local function readSlot(inv, index)
   local slot = inv:GetSlot(index)
   local obj = slot and slot.obj
   local objID = obj and read(obj, "id")
@@ -246,18 +257,45 @@ local function readWeapons()
   local inv = Inventory.Find(interfaces.WORN_INV)
   local out = {}
   for _, index in ipairs({ MAINHAND_SLOT, OFFHAND_SLOT }) do
-    out[#out + 1] = readWorn(inv, index)
-  end
-  local neck = readWorn(inv, NECK_SLOT)
-  if neck ~= nil and neck.lower:find(ESSENCE_NAME, 1, true) then
-    out.amulet = neck.id
+    out[#out + 1] = readSlot(inv, index)
   end
   return out
 end
 
+-- The item id of the Essence of Finality in the slot at index of inv, or nil when it holds none.
+local function amuletIn(inv, index)
+  local item = readSlot(inv, index)
+  return item ~= nil and item.lower:find(ESSENCE_NAME, 1, true) and item.id or nil
+end
+
+local function readAmulets()
+  local change = { geared = geared, worn = amuletIn(Inventory.Find(interfaces.WORN_INV), NECK_SLOT), slots = {} }
+  if next(packSlots) ~= nil then
+    local pack = Inventory.Find(interfaces.BACKPACK_INV)
+    for slot in pairs(packSlots) do
+      change.slots[slot] = amuletIn(pack, slot) or false
+    end
+  end
+  return change
+end
+
+-- What changed in the worn gear and the backpack since the last call, as src/amulets takes it: { geared, worn, slots },
+-- worn being the worn Essence of Finality's item id and slots that of the one now in each changed backpack slot, or
+-- false. nil when nothing changed or the client does not read.
+function adapter.amuletChange()
+  if not geared and next(packSlots) == nil then
+    return nil
+  end
+  local ok, change = pcall(readAmulets)
+  if not ok then
+    return nil
+  end
+  geared, packSlots = false, {}
+  return change
+end
+
 -- The worn weapons as src/cooldowns wear takes them: a list of { id, name, lower }, main hand first, with lower the
--- name in lower case and the worn Essence of Finality's item id as the list's amulet, or nil when the gear does not
--- read. The same table comes back until the worn gear changes.
+-- name in lower case, or nil when the gear does not read. The same table comes back until the worn gear changes.
 function adapter.weapons()
   if weapons == nil then
     local ok, found = pcall(readWeapons)
