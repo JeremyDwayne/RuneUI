@@ -56,8 +56,8 @@ local BUTTON_H = 28
 -- lists, each { name, label }, refresh = function redrawing the HUD, configured = function run as the window or edit
 -- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
 -- optional function run first on Esc, returning true when a popup above the window took the key, history = function
--- opening the fight history, run from the Damage meter page, typed = function counting the characters typed into chat
--- and not sent; edit mode's nudge keys do nothing while it is above 0 }.
+-- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
+-- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open }.
 -- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
 -- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
 -- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
@@ -357,7 +357,10 @@ function options.create(root, deps)
     editMode = editmode.create(root, {
       saved = saved,
       elements = elements,
-      typed = deps.typed,
+      -- The window's own fields take typed keys too, so nudging waits while it is open.
+      typed = function()
+        return (windowOpen and 1 or 0) + (deps.typed and deps.typed() or 0)
+      end,
       view = deps.view,
       label = function(name)
         local group = saved.group(name) or saved.buffGroup(name)

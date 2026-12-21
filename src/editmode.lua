@@ -75,7 +75,7 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 -- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
 -- function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = optional
--- function counting the characters typed into chat and not sent }. Returns
+-- function above 0 while typed keys may be going into a text field, when the nudge keys do nothing }. Returns
 -- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
 -- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
 -- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved

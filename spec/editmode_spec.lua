@@ -608,6 +608,15 @@ describe("edit mode", function()
     )
   end)
 
+  it("nudges nothing while the options window is open over edit mode, where the keys may be typed", function()
+    local elements, saved = enterEditMode()
+    local major = savedlayout.DEFAULT_POSITIONS.major
+    shiftClick(elements.major)
+    fake.press("Options")
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.same(major, saved.positions().major)
+  end)
+
   it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()
     local elements, saved = openOptions()
     local buffGroup = saved.addBuffGroup()
