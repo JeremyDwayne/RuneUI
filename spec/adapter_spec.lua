@@ -696,27 +696,31 @@ describe("adapter.bossName", function()
 end)
 
 describe("adapter.headPosition", function()
-  it("gives the screen point of an NPC's overlay height or the top of its box, and nil for none", function()
-    _G.Vector3 = {
-      new = function(x, y, z)
-        return { x = x, y = y, z = z }
-      end,
-    }
-    _G.ScreenConvert = {
-      Vector3ToScreen = function(point)
-        return point.z == 7 and { x = point.x, y = point.y } or nil
-      end,
-    }
-    local function standing(z)
-      return { aabb = { centre = { x = 640, z = z }, maxY = 300 } }
+  it(
+    "gives the screen point over an entity's position at its overlay height or its box's top, and nil for none",
+    function()
+      _G.Vector3 = {
+        new = function(x, y, z)
+          return { x = x, y = y, z = z }
+        end,
+      }
+      _G.ScreenConvert = {
+        Vector3ToScreen = function(point)
+          return point.z == 7 and { x = point.x, y = point.y } or nil
+        end,
+      }
+      -- A training dummy's box reaches past its tile on one side for its staff, so its centre is off its position.
+      local function standing(z)
+        return { position = { x = 640, y = 0, z = z }, aabb = { centre = { x = 760, z = z }, maxY = 300 } }
+      end
+      assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7)) })
+      assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7), -1) })
+      local kree = { position = { x = 512, y = 100, z = 7 } }
+      assert.are.same({ 512, 900 }, { adapter.headPosition(kree, 800) })
+      assert.is_nil(adapter.headPosition(standing(8)))
+      assert.is_nil(adapter.headPosition({}))
     end
-    assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7)) })
-    assert.are.same({ 640, 300 }, { adapter.headPosition(standing(7), -1) })
-    local kree = { position = { x = 512, y = 100, z = 7 } }
-    assert.are.same({ 512, 900 }, { adapter.headPosition(kree, 800) })
-    assert.is_nil(adapter.headPosition(standing(8)))
-    assert.is_nil(adapter.headPosition({}))
-  end)
+  )
 end)
 
 describe("adapter.chatColours", function()

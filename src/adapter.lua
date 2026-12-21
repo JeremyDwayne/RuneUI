@@ -894,21 +894,16 @@ function adapter.clockText()
 end
 
 local function headOnScreen(entity, overlay)
-  local at
-  if overlay ~= nil and overlay >= 0 then
-    local feet = entity.position
-    at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, feet.y + overlay, feet.z))
-  else
-    local bounds = entity.aabb
-    local centre = bounds.centre
-    at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
-  end
+  local feet = entity.position
+  local y = (overlay ~= nil and overlay >= 0) and feet.y + overlay or entity.aabb.maxY
+  local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
   return at.x, at.y
 end
 
--- Where the game anchors a player or NPC entity's health bar on screen: overlay fine units over its feet, else
--- the top of its bounding box. nil once the entity is gone or the point cannot be placed. Runs for every plate in
--- view on every rendered frame while plates are shown.
+-- Where the game anchors a player or NPC entity's health bar on screen: over its position, overlay fine units over
+-- its feet, else at the top of its bounding box, whose centre a model reaching past its tile pulls off the
+-- position. nil once the entity is gone or the point cannot be placed. Runs for every plate in view on every
+-- rendered frame while plates are shown.
 function adapter.headPosition(entity, overlay)
   local ok, x, y = pcall(headOnScreen, entity, overlay)
   if ok then
