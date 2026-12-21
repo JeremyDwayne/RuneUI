@@ -195,7 +195,7 @@ local buffGroups = buffgroups.create({
     return row
   end,
 })
-local channelTracker = channel.tracker()
+local channelTracker = channel.tracker(adapter.iconStruct)
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
@@ -437,7 +437,6 @@ end
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if wants.channel and channelTracker.changed() then
-    channelTracker.read(adapter.iconStruct)
     elements.castbar.update(channelTracker.model())
   end
   elements.castbar.step(LOGIC_SECONDS)
@@ -1083,7 +1082,6 @@ Event.ServerLogic.Subscribe("refresh", function()
   logicTicks = 0
   if wants.channel then
     channelTracker.onTick()
-    channelTracker.read(adapter.iconStruct)
   end
   if wants.effects then
     effectsTracker.onTick(adapter.iconStruct)

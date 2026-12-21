@@ -10,16 +10,16 @@ local FINISHED = 1
 -- Vars a new channel sends no change for when it repeats the last channel's value.
 local HELD = { "COMBATV2_CHANNEL_ABILITY_STRUCT", "COMBATV2_CHANNEL_ABILITY_ITERATIONS" }
 
--- Returns a tracker. seed takes a function returning a var's value at load. onVar takes every var change, onTick
--- runs once per server tick, and changed() reports once whether a channel var changed since the last call. read
--- takes a function returning { configName, name, icon, isCast } for a struct id, or nil, and calls it until it
--- returns the current channel's info. model() returns { start, name, icon, style, isCast, duration, ticksLeft,
+-- Returns a tracker. readStruct returns { configName, name, icon, isCast } for a struct id, or nil. seed takes a
+-- function returning a var's value at load. onVar takes every var change, onTick runs once per server tick, and
+-- changed() reports once whether a channel var changed since the last call. model() reads the current channel's struct
+-- until it gives its info, and returns { start, name, icon, style, isCast, duration, ticksLeft,
 -- hits } while the game's own cast bar shows the channel, else nil: start is its first server tick, style its
 -- ability's src/cooldowns combat style or nil, isCast whether the ability casts at its end, as Snipe does, duration
 -- (END - START + 1) x 0.6 s, as the game's label first reads, ticksLeft the ticks its label counts down from that,
 -- and hits the seconds after START of each hit, one on START and one every RATE ticks after up to END, or nil when
 -- the iterations are unknown. On the tick a channel is cancelled, model() returns { start, cancelled = true }.
-function channel.tracker()
+function channel.tracker(readStruct)
   local start = nil
   local finish = nil
   local struct = nil
@@ -76,7 +76,8 @@ function channel.tracker()
     return was
   end
 
-  function tracker.read(readStruct)
+  -- Reads the running channel's info unless it has been.
+  local function readInfo()
     if reason == RUNNING and struct ~= nil and start ~= nil and infoStart ~= start then
       info = readStruct(struct)
       if info ~= nil then
@@ -104,6 +105,7 @@ function channel.tracker()
     if start == nil then
       return nil
     end
+    readInfo()
     if cancelledAt ~= nil then
       return cancelledAt == elapsed and { start = start, cancelled = true } or nil
     end
