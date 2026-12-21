@@ -64,6 +64,8 @@ local HINT = "Drag to move. Shift click locks on for H J K L to nudge. Ctrl Shif
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
+-- Hidden displays' outlines, faint so the ones still shown stand out.
+local HIDDEN_RGBA = (COLOURS.highlight << 8) | 0x99
 -- Pixels within which a drag snaps, and the grid it falls back to, drawn with brighter lines every 64 px and a
 -- teal line up the window's center. Canvas colours are 0xRRGGBBAA.
 local SNAP_RANGE = 6
@@ -137,7 +139,7 @@ function editmode.create(root, deps)
   local resolved = saved.positions()
   local against = {}
   local overlays = {}
-  -- Overlay names in build order, and the ones hidden from the overlap panel until edit mode closes.
+  -- Overlay names in build order, and the ones hidden from the overlap panel until it closes.
   local order = {}
   local hiddenNames = {}
   -- The name of the overlap panel row under the cursor, whose display outlines white.
@@ -188,6 +190,10 @@ function editmode.create(root, deps)
     end
     grid:AddRectangle(cx, 0, 1, screenH, GRID_CENTER_RGBA)
   end
+
+  -- The outlines of hidden displays, built under every overlay so they never cross a tag or a shown display.
+  local hiddenOutlines = draw.new(ui.Canvas, root)
+  set(hiddenOutlines, "hidden", true)
 
   -- A clear hit area over the window, under the dim and every overlay, shown while an element is locked so a click
   -- on empty space unlocks it.
@@ -295,6 +301,11 @@ function editmode.create(root, deps)
     set(label, "isShadowed", plain)
   end
 
+  -- The locked element's white outline, built after every overlay so no other covers it.
+  local front = draw.new(ui.Layer, root)
+  local frontEdge = draw.outline(front, COLOURS.highlight, 2)
+  set(front, "hidden", true)
+
   -- One header for small and locked elements, built after every overlay so it draws above them all and its button
   -- takes the click. It sits above floatOwner.
   local float = draw.new(ui.Layer, root)
@@ -315,15 +326,20 @@ function editmode.create(root, deps)
     return o.small or o == locked
   end
 
-  -- Shows the shared header above floatOwner when it floats and is placed, with its tag and button text.
+  -- Shows the shared header above floatOwner when it floats and is placed, with its tag and button text, and the
+  -- front outline over it when it is locked, unless its own dashed pick outline shows.
   local function placeFloat()
     local o = floatOwner
     local shown = o ~= nil and floats(o) and o.at ~= nil
     set(float, "hidden", not shown)
+    set(front, "hidden", not shown or o ~= locked or (pick ~= nil and pick.name == o.name))
     if not shown then
       return
     end
     local b = o.element.bounds
+    draw.place(front, o.at.x + b.x, o.at.y + b.y, o.at.anchorX, o.at.anchorY)
+    draw.size(front, b.w, b.h)
+    draw.placeOutline(frontEdge, 2, 2, math.max(0, b.w - 4), math.max(0, b.h - 4))
     draw.place(float, o.at.x + b.x, o.at.y + b.y - TAG_H - 2, o.at.anchorX, o.at.anchorY)
     draw.size(float, o.tagW + o.buttonW, TAG_H)
     draw.size(floatTagBg, o.tagW, TAG_H)
@@ -405,18 +421,23 @@ function editmode.create(root, deps)
     return layout.rect(resolved[name], elements[name].bounds)
   end
 
-  -- Hidden displays keep a white dashed outline where they sit.
+  -- Draws a thin dashed outline where each hidden display sits.
   function placeHidden()
+    set(hiddenOutlines, "hidden", next(hiddenNames) == nil)
+    if next(hiddenNames) == nil then
+      return
+    end
+    draw.size(hiddenOutlines, screenW, screenH)
+    hiddenOutlines:Clear()
     for name in pairs(hiddenNames) do
-      local o = overlays[name]
       if resolved[name] ~= nil then
         local r = rectOf(name)
-        dashedAt(o.dash, r.x, r.y, r.w, r.h)
+        draw.dashedBoxAt(hiddenOutlines, screenW // 2 + r.x, screenH + r.y, r.w, r.h, 1, HIDDEN_RGBA)
       end
     end
   end
 
-  -- Hides name's display until edit mode closes, with its overlay and the hit areas over it, or shows it again.
+  -- Hides name's display until the overlap panel closes, with its overlay and the hit areas over it, or shows it again.
   local function setShown(name, shown)
     local o = overlays[name]
     hiddenNames[name] = not shown or nil
@@ -433,19 +454,20 @@ function editmode.create(root, deps)
       floatOwner = nil
       placeFloat()
     end
-    set(o.dash, "hidden", shown)
     placeHidden()
+  end
+
+  -- Shows every display the overlap panel hid.
+  local function showEvery()
+    for name in pairs(hiddenNames) do
+      setShown(name, true)
+    end
   end
 
   -- The overlap panel, built on the first Ctrl and Shift click and docked under the toolbar's right end: the
   -- displays at the click, each with a Shown tick, and Show all. Hovering a row outlines its display in white.
   local panel = nil
   local function buildPanel()
-    -- The dashed outlines of hidden displays, built first so they draw under the panel.
-    for _, o in pairs(overlays) do
-      o.dash = draw.new(ui.Canvas, root)
-      set(o.dash, "hidden", true)
-    end
     local layer = draw.new(ui.Layer, root)
     draw.place(layer, TOOLBAR_W // 2 - PANEL_W, 14 + TOOLBAR_H + HINT_H + 6, 0.5, 0)
     local p = { layer = layer, rows = {}, names = {} }
@@ -455,13 +477,11 @@ function editmode.create(root, deps)
     set(heading, "content", "Displays at the click")
     set(heading, "rgb", COLOURS.highlight)
     p.showAll = button(layer, "Show all", 10, 0, PANEL_W - 20, 28, false, function()
-      for name in pairs(hiddenNames) do
-        setShown(name, true)
-      end
+      showEvery()
       p.show()
     end)
     p.note = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, 0, PANEL_W - 20, 16)
-    set(p.note, "content", "Shown again on leaving edit mode.")
+    set(p.note, "content", "Esc closes and shows all again.")
     set(p.note, "rgb", COLOURS.dimText)
 
     local function row(i)
@@ -516,6 +536,7 @@ function editmode.create(root, deps)
 
     function p.close()
       p.closed = true
+      showEvery()
       panelHover = nil
       set(layer, "hidden", true)
       refreshOverlays()
@@ -965,8 +986,8 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc cancels a pick, then closes the overlap panel, then unlocks a locked element, or leaves edit mode, which
-  -- puts back a move under way.
+  -- Esc cancels a pick, then closes the overlap panel and shows what it hid, then unlocks a locked element, or
+  -- leaves edit mode, which puts back a move under way.
   function mode.escape()
     if pick ~= nil then
       cancelPick()
@@ -1085,7 +1106,19 @@ function editmode.create(root, deps)
     for name in pairs(hiddenNames) do
       draw.conceal(overlays[name].element.layer, false)
     end
-    for _, c in ipairs({ toolbar, blank, dim, pickOutline, grid, guideX, guideY, landing, float }) do
+    for _, c in ipairs({
+      toolbar,
+      blank,
+      dim,
+      pickOutline,
+      grid,
+      guideX,
+      guideY,
+      landing,
+      float,
+      front,
+      hiddenOutlines,
+    }) do
       c:Destroy()
     end
     if panel ~= nil then
@@ -1097,9 +1130,6 @@ function editmode.create(root, deps)
       o.grab:Destroy()
       if o.handle ~= nil then
         o.handle:Destroy()
-      end
-      if o.dash ~= nil then
-        o.dash:Destroy()
       end
     end
     Event.Draw.Unsubscribe("runeuiEditMode")
