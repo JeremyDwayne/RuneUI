@@ -30,6 +30,8 @@ local NO_STACKS = {}
 -- vars of its own: a stored special with a cooldown starts that special's vars, and one without starts none.
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 local NO_COOLDOWN = {}
+-- The slot of a weapon special whose weapon has to be equipped first: no key, and not usable.
+local UNWORN = { usable = false }
 -- The just-used struct key every worn weapon's special reports, which is also the key of the special attack tile. That
 -- tile counts the cooldown of the special of the weapon worn now. Each weapon special also has a tile of its own,
 -- keyed WEAPON_<NAME>.
@@ -433,7 +435,7 @@ function cooldowns.tracker(fromEssence)
 
   -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
   -- A weapon special's is the Essence of Finality slot when the player uses it from one, and else the Weapon Special
-  -- Attack slot while its weapon is worn. false when no key uses it, as with its weapon not worn, and nil for any
+  -- Attack slot while its weapon is worn. UNWORN while it is not, false when no bar holds the slot, and nil for any
   -- other tile.
   local function specialSlot(key, slots)
     if key == ESSENCE then
@@ -443,7 +445,10 @@ function cooldowns.tracker(fromEssence)
         return slots[ESSENCE_SLOT] or false
       end
       local weapon = abilities[key] and abilities[key].weapon
-      return (weapon == nil or wearing(weapon)) and slots[SPECIAL_SLOT] or false
+      if weapon ~= nil and not wearing(weapon) then
+        return UNWORN
+      end
+      return slots[SPECIAL_SLOT] or false
     elseif key == SPECIAL then
       return slots[SPECIAL_SLOT]
     end

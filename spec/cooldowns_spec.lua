@@ -374,6 +374,10 @@ describe("cooldowns.tracker", function()
       end
       -- A special whose weapon is not worn has no key until the weapon is equipped.
       assert.are.same({ "3", "3", "none", "4" }, keybinds())
+      local function usable(key)
+        return tracker.tiles({ key }, slots)[1].usable
+      end
+      assert.are.same({ true, false }, { usable("WEAPON_INSTABILITY"), usable("WEAPON_POWER_OF_DARKNESS") })
       stored.WEAPON_INSTABILITY, stored.WEAPON_POWER_OF_DARKNESS = true, true
       assert.are.same({ "3", "4", "4", "4" }, keybinds())
       -- With no Essence of Finality on the bars, one set to it has no key that uses it.
