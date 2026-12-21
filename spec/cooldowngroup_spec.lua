@@ -755,17 +755,21 @@ describe("cooldowngroup", function()
     assert.are.same({ x = 0, y = 0 }, g.origin)
   end)
 
-  it("hides its bars with no room while concealed, as with its module off", function()
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-    g.configure(savedgroups.bar({ timers = { show = "bars" } }))
-    g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
-    assert.is_true(g.conceal(nil))
-    assert.is_nil(label("Sunshine"))
-    assert.are.same({ x = 0, y = 0, w = 0, h = 0 }, g.bounds)
-    fake.writes = 0
-    g.step(1, 0.02)
-    assert.are.equal(0, fake.writes)
-  end)
+  it(
+    "hides its bars with no room while concealed, as with its module off, moving nothing when concealed again",
+    function()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
+      assert.is_true(g.conceal(nil))
+      assert.is_nil(label("Sunshine"))
+      assert.are.same({ x = 0, y = 0, w = 0, h = 0 }, g.bounds)
+      assert.is_false(g.conceal(nil))
+      fake.writes = 0
+      g.step(1, 0.02)
+      assert.are.equal(0, fake.writes)
+    end
+  )
 
   it("draws its bars at the time they were read mid tick, as a step from the server tick would", function()
     local tiles = { { key = "SUN", name = "Sunshine", icon = 20183, remaining = 4.2, cooldown = 60 } }

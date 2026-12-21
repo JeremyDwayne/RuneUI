@@ -744,12 +744,8 @@ function cooldowngroup.create(root, tooltip, describe)
       tooltip.hide()
     end
     showPressed()
-    if display ~= nil and display.timers.show == "bars" then
-      local moved = updateList(NO_MODELS, display.timers)
-      if room == nil then
-        moved = setBounds(nil) or moved
-      end
-      return moved
+    if display ~= nil and display.timers.show == "bars" and room ~= nil then
+      return updateList(NO_MODELS, display.timers)
     end
     return setBounds(room and grid(room).bounds)
   end
