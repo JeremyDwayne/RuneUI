@@ -16,6 +16,7 @@ local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
 local profilepage = require("src/profilepage")
 local ribbon = require("src/ribbon")
+local templates = require("src/templates")
 
 local options = {}
 
@@ -390,7 +391,8 @@ function options.create(root, deps)
     end
   end
 
-  -- The open Reset positions confirm, or nil. It sits over the screen, so edit mode's toolbar can open it too.
+  -- The open dialog, Reset positions, Reset defaults or a Manage profiles confirm, or nil. It sits over the screen, so
+  -- edit mode's toolbar can open Reset positions too.
   local confirm = nil
 
   local function closeConfirm()
@@ -454,23 +456,22 @@ function options.create(root, deps)
     })
   end
 
-  -- Asks first, then puts every setting back to its default and builds the window again from them.
+  -- Asks which src/templates template to put the profile in use back to, then writes it and builds the HUD and the
+  -- window again from it.
   function resetDefaults()
     closePopups()
     closeConfirm()
-    confirm = popupwindow.confirm(root, {
-      title = "Reset defaults?",
-      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs, "
-        .. "party frames and game windows.",
+    local list = saved.profiles()
+    confirm = popupwindow.choose(root, {
+      title = "Reset " .. list.name(list.active()) .. "?",
+      body = "Every setting in this profile goes back to the one you pick. Learned abilities and buffs you have "
+        .. "had stay.",
+      choices = templates.LIST,
       cancelLabel = "Cancel",
-      confirmLabel = "Reset defaults",
-      onConfirm = function()
+      onPick = function(template)
         confirm = nil
-        saved.resetDefaults()
-        refresh()
-        placeAll()
-        window.close()
-        openWindow()
+        saved.resetDefaults(template)
+        profileSwitched()
       end,
       onCancel = function()
         confirm = nil

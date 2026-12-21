@@ -129,8 +129,8 @@ local function readIndex(saved)
   }
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, delete, use,
--- setCharacter, export, import }.
+-- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, clear, delete,
+-- use, setCharacter, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
@@ -266,6 +266,14 @@ function profiles.load(store)
     return true
   end
 
+  -- Deletes every setting of profile id, which then loads as the defaults. The shared keys stay.
+  function p.clear(id)
+    local from = p.store(id)
+    for _, key in ipairs(keysIn(from)) do
+      from.delete(key)
+    end
+  end
+
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
   -- Returns whether it was deleted.
   function p.delete(id)
@@ -273,10 +281,7 @@ function profiles.load(store)
     if e == nil or id == profiles.DEFAULT then
       return false
     end
-    local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
-      from.delete(key)
-    end
+    p.clear(id)
     table.remove(index.list, at)
     index.known[id] = nil
     for key, used in pairs(index.characters) do

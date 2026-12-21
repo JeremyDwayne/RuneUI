@@ -46,6 +46,7 @@ local function openWindow(mainhand, page)
     end,
     refresh = function() end,
     configured = function() end,
+    profileChanged = function() end,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
   fake.press("Options")
@@ -463,7 +464,7 @@ describe("options", function()
     assert.are_not.equal(10, saved.positions().player.x)
   end)
 
-  it("puts every setting back to its default once Reset defaults is confirmed, leaving the window open", function()
+  it("puts every setting back to the template Reset defaults picks, leaving the window open", function()
     local saved = openWindow()
     saved.setAppearance("frameWidth", 300)
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
@@ -472,19 +473,25 @@ describe("options", function()
     saved.setPartyTier("duo", "w", 200)
     saved.setWindowOpacity("CHAT_WINDOW", 50)
     fake.press("Reset defaults")
+    assert.is_true(shows("Reset Default?"))
     fake.press("Cancel")
     assert.are.equal(300, saved.appearance().frameWidth)
     fake.press("Reset defaults")
-    fake.press("Reset defaults", 2)
-    assert.are.same({ 250, 35, nil, 112, nil }, {
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.same({ false, 300, true }, { shows("Reset Default?"), saved.appearance().frameWidth, shows("RuneUI") })
+    fake.press("Reset defaults")
+    fake.press("Skilling")
+    assert.are.same({ 250, 35, nil, 112, nil, false, true }, {
       saved.appearance().frameWidth,
       saved.group("major").size,
       saved.tracked("target")["123"],
       saved.partyTiers().duo.w,
       saved.windowOpacities().CHAT_WINDOW,
+      saved.appearance().targetFrame,
+      saved.missingBuffs().always,
     })
     assert.are_not.equal(10, saved.positions().player.x)
-    assert.is_true(shows("RuneUI"))
+    assert.are.same({ true, false }, { shows("RuneUI"), shows("Reset Default?") })
   end)
 
   it("makes no writes on a steady tick with the window closed", function()

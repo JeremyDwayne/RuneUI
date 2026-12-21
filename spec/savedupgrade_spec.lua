@@ -2,6 +2,7 @@ local fakeStore = require("spec/support/fake_store")
 local presets = require("src/presets")
 local savedupgrade = require("src/savedupgrade")
 local settings = require("src/settings")
+local templates = require("src/templates")
 
 local BONE_SHIELD = "30099"
 
@@ -219,7 +220,7 @@ describe("savedupgrade", function()
       bars.familiarPoints.height,
       bars.castbar.height,
     })
-    s.resetDefaults()
+    s.resetDefaults(templates.LIST[1])
     assert.are.same({ 38, 14 }, { s.appearance().frameHeight, s.bars().resource.height })
     assert.are.same(
       { 38, 14 },

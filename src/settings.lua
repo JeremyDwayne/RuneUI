@@ -100,20 +100,14 @@ function settings.load(store, windowHeight, windowWidth)
   end
   reload()
 
-  -- Puts every setting of the profile in use back to its default: the appearance, resource bars, positions, cooldown
-  -- groups, buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for
-  -- abilities stay.
-  function s.resetDefaults()
-    s.resetAppearance()
-    s.resetBars()
-    s.resetPositions()
-    s.resetGroups()
-    pruneAnchors()
-    s.resetAuras()
-    s.resetPartyLayout()
-    s.resetWindowOpacities()
-    s.showNpcs()
-    s.resetAmmo()
+  -- Puts every setting of the profile in use back to template's, a src/templates entry, and loads them. What every
+  -- profile shares stays: the abilities learned, the recent colours and the buffs seen. Every holder of a part's
+  -- table takes the new one after this, as after useProfile.
+  function s.resetDefaults(template)
+    local id = list.active()
+    list.clear(id)
+    templates.write(list.store(id), template)
+    reload()
   end
 
   -- The src/profiles list, for reading profiles, renaming one and exporting one.
