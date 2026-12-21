@@ -20,9 +20,8 @@ local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
 -- The aura rows whose src/timerbars records the "auraTimers" key holds.
 local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }
--- Custom buff groups: how many a profile holds, a title's length, an icon size's default and range, and each label's
--- id on the Look tab's table with its default src/labels setting, as the buff rows' are.
-savedauras.GROUP_MAX = 3
+-- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
+-- table with its default src/labels setting, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
 savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
 savedauras.GROUP_LABELS = {
@@ -191,13 +190,13 @@ local function readGroup(saved)
   return record
 end
 
--- The custom groups from saved, each once by number, at most GROUP_MAX.
+-- The custom groups from saved, each once by number.
 local function readGroups(saved)
   local out = {}
   local taken = {}
   for _, entry in ipairs(type(saved) == "table" and saved or {}) do
     local record = readGroup(entry)
-    if record ~= nil and not taken[record.name] and #out < savedauras.GROUP_MAX then
+    if record ~= nil and not taken[record.name] then
       taken[record.name] = true
       out[#out + 1] = record
     end
@@ -507,12 +506,8 @@ function savedauras.load(store)
     return groupsVersion
   end
 
-  -- Adds an empty custom group after the others, named Group and its number. Returns its name, or nil once there are
-  -- GROUP_MAX.
+  -- Adds an empty custom group after the others, named Group and its number. Returns its name.
   function s.addBuffGroup()
-    if #groups >= savedauras.GROUP_MAX then
-      return nil
-    end
     local number = 0
     for _, group in ipairs(groups) do
       number = math.max(number, savedauras.groupNumber(group.name))

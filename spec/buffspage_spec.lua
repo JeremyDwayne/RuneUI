@@ -622,11 +622,23 @@ describe("buffspage", function()
     tickRow("Group 1")
     assert.are.same({ false, false }, { saved.appearance().playerDebuffs, saved.buffGroup(name).on })
     assert.is_true(shows("Off"))
-    -- With three groups there is no room for another.
-    saved.addBuffGroup()
-    saved.addBuffGroup()
-    page.redraw()
-    assert.is_false(shows("New buff bar"))
+  end)
+
+  it("adds any number of buff bars, scrolling the list to the newest past its height", function()
+    local _, saved = open()
+    for _ = 1, 8 do
+      fake.press("New buff bar")
+    end
+    assert.are.equal(8, #saved.buffGroupNames())
+    assert.are.same({ false, true, true }, { shows("Group 1"), shows("Group 8"), shows("New buff bar") })
+    -- The wheel over the list scrolls it back to the first.
+    local entry = fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width == 170 and d.height == 44 and d.y > 150
+    end)
+    for _ = 1, 10 do
+      fake.hook(entry, "ONSCROLLWHEEL", -1)
+    end
+    assert.is_true(shows("Group 1"))
   end)
 
   it("fits every icon of a template's Buffs on you lists on the page", function()

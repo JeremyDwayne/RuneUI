@@ -197,7 +197,6 @@ describe("savedauras", function()
     local second = s.addBuffGroup()
     assert.are.equal("buffs2", second)
     s.addBuffGroup()
-    assert.is_nil(s.addBuffGroup())
     assert.is_true(s.deleteBuffGroup(second))
     assert.is_false(s.deleteBuffGroup(second))
 

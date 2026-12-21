@@ -267,6 +267,7 @@ function buffspage.create(window, windowWidth, height, deps)
   -- An entry of the list at y: a hit area that shows its tab, its name, its count and a tick box calling onTick.
   local function listEntry(y, onTick)
     local r = {
+      y = y,
       hit = hitArea(rect(window, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
       title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
       count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
@@ -295,28 +296,55 @@ function buffspage.create(window, windowWidth, height, deps)
   draw.size(edges, LIST_W + 1, height)
   edges:AddRectangle(LIST_W, 0, 1, height, draw.opaque(COLOURS.line))
   edges:AddRectangle(0, lineY, LIST_W, 2, draw.opaque(COLOURS.line))
-  -- Each custom group's entry, in the order made, hidden while it has no group, and its tab's TABS entry, reused.
+  -- An entry for each custom group that fits between the line and New buff bar, showing the groups from firstGroup in
+  -- the order made, hidden past the last. A scrollbar beside them scrolls the rest into view.
+  local groupsY = lineY + 2 + LINE_GAP
+  local GROUP_ROWS = math.max(1, (height - groupsY - TAB_H - 20) // LIST_ROW)
+  local firstGroup = 0
   local groupEntries = {}
-  for i = 1, savedauras.GROUP_MAX do
+  -- Each custom group's tab as a TABS entry, by group name, made on first use and kept, scrolled into view or not.
+  local groupDefs = {}
+  local function groupDef(group)
+    local def = groupDefs[group.name]
+    if def == nil then
+      def = {
+        custom = true,
+        find = { kind = "buff", empty = "Find a buff or boss" },
+        labelRows = { { label = "" } },
+        groups = { { note = GROUP_NOTE, kind = "custom" } },
+      }
+      groupDefs[group.name] = def
+    end
+    def.id, def.label = group.name, group.title
+    def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
+    local slot = def.groups[1]
+    slot.label, slot.value, slot.row = group.title, group.name, group.name
+    return def
+  end
+  for i = 1, GROUP_ROWS do
     local r
-    r = listEntry(lineY + 2 + LINE_GAP + (i - 1) * LIST_ROW, function(ticked)
+    r = listEntry(groupsY + (i - 1) * LIST_ROW, function(ticked)
       saved.setBuffGroupOn(r.id, ticked)
       changed()
     end)
-    r.def = {
-      custom = true,
-      find = { kind = "buff", empty = "Find a buff or boss" },
-      labelRows = { { label = "" } },
-      groups = { { note = GROUP_NOTE, kind = "custom" } },
-    }
     groupEntries[i] = r
+  end
+  local groupBarLayer = draw.new(ui.Layer, window)
+  draw.pos(groupBarLayer, LIST_W - scrollbar.WIDTH, groupsY)
+  draw.size(groupBarLayer, scrollbar.WIDTH, GROUP_ROWS * LIST_ROW)
+  local groupBar
+  groupBar = scrollbar.create(groupBarLayer, 0, 0, GROUP_ROWS * LIST_ROW, function(to)
+    firstGroup = groupBar.set(to // LIST_ROW * LIST_ROW, #saved.buffGroupNames() * LIST_ROW) // LIST_ROW
+    redraw()
+  end)
+  for _, r in ipairs(groupEntries) do
+    groupBar.wheel(r.hit)
   end
   local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
     local name = saved.addBuffGroup()
-    if name ~= nil then
-      showTab(name)
-      deps.refresh()
-    end
+    firstGroup = math.max(0, #saved.buffGroupNames() - GROUP_ROWS)
+    showTab(name)
+    deps.refresh()
   end)
 
   -- Shows entry r chosen or not, with count under its name and its tick box ticked while on.
@@ -348,25 +376,24 @@ function buffspage.create(window, windowWidth, height, deps)
       showEntry(rowEntries[i], counts[def.id], modules.BY_ID[def.module].get(saved) == true)
     end
     local names = saved.buffGroupNames()
+    local scrolls = #names > GROUP_ROWS
+    firstGroup = math.min(firstGroup, math.max(0, #names - GROUP_ROWS))
+    set(groupBarLayer, "hidden", not scrolls)
+    groupBar.set(firstGroup * LIST_ROW, #names * LIST_ROW)
     for i, r in ipairs(groupEntries) do
-      local group = saved.buffGroup(names[i])
-      r.id = names[i]
+      local name = names[firstGroup + i]
+      local group = saved.buffGroup(name)
+      r.id = name
       draw.hideAll({ r.hit, r.title, r.count, r.check.check }, group == nil)
       if group ~= nil then
-        local def = r.def
-        def.id, def.label = group.name, group.title
-        def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
-        local slot = def.groups[1]
-        slot.label, slot.value, slot.row = group.title, group.name, group.name
         set(r.title, "content", util.cut(group.title, 16))
         showEntry(r, counted(#group.sprites, "buff"), group.on)
+        -- Clear of the scrollbar while it shows.
+        local checkX = LIST_W - 12 - LIST_CHECK - (scrolls and scrollbar.WIDTH or 0)
+        draw.pos(r.check.check, checkX, r.y + (LIST_ROW - LIST_CHECK) // 2)
       end
     end
-    local full = #names >= savedauras.GROUP_MAX
-    newGroup.group.set("hidden", full)
-    if not full then
-      newGroup.group.place(12, lineY + 2 + LINE_GAP + #names * LIST_ROW + 10)
-    end
+    newGroup.group.place(12, groupsY + math.min(#names, GROUP_ROWS) * LIST_ROW + 10)
   end
 
   -- Scrolling -------------------------------------------------------------------------------------------
@@ -722,8 +749,9 @@ function buffspage.create(window, windowWidth, height, deps)
     for _, def in ipairs(TABS) do
       tabDef = def.id == tab and def or tabDef
     end
-    for _, r in ipairs(groupEntries) do
-      tabDef = r.id == tab and r.def or tabDef
+    local group = saved.buffGroup(tab)
+    if group ~= nil then
+      tabDef = groupDef(group)
     end
     local custom = tabDef.custom == true
     deleteButton.group.set("hidden", not custom)
@@ -1367,6 +1395,7 @@ function buffspage.create(window, windowWidth, height, deps)
 
   -- Over the page, after everything on it, and under the colour popup, which builds its parts as it opens.
   bar.grip(page, width - scrollbar.WIDTH - 4, 0)
+  groupBar.grip(window, LIST_W - scrollbar.WIDTH, groupsY)
   labelsPopup = colourpicker.create(page, {
     w = width,
     h = height,
@@ -1503,10 +1532,12 @@ function buffspage.create(window, windowWidth, height, deps)
       finder.follow()
       labelsPopup.follow()
       bar.follow()
+      groupBar.follow()
     end,
     close = function()
       drag.cancel()
       bar.cancel()
+      groupBar.cancel()
       finder.close()
       labelsPopup.close()
       deps.tooltip.hide()
@@ -1518,6 +1549,7 @@ function buffspage.create(window, windowWidth, height, deps)
       finder.destroy()
       labelsPopup.destroy()
       bar.destroy()
+      groupBar.destroy()
     end,
   }
 end
