@@ -49,7 +49,7 @@ auralists.TARGET_DEFAULTS = sprites(
   id.Sprite.COMBAT_ICON_BUFF_26 -- Punctured
 )
 
--- Debuffs on the player that call for a reaction, by sprite, most important first.
+-- Debuffs on the player that call for a reaction, by sprite or minus an item id, most important first.
 auralists.PLAYER_DEFAULTS = sprites(
   id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
   id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
@@ -83,6 +83,7 @@ auralists.PLAYER_DEFAULTS = sprites(
   id.Sprite.RS3_ICON_SKILL_BUFF_12, -- Magic Stat Reduced
   id.Sprite.RS3_ICON_SKILL_BUFF_13, -- Stat Reduced
   id.Sprite.DEBUFF_ICON_NECROMANCY_SKILL, -- Necromancy Stat Reduced
+  id.Obj.DIV_SIGN_LIFE and -id.Obj.DIV_SIGN_LIFE, -- Sign of life, which the debuff bar shows as its item
   id.Sprite.DEBUFF_ICON_RESURRECTION_SICKNESS -- Resurrection Sickness
 )
 
