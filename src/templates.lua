@@ -65,10 +65,8 @@ entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
 entry(id.Sprite.COMBAT_ICON_BUFF_2, "upkeep") -- Familiar summoned
 -- Aspects and spells kept up through a fight.
 entry(id.Sprite.BUFF_ICON_NECROMANCY_DARKNESS, "upkeep")
-entry(id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS, "upkeep")
 entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, "upkeep")
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, "upkeep")
-entry(id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM, "upkeep")
 entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY, "upkeep")
 -- Stacks a resource bar or the ammo elements show.
 entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST, "hidden")

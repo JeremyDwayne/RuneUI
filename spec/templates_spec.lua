@@ -155,6 +155,9 @@ describe("templates", function()
       skilling[i] = i == #sprites and "upkeep" or "hidden"
     end
     assert.are.same(endgame, rows("Endgame", sprites))
+    -- Darkness and Vampyrism show on the buff bar under their buff icons, not their spellbook icons.
+    local spellIcons = { S.SPELL_ICON_NECROMANCY_DARKNESS, S.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM }
+    assert.are.same({ "none", "none" }, rows("Endgame", spellIcons))
     assert.are.same(leveling, rows("Leveling", sprites))
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
