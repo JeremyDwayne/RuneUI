@@ -1084,19 +1084,25 @@ end
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, keybind } } }, and ticks since every
--- keybind label was read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus the
+-- id of the item a slot holds, and ticks since every keybind label was read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
 -- The icon of the one slot whose cooldown label barSlots reads; see src/cooldowns checkEssence.
 local ESSENCE_ICON = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
--- { [iconSpriteID] = { keybind, usable, cooldown } } for every filled action bar slot. cooldown is the text of the
--- Essence of Finality slot's cooldown label, nil while it is empty. keybind is nil on a slot with none,
--- and usable is false while the client dims the slot's icon. An ability on several bars reads from the first
--- bar, main bar first, whose slot has a keybind. Reads each slot's icon every tick, and its keybind label only
--- when the icon changed or every KEYBIND_TICKS ticks.
+-- The icon of a slot whose icon component c shows sprite: minus the item id for a slot holding an item.
+local function slotIcon(c, sprite)
+  local objID = sprite == interfaces.SLOT_ITEM and read(c, "associatedObjectID")
+  return objID and objID >= 0 and -objID or sprite
+end
+
+-- { [icon] = { keybind, usable, cooldown } } for every filled action bar slot, by its icon's sprite id, or minus the
+-- item id for a slot holding an item. cooldown is the text of the Essence of Finality slot's cooldown label, nil while
+-- it is empty. keybind is nil on a slot with none, and usable is false while the client dims the slot's icon. An
+-- ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads each slot's icon
+-- every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS
@@ -1119,11 +1125,15 @@ function adapter.barSlots()
       else
         local entry = cache[slot]
         if entry == nil or entry.sprite ~= sprite or rereadKeybinds then
-          entry = { sprite = sprite, keybind = label(bar.id, base + interfaces.SLOT_KEYBIND) }
+          entry = {
+            sprite = sprite,
+            icon = slotIcon(icon, sprite),
+            keybind = label(bar.id, base + interfaces.SLOT_KEYBIND),
+          }
           cache[slot] = entry
         end
-        if slots[sprite] == nil or slots[sprite].keybind == nil then
-          slots[sprite] = {
+        if slots[entry.icon] == nil or slots[entry.icon].keybind == nil then
+          slots[entry.icon] = {
             keybind = entry.keybind,
             usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
             cooldown = sprite == ESSENCE_ICON and label(bar.id, base + interfaces.SLOT_COOLDOWN) or nil,
@@ -1140,7 +1150,7 @@ end
 function adapter.slotSprite(bar, slot)
   local cache = slotCache[interfaces.QUEUED_BARS[bar]]
   local entry = cache and slot and cache[slot + interfaces.QUEUED_SLOT_OFFSET]
-  return entry and entry.sprite
+  return entry and entry.icon
 end
 
 -- Structs ---------------------------------------------------------------------------------------------------
@@ -1312,11 +1322,11 @@ end
 -- Ability descriptions by cooldown key, read once; false when the struct is missing or has none.
 local abilityInfo = {}
 
--- The description of the ability struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
+-- The description of the ability or spell struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
 -- tooltips, or nil. Each key reads the client once, on its first hover.
 function adapter.abilityInfo(key)
   if abilityInfo[key] == nil then
-    abilityInfo[key] = text(readAbilityInfo, key) or false
+    abilityInfo[key] = text(readAbilityInfo, key) or text(readStructInfo, key) or false
   end
   return abilityInfo[key] or nil
 end

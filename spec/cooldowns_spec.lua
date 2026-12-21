@@ -27,7 +27,7 @@ end
 describe("cooldowns.loadVars", function()
   it("lists each ability's vars, a second charge's, a weapon special's under its prefix, none for ammo", function()
     local rows = { { key = "MAGIC_SURGE" }, { key = "WEAPON_INSTABILITY" } }
-    rows[3], rows[4] = { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, { key = "AMMO_IN_USE" }
+    rows[3], rows[4] = { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, { key = "AMMO_IN_USE", untimed = true }
     assert.are.same({
       "COMBATV2_COOLDOWN_MAGIC_SURGE_START",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_END",
@@ -377,6 +377,20 @@ describe("cooldowns.tracker", function()
       use(tracker, RAIN, 1020)
       assert.are.equal(29.4, tracker.tiles({ ESSENCE }, {})[1].remaining)
     end)
+  end)
+
+  it("shows the action bar slot an item sits in, as an item tile with a short name", function()
+    local BOMB = -id.Obj.HERB_VULNERABILITY_BOMB
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    local tile = tracker.tiles({ "ITEM_VULNERABILITY_BOMB" }, { [BOMB] = { keybind = "c-V", usable = true } })[1]
+    assert.are.same({ BOMB, "c-V", true, "Vuln", true }, {
+      tile.icon,
+      tile.keybind,
+      tile.item,
+      tile.short,
+      tile.ready,
+    })
   end)
 
   it("ignores unchanged values and the global cooldown", function()

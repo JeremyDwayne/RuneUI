@@ -92,6 +92,8 @@ interfaces.SLOT_ICON = 2
 interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_COOLDOWN = 10
 interfaces.SLOT_DIM = 0x333333
+-- The sprite a slot holding an item shows, the item being its icon's associatedObjectID.
+interfaces.SLOT_ITEM = id.Sprite.COMBATV2_BLANK_ABILITY
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
 interfaces.QUEUED_BARS = {

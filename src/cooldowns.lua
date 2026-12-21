@@ -1,6 +1,5 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
-local ammo = require("src/ammo")
 local buffmatch = require("src/buffmatch")
 
 local cooldowns = {}
@@ -40,6 +39,10 @@ local UNWORN = { usable = false }
 -- keyed WEAPON_<NAME>.
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
 local WEAPON = "WEAPON_"
+-- The start of the key of an item's tile, which shows the action bar slot the item sits in.
+local ITEM = "ITEM_"
+-- The names on item tiles too long for one.
+local SHORT = { [SPECIAL] = "Spec", ITEM_VULNERABILITY_BOMB = "Vuln" }
 local NECRO_WEAPON = "WEAPON_NECRO_"
 -- The icons the action bar shows for the Weapon Special Attack and Essence of Finality abilities, whatever weapon or
 -- stored special they use.
@@ -69,12 +72,12 @@ local function varStem(key)
 end
 
 -- The cooldown vars to read at load for rows, src/abilitybook rows: each ability's _START and _END, and a second
--- charge's. Ammo in use has none.
+-- charge's. One marked untimed has none.
 function cooldowns.loadVars(rows)
   local names = {}
   for _, row in ipairs(rows) do
     local stem = varStem(row.key)
-    if row.key ~= ammo.KEY then
+    if not row.untimed then
       names[#names + 1] = stem .. "_START"
       names[#names + 1] = stem .. "_END"
     end
@@ -593,8 +596,8 @@ function cooldowns.tracker(fromEssence)
       key = key,
       name = name,
       initials = initials(name),
-      item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON,
-      short = key == SPECIAL and "Spec" or nil,
+      item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON or key:sub(1, #ITEM) == ITEM,
+      short = SHORT[key],
       buff = buff,
       icon = icon,
       keybind = slot and slot.keybind or nil,

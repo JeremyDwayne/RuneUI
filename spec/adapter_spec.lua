@@ -307,6 +307,19 @@ describe("adapter.barSlots", function()
     assert.are.equal(2, stub.labelReads)
   end)
 
+  it("reads a slot holding an item as minus its item id", function()
+    -- Main bar 1430: slots 0 and 1 hold a vulnerability bomb and a shark.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 14520, associatedObjectID = 48951, rgb = 0xffffff },
+        [73] = { content = "V" },
+        [79] = { spriteID = 14520, associatedObjectID = 385, rgb = 0xffffff },
+      },
+    })
+    assert.are.same({ [-48951] = { keybind = "V", usable = true }, [-385] = { usable = true } }, adapter.barSlots())
+    assert.are.equal(-385, adapter.slotSprite(1003, 2))
+  end)
+
   it("names the icon in the queued bar and slot from the last read, without reading the client", function()
     -- Main bar 1430: slot 0 Concentrated Blast, slot 1 Wild Magic.
     loadBars({

@@ -160,6 +160,14 @@ presets.UTILITY = list({
   { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
 })
 
+-- The Endgame profile's Utility keys, whose special attacks sit on its Major bars, with the vulnerability bomb for its
+-- action bar slot's keybind. A client without the item leaves the bomb's icon out.
+local BOMB = id.Obj.HERB_VULNERABILITY_BOMB
+presets.ENDGAME_UTILITY = list({
+  { "ITEM_VULNERABILITY_BOMB", "Vulnerability bomb", BOMB and -BOMB },
+})
+presets.SPECIALS = { "CONSTITUTION_SPECIAL_ATTACK", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" }
+
 -- The Defensives group's keys, which a new install's first custom group starts with.
 presets.DEFENSIVES = list({
   { "DEFENCE_FREEDOM", "Freedom", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1 },
