@@ -707,6 +707,32 @@ describe("buffspage", function()
     assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
   end)
 
+  it("moves the buff bar whose grip was pressed, though the wheel scrolls the list mid drag", function()
+    local page, saved = open()
+    for _ = 1, 8 do
+      fake.press("New buff bar")
+    end
+    local entry = fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width == 170 - 16 and d.height == 44 and d.y > 150
+    end)
+    for _ = 1, 10 do
+      fake.hook(entry, "ONSCROLLWHEEL", -1)
+    end
+    local first = saved.buffGroupNames()[1]
+    local grip = fake.find(function(c, d)
+      return fake.shown(c) and fake.hasHook(c, "ONRELEASE") and d.width == 20 and d.x == 4
+    end)
+    fake.mouse.x, fake.mouse.y = 10, 500
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 500 + 44
+    page.follow()
+    fake.hook(grip, "ONSCROLLWHEEL", 1)
+    fake.mouse.y = 500 + 50
+    page.follow()
+    fake.hook(grip, "ONRELEASE")
+    assert.are_not.equal(first, saved.buffGroupNames()[1])
+  end)
+
   it("finds a wearable item in the buff search once three letters name it", function()
     open()
     add()

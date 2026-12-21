@@ -32,12 +32,16 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
     return deps.first() + slot + 1, slot
   end
 
+  -- The list index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another
+  -- entry in its row.
+  local held = nil
   local drag = dragdrop.create(layer, 24, {
     press = function(item)
-      return item.index ~= nil
+      held = item.index
+      return held ~= nil
     end,
-    ghost = function(item)
-      return { initials = deps.title(item.index):sub(1, 3) }
+    ghost = function()
+      return { initials = deps.title(held):sub(1, 3) }
     end,
     start = function(item)
       deps.dim(item.row, true)
@@ -48,15 +52,15 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
       draw.pos(line, x, top + slot * rowH - 2)
       draw.set(line, "hidden", false)
     end,
-    drop = function(item)
-      if target ~= nil then
-        local to = target > item.index and target - 1 or target
-        deps.move(item.index, to)
+    drop = function()
+      if target ~= nil and held ~= nil then
+        local to = target > held and target - 1 or target
+        deps.move(held, to)
       end
     end,
     click = function() end,
     finish = function(item)
-      target = nil
+      target, held = nil, nil
       draw.set(line, "hidden", true)
       deps.dim(item.row, false)
     end,
