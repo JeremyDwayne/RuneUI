@@ -5,9 +5,9 @@ local cooldowns = require("src/cooldowns")
 local settings = require("src/settings")
 local view = require("src/view")
 
--- The page open over a new install's settings. Returns { page, saved, root, edits, refreshed }.
-local function openPage()
-  local h = { root = fake.component(), saved = settings.load(fakeStore()), edits = 0, refreshed = 0 }
+-- The page open over store's settings, a new install's when nil. Returns { page, saved, root, edits, refreshed }.
+local function openPage(store)
+  local h = { root = fake.component(), saved = settings.load(store or fakeStore()), edits = 0, refreshed = 0 }
   h.page = barspage.create(h.root, 896, 596, {
     saved = h.saved,
     tracker = cooldowns.tracker(),
@@ -55,6 +55,16 @@ end
 
 describe("barspage", function()
   before_each(fake.reset)
+
+  it("lists the Bow of the Last Guardian only once the bow has been worn", function()
+    local store = fakeStore()
+    openPage(store)
+    assert.is_false(shows("Bow of the Last Guardian"))
+    settings.load(store).seeBar("bow")
+    fake.reset()
+    openPage(store)
+    assert.is_true(shows("Bow of the Last Guardian"))
+  end)
 
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()

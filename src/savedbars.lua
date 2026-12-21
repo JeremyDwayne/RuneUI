@@ -114,6 +114,8 @@ function savedbars.load(store)
     bars[def.name] = readBar(saved[def.name], def)
   end
   local version = 0
+  local seen = store.get("seenBars")
+  seen = type(seen) == "table" and seen or {}
 
   -- Saves every bar, each bar's labels as only what differs from its defaults.
   local function save()
@@ -178,6 +180,19 @@ function savedbars.load(store)
     bars[name].labels = bardefs.defaults(name).labels
     version = version + 1
     save()
+  end
+
+  -- { [name] = true } for each untilWorn bar whose item has been worn, shared by every profile. Read only.
+  function s.seenBars()
+    return seen
+  end
+
+  -- Records that name's item has been worn, saving only the first time.
+  function s.seeBar(name)
+    if seen[name] ~= true then
+      seen[name] = true
+      store.set("seenBars", seen)
+    end
   end
 
   function s.resetBar(name)

@@ -10,10 +10,10 @@ local view = require("src/view")
 local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 
--- The eight bars over a new install's settings. Returns { saved, bars, elements, update(state, reads) }; update returns
--- whether bounds changed.
-local function hud()
-  local h = { saved = settings.load(fakeStore()), elements = view.resourceBars(fake.component()) }
+-- The bars over store's settings, a new install's when nil. Returns { saved, bars, elements, update(state, reads) };
+-- update returns whether bounds changed.
+local function hud(store)
+  local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
   h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
   local look, version
   function h.update(state, reads)
@@ -82,6 +82,18 @@ describe("resourcebars", function()
     assert.are.same({ 6, true }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
   end)
 
+  it("leaves the bow's bar out of edit mode until the bow has been worn, then keeps it for every profile", function()
+    local store = fakeStore()
+    local h = hud(store)
+    h.update({ style = "ranged", configuring = true })
+    assert.are.equal(0, h.elements.bow.bounds.h)
+    h.update({ style = "ranged" }, { spenders = {}, wearing = { bow = true } })
+    local later = hud(store)
+    later.update({ style = "ranged", configuring = true })
+    assert.are.equal(6, later.elements.bow.bounds.h)
+    assert.is_true(settings.load(store).seenBars().bow)
+  end)
+
   it("gives familiar bars room while a familiar is out", function()
     local h = hud()
     h.update({}, { familiar = FAMILIAR })
@@ -143,7 +155,7 @@ describe("resourcebars", function()
       h.update({ style = "necromancy", configuring = true }, { familiar = FAMILIAR, spenders = { [NECROSIS] = 4 } })
     end
     tick()
-    assert.are.equal(9, #shown(h))
+    assert.are.equal(8, #shown(h))
     fake.writes = 0
     tick()
     assert.are.equal(0, fake.writes)

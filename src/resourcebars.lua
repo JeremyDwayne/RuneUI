@@ -19,6 +19,9 @@ function resourcebars.create(deps)
   local function present(def, bar, model, configuring)
     if def.needs ~= nil and def.kind == "stacks" then
       seen[def.name] = seen[def.name] or model ~= nil
+      if def.untilWorn and model ~= nil then
+        saved.seeBar(def.name)
+      end
       return model ~= nil and not (bar.hideEmpty and model.count == 0)
     end
     if def.kind == "stacks" then
@@ -48,7 +51,8 @@ function resourcebars.create(deps)
       if not element.inUse then
         changed = element.conceal(false)
       elseif not present(def, bar, model, state.configuring) then
-        changed = element.conceal(state.configuring or def.name == "resource" or seen[def.name] == true)
+        local configuring = state.configuring and not (def.untilWorn and not saved.seenBars()[def.name])
+        changed = element.conceal(configuring or def.name == "resource" or seen[def.name] == true)
       elseif not showrules.passes(bar.rule, state) then
         changed = element.conceal(true)
       else

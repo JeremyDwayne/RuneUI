@@ -138,8 +138,16 @@ function barspage.create(page, width, height, deps)
   -- Bars ------------------------------------------------------------------------------------------------
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
+  -- The bars listed: every bar but an untilWorn one whose item has not been worn.
+  local listed, isListed = {}, {}
+  for _, def in ipairs(bardefs.BARS) do
+    if not def.untilWorn or saved.seenBars()[def.name] then
+      listed[#listed + 1] = def
+      isListed[def.name] = true
+    end
+  end
   local listRows = {}
-  for i, def in ipairs(bardefs.BARS) do
+  for i, def in ipairs(listed) do
     local y = LIST_Y + (i - 1) * LIST_ROW
     local r = {
       def = def,
@@ -196,8 +204,8 @@ function barspage.create(page, width, height, deps)
     end
   end
 
-  -- Stacks the bars that are on, and the chosen one, in the middle of the preview. A stack too tall for it scrolls to
-  -- the chosen bar.
+  -- Stacks the listed bars that are on, and the chosen one, in the middle of the preview. A stack too tall for it
+  -- scrolls to the chosen bar.
   local function showPreview()
     local bars = saved.bars()
     local models = frames.resources(SAMPLE, saved.markers())
@@ -206,7 +214,7 @@ function barspage.create(page, width, height, deps)
     local chosenY = 0
     for _, def in ipairs(bardefs.BARS) do
       local element = preview[def.name]
-      if bars[def.name].on or def.name == selected then
+      if isListed[def.name] and (bars[def.name].on or def.name == selected) then
         element.show(models[def.name])
         if def.name == selected then
           chosenY = tall + PREVIEW_GAP
