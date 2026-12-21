@@ -3,8 +3,9 @@
 -- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
 -- becomes so. While its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running
--- buff highlight. Highlight colours and borders come from the look's highlights. A group whose src/timerbars record
--- shows bars is instead a src/timerlist of its cooling abilities.
+-- buff highlight, and if its ability comes back meanwhile, as after a Temporal Anomaly reset, a flash and a marquee of
+-- two dark segments round it. Highlight colours and borders come from the look's highlights. A group whose
+-- src/timerbars record shows bars is instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
@@ -62,6 +63,9 @@ local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
+-- A buffed ready tile's marquee: two dark segments, each this share of the band, half way round from each other.
+local MARQUEE = 0x111111
+local MARQUEE_SHARE = 0.2
 -- A tile whose key is pressed: a thin frame and a wash over its icon in the queued highlight's colour, and its keybind
 -- on a box of that colour KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more, in dark or light text as the
 -- colour needs.
@@ -276,28 +280,59 @@ local function placePiece(piece, parts, side, a, b)
   end
 end
 
--- Moves a queued tile's running segment to where it is since seconds after the server tick: once around the
--- band each tick, clockwise from the top left corner, split across the sides it spans.
-local function showChase(parts, since)
+-- Moves pieces, three at most, over share of a tile's band from phase of the way round it, clockwise from the top
+-- left corner, split across the sides it spans, and hides the pieces it needs none of.
+local function runSegment(parts, pieces, phase, share)
   local run = parts.size - BAND
   local around = run * 4
-  local phase = (since % SERVER_TICK) / SERVER_TICK
   local from = math.floor(around * phase)
-  local left = math.floor(around * CHASE_SHARE)
-  local chase = parts.border.chase
+  local left = math.floor(around * share)
   local used = 0
-  while left > 0 and used < #chase do
+  while left > 0 and used < #pieces do
     local side = from // run % 4 + 1
     local a = from % run
     local b = math.min(run, a + left)
     used = used + 1
-    placePiece(chase[used], parts, side, a, b)
+    placePiece(pieces[used], parts, side, a, b)
     left = left - (b - a)
     from = from + (b - a)
   end
-  for i = used + 1, #chase do
-    set(chase[i], "hidden", true)
+  for i = used + 1, #pieces do
+    set(pieces[i], "hidden", true)
   end
+end
+
+-- Moves a queued tile's running segment to where it is since seconds after the server tick: once around the
+-- band each tick.
+local function showChase(parts, since)
+  runSegment(parts, parts.border.chase, (since % SERVER_TICK) / SERVER_TICK, CHASE_SHARE)
+end
+
+-- Moves a buffed ready tile's marquee to where it is since seconds after the server tick: two segments half way
+-- round from each other, each once round every two ticks, so the pair looks the same at every tick.
+local function stepMarquee(parts, since)
+  local phase = (since % SERVER_TICK) / SERVER_TICK / 2
+  runSegment(parts, parts.marquee[1], phase, MARQUEE_SHARE)
+  runSegment(parts, parts.marquee[2], phase + 0.5, MARQUEE_SHARE)
+end
+
+-- Shows or hides a tile's marquee, building its six pieces on the tile's first, over the parts built before it.
+local function showMarquee(parts, layer, on, since)
+  parts.marqueeOn = on
+  if not on then
+    if parts.marquee ~= nil then
+      draw.hideAll(parts.marquee.all, true)
+    end
+    return
+  end
+  if parts.marquee == nil then
+    local all = {}
+    for i = 1, 6 do
+      all[i] = rect(layer, MARQUEE, 0, 0, 0, 0)
+    end
+    parts.marquee = { { all[1], all[2], all[3] }, { all[4], all[5], all[6] }, all = all }
+  end
+  stepMarquee(parts, since)
 end
 
 -- Shows or hides a tile's queued border in rgb, building it on the tile's first queue.
@@ -345,6 +380,7 @@ end
 local function hideTile(parts, layer)
   draw.hideAll(parts.all, true)
   showQueued(parts, layer, false)
+  showMarquee(parts, layer, false)
   showReady(parts, layer, false, DEFAULT_LOOK)
   highlight.show(parts, "run", layer, false)
   endFlash(parts)
@@ -525,7 +561,8 @@ end
 
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
 -- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
--- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends.
+-- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends. While its ability is
+-- ready meanwhile, its marquee runs.
 local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   local buffStyle = display.buffStyle
@@ -596,6 +633,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
   showBuff(parts, layer, buff, buffStyle, styles.buff, lift, look)
+  showMarquee(parts, layer, buff ~= nil and model.ready == true and not model.empty, since)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -610,10 +648,12 @@ end
 -- tiles from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
 -- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
 -- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
--- tile's border from that tick, plays flashes on by seconds, and returns at once when none moves. Tiles are built as
--- the group first needs them, inside its layer, and go with it on destroy; one the client refuses is left out whole.
+-- tile's border and the marquees from that tick, plays flashes on by seconds, and returns at once when none moves.
+-- Tiles are built as the group first needs them, inside its layer, and go with it on destroy; one the client refuses
+-- is left out whole.
 -- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
 -- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
+-- A tile whose ability is ready while its buff runs flashes once and runs a marquee round its buff border.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
@@ -776,6 +816,9 @@ function cooldowngroup.create(root, tooltip, describe)
       for _, part in ipairs(parts.border and parts.border.all or {}) do
         draw.drop(part)
       end
+      for _, part in ipairs(parts.marquee and parts.marquee.all or {}) do
+        draw.drop(part)
+      end
       for _, over in ipairs(OVERLAYS) do
         if parts[over] ~= nil then
           draw.drop(parts[over])
@@ -798,9 +841,11 @@ function cooldowngroup.create(root, tooltip, describe)
     end
   end
 
-  -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown.
+  -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
+  -- for flashes or the ability's buff shows on it.
   local function flashReady(parts, model)
-    if display.readyFlash and model.ready and parts.cooling == model.key then
+    local buffed = model.buff ~= nil and display.buffStyle ~= "off"
+    if (display.readyFlash or buffed) and model.ready and parts.cooling == model.key then
       if parts.flash == nil then
         parts.flash = rect(layer, COLOURS.highlight, parts.x, parts.y, 0, 0)
       end
@@ -892,7 +937,7 @@ function cooldowngroup.create(root, tooltip, describe)
           queued = i
         end
         showQueued(parts, layer, isQueued, shownSince, look.highlights.queued.rgb)
-        if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.flashLeft ~= nil then
+        if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.marqueeOn or parts.flashLeft ~= nil then
           moving = moving + 1
         end
       end
@@ -955,9 +1000,12 @@ function cooldowngroup.create(root, tooltip, describe)
       end
       if parts.flashLeft ~= nil then
         showFlash(parts, parts.flashLeft - seconds)
-        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued then
+        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued and not parts.marqueeOn then
           moving = moving - 1
         end
+      end
+      if parts.marqueeOn then
+        stepMarquee(parts, since)
       end
     end
     if queued ~= nil then
