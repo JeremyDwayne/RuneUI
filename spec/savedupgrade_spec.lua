@@ -276,13 +276,14 @@ describe("savedupgrade", function()
     )
   end)
 
-  it("keeps an earlier profile's global cooldown 4 px high between Rotation and adrenaline", function()
+  it("keeps an earlier profile's global cooldown between Rotation and adrenaline, and its party grid", function()
     local s = settings.load(fakeStore({ upgraded = { version = 8 } }))
     local anchors = s.anchors()
-    assert.are.same({ 4, "rotation", "globalbar" }, {
+    assert.are.same({ 4, "rotation", "globalbar", "player" }, {
       s.bars().globalbar.height,
       anchors.globalbar.target,
       anchors.resource.target,
+      anchors.party.target,
     })
     local moved = { target = "major", side = "left", align = "top", gap = 8, offset = 0 }
     local placed = settings

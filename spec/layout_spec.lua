@@ -182,7 +182,6 @@ describe("layout", function()
       "familiarPoints",
       "globalbar",
       "necrosis",
-      "party",
       "player",
       "playerDebuffs",
       "resource",
@@ -227,7 +226,7 @@ describe("layout", function()
 
   it("offers every element outside the dragged one's chain as a snap target", function()
     local rects = fullBounds()
-    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true, party = true }
+    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true }
     local targets = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "player")
     local count = 0
     for name in pairs(rects) do
@@ -236,12 +235,12 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- Everything but the ammo icon and text, the sidebar and the damage meter hangs off the major group.
+    -- All but the ammo icon and text, the sidebar, the damage meter and the party grid hangs off the major group.
     local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
     table.sort(free, function(a, b)
       return a.w < b.w
     end)
-    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter }, free)
+    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter, rects.party }, free)
   end)
 
   it("wraps a down group into centred rows below its first", function()

@@ -58,6 +58,20 @@ describe("templates", function()
     assert.are.equal("museo", settings.load(fakeStore({ upgraded = { version = 8 } })).appearance().font)
   end)
 
+  it("fills a duo and a party by columns and shows your own frame in every group size", function()
+    for _, template in ipairs(templates.LIST) do
+      local tiers = loaded(template.name).partyTiers()
+      local shown = {}
+      for id, tier in pairs(tiers) do
+        shown[id] = tier.showSelf
+      end
+      assert.are.same({ "columns", "columns" }, { tiers.duo.fill, tiers.party.fill }, template.name)
+      assert.are.same({ duo = true, party = true, large = true, raid = true }, shown, template.name)
+    end
+    local earlier = settings.load(fakeStore({ upgraded = { version = 8 } })).partyTiers()
+    assert.are.same({ "rows", false }, { earlier.duo.fill, earlier.duo.showSelf })
+  end)
+
   it("makes a Defensives buff group of the defensive abilities above the combat buffs in Endgame", function()
     for _, name in ipairs({ "Endgame", "Leveling" }) do
       local s = loaded(name)

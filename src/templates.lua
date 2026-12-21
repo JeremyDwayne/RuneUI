@@ -12,6 +12,7 @@ local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
+local savedparty = require("src/savedparty")
 local savedupgrade = require("src/savedupgrade")
 
 local templates = {}
@@ -132,6 +133,8 @@ end
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
 local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 45, 220, 45
+-- The src/party tiers every template fills by columns, a duo's and a party's cells in one column.
+local COLUMNS = { "duo", "party" }
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
@@ -185,13 +188,19 @@ function templates.write(store, template)
     end,
   }
   local s = {}
-  for _, part in ipairs({ savedgroups, savedbars, savedappearance, savedauras }) do
+  for _, part in ipairs({ savedgroups, savedbars, savedappearance, savedauras, savedparty }) do
     for name, fn in pairs(part.load(memory)) do
       s[name] = fn
     end
   end
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
+  end
+  for id in pairs(s.partyTiers()) do
+    s.setPartyTier(id, "showSelf", true)
+  end
+  for _, id in ipairs(COLUMNS) do
+    s.setPartyTier(id, "fill", "columns")
   end
   template.build(s)
   for key, value in pairs(data) do

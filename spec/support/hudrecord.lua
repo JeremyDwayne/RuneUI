@@ -52,7 +52,7 @@ return {
     } },
     ["necrosis"] = { at = { -139, -283, 0, 0, 278, 6 }, labels = {
     } },
-    ["party"] = { at = { -670, -354, 0, 0, 256, 40 }, labels = {
+    ["party"] = { at = { -428, -624, 0, 0, 256, 40 }, labels = {
       { content = "9,372", x = 108, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
       { content = "9,400", x = 22, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
       { content = "9,400", x = 194, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },

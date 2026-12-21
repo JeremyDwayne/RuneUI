@@ -37,7 +37,8 @@ savedlayout.DEFAULT_POSITIONS = {
   playerDebuffs = { x = -393, y = -395, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
   combatBuffs = { x = -192, y = -445, anchorX = 0.5, anchorY = 1 },
-  party = { x = -842, y = -362, anchorX = 0.5, anchorY = 1 },
+  -- The party grid, free: a quarter of the window in from its left edge, and centred down it with a full party.
+  party = { x = -428, y = -624, anchorX = 0.5, anchorY = 1 },
   meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
   ammoIcon = { x = 145, y = -300, anchorX = 0.5, anchorY = 1 },
   ammoText = { x = 145, y = -240, anchorX = 0.5, anchorY = 1 },
@@ -72,7 +73,6 @@ savedlayout.DEFAULT_ANCHORS = {
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   -- The first custom buff group, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
-  party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
 }
 -- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
 -- its middle, each a step from the last so none covers another. A group starts under where a bar would.
@@ -84,6 +84,8 @@ local WINDOW_H = 1041
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
+-- Half a column of five party cells, which the default party grid's top sits above the window's middle.
+local PARTY_HALF = 104
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
 -- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
@@ -207,8 +209,8 @@ local function readPositions(saved)
 end
 
 -- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
--- bottom, with the sidebar on the left edge of a window windowWidth wide. With no window size they are
--- DEFAULT_POSITIONS as written.
+-- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in. With
+-- no window size they are DEFAULT_POSITIONS as written.
 local function defaultPositions(windowHeight, windowWidth)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
@@ -221,6 +223,8 @@ local function defaultPositions(windowHeight, windowWidth)
   if windowWidth ~= nil then
     out.sidebar.x = -(windowWidth // 2)
     out.sidebar.y = -math.floor(windowHeight * (1 - SIDEBAR_TOP))
+    out.party.x = windowWidth // 4 - windowWidth // 2
+    out.party.y = -(windowHeight // 2) - PARTY_HALF
   end
   return out
 end
