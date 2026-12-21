@@ -180,7 +180,8 @@ describe("savedupgrade", function()
     assert.are.same({ "bloodlust", "bloodlust" }, { anchors.bow.target, anchors.ammoStacks.target })
     local empty = fakeStore({ upgraded = { version = 4 } })
     settings.load(empty)
-    assert.is_nil(empty.get("anchors"))
+    local saved = empty.get("anchors")
+    assert.are.same({ nil, nil, nil }, { saved.familiarLife, saved.bow, saved.ammoStacks })
   end)
   it("gives a new profile the thinner sizes, as Reset defaults does", function()
     local s = settings.load(fakeStore({}))
@@ -189,7 +190,7 @@ describe("savedupgrade", function()
       { 38, 40, 30, 30 },
       { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
     )
-    assert.are.same({ 4, 14, 6, 6, 12, 18 }, {
+    assert.are.same({ 3, 14, 6, 6, 12, 18 }, {
       bars.globalbar.height,
       bars.resource.height,
       bars.souls.height,
@@ -266,6 +267,31 @@ describe("savedupgrade", function()
       { 45, 22, false },
       { s.appearance().playerHeight, s.bars().castbar.height, s.appearance().restyleWindows }
     )
+  end)
+
+  it("keeps an earlier profile's global cooldown 4 px high between Rotation and adrenaline", function()
+    local s = settings.load(fakeStore({ upgraded = { version = 8 } }))
+    local anchors = s.anchors()
+    assert.are.same({ 4, "rotation", "globalbar" }, {
+      s.bars().globalbar.height,
+      anchors.globalbar.target,
+      anchors.resource.target,
+    })
+    local moved = { target = "major", side = "left", align = "top", gap = 8, offset = 0 }
+    local placed = settings
+      .load(fakeStore({
+        upgraded = { version = 8 },
+        anchors = { resource = moved },
+        layout = { globalbar = { x = 1, y = 2, anchorX = 0.5, anchorY = 1 } },
+      }))
+      .anchors()
+    assert.are.same({ moved, nil }, { placed.resource, placed.globalbar })
+    local new = settings.load(fakeStore({}))
+    assert.are.same({ 3, "resource", "rotation" }, {
+      new.bars().globalbar.height,
+      new.anchors().globalbar.target,
+      new.anchors().resource.target,
+    })
   end)
 
   it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()

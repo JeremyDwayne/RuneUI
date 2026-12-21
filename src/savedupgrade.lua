@@ -10,8 +10,9 @@
 -- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
 -- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
 -- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
--- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
--- use a fake.
+-- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
+-- it before it started 3 px high on top of adrenaline. Choices a player made stay. Pure: reads and writes go through a
+-- store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
@@ -261,6 +262,34 @@ local function splitFrames(store)
   store.set("appearance", look)
 end
 
+-- The anchors an earlier profile drew with where the defaults have changed since, and its global cooldown's height.
+local function oldAnchors()
+  return {
+    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+  }
+end
+local OLD_GLOBAL_HEIGHT = 4
+
+-- The ninth upgrade, after the rest: each element with an old anchor that the profile neither anchored nor placed
+-- keeps it, and the global cooldown keeps its height unless the profile saved one.
+local function keepPlaces(store)
+  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
+  for name, anchor in pairs(oldAnchors()) do
+    if anchors[name] == nil and places[name] == nil then
+      anchors[name] = anchor
+    end
+  end
+  store.set("anchors", anchors)
+  local bars = tableOr(store.get(savedbars.KEY))
+  local global = tableOr(bars.globalbar)
+  if type(global.height) ~= "number" then
+    global.height = OLD_GLOBAL_HEIGHT
+    bars.globalbar = global
+    store.set(savedbars.KEY, bars)
+  end
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -299,8 +328,11 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
   end
-  if earlier then
+  if version < 8 and earlier then
     keepBuffRow(store)
+  end
+  if version < 9 and earlier then
+    keepPlaces(store)
   end
   savedupgrade.markCurrent(store)
 end

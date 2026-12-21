@@ -12,7 +12,7 @@ local function fullBounds()
   return {
     player = { x = 0, y = 0, w = 250, h = 55 },
     target = { x = 0, y = 0, w = 250, h = 55 },
-    globalbar = { x = 0, y = 0, w = 278, h = 5 },
+    globalbar = { x = 0, y = 0, w = 278, h = 3 },
     resource = { x = 0, y = 0, w = 278, h = 20 },
     souls = none,
     necrosis = none,
@@ -162,6 +162,7 @@ describe("layout", function()
       "custom4",
       "familiarLife",
       "familiarPoints",
+      "globalbar",
       "necrosis",
       "souls",
       "utility",

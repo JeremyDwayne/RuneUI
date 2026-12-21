@@ -113,7 +113,7 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 4, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6, ammoStacks = 6 }
+local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6, ammoStacks = 6 }
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes

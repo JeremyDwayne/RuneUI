@@ -1,4 +1,6 @@
+local bardefs = require("src/bardefs")
 local fakeStore = require("spec/support/fake_store")
+local layout = require("src/layout")
 local savedlayout = require("src/savedlayout")
 
 describe("savedlayout", function()
@@ -81,6 +83,29 @@ describe("savedlayout", function()
       assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x, positions.major.x)
       -- The sidebar starts on the window's left edge, 30% of the way down it.
       assert.are.same({ x = -855, y = -math.floor(height * 0.7), anchorX = 0.5, anchorY = 1 }, positions.sidebar)
+    end
+  end)
+
+  it("hangs adrenaline from Rotation with the global cooldown on top of it, 2 px under the tiles", function()
+    local s = savedlayout.load(fakeStore())
+    local bounds = {
+      major = { x = 0, y = 0, w = 220, h = 35 },
+      rotation = { x = 0, y = 0, w = 280, h = 45 },
+      resource = { x = 0, y = 0, w = 278, h = bardefs.defaults("resource").height },
+      globalbar = { x = 0, y = 0, w = 278, h = bardefs.defaults("globalbar").height },
+    }
+    local at = layout.resolve(s.positions(), s.anchors(), bounds)
+    local function rect(name)
+      return layout.rect(at[name], bounds[name])
+    end
+    local rotation, globalbar, resource = rect("rotation"), rect("globalbar"), rect("resource")
+    assert.are.same({ 3, rotation.y + rotation.h + 2, resource.y }, { globalbar.h, globalbar.y, globalbar.y + 3 })
+    local anchor = s.anchors().globalbar
+    assert.are.same({ "resource", "top", 0 }, { anchor.target, anchor.side, anchor.gap })
+    -- With nothing anchored, each sits where its anchor puts it.
+    for _, name in ipairs({ "globalbar", "resource" }) do
+      local free = savedlayout.DEFAULT_POSITIONS[name]
+      assert.are.same({ free.x, free.y }, { at[name].x, at[name].y }, name)
     end
   end)
 

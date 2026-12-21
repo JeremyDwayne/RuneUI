@@ -395,7 +395,7 @@ describe("edit mode", function()
 
     assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x + 50, saved.positions().major.x)
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, saved.positions().player)
-    assert.are.same(savedlayout.DEFAULT_ANCHORS, saved.anchors())
+    assert.are.same(settings.load(fakeStore({ appearance = { frameWidth = 250 } })).anchors(), saved.anchors())
     assert.is_false(shows("Major locked"))
   end)
 
