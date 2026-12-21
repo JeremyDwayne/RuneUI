@@ -72,8 +72,32 @@ describe("templates", function()
     assert.are.same({ "rows", false }, { earlier.duo.fill, earlier.duo.showSelf })
   end)
 
-  it("makes a Defensives buff group of the defensive abilities above the combat buffs in Endgame", function()
-    for _, name in ipairs({ "Endgame", "Leveling" }) do
+  it(
+    "starts every template with 220 by 45 frames, the global cooldown on adrenaline and the party grid free",
+    function()
+      for _, template in ipairs(templates.LIST) do
+        local s = loaded(template.name)
+        local look, anchors = s.appearance(), s.anchors()
+        assert.are.same({ 220, 45, 220, 45 }, {
+          look.playerWidth,
+          look.playerHeight,
+          look.targetWidth,
+          look.targetHeight,
+        }, template.name)
+        assert.are.same({ 3, "resource", "top", "rotation" }, {
+          s.bars().globalbar.height,
+          anchors.globalbar.target,
+          anchors.globalbar.side,
+          anchors.resource.target,
+        }, template.name)
+        assert.are.same({ nil, s.positions().party }, { anchors.party, settings.load(fakeStore()).positions().party })
+      end
+    end
+  )
+
+  it("makes a Defensives buff group of the defensive abilities above the combat buffs in every template", function()
+    for _, template in ipairs(templates.LIST) do
+      local name = template.name
       local s = loaded(name)
       local group = s.buffGroup(s.buffGroupNames()[1])
       assert.are.same({ "Defensives", 36 }, { group.title, group.size }, name)
@@ -93,7 +117,6 @@ describe("templates", function()
       local anchor = s.anchors()[group.name]
       assert.are.same({ "combatBuffs", "top", "center" }, { anchor.target, anchor.side, anchor.align }, name)
     end
-    assert.are.same({}, loaded("Skilling").buffGroupNames())
   end)
 
   it("fills the Buffs page lists from the start, hiding what the cooldown icons, bars and Defensives show", function()

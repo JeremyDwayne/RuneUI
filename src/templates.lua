@@ -1,6 +1,7 @@
--- The profiles a player can start from. Endgame is the defaults with the upkeep potions, aura and familiar kept up and
--- a Defensives buff group, Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and
--- keeps up skilling boosts with or without a target. Each fills the Buffs page's lists. A new install gets all three
+-- The profiles a player can start from. Each starts from one base, the HUD in Verdana with 220 by 45 unit frames, every
+-- party size showing the player's own cell and a Defensives buff group, and fills the Buffs page's lists. Endgame keeps
+-- the upkeep potions, aura and familiar up, Leveling adds the combat potions a player levels with, and Skilling hides
+-- the combat HUD and keeps up skilling boosts with or without a target. A new install gets all three
 -- with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go through
 -- a store with get(key), set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/bardefs")
@@ -139,9 +140,20 @@ local COLUMNS = { "duo", "party" }
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- The Defensives buff group, the first, which src/savedlayout places over the combat buffs: the defensive abilities'
--- buffs, found by ability key.
-local function defensives(s)
+-- What every template starts from before its own changes: LOOK, every party size showing the player's own cell with a
+-- duo's and a party's in one column, and the Defensives buff group, the first, which src/savedlayout places over the
+-- combat buffs, holding the defensive abilities' buffs by ability key. The global cooldown on adrenaline and the party
+-- grid's place are the src/bardefs and src/savedlayout defaults, which a template keeps as it is marked current.
+local function base(s)
+  for field, value in pairs(LOOK) do
+    s.setAppearance(field, value)
+  end
+  for id in pairs(s.partyTiers()) do
+    s.setPartyTier(id, "showSelf", true)
+  end
+  for _, id in ipairs(COLUMNS) do
+    s.setPartyTier(id, "fill", "columns")
+  end
   local name = s.addBuffGroup()
   s.renameBuffGroup(name, "Defensives")
   s.setBuffGroupSize(name, DEFENSIVES_SIZE)
@@ -150,15 +162,13 @@ local function defensives(s)
   end
 end
 
--- Each template as { name, build(s) }, where build makes its changes from the defaults through the saved parts'
--- setters.
+-- Each template as { name, build(s) }, where build makes its changes from the base through the saved parts' setters.
 templates.LIST = {
   {
     name = "Endgame",
     build = function(s)
       s.setMissingBuffs(ENDGAME, false)
       fillAuras(s, true)
-      defensives(s)
     end,
   },
   {
@@ -166,7 +176,6 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(LEVELING, false)
       fillAuras(s, false)
-      defensives(s)
     end,
   },
   { name = "Skilling", build = skilling },
@@ -193,15 +202,7 @@ function templates.write(store, template)
       s[name] = fn
     end
   end
-  for field, value in pairs(LOOK) do
-    s.setAppearance(field, value)
-  end
-  for id in pairs(s.partyTiers()) do
-    s.setPartyTier(id, "showSelf", true)
-  end
-  for _, id in ipairs(COLUMNS) do
-    s.setPartyTier(id, "fill", "columns")
-  end
+  base(s)
   template.build(s)
   for key, value in pairs(data) do
     store.set(key, value)
