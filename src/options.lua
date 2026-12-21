@@ -464,8 +464,8 @@ function options.create(root, deps)
     local list = saved.profiles()
     confirm = popupwindow.choose(root, {
       title = "Reset " .. list.name(list.active()) .. "?",
-      body = "Every setting in this profile goes back to the one you pick. Learned abilities and buffs you have "
-        .. "had stay.",
+      body = "Every setting in this profile goes back to the one you pick, the Buffs page lists included. Learned "
+        .. "abilities stay.",
       choices = templates.LIST,
       cancelLabel = "Cancel",
       onPick = function(template)

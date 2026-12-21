@@ -6,8 +6,9 @@
 -- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
 -- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
 -- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
--- never saved anything is new and takes the new sizes. Choices a player made stay. Pure: reads and writes go through a
--- store with get(key) and set(key, table), so specs use a fake.
+-- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
+-- which it drew at before it started at 12 pt, and runs after the sixth. Choices a player made stay. Pure: reads and
+-- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local profiles = require("src/profiles")

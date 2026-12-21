@@ -130,8 +130,8 @@ function settings.load(store, windowHeight, windowWidth)
   reload()
 
   -- Puts every setting of the profile in use back to template's, a src/templates entry, and loads them. What every
-  -- profile shares stays: the abilities learned, the recent colours and the buffs seen. Every holder of a part's
-  -- table takes the new one after this, as after useProfile.
+  -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
+  -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template)
     local id = list.active()
     list.clear(id)

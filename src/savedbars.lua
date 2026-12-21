@@ -1,5 +1,6 @@
--- Saved resource bars: whether each src/bardefs bar is on, its look, labels and when it shows, under one key. Pure:
--- reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved resource bars: whether each src/bardefs bar is on, its look, labels and when it shows, under one key, and
+-- under "seenBars", shared by every profile, which untilWorn bars' items have been worn. Pure: reads and writes go
+-- through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
