@@ -173,8 +173,9 @@ end
 -- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
 -- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
 -- whose debuff, and its time left or stacks. A custom buff group's row, whose aura.name is no row of the look's, takes
--- its src/savedauras record's icon size and labels from aura.own, and from configure(record) after a change.
-function aurarow.create(root, aura, tooltip, info)
+-- its src/savedauras record's icon size and labels from aura.own, and from configure(record) after a change. While
+-- the record colours bars per buff or by style, colour(sprite, colourBy) gives each bar's rgb, or nil for the row's.
+function aurarow.create(root, aura, tooltip, info, colour)
   local size, step
   -- Each label's box from a tile's top left, its font and its colour, or nil for the look's: { time, stacks }.
   local text = nil
@@ -291,6 +292,7 @@ function aurarow.create(root, aura, tooltip, info)
       local e = entries[i] or {}
       entries[i] = e
       e.icon, e.name, e.text, e.stacks = m.sprite, info(m.sprite).name, m.text, m.stacks
+      e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
     end
     timerlist.order(entries, n, t.longest, t.grow, sorted)

@@ -17,6 +17,7 @@ local ammo = require("src/ammo")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
+local buffstyle = require("src/buffstyle")
 local buffgroups = require("src/buffgroups")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
@@ -130,8 +131,16 @@ end
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
 local minimapIcon = minimapicon.create(hud, minimapDeps)
+-- A buff bar's own colour while its row colours bars per buff or by combat style, or nil for the row's colour.
+local function barColour(sprite, colourBy)
+  if colourBy == "buff" then
+    return saved.auraColour(sprite)
+  end
+  local found = buffstyle.of(sprite, saved.auraRule("buffs", sprite))
+  return found and saved.styleColour(found)
+end
 for name, style in pairs(view.AURA_STYLES) do
-  elements[name] = view.auraRow(hud, style, tooltip, auraNames.info)
+  elements[name] = view.auraRow(hud, style, tooltip, auraNames.info, barColour)
 end
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. Out of combat, the Appearance
 -- page's setting fades or hides it, but for the party grid, the group sidebar, the minimap button and the damage
@@ -173,7 +182,8 @@ local buffGroups = buffgroups.create({
   elements = elements,
   saved = saved,
   create = function(name, record)
-    local row = view.auraRow(hud, { name = name, align = "left", kind = "Buff", own = record }, tooltip, auraNames.info)
+    local own = { name = name, align = "left", kind = "Buff", own = record }
+    local row = view.auraRow(hud, own, tooltip, auraNames.info, barColour)
     view.holdable({ row })
     if look ~= nil then
       row.setLook(look)

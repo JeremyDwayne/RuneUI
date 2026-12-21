@@ -173,6 +173,31 @@ describe("aurarow", function()
     assert.are.same({ x = 0, y = 0 }, row.origin)
   end)
 
+  it("fills each bar in the colour its buff or style gives, the row's where it gives none", function()
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    local asked = nil
+    local row = view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, view.tooltip(fake.component()), function()
+      return {}
+    end, function(sprite, by)
+      asked = by
+      return sprite == two[1].sprite and 0xaa0000 or nil
+    end)
+    local function filled(rgb)
+      return fake.find(function(_, d)
+        return d.rgb == rgb and d.width ~= nil and d.width > 20 and not d.hidden
+      end) ~= nil
+    end
+    local bars = timerbars.read({ show = "bars", colourBy = "style" })
+    row.update(two, false, bars)
+    assert.are.same({ "style", true, true }, { asked, filled(0xaa0000), filled(timerbars.DEFAULT_RGB.aura) })
+    fake.writes = 0
+    row.update(two, false, bars)
+    assert.are.equal(0, fake.writes)
+    row.update(two, false, timerbars.read({ show = "bars" }))
+    assert.is_false(filled(0xaa0000))
+  end)
+
   it("keeps a free placed row of bars still at its bottom edge as it grows up", function()
     local row = auraRow()
     local bars = timerbars.read({ show = "bars", grow = "up" })
