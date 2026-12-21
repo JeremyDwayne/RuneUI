@@ -13,6 +13,8 @@ local BY_KEY = {
   -- Searing Winds counts the abilities left that Galeshot buffs.
   RANGED_GALESHOT = { S.BUFF_ICON_RANGED_SEARING_WINDS },
   RANGED_IMBUE_SHADOWS = { S.BUFF_ICON_RANGED_IMBUED_SHADOWS },
+  -- Asphyxiate's Channelled Might, the critical hit buff its channel leaves.
+  MAGIC_CHOKE = { S.BUFF_ICON_MAGIC_ASPHYXIATE },
   NECROMANCY_SPLIT_SOUL = { S.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
   NECROMANCY_INVOKE_DEATH = { S.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
   NECROMANCY_DARKNESS = { S.BUFF_ICON_NECROMANCY_DARKNESS },
@@ -47,6 +49,17 @@ function buffmatch.find(buffs, key, icon, forms)
     end
   end
   return buff
+end
+
+-- Every sprite find looks under for the ability with key, icon and forms, in that order, such as for hiding its buff
+-- from the buff rows.
+function buffmatch.sprites(key, icon, forms)
+  local out = { table.unpack(BY_KEY[key] or NONE) }
+  out[#out + 1] = icon
+  for _, form in ipairs(forms or NONE) do
+    out[#out + 1] = form.icon
+  end
+  return out
 end
 
 return buffmatch

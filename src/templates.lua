@@ -1,9 +1,10 @@
 -- The profiles a player can start from. Endgame is the defaults with the upkeep potions, aura and familiar kept up and
 -- a Defensives buff group, Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and
--- keeps up skilling boosts with or without a target. A new install gets all three with Endgame in use, and the Manage profiles page
--- adds a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and
--- delete(key), so specs use a fake.
+-- keeps up skilling boosts with or without a target. Each fills the Buffs page's lists. A new install gets all three
+-- with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go through
+-- a store with get(key), set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/bardefs")
+local buffmatch = require("src/buffmatch")
 local modules = require("src/modules")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
@@ -27,6 +28,88 @@ local SKILLING = { "porter", "aura", "juju", "perfectPlus", "familiar" }
 local SKILLING_OFF = { "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }
 local SKILLING_BARS = { familiarLife = true, familiarPoints = true }
 
+-- The Buffs page's lists a template starts with, each { sprite, row, gear }: buffs on you as sprites, or minus item
+-- ids for buffs the buff bar shows as an item, by the row src/savedauras files them in. gear marks endgame gear and
+-- its ammo, which Leveling leaves out. A buff not listed still joins a row by its time when first seen. A name the
+-- client lacks resolves to nil and is left out.
+local LISTED = {}
+local function entry(sprite, row, gear)
+  if sprite ~= nil then
+    LISTED[#LISTED + 1] = { sprite = sprite, row = row, gear = gear }
+  end
+end
+local function item(obj, row, gear)
+  entry(obj and -obj, row, gear)
+end
+-- Gear and ability effects no cooldown icon shows.
+entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat", true)
+entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat", true) -- Death Spark
+item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW, "combat", true)
+item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5, "combat", true) -- Deathspore's free cast
+entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
+entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
+entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1, "combat") -- Freedom
+entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11, "combat") -- Immortality
+entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_4, "combat") -- Preparation
+entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12, "combat") -- Natural Instinct
+entry(id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, "combat") -- Cease
+-- Potions and buffs kept up.
+entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
+item(id.Obj._6DOSECOMBOELDEROVERLOAD, "upkeep")
+item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD, "upkeep")
+entry(id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, "upkeep")
+entry(id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, "upkeep")
+entry(id.Sprite.BUFF_ICON_ANTI_POISON, "upkeep")
+item(id.Obj._4DOSEANTISANGUINE, "upkeep")
+entry(id.Sprite.BUFF_ICON_WEAPON_POISON, "upkeep")
+entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
+entry(id.Sprite.COMBAT_ICON_BUFF_2, "upkeep") -- Familiar summoned
+-- Stacks a resource bar or the ammo elements show.
+entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST, "hidden")
+entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST_INACTIVE, "hidden")
+entry(id.Sprite.BUFF_ICON_NECROMANCY_NECROSIS, "hidden")
+entry(id.Sprite.BUFF_ICON_NECROMANCY_RESIDUAL_SOUL, "hidden")
+entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, "hidden", true) -- Perfect Equilibrium
+entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden", true)
+item(id.Obj.EGWD_BIK_CRITICAL_ARROW, "hidden", true)
+item(id.Obj.EGWD_WEN_BOOK, "hidden", true)
+item(id.Obj.DINARROW_FUL, "hidden", true)
+-- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
+-- and the damage reduction abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
+local SHOWN_ELSEWHERE = {
+  "MAGIC_SUNSHINE",
+  "MAGIC_SONIC_BOOM",
+  "MAGIC_CHOKE",
+  "RANGED_DEATHS_SWIFTNESS",
+  "RANGED_IMBUE_SHADOWS",
+  "RANGED_GALESHOT",
+  "NECROMANCY_LIVING_DEATH",
+  "NECROMANCY_SPLIT_SOUL",
+  "STRENGTH_BERSERK",
+  "ATTACK_METEOR_STRIKE",
+  "STRENGTH_CHAOS_ROAR",
+  "MELEE_DISMEMBER",
+  table.unpack(presets.DAMAGE_REDUCTION),
+}
+for _, key in ipairs(SHOWN_ELSEWHERE) do
+  local info = presets.INFO[key]
+  for _, sprite in ipairs(buffmatch.sprites(key, info.icon, info.forms)) do
+    entry(sprite, "hidden")
+  end
+end
+-- The row Skilling keeps a listed buff in, all others hidden.
+local SKILLING_ROWS = { [tostring(id.Sprite.COMBAT_ICON_BUFF_2)] = "upkeep" }
+
+-- Files each listed buff in its row, leaving out gear unless withGear, or with rows, the row it names or hidden.
+local function fillAuras(s, withGear, rows)
+  for _, listed in ipairs(LISTED) do
+    if withGear or not listed.gear then
+      local row = rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row
+      s.setAuraCategory(listed.sprite, row)
+    end
+  end
+end
+
 -- Skilling: the unit frames, cooldown bars and debuff rows off, and every resource bar off but the familiar's, the
 -- cast bar's own switch being the Cast bar module, keeping up its families with no target too.
 local function skilling(s)
@@ -39,6 +122,7 @@ local function skilling(s)
     end
   end
   s.setMissingBuffs(SKILLING, true)
+  fillAuras(s, true, SKILLING_ROWS)
 end
 
 -- The Defensives buff group's icon size.
@@ -62,6 +146,7 @@ templates.LIST = {
     name = "Endgame",
     build = function(s)
       s.setMissingBuffs(ENDGAME, false)
+      fillAuras(s, true)
       defensives(s)
     end,
   },
@@ -69,6 +154,7 @@ templates.LIST = {
     name = "Leveling",
     build = function(s)
       s.setMissingBuffs(LEVELING, false)
+      fillAuras(s, false)
       defensives(s)
     end,
   },

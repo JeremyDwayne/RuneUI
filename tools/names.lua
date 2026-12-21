@@ -17,6 +17,7 @@ local DATA = {
   "frames",
   "partypage",
   "buffmatch",
+  "templates",
   "ammo",
   "abilitybook",
   "families",

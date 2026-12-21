@@ -52,6 +52,41 @@ describe("templates", function()
     assert.are.same({}, loaded("Skilling").buffGroupNames())
   end)
 
+  it("fills the Buffs page lists from the start, hiding what the cooldown icons, bars and Defensives show", function()
+    local S, O = id.Sprite, id.Obj
+    local function rows(name, sprites)
+      local auras = loaded(name).auras()
+      local out = {}
+      for i, sprite in ipairs(sprites) do
+        out[i] = auras[tostring(sprite)] or "none"
+      end
+      return out
+    end
+    local sprites = {
+      S.BUFF_ICON_BALANCE_BY_FORCE,
+      S.AIF_ATTRIB_DEFENCE_ICONS_1_1,
+      S.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE,
+      S.BUFF_ICON_MELEE_BLOODLUST,
+      S.AIF_ATTRIB_DEFENCE_ICONS_1_3,
+      S.BUFF_ICON_NECROMANCY_DARKNESS,
+      -O._6DOSECOMBOELDEROVERLOAD,
+      S.COMBAT_ICON_BUFF_2,
+    }
+    assert.are.same(
+      { "combat", "combat", "hidden", "hidden", "hidden", "hidden", "upkeep", "upkeep" },
+      rows("Endgame", sprites)
+    )
+    -- Leveling leaves out the endgame gear, and Skilling hides all but the familiar.
+    assert.are.same(
+      { "none", "combat", "hidden", "hidden", "hidden", "hidden", "upkeep", "upkeep" },
+      rows("Leveling", sprites)
+    )
+    assert.are.same(
+      { "hidden", "hidden", "hidden", "hidden", "hidden", "hidden", "hidden", "upkeep" },
+      rows("Skilling", sprites)
+    )
+  end)
+
   it("hides the combat HUD in Skilling, keeping the player and familiar, and keeps up skilling boosts", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")

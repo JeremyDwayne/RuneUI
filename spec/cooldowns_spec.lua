@@ -610,6 +610,7 @@ describe("cooldowns.tracker spender tiles", function()
     local running = {
       [sprites.BUFF_ICON_NECROMANCY_DARKNESS] = { sprite = 30096 },
       [sprites.AIF_MAGIC_LUNAR_ICONS_48] = { sprite = 4711, text = "8", left = 8 },
+      [sprites.BUFF_ICON_MAGIC_ASPHYXIATE] = { sprite = 17606, text = "4", left = 4 },
     }
     local function buffs(sprite)
       return running[sprite]
@@ -618,6 +619,7 @@ describe("cooldowns.tracker spender tiles", function()
       { 30096, 4711 },
       { tracker.buff("NECROMANCY_DARKNESS", buffs).sprite, tracker.buff("MAGIC_DISRUPTION_SHIELD", buffs).sprite }
     )
+    assert.are.equal(17606, tracker.buff("MAGIC_CHOKE", buffs).sprite)
     assert.is_nil(tracker.buff("DEFENCE_RESONANCE", buffs))
   end)
 
