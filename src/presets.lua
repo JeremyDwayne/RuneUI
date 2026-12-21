@@ -79,7 +79,12 @@ presets.STYLES = {
         { { "Greater Sonic Wave", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE_GREATER } },
       },
       { "MAGIC_WILD_MAGIC", "Wild Magic", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_8 },
-      { "MAGIC_DRAGON_BREATH", "Dragon Breath", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_5 },
+      {
+        "MAGIC_CHAIN",
+        "Chain",
+        id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN,
+        { { "Greater Chain", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN_GREATER } },
+      },
     }),
   },
   ranged = {
