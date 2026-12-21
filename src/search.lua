@@ -61,19 +61,22 @@ local function matches(row, query)
 end
 
 -- What else query, in lower case, stands for: a nickname's full name, or for g and a word, the greater ability,
--- such as gconc for Greater Concentrated Blast. nil for neither.
+-- such as gconc for Greater Concentrated Blast, and the word alone for an ability whose greater form is one of its
+-- forms. nil for neither.
 local function alias(query)
   if search.NICKNAMES[query] ~= nil then
-    return search.NICKNAMES[query]
+    return { query = search.NICKNAMES[query] }
   end
   if #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater" then
-    return "greater " .. query:sub(2)
+    return { query = "greater " .. query:sub(2), base = query:sub(2) }
   end
 end
 
 -- Whether row matches query or what it stands for, also given.
 local function found(row, query, also)
-  return matches(row, query) or (also ~= nil and matches(row, also))
+  return matches(row, query)
+    or also ~= nil and matches(row, also.query)
+    or also ~= nil and also.base ~= nil and row.forms ~= nil and matches(row, also.base)
 end
 
 -- What a list shows once: an ability's key, or an icon under one name.

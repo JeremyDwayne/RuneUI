@@ -178,6 +178,12 @@ describe("search finds", function()
   it("what a nickname or a g before an ability's name stands for", function()
     assert.are.same({ "Greater Concentrated Blast" }, found("gconc"))
     assert.are.same({ "Essence of Finality" }, found("EOF"))
+    -- The Cooldown manager lists the greater form among its ability's forms.
+    local book = {
+      { key = "CB", sprite = 1, name = "Concentrated Blast", kind = "ability", source = "Magic", forms = {} },
+      { key = "WM", sprite = 2, name = "Wild Magic", kind = "ability", source = "Magic" },
+    }
+    assert.are.same({ "Concentrated Blast" }, names(search.rows(book, "ability", "All", "gconc", function() end)))
   end)
 
   it("an item only once the query has three characters", function()
