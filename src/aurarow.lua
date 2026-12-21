@@ -394,6 +394,14 @@ function aurarow.create(root, aura, tooltip, info)
     own = record
     return apply(shown)
   end
+  -- Frees the row's components, as a custom buff group's goes.
+  function row.destroy()
+    if hover.index ~= nil then
+      hover.index = nil
+      tooltip.hide()
+    end
+    draw.destroy(layer)
+  end
   function row.step(since)
     if list ~= nil then
       list.step(since)

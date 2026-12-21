@@ -76,8 +76,9 @@ function timerlist.layout(count, capacity, w, h, grow, x, y)
   }
 end
 
+-- A bar's parts, with the lists of them hidden together: its icon's, and all but its stacks.
 local function slot(layer)
-  return {
+  local s = {
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
     track = rect(layer, COLOURS.border, 0, 0, 0, 0),
@@ -85,10 +86,13 @@ local function slot(layer)
     name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0),
     time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
   }
+  s.iconParts = { s.edge, s.icon }
+  s.parts = { s.edge, s.icon, s.track, s.fill, s.name, s.time }
+  return s
 end
 
 local function hideSlot(s)
-  draw.hideAll({ s.edge, s.icon, s.track, s.fill, s.name, s.time }, true)
+  draw.hideAll(s.parts, true)
   if s.stacks ~= nil then
     set(s.stacks, "hidden", true)
   end
@@ -143,20 +147,22 @@ local function nameText(s, name, stacks, w, points)
   return s.nameText
 end
 
--- A list on layer. update(entries, n, settings, x, y, capacity) shows the first n entries in the order given, each {
--- icon, name, text, stacks, left, full, floor, count, missing }: left and full are seconds at the server tick, floor
--- the least left can be before the next one, count marks a cooling ability whose bar fills and whose seconds count
--- down, and missing a Keep up buff that is not running. settings is { t, look, text, rgb, edge }: t a src/timerbars
--- record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour and edge the icon
--- edge's. It returns whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the
--- seconds of cooling abilities, since seconds after the server tick. hide() hides every bar.
+-- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
+-- each { icon, name, text, stacks, left, full, floor, count, missing }: left and full are seconds at the server tick,
+-- floor the least left can be before the next one, count marks a cooling ability whose bar fills and whose seconds
+-- count down, and missing a Keep up buff that is not running. settings is { t, look, text, rgb, edge }: t a
+-- src/timerbars record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour and
+-- edge the icon edge's. since is the seconds after the server tick the entries were read at, 0 when nil. It returns
+-- whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the seconds of cooling
+-- abilities, since seconds after the server tick. hide() hides every bar.
 function timerlist.create(layer)
   local slots = {}
   local count = 0
   local moving = 0
   local list = { origin = { x = 0, y = 0 }, bounds = { x = 0, y = 0, w = 0, h = 0 } }
 
-  function list.update(entries, n, settings, x, y, capacity)
+  function list.update(entries, n, settings, x, y, capacity, since)
+    since = since or 0
     local t, look, text = settings.t, settings.look, settings.text
     n = math.min(n, capacity)
     local w, h = t.width, t.height
@@ -194,7 +200,7 @@ function timerlist.create(layer)
         slots[i] = s
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
-      draw.hideAll({ s.edge, s.icon }, not t.icon)
+      draw.hideAll(s.iconParts, not t.icon)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)
@@ -214,7 +220,7 @@ function timerlist.create(layer)
       if s.left ~= nil and s.full ~= nil then
         moving = moving + 1
       end
-      showFill(s, 0)
+      showFill(s, since)
 
       local stacks = text.stacks.on and e.stacks or nil
       local name = t.name and e.name or nil
@@ -228,7 +234,7 @@ function timerlist.create(layer)
       set(s.time, "hidden", not timeShown)
       if e.count then
         s.second = nil
-        showSeconds(s, 0)
+        showSeconds(s, since)
       elseif timeShown then
         set(s.time, "content", e.text)
       end

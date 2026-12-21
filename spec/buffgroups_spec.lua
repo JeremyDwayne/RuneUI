@@ -15,9 +15,11 @@ local function hud()
     saved = saved,
     create = function(name, record)
       local aura = { name = name, align = "left", kind = "Buff", own = record }
-      return view.auraRow(root, aura, tooltip, function()
+      local row = view.auraRow(root, aura, tooltip, function()
         return { name = "Barricade" }
       end)
+      view.holdable({ row })
+      return row
     end,
   })
   return groups, saved, elements, root
@@ -48,6 +50,13 @@ describe("buffgroups", function()
     assert.is_true(groups.update(running, false, true))
     assert.is_nil(elements[name])
     assert.are.equal(before, fake.live(root))
+    -- The world map's hold and the out of combat fade leave the freed row alone.
+    fake.writes = 0
+    view.hold(true, false)
+    view.hold(false, false)
+    view.fade(0.5)
+    view.fade(1)
+    assert.are.equal(0, fake.writes)
   end)
 
   it("shows only its running buffs, in its size and as bars when set, steady when unchanged", function()
@@ -55,8 +64,9 @@ describe("buffgroups", function()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, 26466, true)
     saved.setInBuffGroup(name, BARRICADE.sprite, true)
-    saved.setBuffGroupSize(name, 44)
     groups.update(running, false, true)
+    saved.setBuffGroupSize(name, 44)
+    assert.is_true(groups.update(running, false, true))
     assert.are.same({ w = 44, h = 44 }, { w = elements[name].bounds.w, h = elements[name].bounds.h })
     fake.writes = 0
     groups.update(running, false, true)

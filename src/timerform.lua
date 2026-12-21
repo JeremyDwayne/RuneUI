@@ -48,7 +48,8 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
   end
 
   local bars = draw.new(ui.Layer, parent)
-  draw.size(bars, rightX + columnW, rowY(6))
+  -- Tall enough for a dropdown's list to open below the last row.
+  draw.size(bars, rightX + columnW, rowY(9))
   local left = { "Bar style", "Bar width", "Bar height", "Grow" }
   local right = { "Show icon", "Show name", "Longest at the bottom", "Bar colour" }
   for i = 1, 4 do

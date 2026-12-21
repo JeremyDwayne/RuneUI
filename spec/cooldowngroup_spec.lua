@@ -766,4 +766,25 @@ describe("cooldowngroup", function()
     g.step(1, 0.02)
     assert.are.equal(0, fake.writes)
   end)
+
+  it("draws its bars at the time they were read mid tick, as a step from the server tick would", function()
+    local tiles = { { key = "SUN", name = "Sunshine", icon = 20183, remaining = 4.2, cooldown = 60 } }
+    local function shown(since)
+      fake.reset()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      g.update(tiles, since)
+      if since == 0 then
+        g.step(0.3, 0.02)
+      end
+      local fill = fake.find(function(_, d)
+        return d.rgb == 0x8a96a3
+      end)
+      local writes = fake.writes
+      g.step(0.3, 0.02)
+      return { label("4") ~= nil, fill.width, fake.writes - writes }
+    end
+    assert.are.same(shown(0), shown(0.3))
+    assert.are.same({ true, 214, 0 }, shown(0.3))
+  end)
 end)

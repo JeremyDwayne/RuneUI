@@ -16,7 +16,7 @@ function buffgroups.create(deps)
   local matched = nil
   local models = {}
 
-  -- Makes the elements match the saved groups that hold buffs. Returns whether one came or went.
+  -- Makes the elements match the saved groups that hold buffs. Returns whether one came, went or changed its bounds.
   local function match()
     if matched == saved.buffGroupsVersion() then
       return false
@@ -33,7 +33,7 @@ function buffgroups.create(deps)
     for _, name in ipairs(names) do
       local group = saved.buffGroup(name)
       if group == nil or #group.sprites == 0 then
-        elements[name].layer:Destroy()
+        elements[name].destroy()
         elements[name] = nil
         models[name] = nil
         went = true
@@ -46,7 +46,7 @@ function buffgroups.create(deps)
         models[name] = {}
         went = true
       end
-      elements[name].configure(saved.buffGroup(name))
+      went = elements[name].configure(saved.buffGroup(name)) or went
     end
     return went
   end

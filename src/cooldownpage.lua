@@ -77,6 +77,8 @@ local FIND = { x = 14, y = 12 }
 -- The preview's cooling tiles, every third from the first, by the seconds each has left, its keybinds, and the
 -- tile showing a count of charges.
 local SAMPLE_SECONDS = { 24, 8, 71 }
+-- How many seconds each cooling sample has come back, which its bar shows filled as bars.
+local SAMPLE_BACK = 20
 local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 local SAMPLE_COUNT = 3
 -- The running buff the preview's first icon shows, 22 s of 30 left.
@@ -290,16 +292,29 @@ function cooldownpage.create(page, width, height, deps)
           count = i == SAMPLE_COUNT and "2" or nil,
           ready = cooling == nil,
           remaining = cooling,
+          cooldown = cooling and cooling + SAMPLE_BACK,
           buff = i == 1 and SAMPLE_BUFF or nil,
         }
     end
     local shown = savedgroups.bar(group)
     shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
+    -- As bars, the cooling samples that fit the stage, growing down.
+    if shown.timers.show == "bars" then
+      local fit = math.max(1, PREVIEW_H // (shown.timers.height + 2))
+      local cooling = {}
+      for _, tile in ipairs(tiles) do
+        if tile.remaining ~= nil and #cooling < fit then
+          cooling[#cooling + 1] = tile
+        end
+      end
+      tiles = cooling
+      shown.timers.grow = "down"
+    end
     preview.setLook(style.look(saved.appearance(), editStyle))
     preview.configure(shown, saved.tileColours())
     preview.update(tiles)
-    local b = preview.bounds
-    draw.pos(preview.layer, (detailW - 2 - b.w) // 2 - b.x, (PREVIEW_H - 2 - b.h) // 2 - b.y)
+    local b, o = preview.bounds, preview.origin
+    draw.pos(preview.layer, (detailW - 2 - b.w) // 2 - b.x - o.x, (PREVIEW_H - 2 - b.h) // 2 - b.y - o.y)
   end
 
   -- Tabs ------------------------------------------------------------------------------------------------

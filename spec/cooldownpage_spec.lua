@@ -341,6 +341,13 @@ describe("cooldownpage", function()
     assert.are.same({ false, true }, { shows("Icon size"), shows("Bar width") })
     pick("Up")
     assert.are.equal("up", h.saved.group("major").timers.grow)
+    -- The preview shows the cooling samples that fit its stage as bars, filled by the time each has come back.
+    local bars = 0
+    fake.find(function(_, d)
+      bars = bars + (d.rgb == 0x8a96a3 and d.height == 18 and 1 or 0)
+      return false
+    end)
+    assert.are.equal(2, bars)
     fake.writes = 0
     h.page.rebuild()
     assert.are.equal(0, fake.writes)

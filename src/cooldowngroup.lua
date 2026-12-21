@@ -844,7 +844,7 @@ function cooldowngroup.create(root, tooltip, describe)
     barSettings.t, barSettings.look = t, look
     barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
     local x = (grid(0).w - t.width) // 2
-    local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models))
+    local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models), shownSince)
     draw.size(layer, w, h)
     local o, b = list.origin, list.bounds
     local moved = origin.x ~= o.x or origin.y ~= o.y or bounds.x ~= b.x or bounds.y ~= b.y
