@@ -1,11 +1,12 @@
 -- Nameplates: one src/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on each
 -- rendered frame to the point over its head. An NPC's name takes the look's boss colour while the boss bar shows
--- its name, its enemy colour while it fights the player and its idle colour otherwise. Another player's name takes
--- the colour the player gave a chat in the game's settings when the game's own lists show them as a friend, in the
--- player's clan chat, in their friends chat or a guest in their clan chat, and the look's name colour otherwise.
--- Plates take no clicks.
+-- its name, its enemy colour while it fights the player and its idle colour otherwise, and a boss shows its
+-- src/bossnames short name while the look's shortNames is on. Another player's name takes the colour the player
+-- gave a chat in the game's settings when the game's own lists show them as a friend, in the player's clan chat, in
+-- their friends chat or a guest in their clan chat, and the look's name colour otherwise. Plates take no clicks.
 local nameplates = {}
 
+local bossnames = require("src/bossnames")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local party = require("src/party")
@@ -47,7 +48,8 @@ local function facingOff(x, z, facing, selfX, selfZ)
   return math.min(off, 360 - off)
 end
 
--- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }.
+-- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }, and an NPC's label,
+-- the name its plate shows.
 local function roster()
   return { list = {}, byUID = {} }
 end
@@ -146,6 +148,11 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- The name an NPC named name shows: its short name while the look asks for short boss names.
+  local function npcLabel(name)
+    return look.shortNames and bossnames.short(name) or name
+  end
+
   function n.add(player)
     -- A player who has just logged in reads an empty name until the client loads them.
     if player.name == nil or player.name == "" or player.uid == nil then
@@ -171,7 +178,7 @@ function nameplates.create(root, deps)
     end
     local entry = addTo(npcs, npc.uid, nameplates.MAX_NPCS)
     if entry ~= nil then
-      entry.entity, entry.name, entry.overlay = npc.entity, npc.name, npc.overlay
+      entry.entity, entry.name, entry.overlay, entry.label = npc.entity, npc.name, npc.overlay, npcLabel(npc.name)
       entry.styled, entry.near, entry.facingTicks = false, false, 0
     end
   end
@@ -326,7 +333,13 @@ function nameplates.create(root, deps)
   end
 
   function n.setLook(plateLook)
+    local relabel = plateLook.shortNames ~= look.shortNames
     look = plateLook
+    if relabel then
+      for _, entry in ipairs(npcs.list) do
+        entry.label = npcLabel(entry.name)
+      end
+    end
     for _, view in ipairs(spare) do
       view.setLook(look)
     end
@@ -390,7 +403,7 @@ function nameplates.create(root, deps)
     end
     if not entry.styled then
       entry.styled = true
-      view.show(entry.name, rgb, zoom * (entry.scale or 1))
+      view.show(entry.label or entry.name, rgb, zoom * (entry.scale or 1))
     end
     view.place(x, y)
   end

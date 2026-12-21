@@ -118,6 +118,8 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
   enemyNames = { true, isBoolean },
+  -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
+  shortBossNames = { true, isBoolean },
   -- Shows the damage meter, which reads the game's Metrics window during a fight.
   meter = { false, isBoolean },
   -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.

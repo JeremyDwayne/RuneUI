@@ -7,6 +7,7 @@
 -- field reaching past the layer's edge shows no text, and a click on a hit area of RuneUI's own lands only where its
 -- row shows. Every change saves, then redraws the preview and the HUD.
 local autohide = require("src/autohide")
+local bossnames = require("src/bossnames")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -120,7 +121,7 @@ local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000",
 -- The Nameplates preview's names, each with the plates colour it takes and the bottom centre it stands at.
 local SAMPLE_PLATES = {
   { name = "Mirelle", tier = "name", x = 140, y = 70 },
-  { name = "Rasial", tier = "boss", x = 380, y = 70 },
+  { name = "Rasial, the First Necromancer", tier = "boss", x = 380, y = 70 },
   { name = "Aviansie", tier = "enemy", x = 140, y = 130 },
   { name = "Werewolf", tier = "idle", x = 380, y = 130 },
 }
@@ -772,8 +773,8 @@ function appearancepage.create(page, width, height, deps)
   end)
 end
 
--- The Nameplates page: whether names show over players and over attackable NPCs, and the names' font, size, edge
--- and colours, with a sample of each colour in the preview; see settingsPage.
+-- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
+-- and the names' font, size, edge and colours, with a sample of each colour in the preview; see settingsPage.
 function appearancepage.nameplates(page, width, height, deps)
   return settingsPage(page, width, height, deps, function(b)
     local views = {}
@@ -784,6 +785,7 @@ function appearancepage.nameplates(page, width, height, deps)
     b.heading("Names")
     b.checkSetting("Names over players' heads", "nameplates")
     b.checkSetting("Names over enemies", "enemyNames")
+    b.checkSetting("Short boss names", "shortBossNames")
     -- The enemies hidden from the right click menu, all shown again by the button.
     local hiddenRow = b.settingRow("Hidden enemies")
     local showY = (ROW_H - ADD_H) // 2
@@ -826,7 +828,8 @@ function appearancepage.nameplates(page, width, height, deps)
       draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
       for i, sample in ipairs(SAMPLE_PLATES) do
         views[i].setLook(look.plates)
-        views[i].show(sample.name, look.plates[sample.tier])
+        local name = look.plates.shortNames and bossnames.short(sample.name) or sample.name
+        views[i].show(name, look.plates[sample.tier])
         views[i].place(sample.x, sample.y)
       end
     end

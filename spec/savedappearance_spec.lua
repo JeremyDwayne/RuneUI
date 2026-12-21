@@ -55,6 +55,7 @@ describe("savedappearance", function()
       missingBuffs = true,
       nameplates = true,
       enemyNames = true,
+      shortBossNames = true,
       meter = false,
       minimapButton = true,
       minimapLock = true,

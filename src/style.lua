@@ -368,9 +368,9 @@ end
 -- { width, height, rgb, texture, labels, family, shape, gold, change = { when, at, rgb } }, labels its labels'
 -- settings by id and family the font family they take. The cast bar's rgb is nil for Combat style, where it takes
 -- each channel's style colour. auras holds each aura row's { size }, its icon size. debuffEdge is the rgb of debuff
--- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow }: their font
--- family and text size before scaling, the rgb of players', bosses', fighting and other NPCs' names, and their text
--- edge.
+-- icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow, shortNames }:
+-- their font family and text size before scaling, the rgb of players', bosses', fighting and other NPCs' names,
+-- their text edge, and whether a boss shows its short name.
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
 -- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
 -- family they take, and bright says whether Auto draws dark text over rgb.
@@ -420,6 +420,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       idle = plateRgb("plateIdleColour"),
       outline = plateEdge == "outline" or plateEdge == "outlineShadow",
       shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
+      shortNames = appearance.shortBossNames,
     },
   }
 end
