@@ -112,33 +112,31 @@ describe("abilitybook", function()
     end
   end)
 
-  it(
-    "lists the weapon specials with no cooldown by their weapon, with the item's icon where the game has one",
-    function()
-      local c = client({})
-      function c.weapon(struct)
-        if struct == "COMBATV2_ABILITY_WEAPON_AIMED_SHOT" then
-          return { struct = struct, name = "Aimed Shot", icon = -15241, weapon = "Hand cannon" }
-        end
+  it("lists the weapon specials with no cooldown by their weapon, each with its weapon's item icon", function()
+    local c = client({})
+    function c.weapon(struct)
+      if struct == "COMBATV2_ABILITY_WEAPON_AIMED_SHOT" then
+        return { struct = struct, name = "Aimed Shot", icon = -15241, weapon = "Hand cannon" }
       end
-      local book = abilitybook.create(c)
-      readAll(book)
-      local crossbow = rowFor(book, "WEAPON_SPLIT_SOUL")
-      assert.are.same(
-        { "Eldritch crossbow", "Split Soul", "Weapons", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
-        { crossbow.name, crossbow.subtitle, crossbow.source, crossbow.sprite }
-      )
-      assert.are.same(
-        { "Hand cannon", -15241 },
-        { rowFor(book, "WEAPON_AIMED_SHOT").name, rowFor(book, "WEAPON_AIMED_SHOT").sprite }
-      )
-      local keys = { "WEAPON_SHADOWFALL", "WEAPON_LOCATE", "WEAPON_ARMADYLS_JUDGEMENT", "WEAPON_GET_OVER_HERE" }
-      for _, key in ipairs(keys) do
-        assert.is_not_nil(rowFor(book, key), key)
-      end
-      assert.are.equal("Gloomfire bow", rowFor(book, "WEAPON_SHADOWFALL").weapon)
     end
-  )
+    local book = abilitybook.create(c)
+    readAll(book)
+    local crossbow = rowFor(book, "WEAPON_SPLIT_SOUL")
+    assert.are.same(
+      { "Eldritch crossbow", "Split Soul", "Weapons", -id.Obj.DUNGEON_ULTHVEN_2H_RANGED },
+      { crossbow.name, crossbow.subtitle, crossbow.source, crossbow.sprite }
+    )
+    assert.are.same(
+      { "Hand cannon", -15241 },
+      { rowFor(book, "WEAPON_AIMED_SHOT").name, rowFor(book, "WEAPON_AIMED_SHOT").sprite }
+    )
+    local keys = { "WEAPON_SHADOWFALL", "WEAPON_LOCATE", "WEAPON_ARMADYLS_JUDGEMENT", "WEAPON_GET_OVER_HERE" }
+    for _, key in ipairs(keys) do
+      assert.is_not_nil(rowFor(book, key), key)
+    end
+    local shadowfall = rowFor(book, "WEAPON_SHADOWFALL")
+    assert.are.same({ "Gloomfire bow", -id.Obj.RANGED_DARKBOW_T90 }, { shadowfall.weapon, shadowfall.sprite })
+  end)
 
   it("lists each weapon special under Weapons by its weapon, with the special's name below, or by its key", function()
     local c = client({})

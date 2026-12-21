@@ -423,14 +423,13 @@ function cooldowns.tracker(fromEssence)
     return NO_COOLDOWN
   end
 
-  -- Whether a weapon whose name holds name, in lower case, is worn.
+  -- The item id of the worn weapon whose name holds name, in lower case, or nil with none worn.
   local function wearing(name)
     for _, weapon in ipairs(worn) do
       if weapon.name:find(name, 1, true) then
-        return true
+        return weapon.id
       end
     end
-    return false
   end
 
   -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
@@ -459,6 +458,11 @@ function cooldowns.tracker(fromEssence)
     local a = abilities[key] or {}
     local name = a.name or nameFromKey(key)
     local icon = a.icon
+    -- A weapon special with only the shared icon takes its weapon's item, once that weapon has been worn.
+    if icon == SPECIAL_SLOT and a.weapon ~= nil then
+      a.item = wearing(a.weapon) or a.item
+      icon = a.item and -a.item or icon
+    end
     local timed = a
     if key == SPECIAL then
       timed = specialCooldown()

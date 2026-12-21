@@ -386,6 +386,22 @@ describe("cooldowns.tracker", function()
     end
   )
 
+  it("gives a weapon special with no icon of its own its weapon's item once that weapon is worn", function()
+    local tracker = cooldowns.tracker()
+    local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
+    tracker.seed({
+      WEAPON_SANGUINE_VOLLEY = { name = "Malachi's tooth", icon = SPECIAL_ICON, weapon = "Malachi's tooth" },
+    })
+    local function icon()
+      return tracker.tiles({ "WEAPON_SANGUINE_VOLLEY" }, {})[1].icon
+    end
+    assert.are.equal(SPECIAL_ICON, icon())
+    tracker.wear({ { id = 64191, name = "Malachi's tooth" } })
+    assert.are.equal(-64191, icon())
+    tracker.wear({})
+    assert.are.equal(-64191, icon())
+  end)
+
   it("ignores a just-used ability that did not change on that tick", function()
     local tracker = cooldowns.tracker()
     fire(tracker, CB, 1000, 9)
