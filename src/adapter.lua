@@ -225,26 +225,39 @@ local function offhandWorn()
   return obj ~= nil and obj.id ~= -1
 end
 
--- The worn main-hand and off-hand slots by the client's 1-based index.
+-- The worn main-hand and neck slots by the client's 1-based index, and what every Essence of Finality's name holds, in
+-- lower case. Each dye colour of the amulet is an item of its own.
 local MAINHAND_SLOT = 4
+local NECK_SLOT = 3
+local ESSENCE_NAME = "essence of finality"
+
+-- The item worn in the slot at index of inv as { id, name, lower }, or nil when it is empty.
+local function readWorn(inv, index)
+  local slot = inv:GetSlot(index)
+  local obj = slot and slot.obj
+  local objID = obj and read(obj, "id")
+  if objID ~= nil and objID ~= -1 then
+    local name = read(obj, "name") or ""
+    return { id = objID, name = name, lower = name:lower() }
+  end
+end
 
 local function readWeapons()
   local inv = Inventory.Find(interfaces.WORN_INV)
   local out = {}
   for _, index in ipairs({ MAINHAND_SLOT, OFFHAND_SLOT }) do
-    local slot = inv:GetSlot(index)
-    local obj = slot and slot.obj
-    local objID = obj and read(obj, "id")
-    if objID ~= nil and objID ~= -1 then
-      local name = read(obj, "name") or ""
-      out[#out + 1] = { id = objID, name = name, lower = name:lower() }
-    end
+    out[#out + 1] = readWorn(inv, index)
+  end
+  local neck = readWorn(inv, NECK_SLOT)
+  if neck ~= nil and neck.lower:find(ESSENCE_NAME, 1, true) then
+    out.amulet = neck.id
   end
   return out
 end
 
 -- The worn weapons as src/cooldowns wear takes them: a list of { id, name, lower }, main hand first, with lower the
--- name in lower case, or nil when the gear does not read. The same table comes back until the worn gear changes.
+-- name in lower case and the worn Essence of Finality's item id as the list's amulet, or nil when the gear does not
+-- read. The same table comes back until the worn gear changes.
 function adapter.weapons()
   if weapons == nil then
     local ok, found = pcall(readWeapons)

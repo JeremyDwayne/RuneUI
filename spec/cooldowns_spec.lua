@@ -280,6 +280,58 @@ describe("cooldowns.tracker", function()
     assert.is_false(tracker.tiles({ essence }, {})[1].ready)
   end)
 
+  describe("the Essence of Finality tile", function()
+    local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+    local RAIN = "COMBATV2_ABILITY_WEAPON_COOLDOWN_CRYSTAL_RAIN"
+    local RED, BLUE = 51051, 51053
+    -- Uses the worn amulet's special at tick start, which starts the cooldown var stem, or none for nil.
+    local function use(tracker, stem, start)
+      if stem ~= nil then
+        fire(tracker, stem, start, 50)
+      end
+      tracker.onVar("COMBATV2_JUST_USED_ABILITY", 11748, 11748)
+      tracker.onTick(function()
+        return { key = ESSENCE, name = "Essence of Finality", icon = 10231 }
+      end)
+    end
+    local function ready(tracker)
+      return tracker.tiles({ ESSENCE }, {})[1].ready
+    end
+
+    it("takes a second use in a row, which the client sends with the same value, as a new special", function()
+      local tracker = cooldowns.tracker()
+      tracker.wear({ amulet = RED })
+      use(tracker, RAIN, 1000)
+      assert.is_false(ready(tracker))
+      use(tracker, nil)
+      assert.is_true(ready(tracker))
+    end)
+
+    it("keeps each amulet's cooldown to itself, and the last amulet's under another necklace", function()
+      local tracker = cooldowns.tracker()
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 8)
+      tracker.wear({ amulet = RED })
+      use(tracker, RAIN, 1000)
+      tracker.wear({ amulet = BLUE })
+      assert.is_true(ready(tracker))
+      tracker.wear({ amulet = RED })
+      assert.is_false(ready(tracker))
+      tracker.wear({})
+      assert.is_false(ready(tracker))
+    end)
+
+    it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()
+      local SURGE = "COMBATV2_COOLDOWN_MAGIC_SURGE"
+      local tracker = cooldowns.tracker()
+      fire(tracker, SURGE, 1000, 17)
+      use(tracker, nil)
+      assert.is_true(ready(tracker))
+      fire(tracker, SURGE, 1020, 17)
+      use(tracker, RAIN, 1020)
+      assert.are.equal(29.4, tracker.tiles({ ESSENCE }, {})[1].remaining)
+    end)
+  end)
+
   it("ignores unchanged values and the global cooldown", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)

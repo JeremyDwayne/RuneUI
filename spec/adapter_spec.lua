@@ -1087,3 +1087,27 @@ describe("adapter.hands", function()
     assert.is_nil(wield(nil, nil, -1))
   end)
 end)
+
+describe("adapter.weapons", function()
+  it("lists the worn weapons main hand first, with the worn Essence of Finality's item id", function()
+    local worn = {
+      [3] = { id = 51051, name = "Essence of Finality amulet (red)" },
+      [4] = { id = 1, name = "Augmented Seren godbow" },
+    }
+    _G.Inventory = {
+      Find = function()
+        return {
+          GetSlot = function(_, i)
+            return { obj = worn[i] or { id = -1, name = "" } }
+          end,
+        }
+      end,
+    }
+    adapter.gearChanged()
+    local bow = { id = 1, name = "Augmented Seren godbow", lower = "augmented seren godbow" }
+    assert.are.same({ bow, amulet = 51051 }, adapter.weapons())
+    worn[3] = { id = 2, name = "Amulet of souls" }
+    adapter.gearChanged()
+    assert.are.same({ bow }, adapter.weapons())
+  end)
+end)
