@@ -71,9 +71,11 @@ savedlayout.DEFAULT_ANCHORS = {
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
 }
--- A cooldown bar added past those starts mid window, each a step from the last so none covers another, and a custom
--- buff group the same from groupX.
-local ADDED = { x = -150, y = -600, step = 24, steps = 6, groupX = 150 }
+-- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
+-- its middle, each a step from the last so none covers another. A group starts under where a bar would.
+local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
+-- The window height DEFAULT_POSITIONS are written for, which places added elements when the window's is unknown.
+local WINDOW_H = 1041
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
@@ -81,20 +83,19 @@ local MAJOR_HEIGHT = 0.315
 local SIDEBAR_TOP = 0.3
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
--- An added bar's or custom buff group's starting position, or nil when name is not one. Buff groups start to the
--- right of the bars.
-local function addedPosition(name)
+-- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
+local function addedPosition(name, windowHeight)
   local number = savedgroups.customNumber(name)
-  local x = ADDED.x
+  local x, y = ADDED.x, ADDED.y
   if number == nil then
     number = savedauras.groupNumber(name)
-    x = ADDED.groupX
+    x, y = ADDED.groupX, ADDED.groupY
   end
   if number == nil then
     return nil
   end
   local step = number % ADDED.steps * ADDED.step
-  return { x = x + step, y = ADDED.y + step, anchorX = 0.5, anchorY = 1 }
+  return { x = x + step, y = y + step - windowHeight // 2, anchorX = 0.5, anchorY = 1 }
 end
 
 -- Whether name is an element's: one with a default place, or any added cooldown bar or custom buff group.
@@ -225,6 +226,7 @@ end
 -- in UI units, place the default HUD; specs leave them out.
 function savedlayout.load(store, windowHeight, windowWidth)
   local defaults = defaultPositions(windowHeight, windowWidth)
+  local middle = windowHeight or WINDOW_H
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)
   local savedEditMode = store.get("editMode")
@@ -243,7 +245,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     return setmetatable(out, {
       __index = function(_, name)
-        return addedPosition(name)
+        return addedPosition(name, middle)
       end,
     })
   end
@@ -251,6 +253,13 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.setPosition(name, pos)
     positions[name] = copyPosition(pos)
     store.set("layout", positions)
+  end
+
+  -- Places a bar or buff group just added at its starting position, free of the default anchor its name may have.
+  function s.placeAdded(name)
+    anchors[name] = nil
+    s.setPosition(name, addedPosition(name, middle))
+    store.set("anchors", anchors)
   end
 
   -- Restores the default positions and anchors.

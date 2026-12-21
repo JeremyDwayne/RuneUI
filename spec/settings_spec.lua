@@ -208,6 +208,19 @@ describe("settings", function()
     assert.is_nil(s.anchors().utility)
   end)
 
+  it("starts a new bar and buff group unanchored in the middle of the game window, across a reload", function()
+    local store = fakeStore()
+    local s = settings.load(store, 1000, 1600)
+    local bar, group = s.addGroup(), s.addBuffGroup()
+    assert.are.same({ "custom2", "buffs1" }, { bar, group })
+    local reloaded = settings.load(store, 1000, 1600)
+    for _, name in ipairs({ bar, group }) do
+      local at = reloaded.positions()[name]
+      assert.is_nil(reloaded.anchors()[name], name)
+      assert.is_true(at.x > -200 and at.x < 0 and at.y > -560 and at.y < -440, name)
+    end
+  end)
+
   it("keeps a bar added under a deleted one's name where it first showed, across a reload", function()
     local store = fakeStore({ bars = { names = { "custom1" } } })
     local s = settings.load(store)

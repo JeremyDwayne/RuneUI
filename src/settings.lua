@@ -101,13 +101,13 @@ function settings.load(store, windowHeight, windowWidth)
       resetPositions()
       pruneAnchors()
     end
-    -- A bar or buff group added keeps the place it first shows at, in place of the default anchor its name may have.
+    -- A bar or buff group added starts free in the middle of the window, where it is easy to find and move.
     for _, add in ipairs({ "addGroup", "duplicateGroup", "addBuffGroup" }) do
       local make = s[add]
       s[add] = function(from)
         local name = make(from)
-        if name ~= nil and s.anchors()[name] == nil then
-          s.setPosition(name, s.positions()[name])
+        if name ~= nil then
+          s.placeAdded(name)
         end
         return name
       end
