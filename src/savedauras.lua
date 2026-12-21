@@ -212,20 +212,27 @@ function savedauras.load(store)
   end
   local rules = readRules(store.get("auraRules"))
   local missing = readMissing(store.get("missingBuffs"))
-  -- A Keep up saved on a family's member before Keep up kept up whole families keeps up its family, and leaves the
-  -- saved Keep up list at the next save of the families.
-  local movedKeepUp = false
+  local seen = readSeen(store.get("seenFamilies"))
+  -- A Keep up saved on a family's member before Keep up kept up whole families keeps up its family, under that
+  -- member until another shows, and is saved so at once.
+  local moved = false
   for key in pairs(keepUp) do
-    local family = families.of(math.tointeger(tonumber(key)))[1]
+    local sprite = math.tointeger(tonumber(key))
+    local family = families.of(sprite)[1]
     if family ~= nil then
       keepUp[key] = nil
-      movedKeepUp = true
+      moved = true
+      seen[family] = seen[family] or sprite
       if util.indexOf(missing.families, family) == nil then
         missing.families[#missing.families + 1] = family
       end
     end
   end
-  local seen = readSeen(store.get("seenFamilies"))
+  if moved then
+    store.set("keepUp", keepUp)
+    store.set("missingBuffs", { families = missing.families })
+    store.set("seenFamilies", seen)
+  end
   local timers = readTimers(store.get("auraTimers"))
   local groups = readGroups(store.get("buffGroups"))
   groupsVersion = groupsVersion + 1
@@ -332,10 +339,6 @@ function savedauras.load(store)
   function s.setMissingBuffs(list)
     missing.families = readMissing({ families = list }).families
     store.set("missingBuffs", { families = missing.families })
-    if movedKeepUp then
-      movedKeepUp = false
-      store.set("keepUp", keepUp)
-    end
   end
 
   -- { [family] = member }: the member of each src/families family that showed last, by family id. Read only.

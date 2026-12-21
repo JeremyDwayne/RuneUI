@@ -40,6 +40,23 @@ describe("savedauras", function()
     end
   )
 
+  it(
+    "saves an older Keep up on a family member as its family at once, its member seen, whatever is saved next",
+    function()
+      local antifire, boneShield = 30093, 30099
+      local store = fakeStore({ keepUp = { [tostring(antifire)] = true } })
+      local s = savedauras.load(store)
+      assert.are.equal(antifire, s.seenFamilies().antifire)
+      s.setKeepUp(boneShield, true)
+      local reloaded = savedauras.load(store)
+      assert.are.same({ { "antifire" }, { [tostring(boneShield)] = true } }, {
+        reloaded.missingBuffs().families,
+        reloaded.keepUp(),
+      })
+      assert.are.equal(antifire, reloaded.seenFamilies().antifire)
+    end
+  )
+
   it("keeps the families a profile keeps up across loads, dropping unknown ones", function()
     local store = fakeStore({ missingBuffs = { families = { "antifire", "nope", "antifire", 5 }, always = 1 } })
     assert.are.same({ families = { "antifire" } }, savedauras.load(store).missingBuffs())
