@@ -167,6 +167,20 @@ describe("settings", function()
     end
   end)
 
+  it("gives every part a change count unlike any before after a reset or a switch, so holders redraw", function()
+    local s = settings.load(fakeStore())
+    local names = { "appearanceVersion", "auraVersion", "barsVersion", "groupsVersion", "partyVersion" }
+    local seen = {}
+    for _, name in ipairs(names) do
+      seen[name] = { [s[name]()] = true }
+    end
+    s.resetDefaults(templates.LIST[1])
+    s.newProfile()
+    for _, name in ipairs(names) do
+      assert.is_nil(seen[name][s[name]()], name)
+    end
+  end)
+
   it("exports a profile reset to Leveling with a bar added within a text field's length", function()
     local s = settings.load(fakeStore({}))
     s.resetDefaults(templates.LIST[2])

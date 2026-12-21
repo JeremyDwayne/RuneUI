@@ -182,11 +182,16 @@ local function playerEntered(player)
     partyTracker.near(player.name, true)
   end
 end
-for _, player in ipairs(adapter.nearbyPlayers()) do
-  playerEntered(player)
+-- Players and NPCs are taken in only while a module wants them, and the entity sync catches up once one does.
+if wants.players then
+  for _, player in ipairs(adapter.nearbyPlayers()) do
+    playerEntered(player)
+  end
 end
 Event.PlayerEntityAdded.Subscribe("party", function(e)
-  playerEntered(adapter.entityPlayer(e))
+  if wants.players then
+    playerEntered(adapter.entityPlayer(e))
+  end
 end)
 Event.PlayerEntityRemoved.Subscribe("party", function(e)
   local player = adapter.entityPlayer(e)
@@ -206,11 +211,15 @@ Event.PlayerEntityRemoved.Subscribe("party", function(e)
   end
 end)
 -- NPCs in view, which names keeps the attackable ones of.
-for _, npc in ipairs(adapter.nearbyNpcs()) do
-  names.addNpc(npc)
+if on.enemyNames then
+  for _, npc in ipairs(adapter.nearbyNpcs()) do
+    names.addNpc(npc)
+  end
 end
 Event.NPCEntityAdded.Subscribe("nameplates", function(e)
-  names.addNpc(adapter.entityNpc(e))
+  if on.enemyNames then
+    names.addNpc(adapter.entityNpc(e))
+  end
 end)
 Event.NPCEntityRemoved.Subscribe("nameplates", function(e)
   local npc = adapter.entityNpc(e)
@@ -332,7 +341,7 @@ end
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
   gameui.varChanged()
-  if frames.VARS[name] and old ~= new then
+  if wants.resources and frames.VARS[name] and old ~= new then
     barsChanged = true
   end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
@@ -1076,7 +1085,7 @@ Event.ServerLogic.Subscribe("refresh", function()
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)
   end
-  local auraReads = wants.auras and adapter.auraReads() or NO_AURAS
+  local auraReads = (wants.auras or ammoShown()) and adapter.auraReads() or NO_AURAS
   for _, found in ipairs(auraTracker.onTick(auraReads)) do
     saved.learnAura(found.sprite, found.category)
     saved.seeBuff(found.sprite)

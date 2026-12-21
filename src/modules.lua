@@ -93,8 +93,8 @@ end
 -- - effects: the target's debuffs and their timers.
 -- - resources: adrenaline, stacks and the familiar, which cooldown tiles count stacks from too.
 -- - slots: the action bars' slots, channel: the ability being channelled, group: the group window.
--- - auras: the game's buff bars, which the buff rows, missing buffs, a cooldown icon's buff time and ammo stacks show.
--- - used: the ability just used, which cooldown bars learn from and the damage meter counts.
+-- - auras: the game's buff bars, which the buff rows, missing buffs and a cooldown icon's buff time show, and which
+--   main.lua reads for the ammo elements too while one shows.
 -- - players: the players in view, which the party grid dims members out of and names go over.
 function modules.reads(on, into)
   into.player = on.playerFrame or on.party or on.nameplates
@@ -104,8 +104,7 @@ function modules.reads(on, into)
   into.slots = on.cooldownBars
   into.channel = on.castBar
   into.group = on.party
-  into.auras = on.buffRows or on.playerDebuffs or on.missingBuffs or on.cooldownBars or on.ammo or on.resourceBars
-  into.used = on.cooldownBars or on.meter
+  into.auras = on.buffRows or on.playerDebuffs or on.missingBuffs or on.cooldownBars
   into.players = on.party or on.nameplates
   return into
 end

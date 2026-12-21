@@ -20,12 +20,16 @@ local templates = require("src/templates")
 
 local settings = {}
 
+-- The share of a part's change count each load of the parts takes, far above the changes one profile sees.
+local LOAD_STEP = 1 << 32
+
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
 -- functions in one table, with the profile functions below.
 function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   local s = {}
+  local loads = 0
 
   -- Loads every part from the profile in use into s, upgrading the profile first.
   local function loadParts()
@@ -73,6 +77,17 @@ function settings.load(store, windowHeight, windowWidth)
   local function reload()
     loadParts()
     pruneAnchors()
+    -- Each part's change count starts again from 0 as it loads, so each load adds its own share on top, and a
+    -- holder that compares a count, such as the HUD's look, never takes a reloaded part for the one it drew.
+    loads = loads + 1
+    local base = loads * LOAD_STEP
+    for name, fn in pairs(s) do
+      if name:match("Version$") then
+        s[name] = function()
+          return base + fn()
+        end
+      end
+    end
     local resetPositions = s.resetPositions
     -- Restores the default positions and anchors, around the bars in use.
     function s.resetPositions()
