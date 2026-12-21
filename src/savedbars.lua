@@ -186,14 +186,6 @@ function savedbars.load(store)
     save()
   end
 
-  function s.resetBars()
-    for name in pairs(bars) do
-      bars[name] = bardefs.defaults(name)
-    end
-    version = version + 1
-    save()
-  end
-
   return s
 end
 

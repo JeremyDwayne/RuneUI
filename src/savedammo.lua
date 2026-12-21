@@ -160,13 +160,6 @@ function savedammo.load(store)
     save()
   end
 
-  function s.resetAmmo()
-    for _, def in ipairs(savedammo.ELEMENTS) do
-      elements[def.id] = readElement(nil, def.id)
-    end
-    save()
-  end
-
   return s
 end
 

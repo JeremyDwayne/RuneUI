@@ -383,17 +383,6 @@ function savedgroups.load(store)
   -- The bars, and "all" for the tile colours of every bar, holding a previewed value not yet saved.
   local previewed = {}
 
-  -- Puts every bar back to its src/presets lists and settings, with Defensives the one added bar.
-  function s.resetGroups()
-    for _, name in ipairs(added) do
-      store.delete(savedgroups.PREFIX .. name)
-    end
-    groups, added = presetGroups()
-    all = { background = "default", border = "default" }
-    stored = false
-    save()
-  end
-
   -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
   -- Read only.
   function s.tileColours()

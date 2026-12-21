@@ -200,19 +200,6 @@ function savedparty.load(store)
     saveParty()
   end
 
-  -- Puts every tier and the sidebar back to their defaults.
-  function s.resetPartyLayout()
-    for id, default in pairs(party.TIER_DEFAULTS) do
-      for field, value in pairs(default) do
-        tiers[id][field] = value
-      end
-      tiers[id].labels = party.defaultLabels()
-    end
-    sidebar.on, sidebar.collapsed = true, false
-    version = version + 1
-    saveParty()
-  end
-
   return s
 end
 

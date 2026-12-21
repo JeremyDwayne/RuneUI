@@ -233,31 +233,6 @@ function savedauras.load(store)
     store.set("auraRules", rules)
   end
 
-  -- Forgets every aura row, tracking, keep up, family, weapon and order choice, so each icon starts over as it is next
-  -- seen. The family members seen stay.
-  -- Each table is emptied in place, since callers hold them.
-  function s.resetAuras()
-    local function empty(t, key)
-      for k in pairs(t) do
-        t[k] = nil
-      end
-      store.set(key, t)
-    end
-    empty(auras, "auras")
-    empty(keepUp, "keepUp")
-    s.setMissingBuffs({}, false)
-    for kind, key in pairs(TRACKED_KEYS) do
-      empty(tracked[kind], key)
-    end
-    for kind, key in pairs(ORDER_KEYS) do
-      orders[kind] = {}
-      rules[kind] = {}
-      store.set(key, orders[kind])
-    end
-    store.set("auraRules", rules)
-    auraVersion = auraVersion + 1
-  end
-
   return s
 end
 

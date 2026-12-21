@@ -394,17 +394,6 @@ function savedappearance.load(store)
     store.set("recentColours", recent)
   end
 
-  -- Puts every appearance field and marker back to its default.
-  function s.resetAppearance()
-    for field, spec in pairs(FIELDS) do
-      appearance[field] = spec[1]
-    end
-    appearance.labels = readLabels({})
-    appearanceVersion = appearanceVersion + 1
-    save()
-    s.resetMarkers()
-  end
-
   return s
 end
 
