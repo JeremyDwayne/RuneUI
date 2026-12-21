@@ -100,7 +100,8 @@ function editmode.create(root, deps)
   -- CLICK_SLOP; pick: { name, hover, target } while choosing what name anchors to.
   local move = nil
   local pick = nil
-  -- The small element whose tag and button the shared header shows, or nil.
+  -- The element whose tag and button the shared header shows while it floats: the locked one, or else the last
+  -- one hovered.
   local floatOwner = nil
   -- sizing: { name, startX, startY } while name's resize handle is dragged, with the cursor as the press began.
   local sizing = nil
@@ -246,8 +247,8 @@ function editmode.create(root, deps)
     set(label, "isShadowed", plain)
   end
 
-  -- One header for small elements, built after every overlay so it draws above them all and its button takes
-  -- the click. It sits above the last small element hovered.
+  -- One header for small and locked elements, built after every overlay so it draws above them all and its button
+  -- takes the click. It sits above floatOwner.
   local float = draw.new(ui.Layer, root)
   local floatTagBg = rect(float, COLOURS.accent, 0, 0, 0, TAG_H)
   local floatTag = text(float, FONTS.small, ui.AlignMode.TOPLEFT, 5, 0, 200, TAG_H)
