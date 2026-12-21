@@ -26,6 +26,7 @@ local fightlist = require("src/fightlist")
 local fights = require("src/fights")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
+local hidemenu = require("src/hidemenu")
 local historywindow = require("src/historywindow")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
@@ -1021,6 +1022,16 @@ Event.MiniMenuEntryAdded.Subscribe("runeuiPlates", function(e)
   end
 end)
 Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
+-- Hide <buff> at the bottom of the right click menu over a HUD buff or debuff while Shift shows its tooltip.
+local hideMenu = hidemenu.create({
+  saved = saved,
+  elements = elements,
+  groups = buffGroups,
+  info = auraNames.info,
+  add = adapter.addMenuEntry,
+  changed = refresh,
+})
+Event.MiniMenuReady.Subscribe("runeuiHide", hideMenu.ready)
 
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then

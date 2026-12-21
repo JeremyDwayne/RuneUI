@@ -212,19 +212,30 @@ function aurarow.create(root, aura, tooltip, info)
   -- The look shown.
   local shown = nil
 
-  local function showTooltip(i)
-    local model = current[i]
+  -- Shows model's tooltip over its icon, at x, y in the layer and h tall, or hides it for no model.
+  local function showModel(model, x, y, h)
     if model == nil then
       tooltip.hide()
       return
     end
     local found = info(model.sprite)
-    local x, y = screenPos(layer, tiles[i].group.x, AURA_MARGIN)
+    local sx, sy = screenPos(layer, x, y)
     local title = found.name or (aura.debuff and "Unknown debuff" or "Unknown buff")
-    tooltip.show({ title = title, left = aura.kind, right = auraStatus(model), info = found.info }, x, y, size)
+    tooltip.show({ title = title, left = aura.kind, right = auraStatus(model), info = found.info }, sx, sy, h)
+  end
+
+  local function showTooltip(i)
+    showModel(current[i], tiles[i].group.x, AURA_MARGIN, size)
   end
 
   local hover = tooltip.hover(tiles, showTooltip)
+  -- The bars' hover, whose index is a bar's place in sorted.
+  local barHover = nil
+  local function showBarTooltip(i)
+    local e = sorted[i]
+    local x, y, h = list.place(i)
+    showModel(e and current[e.rank], x, y, h)
+  end
 
   -- Gives parts the labels' fonts and colours, whether each shows, and the debuff colours of the look shown.
   local function styleTile(parts)
@@ -270,7 +281,10 @@ function aurarow.create(root, aura, tooltip, info)
       hover.index = nil
       tooltip.hide()
     end
-    list = list or timerlist.create(layer)
+    if list == nil then
+      barHover = tooltip.hover({}, showBarTooltip)
+      list = timerlist.create(layer, barHover)
+    end
     local n = math.min(#models, MAX_TILES)
     for i = 1, n do
       local m = models[i]
@@ -293,6 +307,9 @@ function aurarow.create(root, aura, tooltip, info)
     end
     local _, w, h = list.update(sorted, n, barSettings, x, AURA_MARGIN, MAX_TILES)
     draw.size(layer, w, h)
+    if barHover.index ~= nil then
+      showBarTooltip(barHover.index)
+    end
     return takeList()
   end
 
@@ -306,6 +323,10 @@ function aurarow.create(root, aura, tooltip, info)
     if list ~= nil then
       list.hide()
       draw.size(layer, row.width, row.height)
+      if barHover.index ~= nil then
+        barHover.index = nil
+        tooltip.hide()
+      end
     end
     local count = math.min(#models, MAX_TILES)
     local shownCount = math.max(count, 1)
@@ -394,10 +415,24 @@ function aurarow.create(root, aura, tooltip, info)
     own = record
     return apply(shown)
   end
+  -- The model under the mouse while its tooltip shows, as icons or bars, and its index in the models last shown, or
+  -- nil. A HUD tooltip shows only while Shift is held.
+  function row.hovered()
+    local i = hover.index
+    if barHover ~= nil and barHover.index ~= nil then
+      i = sorted[barHover.index] and sorted[barHover.index].rank
+    end
+    if i ~= nil and current[i] ~= nil then
+      return current[i], i
+    end
+  end
   -- Frees the row's components, as a custom buff group's goes.
   function row.destroy()
-    if hover.index ~= nil then
+    if hover.index ~= nil or barHover ~= nil and barHover.index ~= nil then
       hover.index = nil
+      if barHover ~= nil then
+        barHover.index = nil
+      end
       tooltip.hide()
     end
     draw.destroy(layer)

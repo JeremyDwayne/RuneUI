@@ -8,7 +8,7 @@ local buffgroups = {}
 local MAX_SHOWN = 10
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, create(name, record) returning a new
--- src/aurarow in the current look for the src/savedauras group record }. Returns { update, shown, step }.
+-- src/aurarow in the current look for the src/savedauras group record }. Returns { update, hovered, step }.
 function buffgroups.create(deps)
   local elements, saved = deps.elements, deps.saved
   -- The groups shown, by name, the saved groups' version they were matched to, and each one's models and the entries
@@ -95,9 +95,15 @@ function buffgroups.create(deps)
     return moved
   end
 
-  -- The entries of custom group name whose buffs show, in the order shown, or nil for a group not shown. Read only.
-  function groups.shown(name)
-    return sources[name]
+  -- The name of the group whose icon or bar the mouse is over while its tooltip shows, the entry, a sprite or key,
+  -- that icon shows, and its model, or nil.
+  function groups.hovered()
+    for _, name in ipairs(names) do
+      local model, i = elements[name].hovered()
+      if model ~= nil then
+        return name, sources[name][i], model
+      end
+    end
   end
 
   -- Drains every group's timer bars, since seconds after the server tick.

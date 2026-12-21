@@ -193,4 +193,37 @@ describe("aurarow", function()
     end)
     assert.is_true(sixMinutes.y > incite12.y)
   end)
+
+  it("tells the icon or bar under the mouse while Shift shows its tooltip, as icons and as bars", function()
+    local tooltip = view.tooltip(fake.component(), true)
+    local row = view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, tooltip, function()
+      return { name = "Incite Fear" }
+    end)
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    -- Moves the mouse onto the edge round sprite's icon.
+    local function hover(sprite)
+      local icon = fake.find(function(_, d)
+        return d.sprite == sprite
+      end)
+      fake.hook(
+        fake.find(function(c, d)
+          return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
+        end),
+        "ONMOUSEOVER"
+      )
+    end
+    row.update(two, false)
+    hover(30093)
+    assert.is_nil(row.hovered())
+    tooltip.shift(true)
+    assert.are.same({ two[2], 2 }, { row.hovered() })
+    row.update(two, false, timerbars.read({ show = "bars" }))
+    assert.is_nil(row.hovered())
+    hover(30093)
+    assert.are.same({ two[2], 2 }, { row.hovered() })
+    assert.is_not_nil(samples.label("Incite Fear"))
+    tooltip.shift(false)
+    assert.is_nil(row.hovered())
+  end)
 end)

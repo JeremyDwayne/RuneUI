@@ -154,8 +154,10 @@ end
 -- src/timerbars record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour and
 -- edge the icon edge's. since is the seconds after the server tick the entries were read at, 0 when nil. It returns
 -- whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the seconds of cooling
--- abilities, since seconds after the server tick. hide() hides every bar.
-function timerlist.create(layer)
+-- abilities, since seconds after the server tick. hide() hides every bar. With hover, a src/tooltip hover, each
+-- bar's icon edge is added to it as the bar is built, so its index is the bar's place in the list, and place(i)
+-- gives bar i's icon x, y and size in the layer.
+function timerlist.create(layer, hover)
   local slots = {}
   local count = 0
   local moving = 0
@@ -198,8 +200,12 @@ function timerlist.create(layer)
       if s == nil then
         s = slot(layer)
         slots[i] = s
+        if hover ~= nil then
+          hover.add(s)
+        end
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
+      s.x, s.y, s.h = sx, sy, h
       draw.hideAll(s.iconParts, not t.icon)
       if t.icon then
         pos(s.edge, sx, sy)
@@ -276,6 +282,11 @@ function timerlist.create(layer)
         end
       end
     end
+  end
+
+  function list.place(i)
+    local s = slots[i]
+    return s.x, s.y, s.h
   end
 
   function list.hide()
