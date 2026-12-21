@@ -26,6 +26,8 @@ local function call(method)
     -- AlignTo(both) or AlignTo(horizontal, vertical) makes the alignment readable as alignHorizontal and
     -- alignVertical, as on the client.
     if method == "AlignTo" then
+      -- The client has no overload for a nil alignment, such as an AlignMode it lacks.
+      assert(a ~= nil, "sol: no matching function call takes this number of arguments and the specified types")
       data.alignHorizontal = a
       data.alignVertical = b or a
     end

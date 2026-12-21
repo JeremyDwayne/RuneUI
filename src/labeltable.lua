@@ -84,7 +84,7 @@ function labeltable.create(parent, x, y, w, rows, deps)
     draw.set(r.name, "content", row.label)
     local summaryX = w - PAD - 16 - SUMMARY_W
     r.summary =
-      draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPRIGHT, summaryX, 0, SUMMARY_W, labeltable.ROW_H)
+      draw.windowText(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, summaryX, 0, SUMMARY_W, labeltable.ROW_H)
     draw.set(r.summary, "rgb", W.mutedText)
     r.arrow = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, w - PAD - 12, 0, 16, labeltable.ROW_H)
     draw.on(r.bg, "ONCLICK", function()
