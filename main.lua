@@ -401,9 +401,9 @@ local function updateGroups()
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
--- cooling tiles down each tick, filling the global cooldown bar, running the queued tile's border and easing the
--- health, prayer, adrenaline and familiar bars to their new fills. With nothing channelling, cooling, queued, easing
--- or in the global cooldown it makes no client calls.
+-- cooling tiles down each tick, filling the global cooldown bar, running the queued tile's border, draining the aura
+-- rows' timer bars and easing the health, prayer, adrenaline and familiar bars to their new fills. With nothing
+-- channelling, cooling, queued, draining, easing or in the global cooldown it makes no client calls.
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if wants.channel and channelTracker.changed() then
@@ -422,6 +422,9 @@ Event.Logic.Subscribe("hud", function()
   elements.familiarLife.ease(LOGIC_SECONDS)
   elements.familiarPoints.ease(LOGIC_SECONDS)
   bars.step(since, LOGIC_SECONDS)
+  for name in pairs(view.AURA_STYLES) do
+    elements[name].step(since)
+  end
 end)
 -- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
 local presses = keypress.tracker(function()
@@ -700,7 +703,7 @@ local function updateAuras(target, asBars)
   for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
     local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
     elements[name].inUse = shown
-    if elements[name].update(shown and models or NONE, asBars) then
+    if elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) then
       moved = true
     end
   end

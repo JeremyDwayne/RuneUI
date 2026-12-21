@@ -1,5 +1,6 @@
 -- The options window's Buffs page: tabs for buffs on you, debuffs on you and debuffs you inflict, each with an Icons
--- and a Look tab. Look holds the tab's icon style and the labels of its HUD aura rows, built on its first visit. Each
+-- and a Look tab. Look holds, for each of the tab's HUD aura rows, whether it shows as icons or src/timerbars bars,
+-- with the tab's icon style beside it, and the row's labels, built on its first visit. Each
 -- Icons tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with the icon it lands on
 -- or inserts it between two, within its group or into another, as the cooldown editor does. Clicking one shows it in
 -- the panel on the right, which sets its group, Keep up for upkeep buffs and the weapons it shows with. An icon is
@@ -14,10 +15,12 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
 local labeltable = require("src/labeltable")
+local ruleform = require("src/ruleform")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
 local showrules = require("src/showrules")
 local style = require("src/style")
+local timerform = require("src/timerform")
 local util = require("src/util")
 
 local buffspage = {}
@@ -58,16 +61,23 @@ local SEARCH_H = 440
 local SIZES_H = 36
 local OPTION_H = 28
 local ICON_X = 76
--- The Look tab's picker of aura rows: each button's width; its icon style row's height and its choices' width; and
--- the gap above its Labels heading.
+-- The Look tab's picker of aura rows: each button's width; its settings rows' height and the gap between their
+-- columns; and the gap above its Labels heading.
 local ROW_PICK_W = 140
-local STYLE_ROW_H = 44
-local LABELS_GAP = 16
+local LOOK_ROW_H = 38
+local COLUMN_GAP = 14
+local LABELS_GAP = 14
 local SUB_TABS = { { id = "icons", label = "Icons" }, { id = "look", label = "Look" } }
 local SUB_TAB_W = 90
-local AURA_ICONS = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
-local AURA_ICONS_STYLE = { label = "Buff icons", field = "auraBars", choices = AURA_ICONS, optionW = 120 }
-local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = style.DEBUFF_EDGES, optionW = 96 }
+-- A tab's icon style: an appearance field and its choices, each with the value it saves.
+local AURA_ICONS =
+  { { id = "plain", label = "Plain", value = false }, { id = "bars", label = "With bars", value = true } }
+local AURA_ICONS_STYLE = { label = "Buff icons", field = "auraBars", choices = AURA_ICONS, iconsOnly = true }
+local DEBUFF_EDGES = {}
+for i, choice in ipairs(style.DEBUFF_EDGES) do
+  DEBUFF_EDGES[i] = { id = choice.id, label = choice.label, value = choice.id }
+end
+local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = DEBUFF_EDGES }
 
 -- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
 -- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets and whose + adds to it.
@@ -731,44 +741,21 @@ function buffspage.create(page, width, height, deps)
   -- The aura row whose labels the Look tab shows, one of the current tab's labelRows.
   local labelsRow = nil
 
-  -- Builds the Look tab, whose parts each tab shows its own of: a row choosing the tab's icon style, a button for each
-  -- of its aura rows under a Labels heading, the chosen row's label table and a button that puts its labels back to
-  -- their defaults.
+  -- Builds the Look tab, whose parts each tab shows its own of: a button for each of its aura rows, the chosen row's
+  -- Show as and bar settings beside the tab's icon style, the row's label table under a Labels heading and a button
+  -- that puts its labels back to their defaults.
   function buildLook()
     local layer = draw.new(ui.Layer, page)
     layer:SetSize(width, height)
-    local rowW = bodyW - 2 * MARGIN
-    -- Each icon style's row on a layer of its own, by field, with its radio group.
-    local styleRows = {}
-    for _, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
-      local row = draw.new(ui.Layer, layer)
-      row:SetSize(width, height)
-      rect(row, COLOURS.row, MARGIN, top, rowW, STYLE_ROW_H)
-      set(text(row, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN + 16, top, 200, STYLE_ROW_H), "content", iconStyle.label)
-      local w = #iconStyle.choices * iconStyle.optionW
-      local radio = controls.radio(
-        row,
-        MARGIN + rowW - 12 - w,
-        top + (STYLE_ROW_H - OPTION_H) // 2,
-        w,
-        OPTION_H,
-        iconStyle.choices,
-        #iconStyle.choices,
-        function(value)
-          if value ~= saved.appearance()[iconStyle.field] then
-            saved.setAppearance(iconStyle.field, value)
-            changed()
-          end
-        end
-      )
-      styleRows[iconStyle.field] = { layer = row, radio = radio }
-    end
-    local headingY = top + STYLE_ROW_H + LABELS_GAP
+    local pickY = top
+    local formY = pickY + TAB_H + 10
+    local columnW = (width - 2 * MARGIN - COLUMN_GAP) // 2
+    local rightX = MARGIN + columnW + COLUMN_GAP
+    local headingY = formY + 5 * LOOK_ROW_H + LABELS_GAP
     local labelsHeading = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, headingY, 200, 22)
     set(labelsHeading, "content", "Labels")
     set(labelsHeading, "rgb", COLOURS.accent)
     -- Each tab's row buttons on a layer of its own, by tab id.
-    local pickY = headingY + 26
     local picks = {}
     for _, def in ipairs(TABS) do
       local row = draw.new(ui.Layer, layer)
@@ -786,7 +773,7 @@ function buffspage.create(page, width, height, deps)
       end
       picks[def.id] = { layer = row, options = options }
     end
-    local tableY = pickY + TAB_H + 12
+    local tableY = headingY + 26
     local rows = savedappearance.LABEL_GROUPS
     -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's.
     local function own(labelID)
@@ -818,6 +805,35 @@ function buffspage.create(page, width, height, deps)
       saved.resetElementLabels(rows[labelsRow])
       changed()
     end)
+    local timers = timerform.create(layer, MARGIN, rightX, formY, columnW, LOOK_ROW_H, labelsPopup, {
+      kind = "aura",
+      value = function()
+        return saved.auraTimers(labelsRow)
+      end,
+      set = function(field, value, preview)
+        if saved.setAuraTimer(labelsRow, field, value, preview) then
+          changed()
+        end
+      end,
+      recent = saved.recentColours,
+      addRecent = saved.addRecentColour,
+    })
+    -- Each icon style's row on a layer of its own, by field, beside Show as. Built last, so its list opens over the
+    -- rows under it.
+    local styleRows = {}
+    for _, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
+      local row = draw.new(ui.Layer, layer)
+      row:SetSize(width, height)
+      ruleform.row(row, 1, rightX, formY, columnW, LOOK_ROW_H, iconStyle.label)
+      local dropdown = ruleform.dropdown(row, rightX, formY, columnW, LOOK_ROW_H, iconStyle.choices, function(id)
+        local value = style.find(iconStyle.choices, id).value
+        if value ~= saved.appearance()[iconStyle.field] then
+          saved.setAppearance(iconStyle.field, value)
+          changed()
+        end
+      end)
+      styleRows[iconStyle.field] = { layer = row, dropdown = dropdown, style = iconStyle }
+    end
     lookTab = {
       layer = layer,
       show = function()
@@ -829,10 +845,16 @@ function buffspage.create(page, width, height, deps)
           labelsRow = tabDef.labelRows[1].row
         end
         local appearance = saved.appearance()
+        local asBars = saved.auraTimers(labelsRow).show == "bars"
         for field, row in pairs(styleRows) do
-          set(row.layer, "hidden", field ~= tabDef.iconStyle.field)
-          row.radio.show(appearance[field])
+          set(row.layer, "hidden", field ~= tabDef.iconStyle.field or asBars and row.style.iconsOnly == true)
+          for _, choice in ipairs(row.style.choices) do
+            if choice.value == appearance[field] then
+              row.dropdown.show(choice.id)
+            end
+          end
         end
+        timers.show()
         for id, pick in pairs(picks) do
           set(pick.layer, "hidden", id ~= tab)
           for _, option in ipairs(pick.options) do

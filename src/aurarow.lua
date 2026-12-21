@@ -1,11 +1,13 @@
 -- An aura row: up to ten buff or debuff icons gathered at one end, each with its time left and stacks, and a
--- highlight in its refresh window.
+-- highlight in its refresh window, or shown as a src/timerlist of bars sorted by time left.
 local aurarow = {}
 
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local style = require("src/style")
+local timerbars = require("src/timerbars")
+local timerlist = require("src/timerlist")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -164,8 +166,10 @@ end
 
 -- A row of up to 10 aura icons gathered at aura.align's end, sized by its look's auras entry. Each icon shows
 -- its time left and stacks, and in its refresh window a highlight: a white ring, or with bars on a dashed
--- outline and a striped bar. update takes src/auras models and whether bars are on, and returns whether bounds
--- changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged in edit mode.
+-- outline and a striped bar. update takes src/auras models, whether bars are on and the row's src/timerbars record,
+-- and returns whether bounds changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged
+-- in edit mode. With the record showing bars, the row is a src/timerlist of the models' bars, its first at the place
+-- the icons gather from, and origin is where that place sits in the layer; step(since) drains them on the Logic tick.
 -- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
 -- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
 -- whose debuff, and its time left or stacks.
@@ -192,8 +196,18 @@ function aurarow.create(root, aura, tooltip, info)
 
   local current = {}
   local shownBars = false
+  local shownTimers = nil
   local bounds = { x = 0, y = AURA_MARGIN, w = 0, h = 0 }
+  local origin = { x = 0, y = 0 }
   row.bounds = bounds
+  row.origin = origin
+  -- The timer bars, built on the first update that shows them, the entries they show and their sorted order, each
+  -- reused, and the settings they draw with.
+  local list = nil
+  local entries = {}
+  local sorted = {}
+  local barText = {}
+  local barSettings = { text = barText }
   -- The look shown.
   local shown = nil
 
@@ -235,16 +249,73 @@ function aurarow.create(root, aura, tooltip, info)
     return parts
   end
 
-  local function update(models, bars)
+  -- Takes the timer list's origin and bounds as the row's. Returns whether they changed.
+  local function takeList()
+    local o, b = list.origin, list.bounds
+    local moved = origin.x ~= o.x or origin.y ~= o.y or bounds.x ~= b.x or bounds.y ~= b.y
+    moved = moved or bounds.w ~= b.w or bounds.h ~= b.h
+    origin.x, origin.y = o.x, o.y
+    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
+    return moved
+  end
+
+  -- Shows models as timer bars by t, a src/timerbars record, lined up with where the icons gather.
+  local function updateList(models, t)
+    for _, parts in ipairs(tiles) do
+      parts.group.set("hidden", true)
+      set(parts.cover, "hidden", true)
+    end
+    if hover.index ~= nil then
+      hover.index = nil
+      tooltip.hide()
+    end
+    list = list or timerlist.create(layer)
+    local n = math.min(#models, MAX_TILES)
+    for i = 1, n do
+      local m = models[i]
+      local e = entries[i] or {}
+      entries[i] = e
+      e.icon, e.name, e.text, e.stacks = m.sprite, info(m.sprite).name, m.text, m.stacks
+      e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
+    end
+    timerlist.order(entries, n, t.longest, t.grow, sorted)
+    barText.name, barText.time, barText.stacks = text.time, text.time, text.stacks
+    barSettings.t, barSettings.look = t, shown
+    barSettings.rgb = timerbars.rgb(t.colour, "aura")
+    barSettings.edge = aura.debuff and shown.debuffEdge or COLOURS.border
+    local rowW = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
+    local x = (rowW - t.width) // 2
+    if aura.align == "left" then
+      x = AURA_MARGIN
+    elseif aura.align == "right" then
+      x = rowW - AURA_MARGIN - t.width
+    end
+    local _, w, h = list.update(sorted, n, barSettings, x, AURA_MARGIN, MAX_TILES)
+    draw.size(layer, w, h)
+    return takeList()
+  end
+
+  local function update(models, bars, timers)
     current = models
     shownBars = bars
+    shownTimers = timers
+    if timers ~= nil and timers.show == "bars" then
+      return updateList(models, timers)
+    end
+    if list ~= nil then
+      list.hide()
+      draw.size(layer, row.width, row.height)
+    end
     local count = math.min(#models, MAX_TILES)
     local shownCount = math.max(count, 1)
     local x = left(shownCount)
     local w = shownCount * step - AURA_GAP
     local h = size + (bars and AURA_BAR_SPACE or 0)
-    local moved = bounds.x ~= x or bounds.w ~= w or bounds.h ~= h
+    local moved = bounds.x ~= x or bounds.y ~= AURA_MARGIN or bounds.w ~= w or bounds.h ~= h
+    moved = moved or origin.x ~= 0 or origin.y ~= 0
+    origin.x, origin.y = 0, 0
     bounds.x = x
+    bounds.y = AURA_MARGIN
     bounds.w = w
     bounds.h = h
     local first = left(count)
@@ -280,6 +351,7 @@ function aurarow.create(root, aura, tooltip, info)
         h = h,
         column = column,
         on = setting.on,
+        points = points,
         font = labels.font(setting, look, role),
         rgb = labels.rgb(setting.colour),
       }
@@ -293,18 +365,25 @@ function aurarow.create(root, aura, tooltip, info)
       end
       styleTile(parts)
     end
-    if not refit then
+    if not refit and list == nil then
       return false
     end
     row.width = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
     row.height = 2 * AURA_MARGIN + size + AURA_BAR_SPACE
-    draw.size(layer, row.width, row.height)
-    return update(current, shownBars)
+    if shownTimers == nil or shownTimers.show ~= "bars" then
+      draw.size(layer, row.width, row.height)
+    end
+    return update(current, shownBars, shownTimers)
   end
 
   setLook(DEFAULT_LOOK)
   row.update = update
   row.setLook = setLook
+  function row.step(since)
+    if list ~= nil then
+      list.step(since)
+    end
+  end
   return row
 end
 

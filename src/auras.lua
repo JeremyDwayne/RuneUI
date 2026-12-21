@@ -127,14 +127,16 @@ function auras.tracker()
     return appeared
   end
 
-  -- { sprite, text, stacks, left, full, fill, highlight } for state. left and full are seconds, full the
-  -- longest time left seen since the aura appeared. A buff with no timer, or a count, has only sprite, text and
-  -- stacks. Only a time seen falling is highlighted.
+  -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
+  -- longest time left seen since the aura appeared, and floor the least the label can mean, which left stops at until
+  -- the label changes. A buff with no timer, or a count, has only sprite, text and stacks. Only a time seen falling is
+  -- highlighted.
   local function model(state)
     local m = { sprite = state.sprite, text = state.text, stacks = state.stacks, highlight = false }
     if state.left ~= nil and not state.count then
       m.left = state.left / 10
       m.full = state.full / 10
+      m.floor = state.low
       m.fill = state.full > 0 and state.left / state.full or 0
       m.highlight = state.fell == true and (state.left * 10 <= state.full or state.left <= HIGHLIGHT_SECONDS * 10)
     end

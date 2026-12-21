@@ -1,9 +1,10 @@
 -- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs and
--- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, and the
--- member of each family last seen, which every profile shares. Pure: reads and writes go through a store with
--- get(key) and set(key, table), so specs use a fake.
+-- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, how each
+-- row shows as src/timerbars, and the member of each family last seen, which every profile shares. Pure: reads and
+-- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local families = require("src/families")
 local showrules = require("src/showrules")
+local timerbars = require("src/timerbars")
 
 local savedauras = {}
 
@@ -13,6 +14,8 @@ local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true }
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
+-- The aura rows whose src/timerbars records the "auraTimers" key holds.
+local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }
 
 -- An icon map, { [tostring(sprite)] = value }, keeping entries whose key is a whole number, a sprite id or minus an
 -- item id, and whose value passes valid.
@@ -104,6 +107,16 @@ local function readSeen(saved)
   return out
 end
 
+-- Each row's src/timerbars record from saved.
+local function readTimers(saved)
+  saved = type(saved) == "table" and saved or {}
+  local out = {}
+  for _, row in ipairs(TIMER_ROWS) do
+    out[row] = timerbars.read(saved[row])
+  end
+  return out
+end
+
 -- Loads the aura choices from store, dropping malformed entries.
 function savedauras.load(store)
   local auras = readMap(store.get("auras"), isCategory)
@@ -119,6 +132,7 @@ function savedauras.load(store)
   local rules = readRules(store.get("auraRules"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
+  local timers = readTimers(store.get("auraTimers"))
   local anyWeapon = showrules.read(nil)
   -- Counts changes to aura rows, tracking and order, so callers rebuild what depends on them only after one.
   local auraVersion = 0
@@ -231,6 +245,38 @@ function savedauras.load(store)
   function s.setAuraRule(kind, sprite, rule)
     rules[kind][tostring(sprite)] = not showrules.anyWeapon(rule) and rule or nil
     store.set("auraRules", rules)
+  end
+
+  -- Saves each row's src/timerbars record, keeping only what differs from the defaults.
+  local function saveTimers()
+    local out = {}
+    for row, record in pairs(timers) do
+      out[row] = timerbars.saving(record)
+    end
+    store.set("auraTimers", out)
+  end
+
+  -- The src/timerbars record of row, an aura row's name, or nil for none. Read only.
+  function s.auraTimers(row)
+    return timers[row]
+  end
+
+  -- Saves field of row's src/timerbars record as src/timerbars checks it, or with preview shows it until the next save
+  -- without saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed
+  -- value.
+  local previewed = false
+  function s.setAuraTimer(row, field, value, preview)
+    local record = timers[row]
+    value = timerbars.check(field, value)
+    if record == nil or value == nil or value == record[field] and (preview or not previewed) then
+      return false
+    end
+    record[field] = value
+    previewed = preview == true
+    if not preview then
+      saveTimers()
+    end
+    return true
   end
 
   return s

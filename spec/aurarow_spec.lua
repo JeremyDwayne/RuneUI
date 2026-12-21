@@ -3,6 +3,7 @@ local samples = require("spec/support/samples")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local timerbars = require("src/timerbars")
 local view = require("src/view")
 
 local auraRow = samples.auraRow
@@ -150,5 +151,46 @@ describe("aurarow", function()
     assert.is_not_nil(fake.find(function(_, d)
       return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30
     end))
+  end)
+
+  it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()
+    local row = auraRow()
+    local bars = timerbars.read({ show = "bars" })
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    assert.is_true(row.update(two, false, bars))
+    -- The combat row centres its 250 wide bars where its 40 pixel icons centre.
+    assert.are.same({ x = 87, y = 3, w = 250, h = 42 }, row.bounds)
+    assert.is_nil(fake.find(function(_, d)
+      return d.parent == row.layer and d.width == 38 and d.height == 38
+    end))
+    fake.writes = 0
+    assert.is_false(row.update(two, false, bars))
+    row.step(0)
+    assert.are.equal(0, fake.writes)
+    assert.is_true(row.update(two, false, nil))
+    assert.are.same({ x = 171, y = 3, w = 82, h = 40 }, row.bounds)
+    assert.are.same({ x = 0, y = 0 }, row.origin)
+  end)
+
+  it("keeps a free placed row of bars still at its bottom edge as it grows up", function()
+    local row = auraRow()
+    local bars = timerbars.read({ show = "bars", grow = "up" })
+    row.update(incite(12), false, bars)
+    local bottom = row.bounds.y + row.bounds.h
+    local origin = row.origin.y
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    assert.is_true(row.update(two, false, bars))
+    assert.are.equal(bottom, row.bounds.y + row.bounds.h)
+    assert.are.equal(origin, row.origin.y)
+    -- The longest sits at the bottom, nearest the place the list grows up from.
+    local incite12 = fake.find(function(_, d)
+      return d.content == "12"
+    end)
+    local sixMinutes = fake.find(function(_, d)
+      return d.content == "6m"
+    end)
+    assert.is_true(sixMinutes.y > incite12.y)
   end)
 end)

@@ -1,0 +1,286 @@
+-- A list of timer bars on an element's layer, as src/aurarow and src/cooldowngroup draw when a src/timerbars record
+-- shows them as bars: one bar per buff, debuff or cooling ability, each with its icon, name, stacks and time, and a
+-- fill that drains as a buff runs out or fills as an ability comes back. The list grows down or up from its place,
+-- keeping that edge still. Each bar is built on its first use and reused: an edge round the icon, the icon, the bar's
+-- track and fill, and labels for the name and time, with one for stacks built when a bar first shows some.
+local draw = require("src/draw")
+local hudparts = require("src/hudparts")
+local labels = require("src/labels")
+
+local timerlist = {}
+
+local set = draw.set
+local pos = draw.pos
+local rect = draw.rect
+local COLOURS = draw.COLOURS
+local styleFont = hudparts.styleFont
+
+timerlist.GAP = 2
+-- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
+local TIME_W = 34
+local PAD = 4
+-- A missing Keep up buff's icon alpha, as on its icon tile.
+local MISSING_ALPHA = 0.35
+-- A server tick, past which a draining bar waits for the next tick's time.
+local TICK = 0.6
+
+-- Sorts by time left, untimed last, keeping the given order among equals.
+local function sooner(a, b)
+  if a.value ~= b.value then
+    return a.value < b.value
+  end
+  return a.rank < b.rank
+end
+local function later(a, b)
+  if a.value ~= b.value then
+    return a.value > b.value
+  end
+  return a.rank < b.rank
+end
+
+-- Sorts the first n of entries, each { left, rank }, into sorted, a list reused between calls, by time left: the
+-- longest at the bottom when longest is true, else at the top, for a list growing grow, "down" or "up", from its first
+-- bar. An entry with no time sorts as the longest. Returns sorted.
+function timerlist.order(entries, n, longest, grow, sorted)
+  for i = 1, n do
+    local e = entries[i]
+    e.value = e.left or math.huge
+    sorted[i] = e
+  end
+  for i = #sorted, n + 1, -1 do
+    sorted[i] = nil
+  end
+  table.sort(sorted, (longest == (grow == "down")) and sooner or later)
+  return sorted
+end
+
+-- The geometry of a list of count of at most capacity bars, h tall, w wide, growing grow from its first bar's top left
+-- at x, y from its place: the origin, the point in the layer the place is, the layer's w and h, the y in the layer of
+-- the first bar and the step to each next one, and bounds, the shown bars from the place, at least one.
+function timerlist.layout(count, capacity, w, h, grow, x, y)
+  local step = h + timerlist.GAP
+  local up = grow == "up"
+  local originX = math.max(0, -x)
+  local originY = up and math.max(0, (capacity - 1) * step - y) or math.max(0, -y)
+  local firstY = y + originY
+  local shown = math.max(1, count)
+  return {
+    originX = originX,
+    originY = originY,
+    w = originX + x + w,
+    h = up and firstY + h or firstY + capacity * step - timerlist.GAP,
+    firstX = originX + x,
+    firstY = firstY,
+    step = up and -step or step,
+    bounds = { x = x, y = up and y - (shown - 1) * step or y, w = w, h = shown * step - timerlist.GAP },
+  }
+end
+
+local function slot(layer)
+  return {
+    edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
+    icon = draw.new(ui.Sprite, layer),
+    track = rect(layer, COLOURS.border, 0, 0, 0, 0),
+    fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0),
+    name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0),
+    time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
+  }
+end
+
+local function hideSlot(s)
+  draw.hideAll({ s.edge, s.icon, s.track, s.fill, s.name, s.time }, true)
+  if s.stacks ~= nil then
+    set(s.stacks, "hidden", true)
+  end
+  s.left = nil
+end
+
+-- The fill width of slot s, since seconds after the server tick its entry was read at.
+local function fillWidth(s, since)
+  if s.left == nil then
+    return s.missing and 0 or s.inner
+  end
+  if s.full == nil or s.full <= 0 then
+    return 0
+  end
+  local share
+  if s.count then
+    share = 1 - math.max(0, s.left - since) / s.full
+  else
+    share = math.max(s.left - math.min(since, TICK), s.floor) / s.full
+  end
+  return math.floor(s.inner * math.max(0, math.min(1, share)))
+end
+
+local function showFill(s, since)
+  local w = fillWidth(s, since)
+  set(s.fill, "hidden", w <= 0)
+  if w > 0 then
+    draw.size(s.fill, w, s.fillH)
+  end
+end
+
+-- Shows a cooling ability's whole seconds left, since seconds after the server tick, rounded up so it reads 1 until
+-- the tick that readies it.
+local function showSeconds(s, since)
+  local second = math.max(1, math.ceil(s.left - since - 1e-6))
+  if second ~= s.second then
+    s.second = second
+    set(s.time, "content", tostring(second))
+  end
+end
+
+-- name with stacks after it, as a bar with no icon shows them, cut to w pixels at points; kept until one changes.
+local function nameText(s, name, stacks, w, points)
+  if s.rawName ~= name or s.rawStacks ~= stacks or s.nameW ~= w or s.namePoints ~= points then
+    s.rawName, s.rawStacks, s.nameW, s.namePoints = name, stacks, w, points
+    local line = name ~= nil and labels.fit(name, w, points) or ""
+    if stacks ~= nil then
+      line = line == "" and ("(" .. stacks .. ")") or (line .. " (" .. stacks .. ")")
+    end
+    s.nameText = line
+  end
+  return s.nameText
+end
+
+-- A list on layer. update(entries, n, settings, x, y, capacity) shows the first n entries in the order given, each {
+-- icon, name, text, stacks, left, full, floor, count, missing }: left and full are seconds at the server tick, floor
+-- the least left can be before the next one, count marks a cooling ability whose bar fills and whose seconds count
+-- down, and missing a Keep up buff that is not running. settings is { t, look, text, rgb, edge }: t a src/timerbars
+-- record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour and edge the icon
+-- edge's. It returns whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the
+-- seconds of cooling abilities, since seconds after the server tick. hide() hides every bar.
+function timerlist.create(layer)
+  local slots = {}
+  local count = 0
+  local moving = 0
+  local list = { origin = { x = 0, y = 0 }, bounds = { x = 0, y = 0, w = 0, h = 0 } }
+
+  function list.update(entries, n, settings, x, y, capacity)
+    local t, look, text = settings.t, settings.look, settings.text
+    n = math.min(n, capacity)
+    local w, h = t.width, t.height
+    local g = timerlist.layout(n, capacity, w, h, t.grow, x, y)
+    local origin, bounds = list.origin, list.bounds
+    local b = g.bounds
+    local moved = origin.x ~= g.originX
+      or origin.y ~= g.originY
+      or bounds.x ~= b.x
+      or bounds.y ~= b.y
+      or bounds.w ~= b.w
+      or bounds.h ~= b.h
+    origin.x, origin.y = g.originX, g.originY
+    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
+
+    local thick = t.style == "thick"
+    local iconW = t.icon and h or 0
+    local barX = thick and iconW or (t.icon and iconW + PAD or 0)
+    local thinH = math.max(4, h // 4)
+    local textH = thick and h or h - thinH - 1
+    local trackY = thick and 0 or h - thinH
+    local trackH = thick and h or thinH
+    local inner = w - barX - (t.icon and thick and 1 or 2)
+    local textX = thick and barX + PAD or barX
+    local timeX = w - (thick and PAD or 0) - TIME_W
+    local nameW = timeX - textX
+    local stacksOnIcon = t.icon
+    moving = 0
+    count = n
+    for i = 1, n do
+      local e = entries[i]
+      local s = slots[i]
+      if s == nil then
+        s = slot(layer)
+        slots[i] = s
+      end
+      local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
+      draw.hideAll({ s.edge, s.icon }, not t.icon)
+      if t.icon then
+        pos(s.edge, sx, sy)
+        draw.size(s.edge, h, h)
+        set(s.edge, "rgb", settings.edge)
+        pos(s.icon, sx + 1, sy + 1)
+        draw.size(s.icon, h - 2, h - 2)
+        draw.icon(s.icon, e.icon)
+        set(s.icon, "alpha", e.missing and MISSING_ALPHA or 1)
+      end
+      set(s.track, "hidden", false)
+      pos(s.track, sx + barX, sy + trackY)
+      draw.size(s.track, w - barX, trackH)
+      set(s.fill, "rgb", settings.rgb)
+      pos(s.fill, sx + barX + (t.icon and thick and 0 or 1), sy + trackY + 1)
+      s.fillH = trackH - 2
+      s.inner, s.left, s.full, s.floor, s.count, s.missing = inner, e.left, e.full, e.floor or 0, e.count, e.missing
+      if s.left ~= nil and s.full ~= nil then
+        moving = moving + 1
+      end
+      showFill(s, 0)
+
+      local stacks = text.stacks.on and e.stacks or nil
+      local name = t.name and e.name or nil
+      local line = nameText(s, name, not stacksOnIcon and stacks or nil, nameW, text.name.points)
+      set(s.name, "hidden", line == "")
+      set(s.name, "content", line)
+      pos(s.name, sx + textX, sy)
+      draw.size(s.name, nameW, textH)
+      styleFont(s.name, text.name.font, look, false, text.name.rgb)
+      local timeShown = text.time.on and (e.count or e.text ~= nil)
+      set(s.time, "hidden", not timeShown)
+      if e.count then
+        s.second = nil
+        showSeconds(s, 0)
+      elseif timeShown then
+        set(s.time, "content", e.text)
+      end
+      pos(s.time, sx + timeX, sy)
+      draw.size(s.time, TIME_W, textH)
+      styleFont(s.time, text.time.font, look, false, text.time.rgb)
+
+      local onIcon = stacksOnIcon and stacks ~= nil
+      if onIcon and s.stacks == nil then
+        s.stacks = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+      end
+      if s.stacks ~= nil then
+        set(s.stacks, "hidden", not onIcon)
+        if onIcon then
+          set(s.stacks, "content", stacks)
+          local stacksH = math.min(12, h)
+          pos(s.stacks, sx + 1, sy + h - stacksH)
+          draw.size(s.stacks, h - 3, stacksH)
+          styleFont(s.stacks, text.stacks.font, look, false, text.stacks.rgb)
+        end
+      end
+    end
+    for i = n + 1, #slots do
+      hideSlot(slots[i])
+    end
+    return moved, g.w, g.h
+  end
+
+  function list.step(since)
+    if moving == 0 then
+      return
+    end
+    for i = 1, count do
+      local s = slots[i]
+      if s.left ~= nil and s.full ~= nil then
+        showFill(s, since)
+        if s.count then
+          showSeconds(s, since)
+        end
+      end
+    end
+  end
+
+  function list.hide()
+    for _, s in ipairs(slots) do
+      hideSlot(s)
+    end
+    count = 0
+    moving = 0
+  end
+
+  return list
+end
+
+return timerlist

@@ -26,6 +26,7 @@ profiles.KEYS = {
   "keepUp",
   "missingBuffs",
   "auraRules",
+  "auraTimers",
   "orderBuffs",
   "orderTarget",
   "orderPlayer",

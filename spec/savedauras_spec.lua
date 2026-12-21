@@ -108,4 +108,19 @@ describe("savedauras", function()
     assert.are.same({ melee = true }, s.auraRule("target", 30099).styles)
     assert.is_nil(s.auraRule("player", 30099).styles)
   end)
+
+  it("keeps each row's timer bars across loads, saving only what differs", function()
+    local store = fakeStore({ auraTimers = { playerDebuffs = { show = "bars", width = 9000, grow = "sideways" } } })
+    local s = savedauras.load(store)
+    local debuffs = s.auraTimers("playerDebuffs")
+    assert.are.same({ "bars", 400, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
+    assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "grow", "left"))
+    assert.are.same(
+      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin" } },
+      store.data.auraTimers
+    )
+    assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
+  end)
 end)
