@@ -511,6 +511,9 @@ describe("buffspage", function()
     assert.is_not_nil(fake.find(function(_, d)
       return d.sprite == RESONANCE and not d.hidden
     end))
+    -- A click on an ability held by key shows no panel, as on any custom group, and the page still redraws.
+    click(tileEdge(RESONANCE))
+    page.redraw()
     add()
     assert.is_true(shows("Resonance"))
     fake.press("Tracked")

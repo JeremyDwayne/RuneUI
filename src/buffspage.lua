@@ -933,7 +933,8 @@ function buffspage.create(window, windowWidth, height, deps)
   draw.size(form, PANEL_W, FORM_H)
 
   -- Shows t's icon in the panel, or the hint when nil, the panel reaching down to the icons' end at bottom, and
-  -- returns where the icons and the panel end on the content.
+  -- returns where the icons and the panel end on the content. A custom group has no panel, and its icons may be
+  -- ability keys.
   function showPanel(t, bottom)
     set(panel, "hidden", tabDef.custom == true)
     set(form, "hidden", t == nil)
@@ -943,7 +944,7 @@ function buffspage.create(window, windowWidth, height, deps)
     draw.size(panel, PANEL_W, h)
     draw.size(panelBg, PANEL_W, h)
     draw.size(panelLine, 1, h)
-    if t == nil then
+    if t == nil or tabDef.custom then
       return PANEL_Y + h
     end
     shownTile = t
