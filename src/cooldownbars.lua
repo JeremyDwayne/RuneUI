@@ -21,7 +21,7 @@ function cooldownbars.create(deps)
   -- Each bar's keys the game still has and the player has unlocked, kept until a bar, the ability books, what is
   -- unlocked or the combat style changes.
   local keys = {}
-  local keysVersion, keysBook, keysLocks, keysStyle = nil, nil, nil, nil
+  local keysVersion, keysBook, keysLocks, keysStyle, keysHands = nil, nil, nil, nil, nil
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
@@ -55,15 +55,16 @@ function cooldownbars.create(deps)
     return went
   end
 
-  local function keysOf(name, style)
+  local function keysOf(name, style, hands)
     local locks = book.lockVersion()
-    if keysVersion ~= matched or keysBook ~= book.version() or keysLocks ~= locks or keysStyle ~= style then
-      keysVersion, keysBook, keysLocks, keysStyle = matched, book.version(), locks, style
+    local stale = keysVersion ~= matched or keysBook ~= book.version() or keysLocks ~= locks
+    if stale or keysStyle ~= style or keysHands ~= hands then
+      keysVersion, keysBook, keysLocks, keysStyle, keysHands = matched, book.version(), locks, style, hands
       keys = {}
     end
     if keys[name] == nil then
       local list = {}
-      for _, key in ipairs(saved.keys(name, style)) do
+      for _, key in ipairs(saved.shownKeys(name, style, hands)) do
         if book.available(key) and book.unlocked(key) then
           list[#list + 1] = key
         end
@@ -87,7 +88,7 @@ function cooldownbars.create(deps)
     for key in pairs(models) do
       models[key] = nil
     end
-    if bars.holdsAmmo(state.style) then
+    if bars.holdsAmmo(state.style, state.hands) then
       models[ammo.KEY] = ammo.tile(inUse)
     end
     for sprite in pairs(bars.hidden) do
@@ -101,7 +102,7 @@ function cooldownbars.create(deps)
       if element.configure(group, saved.tileColours()) then
         moved = true
       end
-      local list = keysOf(name, state.style)
+      local list = keysOf(name, state.style, state.hands)
       local changed
       if not shown then
         changed = element.conceal(nil)
@@ -135,15 +136,15 @@ function cooldownbars.create(deps)
     end
   end
 
-  -- Whether a bar holds the Ammo in use tile for style, so the caller reads the ammo in use, from the saved bars
-  -- version and style it was last worked out for.
-  local ammoHeld, ammoVersion, ammoStyle = false, nil, nil
-  function bars.holdsAmmo(style)
-    if ammoVersion ~= saved.groupsVersion() or ammoStyle ~= style then
-      ammoVersion, ammoStyle = saved.groupsVersion(), style
+  -- Whether a bar holds the Ammo in use tile for style and hands, so the caller reads the ammo in use, from the saved
+  -- bars version, style and hands it was last worked out for.
+  local ammoHeld, ammoVersion, ammoStyle, ammoHands = false, nil, nil, nil
+  function bars.holdsAmmo(style, hands)
+    if ammoVersion ~= saved.groupsVersion() or ammoStyle ~= style or ammoHands ~= hands then
+      ammoVersion, ammoStyle, ammoHands = saved.groupsVersion(), style, hands
       ammoHeld = false
       for _, name in ipairs(saved.groupNames()) do
-        ammoHeld = ammoHeld or util.indexOf(saved.keys(name, style) or {}, ammo.KEY) ~= nil
+        ammoHeld = ammoHeld or util.indexOf(saved.shownKeys(name, style, hands) or {}, ammo.KEY) ~= nil
       end
     end
     return ammoHeld

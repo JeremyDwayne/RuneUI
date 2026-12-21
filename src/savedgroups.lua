@@ -20,6 +20,13 @@ local indexOf = util.indexOf
 
 -- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
 savedgroups.STYLES = showrules.STYLES
+-- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
+savedgroups.HANDS = { "two", "dual" }
+
+-- The id of style's list for hands: its own for "two" or "dual", else the style's.
+function savedgroups.listId(style, hands)
+  return (hands == "two" or hands == "dual") and style .. "." .. hands or style
+end
 savedgroups.GROWS = { "up", "down", "left", "right" }
 -- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
 savedgroups.ABILITIES = {
@@ -227,8 +234,8 @@ local function readLabels(saved)
 end
 
 -- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
--- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [style] = { key } }.
--- keys is the shared list.
+-- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
+-- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
   saved = type(saved) == "table" and saved or {}
   local styles = type(saved.styles) == "table" and saved.styles or {}
@@ -246,6 +253,10 @@ local function readGroup(saved, default)
   end
   for _, style in ipairs(savedgroups.STYLES) do
     group.styles[style] = stringsOnly(styles[style])
+    for _, hands in ipairs(savedgroups.HANDS) do
+      local id = savedgroups.listId(style, hands)
+      group.styles[id] = stringsOnly(styles[id])
+    end
   end
   return group
 end
@@ -366,6 +377,13 @@ function savedgroups.load(store)
     for _, name in ipairs(names) do
       local out = labels.saving(groups[name], LABEL_DEFAULTS)
       out.timers = timerbars.saving(groups[name].timers)
+      -- A hands list left empty shows the style's, so it is not saved.
+      out.styles = {}
+      for id, list in pairs(groups[name].styles) do
+        if #list > 0 or not id:find(".", 1, true) then
+          out.styles[id] = list
+        end
+      end
       store.set(savedgroups.PREFIX .. name, out)
     end
   end
@@ -568,6 +586,16 @@ function savedgroups.load(store)
       return NO_KEYS
     end
     return listFor(name, style)
+  end
+
+  -- The keys name's bar shows with style and hands, as src/adapter.hands reads them: the style's list for those
+  -- hands while it holds any, else the style's own. nil when name is not in use. Read only.
+  function s.shownKeys(name, style, hands)
+    local own = style ~= nil and s.keys(name, savedgroups.listId(style, hands))
+    if own and #own > 0 then
+      return own
+    end
+    return s.keys(name, style)
   end
 
   -- Adds key to the end of name's list for style, leaving every other bar as it is. Returns false, changing nothing,

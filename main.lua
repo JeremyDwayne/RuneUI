@@ -353,7 +353,7 @@ local function ammoShown()
   return on.resourceBars and saved.bars().ammoStacks.on
     or shown.icon.on
     or shown.text.on
-    or on.cooldownBars and bars.holdsAmmo(tracker.style())
+    or on.cooldownBars and bars.holdsAmmo(tracker.style(), adapter.hands())
 end
 -- The src/ammo model last read, which the Ammo in use tile shows.
 local ammoInUse = nil

@@ -132,9 +132,13 @@ function cooldownpage.create(page, width, height, deps)
     deps.refresh()
   end
 
-  -- The style whose lists the page edits, the bar chosen, whether its Delete button has been clicked once, and the
-  -- tab shown.
+  -- The style whose lists the page edits, and of a per-style bar the hands whose list of it, "any" for the style's
+  -- own; the bar chosen, whether its Delete button has been clicked once, and the tab shown.
   local editStyle = "magic"
+  local editHands = "any"
+  local function editList()
+    return savedgroups.listId(editStyle, editHands)
+  end
   local selected = "major"
   local confirmDelete = false
   local tab = "abilities"
@@ -243,7 +247,7 @@ function cooldownpage.create(page, width, height, deps)
     end
   end)
   button(detail, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
-    if not deps.room(#saved.keys(selected, editStyle)) then
+    if not deps.room(#saved.keys(selected, editList())) then
       say("The game has no room for more icons")
       return
     end
@@ -350,7 +354,7 @@ function cooldownpage.create(page, width, height, deps)
   local gridBack = hitArea(rect(abilitiesTab, COLOURS.panel, DETAIL_X, GRID_Y, TILES_ACROSS * STEP, GRID_H))
   local gridBar
   local function gridRows()
-    return #saved.keys(selected, editStyle) // TILES_ACROSS + 1
+    return #saved.keys(selected, editList()) // TILES_ACROSS + 1
   end
   local function scrollGrid(to)
     local max = math.max(0, gridRows() - TILE_ROWS)
@@ -402,6 +406,50 @@ function cooldownpage.create(page, width, height, deps)
     end)
     listChoices[i].shared = choice[1]
   end
+
+  -- Under them on a per-style bar, which hands' list of the style the grid edits: Any's shows unless the list for the
+  -- hands wielded holds an ability.
+  local handsParts = {}
+  local handsX = detailRight - 2 * LIST_CHOICE_W + 4
+  local handsW = 2 * LIST_CHOICE_W - 4
+  local handsY = GRID_Y + BUTTON_H + 12
+  local handsHeading = text(abilitiesTab, FONTS.body, ui.AlignMode.TOPLEFT, handsX, handsY, handsW, 22)
+  set(handsHeading, "content", "Hands")
+  handsParts[1] = handsHeading
+  local handsChoices = {}
+  for i, choice in ipairs(showrules.HANDS) do
+    local y = handsY + 26 + (i - 1) * (BUTTON_H + 4)
+    handsChoices[i] = controls.option(abilitiesTab, choice.label, handsX, y, handsW, BUTTON_H, function()
+      editHands = choice.id
+      firstRow = 0
+      manager.closePopups()
+      manager.rebuild()
+    end)
+    handsChoices[i].id = choice.id
+    for _, part in ipairs({ handsChoices[i].bg, handsChoices[i].label, handsChoices[i].canvas }) do
+      handsParts[#handsParts + 1] = part
+    end
+  end
+  local handsNoteY = handsY + 26 + #showrules.HANDS * (BUTTON_H + 4) + 2
+  local handsNote = text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, handsX, handsNoteY, handsW, 36)
+  set(handsNote, "rgb", COLOURS.mutedText)
+  handsParts[#handsParts + 1] = handsNote
+  local clearHands = button(
+    abilitiesTab,
+    "Clear this list",
+    handsX,
+    handsNoteY + 40,
+    handsW,
+    BUTTON_H,
+    "dark",
+    function()
+      local list = editList()
+      for _, key in ipairs({ table.unpack(saved.keys(selected, list)) }) do
+        saved.remove(selected, list, key)
+      end
+      changed()
+    end
+  )
 
   -- Look and When to show -----------------------------------------------------------------------------
 
@@ -709,7 +757,14 @@ function cooldownpage.create(page, width, height, deps)
     for _, choice in ipairs(listChoices) do
       controls.showOption(choice, choice.shared == group.shared)
     end
-    local keys = saved.keys(selected, editStyle)
+    local keys = saved.keys(selected, editList())
+    draw.hideAll(handsParts, group.shared)
+    for _, choice in ipairs(handsChoices) do
+      controls.showOption(choice, choice.id == editHands)
+    end
+    local own = editHands ~= "any"
+    set(handsNote, "content", own and (#keys == 0 and "Empty, so Any's list shows" or "Own list of " .. #keys) or "")
+    clearHands.group.set("hidden", group.shared or not own or #keys == 0)
     local models = sampleTiles(keys)
     local all = saved.tileColours()
     showTiles(
@@ -785,14 +840,14 @@ function cooldownpage.create(page, width, height, deps)
         return
       end
       local target = { kind = dropTarget.kind, index = dropTarget.index + skipped }
-      local action = editor.dropAction(saved.keys(selected, editStyle), t.key, target)
+      local action = editor.dropAction(saved.keys(selected, editList()), t.key, target)
       if action == nil then
         return
       end
       if action.op == "swap" then
-        saved.swap(t.key, action.other, selected, editStyle)
+        saved.swap(t.key, action.other, selected, editList())
       else
-        saved.move(t.key, selected, editStyle, action.index)
+        saved.move(t.key, selected, editList(), action.index)
       end
       changed()
     end,
@@ -811,7 +866,7 @@ function cooldownpage.create(page, width, height, deps)
   local tileHover = deps.tooltip.hover(editorTiles, function() end)
   local removeLabels = {}
   local function removeKey(key)
-    saved.remove(selected, editStyle, key)
+    saved.remove(selected, editList(), key)
     manager.closePopups()
     changed()
   end
@@ -821,13 +876,13 @@ function cooldownpage.create(page, width, height, deps)
   -- Picker ----------------------------------------------------------------------------------------------
 
   local function holds(name, key)
-    return util.indexOf(saved.keys(name, editStyle), key) ~= nil
+    return util.indexOf(saved.keys(name, savedgroups.listId(editStyle, editHands)), key) ~= nil
   end
 
   -- Puts row's ability on the chosen bar or takes it off. Returns why not when the game has no room for its icon.
   local function choose(row, add)
     if not add then
-      saved.remove(selected, editStyle, row.key)
+      saved.remove(selected, editList(), row.key)
     else
       if not deps.room(1) then
         return "The game has no room for more icons"
@@ -837,7 +892,7 @@ function cooldownpage.create(page, width, height, deps)
         saved.learn(row.key, row.name, row.sprite)
         tracker.seed({ [row.key] = { name = row.name, icon = row.sprite, forms = row.forms } })
       end
-      saved.add(selected, editStyle, row.key)
+      saved.add(selected, editList(), row.key)
     end
     changed()
   end

@@ -105,6 +105,23 @@ describe("savedgroups", function()
     assert.are.same({ height = 12, longest = false }, store.data["bar/" .. copy].timers)
   end)
 
+  it("keeps a style's own list for two-handed or dual wield, shown with those hands until emptied", function()
+    local store = fakeStore()
+    local s = savedgroups.load(store)
+    local dual = savedgroups.listId("magic", "dual")
+    assert.is_true(s.add("major", dual, "D"))
+    assert.are.same(
+      { { "D" }, s.keys("major", "magic") },
+      { s.shownKeys("major", "magic", "dual"), s.shownKeys("major", "magic", "two") }
+    )
+    local reloaded = savedgroups.load(store)
+    assert.are.same({ "D" }, reloaded.keys("major", dual))
+    -- An emptied list shows the style's own again, and is saved as nothing.
+    reloaded.remove("major", dual, "D")
+    assert.are.same(reloaded.keys("major", "magic"), reloaded.shownKeys("major", "magic", "dual"))
+    assert.is_nil(store.data["bar/major"].styles[dual])
+  end)
+
   it("moves and swaps abilities within a group's list", function()
     local s = edited()
     s.move("C", "rotation", "magic", 1)

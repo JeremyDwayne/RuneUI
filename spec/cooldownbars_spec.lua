@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local savedgroups = require("src/savedgroups")
 local fakeStore = require("spec/support/fake_store")
 local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
@@ -130,6 +131,21 @@ describe("cooldownbars", function()
     assert.is_not_nil(count)
     h.update(nil, nil)
     assert.is_false(fake.shown(count))
+  end)
+
+  it("shows a style's list for the hands wielded while it holds any, else the style's own", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    h.saved.setGroup(name, "shared", false)
+    for i = 1, 3 do
+      h.saved.add(name, "magic", KEYS[i])
+    end
+    h.saved.add(name, savedgroups.listId("magic", "dual"), KEYS[4])
+    h.update()
+    assert.are.equal(3, shownTiles(h, name))
+    h.state.hands = "dual"
+    h.update()
+    assert.are.equal(1, shownTiles(h, name))
   end)
 
   it("makes a bar's element as it is added and frees it as it is deleted", function()
