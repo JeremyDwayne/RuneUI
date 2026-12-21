@@ -873,6 +873,7 @@ end
 
 optionsWindow = options.create(top, {
   saved = saved,
+  typed = adapter.typedLength,
   history = history.open,
   tracker = tracker,
   elements = elements,

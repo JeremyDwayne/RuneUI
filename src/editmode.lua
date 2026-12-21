@@ -74,7 +74,8 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 
 -- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
--- function run by the toolbar's Done, changed = function run as edit mode opens or closes }. Returns
+-- function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = optional
+-- function counting the characters typed into chat and not sent }. Returns
 -- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
 -- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
 -- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
@@ -797,18 +798,25 @@ function editmode.create(root, deps)
     [GameKey.UP] = { 0, -1 },
     [GameKey.DOWN] = { 0, 1 },
   }
-  -- Shift held, tracked for a drag, and the arrow keys, which nudge the locked element.
+  -- Shift held, tracked for a drag, and the arrow keys, which nudge the locked element unless they move the caret
+  -- through text typed into chat.
   Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = true
     end
     local step = nudges[e.gameKey]
-    if step ~= nil then
+    if step ~= nil and not (deps.typed ~= nil and deps.typed() > 0) then
       nudge(step[1], step[2])
     end
   end)
   Event.KeyUp.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
+      shiftHeld = false
+    end
+  end)
+  -- Shift's release goes to another window once this one loses focus, so losing it counts as a release.
+  Event.WindowFocusChanged.Subscribe("runeuiEditModeKeys", function(e)
+    if not e.hasFocus then
       shiftHeld = false
     end
   end)
@@ -885,6 +893,7 @@ function editmode.create(root, deps)
     Event.Draw.Unsubscribe("runeuiEditMode")
     Event.KeyDown.Unsubscribe("runeuiEditModeKeys")
     Event.KeyUp.Unsubscribe("runeuiEditModeKeys")
+    Event.WindowFocusChanged.Unsubscribe("runeuiEditModeKeys")
   end
 
   return mode

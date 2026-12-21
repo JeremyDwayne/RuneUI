@@ -31,7 +31,7 @@ end
 -- The options window over every HUD element, opened, with the elements extra(root) returns among them when it is
 -- given. The HUD draws from data, a store's saved tables, or else at an earlier profile's sizes, whose unit frames
 -- are tall enough for their own header. Returns the elements by name, the settings, the options window and the root.
-local function openOptions(extra, data)
+local function openOptions(extra, data, typed)
   local root = fake.component()
   root:SetSize(1710, 1041)
   local tooltip = view.tooltip(root)
@@ -64,6 +64,7 @@ local function openOptions(extra, data)
     view = view,
     refresh = function() end,
     configured = function() end,
+    typed = typed,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
   fake.press("Options")
@@ -71,8 +72,8 @@ local function openOptions(extra, data)
 end
 
 -- Edit mode entered from the options window, returning as openOptions does.
-local function enterEditMode(extra, data)
-  local elements, saved, window, root = openOptions(extra, data)
+local function enterEditMode(extra, data, typed)
+  local elements, saved, window, root = openOptions(extra, data, typed)
   fake.press("Edit mode")
   return elements, saved, window, root
 end
@@ -567,6 +568,30 @@ describe("edit mode", function()
     assert.are.same({ major.x + 2, major.y - 1 }, { saved.positions().major.x, saved.positions().major.y })
     assert.are.equal(rotationX + 2, elements.rotation.layer.x)
     assert.is_true(shows("Major locked"))
+  end)
+
+  it("nudges nothing while chat holds typed text, and drops Shift when the window loses focus", function()
+    local typed = 0
+    local elements, saved = enterEditMode(nil, nil, function()
+      return typed
+    end)
+    local major = savedlayout.DEFAULT_POSITIONS.major
+    shiftClick(elements.major)
+    typed = 3
+    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    assert.are.same(major, saved.positions().major)
+    typed = 0
+    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    assert.are.equal(major.x + 1, saved.positions().major.x)
+    -- Shift's release went to another window: a still click after it is a plain click, which locks nothing.
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    shift(true)
+    fake.fire("WindowFocusChanged", { hasFocus = false })
+    local tint = overlayOf(elements.rotation)
+    fake.hook(tint, "ONCLICK")
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    assert.is_false(shows("Rotation locked"))
   end)
 
   it("nudges a locked anchored element by saving its new gap and offset", function()
