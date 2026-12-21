@@ -62,7 +62,7 @@ function stackbar.create(root, name)
     local tall = own.height - 2
     for left = -tall + STRIPE // 2, w - 1, STRIPE do
       local from, to = math.max(left, 0), math.min(left + tall, w)
-      canvas:AddLine(x + from, 1 + tall - (from - left), x + to, 1 + tall - (to - left), 2, dark)
+      pcall(canvas.AddLine, canvas, x + from, 1 + tall - (from - left), x + to, 1 + tall - (to - left), 2, dark)
     end
   end
 
