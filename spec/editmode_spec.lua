@@ -100,13 +100,8 @@ local function shows(content)
   end) ~= nil
 end
 
--- Starts an anchor pick on an element too short for its own header: hovering it shows the shared header above
--- it, built after every overlay, so its Anchor is the last one shown.
-local function pickSmall(element)
-  local tint = fake.find(function(c, d)
-    return fake.hasHook(c, "ONMOUSEOVER") and d.width == element.bounds.w and d.height == element.bounds.h
-  end)
-  fake.hook(tint, "ONMOUSEOVER")
+-- Presses the last Anchor button shown, the shared header's when it shows, since it is built after every overlay.
+local function pressLastAnchor()
   local count = 0
   for _, c in ipairs(fake.created) do
     if c.content == "Anchor" and fake.shown(c) then
@@ -114,6 +109,16 @@ local function pickSmall(element)
     end
   end
   fake.press("Anchor", count)
+end
+
+-- Starts an anchor pick on an element too short for its own header: hovering it shows the shared header above
+-- it, so its Anchor is the last one shown.
+local function pickSmall(element)
+  local tint = fake.find(function(c, d)
+    return fake.hasHook(c, "ONMOUSEOVER") and d.width == element.bounds.w and d.height == element.bounds.h
+  end)
+  fake.hook(tint, "ONMOUSEOVER")
+  pressLastAnchor()
 end
 
 -- Hovers each spot in the open anchor menu until its name reads label, then clicks it.
@@ -137,6 +142,16 @@ local function grab(element)
   shift(true)
   fake.hook(tint, "ONCLICK")
   return tint
+end
+
+-- Clicks element's overlay with Shift held, the cursor wandering 1 px between press and release as a hand's does.
+local function shiftClick(element)
+  local tint = grab(element)
+  frame()
+  fake.mouse.x = 301
+  frame()
+  fake.hook(tint, "ONRELEASE")
+  shift(false)
 end
 
 describe("edit mode", function()
@@ -241,14 +256,19 @@ describe("edit mode", function()
     assert.are.equal(x + 50, layer.x)
   end)
 
-  it("makes no client writes on an idle logic tick or while a move is held still", function()
+  it("makes no client writes on an idle logic tick, a move held still or a locked element", function()
     local elements = enterEditMode()
     fake.writes = 0
     frame()
     assert.are.equal(0, fake.writes)
-    grab(elements.player)
+    local tint = grab(elements.player)
     fake.mouse.x = 350
     frame()
+    fake.writes = 0
+    frame()
+    assert.are.equal(0, fake.writes)
+    fake.hook(tint, "ONRELEASE")
+    shiftClick(elements.major)
     fake.writes = 0
     frame()
     assert.are.equal(0, fake.writes)
@@ -375,6 +395,7 @@ describe("edit mode", function()
     assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x + 50, saved.positions().major.x)
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, saved.positions().player)
     assert.are.same(savedlayout.DEFAULT_ANCHORS, saved.anchors())
+    assert.is_false(shows("Major locked"))
   end)
 
   it("saves a dragged anchored element's new gap and offset", function()
@@ -397,6 +418,9 @@ describe("edit mode", function()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
+      -- Out past a Shift click's slop and back, so a Shift press makes a drag.
+      fake.mouse.y = 280
+      frame()
       fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
@@ -514,4 +538,40 @@ describe("edit mode", function()
       assert.are.same({ before.x + 40, before.y + 20 }, { saved.positions()[name].x, saved.positions()[name].y })
     end
   )
+
+  it("locks onto an element from a Shift click, which moves nothing, keeping its header over it", function()
+    local elements, saved = enterEditMode()
+    local x = elements.major.layer.x
+    shiftClick(elements.major)
+    assert.are.same(savedlayout.DEFAULT_POSITIONS, saved.positions())
+    assert.are.equal(x, elements.major.layer.x)
+    assert.is_true(shows("Major locked"))
+
+    fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
+    assert.is_true(shows("Major locked"))
+    pressLastAnchor()
+    assert.is_true(shows("Click the element to anchor Major to"))
+  end)
+
+  it("unlocks on a Shift click on the element again, a click on empty space or Esc, before Esc leaves", function()
+    local elements, _, window = enterEditMode()
+    shiftClick(elements.major)
+    shiftClick(elements.major)
+    assert.is_false(shows("Major locked"))
+
+    shiftClick(elements.major)
+    local empty = fake.find(function(c, d)
+      return fake.hasHook(c, "ONCLICK") and not fake.hasHook(c, "ONRELEASE") and d.width == 1710 and d.height == 1041
+    end)
+    fake.hook(empty, "ONCLICK")
+    assert.is_false(shows("Major locked"))
+    assert.is_false(fake.shown(empty))
+
+    shiftClick(elements.major)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_false(shows("Major locked"))
+    assert.is_true(window.editing())
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_false(window.editing())
+  end)
 end)
