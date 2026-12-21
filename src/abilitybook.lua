@@ -70,6 +70,70 @@ local WEAPONS = {
     { weapon = "Bow of the Last Guardian", name = "Balance by Force", icon = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE },
   },
 }
+-- The weapon specials with no cooldown var, by the text every kind of their weapon's name holds and the special's
+-- name. Their tiles show the keybind that fires them and any buff they give. Each is keyed WEAPON_ and its name in
+-- capitals, and takes its weapon's item icon from the struct of that name where the game has one.
+local SPECIALS = {
+  { "Armadyl godsword", "Armadyl's Judgement" },
+  { "Bone dagger", "Backstab" },
+  { "Dragon hatchet", "Clobber" },
+  { "Korasi's sword", "Disrupt" },
+  { "Dragon mace", "Draconic Blow" },
+  { "Dragon longsword", "Draconic Cleave" },
+  { "Dragon dagger", "Draconic Puncture" },
+  { "Dragon scimitar", "Draconic Slash" },
+  { "Abyssal whip", "Energy Drain" },
+  { "Ancient mace", "Favour of the War God" },
+  { "Vesta's longsword", "Feint" },
+  { "Lava whip", "Get Over Here!" },
+  { "Annihilation", "Gravitate" },
+  { "Saradomin godsword", "Healing Blade" },
+  { "Zamorak godsword", "Ice Cleave" },
+  { "Rune claws", "Impale" },
+  { "Brackish blade", "Liquefy" },
+  { "Noxious", "Mirrorback" },
+  { "Statius's warhammer", "Obliterate" },
+  { "Dragon 2h sword", "Powerstab" },
+  { "Granite maul", "Quick Smash" },
+  { "Dragon battleaxe", "Rampage" },
+  { "Saradomin sword", "Saradomin's Lightning" },
+  { "Dragon spear", "Shove" },
+  { "Dragon claw", "Slice & Dice" },
+  { "Vesta's spear", "Spear Wall" },
+  { "Barrelchest anchor", "Sunder" },
+  { "Dragon halberd", "Sweep" },
+  { "Varanus's Mercy", "The Final Flurry" },
+  { "Bandos godsword", "Warstrike" },
+  { "Darklight", "Weaken" },
+  { "Hand cannon", "Aimed Shot" },
+  { "Guthix bow", "Balanced Shot" },
+  { "Rune throwing axe", "Chain Hit" },
+  { "Strykebow", "Deep Burn" },
+  { "Zanik's crossbow", "Defiance" },
+  { "Dark bow", "Descent of Darkness" },
+  { "Zamorak bow", "Destructive Shot" },
+  { "Decimation", "Locate" },
+  { "Morrigan's throwing axe", "Hamstring" },
+  { "Morrigan's javelin", "Phantom Strike" },
+  { "Magic longbow", "Powershot" },
+  { "Saradomin bow", "Restorative Shot" },
+  { "Malachi's tooth", "Sanguine Volley" },
+  { "Gloomfire bow", "Shadowfall" },
+  { "Seercull", "Soulshot" },
+  { "Eldritch crossbow", "Split Soul" },
+  { "Magic shortbow", "Twin Fang" },
+  { "Guthix staff", "Claws of Guthix" },
+  { "Obliteration", "Devour" },
+  { "Zamorak staff", "Flames of Zamorak" },
+  { "Staff of Sliske", "From the Shadows" },
+  { "Iban's staff", "Iban Blast" },
+  { "Zuriel's staff", "Miasmic Barrage" },
+  { "Staff of light", "Power of Light" },
+  { "Penance trident", "Reap" },
+  { "Saradomin staff", "Saradomin Strike" },
+  { "Armadyl battlestaff", "Tempest of Armadyl" },
+  { "Legatus's emberstaff", "The Last Command" },
+}
 -- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
 local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
 -- The Ammo in use tile's row: the ammo or spell in use, which has no struct or cooldown, under the quiver's icon.
@@ -204,6 +268,18 @@ function abilitybook.create(client)
       else
         local words = key:sub(#WEAPON + 1):lower():gsub("_", " ")
         entry = { struct = struct, name = words:sub(1, 1):upper() .. words:sub(2), icon = SPECIAL_ICON }
+      end
+      if keys[key] == nil then
+        add(list, keys, key, "Weapons", entry)
+      end
+    end
+    for _, special in ipairs(SPECIALS) do
+      local weapon, name = special[1], special[2]
+      local key = WEAPON .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
+      local found = client.weapon and client.weapon(STRUCT .. key)
+      local entry = { name = weapon, subtitle = name, icon = SPECIAL_ICON, weapon = weapon }
+      if found ~= nil and found.icon ~= nil then
+        entry.struct, entry.icon = found.struct, found.icon
       end
       if keys[key] == nil then
         add(list, keys, key, "Weapons", entry)
