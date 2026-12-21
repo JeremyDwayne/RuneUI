@@ -20,14 +20,15 @@ local COLOURS = draw.COLOURS
 -- A cooling row's blocks fill in the cooldown red. conceal(room) hides
 -- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
 -- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
--- shows.
+-- shows. While a row's text or words show, the layer, which clips, reaches above and below a bar thinner than the
+-- label by bounds.y, so they show whole while the bar stays where it is placed.
 function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
-  draw.pos(canvas, 0, 0)
   local label = nil
   set(layer, "hidden", true)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
+  local pad = 0
   local bar = { layer = layer, bounds = bounds }
   local shown, own = nil, nil
   local last = nil
@@ -40,8 +41,8 @@ function stackbar.create(root, name)
     if hidden and not room then
       w, h = 0, 0
     end
-    local moved = bounds.w ~= w or bounds.h ~= h
-    bounds.w, bounds.h = w, h
+    local moved = bounds.w ~= w or bounds.h ~= h or bounds.y ~= pad
+    bounds.y, bounds.w, bounds.h = pad, w, h
     return moved
   end
 
@@ -105,6 +106,10 @@ function stackbar.create(root, name)
     local text = last and last.text
     local setting = own.labels.value
     local on = setting.on or words ~= nil or text ~= nil
+    local points = labels.points(setting, shown, role)
+    pad = (words ~= nil or text ~= nil) and math.max(0, (points + 5 - own.height) // 2) or 0
+    draw.size(layer, own.width, own.height + 2 * pad)
+    draw.pos(canvas, 0, pad)
     if label == nil then
       if not on then
         return
@@ -112,9 +117,8 @@ function stackbar.create(root, name)
       label = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     end
     set(label, "hidden", not on)
-    local points = labels.points(setting, shown, role)
     local spot = { w = own.width - 8, h = points + 4, padX = 4, padY = 0 }
-    hudparts.placeLabel(label, setting, spot, 0, 0, own.width, own.height)
+    hudparts.placeLabel(label, setting, spot, 0, pad, own.width, own.height)
     local content = last and tostring(last.count) or ""
     if words ~= nil then
       content = content .. ", " .. words
@@ -144,7 +148,6 @@ function stackbar.create(root, name)
       return false
     end
     shown, own = look, look.bars[name]
-    draw.size(layer, own.width, own.height)
     draw.size(canvas, own.width, own.height)
     if last ~= nil then
       redraw()

@@ -103,6 +103,15 @@ describe("stackbar", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("grows its layer round a label taller than the bar, keeping the bar where it is placed", function()
+    local bar = stackbar.create(fake.component(), "ammoStacks")
+    bar.show({ key = "ammoStacks", count = 3, max = 12, gold = 0, cooling = true, text = "20" })
+    local label = samples.label("20")
+    local layerH = bar.layer.height
+    assert.is_true(label.y >= 0 and label.y + label.height <= layerH)
+    assert.are.same({ 6, (layerH - 6) // 2 }, { bar.bounds.h, bar.bounds.y })
+  end)
+
   it("fills a cooling row's blocks in the cooldown red", function()
     local bar, _, drawn = necrosis()
     bar.show({ key = "ammoStacks", count = 2, max = 12, gold = 0, cooling = true, text = "5" })
