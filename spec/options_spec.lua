@@ -140,6 +140,18 @@ describe("options", function()
     assert.are.same({ true, false, true, false }, seen)
   end)
 
+  it("gives no right click menu entry while the window is closed", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+    })
+    assert.is_nil(window.menuEntry())
+  end)
+
   it("enters edit mode without the window, as the minimap button's menu does, and Done only leaves it", function()
     local root = fake.component()
     local window = options.create(root, {

@@ -701,7 +701,7 @@ function options.create(root, deps)
     -- The right click menu entry over the shown page's icon under the mouse, as its text, action and argument, or
     -- nil: Remove on the Buffs page and in the Cooldown manager.
     menuEntry = function()
-      local page = windowOpen and pages[currentPage]
+      local page = windowOpen and pages[currentPage] or nil
       if page ~= nil and page.menuEntry ~= nil then
         return page.menuEntry()
       end
