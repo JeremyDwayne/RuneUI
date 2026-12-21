@@ -462,7 +462,7 @@ function savedgroups.load(store)
     return version
   end
 
-  -- Names of the bars in use, built-in ones first, then added ones in the order added.
+  -- Names of the bars in use, in the order the player put them in, a new one last.
   function s.groupNames()
     return { table.unpack(order) }
   end
