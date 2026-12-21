@@ -639,7 +639,9 @@ local NO_RESOURCES = { byAbility = {} }
 local function updateBars(appearance, debuffs)
   local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
   elements.player.inUse = on.playerFrame
-  elements.player.update(on.playerFrame and frames.player(playerReads, appearance.lifepoints) or NO_FRAME)
+  elements.player.update(
+    on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
+  )
   local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.inUse = on.targetFrame

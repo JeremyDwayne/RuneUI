@@ -78,7 +78,7 @@ style.DARK_EDGE = 0x000000
 style.STYLE_COLOURS =
   { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0, defensive = 0xc8ccd2 }
 -- Each frame's default colour: the game's red for the player's and party's lifepoints and green for the target's.
-style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, party = 0xb3160c }
+style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, party = 0xb3160c, prayer = 0x7b4fc0 }
 
 -- The fixed colours every colour setting offers after Default and Combat style or Game.
 style.COLOURS = {
@@ -120,6 +120,7 @@ style.HIGHLIGHT_GOLD = bardefs.GOLD
 style.DEFAULT_COLOURS = {
   playerColour = style.FRAME_COLOURS.player,
   targetColour = style.FRAME_COLOURS.target,
+  prayerColour = style.FRAME_COLOURS.prayer,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
   -- Bosses' names in the game's overhead yellow, players' and NPCs fighting the player in white and the rest grey.
@@ -368,10 +369,11 @@ function style.barColourAt(look, value)
 end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
--- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, texture, border,
--- frames, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels' settings by id.
--- family and step are the HUD's font family and text step, which a label with a size of its own takes its font from.
--- frames holds the player and target frames' { width, height } by kind.
+-- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, prayer,
+-- texture, border, frames, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels'
+-- settings by id. family and step are the HUD's font family and text step, which a label with a size of its own takes
+-- its font from.
+-- frames holds the player and target frames' { width, height } by kind, the player's with its prayer bar's height.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, labels, family, shape, gold, timer = { buff, cooldown }, change = { when, at,
 -- rgb } }, labels its labels' settings by id and family the font family they take. The cast bar's rgb is nil for Combat
@@ -410,10 +412,11 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     text = textColour.rgb,
     player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
     target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
+    prayer = style.barRgb("prayerColour", appearance.prayerColour, equippedStyle),
     texture = appearance.texture,
     border = appearance.border,
     frames = {
-      player = { width = appearance.playerWidth, height = appearance.playerHeight },
+      player = { width = appearance.playerWidth, height = appearance.playerHeight, prayer = appearance.prayerHeight },
       target = { width = appearance.targetWidth, height = appearance.targetHeight },
     },
     bars = barLooks(savedBars, appearance, equippedStyle),

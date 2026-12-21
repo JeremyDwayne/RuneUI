@@ -11,6 +11,9 @@ frames.LIFEPOINTS = {
   { id = "percent", label = "78%" },
 }
 
+-- What the prayer label shows.
+frames.PRAYER = { { id = "points", label = "Points" }, { id = "percent", label = "Percent" } }
+
 -- Stacks that show on a bar of their own, by its src/bardefs name, read by their VarPlayer name, with the cooldown key
 -- of the ability that spends them when one does, the stacks it spends per cast, its cap when nil, and the stacks one
 -- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
@@ -139,8 +142,9 @@ local function valueText(format, lifepoints, percent, max)
 end
 
 -- reads: { available, name, lifepoints, lifepointsLabel, prayerValue, prayerLabel }. format is one of
--- frames.LIFEPOINTS, short when nil.
-function frames.player(reads, format)
+-- frames.LIFEPOINTS, short when nil, and prayerFormat one of frames.PRAYER, points when nil or while the most prayer
+-- does not read.
+function frames.player(reads, format, prayerFormat)
   if not reads.available or reads.lifepoints == nil then
     return { hidden = true }
   end
@@ -161,6 +165,9 @@ function frames.player(reads, format)
     model.prayerText = tostring(points)
     if prayerMax ~= nil and prayerMax > 0 then
       model.prayerFill = clamp(points / prayerMax, 0, 1)
+      if prayerFormat == "percent" then
+        model.prayerText = percentText(points, prayerMax)
+      end
     end
   end
   return model

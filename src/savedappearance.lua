@@ -24,6 +24,7 @@ savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
 savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
+savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = {
   min = styling.ROLES.body + savedappearance.TEXT_STEP_MIN,
@@ -150,6 +151,10 @@ local FIELDS = {
   playerHeight = { 38, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
   targetWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
   targetHeight = { 38, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
+  -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
+  prayerHeight = { 6, range(savedappearance.PRAYER_HEIGHT.min, savedappearance.PRAYER_HEIGHT.max) },
+  prayerColour = { "default", colour(styling.BAR_COLOURS) },
+  prayerText = { "points", option(frames.PRAYER) },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },
@@ -190,14 +195,14 @@ for row, size in pairs(savedappearance.AURA_ICONS) do
   FIELDS[row .. "Icon"] = { size, range(savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max) }
 end
 
--- A label's id, its name on its Labels table and its default src/labels setting. A look saved before labels had
--- settings kept the text size of some under legacy, which they start at.
-local function label(id, title, place, legacy)
+-- A label's id, its name on its Labels table and its default src/labels setting, which shows it unless off. A look
+-- saved before labels had settings kept the text size of some under legacy, which they start at.
+local function label(id, title, place, legacy, off)
   return {
     id = id,
     label = title,
     legacy = legacy,
-    default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
+    default = { on = not off, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
   }
 end
 -- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
@@ -206,6 +211,7 @@ savedappearance.LABEL_GROUPS = {
   frames = {
     label("playerName", "Player name", 4),
     label("playerValue", "Player value", 6),
+    label("playerPrayer", "Player prayer", 5, nil, true),
     label("targetName", "Target name", 4),
     label("targetValue", "Target value", 6),
   },

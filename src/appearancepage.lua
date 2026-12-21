@@ -692,20 +692,26 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Text colour", style.TEXT_COLOURS, "textColour", 130)
 
     b.heading("Unit frames")
-    for _, frame in ipairs({ "player", "target" }) do
-      local field = frame .. "Colour"
-      b.colour(frame == "player" and "Player colour" or "Target colour", field, style.BAR_COLOURS, function(value)
-        return style.barRgb(field, value, deps.tracker.style())
+    for _, row in ipairs({
+      { "Player colour", "playerColour" },
+      { "Target colour", "targetColour" },
+      { "Prayer colour", "prayerColour" },
+    }) do
+      b.colour(row[1], row[2], style.BAR_COLOURS, function(value)
+        return style.barRgb(row[2], value, deps.tracker.style())
       end)
     end
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
+    b.choiceSetting("Prayer text", frames.PRAYER, "prayerText", 140)
     local frameW, frameH = savedappearance.FRAME_WIDTH, savedappearance.FRAME_HEIGHT
     for _, frame in ipairs({ { "player", "Player" }, { "target", "Target" } }) do
       b.stepperSetting(frame[2] .. " frame width", frame[1] .. "Width", frameW.min, frameW.max)
       b.stepperSetting(frame[2] .. " frame height", frame[1] .. "Height", frameH.min, frameH.max)
     end
+    local prayerH = savedappearance.PRAYER_HEIGHT
+    b.stepperSetting("Prayer bar height", "prayerHeight", prayerH.min, prayerH.max)
 
     -- The unit frames' labels, with a button that puts them back.
     local frameLabels = savedappearance.LABEL_GROUPS.frames
@@ -728,8 +734,8 @@ function appearancepage.create(page, width, height, deps)
         end
       ).bg
     )
-    b.labels(frameLabels, function()
-      return "body"
+    b.labels(frameLabels, function(labelID)
+      return labelID == "playerPrayer" and "small" or "body"
     end)
 
     -- Every highlight's colour and border, set once for the whole HUD.
@@ -768,7 +774,7 @@ function appearancepage.create(page, width, height, deps)
       view.setLook(elements, look)
       tiles.update(SAMPLE_TILES, 0)
       aura.update(SAMPLE_AURAS, false)
-      player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints))
+      player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints, appearance.prayerText))
       target.update(frames.target(SAMPLE_TARGET, appearance.lifepoints))
       local tilesW = #SAMPLE_TILES * (TILE_SIZE + 2) - 2
       draw.pos(tiles.layer, PREVIEW_X, PREVIEW_Y)

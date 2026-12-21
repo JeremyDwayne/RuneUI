@@ -42,6 +42,12 @@ describe("frames.player", function()
     assert.is_nil(model.fill)
   end)
 
+  it("gives prayer as a percent, or as points until the most reads", function()
+    assert.are.equal("96%", frames.player(reads, nil, "percent").prayerText)
+    local bare = { available = true, name = "J", lifepoints = 6800, prayerValue = 6530436 }
+    assert.are.equal("960", frames.player(bare, nil, "percent").prayerText)
+  end)
+
   it("decodes prayer points from the packed var and fills against the label max", function()
     local model = frames.player(reads)
     assert.are.equal("960", model.prayerText)
