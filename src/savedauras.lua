@@ -1,11 +1,12 @@
 -- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs and
 -- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, how each
--- row shows as src/timerbars, the custom buff groups, and the member of each family last seen, which every profile
--- shares. Pure: reads and
+-- row shows as src/timerbars, each buff's and combat style's bar colour, the custom buff groups, and the member of
+-- each family last seen, which every profile shares. Pure: reads and
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local families = require("src/families")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
+local style = require("src/style")
 local timerbars = require("src/timerbars")
 local util = require("src/util")
 
@@ -47,6 +48,22 @@ local function readMap(saved, valid)
     local n = math.tointeger(tonumber(sprite))
     if n ~= nil and valid(value) then
       out[tostring(n)] = value
+    end
+  end
+  return out
+end
+
+local function isRgb(value)
+  local rgb = math.tointeger(value)
+  return type(value) == "number" and rgb ~= nil and rgb >= 0 and rgb <= 0xFFFFFF
+end
+
+-- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
+local function readStyleColours(saved)
+  local out = {}
+  for name in pairs(style.STYLE_COLOURS) do
+    if type(saved) == "table" and isRgb(saved[name]) then
+      out[name] = math.tointeger(saved[name])
     end
   end
   return out
@@ -211,6 +228,8 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
+  local colours = readMap(store.get("auraColours"), isRgb)
+  local styleColours = readStyleColours(store.get("styleColours"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
   -- A Keep up saved on a family's member before Keep up kept up whole families keeps up its family, under that
@@ -372,6 +391,51 @@ function savedauras.load(store)
   function s.setAuraRule(kind, sprite, rule)
     rules[kind][tostring(sprite)] = not showrules.anyWeapon(rule) and rule or nil
     store.set("auraRules", rules)
+  end
+
+  -- Bar colours shown while a colour drag previews them, by buff key and by style, until the next save.
+  local previewColours, previewStyles = {}, {}
+
+  -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
+  function s.auraColour(sprite)
+    local key = tostring(sprite)
+    return previewColours[key] or colours[key]
+  end
+
+  -- Saves the bar colour of the buff under sprite, or with preview shows it until the next save without saving it,
+  -- as a colour drag does before its release. Returns whether it changed.
+  function s.setAuraColour(sprite, rgb, preview)
+    local key = tostring(sprite)
+    if not isRgb(rgb) or s.auraColour(sprite) == rgb and (preview or previewColours[key] == nil) then
+      return false
+    end
+    previewColours[key] = preview and rgb or nil
+    if not preview then
+      colours[key] = rgb
+      store.set("auraColours", colours)
+    end
+    return true
+  end
+
+  -- The bar colour of a combat style, one of src/style's STYLE_COLOURS names: the one saved or the game's.
+  function s.styleColour(name)
+    return previewStyles[name] or styleColours[name] or style.STYLE_COLOURS[name]
+  end
+
+  -- Saves a combat style's bar colour, or with preview shows it until the next save. Returns whether it changed.
+  function s.setStyleColour(name, rgb, preview)
+    if style.STYLE_COLOURS[name] == nil or not isRgb(rgb) then
+      return false
+    end
+    if s.styleColour(name) == rgb and (preview or previewStyles[name] == nil) then
+      return false
+    end
+    previewStyles[name] = preview and rgb or nil
+    if not preview then
+      styleColours[name] = rgb
+      store.set("styleColours", styleColours)
+    end
+    return true
   end
 
   -- Saves each row's src/timerbars record, keeping only what differs from the defaults.
