@@ -72,11 +72,24 @@ local function alias(query)
   end
 end
 
+-- Whether row's name holds word and one of its forms is a greater one.
+local function greaterOf(row, word)
+  if row.forms == nil or not holds(row.name, word) then
+    return false
+  end
+  for _, form in ipairs(row.forms) do
+    if holds(form.name, "greater ") then
+      return true
+    end
+  end
+  return false
+end
+
 -- Whether row matches query or what it stands for, also given.
 local function found(row, query, also)
   return matches(row, query)
     or also ~= nil and matches(row, also.query)
-    or also ~= nil and also.base ~= nil and row.forms ~= nil and matches(row, also.base)
+    or also ~= nil and also.base ~= nil and greaterOf(row, also.base)
 end
 
 -- What a list shows once: an ability's key, or an icon under one name.
