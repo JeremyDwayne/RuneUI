@@ -7,6 +7,7 @@ local bardefs = require("src/bardefs")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local layout = require("src/layout")
+local util = require("src/util")
 
 local editmode = {}
 
@@ -59,7 +60,7 @@ local HANDLE = 10
 local TOOLBAR_W = 600
 local TOOLBAR_H = 44
 local HINT_H = 22
-local HINT = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
+local HINT = "Drag to move. Shift click locks on for H J K L to nudge. Ctrl Shift click lists overlaps."
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -67,6 +68,43 @@ local WHITE = draw.opaque(COLOURS.highlight)
 -- teal line up the window's center. Canvas colours are 0xRRGGBBAA.
 local SNAP_RANGE = 6
 local GRID = 16
+-- The overlap panel: its width, row height and most rows, and how near in px two displays count as neighbours.
+local PANEL_W = 220
+local PANEL_ROW = 26
+local PANEL_ROWS = 14
+local NEAR = 8
+
+-- The names in rects, a list of { name, x, y, w, h } in list order, that touch or sit within gap px of name's rect
+-- or of one already gathered, in list order.
+function editmode.cluster(rects, name, gap)
+  local function near(a, b)
+    local dx = math.max(a.x - (b.x + b.w), b.x - (a.x + a.w), 0)
+    local dy = math.max(a.y - (b.y + b.h), b.y - (a.y + a.h), 0)
+    return dx <= gap and dy <= gap
+  end
+  local inside = { [name] = true }
+  local grew = true
+  while grew do
+    grew = false
+    for _, r in ipairs(rects) do
+      if not inside[r.name] then
+        for _, other in ipairs(rects) do
+          if inside[other.name] and near(r, other) then
+            inside[r.name], grew = true, true
+            break
+          end
+        end
+      end
+    end
+  end
+  local names = {}
+  for _, r in ipairs(rects) do
+    if inside[r.name] then
+      names[#names + 1] = r.name
+    end
+  end
+  return names
+end
 local GRID_MAJOR = 64
 local GRID_RGBA = 0xFFFFFF12
 local GRID_MAJOR_RGBA = 0xFFFFFF24
@@ -99,6 +137,11 @@ function editmode.create(root, deps)
   local resolved = saved.positions()
   local against = {}
   local overlays = {}
+  -- Overlay names in build order, and the ones hidden from the overlap panel until edit mode closes.
+  local order = {}
+  local hiddenNames = {}
+  -- The name of the overlap panel row under the cursor, whose display outlines white.
+  local panelHover = nil
   -- move: the element being dragged, with whether Shift was held at the press and the cursor has strayed past
   -- CLICK_SLOP; pick: { name, hover, target } while choosing what name anchors to.
   local move = nil
@@ -110,10 +153,11 @@ function editmode.create(root, deps)
   local sizing = nil
   -- The overlay a Shift click locked onto, or nil. Its header shows over it until it is unlocked.
   local locked = nil
-  -- Shift as its key events report it; Keyboard.IsShiftDown reads false inside Event.Logic.
+  -- Shift and Ctrl as their key events report them; Keyboard.IsShiftDown reads false inside Event.Logic.
   local shiftHeld = false
+  local ctrlHeld = false
   local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
-  local lock
+  local lock, openPanel, placeHidden
   -- The window's size in UI units, read on entering edit mode.
   local screenW = 0
   local screenH = 0
@@ -226,6 +270,7 @@ function editmode.create(root, deps)
   local function addOverlay(name)
     if elements[name] ~= nil then
       overlays[name] = overlay(name, elements[name])
+      order[#order + 1] = name
     end
   end
   for _, entry in ipairs(BELOW) do
@@ -360,6 +405,137 @@ function editmode.create(root, deps)
     return layout.rect(resolved[name], elements[name].bounds)
   end
 
+  -- Hidden displays keep a white dashed outline where they sit.
+  function placeHidden()
+    for name in pairs(hiddenNames) do
+      local o = overlays[name]
+      if resolved[name] ~= nil then
+        local r = rectOf(name)
+        dashedAt(o.dash, r.x, r.y, r.w, r.h)
+      end
+    end
+  end
+
+  -- Hides name's display until edit mode closes, with its overlay and the hit areas over it, or shows it again.
+  local function setShown(name, shown)
+    local o = overlays[name]
+    hiddenNames[name] = not shown or nil
+    draw.conceal(o.element.layer, not shown)
+    set(o.layer, "hidden", not shown)
+    set(o.grab, "hidden", not shown)
+    if o.handle ~= nil then
+      set(o.handle, "hidden", not shown)
+    end
+    if not shown and locked == o then
+      lock(nil)
+    end
+    if not shown and floatOwner == o then
+      floatOwner = nil
+      placeFloat()
+    end
+    o.dash = o.dash or draw.new(ui.Canvas, root)
+    set(o.dash, "hidden", shown)
+    placeHidden()
+  end
+
+  -- The overlap panel, built on the first Ctrl and Shift click and docked under the toolbar's right end: the
+  -- displays at the click, each with a Shown tick, and Show all. Hovering a row outlines its display in white.
+  local panel = nil
+  local function buildPanel()
+    local layer = draw.new(ui.Layer, root)
+    draw.place(layer, TOOLBAR_W // 2 - PANEL_W, 14 + TOOLBAR_H + HINT_H + 6, 0.5, 0)
+    local p = { layer = layer, rows = {}, names = {} }
+    p.edge = rect(layer, COLOURS.border, 0, 0, PANEL_W, 0)
+    p.bg = hitArea(rect(layer, COLOURS.panel, 1, 1, PANEL_W - 2, 0))
+    local heading = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 10, 4, PANEL_W - 20, 22)
+    set(heading, "content", "Displays at the click")
+    set(heading, "rgb", COLOURS.highlight)
+    p.showAll = button(layer, "Show all", 10, 0, PANEL_W - 20, 28, false, function()
+      for name in pairs(hiddenNames) do
+        setShown(name, true)
+      end
+      p.show()
+    end)
+    p.note = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, 0, PANEL_W - 20, 16)
+    set(p.note, "content", "Shown again on leaving edit mode.")
+    set(p.note, "rgb", COLOURS.dimText)
+
+    local function row(i)
+      if p.rows[i] ~= nil then
+        return p.rows[i]
+      end
+      local y = 30 + (i - 1) * PANEL_ROW
+      local r = { hit = hitArea(rect(layer, COLOURS.panel, 1, y, PANEL_W - 2, PANEL_ROW)) }
+      r.label = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, y + 5, PANEL_W - 50, PANEL_ROW - 6)
+      r.check = controls.check(layer, PANEL_W - 30, y + 3, 20, function(ticked)
+        setShown(r.name, ticked)
+        p.show()
+      end)
+      on(r.hit, "ONMOUSEOVER", function()
+        panelHover = r.name
+        refreshOverlays()
+      end)
+      on(r.hit, "ONMOUSELEAVE", function()
+        if panelHover == r.name then
+          panelHover = nil
+          refreshOverlays()
+        end
+      end)
+      p.rows[i] = r
+      return r
+    end
+
+    -- Shows the rows for p.names, each reading its display's name, and ", hidden" while it is.
+    function p.show()
+      local n = #p.names
+      for i, name in ipairs(p.names) do
+        local r = row(i)
+        r.name = name
+        local hidden = hiddenNames[name] ~= nil
+        set(r.label, "content", labelOf(name) .. (hidden and ", hidden" or ""))
+        set(r.label, "rgb", hidden and COLOURS.dimText or COLOURS.text)
+        r.check.show(not hidden)
+        hideAll({ r.hit, r.label, r.check.check }, false)
+      end
+      for i = n + 1, #p.rows do
+        hideAll({ p.rows[i].hit, p.rows[i].label, p.rows[i].check.check }, true)
+      end
+      local y = 30 + n * PANEL_ROW + 6
+      p.showAll.group.place(10, y)
+      draw.pos(p.note, 10, y + 34)
+      draw.size(p.edge, PANEL_W, y + 56)
+      draw.size(p.bg, PANEL_W - 2, y + 54)
+      p.closed = false
+      set(layer, "hidden", false)
+    end
+
+    function p.close()
+      p.closed = true
+      panelHover = nil
+      set(layer, "hidden", true)
+      refreshOverlays()
+    end
+    return p
+  end
+
+  -- Lists in the overlap panel name's display first, then those in use that touch or sit near it, or near one
+  -- already listed, up to PANEL_ROWS.
+  function openPanel(name)
+    local rects = {}
+    for _, n in ipairs(order) do
+      if resolved[n] ~= nil and elements[n].inUse ~= false then
+        local r = rectOf(n)
+        rects[#rects + 1] = { name = n, x = r.x, y = r.y, w = r.w, h = r.h }
+      end
+    end
+    panel = panel or buildPanel()
+    local names = editmode.cluster(rects, name, NEAR)
+    table.remove(names, util.indexOf(names, name))
+    table.insert(names, 1, name)
+    panel.names = { table.unpack(names, 1, PANEL_ROWS) }
+    panel.show()
+  end
+
   local mode = {}
 
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
@@ -376,6 +552,7 @@ function editmode.create(root, deps)
       local r = rectOf(pick.name)
       dashedAt(pickOutline, r.x, r.y, r.w, r.h)
     end
+    placeHidden()
   end
 
   -- Toolbar: Edit mode with Reset positions and Done over a strip with the hint, or the pick prompt with Cancel.
@@ -484,7 +661,7 @@ function editmode.create(root, deps)
     for name, o in pairs(overlays) do
       local isPicking = pick ~= nil and pick.name == name
       local hovered = pick ~= nil and pick.hover == name
-      local white = hovered or o == locked
+      local white = hovered or o == locked or name == panelHover
       set(o.tint, "rgb", (isPicking or white) and COLOURS.highlight or COLOURS.accent)
       set(o.tint, "alpha", isPicking and 0.08 or white and 0.14 or 0.15)
       hideAll(o.edge, isPicking)
@@ -626,6 +803,7 @@ function editmode.create(root, deps)
     move = {
       name = o.name,
       shift = shiftHeld,
+      ctrl = ctrlHeld,
       startX = mx,
       startY = my,
       from = resolved[o.name],
@@ -715,7 +893,10 @@ function editmode.create(root, deps)
     local m = move
     move = nil
     showGuides(nil, nil)
-    if m.shift and not m.strayed then
+    if m.shift and not m.strayed and m.ctrl then
+      mode.placeAll()
+      openPanel(o.name)
+    elseif m.shift and not m.strayed then
       mode.placeAll()
       lock(locked ~= o and o or nil)
     elseif m.to == nil then
@@ -779,10 +960,13 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc cancels a pick, then unlocks a locked element, or leaves edit mode, which puts back a move under way.
+  -- Esc cancels a pick, then closes the overlap panel, then unlocks a locked element, or leaves edit mode, which
+  -- puts back a move under way.
   function mode.escape()
     if pick ~= nil then
       cancelPick()
+    elseif panel ~= nil and not panel.closed then
+      panel.close()
     elseif locked ~= nil and move == nil and sizing == nil then
       lock(nil)
     else
@@ -812,6 +996,8 @@ function editmode.create(root, deps)
   Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = true
+    elseif e.gameKey == GameKey.CONTROL then
+      ctrlHeld = true
     end
     local step = nudges[e.gameKey]
     if step ~= nil and not (deps.typed ~= nil and deps.typed() > 0) then
@@ -821,12 +1007,15 @@ function editmode.create(root, deps)
   Event.KeyUp.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = false
+    elseif e.gameKey == GameKey.CONTROL then
+      ctrlHeld = false
     end
   end)
-  -- Shift's release goes to another window once this one loses focus, so losing it counts as a release.
+  -- A modifier's release goes to another window once this one loses focus, so losing it counts as a release.
   Event.WindowFocusChanged.Subscribe("runeuiEditModeKeys", function(e)
     if not e.hasFocus then
       shiftHeld = false
+      ctrlHeld = false
     end
   end)
 
@@ -888,8 +1077,14 @@ function editmode.create(root, deps)
       overlays[sizing.name].element.resize.cancel()
       sizing = nil
     end
+    for name in pairs(hiddenNames) do
+      draw.conceal(overlays[name].element.layer, false)
+    end
     for _, c in ipairs({ toolbar, blank, dim, pickOutline, grid, guideX, guideY, landing, float }) do
       c:Destroy()
+    end
+    if panel ~= nil then
+      panel.layer:Destroy()
     end
     menu.destroy()
     for _, o in pairs(overlays) do
@@ -897,6 +1092,9 @@ function editmode.create(root, deps)
       o.grab:Destroy()
       if o.handle ~= nil then
         o.handle:Destroy()
+      end
+      if o.dash ~= nil then
+        o.dash:Destroy()
       end
     end
     Event.Draw.Unsubscribe("runeuiEditMode")

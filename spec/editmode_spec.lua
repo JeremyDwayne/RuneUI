@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local editmode = require("src/editmode")
 local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
@@ -91,7 +92,11 @@ end
 -- The overlay hit area over element.
 local function overlayOf(element)
   return fake.find(function(c, d)
-    return fake.hasHook(c, "ONRELEASE") and d.width == element.bounds.w and d.height == element.bounds.h
+    return fake.hasHook(c, "ONRELEASE")
+      and d.width == element.bounds.w
+      and d.height == element.bounds.h
+      and d.x == element.layer.x + element.bounds.x
+      and d.y == element.layer.y + element.bounds.y
   end)
 end
 
@@ -153,6 +158,30 @@ local function shiftClick(element)
   frame()
   fake.hook(tint, "ONRELEASE")
   shift(false)
+end
+
+-- Ctrl, Shift and clicks element's overlay, which opens the overlap panel listing it first.
+local function ctrlShiftClick(element)
+  fake.fire("KeyDown", { gameKey = GameKey.CONTROL })
+  shiftClick(element)
+  fake.fire("KeyUp", { gameKey = GameKey.CONTROL })
+end
+
+-- The overlap panel's tick boxes, top to bottom.
+local function panelTicks()
+  local panel = fake.parentOf(fake.find(function(_, d)
+    return d.content == "Displays at the click"
+  end))
+  local ticks = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and fake.parentOf(c) == panel and fake.hasHook(c, "ONBUTTONPRESSED") then
+      ticks[#ticks + 1] = c
+    end
+  end
+  table.sort(ticks, function(a, b)
+    return a.y < b.y
+  end)
+  return ticks
 end
 
 describe("edit mode", function()
@@ -540,6 +569,61 @@ describe("edit mode", function()
     end
   )
 
+  it("gathers the displays touching or within the gap of each other, from the one clicked", function()
+    local rects = {
+      { name = "a", x = 0, y = 0, w = 10, h = 10 },
+      { name = "far", x = 100, y = 0, w = 10, h = 10 },
+      { name = "b", x = 15, y = 0, w = 10, h = 10 },
+      { name = "c", x = 20, y = 5, w = 30, h = 4 },
+    }
+    assert.are.same({ "a", "b", "c" }, editmode.cluster(rects, "a", 8))
+  end)
+
+  it("lists the displays a Ctrl and Shift click lands among, to hide each until edit mode closes", function()
+    local elements = enterEditMode()
+    ctrlShiftClick(elements.major)
+    assert.are.same({ true, false }, { shows("Displays at the click"), shows("Major locked") })
+    local function concealed()
+      return elements.major.layer.hidden == true
+    end
+    local grip = overlayOf(elements.major)
+    fake.tick(panelTicks()[1])
+    assert.are.same(
+      { true, false, true, false },
+      { shows("Major, hidden"), shows("Major"), concealed(), fake.shown(grip) }
+    )
+    fake.press("Show all")
+    assert.are.same({ false, false }, { shows("Major, hidden"), concealed() })
+    fake.tick(panelTicks()[1])
+    fake.press("Done")
+    assert.is_false(concealed())
+  end)
+
+  it("drops a small display's floating tag as it is hidden", function()
+    local elements = enterEditMode()
+    fake.hook(overlayOf(elements.combatBuffs), "ONMOUSEOVER")
+    assert.is_true(shows("Combat buffs"))
+    ctrlShiftClick(elements.combatBuffs)
+    fake.tick(panelTicks()[1])
+    assert.are.same({ true, false }, { shows("Combat buffs, hidden"), shows("Combat buffs") })
+  end)
+
+  it("leaves edit mode cleanly once a hidden bar is deleted", function()
+    local elements, saved, window, root = enterEditMode()
+    local name = saved.addGroup()
+    elements[name] = group(root, view.tooltip(root), "major")
+    window.placeAll()
+    ctrlShiftClick(elements[name])
+    fake.tick(panelTicks()[1])
+    assert.is_true(elements[name].layer.hidden)
+    elements[name].destroy()
+    elements[name] = nil
+    saved.deleteGroup(name)
+    window.placeAll()
+    fake.press("Done")
+    assert.are.same({ false, false }, { window.editing(), shows("Displays at the click") })
+  end)
+
   it("locks onto an element from a Shift click, which moves nothing, keeping its header over it", function()
     local elements, saved = enterEditMode()
     local x = elements.major.layer.x
@@ -662,7 +746,7 @@ describe("edit mode", function()
 
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
-    local hint = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
+    local hint = "Drag to move. Shift click locks on for H J K L to nudge. Ctrl Shift click lists overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))
