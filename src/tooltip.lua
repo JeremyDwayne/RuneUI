@@ -173,8 +173,8 @@ function tooltip.create(root, shiftOnly)
   end
 
   -- Entering item i's edge calls show(i) and leaving the hovered edge hides the tooltip. Returns a table
-  -- whose index is the hovered item's, or nil, so an update can redraw the tooltip it shows, and whose
-  -- add(item) wires one more item as the next index.
+  -- whose index is the item's whose tooltip shows, or nil, so an update can redraw it, whose over is the item's the
+  -- mouse is over, with or without a tooltip, and whose add(item) wires one more item as the next index.
   function tip.hover(items, show)
     local hover = {}
     local count = 0
@@ -184,6 +184,7 @@ function tooltip.create(root, shiftOnly)
       local i = count
       local entry = { hover = hover, i = i, show = show }
       item.edge:Subscribe(ui.Hook.ONMOUSEOVER, function()
+        hover.over = i
         if shiftOnly and not shiftDown then
           waiting = entry
         else
@@ -191,6 +192,9 @@ function tooltip.create(root, shiftOnly)
         end
       end)
       item.edge:Subscribe(ui.Hook.ONMOUSELEAVE, function()
+        if hover.over == i then
+          hover.over = nil
+        end
         if waiting == entry then
           waiting = nil
         end

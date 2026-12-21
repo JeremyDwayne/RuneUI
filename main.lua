@@ -47,6 +47,7 @@ local ribbon = require("src/ribbon")
 local savedammo = require("src/savedammo")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
+local rolemenu = require("src/rolemenu")
 local rolepicker = require("src/rolepicker")
 local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
@@ -535,10 +536,9 @@ local function restyle()
 end
 
 -- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, the group
--- window as last read, and whether src/gameui holds it under the party grid.
+-- window as last read.
 local own = {}
 local groupReads = { open = false }
-local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
@@ -584,7 +584,6 @@ local function updateSidebar()
     canDraw = groupSidebar.canDraw(),
   })
   local held = mode.held
-  groupHeld = held
   -- The window's buttons and rows are moved only while it is held and open.
   local placed = held and open
   local rows = placed and #groupReads.rows or 0
@@ -856,8 +855,8 @@ local function profileChanged()
   optionsWindow.placeAll()
 end
 
--- The role picker, opened from a Set role entry under Set team in a member row's right click menu. Esc closes
--- it before anything under it.
+-- The role picker, opened from src/rolemenu's Set role entry in a party member's right click menu. Esc closes it
+-- before anything under it.
 local rolePicker = rolepicker.create(top, {
   tag = partyTracker.tag,
   setTag = partyTracker.setTag,
@@ -980,48 +979,40 @@ groupSidebar = sidebar.create(top, {
 })
 elements.sidebar = groupSidebar
 view.holdable({ groupSidebar }, true)
--- Each member's entry text, by name, kept so the menu's rebuilds allocate nothing.
-local roleLabels = {}
 
--- Opens the picker for the member called name, found by name as the group can change while the menu is open:
--- beside their row cell while the group window shows, beside their grid cell while the window is held, and mid
--- screen otherwise.
+-- Opens the picker for the member called name beside their cell over the game's group window, else their party cell,
+-- or mid screen when they have left the group while the menu was open.
 local function pickRole(name)
-  local boxes = groupReads.open and (rowCells.rowBoxes() or groupHeld and elements.party.rowBoxes()) or nil
-  local box = nil
-  if boxes then
-    for row, member in ipairs(groupReads.rows) do
-      if member.name == name then
-        box = boxes[row]
-      end
-    end
+  local x, y = rowCells.cornerOf(name)
+  if x == nil then
+    x, y = elements.party.cornerOf(name)
   end
-  if box then
-    rolePicker.open(name, box.x + box.w + 4, box.y)
+  if x ~= nil then
+    rolePicker.open(name, x + 4, y)
   else
     rolePicker.open(name, (tonumber(top.width) or 0) // 2, (tonumber(top.height) or 0) // 3)
   end
 end
 
--- The client builds the right click menu again on every rendered frame the mouse rests on something, so this
--- runs for each entry each frame. It makes no client call while the group window is closed or lists no one,
--- and two reads for an entry that is not on an interface.
-Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
-  if not groupReads.open or #groupReads.rows == 0 then
-    return
-  end
-  local row = adapter.groupRowEntry(e)
-  local member = row and groupReads.rows[row]
-  if member == nil then
-    return
-  end
-  local label = roleLabels[member.name]
-  if label == nil then
-    label = "Set role " .. member.name
-    roleLabels[member.name] = label
-  end
-  adapter.addMenuEntry(e, label, pickRole, member.name)
-end)
+-- Set role over a party member. The row makes no client call while the group window is closed or lists no one, and two
+-- reads for an entry that is not on an interface, and a hovered cell makes none.
+local roleMenu = rolemenu.create({
+  row = function(e)
+    if not groupReads.open or #groupReads.rows == 0 then
+      return nil
+    end
+    local row = adapter.groupRowEntry(e)
+    local member = row and groupReads.rows[row]
+    return member and member.name
+  end,
+  hovered = function()
+    return rowCells.hovered() or elements.party.hovered()
+  end,
+  pick = pickRole,
+  add = adapter.addMenuEntry,
+})
+Event.MiniMenuEntryAdded.Subscribe("runeuiRole", roleMenu.entry)
+Event.MiniMenuReady.Subscribe("runeuiRole", roleMenu.ready)
 
 -- The Hide nameplate and Show nameplate entries at the bottom of an NPC's or player's right click menu. find
 -- gives no name while that kind's names are off, and nothing is read while both are.

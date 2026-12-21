@@ -164,12 +164,12 @@ local function fit(p, x, y, w, h, raid, tagW, leader, name, number)
   pos(p.leader, x + w - 3 - LEADER, y + h - 3 - LEADER)
 end
 
--- The grid on root, hidden until a model shows it. tooltip is a src/tooltip. Returns { layer, bounds,
--- update(model), rowBoxes(), setLook(look) }: update draws a src/party model, building each cell the first time
--- the group reaches it and hiding the cells past the group's size, and returns whether the bounds changed. bounds
--- is the shown grid's box inside the layer, which is sized to the largest grid so the corner the grid grows from
--- stays put. It is kept from the last group shown so edit mode can place the grid with no group, and is a Party
--- row of five until there is one.
+-- The grid on root, hidden until a model shows it. tooltip is a src/tooltip. Returns { layer, bounds, update(model),
+-- hovered(), cornerOf(name), rowBoxes(), setLook(look) }: update draws a src/party model, building each cell the first
+-- time the group reaches it and hiding the cells past the group's size, and returns whether the bounds changed. bounds
+-- is the shown grid's box inside the layer, which is sized to the largest grid so the corner the grid grows from stays
+-- put. It is kept from the last group shown so edit mode can place the grid with no group, and is a Party row of five
+-- until there is one.
 function partyframe.create(root, tooltip)
   local layer = draw.new(ui.Layer, root)
   local note = draw.text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, NOTE_W, NOTE_H)
@@ -303,6 +303,22 @@ function partyframe.create(root, tooltip)
     local moved = bounds.x ~= model.x or bounds.y ~= model.y or bounds.w ~= model.width or bounds.h ~= model.height
     bounds.x, bounds.y, bounds.w, bounds.h = model.x, model.y, model.width, model.height
     return moved
+  end
+
+  -- The name of the member whose cell the mouse is over, or nil.
+  function grid.hovered()
+    local c = hover.over and current[hover.over]
+    return c and c.name
+  end
+
+  -- The screen place of the top right corner of the cell of the member called name, or nil with no such cell.
+  function grid.cornerOf(name)
+    for i, c in ipairs(current) do
+      if c.name == name then
+        local left, top = hudparts.screenPos(layer, 0, 0)
+        return left + c.x + cells[i].w, top + c.y
+      end
+    end
   end
 
   -- Each shown cell's screen box as { x, y, w, h } by its member's row in the group window, false for a row
