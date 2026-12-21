@@ -1,12 +1,13 @@
--- The options window's Buffs page: tabs for buffs on you, debuffs on you and debuffs you inflict, each with an Icons
--- and a Look tab. Look holds, for each of the tab's HUD aura rows, whether it shows as icons or src/timerbars bars,
--- with the tab's icon style beside it, and the row's labels, built on its first visit. Each
--- Icons tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with the icon it lands on
--- or inserts it between two, within its group or into another, as the cooldown editor does. Clicking one shows it in
--- the panel on the right, which sets its group, Keep up for upkeep buffs and the weapons it shows with. An icon is
--- tagged with the styles it shows with, and hovering shows its name. A group that is a HUD aura row sets its Icon size
--- between its heading and its icons, and ends its icons with a + tile that opens a src/aurasearch popup over every
--- effect of the tab's kind the game defines, which puts what is picked in that group.
+-- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict and each custom buff
+-- group, made with New group, renamed and deleted on its tab, each with an Icons and a Look tab. Look holds, for each
+-- of the tab's HUD aura rows, whether it shows as icons or src/timerbars bars, with the tab's icon style beside it,
+-- and the row's labels, built on its first visit. Each Icons tab holds wrapping groups of icons in their sorted order.
+-- Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group or into another, as
+-- the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group, Keep up for upkeep
+-- buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows its name. A
+-- group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its icons with a + tile
+-- that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which puts what is picked in
+-- that group. A custom group's tab has no panel, and its + adds buffs to it or takes them out.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
@@ -18,6 +19,7 @@ local labeltable = require("src/labeltable")
 local ruleform = require("src/ruleform")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
+local savedauras = require("src/savedauras")
 local showrules = require("src/showrules")
 local style = require("src/style")
 local timerform = require("src/timerform")
@@ -147,6 +149,12 @@ local TABS = {
   },
 }
 local MAX_GROUPS = 3
+-- A custom group's tab width, and the rename field and Delete button on its sub-tab row.
+local CUSTOM_TAB_W = 120
+local NEW_GROUP_W = 104
+local NAME_W = 200
+local DELETE_W = 110
+local GROUP_NOTE = "Placed in edit mode"
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
 -- an icon as src/icons does, wielded() giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y)
@@ -177,15 +185,46 @@ function buffspage.create(page, width, height, deps)
   local tabParts = {}
   local tabX = MARGIN
   local tabGroup = controls.optionGroup(page)
+  local function showTab(id)
+    finder.close()
+    chosen = nil
+    tab = id
+    redraw()
+  end
   for _, def in ipairs(TABS) do
     tabParts[def.id] = controls.option(page, def.label, tabX, TAB_Y, def.w, TAB_H, function()
-      finder.close()
-      chosen = nil
-      tab = def.id
-      redraw()
+      showTab(def.id)
     end, tabGroup)
     tabX = tabX + def.w + 6
   end
+  -- Each custom group's tab, in the order made, on a layer of its own that hides while it has no group, and its tab's
+  -- TABS entry, reused.
+  local customTabs = {}
+  for i = 1, savedauras.GROUP_MAX do
+    local layer = draw.new(ui.Layer, page)
+    layer:SetSize(width, TAB_Y + TAB_H + 4)
+    local x = tabX + (i - 1) * (CUSTOM_TAB_W + 6)
+    local custom = { layer = layer, x = x }
+    custom.option = controls.option(layer, "", x, TAB_Y, CUSTOM_TAB_W, TAB_H, function()
+      showTab(custom.name)
+    end)
+    custom.def = {
+      custom = true,
+      find = { kind = "buff", empty = "Find a buff or boss" },
+      iconStyle = AURA_ICONS_STYLE,
+      labelRows = { { label = "" } },
+      groups = { { note = GROUP_NOTE, kind = "custom" } },
+    }
+    customTabs[i] = custom
+  end
+  local newGroup = controls.button(page, "New group", tabX, TAB_Y, NEW_GROUP_W, TAB_H, "dark", function()
+    local name = saved.addBuffGroup()
+    if name ~= nil then
+      sub = "icons"
+      showTab(name)
+      deps.refresh()
+    end
+  end)
   local subY = TAB_Y + TAB_H + 12
   local subParts = {}
   local subGroup = controls.optionGroup(page)
@@ -201,6 +240,30 @@ function buffspage.create(page, width, height, deps)
 
   local top = subY + TAB_H + 12
 
+  -- A custom group's name and Delete, which asks for a second click.
+  local renameX = MARGIN + #SUB_TABS * (SUB_TAB_W + 6) + 14
+  local nameField = controls.inputField(page, renameX, subY, NAME_W, TAB_H, 20)
+  -- The group whose name the field shows; a change arriving after another tab was chosen is ignored.
+  local nameFor = nil
+  controls.onEdit(nameField, function(_, _, contents)
+    if nameFor == tab and saved.renameBuffGroup(nameFor, contents or "") then
+      redraw()
+      deps.refresh()
+    end
+  end)
+  local confirmDelete = false
+  local deleteButton
+  deleteButton = controls.button(page, "Delete", renameX + NAME_W + 10, subY, DELETE_W, TAB_H, "dark", function()
+    if not confirmDelete then
+      confirmDelete = true
+      set(deleteButton.label, "content", "Click to delete")
+      return
+    end
+    saved.deleteBuffGroup(tab)
+    showTab("buffs")
+    deps.refresh()
+  end)
+
   -- Sizes ----------------------------------------------------------------------------------------------
 
   local function changed()
@@ -208,24 +271,34 @@ function buffspage.create(page, width, height, deps)
     deps.refresh()
   end
 
-  -- A sized group's Icon size line on its own layer, saving the icon size of slot.def.row. Returns
-  -- { layer, show(appearance) }.
+  -- The icon size of the HUD row a group def shows, from the appearance or a custom group's own.
+  local function iconSize(def)
+    local group = saved.buffGroup(def.row)
+    return group and group.size or saved.appearance()[def.row .. "Icon"]
+  end
+
+  -- A sized group's Icon size line on its own layer, saving the icon size of slot.def.row. Returns { layer, show() }.
   local function sizeLine(slot)
     local layer = draw.new(ui.Layer, page)
     layer:SetSize(bodyW - 2 * MARGIN, SIZES_H)
     set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 80, SIZES_H), "content", "Icon size")
     local limits = savedappearance.AURA_ICON
     local icon = controls.stepper(layer, ICON_X, (SIZES_H - OPTION_H) // 2, limits.min, limits.max, 1, function(value)
-      local field = slot.def.row .. "Icon"
-      if value ~= saved.appearance()[field] then
-        saved.setAppearance(field, value)
-        changed()
+      local row = slot.def.row
+      if value == iconSize(slot.def) then
+        return
       end
+      if saved.buffGroup(row) ~= nil then
+        saved.setBuffGroupSize(row, value)
+      else
+        saved.setAppearance(row .. "Icon", value)
+      end
+      changed()
     end)
     return {
       layer = layer,
-      show = function(appearance)
-        icon.show(appearance[slot.def.row .. "Icon"])
+      show = function()
+        icon.show(iconSize(slot.def))
       end,
     }
   end
@@ -311,6 +384,9 @@ function buffspage.create(page, width, height, deps)
   local orders = {}
 
   local function sprites(groups, def)
+    if def.kind == "custom" then
+      return saved.buffGroup(def.value).sprites
+    end
     if def.kind == "buff" then
       return groups[def.value]
     end
@@ -319,7 +395,7 @@ function buffspage.create(page, width, height, deps)
 
   -- The saved order kind of a group def: "buffs", "target" or "player".
   local function kindOf(def)
-    return def.kind == "buff" and "buffs" or def.kind
+    return (def.kind == "buff" or def.kind == "custom") and "buffs" or def.kind
   end
 
   -- The tag of an icon that shows with rule: its styles' letters, then its hands, or nil for any weapon.
@@ -349,6 +425,22 @@ function buffspage.create(page, width, height, deps)
   -- Drops t's icon on target, a src/editor drop target, in slot's group: it joins that group at the target,
   -- or trades places and groups with the icon it lands on.
   local function place(t, slot, target)
+    if t.def.kind == "custom" then
+      local list = { table.unpack(slot.list) }
+      local action = editor.dropAction(list, t.sprite, target)
+      if action ~= nil and action.op == "swap" then
+        local i, j = util.indexOf(list, t.sprite), util.indexOf(list, action.other)
+        list[i], list[j] = action.other, t.sprite
+      elseif action ~= nil then
+        table.remove(list, util.indexOf(list, t.sprite))
+        table.insert(list, math.min(action.index, #list + 1), t.sprite)
+      end
+      if action ~= nil then
+        saved.setBuffGroupOrder(t.def.value, list)
+        changed()
+      end
+      return
+    end
     local kind = kindOf(t.def)
     local moved = auralists.drop(orders[kind], slot.list, t.sprite, target)
     if moved == nil then
@@ -372,6 +464,34 @@ function buffspage.create(page, width, height, deps)
     local choices = { target = saved.tracked("target"), player = saved.tracked("player") }
     local groups = auralists.groups(saved.auras(), choices, saved.orders())
     orders = groups.order
+    -- A custom group deleted, or gone with the profile, leaves its tab for the first.
+    if savedauras.groupNumber(tab) ~= nil and saved.buffGroup(tab) == nil then
+      tab = "buffs"
+    end
+    tabDef = nil
+    local names = saved.buffGroupNames()
+    for i, custom in ipairs(customTabs) do
+      local group = saved.buffGroup(names[i])
+      set(custom.layer, "hidden", group == nil)
+      custom.name = names[i]
+      if group ~= nil then
+        local def = custom.def
+        def.id, def.label = group.name, group.title
+        def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
+        local slot = def.groups[1]
+        slot.label, slot.value, slot.row = group.title, group.name, group.name
+        set(custom.option.label, "content", util.cut(group.title, 14))
+        controls.showOption(custom.option, group.name == tab)
+        if group.name == tab then
+          tabDef = def
+        end
+      end
+    end
+    local full = #names >= savedauras.GROUP_MAX
+    newGroup.group.set("hidden", full)
+    if not full then
+      newGroup.group.place(customTabs[#names + 1].x, TAB_Y)
+    end
     for _, def in ipairs(TABS) do
       local active = def.id == tab
       if active then
@@ -379,6 +499,18 @@ function buffspage.create(page, width, height, deps)
       end
       controls.showOption(tabParts[def.id], active)
     end
+    local custom = tabDef.custom == true
+    set(nameField, "hidden", not custom)
+    deleteButton.group.set("hidden", not custom)
+    if nameFor ~= tab then
+      nameFor = tab
+      confirmDelete = false
+      if custom then
+        draw.forget(nameField, "content")
+        set(nameField, "content", tabDef.label)
+      end
+    end
+    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
     for id, part in pairs(subParts) do
       controls.showOption(part, id == sub)
     end
@@ -391,7 +523,6 @@ function buffspage.create(page, width, height, deps)
       lookTab.show()
     end
     local keepUp = saved.keepUp()
-    local appearance = saved.appearance()
     local y = top
     local used = 0
     local ringAt = nil
@@ -409,7 +540,7 @@ function buffspage.create(page, width, height, deps)
         local boxY = y + HEADER
         if def.row ~= nil then
           draw.pos(slot.sizes.layer, MARGIN, boxY)
-          slot.sizes.show(appearance)
+          slot.sizes.show()
           boxY = boxY + SIZES_H
         end
         local boxH = lines * STEP - GAP + 2 * PAD
@@ -479,10 +610,12 @@ function buffspage.create(page, width, height, deps)
   -- Panel -----------------------------------------------------------------------------------------------
 
   local panel = draw.new(ui.Layer, page)
-  draw.pos(panel, bodyW, 0)
-  draw.size(panel, PANEL_W, height)
-  hitArea(rect(panel, COLOURS.row, 0, 0, PANEL_W, height))
-  rect(panel, COLOURS.line, 0, 0, 1, height)
+  -- The panel starts under the tabs, which run the page's whole width.
+  local panelY = subY - 6
+  draw.pos(panel, bodyW, panelY)
+  draw.size(panel, PANEL_W, height - panelY)
+  hitArea(rect(panel, COLOURS.row, 0, 0, PANEL_W, height - panelY))
+  rect(panel, COLOURS.line, 0, 0, 1, height - panelY)
   local innerW = PANEL_W - 2 * PANEL_PAD
   local hint = text(panel, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, 14, innerW, 60)
   set(hint, "content", "Click an icon to choose its row and the weapons it shows with.")
@@ -574,7 +707,7 @@ function buffspage.create(page, width, height, deps)
 
   -- Shows t's icon in the panel, or the hint when nil.
   function showPanel(t)
-    set(panel, "hidden", shownGroups == nil)
+    set(panel, "hidden", shownGroups == nil or tabDef.custom == true)
     set(form, "hidden", t == nil)
     set(hint, "hidden", t ~= nil)
     if t == nil then
@@ -680,6 +813,9 @@ function buffspage.create(page, width, height, deps)
 
   -- Whether the current tab shows sprite: a buff in combat or upkeep, or a tracked debuff.
   local function trackedNow(sprite)
+    if tabDef.custom then
+      return util.indexOf(saved.buffGroup(tab).sprites, sprite) ~= nil
+    end
     if tab == "buffs" then
       local category = saved.auras()[tostring(sprite)]
       return category == "combat" or category == "upkeep"
@@ -687,8 +823,15 @@ function buffspage.create(page, width, height, deps)
     return auralists.tracked(tab, saved.tracked(tab), sprite)
   end
 
-  -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff.
+  -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff, and out of a custom
+  -- group.
   local function choose(row, track)
+    if adding.kind == "custom" then
+      saved.setInBuffGroup(adding.value, row.sprite, track)
+      deps.refresh()
+      redraw()
+      return
+    end
     if adding.kind == "buff" then
       saved.setAuraCategory(row.sprite, track and adding.value or "hidden")
     else
@@ -708,7 +851,7 @@ function buffspage.create(page, width, height, deps)
   function openSearch(def)
     adding = def
     local seen = {}
-    for key in pairs(tab == "buffs" and saved.auras() or saved.tracked(tab)) do
+    for key in pairs(tabDef.find.kind == "buff" and saved.auras() or saved.tracked(tab)) do
       seen[#seen + 1] = tonumber(key)
     end
     table.sort(seen)
@@ -716,7 +859,7 @@ function buffspage.create(page, width, height, deps)
       return deps.info(sprite).name
     end)
     finder.open({
-      title = def.kind == "buff" and def.label or tabDef.label,
+      title = def.kind ~= "player" and def.kind ~= "target" and def.label or tabDef.label,
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
@@ -775,18 +918,25 @@ function buffspage.create(page, width, height, deps)
     end
     local tableY = headingY + 26
     local rows = savedappearance.LABEL_GROUPS
-    -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's.
+    -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's, or a custom
+    -- group's own.
     local function own(labelID)
       return labelsRow .. labelID
+    end
+    local function customGroup()
+      return saved.buffGroup(labelsRow)
     end
     local tableRows = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
     local labelTable = labeltable.create(layer, MARGIN, tableY, width - 2 * MARGIN, tableRows, {
       popup = labelsPopup,
       value = function(labelID)
-        return saved.appearance().labels[own(labelID)]
+        local group = customGroup()
+        return group and group.labels[labelID] or saved.appearance().labels[own(labelID)]
       end,
       set = function(labelID, field, value, preview)
-        if saved.setElementLabel(own(labelID), field, value, preview) then
+        local done = customGroup() and saved.setBuffGroupLabel(labelsRow, labelID, field, value, preview)
+          or saved.setElementLabel(own(labelID), field, value, preview)
+        if done then
           changed()
         end
       end,
@@ -802,7 +952,11 @@ function buffspage.create(page, width, height, deps)
     })
     controls.button(layer, "Reset labels", MARGIN, tableY + labelTable.h + 12, 130, TAB_H, "dark", function()
       labelsPopup.close()
-      saved.resetElementLabels(rows[labelsRow])
+      if customGroup() then
+        saved.resetBuffGroupLabels(labelsRow)
+      else
+        saved.resetElementLabels(rows[labelsRow])
+      end
       changed()
     end)
     local timers = timerform.create(layer, MARGIN, rightX, formY, columnW, LOOK_ROW_H, labelsPopup, {

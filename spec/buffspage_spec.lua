@@ -463,4 +463,47 @@ describe("buffspage", function()
     page.redraw()
     assert.are.equal(0, fake.writes)
   end)
+
+  it("makes a custom group with its own tab, fills it from its +, shows it as bars, renames and deletes it", function()
+    local page, saved, refreshed = open(nil, nil)
+    fake.press("New group")
+    local name = saved.buffGroupNames()[1]
+    assert.are.same({ "buffs1", true }, { name, shows("Group 1") })
+    assert.is_true(refreshed.count > 0)
+    -- Its tab holds one group with its own size and +, and no panel.
+    local pluses = 0
+    fake.find(function(_, d)
+      pluses = pluses + (d.content == "+" and 1 or 0)
+      return false
+    end)
+    assert.are.equal(1, pluses)
+    assert.is_false(shows("Click an icon to choose its row and the weapons it shows with."))
+    add()
+    fake.press("Track")
+    assert.are.same({ ANTIFIRE }, saved.buffGroup(name).sprites)
+    -- The buff still shows in its normal row.
+    assert.are.equal("upkeep", saved.auras()[tostring(ANTIFIRE)])
+    fake.press("Tracked")
+    assert.are.same({}, saved.buffGroup(name).sprites)
+
+    local field = fake.find(function(_, d)
+      return d.content == "Group 1" and d.hooks and d.hooks.ONCONTENTCHANGED
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", 0, "Defensives up")
+    assert.are.equal("Defensives up", saved.buffGroup(name).title)
+
+    fake.press("Look")
+    fake.press("Bars")
+    assert.are.same({ "bars", "icons" }, { saved.auraTimers(name).show, saved.auraTimers("combatBuffs").show })
+    fake.writes = 0
+    page.redraw()
+    assert.are.equal(0, fake.writes)
+
+    fake.press("Icons")
+    fake.press("Delete")
+    assert.is_not_nil(saved.buffGroup(name))
+    fake.press("Click to delete")
+    assert.are.same({}, saved.buffGroupNames())
+    assert.is_true(shows("Combat buffs"))
+  end)
 end)

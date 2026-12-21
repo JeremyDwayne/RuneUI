@@ -1,6 +1,7 @@
 -- Saved HUD layout: each element's position and anchor, and whether edit mode snaps. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
 local layout = require("src/layout")
+local savedauras = require("src/savedauras")
 local savedgroups = require("src/savedgroups")
 local util = require("src/util")
 
@@ -70,8 +71,9 @@ savedlayout.DEFAULT_ANCHORS = {
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
 }
--- A cooldown bar added past those starts mid window, each a step from the last so none covers another.
-local ADDED = { x = -150, y = -600, step = 24, steps = 6 }
+-- A cooldown bar added past those starts mid window, each a step from the last so none covers another, and a custom
+-- buff group the same from groupX.
+local ADDED = { x = -150, y = -600, step = 24, steps = 6, groupX = 150 }
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
@@ -79,19 +81,27 @@ local MAJOR_HEIGHT = 0.315
 local SIDEBAR_TOP = 0.3
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
--- An added bar's starting position, or nil when name is not one.
+-- An added bar's or custom buff group's starting position, or nil when name is not one. Buff groups start to the
+-- right of the bars.
 local function addedPosition(name)
   local number = savedgroups.customNumber(name)
+  local x = ADDED.x
+  if number == nil then
+    number = savedauras.groupNumber(name)
+    x = ADDED.groupX
+  end
   if number == nil then
     return nil
   end
   local step = number % ADDED.steps * ADDED.step
-  return { x = ADDED.x + step, y = ADDED.y + step, anchorX = 0.5, anchorY = 1 }
+  return { x = x + step, y = ADDED.y + step, anchorX = 0.5, anchorY = 1 }
 end
 
--- Whether name is an element's: one with a default place, or any added cooldown bar.
+-- Whether name is an element's: one with a default place, or any added cooldown bar or custom buff group.
 local function isElement(name)
-  return savedlayout.DEFAULT_POSITIONS[name] ~= nil or savedgroups.customNumber(name) ~= nil
+  return savedlayout.DEFAULT_POSITIONS[name] ~= nil
+    or savedgroups.customNumber(name) ~= nil
+    or savedauras.groupNumber(name) ~= nil
 end
 
 -- A saved position with every field a number, as integers, or nil.

@@ -1,0 +1,76 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local buffgroups = require("src/buffgroups")
+local settings = require("src/settings")
+local view = require("src/view")
+
+-- A HUD of no elements but the custom groups, made on root, with saved settings.
+local function hud()
+  local root = fake.component()
+  local saved = settings.load(fakeStore())
+  local elements = {}
+  local tooltip = view.tooltip(root)
+  local groups = buffgroups.create({
+    elements = elements,
+    saved = saved,
+    create = function(name, record)
+      local aura = { name = name, align = "left", kind = "Buff", own = record }
+      return view.auraRow(root, aura, tooltip, function()
+        return { name = "Barricade" }
+      end)
+    end,
+  })
+  return groups, saved, elements, root
+end
+
+local BARRICADE = { sprite = 14228, text = "12", left = 12, full = 20 }
+
+local function running(sprite)
+  return sprite == BARRICADE.sprite and BARRICADE or nil
+end
+
+describe("buffgroups", function()
+  before_each(fake.reset)
+
+  it("builds nothing for a group until it holds a buff, and frees it once it holds none", function()
+    local groups, saved, elements, root = hud()
+    local name = saved.addBuffGroup()
+    local before = fake.live(root)
+    groups.update(running, false, true)
+    assert.are.same({ nil, before }, { elements[name], fake.live(root) })
+    saved.setInBuffGroup(name, BARRICADE.sprite, true)
+    assert.is_true(groups.update(running, false, true))
+    assert.is_not_nil(elements[name])
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.sprite == BARRICADE.sprite
+    end))
+    saved.setInBuffGroup(name, BARRICADE.sprite, false)
+    assert.is_true(groups.update(running, false, true))
+    assert.is_nil(elements[name])
+    assert.are.equal(before, fake.live(root))
+  end)
+
+  it("shows only its running buffs, in its size and as bars when set, steady when unchanged", function()
+    local groups, saved, elements = hud()
+    local name = saved.addBuffGroup()
+    saved.setInBuffGroup(name, 26466, true)
+    saved.setInBuffGroup(name, BARRICADE.sprite, true)
+    saved.setBuffGroupSize(name, 44)
+    groups.update(running, false, true)
+    assert.are.same({ w = 44, h = 44 }, { w = elements[name].bounds.w, h = elements[name].bounds.h })
+    fake.writes = 0
+    groups.update(running, false, true)
+    assert.are.equal(0, fake.writes)
+    saved.setAuraTimer(name, "show", "bars")
+    groups.update(running, false, true)
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.content == "Barricade"
+    end))
+    -- With its module off it shows nothing and takes no place in edit mode.
+    groups.update(running, false, false)
+    assert.is_false(elements[name].inUse)
+    assert.is_nil(fake.find(function(_, d)
+      return d.content == "Barricade"
+    end))
+  end)
+end)

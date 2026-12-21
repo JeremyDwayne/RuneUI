@@ -353,7 +353,7 @@ function options.create(root, deps)
       elements = elements,
       view = deps.view,
       label = function(name)
-        local group = saved.group(name)
+        local group = saved.group(name) or saved.buffGroup(name)
         return group and group.title
       end,
       reset = function()

@@ -1,0 +1,93 @@
+-- The custom buff groups on the HUD: one src/aurarow element for each saved group that holds a buff, made as it gets
+-- its first and destroyed as it loses its last or is deleted, showing which of its buffs run, as icons or bars. The
+-- elements sit in the HUD's element table under the groups' names, so view.arrange and edit mode place them like any
+-- other.
+local buffgroups = {}
+
+-- The most icons a group shows, as an aura row.
+local MAX_SHOWN = 10
+
+-- deps: { elements = the HUD's elements by name, saved = src/settings, create(name, record) returning a new
+-- src/aurarow in the current look for the src/savedauras group record }. Returns { update, step }.
+function buffgroups.create(deps)
+  local elements, saved = deps.elements, deps.saved
+  -- The groups shown, by name, the saved groups' version they were matched to, and each one's models, reused.
+  local names = {}
+  local matched = nil
+  local models = {}
+
+  -- Makes the elements match the saved groups that hold buffs. Returns whether one came or went.
+  local function match()
+    if matched == saved.buffGroupsVersion() then
+      return false
+    end
+    matched = saved.buffGroupsVersion()
+    local went = false
+    local held = {}
+    for _, name in ipairs(saved.buffGroupNames()) do
+      local group = saved.buffGroup(name)
+      if #group.sprites > 0 then
+        held[#held + 1] = name
+      end
+    end
+    for _, name in ipairs(names) do
+      local group = saved.buffGroup(name)
+      if group == nil or #group.sprites == 0 then
+        elements[name].layer:Destroy()
+        elements[name] = nil
+        models[name] = nil
+        went = true
+      end
+    end
+    names = held
+    for _, name in ipairs(names) do
+      if elements[name] == nil then
+        elements[name] = deps.create(name, saved.buffGroup(name))
+        models[name] = {}
+        went = true
+      end
+      elements[name].configure(saved.buffGroup(name))
+    end
+    return went
+  end
+
+  local groups = {}
+
+  -- Redraws every group from buff(sprite), the src/auras model of a buff on the game's buff bar or nil, with the
+  -- buff icons' bars when asBars. A group shows nothing while on is false, as with the Buff rows module off.
+  -- Returns whether a group's bounds changed.
+  function groups.update(buff, asBars, on)
+    local moved = match()
+    for _, name in ipairs(names) do
+      local list = models[name]
+      for i = #list, 1, -1 do
+        list[i] = nil
+      end
+      if on then
+        for _, sprite in ipairs(saved.buffGroup(name).sprites) do
+          local model = #list < MAX_SHOWN and buff(sprite)
+          if model then
+            list[#list + 1] = model
+          end
+        end
+      end
+      local element = elements[name]
+      element.inUse = on
+      if element.update(list, asBars, saved.auraTimers(name)) then
+        moved = true
+      end
+    end
+    return moved
+  end
+
+  -- Drains every group's timer bars, since seconds after the server tick.
+  function groups.step(since)
+    for _, name in ipairs(names) do
+      elements[name].step(since)
+    end
+  end
+
+  return groups
+end
+
+return buffgroups

@@ -489,4 +489,29 @@ describe("edit mode", function()
     fake.press("Done")
     assert.is_false(window.editing())
   end)
+
+  it(
+    "outlines a custom buff group once it is on the HUD, labelled by its title, and saves where it is dropped",
+    function()
+      local elements, saved, window, root = enterEditMode()
+      local name = saved.addBuffGroup()
+      saved.renameBuffGroup(name, "Defensives up")
+      saved.setInBuffGroup(name, 14228, true)
+      local aura = { name = name, align = "left", kind = "Buff", own = saved.buffGroup(name) }
+      elements[name] = view.auraRow(root, aura, view.tooltip(root), function() end)
+      window.placeAll()
+      local overlay = overlayOf(elements[name])
+      assert.is_not_nil(overlay)
+      fake.hook(overlay, "ONMOUSEOVER")
+      assert.is_true(fake.shown(fake.find(function(_, d)
+        return d.content == "Defensives up"
+      end)))
+      local before = saved.positions()[name]
+      local tint = grab(elements[name])
+      fake.mouse.x, fake.mouse.y = 340, 320
+      frame()
+      fake.hook(tint, "ONRELEASE")
+      assert.are.same({ before.x + 40, before.y + 20 }, { saved.positions()[name].x, saved.positions()[name].y })
+    end
+  )
 end)

@@ -20,8 +20,8 @@ local hideAll = draw.hideAll
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
--- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE. A
--- cooldown bar takes its label from deps.label.
+-- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
+-- custom buff groups last. A cooldown bar or buff group takes its label from deps.label.
 local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
@@ -212,6 +212,9 @@ function editmode.create(root, deps)
   end
   for _, entry in ipairs(ABOVE) do
     addOverlay(entry.name)
+  end
+  for _, name in ipairs(saved.buffGroupNames()) do
+    addOverlay(name)
   end
 
   -- Fills a header button and colours its text to read on that fill: light text on the dark panel, dark text
@@ -693,16 +696,18 @@ function editmode.create(root, deps)
     return editing
   end
 
-  -- Whether the bars in use are no longer the ones outlined, so edit mode has to be built again.
+  -- Whether the bars and buff groups in use are no longer the ones outlined, so edit mode has to be built again.
   function mode.stale()
     for name, o in pairs(overlays) do
       if elements[name] ~= o.element then
         return true
       end
     end
-    for _, name in ipairs(saved.groupNames()) do
-      if elements[name] ~= nil and overlays[name] == nil then
-        return true
+    for _, list in ipairs({ saved.groupNames(), saved.buffGroupNames() }) do
+      for _, name in ipairs(list) do
+        if elements[name] ~= nil and overlays[name] == nil then
+          return true
+        end
       end
     end
     return false

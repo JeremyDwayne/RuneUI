@@ -56,12 +56,19 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Hands what is anchored to an added bar no longer in use to that bar's own anchor.
+  -- Whether name is an added bar or custom buff group no longer in use.
+  local function gone(name)
+    if savedgroups.customNumber(name) ~= nil then
+      return s.group(name) == nil
+    end
+    return savedauras.groupNumber(name) ~= nil and s.buffGroup(name) == nil
+  end
+
+  -- Hands what is anchored to an added bar or custom buff group no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
     for name, anchor in pairs(s.anchors()) do
-      local inUse = savedgroups.customNumber(name) == nil or s.group(name) ~= nil
-      if inUse and savedgroups.customNumber(anchor.target) ~= nil and s.group(anchor.target) == nil then
+      if not gone(name) and gone(anchor.target) then
         targets[#targets + 1] = anchor.target
       end
     end
@@ -94,12 +101,12 @@ function settings.load(store, windowHeight, windowWidth)
       resetPositions()
       pruneAnchors()
     end
-    -- A bar added keeps the place it first shows at, in place of the default anchor its name may have.
-    for _, add in ipairs({ "addGroup", "duplicateGroup" }) do
+    -- A bar or buff group added keeps the place it first shows at, in place of the default anchor its name may have.
+    for _, add in ipairs({ "addGroup", "duplicateGroup", "addBuffGroup" }) do
       local make = s[add]
       s[add] = function(from)
         local name = make(from)
-        if s.anchors()[name] == nil then
+        if name ~= nil and s.anchors()[name] == nil then
           s.setPosition(name, s.positions()[name])
         end
         return name
@@ -109,6 +116,13 @@ function settings.load(store, windowHeight, windowWidth)
     -- Deletes an added bar and its place, as src/savedgroups and src/savedlayout do.
     function s.deleteGroup(name)
       if deleteGroup(name) then
+        s.removeElement(name)
+      end
+    end
+    local deleteBuffGroup = s.deleteBuffGroup
+    -- Deletes a custom buff group and its place, as src/savedauras and src/savedlayout do.
+    function s.deleteBuffGroup(name)
+      if deleteBuffGroup(name) then
         s.removeElement(name)
       end
     end

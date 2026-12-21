@@ -16,6 +16,7 @@ local ammo = require("src/ammo")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
+local buffgroups = require("src/buffgroups")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
 local controls = require("src/controls")
@@ -165,6 +166,19 @@ local bars = cooldownbars.create({
   end,
 })
 local resources = resourcebars.create({ elements = elements, saved = saved })
+-- The custom buff groups, each made as it gets its first buff.
+local buffGroups = buffgroups.create({
+  elements = elements,
+  saved = saved,
+  create = function(name, record)
+    local row = view.auraRow(hud, { name = name, align = "left", kind = "Buff", own = record }, tooltip, auraNames.info)
+    view.holdable({ row })
+    if look ~= nil then
+      row.setLook(look)
+    end
+    return row
+  end,
+})
 local channelTracker = channel.tracker()
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
@@ -425,6 +439,7 @@ Event.Logic.Subscribe("hud", function()
   for name in pairs(view.AURA_STYLES) do
     elements[name].step(since)
   end
+  buffGroups.step(since)
 end)
 -- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
 local presses = keypress.tracker(function()
@@ -686,8 +701,8 @@ local ROW_MODULES = {
   targetDebuffs = "targetDebuffs",
 }
 
--- Redraws each aura row for the target shown, and empties each row whose module is off. Returns whether a row's
--- bounds changed.
+-- Redraws each aura row for the target shown and each custom buff group, and empties each row whose module is off.
+-- Returns whether a row's bounds changed.
 local function updateAuras(target, asBars)
   local targetDebuffs = on.targetDebuffs and target.debuffs or NONE
   auraFilters.hasTarget = not target.hidden
@@ -707,7 +722,7 @@ local function updateAuras(target, asBars)
       moved = true
     end
   end
-  return moved
+  return buffGroups.update(auraTracker.buff, asBars, on.buffRows) or moved
 end
 
 -- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.

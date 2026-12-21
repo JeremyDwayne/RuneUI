@@ -123,4 +123,47 @@ describe("savedauras", function()
     )
     assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
   end)
+
+  it("makes, renames, fills and deletes custom buff groups, keeping them across loads", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local first = s.addBuffGroup()
+    local version = s.buffGroupsVersion()
+    assert.are.same({ "buffs1", "Group 1" }, { first, s.buffGroup(first).title })
+    assert.is_true(s.renameBuffGroup(first, "  Defensives up  "))
+    assert.is_false(s.renameBuffGroup(first, "   "))
+    assert.is_true(s.setInBuffGroup(first, 14222, true))
+    assert.is_true(s.setInBuffGroup(first, 26466, true))
+    assert.is_false(s.setInBuffGroup(first, 14222, true))
+    s.setBuffGroupOrder(first, { 26466, 14222 })
+    s.setBuffGroupSize(first, 99)
+    assert.is_true(s.setAuraTimer(first, "show", "bars"))
+    assert.is_true(s.setBuffGroupLabel(first, "Time", "size", 16))
+    assert.is_true(s.buffGroupsVersion() > version)
+    local second = s.addBuffGroup()
+    assert.are.equal("buffs2", second)
+    s.addBuffGroup()
+    assert.is_nil(s.addBuffGroup())
+    assert.is_true(s.deleteBuffGroup(second))
+    assert.is_false(s.deleteBuffGroup(second))
+
+    local reloaded = savedauras.load(store)
+    assert.are.same({ "buffs1", "buffs3" }, reloaded.buffGroupNames())
+    local group = reloaded.buffGroup(first)
+    assert.are.same(
+      { "Defensives up", { 26466, 14222 }, 56, "bars", 16 },
+      { group.title, group.sprites, group.size, reloaded.auraTimers(first).show, group.labels.Time.size }
+    )
+    -- Saved as only what differs from the defaults.
+    assert.are.same({
+      id = 1,
+      title = "Defensives up",
+      sprites = { 26466, 14222 },
+      size = 56,
+      timers = { show = "bars" },
+      labels = { Time = { size = 16 } },
+    }, store.data.buffGroups[1])
+    assert.are.same({ id = 3, title = "Group 3", sprites = {} }, store.data.buffGroups[2])
+    assert.is_nil(savedauras.groupNumber("custom1"))
+  end)
 end)

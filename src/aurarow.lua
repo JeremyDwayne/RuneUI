@@ -172,7 +172,8 @@ end
 -- the icons gather from, and origin is where that place sits in the layer; step(since) drains them on the Logic tick.
 -- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
 -- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
--- whose debuff, and its time left or stacks.
+-- whose debuff, and its time left or stacks. A custom buff group's row, whose aura.name is no row of the look's, takes
+-- its src/savedauras record's icon size and labels from aura.own, and from configure(record) after a change.
 function aurarow.create(root, aura, tooltip, info)
   local size, step
   -- Each label's box from a tile's top left, its font and its colour, or nil for the look's: { time, stacks }.
@@ -332,15 +333,17 @@ function aurarow.create(root, aura, tooltip, info)
     return moved
   end
 
-  local function setLook(look)
-    if look == shown then
-      return false
-    end
+  -- A custom buff group's src/savedauras record, whose size and labels the row takes in place of its look's.
+  local own = aura.own
+
+  -- Sizes and styles the tiles for look and the row's own settings. Returns whether bounds changed.
+  local function apply(look)
     shown = look
-    local newSize = look.auras[aura.name].size
+    local newSize = own and own.size or look.auras[aura.name].size
     local newText = {}
-    for name, role in pairs({ time = style.AURA_TEXT[aura.name], stacks = "small" }) do
-      local setting = look.labels[aura.name .. (name == "time" and "Time" or "Stacks")]
+    for name, role in pairs({ time = style.AURA_TEXT[aura.name] or "small", stacks = "small" }) do
+      local id = name == "time" and "Time" or "Stacks"
+      local setting = own and own.labels[id] or look.labels[aura.name .. id]
       local points = labels.points(setting, look, role)
       local spot = SPOTS[name](newSize, points)
       local x, y, w, h, column = labels.place(setting, spot, 0, 0, newSize, newSize, 0, 0)
@@ -376,9 +379,21 @@ function aurarow.create(root, aura, tooltip, info)
     return update(current, shownBars, shownTimers)
   end
 
+  local function setLook(look)
+    if look == shown then
+      return false
+    end
+    return apply(look)
+  end
+
   setLook(DEFAULT_LOOK)
   row.update = update
   row.setLook = setLook
+  -- Gives a custom buff group's row its record's icon size and labels. Returns whether bounds changed.
+  function row.configure(record)
+    own = record
+    return apply(shown)
+  end
   function row.step(since)
     if list ~= nil then
       list.step(since)
