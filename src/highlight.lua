@@ -12,9 +12,6 @@ local DASH_GAP = 3
 local ARM = 13
 local CORNER = 3
 local DARK = draw.opaque(0x000000)
--- The reset lights' band width and about how long each light is.
-local LIGHTS = 3
-local LIGHT = 4
 
 -- Draws a band of width t just inside the edge of the w by h box at x, y.
 local function frame(canvas, x, y, w, h, t, colour)
@@ -38,42 +35,7 @@ local function dashes(canvas, along, fixed, a, b, colour)
   end
 end
 
--- Paints the span from a to b of the band t wide round the w by h edge, measured clockwise from the top left corner
--- along the top, down the right, back along the bottom and up the left, in colour.
-local function along(canvas, w, h, t, a, b, colour)
-  local sides = { w - t, h - t, w - t, h - t }
-  local start = 0
-  for side, length in ipairs(sides) do
-    local from, to = math.max(a, start) - start, math.min(b, start + length) - start
-    if to > from then
-      local n = to - from
-      if side == 1 then
-        canvas:AddRectangle(from, 0, n, t, colour)
-      elseif side == 2 then
-        canvas:AddRectangle(w - t, from, t, n, colour)
-      elseif side == 3 then
-        canvas:AddRectangle(w - from - n, h - t, n, t, colour)
-      else
-        canvas:AddRectangle(0, h - from - n, t, n, colour)
-      end
-    end
-    start = start + length
-  end
-end
-
--- Paints a dark band with an even number of lights in colour round the w by h edge, every other one lit: the first
--- and its alternates, or with shifted the others.
-local function lights(canvas, w, h, colour, shifted)
-  frame(canvas, 0, 0, w, h, LIGHTS, DARK)
-  local around = 2 * (w - LIGHTS) + 2 * (h - LIGHTS)
-  local count = math.max(2, around // LIGHT // 2 * 2)
-  for k = shifted and 1 or 0, count - 1, 2 do
-    along(canvas, w, h, LIGHTS, around * k // count, around * (k + 1) // count, colour)
-  end
-end
-
--- Clears canvas, w by h, and paints border, a src/style HIGHLIGHT_BORDERS id, round its edge in rgb. The borders
--- "lights" and "lightsShifted" are a reset's marquee lights in their two turns.
+-- Clears canvas, w by h, and paints border, a src/style HIGHLIGHT_BORDERS id, round its edge in rgb.
 function highlight.paint(canvas, w, h, rgb, border)
   canvas:Clear()
   local colour = draw.opaque(rgb)
@@ -88,8 +50,6 @@ function highlight.paint(canvas, w, h, rgb, border)
     dashes(canvas, "x", h - BAND, 0, w, colour)
     dashes(canvas, "y", 0, BAND, h - BAND, colour)
     dashes(canvas, "y", w - BAND, BAND, h - BAND, colour)
-  elseif border == "lights" or border == "lightsShifted" then
-    lights(canvas, w, h, colour, border == "lightsShifted")
   elseif border == "corners" then
     local arm = math.min(ARM, w // 2, h // 2)
     for _, corner in ipairs({ { 0, 0 }, { w - arm, 0 }, { 0, h - arm }, { w - arm, h - arm } }) do

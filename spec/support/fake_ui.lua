@@ -53,8 +53,7 @@ local function call(method)
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}
-      local w, h, colour = ...
-      data.rects[#data.rects + 1] = { x = a, y = b, w = w, h = h, colour = colour }
+      data.rects[#data.rects + 1] = { x = a, y = b }
     end
     if method == "AddText" then
       data.texts = data.texts or {}

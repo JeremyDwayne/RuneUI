@@ -119,51 +119,7 @@ describe("cooldowns.tracker", function()
     local tiles = tracker.tiles({ "MAGIC_CONCENTRATED_BLAST", "MAGIC_TSUNAMI" }, {})
     assert.are.same({ 58.8, true }, { tiles[1].remaining, tiles[2].ready })
     assert.is_nil(tiles[2].cooldown)
-    assert.is_true(tiles[2].reset)
     assert.is_nil(tracker.globalCooldown())
-    fire(tracker, TSUNAMI, 1002, 100)
-    assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
-  end)
-
-  it("readies and marks reset an ability whose END var a reset brings to the current tick, not only to 0", function()
-    local TSUNAMI = "COMBATV2_COOLDOWN_MAGIC_TSUNAMI"
-    local tracker = cooldowns.tracker()
-    fire(tracker, TSUNAMI, 1000, 100)
-    tracker.onTick(noAbility)
-    tracker.onTick(noAbility)
-    tracker.onVar(TSUNAMI .. "_END", 1100, 1002)
-    tracker.onTick(noAbility)
-    local tile = tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1]
-    assert.are.same({ true, true }, { tile.ready, tile.reset })
-    -- A cut that leaves it cooling is no reset.
-    fire(tracker, TSUNAMI, 1003, 100)
-    tracker.onTick(noAbility)
-    tracker.onVar(TSUNAMI .. "_END", 1103, 1050)
-    tracker.onTick(noAbility)
-    assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
-  end)
-
-  it("marks no reset when every cooldown resets at once, as at an altar, or one that was not cooling", function()
-    local tracker = cooldowns.tracker()
-    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
-    local names = { "MAGIC_TSUNAMI", "MAGIC_SUNSHINE", "MAGIC_WILD_MAGIC" }
-    for _, name in ipairs(names) do
-      fire(tracker, "COMBATV2_COOLDOWN_" .. name, 1000, 100)
-    end
-    fire(tracker, CB, 900, 9)
-    tracker.onTick(noAbility)
-    for _, name in ipairs(names) do
-      tracker.onVar("COMBATV2_COOLDOWN_" .. name .. "_END", 1100, 0)
-    end
-    tracker.onVar(CB .. "_END", 909, 0)
-    tracker.onTick(noAbility)
-    local tiles = tracker.tiles(
-      { "MAGIC_TSUNAMI", "MAGIC_SUNSHINE", "MAGIC_WILD_MAGIC", "MAGIC_CONCENTRATED_BLAST" },
-      {}
-    )
-    for i, tile in ipairs(tiles) do
-      assert.are.same({ true, nil }, { tile.ready, tile.reset }, i)
-    end
   end)
 
   it("gives each tile its cooldown length in seconds once the ability has fired", function()

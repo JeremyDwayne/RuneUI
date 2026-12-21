@@ -36,8 +36,6 @@ local NO_COOLDOWN = {}
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
 local WEAPON = "WEAPON_"
 local NECRO_WEAPON = "WEAPON_NECRO_"
--- More cooling abilities than this reset on one tick is a reset of every cooldown, not one ability's.
-local MAX_RESETS = 2
 -- The icons the action bar shows for the Weapon Special Attack and Essence of Finality abilities, whatever weapon or
 -- stored special they use.
 local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
@@ -135,9 +133,6 @@ function cooldowns.tracker()
   local order = {}
   local now = nil
   local startedThisTick = {}
-  -- Cooling abilities whose END var went to 0 or the current tick this tick, marked reset at the tick's end unless
-  -- too many did, as at an altar that resets every cooldown.
-  local resetThisTick = {}
   local justUsedChanged = false
   local changed = false
   -- The style of the latest styled cooldown to start, and of the worn main-hand weapon.
@@ -273,11 +268,7 @@ function cooldowns.tracker()
     elseif recast then
       a.lockout = new
     elseif key == base then
-      if not seeding and now ~= nil and new <= now + 1 and (a.finish or 0) > now + 1 then
-        resetThisTick[#resetThisTick + 1] = a
-      end
       a.finish = new
-      a.reset = nil
     else
       a.charged = new
     end
@@ -330,13 +321,6 @@ function cooldowns.tracker()
       a.icon = info.icon
       learned = { key = key, name = a.name, icon = a.icon }
     end
-    if #resetThisTick <= MAX_RESETS then
-      for _, reset in ipairs(resetThisTick) do
-        reset.reset = reset.finish <= now + 1 or nil
-        changed = true
-      end
-    end
-    resetThisTick = {}
     startedThisTick = {}
     justUsedChanged = false
     if now ~= nil then
@@ -530,7 +514,6 @@ function cooldowns.tracker()
       keybind = slot and slot.keybind,
       usable = not slot or slot.usable,
       ready = left <= 0,
-      reset = timed.reset,
       remaining = left > 0 and left * 6 / 10 or nil,
       cooldown = cooldown,
       count = count,
@@ -550,8 +533,7 @@ function cooldowns.tracker()
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
-  -- A tile with no matching slot counts as usable. A tile whose ability a reset brought back, its END var set to 0 or
-  -- the current tick this session, is reset until it fires again. A charge ability's tile is ready while a charge
+  -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge
   -- is left, with charges and count its charges left and, below two, recharge = { remaining, length } in seconds
   -- for the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such
   -- as "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
