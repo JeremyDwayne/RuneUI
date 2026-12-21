@@ -254,7 +254,11 @@ describe("cooldownpage", function()
     local h = openPage()
     assert.is_false(shows("Ability name"))
     fake.press("Labels")
-    fake.press("Ability name")
+    -- The tick box on the label's row, not its name, which opens its settings.
+    local row = fake.parentOf(samples.label("Ability name"))
+    fake.tick(fake.find(function(c, d)
+      return d.check and fake.parentOf(c) == row
+    end))
     assert.is_true(h.saved.group("major").labels.name.on)
     assert.is_false(h.saved.group("rotation").labels.name.on)
     fake.press("Copy to every bar")

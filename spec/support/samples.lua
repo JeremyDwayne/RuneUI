@@ -160,6 +160,31 @@ function samples.marks(bar, height)
 end
 
 -- The shown label reading content, or nil.
+-- Opens the src/labeltable row reading row, then presses the nth shown button labelled content, "+" or "-", in its
+-- settings: the first for X, the second for Y and the third for Size.
+function samples.stepLabel(row, content, nth)
+  fake.press(row)
+  local name = samples.label(row)
+  local list = fake.parentOf(fake.parentOf(name))
+  local seen = 0
+  for _, c in ipairs(fake.created) do
+    local parent = fake.parentOf(c)
+    if fake.shown(c) and parent ~= nil and fake.parentOf(parent) == list and fake.hasHook(c, "ONBUTTONPRESSED") then
+      local found = fake.find(function(other, d)
+        return other == c and d.label == content
+      end)
+      if found ~= nil then
+        seen = seen + 1
+        if seen == (nth or 1) then
+          fake.hook(c, "ONBUTTONPRESSED", 0, 1)
+          return
+        end
+      end
+    end
+  end
+  error("no " .. content .. " in the settings of " .. row)
+end
+
 function samples.label(content)
   return fake.find(function(_, d)
     return d.content == content

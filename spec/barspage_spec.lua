@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
 local fakeStore = require("spec/support/fake_store")
 local barspage = require("src/barspage")
 local cooldowns = require("src/cooldowns")
@@ -138,7 +139,7 @@ describe("barspage", function()
     fake.press("Cast bar")
     fake.press("Labels")
     assert.are.same({ true, true, false }, { shows("Ability"), shows("Time left"), shows("Font") })
-    fake.press("+", 6)
+    samples.stepLabel("Time left", "+", 3)
     local cast = h.saved.bars().castbar.labels
     assert.are.same({ "hud", 14 }, { cast.name.size, cast.time.size })
     fake.press("Necrosis")
@@ -156,7 +157,7 @@ describe("barspage", function()
     fake.press("Labels")
     fake.press("Familiar lifepoints")
     local hud = fake.find(function(_, d)
-      return d.check and d.x > 600
+      return d.check and d.x == 120
     end)
     fake.tick(hud)
     assert.are.equal(10, h.saved.bars().familiarLife.labels.value.size)

@@ -1124,6 +1124,9 @@ function buffspage.create(window, windowWidth, height, deps)
           labelsPopup.openBeside(right, offset + top, offset + bottom, setting)
         end
       end,
+      close = function()
+        labelsPopup.close()
+      end,
     }
   end
 
@@ -1131,14 +1134,11 @@ function buffspage.create(window, windowWidth, height, deps)
   -- in view.
   local function clipFields(s, fields)
     for _, f in ipairs(fields) do
-      edged[#edged + 1] = {
-        section = s,
-        y = f.y,
-        h = f.h,
-        fit = function(inside)
-          f.clip(not inside)
-        end,
-      }
+      f.section = s
+      f.fit = function(inside)
+        f.clip(not inside)
+      end
+      edged[#edged + 1] = f
     end
   end
 
@@ -1190,6 +1190,9 @@ function buffspage.create(window, windowWidth, height, deps)
     wheel = wheel,
     lands = function(top, h)
       return inView(labelsSection.y + top) and inView(labelsSection.y + top + h - 1)
+    end,
+    moved = function()
+      scrollTo(scroll)
     end,
   })
   clipFields(labelsSection, labelTable.fields)

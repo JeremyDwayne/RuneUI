@@ -304,17 +304,20 @@ describe("appearance page", function()
 
   it("sets the unit frames' labels from their table, opening a colour only from a row in view", function()
     local page, saved = open()
-    local _, _, layer = scrollParts("Player name")
+    -- The label list's own row layer sits on the page's row.
+    local _, layer = scrollParts("Player name")
     page.scrollTo(layer.y)
-    pressInRow("Player name", "+")
+    samples.stepLabel("Player name", "+", 1)
     assert.are.equal(1, saved.appearance().labels.playerName.x)
     local swatches = {}
     for _, c in ipairs(fake.created) do
-      if c.parent == layer and c.width == 150 and c.height == 28 and fake.hasHook(c, "ONCLICK") then
+      local parent = fake.parentOf(c)
+      if parent ~= nil and fake.parentOf(parent) == layer and c.width == 150 and fake.hasHook(c, "ONCLICK") then
         swatches[#swatches + 1] = c
       end
     end
-    page.scrollTo(layer.y + 30)
+    -- With the colour, in the open label's settings, scrolled past the top.
+    page.scrollTo(layer.y + 110)
     fake.hook(swatches[1], "ONCLICK", 5, 5)
     assert.is_false(page.popupOpen())
     page.scrollTo(layer.y)
@@ -595,7 +598,7 @@ describe("appearance page", function()
     local saved = openBars(appearancepage.meter)
     fake.press("Labels")
     assert.is_nil(label("Show the damage meter") and fake.shown(label("Show the damage meter")) or nil)
-    fake.press("+", 9)
+    samples.stepLabel("Rate", "+", 3)
     assert.are.equal(18, saved.appearance().labels.meterRate.size)
     fake.press("Reset labels")
     assert.are.equal("hud", saved.appearance().labels.meterRate.size)

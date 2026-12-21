@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
 local auralists = require("src/auralists")
 local buffspage = require("src/buffspage")
 local settings = require("src/settings")
@@ -315,14 +316,14 @@ describe("buffspage", function()
 
   it("sets the labels of the aura row picked under the icons, and puts the row's back", function()
     local page, saved = open()
-    -- Each group's heading reads the same as its row's button, and the + of each Icon size and group come first.
+    -- Each group's heading reads the same as its row's button.
     fake.press("Upkeep buffs", 2)
-    fake.press("+", 7)
+    samples.stepLabel("Time left", "+", 3)
     fake.press("Debuffs on you")
     assert.is_false(shows("Upkeep buffs"))
     -- Its Labels sit under the view until scrolled to.
     wheel(1, 50)
-    fake.press("+", 6)
+    samples.stepLabel("Stacks", "+", 1)
     local own = saved.appearance().labels
     assert.are.same({ 11, 1, "hud" }, { own.upkeepBuffsTime.size, own.playerDebuffsStacks.x, own.combatBuffsTime.size })
     fake.press("Reset labels")

@@ -366,6 +366,11 @@ function fake.pressText(text)
   fake.hook(fake.textHit(text), "ONCLICK")
 end
 
+-- The parent c was built on, or nil for a root.
+function fake.parentOf(c)
+  return dataOf[c].parent
+end
+
 function fake.hasHook(c, name)
   return dataOf[c].hooks[name] ~= nil
 end
