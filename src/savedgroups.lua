@@ -1,4 +1,5 @@
--- Saved cooldown bars: each bar's title, look, labels, how its icons show a running buff and its show rule, its
+-- Saved cooldown bars: each bar's title, look, labels, how its icons show a running buff, whether it shows as
+-- src/timerbars bars and its show rule, its
 -- ability list per combat style or shared, the tile colours every bar follows until it has its own, and the name and
 -- icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the "bars" key
 -- lists the added ones with the tile colours for every bar. Pure: reads and writes go through a store with get(key),
@@ -6,6 +7,7 @@
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
+local timerbars = require("src/timerbars")
 local util = require("src/util")
 
 local savedgroups = {}
@@ -220,11 +222,13 @@ local function readLabels(saved)
 end
 
 -- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
--- malformed: every SETTINGS field, labels, keys and styles = { [style] = { key } }. keys is the shared list.
+-- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [style] = { key } }.
+-- keys is the shared list.
 local function readGroup(saved, default)
   saved = type(saved) == "table" and saved or {}
   local styles = type(saved.styles) == "table" and saved.styles or {}
-  local group = { keys = stringsOnly(saved.keys), styles = {}, labels = readLabels(saved) }
+  local group =
+    { keys = stringsOnly(saved.keys), styles = {}, labels = readLabels(saved), timers = timerbars.read(saved.timers) }
   for field, check in pairs(SETTINGS) do
     local value = check(saved[field])
     if value == nil then
@@ -355,7 +359,9 @@ function savedgroups.load(store)
       saveIndex()
     end
     for _, name in ipairs(names) do
-      store.set(savedgroups.PREFIX .. name, labels.saving(groups[name], LABEL_DEFAULTS))
+      local out = labels.saving(groups[name], LABEL_DEFAULTS)
+      out.timers = timerbars.saving(groups[name].timers)
+      store.set(savedgroups.PREFIX .. name, out)
     end
   end
 
@@ -465,6 +471,26 @@ function savedgroups.load(store)
       return false
     end
     setting[field] = value
+    if preview then
+      previewed[name] = true
+      version = version + 1
+    else
+      previewed[name] = nil
+      save(name)
+    end
+    return true
+  end
+
+  -- Saves field of name's src/timerbars record as src/timerbars checks it, or with preview shows it until the next
+  -- save without saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed
+  -- value.
+  function s.setGroupTimer(name, field, value, preview)
+    local group = groups[name]
+    value = timerbars.check(field, value)
+    if group == nil or value == nil or value == group.timers[field] and (preview or not previewed[name]) then
+      return false
+    end
+    group.timers[field] = value
     if preview then
       previewed[name] = true
       version = version + 1

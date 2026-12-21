@@ -708,4 +708,62 @@ describe("cooldowngroup", function()
     g.destroy()
     assert.are.equal(0, fake.live(root))
   end)
+
+  it("lists only its cooling abilities as bars, soonest ready on top, filling, steady unchanged and idle", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar({ size = 36, timers = { show = "bars" } }))
+    local tiles = readyTiles(4)
+    tiles[2] = { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 }
+    tiles[4] = { key = "ASPHYX", name = "Asphyxiate", icon = 14237, remaining = 6, cooldown = 20 }
+    assert.is_true(g.update(tiles, 0))
+    assert.is_nil(label("Tile 1"))
+    local asphyx, sun = label("Asphyxiate"), label("Sunshine")
+    assert.is_true(asphyx.y < sun.y)
+    assert.are.same({ w = 250, h = 42 }, { w = g.bounds.w, h = g.bounds.h })
+    -- Sunshine's 12 of 60 seconds back fills a fifth of the 229 pixels right of its icon.
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0x8a96a3 and d.y == sun.y + 1 and d.width == 45
+    end))
+    fake.writes = 0
+    assert.is_false(g.update(tiles, 0))
+    g.step(0, 0.02)
+    assert.are.equal(0, fake.writes)
+    g.step(1.1, 0.02)
+    assert.is_not_nil(label("47"))
+    -- Asphyxiate comes off cooldown and leaves the list.
+    tiles[4] = readyTiles(4)[4]
+    assert.is_true(g.update(tiles, 0))
+    assert.is_nil(label("Asphyxiate"))
+    assert.are.same({ w = 250, h = 20 }, { w = g.bounds.w, h = g.bounds.h })
+    -- With nothing cooling the list is empty, keeps one bar's room, and its steps write nothing.
+    tiles[2] = readyTiles(2)[2]
+    assert.is_false(g.update(tiles, 0))
+    assert.is_nil(label("Sunshine"))
+    fake.writes = 0
+    g.step(0.3, 0.02)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("goes back to its icons when shown as icons again", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
+    local tiles = readyTiles(2)
+    g.update(tiles, 0)
+    assert.is_true(g.configure(savedgroups.bar({ size = 36, perRow = 7 })))
+    assert.is_true(g.update(tiles, 0))
+    assert.are.same({ x = 95, y = 0, w = 74, h = 36 }, g.bounds)
+    assert.are.same({ x = 0, y = 0 }, g.origin)
+  end)
+
+  it("hides its bars with no room while concealed, as with its module off", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+    g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
+    assert.is_true(g.conceal(nil))
+    assert.is_nil(label("Sunshine"))
+    assert.are.same({ x = 0, y = 0, w = 0, h = 0 }, g.bounds)
+    fake.writes = 0
+    g.step(1, 0.02)
+    assert.are.equal(0, fake.writes)
+  end)
 end)

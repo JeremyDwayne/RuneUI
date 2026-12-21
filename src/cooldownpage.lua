@@ -19,6 +19,7 @@ local savedgroups = require("src/savedgroups")
 local scrollbar = require("src/scrollbar")
 local showrules = require("src/showrules")
 local style = require("src/style")
+local timerform = require("src/timerform")
 local util = require("src/util")
 
 local cooldownpage = {}
@@ -406,31 +407,38 @@ function cooldownpage.create(page, width, height, deps)
     return ROWS_Y + (i - 1) * ROW_H
   end
   local lookTab, showTab = tabLayers.look, tabLayers.show
+  -- The icons' settings, shown while the bar shows as icons, with the left column under Show as.
+  local iconsLook = draw.new(ui.Layer, lookTab)
+  draw.size(iconsLook, width, height)
+  local function lookY(i, x)
+    return rowY(x == DETAIL_X and i + 1 or i)
+  end
   local function stepperRow(i, x, field, low, high, step)
     local left = x + columnW - 14 - controls.STEPPER_W
-    return controls.stepper(lookTab, left, rowY(i) + (ROW_H - 28) // 2, low, high, step, setting(field))
+    return controls.stepper(iconsLook, left, lookY(i, x) + (ROW_H - 28) // 2, low, high, step, setting(field))
   end
   local controlsBy = {}
   local lookLabels = {}
   for i, label in ipairs({ "Icon size", "Icons per row", "Spacing", "Grow" }) do
-    lookLabels[i] = ruleform.row(lookTab, i, DETAIL_X, rowY(i), columnW, ROW_H, label)
+    lookLabels[i] = ruleform.row(iconsLook, i + 1, DETAIL_X, lookY(i, DETAIL_X), columnW, ROW_H, label)
   end
   local perRowLabel = lookLabels[2]
   controlsBy.size = stepperRow(1, DETAIL_X, "size", savedgroups.SIZE_MIN, savedgroups.SIZE_MAX, 1)
   controlsBy.perRow = stepperRow(2, DETAIL_X, "perRow", 1, savedgroups.PER_ROW_MAX, 1)
   controlsBy.gap = stepperRow(3, DETAIL_X, "gap", 0, savedgroups.GAP_MAX, 1)
   for i, label in ipairs({ "Cooling opacity %", "Border when ready", "Flash when ready" }) do
-    ruleform.row(lookTab, i, rightX, rowY(i), columnW, ROW_H, label)
+    ruleform.row(iconsLook, i, rightX, rowY(i), columnW, ROW_H, label)
   end
   controlsBy.cooling = stepperRow(1, rightX, "cooling", 0, 100, 2)
-  controlsBy.readyBorder = ruleform.check(lookTab, rightX, rowY(2), columnW, ROW_H, setting("readyBorder"))
-  controlsBy.readyFlash = ruleform.check(lookTab, rightX, rowY(3), columnW, ROW_H, setting("readyFlash"))
+  controlsBy.readyBorder = ruleform.check(iconsLook, rightX, rowY(2), columnW, ROW_H, setting("readyBorder"))
+  controlsBy.readyFlash = ruleform.check(iconsLook, rightX, rowY(3), columnW, ROW_H, setting("readyFlash"))
 
   -- Tile colours: the chosen bar's, which follow every bar's on All bars, and every bar's, Default until set.
   local swatches = {}
   local function swatch(x, i, label, choice, value, rgbOf, save)
-    ruleform.row(lookTab, i, x, rowY(i), columnW, ROW_H, label)
-    swatches[#swatches + 1] = ruleform.swatch(lookTab, x, rowY(i), columnW, ROW_H, popup, {
+    local n = x == DETAIL_X and i + 1 or i
+    ruleform.row(iconsLook, n, x, lookY(i, x), columnW, ROW_H, label)
+    swatches[#swatches + 1] = ruleform.swatch(iconsLook, x, lookY(i, x), columnW, ROW_H, popup, {
       choices = { choice },
       value = value,
       rgbOf = rgbOf,
@@ -468,7 +476,21 @@ function cooldownpage.create(page, width, height, deps)
     end)
   end
   -- Built after the rows under it, so it opens over them.
-  controlsBy.grow = ruleform.dropdown(lookTab, DETAIL_X, rowY(4), columnW, ROW_H, GROWS, setting("grow"))
+  controlsBy.grow = ruleform.dropdown(iconsLook, DETAIL_X, lookY(4, DETAIL_X), columnW, ROW_H, GROWS, setting("grow"))
+  -- Show as, and the bars' settings while the bar shows as bars.
+  local timers = timerform.create(lookTab, DETAIL_X, rightX, ROWS_Y, columnW, ROW_H, popup, {
+    kind = "cooldown",
+    value = function()
+      return saved.group(selected).timers
+    end,
+    set = function(field, value, unsaved)
+      if saved.setGroupTimer(selected, field, value, unsaved) then
+        changed()
+      end
+    end,
+    recent = saved.recentColours,
+    addRecent = saved.addRecentColour,
+  })
 
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
   controlsBy.abilities =
@@ -692,6 +714,8 @@ function cooldownpage.create(page, width, height, deps)
     for _, show in ipairs(swatches) do
       show()
     end
+    set(iconsLook, "hidden", group.timers.show == "bars")
+    timers.show()
     popup.redraw()
   end
 

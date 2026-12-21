@@ -3,7 +3,8 @@
 -- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
 -- becomes so. While its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running
--- buff highlight. Highlight colours and borders come from the look's highlights.
+-- buff highlight. Highlight colours and borders come from the look's highlights. A group whose src/timerbars record
+-- shows bars is instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
@@ -13,6 +14,8 @@ local labels = require("src/labels")
 local layout = require("src/layout")
 local savedgroups = require("src/savedgroups")
 local style = require("src/style")
+local timerbars = require("src/timerbars")
+local timerlist = require("src/timerlist")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -113,6 +116,9 @@ function cooldowngroup.role(id, size, buffStyle)
   end
   return ROLES[id]
 end
+
+-- The models of a group concealed while it shows bars, which keeps one bar's room.
+local NO_MODELS = {}
 
 -- The labels of a group not yet configured.
 local DEFAULT_LABELS = {}
@@ -611,7 +617,8 @@ end
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
--- shows.
+-- shows. With its record showing bars, the group lists only its cooling abilities as bars, the soonest ready nearest
+-- its place, each filling as its ability comes back, and step counts them down.
 function cooldowngroup.create(root, tooltip, describe)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
@@ -632,7 +639,14 @@ function cooldowngroup.create(root, tooltip, describe)
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
   local styles, edged = resolve(DEFAULT_LABELS, 0, look, "plate")
-  local restyle
+  local restyle, updateList
+  -- The timer bars, built on the first update that shows them, the entries they show and their sorted order, each
+  -- reused, and the settings they draw with.
+  local list = nil
+  local entries = {}
+  local sorted = {}
+  local barText = {}
+  local barSettings = { text = barText, edge = COLOURS.border }
 
   local function showTooltip(i)
     local model = current[i]
@@ -677,9 +691,10 @@ function cooldowngroup.create(root, tooltip, describe)
       for id, setting in pairs(display.labels) do
         changed = changed or not labels.same(setting, d.labels[id])
       end
+      changed = changed or not timerbars.same(display.timers, d.timers)
     end
     if changed then
-      display = { labels = {}, background = background, border = edge }
+      display = { labels = {}, background = background, border = edge, timers = timerbars.read(d.timers) }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
       end
@@ -709,6 +724,9 @@ function cooldowngroup.create(root, tooltip, describe)
   function group.conceal(room)
     group.inUse = room ~= nil
     set(layer, "hidden", true)
+    if list ~= nil then
+      list.hide()
+    end
     if count > 0 then
       for _, parts in ipairs(tiles) do
         hideTile(parts, layer)
@@ -726,6 +744,13 @@ function cooldowngroup.create(root, tooltip, describe)
       tooltip.hide()
     end
     showPressed()
+    if display ~= nil and display.timers.show == "bars" then
+      local moved = updateList(NO_MODELS, display.timers)
+      if room == nil then
+        moved = setBounds(nil) or moved
+      end
+      return moved
+    end
     return setBounds(room and grid(room).bounds)
   end
 
@@ -790,18 +815,63 @@ function cooldowngroup.create(root, tooltip, describe)
     parts.cooling = not model.ready and model.key or nil
   end
 
+  -- Shows the cooling abilities among models as timer bars by t, a src/timerbars record, centred on the icons' axis.
+  -- Returns whether the bounds or origin moved.
+  function updateList(models, t)
+    for _, parts in ipairs(tiles) do
+      if parts.visible then
+        hideTile(parts, layer)
+      end
+    end
+    if hover.index ~= nil then
+      hover.index = nil
+      tooltip.hide()
+    end
+    count, moving, queued = 0, 0, nil
+    list = list or timerlist.create(layer)
+    local n = 0
+    for i, model in ipairs(models) do
+      if model.remaining ~= nil then
+        n = n + 1
+        local e = entries[n] or {}
+        entries[n] = e
+        e.icon, e.name, e.stacks, e.rank = model.icon, model.name, model.count, i
+        e.left, e.full, e.count = model.remaining, model.cooldown, true
+      end
+    end
+    timerlist.order(entries, n, t.longest, t.grow, sorted)
+    barText.name, barText.time, barText.stacks = styles.name, styles.seconds, styles.count
+    barSettings.t, barSettings.look = t, look
+    barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
+    local x = (grid(0).w - t.width) // 2
+    local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models))
+    draw.size(layer, w, h)
+    local o, b = list.origin, list.bounds
+    local moved = origin.x ~= o.x or origin.y ~= o.y or bounds.x ~= b.x or bounds.y ~= b.y
+    moved = moved or bounds.w ~= b.w or bounds.h ~= b.h
+    origin.x, origin.y = o.x, o.y
+    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
+    return moved
+  end
+
   function group.update(models, since)
     group.inUse = true
     set(layer, "hidden", false)
     current = models
     shownSince = since or 0
-    count = build(#models)
-    moving = 0
-    queued = nil
     local shownBuffs = group.shownBuffs
     for sprite in pairs(shownBuffs) do
       shownBuffs[sprite] = nil
     end
+    if display.timers.show == "bars" then
+      return updateList(models, display.timers)
+    end
+    if list ~= nil then
+      list.hide()
+    end
+    count = build(#models)
+    moving = 0
+    queued = nil
     local g = grid(count)
     draw.size(layer, g.w, g.h)
     local moved = setBounds(g.bounds)
@@ -856,6 +926,10 @@ function cooldowngroup.create(root, tooltip, describe)
     end
     look = newLook
     restyle()
+    if display ~= nil and display.timers.show == "bars" then
+      updateList(current, display.timers)
+      return false
+    end
     for i = 1, count do
       if tiles[i].visible then
         showTile(tiles[i], layer, current[i], shownSince, look, display, styles)
@@ -869,6 +943,9 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   function group.step(since, seconds)
+    if list ~= nil then
+      list.step(since)
+    end
     if moving == 0 then
       return
     end
