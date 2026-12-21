@@ -599,6 +599,22 @@ describe("edit mode", function()
     assert.is_false(concealed())
   end)
 
+  it("draws a hidden display's dashed outline under the overlap panel", function()
+    local elements = enterEditMode()
+    ctrlShiftClick(elements.major)
+    fake.tick(panelTicks()[1])
+    local b = elements.major.bounds
+    local order = {}
+    for i, c in ipairs(fake.created) do
+      if fake.shown(c) and c.clears ~= nil and c.width == b.w and c.height == b.h then
+        order.dash = i
+      elseif c.content == "Displays at the click" then
+        order.panel = i
+      end
+    end
+    assert.is_true(order.dash < order.panel)
+  end)
+
   it("drops a small display's floating tag as it is hidden", function()
     local elements = enterEditMode()
     fake.hook(overlayOf(elements.combatBuffs), "ONMOUSEOVER")

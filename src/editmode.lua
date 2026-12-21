@@ -433,7 +433,6 @@ function editmode.create(root, deps)
       floatOwner = nil
       placeFloat()
     end
-    o.dash = o.dash or draw.new(ui.Canvas, root)
     set(o.dash, "hidden", shown)
     placeHidden()
   end
@@ -442,6 +441,11 @@ function editmode.create(root, deps)
   -- displays at the click, each with a Shown tick, and Show all. Hovering a row outlines its display in white.
   local panel = nil
   local function buildPanel()
+    -- The dashed outlines of hidden displays, built first so they draw under the panel.
+    for _, o in pairs(overlays) do
+      o.dash = draw.new(ui.Canvas, root)
+      set(o.dash, "hidden", true)
+    end
     local layer = draw.new(ui.Layer, root)
     draw.place(layer, TOOLBAR_W // 2 - PANEL_W, 14 + TOOLBAR_H + HINT_H + 6, 0.5, 0)
     local p = { layer = layer, rows = {}, names = {} }
@@ -503,6 +507,7 @@ function editmode.create(root, deps)
       local y = 30 + n * PANEL_ROW + 6
       p.showAll.group.place(10, y)
       draw.pos(p.note, 10, y + 34)
+      draw.size(layer, PANEL_W, y + 56)
       draw.size(p.edge, PANEL_W, y + 56)
       draw.size(p.bg, PANEL_W - 2, y + 54)
       p.closed = false

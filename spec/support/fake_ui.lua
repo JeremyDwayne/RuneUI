@@ -206,10 +206,11 @@ function fake.reset()
   fake.mouse.y = 0
 end
 
--- Whether c and every parent it has are shown and not destroyed.
+-- Whether c and every parent it has are shown and not destroyed, with every layer among them given a size.
 function fake.shown(c)
   while c ~= nil do
-    if dataOf[c].hidden or dataOf[c].destroyed then
+    local d = dataOf[c]
+    if d.hidden or d.destroyed or (d.clips and d.width == nil) then
       return false
     end
     c = dataOf[c].parent
@@ -384,6 +385,14 @@ function fake.fire(name, payload)
 end
 
 local constructor = { new = fake.component }
+-- A layer clips what it holds to its size, so one never given a size shows nothing.
+local layer = {
+  new = function(parent)
+    local c = fake.component(parent)
+    dataOf[c].clips = true
+    return c
+  end,
+}
 -- A game Check, which press and tick tell apart from a Button by this mark.
 local check = {
   new = function(parent)
@@ -393,7 +402,7 @@ local check = {
   end,
 }
 _G.ui = {
-  Layer = constructor,
+  Layer = layer,
   Rectangle = constructor,
   Text = constructor,
   Sprite = constructor,
