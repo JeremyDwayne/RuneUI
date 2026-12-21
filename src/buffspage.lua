@@ -1116,6 +1116,9 @@ function buffspage.create(window, windowWidth, height, deps)
     recent = saved.recentColours,
     addRecent = saved.addRecentColour,
     wheel = wheel,
+    lands = function(y)
+      return inView(displaySection.y + y)
+    end,
   })
   clipFields(displaySection, timers.fields)
   -- Hides a dropdown's list unless its row is wholly in view, since a click on a list cannot tell where it landed.

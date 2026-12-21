@@ -16,11 +16,15 @@ local PAD = 14
 -- column's first row is left to the caller. popup is the page's src/colourpicker. deps: { value() giving the record
 -- shown, set(field, value, preview) saving one of its fields, kind, "aura" or "cooldown", for the Default bar colour,
 -- recent() and addRecent(rgb) for the custom colours }, and on a page that scrolls wheel(c), which scrolls it by the
--- wheel over c. Returns { show(), bars, fields, dropdowns }: show draws the record, and hides every row but Show as
--- while it shows icons; bars is the layer of those rows; fields lists each stepper's number field as { y, h,
--- clip(clipped) } and dropdowns each dropdown's row as { y, h, list }, with y on parent, for a page that clips them.
+-- wheel over c, and lands(y), whether a click at y on parent lands in view. Returns { show(), bars, fields,
+-- dropdowns }: show draws the record, and hides every row but Show as while it shows icons; bars is the layer of
+-- those rows; fields lists each stepper's number field as { y, h, clip(clipped) } and dropdowns each dropdown's row as
+-- { y, h, list }, with y on parent, for a page that clips them.
 function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
   local wheel = deps.wheel or function() end
+  local lands = deps.lands or function()
+    return true
+  end
   local function rowY(i)
     return y + (i - 1) * rowH
   end
@@ -33,20 +37,14 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
   ruleform.row(parent, 1, x, rowY(1), columnW, rowH, "Show as")
   local group = controls.optionGroup(parent)
   local shows = {}
+  local showY = rowY(1) + (rowH - OPTION_H) // 2
   for i, choice in ipairs(timerbars.SHOWS) do
     local left = x + columnW - PAD - (#timerbars.SHOWS - i + 1) * (OPTION_W + 4) + 4
-    shows[i] = controls.option(
-      parent,
-      choice.label,
-      left,
-      rowY(1) + (rowH - OPTION_H) // 2,
-      OPTION_W,
-      OPTION_H,
-      function()
+    shows[i] = controls.option(parent, choice.label, left, showY, OPTION_W, OPTION_H, function(_, cy)
+      if lands(showY + cy) then
         deps.set("show", choice.id)
-      end,
-      group
-    )
+      end
+    end, group)
     shows[i].id = choice.id
     wheel(shows[i].bg)
   end
