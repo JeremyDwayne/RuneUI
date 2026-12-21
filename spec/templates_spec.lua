@@ -132,6 +132,7 @@ describe("templates", function()
     local sprites = {
       S.BUFF_ICON_BALANCE_BY_FORCE,
       S.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR,
+      S.BUFF_ICON_ANCIENT_MAGICKS_EXSANGUINATE,
       S.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE,
       S.BUFF_ICON_MELEE_BLOODLUST,
       S.AIF_ATTRIB_DEFENCE_ICONS_1_3,
@@ -145,7 +146,7 @@ describe("templates", function()
       S.COMBAT_ICON_BUFF_2,
     }
     -- Each sprite's row in Endgame. Leveling leaves out the endgame gear, and Skilling hides all but the familiar.
-    local endgame = { "combat", "combat", "hidden", "hidden", "hidden", "hidden", "hidden" }
+    local endgame = { "combat", "combat", "combat", "hidden", "hidden", "hidden", "hidden", "hidden" }
     for _ = 1, 6 do
       endgame[#endgame + 1] = "upkeep"
     end
