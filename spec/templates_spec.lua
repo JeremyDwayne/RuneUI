@@ -25,7 +25,8 @@ describe("templates", function()
     local endgame = loaded("Endgame")
     assert.are.same({ families = ENDGAME, always = false }, endgame.missingBuffs())
     local look = defaults.appearance()
-    look.frameWidth, look.frameHeight, look.combatBuffsIcon = 220, 32, 32
+    look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 45, 220, 45
+    look.combatBuffsIcon = 32
     assert.are.same(look, endgame.appearance())
     assert.are.same(defaults.bars(), endgame.bars())
     local leveling = loaded("Leveling").missingBuffs()
@@ -122,7 +123,8 @@ describe("templates", function()
       look[id] = true
     end
     local sized = defaults.appearance()
-    sized.frameWidth, sized.frameHeight, sized.combatBuffsIcon = 220, 32, 32
+    sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 45, 220, 45
+    sized.combatBuffsIcon = 32
     assert.are.same(sized, look)
   end)
 

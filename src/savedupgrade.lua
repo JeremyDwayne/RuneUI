@@ -9,8 +9,9 @@
 -- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
 -- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
 -- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
--- Choices a player made stay. Pure: reads and
--- writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
+-- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
+-- use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
@@ -20,7 +21,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 8
+local VERSION = 9
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -245,6 +246,21 @@ local function keepBuffRow(store)
   end
 end
 
+-- The ninth upgrade, on the look: each unit frame takes the width and height both shared, when the profile saved them.
+local function splitFrames(store)
+  local look = store.get("appearance")
+  if type(look) ~= "table" or look.frameWidth == nil and look.frameHeight == nil then
+    return
+  end
+  for _, side in ipairs({ "Width", "Height" }) do
+    for _, frame in ipairs({ "player", "target" }) do
+      look[frame .. side] = look[frame .. side] or look["frame" .. side]
+    end
+    look["frame" .. side] = nil
+  end
+  store.set("appearance", look)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -276,6 +292,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 7 and earlier then
     keepAdrenalineText(store)
+  end
+  if version < 9 then
+    splitFrames(store)
   end
   for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)

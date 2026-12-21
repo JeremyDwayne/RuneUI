@@ -96,7 +96,7 @@ describe("profiles", function()
     "exports a touched look and bars as what differs, under the limit with 100 sorted buffs, and imports them back",
     function()
       local saved = settings.load(fakeStore())
-      saved.setAppearance("frameHeight", 50)
+      saved.setAppearance("playerHeight", 50)
       saved.setBar("resource", "height", 20)
       local order = {}
       for sprite = 30000, 30099 do

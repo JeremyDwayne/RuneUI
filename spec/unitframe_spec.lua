@@ -42,13 +42,13 @@ describe("unitframe", function()
     assert.are.equal(boxHeight(elements.player), boxHeight(elements.target))
   end)
 
-  it("resizes both unit frames and their bounds, reporting the change once", function()
+  it("sizes each unit frame and its bounds by its own width and height, reporting the change once", function()
     local elements = frames()
-    local big = look({ frameWidth = 400, frameHeight = 80 })
+    local big = look({ playerWidth = 400, playerHeight = 80, targetWidth = 300, targetHeight = 60 })
     assert.is_true(view.setLook(elements, big))
-    for _, name in ipairs({ "player", "target" }) do
+    for name, size in pairs({ player = { 400, 80 }, target = { 300, 60 } }) do
       local frame = elements[name]
-      assert.are.same({ 400, 400, 80 }, { frame.layer.width, frame.bounds.w, frame.bounds.h })
+      assert.are.same({ size[1], size[1], size[2] }, { frame.layer.width, frame.bounds.w, frame.bounds.h }, name)
     end
     fake.writes = 0
     assert.is_false(view.setLook(elements, big))

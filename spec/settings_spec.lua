@@ -149,7 +149,7 @@ describe("settings", function()
     s.addRecentColour(0x123456)
     s.seeBuff(-id.Obj.DIV_SIGN_PORTER7)
     s.addGroup()
-    s.setAppearance("frameHeight", 60)
+    s.setAppearance("playerHeight", 60)
     s.setNpcHidden("Goblin", true)
     for _, template in ipairs(templates.LIST) do
       s.resetDefaults(template)

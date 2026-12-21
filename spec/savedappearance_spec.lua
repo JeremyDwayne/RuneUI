@@ -90,8 +90,10 @@ describe("savedappearance", function()
       targetColour = "default",
       border = "runeui",
       lifepoints = "short",
-      frameWidth = 250,
-      frameHeight = 38,
+      playerWidth = 250,
+      playerHeight = 38,
+      targetWidth = 250,
+      targetHeight = 38,
       barOpacity1 = 25,
       barOpacity2 = 25,
       barOpacity3 = 25,
@@ -133,8 +135,10 @@ describe("savedappearance", function()
       targetColour = "style",
       border = "game",
       lifepoints = "percent",
-      frameWidth = 400,
-      frameHeight = 30,
+      playerWidth = 400,
+      playerHeight = 30,
+      targetWidth = 180,
+      targetHeight = 80,
       outOfCombat = "fade",
       outOfCombatOpacity = 55,
       showWithTarget = false,
@@ -170,8 +174,8 @@ describe("savedappearance", function()
         targetColour = 0x1000000,
         border = "gold",
         lifepoints = "all",
-        frameWidth = 175,
-        frameHeight = 100,
+        playerWidth = 175,
+        targetHeight = 100,
         windowFrameColour = "style",
         windowBackgroundColour = -1,
         windowOpacity = 42,
@@ -192,8 +196,8 @@ describe("savedappearance", function()
       a.targetColour,
       a.border,
       a.lifepoints,
-      a.frameWidth,
-      a.frameHeight,
+      a.playerWidth,
+      a.targetHeight,
     })
   end)
 
@@ -285,9 +289,9 @@ describe("savedappearance", function()
   end)
 
   it("reads a saved hex colour and size back as whole numbers, and counts appearance changes", function()
-    local s = savedappearance.load(fakeStore({ appearance = { playerColour = 1193046.0, frameWidth = 300.0 } }))
+    local s = savedappearance.load(fakeStore({ appearance = { playerColour = 1193046.0, playerWidth = 300.0 } }))
     assert.are.equal(math.type(1193046), math.type(s.appearance().playerColour))
-    assert.are.equal(math.type(300), math.type(s.appearance().frameWidth))
+    assert.are.equal(math.type(300), math.type(s.appearance().playerWidth))
     local start = s.appearanceVersion()
     s.setAppearance("edge", "outline")
     s.setAppearance("texture", "horizontal")

@@ -187,7 +187,7 @@ describe("savedupgrade", function()
     local look, bars = s.appearance(), s.bars()
     assert.are.same(
       { 38, 40, 30, 30 },
-      { look.frameHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
+      { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
     )
     assert.are.same({ 4, 14, 6, 6, 12, 18 }, {
       bars.globalbar.height,
@@ -209,7 +209,7 @@ describe("savedupgrade", function()
     local look, bars = s.appearance(), s.bars()
     assert.are.same(
       { 60, 300, 36, 26 },
-      { look.frameHeight, look.frameWidth, look.combatBuffsIcon, look.playerDebuffsIcon }
+      { look.playerHeight, look.targetWidth, look.combatBuffsIcon, look.playerDebuffsIcon }
     )
     assert.are.same({ 5, 20, 8, false, 8, 14, 30 }, {
       bars.globalbar.height,
@@ -221,10 +221,10 @@ describe("savedupgrade", function()
       bars.castbar.height,
     })
     s.resetDefaults(templates.LIST[1])
-    assert.are.same({ 32, 14 }, { s.appearance().frameHeight, s.bars().resource.height })
+    assert.are.same({ 45, 14 }, { s.appearance().playerHeight, s.bars().resource.height })
     assert.are.same(
-      { 32, 14 },
-      { settings.load(store).appearance().frameHeight, settings.load(store).bars().resource.height }
+      { 45, 14 },
+      { settings.load(store).appearance().playerHeight, settings.load(store).bars().resource.height }
     )
   end)
 
@@ -264,7 +264,17 @@ describe("savedupgrade", function()
     local s = settings.load(fakeStore({ trackedTarget = { ["30097"] = "seen" } }))
     assert.are.same(
       { 45, 22, false },
-      { s.appearance().frameHeight, s.bars().castbar.height, s.appearance().restyleWindows }
+      { s.appearance().playerHeight, s.bars().castbar.height, s.appearance().restyleWindows }
     )
+  end)
+
+  it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()
+    local function sizes(data)
+      local look = settings.load(fakeStore(data)).appearance()
+      return { look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight }
+    end
+    local shared = { upgraded = { version = 8 }, appearance = { frameWidth = 300, frameHeight = 60 } }
+    assert.are.same({ 300, 60, 300, 60 }, sizes(shared))
+    assert.are.same({ 250, 38, 250, 38 }, sizes({ upgraded = { version = 8 } }))
   end)
 end)

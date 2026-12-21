@@ -466,7 +466,7 @@ describe("options", function()
 
   it("puts every setting back to the template Reset defaults picks, leaving the window open", function()
     local saved = openWindow()
-    saved.setAppearance("frameWidth", 300)
+    saved.setAppearance("playerWidth", 300)
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
     saved.setGroup("major", "size", 50)
     saved.setTracked("target", 123, true)
@@ -475,14 +475,14 @@ describe("options", function()
     fake.press("Reset defaults")
     assert.is_true(shows("Reset Default?"))
     fake.press("Cancel")
-    assert.are.equal(300, saved.appearance().frameWidth)
+    assert.are.equal(300, saved.appearance().playerWidth)
     fake.press("Reset defaults")
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
-    assert.are.same({ false, 300, true }, { shows("Reset Default?"), saved.appearance().frameWidth, shows("RuneUI") })
+    assert.are.same({ false, 300, true }, { shows("Reset Default?"), saved.appearance().playerWidth, shows("RuneUI") })
     fake.press("Reset defaults")
     fake.press("Skilling")
     assert.are.same({ 220, 35, nil, 112, nil, false, true }, {
-      saved.appearance().frameWidth,
+      saved.appearance().playerWidth,
       saved.group("major").size,
       saved.tracked("target")["123"],
       saved.partyTiers().duo.w,

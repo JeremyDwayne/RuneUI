@@ -1,7 +1,7 @@
--- Resolves the saved appearance settings into the look every HUD element draws with: font names per text
--- role, text edge and colour, unit frame colours, border and frame size, and each resource bar's size, colours and
--- text. Also parses and formats hex colours and converts them to and from hue, saturation and value for the
--- colour picker. Pure: fonts are client font names, which src/view turns into ids.
+-- Resolves the saved appearance settings into the look every HUD element draws with: font names per text role, text
+-- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
+-- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
+-- Pure: fonts are client font names, which src/view turns into ids.
 local bardefs = require("src/bardefs")
 local party = require("src/party")
 
@@ -361,9 +361,9 @@ end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, texture, border,
--- frameWidth, frameHeight, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels'
--- settings by id. family and step are the HUD's font family and text step, which a label with a size of its own takes
--- its font from.
+-- frames, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels' settings by id.
+-- family and step are the HUD's font family and text step, which a label with a size of its own takes its font from.
+-- frames holds the player and target frames' { width, height } by kind.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, labels, family, shape, gold, change = { when, at, rgb } }, labels its labels'
 -- settings by id and family the font family they take. The cast bar's rgb is nil for Combat style, where it takes
@@ -404,8 +404,10 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
     texture = appearance.texture,
     border = appearance.border,
-    frameWidth = appearance.frameWidth,
-    frameHeight = appearance.frameHeight,
+    frames = {
+      player = { width = appearance.playerWidth, height = appearance.playerHeight },
+      target = { width = appearance.targetWidth, height = appearance.targetHeight },
+    },
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,

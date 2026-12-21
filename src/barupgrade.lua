@@ -57,7 +57,7 @@ local function saveBars(store, old)
     familiarPoints = { on = old.familiarPoints },
   }
   if old.spenders == "player" then
-    local width = savedappearance.load(store).appearance().frameWidth
+    local width = savedappearance.load(store).appearance().playerWidth
     for _, name in ipairs(ROWS) do
       bars[name] = { match = false, width = width }
     end
@@ -100,7 +100,6 @@ local function stripSide(store, places, spenders)
   local look = savedappearance.load(store).appearance()
   local bars = savedbars.load(store).bars()
   local groups = savedgroups.load(store)
-  local frame = { x = 0, y = 0, w = look.frameWidth, h = look.frameHeight }
   local rows = ROWS_SHOWN * ROW
   local extra = spenders == "player" and 0 or rows
   for _, name in ipairs(FAMILIARS) do
@@ -109,8 +108,8 @@ local function stripSide(store, places, spenders)
   local bar = bars.resource
   local cast = bars.castbar
   local bounds = {
-    player = { x = 0, y = 0, w = frame.w, h = frame.h + (spenders == "player" and rows or 0) },
-    target = frame,
+    player = { x = 0, y = 0, w = look.playerWidth, h = look.playerHeight + (spenders == "player" and rows or 0) },
+    target = { x = 0, y = 0, w = look.targetWidth, h = look.targetHeight },
     resource = {
       x = 0,
       y = BAR_Y - STRIP_ROOM - (spenders == "above" and extra or 0),

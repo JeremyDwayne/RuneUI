@@ -65,12 +65,11 @@ local VALUE_WIDTH = 95
 local VALUE_SPACE = 110
 local LABEL_PAD = 6
 
--- A unit frame of look.frameWidth by look.frameHeight: a black border, the game's window border over it or none as
--- look.border picks, a health bar in the look's colour for
--- kind, "player" or "target", with the name and value where the look's labels put them, left and right by default,
--- and with power a 6px prayer bar along the bottom. Both frames share one box height, whether or not a power bar
--- shows in it. Auto text goes dark over a bright fill once the fill reaches the label's right end, unless the label
--- has its own colour.
+-- A unit frame for kind, "player" or "target", at that kind's size in look.frames: a black border, the game's window
+-- border over it or none as look.border picks, a health bar in the look's colour for kind, with the name and value
+-- where the look's labels put them, left and right by default, and with power a 6px prayer bar along the bottom
+-- inside the same box. Auto text goes dark over a bright fill once the fill reaches the label's right end, unless the
+-- label has its own colour.
 -- update(model) sets the bars easing to the model's fills, or jumps to them when the frame was hidden or shows
 -- another model.id, and ease(seconds) moves them on, doing nothing while they are still.
 local function unitFrame(root, kind, power)
@@ -188,9 +187,10 @@ local function unitFrame(root, kind, power)
       return false
     end
     shown = look
-    local moved = frame.width ~= look.frameWidth or frame.height ~= look.frameHeight
+    local size = look.frames[kind]
+    local moved = frame.width ~= size.width or frame.height ~= size.height
     if moved then
-      resize(look.frameWidth, look.frameHeight)
+      resize(size.width, size.height)
     end
     local rgb = look[kind]
     bright = look.auto and style.dark(rgb)
@@ -215,7 +215,7 @@ function unitframe.player(root)
   return unitFrame(root, "player", true)
 end
 
--- The target's frame: health with name and "6,800 | 58%", the same box height as the player frame.
+-- The target's frame: health with name and "6,800 | 58%".
 function unitframe.target(root)
   return unitFrame(root, "target", false)
 end

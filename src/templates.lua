@@ -125,8 +125,8 @@ local function skilling(s)
   fillAuras(s, true, SKILLING_ROWS)
 end
 
--- The unit frames' and combat buff icons' sizes every template starts with, smaller than an earlier profile's.
-local SIZES = { frameWidth = 220, frameHeight = 32, combatBuffsIcon = 32 }
+-- The sizes every template starts with: unit frames as tall as the rotation's icons and smaller combat buff icons.
+local SIZES = { playerWidth = 220, playerHeight = 45, targetWidth = 220, targetHeight = 45, combatBuffsIcon = 32 }
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36

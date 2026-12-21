@@ -697,8 +697,11 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
-    b.stepperSetting("Frame width", "frameWidth", savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max)
-    b.stepperSetting("Frame height", "frameHeight", savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max)
+    local frameW, frameH = savedappearance.FRAME_WIDTH, savedappearance.FRAME_HEIGHT
+    for _, frame in ipairs({ { "player", "Player" }, { "target", "Target" } }) do
+      b.stepperSetting(frame[2] .. " frame width", frame[1] .. "Width", frameW.min, frameW.max)
+      b.stepperSetting(frame[2] .. " frame height", frame[1] .. "Height", frameH.min, frameH.max)
+    end
 
     -- The unit frames' labels, with a button that puts them back.
     local frameLabels = savedappearance.LABEL_GROUPS.frames
