@@ -187,7 +187,7 @@ function cooldownpage.create(page, width, height, deps)
   local listRows = {}
   local listBar
   local function scrollBars(to)
-    firstBar = listBar.set(to // LIST_ROW * LIST_ROW, #listEntries() * LIST_ROW) // LIST_ROW
+    firstBar = listBar.set(scrollbar.snap(to, firstBar * LIST_ROW, LIST_ROW), #listEntries() * LIST_ROW) // LIST_ROW
     manager.rebuild()
   end
   for i = 1, LIST_ROWS do

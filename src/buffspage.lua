@@ -341,7 +341,8 @@ function buffspage.create(window, windowWidth, height, deps)
   draw.size(groupBarLayer, scrollbar.WIDTH, GROUP_ROWS * LIST_ROW)
   local groupBar
   groupBar = scrollbar.create(groupBarLayer, 0, 0, GROUP_ROWS * LIST_ROW, function(to)
-    firstGroup = groupBar.set(to // LIST_ROW * LIST_ROW, #saved.buffGroupNames() * LIST_ROW) // LIST_ROW
+    firstGroup = groupBar.set(scrollbar.snap(to, firstGroup * LIST_ROW, LIST_ROW), #saved.buffGroupNames() * LIST_ROW)
+      // LIST_ROW
     redraw()
   end)
   for _, r in ipairs(groupEntries) do
