@@ -64,6 +64,21 @@ describe("search.sources", function()
       search.sources(ROWS, "debuff", "flames", search.GROUPS)
     )
   end)
+
+  it("matches a weapon special by the special's name under its weapon's", function()
+    local staff = {
+      sprite = -51856,
+      name = "Fractured Staff of Armadyl",
+      subtitle = "Instability",
+      struct = "STRUCT_400",
+      source = "Weapons",
+      kind = "ability",
+    }
+    assert.are.same(
+      { { name = "All", count = 1 }, { name = "Weapons", count = 1 } },
+      search.sources({ staff }, "ability", "instab", { "Weapons" })
+    )
+  end)
 end)
 
 describe("search.rows", function()
@@ -76,6 +91,25 @@ describe("search.rows", function()
   it("lists only rows of its kind", function()
     assert.are.same({ "Stunned", "Vulnerability" }, names(search.rows(ROWS, "target", "All", "", none)))
     assert.are.same({ "Soul Split" }, names(search.rows(ROWS, "buff", "All", "", none)))
+  end)
+
+  it("lists once an icon that several effects of one name share", function()
+    local slayer = {
+      { sprite = 1517, name = "Demon Slayer", struct = "STRUCT_500", source = "General", kind = "buff" },
+      { sprite = 1517, name = "Demon slayer", struct = "STRUCT_501", source = "General", kind = "buff" },
+    }
+    assert.are.same({ "Demon Slayer" }, names(search.rows(slayer, "buff", "All", "", none)))
+    assert.are.same({ "Demon Slayer" }, names(search.rows(slayer, "buff", "General", "", none)))
+    assert.are.same(
+      { { name = "All", count = 1 }, { name = "General", count = 1 } },
+      search.sources(slayer, "buff", "", search.GROUPS)
+    )
+  end)
+
+  it("finds a row by the words of its line", function()
+    local crit =
+      { sprite = 33962, name = "Critical adrenaline", source = "General", kind = "buff", info = "As after Tsunami" }
+    assert.are.same({ "Critical adrenaline" }, names(search.rows({ crit }, "buff", "All", "tsunami", none)))
   end)
 
   it("reads every row of a tracked sprite as tracked", function()
@@ -107,8 +141,20 @@ describe("search.withSeen", function()
     end)
     assert.are.same({ "Bloated", "Stunned" }, names(search.rows(rows, "debuff", "General", "", none)))
     assert.are.equal(30098, search.rows(rows, "debuff", "General", "bloat", none)[1].sprite)
-    local buffs = search.withSeen(ROWS, "buff", { 26103 }, function() end)
-    assert.are.same({ "Unknown effect" }, names(search.rows(buffs, "buff", "General", "", none)))
+  end)
+
+  it("leaves out a seen sprite with no name, and gives a named one its line", function()
+    local buffs = search.withSeen(ROWS, "buff", { 26103, -52299, -52303 }, function(sprite)
+      if sprite == -52299 then
+        return ""
+      end
+      if sprite == -52303 then
+        return "Deathspore stacks", "Its stacks"
+      end
+    end)
+    local rows = search.rows(buffs, "buff", "General", "", none)
+    assert.are.same({ "Deathspore stacks" }, names(rows))
+    assert.are.equal("Its stacks", rows[1].info)
   end)
 
   it("adds seen target sprites the catalog lacks to Any style, the target tab having no General", function()

@@ -2,6 +2,8 @@
 -- bounds }: setLook takes a src/style look, returns at once for the look the element shows, and returns whether
 -- its bounds changed; bounds is the shown { x, y, w, h } inside the layer. place() positions a layer on the game
 -- window and arrange() places every element from saved positions and anchors.
+local ammoicon = require("src/ammoicon")
+local ammotext = require("src/ammotext")
 local aurarow = require("src/aurarow")
 local bardefs = require("src/bardefs")
 local castbar = require("src/castbar")
@@ -25,6 +27,8 @@ view.cooldownGroup = cooldowngroup.create
 view.auraRow = aurarow.create
 view.partyGrid = partyframe.create
 view.meter = meter.create
+view.ammoIcon = ammoicon.create
+view.ammoText = ammotext.create
 view.AURA_STYLES = aurarow.STYLES
 
 local RESOURCE_BARS = {
@@ -44,9 +48,9 @@ function view.resourceBars(root)
   return bars
 end
 
--- The components a cooldown tile takes with its count, bar and outlined text, and those kept free for what the game
--- and other plugins build next.
-local TILE_PARTS = 32
+-- The components a cooldown tile takes with its count, name, bar and outlined text, and those kept free for what the
+-- game and other plugins build next.
+local TILE_PARTS = 37
 local SPARE = 200
 
 -- Whether root has room for more cooldown tiles, with some to spare. See draw.room.
@@ -64,17 +68,18 @@ function view.place(element, at)
 end
 
 -- Places elements, by name, at positions resolved from src/layout anchors against their bounds. Called at load and on
--- a tick where an element's bounds changed. Returns the resolved positions.
+-- a tick where an element's bounds changed. Returns the resolved positions and, by name, the rect each anchored
+-- element was placed against.
 function view.arrange(elements, positions, anchors)
   local bounds = {}
   for name, element in pairs(elements) do
     bounds[name] = element.bounds
   end
-  local resolved = layout.resolve(positions, anchors, bounds)
+  local resolved, against = layout.resolve(positions, anchors, bounds)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end
-  return resolved
+  return resolved, against
 end
 
 -- Lets view.hold hide and view.fade fade every element, by name: the world map hides the HUD, and the Out of

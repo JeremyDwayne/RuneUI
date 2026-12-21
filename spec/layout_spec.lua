@@ -12,11 +12,13 @@ local function fullBounds()
   return {
     player = { x = 0, y = 0, w = 250, h = 55 },
     target = { x = 0, y = 0, w = 250, h = 55 },
-    globalbar = { x = 0, y = 0, w = 278, h = 5 },
+    globalbar = { x = 0, y = 0, w = 278, h = 3 },
     resource = { x = 0, y = 0, w = 278, h = 20 },
     souls = none,
     necrosis = none,
     bloodlust = none,
+    bow = none,
+    ammoStacks = none,
     familiarLife = none,
     familiarPoints = none,
     castbar = { x = 0, y = 0, w = 278, h = 22 },
@@ -34,6 +36,8 @@ local function fullBounds()
     party = { x = 0, y = 0, w = 428, h = 40 },
     meter = { x = 0, y = 0, w = 272, h = 64 },
     sidebar = { x = 0, y = 0, w = 64, h = 88 },
+    ammoIcon = none,
+    ammoText = none,
   }
 end
 
@@ -148,22 +152,9 @@ describe("layout", function()
     local chain = layout.chain(anchors, "resource")
     table.sort(chain)
     assert.are.same({
+      "ammoStacks",
       "bloodlust",
-      "castbar",
-      "custom1",
-      "custom2",
-      "custom3",
-      "custom4",
-      "familiarLife",
-      "familiarPoints",
-      "necrosis",
-      "souls",
-      "utility",
-    }, chain)
-    local rotationChain = layout.chain(anchors, "rotation")
-    table.sort(rotationChain)
-    assert.are.same({
-      "bloodlust",
+      "bow",
       "castbar",
       "custom1",
       "custom2",
@@ -173,7 +164,24 @@ describe("layout", function()
       "familiarPoints",
       "globalbar",
       "necrosis",
-      "party",
+      "souls",
+      "utility",
+    }, chain)
+    local rotationChain = layout.chain(anchors, "rotation")
+    table.sort(rotationChain)
+    assert.are.same({
+      "ammoStacks",
+      "bloodlust",
+      "bow",
+      "castbar",
+      "custom1",
+      "custom2",
+      "custom3",
+      "custom4",
+      "familiarLife",
+      "familiarPoints",
+      "globalbar",
+      "necrosis",
       "player",
       "playerDebuffs",
       "resource",
@@ -218,7 +226,7 @@ describe("layout", function()
 
   it("offers every element outside the dragged one's chain as a snap target", function()
     local rects = fullBounds()
-    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true, party = true }
+    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true }
     local targets = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "player")
     local count = 0
     for name in pairs(rects) do
@@ -227,12 +235,12 @@ describe("layout", function()
       end
     end
     assert.are.equal(count, #targets)
-    -- Everything but the sidebar and the damage meter hangs off the major group.
+    -- All but the ammo icon and text, the sidebar, the damage meter and the party grid hangs off the major group.
     local free = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "major")
     table.sort(free, function(a, b)
       return a.w < b.w
     end)
-    assert.are.same({ rects.sidebar, rects.meter }, free)
+    assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter, rects.party }, free)
   end)
 
   it("wraps a down group into centred rows below its first", function()
@@ -272,5 +280,25 @@ describe("layout", function()
       utility = { x = 0, y = 0, w = 100, h = 20 },
     })
     assert.are.same(at(-50, -356), positions.utility)
+  end)
+
+  it("places what is anchored to an element not built, such as an empty buff group, as if it had no size", function()
+    local positions = { rotation = at(-100, -400), buffs1 = at(300, -300), upkeepBuffs = at(-999, -999) }
+    local anchors = {
+      major = { target = "rotation", side = "bottom", align = "center", gap = 10, offset = 0 },
+      utility = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
+      upkeepBuffs = { target = "buffs1", side = "top", align = "left", gap = 0, offset = 0 },
+    }
+    local none = { x = 0, y = 0, w = 0, h = 0 }
+    local bounds = {
+      rotation = { x = 0, y = 0, w = 200, h = 40 },
+      utility = { x = 0, y = 0, w = 100, h = 20 },
+      upkeepBuffs = { x = 0, y = 0, w = 100, h = 30 },
+    }
+    local missing = layout.resolve(positions, anchors, bounds)
+    bounds.major, bounds.buffs1 = none, none
+    local empty = layout.resolve(positions, anchors, bounds)
+    assert.are.same(empty.utility, missing.utility)
+    assert.are.same(empty.upkeepBuffs, missing.upkeepBuffs)
   end)
 end)

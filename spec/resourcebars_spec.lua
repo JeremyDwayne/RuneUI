@@ -10,10 +10,10 @@ local view = require("src/view")
 local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 
--- The eight bars over a new install's settings. Returns { saved, bars, elements, update(state, reads) }; update returns
--- whether bounds changed.
-local function hud()
-  local h = { saved = settings.load(fakeStore()), elements = view.resourceBars(fake.component()) }
+-- The bars over store's settings, a new install's when nil. Returns { saved, bars, elements, update(state, reads) };
+-- update returns whether bounds changed.
+local function hud(store)
+  local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
   h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
   local look, version
   function h.update(state, reads)
@@ -57,6 +57,41 @@ describe("resourcebars", function()
     assert.is_true(h.update({ style = "melee" }))
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "bloodlust", "castbar" }, (shown(h)))
     assert.is_false(h.update({ style = "necromancy" }))
+  end)
+
+  it("hides every bar but the cast bar with no room while the Resource bars module is off", function()
+    local h = hud()
+    h.update({ style = "necromancy" })
+    h.saved.setAppearance("resourceBars", false)
+    assert.is_true(h.update({ style = "necromancy" }))
+    assert.are.same({ "castbar" }, (shown(h)))
+    assert.are.same({ false, true }, { h.elements.resource.inUse, h.elements.castbar.inUse })
+    h.saved.setAppearance("resourceBars", true)
+    h.update({ style = "necromancy" })
+    assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
+  end)
+
+  it("gives the bow's bar no room until the bow is first worn, and keeps it after", function()
+    local h = hud()
+    local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
+    h.update({ style = "ranged" })
+    assert.are.equal(0, h.elements.bow.bounds.h)
+    h.update({ style = "ranged" }, { spenders = { [BOW] = 2 }, wearing = { bow = true } })
+    assert.are.same({ 6, false }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+    h.update({ style = "magic" })
+    assert.are.same({ 6, true }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+  end)
+
+  it("leaves the bow's bar out of edit mode until the bow has been worn, then keeps it for every profile", function()
+    local store = fakeStore()
+    local h = hud(store)
+    h.update({ style = "ranged", configuring = true })
+    assert.are.equal(0, h.elements.bow.bounds.h)
+    h.update({ style = "ranged" }, { spenders = {}, wearing = { bow = true } })
+    local later = hud(store)
+    later.update({ style = "ranged", configuring = true })
+    assert.are.equal(6, later.elements.bow.bounds.h)
+    assert.is_true(settings.load(store).seenBars().bow)
   end)
 
   it("gives familiar bars room while a familiar is out", function()
@@ -106,15 +141,15 @@ describe("resourcebars", function()
   it("gives up an empty stack bar's room only with Hide at 0 stacks", function()
     local h = hud()
     h.update({ style = "necromancy" })
-    assert.are.equal(8, h.elements.necrosis.bounds.h)
+    assert.are.equal(6, h.elements.necrosis.bounds.h)
     h.saved.setBar("necrosis", "hideEmpty", true)
     h.update({ style = "necromancy" })
     assert.are.equal(0, h.elements.necrosis.bounds.h)
     h.update({ style = "necromancy" }, { spenders = { [NECROSIS] = 2 } })
-    assert.are.equal(8, h.elements.necrosis.bounds.h)
+    assert.are.equal(6, h.elements.necrosis.bounds.h)
   end)
 
-  it("makes no writes on a steady tick with all eight shown", function()
+  it("makes no writes on a steady tick with every bar that is on shown or keeping its room", function()
     local h = hud()
     local function tick()
       h.update({ style = "necromancy", configuring = true }, { familiar = FAMILIAR, spenders = { [NECROSIS] = 4 } })

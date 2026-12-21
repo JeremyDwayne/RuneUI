@@ -3,6 +3,7 @@ local samples = require("spec/support/samples")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local timerbars = require("src/timerbars")
 local view = require("src/view")
 
 local auraRow = samples.auraRow
@@ -67,7 +68,7 @@ describe("aurarow", function()
     end)
     assert.are.equal(0.35, icon.alpha)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.width == 42 and d.height == 42
+      return d.width == 46 and d.height == 46
     end))
     assert.is_nil(fake.find(function(_, d)
       return d.parent == row.layer and (d.content or "") ~= ""
@@ -79,14 +80,14 @@ describe("aurarow", function()
 
   it("bounds an aura row by its shown icons and at least one, reporting when they change", function()
     local row = auraRow()
-    assert.are.same({ x = 174, y = 3, w = 36, h = 36 }, row.bounds)
+    assert.are.same({ x = 192, y = 3, w = 40, h = 40 }, row.bounds)
     assert.is_false(row.update(incite(12), false))
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m" }
     assert.is_true(row.update(two, false))
-    assert.are.same({ x = 155, y = 3, w = 74, h = 36 }, row.bounds)
+    assert.are.same({ x = 171, y = 3, w = 82, h = 40 }, row.bounds)
     assert.is_true(row.update({}, true))
-    assert.are.same({ x = 174, y = 3, w = 36, h = 41 }, row.bounds)
+    assert.are.same({ x = 192, y = 3, w = 40, h = 45 }, row.bounds)
   end)
 
   it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
@@ -94,7 +95,7 @@ describe("aurarow", function()
     row.update(incite(12), false)
     local appearance = savedappearance.defaults()
     appearance.combatBuffsIcon = 48
-    appearance.combatBuffsText = 16
+    appearance.labels.combatBuffsTime.size = 16
     local look = style.look(appearance, nil)
     assert.is_true(row.setLook(look))
     assert.are.same({ x = 228, y = 3, w = 48, h = 48 }, row.bounds)
@@ -110,6 +111,29 @@ describe("aurarow", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("places, aligns and colours each label as the row's settings say, and hides one turned off", function()
+    local row = auraRow()
+    row.update(incite(12), false)
+    local appearance = savedappearance.defaults()
+    appearance.labels.combatBuffsStacks = { on = true, place = 7, x = 1, y = 0, size = "hud", colour = "yellow" }
+    appearance.labels.combatBuffsTime.on = false
+    row.setLook(style.look(appearance, nil))
+    local stacks = fake.find(function(c, d)
+      return d.content == "5" and fake.shown(c)
+    end)
+    assert.are.same({ 195, 30, 37, 12, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+      stacks.x,
+      stacks.y,
+      stacks.width,
+      stacks.height,
+      stacks.alignHorizontal,
+      stacks.rgb,
+    })
+    assert.is_nil(fake.find(function(c, d)
+      return d.content == "12" and fake.shown(c)
+    end))
+  end)
+
   it("draws aura icons over the game's dark slot, edging debuffs in the look's colour", function()
     local row = view.auraRow(
       fake.component(),
@@ -122,10 +146,84 @@ describe("aurarow", function()
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 24 and d.height == 24
+      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 28 and d.height == 28
     end))
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 26 and d.height == 26
+      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30
     end))
+  end)
+
+  it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()
+    local row = auraRow()
+    local bars = timerbars.read({ show = "bars" })
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    assert.is_true(row.update(two, false, bars))
+    -- The combat row centres its 250 wide bars where its 40 pixel icons centre.
+    assert.are.same({ x = 87, y = 3, w = 250, h = 42 }, row.bounds)
+    assert.is_nil(fake.find(function(_, d)
+      return d.parent == row.layer and d.width == 38 and d.height == 38
+    end))
+    fake.writes = 0
+    assert.is_false(row.update(two, false, bars))
+    row.step(0)
+    assert.are.equal(0, fake.writes)
+    assert.is_true(row.update(two, false, nil))
+    assert.are.same({ x = 171, y = 3, w = 82, h = 40 }, row.bounds)
+    assert.are.same({ x = 0, y = 0 }, row.origin)
+  end)
+
+  it("keeps a free placed row of bars still at its bottom edge as it grows up", function()
+    local row = auraRow()
+    local bars = timerbars.read({ show = "bars", grow = "up" })
+    row.update(incite(12), false, bars)
+    local bottom = row.bounds.y + row.bounds.h
+    local origin = row.origin.y
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    assert.is_true(row.update(two, false, bars))
+    assert.are.equal(bottom, row.bounds.y + row.bounds.h)
+    assert.are.equal(origin, row.origin.y)
+    -- The longest sits at the bottom, nearest the place the list grows up from.
+    local incite12 = fake.find(function(_, d)
+      return d.content == "12"
+    end)
+    local sixMinutes = fake.find(function(_, d)
+      return d.content == "6m"
+    end)
+    assert.is_true(sixMinutes.y > incite12.y)
+  end)
+
+  it("tells the icon or bar under the mouse while Shift shows its tooltip, as icons and as bars", function()
+    local tooltip = view.tooltip(fake.component(), true)
+    local row = view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, tooltip, function()
+      return { name = "Incite Fear" }
+    end)
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    -- Moves the mouse onto the edge round sprite's icon.
+    local function hover(sprite)
+      local icon = fake.find(function(_, d)
+        return d.sprite == sprite
+      end)
+      fake.hook(
+        fake.find(function(c, d)
+          return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
+        end),
+        "ONMOUSEOVER"
+      )
+    end
+    row.update(two, false)
+    hover(30093)
+    assert.is_nil(row.hovered())
+    tooltip.shift(true)
+    assert.are.same({ two[2], 2 }, { row.hovered() })
+    row.update(two, false, timerbars.read({ show = "bars" }))
+    assert.is_nil(row.hovered())
+    hover(30093)
+    assert.are.same({ two[2], 2 }, { row.hovered() })
+    assert.is_not_nil(samples.label("Incite Fear"))
+    tooltip.shift(false)
+    assert.is_nil(row.hovered())
   end)
 end)

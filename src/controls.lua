@@ -130,19 +130,20 @@ end
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke
 -- leaving a number in range on a step calls onChoose(n); Enter, Esc or focus loss calls it with the typed number
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not
--- take. Returns { field, show(n), clip(clipped) }: clip blanks the field's text while clipped.
+-- take. Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks
+-- the field's text while clipped.
 local function numberField(parent, x, y, w, h, low, high, onChoose, step)
-  local field = controls.inputField(parent, x, y, w, h, #tostring(high))
+  local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
   local shown
   local clipped = false
 
   local function showText()
-    draw.set(field, "content", clipped and "" or tostring(shown))
+    draw.set(field, "content", clipped and "" or shown)
   end
 
-  function number.show(n)
-    shown = n
+  function number.show(n, text)
+    shown = text or tostring(n)
     showText()
   end
 
@@ -156,7 +157,7 @@ local function numberField(parent, x, y, w, h, low, high, onChoose, step)
   end
 
   controls.onEdit(field, function(_, reason, contents)
-    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%d+)%s*$")))
+    local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       if n ~= nil and n >= low and n <= high and n % step == 0 then
         onChoose(n)
@@ -269,13 +270,15 @@ local STEPPER_FIELD_H = 24
 -- Alpha of a control whose setting has no effect at the moment.
 controls.FADED = 0.45
 
--- A "- number +" stepper at x, y on parent, controls.STEPPER_W wide: a numberField between two game buttons
--- that move the shown number by step from low to high. save(n) takes each new number, from a button or the
--- field. Returns { show(n), fade(faded), clip(clipped), field, fieldY, fieldH, buttons }: show puts n in the
--- field, fade dims the stepper while its setting has no effect, clip blanks the field's text while clipped,
--- fieldY and fieldH give the field's top on parent and its height, and buttons holds the two game buttons.
-function controls.stepper(parent, x, y, low, high, step, save)
-  local field = numberField(parent, x + 32, y + 2, 56, STEPPER_FIELD_H, low, high, save, step)
+-- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
+-- buttons that move the shown number by step from low to high. save(n) takes each new number, from a button or the
+-- field. Returns { show(n, text), fade(faded), clip(clipped), field, fieldY, fieldH, buttons }: show puts n in the
+-- field, or text in its place when given, fade dims the stepper while its setting has no effect, clip blanks the
+-- field's text while clipped, fieldY and fieldH give the field's top on parent and its height, and buttons holds
+-- the two game buttons.
+function controls.stepper(parent, x, y, low, high, step, save, w)
+  w = w or controls.STEPPER_W
+  local field = numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
   local shown = low
   local function move(delta)
     return function()
@@ -283,22 +286,63 @@ function controls.stepper(parent, x, y, low, high, step, save)
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
-  local plus = controls.gameButton(parent, "+", x + controls.STEPPER_W - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
+  local plus = controls.gameButton(parent, "+", x + w - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
   return {
     field = field.field,
     clip = field.clip,
     fieldY = y + 2,
     fieldH = STEPPER_FIELD_H,
     buttons = { minus, plus },
-    show = function(n)
+    show = function(n, text)
       shown = n
-      field.show(n)
+      field.show(n, text)
     end,
     fade = function(faded)
       local alpha = faded and controls.FADED or 1
       draw.set(minus, "alpha", alpha)
       draw.set(plus, "alpha", alpha)
       draw.set(field.field, "alpha", alpha)
+    end,
+  }
+end
+
+-- The side of a controls.places picker, and each of its cells and the gap between them.
+controls.PLACES_W = 34
+local PLACE_CELL = 10
+local PLACE_STEP = 12
+
+-- A picker of nine places on an element at x, y on parent, controls.PLACES_W square: three rows of three cells
+-- drawn on one canvas, the chosen one filled gold and the rest hollow. onPick(place) takes the place clicked, 1 to 9
+-- across then down from the top left. Returns { show(place), hit }: show redraws the canvas only for another place,
+-- and hit is the area that takes the click.
+function controls.places(parent, x, y, onPick)
+  local W = draw.WINDOW
+  local canvas = draw.new(ui.Canvas, parent)
+  draw.pos(canvas, x, y)
+  draw.size(canvas, controls.PLACES_W, controls.PLACES_W)
+  local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, controls.PLACES_W, controls.PLACES_W))
+  draw.set(hit, "alpha", 0)
+  draw.on(hit, "ONCLICK", function(_, cx, cy)
+    local column = math.floor(clamp(cx // PLACE_STEP, 0, 2))
+    local row = math.floor(clamp(cy // PLACE_STEP, 0, 2))
+    onPick(row * 3 + column + 1)
+  end)
+  local shown = nil
+  return {
+    hit = hit,
+    show = function(place)
+      if place == shown then
+        return
+      end
+      shown = place
+      canvas:Clear()
+      for i = 1, 9 do
+        local cx, cy = (i - 1) % 3 * PLACE_STEP, (i - 1) // 3 * PLACE_STEP
+        canvas:AddRectangle(cx, cy, PLACE_CELL, PLACE_CELL, draw.opaque(i == place and W.accent or W.bronze))
+        if i ~= place then
+          canvas:AddRectangle(cx + 1, cy + 1, PLACE_CELL - 2, PLACE_CELL - 2, draw.opaque(W.border))
+        end
+      end
     end,
   }
 end

@@ -79,6 +79,17 @@ local function drag(h, c, dx, dy)
   h.page.follow()
 end
 
+-- The shown check box on the row reading label.
+local function checkOn(label)
+  local row = fake.find(function(_, d)
+    return d.content == label
+  end)
+  local y = row.y
+  return fake.find(function(c, d)
+    return d.check and c.parent == row.parent and d.y >= y and d.y < y + 38
+  end)
+end
+
 local function with(list, key)
   local out = { table.unpack(list) }
   out[#out + 1] = key
@@ -213,15 +224,17 @@ describe("cooldownpage", function()
 
   it("saves each look and show setting of the chosen bar alone", function()
     local h = openPage()
-    fake.press("+", 2)
+    fake.press("Look")
+    fake.press("+")
     pick("Right")
+    assert.is_true(shows("Icons per column"))
+    fake.press("When to show")
     pick("In combat")
     pick("Two-handed")
     pick("On cooldown")
     local major, rotation = h.saved.group("major"), h.saved.group("rotation")
     assert.are.same({ 36, "right", "cooling" }, { major.size, major.grow, major.abilities })
     assert.are.same({ "combat", "two" }, { major.rule.show, major.rule.hands })
-    assert.is_true(shows("Icons per column"))
     assert.is_true(shows("In combat"))
     local boxes = {}
     for _, c in ipairs(fake.created) do
@@ -232,14 +245,57 @@ describe("cooldownpage", function()
     for _, box in ipairs(boxes) do
       fake.tick(box)
     end
-    assert.are.same({ false, false, true, true }, {
-      major.keybinds,
-      major.seconds,
-      major.readyBorder,
-      major.readyFlash,
-    })
+    assert.are.same({ true, true }, { major.readyBorder, major.readyFlash })
     assert.are.same({}, major.rule.styles)
     assert.are.same({ "down", "always", "any" }, { rotation.grow, rotation.rule.show, rotation.rule.hands })
+  end)
+
+  it("turns a label on from the Labels tab, copies the labels to every bar and puts them back", function()
+    local h = openPage()
+    assert.is_false(shows("Ability name"))
+    fake.press("Labels")
+    fake.press("Ability name")
+    assert.is_true(h.saved.group("major").labels.name.on)
+    assert.is_false(h.saved.group("rotation").labels.name.on)
+    fake.press("Copy to every bar")
+    assert.is_true(h.saved.group("rotation").labels.name.on)
+    fake.press("Reset labels")
+    assert.is_false(h.saved.group("major").labels.name.on)
+    assert.is_true(h.saved.group("rotation").labels.name.on)
+    h.page.rebuild()
+    fake.writes = 0
+    h.page.rebuild()
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("picks how a running buff shows from the Labels tab, moving its time to where that style puts it", function()
+    local h = openPage()
+    fake.press("Labels")
+    assert.are.equal(8, h.saved.group("major").labels.buff.place)
+    pick("Large time")
+    assert.are.same({ "large", 5 }, { h.saved.group("major").buffStyle, h.saved.group("major").labels.buff.place })
+    assert.is_false(shows("Also show the buff in its buff row"))
+  end)
+
+  it("sets from When to show whether a running buff also shows in its buff row", function()
+    local h = openPage()
+    local before = h.saved.group("major").buffRow
+    fake.press("When to show")
+    fake.tick(checkOn("Also show the buff in its buff row"))
+    assert.are.equal(not before, h.saved.group("major").buffRow)
+  end)
+
+  it("sets the tile background for every bar from the Look tab, which a bar follows on All bars", function()
+    local h = openPage()
+    fake.press("Look")
+    fake.press("Default")
+    local hex = fake.find(function(_, d)
+      return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "#3A342C"
+    end)
+    fake.hook(hex, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "#445566")
+    assert.are.equal(0x445566, h.saved.tileColours().background)
+    assert.are.equal("all", h.saved.group("major").background)
+    assert.is_true(h.page.popupOpen())
   end)
 
   it("switches a bar to every style and back, keeping its abilities for the style", function()
@@ -283,6 +339,27 @@ describe("cooldownpage", function()
     assert.are.same({ table.unpack(MAJOR, 2) }, h.saved.keys("major", "magic"))
   end)
 
+  it("shows the chosen bar as timer bars from its Look tab, in place of its icon settings", function()
+    local h = openPage()
+    fake.press("Look")
+    assert.are.same({ true, false }, { shows("Icon size"), shows("Bar width") })
+    fake.press("Bars")
+    assert.are.same({ "bars", "icons" }, { h.saved.group("major").timers.show, h.saved.group("rotation").timers.show })
+    assert.are.same({ false, true }, { shows("Icon size"), shows("Bar width") })
+    pick("Up")
+    assert.are.equal("up", h.saved.group("major").timers.grow)
+    -- The preview shows the cooling samples that fit its stage as bars, filled by the time each has come back.
+    local bars = 0
+    fake.find(function(_, d)
+      bars = bars + (d.rgb == 0x8a96a3 and d.height == 18 and 1 or 0)
+      return false
+    end)
+    assert.are.equal(2, bars)
+    fake.writes = 0
+    h.page.rebuild()
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("writes nothing redrawing unchanged settings", function()
     local h = openPage()
     h.page.rebuild()
@@ -295,12 +372,104 @@ describe("cooldownpage", function()
     local h = openPage()
     local icon = fake.find(function(c, d)
       local stage = d.parent and d.parent.parent
-      return fake.hasHook(c, "ONMOUSEOVER") and stage ~= nil and stage.parent == h.root
+      return fake.hasHook(c, "ONMOUSEOVER") and stage ~= nil and stage.parent ~= nil and stage.parent.parent == h.root
     end)
     fake.hook(icon, "ONMOUSEOVER")
     local title = fake.find(function(_, d)
       return d.content == presets.INFO[MAJOR[1]].name and d.parent ~= h.root
     end)
     assert.is_true(title.parent.x > 200, title.parent.x)
+  end)
+
+  it(
+    "lists Ammo after the bars, with no name, copy or delete, and turns the icon and text on from its Ammo tab",
+    function()
+      local h = openPage()
+      assert.is_true(shows("Off"))
+      fake.press("Ammo")
+      for _, hidden in ipairs({ "Duplicate", "Delete", "Abilities" }) do
+        assert.is_false(shows(hidden), hidden)
+      end
+      fake.tick(checkOn("Show icon"))
+      assert.is_true(shows("Icon"))
+      fake.tick(checkOn("Show text"))
+      pick("Right")
+      local ammo = h.saved.ammo()
+      assert.are.same({ true, true, "right" }, { ammo.icon.on, ammo.text.on, ammo.text.align })
+      assert.is_true(shows("Icon and text"))
+    end
+  )
+
+  it(
+    "steps the ammo text's size off the HUD's and back, and sets each element's stacks and short name alone",
+    function()
+      local h = openPage()
+      fake.press("Ammo")
+      fake.tick(checkOn("Match HUD text size"))
+      assert.are.equal("number", type(h.saved.ammo().text.labels.name.size))
+      fake.tick(checkOn("Match HUD text size"))
+      assert.are.equal("hud", h.saved.ammo().text.labels.name.size)
+      fake.tick(checkOn("Short name on icon"))
+      pick("Blocks")
+      local ammo = h.saved.ammo()
+      assert.are.same(
+        { false, false, "number", "blocks" },
+        { ammo.icon.short, ammo.text.short, ammo.icon.stacks, ammo.text.stacks }
+      )
+    end
+  )
+
+  it(
+    "sets where the ammo icon's name goes, puts its labels back, and shows the icon and text each by its own rule",
+    function()
+      local h = openPage()
+      fake.press("Ammo")
+      fake.press("Look")
+      pick("Under the icon")
+      assert.are.equal("under", h.saved.ammo().icon.name)
+      h.saved.setAmmoLabel("icon", "name", "place", 2)
+      fake.press("Labels")
+      fake.press("Reset labels")
+      assert.are.equal(8, h.saved.ammo().icon.labels.name.place)
+      fake.press("When to show")
+      pick("In combat")
+      assert.are.same({ "combat", "always" }, { h.saved.ammo().icon.rule.show, h.saved.ammo().text.rule.show })
+    end
+  )
+
+  it("adds Ammo in use to a bar from the search, showing the sample ammo's icon", function()
+    local h = openPage()
+    h.page.openPicker()
+    fake.hook(
+      fake.find(function(_, d)
+        return d.emptyText == "Find an ability"
+      end),
+      "ONCONTENTCHANGED",
+      0,
+      "ammo in use"
+    )
+    fake.press("Add")
+    assert.are.same(with(MAJOR, "AMMO_IN_USE"), h.saved.keys("major", "magic"))
+    assert.is_nil(h.saved.known().AMMO_IN_USE)
+    h.page.closePopups()
+    local icon = fake.find(function(_, d)
+      return d.object == 52299
+    end)
+    assert.is_not_nil(icon)
+  end)
+
+  it("writes nothing redrawing the Ammo entry with every tab built, and builds it on its first visit", function()
+    local h = openPage()
+    local before = fake.live(h.root)
+    fake.press("Ammo")
+    for _, tab in ipairs({ "Look", "Labels", "When to show", "Ammo" }) do
+      fake.press(tab)
+    end
+    h.page.rebuild()
+    fake.writes = 0
+    h.page.rebuild()
+    h.page.follow()
+    assert.are.equal(0, fake.writes)
+    assert.is_true(fake.live(h.root) - before <= 330, fake.live(h.root) - before)
   end)
 end)

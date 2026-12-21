@@ -1,0 +1,152 @@
+local fake = require("spec/support/fake_ui")
+local draw = require("src/draw")
+local hudparts = require("src/hudparts")
+local timerbars = require("src/timerbars")
+local timerlist = require("src/timerlist")
+
+local look = hudparts.DEFAULT_LOOK
+local FONT = { font = look.fonts.small, points = 10, on = true }
+local TEXT = { name = FONT, time = FONT, stacks = FONT }
+
+-- Settings for a src/timerbars record with changes.
+local function settings(changes)
+  local t = timerbars.read(changes)
+  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, edge = draw.COLOURS.border }
+end
+
+local function entries()
+  return {
+    { icon = 1, name = "Vulnerability", text = "54", left = 54, full = 60, rank = 1 },
+    { icon = 2, name = "Death Mark", text = "7", stacks = "3", left = 7, full = 10, rank = 2 },
+    { icon = 3, name = "Bloated", text = "11", left = 11, full = 20, rank = 3 },
+  }
+end
+
+local function label(content)
+  return fake.find(function(_, d)
+    return d.content == content
+  end)
+end
+
+describe("timerlist", function()
+  before_each(fake.reset)
+
+  it("sorts by time left, longest at the bottom or the top in either grow, untimed as the longest", function()
+    local list = entries()
+    list[4] = { icon = 4, text = "", rank = 4 }
+    local function names(sorted)
+      local out = {}
+      for i, e in ipairs(sorted) do
+        out[i] = e.icon
+      end
+      return out
+    end
+    assert.are.same({ 2, 3, 1, 4 }, names(timerlist.order(list, 4, true, "down", {})))
+    assert.are.same({ 4, 1, 3, 2 }, names(timerlist.order(list, 4, true, "up", {})))
+    assert.are.same({ 4, 1, 3, 2 }, names(timerlist.order(list, 4, false, "down", {})))
+    assert.are.same({ 2, 1 }, names(timerlist.order(list, 2, true, "down", { 9, 9, 9, 9 })))
+  end)
+
+  it("keeps a list growing up still at its bottom edge, and one growing down at its top", function()
+    local down1 = timerlist.layout(1, 10, 250, 20, "down", 0, 0).bounds
+    local down3 = timerlist.layout(3, 10, 250, 20, "down", 0, 0).bounds
+    assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, down1)
+    assert.are.same({ x = 0, y = 0, w = 250, h = 64 }, down3)
+    local up1 = timerlist.layout(1, 10, 250, 20, "up", 0, 3)
+    local up3 = timerlist.layout(3, 10, 250, 20, "up", 0, 3)
+    assert.are.equal(up1.bounds.y + up1.bounds.h, up3.bounds.y + up3.bounds.h)
+    assert.are.same({ x = 0, y = -41, w = 250, h = 64 }, up3.bounds)
+    -- The first bar sits at the place's y in the layer, and the rest above it.
+    assert.are.equal(up3.originY + 3, up3.firstY)
+    assert.are.equal(-22, up3.step)
+    assert.is_true(up3.firstY + 9 * up3.step >= 0)
+  end)
+
+  it("draws a thick bar's name and time inside it beside the icon, with stacks on the icon", function()
+    local list = timerlist.create(fake.component())
+    local sorted = timerlist.order(entries(), 3, true, "down", {})
+    list.update(sorted, 3, settings(), 0, 0, 10)
+    local name = label("Death Mark")
+    assert.are.same({ 24, 0, 188, 20 }, { name.x, name.y, name.width, name.height })
+    local time = label("7")
+    assert.are.same({ 212, 0, 34, 20 }, { time.x, time.y, time.width, time.height })
+    local stacks = label("3")
+    assert.are.same({ 1, 8 }, { stacks.x, stacks.y })
+    -- Death Mark's 7 of 10 seconds fills 7 tenths of the 229 pixels right of its icon.
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0x2a5fa8 and d.x == 20 and d.y == 1 and d.width == 160 and d.height == 18
+    end))
+    assert.is_not_nil(label("Bloated"))
+    assert.are.equal(22, label("Bloated").y)
+  end)
+
+  it("draws a thin bar under the name and time, and stacks after the name with no icon", function()
+    local list = timerlist.create(fake.component())
+    local sorted = timerlist.order(entries(), 3, true, "down", {})
+    list.update(sorted, 3, settings({ style = "thin", icon = false }), 0, 0, 10)
+    local name = label("Death Mark (3)")
+    assert.are.same({ 0, 0, 216, 14 }, { name.x, name.y, name.width, name.height })
+    assert.is_nil(label("3"))
+    assert.is_nil(fake.find(function(_, d)
+      return d.sprite ~= nil and not d.hidden
+    end))
+    -- The thin bar is 5 pixels under the text, its fill inset by one.
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == draw.COLOURS.border and d.x == 0 and d.y == 15 and d.width == 250 and d.height == 5
+    end))
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0x2a5fa8 and d.x == 1 and d.y == 16 and d.width == 173 and d.height == 3
+    end))
+  end)
+
+  it("shows the time alone with the name off", function()
+    local list = timerlist.create(fake.component())
+    list.update(entries(), 1, settings({ name = false }), 0, 0, 10)
+    assert.is_nil(label("Vulnerability"))
+    assert.is_not_nil(label("54"))
+  end)
+
+  it("makes no writes on an unchanged update or an idle step, and drains a timed bar on the Logic tick", function()
+    local layer = fake.component()
+    local list = timerlist.create(layer)
+    local untimed = { { icon = 5, name = "Prayer", text = "", rank = 1 } }
+    list.update(untimed, 1, settings(), 0, 0, 10)
+    fake.writes = 0
+    list.update(untimed, 1, settings(), 0, 0, 10)
+    list.step(0.3)
+    assert.are.equal(0, fake.writes)
+
+    local timed = { { icon = 1, name = "Vulnerability", text = "6", left = 6, full = 6, floor = 5, rank = 1 } }
+    list.update(timed, 1, settings(), 0, 0, 10)
+    local fill = fake.find(function(_, d)
+      return d.rgb == 0x2a5fa8
+    end)
+    assert.are.equal(229, fill.width)
+    list.step(0.3)
+    assert.are.equal(217, fill.width)
+    -- Past the next server tick the bar waits for that tick's time, and never below the label's least time.
+    list.step(0.9)
+    assert.are.equal(206, fill.width)
+    timed[1].left = 5.4
+    list.update(timed, 1, settings(), 0, 0, 10)
+    fake.writes = 0
+    list.update(timed, 1, settings(), 0, 0, 10)
+    assert.are.equal(0, fake.writes)
+    list.step(0.6)
+    assert.are.equal(190, fill.width)
+  end)
+
+  it("fills a cooling ability's bar as it comes back and counts its seconds down", function()
+    local list = timerlist.create(fake.component())
+    local cooling = { { icon = 1, name = "Sunshine", left = 48, full = 60, count = true, rank = 1 } }
+    list.update(cooling, 1, settings(), 0, 0, 10)
+    local fill = fake.find(function(_, d)
+      return d.rgb == 0x2a5fa8
+    end)
+    assert.are.equal(45, fill.width)
+    assert.is_not_nil(label("48"))
+    list.step(1.1)
+    assert.is_not_nil(label("47"))
+    assert.are.equal(49, fill.width)
+  end)
+end)

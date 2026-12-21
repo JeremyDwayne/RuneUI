@@ -6,6 +6,7 @@ local options = require("src/options")
 local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
+local style = require("src/style")
 local view = require("src/view")
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
@@ -27,9 +28,10 @@ local function group(root, tooltip, name, count)
   return g
 end
 
--- The options window over every HUD element with default settings, opened, with the elements extra(root) returns
--- among them when it is given. Returns the elements by name, the settings, the options window and the root.
-local function openOptions(extra)
+-- The options window over every HUD element, opened, with the elements extra(root) returns among them when it is
+-- given. The HUD draws from data, a store's saved tables, or else at an earlier profile's sizes, whose unit frames
+-- are tall enough for their own header. Returns the elements by name, the settings, the options window and the root.
+local function openOptions(extra, data, typed)
   local root = fake.component()
   root:SetSize(1710, 1041)
   local tooltip = view.tooltip(root)
@@ -53,7 +55,8 @@ local function openOptions(extra)
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
-  local saved = settings.load(fakeStore())
+  local saved = settings.load(fakeStore(data or { appearance = { frameWidth = 250 } }))
+  view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
     saved = saved,
     tracker = cooldowns.tracker(),
@@ -61,6 +64,7 @@ local function openOptions(extra)
     view = view,
     refresh = function() end,
     configured = function() end,
+    typed = typed,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
   fake.press("Options")
@@ -68,8 +72,8 @@ local function openOptions(extra)
 end
 
 -- Edit mode entered from the options window, returning as openOptions does.
-local function enterEditMode(extra)
-  local elements, saved, window, root = openOptions(extra)
+local function enterEditMode(extra, data, typed)
+  local elements, saved, window, root = openOptions(extra, data, typed)
   fake.press("Edit mode")
   return elements, saved, window, root
 end
@@ -97,13 +101,8 @@ local function shows(content)
   end) ~= nil
 end
 
--- Starts an anchor pick on an element too short for its own header: hovering it shows the shared header above
--- it, built after every overlay, so its Anchor is the last one shown.
-local function pickSmall(element)
-  local tint = fake.find(function(c, d)
-    return fake.hasHook(c, "ONMOUSEOVER") and d.width == element.bounds.w and d.height == element.bounds.h
-  end)
-  fake.hook(tint, "ONMOUSEOVER")
+-- Presses the last Anchor button shown, the shared header's when it shows, since it is built after every overlay.
+local function pressLastAnchor()
   local count = 0
   for _, c in ipairs(fake.created) do
     if c.content == "Anchor" and fake.shown(c) then
@@ -111,6 +110,16 @@ local function pickSmall(element)
     end
   end
   fake.press("Anchor", count)
+end
+
+-- Starts an anchor pick on an element too short for its own header: hovering it shows the shared header above
+-- it, so its Anchor is the last one shown.
+local function pickSmall(element)
+  local tint = fake.find(function(c, d)
+    return fake.hasHook(c, "ONMOUSEOVER") and d.width == element.bounds.w and d.height == element.bounds.h
+  end)
+  fake.hook(tint, "ONMOUSEOVER")
+  pressLastAnchor()
 end
 
 -- Hovers each spot in the open anchor menu until its name reads label, then clicks it.
@@ -134,6 +143,16 @@ local function grab(element)
   shift(true)
   fake.hook(tint, "ONCLICK")
   return tint
+end
+
+-- Clicks element's overlay with Shift held, the cursor wandering 1 px between press and release as a hand's does.
+local function shiftClick(element)
+  local tint = grab(element)
+  frame()
+  fake.mouse.x = 301
+  frame()
+  fake.hook(tint, "ONRELEASE")
+  shift(false)
 end
 
 describe("edit mode", function()
@@ -238,14 +257,19 @@ describe("edit mode", function()
     assert.are.equal(x + 50, layer.x)
   end)
 
-  it("makes no client writes on an idle logic tick or while a move is held still", function()
+  it("makes no client writes on an idle logic tick, a move held still or a locked element", function()
     local elements = enterEditMode()
     fake.writes = 0
     frame()
     assert.are.equal(0, fake.writes)
-    grab(elements.player)
+    local tint = grab(elements.player)
     fake.mouse.x = 350
     frame()
+    fake.writes = 0
+    frame()
+    assert.are.equal(0, fake.writes)
+    fake.hook(tint, "ONRELEASE")
+    shiftClick(elements.major)
     fake.writes = 0
     frame()
     assert.are.equal(0, fake.writes)
@@ -333,6 +357,17 @@ describe("edit mode", function()
     assert.is_true(shows("Player"))
   end)
 
+  it("shows a new install's unit frame's anchor in the header above it while it is hovered", function()
+    local elements, saved = enterEditMode(nil, {})
+    assert.are.equal(38, elements.player.bounds.h)
+    assert.has_error(function()
+      fake.press("Rotation, left, center")
+    end)
+    fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
+    fake.press("Rotation, left, center")
+    assert.is_nil(saved.anchors().player)
+  end)
+
   it("removes an anchor when its button is pressed, leaving the element where it is", function()
     local elements, saved = enterEditMode()
     local x = elements.player.layer.x
@@ -360,7 +395,8 @@ describe("edit mode", function()
 
     assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x + 50, saved.positions().major.x)
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, saved.positions().player)
-    assert.are.same(savedlayout.DEFAULT_ANCHORS, saved.anchors())
+    assert.are.same(settings.load(fakeStore({ appearance = { frameWidth = 250 } })).anchors(), saved.anchors())
+    assert.is_false(shows("Major locked"))
   end)
 
   it("saves a dragged anchored element's new gap and offset", function()
@@ -383,6 +419,9 @@ describe("edit mode", function()
       fake.press("Rotation, left, center")
       local tint = grab(elements.player)
       shift(held)
+      -- Out past a Shift click's slop and back, so a Shift press makes a drag.
+      fake.mouse.y = 280
+      frame()
       fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
@@ -474,5 +513,158 @@ describe("edit mode", function()
     assert.is_not_nil(overlayOf(elements[name]))
     fake.press("Done")
     assert.is_false(window.editing())
+  end)
+
+  it(
+    "outlines a custom buff group once it is on the HUD, labelled by its title, and saves where it is dropped",
+    function()
+      local elements, saved, window, root = enterEditMode()
+      local name = saved.addBuffGroup()
+      saved.renameBuffGroup(name, "Defensives up")
+      saved.setInBuffGroup(name, 14228, true)
+      local aura = { name = name, align = "left", kind = "Buff", own = saved.buffGroup(name) }
+      elements[name] = view.auraRow(root, aura, view.tooltip(root), function() end)
+      window.placeAll()
+      local overlay = overlayOf(elements[name])
+      assert.is_not_nil(overlay)
+      fake.hook(overlay, "ONMOUSEOVER")
+      assert.is_true(fake.shown(fake.find(function(_, d)
+        return d.content == "Defensives up"
+      end)))
+      local before = saved.positions()[name]
+      local tint = grab(elements[name])
+      fake.mouse.x, fake.mouse.y = 340, 320
+      frame()
+      fake.hook(tint, "ONRELEASE")
+      assert.are.same({ before.x + 40, before.y + 20 }, { saved.positions()[name].x, saved.positions()[name].y })
+    end
+  )
+
+  it("locks onto an element from a Shift click, which moves nothing, keeping its header over it", function()
+    local elements, saved = enterEditMode()
+    local x = elements.major.layer.x
+    shiftClick(elements.major)
+    assert.are.same(savedlayout.DEFAULT_POSITIONS, saved.positions())
+    assert.are.equal(x, elements.major.layer.x)
+    assert.is_true(shows("Major locked"))
+
+    fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
+    assert.is_true(shows("Major locked"))
+    pressLastAnchor()
+    assert.is_true(shows("Click the element to anchor Major to"))
+  end)
+
+  it(
+    "nudges the locked element 1 px per H, J, K or L press and repeat, saving it and moving what hangs from it",
+    function()
+      local elements, saved = enterEditMode()
+      local major = savedlayout.DEFAULT_POSITIONS.major
+      local rotationX = elements.rotation.layer.x
+      fake.fire("KeyDown", { gameKey = GameKey.L })
+      assert.are.same(major, saved.positions().major)
+
+      shiftClick(elements.major)
+      fake.fire("KeyDown", { gameKey = GameKey.L })
+      fake.fire("KeyDown", { gameKey = GameKey.L, isRepeat = true })
+      fake.fire("KeyDown", { gameKey = GameKey.K })
+      assert.are.same({ major.x + 2, major.y - 1 }, { saved.positions().major.x, saved.positions().major.y })
+      assert.are.equal(rotationX + 2, elements.rotation.layer.x)
+      assert.is_true(shows("Major locked"))
+    end
+  )
+
+  it("nudges nothing while chat holds typed text, and drops Shift when the window loses focus", function()
+    local typed = 0
+    local elements, saved = enterEditMode(nil, nil, function()
+      return typed
+    end)
+    local major = savedlayout.DEFAULT_POSITIONS.major
+    shiftClick(elements.major)
+    typed = 3
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.same(major, saved.positions().major)
+    typed = 0
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.equal(major.x + 1, saved.positions().major.x)
+    -- Shift's release went to another window: a still click after it is a plain click, which locks nothing.
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    shift(true)
+    fake.fire("WindowFocusChanged", { hasFocus = false })
+    local tint = overlayOf(elements.rotation)
+    fake.hook(tint, "ONCLICK")
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    assert.is_false(shows("Rotation locked"))
+  end)
+
+  it("nudges a locked anchored element by saving its new gap and offset", function()
+    local elements, saved = enterEditMode()
+    shiftClick(elements.player)
+    fake.fire("KeyDown", { gameKey = GameKey.H })
+    fake.fire("KeyDown", { gameKey = GameKey.J })
+    assert.are.same(
+      { target = "rotation", side = "left", align = "center", gap = 1, offset = 1 },
+      saved.anchors().player
+    )
+  end)
+
+  it("nudges nothing while the options window is open over edit mode, where the keys may be typed", function()
+    local elements, saved = enterEditMode()
+    local major = savedlayout.DEFAULT_POSITIONS.major
+    shiftClick(elements.major)
+    fake.press("Options")
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.same(major, saved.positions().major)
+  end)
+
+  it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()
+    local elements, saved = openOptions()
+    local buffGroup = saved.addBuffGroup()
+    saved.setAnchor("utility", { target = buffGroup, side = "bottom", align = "center", gap = 0, offset = 0 })
+    fake.press("Edit mode")
+    -- The cast bar hangs from Familiar points, which is turned off.
+    local castbar = saved.anchors().castbar
+    shiftClick(elements.castbar)
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    fake.fire("KeyDown", { gameKey = GameKey.H })
+    assert.are.same(castbar, saved.anchors().castbar)
+    shiftClick(elements.castbar)
+    shiftClick(elements.utility)
+    fake.fire("KeyDown", { gameKey = GameKey.L })
+    assert.are.same({ buffGroup, 0, 1 }, {
+      saved.anchors().utility.target,
+      saved.anchors().utility.gap,
+      saved.anchors().utility.offset,
+    })
+  end)
+
+  it("unlocks on a Shift click on the element again, a click on empty space or Esc, before Esc leaves", function()
+    local elements, _, window = enterEditMode()
+    shiftClick(elements.major)
+    shiftClick(elements.major)
+    assert.is_false(shows("Major locked"))
+
+    shiftClick(elements.major)
+    local empty = fake.find(function(c, d)
+      return fake.hasHook(c, "ONCLICK") and not fake.hasHook(c, "ONRELEASE") and d.width == 1710 and d.height == 1041
+    end)
+    fake.hook(empty, "ONCLICK")
+    assert.is_false(shows("Major locked"))
+    assert.is_false(fake.shown(empty))
+
+    shiftClick(elements.major)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_false(shows("Major locked"))
+    assert.is_true(window.editing())
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_false(window.editing())
+  end)
+
+  it("shows a one line hint under the toolbar, hidden while picking", function()
+    local elements = enterEditMode()
+    local hint = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
+    assert.is_true(shows(hint))
+    pickSmall(elements.major)
+    assert.is_false(shows(hint))
   end)
 end)

@@ -2,6 +2,7 @@ local fakeStore = require("spec/support/fake_store")
 local presets = require("src/presets")
 local savedupgrade = require("src/savedupgrade")
 local settings = require("src/settings")
+local templates = require("src/templates")
 
 local BONE_SHIELD = "30099"
 
@@ -114,6 +115,18 @@ describe("savedupgrade", function()
     assert.are.same({ "major", "rotation", "utility", "custom3" }, settings.load(store).groupNames())
   end)
 
+  it("moves the weapon special tile to its own key, leaving Instability's key for its own tile", function()
+    local store = fakeStore({
+      upgraded = { version = 3 },
+      bars = { names = { "custom1" } },
+      ["bar/utility"] = { keys = { "MAGIC_SURGE", "WEAPON_INSTABILITY" } },
+      ["bar/custom1"] = { shared = false, styles = { magic = { "WEAPON_INSTABILITY" } } },
+    })
+    local s = settings.load(store)
+    assert.are.same({ "MAGIC_SURGE", "CONSTITUTION_SPECIAL_ATTACK" }, s.keys("utility", "magic"))
+    assert.are.same({ "CONSTITUTION_SPECIAL_ATTACK" }, s.keys("custom1", "magic"))
+  end)
+
   it("gives each resource bar the old bars' settings, off where a familiar bar was", function()
     local s = settings.load(fakeStore({
       upgraded = { version = 2 },
@@ -136,7 +149,7 @@ describe("savedupgrade", function()
     local cast = bars.castbar
     assert.are.same(
       { false, 410, 22, "purple", "cinzel", 16 },
-      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.textSize }
+      { cast.match, cast.width, cast.height, cast.colour, cast.font, cast.labels.name.size }
     )
     assert.are.same({ false, true }, { bars.familiarLife.on, bars.familiarPoints.on })
     assert.are.same({ false, 300 }, { bars.necrosis.match, bars.necrosis.width })
@@ -152,5 +165,150 @@ describe("savedupgrade", function()
     assert.are.same({ target = "resource", side = "right", align = "center", gap = 6, offset = 5 }, anchors.target)
     assert.are.same({ target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 }, anchors.globalbar)
     assert.are.equal("familiarPoints", anchors.castbar.target)
+  end)
+
+  it("hangs what hung under Bloodlust under the ammo stacks bar, leaving a profile with no anchors alone", function()
+    local under = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
+    local beside = { target = "bloodlust", side = "right", align = "center", gap = 4, offset = 0 }
+    local held = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
+    local store = fakeStore({
+      upgraded = { version = 4 },
+      anchors = { familiarLife = under, target = beside, ammoStacks = held },
+    })
+    local anchors = settings.load(store).anchors()
+    assert.are.same({ "ammoStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
+    assert.are.same({ "bloodlust", "bloodlust" }, { anchors.bow.target, anchors.ammoStacks.target })
+    local empty = fakeStore({ upgraded = { version = 4 } })
+    settings.load(empty)
+    local saved = empty.get("anchors")
+    assert.are.same({ nil, nil, nil }, { saved.familiarLife, saved.bow, saved.ammoStacks })
+  end)
+  it("gives a new profile the thinner sizes, as Reset defaults does", function()
+    local s = settings.load(fakeStore({}))
+    local look, bars = s.appearance(), s.bars()
+    assert.are.same(
+      { 38, 40, 30, 30 },
+      { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
+    )
+    assert.are.same({ 3, 14, 6, 6, 12, 18 }, {
+      bars.globalbar.height,
+      bars.resource.height,
+      bars.souls.height,
+      bars.ammoStacks.height,
+      bars.familiarLife.height,
+      bars.castbar.height,
+    })
+  end)
+
+  it("keeps the sizes an earlier profile drew with and the ones its player chose, until Reset defaults", function()
+    local store = fakeStore({
+      upgraded = { version = 5 },
+      appearance = { frameHeight = 60, frameWidth = 300 },
+      resourceBars = { castbar = { height = 30 }, souls = { on = false } },
+    })
+    local s = settings.load(store)
+    local look, bars = s.appearance(), s.bars()
+    assert.are.same(
+      { 60, 300, 36, 26 },
+      { look.playerHeight, look.targetWidth, look.combatBuffsIcon, look.playerDebuffsIcon }
+    )
+    assert.are.same({ 5, 20, 8, false, 8, 14, 30 }, {
+      bars.globalbar.height,
+      bars.resource.height,
+      bars.souls.height,
+      bars.souls.on,
+      bars.bow.height,
+      bars.familiarPoints.height,
+      bars.castbar.height,
+    })
+    s.resetDefaults(templates.LIST[1])
+    assert.are.same({ 45, 14 }, { s.appearance().playerHeight, s.bars().resource.height })
+    assert.are.same(
+      { 45, 14 },
+      { settings.load(store).appearance().playerHeight, settings.load(store).bars().resource.height }
+    )
+  end)
+
+  it("writes adrenaline's percent at 11 pt a pixel low on a new profile, keeping an earlier one as it drew", function()
+    local function percent(data)
+      local value = settings.load(fakeStore(data)).bars().resource.labels.value
+      return { value.size, value.y }
+    end
+    assert.are.same({ 11, 1 }, percent({}))
+    assert.are.same({ 12, 0 }, percent({ upgraded = { version = 8 } }))
+    assert.are.same(
+      { "hud", 0 },
+      percent({ upgraded = { version = 6 }, resourceBars = { resource = { width = 300 } } })
+    )
+    local chosen = fakeStore({
+      upgraded = { version = 6 },
+      resourceBars = { resource = { labels = { value = { size = 15 } } } },
+    })
+    assert.are.equal(15, settings.load(chosen).bars().resource.labels.value.size)
+  end)
+
+  it("keeps earlier bars showing a buff in its row too, which templates and new bars start without", function()
+    local stored = settings.load(fakeStore({
+      upgraded = { version = 7 },
+      bars = { names = { "custom1" } },
+      ["bar/major"] = { title = "Major" },
+      ["bar/custom1"] = { title = "Mine", buffRow = false },
+    }))
+    assert.are.same({ true, true, false }, {
+      stored.group("major").buffRow,
+      stored.group("rotation").buffRow,
+      stored.group("custom1").buffRow,
+    })
+    local unsaved = settings.load(fakeStore({ upgraded = { version = 7 }, appearance = { frameHeight = 40 } }))
+    assert.are.same({ true, true }, { unsaved.group("major").buffRow, unsaved.group("custom1").buffRow })
+    local made = fakeStore()
+    templates.write(made, templates.LIST[1])
+    local template = settings.load(made)
+    assert.are.same({ false, false }, { template.group("major").buffRow, template.group("custom1").buffRow })
+    assert.is_false(template.group(template.addGroup()).buffRow)
+  end)
+
+  it("keeps the earlier sizes for a profile saved before upgrades, and its windows as they were", function()
+    local s = settings.load(fakeStore({ trackedTarget = { ["30097"] = "seen" } }))
+    assert.are.same(
+      { 45, 22, false },
+      { s.appearance().playerHeight, s.bars().castbar.height, s.appearance().restyleWindows }
+    )
+  end)
+
+  it("keeps an earlier profile's global cooldown between Rotation and adrenaline, and its party grid", function()
+    local s = settings.load(fakeStore({ upgraded = { version = 8 } }))
+    local anchors = s.anchors()
+    assert.are.same({ 4, "rotation", "globalbar", "player" }, {
+      s.bars().globalbar.height,
+      anchors.globalbar.target,
+      anchors.resource.target,
+      anchors.party.target,
+    })
+    local moved = { target = "major", side = "left", align = "top", gap = 8, offset = 0 }
+    local placed = settings
+      .load(fakeStore({
+        upgraded = { version = 8 },
+        anchors = { resource = moved },
+        layout = { globalbar = { x = 1, y = 2, anchorX = 0.5, anchorY = 1 } },
+      }))
+      .anchors()
+    assert.are.same({ moved, nil }, { placed.resource, placed.globalbar })
+    local new = settings.load(fakeStore({}))
+    assert.are.same({ 3, "resource", "rotation" }, {
+      new.bars().globalbar.height,
+      new.anchors().globalbar.target,
+      new.anchors().resource.target,
+    })
+  end)
+
+  it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()
+    local function sizes(data)
+      local look = settings.load(fakeStore(data)).appearance()
+      return { look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight }
+    end
+    local shared = { upgraded = { version = 8 }, appearance = { frameWidth = 300, frameHeight = 60 } }
+    assert.are.same({ 300, 60, 300, 60 }, sizes(shared))
+    assert.are.same({ 250, 38, 250, 38 }, sizes({ upgraded = { version = 8 } }))
   end)
 end)

@@ -1,5 +1,5 @@
 -- Client stand-ins for specs that drive src/view, src/options and src/editmode. require() sets the ui, Event,
--- Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set, Add, Clear
+-- Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set, Add, Align, Clear
 -- and MoveToFront calls, and each component's clears counts its Clear calls; component() builds a root;
 -- fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
 -- component's hook; find(predicate) returns the first created component that is shown and matches;
@@ -18,10 +18,17 @@ local dataOf = setmetatable({}, { __mode = "k" })
 
 local function call(method)
   return function(c, a, b, ...)
-    if method:match("^Set") or method:match("^Add") or method == "Clear" or method == "MoveToFront" then
+    local counted = method:match("^Set") or method:match("^Add") or method:match("^Align")
+    if counted or method == "Clear" or method == "MoveToFront" then
       fake.writes = fake.writes + 1
     end
     local data = dataOf[c]
+    -- AlignTo(both) or AlignTo(horizontal, vertical) makes the alignment readable as alignHorizontal and
+    -- alignVertical, as on the client.
+    if method == "AlignTo" then
+      data.alignHorizontal = a
+      data.alignVertical = b or a
+    end
     if method == "SetPos" then
       data.x = a
       data.y = b
@@ -434,18 +441,28 @@ _G.GameKey = {
   _1 = 16,
   Q = 32,
   E = 34,
+  H = 55,
+  J = 56,
+  K = 57,
+  L = 58,
   SHIFT = 81,
   CONTROL = 82,
   ALT = 86,
+  LEFT = 96,
+  RIGHT = 97,
+  UP = 98,
+  DOWN = 99,
   HOME = 102,
   PAGE_DOWN = 105,
 }
 -- Each font and sprite id is its name, so specs can read which font a label holds or which sprite shows, except
--- the data modules' sprites, which keep the ids spec/support/globals gives them.
+-- the data modules' sprites, which keep the ids spec/support/globals gives them. A name that is not a string fails,
+-- as the client's tables do.
 local names = require("spec/support/names").id
 local function byName(ids)
   return setmetatable({}, {
     __index = function(_, name)
+      assert(type(name) == "string", "stack index 2, expected string, received " .. type(name))
       return ids[name] or name
     end,
   })
@@ -455,6 +472,7 @@ _G.id = {
   Sprite = byName(names.Sprite),
   Interface = names.Interface,
   Component = names.Component,
+  Obj = names.Obj,
   StyleSheet = {},
 }
 _G.log = function() end

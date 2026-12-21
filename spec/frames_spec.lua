@@ -117,6 +117,35 @@ describe("frames.resources", function()
     assert.are.same({ 0, 0 }, gold({ [SOULS] = 4 }))
     assert.are.same({ 5, 0 }, gold({ [SOULS] = 5 }))
   end)
+
+  it("holds 8 Bloodlust during Berserk and 4 otherwise, none of it gold", function()
+    local berserk = resources(0, { spenders = { [BLOODLUST] = 6 }, berserk = true })
+    assert.are.same({ key = "bloodlust", count = 6, max = 8, gold = 0 }, berserk.bloodlust)
+    local full = resources(0, { spenders = { [BLOODLUST] = 4 } })
+    assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
+  end)
+
+  it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()
+    local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
+    assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)
+    local worn = { bow = true }
+    assert.are.same(
+      { key = "bow", count = 5, max = 7, gold = 0 },
+      resources(0, { spenders = { [BOW] = 5 }, wearing = worn }).bow
+    )
+    assert.are.same(
+      { key = "bow", count = 7, max = 7, gold = 7 },
+      resources(0, { spenders = { [BOW] = 7 }, wearing = worn }).bow
+    )
+    local balanced = resources(0, { spenders = { [BOW] = 3 }, wearing = worn, balance = true }).bow
+    assert.are.same({ 3, 3, 3 }, { balanced.max, balanced.count, balanced.gold })
+    local over = resources(0, { spenders = { [BOW] = 6 }, wearing = worn, balance = true }).bow
+    assert.are.same({ 3, 3 }, { over.count, over.gold })
+  end)
+
+  it("shows 8 Bloodlust blocks once more than 4 stacks read, even with Berserk unread", function()
+    assert.are.equal(8, resources(0, { spenders = { [BLOODLUST] = 5 } }).bloodlust.max)
+  end)
 end)
 
 describe("frames.target", function()

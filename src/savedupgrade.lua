@@ -2,16 +2,28 @@
 -- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
 -- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
 -- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
--- its bars. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
--- specs use a fake.
+-- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
+-- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
+-- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
+-- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
+-- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
+-- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
+-- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
+-- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
+-- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
+-- it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the
+-- party grid beside the player frame. Choices a player made stay. Pure: reads and writes go through a store with
+-- get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
+local profiles = require("src/profiles")
+local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 3
+local VERSION = 9
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -135,7 +147,175 @@ local function splitBars(store)
   store.set(savedgroups.INDEX, { names = added })
 end
 
-local UPGRADES = { refreshLists, splitBars, barupgrade.run }
+-- The fourth upgrade: the special attack tile, saved under Instability's key, takes the key of its own.
+local function renameSpecial(store)
+  local function renamed(list)
+    for i, key in ipairs(tableOr(list)) do
+      if key == "WEAPON_INSTABILITY" then
+        list[i] = "CONSTITUTION_SPECIAL_ATTACK"
+      end
+    end
+    return list
+  end
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local group = store.get(savedgroups.PREFIX .. name)
+    if type(group) == "table" then
+      renamed(group.keys)
+      for _, list in pairs(tableOr(group.styles)) do
+        renamed(list)
+      end
+      store.set(savedgroups.PREFIX .. name, group)
+    end
+  end
+end
+
+-- The fifth upgrade: what a profile anchored under Bloodlust goes under the ammo stacks bar, the last of the two bars
+-- that now follow it. Saved anchors only, since a profile with none takes the new defaults.
+local function chainNewBars(store)
+  local anchors = store.get("anchors")
+  if type(anchors) ~= "table" then
+    return
+  end
+  local moved = false
+  for name, anchor in pairs(anchors) do
+    local under = type(anchor) == "table" and anchor.target == "bloodlust" and anchor.side == "bottom"
+    if under and name ~= "bow" and name ~= "ammoStacks" then
+      anchor.target = "ammoStacks"
+      moved = true
+    end
+  end
+  if moved then
+    store.set("anchors", anchors)
+  end
+end
+
+-- The sizes before the thinner defaults: the appearance fields', and each resource bar's height.
+local OLD_LOOK = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26, playerDebuffsIcon = 26 }
+OLD_LOOK.targetDebuffsIcon = 26
+local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
+OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
+
+-- The sixth upgrade: each size the profile has not saved, which it drew at the old default, saved at that default.
+local function keepSizes(store)
+  local stored = store.get("appearance")
+  -- An appearance saved without the window recolour switch reads it as on, so a new one saves it off as it read.
+  local look = type(stored) == "table" and stored or { restyleWindows = false }
+  for field, size in pairs(OLD_LOOK) do
+    if type(look[field]) ~= "number" then
+      look[field] = size
+    end
+  end
+  store.set("appearance", look)
+  local bars = tableOr(store.get(savedbars.KEY))
+  for name, height in pairs(OLD_BARS) do
+    local bar = tableOr(bars[name])
+    if type(bar.height) ~= "number" then
+      bar.height = height
+    end
+    bars[name] = bar
+  end
+  store.set(savedbars.KEY, bars)
+end
+
+-- The seventh upgrade: adrenaline's percent, which the profile drew at the HUD text size, keeps it now that it starts
+-- at 12 pt. A size the player chose, or one saved before labels, stays.
+local function keepAdrenalineText(store)
+  local bars = tableOr(store.get(savedbars.KEY))
+  local bar = tableOr(bars.resource)
+  local labelSet = tableOr(bar.labels)
+  local value = tableOr(labelSet.value)
+  if value.size ~= nil or bar.textSize ~= nil then
+    return
+  end
+  value.size = "hud"
+  labelSet.value, bar.labels, bars.resource = value, labelSet, bar
+  store.set(savedbars.KEY, bars)
+end
+
+-- The eighth upgrade: each bar that never saved whether the buff rows also show its buffs, which an earlier profile
+-- drew them in, saves that they do.
+local function keepBuffRow(store)
+  local bars = savedgroups.load(store)
+  local unset = {}
+  for _, name in ipairs(bars.groupNames()) do
+    local saved = store.get(savedgroups.PREFIX .. name)
+    if type(saved) ~= "table" or type(saved.buffRow) ~= "boolean" then
+      unset[#unset + 1] = name
+    end
+  end
+  for _, name in ipairs(unset) do
+    bars.setGroup(name, "buffRow", true)
+  end
+end
+
+-- The ninth upgrade, on the look: each unit frame takes the width and height both shared, when the profile saved them.
+local function splitFrames(store)
+  local look = store.get("appearance")
+  if type(look) ~= "table" or look.frameWidth == nil and look.frameHeight == nil then
+    return
+  end
+  for _, side in ipairs({ "Width", "Height" }) do
+    for _, frame in ipairs({ "player", "target" }) do
+      look[frame .. side] = look[frame .. side] or look["frame" .. side]
+    end
+    look["frame" .. side] = nil
+  end
+  store.set("appearance", look)
+end
+
+-- The anchors an earlier profile drew with where the defaults have changed since, and its global cooldown's height.
+local function oldAnchors()
+  return {
+    globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
+    resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+    party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
+  }
+end
+local OLD_GLOBAL_HEIGHT = 4
+local OLD_PERCENT_SIZE = 12
+
+-- The ninth upgrade, after the rest: each element with an old anchor that the profile neither anchored nor placed
+-- keeps it, and the global cooldown's height and adrenaline's percent keep what the profile has not saved.
+local function keepPlaces(store)
+  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
+  for name, anchor in pairs(oldAnchors()) do
+    if anchors[name] == nil and places[name] == nil then
+      anchors[name] = anchor
+    end
+  end
+  store.set("anchors", anchors)
+  local bars = tableOr(store.get(savedbars.KEY))
+  local global, resource = tableOr(bars.globalbar), tableOr(bars.resource)
+  local labelSet = tableOr(resource.labels)
+  local value = tableOr(labelSet.value)
+  if type(global.height) ~= "number" then
+    global.height = OLD_GLOBAL_HEIGHT
+  end
+  if value.size == nil and resource.textSize == nil then
+    value.size = OLD_PERCENT_SIZE
+  end
+  value.y = value.y or 0
+  labelSet.value, resource.labels = value, labelSet
+  bars.globalbar, bars.resource = global, resource
+  store.set(savedbars.KEY, bars)
+end
+
+local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
+
+-- Whether store holds a profile's setting, which a profile new to RuneUI does not.
+local function used(store)
+  for _, key in ipairs(profiles.KEYS) do
+    if store.get(key) ~= nil then
+      return true
+    end
+  end
+  return false
+end
+
+-- Marks the profile store writes to as having had every upgrade, as a profile written in the current layout of keys.
+function savedupgrade.markCurrent(store)
+  store.set(KEY, { version = VERSION })
+end
 
 -- Runs each upgrade the profile store reads has not had, in a game window windowHeight by windowWidth, nil when
 -- unknown.
@@ -145,10 +325,26 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version >= VERSION then
     return
   end
-  for i = math.max(0, version) + 1, VERSION do
+  local earlier = used(store)
+  if version < 6 and earlier then
+    keepSizes(store)
+  end
+  if version < 7 and earlier then
+    keepAdrenalineText(store)
+  end
+  if version < 9 then
+    splitFrames(store)
+  end
+  for i = math.max(0, version) + 1, #UPGRADES do
     UPGRADES[i](store, windowHeight, windowWidth)
   end
-  store.set(KEY, { version = VERSION })
+  if version < 8 and earlier then
+    keepBuffRow(store)
+  end
+  if version < 9 and earlier then
+    keepPlaces(store)
+  end
+  savedupgrade.markCurrent(store)
 end
 
 return savedupgrade

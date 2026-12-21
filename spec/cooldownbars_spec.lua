@@ -10,10 +10,11 @@ local view = require("src/view")
 
 local KEYS = { "MAGIC_A", "MAGIC_B", "MAGIC_C", "MAGIC_D", "MAGIC_E", "MAGIC_F", "MAGIC_G", "MAGIC_H", "MAGIC_I" }
 
--- The bars of a store holding only empty built-in ones, with the element table, settings, root, tile models built and
--- abilities the game no longer has.
+-- The bars of a store holding only empty built-in ones, with the element table, settings, root, tile models built,
+-- abilities the game no longer has and abilities the player has not unlocked.
 local function setup()
-  local h = { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0 }
+  local h =
+    { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0, locked = {}, lockVersion = 0 }
   h.saved = settings.load(fakeStore({ bars = { names = {} } }))
   local tracker = cooldowns.tracker()
   h.tracker = tracker
@@ -22,7 +23,7 @@ local function setup()
     elements = h.elements,
     saved = h.saved,
     tracker = {
-      tiles = function(keys, slots, stacks, queued, models)
+      tiles = function(keys, slots, stacks, queued, models, buffs)
         if h.tiles ~= nil then
           return h.tiles
         end
@@ -30,7 +31,7 @@ local function setup()
         for key in pairs(models) do
           before[key] = true
         end
-        local tiles = tracker.tiles(keys, slots, stacks, queued, models)
+        local tiles = tracker.tiles(keys, slots, stacks, queued, models, buffs)
         for key in pairs(models) do
           h.built = h.built + (before[key] and 0 or 1)
         end
@@ -44,6 +45,12 @@ local function setup()
       available = function(key)
         return not h.gone[key]
       end,
+      unlocked = function(key)
+        return not h.locked[key]
+      end,
+      lockVersion = function()
+        return h.lockVersion
+      end,
     },
     create = function()
       local bar = view.cooldownGroup(h.root, tooltip)
@@ -52,8 +59,8 @@ local function setup()
     end,
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
-  function h.update()
-    return h.bars.update(h.state, {}, nil, nil, 0)
+  function h.update(buffs, inUse)
+    return h.bars.update(h.state, {}, nil, nil, 0, buffs, inUse)
   end
   return h
 end
@@ -88,6 +95,41 @@ describe("cooldownbars", function()
     h.bars.step(0.02, 0.02)
     h.bars.press(nil)
     assert.are.same({ 0, created }, { fake.writes, #fake.created })
+  end)
+
+  it("leaves a buff out of the buff rows only while a bar that says so shows its time", function()
+    local h = setup()
+    h.tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "MAGIC_A")
+    h.saved.setGroup(name, "buffRow", true)
+    local function running(sprite)
+      return sprite == 500 and { sprite = 500, text = "9", left = 9, full = 30, fill = 0.3 } or nil
+    end
+    h.update(running)
+    assert.is_nil(h.bars.hidden[500])
+    h.saved.setGroup(name, "buffRow", false)
+    h.update(running)
+    assert.is_true(h.bars.hidden[500])
+    h.saved.setGroup(name, "buffStyle", "off")
+    h.update(running)
+    assert.is_nil(h.bars.hidden[500])
+  end)
+
+  it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    h.saved.setGroup(name, "shared", false)
+    assert.is_false(h.bars.holdsAmmo("magic"))
+    h.saved.add(name, "magic", "AMMO_IN_USE")
+    assert.are.same({ true, false }, { h.bars.holdsAmmo("magic"), h.bars.holdsAmmo("ranged") })
+    h.update(nil, { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 })
+    local count = fake.find(function(c, d)
+      return c.parent == h.elements[name].layer and fake.shown(c) and d.content == "7"
+    end)
+    assert.is_not_nil(count)
+    h.update(nil, nil)
+    assert.is_false(fake.shown(count))
   end)
 
   it("makes a bar's element as it is added and frees it as it is deleted", function()
@@ -138,6 +180,22 @@ describe("cooldownbars", function()
     assert.are.same({ true, 0, false }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
 
+  it("hides every bar with no room and no combat read while the Cooldown bars module is off", function()
+    local h = setup()
+    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "combat"))
+    h.state.inCombat = true
+    h.update()
+    local major = h.elements.major
+    local width = major.bounds.w
+    h.saved.setAppearance("cooldownBars", false)
+    assert.is_true(h.update())
+    assert.are.same({ true, 0, false, false }, { major.layer.hidden, major.bounds.w, major.inUse, h.bars.usesCombat() })
+    h.saved.setAppearance("cooldownBars", true)
+    h.update()
+    assert.are.same({ false, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
+  end)
+
   it("leaves out an ability once the books say the game no longer has it", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")
@@ -148,6 +206,20 @@ describe("cooldownbars", function()
     h.bookVersion = 1
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
+    assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+  end)
+
+  it("leaves out an ability the player has not unlocked, and shows it once they have", function()
+    local h = setup()
+    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.add("major", "magic", "MAGIC_B")
+    h.locked.MAGIC_B = true
+    h.update()
+    assert.are.equal(1, shownTiles(h, "major"))
+    h.locked.MAGIC_B = nil
+    h.lockVersion = 1
+    h.update()
+    assert.are.equal(2, shownTiles(h, "major"))
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
   end)
 

@@ -61,6 +61,7 @@ presets.STYLES = {
       { "MAGIC_TSUNAMI", "Tsunami", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_9 },
       { "MAGIC_OVERLOAD", "Omnipower", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_11 },
       { "MAGIC_SMOKE_TENDRILS", "Smoke Tendrils", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_15 },
+      { "MAGIC_CHASTISE", "Runic Charge", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_RUNIC_CHARGE },
     }),
     rotation = list({
       {
@@ -69,7 +70,6 @@ presets.STYLES = {
         id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED,
         { { "Greater Concentrated Blast", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER } },
       },
-      { "MAGIC_CHOKE", "Asphyxiate", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_6 },
       { "MAGIC_COMBUST", "Combust", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST },
       {
         "MAGIC_SONIC_BOOM",
@@ -78,7 +78,13 @@ presets.STYLES = {
         { { "Greater Sonic Wave", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE_GREATER } },
       },
       { "MAGIC_WILD_MAGIC", "Wild Magic", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_8 },
-      { "MAGIC_DRAGON_BREATH", "Dragon Breath", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_5 },
+      { "MAGIC_CHOKE", "Asphyxiate", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_6 },
+      {
+        "MAGIC_CHAIN",
+        "Chain",
+        id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN,
+        { { "Greater Chain", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN_GREATER } },
+      },
     }),
   },
   ranged = {
@@ -150,7 +156,7 @@ presets.UTILITY = list({
   { "ATTACK_BLADED_DIVE", "Dive", id.Sprite.COMBAT_ABILITY_ICON_ATTACK_DIVE },
   { "MAGIC_SURGE", "Surge", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_2 },
   { "RANGED_ESCAPE", "Escape", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_2 },
-  { "WEAPON_INSTABILITY", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
+  { "CONSTITUTION_SPECIAL_ATTACK", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
   { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
 })
 
@@ -165,6 +171,22 @@ presets.DEFENSIVES = list({
   { "DEFENCE_DEBILITATE", "Debilitate", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7 },
   { "DEFENCE_HEROISM", "Immortality", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11 },
 })
+
+-- The defensive abilities, from every style, by cooldown key: what a template's Defensives buff group shows while
+-- their buffs run. Upkeep effects such as Darkness are not among them.
+presets.DAMAGE_REDUCTION = {
+  "DEFENCE_RESONANCE",
+  "DEFENCE_REFLECT",
+  "DEFENCE_BARRICADE",
+  "DEFENCE_DEVOTION",
+  "DEFENCE_DIVERT",
+  "DEFENCE_ANTICIPATION",
+  "DEFENCE_FREEDOM",
+  "DEFENCE_PREPARATION",
+  "DEFENCE_HEROISM",
+  "DEFENCE_NATURAL_INSTINCT",
+  "MAGIC_DISRUPTION_SHIELD",
+}
 
 -- Abilities no group starts with, listed so the ability picker offers them before they are first used.
 list({
@@ -208,6 +230,11 @@ list({
   },
   { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
   { "STRENGTH_PULVERISE", "Pulverise", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11 },
+  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
+  { "DEFENCE_PREPARATION", "Preparation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_4 },
+  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
+  { "MAGIC_DISRUPTION_SHIELD", "Disruption Shield", id.Sprite.AIF_MAGIC_LUNAR_ICONS_48 },
+  { "NECROMANCY_DARKNESS", "Darkness", id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS },
 })
 
 return presets

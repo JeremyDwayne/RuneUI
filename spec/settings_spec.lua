@@ -3,6 +3,7 @@ local profiles = require("src/profiles")
 local profilestring = require("src/profilestring")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
+local templates = require("src/templates")
 
 -- A store whose saved cooldown groups are groups, { [name] = saved group }.
 local function groupsStore(groups)
@@ -91,7 +92,7 @@ describe("settings", function()
     local s = settings.load(store)
     s.newProfile()
     store.data = {}
-    s.resetDefaults()
+    s.resetDefaults(templates.LIST[1])
     s.learn("A", "Alpha", 1)
     s.addRecentColour(0x123456)
     for key in pairs(store.data) do
@@ -140,6 +141,59 @@ describe("settings", function()
     assert.are.same({ "Old", { "MAGIC_SURGE" } }, { s.group("custom2").title, s.keys("custom2", nil) })
   end)
 
+  it("resets the profile in use to each template, keeping learned abilities, recent colours and buffs seen", function()
+    local store = groupsStore()
+    local s = settings.load(store)
+    s.newProfile()
+    s.learn("A", "Alpha", 1)
+    s.addRecentColour(0x123456)
+    s.seeBuff(-id.Obj.DIV_SIGN_PORTER7)
+    s.addGroup()
+    s.setAppearance("playerHeight", 60)
+    s.setNpcHidden("Goblin", true)
+    for _, template in ipairs(templates.LIST) do
+      s.resetDefaults(template)
+      local fresh = settings.load(fakeStore())
+      local made = fakeStore()
+      templates.write(made, template)
+      local expected = settings.load(made)
+      assert.are.same(expected.appearance(), s.appearance(), template.name)
+      assert.are.same(expected.missingBuffs(), s.missingBuffs(), template.name)
+      assert.are.same(fresh.groupNames(), s.groupNames(), template.name)
+      assert.is_false(s.npcHidden("Goblin"))
+      assert.are.same({ 2, "Alpha" }, { s.profiles().active(), s.known().A.name })
+      assert.are.same({ 0x123456 }, s.recentColours())
+      assert.is_not_nil(s.seenFamilies().porter)
+    end
+  end)
+
+  it("gives every part a change count unlike any before after a reset or a switch, so holders redraw", function()
+    local s = settings.load(fakeStore())
+    local names = { "appearanceVersion", "auraVersion", "barsVersion", "groupsVersion", "partyVersion" }
+    local seen = {}
+    for _, name in ipairs(names) do
+      seen[name] = { [s[name]()] = true }
+    end
+    s.resetDefaults(templates.LIST[1])
+    s.newProfile()
+    for _, name in ipairs(names) do
+      assert.is_nil(seen[name][s[name]()], name)
+    end
+  end)
+
+  it("exports a profile reset to Leveling with a bar added within a text field's length", function()
+    local s = settings.load(fakeStore({}))
+    s.resetDefaults(templates.LIST[2])
+    s.addGroup()
+    s.setLabel("major", "keybind", "on", false)
+    local text = s.profiles().export(profiles.DEFAULT)
+    assert.is_not_nil(text)
+    s.importProfile(text, "Copy")
+    local imported = s.group("major").labels
+    assert.is_false(imported.keybind.on)
+    assert.are.same({ on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" }, imported.seconds)
+  end)
+
   it("lets go of a bar's anchors as it is deleted, and of ones to bars that are not there", function()
     local s = settings.load(fakeStore({
       bars = { names = { "custom9" } },
@@ -152,6 +206,19 @@ describe("settings", function()
     assert.are.equal("custom9", s.anchors().utility.target)
     s.deleteGroup("custom9")
     assert.is_nil(s.anchors().utility)
+  end)
+
+  it("starts a new bar and buff group unanchored in the middle of the game window, across a reload", function()
+    local store = fakeStore()
+    local s = settings.load(store, 1000, 1600)
+    local bar, group = s.addGroup(), s.addBuffGroup()
+    assert.are.same({ "custom2", "buffs1" }, { bar, group })
+    local reloaded = settings.load(store, 1000, 1600)
+    for _, name in ipairs({ bar, group }) do
+      local at = reloaded.positions()[name]
+      assert.is_nil(reloaded.anchors()[name], name)
+      assert.is_true(at.x > -200 and at.x < 0 and at.y > -560 and at.y < -440, name)
+    end
   end)
 
   it("keeps a bar added under a deleted one's name where it first showed, across a reload", function()

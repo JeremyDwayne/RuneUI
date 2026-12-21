@@ -17,11 +17,69 @@ describe("savedauras", function()
     local s = savedauras.load(store)
     s.learnAura(30099, "combat")
     s.setAuraCategory(30099, "hidden")
-    s.setKeepUp(30093, true)
-    s.setKeepUp(14695, true)
-    s.setKeepUp(14695, false)
+    s.setKeepUp(30099, true)
+    s.setKeepUp(26466, true)
+    s.setKeepUp(26466, false)
     local reloaded = savedauras.load(store)
-    assert.are.same({ { ["30099"] = "hidden" }, { ["30093"] = true } }, { reloaded.auras(), reloaded.keepUp() })
+    assert.are.same({ { ["30099"] = "hidden" }, { ["30099"] = true } }, { reloaded.auras(), reloaded.keepUp() })
+  end)
+
+  it(
+    "keeps a family up from Keep up on any of its members, reading an older Keep up on a member as its family",
+    function()
+      local antifire, antipoison, salve = 30093, 30094, -49039
+      local store = fakeStore({ keepUp = { [tostring(antipoison)] = true } })
+      local s = savedauras.load(store)
+      assert.are.same({ { "antipoison" }, {} }, { s.missingBuffs().families, s.keepUp() })
+      s.setKeepUp(antifire, true)
+      assert.are.same({ true, true, false }, { s.keepsUp(antifire), s.keepsUp(antipoison), s.keepsUp(salve) })
+      s.setKeepUp(salve, true)
+      s.setKeepUp(antipoison, false)
+      assert.are.same({ "antifire", "overload" }, savedauras.load(store).missingBuffs().families)
+      assert.is_true(savedauras.load(store).keepsUp(salve))
+    end
+  )
+
+  it(
+    "saves an older Keep up on a family member as its family at once, its member seen, whatever is saved next",
+    function()
+      local antifire, boneShield = 30093, 30099
+      local store = fakeStore({ keepUp = { [tostring(antifire)] = true } })
+      local s = savedauras.load(store)
+      assert.are.equal(antifire, s.seenFamilies().antifire)
+      s.setKeepUp(boneShield, true)
+      local reloaded = savedauras.load(store)
+      assert.are.same({ { "antifire" }, { [tostring(boneShield)] = true } }, {
+        reloaded.missingBuffs().families,
+        reloaded.keepUp(),
+      })
+      assert.are.equal(antifire, reloaded.seenFamilies().antifire)
+    end
+  )
+
+  it("keeps the families a profile keeps up across loads, dropping unknown ones", function()
+    local store = fakeStore({ missingBuffs = { families = { "antifire", "nope", "antifire", 5 }, always = 1 } })
+    assert.are.same({ families = { "antifire" } }, savedauras.load(store).missingBuffs())
+    local s = savedauras.load(store)
+    local held = s.missingBuffs()
+    s.setMissingBuffs({ "overload", "familiar" })
+    assert.are.same({ families = { "overload", "familiar" } }, held)
+    assert.are.same(held, savedauras.load(store).missingBuffs())
+  end)
+
+  it("records the member of each family seen, saving only a change, and lets a shared member fill only gaps", function()
+    local salve, antifire = -49039, 30093
+    local store = fakeStore({ seenFamilies = { antifire = 1, overload = salve, nope = salve } })
+    local s = savedauras.load(store)
+    assert.are.same({ overload = salve }, s.seenFamilies())
+    s.seeBuff(antifire)
+    s.seeBuff(salve)
+    local writes = store.writes
+    s.seeBuff(salve)
+    s.seeBuff(26466)
+    assert.are.equal(writes, store.writes)
+    local seen = { overload = salve, antifire = antifire, prayerRenewal = salve, antipoison = salve }
+    assert.are.same(seen, savedauras.load(store).seenFamilies())
   end)
 
   it("lists each debuff seen once and keeps tracked choices per kind, dropping malformed entries", function()
@@ -42,12 +100,12 @@ describe("savedauras", function()
   it("drops icon keys that are not whole numbers from every icon map, keeping item icons", function()
     local s = savedauras.load(fakeStore({
       auras = { abc = "upkeep", ["-49039"] = "upkeep" },
-      keepUp = { ["1.5"] = true, ["-49039"] = true },
+      keepUp = { ["1.5"] = true, ["-52299"] = true },
       trackedTarget = { abc = true, ["30098"] = "seen" },
     }))
     assert.are.same({
       { ["-49039"] = "upkeep" },
-      { ["-49039"] = true },
+      { ["-52299"] = true },
       { ["30098"] = "seen" },
     }, { s.auras(), s.keepUp(), s.tracked("target") })
   end)
@@ -73,7 +131,7 @@ describe("savedauras", function()
     assert.are.equal(start + 5, s.auraVersion())
   end)
 
-  it("keeps the weapons each icon shows with by kind, dropping malformed ones, until reset", function()
+  it("keeps the weapons each icon shows with by kind, dropping malformed ones", function()
     local store = fakeStore({ auraRules = { buffs = { ["30099"] = 5, x = {}, ["30100"] = { hands = "dual" } } } })
     local s = savedauras.load(store)
     assert.are.equal("any", s.auraRule("buffs", 30099).hands)
@@ -82,7 +140,85 @@ describe("savedauras", function()
     s = savedauras.load(store)
     assert.are.same({ melee = true }, s.auraRule("target", 30099).styles)
     assert.is_nil(s.auraRule("player", 30099).styles)
-    s.resetAuras()
-    assert.is_nil(savedauras.load(store).auraRule("target", 30099).styles)
+  end)
+
+  it("keeps each row's timer bars across loads, saving only what differs", function()
+    local store = fakeStore({ auraTimers = { playerDebuffs = { show = "bars", width = 9000, grow = "sideways" } } })
+    local s = savedauras.load(store)
+    local debuffs = s.auraTimers("playerDebuffs")
+    assert.are.same({ "bars", 400, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
+    assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "grow", "left"))
+    assert.are.same(
+      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin" } },
+      store.data.auraTimers
+    )
+    assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
+  end)
+
+  it("makes, renames, fills and deletes custom buff groups, keeping them across loads", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local first = s.addBuffGroup()
+    local version = s.buffGroupsVersion()
+    assert.are.same({ "buffs1", "Group 1" }, { first, s.buffGroup(first).title })
+    assert.is_true(s.renameBuffGroup(first, "  Defensives up  "))
+    assert.is_false(s.renameBuffGroup(first, "   "))
+    assert.is_true(s.setInBuffGroup(first, 14222, true))
+    assert.is_true(s.setInBuffGroup(first, 26466, true))
+    assert.is_false(s.setInBuffGroup(first, 14222, true))
+    s.setBuffGroupOrder(first, { 26466, 14222 })
+    s.setBuffGroupSize(first, 99)
+    assert.is_true(s.setAuraTimer(first, "show", "bars"))
+    assert.is_true(s.setBuffGroupLabel(first, "Time", "size", 16))
+    assert.is_true(s.buffGroupsVersion() > version)
+    local second = s.addBuffGroup()
+    assert.are.equal("buffs2", second)
+    s.addBuffGroup()
+    assert.is_nil(s.addBuffGroup())
+    assert.is_true(s.deleteBuffGroup(second))
+    assert.is_false(s.deleteBuffGroup(second))
+
+    local reloaded = savedauras.load(store)
+    assert.are.same({ "buffs1", "buffs3" }, reloaded.buffGroupNames())
+    local group = reloaded.buffGroup(first)
+    assert.are.same(
+      { "Defensives up", { 26466, 14222 }, 56, "bars", 16 },
+      { group.title, group.sprites, group.size, reloaded.auraTimers(first).show, group.labels.Time.size }
+    )
+    -- Saved as only what differs from the defaults.
+    assert.are.same({
+      id = 1,
+      title = "Defensives up",
+      sprites = { 26466, 14222 },
+      size = 56,
+      timers = { show = "bars" },
+      labels = { Time = { size = 16 } },
+    }, store.data.buffGroups[1])
+    assert.are.same({ id = 3, title = "Group 3", sprites = {} }, store.data.buffGroups[2])
+    assert.is_nil(savedauras.groupNumber("custom1"))
+  end)
+
+  it("turns a custom group off and on, saving it only while off", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local name = s.addBuffGroup()
+    assert.is_true(s.buffGroup(name).on)
+    assert.is_nil(store.data.buffGroups[1].on)
+    s.setBuffGroupOn(name, false)
+    assert.are.same({ false, false }, { store.data.buffGroups[1].on, savedauras.load(store).buffGroup(name).on })
+    s.setBuffGroupOn(name, true)
+    assert.is_nil(store.data.buffGroups[1].on)
+  end)
+
+  it("keeps ability keys in a custom group beside sprites, in its order", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local name = s.addBuffGroup()
+    assert.is_true(s.setInBuffGroup(name, "DEFENCE_RESONANCE", true))
+    assert.is_true(s.setInBuffGroup(name, 26466, true))
+    s.setBuffGroupOrder(name, { 26466, "DEFENCE_RESONANCE", "lower case", {} })
+    assert.are.same({ 26466, "DEFENCE_RESONANCE" }, savedauras.load(store).buffGroup(name).sprites)
   end)
 end)

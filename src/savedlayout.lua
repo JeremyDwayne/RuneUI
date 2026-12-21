@@ -1,6 +1,7 @@
 -- Saved HUD layout: each element's position and anchor, and whether edit mode snaps. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
 local layout = require("src/layout")
+local savedauras = require("src/savedauras")
 local savedgroups = require("src/savedgroups")
 local util = require("src/util")
 
@@ -10,47 +11,55 @@ local whole = util.whole
 
 -- Offsets from the bottom center of the game window with full first rows: 6 major, 6 rotation, 8 utility and 8
 -- Defensives tiles, and no stacks or familiar. The major group sits on top, the rotation row under it with a frame
--- either side, then the resource bars, utility and the custom groups stack centred below.
+-- either side, then the global cooldown on the adrenaline bar, the other resource bars, utility and the custom groups
+-- stack centred below.
 savedlayout.DEFAULT_POSITIONS = {
   major = { x = -110, y = -396, anchorX = 0.5, anchorY = 1 },
   rotation = { x = -140, y = -357, anchorX = 0.5, anchorY = 1 },
   player = { x = -390, y = -362, anchorX = 0.5, anchorY = 1 },
   target = { x = 140, y = -362, anchorX = 0.5, anchorY = 1 },
   globalbar = { x = -139, y = -310, anchorX = 0.5, anchorY = 1 },
-  resource = { x = -139, y = -303, anchorX = 0.5, anchorY = 1 },
-  souls = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  necrosis = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  bloodlust = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  familiarLife = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  familiarPoints = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -139, y = -283, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -127, y = -245, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -127, y = -215, anchorX = 0.5, anchorY = 1 },
-  custom2 = { x = -151, y = -179, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -137, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -95, anchorX = 0.5, anchorY = 1 },
+  resource = { x = -139, y = -307, anchorX = 0.5, anchorY = 1 },
+  souls = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  necrosis = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  bloodlust = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  bow = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  ammoStacks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  familiarLife = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  familiarPoints = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  castbar = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
+  utility = { x = -127, y = -249, anchorX = 0.5, anchorY = 1 },
+  custom1 = { x = -127, y = -219, anchorX = 0.5, anchorY = 1 },
+  custom2 = { x = -151, y = -183, anchorX = 0.5, anchorY = 1 },
+  custom3 = { x = -151, y = -141, anchorX = 0.5, anchorY = 1 },
+  custom4 = { x = -151, y = -99, anchorX = 0.5, anchorY = 1 },
   targetDebuffs = { x = 109, y = -395, anchorX = 0.5, anchorY = 1 },
   playerDebuffs = { x = -393, y = -395, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
   combatBuffs = { x = -192, y = -445, anchorX = 0.5, anchorY = 1 },
-  party = { x = -842, y = -362, anchorX = 0.5, anchorY = 1 },
+  -- The party grid, free: a quarter of the window in from its left edge, and centred down it with a full party.
+  party = { x = -428, y = -624, anchorX = 0.5, anchorY = 1 },
   meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
+  ammoIcon = { x = 145, y = -300, anchorX = 0.5, anchorY = 1 },
+  ammoText = { x = 145, y = -240, anchorX = 0.5, anchorY = 1 },
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
 -- src/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so
 -- dragging it moves them all. The resource bars hang from one another, so stacks and a familiar push the cast bar,
--- utility and the custom groups down as they show.
+-- utility and the custom groups down as they show. Adrenaline's gap leaves room for the global cooldown on top of it.
 savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
   target = { target = "rotation", side = "right", align = "center", gap = 0, offset = 0 },
-  globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
-  resource = { target = "globalbar", side = "bottom", align = "center", gap = 2, offset = 0 },
+  resource = { target = "rotation", side = "bottom", align = "center", gap = 5, offset = 0 },
+  globalbar = { target = "resource", side = "top", align = "center", gap = 0, offset = 0 },
   souls = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
   necrosis = { target = "souls", side = "bottom", align = "center", gap = 2, offset = 0 },
   bloodlust = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 },
-  familiarLife = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 },
+  bow = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 },
+  ammoStacks = { target = "bow", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarLife = { target = "ammoStacks", side = "bottom", align = "center", gap = 2, offset = 0 },
   familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
   castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
@@ -62,30 +71,43 @@ savedlayout.DEFAULT_ANCHORS = {
   playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
   upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
-  party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
+  -- The first custom buff group, a template's Defensives, sits over the combat buffs.
+  buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
 }
--- A cooldown bar added past those starts mid window, each a step from the last so none covers another.
-local ADDED = { x = -150, y = -600, step = 24, steps = 6 }
+-- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
+-- its middle, each a step from the last so none covers another. A group starts under where a bar would.
+local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
+-- The window height DEFAULT_POSITIONS are written for, which places added elements when the window's is unknown.
+local WINDOW_H = 1041
 -- The default major group's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
+-- Half a column of five party cells, which the default party grid's top sits above the window's middle.
+local PARTY_HALF = 104
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
--- An added bar's starting position, or nil when name is not one.
-local function addedPosition(name)
+-- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
+local function addedPosition(name, windowHeight)
   local number = savedgroups.customNumber(name)
+  local x, y = ADDED.x, ADDED.y
+  if number == nil then
+    number = savedauras.groupNumber(name)
+    x, y = ADDED.groupX, ADDED.groupY
+  end
   if number == nil then
     return nil
   end
   local step = number % ADDED.steps * ADDED.step
-  return { x = ADDED.x + step, y = ADDED.y + step, anchorX = 0.5, anchorY = 1 }
+  return { x = x + step, y = y + step - windowHeight // 2, anchorX = 0.5, anchorY = 1 }
 end
 
--- Whether name is an element's: one with a default place, or any added cooldown bar.
+-- Whether name is an element's: one with a default place, or any added cooldown bar or custom buff group.
 local function isElement(name)
-  return savedlayout.DEFAULT_POSITIONS[name] ~= nil or savedgroups.customNumber(name) ~= nil
+  return savedlayout.DEFAULT_POSITIONS[name] ~= nil
+    or savedgroups.customNumber(name) ~= nil
+    or savedauras.groupNumber(name) ~= nil
 end
 
 -- A saved position with every field a number, as integers, or nil.
@@ -187,8 +209,8 @@ local function readPositions(saved)
 end
 
 -- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
--- bottom, with the sidebar on the left edge of a window windowWidth wide. With no window size they are
--- DEFAULT_POSITIONS as written.
+-- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in. With
+-- no window size they are DEFAULT_POSITIONS as written.
 local function defaultPositions(windowHeight, windowWidth)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
@@ -201,6 +223,8 @@ local function defaultPositions(windowHeight, windowWidth)
   if windowWidth ~= nil then
     out.sidebar.x = -(windowWidth // 2)
     out.sidebar.y = -math.floor(windowHeight * (1 - SIDEBAR_TOP))
+    out.party.x = windowWidth // 4 - windowWidth // 2
+    out.party.y = -(windowHeight // 2) - PARTY_HALF
   end
   return out
 end
@@ -209,6 +233,7 @@ end
 -- in UI units, place the default HUD; specs leave them out.
 function savedlayout.load(store, windowHeight, windowWidth)
   local defaults = defaultPositions(windowHeight, windowWidth)
+  local middle = windowHeight or WINDOW_H
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)
   local savedEditMode = store.get("editMode")
@@ -227,7 +252,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     return setmetatable(out, {
       __index = function(_, name)
-        return addedPosition(name)
+        return addedPosition(name, middle)
       end,
     })
   end
@@ -235,6 +260,13 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.setPosition(name, pos)
     positions[name] = copyPosition(pos)
     store.set("layout", positions)
+  end
+
+  -- Places a bar or buff group just added at its starting position, free of the default anchor its name may have.
+  function s.placeAdded(name)
+    anchors[name] = nil
+    s.setPosition(name, addedPosition(name, middle))
+    store.set("anchors", anchors)
   end
 
   -- Restores the default positions and anchors.

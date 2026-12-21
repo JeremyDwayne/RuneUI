@@ -7,14 +7,17 @@ local settings = require("src/settings")
 -- Builds the page over saved. Returns what its deps saw: the profile picked, switches counted, and the last
 -- confirm's options.
 local function open(saved)
-  local seen = { switched = 0 }
-  profilepage.create(fake.component(fake.component()), 884, 548, {
+  local seen = { switched = 0, changed = 0 }
+  seen.page = profilepage.create(fake.component(fake.component()), 884, 548, {
     saved = saved,
     pick = function(id)
       seen.picked = id
     end,
     switched = function()
       seen.switched = seen.switched + 1
+    end,
+    changed = function()
+      seen.changed = seen.changed + 1
     end,
     confirm = function(options)
       seen.confirm = options
@@ -87,6 +90,49 @@ describe("profilepage", function()
     seen.confirm.onConfirm()
     assert.are.equal(2, #saved.profiles().list())
     assert.are.equal(profiles.DEFAULT, saved.profiles().active())
+  end)
+
+  it("adds a profile from each template, named after it, and puts it in use", function()
+    local saved = settings.load(fakeStore())
+    local seen = open(saved)
+    fake.press("New Skilling")
+    fake.press("New Endgame")
+    fake.press("New Endgame")
+    local list = saved.profiles()
+    assert.are.same({ "Endgame 2", 3 }, { list.name(list.active()), seen.switched })
+    assert.are.same({ "overload" }, saved.missingBuffs().families)
+    saved.useProfile(list.list()[2].id)
+    assert.are.same({ "Skilling", "porter" }, { list.name(list.active()), saved.missingBuffs().families[1] })
+  end)
+
+  it("ticks each Enabled Modules box as the setting it mirrors stands, and turns that setting on and off", function()
+    local saved = settings.load(fakeStore())
+    local seen = open(saved)
+    local function ticked()
+      local boxes = {}
+      for _, c in ipairs(fake.created) do
+        if c.check and fake.shown(c) then
+          boxes[#boxes + 1] = c.value == true
+        end
+      end
+      return boxes
+    end
+    assert.is_true(says("Enabled Modules"))
+    local defaults = ticked()
+    assert.are.same({ 15, false, false }, { #defaults, defaults[7], defaults[12] })
+    fake.press("Damage meter")
+    fake.press("Party frames")
+    fake.press("Enemy names")
+    assert.are.same(
+      { true, false, false },
+      { saved.appearance().meter, saved.sidebar().on, saved.appearance().enemyNames }
+    )
+    assert.are.equal(3, seen.changed)
+    saved.setAppearance("meter", false)
+    saved.setAmmo("text", "on", true)
+    seen.page.redraw()
+    local now = ticked()
+    assert.are.same({ false, true, false, false }, { now[3], now[7], now[12], now[14] })
   end)
 
   it("exports the profile in use and imports a pasted string under the name its field holds", function()

@@ -1,11 +1,12 @@
 -- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and
 -- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the
 -- resource bars from src/savedbars, buff and debuff rows, tracking and order from src/savedauras, party tiers and grid
--- from src/savedparty, window opacities from src/savedwindows and hidden NPC names from src/savednpcs, each read from
--- the src/profiles profile in use. Switching profile reloads every part into the same table, so its holders see the
--- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
--- specs use a fake.
+-- from src/savedparty, window opacities from src/savedwindows, hidden NPC names from src/savednpcs and the ammo icon
+-- and text from src/savedammo, each read from the src/profiles profile in use. Switching profile reloads every part
+-- into the same table, so its holders see the new profile at once. Pure: reads and writes go through a store with
+-- get(key), set(key, table) and delete(key), so specs use a fake.
 local profiles = require("src/profiles")
+local savedammo = require("src/savedammo")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
@@ -15,8 +16,12 @@ local savednpcs = require("src/savednpcs")
 local savedparty = require("src/savedparty")
 local savedupgrade = require("src/savedupgrade")
 local savedwindows = require("src/savedwindows")
+local templates = require("src/templates")
 
 local settings = {}
+
+-- The share of a part's change count each load of the parts takes, far above the changes one profile sees.
+local LOAD_STEP = 1 << 32
 
 -- Loads saved settings from store, dropping unknown keys and malformed values. windowHeight and windowWidth,
 -- the game window's size in UI units, place the default HUD; specs leave them out. Returns every part's
@@ -24,6 +29,7 @@ local settings = {}
 function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   local s = {}
+  local loads = 0
 
   -- Loads every part from the profile in use into s, upgrading the profile first.
   local function loadParts()
@@ -38,6 +44,7 @@ function settings.load(store, windowHeight, windowWidth)
       savedparty.load(scoped),
       savedwindows.load(scoped),
       savednpcs.load(scoped),
+      savedammo.load(scoped),
     }
     local seen = {}
     for _, part in ipairs(parts) do
@@ -49,12 +56,19 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Hands what is anchored to an added bar no longer in use to that bar's own anchor.
+  -- Whether name is an added bar or custom buff group no longer in use.
+  local function gone(name)
+    if savedgroups.customNumber(name) ~= nil then
+      return s.group(name) == nil
+    end
+    return savedauras.groupNumber(name) ~= nil and s.buffGroup(name) == nil
+  end
+
+  -- Hands what is anchored to an added bar or custom buff group no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
     for name, anchor in pairs(s.anchors()) do
-      local inUse = savedgroups.customNumber(name) == nil or s.group(name) ~= nil
-      if inUse and savedgroups.customNumber(anchor.target) ~= nil and s.group(anchor.target) == nil then
+      if not gone(name) and gone(anchor.target) then
         targets[#targets + 1] = anchor.target
       end
     end
@@ -70,19 +84,30 @@ function settings.load(store, windowHeight, windowWidth)
   local function reload()
     loadParts()
     pruneAnchors()
+    -- Each part's change count starts again from 0 as it loads, so each load adds its own share on top, and a
+    -- holder that compares a count, such as the HUD's look, never takes a reloaded part for the one it drew.
+    loads = loads + 1
+    local base = loads * LOAD_STEP
+    for name, fn in pairs(s) do
+      if name:match("Version$") then
+        s[name] = function()
+          return base + fn()
+        end
+      end
+    end
     local resetPositions = s.resetPositions
     -- Restores the default positions and anchors, around the bars in use.
     function s.resetPositions()
       resetPositions()
       pruneAnchors()
     end
-    -- A bar added keeps the place it first shows at, in place of the default anchor its name may have.
-    for _, add in ipairs({ "addGroup", "duplicateGroup" }) do
+    -- A bar or buff group added starts free in the middle of the window, where it is easy to find and move.
+    for _, add in ipairs({ "addGroup", "duplicateGroup", "addBuffGroup" }) do
       local make = s[add]
       s[add] = function(from)
         local name = make(from)
-        if s.anchors()[name] == nil then
-          s.setPosition(name, s.positions()[name])
+        if name ~= nil then
+          s.placeAdded(name)
         end
         return name
       end
@@ -94,22 +119,24 @@ function settings.load(store, windowHeight, windowWidth)
         s.removeElement(name)
       end
     end
+    local deleteBuffGroup = s.deleteBuffGroup
+    -- Deletes a custom buff group and its place, as src/savedauras and src/savedlayout do.
+    function s.deleteBuffGroup(name)
+      if deleteBuffGroup(name) then
+        s.removeElement(name)
+      end
+    end
   end
   reload()
 
-  -- Puts every setting of the profile in use back to its default: the appearance, resource bars, positions, cooldown
-  -- groups, buff and debuff choices, party layout, window opacities and hidden NPC names. The names learned for
-  -- abilities stay.
-  function s.resetDefaults()
-    s.resetAppearance()
-    s.resetBars()
-    s.resetPositions()
-    s.resetGroups()
-    pruneAnchors()
-    s.resetAuras()
-    s.resetPartyLayout()
-    s.resetWindowOpacities()
-    s.showNpcs()
+  -- Puts every setting of the profile in use back to template's, a src/templates entry, and loads them. What every
+  -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
+  -- Every holder of a part's table takes the new one after this, as after useProfile.
+  function s.resetDefaults(template)
+    local id = list.active()
+    list.clear(id)
+    templates.write(list.store(id), template)
+    reload()
   end
 
   -- The src/profiles list, for reading profiles, renaming one and exporting one.
@@ -124,9 +151,16 @@ function settings.load(store, windowHeight, windowWidth)
     reload()
   end
 
-  -- Adds a profile starting as a copy of the one in use and puts it in use.
-  function s.newProfile()
-    s.useProfile(list.copy(list.active()))
+  -- Adds a profile and puts it in use: one starting from template, a src/templates entry, named after it, or with
+  -- none a copy of the one in use.
+  function s.newProfile(template)
+    if template == nil then
+      s.useProfile(list.copy(list.active()))
+      return
+    end
+    local id = list.add(template.name)
+    templates.write(list.store(id), template)
+    s.useProfile(id)
   end
 
   -- Deletes profile id, loading Default when id was in use. Returns whether it was deleted.

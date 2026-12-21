@@ -45,8 +45,17 @@ describe("savedappearance", function()
       hideCastBar = false,
       hideBuffBars = true,
       auraBars = true,
+      playerFrame = true,
+      targetFrame = true,
+      cooldownBars = true,
+      resourceBars = true,
+      buffRows = true,
+      playerDebuffs = true,
+      targetDebuffs = true,
+      missingBuffs = true,
       nameplates = true,
       enemyNames = true,
+      shortBossNames = true,
       meter = false,
       minimapButton = true,
       minimapLock = true,
@@ -58,6 +67,13 @@ describe("savedappearance", function()
       meterRate = "dps",
       meterAbilities = true,
       meterWidth = 272,
+      runColour = "default",
+      runBorder = "solid",
+      nextColour = "default",
+      nextBorder = "double",
+      readyColour = "default",
+      readyBorder = "solid",
+      queuedColour = "default",
       meterRows = 5,
       plateFont = "noto",
       plateTextSize = 12,
@@ -74,8 +90,10 @@ describe("savedappearance", function()
       targetColour = "default",
       border = "runeui",
       lifepoints = "short",
-      frameWidth = 250,
-      frameHeight = 45,
+      playerWidth = 250,
+      playerHeight = 38,
+      targetWidth = 250,
+      targetHeight = 38,
       barOpacity1 = 25,
       barOpacity2 = 25,
       barOpacity3 = 25,
@@ -92,14 +110,11 @@ describe("savedappearance", function()
       hoverBar4 = true,
       hoverBar5 = true,
       hoverAllBars = false,
-      combatBuffsIcon = 36,
-      combatBuffsText = "hud",
-      upkeepBuffsIcon = 26,
-      upkeepBuffsText = "hud",
-      playerDebuffsIcon = 26,
-      playerDebuffsText = "hud",
-      targetDebuffsIcon = 26,
-      targetDebuffsText = "hud",
+      combatBuffsIcon = 40,
+      upkeepBuffsIcon = 30,
+      playerDebuffsIcon = 30,
+      targetDebuffsIcon = 30,
+      labels = savedappearance.defaults().labels,
       debuffEdge = "orange",
       restyleWindows = true,
       windowFrameColour = "default",
@@ -120,8 +135,10 @@ describe("savedappearance", function()
       targetColour = "style",
       border = "game",
       lifepoints = "percent",
-      frameWidth = 400,
-      frameHeight = 30,
+      playerWidth = 400,
+      playerHeight = 30,
+      targetWidth = 180,
+      targetHeight = 80,
       outOfCombat = "fade",
       outOfCombatOpacity = 55,
       showWithTarget = false,
@@ -157,8 +174,8 @@ describe("savedappearance", function()
         targetColour = 0x1000000,
         border = "gold",
         lifepoints = "all",
-        frameWidth = 175,
-        frameHeight = 100,
+        playerWidth = 175,
+        targetHeight = 100,
         windowFrameColour = "style",
         windowBackgroundColour = -1,
         windowOpacity = 42,
@@ -170,7 +187,7 @@ describe("savedappearance", function()
     local a = s.appearance()
     assert.are.same({ "noto", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
-    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 45 }, {
+    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 38 }, {
       a.font,
       a.textStep,
       a.edge,
@@ -179,8 +196,8 @@ describe("savedappearance", function()
       a.targetColour,
       a.border,
       a.lifepoints,
-      a.frameWidth,
-      a.frameHeight,
+      a.playerWidth,
+      a.targetHeight,
     })
   end)
 
@@ -225,35 +242,56 @@ describe("savedappearance", function()
     assert.are.equal("hide", savedappearance.load(store).appearance().outOfCombat)
   end)
 
-  it("saves each aura row's icon and text size and reads a bad one as its default", function()
+  it("saves each aura row's icon size and reads a bad one as its default", function()
     local store = fakeStore()
     local s = savedappearance.load(store)
     s.setAppearance("upkeepBuffsIcon", 40.0)
-    s.setAppearance("targetDebuffsText", 15)
     local reloaded = savedappearance.load(store).appearance()
-    assert.are.same({ 40, 15 }, { reloaded.upkeepBuffsIcon, reloaded.targetDebuffsText })
+    assert.are.equal(40, reloaded.upkeepBuffsIcon)
     assert.are.equal(math.type(40), math.type(reloaded.upkeepBuffsIcon))
     local bad = savedappearance
-      .load(fakeStore({
-        appearance = {
-          combatBuffsIcon = 17,
-          playerDebuffsIcon = 30.5,
-          upkeepBuffsText = 20,
-          combatBuffsText = "big",
-          debuffEdge = "red",
-        },
-      }))
+      .load(fakeStore({ appearance = { combatBuffsIcon = 17, playerDebuffsIcon = 30.5, debuffEdge = "red" } }))
       .appearance()
+    assert.are.same({ 40, 30, "orange" }, { bad.combatBuffsIcon, bad.playerDebuffsIcon, bad.debuffEdge })
+  end)
+
+  it("starts an aura row's time and stacks at the text size an earlier save gave the row", function()
+    local old = savedappearance.load(fakeStore({ appearance = { upkeepBuffsText = 15, combatBuffsText = "big" } }))
+    local saved = old.appearance().labels
+    assert.are.same({ 15, 15, "hud", "hud" }, {
+      saved.upkeepBuffsTime.size,
+      saved.upkeepBuffsStacks.size,
+      saved.combatBuffsTime.size,
+      saved.combatBuffsStacks.size,
+    })
+    local own = { upkeepBuffsTime = { size = 11 } }
+    local kept = savedappearance.load(fakeStore({ appearance = { upkeepBuffsText = 15, labels = own } }))
     assert.are.same(
-      { 36, 26, "hud", "hud", "orange" },
-      { bad.combatBuffsIcon, bad.playerDebuffsIcon, bad.upkeepBuffsText, bad.combatBuffsText, bad.debuffEdge }
+      { 11, 15 },
+      { kept.appearance().labels.upkeepBuffsTime.size, kept.appearance().labels.upkeepBuffsStacks.size }
     )
   end)
 
+  it("saves a label's field, shows a previewed one unsaved, and puts a group's labels back", function()
+    local store = fakeStore()
+    local s = savedappearance.load(store)
+    local version = s.appearanceVersion()
+    assert.is_true(s.setElementLabel("playerName", "colour", 0x123456, true))
+    assert.are.same({ 0x123456, 0 }, { s.appearance().labels.playerName.colour, store.writes })
+    assert.is_true(s.setElementLabel("playerName", "colour", 0x123456))
+    assert.is_false(s.setElementLabel("playerName", "place", "middle"))
+    assert.is_true(s.setElementLabel("playerName", "place", 9))
+    assert.are_not.equal(version, s.appearanceVersion())
+    local reloaded = savedappearance.load(store).appearance().labels.playerName
+    assert.are.same({ 0x123456, 9 }, { reloaded.colour, reloaded.place })
+    s.resetElementLabels(savedappearance.LABEL_GROUPS.frames)
+    assert.are.same({ "hud", 4 }, { s.appearance().labels.playerName.colour, s.appearance().labels.playerName.place })
+  end)
+
   it("reads a saved hex colour and size back as whole numbers, and counts appearance changes", function()
-    local s = savedappearance.load(fakeStore({ appearance = { playerColour = 1193046.0, frameWidth = 300.0 } }))
+    local s = savedappearance.load(fakeStore({ appearance = { playerColour = 1193046.0, playerWidth = 300.0 } }))
     assert.are.equal(math.type(1193046), math.type(s.appearance().playerColour))
-    assert.are.equal(math.type(300), math.type(s.appearance().frameWidth))
+    assert.are.equal(math.type(300), math.type(s.appearance().playerWidth))
     local start = s.appearanceVersion()
     s.setAppearance("edge", "outline")
     s.setAppearance("texture", "horizontal")

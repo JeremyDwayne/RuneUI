@@ -63,11 +63,34 @@ describe("savedparty", function()
   end)
 
   it("keeps each tier's colour and text, dropping ones it does not know", function()
-    local good = { colour = 0x123456, font = "noto", nameSize = 14, edge = "outline", textColour = "yellow" }
+    local good = { colour = 0x123456, font = "noto", edge = "outline", textColour = "yellow" }
     local bad = { colour = "teal", font = "comic", numberSize = "big", edge = 3, lifepoints = "all" }
     local s = savedparty.load(fakeStore({ party = { tiers = { duo = good, raid = bad } } }))
     assert.are.same(tier("duo", good), s.partyTiers().duo)
     assert.are.same(tier("raid", {}), s.partyTiers().raid)
+  end)
+
+  it("starts a tier's name and number at the sizes an earlier save gave them", function()
+    local old = { nameSize = 15, numberSize = 12, labels = { number = { size = 11 } } }
+    local s = savedparty.load(fakeStore({ party = { tiers = { large = old } } }))
+    local saved = s.partyTiers().large.labels
+    assert.are.same({ 15, 11, "hud" }, { saved.name.size, saved.number.size, s.partyTiers().duo.labels.name.size })
+  end)
+
+  it("saves a tier's label, copies the labels to every size and puts them back", function()
+    local store = fakeStore()
+    local s = savedparty.load(store)
+    local version = s.partyVersion()
+    assert.is_true(s.setPartyLabel("duo", "name", "place", 7))
+    assert.are_not.equal(version, s.partyVersion())
+    assert.are.equal(7, savedparty.load(store).partyTiers().duo.labels.name.place)
+    s.copyPartyLook("duo")
+    local tiers = s.partyTiers()
+    assert.are.same({ 7, 7 }, { tiers.raid.labels.name.place, tiers.party.labels.name.place })
+    s.setPartyLabel("raid", "name", "place", 3)
+    assert.are.equal(7, tiers.duo.labels.name.place)
+    s.resetPartyLabels("duo")
+    assert.are.equal(2, s.partyTiers().duo.labels.name.place)
   end)
 
   it("shows a previewed colour without saving it, and moves its version with each change", function()

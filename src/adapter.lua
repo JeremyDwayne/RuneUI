@@ -21,8 +21,9 @@ local METRICS = interfaces.METRICS
 local METRICS_COMBAT = interfaces.METRICS_COMBAT
 -- Member rows read from the group window, the most the party grid shows.
 local MAX_GROUP_ROWS = 30
--- Empty slots in a row after which a buff bar holds no more icons.
-local EMPTY_RUN = 4
+-- Empty slots in a row after which a buff bar holds no more icons. The game leaves gaps of up to four empty slots
+-- between groups of buffs.
+local EMPTY_RUN = 8
 -- Slots past the last filled one that a buff can fill at once, such as a potion's several effects.
 local FILL_AHEAD = 8
 -- Server ticks between reads of every action bar keybind label. A slot's label is also read when its icon
@@ -137,6 +138,8 @@ end
 
 -- Cached lanternEquipped() result; nil until the next read rescans.
 local lantern = nil
+-- The worn weapons as { id, name }, main hand first, cached until the worn gear changes.
+local weapons = nil
 -- Whether the worn gear has been read for adapter.hands since it changed, and the hands it gave.
 local handsRead = false
 local hands = nil
@@ -154,6 +157,62 @@ end
 function adapter.gearChanged()
   lantern = nil
   handsRead = false
+  weapons = nil
+  adapter.ammoChanged()
+end
+
+-- The worn ammo slot by the client's 1-based index. It holds the quiver while one is worn.
+local AMMO_SLOT = 14
+-- The ammo and the spell in use as last read, false for none, or nil until read again.
+local ammoRead = nil
+local spellRead = nil
+
+-- Makes the next read of the ammo or spell in use read the client again, as after QUIVER_ACTIVE_AMMO or
+-- COMBATV2_LAST_MAGIC_SPELL changes.
+function adapter.ammoChanged()
+  ammoRead = nil
+  spellRead = nil
+end
+
+local function readAmmo()
+  local item = adapter.playerVar("QUIVER_ACTIVE_AMMO")
+  if type(item) ~= "number" or item < 0 then
+    local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(AMMO_SLOT)
+    item = slot and slot.obj and read(slot.obj, "id")
+  end
+  if type(item) ~= "number" or item < 0 then
+    return false
+  end
+  local name = adapter.itemName(item)
+  if type(name) ~= "string" or name == "" or name:lower():find("quiver", 1, true) then
+    return false
+  end
+  return { item = item, name = name }
+end
+
+-- The ammo in use as src/ammo takes it, { item, name }, or nil with none: the quiver's active ammo, else what the ammo
+-- slot holds unless that is an empty quiver. Read again only after a gear or ammo change.
+function adapter.ammo()
+  if ammoRead == nil then
+    local ok, found = pcall(readAmmo)
+    ammoRead = ok and found or false
+  end
+  return ammoRead or nil
+end
+
+local function readSpell()
+  local struct = adapter.iconStruct(adapter.playerVar("COMBATV2_LAST_MAGIC_SPELL"))
+  return struct and { icon = struct.icon, name = struct.name } or false
+end
+
+-- The magic spell last cast, as src/ammo takes it, { icon, name }, or nil when none reads. Read again only after it
+-- changes or the gear does.
+function adapter.spell()
+  if spellRead == nil then
+    local ok, found = pcall(readSpell)
+    spellRead = ok and found or false
+  end
+  return spellRead or nil
 end
 
 -- The worn off-hand slot by the client's 1-based index, and COMBATV2_MAINHAND_STYLE with no main-hand weapon.
@@ -164,6 +223,44 @@ local function offhandWorn()
   local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(OFFHAND_SLOT)
   local obj = slot and slot.obj
   return obj ~= nil and obj.id ~= -1
+end
+
+-- The worn main-hand and off-hand slots by the client's 1-based index.
+local MAINHAND_SLOT = 4
+
+local function readWeapons()
+  local inv = Inventory.Find(interfaces.WORN_INV)
+  local out = {}
+  for _, index in ipairs({ MAINHAND_SLOT, OFFHAND_SLOT }) do
+    local slot = inv:GetSlot(index)
+    local obj = slot and slot.obj
+    local objID = obj and read(obj, "id")
+    if objID ~= nil and objID ~= -1 then
+      local name = read(obj, "name") or ""
+      out[#out + 1] = { id = objID, name = name, lower = name:lower() }
+    end
+  end
+  return out
+end
+
+-- The worn weapons as src/cooldowns wear takes them: a list of { id, name, lower }, main hand first, with lower the
+-- name in lower case, or nil when the gear does not read. The same table comes back until the worn gear changes.
+function adapter.weapons()
+  if weapons == nil then
+    local ok, found = pcall(readWeapons)
+    weapons = ok and found or nil
+  end
+  return weapons
+end
+
+-- Whether a worn weapon's name holds name, in lower case, such as "bow of the last guardian" for any of its kinds.
+function adapter.wears(name)
+  for _, weapon in ipairs(adapter.weapons() or {}) do
+    if weapon.lower:find(name, 1, true) then
+      return true
+    end
+  end
+  return false
 end
 
 -- The hands the worn weapons take, as src/showrules names them: "dual" with a weapon or defender in the off-hand,
@@ -186,12 +283,22 @@ function adapter.hands()
   return hands
 end
 
--- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
--- familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as no lifepoints.
+-- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name, and one
+-- that needs a weapon only while it is worn, which wearing marks by the spender's key, with balance whether its
+-- balanceVar reads on. familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as
+-- no lifepoints. berserk says whether Berserk is running.
 function adapter.resourceReads(spenders)
   local counts = {}
+  local wearing = {}
+  local balance = false
   for _, spender in ipairs(spenders) do
-    counts[spender.var] = varValue("VarPlayer", spender.var)
+    if spender.weapon == nil then
+      counts[spender.var] = varValue("VarPlayer", spender.var)
+    elseif adapter.wears(spender.weapon) then
+      wearing[spender.key] = true
+      counts[spender.var] = varValue("VarPlayer", spender.var)
+      balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0
+    end
   end
   if lantern == nil then
     lantern = lanternEquipped()
@@ -209,7 +316,10 @@ function adapter.resourceReads(spenders)
     adrenaline = varValue("VarPlayer", "SA_ENERGY"),
     spenders = counts,
     lantern = lantern,
+    berserk = (varValue("VarPlayer", "COMBATV2_BUFF_MELEE_BERSERK_ACTIVE") or 0) > 0,
     familiar = familiar,
+    wearing = wearing,
+    balance = balance,
   }
 end
 
@@ -235,14 +345,18 @@ local function npcName(target)
   return targetName
 end
 
--- What src/frames builds the target frame from. With no target, returns { target } alone and skips the
--- panel's components. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
+-- What src/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
+-- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
+-- target that has none. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
 -- from it, else from the panel's debuff slots.
-function adapter.targetReads(effects)
+function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
     namedTarget = nil
     return { target = target }
+  end
+  if bare then
+    return { target = target, lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS) }
   end
   local debuffs = effects.sprites
   if not effects.complete then
@@ -629,9 +743,10 @@ local DAMAGE_STATISTIC = 15
 -- Calls that read nothing after a walk of the combat row found no damage column, before it is walked again.
 local FIND_WAIT = 8
 -- The damage column of the Metrics combat row as { header, value, text }: the dynamic ids of its header and value
--- labels and the header's text. findWait counts FIND_WAIT down.
+-- labels and the header's text. findWait counts FIND_WAIT down, and metricsOpen is whether the window last read open.
 local damageColumn = nil
 local findWait = 0
+local metricsOpen = false
 
 local function enumValue(name, key)
   return config.Enum[name]:GetOutputValue(key)
@@ -700,14 +815,21 @@ end
 
 -- The damage total of the game's Metrics window as its label reads, such as "401K" or "101,813", and whether the
 -- label shows. The game refreshes the label only while the window is open, so a total that does not show is
--- stale. nil and false while the window is unloaded or its combat row has no damage column. The column is found
--- by its header once and again when that header moves, as it does when the player changes the row's columns.
+-- stale. nil and false while the window is unloaded or its combat row has no damage column. The third result is
+-- whether the window is open. The column is found by its header once, and again when that header moves, as it does
+-- when the player changes the row's columns, or when the window opens.
 function adapter.metricsDamage()
+  local content = component(METRICS, interfaces.METRICS_CONTENT)
+  local open = content ~= nil and read(content, "visibleGlobal") == true
+  if open and not metricsOpen then
+    findWait = 0
+  end
+  metricsOpen = open
   local ok, text, shown = pcall(readDamage)
   if ok then
-    return text, shown
+    return text, shown, open
   end
-  return nil, false
+  return nil, false, open
 end
 
 -- Whether the Metrics window shows precise values, so its totals read whole numbers and not "401K".
@@ -772,21 +894,16 @@ function adapter.clockText()
 end
 
 local function headOnScreen(entity, overlay)
-  local at
-  if overlay ~= nil and overlay >= 0 then
-    local feet = entity.position
-    at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, feet.y + overlay, feet.z))
-  else
-    local bounds = entity.aabb
-    local centre = bounds.centre
-    at = ScreenConvert.Vector3ToScreen(Vector3.new(centre.x, bounds.maxY, centre.z))
-  end
+  local feet = entity.position
+  local y = (overlay ~= nil and overlay >= 0) and feet.y + overlay or entity.aabb.maxY
+  local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
   return at.x, at.y
 end
 
--- Where the game anchors a player or NPC entity's health bar on screen: overlay fine units over its feet, else
--- the top of its bounding box. nil once the entity is gone or the point cannot be placed. Runs for every plate in
--- view on every rendered frame while plates are shown.
+-- Where the game anchors a player or NPC entity's health bar on screen: over its position, overlay fine units over
+-- its feet, else at the top of its bounding box, whose centre a model reaching past its tile pulls off the
+-- position. nil once the entity is gone or the point cannot be placed. Runs for every plate in view on every
+-- rendered frame while plates are shown.
 function adapter.headPosition(entity, overlay)
   local ok, x, y = pcall(headOnScreen, entity, overlay)
   if ok then
@@ -1039,7 +1156,10 @@ local function readEntry(struct)
   if type(name) ~= "string" or name == "" or type(icon) ~= "number" or type(configName) ~= "string" then
     return nil
   end
-  return { struct = configName, name = name, icon = math.tointeger(icon) }
+  local levelParam = config.Param.COMBATV2_ABILITY_LEVEL_REQ
+  local level = struct:HasParam(levelParam) and struct:GetParamValue(levelParam) or nil
+  level = type(level) == "number" and math.tointeger(level) or nil
+  return { struct = configName, name = name, icon = math.tointeger(icon), level = level and level > 1 and level or nil }
 end
 
 local function readBook(enum)
@@ -1050,9 +1170,9 @@ local function readBook(enum)
   return entries
 end
 
--- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon }, struct being the
--- config name, or nil when it does not read. Reads the client once for each entry, so src/abilitybook asks for one
--- book a tick and keeps what it gets.
+-- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon, level }, struct
+-- being the config name and level the one its COMBATV2_ABILITY_LEVEL_REQ param asks, or nil when it does not read.
+-- Reads the client once for each entry, so src/abilitybook asks for one book a tick and keeps what it gets.
 function adapter.abilityBook(enum)
   local ok, entries = pcall(readBook, enum)
   return ok and entries or nil
@@ -1062,10 +1182,21 @@ local function readNamed(name)
   return readEntry(config.Struct[name])
 end
 
--- The ability struct with config name name as { struct, name, icon }, or nil.
+-- The ability struct with config name name as { struct, name, icon, level }, or nil.
 function adapter.abilityStruct(name)
   local ok, entry = pcall(readNamed, name)
   return ok and entry or nil
+end
+
+local function readLevel(skill)
+  return Player.GetLevelCapped(SkillType[skill])
+end
+
+-- The player's level in skill, a SkillType name such as MAGIC, from their experience and not boosted or drained, or
+-- nil when it does not read.
+function adapter.skillLevel(skill)
+  local ok, level = pcall(readLevel, skill)
+  return ok and type(level) == "number" and level or nil
 end
 
 -- Whether the client has a cooldown var for a src/cooldowns key.
@@ -1138,6 +1269,26 @@ end
 -- The name of an item id, for src/icons, or nil.
 function adapter.itemName(objID)
   return text(readItemName, objID)
+end
+
+local function readWeapon(name)
+  local struct = config.Struct[name]
+  local special = nameAndIcon(struct)
+  local param = config.Param.COMBATV2_ABILITY_OBJECT
+  local obj = struct:HasParam(param) and struct:GetParamValue(param) or nil
+  local objID = type(obj) == "number" and obj or read(obj, "id")
+  if type(special) ~= "string" or type(objID) ~= "number" or objID < 0 then
+    return nil
+  end
+  return { struct = name, name = special, icon = -objID, weapon = readItemName(objID) }
+end
+
+-- A weapon special's struct with config name name, such as COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN, as
+-- { struct, name, icon, weapon }: the special's name, its weapon's item as a negative icon and that item's name, or
+-- nil.
+function adapter.weaponSpecial(name)
+  local ok, entry = pcall(readWeapon, name)
+  return ok and entry or nil
 end
 
 -- The config name of a sprite id, for src/icons, or nil.

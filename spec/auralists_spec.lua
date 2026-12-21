@@ -15,6 +15,7 @@ describe("auralists.tracked", function()
     assert.is_false(auralists.tracked("target", {}, STUN_IMMUNE))
     assert.is_true(auralists.tracked("player", {}, STUNNED))
     assert.is_false(auralists.tracked("player", {}, BLOATED))
+    assert.is_true(auralists.tracked("player", {}, -id.Obj.DIV_SIGN_LIFE))
   end)
 
   it("takes a saved choice over the default either way", function()

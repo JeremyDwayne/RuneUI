@@ -235,6 +235,32 @@ describe("view.meter", function()
     assert.is_truthy(meterLabel(meter, "737K dpm"))
   end)
 
+  it("places, sizes and colours each header label as its setting says, and hides one turned off", function()
+    local meter = view.meter(fake.component())
+    local moved = samples.labels({
+      meterTotal = { place = 3, size = 11, colour = "yellow" },
+      meterRate = { place = 5 },
+      meterName = { on = false },
+    })
+    meter.setLook(samples.look({ labels = moved }))
+    meter.update(meterSettings(), fightModel(), true)
+    local total, rate = meterLabel(meter, "1.6M total"), meterLabel(meter, "12.2K dps")
+    assert.are.same({ 164, 8, 100, 28, ui.AlignMode.BOTTOMRIGHT, "NOTOSANS_BOLD_11", 0xffea00 }, {
+      total.x,
+      total.y,
+      total.width,
+      total.height,
+      total.alignHorizontal,
+      total.font,
+      total.rgb,
+    })
+    assert.are.same(
+      { 8, 8, 256, 48, ui.AlignMode.CENTRE },
+      { rate.x, rate.y, rate.width, rate.height, rate.alignHorizontal }
+    )
+    assert.is_nil(meterLabel(meter, "Vorago"))
+  end)
+
   it("makes no writes for a model it already shows, scrolled or not", function()
     local root = fake.component()
     local meter = view.meter(root)
@@ -347,10 +373,18 @@ describe("view.meter", function()
     function()
       local meter = view.meter(fake.component())
       local unmeasured = fightModel()
-      unmeasured.damage, unmeasured.dps, unmeasured.dpm = nil, nil, nil
+      unmeasured.damage, unmeasured.dps, unmeasured.dpm, unmeasured.missing = nil, nil, nil, "closed"
       meter.update(meterSettings({ meterAbilities = false }), unmeasured, true)
       assert.is_nil(meterLabel(meter, "1.6M total"))
-      assert.are.same({ "Open Metrics to measure" }, canvasTexts(meter.layer))
+      for missing, line in pairs({
+        closed = "Open Metrics to measure",
+        column = "Add a damage column in Metrics",
+        missed = "Metrics was closed for this fight",
+      }) do
+        unmeasured.missing = missing
+        meter.update(meterSettings({ meterAbilities = false }), unmeasured, true)
+        assert.are.same({ line }, canvasTexts(meter.layer))
+      end
       assert.is_true(meter.update(meterSettings({ meterAbilities = false }), fightModel(), false))
       assert.is_truthy(meterLabel(meter, "1.6M total"))
       assert.are.same({ "Turn on precise values in Metrics" }, canvasTexts(meter.layer))

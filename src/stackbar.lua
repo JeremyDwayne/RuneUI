@@ -1,6 +1,9 @@
--- A resource bar of stacks: residual souls, necrosis or Bloodlust, as a row of blocks or one bar.
+-- A resource bar of stacks: residual souls, necrosis, Bloodlust, the Bow of the Last Guardian or the ammo in use, as a
+-- row of blocks or one bar.
+local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local style = require("src/style")
 
 local stackbar = {}
@@ -8,12 +11,16 @@ local stackbar = {}
 local set = draw.set
 local COLOURS = draw.COLOURS
 
--- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a
--- src/frames stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the
--- whole casts held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the
--- look names, everything filled takes the changed colour. conceal(room) hides the bar, keeping its place when room is
--- true. All of these and setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or
--- the look changes what it shows.
+-- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a src/frames
+-- stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the whole casts
+-- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
+-- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
+-- "next hit", show after it whether or not the label is on, so its colour is never the only sign, or on a bar too thin
+-- for them the blocks join into one bar, and its text, such as
+-- "cooldown 28", shows in place of both the same way. conceal(room) hides
+-- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
+-- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
+-- shows.
 function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
@@ -24,7 +31,7 @@ function stackbar.create(root, name)
   local bar = { layer = layer, bounds = bounds }
   local shown, own = nil, nil
   local last = nil
-  local hidden, room = true, true
+  local hidden, room = true, bardefs.BY_NAME[name].needs == nil
   -- What the canvas was last drawn from.
   local drawn = {}
 
@@ -67,11 +74,19 @@ function stackbar.create(root, name)
     end
   end
 
+  local role = bardefs.BY_NAME[name].role
+  -- Whether row's words, such as "next hit", fit inside the bar at its label's size. A bar too thin for them draws as
+  -- one bar instead of blocks while they hold, so the change of shape tells what the words would.
+  local function merged(row)
+    return row.words ~= nil and own.height < labels.points(own.labels.value, shown, role) + 2
+  end
+
   local function redraw()
     local row = last
     local filled = style.barColourAt(own, row.count)
     local gold = filled == own.rgb and own.gold or filled
-    local now = { row.count, row.gold, row.max, own.width, own.height, own.shape, filled, gold }
+    local whole = merged(row)
+    local now = { row.count, row.gold, row.max, own.width, own.height, own.shape, filled, gold, whole }
     local same = true
     for i, value in ipairs(now) do
       same = same and drawn[i] == value
@@ -81,21 +96,32 @@ function stackbar.create(root, name)
     end
     drawn = now
     canvas:Clear()
-    local paint = own.shape == "bar" and drawBar or drawBlocks
+    local paint = (own.shape == "bar" or whole) and drawBar or drawBlocks
     paint(row, filled, gold)
   end
 
   local function showLabel()
+    local words = last and not merged(last) and last.words or nil
+    local text = last and last.text
+    local setting = own.labels.value
+    local on = setting.on or words ~= nil or text ~= nil
     if label == nil then
-      if not own.text then
+      if not on then
         return
       end
       label = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     end
-    set(label, "hidden", not own.text)
-    draw.size(label, own.width, own.height)
-    set(label, "content", last and tostring(last.count) or "")
-    hudparts.styleFont(label, own.font, shown, false)
+    set(label, "hidden", not on)
+    local points = labels.points(setting, shown, role)
+    local spot = { w = own.width - 8, h = points + 4, padX = 4, padY = 0 }
+    hudparts.placeLabel(label, setting, spot, 0, 0, own.width, own.height)
+    local content = last and tostring(last.count) or ""
+    if words ~= nil then
+      content = content .. ", " .. words
+    end
+    set(label, "content", text or content)
+    local font = labels.font(setting, shown, role, own.family)
+    hudparts.styleFont(label, font, shown, false, labels.rgb(setting.colour))
   end
 
   function bar.show(row)

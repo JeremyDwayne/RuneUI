@@ -1,23 +1,27 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
--- destroyed with it, showing as its rule says. The elements sit in the HUD's element table under the bars' names, so
--- view.arrange and edit mode place them like any other.
+-- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked. The elements sit
+-- in the HUD's element table under the bars' names, so view.arrange and edit mode place them like any other.
+local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
+local util = require("src/util")
 
 local cooldownbars = {}
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
 -- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
--- usesCombat }.
+-- usesCombat, holdsAmmo, hidden }: hidden holds as keys the sprites of the buffs the buff rows leave out, because an
+-- icon on a bar whose setting says so shows its time.
 function cooldownbars.create(deps)
   local elements, saved, tracker, book = deps.elements, deps.saved, deps.tracker, deps.book
   -- The bars shown, by name, and the saved bars' version they were matched to.
   local names = {}
   local matched = nil
   local pressed = nil
-  -- Each bar's keys the game still has, kept until a bar, the ability books or the combat style changes.
+  -- Each bar's keys the game still has and the player has unlocked, kept until a bar, the ability books, what is
+  -- unlocked or the combat style changes.
   local keys = {}
-  local keysVersion, keysBook, keysStyle = nil, nil, nil
+  local keysVersion, keysBook, keysLocks, keysStyle = nil, nil, nil, nil
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
@@ -52,14 +56,15 @@ function cooldownbars.create(deps)
   end
 
   local function keysOf(name, style)
-    if keysVersion ~= matched or keysBook ~= book.version() or keysStyle ~= style then
-      keysVersion, keysBook, keysStyle = matched, book.version(), style
+    local locks = book.lockVersion()
+    if keysVersion ~= matched or keysBook ~= book.version() or keysLocks ~= locks or keysStyle ~= style then
+      keysVersion, keysBook, keysLocks, keysStyle = matched, book.version(), locks, style
       keys = {}
     end
     if keys[name] == nil then
       local list = {}
       for _, key in ipairs(saved.keys(name, style)) do
-        if book.available(key) then
+        if book.available(key) and book.unlocked(key) then
           list[#list + 1] = key
         end
       end
@@ -68,30 +73,45 @@ function cooldownbars.create(deps)
     return keys[name]
   end
 
-  local bars = {}
+  local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
-  -- server tick. slots, stacks and queuedIcon are as src/cooldowns tiles takes them. A bar its rule hides keeps its
-  -- room, unless the rule is never. Returns whether a bar's bounds changed.
-  function bars.update(state, slots, stacks, queuedIcon, since)
+  -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them, and inUse is the src/ammo
+  -- model the Ammo in use tile shows, or nil. A bar its rule hides keeps its room, unless the rule is never. Every bar
+  -- hides with no room while the Cooldown bars module is off. Returns whether a bar's bounds changed.
+  function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse)
     local moved = match()
+    local shown = saved.appearance().cooldownBars
     local swapped = state.style ~= shownStyle
     shownStyle = state.style
     for key in pairs(models) do
       models[key] = nil
+    end
+    if bars.holdsAmmo(state.style) then
+      models[ammo.KEY] = ammo.tile(inUse)
+    end
+    for sprite in pairs(bars.hidden) do
+      bars.hidden[sprite] = nil
     end
     for _, name in ipairs(names) do
       local group, element = saved.group(name), elements[name]
       if swapped then
         element.settle()
       end
-      if element.configure(group) then
+      if element.configure(group, saved.tileColours()) then
         moved = true
       end
       local list = keysOf(name, state.style)
       local changed
-      if showrules.passes(group.rule, state) then
-        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models), since)
+      if not shown then
+        changed = element.conceal(nil)
+      elseif showrules.passes(group.rule, state) then
+        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models, buffs), since)
+        if not group.buffRow then
+          for sprite in pairs(element.shownBuffs) do
+            bars.hidden[sprite] = true
+          end
+        end
       else
         changed = element.conceal(group.rule.show ~= "never" and #list or nil)
       end
@@ -115,9 +135,23 @@ function cooldownbars.create(deps)
     end
   end
 
+  -- Whether a bar holds the Ammo in use tile for style, so the caller reads the ammo in use, from the saved bars
+  -- version and style it was last worked out for.
+  local ammoHeld, ammoVersion, ammoStyle = false, nil, nil
+  function bars.holdsAmmo(style)
+    if ammoVersion ~= saved.groupsVersion() or ammoStyle ~= style then
+      ammoVersion, ammoStyle = saved.groupsVersion(), style
+      ammoHeld = false
+      for _, name in ipairs(saved.groupNames()) do
+        ammoHeld = ammoHeld or util.indexOf(saved.keys(name, style) or {}, ammo.KEY) ~= nil
+      end
+    end
+    return ammoHeld
+  end
+
   -- Whether a bar shows only in combat, so the caller reads whether the player is.
   function bars.usesCombat()
-    return combat
+    return combat and saved.appearance().cooldownBars
   end
 
   return bars

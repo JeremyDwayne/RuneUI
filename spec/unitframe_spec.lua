@@ -42,13 +42,13 @@ describe("unitframe", function()
     assert.are.equal(boxHeight(elements.player), boxHeight(elements.target))
   end)
 
-  it("resizes both unit frames and their bounds, reporting the change once", function()
+  it("sizes each unit frame and its bounds by its own width and height, reporting the change once", function()
     local elements = frames()
-    local big = look({ frameWidth = 400, frameHeight = 80 })
+    local big = look({ playerWidth = 400, playerHeight = 80, targetWidth = 300, targetHeight = 60 })
     assert.is_true(view.setLook(elements, big))
-    for _, name in ipairs({ "player", "target" }) do
+    for name, size in pairs({ player = { 400, 80 }, target = { 300, 60 } }) do
       local frame = elements[name]
-      assert.are.same({ 400, 400, 80 }, { frame.layer.width, frame.bounds.w, frame.bounds.h })
+      assert.are.same({ size[1], size[1], size[2] }, { frame.layer.width, frame.bounds.w, frame.bounds.h }, name)
     end
     fake.writes = 0
     assert.is_false(view.setLook(elements, big))
@@ -69,6 +69,34 @@ describe("unitframe", function()
     )
     view.setLook(elements, look({ targetColour = 0xffea00, textColour = "white" }))
     assert.are.equal(0xffffff, rgb("Aviansie"))
+  end)
+
+  it("places each label where it is set, aligned to its place, and darkens it once the fill reaches its box", function()
+    local elements = frames()
+    local moved = samples.labels({ targetName = { place = 6, x = -55 }, targetValue = { colour = "white" } })
+    view.setLook(elements, look({ targetColour = 0xffea00, labels = moved }))
+    local name = label("Aviansie")
+    assert.are.same({ 49, 1, 140, 36, ui.AlignMode.BOTTOMRIGHT }, {
+      name.x,
+      name.y,
+      name.width,
+      name.height,
+      name.alignHorizontal,
+    })
+    elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 75%", fill = 0.75 })
+    elements.target.ease(1)
+    assert.are.same({ 0xffffff, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 75%").rgb })
+    elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 76%", fill = 0.76 })
+    elements.target.ease(1)
+    assert.are.same({ style.DARK_TEXT, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 76%").rgb })
+  end)
+
+  it("hides a label turned off", function()
+    local elements = frames()
+    view.setLook(elements, look({ labels = samples.labels({ playerValue = { on = false } }) }))
+    assert.is_nil(fake.find(function(c, d)
+      return d.content == "13.1K | 78%" and fake.shown(c)
+    end))
   end)
 
   it("eases health and prayer to their new fills, and jumps for a new target or a frame just shown", function()

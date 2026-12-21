@@ -1,6 +1,7 @@
 -- Saved party choices: each tier's cell size, cells per row and column, fill, growth, Show my frame and
 -- look, and the sidebar's state. Pure: reads and writes go through a store with get(key) and set(key,
 -- table), so specs use a fake. Nothing here names another player.
+local labels = require("src/labels")
 local party = require("src/party")
 local savedbars = require("src/savedbars")
 local styling = require("src/style")
@@ -42,8 +43,6 @@ local CHECKS = {
   growY = oneOf("down", "up"),
   colour = savedbars.CHECKS.colour,
   font = savedbars.CHECKS.font,
-  nameSize = savedbars.CHECKS.textSize,
-  numberSize = savedbars.CHECKS.textSize,
   edge = optionOf(styling.OWN_EDGES),
   textColour = optionOf(styling.OWN_TEXT_COLOURS),
   lifepoints = optionOf(party.LIFEPOINTS),
@@ -54,21 +53,38 @@ for field, range in pairs(savedparty.TIER_RANGES) do
   end
 end
 
+-- Each label's default setting by id.
+local LABEL_DEFAULTS = party.defaultLabels()
+
+-- A tier's labels from saved, a stored tier. A tier saved before labels had settings kept its name's and number's
+-- sizes under nameSize and numberSize.
+local function readLabels(saved)
+  local own = type(saved.labels) == "table" and saved.labels or {}
+  local out = {}
+  for id, default in pairs(party.defaultLabels()) do
+    out[id] = labels.read(own[id], labels.read({ size = saved[id .. "Size"] }, default))
+  end
+  return out
+end
+
 -- A saved tier over its defaults, dropping each malformed setting. grid is the one { fill, growX, growY } that earlier
 -- saves hold for every tier, which a tier with none of its own takes.
 local function readTier(saved, grid, default)
   saved = type(saved) == "table" and saved or {}
   local tier = {}
   for field, value in pairs(default) do
-    tier[field] = value
-    local own = CHECKS[field](saved[field])
-    if own == nil and party.GRID_DEFAULTS[field] ~= nil then
-      own = CHECKS[field](grid[field])
-    end
-    if own ~= nil then
-      tier[field] = own
+    if field ~= "labels" then
+      tier[field] = value
+      local own = CHECKS[field](saved[field])
+      if own == nil and party.GRID_DEFAULTS[field] ~= nil then
+        own = CHECKS[field](grid[field])
+      end
+      if own ~= nil then
+        tier[field] = own
+      end
     end
   end
+  tier.labels = readLabels(saved)
   return tier
 end
 
@@ -91,9 +107,14 @@ function savedparty.load(store)
     end
   end
 
+  -- Saves every tier, each tier's labels as only what differs from their defaults.
   local function saveParty()
+    local saving = {}
+    for id, tier in pairs(tiers) do
+      saving[id] = labels.saving(tier, LABEL_DEFAULTS)
+    end
     store.set("party", {
-      tiers = tiers,
+      tiers = saving,
       sidebar = sidebar.on,
       collapsed = sidebar.collapsed,
     })
@@ -128,11 +149,40 @@ function savedparty.load(store)
     saveParty()
   end
 
-  -- Gives every tier the colour and text of tier id, leaving their sizes, limits, fill, growth and Show my frame.
+  -- Saves field of tier's label id as src/labels checks it, or with preview shows it until the next save without
+  -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
+  local previewed = false
+  function s.setPartyLabel(tier, id, field, value, preview)
+    local setting = tiers[tier].labels[id]
+    value = labels.check(field, value)
+    if setting == nil or value == nil or value == setting[field] and (preview or not previewed) then
+      return false
+    end
+    setting[field] = value
+    previewed = preview == true
+    version = version + 1
+    if not preview then
+      saveParty()
+    end
+    return true
+  end
+
+  -- Puts tier's labels back to their defaults.
+  function s.resetPartyLabels(tier)
+    tiers[tier].labels = party.defaultLabels()
+    version = version + 1
+    saveParty()
+  end
+
+  -- Gives every tier the colour, text and labels of tier id, leaving their sizes, limits, fill, growth and Show my
+  -- frame.
   function s.copyPartyLook(id)
     for _, tier in pairs(tiers) do
       for field in pairs(party.LOOK_DEFAULTS) do
         tier[field] = tiers[id][field]
+      end
+      if tier ~= tiers[id] then
+        tier.labels = readLabels({ labels = tiers[id].labels })
       end
     end
     version = version + 1
@@ -147,18 +197,6 @@ function savedparty.load(store)
 
   function s.setSidebar(field, value)
     sidebar[field] = value
-    saveParty()
-  end
-
-  -- Puts every tier and the sidebar back to their defaults.
-  function s.resetPartyLayout()
-    for id, default in pairs(party.TIER_DEFAULTS) do
-      for field, value in pairs(default) do
-        tiers[id][field] = value
-      end
-    end
-    sidebar.on, sidebar.collapsed = true, false
-    version = version + 1
     saveParty()
   end
 

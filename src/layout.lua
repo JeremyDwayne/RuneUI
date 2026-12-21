@@ -45,6 +45,8 @@ function layout.place(anchor, target, w, h)
   return aligned(anchor.align, target.x, target.w, w) + offset, y
 end
 
+local NO_BOUNDS = { x = 0, y = 0, w = 0, h = 0 }
+
 -- The edge of target, a rect, that anchor's side faces, moved along by its offset, as a rect with no depth.
 local function edgeOf(target, anchor)
   local side, offset = anchor.side, anchor.offset
@@ -56,25 +58,33 @@ end
 
 -- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the
 -- rest at their entry in positions. bounds holds each element's shown rect inside its layer. An anchored element
--- with no size takes no gap either: what is anchored to it meets its target's edge.
+-- with no size, or not built, takes no gap either: what is anchored to it meets its target's edge. Also returns
+-- the rect each anchored element was placed against, by name, for capturing its gap and offset back.
 function layout.resolve(positions, anchors, bounds)
   local out = {}
   local rects = {}
+  local against = {}
   local visiting = {}
+
+  -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff group.
+  local function boundsOf(name)
+    return bounds[name] or (positions[name] ~= nil or anchors[name] ~= nil) and NO_BOUNDS or nil
+  end
 
   local function resolveOne(name)
     if out[name] ~= nil then
       return out[name]
     end
     local anchor = anchors[name]
-    if anchor == nil or bounds[anchor.target] == nil or visiting[name] then
+    if anchor == nil or boundsOf(anchor.target) == nil or visiting[name] then
       out[name] = positions[name]
       return out[name]
     end
     visiting[name] = true
     local position = resolveOne(anchor.target)
-    local target = rects[anchor.target] or layout.rect(position, bounds[anchor.target])
-    local b = bounds[name]
+    local target = rects[anchor.target] or layout.rect(position, boundsOf(anchor.target))
+    against[name] = target
+    local b = boundsOf(name)
     local x, y
     if b.w == 0 and b.h == 0 then
       rects[name] = edgeOf(target, anchor)
@@ -89,7 +99,7 @@ function layout.resolve(positions, anchors, bounds)
   for name in pairs(bounds) do
     resolveOne(name)
   end
-  return out
+  return out, against
 end
 
 -- The { side, align, gap, offset } that resolve turns back into child, a rect, against target, a rect.

@@ -90,6 +90,21 @@ describe("savedgroups", function()
     assert.are.same({ "B", "C" }, s.keys(copy, "magic"))
   end)
 
+  it("shows a bar as timer bars across loads and in its copy, saving only what differs", function()
+    local store = barsStore({ major = { timers = { show = "bars", height = 1 } } })
+    local s = savedgroups.load(store)
+    assert.are.same({ "bars", 12 }, { s.group("major").timers.show, s.group("major").timers.height })
+    assert.is_true(s.setGroupTimer("major", "longest", false))
+    assert.is_false(s.setGroupTimer("major", "longest", false))
+    assert.is_false(s.setGroupTimer("major", "style", "round"))
+    assert.are.same({ show = "bars", height = 12, longest = false }, store.data["bar/major"].timers)
+    local copy = s.duplicateGroup("major")
+    s.setGroupTimer(copy, "show", "icons")
+    assert.are.equal("bars", savedgroups.load(store).group("major").timers.show)
+    assert.are.equal("icons", savedgroups.load(store).group(copy).timers.show)
+    assert.are.same({ height = 12, longest = false }, store.data["bar/" .. copy].timers)
+  end)
+
   it("moves and swaps abilities within a group's list", function()
     local s = edited()
     s.move("C", "rotation", "magic", 1)
@@ -145,6 +160,88 @@ describe("savedgroups", function()
     assert.are.equal("Defensives and more", reloaded.group("custom2").title)
     assert.is_true(reloaded.group("custom2").shared)
     assert.are.equal("custom4", reloaded.addGroup())
+  end)
+
+  it("reads a bar saved before labels had settings with its keybinds and seconds as those labels' Show", function()
+    local s = savedgroups.load(barsStore({ major = { keybinds = false, seconds = false }, rotation = {} }))
+    local major, rotation = s.group("major").labels, s.group("rotation").labels
+    assert.are.same(
+      { false, false, true, false },
+      { major.keybind.on, major.seconds.on, major.count.on, major.name.on }
+    )
+    local keybind, seconds = rotation.keybind, rotation.seconds
+    assert.are.same({ true, true, 3, 5 }, { keybind.on, seconds.on, keybind.place, seconds.place })
+    assert.are.same({ on = true, place = 7, x = 0, y = 0, size = "hud", colour = "hud" }, rotation.count)
+  end)
+
+  it("saves a label's setting, shows a previewed one unsaved, and copies and resets a bar's labels", function()
+    local store = barsStore({ major = {}, rotation = {}, utility = {} })
+    local s = savedgroups.load(store)
+    s.setLabel("major", "name", "on", true)
+    local writes, version = store.writes, s.groupsVersion()
+    assert.is_true(s.setLabel("major", "keybind", "colour", 0x9fd3ee, true))
+    assert.are.same({ writes, true }, { store.writes, s.groupsVersion() ~= version })
+    assert.is_false(s.setLabel("major", "keybind", "colour", "pink"))
+    assert.is_true(s.setLabel("major", "keybind", "colour", 0x9fd3ee))
+    assert.are.equal(writes + 1, store.writes)
+    assert.are.equal(0x9fd3ee, savedgroups.load(store).group("major").labels.keybind.colour)
+    assert.is_false(s.setLabel("major", "keybind", "colour", 0x9fd3ee))
+    assert.is_true(s.setLabel("major", "keybind", "x", -3))
+    s.setLabel("rotation", "name", "on", true)
+    s.setLabel("rotation", "keybind", "colour", 0x9fd3ee)
+    s.setLabel("rotation", "keybind", "x", -3)
+    writes = store.writes
+    s.copyLabels("major")
+    assert.are.equal(writes + 1, store.writes)
+    assert.are.same(s.group("major").labels, s.group("utility").labels)
+    s.setLabel("utility", "keybind", "x", 4)
+    assert.are.equal(-3, s.group("major").labels.keybind.x)
+    s.setGroup("major", "buffStyle", "bar")
+    s.setGroup("major", "buffRow", true)
+    s.copyLabels("major")
+    -- Whether the buff rows also show a buff is When to show's, which the labels leave alone.
+    assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
+    s.resetLabels("major")
+    assert.are.same({ false, 0, "hud", "plate", true }, {
+      s.group("major").labels.name.on,
+      s.group("major").labels.keybind.x,
+      s.group("major").labels.keybind.colour,
+      s.group("major").buffStyle,
+      s.group("major").buffRow,
+    })
+  end)
+
+  it("colours a bar's tiles as every bar until it has its own, a lighter grey on an earlier save", function()
+    local store = barsStore({ major = {}, rotation = {} })
+    local s = savedgroups.load(store)
+    local function rgb(name, field)
+      return savedgroups.tileRgb(s.group(name), s.tileColours(), field)
+    end
+    assert.are.same({ 0x3a342c, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
+    assert.is_true(s.setTileColour("background", 0x445566))
+    assert.is_true(s.setGroup("major", "border", 0x112233))
+    assert.is_false(s.setGroup("major", "border", "pink"))
+    s = savedgroups.load(store)
+    assert.are.same({ 0x445566, 0x112233, 0x445566, 0x000000 }, {
+      rgb("major", "background"),
+      rgb("major", "border"),
+      rgb("rotation", "background"),
+      rgb("rotation", "border"),
+    })
+    local writes = store.writes
+    assert.is_true(s.setTileColour("background", 0x777777, true))
+    assert.are.equal(writes, store.writes)
+    assert.is_true(s.setTileColour("background", 0x777777))
+    assert.are.equal(0x777777, savedgroups.load(store).tileColours().background)
+    s.setGroup("major", "border", "all")
+    assert.are.equal(0x000000, rgb("major", "border"))
+  end)
+
+  it("keeps the preset bars when every bar's tile colour is the first thing saved", function()
+    local store = fakeStore()
+    savedgroups.load(store).setTileColour("border", 0x222222)
+    local s = savedgroups.load(store)
+    assert.are.same({ 0x222222, presets.STYLES.magic.major }, { s.tileColours().border, s.keys("major", "magic") })
   end)
 
   it("saves a learned ability only when its name or icon changed", function()

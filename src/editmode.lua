@@ -1,6 +1,7 @@
 -- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it,
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
--- over a grid, and a toolbar with a snap toggle, Reset positions and Done.
+-- over a grid, a Shift click that locks onto an element for H, J, K and L to nudge, and a toolbar with a snap
+-- toggle, Reset positions, Done and a one line hint under it.
 local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
 local controls = require("src/controls")
@@ -20,8 +21,8 @@ local hideAll = draw.hideAll
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
--- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE. A
--- cooldown bar takes its label from deps.label.
+-- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
+-- custom buff groups last. A cooldown bar or buff group takes its label from deps.label.
 local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
@@ -36,6 +37,8 @@ local ABOVE = {
   { name = "combatBuffs", label = "Combat buffs" },
   { name = "party", label = "Party" },
   { name = "meter", label = "Damage meter" },
+  { name = "ammoIcon", label = "Ammo icon" },
+  { name = "ammoText", label = "Ammo text" },
   { name = "sidebar", label = "Group sidebar" },
 }
 local LABELS = {}
@@ -55,6 +58,10 @@ local HEADER_INSIDE_H = 40
 local HANDLE = 10
 local TOOLBAR_W = 600
 local TOOLBAR_H = 44
+local HINT_H = 22
+local HINT = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
+-- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
+local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
 -- Pixels within which a drag snaps, and the grid it falls back to, drawn with brighter lines every 64 px and a
 -- teal line up the window's center. Canvas colours are 0xRRGGBBAA.
@@ -67,7 +74,8 @@ local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 
 -- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
 -- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
--- function run by the toolbar's Done, changed = function run as edit mode opens or closes }. Returns
+-- function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = optional
+-- function above 0 while typed keys may be going into a text field, when the nudge keys do nothing }. Returns
 -- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
 -- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
 -- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
@@ -86,17 +94,26 @@ function editmode.create(root, deps)
     return labelOf(anchor.target) .. ", " .. anchor.side .. ", " .. anchor.align
   end
 
-  -- Every element's position resolved through its anchor, set by mode.placeAll as edit mode opens.
+  -- Every element's position resolved through its anchor, and the rect each anchored one was placed against, set by
+  -- mode.placeAll as edit mode opens.
   local resolved = saved.positions()
+  local against = {}
   local overlays = {}
-  -- move: the element being dragged; pick: { name, hover, target } while choosing what name anchors to.
+  -- move: the element being dragged, with whether Shift was held at the press and the cursor has strayed past
+  -- CLICK_SLOP; pick: { name, hover, target } while choosing what name anchors to.
   local move = nil
   local pick = nil
-  -- The small element whose tag and button the shared header shows, or nil.
+  -- The element whose tag and button the shared header shows while it floats: the locked one, or else the last
+  -- one hovered.
   local floatOwner = nil
   -- sizing: { name, startX, startY } while name's resize handle is dragged, with the cursor as the press began.
   local sizing = nil
+  -- The overlay a Shift click locked onto, or nil. Its header shows over it until it is unlocked.
+  local locked = nil
+  -- Shift as its key events report it; Keyboard.IsShiftDown reads false inside Event.Logic.
+  local shiftHeld = false
   local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
+  local lock
   -- The window's size in UI units, read on entering edit mode.
   local screenW = 0
   local screenH = 0
@@ -128,14 +145,23 @@ function editmode.create(root, deps)
     grid:AddRectangle(cx, 0, 1, screenH, GRID_CENTER_RGBA)
   end
 
+  -- A clear hit area over the window, under the dim and every overlay, shown while an element is locked so a click
+  -- on empty space unlocks it.
+  local blank = hitArea(rect(root, COLOURS.accent, 0, 0, 0, 0))
+  set(blank, "alpha", 0)
+  set(blank, "hidden", true)
+  on(blank, "ONCLICK", function()
+    lock(nil)
+  end)
+
   -- Dims the HUD under the overlays while picking.
   local dim = hitArea(rect(root, COLOURS.border, 0, 0, 0, 0))
   set(dim, "alpha", 0.5)
   set(dim, "hidden", true)
 
-  -- Sizes o's tag to its element's current label and moves its button beside it.
+  -- Sizes o's tag to its element's current label, which says when it is locked, and moves its button beside it.
   local function showLabel(o)
-    o.label = labelOf(o.name)
+    o.label = labelOf(o.name) .. (o == locked and " locked" or "")
     o.tagW = #o.label * CHAR_W + 10
     set(o.tag, "content", o.label)
     draw.size(o.tagBg, o.tagW, TAG_H)
@@ -211,6 +237,9 @@ function editmode.create(root, deps)
   for _, entry in ipairs(ABOVE) do
     addOverlay(entry.name)
   end
+  for _, name in ipairs(saved.buffGroupNames()) do
+    addOverlay(name)
+  end
 
   -- Fills a header button and colours its text to read on that fill: light text on the dark panel, dark text
   -- on the light chip and picking fills.
@@ -221,8 +250,8 @@ function editmode.create(root, deps)
     set(label, "isShadowed", plain)
   end
 
-  -- One header for small elements, built after every overlay so it draws above them all and its button takes
-  -- the click. It sits above the last small element hovered.
+  -- One header for small and locked elements, built after every overlay so it draws above them all and its button
+  -- takes the click. It sits above floatOwner.
   local float = draw.new(ui.Layer, root)
   local floatTagBg = rect(float, COLOURS.accent, 0, 0, 0, TAG_H)
   local floatTag = text(float, FONTS.small, ui.AlignMode.TOPLEFT, 5, 0, 200, TAG_H)
@@ -235,10 +264,16 @@ function editmode.create(root, deps)
   end)
   set(float, "hidden", true)
 
-  -- Shows the shared header above floatOwner when it is small and placed, with its tag and button text.
+  -- Whether o's tag and button show in the shared header, built over every overlay, in place of its own: when it
+  -- is too small for its own, or locked, so no overlapping element covers its button.
+  local function floats(o)
+    return o.small or o == locked
+  end
+
+  -- Shows the shared header above floatOwner when it floats and is placed, with its tag and button text.
   local function placeFloat()
     local o = floatOwner
-    local shown = o ~= nil and o.small and o.at ~= nil
+    local shown = o ~= nil and floats(o) and o.at ~= nil
     set(float, "hidden", not shown)
     if not shown then
       return
@@ -299,7 +334,7 @@ function editmode.create(root, deps)
         draw.size(o.handle, HANDLE, HANDLE)
       end
     end
-    hideAll(o.header, o.small)
+    hideAll(o.header, floats(o))
     if o == floatOwner then
       placeFloat()
     end
@@ -330,7 +365,7 @@ function editmode.create(root, deps)
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
-    resolved = deps.view.arrange(elements, saved.positions(), saved.anchors())
+    resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors())
     for name, o in pairs(overlays) do
       placeOverlay(o, resolved[name])
     end
@@ -343,12 +378,17 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Toolbar: Edit mode with Reset positions and Done, or the pick prompt with Cancel.
+  -- Toolbar: Edit mode with Reset positions and Done over a strip with the hint, or the pick prompt with Cancel.
   local toolbar = draw.new(ui.Layer, root)
-  toolbar:SetSize(TOOLBAR_W, TOOLBAR_H)
+  toolbar:SetSize(TOOLBAR_W, TOOLBAR_H + HINT_H)
   toolbar:SetPos(-TOOLBAR_W // 2, 14, 0.5, 0)
   rect(toolbar, COLOURS.border, 0, 0, TOOLBAR_W, TOOLBAR_H)
   hitArea(rect(toolbar, COLOURS.panel, 1, 1, TOOLBAR_W - 2, TOOLBAR_H - 2))
+  local hintEdge = rect(toolbar, COLOURS.border, 0, TOOLBAR_H - 1, TOOLBAR_W, HINT_H + 1)
+  local hintBg = hitArea(rect(toolbar, COLOURS.panel, 1, TOOLBAR_H, TOOLBAR_W - 2, HINT_H - 1))
+  local hint = text(toolbar, FONTS.small, ui.AlignMode.CENTRE, 1, TOOLBAR_H, TOOLBAR_W - 2, HINT_H - 1)
+  set(hint, "content", HINT)
+  set(hint, "rgb", COLOURS.dimText)
   local title = text(toolbar, FONTS.body, ui.AlignMode.TOPLEFT, 14, 1, 80, TOOLBAR_H - 2)
   set(title, "content", "Edit mode")
   local snapToggle = hitArea(rect(toolbar, COLOURS.button, 98, 7, 86, 30))
@@ -375,7 +415,10 @@ function editmode.create(root, deps)
 
   local function showToolbar()
     local picking = pick ~= nil
-    hideAll({ title, snapToggle, snapLabel, shiftHint, reset.bg, reset.label, done.bg, done.label }, picking)
+    hideAll(
+      { title, snapToggle, snapLabel, shiftHint, reset.bg, reset.label, done.bg, done.label, hintEdge, hintBg, hint },
+      picking
+    )
     hideAll({ prompt, escHint, cancel.bg, cancel.label }, not picking)
   end
 
@@ -434,18 +477,19 @@ function editmode.create(root, deps)
     menu.open("Anchor " .. labelOf(pick.name) .. " to " .. labelOf(target), labelOf(target))
   end
 
-  -- Overlay looks: a teal tint and outline, white and dashed while picking, white when hovered as a target.
-  -- Each button reads Anchor, Picking, or the anchor it holds.
+  -- Overlay looks: a teal tint and outline, white and dashed while picking, white when hovered as a target or
+  -- locked. Each button reads Anchor, Picking, or the anchor it holds.
   function refreshOverlays()
     local anchors = saved.anchors()
     for name, o in pairs(overlays) do
       local isPicking = pick ~= nil and pick.name == name
       local hovered = pick ~= nil and pick.hover == name
-      set(o.tint, "rgb", (isPicking or hovered) and COLOURS.highlight or COLOURS.accent)
-      set(o.tint, "alpha", isPicking and 0.08 or hovered and 0.14 or 0.15)
+      local white = hovered or o == locked
+      set(o.tint, "rgb", (isPicking or white) and COLOURS.highlight or COLOURS.accent)
+      set(o.tint, "alpha", isPicking and 0.08 or white and 0.14 or 0.15)
       hideAll(o.edge, isPicking)
       for _, side in ipairs(o.edge) do
-        set(side, "rgb", hovered and COLOURS.highlight or COLOURS.accent)
+        set(side, "rgb", white and COLOURS.highlight or COLOURS.accent)
       end
       local content = "Anchor"
       local fill = COLOURS.panel
@@ -519,8 +563,19 @@ function editmode.create(root, deps)
     end
   end
 
+  -- Locks onto o, or unlocks with nil. The shared header stays on a locked element while others are hovered.
+  function lock(o)
+    locked = o
+    set(blank, "hidden", o == nil)
+    if o ~= nil then
+      floatOwner = o
+      draw.size(blank, screenW, screenH)
+    end
+    refreshOverlays()
+  end
+
   function hoverOverlay(o, hovered)
-    if hovered and floatOwner ~= o then
+    if hovered and floatOwner ~= o and locked == nil then
       floatOwner = o
       placeFloat()
     end
@@ -570,6 +625,7 @@ function editmode.create(root, deps)
     targets[#targets + 1] = { x = -screenW // 2, y = -screenH, w = screenW, h = screenH }
     move = {
       name = o.name,
+      shift = shiftHeld,
       startX = mx,
       startY = my,
       from = resolved[o.name],
@@ -630,28 +686,43 @@ function editmode.create(root, deps)
     mode.placeAll()
   end
 
-  -- Dropping saves the dragged element's position, or its new gap and offset when it is anchored.
-  function releaseOverlay(o)
-    if move == nil or move.name ~= o.name then
-      return
-    end
-    local to = move.to
+  -- Saves o's element at position to, or its new gap and offset when it is anchored, captured against the rect it
+  -- was placed against, as a target with no size or none built places it against its own target's edge, and places
+  -- everything again.
+  local function drop(o, to)
     local anchor = saved.anchors()[o.name]
-    move = nil
-    showGuides(nil, nil)
-    if to == nil then
-      placeOverlay(o, o.at)
-      return
-    end
     if anchor ~= nil then
-      local captured =
-        layout.capture(layout.rect(to, o.element.bounds), rectOf(anchor.target), anchor.side, anchor.align)
+      local captured = layout.capture(
+        layout.rect(to, o.element.bounds),
+        against[o.name] or rectOf(anchor.target),
+        anchor.side,
+        anchor.align
+      )
       captured.target = anchor.target
       saved.setAnchor(o.name, captured)
     else
       saved.setPosition(o.name, to)
     end
     mode.placeAll()
+  end
+
+  -- Dropping saves the dragged element as drop does. A Shift press whose cursor never strayed past CLICK_SLOP is a
+  -- click instead: it puts the element back and locks onto it, or unlocks it when it is locked.
+  function releaseOverlay(o)
+    if move == nil or move.name ~= o.name then
+      return
+    end
+    local m = move
+    move = nil
+    showGuides(nil, nil)
+    if m.shift and not m.strayed then
+      mode.placeAll()
+      lock(locked ~= o and o or nil)
+    elseif m.to == nil then
+      placeOverlay(o, o.at)
+    else
+      drop(o, m.to)
+    end
   end
 
   -- Enters edit mode, or leaves it, which destroys edit mode.
@@ -691,39 +762,70 @@ function editmode.create(root, deps)
     return editing
   end
 
-  -- Whether the bars in use are no longer the ones outlined, so edit mode has to be built again.
+  -- Whether the bars and buff groups in use are no longer the ones outlined, so edit mode has to be built again.
   function mode.stale()
     for name, o in pairs(overlays) do
       if elements[name] ~= o.element then
         return true
       end
     end
-    for _, name in ipairs(saved.groupNames()) do
-      if elements[name] ~= nil and overlays[name] == nil then
-        return true
+    for _, list in ipairs({ saved.groupNames(), saved.buffGroupNames() }) do
+      for _, name in ipairs(list) do
+        if elements[name] ~= nil and overlays[name] == nil then
+          return true
+        end
       end
     end
     return false
   end
 
-  -- Esc cancels a pick, or leaves edit mode.
+  -- Esc cancels a pick, then unlocks a locked element, or leaves edit mode, which puts back a move under way.
   function mode.escape()
     if pick ~= nil then
       cancelPick()
+    elseif locked ~= nil and move == nil and sizing == nil then
+      lock(nil)
     else
       setEditing(false)
     end
   end
 
-  -- Shift as its key events report it; Keyboard.IsShiftDown reads false inside Event.Logic.
-  local shiftHeld = false
-  Event.KeyDown.Subscribe("runeuiEditModeShift", function(e)
+  -- Moves the locked element by dx, dy and saves it as a drop does, unless a move, resize or pick is under way.
+  local function nudge(dx, dy)
+    if locked == nil or move ~= nil or sizing ~= nil or pick ~= nil then
+      return
+    end
+    local from = resolved[locked.name]
+    drop(locked, { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY })
+  end
+
+  -- The UI units each of H, J, K and L moves a locked element by, left, down, up and right, on every press and key
+  -- repeat.
+  local nudges = {
+    [GameKey.H] = { -1, 0 },
+    [GameKey.J] = { 0, 1 },
+    [GameKey.K] = { 0, -1 },
+    [GameKey.L] = { 1, 0 },
+  }
+  -- Shift held, tracked for a drag, and H, J, K and L, which nudge the locked element unless they are being typed
+  -- into chat.
+  Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = true
     end
+    local step = nudges[e.gameKey]
+    if step ~= nil and not (deps.typed ~= nil and deps.typed() > 0) then
+      nudge(step[1], step[2])
+    end
   end)
-  Event.KeyUp.Subscribe("runeuiEditModeShift", function(e)
+  Event.KeyUp.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
+      shiftHeld = false
+    end
+  end)
+  -- Shift's release goes to another window once this one loses focus, so losing it counts as a release.
+  Event.WindowFocusChanged.Subscribe("runeuiEditModeKeys", function(e)
+    if not e.hasFocus then
       shiftHeld = false
     end
   end)
@@ -733,6 +835,7 @@ function editmode.create(root, deps)
   function dragTo(mx, my)
     move.cursorX = mx
     move.cursorY = my
+    move.strayed = move.strayed or math.abs(mx - move.startX) > CLICK_SLOP or math.abs(my - move.startY) > CLICK_SLOP
     local from = move.from
     local x = math.floor(from.x + mx - move.startX + 0.5)
     local y = math.floor(from.y + my - move.startY + 0.5)
@@ -785,7 +888,7 @@ function editmode.create(root, deps)
       overlays[sizing.name].element.resize.cancel()
       sizing = nil
     end
-    for _, c in ipairs({ toolbar, dim, pickOutline, grid, guideX, guideY, landing, float }) do
+    for _, c in ipairs({ toolbar, blank, dim, pickOutline, grid, guideX, guideY, landing, float }) do
       c:Destroy()
     end
     menu.destroy()
@@ -797,8 +900,9 @@ function editmode.create(root, deps)
       end
     end
     Event.Draw.Unsubscribe("runeuiEditMode")
-    Event.KeyDown.Unsubscribe("runeuiEditModeShift")
-    Event.KeyUp.Unsubscribe("runeuiEditModeShift")
+    Event.KeyDown.Unsubscribe("runeuiEditModeKeys")
+    Event.KeyUp.Unsubscribe("runeuiEditModeKeys")
+    Event.WindowFocusChanged.Unsubscribe("runeuiEditModeKeys")
   end
 
   return mode

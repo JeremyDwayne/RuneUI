@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/draw")
+local labels = require("src/labels")
 local party = require("src/party")
 local style = require("src/style")
 local view = require("src/view")
@@ -16,6 +17,12 @@ local function partyTiers(changes)
     tiers.party[field] = value
   end
   return tiers
+end
+
+-- Party labels with changes to the name's and number's default settings.
+local function labelsWith(name, number)
+  local defaults = party.defaultLabels()
+  return { name = labels.read(name, defaults.name), number = labels.read(number, defaults.number) }
 end
 
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
@@ -85,7 +92,7 @@ describe("partyframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("draws a group size's own font, text sizes, edge and text colour, and the HUD's until it has them", function()
+  it("draws a group size's own font, label sizes, edge and text colour, and the HUD's until it has them", function()
     local element, tracker = grid()
     local group = reads(PARTY)
     local function text(content)
@@ -95,14 +102,49 @@ describe("partyframe", function()
     element.setLook(samples.look({ font = "noto", textStep = 1, edge = "none", textColour = "yellow" }))
     draws(element, tracker, group)
     assert.are.same({ "NOTOSANS_BOLD_11", 0xffea00, false }, text("Brunt"))
-    local own =
-      { font = "verdana", nameSize = 13, numberSize = 11, edge = "shadow", textColour = "white", colour = "gold" }
+    local own = {
+      font = "verdana",
+      labels = labelsWith({ size = 13 }, { size = 11 }),
+      edge = "shadow",
+      textColour = "white",
+      colour = "gold",
+    }
     element.setLook(samples.look({ font = "noto", edge = "none", textColour = "yellow" }, nil, partyTiers(own)))
     draws(element, tracker, group)
     assert.are.same({ "VERDANA_13PT_BOLD", 0xffffff, true }, text("Brunt"))
     assert.are.same({ "VERDANA_11PT_BOLD", 0xffffff, true }, text("9,372"))
     draws(element, tracker, reads({ "Brunt", "Mirelle" }))
     assert.are.same({ "NOTOSANS_BOLD_13", 0xffea00, false }, text("Brunt"))
+  end)
+
+  it("places, aligns and colours each label as its group size says, and hides one turned off", function()
+    local element, tracker = grid()
+    local moved = labelsWith({ place = 7, x = 2, colour = "yellow" }, { on = false })
+    element.setLook(samples.look({}, nil, partyTiers({ labels = moved })))
+    draws(element, tracker, reads(PARTY))
+    local name = label("Oakhelm")
+    assert.are.same({ 4, 19, 80, 19, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+      name.x,
+      name.y,
+      name.width,
+      name.height,
+      name.alignHorizontal,
+      name.rgb,
+    })
+    assert.is_nil(fake.find(function(c, d)
+      return d.content == "9,400" and fake.shown(c)
+    end))
+  end)
+
+  it("keeps a label in its own colour light over a bright fill, and darkens Auto text by the label's place", function()
+    local element, tracker = grid()
+    local tiers = partyTiers({ colour = 0xffea00, labels = labelsWith({ place = 1 }, { colour = "white" }) })
+    element.setLook(samples.look({}, nil, tiers))
+    draws(element, tracker, reads(PARTY, { Oakhelm = 8400 }))
+    assert.are.same({ style.DARK_TEXT, 0xffffff }, { label("Oakhelm").rgb, label("8,400").rgb })
+    element.setLook(samples.look({}, nil, partyTiers({ colour = 0xffea00 })))
+    draws(element, tracker, reads(PARTY, { Oakhelm = 8400 }))
+    assert.are.equal(0xffffff, label("Oakhelm").rgb)
   end)
 
   it("makes no writes on a tick where nothing changed", function()

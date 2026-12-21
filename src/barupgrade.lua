@@ -35,14 +35,20 @@ local function tableOr(value)
   return type(value) == "table" and value or {}
 end
 
--- Saves each bar's settings from the old appearance fields, malformed ones included, which src/savedbars drops.
+-- A saved height, or nil when it is not a number, which leaves the height src/savedupgrade kept.
+local function height(value)
+  return type(value) == "number" and value or nil
+end
+
+-- Saves each bar's settings from the old appearance fields over those already saved, malformed ones included, which
+-- src/savedbars drops.
 local function saveBars(store, old)
   local bars = {
-    resource = { width = old.barWidth, height = old.barHeight },
+    resource = { width = old.barWidth, height = height(old.barHeight) },
     castbar = {
       match = old.castMatchWidth,
       width = old.castWidth,
-      height = old.castHeight,
+      height = height(old.castHeight),
       colour = old.castColour,
       font = old.castFont,
       textSize = old.castTextSize,
@@ -51,12 +57,20 @@ local function saveBars(store, old)
     familiarPoints = { on = old.familiarPoints },
   }
   if old.spenders == "player" then
-    local width = savedappearance.load(store).appearance().frameWidth
+    local width = savedappearance.load(store).appearance().playerWidth
     for _, name in ipairs(ROWS) do
       bars[name] = { match = false, width = width }
     end
   end
-  store.set(savedbars.KEY, bars)
+  local saved = tableOr(store.get(savedbars.KEY))
+  for name, bar in pairs(bars) do
+    local into = tableOr(saved[name])
+    for field, value in pairs(bar) do
+      into[field] = value
+    end
+    saved[name] = into
+  end
+  store.set(savedbars.KEY, saved)
 end
 
 -- The layout as the old version read it: src/savedlayout's functions over the saved anchors with the old defaults.
@@ -86,7 +100,6 @@ local function stripSide(store, places, spenders)
   local look = savedappearance.load(store).appearance()
   local bars = savedbars.load(store).bars()
   local groups = savedgroups.load(store)
-  local frame = { x = 0, y = 0, w = look.frameWidth, h = look.frameHeight }
   local rows = ROWS_SHOWN * ROW
   local extra = spenders == "player" and 0 or rows
   for _, name in ipairs(FAMILIARS) do
@@ -95,8 +108,8 @@ local function stripSide(store, places, spenders)
   local bar = bars.resource
   local cast = bars.castbar
   local bounds = {
-    player = { x = 0, y = 0, w = frame.w, h = frame.h + (spenders == "player" and rows or 0) },
-    target = frame,
+    player = { x = 0, y = 0, w = look.playerWidth, h = look.playerHeight + (spenders == "player" and rows or 0) },
+    target = { x = 0, y = 0, w = look.targetWidth, h = look.targetHeight },
     resource = {
       x = 0,
       y = BAR_Y - STRIP_ROOM - (spenders == "above" and extra or 0),

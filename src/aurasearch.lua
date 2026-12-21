@@ -33,8 +33,7 @@ local BAR_SPACE = scrollbar.WIDTH + 4
 -- Widths of the columns deps.where and deps.length add before the button.
 local WHERE_W = 160
 local LENGTH_W = 58
--- The most characters of a row's second line, and the width that surely fits one.
-local INFO_CHARS = 42
+-- The width that surely fits one character of a row's second line.
 local INFO_CHAR_W = 7
 
 -- A w by h popup at x, y on parent, hidden until opened. deps:
@@ -177,15 +176,22 @@ function aurasearch.create(parent, x, y, w, h, deps)
 
   -- The most characters of a row's second line, set with the columns below.
   local infoChars
+  -- A row's second line: its subtitle, what causes it, its own line or its struct's description, read once.
   local function infoOf(item)
+    if item.subtitle ~= nil then
+      return util.cut(item.subtitle, infoChars)
+    end
     if item.cause ~= nil then
       return util.cut("From " .. item.cause, infoChars)
+    end
+    if item.info ~= nil then
+      return util.cut(util.firstLine(item.info), infoChars)
     end
     if item.struct == nil then
       return ""
     end
     if infos[item.struct] == nil then
-      local info = deps.describe(item.struct) or item.info
+      local info = deps.describe(item.struct)
       infos[item.struct] = info and util.cut(util.firstLine(info), infoChars) or false
     end
     return infos[item.struct] or ""
@@ -212,7 +218,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
       columns[#columns + 1] = { x = textRight, w = entry[2] - 10, text = entry[1] }
     end
   end
-  infoChars = math.min(INFO_CHARS, (textRight - 50) // INFO_CHAR_W)
+  infoChars = (textRight - 50) // INFO_CHAR_W
   effectCol = column(listX, listY, listW, listH, EFFECT_ROW, COLOURS.popup, function(row)
     row.bg = hitArea(rect(row.layer, COLOURS.popup, 0, 0, rowW, EFFECT_ROW))
     rect(row.layer, COLOURS.rowAlt, 0, EFFECT_ROW - 1, rowW, 1)

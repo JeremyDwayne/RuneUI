@@ -1,5 +1,6 @@
 -- The damage meter: a panel with the fight's name and time, its damage per second or per minute and its total
--- damage, and the abilities cast in it, most cast first. The panel stops clicks reaching the game under it. It
+-- damage, each where its label's setting puts it in the panel's header, and the abilities cast in it, most cast
+-- first. The panel stops clicks reaching the game under it. It
 -- keeps the size it is given: abilities past what fits scroll by the wheel and a src/scrollbar, and a grip in its
 -- corner, shown with the mouse on the panel, drags it wider and taller by whole rows. A dashed box says when the
 -- game's Metrics window is not supplying the damage, and another when its precise values setting is off.
@@ -9,6 +10,7 @@ local draw = require("src/draw")
 local fights = require("src/fights")
 local grab = require("src/grab")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local savedappearance = require("src/savedappearance")
 local scrollbar = require("src/scrollbar")
 local set = draw.set
@@ -25,6 +27,7 @@ local PAD = 8
 local HEADER_H = 18
 local TOTALS_H = 28
 local TOTALS_Y = PAD + HEADER_H + 2
+local MISSING_Y = TOTALS_Y + 2
 -- Where the panel's content ends with abilities off, and the abilities' top with them on.
 local TOTALS_END = TOTALS_Y + TOTALS_H
 local VIEW_Y = TOTALS_END + 7
@@ -58,7 +61,12 @@ local WARN = 0xffb347
 -- The grip's squares, each { x, y } of a 2 px square, as steps up to its corner.
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 
-meter.OPEN_METRICS = "Open Metrics to measure"
+-- What stands in for a fight's numbers, by why its src/fights model is missing them.
+meter.MISSING = {
+  closed = "Open Metrics to measure",
+  column = "Add a damage column in Metrics",
+  missed = "Metrics was closed for this fight",
+}
 meter.PRECISE_VALUES = "Turn on precise values in Metrics"
 meter.TITLE = "Damage meter"
 meter.NO_FIGHT = "No fight yet"
@@ -80,7 +88,7 @@ end
 -- right click menu is open, which lets go of a press on the grip }. Returns a src/view element with:
 -- update(settings, model, precise): settings is the appearance, read for meter, meterRate, meterAbilities,
 -- meterWidth and meterRows, model a src/fights model, nil before the first fight, and precise whether Metrics
--- shows precise values. A fight with no damage in its model shows OPEN_METRICS in place of the numbers. Returns
+-- shows precise values. A fight with no damage in its model shows a MISSING line in place of the numbers. Returns
 -- whether the panel's bounds changed. inUse is false while the meter is off, which keeps edit mode off it.
 -- resize: { start(), by(dx, dy), finish(), cancel() }, a drag of the panel's bottom right corner from where
 -- start found it: by returns whether the bounds changed, finish saves through deps.resized and cancel puts the
@@ -105,10 +113,28 @@ function meter.create(root, deps)
     size(icons[i], ICON - 2, ICON - 2)
     set(icons[i], "hidden", true)
   end
-  local name = draw.text(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, PAD, PAD, 0, HEADER_H)
-  local time = draw.text(layer, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, PAD, TIME_W, HEADER_H)
-  local rate = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.TOPLEFT, PAD, TOTALS_Y, 0, TOTALS_H)
-  local total = draw.text(layer, draw.FONTS.smallSeconds, ui.AlignMode.BOTTOMRIGHT, 0, TOTALS_Y, TOTAL_W, TOTALS_H)
+  local name = draw.text(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
+  local time = draw.text(layer, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+  local rate = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
+  local total = draw.text(layer, draw.FONTS.smallSeconds, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+  -- Each header label with its saved setting's id, its text role, and its box in the header and how far in it sits;
+  -- see labels.place. The time leaves room for the fights button.
+  local heads = {
+    { label = name, id = "meterName", role = "body", spot = { h = HEADER_H, padX = 0, padY = 0 } },
+    {
+      label = time,
+      id = "meterTime",
+      role = "body",
+      spot = { w = TIME_W, h = HEADER_H, padX = BUTTON_W + GAP, padY = 0 },
+    },
+    { label = rate, id = "meterRate", role = "seconds", spot = { h = TOTALS_H, padX = 0, padY = 0 } },
+    {
+      label = total,
+      id = "meterTotal",
+      role = "smallSeconds",
+      spot = { w = TOTAL_W, h = TOTALS_H, padX = 0, padY = 0 },
+    },
+  }
   -- The fights button: three lines on a tile, over a clear hit area.
   local buttonHit = draw.hitArea(draw.rect(layer, PANEL, 0, PAD - 1, BUTTON_W, BUTTON_H))
   set(buttonHit, "alpha", 0)
@@ -144,23 +170,24 @@ function meter.create(root, deps)
   local barShown = false
   local barScroll, barContent = nil, nil
   -- What the canvases show. A canvas is redrawn only when one of these changes.
-  local openAt, preciseAt, warnW, warnH = nil, nil, nil, nil
+  local missingAt, preciseAt, warnW, warnH = nil, nil, nil, nil
   local rowsAt, rowsFirst, rowsW, rowsRight, rowsTop = nil, nil, nil, nil, nil
   local shownKeys = {}
   local shownCasts = {}
   local render
 
-  local function drawWarnings(w, h, open, preciseY, preciseH)
-    if open == openAt and preciseY == preciseAt and w == warnW and preciseH == warnH then
+  -- missing is the line in place of the numbers, nil for none.
+  local function drawWarnings(w, h, missing, preciseY, preciseH)
+    if missing == missingAt and preciseY == preciseAt and w == warnW and preciseH == warnH then
       return
     end
-    openAt, preciseAt, warnW, warnH = open, preciseY, w, preciseH
+    missingAt, preciseAt, warnW, warnH = missing, preciseY, w, preciseH
     local inner = w - 2 * PAD
     size(warnings, w, h)
     warnings:Clear()
-    if open ~= nil then
-      draw.dashedBoxAt(warnings, PAD, open, inner, WARNING_H, 1, opaque(WARN))
-      warnings:AddText(PAD, open, inner, WARNING_H, meter.OPEN_METRICS, configs.warning)
+    if missing ~= nil then
+      draw.dashedBoxAt(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
+      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, configs.warning)
     end
     if preciseY ~= nil then
       draw.dashedBoxAt(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
@@ -295,8 +322,11 @@ function meter.create(root, deps)
     local buttonX = w - PAD - BUTTON_W
     pos(buttonHit, buttonX, PAD - 1)
     pos(button, buttonX, PAD - 1)
-    size(name, inner - TIME_W - BUTTON_W - GAP, HEADER_H)
-    pos(time, buttonX - GAP - TIME_W, PAD)
+    heads[1].spot.w = inner - TIME_W - BUTTON_W - GAP
+    heads[3].spot.w = inner - TOTAL_W
+    for _, head in ipairs(heads) do
+      hudparts.placeLabel(head.label, look.labels[head.id], head.spot, PAD, PAD, inner, TOTALS_END - PAD)
+    end
     local clock = ""
     if fight then
       clock = fights.clock(model.ticks)
@@ -305,14 +335,15 @@ function meter.create(root, deps)
       end
     end
     set(time, "content", clock)
-    size(rate, inner - TOTAL_W, TOTALS_H)
-    pos(total, w - PAD - TOTAL_W, TOTALS_Y)
-    set(rate, "hidden", not measured)
-    set(total, "hidden", open)
+    local shows = look.labels
+    set(name, "hidden", not shows.meterName.on)
+    set(time, "hidden", not shows.meterTime.on)
+    set(rate, "hidden", not measured or not shows.meterRate.on)
+    set(total, "hidden", open or not shows.meterTotal.on)
     if measured then
       local per = settings.meterRate
       set(rate, "content", fights.short(model[per]) .. " " .. per)
-      set(rate, "rgb", model.active and LIVE or draw.COLOURS.text)
+      set(rate, "rgb", heads[3].rgb or model.active and LIVE or draw.COLOURS.text)
       set(total, "content", fights.short(model.damage) .. " total")
     elseif not fight then
       set(total, "content", meter.NO_FIGHT)
@@ -351,7 +382,7 @@ function meter.create(root, deps)
     size(line, inner, 1)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
     pos(corner, w - GRIP, h - GRIP)
-    drawWarnings(w, h, open and TOTALS_Y + 2 or nil, preciseY, preciseH)
+    drawWarnings(w, h, open and meter.MISSING[model.missing] or nil, preciseY, preciseH)
     drawRows(w, h, rowsY, abilities, first, fit, scrolls and scrollbar.WIDTH + 2 or 0)
     return moved
   end
@@ -476,12 +507,15 @@ function meter.create(root, deps)
       return false
     end
     look = newLook
-    local body = id.Font[look.fonts.body]
     local small = id.Font[look.fonts.small]
-    set(name, "font", body)
-    set(time, "font", body)
-    set(rate, "font", id.Font[look.fonts.seconds])
-    set(total, "font", id.Font[look.fonts.smallSeconds])
+    for _, head in ipairs(heads) do
+      local setting = look.labels[head.id]
+      head.rgb = labels.rgb(setting.colour)
+      set(head.label, "font", id.Font[labels.font(setting, look, head.role)])
+      if head.label ~= rate then
+        set(head.label, "rgb", head.rgb or draw.COLOURS.text)
+      end
+    end
     configs = {
       warning = textConfig(small, ui.AlignMode.CENTRE, WARN),
       initials = textConfig(small, ui.AlignMode.CENTRE, draw.COLOURS.text),

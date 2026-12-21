@@ -5,9 +5,9 @@ local cooldowns = require("src/cooldowns")
 local settings = require("src/settings")
 local view = require("src/view")
 
--- The page open over a new install's settings. Returns { page, saved, root, edits, refreshed }.
-local function openPage()
-  local h = { root = fake.component(), saved = settings.load(fakeStore()), edits = 0, refreshed = 0 }
+-- The page open over store's settings, a new install's when nil. Returns { page, saved, root, edits, refreshed }.
+local function openPage(store)
+  local h = { root = fake.component(), saved = settings.load(store or fakeStore()), edits = 0, refreshed = 0 }
   h.page = barspage.create(h.root, 896, 596, {
     saved = h.saved,
     tracker = cooldowns.tracker(),
@@ -56,14 +56,40 @@ end
 describe("barspage", function()
   before_each(fake.reset)
 
+  it(
+    "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
+    function()
+      local store = fakeStore()
+      openPage(store)
+      assert.is_false(shows("Bow of the Last..."))
+      settings.load(store).seeBar("bow")
+      fake.reset()
+      openPage(store)
+      assert.are.same({ true, false, true }, {
+        shows("Bow of the Last..."),
+        shows("Bow of the Last Guardian"),
+        shows("Familiar lifepoints"),
+      })
+    end
+  )
+
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()
     h.saved.setBar("bloodlust", "height", 12)
+    -- The ammo stacks bar starts off.
+    local function offs()
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + ((c.content == "Off" and fake.shown(c)) and 1 or 0)
+      end
+      return n
+    end
+    assert.are.equal(1, offs())
     fake.tick(checks()[5], false)
     assert.are.same({ false, 12 }, { h.saved.bars().bloodlust.on, h.saved.bars().bloodlust.height })
-    assert.are.same({ true, 1 }, { shows("Off"), h.refreshed })
+    assert.are.same({ 2, 1 }, { offs(), h.refreshed })
     fake.tick(checks()[5], true)
-    assert.are.same({ true, false }, { h.saved.bars().bloodlust.on, shows("Off") })
+    assert.are.same({ true, 1 }, { h.saved.bars().bloodlust.on, offs() })
   end)
 
   it("shows each kind of bar its own settings", function()
@@ -100,11 +126,40 @@ describe("barspage", function()
 
   it("moves the markers, and puts them back with the bar", function()
     local h = openPage()
-    fake.press("+", 4)
+    fake.press("+", 3)
     assert.are.equal(26, h.saved.markers().threshold)
     fake.press("+", 1)
     fake.press("Reset this bar")
     assert.are.same({ 25, 278 }, { h.saved.markers().threshold, h.saved.bars().resource.width })
+  end)
+
+  it("sets the chosen bar's labels on its Labels tab, which a bar with none does not offer", function()
+    local h = openPage()
+    fake.press("Cast bar")
+    fake.press("Labels")
+    assert.are.same({ true, true, false }, { shows("Ability"), shows("Time left"), shows("Font") })
+    fake.press("+", 6)
+    local cast = h.saved.bars().castbar.labels
+    assert.are.same({ "hud", 14 }, { cast.name.size, cast.time.size })
+    fake.press("Necrosis")
+    fake.press("+", 1)
+    assert.are.equal(1, h.saved.bars().necrosis.labels.value.x)
+    fake.press("Reset labels")
+    assert.are.equal(0, h.saved.bars().necrosis.labels.value.x)
+    fake.press("Global cooldown")
+    assert.are.same({ false, true }, { shows("Labels"), shows("Height") })
+  end)
+
+  it("unticks HUD on a label at the points its own bar draws it at", function()
+    local h = openPage()
+    fake.press("Adrenaline")
+    fake.press("Labels")
+    fake.press("Familiar lifepoints")
+    local hud = fake.find(function(_, d)
+      return d.check and d.x > 600
+    end)
+    fake.tick(hud)
+    assert.are.equal(10, h.saved.bars().familiarLife.labels.value.size)
   end)
 
   it("enters edit mode from its button", function()
@@ -127,6 +182,10 @@ describe("barspage", function()
   it("writes nothing on a steady frame, and builds at most 900 components with every kind visited", function()
     local h = openPage()
     for _, name in ipairs({ "Global cooldown", "Necrosis", "Familiar special", "Cast bar" }) do
+      fake.press(name)
+    end
+    fake.press("Labels")
+    for _, name in ipairs({ "Necrosis", "Familiar special" }) do
       fake.press(name)
     end
     fake.writes = 0

@@ -229,6 +229,120 @@ describe("cooldowngroup", function()
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, keybind.alpha })
   end)
 
+  it("keeps a tile the action bar marks unusable lit while its ability's buff runs", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    local tile = {
+      key = "RANGED_DEATHS_SWIFTNESS",
+      name = "Death's Swiftness",
+      initials = "DS",
+      icon = 20186,
+      keybind = "V",
+      remaining = 50,
+      usable = false,
+      buff = { sprite = 20185, text = "24", left = 24, full = 30, fill = 0.8 },
+    }
+    g.update({ tile })
+    local icon = fake.find(function(_, d)
+      return d.sprite == 20186
+    end)
+    assert.are.same({ 0xffffff, 1 }, { icon.rgb, label("V").alpha })
+    tile.buff = nil
+    g.update({ tile })
+    assert.are.equal(0x333333, icon.rgb)
+  end)
+
+  it("places, sizes and colours each label from its bar's settings, and shows the name once on", function()
+    local g = group(36)
+    local tiles = readyTiles(1)
+    tiles[1].keybind = "Q"
+    tiles[1].name = "Tile"
+    g.update(tiles)
+    assert.is_nil(label("Tile"))
+    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    settings.labels.keybind = { on = true, place = 9, x = 2, y = -1, size = 15, colour = 0x9fd3ee }
+    settings.labels.name.on = true
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    local name = label("Tile")
+    local x, y = name.x, name.y + name.height + 2 - 36
+    assert.are.same({ 36, ui.AlignMode.CENTRE }, { name.width, name.alignHorizontal })
+    local keybind = label("Q")
+    assert.are.same(
+      { x + 36 - 3 - 30 + 2, y + 36 - 2 - 17 - 1, 30, 17, ui.AlignMode.BOTTOMRIGHT, 0x9fd3ee },
+      { keybind.x, keybind.y, keybind.width, keybind.height, keybind.alignHorizontal, keybind.rgb }
+    )
+    assert.are.equal("MUSEO_SANS_15PT_BOLD", keybind.font)
+    assert.is_false(g.configure(settings))
+    settings.labels.keybind.on = false
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    assert.is_nil(label("Q"))
+  end)
+
+  it("shortens each name to its initials on a 45 px tile, at 9 pt in the 9 pt font", function()
+    local g = group(45)
+    local settings = savedgroups.bar({ size = 45, perRow = 7 })
+    settings.labels.name.on = true
+    g.configure(settings)
+    local tiles = {
+      { key = "A", name = "Fractured Staff of Armadyl", initials = "F", icon = 1, ready = true },
+      { key = "B", name = "Ek-ZekKil", initials = "E", icon = 2, ready = true },
+    }
+    g.update(tiles)
+    assert.is_not_nil(label("FSoA"))
+    assert.is_not_nil(label("EZK"))
+    settings.labels.name.size = 9
+    g.configure(settings)
+    g.update(tiles)
+    assert.are.equal("NOTOSANS_9", label("FSoA").font)
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it(
+    "fills and edges its tiles in the bar's own colours, or every bar's, and writes nothing on a steady tick",
+    function()
+      local g = group(36)
+      g.update(readyTiles(1))
+      local function shownRect(rgb)
+        return fake.find(function(_, d)
+          return d.rgb == rgb and d.width ~= nil and d.width >= 34 and d.height == d.width
+        end)
+      end
+      assert.is_not_nil(shownRect(savedgroups.TILE_COLOURS.background))
+      local settings = savedgroups.bar({ size = 36, perRow = 7, border = 0x112233 })
+      assert.is_true(g.configure(settings, { background = 0x445566, border = "default" }))
+      g.update(readyTiles(1))
+      assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
+      fake.writes = 0
+      assert.is_false(g.configure(settings, { background = 0x445566, border = "default" }))
+      g.update(readyTiles(1))
+      assert.are.equal(0, fake.writes)
+    end
+  )
+
+  it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
+    local g = group(36)
+    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    for _, def in ipairs(savedgroups.LABELS) do
+      settings.labels[def.id] = { on = true, place = 1, x = 1, y = 1, size = 15, colour = "yellow" }
+    end
+    g.configure(settings)
+    local tiles = readyTiles(3)
+    tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
+    tiles[3].count = "2"
+    tiles[3].charges = 2
+    g.update(tiles, 0)
+    g.step(0.1, 0.1)
+    fake.writes = 0
+    assert.is_false(g.configure(settings))
+    g.update(tiles, 0.1)
+    g.step(0.2, 0.1)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("adds an ability's description to its cooldown tooltip, ending with Ready", function()
     local tooltip = view.tooltip(fake.component())
     local g = view.cooldownGroup(fake.component(), tooltip, function(key)
@@ -438,6 +552,147 @@ describe("cooldowngroup", function()
     assert.is_nil(samples.label("Blast"))
   end)
 
+  it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    local tiles = readyTiles(2)
+    tiles[2].queued = true
+    tiles[2].keybind = "Q"
+    tiles[1].count = "6"
+    tiles[1].stacks = { key = "necrosis", count = 6, max = 12, gold = 6, notch = 6 }
+    g.update(tiles, 0)
+    g.press("Q")
+    local custom = { readyColour = 0x5fd3ff, readyBorder = "corners", queuedColour = 0xffffff, nextColour = 0xc8281c }
+    g.setLook(samples.look(custom))
+    local frames = {}
+    for _, c in ipairs(fake.created) do
+      if c.parent == g.layer and c.rects ~= nil and fake.shown(c) then
+        frames[#frames + 1] = c
+      end
+    end
+    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box.
+    assert.are.equal(3, #frames)
+    local band = fake.find(function(_, d)
+      return d.rgb == 0xffffff and d.width == 36 and d.height == 2
+    end)
+    assert.is_not_nil(band)
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0xc8281c and d.height == 5
+    end))
+    fake.writes = 0
+    g.update(tiles, 0)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("dims an empty tile, such as Ammo in use with none, and draws no ready border round it", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    g.update({ { key = "AMMO_IN_USE", name = "Ammo in use", initials = "", ready = true, empty = true } }, 0)
+    local function shown(test)
+      return fake.find(function(c, d)
+        return c.parent == g.layer and fake.shown(c) and test(d)
+      end)
+    end
+    assert.is_not_nil(shown(function(d)
+      return d.fill and d.rgb == 0 and d.alpha ~= nil and d.alpha < 1 and d.width == 34
+    end))
+    assert.is_nil(shown(function(d)
+      return d.rects ~= nil
+    end))
+  end)
+
+  it(
+    "shows a running buff's time in each style with the running highlight, and its cooldown again once it ends",
+    function()
+      local buff = { sprite = 20184, text = "22", left = 22, full = 30, fill = 22 / 30 }
+      local function cooling(withBuff)
+        return {
+          { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, remaining = 52, buff = withBuff },
+        }
+      end
+      local look = samples.look({ runColour = 0x5fd3ff })
+      local function shownRect(test)
+        return fake.find(function(_, d)
+          return d.fill and test(d)
+        end)
+      end
+      -- The shown dimming rect over a cooling icon.
+      local function dimmed()
+        return shownRect(function(d)
+          return d.rgb == 0 and d.alpha ~= nil and d.alpha < 1 and d.width == 34
+        end)
+      end
+      for _, buffStyle in ipairs({ "plate", "large", "bar" }) do
+        fake.reset()
+        local g = group(36)
+        g.setLook(look)
+        g.configure(savedgroups.bar({ size = 36, buffStyle = buffStyle }))
+        g.update(cooling(buff), 0)
+        local time = label("22")
+        assert.is_not_nil(time, buffStyle)
+        assert.is_true(g.shownBuffs[20184], buffStyle)
+        local plate = shownRect(function(d)
+          return d.rgb == 0x5fd3ff and d.width == 36
+        end)
+        local drain = shownRect(function(d)
+          return d.rgb == 0x5fd3ff and d.height == 3
+        end)
+        assert.are.same({ buffStyle == "plate", buffStyle == "bar" }, { plate ~= nil, drain ~= nil })
+        if buffStyle == "large" then
+          assert.are.equal("MUSEO_SANS_15PT_BOLD", time.font)
+        end
+        -- The icon stays lit with no cooldown while the buff runs, and dims with its cooldown once the buff ends.
+        assert.is_nil(label("52"), buffStyle)
+        assert.is_nil(dimmed(), buffStyle)
+        fake.writes = 0
+        g.update(cooling(buff), 0)
+        assert.are.equal(0, fake.writes, buffStyle)
+        g.update(cooling(nil), 0)
+        assert.is_nil(label("22"))
+        assert.is_not_nil(label("52"), buffStyle)
+        assert.is_not_nil(dimmed(), buffStyle)
+        assert.is_nil(g.shownBuffs[20184])
+      end
+    end
+  )
+
+  -- Galeshot cooling with Searing Winds' count of abilities left running.
+  local function galeshot()
+    return {
+      {
+        key = "RANGED_GALESHOT",
+        name = "Galeshot",
+        initials = "G",
+        icon = 23731,
+        remaining = 20,
+        buff = { sprite = 23877, text = "5" },
+      },
+    }
+  end
+
+  it("shows a running buff's count with no drain over a bar, writing nothing when unchanged", function()
+    local g = group(36)
+    g.setLook(samples.look({ runColour = 0x5fd3ff }))
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    g.update(galeshot(), 0)
+    assert.is_not_nil(label("5"))
+    assert.is_nil(fake.find(function(_, d)
+      return d.rgb == 0x5fd3ff and d.height == 3
+    end))
+    assert.is_true(g.shownBuffs[23877])
+    fake.writes = 0
+    g.update(galeshot(), 0)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("leaves a running buff to the buff rows while its time label is off", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "plate", labels = { buff = { on = false } } }))
+    g.update(galeshot(), 0)
+    assert.is_nil(label("5"))
+    assert.is_nil(g.shownBuffs[23877])
+  end)
+
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
     local g = group(36, 7, "down", root)
@@ -452,5 +707,88 @@ describe("cooldowngroup", function()
     assert.are.equal(2, frames)
     g.destroy()
     assert.are.equal(0, fake.live(root))
+  end)
+
+  it("lists only its cooling abilities as bars, soonest ready on top, filling, steady unchanged and idle", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar({ size = 36, timers = { show = "bars" } }))
+    local tiles = readyTiles(4)
+    tiles[2] = { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 }
+    tiles[4] = { key = "ASPHYX", name = "Asphyxiate", icon = 14237, remaining = 6, cooldown = 20 }
+    assert.is_true(g.update(tiles, 0))
+    assert.is_nil(label("Tile 1"))
+    local asphyx, sun = label("Asphyxiate"), label("Sunshine")
+    assert.is_true(asphyx.y < sun.y)
+    assert.are.same({ w = 250, h = 42 }, { w = g.bounds.w, h = g.bounds.h })
+    -- Sunshine's 12 of 60 seconds back fills a fifth of the 229 pixels right of its icon.
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.rgb == 0x8a96a3 and d.y == sun.y + 1 and d.width == 45
+    end))
+    fake.writes = 0
+    assert.is_false(g.update(tiles, 0))
+    g.step(0, 0.02)
+    assert.are.equal(0, fake.writes)
+    g.step(1.1, 0.02)
+    assert.is_not_nil(label("47"))
+    -- Asphyxiate comes off cooldown and leaves the list.
+    tiles[4] = readyTiles(4)[4]
+    assert.is_true(g.update(tiles, 0))
+    assert.is_nil(label("Asphyxiate"))
+    assert.are.same({ w = 250, h = 20 }, { w = g.bounds.w, h = g.bounds.h })
+    -- With nothing cooling the list is empty, keeps one bar's room, and its steps write nothing.
+    tiles[2] = readyTiles(2)[2]
+    assert.is_false(g.update(tiles, 0))
+    assert.is_nil(label("Sunshine"))
+    fake.writes = 0
+    g.step(0.3, 0.02)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("goes back to its icons when shown as icons again", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
+    local tiles = readyTiles(2)
+    g.update(tiles, 0)
+    assert.is_true(g.configure(savedgroups.bar({ size = 36, perRow = 7 })))
+    assert.is_true(g.update(tiles, 0))
+    assert.are.same({ x = 95, y = 0, w = 74, h = 36 }, g.bounds)
+    assert.are.same({ x = 0, y = 0 }, g.origin)
+  end)
+
+  it(
+    "hides its bars with no room while concealed, as with its module off, moving nothing when concealed again",
+    function()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
+      assert.is_true(g.conceal(nil))
+      assert.is_nil(label("Sunshine"))
+      assert.are.same({ x = 0, y = 0, w = 0, h = 0 }, g.bounds)
+      assert.is_false(g.conceal(nil))
+      fake.writes = 0
+      g.step(1, 0.02)
+      assert.are.equal(0, fake.writes)
+    end
+  )
+
+  it("draws its bars at the time they were read mid tick, as a step from the server tick would", function()
+    local tiles = { { key = "SUN", name = "Sunshine", icon = 20183, remaining = 4.2, cooldown = 60 } }
+    local function shown(since)
+      fake.reset()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      g.update(tiles, since)
+      if since == 0 then
+        g.step(0.3, 0.02)
+      end
+      local fill = fake.find(function(_, d)
+        return d.rgb == 0x8a96a3
+      end)
+      local writes = fake.writes
+      g.step(0.3, 0.02)
+      return { label("4") ~= nil, fill.width, fake.writes - writes }
+    end
+    assert.are.same(shown(0), shown(0.3))
+    assert.are.same({ true, 214, 0 }, shown(0.3))
   end)
 end)

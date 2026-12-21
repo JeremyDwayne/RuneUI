@@ -1,0 +1,114 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local samples = require("spec/support/samples")
+local savedammo = require("src/savedammo")
+local view = require("src/view")
+
+local label = samples.label
+local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 }
+local FREE = {
+  icon = -52303,
+  name = "Free ability",
+  short = "Free",
+  count = 12,
+  max = 12,
+  earned = { text = "9", fill = 1 },
+}
+
+-- The icon over a new install's settings with changes, on and shown. Returns the element and its settings.
+local function icon(changes)
+  local settings = savedammo.load(fakeStore()).ammo().icon
+  settings.on = true
+  for field, value in pairs(changes or {}) do
+    settings[field] = value
+  end
+  local element = view.ammoIcon(fake.component())
+  element.setLook(samples.look())
+  return element, settings
+end
+
+describe("ammoicon", function()
+  before_each(fake.reset)
+
+  it("puts its name on the icon shortened to fit, whole under or beside it, or nowhere", function()
+    local element, settings = icon()
+    element.update(SPORE, settings, true)
+    assert.are.same({ 45, 45 }, { element.bounds.w, element.bounds.h })
+    assert.is_not_nil(label("Spore"))
+    settings.short = false
+    element.update(SPORE, settings, true)
+    assert.is_not_nil(label("Da"))
+    settings.name = "under"
+    element.update(SPORE, settings, true)
+    local under = label("Deathspore arrows")
+    assert.are.same({ 0, 47 }, { under.x, under.y })
+    assert.is_true(element.bounds.w > 45 and element.bounds.h > 45)
+    settings.name = "beside"
+    element.update(SPORE, settings, true)
+    assert.are.same({ 51, 0 }, { under.x, under.y })
+    assert.are.equal(45, element.bounds.h)
+    settings.name = "none"
+    element.update(SPORE, settings, true)
+    assert.is_nil(label("Deathspore arrows"))
+  end)
+
+  it("counts its stacks as a number at the top right or as blocks under the icon", function()
+    local element, settings = icon()
+    element.update(SPORE, settings, true)
+    assert.is_not_nil(label("7"))
+    settings.stacks = "blocks"
+    element.update(SPORE, settings, true)
+    assert.is_nil(label("7"))
+    local blocks = fake.find(function(_, d)
+      return d.rects ~= nil and #d.rects == 24
+    end)
+    assert.is_not_nil(blocks)
+    assert.are.equal(45 + 2 + 6, element.bounds.h)
+  end)
+
+  it("shows the earned buff's time inside the next hit highlight, its name on a plate, and no stacks", function()
+    local element, settings = icon({ name = "under" })
+    element.update(FREE, settings, true)
+    assert.is_not_nil(label("9"))
+    assert.is_nil(label("12"))
+    local name = label("Free")
+    local plate = fake.find(function(_, d)
+      return d.rgb == 0xf2c66d and d.y == name.y and d.width == name.width
+    end)
+    assert.is_not_nil(plate)
+    fake.writes = 0
+    element.update(FREE, settings, true)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("shows the ammo's cooldown time where the earned time goes, with no stacks or highlight", function()
+    local element, settings = icon()
+    element.update(
+      { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" },
+      settings,
+      true
+    )
+    assert.is_not_nil(label("28"))
+    assert.is_nil(label("0"))
+    assert.is_nil(fake.find(function(_, d)
+      return d.rgb == 0xf2c66d
+    end))
+    fake.writes = 0
+    element.update(
+      { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" },
+      settings,
+      true
+    )
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("takes no room while off and keeps its room while it has nothing to show", function()
+    local element, settings = icon()
+    element.update(SPORE, settings, true)
+    element.update(nil, settings, true)
+    assert.are.same({ true, 45, true }, { element.layer.hidden, element.bounds.w, element.inUse })
+    settings.on = false
+    element.update(SPORE, settings, true)
+    assert.are.same({ true, 0, false }, { element.layer.hidden, element.bounds.w, element.inUse })
+  end)
+end)

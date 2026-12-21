@@ -6,7 +6,9 @@ local bardefs = {}
 
 -- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
 -- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
--- the combat style that builds a stack bar's stacks, max the most it holds, and needs what a fill bar waits for.
+-- the combat style that builds a stack bar's stacks, max the most it holds, needs what a bar waits for before it shows
+-- at all, untilWorn that its bar stays off the Bars page and out of edit mode until its item has been worn once, and
+-- off says it starts turned off.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -35,7 +37,27 @@ bardefs.BARS = {
     rgb = 0xc8281c,
     role = "small",
     style = "melee",
-    max = 4,
+    max = 8,
+  },
+  {
+    name = "bow",
+    label = "Bow of the Last Guardian",
+    kind = "stacks",
+    rgb = 0x2b8a1e,
+    role = "small",
+    max = 7,
+    needs = "Bow worn",
+    untilWorn = true,
+  },
+  {
+    name = "ammoStacks",
+    label = "Ammo stacks",
+    kind = "stacks",
+    rgb = 0x9fd3ee,
+    role = "small",
+    max = 12,
+    needs = "Ammo with stacks",
+    off = true,
   },
   {
     name = "familiarLife",
@@ -60,6 +82,18 @@ for _, def in ipairs(bardefs.BARS) do
   bardefs.BY_NAME[def.name] = def
 end
 
+-- The labels each kind of bar draws, in the order its Labels tab lists them, each with its id, name and default
+-- src/labels setting.
+local function label(id, title, place, on)
+  return { id = id, label = title, default = { on = on, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
+end
+bardefs.LABELS = {
+  global = {},
+  fill = { label("value", "Percent", 5, true) },
+  stacks = { label("value", "Count", 5, false) },
+  cast = { label("name", "Ability", 4, true), label("time", "Time left", 6, true) },
+}
+
 -- What a whole cast's stacks and the changed colour are by default.
 bardefs.GOLD = 0xf2c66d
 bardefs.CHANGED = 0xffffff
@@ -79,22 +113,35 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8 }
-HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 14, 14, 22
+local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6, ammoStacks = 6 }
+HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
--- the adrenaline bar's width. texture and textSize are "hud" to follow the Style page. changeWhen, changeAt and
--- changeColour turn the bar another colour below, or at or above, a percent or number of stacks.
+-- the adrenaline bar's width. texture is "hud" to follow the Style page, and labels holds each of the kind's LABELS
+-- settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or above, a percent or
+-- number of stacks.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
-  local bar = { on = true, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
+  local bar = { on = not def.off, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
   if name ~= "resource" then
     bar.match = true
   end
   if def.kind == "global" then
     return bar
   end
-  bar.textSize = "hud"
+  bar.labels = {}
+  for _, each in ipairs(bardefs.LABELS[def.kind]) do
+    local setting = {}
+    for field, value in pairs(each.default) do
+      setting[field] = value
+    end
+    bar.labels[each.id] = setting
+  end
+  -- Adrenaline's percent fits its thinner bar at 11 pt, a pixel low so its digits sit in the middle of the fill.
+  if name == "resource" then
+    bar.labels.value.size = 11
+    bar.labels.value.y = 1
+  end
   if def.kind ~= "stacks" then
     bar.texture = def.role == "small" and "flat" or "hud"
   end
@@ -102,7 +149,6 @@ function bardefs.defaults(name)
     bar.font = "hud"
     return bar
   end
-  bar.text = def.kind == "fill"
   bar.changeWhen = "off"
   bar.changeAt = def.kind == "fill" and 25 or def.max // 2
   bar.changeColour = "default"

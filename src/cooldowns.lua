@@ -1,5 +1,8 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
+local ammo = require("src/ammo")
+local buffmatch = require("src/buffmatch")
+
 local cooldowns = {}
 
 -- Cooldown key prefixes that name a combat style. Melee abilities are split by skill, such as
@@ -23,14 +26,16 @@ local BARE_HANDED = 7
 local NO_FORMS = {}
 local NO_STACKS = {}
 
--- Just-used struct keys shared by many abilities, which lend their icon but not their name: every weapon
--- special reports the special attack, whose icon its action bar slot shows.
-local GENERIC_STRUCTS = { CONSTITUTION_SPECIAL_ATTACK = true }
-
 -- The just-used struct key of an Essence of Finality special, which is also its tile's key. It has no cooldown
 -- vars of its own: a stored special with a cooldown starts that special's vars, and one without starts none.
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 local NO_COOLDOWN = {}
+-- The just-used struct key every worn weapon's special reports, which is also the key of the special attack tile. That
+-- tile counts the cooldown of the special of the weapon worn now. Each weapon special also has a tile of its own,
+-- keyed WEAPON_<NAME>.
+local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
+local WEAPON = "WEAPON_"
+local NECRO_WEAPON = "WEAPON_NECRO_"
 
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
@@ -44,6 +49,33 @@ local RECASTS = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
 -- Ticks the global cooldown runs after COMBATV2_GLOBAL_COOLDOWN_START, unless COMBATV2_GLOBAL_COOLDOWN_END
 -- names a later tick.
 local GLOBAL_TICKS = 3
+
+-- The cooldown var stem of an ability key: COMBATV2_COOLDOWN_<KEY>, but COMBATV2_ABILITY_WEAPON_COOLDOWN_<NAME> for a
+-- weapon special keyed WEAPON_<NAME> other than the necromancy armguards'.
+local function varStem(key)
+  if key:sub(1, #WEAPON) == WEAPON and key:sub(1, #NECRO_WEAPON) ~= NECRO_WEAPON then
+    return "COMBATV2_ABILITY_WEAPON_COOLDOWN_" .. key:sub(#WEAPON + 1)
+  end
+  return "COMBATV2_COOLDOWN_" .. key
+end
+
+-- The cooldown vars to read at load for rows, src/abilitybook rows: each ability's _START and _END, and a second
+-- charge's. Ammo in use has none.
+function cooldowns.loadVars(rows)
+  local names = {}
+  for _, row in ipairs(rows) do
+    local stem = varStem(row.key)
+    if row.key ~= ammo.KEY then
+      names[#names + 1] = stem .. "_START"
+      names[#names + 1] = stem .. "_END"
+    end
+    if CHARGES[row.key] then
+      names[#names + 1] = stem .. "_CHARGE2_START"
+      names[#names + 1] = stem .. "_CHARGE2_END"
+    end
+  end
+  return names
+end
 
 -- "MAGIC_SUNSHINE" -> "magic": the combat style a cooldown key belongs to, or nil for a style-free one.
 function cooldowns.styleOf(key)
@@ -112,6 +144,11 @@ function cooldowns.tracker()
   -- special that started none. Amulets are swapped with the weapon, so each style keeps its own. A use before
   -- the style is known is filed under ESSENCE, which a style with no use of its own falls back to.
   local essenceStored = {}
+  -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
+  -- the cooldown key its last special started, or false for a special that started none.
+  local worn = {}
+  local wornFrom = nil
+  local specialOf = {}
 
   local fired = {}
 
@@ -141,8 +178,9 @@ function cooldowns.tracker()
   -- WEAPON_<NAME>. A second charge's and a recast stage's vars fold into their ability's key, and a stage's
   -- start does not count as the ability starting. COMBATV2_MAINHAND_STYLE sets the weapon's style. The global
   -- cooldown's START sets the clock, back as well as on, since another world's ticks can be behind.
-  -- COMBATV2_QUEUED_BAR and _SLOT name the queued ability.
-  function tracker.onVar(name, old, new)
+  -- COMBATV2_QUEUED_BAR and _SLOT name the queued ability. seeding marks a value read at load, which sets its
+  -- cooldown but neither moves the clock nor counts as the ability firing.
+  function tracker.onVar(name, old, new, seeding)
     if old == new then
       return
     end
@@ -200,12 +238,18 @@ function cooldowns.tracker()
     changed = true
     local base = cooldowns.baseKey(key)
     local recast = key:match("_RECAST_%d+$") ~= nil
-    local a = ability(base)
+    local a
+    if seeding then
+      a = abilities[base] or {}
+      abilities[base] = a
+    else
+      a = ability(base)
+    end
     if edge == "START" then
       if key == base then
         a.start = new
       end
-      if now == nil or new >= now then
+      if not seeding and (now == nil or new >= now) then
         now = new
         abilityStyle = cooldowns.styleOf(base) or abilityStyle
         if not recast then
@@ -219,6 +263,12 @@ function cooldowns.tracker()
     else
       a.charged = new
     end
+  end
+
+  -- Sets the cooldown var name to value as read at load, for a cooldown that may have been running since before it.
+  -- The clock starts at the next global cooldown, so until then the cooldown shows ready.
+  function tracker.seedVar(name, value)
+    tracker.onVar(name, nil, value, true)
   end
 
   -- The cooldown that started this tick for the just-used ability: the only one, or the one whose key
@@ -237,8 +287,9 @@ function cooldowns.tracker()
   -- Names a cooldown that started this tick from the just-used ability, read here because its change
   -- can arrive after the _START change. An unchanged just-used var is stale, so a repeat use keeps the
   -- earlier name. An Essence of Finality special takes the name on its own key, and the cooldown it started,
-  -- if any, becomes its tile's in the worn weapon's style. Returns { key, name, icon } when it named one, for
-  -- saving.
+  -- if any, becomes its tile's in the worn weapon's style. A worn weapon's special names nothing, since every special
+  -- reports the same struct, and the cooldown it started, if any, becomes the special attack tile's while that weapon
+  -- is worn. Returns { key, name, icon } when it named one, for saving.
   function tracker.onTick(readJustUsed)
     local info = justUsedChanged and readJustUsed() or nil
     local key = info and #startedThisTick > 0 and startedBy(info) or nil
@@ -247,13 +298,17 @@ function cooldowns.tracker()
       key = ESSENCE
       ability(ESSENCE)
       changed = true
+    elseif info ~= nil and info.key == SPECIAL then
+      if worn[1] ~= nil then
+        specialOf[worn[1].id] = key or false
+      end
+      key = nil
+      changed = true
     end
     local learned = nil
     if key ~= nil then
       local a = abilities[key]
-      if not GENERIC_STRUCTS[info.key] then
-        a.name = info.name
-      end
+      a.name = info.name
       a.icon = info.icon
       learned = { key = key, name = a.name, icon = a.icon }
     end
@@ -279,15 +334,29 @@ function cooldowns.tracker()
     return queuedBar, queuedSlot
   end
 
+  -- Sets the worn weapons, a list of { id, name } with the main hand first, as src/adapter weapons reads them. The
+  -- same list again, as the adapter gives until the gear changes, changes nothing.
+  function tracker.wear(weapons)
+    if weapons == wornFrom then
+      return
+    end
+    wornFrom = weapons
+    worn = {}
+    for i, weapon in ipairs(weapons or {}) do
+      worn[i] = { id = weapon.id, name = weapon.name:lower() }
+    end
+    changed = true
+  end
+
   -- The worn weapon's combat style as a STYLES value, else that of the latest started cooldown that has one,
   -- or nil before either.
   function tracker.style()
     return weaponStyle or abilityStyle
   end
 
-  -- Restores names and icons, { [key] = { name, icon, forms } }, without adding to known(). A missing field
+  -- Restores names and icons, { [key] = { name, icon, forms, weapon } }, without adding to known(). A missing field
   -- keeps the one seeded before, so learned names can follow src/presets. forms lists { name, icon } for
-  -- every form the ability's bar slot can show, such as Greater Sunshine.
+  -- every form the ability's bar slot can show, such as Greater Sunshine, and weapon names a weapon special's weapon.
   function tracker.seed(saved)
     for key, info in pairs(saved) do
       local a = abilities[key] or {}
@@ -295,6 +364,7 @@ function cooldowns.tracker()
       a.name = info.name or a.name
       a.icon = info.icon or a.icon
       a.forms = info.forms or a.forms
+      a.weapon = info.weapon and info.weapon:lower() or a.weapon
     end
   end
 
@@ -321,13 +391,35 @@ function cooldowns.tracker()
     return left * 6 / 10, (finish - globalStart) * 6 / 10
   end
 
+  -- The weapon special cooldown the special attack tile counts: the one a worn weapon's last special started, or
+  -- before its first special, such as after a reload, that of the special whose weapon's name is in a worn weapon's
+  -- name, so an augmented one matches too. A weapon whose special has no cooldown counts none.
+  local function specialCooldown()
+    for _, weapon in ipairs(worn) do
+      local stored = specialOf[weapon.id]
+      if stored ~= nil then
+        return stored and abilities[stored] or NO_COOLDOWN
+      end
+    end
+    for _, weapon in ipairs(worn) do
+      for key, a in pairs(abilities) do
+        if a.weapon ~= nil and key:sub(1, #WEAPON) == WEAPON and weapon.name:find(a.weapon, 1, true) then
+          return a
+        end
+      end
+    end
+    return NO_COOLDOWN
+  end
+
   -- The tile model of the ability with key, as tracker.tiles describes it.
-  local function tile(key, slots, stacks, queuedIcon)
+  local function tile(key, slots, stacks, queuedIcon, buffs)
     local a = abilities[key] or {}
     local name = a.name or nameFromKey(key)
     local icon = a.icon
     local timed = a
-    if key == ESSENCE then
+    if key == SPECIAL then
+      timed = specialCooldown()
+    elseif key == ESSENCE then
       local stored = essenceStored[tracker.style() or ESSENCE]
       if stored == nil then
         stored = essenceStored[ESSENCE]
@@ -369,10 +461,15 @@ function cooldowns.tracker()
         break
       end
     end
+    local buff = buffs and buffmatch.find(buffs, key, icon, a.forms)
+    if buff ~= nil and buff.text == nil then
+      buff = nil
+    end
     return {
       key = key,
       name = name,
       initials = initials(name),
+      buff = buff,
       icon = icon,
       keybind = slot and slot.keybind,
       usable = not slot or slot.usable,
@@ -387,6 +484,13 @@ function cooldowns.tracker()
     }
   end
 
+  -- The src/auras model of the running buff of the ability with key, found by src/buffmatch through buffs(sprite),
+  -- or nil while none runs. A custom buff group shows an ability's buff through this.
+  function tracker.buff(key, buffs)
+    local a = abilities[key] or NO_COOLDOWN
+    return buffmatch.find(buffs, key, a.icon, a.forms)
+  end
+
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
   -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge is left,
@@ -397,12 +501,14 @@ function cooldowns.tracker()
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.
   -- built: the models already built for this update by key, so bars that share an ability share its model.
-  function tracker.tiles(keys, slots, stacks, queuedIcon, built)
+  -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
+  -- buff runs with a time or a count carries that model as buff, found by src/buffmatch.
+  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs)
     built = built or {}
     local tiles = {}
     for i, key in ipairs(keys) do
       if built[key] == nil then
-        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon)
+        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon, buffs)
       end
       tiles[i] = built[key]
     end

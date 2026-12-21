@@ -13,9 +13,11 @@ frames.LIFEPOINTS = {
 
 -- Stacks that show on a bar of their own, by its src/bardefs name, read by their VarPlayer name, with the cooldown key
 -- of the ability that spends them when one does, the stacks it spends per cast, its cap when nil, and the stacks one
--- block of the bar stands for, 1 when nil. Residual
--- souls cap at 3, or 5 with a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6
--- blocks for 12 stacks. Bloodlust builds to 4 stacks and empowers the next Flurry, Hurricane or Assault.
+-- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
+-- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
+-- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
+-- stacks reads them only while a worn weapon's name holds weapon. The Bow of the Last Guardian fills at 7, or 3 while
+-- Balance by Force runs, as balanceVar says, and once full its next hit is buffed, which turns the bar gold.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -36,6 +38,16 @@ frames.SPENDERS = {
     key = "bloodlust",
     var = "COMBATV2_BUFF_MELEE_BLOODLUST_STACKS",
     max = 4,
+    berserkMax = 8,
+  },
+  {
+    key = "bow",
+    var = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS",
+    max = 7,
+    balanceMax = 3,
+    balanceVar = "COMBATV2_BUFF_BALANCE_BY_FORCE_ACTIVE",
+    weapon = "bow of the last guardian",
+    goldFull = true,
   },
 }
 
@@ -46,9 +58,13 @@ frames.VARS = {
   SA_ENERGY = true,
   NPCTARGET = true,
   COMBATV2_TARGET_SIDE_PANEL_HEALTH = true,
+  COMBATV2_BUFF_MELEE_BERSERK_ACTIVE = true,
 }
 for _, spender in ipairs(frames.SPENDERS) do
   frames.VARS[spender.var] = true
+  if spender.balanceVar ~= nil then
+    frames.VARS[spender.balanceVar] = true
+  end
 end
 
 -- The most special move points a familiar holds.
@@ -181,13 +197,17 @@ end
 -- The resource bars' models by src/bardefs name, nil for one with nothing to show.
 -- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
 --         lantern = whether a Soulbound lantern is equipped, familiar = the familiar's { life, lifeMax, points }, nil
---         with none out }
+--         with none out, wearing = { [spender key] = true } for each weapon a spender needs that is worn, balance =
+--         whether Balance by Force runs, ammo = the src/ammo stack row of the ammo or spell in use, nil with none }
 -- markers: { threshold = percent, ultimate = percent }
 -- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
 -- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%".
--- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock }:
--- gold counts the stacks in whole casts, notch marks one cast when the bar holds more, and perBlock is the stacks
--- one block stands for, 1 when nil. byAbility holds each by the cooldown key of the ability that spends it.
+-- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock,
+-- words, text }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, notch marks
+-- one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say what the next
+-- hit or cast gains, and text, such as the ammo's "cooldown 28", shows in place of the count. A weapon's bar is nil
+-- while the weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the cooldown key of
+-- the ability that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
@@ -205,22 +225,35 @@ function frames.resources(reads, markers)
     models.familiarPoints = familiarBar(reads.familiar.points, frames.FAMILIAR_POINTS)
   end
   for _, spender in ipairs(frames.SPENDERS) do
-    local max = reads.lantern and spender.lanternMax or spender.max
-    local perCast = spender.perCast or max
-    local count = math.min(reads.spenders[spender.var] or 0, max)
-    local row = {
-      key = spender.key,
-      count = count,
-      max = max,
-      gold = count // perCast * perCast,
-      notch = perCast < max and perCast or nil,
-      perBlock = spender.perBlock,
-    }
-    models[spender.key] = row
-    if spender.ability ~= nil then
-      models.byAbility[spender.ability] = row
+    if spender.weapon == nil or reads.wearing and reads.wearing[spender.key] then
+      local held = reads.spenders[spender.var] or 0
+      local max = reads.lantern and spender.lanternMax or spender.max
+      if spender.berserkMax ~= nil and (reads.berserk or held > max) then
+        max = spender.berserkMax
+      end
+      if spender.balanceMax ~= nil and reads.balance then
+        max = spender.balanceMax
+      end
+      local perCast = spender.perCast or max
+      local count = math.min(held, max)
+      local row = {
+        key = spender.key,
+        count = count,
+        max = max,
+        gold = spender.ability and count // perCast * perCast or 0,
+        notch = perCast < max and perCast or nil,
+        perBlock = spender.perBlock,
+      }
+      if spender.goldFull and count >= max then
+        row.gold = count
+      end
+      models[spender.key] = row
+      if spender.ability ~= nil then
+        models.byAbility[spender.ability] = row
+      end
     end
   end
+  models.ammoStacks = reads.ammo
   return models
 end
 

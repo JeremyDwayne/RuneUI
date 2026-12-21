@@ -16,7 +16,7 @@ local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
 local profilepage = require("src/profilepage")
 local ribbon = require("src/ribbon")
-local style = require("src/style")
+local templates = require("src/templates")
 
 local options = {}
 
@@ -46,6 +46,8 @@ local PAGE_H = CONTENT_H - FOOTER
 -- Footer game buttons from the right with their widths, and the gap between them and at the window's edge.
 local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Reset defaults", 150 }, { "Edit mode", 110 } }
 local FOOTER_GAP = 12
+-- The action bar slots an ability's model is built with on the Buffs page: none, as its keybind is not shown.
+local NO_SLOTS = {}
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
 -- view = src/view, book = src/abilitybook, cooldown(struct) reading an ability's cooldown in seconds, room(tiles)
@@ -54,7 +56,8 @@ local BUTTON_H = 28
 -- lists, each { name, label }, refresh = function redrawing the HUD, configured = function run as the window or edit
 -- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
 -- optional function run first on Esc, returning true when a popup above the window took the key, history = function
--- opening the fight history, run from the Damage meter page }.
+-- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
+-- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open }.
 -- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
 -- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
 -- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
@@ -110,8 +113,7 @@ function options.create(root, deps)
   end
 
   -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
-  -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends. The Buffs
-  -- page's Display tab takes rows from the Style page, which builds as the window opens.
+  -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends.
   -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
   -- Delete confirm run.
   local pickedProfile, profileSwitched, confirmFor
@@ -128,8 +130,12 @@ function options.create(root, deps)
             pickedProfile = id
           end,
           switched = profileSwitched,
+          changed = refresh,
           confirm = confirmFor,
         })
+      end,
+      show = function(page)
+        page.redraw()
       end,
     },
     {
@@ -168,9 +174,12 @@ function options.create(root, deps)
       id = "buffs",
       label = "Buffs",
       build = function(layer)
-        local page = buffspage.create(layer, PAGE_W, PAGE_H, {
+        return buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
           info = deps.auraInfo,
+          ability = function(key)
+            return tracker.tiles({ key }, NO_SLOTS)[1]
+          end,
           wielded = tracker.style,
           catalog = catalog.rows,
           describe = deps.describe,
@@ -178,14 +187,6 @@ function options.create(root, deps)
           toScreen = toScreen,
           refresh = refresh,
         })
-        local appearance = pages.appearance
-        local display = page.display
-        local auraIcons = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
-        appearance.choiceRow(display, 24, 18, PAGE_W - 48, "Buff icons", auraIcons, "auraBars", 120)
-        appearance.choiceRow(display, 24, 68, PAGE_W - 48, "Debuff border", style.DEBUFF_EDGES, "debuffEdge", 96)
-        -- The Style page redrew its rows as the window opened, before these were built.
-        appearance.open()
-        return page
       end,
       show = function(page)
         page.redraw()
@@ -274,7 +275,10 @@ function options.create(root, deps)
   local NAV_GROUPS = {}
   for i, group in ipairs({
     { pages = { "profiles" } },
-    { label = "RuneUI HUD", pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party", "meter" } },
+    {
+      label = "RuneUI HUD",
+      pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party", "meter" },
+    },
     { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
   }) do
     NAV_GROUPS[i] = { label = group.label, pages = {} }
@@ -353,9 +357,13 @@ function options.create(root, deps)
     editMode = editmode.create(root, {
       saved = saved,
       elements = elements,
+      -- The window's own fields take typed keys too, so nudging waits while it is open.
+      typed = function()
+        return (windowOpen and 1 or 0) + (deps.typed and deps.typed() or 0)
+      end,
       view = deps.view,
       label = function(name)
-        local group = saved.group(name)
+        local group = saved.group(name) or saved.buffGroup(name)
         return group and group.title
       end,
       reset = function()
@@ -393,7 +401,8 @@ function options.create(root, deps)
     end
   end
 
-  -- The open Reset positions confirm, or nil. It sits over the screen, so edit mode's toolbar can open it too.
+  -- The open dialog, Reset positions, Reset defaults or a Manage profiles confirm, or nil. It sits over the screen, so
+  -- edit mode's toolbar can open Reset positions too.
   local confirm = nil
 
   local function closeConfirm()
@@ -457,23 +466,22 @@ function options.create(root, deps)
     })
   end
 
-  -- Asks first, then puts every setting back to its default and builds the window again from them.
+  -- Asks which src/templates template to put the profile in use back to, then writes it and builds the HUD and the
+  -- window again from it.
   function resetDefaults()
     closePopups()
     closeConfirm()
-    confirm = popupwindow.confirm(root, {
-      title = "Reset defaults?",
-      body = "Every setting goes back to its default: style, bars, positions, cooldown groups, buffs, "
-        .. "party frames and game windows.",
+    local list = saved.profiles()
+    confirm = popupwindow.choose(root, {
+      title = "Reset " .. list.name(list.active()) .. "?",
+      body = "Every setting in this profile goes back to the one you pick, the Buffs page lists included. Learned "
+        .. "abilities stay.",
+      choices = templates.LIST,
       cancelLabel = "Cancel",
-      confirmLabel = "Reset defaults",
-      onConfirm = function()
+      onPick = function(template)
         confirm = nil
-        saved.resetDefaults()
-        refresh()
-        placeAll()
-        window.close()
-        openWindow()
+        saved.resetDefaults(template)
+        profileSwitched()
       end,
       onCancel = function()
         confirm = nil

@@ -3,13 +3,13 @@ local unitframe = {}
 
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local labels = require("src/labels")
 local style = require("src/style")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
-local styleText = hudparts.styleText
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local POWER_HEIGHT = 6
 -- Game frame: the 2px window border the game draws round its action bars, from RS3_HUD_WINDOW_COMPACT_CORNER_TOP,
@@ -59,15 +59,17 @@ local function gameFrame(layer)
 
   return frame
 end
--- The value label's width at the right of a unit frame, and the space the name leaves for it.
+-- The value label's width at the right of a unit frame, the space the name leaves for it, and how far both sit in
+-- from the frame's sides.
 local VALUE_WIDTH = 95
 local VALUE_SPACE = 110
+local LABEL_PAD = 6
 
--- A unit frame of look.frameWidth by look.frameHeight: a black border, the game's window border over it or none as
--- look.border picks, a health bar in the look's colour for
--- kind, "player" or "target", with the name on the left and the value on the right, and with power a 6px prayer
--- bar along the bottom. Both frames share one box height, whether or not a power bar shows in it. Auto text goes
--- dark over a bright fill once the fill reaches the label's right end.
+-- A unit frame for kind, "player" or "target", at that kind's size in look.frames: a black border, the game's window
+-- border over it or none as look.border picks, a health bar in the look's colour for kind, with the name and value
+-- where the look's labels put them, left and right by default, and with power a 6px prayer bar along the bottom
+-- inside the same box. Auto text goes dark over a bright fill once the fill reaches the label's right end, unless the
+-- label has its own colour.
 -- update(model) sets the bars easing to the model's fills, or jumps to them when the frame was hidden or shows
 -- another model.id, and ease(seconds) moves them on, doing nothing while they are still.
 local function unitFrame(root, kind, power)
@@ -78,24 +80,27 @@ local function unitFrame(root, kind, power)
   local prayerTrack = power and rect(layer, COLOURS.healthTrack, 1, 0, 0, POWER_HEIGHT)
   local prayer = power and draw.bar(layer, COLOURS.prayer, COLOURS.healthTrack, 1, 0, 0, POWER_HEIGHT)
   local game = gameFrame(layer)
-  local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 6, 1, 0, 0)
-  local value = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 1, VALUE_WIDTH, 0)
+  local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
+  local value = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+  -- Each label with its saved setting's id and its box at the HUD's size; see labels.place.
+  local parts = {
+    { label = name, id = kind .. "Name", spot = { w = 0, padX = LABEL_PAD, padY = 1 } },
+    { label = value, id = kind .. "Value", spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 } },
+  }
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local frame = { layer = layer, bounds = bounds }
-  -- The look shown, whether its fill wants Auto's dark text, the fill shown, and the fills at which each label
-  -- sits wholly on it.
+  -- The look shown, whether its fill wants Auto's dark text, the fill shown and the health bar's height.
   local shown = nil
   local bright = false
   local fill = nil
+  local healthHeight = 0
   -- Whether the frame last showed a model, and that model's id.
   local live = false
   local shownID = nil
-  local nameAt = 1
-  local valueAt = 1
 
   local function resize(w, h)
     local inner = w - 2
-    local healthHeight = power and h - POWER_HEIGHT - 3 or h - 2
+    healthHeight = power and h - POWER_HEIGHT - 3 or h - 2
     frame.width = w
     frame.height = h
     bounds.w = w
@@ -104,11 +109,7 @@ local function unitFrame(root, kind, power)
     draw.size(border, w, h)
     draw.size(track, inner, healthHeight)
     health.setBox(1, 1, inner, healthHeight)
-    draw.size(name, w - VALUE_SPACE, healthHeight)
-    pos(value, w - VALUE_WIDTH - 6, 1)
-    draw.size(value, VALUE_WIDTH, healthHeight)
-    nameAt = (6 + w - VALUE_SPACE) / inner
-    valueAt = (inner - 5) / inner
+    parts[1].spot.w = w - VALUE_SPACE
     game.place(w, h)
     if power then
       pos(prayerTrack, 1, healthHeight + 2)
@@ -117,9 +118,26 @@ local function unitFrame(root, kind, power)
     end
   end
 
+  -- Places each label where its setting says on the health bar, in its font, and notes the fill at which it sits
+  -- wholly on the fill.
+  local function placeLabels()
+    for _, part in ipairs(parts) do
+      local setting = shown.labels[part.id]
+      local points = labels.points(setting, shown, "body")
+      part.spot.h = points + 4
+      local x, _, w = hudparts.placeLabel(part.label, setting, part.spot, 0, 1, frame.width, healthHeight)
+      part.at = (x + w - 1) / (frame.width - 2)
+      part.font = labels.font(setting, shown, "body")
+      part.rgb = labels.rgb(setting.colour)
+      set(part.label, "hidden", not setting.on)
+    end
+  end
+
   local function styleLabels()
-    styleText(name, "body", shown, bright and fill ~= nil and fill >= nameAt)
-    styleText(value, "body", shown, bright and fill ~= nil and fill >= valueAt)
+    for _, part in ipairs(parts) do
+      local dark = part.rgb == nil and bright and fill ~= nil and fill >= part.at
+      hudparts.styleFont(part.label, part.font, shown, dark, part.rgb)
+    end
   end
 
   function frame.update(model)
@@ -169,9 +187,10 @@ local function unitFrame(root, kind, power)
       return false
     end
     shown = look
-    local moved = frame.width ~= look.frameWidth or frame.height ~= look.frameHeight
+    local size = look.frames[kind]
+    local moved = frame.width ~= size.width or frame.height ~= size.height
     if moved then
-      resize(look.frameWidth, look.frameHeight)
+      resize(size.width, size.height)
     end
     local rgb = look[kind]
     bright = look.auto and style.dark(rgb)
@@ -182,6 +201,7 @@ local function unitFrame(root, kind, power)
     end
     set(border, "hidden", look.border == "none")
     draw.hideAll(game.parts, look.border ~= "game")
+    placeLabels()
     styleLabels()
     return moved
   end
@@ -195,7 +215,7 @@ function unitframe.player(root)
   return unitFrame(root, "player", true)
 end
 
--- The target's frame: health with name and "6,800 | 58%", the same box height as the player frame.
+-- The target's frame: health with name and "6,800 | 58%".
 function unitframe.target(root)
   return unitFrame(root, "target", false)
 end

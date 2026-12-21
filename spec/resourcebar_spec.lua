@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local bardefs = require("src/bardefs")
 local resourcebar = require("src/resourcebar")
+local style = require("src/style")
 
 local marks = samples.marks
 local look = samples.look
@@ -27,11 +28,11 @@ describe("resourcebar", function()
   it("draws each marker as a faint line across the bar, dark once the fill reaches it", function()
     local bar = adrenaline()
     bar.show({ fill = 0.6, text = "60%", markers = { { at = 0.5 }, { at = 1 } } })
-    assert.are.same({ 1, 1 }, marks(bar, 18))
+    assert.are.same({ 1, 1 }, marks(bar, 12))
     bar.show({ fill = 1, text = "100%", markers = { { at = 0.5 }, { at = 1 } } })
-    assert.are.same({ 1, 1 }, marks(bar, 18), "the fill has yet to move")
+    assert.are.same({ 1, 1 }, marks(bar, 12), "the fill has yet to move")
     bar.ease(1)
-    assert.are.same({ 2, 0 }, marks(bar, 18))
+    assert.are.same({ 2, 0 }, marks(bar, 12))
     fake.writes = 0
     bar.ease(0.02)
     assert.are.equal(0, fake.writes)
@@ -63,10 +64,37 @@ describe("resourcebar", function()
     assert.are.same({ true, false }, { filled(AMBER) ~= nil, filled(0x123456) ~= nil })
   end)
 
+  it("draws adrenaline's percent at 11 pt across the bar, a pixel low to sit in the middle of its fill", function()
+    local bar = resourcebar.create(fake.component(), "resource")
+    bar.setLook(look())
+    bar.show({ fill = 0.5, text = "50%", markers = {} })
+    local label = samples.label("50%")
+    assert.are.same(
+      { 0, 1, 278, 14, ui.AlignMode.CENTRE, "NOTOSANS_BOLD_11" },
+      { label.x, label.y, label.width, label.height, label.alignHorizontal, label.font }
+    )
+  end)
+
   it("hides its text when turned off", function()
-    local bar = adrenaline({ text = false })
+    local bar = adrenaline({ labels = samples.barLabels("resource", { value = { on = false } }) })
     bar.show({ fill = 0.5, text = "50%" })
     assert.is_nil(samples.label("50%"))
+  end)
+
+  it("places its text as its label says, and darkens it once the fill passes where the text ends", function()
+    local moved = samples.barLabels("resource", { value = { place = 4 } })
+    local bar = adrenaline({ labels = moved, colour = 0xffea00 })
+    bar.show({ fill = 0.1, text = "50%" })
+    local text = samples.label("50%")
+    assert.are.same(
+      { 4, 1, 270, 14, ui.AlignMode.TOPLEFT },
+      { text.x, text.y, text.width, text.height, text.alignHorizontal }
+    )
+    assert.are.equal(0xffffff, text.rgb)
+    fake.reset()
+    bar = adrenaline({ labels = moved, colour = 0xffea00 })
+    bar.show({ fill = 0.2, text = "50%" })
+    assert.are.equal(style.DARK_TEXT, samples.label("50%").rgb)
   end)
 
   it("keeps its place hidden or gives it up, and jumps to its fill when it shows again", function()
@@ -74,7 +102,7 @@ describe("resourcebar", function()
     bar.show({ fill = 0.5, text = "50%" })
     local width = filled(AMBER).width
     assert.is_false(bar.conceal(true))
-    assert.are.same({ true, 278, 20 }, { bar.layer.hidden, bar.bounds.w, bar.bounds.h })
+    assert.are.same({ true, 278, 14 }, { bar.layer.hidden, bar.bounds.w, bar.bounds.h })
     assert.is_true(bar.conceal(false))
     assert.are.same({ 0, 0 }, { bar.bounds.w, bar.bounds.h })
     assert.is_true(bar.show({ fill = 1, text = "100%" }))

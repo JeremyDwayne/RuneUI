@@ -1,5 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local profiles = require("src/profiles")
+local settings = require("src/settings")
 
 -- The names of p's profiles in order.
 local function names(p)
@@ -89,5 +90,51 @@ describe("profiles", function()
     assert.are.equal(3, #p.list())
     p.store(id).set("appearance", { font = string.rep("a", 10000) })
     assert.are.same({ nil, "long" }, { p.export(id) })
+  end)
+
+  it(
+    "exports a touched look and bars as what differs, under the limit with 100 sorted buffs, and imports them back",
+    function()
+      local saved = settings.load(fakeStore())
+      saved.setAppearance("playerHeight", 50)
+      saved.setBar("resource", "height", 20)
+      local order = {}
+      for sprite = 30000, 30099 do
+        saved.learnAura(sprite)
+        order[#order + 1] = sprite
+      end
+      saved.setOrder("buffs", order)
+      local p = saved.profiles()
+      local text = p.export(p.active())
+      assert.is_true(#text < 1500, #text)
+      local back = settings.load(fakeStore())
+      back.useProfile(back.importProfile(text, "Back"))
+      assert.are.same(saved.appearance(), back.appearance())
+      assert.are.same(saved.bars(), back.bars())
+    end
+  )
+
+  it("exports a profile with two full custom buff groups and every row and bar as bars under the text limit", function()
+    local saved = settings.load(fakeStore())
+    for _, row in ipairs({ "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
+      saved.setAuraTimer(row, "show", "bars")
+      saved.setAuraTimer(row, "colour", 0x123456)
+    end
+    for _, name in ipairs(saved.groupNames()) do
+      saved.setGroupTimer(name, "show", "bars")
+      saved.setGroupTimer(name, "style", "thin")
+    end
+    for _ = 1, 2 do
+      local name = saved.addBuffGroup()
+      saved.renameBuffGroup(name, string.rep("w", 20))
+      for sprite = 30000, 30011 do
+        saved.setInBuffGroup(name, sprite, true)
+      end
+      saved.setAuraTimer(name, "show", "bars")
+      saved.setBuffGroupLabel(name, "Stacks", "colour", 0xabcdef)
+    end
+    local text = saved.profiles().export(saved.profiles().active())
+    assert.is_not_nil(text)
+    assert.is_true(#text < 9999, #text)
   end)
 end)

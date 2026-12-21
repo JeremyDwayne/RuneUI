@@ -1,21 +1,36 @@
--- The options window's Buffs page: tabs for buffs on you, debuffs on you, debuffs you inflict and display
--- options. Each icon tab holds wrapping groups of icons in their sorted order. Dragging an icon swaps it with
--- the icon it lands on or inserts it between two, within its group or into another, as the cooldown editor
--- does. Clicking one shows it in the panel on the right, which sets its group, Keep up for upkeep buffs and the
--- weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows its name. A group that
--- is a HUD aura row sets its Icon size and Text size between its heading and its icons.
--- Each icon tab's Find button opens a src/aurasearch popup over every effect of the tab's kind the game
--- defines.
+-- The options window's Buffs page: a list down the left of buffs on you, debuffs on you, debuffs you inflict, a
+-- line, then each custom buff group, made with New buff bar, each entry with a tick box that turns it on or off and a
+-- count under its name. Right of the list, the chosen entry's tab scrolls by pixels, moved by the wheel and a
+-- scrollbar. A custom group's tab starts with its name and Delete. Then come wrapping groups of icons in their sorted
+-- order. Dragging an icon swaps it with the icon it lands on or inserts it between two, within its group or into
+-- another, as the cooldown editor does. Clicking one shows it in the panel on the right, which sets its group, Keep up
+-- for upkeep buffs and the weapons it shows with. An icon is tagged with the styles it shows with, and hovering shows
+-- its name. A group that is a HUD aura row sets its Icon size between its heading and its icons, and ends its icons
+-- with a + tile that opens a src/aurasearch popup over every effect of the tab's kind the game defines, which puts
+-- what is picked in that group. A custom group's tab has no panel, and its + adds buffs to it or takes them out.
+-- Under the icons and the panel, Display sets whether the tab's chosen HUD aura row shows as icons or src/timerbars
+-- bars, with the tab's icon style beside it, and Labels sets the row's labels. Display and Labels each hide once
+-- scrolled wholly out of view, a number field reaching past the view's edge shows no text, the name field and each
+-- dropdown show only while wholly in view, and an icon takes a press only while wholly in view. Every other click
+-- that reports where it landed counts only where it shows; tick boxes and the steppers' buttons report nothing.
 local auralists = require("src/auralists")
 local aurasearch = require("src/aurasearch")
+local colourpicker = require("src/colourpicker")
 local dragdrop = require("src/dragdrop")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local labeltable = require("src/labeltable")
+local modules = require("src/modules")
+local presets = require("src/presets")
+local ruleform = require("src/ruleform")
+local scrollbar = require("src/scrollbar")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
+local savedauras = require("src/savedauras")
 local showrules = require("src/showrules")
 local style = require("src/style")
+local timerform = require("src/timerform")
 local util = require("src/util")
 
 local buffspage = {}
@@ -35,44 +50,73 @@ local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
 local MARGIN = 24
-local TAB_Y = 14
+-- The list down the left: its width, where it starts, each entry's height and tick box, and the gap each side of the
+-- line between the rows and the buff groups.
+local LIST_W = 170
+local LIST_Y = 8
+local LIST_ROW = 44
+local LIST_CHECK = 20
+local LINE_GAP = 6
 local TAB_H = 28
+-- Where the groups start, under a custom group's name row when it has one, and where the panel starts.
+local GROUPS_Y = 14
+local PANEL_Y = 8
+-- The room the scrollbar takes right of the tab, the gap Display and Labels leave before it, the gap above each and
+-- the space under the last.
+local BAR_SPACE = scrollbar.WIDTH + 8
+local SECTION_PAD = 12
+local SECTION_GAP = 18
+local END_SPACE = 24
 local HEADER = 20
 local PAD = 6
--- The panel on the right that edits the icon chosen: its width, its padding and the characters of an icon's
--- description it has room for.
+-- The panel on the right that edits the icon chosen: its width, its padding, its height while it shows its hint, and
+-- the characters of an icon's description it has room for.
 local PANEL_W = 268
 local PANEL_PAD = 14
 local PANEL_ICON = 44
+local HINT_H = 88
 local INFO_CHARS = 100
 local HANDS_TAGS = { two = "2H", dual = "DW" }
 local LETTERS = { necromancy = "N", magic = "MG", ranged = "R", melee = "ML" }
 -- A tag's height and the width of a character in it.
 local TAG_H = 11
 local TAG_CHAR_W = 6
-local FIND_W = 130
-local FIND_H = 24
 local SEARCH_Y = 84
 local SEARCH_H = 440
--- A sized group's Icon size and Text size line: its height, and the x of each part from the group's left.
+-- A sized group's Icon size line: its height, and the stepper's x from the group's left.
 local SIZES_H = 36
 local OPTION_H = 28
 local ICON_X = 76
-local TEXT_LABEL_X = 236
-local TEXT_X = 312
-local MATCH_X = 448
-local MATCH_W = 104
-local CHECK = 24
+-- Display's picker of aura rows: where it starts right of its heading and each button's width; its settings rows'
+-- height and the gap between their columns.
+local PICK_X = 90
+local ROW_PICK_W = 140
+local DISPLAY_ROW_H = 38
+local COLUMN_GAP = 14
+-- A tab's icon style: an appearance field and its choices, each with the value it saves.
+local AURA_ICONS =
+  { { id = "plain", label = "Plain", value = false }, { id = "bars", label = "With bars", value = true } }
+local AURA_ICONS_STYLE = { label = "Buff icons", field = "auraBars", choices = AURA_ICONS, iconsOnly = true }
+local DEBUFF_EDGES = {}
+for i, choice in ipairs(style.DEBUFF_EDGES) do
+  DEBUFF_EDGES[i] = { id = choice.id, label = choice.label, value = choice.id }
+end
+local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = DEBUFF_EDGES }
 
--- Each group lists the sprites groups(...) files under kind and value: a buff row, or a debuff kind's
--- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets. A tab's search
--- lists catalog rows of its kind.
+-- Each list entry's tab, by the src/modules module its tick box turns on or off. Each group lists the sprites
+-- groups(...) files under kind and value: a buff row, or a debuff kind's
+-- tracked or untracked list. row names the HUD aura row a group shows, whose sizes it sets and whose + adds to it.
+-- A tab's search lists catalog rows of its kind. Its Display sets the icon style iconStyle names, and its Display and
+-- Labels set one of its labelRows at a time, each an aura row with its name in edit mode. Only the first tab lists
+-- more than one, which Display's buttons pick between.
 local TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
-    w = 112,
-    find = { label = "Find buffs", kind = "buff", empty = "Find a buff or boss" },
+    module = "buffRows",
+    find = { kind = "buff", empty = "Find a buff or boss" },
+    iconStyle = AURA_ICONS_STYLE,
+    labelRows = { { row = "combatBuffs", label = "Combat buffs" }, { row = "upkeepBuffs", label = "Upkeep buffs" } },
     groups = {
       {
         label = "Combat buffs",
@@ -94,8 +138,10 @@ local TABS = {
   {
     id = "player",
     label = "Debuffs on you",
-    w = 128,
-    find = { label = "Find debuffs", kind = "debuff", empty = "Find a debuff or boss" },
+    module = "playerDebuffs",
+    find = { kind = "debuff", empty = "Find a debuff or boss" },
+    iconStyle = DEBUFF_EDGE_STYLE,
+    labelRows = { { row = "playerDebuffs", label = "Player debuffs" } },
     groups = {
       {
         label = "Tracked",
@@ -110,8 +156,10 @@ local TABS = {
   {
     id = "target",
     label = "You inflict",
-    w = 92,
-    find = { label = "Find debuffs", kind = "target", empty = "Find a debuff or ability" },
+    module = "targetDebuffs",
+    find = { kind = "target", empty = "Find a debuff or ability" },
+    iconStyle = DEBUFF_EDGE_STYLE,
+    labelRows = { { row = "targetDebuffs", label = "Target debuffs" } },
     groups = {
       {
         label = "Tracked",
@@ -123,162 +171,408 @@ local TABS = {
       { label = "Not tracked", note = "Seen but not shown", kind = "target", value = false, dim = true },
     },
   },
-  { id = "display", label = "Display", w = 76 },
 }
 local MAX_GROUPS = 3
+local SIZED = 2
+-- The rename field and Delete button on a custom group's first row.
+local NAME_W = 200
+local DELETE_W = 110
+local GROUP_NOTE = "Placed in edit mode"
+-- The line under an ability's row in a custom group's search.
+local ABILITY = "Its buff, whatever icon it shows"
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
--- an icon as src/icons does, wielded() giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y)
--- turning page into screen coordinates, refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct)
--- reading a struct's description }.
--- Returns { display, redraw, follow, close, popupOpen, destroy }: display is the Display tab's layer for option
--- rows; redraw draws the page from settings; follow runs each frame to move a drag; close ends a drag and closes
--- the search; popupOpen says whether the search is open; destroy frees what the search's scrollbars built on the
--- screen layer.
-function buffspage.create(page, width, height, deps)
+-- an icon as src/icons does, ability(key) giving an ability's { name, icon }, either nil when unknown, wielded()
+-- giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y) turning page into screen coordinates,
+-- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description }.
+-- Returns { redraw, follow, close, popupOpen, destroy }: redraw draws the page from settings; follow runs each frame to
+-- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
+-- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
+function buffspage.create(window, windowWidth, height, deps)
   local saved = deps.saved
-  -- The width left of the panel.
-  local bodyW = width - PANEL_W
+  -- Everything but the list draws on page, the part of the window right of it.
+  local page = draw.new(ui.Layer, window)
+  draw.pos(page, LIST_W + 1, 0)
+  local width = windowWidth - LIST_W - 1
+  draw.size(page, width, height)
+  local function toScreen(x, y)
+    return deps.toScreen(LIST_W + 1 + x, y)
+  end
+  -- The width the tab takes left of its scrollbar, and left of the panel.
+  local contentW = width - BAR_SPACE
+  local bodyW = contentW - PANEL_W
   local cols = (bodyW - 2 * MARGIN - 2 * PAD + GAP) // STEP
   local tab = "buffs"
   -- The TABS entry of tab, from the last redraw.
   local tabDef = nil
-  local redraw, drag, finder, openSearch, showPanel
+  local redraw, drag, finder, openSearch, showPanel, showDisplay, withAbilities, labelsPopup
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
-
-  -- Tabs ------------------------------------------------------------------------------------------------
-
-  local tabParts = {}
-  local tabX = MARGIN
-  local tabGroup = controls.optionGroup(page)
-  for _, def in ipairs(TABS) do
-    tabParts[def.id] = controls.option(page, def.label, tabX, TAB_Y, def.w, TAB_H, function()
-      finder.close()
-      chosen = nil
-      tab = def.id
-      redraw()
-    end, tabGroup)
-    tabX = tabX + def.w + 6
-  end
-
-  local top = TAB_Y + TAB_H + 12
-  local display = draw.new(ui.Layer, page)
-  display:SetSize(width, height - top)
-  display:SetPos(0, top)
-
-  -- Sizes ----------------------------------------------------------------------------------------------
+  -- How far the tab is scrolled.
+  local scroll = 0
 
   local function changed()
     redraw()
     deps.refresh()
   end
 
-  -- A sized group's Icon size and Text size line on its own layer, saving the fields of slot.def.row. Returns
-  -- { layer, show(appearance) }.
-  local function sizeLine(slot)
-    local layer = draw.new(ui.Layer, page)
-    layer:SetSize(bodyW - 2 * MARGIN, SIZES_H)
-    local function field(name)
-      return slot.def.row .. name
-    end
-    local function textSize(appearance)
-      local own = appearance[field("Text")]
-      if own == "hud" then
-        return style.ROLES[style.AURA_TEXT[slot.def.row]] + appearance.textStep
+  -- List ------------------------------------------------------------------------------------------------
+
+  local function showTab(id)
+    finder.close()
+    labelsPopup.close()
+    chosen = nil
+    tab = id
+    scroll = 0
+    redraw()
+  end
+  -- An entry of the list at y: a hit area that shows its tab, its name, its count and a tick box calling onTick.
+  local function listEntry(y, onTick)
+    local r = {
+      hit = hitArea(rect(window, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
+      title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
+      count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
+    }
+    r.check = controls.check(window, LIST_W - 12 - LIST_CHECK, y + (LIST_ROW - LIST_CHECK) // 2, LIST_CHECK, onTick)
+    draw.on(r.hit, "ONCLICK", function()
+      if r.id ~= nil then
+        showTab(r.id)
       end
-      return own
-    end
-    local function save(name)
-      return function(value)
-        if value ~= saved.appearance()[field(name)] then
-          saved.setAppearance(field(name), value)
-          changed()
-        end
-      end
-    end
-    for _, label in ipairs({ { "Icon size", 0 }, { "Text size", TEXT_LABEL_X } }) do
-      set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, label[2], 0, 80, SIZES_H), "content", label[1])
-    end
-    local y = (SIZES_H - OPTION_H) // 2
-    local icon =
-      controls.stepper(layer, ICON_X, y, savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max, 1, save("Icon"))
-    local textStepper =
-      controls.stepper(layer, TEXT_X, y, savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max, 1, save("Text"))
-    set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, MATCH_X, 0, MATCH_W, SIZES_H), "content", "Match HUD")
-    local match = controls.check(layer, MATCH_X + MATCH_W - CHECK, (SIZES_H - CHECK) // 2, CHECK, function(ticked)
-      save("Text")(ticked and "hud" or textSize(saved.appearance()))
     end)
+    return r
+  end
+  local rowEntries = {}
+  for i, def in ipairs(TABS) do
+    rowEntries[i] = listEntry(LIST_Y + (i - 1) * LIST_ROW, function(ticked)
+      modules.set(saved, def.module, ticked)
+      changed()
+    end)
+    rowEntries[i].id = def.id
+    set(rowEntries[i].title, "content", def.label)
+  end
+  -- The list's edge and the line under the rows, on one canvas.
+  local lineY = LIST_Y + #TABS * LIST_ROW + LINE_GAP
+  local edges = draw.new(ui.Canvas, window)
+  draw.pos(edges, 0, 0)
+  draw.size(edges, LIST_W + 1, height)
+  edges:AddRectangle(LIST_W, 0, 1, height, draw.opaque(COLOURS.line))
+  edges:AddRectangle(0, lineY, LIST_W, 2, draw.opaque(COLOURS.line))
+  -- Each custom group's entry, in the order made, hidden while it has no group, and its tab's TABS entry, reused.
+  local groupEntries = {}
+  for i = 1, savedauras.GROUP_MAX do
+    local r
+    r = listEntry(lineY + 2 + LINE_GAP + (i - 1) * LIST_ROW, function(ticked)
+      saved.setBuffGroupOn(r.id, ticked)
+      changed()
+    end)
+    r.def = {
+      custom = true,
+      find = { kind = "buff", empty = "Find a buff or boss" },
+      labelRows = { { label = "" } },
+      groups = { { note = GROUP_NOTE, kind = "custom" } },
+    }
+    groupEntries[i] = r
+  end
+  local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
+    local name = saved.addBuffGroup()
+    if name ~= nil then
+      showTab(name)
+      deps.refresh()
+    end
+  end)
+
+  -- Shows entry r chosen or not, with count under its name and its tick box ticked while on.
+  local function showEntry(r, count, on)
+    local picked = r.id == tab
+    set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
+    set(r.count, "content", on and count or "Off")
+    r.check.show(on)
+    for _, label in ipairs({ r.title, r.count }) do
+      set(label, "rgb", picked and COLOURS.accentText or COLOURS.text)
+      set(label, "isShadowed", not picked)
+    end
+  end
+
+  -- n with word, made plural unless n is 1.
+  local function counted(n, word)
+    return n .. " " .. word .. (n == 1 and "" or "s")
+  end
+
+  -- Draws the list from groups, src/auralists' groups, each entry counting what its page lists: the buffs in its
+  -- rows, every debuff tracked or not, or a custom group's buffs; and gives each custom group's tab its group.
+  local function showList(groups)
+    local counts = {
+      buffs = counted(#groups.combat + #groups.upkeep, "buff"),
+      player = counted(#groups.player.tracked + #groups.player.untracked, "debuff"),
+      target = counted(#groups.target.tracked + #groups.target.untracked, "debuff"),
+    }
+    for i, def in ipairs(TABS) do
+      showEntry(rowEntries[i], counts[def.id], modules.BY_ID[def.module].get(saved) == true)
+    end
+    local names = saved.buffGroupNames()
+    for i, r in ipairs(groupEntries) do
+      local group = saved.buffGroup(names[i])
+      r.id = names[i]
+      draw.hideAll({ r.hit, r.title, r.count, r.check.check }, group == nil)
+      if group ~= nil then
+        local def = r.def
+        def.id, def.label = group.name, group.title
+        def.labelRows[1].row, def.labelRows[1].label = group.name, group.title
+        local slot = def.groups[1]
+        slot.label, slot.value, slot.row = group.title, group.name, group.name
+        set(r.title, "content", util.cut(group.title, 16))
+        showEntry(r, counted(#group.sprites, "buff"), group.on)
+      end
+    end
+    local full = #names >= savedauras.GROUP_MAX
+    newGroup.group.set("hidden", full)
+    if not full then
+      newGroup.group.place(12, lineY + 2 + LINE_GAP + #names * LIST_ROW + 10)
+    end
+  end
+
+  -- Scrolling -------------------------------------------------------------------------------------------
+
+  local viewport = draw.new(ui.Layer, page)
+  draw.size(viewport, width, height)
+  local viewportBg = hitArea(rect(viewport, COLOURS.panel, 0, 0, width, height))
+  -- Everything right of the list but the scrollbar, moved up by the scroll.
+  local content = draw.new(ui.Layer, viewport)
+  local contentH = 0
+  -- The parts under the icons in page order, each { layer, y, h }, which relayout places and which hide once scrolled
+  -- wholly out of view; and the parts that show only while wholly in view, each { y, h, fit(inside), section }, y on
+  -- section's layer, or on the content without one.
+  local sections = {}
+  local edged = {}
+  local bar
+
+  -- Whether content y shows in the view.
+  local function inView(y)
+    return y >= scroll and y < scroll + height
+  end
+
+  -- Scrolls to y, kept in range, unless an icon is being dragged. A scroll that moves hides the tooltip and closes the
+  -- colour popup.
+  local function scrollTo(y)
+    if drag ~= nil and drag.dragging() then
+      return
+    end
+    local to = bar.set(y, contentH)
+    local moved = to ~= scroll
+    scroll = to
+    draw.pos(content, 0, -scroll)
+    for _, s in ipairs(sections) do
+      set(s.layer, "hidden", s.y + s.h <= scroll or s.y >= scroll + height)
+    end
+    for _, part in ipairs(edged) do
+      local top = (part.section and part.section.y or 0) + part.y - scroll
+      part.fit(top >= 0 and top + part.h <= height)
+    end
+    if moved then
+      deps.tooltip.hide()
+      labelsPopup.close()
+    end
+  end
+
+  bar = scrollbar.create(viewport, width - scrollbar.WIDTH - 4, 0, height, scrollTo)
+  local wheel = bar.wheel
+  wheel(viewportBg)
+
+  -- Puts the sections under the icons and the panel, which end at top, sizes the content and keeps the scroll in
+  -- range.
+  local function relayout(top)
+    local y = top
+    for _, s in ipairs(sections) do
+      y = y + SECTION_GAP
+      s.y = y
+      draw.pos(s.layer, 0, y)
+      draw.size(s.layer, contentW, s.h)
+      y = y + s.h
+    end
+    contentH = y + END_SPACE
+    draw.size(content, contentW, contentH)
+    scrollTo(scroll)
+  end
+
+  -- A click handler that runs onClick(cx, cy) only for a click that lands in view, on a part at content y.
+  local function landing(y, onClick)
+    return function(cx, cy)
+      if inView(y + cy) then
+        onClick(cx, cy)
+      end
+    end
+  end
+
+  -- A custom group's name and Delete, which asks for a second click.
+  local nameField = controls.inputField(content, MARGIN, GROUPS_Y, NAME_W, TAB_H, 20)
+  wheel(nameField)
+  edged[#edged + 1] = {
+    y = GROUPS_Y,
+    h = TAB_H,
+    fit = function(inside)
+      set(nameField, "hidden", not inside or not (tabDef ~= nil and tabDef.custom))
+    end,
+  }
+  -- The group whose name the field shows; a change arriving after another tab was chosen is ignored.
+  local nameFor = nil
+  controls.onEdit(nameField, function(_, _, contents)
+    if nameFor == tab and saved.renameBuffGroup(nameFor, contents or "") then
+      redraw()
+      deps.refresh()
+    end
+  end)
+  local confirmDelete = false
+  local deleteButton
+  local deleteX = MARGIN + NAME_W + 10
+  deleteButton = controls.button(
+    content,
+    "Delete",
+    deleteX,
+    GROUPS_Y,
+    DELETE_W,
+    TAB_H,
+    "dark",
+    landing(GROUPS_Y, function()
+      if not confirmDelete then
+        confirmDelete = true
+        set(deleteButton.label, "content", "Click to delete")
+        return
+      end
+      saved.deleteBuffGroup(tab)
+      showTab("buffs")
+      deps.refresh()
+    end)
+  )
+  wheel(deleteButton.bg)
+
+  -- Sizes ----------------------------------------------------------------------------------------------
+
+  -- The icon size of the HUD row a group def shows, from the appearance or a custom group's own.
+  local function iconSize(def)
+    local group = saved.buffGroup(def.row)
+    return group and group.size or saved.appearance()[def.row .. "Icon"]
+  end
+
+  -- A sized group's Icon size line on its own layer, saving the icon size of slot.def.row. Returns { layer, show(),
+  -- field }: field is its number field's part, whose y redraw sets.
+  local function sizeLine(slot)
+    local layer = draw.new(ui.Layer, content)
+    layer:SetSize(bodyW - 2 * MARGIN, SIZES_H)
+    set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 80, SIZES_H), "content", "Icon size")
+    local limits = savedappearance.AURA_ICON
+    local icon = controls.stepper(layer, ICON_X, (SIZES_H - OPTION_H) // 2, limits.min, limits.max, 1, function(value)
+      local row = slot.def.row
+      if value == iconSize(slot.def) then
+        return
+      end
+      if saved.buffGroup(row) ~= nil then
+        saved.setBuffGroupSize(row, value)
+      else
+        saved.setAppearance(row .. "Icon", value)
+      end
+      changed()
+    end)
+    for _, c in ipairs({ icon.field, icon.buttons[1], icon.buttons[2] }) do
+      wheel(c)
+    end
+    local field = {
+      y = 0,
+      h = icon.fieldH,
+      fieldY = icon.fieldY,
+      fit = function(inside)
+        icon.clip(not inside)
+      end,
+    }
+    edged[#edged + 1] = field
     return {
       layer = layer,
-      show = function(appearance)
-        local matched = appearance[field("Text")] == "hud"
-        icon.show(appearance[field("Icon")])
-        textStepper.show(textSize(appearance))
-        textStepper.fade(matched)
-        match.show(matched)
+      field = field,
+      show = function()
+        icon.show(iconSize(slot.def))
       end,
     }
   end
 
+  -- The sprite and the name of an icon a group lists: an ability key's ability's, or the sprite's own.
+  local function entryIcon(entry)
+    if type(entry) == "string" then
+      return deps.ability(entry).icon
+    end
+    return entry
+  end
+  local function entryName(entry)
+    if type(entry) == "string" then
+      return deps.ability(entry).name
+    end
+    return deps.info(entry).name
+  end
+
   -- Groups ----------------------------------------------------------------------------------------------
 
+  -- Each group's heading, box and, for the first SIZED, which are the only HUD rows a tab lists, its Icon size line.
   local slots = {}
   for i = 1, MAX_GROUPS do
     local slot = {
-      label = text(page, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, 0, 200, 18),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, MARGIN + 140, 0, bodyW - 2 * MARGIN - 140, 18),
-      box = rect(page, COLOURS.row, MARGIN, 0, bodyW - 2 * MARGIN, 0),
-      dashes = draw.new(ui.Canvas, page),
+      label = text(content, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, 0, 200, 18),
+      note = text(content, FONTS.small, ui.AlignMode.TOPLEFT, MARGIN + 140, 0, bodyW - 2 * MARGIN - 140, 18),
+      box = rect(content, COLOURS.row, MARGIN, 0, bodyW - 2 * MARGIN, 0),
     }
     set(slot.note, "rgb", COLOURS.mutedText)
-    slot.dashes:SetSize(width, height)
-    slot.dashes:SetPos(0, 0)
-    slot.sizes = sizeLine(slot)
+    slot.sizes = i <= SIZED and sizeLine(slot) or nil
     slots[i] = slot
   end
+  -- The dashed box round each icon of a dim group, on one canvas over the boxes, as a tab lists one at most, sized
+  -- to the groups by redraw.
+  local dashes = draw.new(ui.Canvas, content)
+  dashes:SetPos(0, 0)
+  local dashKey = nil
 
-  local findButton = controls.button(
-    page,
-    "",
-    bodyW - MARGIN - FIND_W,
-    TAB_Y + (TAB_H - FIND_H) // 2,
-    FIND_W,
-    FIND_H,
-    "dark",
-    function()
-      openSearch()
-    end
-  )
+  -- Each slot's + tile after its icons, which opens the search for its group. Built before the search, which draws
+  -- over it.
+  for _, slot in ipairs(slots) do
+    slot.plus = draw.group()
+    local edge = slot.plus.add(hitArea(rect(content, COLOURS.bronze, 0, 0, SIZE, SIZE)), 0, 0)
+    slot.plus.add(rect(content, COLOURS.sidebar, 0, 0, SIZE - 2, SIZE - 2), 1, 1)
+    local glyph = slot.plus.add(text(content, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, SIZE, SIZE), 0, 0)
+    set(glyph, "content", "+")
+    set(glyph, "rgb", COLOURS.accent)
+    draw.on(edge, "ONCLICK", function(_, _, cy)
+      if inView(slot.plusY + cy) then
+        openSearch(slot.def)
+      end
+    end)
+    wheel(edge)
+  end
 
   local tiles = {}
   for i = 1, TILES do
     local t = {
-      edge = hitArea(rect(page, COLOURS.border, 0, 0, SIZE, SIZE)),
-      icon = draw.new(ui.Sprite, page),
+      edge = hitArea(rect(content, COLOURS.border, 0, 0, SIZE, SIZE)),
+      icon = draw.new(ui.Sprite, content),
       size = SIZE,
     }
     t.icon:SetSize(SIZE - 2, SIZE - 2)
+    wheel(t.edge)
     tiles[i] = t
   end
 
-  -- Shows content on a white mark on tile t, name "tag" at its bottom left or "keep" at its top right, or hides it
+  -- Shows letters on a white mark on tile t, name "tag" at its bottom left or "keep" at its top right, or hides it
   -- when nil. Built when a tile first shows one.
-  local function showMark(t, name, content)
+  local function showMark(t, name, letters)
     local m = t[name]
     if m == nil then
-      if content == nil then
+      if letters == nil then
         return
       end
-      m = { bg = rect(page, COLOURS.highlight, 0, 0, MARK, MARK) }
-      m.label = text(page, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
+      m = { bg = rect(content, COLOURS.highlight, 0, 0, MARK, MARK) }
+      m.label = text(content, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
       set(m.label, "rgb", COLOURS.darkText)
       set(m.label, "isShadowed", false)
       t[name] = m
     end
-    draw.hideAll({ m.bg, m.label }, content == nil)
-    if content ~= nil then
-      local w = name == "keep" and MARK or math.min(SIZE, #content * TAG_CHAR_W + 5)
+    draw.hideAll({ m.bg, m.label }, letters == nil)
+    if letters ~= nil then
+      local w = name == "keep" and MARK or math.min(SIZE, #letters * TAG_CHAR_W + 5)
       local x, y = t.x, t.y + SIZE - TAG_H
       if name == "keep" then
         x, y = t.x + SIZE - MARK, t.y
@@ -287,20 +581,23 @@ function buffspage.create(page, width, height, deps)
         draw.pos(part, x, y)
         draw.size(part, w, TAG_H)
       end
-      set(m.label, "content", content)
+      set(m.label, "content", letters)
     end
   end
 
   -- The outline round the chosen icon.
-  local ring = draw.outline(page, COLOURS.ring, 2)
+  local ring = draw.outline(content, COLOURS.ring, 2)
   draw.hideAll(ring, true)
 
-  local feedback = dragdrop.feedback(page, SIZE, GAP)
+  local feedback = dragdrop.feedback(content, SIZE, GAP)
 
   -- Each kind's full display order, from the last redraw.
   local orders = {}
 
   local function sprites(groups, def)
+    if def.kind == "custom" then
+      return saved.buffGroup(def.value).sprites
+    end
     if def.kind == "buff" then
       return groups[def.value]
     end
@@ -309,7 +606,7 @@ function buffspage.create(page, width, height, deps)
 
   -- The saved order kind of a group def: "buffs", "target" or "player".
   local function kindOf(def)
-    return def.kind == "buff" and "buffs" or def.kind
+    return (def.kind == "buff" or def.kind == "custom") and "buffs" or def.kind
   end
 
   -- The tag of an icon that shows with rule: its styles' letters, then its hands, or nil for any weapon.
@@ -339,6 +636,22 @@ function buffspage.create(page, width, height, deps)
   -- Drops t's icon on target, a src/editor drop target, in slot's group: it joins that group at the target,
   -- or trades places and groups with the icon it lands on.
   local function place(t, slot, target)
+    if t.def.kind == "custom" then
+      local list = { table.unpack(slot.list) }
+      local action = editor.dropAction(list, t.sprite, target)
+      if action ~= nil and action.op == "swap" then
+        local i, j = util.indexOf(list, t.sprite), util.indexOf(list, action.other)
+        list[i], list[j] = action.other, t.sprite
+      elseif action ~= nil then
+        table.remove(list, util.indexOf(list, t.sprite))
+        table.insert(list, math.min(action.index, #list + 1), t.sprite)
+      end
+      if action ~= nil then
+        saved.setBuffGroupOrder(t.def.value, list)
+        changed()
+      end
+      return
+    end
     local kind = kindOf(t.def)
     local moved = auralists.drop(orders[kind], slot.list, t.sprite, target)
     if moved == nil then
@@ -362,35 +675,51 @@ function buffspage.create(page, width, height, deps)
     local choices = { target = saved.tracked("target"), player = saved.tracked("player") }
     local groups = auralists.groups(saved.auras(), choices, saved.orders())
     orders = groups.order
+    -- A custom group deleted, or gone with the profile, leaves its tab for the first.
+    if savedauras.groupNumber(tab) ~= nil and saved.buffGroup(tab) == nil then
+      tab = "buffs"
+    end
+    showList(groups)
+    tabDef = nil
     for _, def in ipairs(TABS) do
-      local active = def.id == tab
-      if active then
-        tabDef = def
+      tabDef = def.id == tab and def or tabDef
+    end
+    for _, r in ipairs(groupEntries) do
+      tabDef = r.id == tab and r.def or tabDef
+    end
+    local custom = tabDef.custom == true
+    deleteButton.group.set("hidden", not custom)
+    if nameFor ~= tab then
+      nameFor = tab
+      confirmDelete = false
+      if custom then
+        draw.forget(nameField, "content")
+        set(nameField, "content", tabDef.label)
       end
-      controls.showOption(tabParts[def.id], active)
     end
-    set(display, "hidden", tabDef.groups ~= nil)
-    findButton.group.set("hidden", tabDef.find == nil)
-    if tabDef.find ~= nil then
-      set(findButton.label, "content", tabDef.find.label)
-    end
-    local keepUp = saved.keepUp()
-    local appearance = saved.appearance()
-    local y = top
+    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
+    local y = custom and GROUPS_Y + TAB_H + 12 or GROUPS_Y
     local used = 0
     local ringAt = nil
+    local dim = false
     for i, slot in ipairs(slots) do
-      local def = tabDef.groups and tabDef.groups[i]
-      draw.hideAll({ slot.label, slot.note, slot.box, slot.dashes }, def == nil)
-      set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
+      local def = tabDef.groups[i]
+      draw.hideAll({ slot.label, slot.note, slot.box }, def == nil)
+      if slot.sizes ~= nil then
+        set(slot.sizes.layer, "hidden", def == nil or def.row == nil)
+      end
       slot.def = def
+      local addable = def ~= nil and def.row ~= nil
+      slot.plus.set("hidden", not addable)
       if def ~= nil then
         local list = sprites(groups, def)
-        local lines = math.max(1, (#list + cols - 1) // cols)
+        local spots = #list + (addable and 1 or 0)
+        local lines = math.max(1, (spots + cols - 1) // cols)
         local boxY = y + HEADER
         if def.row ~= nil then
           draw.pos(slot.sizes.layer, MARGIN, boxY)
-          slot.sizes.show(appearance)
+          slot.sizes.field.y = boxY + slot.sizes.field.fieldY
+          slot.sizes.show()
           boxY = boxY + SIZES_H
         end
         local boxH = lines * STEP - GAP + 2 * PAD
@@ -418,29 +747,40 @@ function buffspage.create(page, width, height, deps)
           t.y = boxY + PAD + ((k - 1) // cols) * STEP
           draw.pos(t.edge, t.x, t.y)
           draw.pos(t.icon, t.x + 1, t.y + 1)
-          draw.hideAll({ t.edge, t.icon }, false)
-          draw.icon(t.icon, sprite)
+          local icon = entryIcon(sprite)
+          set(t.edge, "hidden", false)
+          set(t.icon, "hidden", icon == nil)
+          if icon ~= nil then
+            draw.icon(t.icon, icon)
+          end
           set(t.icon, "alpha", def.dim and DIM or 1)
-          showMark(t, "keep", def.value == "upkeep" and keepUp[tostring(sprite)] and "K" or nil)
+          showMark(t, "keep", def.value == "upkeep" and saved.keepsUp(sprite) and "K" or nil)
           showMark(t, "tag", tagOf(saved.auraRule(kindOf(def), sprite)))
           if sprite == chosen then
             ringAt = t
           end
         end
-        -- Dim groups draw a dashed box around each icon, redrawn only when their icons moved.
-        local dashKey = def.dim and (boxY .. ":" .. shown) or ""
-        if slot.dashKey ~= dashKey then
-          slot.dashKey = dashKey
-          slot.dashes:Clear()
-          for k = 1, def.dim and shown or 0 do
+        -- A dim group draws a dashed box around each icon, redrawn only when its icons moved.
+        local key = boxY .. ":" .. shown
+        if def.dim and dashKey ~= key then
+          dashKey = key
+          draw.size(dashes, bodyW, boxY + boxH)
+          dashes:Clear()
+          for k = 1, shown do
             local x = MARGIN + PAD + ((k - 1) % cols) * STEP
             local ty = boxY + PAD + ((k - 1) // cols) * STEP
-            draw.dashedBoxAt(slot.dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
+            draw.dashedBoxAt(dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
           end
+        end
+        dim = dim or def.dim == true
+        if addable then
+          slot.plusY = boxY + PAD + #list // cols * STEP
+          slot.plus.place(MARGIN + PAD + #list % cols * STEP, slot.plusY)
         end
         y = slot.bottom + 12
       end
     end
+    set(dashes, "hidden", not dim)
     for i = used + 1, TILES do
       tiles[i].sprite, tiles[i].def = nil, nil
       draw.hideAll({ tiles[i].edge, tiles[i].icon }, true)
@@ -451,22 +791,23 @@ function buffspage.create(page, width, height, deps)
     if ringAt ~= nil then
       draw.placeOutline(ring, ringAt.x, ringAt.y, SIZE, SIZE)
     end
-    showPanel(ringAt)
+    showDisplay()
+    relayout(showPanel(ringAt, y))
   end
 
   -- Panel -----------------------------------------------------------------------------------------------
 
-  local panel = draw.new(ui.Layer, page)
-  draw.pos(panel, bodyW, 0)
-  draw.size(panel, PANEL_W, height)
-  hitArea(rect(panel, COLOURS.row, 0, 0, PANEL_W, height))
-  rect(panel, COLOURS.line, 0, 0, 1, height)
+  -- Beside the icons, as tall as the taller of the two, which showPanel sizes it to.
+  local panel = draw.new(ui.Layer, content)
+  draw.pos(panel, bodyW, PANEL_Y)
+  local panelBg = hitArea(rect(panel, COLOURS.row, 0, 0, PANEL_W, 0))
+  wheel(panelBg)
+  local panelLine = rect(panel, COLOURS.line, 0, 0, 1, 0)
   local innerW = PANEL_W - 2 * PANEL_PAD
   local hint = text(panel, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, 14, innerW, 60)
   set(hint, "content", "Click an icon to choose its row and the weapons it shows with.")
   -- Everything the panel shows for an icon.
   local form = draw.new(ui.Layer, panel)
-  draw.size(form, PANEL_W, height)
   rect(form, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
   local formIcon = draw.new(ui.Sprite, form)
   draw.pos(formIcon, PANEL_PAD + 1, 13)
@@ -476,8 +817,8 @@ function buffspage.create(page, width, height, deps)
   set(formName, "rgb", COLOURS.accent)
   local formInfo = text(form, FONTS.small, ui.AlignMode.TOPLEFT, PANEL_PAD, 64, innerW, 42)
   set(formInfo, "rgb", COLOURS.mutedText)
-  local function heading(y, content)
-    set(text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", content)
+  local function heading(y, label)
+    set(text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", label)
   end
 
   -- The tile of the icon shown and its src/showrules rule.
@@ -499,12 +840,21 @@ function buffspage.create(page, width, height, deps)
     local x = PANEL_PAD
     for i, label in ipairs(labels) do
       local w = #label * 8 + 18
-      options[i] = controls.option(layer, label, x, 4, w, OPTION_H, function()
-        local slot = slots[i]
-        if slot.def ~= shownTile.def then
-          place(shownTile, slot, { kind = "insert", index = #slot.list + 1 })
-        end
-      end)
+      options[i] = controls.option(
+        layer,
+        label,
+        x,
+        4,
+        w,
+        OPTION_H,
+        landing(PANEL_Y + ROW_Y, function()
+          local slot = slots[i]
+          if slot.def ~= shownTile.def then
+            place(shownTile, slot, { kind = "insert", index = #slot.list + 1 })
+          end
+        end)
+      )
+      wheel(options[i].bg)
       x = x + w + 4
     end
     rowChoices[id] = { layer = layer, options = options }
@@ -514,26 +864,47 @@ function buffspage.create(page, width, height, deps)
     saved.setKeepUp(shownTile.sprite, ticked)
     changed()
   end)
+  wheel(keepCheck.check)
   local keepLabel = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, KEEP_Y - 1, innerW - 30, 22)
   set(keepLabel, "content", "Keep a tile while missing")
 
   local STYLES_Y = KEEP_Y + 60
   heading(STYLES_Y - 26, "Show while wielding")
-  local anyStyle = controls.option(form, "Any weapon", PANEL_PAD, STYLES_Y, 114, OPTION_H, function()
-    saveRule(showrules.with(shownRule, "styles", nil))
-  end)
+  local styleLanding = PANEL_Y + STYLES_Y
+  local anyStyle = controls.option(
+    form,
+    "Any weapon",
+    PANEL_PAD,
+    STYLES_Y,
+    114,
+    OPTION_H,
+    landing(styleLanding, function()
+      saveRule(showrules.with(shownRule, "styles", nil))
+    end)
+  )
   -- Starts on the style worn, since ticking every style is the same as any weapon.
-  local onlyThese = controls.option(form, "Only these", PANEL_PAD + 118, STYLES_Y, 114, OPTION_H, function()
-    if shownRule.styles == nil then
-      saveRule(showrules.with(shownRule, "styles", { [deps.wielded() or showrules.STYLES[1]] = true }))
-    end
-  end)
+  local onlyThese = controls.option(
+    form,
+    "Only these",
+    PANEL_PAD + 118,
+    STYLES_Y,
+    114,
+    OPTION_H,
+    landing(styleLanding, function()
+      if shownRule.styles == nil then
+        saveRule(showrules.with(shownRule, "styles", { [deps.wielded() or showrules.STYLES[1]] = true }))
+      end
+    end)
+  )
+  wheel(anyStyle.bg)
+  wheel(onlyThese.bg)
   local styleChecks = {}
   for i, name in ipairs(showrules.STYLES) do
     local y = STYLES_Y + OPTION_H + 10 + (i - 1) * 30
     styleChecks[name] = controls.check(form, PANEL_PAD, y, 20, function(ticked)
       saveRule(showrules.withStyle(shownRule, name, ticked))
     end)
+    wheel(styleChecks[name].check)
     local label = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, y - 1, innerW - 30, 22)
     set(label, "content", showrules.STYLE_LABELS[name])
   end
@@ -544,19 +915,37 @@ function buffspage.create(page, width, height, deps)
   local handsX = PANEL_PAD
   for i, choice in ipairs(showrules.HANDS) do
     local w = #choice.label * 8 + 16
-    handsChoices[i] = controls.option(form, choice.label, handsX, HANDS_Y, w, OPTION_H, function()
-      saveRule(showrules.with(shownRule, "hands", choice.id))
-    end)
+    handsChoices[i] = controls.option(
+      form,
+      choice.label,
+      handsX,
+      HANDS_Y,
+      w,
+      OPTION_H,
+      landing(PANEL_Y + HANDS_Y, function()
+        saveRule(showrules.with(shownRule, "hands", choice.id))
+      end)
+    )
+    wheel(handsChoices[i].bg)
     handsX = handsX + w + 4
   end
+  local FORM_H = HANDS_Y + OPTION_H + PANEL_PAD
+  draw.size(form, PANEL_W, FORM_H)
 
-  -- Shows t's icon in the panel, or the hint when nil.
-  function showPanel(t)
-    set(panel, "hidden", tabDef.groups == nil)
+  -- Shows t's icon in the panel, or the hint when nil, the panel reaching down to the icons' end at bottom, and
+  -- returns where the icons and the panel end on the content. A custom group has no panel, and its icons may be
+  -- ability keys.
+  function showPanel(t, bottom)
+    set(panel, "hidden", tabDef.custom == true)
     set(form, "hidden", t == nil)
     set(hint, "hidden", t ~= nil)
-    if t == nil then
-      return
+    local panelH = tabDef.custom and 0 or t ~= nil and FORM_H or HINT_H
+    local h = math.max(bottom, PANEL_Y + panelH) - PANEL_Y
+    draw.size(panel, PANEL_W, h)
+    draw.size(panelBg, PANEL_W, h)
+    draw.size(panelLine, 1, h)
+    if t == nil or tabDef.custom then
+      return PANEL_Y + h
     end
     shownTile = t
     shownRule = saved.auraRule(kindOf(t.def), t.sprite)
@@ -573,7 +962,7 @@ function buffspage.create(page, width, height, deps)
     end
     local upkeep = t.def.value == "upkeep"
     draw.hideAll({ keepCheck.check, keepLabel }, not upkeep)
-    keepCheck.show(saved.keepUp()[tostring(t.sprite)] == true)
+    keepCheck.show(saved.keepsUp(t.sprite))
     controls.showOption(anyStyle, shownRule.styles == nil)
     controls.showOption(onlyThese, shownRule.styles ~= nil)
     for name, check in pairs(styleChecks) do
@@ -582,11 +971,225 @@ function buffspage.create(page, width, height, deps)
     for i, choice in ipairs(showrules.HANDS) do
       controls.showOption(handsChoices[i], choice.id == shownRule.hands)
     end
+    return PANEL_Y + h
+  end
+
+  -- Labels and Display -------------------------------------------------------------------------------------
+
+  -- The aura row Display and Labels show, one of the current tab's labelRows.
+  local labelsRow = nil
+
+  -- A part of the tab under the icons and the panel, which relayout places at its height h.
+  local function section()
+    return { layer = draw.new(ui.Layer, content), y = 0, h = 0 }
+  end
+
+  -- The colour popup as section's parts open it: where they show on the page, and only while wholly in view.
+  local function popupIn(s)
+    return {
+      shows = function(setting)
+        return labelsPopup.shows(setting)
+      end,
+      openBeside = function(right, top, bottom, setting)
+        if inView(s.y + top) and inView(s.y + bottom - 1) then
+          local offset = s.y - scroll
+          labelsPopup.openBeside(right, offset + top, offset + bottom, setting)
+        end
+      end,
+    }
+  end
+
+  -- Adds fields, each { y, h, clip(clipped) } with y on section's layer, to the parts that show only while wholly
+  -- in view.
+  local function clipFields(s, fields)
+    for _, f in ipairs(fields) do
+      edged[#edged + 1] = {
+        section = s,
+        y = f.y,
+        h = f.h,
+        fit = function(inside)
+          f.clip(not inside)
+        end,
+      }
+    end
+  end
+
+  -- A heading reading label at y on parent.
+  local function sectionHeading(parent, label, y)
+    local t = text(parent, FONTS.body, ui.AlignMode.TOPLEFT, MARGIN, y, PICK_X, 22)
+    set(t, "content", label)
+    set(t, "rgb", COLOURS.accent)
+  end
+
+  -- Labels: the chosen row's label table under its heading and a button that puts its labels back to their defaults.
+  -- Built before Display, though under it, so Display's dropdowns open over it.
+  local labelsSection = section()
+  local labelsLayer = labelsSection.layer
+  sectionHeading(labelsLayer, "Labels", 0)
+  local tableY = 26
+  -- Every row has a Time and a Stacks label, so one table serves them all, reading the chosen row's, or a custom
+  -- group's own.
+  local function own(labelID)
+    return labelsRow .. labelID
+  end
+  local function customGroup()
+    return saved.buffGroup(labelsRow)
+  end
+  local tableRows = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
+  local sectionW = contentW - MARGIN - SECTION_PAD
+  local labelTable = labeltable.create(labelsLayer, MARGIN, tableY, sectionW, tableRows, {
+    popup = popupIn(labelsSection),
+    value = function(labelID)
+      local group = customGroup()
+      return group and group.labels[labelID] or saved.appearance().labels[own(labelID)]
+    end,
+    set = function(labelID, field, value, preview)
+      local done = customGroup() and saved.setBuffGroupLabel(labelsRow, labelID, field, value, preview)
+        or saved.setElementLabel(own(labelID), field, value, preview)
+      if done then
+        changed()
+      end
+    end,
+    points = function(labelID)
+      local role = labelID == "Time" and style.AURA_TEXT[labelsRow] or "small"
+      return style.ROLES[role] + saved.appearance().textStep
+    end,
+    hudRgb = function()
+      return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+    end,
+    recent = saved.recentColours,
+    addRecent = saved.addRecentColour,
+    wheel = wheel,
+    lands = function(top, h)
+      return inView(labelsSection.y + top) and inView(labelsSection.y + top + h - 1)
+    end,
+  })
+  clipFields(labelsSection, labelTable.fields)
+  local resetY = tableY + labelTable.h + 12
+  local resetLabels = controls.button(labelsLayer, "Reset labels", MARGIN, resetY, 130, TAB_H, "dark", function(_, cy)
+    if not inView(labelsSection.y + resetY + cy) then
+      return
+    end
+    labelsPopup.close()
+    if customGroup() then
+      saved.resetBuffGroupLabels(labelsRow)
+    else
+      saved.resetElementLabels(savedappearance.LABEL_GROUPS[labelsRow])
+    end
+    changed()
+  end)
+  wheel(resetLabels.bg)
+  labelsSection.h = resetY + TAB_H
+
+  -- Display: a button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar
+  -- settings beside the tab's icon style.
+  local displaySection = section()
+  local display = displaySection.layer
+  sectionHeading(display, "Display", 5)
+  local pickGroup = controls.optionGroup(display)
+  local picks = {}
+  for i, labelRow in ipairs(TABS[1].labelRows) do
+    local x = MARGIN + PICK_X + (i - 1) * (ROW_PICK_W + 6)
+    picks[i] = controls.option(display, labelRow.label, x, 0, ROW_PICK_W, TAB_H, function(_, cy)
+      if inView(displaySection.y + cy) then
+        labelsPopup.close()
+        labelsRow = labelRow.row
+        redraw()
+      end
+    end, pickGroup)
+    picks[i].row = labelRow.row
+    wheel(picks[i].bg)
+  end
+  local formY = TAB_H + 10
+  local columnW = (sectionW - COLUMN_GAP) // 2
+  local rightX = MARGIN + columnW + COLUMN_GAP
+  local timers = timerform.create(display, MARGIN, rightX, formY, columnW, DISPLAY_ROW_H, popupIn(displaySection), {
+    kind = "aura",
+    value = function()
+      return saved.auraTimers(labelsRow)
+    end,
+    set = function(field, value, preview)
+      if saved.setAuraTimer(labelsRow, field, value, preview) then
+        changed()
+      end
+    end,
+    recent = saved.recentColours,
+    addRecent = saved.addRecentColour,
+    wheel = wheel,
+    lands = function(y)
+      return inView(displaySection.y + y)
+    end,
+  })
+  clipFields(displaySection, timers.fields)
+  -- Hides a dropdown's list unless its row is wholly in view, since a click on a list cannot tell where it landed.
+  local function edgeDropdown(d)
+    edged[#edged + 1] = {
+      section = displaySection,
+      y = d.y,
+      h = d.h,
+      fit = function(inside)
+        set(d.list, "hidden", not inside)
+      end,
+    }
+  end
+  for _, d in ipairs(timers.dropdowns) do
+    edgeDropdown(d)
+  end
+  -- Each icon style's row on a layer of its own, by field, beside Show as. Built last, so its list opens over the
+  -- rows under it.
+  local styleRows = {}
+  for _, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
+    local row = draw.new(ui.Layer, display)
+    row:SetSize(contentW, formY + DISPLAY_ROW_H)
+    ruleform.row(row, 1, rightX, formY, columnW, DISPLAY_ROW_H, iconStyle.label)
+    local dropdown = ruleform.dropdown(row, rightX, formY, columnW, DISPLAY_ROW_H, iconStyle.choices, function(id)
+      local value = style.find(iconStyle.choices, id).value
+      if value ~= saved.appearance()[iconStyle.field] then
+        saved.setAppearance(iconStyle.field, value)
+        changed()
+      end
+    end)
+    edgeDropdown({ y = formY, h = DISPLAY_ROW_H, list = dropdown.list })
+    styleRows[iconStyle.field] = { layer = row, dropdown = dropdown, style = iconStyle }
+  end
+  sections = { displaySection, labelsSection }
+
+  -- Draws Display and Labels for the tab's chosen row, the first of its rows until one is picked, and sets Display's
+  -- height, which grows by the bar settings' rows while the row shows bars.
+  function showDisplay()
+    local listed = false
+    for _, labelRow in ipairs(tabDef.labelRows) do
+      listed = listed or labelRow.row == labelsRow
+    end
+    if not listed then
+      labelsRow = tabDef.labelRows[1].row
+    end
+    local appearance = saved.appearance()
+    local asBars = saved.auraTimers(labelsRow).show == "bars"
+    displaySection.h = formY + (asBars and 5 or 1) * DISPLAY_ROW_H
+    for field, row in pairs(styleRows) do
+      local shared = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
+      set(row.layer, "hidden", not shared or asBars and row.style.iconsOnly == true)
+      for _, choice in ipairs(row.style.choices) do
+        if choice.value == appearance[field] then
+          row.dropdown.show(choice.id)
+        end
+      end
+    end
+    timers.show()
+    local picking = tabDef == TABS[1]
+    set(pickGroup.canvas, "hidden", not picking)
+    for _, option in ipairs(picks) do
+      draw.hideAll({ option.bg, option.label }, not picking)
+      controls.showOption(option, option.row == labelsRow)
+    end
+    labelTable.show()
+    labelsPopup.redraw()
   end
 
   -- Drag ------------------------------------------------------------------------------------------------
 
-  -- The group slot under page position (px, py) with the src/editor drop target there, its index counted
+  -- The group slot under content position (px, py) with the src/editor drop target there, its index counted
   -- through the whole group, and the wrapped line holding it; or nil.
   local function targetAt(px, py)
     for _, slot in ipairs(slots) do
@@ -600,21 +1203,23 @@ function buffspage.create(page, width, height, deps)
 
   local dropSlot = nil
   local dropTarget = nil
-  drag = dragdrop.create(page, SIZE // 2, {
-    -- A press while the search is open only closes it, as a click anywhere outside a popup does.
+  -- On the content, after everything on it, so the ghost draws over it all.
+  drag = dragdrop.create(content, SIZE // 2, {
+    -- A press while the search is open only closes it, as a click anywhere outside a popup does. An icon takes a
+    -- press only while wholly in view.
     press = function(t)
       if finder.isOpen() then
         finder.close()
         return false
       end
-      if t.sprite == nil then
+      if t.sprite == nil or not inView(t.y) or not inView(t.y + SIZE - 1) then
         return false
       end
       deps.tooltip.hide()
       return true
     end,
     ghost = function(t)
-      return { icon = t.sprite, initials = "" }
+      return { icon = entryIcon(t.sprite), initials = "" }
     end,
     start = function(t)
       set(t.icon, "alpha", 0.3)
@@ -653,8 +1258,15 @@ function buffspage.create(page, width, height, deps)
 
   -- Search ----------------------------------------------------------------------------------------------
 
-  -- Whether the current tab shows sprite: a buff in combat or upkeep, or a tracked debuff.
+  -- The group def the open search adds to.
+  local adding = nil
+
+  -- Whether the current tab shows sprite: a buff in combat or upkeep, a tracked debuff, or in a custom group a buff or
+  -- ability key it holds.
   local function trackedNow(sprite)
+    if tabDef.custom then
+      return util.indexOf(saved.buffGroup(tab).sprites, sprite) ~= nil
+    end
     if tab == "buffs" then
       local category = saved.auras()[tostring(sprite)]
       return category == "combat" or category == "upkeep"
@@ -662,39 +1274,91 @@ function buffspage.create(page, width, height, deps)
     return auralists.tracked(tab, saved.tracked(tab), sprite)
   end
 
-  -- Tracks or untracks a search row on the current tab.
+  -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff, and out of a custom
+  -- group, which holds an ability's row by its key.
   local function choose(row, track)
-    if tab == "buffs" then
-      saved.setAuraCategory(row.sprite, track and "combat" or "hidden")
+    if adding.kind == "custom" then
+      saved.setInBuffGroup(adding.value, row.key or row.sprite, track)
+      deps.refresh()
+      redraw()
+      return
+    end
+    if adding.kind == "buff" then
+      saved.setAuraCategory(row.sprite, track and adding.value or "hidden")
     else
       saved.setTracked(tab, row.sprite, track)
     end
     changed()
   end
 
-  finder = aurasearch.create(page, MARGIN, SEARCH_Y, width - 2 * MARGIN, math.min(SEARCH_H, height - SEARCH_Y - 16), {
+  -- Over the page, after everything on it, and under the colour popup, which builds its parts as it opens.
+  bar.grip(page, width - scrollbar.WIDTH - 4, 0)
+  labelsPopup = colourpicker.create(page, {
+    w = width,
+    h = height,
+    closed = function()
+      redraw()
+    end,
+  })
+
+  -- Over the whole window, list included, as the popup it is.
+  local findH = math.min(SEARCH_H, height - SEARCH_Y - 16)
+  finder = aurasearch.create(window, MARGIN, SEARCH_Y, windowWidth - 2 * MARGIN, findH, {
     describe = deps.describe,
     choose = choose,
     words = { pick = "Track", picked = "Tracked", none = "No effect matches" },
     sources = search.GROUPS,
   })
 
-  function openSearch()
+  -- rows with a row for each damage reduction ability and each ability key in entries, a custom group's, under
+  -- Abilities, in place of a catalog row with the same icon. A group holds these by key, so their buff shows whichever
+  -- icon the game gives it.
+  function withAbilities(rows, entries)
+    local keys = { table.unpack(presets.DAMAGE_REDUCTION) }
+    for _, entry in ipairs(entries) do
+      if type(entry) == "string" and util.indexOf(keys, entry) == nil then
+        keys[#keys + 1] = entry
+      end
+    end
+    local out, byIcon = {}, {}
+    for _, key in ipairs(keys) do
+      local icon, name = entryIcon(key), entryName(key)
+      if icon ~= nil and name ~= nil then
+        byIcon[icon] = true
+        out[#out + 1] =
+          { key = key, sprite = icon, name = name, source = "Abilities", kind = "buff", subtitle = ABILITY }
+      end
+    end
+    for _, row in ipairs(rows) do
+      if not byIcon[row.sprite] then
+        out[#out + 1] = row
+      end
+    end
+    return out
+  end
+
+  -- Opens the search over the current tab's kind, adding to the group def.
+  function openSearch(def)
+    adding = def
     local seen = {}
-    for key in pairs(tab == "buffs" and saved.auras() or saved.tracked(tab)) do
+    for key in pairs(tabDef.find.kind == "buff" and saved.auras() or saved.tracked(tab)) do
       seen[#seen + 1] = tonumber(key)
     end
     table.sort(seen)
     local rows = search.withSeen(deps.catalog, tabDef.find.kind, seen, function(sprite)
-      return deps.info(sprite).name
+      local info = deps.info(sprite)
+      return info.name, info.info
     end)
+    if def.kind == "custom" then
+      rows = withAbilities(rows, saved.buffGroup(def.value).sprites)
+    end
     finder.open({
-      title = tabDef.label,
+      title = def.kind ~= "player" and def.kind ~= "target" and def.label or tabDef.label,
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
       tracked = function(row)
-        return trackedNow(row.sprite)
+        return trackedNow(row.key or row.sprite)
       end,
       count = function(tracked, all)
         return tracked .. " of " .. all .. " tracked"
@@ -706,33 +1370,40 @@ function buffspage.create(page, width, height, deps)
 
   deps.tooltip.hover(tiles, function(i)
     local t = tiles[i]
-    if t.sprite == nil or drag.dragging() then
+    if t.sprite == nil or drag.dragging() or not inView(t.y) then
       deps.tooltip.hide()
       return
     end
-    local x, y = deps.toScreen(t.x, t.y)
+    local x, y = toScreen(t.x, t.y - scroll)
     deps.tooltip.show({
-      title = deps.info(t.sprite).name or "Unknown",
-      info = "Drag to sort or move it, or click for options",
+      title = entryName(t.sprite) or "Unknown",
+      info = tabDef.custom and "Drag to sort it" or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)
 
   return {
-    display = display,
     redraw = redraw,
     follow = function()
       drag.follow()
       finder.follow()
+      labelsPopup.follow()
+      bar.follow()
     end,
     close = function()
       drag.cancel()
+      bar.cancel()
       finder.close()
+      labelsPopup.close()
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return finder.isOpen()
+      return finder.isOpen() or labelsPopup.isOpen()
     end,
-    destroy = finder.destroy,
+    destroy = function()
+      finder.destroy()
+      labelsPopup.destroy()
+      bar.destroy()
+    end,
   }
 end
 
