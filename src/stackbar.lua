@@ -16,8 +16,8 @@ local COLOURS = draw.COLOURS
 -- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
 -- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
 -- "next hit", show after it whether or not the label is on, so its colour is never the only sign, or on a bar too thin
--- for them the blocks join into one bar, and its text, such as
--- "cooldown 28", shows in place of both the same way. conceal(room) hides
+-- for them the blocks join into one bar, and its text, such as a cooldown's "28", shows in place of both the same way.
+-- A cooling row's blocks fill in the cooldown red. conceal(room) hides
 -- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
 -- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
 -- shows.
@@ -83,7 +83,7 @@ function stackbar.create(root, name)
 
   local function redraw()
     local row = last
-    local filled = style.barColourAt(own, row.count)
+    local filled = row.cooling and COLOURS.cooldown or style.barColourAt(own, row.count)
     local gold = filled == own.rgb and own.gold or filled
     local whole = merged(row)
     local now = { row.count, row.gold, row.max, own.width, own.height, own.shape, filled, gold, whole }

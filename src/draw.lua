@@ -19,6 +19,8 @@ draw.COLOURS = {
   adrenaline = 0xffb000,
   text = 0xffffff,
   emptyBlock = 0x22262b,
+  -- The blocks of a cooldown before stacks build again, such as Deathspore's.
+  cooldown = 0xe5483b,
   tile = 0x141414,
   dimText = 0xc7ccd1,
   tooltipEdge = 0x3a3632,

@@ -63,10 +63,11 @@ end
 
 -- The model of what reads names, { item, name } for ammo or { icon, name } for a spell, or nil for neither.
 -- buff(sprite) and debuff(sprite) give a buff or debuff bar icon's src/auras model or nil. Returns { icon, name, short,
--- count, max, earned, words, cooldown }: icon is a sprite, or minus an item id; count and max are the stacks, nil for
--- ammo that counts none; earned is the buff earned at full as { text, fill } while it runs, when icon, name and short
--- are the buff's; words say what the earned buff does to the next hit or cast; cooldown is the debuff bar's label of
--- the time left before stacks build again, while it shows and the earned buff does not, when count is 0.
+-- count, max, earned, words, cooldown, cooldownFill }: icon is a sprite, or minus an item id; count and max are the
+-- stacks, nil for ammo that counts none; earned is the buff earned at full as { text, fill } while it runs, when icon,
+-- name and short are the buff's; words say what the earned buff does to the next hit or cast; cooldown is the debuff
+-- bar's label of the time left before stacks build again, while it shows and the earned buff does not, when count is
+-- 0, and cooldownFill the share of the cooldown left, or nil before its length is known.
 function ammo.model(reads, buff, debuff)
   if reads == nil or reads.name == nil then
     return nil
@@ -89,7 +90,7 @@ function ammo.model(reads, buff, debuff)
   end
   local waiting = kind.cooldown and debuff(kind.cooldown)
   if waiting and waiting.text ~= nil then
-    model.count, model.cooldown = 0, waiting.text
+    model.count, model.cooldown, model.cooldownFill = 0, waiting.text, waiting.fill
     return model
   end
   local counting = buff(kind.stacks)
@@ -138,19 +139,21 @@ end
 
 -- The src/frames stack row the ammo stacks bar shows for model, an ammo.model, or nil for ammo with no stacks. While
 -- the earned buff runs the row is full, in the next hit highlight, with its words, and while the cooldown runs it is
--- empty, with text such as "cooldown 28".
+-- cooling, with as many blocks lit as the share of the cooldown left and its seconds as text, such as "28".
 function ammo.row(model)
   if model == nil or model.max == nil then
     return nil
   end
   local earned = model.earned ~= nil
+  local cooling = model.cooldown ~= nil
   return {
     key = "ammoStacks",
-    count = model.count,
+    count = cooling and math.ceil((model.cooldownFill or 1) * model.max) or model.count,
     max = model.max,
     gold = earned and model.max or 0,
     words = earned and model.words or nil,
-    text = model.cooldown and "cooldown " .. model.cooldown or nil,
+    cooling = cooling or nil,
+    text = model.cooldown,
   }
 end
 
