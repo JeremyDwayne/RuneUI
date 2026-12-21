@@ -535,6 +535,19 @@ function savedauras.load(store)
   end
 
   -- Deletes custom group name with its buffs and settings. Returns whether it was deleted.
+  -- Moves custom group name to index in the list. Returns whether it moved.
+  function s.moveBuffGroup(name, index)
+    local group, from = groupOf(name)
+    index = from and math.max(1, math.min(#groups, index))
+    if from == nil or index == from then
+      return false
+    end
+    table.remove(groups, from)
+    table.insert(groups, index, group)
+    saveGroups()
+    return true
+  end
+
   function s.deleteBuffGroup(name)
     local _, at = groupOf(name)
     if at == nil then

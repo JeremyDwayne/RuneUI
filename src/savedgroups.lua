@@ -277,14 +277,16 @@ function savedgroups.bar(settings)
   return readGroup(settings, customDefault("custom1"))
 end
 
--- The names of every bar store holds: the built-in ones, then the added ones in saved order.
-function savedgroups.saved(store)
+-- The names of every bar store holds, or with added those names in place of the saved ones: the built-in ones, then
+-- the added ones in saved order.
+function savedgroups.saved(store, added)
   local names = {}
   for _, default in ipairs(savedgroups.GROUPS) do
     names[#names + 1] = default.name
   end
   local index = store.get(savedgroups.INDEX)
-  for _, name in ipairs(type(index) == "table" and type(index.names) == "table" and index.names or {}) do
+  local saved = added or type(index) == "table" and type(index.names) == "table" and index.names or {}
+  for _, name in ipairs(saved) do
     if savedgroups.customNumber(name) ~= nil and indexOf(names, name) == nil then
       names[#names + 1] = name
     end
@@ -308,11 +310,26 @@ local function presetGroups()
   return groups, { DEFENSIVES.name }
 end
 
--- { [name] = record } of the bars store holds, the added ones' names in order, and whether any were saved.
+-- The list order of the bars names holds: a saved order of those same names, or names as they are.
+local function readOrder(saved, names)
+  if type(saved) ~= "table" or #saved ~= #names then
+    return { table.unpack(names) }
+  end
+  for _, name in ipairs(names) do
+    if indexOf(saved, name) == nil then
+      return { table.unpack(names) }
+    end
+  end
+  return { table.unpack(saved) }
+end
+
+-- { [name] = record } of the bars store holds, the added ones' names in order, whether any were saved, and every
+-- bar's name in list order.
 local function readGroups(store)
-  if type(store.get(savedgroups.INDEX)) ~= "table" then
+  local index = store.get(savedgroups.INDEX)
+  if type(index) ~= "table" then
     local groups, added = presetGroups()
-    return groups, added, false
+    return groups, added, false, readOrder(nil, savedgroups.saved(store, added))
   end
   local groups, added = {}, {}
   for i, name in ipairs(savedgroups.saved(store)) do
@@ -322,7 +339,7 @@ local function readGroups(store)
       added[#added + 1] = name
     end
   end
-  return groups, added, true
+  return groups, added, true, readOrder(index.order, savedgroups.saved(store))
 end
 
 local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
@@ -348,7 +365,7 @@ end
 
 -- Loads the bars and known abilities from store, dropping malformed values.
 function savedgroups.load(store)
-  local groups, added, stored = readGroups(store)
+  local groups, added, stored, order = readGroups(store)
   local known = readKnown(store.get("known"))
   local savedIndex = store.get(savedgroups.INDEX)
   local all = {}
@@ -359,7 +376,7 @@ function savedgroups.load(store)
 
   -- Saves the added bars' names and the tile colours for every bar.
   local function saveIndex()
-    store.set(savedgroups.INDEX, { names = added, background = all.background, border = all.border })
+    store.set(savedgroups.INDEX, { names = added, order = order, background = all.background, border = all.border })
   end
 
   -- Saves the bars named, or every bar the first time anything is saved.
@@ -403,6 +420,7 @@ function savedgroups.load(store)
     local name = "custom" .. number + 1
     groups[name] = group or readGroup(nil, customDefault(name))
     added[#added + 1] = name
+    order[#order + 1] = name
     saveIndex()
     save(name)
     return name
@@ -446,12 +464,21 @@ function savedgroups.load(store)
 
   -- Names of the bars in use, built-in ones first, then added ones in the order added.
   function s.groupNames()
-    local names = {}
-    for _, default in ipairs(savedgroups.GROUPS) do
-      names[#names + 1] = default.name
+    return { table.unpack(order) }
+  end
+
+  -- Moves name's bar to index in the list. Returns whether it moved.
+  function s.moveGroup(name, index)
+    local from = indexOf(order, name)
+    index = from and whole(clamp(index, 1, #order))
+    if from == nil or index == from then
+      return false
     end
-    table.move(added, 1, #added, #names + 1, names)
-    return names
+    table.remove(order, from)
+    table.insert(order, index, name)
+    saveIndex()
+    save()
+    return true
   end
 
   -- name's bar as its SETTINGS fields, or nil for one not in use. Read only.
@@ -568,6 +595,7 @@ function savedgroups.load(store)
       return false
     end
     table.remove(added, at)
+    table.remove(order, indexOf(order, name))
     groups[name] = nil
     saveIndex()
     store.delete(savedgroups.PREFIX .. name)

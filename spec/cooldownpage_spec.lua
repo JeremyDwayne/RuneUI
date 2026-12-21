@@ -164,6 +164,24 @@ describe("cooldownpage", function()
     assert.is_false(shows("Hands"))
   end)
 
+  it("drags a bar by its grip to another place in the list, with Ammo kept last and no grip of its own", function()
+    local h = openPage()
+    local names = h.saved.groupNames()
+    local grips = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
+        grips[#grips + 1] = c
+      end
+    end
+    assert.are.equal(#names, #grips)
+    fake.mouse.x, fake.mouse.y = 10, 400
+    fake.hook(grips[3], "ONCLICK", 10, 10)
+    fake.mouse.y = 400 - 2 * 44 - 10
+    h.page.follow()
+    fake.hook(grips[3], "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, { table.unpack(h.saved.groupNames(), 1, 3) })
+  end)
+
   it("refuses an ability and a copy of a bar while the game has no room, and says so", function()
     local h = openPage()
     h.room = false

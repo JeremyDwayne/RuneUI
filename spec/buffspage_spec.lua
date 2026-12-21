@@ -679,6 +679,31 @@ describe("buffspage", function()
     assert.is_true(shows("Off"))
   end)
 
+  it("drags a buff bar by its grip to another place in the list", function()
+    local page, saved = open()
+    for _ = 1, 3 do
+      fake.press("New buff bar")
+    end
+    local names = saved.buffGroupNames()
+    local grips = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
+        grips[#grips + 1] = c
+      end
+    end
+    local grip = grips[3]
+    fake.mouse.x, fake.mouse.y = 10, 500
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 500 - 2 * 44 - 10
+    page.follow()
+    fake.hook(grip, "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
+    -- A click on a grip without moving changes nothing.
+    fake.hook(grips[1], "ONCLICK", 10, 10)
+    fake.hook(grips[1], "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
+  end)
+
   it("adds any number of buff bars, scrolling the list to the newest past its height", function()
     local _, saved = open()
     for _ = 1, 8 do

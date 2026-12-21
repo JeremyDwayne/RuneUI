@@ -88,8 +88,9 @@ end
 
 -- Whether c is an ability tile's hit area: the one other component a release ends a press on is the window's
 -- title grab, which sits straight on the root.
+-- A Cooldown manager tile's hit area, not a list entry's drag grip.
 local function isTile(c)
-  return fake.hasHook(c, "ONRELEASE") and c.parent.parent ~= nil
+  return fake.hasHook(c, "ONRELEASE") and c.parent.parent ~= nil and c.width ~= 20
 end
 
 local function editorTile()

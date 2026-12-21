@@ -32,6 +32,7 @@ local showrules = require("src/showrules")
 local style = require("src/style")
 local timerform = require("src/timerform")
 local timerbars = require("src/timerbars")
+local listdrag = require("src/listdrag")
 local util = require("src/util")
 
 local buffspage = {}
@@ -267,13 +268,15 @@ function buffspage.create(window, windowWidth, height, deps)
     scroll = 0
     redraw()
   end
-  -- An entry of the list at y: a hit area that shows its tab, its name, its count and a tick box calling onTick.
-  local function listEntry(y, onTick)
+  -- An entry of the list at y: a hit area that shows its tab, its name and count from textX, and a tick box calling
+  -- onTick.
+  local function listEntry(y, onTick, textX)
+    textX = textX or 12
     local r = {
       y = y,
       hit = hitArea(rect(window, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
-      count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
+      title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, textX, y + 5, LIST_W - 40 - textX, 20),
+      count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, textX, y + 24, LIST_W - 40 - textX, 14),
     }
     r.check = controls.check(window, LIST_W - 12 - LIST_CHECK, y + (LIST_ROW - LIST_CHECK) // 2, LIST_CHECK, onTick)
     draw.on(r.hit, "ONCLICK", function()
@@ -329,7 +332,7 @@ function buffspage.create(window, windowWidth, height, deps)
     r = listEntry(groupsY + (i - 1) * LIST_ROW, function(ticked)
       saved.setBuffGroupOn(r.id, ticked)
       changed()
-    end)
+    end, listdrag.TEXT_X)
     groupEntries[i] = r
   end
   local groupBarLayer = draw.new(ui.Layer, window)
@@ -342,6 +345,32 @@ function buffspage.create(window, windowWidth, height, deps)
   end)
   for _, r in ipairs(groupEntries) do
     groupBar.wheel(r.hit)
+  end
+  -- A grip on each entry drags its group to another place in the list.
+  local groupGrips = listdrag.create(window, 0, groupsY, LIST_W, LIST_ROW, GROUP_ROWS, {
+    count = function()
+      return #saved.buffGroupNames()
+    end,
+    first = function()
+      return firstGroup
+    end,
+    title = function(index)
+      local group = saved.buffGroup(saved.buffGroupNames()[index])
+      return group and group.title or ""
+    end,
+    dim = function(row, dimmed)
+      for _, part in ipairs({ groupEntries[row].title, groupEntries[row].count }) do
+        set(part, "alpha", dimmed and 0.4 or 1)
+      end
+    end,
+    move = function(from, to)
+      if saved.moveBuffGroup(saved.buffGroupNames()[from], to) then
+        changed()
+      end
+    end,
+  })
+  for _, grip in ipairs(groupGrips.grips) do
+    groupBar.wheel(grip)
   end
   local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
     local name = saved.addBuffGroup()
@@ -397,6 +426,7 @@ function buffspage.create(window, windowWidth, height, deps)
         draw.pos(r.check.check, checkX, r.y + (LIST_ROW - LIST_CHECK) // 2)
       end
     end
+    groupGrips.show()
     newGroup.group.place(12, groupsY + math.min(#names, GROUP_ROWS) * LIST_ROW + 10)
   end
 
@@ -1579,11 +1609,13 @@ function buffspage.create(window, windowWidth, height, deps)
       labelsPopup.follow()
       bar.follow()
       groupBar.follow()
+      groupGrips.follow()
     end,
     close = function()
       drag.cancel()
       bar.cancel()
       groupBar.cancel()
+      groupGrips.cancel()
       finder.close()
       labelsPopup.close()
       deps.tooltip.hide()

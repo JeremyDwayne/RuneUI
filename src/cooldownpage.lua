@@ -14,6 +14,7 @@ local draw = require("src/draw")
 local editor = require("src/editor")
 local labeltable = require("src/labeltable")
 local presets = require("src/presets")
+local listdrag = require("src/listdrag")
 local ruleform = require("src/ruleform")
 local savedgroups = require("src/savedgroups")
 local scrollbar = require("src/scrollbar")
@@ -193,8 +194,8 @@ function cooldownpage.create(page, width, height, deps)
     local y = LIST_Y + (i - 1) * LIST_ROW
     local r = {
       hit = hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 40, 14),
+      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 5, LIST_W - 40 - listdrag.TEXT_X, 20),
+      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 24, LIST_W - 28 - listdrag.TEXT_X, 14),
       count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, LIST_W - 60, y, 40, LIST_ROW),
     }
     on(r.hit, "ONCLICK", function()
@@ -216,6 +217,31 @@ function cooldownpage.create(page, width, height, deps)
   listBar, listBarLayer = addScrollbar(page, LIST_W - scrollbar.WIDTH, LIST_Y, LIST_ROWS * LIST_ROW, scrollBars)
   for _, r in ipairs(listRows) do
     listBar.wheel(r.hit)
+  end
+  -- A grip on each bar's entry drags it to another place among the bars; Ammo, after them, has none.
+  local listGrips = listdrag.create(page, 0, LIST_Y, LIST_W, LIST_ROW, LIST_ROWS, {
+    count = function()
+      return #saved.groupNames()
+    end,
+    first = function()
+      return firstBar
+    end,
+    title = function(index)
+      return saved.group(listEntries()[index]).title
+    end,
+    dim = function(row, dimmed)
+      for _, part in ipairs({ listRows[row].title, listRows[row].note, listRows[row].count }) do
+        set(part, "alpha", dimmed and 0.4 or 1)
+      end
+    end,
+    move = function(from, to)
+      if saved.moveGroup(listEntries()[from], to) then
+        changed()
+      end
+    end,
+  })
+  for _, grip in ipairs(listGrips.grips) do
+    listBar.wheel(grip)
   end
 
   -- Shows a bar just added, at the end of the list.
@@ -667,6 +693,7 @@ function cooldownpage.create(page, width, height, deps)
         end
       end
     end
+    listGrips.show()
     newBar.group.place(12, LIST_Y + math.min(#names, LIST_ROWS) * LIST_ROW + 10)
   end
 
@@ -958,6 +985,7 @@ function cooldownpage.create(page, width, height, deps)
   function manager.close()
     editorDrag.cancel()
     listBar.cancel()
+    listGrips.cancel()
     gridBar.cancel()
     manager.closePopups()
     confirmDelete = false
@@ -985,6 +1013,7 @@ function cooldownpage.create(page, width, height, deps)
   function manager.follow()
     editorDrag.follow()
     listBar.follow()
+    listGrips.follow()
     gridBar.follow()
     picker.follow()
     popup.follow()
