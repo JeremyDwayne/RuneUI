@@ -369,16 +369,34 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "MAGIC_CONCENTRATED_BLAST" }, tracker.known())
   end)
 
-  it("shows the Weapon Special Attack slot's keybind on weapon specials, and the Essence slot's on its tile", function()
+  it("shows the special attack slot's keybind on a worn weapon's special, else the Essence of Finality's", function()
     local tracker = cooldowns.tracker()
+    tracker.seed({
+      WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" },
+      WEAPON_POWER_OF_DARKNESS = { name = "Power of Darkness", weapon = "Roar of Awakening" },
+    })
+    tracker.wear({ { id = 51856, name = "Augmented fractured Staff of Armadyl" } })
     local slots = {
       [id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7] = { keybind = "3", usable = true },
       [id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = { keybind = "4", usable = true },
     }
-    local keys =
-      { "CONSTITUTION_SPECIAL_ATTACK", "WEAPON_NECRO_RASIAL_ARMGUARD_T95", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" }
-    local tiles = tracker.tiles(keys, slots)
-    assert.are.same({ "3", "3", "4" }, { tiles[1].keybind, tiles[2].keybind, tiles[3].keybind })
+    local keys = {
+      "CONSTITUTION_SPECIAL_ATTACK",
+      "WEAPON_INSTABILITY",
+      "WEAPON_POWER_OF_DARKNESS",
+      "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET",
+    }
+    local function keybinds()
+      local out = {}
+      for i, tile in ipairs(tracker.tiles(keys, slots)) do
+        out[i] = tile.keybind
+      end
+      return out
+    end
+    assert.are.same({ "3", "3", "4", "4" }, keybinds())
+    -- With no Essence of Finality on the bars, a special not worn takes the special attack slot's.
+    slots[id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = nil
+    assert.are.same({ "3", "3", "3" }, keybinds())
   end)
 
   it("ignores a just-used ability that did not change on that tick", function()

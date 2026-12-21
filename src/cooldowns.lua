@@ -436,13 +436,30 @@ function cooldowns.tracker()
     return NO_COOLDOWN
   end
 
-  -- The action bar slot of a weapon special's tile, the Weapon Special Attack slot, or of the Essence of Finality's,
-  -- or nil for any other tile.
+  -- Whether a weapon whose name holds name, in lower case, is worn.
+  local function wearing(name)
+    for _, weapon in ipairs(worn) do
+      if weapon.name:find(name, 1, true) then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
+  -- A weapon special's is the Weapon Special Attack slot while its weapon is worn, and else the Essence of
+  -- Finality's, which is the only way left to use it, when the bars hold one. nil for any other tile.
   local function specialSlot(key, slots)
-    if key == SPECIAL or key:sub(1, #WEAPON) == WEAPON then
-      return slots[SPECIAL_SLOT]
-    elseif key == ESSENCE then
+    if key == ESSENCE then
       return slots[ESSENCE_SLOT]
+    elseif key:sub(1, #WEAPON) == WEAPON then
+      local weapon = abilities[key] and abilities[key].weapon
+      if weapon ~= nil and not wearing(weapon) and slots[ESSENCE_SLOT] ~= nil then
+        return slots[ESSENCE_SLOT]
+      end
+      return slots[SPECIAL_SLOT]
+    elseif key == SPECIAL then
+      return slots[SPECIAL_SLOT]
     end
   end
 
