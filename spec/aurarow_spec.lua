@@ -194,7 +194,7 @@ describe("aurarow", function()
     fake.writes = 0
     row.update(two, false, bars)
     assert.are.equal(0, fake.writes)
-    row.update(two, false, timerbars.read({ show = "bars" }))
+    row.update(two, false, timerbars.read({ show = "bars", colourBy = "row" }))
     assert.is_false(filled(0xaa0000))
   end)
 

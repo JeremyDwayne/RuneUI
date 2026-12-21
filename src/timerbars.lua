@@ -30,7 +30,7 @@ local DEFAULTS = {
   height = 20,
   grow = "down",
   colour = "default",
-  colourBy = "row",
+  colourBy = "style",
   longest = true,
 }
 

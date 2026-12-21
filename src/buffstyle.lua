@@ -1,11 +1,13 @@
--- The combat style a buff belongs to, for buff bars coloured by style: from the ability its src/catalog row names,
--- else from a weapons rule that shows it with one style only. Pure.
+-- The combat style a buff belongs to, for buff bars coloured by style: from the ability or buff its src/catalog row
+-- names, or the combat style a row gives as its source, else from a weapons rule that shows it with one style only.
+-- Pure.
 local catalog = require("src/catalog")
 local showrules = require("src/showrules")
 
 local buffstyle = {}
 
--- The style of an ability struct's skill, by the word after COMBATV2_ABILITY_.
+-- The style of a struct's skill, by the word after COMBATV2_ABILITY_, _BUFF_, _DEBUFF_ or _PASSIVE_, and of a row's
+-- source.
 local SKILLS = {
   MAGIC = "magic",
   RANGED = "ranged",
@@ -13,15 +15,23 @@ local SKILLS = {
   ATTACK = "melee",
   STRENGTH = "melee",
   NECROMANCY = "necromancy",
+  NECRO = "necromancy",
   DEFENCE = "defensive",
 }
+local KINDS = { ABILITY = true, BUFF = true, DEBUFF = true, PASSIVE = true }
 
--- Each catalog sprite's style, where its struct names one.
+-- The style a catalog row names through its struct or source, or nil.
+local function styleOf(row)
+  local kind, skill = (row.struct or ""):match("^COMBATV2_(%u+)_(%u+)_")
+  local found = KINDS[kind] and SKILLS[skill]
+  return found or row.source and SKILLS[row.source:upper()]
+end
+
+-- Each catalog sprite's style, where a row names one.
 local BY_SPRITE = {}
 for _, list in ipairs({ catalog.rows, catalog.names }) do
   for _, row in ipairs(list) do
-    local skill = row.struct and row.struct:match("^COMBATV2_ABILITY_(%u+)_")
-    local found = skill and SKILLS[skill]
+    local found = styleOf(row)
     if found ~= nil and BY_SPRITE[row.sprite] == nil then
       BY_SPRITE[row.sprite] = found
     end

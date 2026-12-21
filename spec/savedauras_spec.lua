@@ -151,11 +151,11 @@ describe("savedauras", function()
     assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "grow", "left"))
-    assert.are.equal("row", debuffs.colourBy)
-    assert.is_true(s.setAuraTimer("combatBuffs", "colourBy", "style"))
+    assert.are.equal("style", debuffs.colourBy)
+    assert.is_true(s.setAuraTimer("combatBuffs", "colourBy", "row"))
     assert.is_false(s.setAuraTimer("combatBuffs", "colourBy", "rainbow"))
     assert.are.same(
-      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin", colourBy = "style" } },
+      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin", colourBy = "row" } },
       store.data.auraTimers
     )
     assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
