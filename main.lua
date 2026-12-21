@@ -355,7 +355,7 @@ end
 Event.VarTransmit.Subscribe("cooldowns", function(e)
   local name, old, new = adapter.varChange(e)
   gameui.varChanged()
-  if wants.resources and frames.VARS[name] and old ~= new then
+  if frames.VARS[name] and old ~= new then
     barsChanged = true
   end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
