@@ -554,21 +554,24 @@ describe("edit mode", function()
     assert.is_true(shows("Click the element to anchor Major to"))
   end)
 
-  it("nudges the locked element 1 px per arrow press and repeat, saving it and moving what hangs from it", function()
-    local elements, saved = enterEditMode()
-    local major = savedlayout.DEFAULT_POSITIONS.major
-    local rotationX = elements.rotation.layer.x
-    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
-    assert.are.same(major, saved.positions().major)
+  it(
+    "nudges the locked element 1 px per H, J, K or L press and repeat, saving it and moving what hangs from it",
+    function()
+      local elements, saved = enterEditMode()
+      local major = savedlayout.DEFAULT_POSITIONS.major
+      local rotationX = elements.rotation.layer.x
+      fake.fire("KeyDown", { gameKey = GameKey.L })
+      assert.are.same(major, saved.positions().major)
 
-    shiftClick(elements.major)
-    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
-    fake.fire("KeyDown", { gameKey = GameKey.RIGHT, isRepeat = true })
-    fake.fire("KeyDown", { gameKey = GameKey.UP })
-    assert.are.same({ major.x + 2, major.y - 1 }, { saved.positions().major.x, saved.positions().major.y })
-    assert.are.equal(rotationX + 2, elements.rotation.layer.x)
-    assert.is_true(shows("Major locked"))
-  end)
+      shiftClick(elements.major)
+      fake.fire("KeyDown", { gameKey = GameKey.L })
+      fake.fire("KeyDown", { gameKey = GameKey.L, isRepeat = true })
+      fake.fire("KeyDown", { gameKey = GameKey.K })
+      assert.are.same({ major.x + 2, major.y - 1 }, { saved.positions().major.x, saved.positions().major.y })
+      assert.are.equal(rotationX + 2, elements.rotation.layer.x)
+      assert.is_true(shows("Major locked"))
+    end
+  )
 
   it("nudges nothing while chat holds typed text, and drops Shift when the window loses focus", function()
     local typed = 0
@@ -578,10 +581,10 @@ describe("edit mode", function()
     local major = savedlayout.DEFAULT_POSITIONS.major
     shiftClick(elements.major)
     typed = 3
-    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    fake.fire("KeyDown", { gameKey = GameKey.L })
     assert.are.same(major, saved.positions().major)
     typed = 0
-    fake.fire("KeyDown", { gameKey = GameKey.RIGHT })
+    fake.fire("KeyDown", { gameKey = GameKey.L })
     assert.are.equal(major.x + 1, saved.positions().major.x)
     -- Shift's release went to another window: a still click after it is a plain click, which locks nothing.
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
@@ -597,8 +600,8 @@ describe("edit mode", function()
   it("nudges a locked anchored element by saving its new gap and offset", function()
     local elements, saved = enterEditMode()
     shiftClick(elements.player)
-    fake.fire("KeyDown", { gameKey = GameKey.LEFT })
-    fake.fire("KeyDown", { gameKey = GameKey.DOWN })
+    fake.fire("KeyDown", { gameKey = GameKey.H })
+    fake.fire("KeyDown", { gameKey = GameKey.J })
     assert.are.same(
       { target = "rotation", side = "left", align = "center", gap = 1, offset = 1 },
       saved.anchors().player
@@ -629,7 +632,7 @@ describe("edit mode", function()
 
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
-    local hint = "Drag to move, Shift and click to lock on, then arrow keys nudge 1 px."
+    local hint = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

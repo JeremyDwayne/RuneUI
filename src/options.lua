@@ -57,7 +57,7 @@ local BUTTON_H = 28
 -- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
 -- optional function run first on Esc, returning true when a popup above the window took the key, history = function
 -- opening the fight history, run from the Damage meter page, typed = function counting the characters typed into chat
--- and not sent, which edit mode's arrow keys leave alone }.
+-- and not sent; edit mode's nudge keys do nothing while it is above 0 }.
 -- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
 -- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
 -- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the

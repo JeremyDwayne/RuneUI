@@ -1,6 +1,6 @@
 -- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it,
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
--- over a grid, a Shift click that locks onto an element for the arrow keys to nudge, and a toolbar with a snap
+-- over a grid, a Shift click that locks onto an element for H, J, K and L to nudge, and a toolbar with a snap
 -- toggle, Reset positions, Done and a one line hint under it.
 local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
@@ -59,7 +59,7 @@ local HANDLE = 10
 local TOOLBAR_W = 600
 local TOOLBAR_H = 44
 local HINT_H = 22
-local HINT = "Drag to move, Shift and click to lock on, then arrow keys nudge 1 px."
+local HINT = "Drag to move, Shift and click to lock on, then H J K L nudge 1 px."
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -791,15 +791,16 @@ function editmode.create(root, deps)
     drop(locked, { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY })
   end
 
-  -- The UI units each arrow key moves a locked element by, on every press and key repeat.
+  -- The UI units each of H, J, K and L moves a locked element by, left, down, up and right, on every press and key
+  -- repeat.
   local nudges = {
-    [GameKey.LEFT] = { -1, 0 },
-    [GameKey.RIGHT] = { 1, 0 },
-    [GameKey.UP] = { 0, -1 },
-    [GameKey.DOWN] = { 0, 1 },
+    [GameKey.H] = { -1, 0 },
+    [GameKey.J] = { 0, 1 },
+    [GameKey.K] = { 0, -1 },
+    [GameKey.L] = { 1, 0 },
   }
-  -- Shift held, tracked for a drag, and the arrow keys, which nudge the locked element unless they move the caret
-  -- through text typed into chat.
+  -- Shift held, tracked for a drag, and H, J, K and L, which nudge the locked element unless they are being typed
+  -- into chat.
   Event.KeyDown.Subscribe("runeuiEditModeKeys", function(e)
     if e.gameKey == GameKey.SHIFT then
       shiftHeld = true
