@@ -1,5 +1,6 @@
--- The global cooldown strip: a dark track with a fill that runs from empty to full over the global cooldown. It keeps
--- its place between casts, so nothing moves when it shows.
+-- The global cooldown strip: a dark track with a fill that runs from empty to full over the global cooldown, cut by
+-- a dark notch at each of its two inner server ticks. It keeps its place between casts, so nothing moves when it
+-- shows.
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 
@@ -7,6 +8,10 @@ local globalbar = {}
 
 local set = draw.set
 local rect = draw.rect
+-- The notches' colour, darker than the track so they show on it as well as on the fill.
+local NOTCH = 0x0a0a0a
+-- Server ticks in a global cooldown.
+local TICKS = 3
 
 -- The strip on root, drawn in look.bars.globalbar. setGlobal(since, remaining, length) shows it for a global cooldown
 -- with remaining of its length seconds left at the server tick since seconds ago, or hides it when remaining is nil.
@@ -16,7 +21,11 @@ function globalbar.create(root)
   local layer = draw.new(ui.Layer, root)
   local track = rect(layer, draw.COLOURS.border, 0, 0, 0, 0)
   local fill = rect(layer, draw.COLOURS.border, 1, 1, 0, 0)
-  draw.hideAll({ track, fill }, true)
+  local parts = { track, fill }
+  for _ = 1, TICKS - 1 do
+    parts[#parts + 1] = rect(layer, NOTCH, 0, 0, 1, 0)
+  end
+  draw.hideAll(parts, true)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local bar = { layer = layer, bounds = bounds }
   local shown, own = nil, nil
@@ -43,7 +52,7 @@ function globalbar.create(root)
 
   function bar.setGlobal(since, remaining, total)
     left, length = remaining, total or 0
-    draw.hideAll({ track, fill }, remaining == nil)
+    draw.hideAll(parts, remaining == nil)
     bar.step(since)
   end
 
@@ -68,6 +77,10 @@ function globalbar.create(root)
     draw.size(track, own.width, own.height)
     draw.size(fill, 0, own.height - 2)
     set(fill, "rgb", own.rgb)
+    for i = 1, TICKS - 1 do
+      draw.pos(parts[2 + i], own.width * i // TICKS, 0)
+      draw.size(parts[2 + i], 1, own.height)
+    end
     return setBounds()
   end
 

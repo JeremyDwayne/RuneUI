@@ -37,6 +37,23 @@ describe("globalbar", function()
     assert.are.same({ false, 278, 3 }, { fake.shown(gold), bar.bounds.w, bar.bounds.h })
   end)
 
+  it("cuts the strip at each of the global cooldown's two ticks with a dark notch over the fill", function()
+    local bar = globalbar.create(fake.component())
+    bar.show()
+    bar.setLook(samples.look(nil, { globalbar = { height = 5 } }))
+    local notches = {}
+    for _, c in ipairs(fake.created) do
+      if c.parent == bar.layer and c.width == 1 then
+        notches[#notches + 1] = c
+      end
+    end
+    assert.are.same({ false, false }, { fake.shown(notches[1]), fake.shown(notches[2]) })
+    bar.setGlobal(0, 1.8, 1.8)
+    local w = bar.bounds.w
+    assert.are.same({ w // 3, w * 2 // 3, 5 }, { notches[1].x, notches[2].x, notches[1].height })
+    assert.is_true(fake.shown(notches[2]))
+  end)
+
   it("stays hidden through a global cooldown while concealed", function()
     local bar = globalbar.create(fake.component())
     assert.is_true(bar.conceal(false))
