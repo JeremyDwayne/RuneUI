@@ -404,10 +404,17 @@ function savedauras.load(store)
   end
 
   -- Saves the bar colour of the buff under sprite, nil for the row's, or with preview shows it until the next save
-  -- without saving it, as a colour drag does before its release. Returns whether it changed.
+  -- without saving it, as a colour drag does before its release, a nil preview showing the saved one again. Returns
+  -- whether it changed.
   function s.setAuraColour(sprite, rgb, preview)
     local key = tostring(sprite)
-    if rgb == nil and not preview then
+    if rgb == nil and preview then
+      if previewColours[key] == nil then
+        return false
+      end
+      previewColours[key] = nil
+      return true
+    elseif rgb == nil then
       if colours[key] == nil and previewColours[key] == nil then
         return false
       end
