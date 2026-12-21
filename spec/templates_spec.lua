@@ -58,7 +58,7 @@ describe("templates", function()
     assert.are.equal("museo", settings.load(fakeStore({ upgraded = { version = 8 } })).appearance().font)
   end)
 
-  it("makes a Defensives buff group of the damage reduction abilities above the combat buffs in Endgame", function()
+  it("makes a Defensives buff group of the defensive abilities above the combat buffs in Endgame", function()
     for _, name in ipairs({ "Endgame", "Leveling" }) do
       local s = loaded(name)
       local group = s.buffGroup(s.buffGroupNames()[1])
@@ -70,8 +70,11 @@ describe("templates", function()
         "DEFENCE_DEVOTION",
         "DEFENCE_DIVERT",
         "DEFENCE_ANTICIPATION",
+        "DEFENCE_FREEDOM",
+        "DEFENCE_PREPARATION",
+        "DEFENCE_HEROISM",
+        "DEFENCE_NATURAL_INSTINCT",
         "MAGIC_DISRUPTION_SHIELD",
-        "NECROMANCY_DARKNESS",
       }, group.sprites, name)
       local anchor = s.anchors()[group.name]
       assert.are.same({ "combatBuffs", "top", "center" }, { anchor.target, anchor.side, anchor.align }, name)
@@ -91,27 +94,32 @@ describe("templates", function()
     end
     local sprites = {
       S.BUFF_ICON_BALANCE_BY_FORCE,
-      S.AIF_ATTRIB_DEFENCE_ICONS_1_1,
+      S.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR,
       S.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE,
       S.BUFF_ICON_MELEE_BLOODLUST,
       S.AIF_ATTRIB_DEFENCE_ICONS_1_3,
-      S.BUFF_ICON_NECROMANCY_DARKNESS,
+      S.AIF_ATTRIB_DEFENCE_ICONS_1_1,
+      S.AIF_ATTRIB_DEFENCE_ICONS_1_12,
       -O._6DOSECOMBOELDEROVERLOAD,
+      S.BUFF_ICON_NECROMANCY_DARKNESS,
+      S.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE,
+      S.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM,
+      S.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY,
       S.COMBAT_ICON_BUFF_2,
     }
-    assert.are.same(
-      { "combat", "combat", "hidden", "hidden", "hidden", "hidden", "upkeep", "upkeep" },
-      rows("Endgame", sprites)
-    )
-    -- Leveling leaves out the endgame gear, and Skilling hides all but the familiar.
-    assert.are.same(
-      { "none", "combat", "hidden", "hidden", "hidden", "hidden", "upkeep", "upkeep" },
-      rows("Leveling", sprites)
-    )
-    assert.are.same(
-      { "hidden", "hidden", "hidden", "hidden", "hidden", "hidden", "hidden", "upkeep" },
-      rows("Skilling", sprites)
-    )
+    -- Each sprite's row in Endgame. Leveling leaves out the endgame gear, and Skilling hides all but the familiar.
+    local endgame = { "combat", "combat", "hidden", "hidden", "hidden", "hidden", "hidden" }
+    for _ = 1, 6 do
+      endgame[#endgame + 1] = "upkeep"
+    end
+    local leveling = { "none", table.unpack(endgame, 2) }
+    local skilling = {}
+    for i = 1, #sprites do
+      skilling[i] = i == #sprites and "upkeep" or "hidden"
+    end
+    assert.are.same(endgame, rows("Endgame", sprites))
+    assert.are.same(leveling, rows("Leveling", sprites))
+    assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
   it("hides the combat HUD in Skilling, keeping the player and familiar, and keeps up skilling boosts", function()

@@ -166,8 +166,8 @@ presets.DEFENSIVES = list({
   { "DEFENCE_HEROISM", "Immortality", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11 },
 })
 
--- The abilities whose buffs cut the damage taken, from every style and gear, by cooldown key: what a template's
--- Defensives buff group shows.
+-- The defensive abilities, from every style, by cooldown key: what a template's Defensives buff group shows while
+-- their buffs run. Upkeep effects such as Darkness are not among them.
 presets.DAMAGE_REDUCTION = {
   "DEFENCE_RESONANCE",
   "DEFENCE_REFLECT",
@@ -175,8 +175,11 @@ presets.DAMAGE_REDUCTION = {
   "DEFENCE_DEVOTION",
   "DEFENCE_DIVERT",
   "DEFENCE_ANTICIPATION",
+  "DEFENCE_FREEDOM",
+  "DEFENCE_PREPARATION",
+  "DEFENCE_HEROISM",
+  "DEFENCE_NATURAL_INSTINCT",
   "MAGIC_DISRUPTION_SHIELD",
-  "NECROMANCY_DARKNESS",
 }
 
 -- Abilities no group starts with, listed so the ability picker offers them before they are first used.
@@ -222,6 +225,8 @@ list({
   { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
   { "STRENGTH_PULVERISE", "Pulverise", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11 },
   { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
+  { "DEFENCE_PREPARATION", "Preparation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_4 },
+  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
   { "MAGIC_DISRUPTION_SHIELD", "Disruption Shield", id.Sprite.AIF_MAGIC_LUNAR_ICONS_48 },
   { "NECROMANCY_DARKNESS", "Darkness", id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS },
 })

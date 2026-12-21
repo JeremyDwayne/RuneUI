@@ -48,10 +48,6 @@ item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW, "combat", true)
 item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5, "combat", true) -- Deathspore's free cast
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
 entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
-entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1, "combat") -- Freedom
-entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11, "combat") -- Immortality
-entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_4, "combat") -- Preparation
-entry(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12, "combat") -- Natural Instinct
 entry(id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, "combat") -- Cease
 -- Potions and buffs kept up.
 entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
@@ -64,6 +60,13 @@ item(id.Obj._4DOSEANTISANGUINE, "upkeep")
 entry(id.Sprite.BUFF_ICON_WEAPON_POISON, "upkeep")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
 entry(id.Sprite.COMBAT_ICON_BUFF_2, "upkeep") -- Familiar summoned
+-- Aspects and spells kept up through a fight.
+entry(id.Sprite.BUFF_ICON_NECROMANCY_DARKNESS, "upkeep")
+entry(id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS, "upkeep")
+entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, "upkeep")
+entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, "upkeep")
+entry(id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM, "upkeep")
+entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY, "upkeep")
 -- Stacks a resource bar or the ammo elements show.
 entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST, "hidden")
 entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST_INACTIVE, "hidden")
@@ -75,7 +78,7 @@ item(id.Obj.EGWD_BIK_CRITICAL_ARROW, "hidden", true)
 item(id.Obj.EGWD_WEN_BOOK, "hidden", true)
 item(id.Obj.DINARROW_FUL, "hidden", true)
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
--- and the damage reduction abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
+-- and the defensive abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
 local SHOWN_ELSEWHERE = {
   "MAGIC_SUNSHINE",
   "MAGIC_SONIC_BOOM",
@@ -133,8 +136,8 @@ LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- The Defensives buff group, the first, which src/savedlayout places over the combat buffs: the damage reduction
--- abilities' buffs, found by ability key.
+-- The Defensives buff group, the first, which src/savedlayout places over the combat buffs: the defensive abilities'
+-- buffs, found by ability key.
 local function defensives(s)
   local name = s.addBuffGroup()
   s.renameBuffGroup(name, "Defensives")
