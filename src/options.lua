@@ -46,6 +46,8 @@ local PAGE_H = CONTENT_H - FOOTER
 -- Footer game buttons from the right with their widths, and the gap between them and at the window's edge.
 local FOOTER_BUTTONS = { { "Done", 90 }, { "Reset positions", 150 }, { "Reset defaults", 150 }, { "Edit mode", 110 } }
 local FOOTER_GAP = 12
+-- The action bar slots an ability's model is built with on the Buffs page: none, as its keybind is not shown.
+local NO_SLOTS = {}
 local BUTTON_H = 28
 -- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
 -- view = src/view, book = src/abilitybook, cooldown(struct) reading an ability's cooldown in seconds, room(tiles)
@@ -174,6 +176,9 @@ function options.create(root, deps)
         return buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
           info = deps.auraInfo,
+          ability = function(key)
+            return tracker.tiles({ key }, NO_SLOTS)[1]
+          end,
           wielded = tracker.style,
           catalog = catalog.rows,
           describe = deps.describe,

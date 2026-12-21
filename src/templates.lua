@@ -1,10 +1,11 @@
--- The profiles a player can start from. Endgame is the defaults with the upkeep potions, aura and familiar kept up,
--- Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and keeps up skilling
--- boosts with or without a target. A new install gets all three with Endgame in use, and the Manage profiles page
+-- The profiles a player can start from. Endgame is the defaults with the upkeep potions, aura and familiar kept up and
+-- a Defensives buff group, Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and
+-- keeps up skilling boosts with or without a target. A new install gets all three with Endgame in use, and the Manage profiles page
 -- adds a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and
 -- delete(key), so specs use a fake.
 local bardefs = require("src/bardefs")
 local modules = require("src/modules")
+local presets = require("src/presets")
 local profiles = require("src/profiles")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
@@ -40,6 +41,20 @@ local function skilling(s)
   s.setMissingBuffs(SKILLING, true)
 end
 
+-- The Defensives buff group's icon size.
+local DEFENSIVES_SIZE = 36
+
+-- The Defensives buff group, the first, which src/savedlayout places over the combat buffs: the damage reduction
+-- abilities' buffs, found by ability key.
+local function defensives(s)
+  local name = s.addBuffGroup()
+  s.renameBuffGroup(name, "Defensives")
+  s.setBuffGroupSize(name, DEFENSIVES_SIZE)
+  for _, key in ipairs(presets.DAMAGE_REDUCTION) do
+    s.setInBuffGroup(name, key, true)
+  end
+end
+
 -- Each template as { name, build(s) }, where build makes its changes from the defaults through the saved parts'
 -- setters.
 templates.LIST = {
@@ -47,12 +62,14 @@ templates.LIST = {
     name = "Endgame",
     build = function(s)
       s.setMissingBuffs(ENDGAME, false)
+      defensives(s)
     end,
   },
   {
     name = "Leveling",
     build = function(s)
       s.setMissingBuffs(LEVELING, false)
+      defensives(s)
     end,
   },
   { name = "Skilling", build = skilling },

@@ -69,6 +69,8 @@ savedlayout.DEFAULT_ANCHORS = {
   playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
   upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
+  -- The first custom buff group, a template's Defensives, sits over the combat buffs.
+  buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
   party = { target = "player", side = "left", align = "top", gap = 24, offset = 0 },
 }
 -- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from

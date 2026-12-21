@@ -603,6 +603,24 @@ describe("cooldowns.tracker spender tiles", function()
     assert.is_nil(shown[2].buff)
   end)
 
+  it("finds an ability's running buff by its key, with or without a time, for a buff group", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    local sprites = id.Sprite
+    local running = {
+      [sprites.BUFF_ICON_NECROMANCY_DARKNESS] = { sprite = 30096 },
+      [sprites.AIF_MAGIC_LUNAR_ICONS_48] = { sprite = 4711, text = "8", left = 8 },
+    }
+    local function buffs(sprite)
+      return running[sprite]
+    end
+    assert.are.same(
+      { 30096, 4711 },
+      { tracker.buff("NECROMANCY_DARKNESS", buffs).sprite, tracker.buff("MAGIC_DISRUPTION_SHIELD", buffs).sprite }
+    )
+    assert.is_nil(tracker.buff("DEFENCE_RESONANCE", buffs))
+  end)
+
   it("finds the buff of an ability the bar shows under another sprite than the tile's form", function()
     local tracker = cooldowns.tracker()
     tracker.seed(presets.INFO)

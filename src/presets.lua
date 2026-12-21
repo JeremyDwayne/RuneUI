@@ -166,6 +166,19 @@ presets.DEFENSIVES = list({
   { "DEFENCE_HEROISM", "Immortality", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11 },
 })
 
+-- The abilities whose buffs cut the damage taken, from every style and gear, by cooldown key: what a template's
+-- Defensives buff group shows.
+presets.DAMAGE_REDUCTION = {
+  "DEFENCE_RESONANCE",
+  "DEFENCE_REFLECT",
+  "DEFENCE_BARRICADE",
+  "DEFENCE_DEVOTION",
+  "DEFENCE_DIVERT",
+  "DEFENCE_ANTICIPATION",
+  "MAGIC_DISRUPTION_SHIELD",
+  "NECROMANCY_DARKNESS",
+}
+
 -- Abilities no group starts with, listed so the ability picker offers them before they are first used.
 list({
   {
@@ -208,6 +221,9 @@ list({
   },
   { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
   { "STRENGTH_PULVERISE", "Pulverise", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11 },
+  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
+  { "MAGIC_DISRUPTION_SHIELD", "Disruption Shield", id.Sprite.AIF_MAGIC_LUNAR_ICONS_48 },
+  { "NECROMANCY_DARKNESS", "Darkness", id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS },
 })
 
 return presets

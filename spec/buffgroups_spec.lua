@@ -59,6 +59,20 @@ describe("buffgroups", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("shows an ability's buff by its key, whichever sprite the buff bar gives it", function()
+    local groups, saved, elements = hud()
+    local name = saved.addBuffGroup()
+    saved.setInBuffGroup(name, "DEFENCE_BARRICADE", true)
+    groups.update(running, false, true, function(key)
+      return key == "DEFENCE_BARRICADE" and BARRICADE or nil
+    end)
+    assert.is_not_nil(elements[name])
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.sprite == BARRICADE.sprite
+    end))
+    assert.are.same({ "DEFENCE_BARRICADE" }, groups.shown(name))
+  end)
+
   it("shows only its running buffs, in its size and as bars when set, steady when unchanged", function()
     local groups, saved, elements = hud()
     local name = saved.addBuffGroup()

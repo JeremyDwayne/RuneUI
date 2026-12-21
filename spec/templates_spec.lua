@@ -31,6 +31,27 @@ describe("templates", function()
     assert.are.equal(#ENDGAME + 7, #leveling.families)
   end)
 
+  it("makes a Defensives buff group of the damage reduction abilities above the combat buffs in Endgame", function()
+    for _, name in ipairs({ "Endgame", "Leveling" }) do
+      local s = loaded(name)
+      local group = s.buffGroup(s.buffGroupNames()[1])
+      assert.are.same({ "Defensives", 36 }, { group.title, group.size }, name)
+      assert.are.same({
+        "DEFENCE_RESONANCE",
+        "DEFENCE_REFLECT",
+        "DEFENCE_BARRICADE",
+        "DEFENCE_DEVOTION",
+        "DEFENCE_DIVERT",
+        "DEFENCE_ANTICIPATION",
+        "MAGIC_DISRUPTION_SHIELD",
+        "NECROMANCY_DARKNESS",
+      }, group.sprites, name)
+      local anchor = s.anchors()[group.name]
+      assert.are.same({ "combatBuffs", "top", "center" }, { anchor.target, anchor.side, anchor.align }, name)
+    end
+    assert.are.same({}, loaded("Skilling").buffGroupNames())
+  end)
+
   it("hides the combat HUD in Skilling, keeping the player and familiar, and keeps up skilling boosts", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")

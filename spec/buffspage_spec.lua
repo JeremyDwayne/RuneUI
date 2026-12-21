@@ -30,6 +30,10 @@ local CATALOG = {
   { sprite = 41003, name = "Smoke Cloud", struct = 41800, source = "Magic", kind = "target", cause = "Smoke Cloud" },
 }
 
+-- The abilities a custom group can hold by key, as deps.ability gives them.
+local RESONANCE = 14222
+local ABILITIES = { DEFENCE_RESONANCE = { name = "Resonance", icon = RESONANCE } }
+
 -- Whether the search shows, by its field's placeholder.
 local function searchShows(placeholder)
   return fake.find(function(_, d)
@@ -59,6 +63,9 @@ local function open(info, catalog)
     end,
     wielded = function()
       return "magic"
+    end,
+    ability = function(key)
+      return ABILITIES[key] or {}
     end,
     tooltip = view.tooltip(root),
     toScreen = function(x, y)
@@ -462,6 +469,23 @@ describe("buffspage", function()
     fake.writes = 0
     page.redraw()
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("shows an ability a custom group holds by key with its icon, and lists it in the group's search", function()
+    local page, saved = open()
+    local name = saved.addBuffGroup()
+    saved.setInBuffGroup(name, "DEFENCE_RESONANCE", true)
+    page.redraw()
+    fake.press("Group 1")
+    assert.is_not_nil(fake.find(function(_, d)
+      return d.sprite == RESONANCE and not d.hidden
+    end))
+    add()
+    assert.is_true(shows("Resonance"))
+    fake.press("Tracked")
+    assert.are.same({}, saved.buffGroup(name).sprites)
+    -- A damage reduction ability stays listed, to put back.
+    assert.is_true(shows("Resonance"))
   end)
 
   it("makes a custom group with its own tab, fills it from its +, shows it as bars, renames and deletes it", function()

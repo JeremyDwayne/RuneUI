@@ -16,6 +16,7 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
 local labeltable = require("src/labeltable")
+local presets = require("src/presets")
 local ruleform = require("src/ruleform")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
@@ -155,11 +156,13 @@ local NEW_GROUP_W = 104
 local NAME_W = 200
 local DELETE_W = 110
 local GROUP_NOTE = "Placed in edit mode"
+-- The line under an ability's row in a custom group's search.
+local ABILITY = "Its buff, whatever icon it shows"
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
--- an icon as src/icons does, wielded() giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y)
--- turning page into screen coordinates, refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct)
--- reading a struct's description }.
+-- an icon as src/icons does, ability(key) giving an ability's { name, icon }, either nil when unknown, wielded()
+-- giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y) turning page into screen coordinates,
+-- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description }.
 -- Returns { redraw, follow, close, popupOpen, destroy }: redraw draws the page from settings; follow runs each frame to
 -- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
 -- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
@@ -171,7 +174,7 @@ function buffspage.create(page, width, height, deps)
   local tab = "buffs"
   -- The TABS entry of tab, from the last redraw.
   local tabDef = nil
-  local redraw, drag, finder, openSearch, showPanel, buildLook
+  local redraw, drag, finder, openSearch, showPanel, buildLook, withAbilities
   -- The Icons or Look tab shown under each tab, and the Look tab once built: { layer, show }.
   local sub = "icons"
   local lookTab = nil
@@ -300,6 +303,20 @@ function buffspage.create(page, width, height, deps)
         icon.show(iconSize(slot.def))
       end,
     }
+  end
+
+  -- The sprite and the name of an icon a group lists: an ability key's ability's, or the sprite's own.
+  local function entryIcon(entry)
+    if type(entry) == "string" then
+      return deps.ability(entry).icon
+    end
+    return entry
+  end
+  local function entryName(entry)
+    if type(entry) == "string" then
+      return deps.ability(entry).name
+    end
+    return deps.info(entry).name
   end
 
   -- Groups ----------------------------------------------------------------------------------------------
@@ -567,8 +584,12 @@ function buffspage.create(page, width, height, deps)
           t.y = boxY + PAD + ((k - 1) // cols) * STEP
           draw.pos(t.edge, t.x, t.y)
           draw.pos(t.icon, t.x + 1, t.y + 1)
-          draw.hideAll({ t.edge, t.icon }, false)
-          draw.icon(t.icon, sprite)
+          local icon = entryIcon(sprite)
+          set(t.edge, "hidden", false)
+          set(t.icon, "hidden", icon == nil)
+          if icon ~= nil then
+            draw.icon(t.icon, icon)
+          end
           set(t.icon, "alpha", def.dim and DIM or 1)
           showMark(t, "keep", def.value == "upkeep" and keepUp[tostring(sprite)] and "K" or nil)
           showMark(t, "tag", tagOf(saved.auraRule(kindOf(def), sprite)))
@@ -768,7 +789,7 @@ function buffspage.create(page, width, height, deps)
       return true
     end,
     ghost = function(t)
-      return { icon = t.sprite, initials = "" }
+      return { icon = entryIcon(t.sprite), initials = "" }
     end,
     start = function(t)
       set(t.icon, "alpha", 0.3)
@@ -810,7 +831,8 @@ function buffspage.create(page, width, height, deps)
   -- The group def the open search adds to.
   local adding = nil
 
-  -- Whether the current tab shows sprite: a buff in combat or upkeep, or a tracked debuff.
+  -- Whether the current tab shows sprite: a buff in combat or upkeep, a tracked debuff, or in a custom group a buff or
+  -- ability key it holds.
   local function trackedNow(sprite)
     if tabDef.custom then
       return util.indexOf(saved.buffGroup(tab).sprites, sprite) ~= nil
@@ -823,10 +845,10 @@ function buffspage.create(page, width, height, deps)
   end
 
   -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff, and out of a custom
-  -- group.
+  -- group, which holds an ability's row by its key.
   local function choose(row, track)
     if adding.kind == "custom" then
-      saved.setInBuffGroup(adding.value, row.sprite, track)
+      saved.setInBuffGroup(adding.value, row.key or row.sprite, track)
       deps.refresh()
       redraw()
       return
@@ -846,6 +868,33 @@ function buffspage.create(page, width, height, deps)
     sources = search.GROUPS,
   })
 
+  -- rows with a row for each damage reduction ability and each ability key in entries, a custom group's, under
+  -- Abilities, in place of a catalog row with the same icon. A group holds these by key, so their buff shows whichever
+  -- icon the game gives it.
+  function withAbilities(rows, entries)
+    local keys = { table.unpack(presets.DAMAGE_REDUCTION) }
+    for _, entry in ipairs(entries) do
+      if type(entry) == "string" and util.indexOf(keys, entry) == nil then
+        keys[#keys + 1] = entry
+      end
+    end
+    local out, byIcon = {}, {}
+    for _, key in ipairs(keys) do
+      local icon, name = entryIcon(key), entryName(key)
+      if icon ~= nil and name ~= nil then
+        byIcon[icon] = true
+        out[#out + 1] =
+          { key = key, sprite = icon, name = name, source = "Abilities", kind = "buff", subtitle = ABILITY }
+      end
+    end
+    for _, row in ipairs(rows) do
+      if not byIcon[row.sprite] then
+        out[#out + 1] = row
+      end
+    end
+    return out
+  end
+
   -- Opens the search over the current tab's kind, adding to the group def.
   function openSearch(def)
     adding = def
@@ -857,13 +906,16 @@ function buffspage.create(page, width, height, deps)
     local rows = search.withSeen(deps.catalog, tabDef.find.kind, seen, function(sprite)
       return deps.info(sprite).name
     end)
+    if def.kind == "custom" then
+      rows = withAbilities(rows, saved.buffGroup(def.value).sprites)
+    end
     finder.open({
       title = def.kind ~= "player" and def.kind ~= "target" and def.label or tabDef.label,
       empty = tabDef.find.empty,
       kind = tabDef.find.kind,
       rows = rows,
       tracked = function(row)
-        return trackedNow(row.sprite)
+        return trackedNow(row.key or row.sprite)
       end,
       count = function(tracked, all)
         return tracked .. " of " .. all .. " tracked"
@@ -1031,7 +1083,7 @@ function buffspage.create(page, width, height, deps)
     end
     local x, y = deps.toScreen(t.x, t.y)
     deps.tooltip.show({
-      title = deps.info(t.sprite).name or "Unknown",
+      title = entryName(t.sprite) or "Unknown",
       info = tabDef.custom and "Drag to sort it" or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)

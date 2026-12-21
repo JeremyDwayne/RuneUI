@@ -8,13 +8,15 @@ local buffgroups = {}
 local MAX_SHOWN = 10
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, create(name, record) returning a new
--- src/aurarow in the current look for the src/savedauras group record }. Returns { update, step }.
+-- src/aurarow in the current look for the src/savedauras group record }. Returns { update, shown, step }.
 function buffgroups.create(deps)
   local elements, saved = deps.elements, deps.saved
-  -- The groups shown, by name, the saved groups' version they were matched to, and each one's models, reused.
+  -- The groups shown, by name, the saved groups' version they were matched to, and each one's models and the entries
+  -- they came from, reused.
   local names = {}
   local matched = nil
   local models = {}
+  local sources = {}
 
   -- Makes the elements match the saved groups that hold buffs. Returns whether one came, went or changed its bounds.
   local function match()
@@ -36,6 +38,7 @@ function buffgroups.create(deps)
         elements[name].destroy()
         elements[name] = nil
         models[name] = nil
+        sources[name] = nil
         went = true
       end
     end
@@ -44,6 +47,7 @@ function buffgroups.create(deps)
       if elements[name] == nil then
         elements[name] = deps.create(name, saved.buffGroup(name))
         models[name] = {}
+        sources[name] = {}
         went = true
       end
       went = elements[name].configure(saved.buffGroup(name)) or went
@@ -53,21 +57,29 @@ function buffgroups.create(deps)
 
   local groups = {}
 
-  -- Redraws every group from buff(sprite), the src/auras model of a buff on the game's buff bar or nil, with the
-  -- buff icons' bars when asBars. A group shows nothing while on is false, as with the Buff rows module off.
-  -- Returns whether a group's bounds changed.
-  function groups.update(buff, asBars, on)
+  -- Redraws every group from buff(sprite), the src/auras model of a buff on the game's buff bar or nil, and
+  -- abilityBuff(key), the model of an ability's running buff or nil, with the buff icons' bars when asBars. A group
+  -- shows nothing while on is false, as with the Buff rows module off. Returns whether a group's bounds changed.
+  function groups.update(buff, asBars, on, abilityBuff)
     local moved = match()
     for _, name in ipairs(names) do
-      local list = models[name]
+      local list, from = models[name], sources[name]
       for i = #list, 1, -1 do
-        list[i] = nil
+        list[i], from[i] = nil, nil
       end
       if on then
-        for _, sprite in ipairs(saved.buffGroup(name).sprites) do
-          local model = #list < MAX_SHOWN and buff(sprite)
+        for _, entry in ipairs(saved.buffGroup(name).sprites) do
+          local model
+          if #list >= MAX_SHOWN then
+            break
+          elseif type(entry) == "string" then
+            model = abilityBuff(entry)
+          else
+            model = buff(entry)
+          end
           if model then
             list[#list + 1] = model
+            from[#list] = entry
           end
         end
       end
@@ -78,6 +90,11 @@ function buffgroups.create(deps)
       end
     end
     return moved
+  end
+
+  -- The entries of custom group name whose buffs show, in the order shown, or nil for a group not shown. Read only.
+  function groups.shown(name)
+    return sources[name]
   end
 
   -- Drains every group's timer bars, since seconds after the server tick.

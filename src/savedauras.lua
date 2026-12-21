@@ -135,13 +135,27 @@ local function groupTitle(value)
   return cut ~= "" and cut or nil
 end
 
+-- A custom group's entries: whole numbers and ability keys such as "DEFENCE_RESONANCE", each once.
+local function readEntries(saved)
+  local out = {}
+  for _, entry in ipairs(type(saved) == "table" and saved or {}) do
+    local key = type(entry) == "string" and entry:match("^%u[%u%d_]*$")
+    local value = key or math.tointeger(entry)
+    if value ~= nil and util.indexOf(out, value) == nil then
+      out[#out + 1] = value
+    end
+  end
+  return out
+end
+
 -- A custom group's record from saved: { name, title, sprites, size, labels, timers }, or nil when saved has no number.
+-- sprites lists its buffs as sprite ids, minus item ids, or the cooldown keys of abilities whose buff it shows.
 local function readGroup(saved)
   local number = type(saved) == "table" and math.tointeger(saved.id)
   if not number or number < 1 then
     return nil
   end
-  local sprites = readOrder(saved.sprites)
+  local sprites = readEntries(saved.sprites)
   local size = math.tointeger(saved.size)
   local limits = savedauras.GROUP_SIZE
   local own = type(saved.labels) == "table" and saved.labels or {}
@@ -414,7 +428,8 @@ function savedauras.load(store)
     return true
   end
 
-  -- Puts sprite in custom group name, after its others, or takes it out. Returns whether that changed the group.
+  -- Puts sprite, a sprite id, minus an item id or an ability key, in custom group name, after its others, or takes it
+  -- out. Returns whether that changed the group.
   function s.setInBuffGroup(name, sprite, on)
     local group = groupOf(name)
     local at = group and util.indexOf(group.sprites, sprite)
@@ -434,7 +449,7 @@ function savedauras.load(store)
   function s.setBuffGroupOrder(name, list)
     local group = groupOf(name)
     if group ~= nil then
-      group.sprites = readOrder(list)
+      group.sprites = readEntries(list)
       saveGroups()
     end
   end

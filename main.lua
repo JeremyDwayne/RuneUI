@@ -701,6 +701,11 @@ local ROW_MODULES = {
   targetDebuffs = "targetDebuffs",
 }
 
+-- The running buff of the ability with key, which a custom buff group shows.
+local function abilityBuff(key)
+  return tracker.buff(key, auraTracker.buff)
+end
+
 -- Redraws each aura row for the target shown and each custom buff group, and empties each row whose module is off.
 -- Returns whether a row's bounds changed.
 local function updateAuras(target, asBars)
@@ -722,7 +727,7 @@ local function updateAuras(target, asBars)
       moved = true
     end
   end
-  return buffGroups.update(auraTracker.buff, asBars, on.buffRows) or moved
+  return buffGroups.update(auraTracker.buff, asBars, on.buffRows, abilityBuff) or moved
 end
 
 -- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.

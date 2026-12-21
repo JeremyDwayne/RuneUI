@@ -484,6 +484,13 @@ function cooldowns.tracker()
     }
   end
 
+  -- The src/auras model of the running buff of the ability with key, found by src/buffmatch through buffs(sprite),
+  -- or nil while none runs. A custom buff group shows an ability's buff through this.
+  function tracker.buff(key, buffs)
+    local a = abilities[key] or NO_COOLDOWN
+    return buffmatch.find(buffs, key, a.icon, a.forms)
+  end
+
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
   -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge is left,
