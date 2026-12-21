@@ -821,6 +821,15 @@ function cooldownpage.create(page, width, height, deps)
   for _, t in ipairs(editorTiles) do
     editorDrag.attach(t)
   end
+  -- The tile under the mouse, for the game's right click menu, which gets Remove and its ability's name, kept by key
+  -- as the client builds the menu every frame.
+  local tileHover = deps.tooltip.hover(editorTiles, function() end)
+  local removeLabels = {}
+  local function removeKey(key)
+    saved.remove(selected, editStyle, key)
+    manager.closePopups()
+    changed()
+  end
   listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
   gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
@@ -914,6 +923,21 @@ function cooldownpage.create(page, width, height, deps)
     gridBar.cancel()
     manager.closePopups()
     confirmDelete = false
+  end
+
+  -- The right click menu's Remove entry over the hovered tile as its text, action and the action's argument, or nil
+  -- over none or during a drag.
+  function manager.menuEntry()
+    local t = tileHover.index and editorTiles[tileHover.index]
+    if t == nil or t.key == nil or editorDrag.dragging() then
+      return nil
+    end
+    local entry = removeLabels[t.key]
+    if entry == nil then
+      entry = "Remove " .. (sampleTiles({ t.key })[1].name or t.key)
+      removeLabels[t.key] = entry
+    end
+    return entry, removeKey, t.key
   end
 
   function manager.popupOpen()

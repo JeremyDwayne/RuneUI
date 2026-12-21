@@ -1402,7 +1402,7 @@ function buffspage.create(window, windowWidth, height, deps)
 
   -- Tooltip ---------------------------------------------------------------------------------------------
 
-  deps.tooltip.hover(tiles, function(i)
+  local iconHover = deps.tooltip.hover(tiles, function(i)
     local t = tiles[i]
     if t.sprite == nil or drag.dragging() or not inView(t.y) then
       deps.tooltip.hide()
@@ -1416,8 +1416,32 @@ function buffspage.create(window, windowWidth, height, deps)
     }, x, y, SIZE)
   end)
 
+  -- The game's right click menu over an icon gets Remove and its name, kept by name as the client builds the menu
+  -- every frame.
+  local removeLabels = {}
+  local function removeTile(t)
+    if t.sprite ~= nil and t.def ~= nil then
+      track(t.def, t.sprite, false)
+    end
+  end
+
   return {
     redraw = redraw,
+    -- The right click menu's Remove entry over the hovered icon as its text, action and the action's argument, or
+    -- nil over none, a hidden buff or an untracked debuff, or during a drag.
+    menuEntry = function()
+      local t = iconHover.index and tiles[iconHover.index]
+      if t == nil or t.sprite == nil or t.def == nil or t.def.dim or drag.dragging() then
+        return nil
+      end
+      local name = entryName(t.sprite) or "this effect"
+      local entry = removeLabels[name]
+      if entry == nil then
+        entry = "Remove " .. name
+        removeLabels[name] = entry
+      end
+      return entry, removeTile, t
+    end,
     follow = function()
       drag.follow()
       finder.follow()
