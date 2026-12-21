@@ -59,6 +59,18 @@ describe("resourcebars", function()
     assert.is_false(h.update({ style = "necromancy" }))
   end)
 
+  it("hides every bar but the cast bar with no room while the Resource bars module is off", function()
+    local h = hud()
+    h.update({ style = "necromancy" })
+    h.saved.setAppearance("resourceBars", false)
+    assert.is_true(h.update({ style = "necromancy" }))
+    assert.are.same({ "castbar" }, (shown(h)))
+    assert.are.same({ false, true }, { h.elements.resource.inUse, h.elements.castbar.inUse })
+    h.saved.setAppearance("resourceBars", true)
+    h.update({ style = "necromancy" })
+    assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
+  end)
+
   it("gives the bow's bar no room until the bow is first worn, and keeps it after", function()
     local h = hud()
     local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"

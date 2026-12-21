@@ -1,11 +1,12 @@
 -- The options window's Manage profiles page. On the left, every profile in the game's list, a click on one putting
 -- it in use, then for the profile in use its name field with Rename, New and Delete, and a button that adds a profile
--- from each src/templates template. On the right, an Export field
--- that fills with the profile's src/profilestring string, an Import field that takes one with a name field it
--- fills from the string, and a line saying what went wrong. src/options builds it on its first visit and again
--- after each profile change.
+-- from each src/templates template. On the right, an Export field that fills with the profile's src/profilestring
+-- string, an Import field that takes one with a name field it fills from the string, the profile's Enabled Modules
+-- as two columns of tick boxes, one per src/modules module, and a line saying what went wrong. src/options builds it
+-- on its first visit and again after each profile change.
 local controls = require("src/controls")
 local draw = require("src/draw")
+local modules = require("src/modules")
 local profilestring = require("src/profilestring")
 local profiles = require("src/profiles")
 local templates = require("src/templates")
@@ -26,6 +27,11 @@ local LIST_W = 380
 local LIST_H = 300
 -- The gap between the two columns, which a line splits.
 local SPLIT = 40
+-- The Enabled Modules rows: their height, the tick box's side, the label's inset and the gap between the columns.
+local MODULE_ROW = 26
+local MODULE_CHECK = 17
+local MODULE_PAD = 10
+local MODULE_GAP = 8
 
 -- What the status line says after each action that needs a word.
 local MESSAGES = {
@@ -38,8 +44,10 @@ local MESSAGES = {
 }
 
 -- Builds the page on layer, w by h. deps: { saved = src/settings, pick(id) putting a profile picked in the list in
--- use, switched = function run after the profile in use changes, confirm = function(options) opening a
--- src/popupwindow confirm }. Returns { follow }, a no-op the options window calls on each frame.
+-- use, switched = function run after the profile in use changes, changed = function redrawing the HUD after a
+-- module is turned on or off, confirm = function(options) opening a src/popupwindow confirm }. Returns { follow,
+-- redraw }: follow is a no-op the options window calls on each frame, and redraw ticks each module's box as its
+-- setting stands, as another page or the ribbon can change one.
 function profilepage.create(layer, w, h, deps)
   local saved = deps.saved
   local list = saved.profiles()
@@ -155,7 +163,39 @@ function profilepage.create(layer, w, h, deps)
     deps.switched()
   end)
 
-  return { follow = function() end }
+  -- Below Import: the modules in two columns, the first holding the larger half, each column on a layer of its own.
+  local modulesY = importNameY + ROW + 22
+  label("Enabled Modules", rightX, modulesY, rightW)
+  local columnW = (rightW - MODULE_GAP) // 2
+  local perColumn = (#modules.LIST + 1) // 2
+  local labelW = columnW - 2 * MODULE_PAD - MODULE_CHECK
+  local columns = {}
+  for i = 1, 2 do
+    columns[i] = draw.new(ui.Layer, layer)
+    draw.pos(columns[i], rightX + (i - 1) * (columnW + MODULE_GAP), modulesY + 26)
+    draw.size(columns[i], columnW, perColumn * MODULE_ROW)
+  end
+  local boxes = {}
+  for i, module in ipairs(modules.LIST) do
+    local column, y = columns[(i - 1) // perColumn + 1], ((i - 1) % perColumn) * MODULE_ROW
+    rect(column, (y // MODULE_ROW) % 2 == 0 and COLOURS.row or COLOURS.rowAlt, 0, y, columnW, MODULE_ROW)
+    local title = draw.windowText(column, FONTS.body, ui.AlignMode.TOPLEFT, MODULE_PAD, y, labelW, MODULE_ROW)
+    set(title, "content", module.label)
+    local checkY = y + (MODULE_ROW - MODULE_CHECK) // 2
+    boxes[i] = controls.check(column, columnW - MODULE_PAD - MODULE_CHECK, checkY, MODULE_CHECK, function(ticked)
+      modules.set(saved, module.id, ticked)
+      deps.changed()
+    end)
+  end
+
+  local function redraw()
+    for i, module in ipairs(modules.LIST) do
+      boxes[i].show(module.get(saved) == true)
+    end
+  end
+  redraw()
+
+  return { follow = function() end, redraw = redraw }
 end
 
 return profilepage

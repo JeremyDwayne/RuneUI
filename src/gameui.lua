@@ -173,103 +173,107 @@ local groupFrame = transparency(
   GROUP_FRAME.window
 )
 
--- Original alpha of each buff bar component while RuneUI hides the bars, keyed "bar:static" or
--- "bar:static:category:dynamic", and the keys of the icons it set hidden.
-local barAlpha = nil
-local barHidden = nil
+-- What RuneUI changed on each buff bar it hides, by BUFF_BARS name: { alpha, hidden }, the original alpha of each
+-- component keyed "static" or "static:category:dynamic", and the keys of the icons it set hidden. nil for a bar
+-- shown as the client has it.
+local heldBars = {}
 -- Rendered frames since the last server tick, counted up to FILL_FRAMES.
 local framesSinceTick = FILL_FRAMES
 
--- Hides c, a buff bar component or, with its category and dynamic ids, a dynamic child of a slot's static when
--- slot is true: a slot's icon :0:0 and :0:2 take hidden, which the client undoes only when it fills the slot.
--- An icon already hidden is left alone, so restoring never shows one the client hid. Everything else takes
+-- Hides c, a component of the bar held keeps, or with its category and dynamic ids a dynamic child of a slot's
+-- static when slot is true: a slot's icon :0:0 and :0:2 take hidden, which the client undoes only when it fills the
+-- slot. An icon already hidden is left alone, so restoring never shows one the client hid. Everything else takes
 -- alpha 0, which the client resets every few frames on an icon but not on these.
-local function hideBarComponent(key, c, category, dynamic, slot)
+local function hideBarComponent(held, key, c, category, dynamic, slot)
   if slot and category == 0 and (dynamic == 0 or dynamic == 2) then
     if read(c, "hidden") ~= false then
       return
     end
-    barHidden[key] = true
+    held.hidden[key] = true
     write(c, "hidden", true)
     return
   end
-  if barAlpha[key] == nil then
-    barAlpha[key] = read(c, "alpha") or 1
+  if held.alpha[key] == nil then
+    held.alpha[key] = read(c, "alpha") or 1
   end
   write(c, "alpha", 0)
 end
 
--- Calls fn(key, component) for every component of both buff bars, and fn(key, child, category, dynamic, slot)
--- for their dynamic children, since a component's alpha does not reach its children. slot says whether the
+-- Calls fn(key, component) for every component of bar, a BUFF_BARS entry, and fn(key, child, category, dynamic,
+-- slot) for its dynamic children, since a component's alpha does not reach its children. slot says whether the
 -- child's static is one of the bar's slots.
-local function eachBarComponent(fn)
-  for _, bar in pairs(BUFF_BARS) do
-    for staticID = 0, bar.lastStatic do
-      local c = component(bar.id, staticID)
-      if c ~= nil then
-        local key = bar.id .. ":" .. staticID
-        fn(key, c)
-        interfaces.eachChild(c, key, fn, staticID >= bar.first and staticID <= bar.last)
-      end
+local function eachBarComponent(bar, fn)
+  for staticID = 0, bar.lastStatic do
+    local c = component(bar.id, staticID)
+    if c ~= nil then
+      fn(tostring(staticID), c)
+      interfaces.eachChild(c, staticID, fn, staticID >= bar.first and staticID <= bar.last)
     end
   end
 end
 
--- Runs on every rendered frame while the buff bars are hidden. For a few frames after each server tick it
--- reads the icon of each slot up to watchLast, and hides a slot again once the client fills it, which
--- shows its icon and makes its label and frame opaque. No reads otherwise.
+-- Hides every component of bar that held keeps.
+local function hideBar(bar, held)
+  eachBarComponent(bar, function(...)
+    hideBarComponent(held, ...)
+  end)
+end
+
+-- Runs on every rendered frame while a buff bar is hidden. For a few frames after each server tick it reads the
+-- icon of each of its slots up to watchLast, and hides a slot again once the client fills it, which shows its icon
+-- and makes its label and frame opaque. No reads otherwise.
 local function keepBuffBarsHidden()
-  if barAlpha == nil or framesSinceTick >= FILL_FRAMES then
+  if next(heldBars) == nil or framesSinceTick >= FILL_FRAMES then
     return
   end
   framesSinceTick = framesSinceTick + 1
-  for _, bar in pairs(BUFF_BARS) do
+  for name, held in pairs(heldBars) do
+    local bar = BUFF_BARS[name]
     for staticID = bar.first, bar.watchLast or bar.last do
       if read(component(bar.id, staticID, 0, 0), "hidden") == false then
-        interfaces.eachChild(component(bar.id, staticID), bar.id .. ":" .. staticID, hideBarComponent, true)
+        interfaces.eachChild(component(bar.id, staticID), staticID, function(...)
+          hideBarComponent(held, ...)
+        end, true)
       end
     end
   end
 end
 
--- Runs each server tick with whether the native buff and debuff bars should be hidden. Their labels keep
--- counting and their slots keep filling while hidden, which auraReads relies on. A bar whose first static
--- reads opaque reloaded, so it is hidden again whole. false restores what RuneUI changed.
-local function hideBuffBars(hidden)
+-- Runs each server tick with whether the native buff bar name, "buffs" or "debuffs", should be hidden. Its labels
+-- keep counting and its slots keep filling while hidden, which auraReads relies on. A bar whose first static reads
+-- opaque reloaded, so it is hidden again whole. false restores what RuneUI changed.
+local function hideBuffBar(name, hidden)
+  local bar, held = BUFF_BARS[name], heldBars[name]
   if hidden then
     framesSinceTick = 0
-    if barAlpha == nil then
-      barAlpha = {}
-      barHidden = {}
-      eachBarComponent(hideBarComponent)
-      return
+    if held == nil then
+      held = { alpha = {}, hidden = {} }
+      heldBars[name] = held
+      hideBar(bar, held)
+    elseif opaque(component(bar.id, 0)) then
+      hideBar(bar, held)
     end
-    for _, bar in pairs(BUFF_BARS) do
-      if opaque(component(bar.id, 0)) then
-        eachBarComponent(hideBarComponent)
-        return
-      end
-    end
-  elseif barAlpha ~= nil then
-    eachBarComponent(function(key, c)
-      if barHidden[key] then
+  elseif held ~= nil then
+    eachBarComponent(bar, function(key, c)
+      if held.hidden[key] then
         write(c, "hidden", false)
       end
-      if barAlpha[key] ~= nil then
-        write(c, "alpha", barAlpha[key])
+      if held.alpha[key] ~= nil then
+        write(c, "alpha", held.alpha[key])
       end
     end)
-    barAlpha = nil
-    barHidden = nil
+    heldBars[name] = nil
   end
 end
 
--- Runs each server tick with the appearance settings, hiding or showing each game interface as they say, and
--- each window's opacity, { [name] = percent } for the windows below 100.
-function gameui.apply(appearance, windowOpacities)
-  targetPanel.hide(appearance.hideTargetPanel)
-  hideBuffBars(appearance.hideBuffBars)
-  castBar.hide(appearance.hideCastBar)
+-- Runs each server tick with the appearance settings and hides, { targetPanel, castBar, buffs, debuffs } saying
+-- which game interfaces RuneUI stands in for, hiding or showing each, and each window's opacity, { [name] = percent }
+-- for the windows below 100.
+function gameui.apply(appearance, windowOpacities, hides)
+  targetPanel.hide(hides.targetPanel)
+  hideBuffBar("buffs", hides.buffs)
+  hideBuffBar("debuffs", hides.debuffs)
+  castBar.hide(hides.castBar)
   actionbars.fade(appearance)
   windowskin.apply(appearance, windowOpacities)
 end
@@ -607,7 +611,7 @@ end
 -- Runs on each var change. A buff can fill a buff bar slot when its var arrives between server ticks, so the frames
 -- after one watch the slots as the frames after a tick do.
 function gameui.varChanged()
-  if barAlpha ~= nil then
+  if next(heldBars) ~= nil then
     framesSinceTick = 0
   end
 end
@@ -651,7 +655,8 @@ end
 -- Puts every game interface back as the client drew it, on shutdown.
 function gameui.restore()
   targetPanel.hide(false)
-  hideBuffBars(false)
+  hideBuffBar("buffs", false)
+  hideBuffBar("debuffs", false)
   castBar.hide(false)
   gameui.holdGroupWindow(false)
   gameui.spreadGroupWindow(nil)

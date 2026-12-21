@@ -30,6 +30,7 @@ local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local keypress = require("src/keypress")
 local minimapicon = require("src/minimapicon")
+local modules = require("src/modules")
 local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
@@ -79,6 +80,15 @@ local function readCharacter()
   return saved.setCharacter(name)
 end
 readCharacter()
+-- Which src/modules are on in the profile in use, what the client is read for and which game interfaces are held,
+-- refilled by readModules at the start of each server tick and each redraw.
+local on, wants, hides = {}, {}, {}
+local function readModules()
+  modules.state(saved, on)
+  modules.reads(on, wants)
+  modules.hides(on, saved.appearance(), hides)
+end
+readModules()
 local auraNames = icons.index(catalog.names, {
   spriteName = adapter.spriteName,
   itemName = adapter.itemName,
@@ -216,9 +226,12 @@ end
 local function holdsNpc(uid)
   return names.holds("npc", uid)
 end
--- Catches up with the players and NPCs in view, since the client's events can miss some on a teleport.
-local function syncEntities(withNpcs)
-  local entered, left = names.sync(adapter.nearbyPlayers(holdsPlayer), withNpcs and adapter.nearbyNpcs(holdsNpc) or {})
+-- Catches up with the players and NPCs in view, since the client's events can miss some on a teleport. Each list
+-- is read only while wanted.
+local NONE = {}
+local function syncEntities(withPlayers, withNpcs)
+  local players = withPlayers and adapter.nearbyPlayers(holdsPlayer) or NONE
+  local entered, left = names.sync(players, withNpcs and adapter.nearbyNpcs(holdsNpc) or NONE)
   for _, name in ipairs(entered) do
     partyTracker.near(name, true)
   end
@@ -273,8 +286,9 @@ local function rank(kind)
 end
 -- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
 local ruleState = {}
--- What the aura rows show: tracked debuffs in their sorted order, and Keep up and missing family tiles while the
--- player has a target. keepUp, missing and seen are the saved tables themselves, which their setters change in place.
+-- What the aura rows show: tracked debuffs in their sorted order, the buffs while the Buff rows module is on, and
+-- Keep up and missing family tiles while the player has a target. keepUp, missing and seen are the saved tables
+-- themselves, which their setters change in place, and updateAuras sets keepUp and missing each redraw.
 local auraFilters = {
   tracked = function(kind, sprite)
     return auralists.tracked(kind, saved.tracked(kind), sprite)
@@ -285,8 +299,9 @@ local auraFilters = {
     return not (kind == "buffs" and bars.hidden[sprite])
       and showrules.weaponPasses(saved.auraRule(kind, sprite), ruleState)
   end,
-  keepUp = saved.keepUp(),
-  missing = saved.missingBuffs(),
+  buffs = true,
+  keepUp = NONE,
+  missing = nil,
   seen = saved.seenFamilies(),
   hasTarget = false,
   rank = rank,
@@ -299,7 +314,10 @@ local barsChanged = false
 -- which read the ammo or spell in use.
 local function ammoShown()
   local shown = saved.ammo()
-  return saved.bars().ammoStacks.on or shown.icon.on or shown.text.on or bars.holdsAmmo(tracker.style())
+  return on.resourceBars and saved.bars().ammoStacks.on
+    or shown.icon.on
+    or shown.text.on
+    or on.cooldownBars and bars.holdsAmmo(tracker.style())
 end
 -- The src/ammo model last read, which the Ammo in use tile shows.
 local ammoInUse = nil
@@ -379,7 +397,7 @@ end
 -- or in the global cooldown it makes no client calls.
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
-  if channelTracker.changed() then
+  if wants.channel and channelTracker.changed() then
     channelTracker.read(adapter.iconStruct)
     elements.castbar.update(channelTracker.model())
   end
@@ -485,16 +503,19 @@ local SYNC_TICKS = 5
 local syncTicks = SYNC_TICKS
 local groupSidebar
 
--- Redraws the party grid from the game's group window and the player's own lifepoints. Returns whether its
--- bounds changed.
+-- Redraws the party grid from the game's group window and the player's own lifepoints, reading neither and hiding
+-- the grid while the Party frames module is off. Returns whether its bounds changed.
+local GROUP_CLOSED = { open = false }
+local NO_PARTY = { hidden = true }
 local function updateParty(playerReads)
-  groupReads = adapter.groupReads()
+  groupReads = wants.group and adapter.groupReads() or GROUP_CLOSED
   partyTracker.read(groupReads)
   own.name = playerReads.name
   names.setSelf(own.name)
   own.lifepoints = playerReads.lifepoints
   own.max = frames.labelMax(playerReads.lifepointsLabel)
-  return elements.party.update(partyTracker.model(own, saved.partyTiers()))
+  elements.party.inUse = on.party
+  return elements.party.update(on.party and partyTracker.model(own, saved.partyTiers()) or NO_PARTY)
 end
 
 -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
@@ -560,25 +581,34 @@ local function ammoModel()
   return ammo.model(reads, auraTracker.buff, auraTracker.debuff)
 end
 
--- A unit frame's model while the profile turns it off, as the Skilling template does.
+-- A unit frame's model while its module is off, the reads of a player not read, the target's debuffs while the
+-- Target debuffs module is off, and the resource models while neither the resource bars nor the cooldown bars want
+-- them.
 local NO_FRAME = { hidden = true }
+local NO_PLAYER = {}
+local NO_DEBUFFS = { sprites = {}, complete = true }
+local NO_RESOURCES = { byAbility = {} }
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
--- debuffs() result. Returns the player and target reads, the target model and whether an element's bounds changed.
+-- debuffs() result, reading only what the modules on want. Returns the player and target reads, the target model and
+-- whether an element's bounds changed.
 local function updateBars(appearance, debuffs)
-  local playerReads = adapter.playerReads()
-  elements.player.inUse = appearance.playerFrame
-  elements.player.update(appearance.playerFrame and frames.player(playerReads, appearance.lifepoints) or NO_FRAME)
-  local targetReads = adapter.targetReads(debuffs)
+  local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
+  elements.player.inUse = on.playerFrame
+  elements.player.update(on.playerFrame and frames.player(playerReads, appearance.lifepoints) or NO_FRAME)
+  local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
   local target = frames.target(targetReads, appearance.lifepoints)
-  elements.target.inUse = appearance.targetFrame
-  elements.target.update(appearance.targetFrame and target or NO_FRAME)
+  elements.target.inUse = on.targetFrame
+  elements.target.update(on.targetFrame and target or NO_FRAME)
   hasTarget = not target.hidden
-  local resourceReads = adapter.resourceReads(frames.SPENDERS)
   local inUse = ammoModel()
   ammoInUse = inUse
-  resourceReads.ammo = ammo.row(inUse)
-  local models = frames.resources(resourceReads, saved.markers())
+  local models = NO_RESOURCES
+  if wants.resources then
+    local resourceReads = adapter.resourceReads(frames.SPENDERS)
+    resourceReads.ammo = ammo.row(inUse)
+    models = frames.resources(resourceReads, saved.markers())
+  end
   stacks = models.byAbility
   local state = rules()
   local moved = resources.update(models, state)
@@ -595,7 +625,9 @@ end
 local function updateFrames(appearance)
   barsChanged = false
   local playerReads, targetReads, target, moved = updateBars(appearance, effectsTracker.debuffs())
-  effectsTracker.observe(targetReads.target, target.debuffs or {})
+  if wants.effects then
+    effectsTracker.observe(targetReads.target, target.debuffs or NONE)
+  end
   if updateParty(playerReads) then
     moved = true
   end
@@ -604,7 +636,6 @@ end
 
 -- Redraws the bars on the Logic tick after a var they show changes. A server tick's changes arrive right after its
 -- ServerLogic, so the redraw there alone would show them a tick late. The debuff rows keep to the server tick.
-local NO_DEBUFFS = { sprites = {}, complete = true }
 Event.Logic.Subscribe("bars", function()
   if not barsChanged then
     return
@@ -627,15 +658,30 @@ local function updateCooldowns()
   -- This redraw covers any change waiting for the next Logic tick.
   channelTracker.changed()
   tracker.changed()
-  elements.castbar.update(channelTracker.model())
-  slots = adapter.barSlots()
+  if wants.channel then
+    elements.castbar.update(channelTracker.model())
+  end
+  slots = wants.slots and adapter.barSlots() or NONE
   return updateGroups()
 end
 
--- Redraws each aura row for the target shown. Returns whether a row's bounds changed.
+-- The src/modules module each aura row shows under. The upkeep row also shows under Missing buffs, holding only
+-- the missing tiles while the Buff rows module is off.
+local ROW_MODULES = {
+  combatBuffs = "buffRows",
+  upkeepBuffs = "buffRows",
+  playerDebuffs = "playerDebuffs",
+  targetDebuffs = "targetDebuffs",
+}
+
+-- Redraws each aura row for the target shown, and empties each row whose module is off. Returns whether a row's
+-- bounds changed.
 local function updateAuras(target, asBars)
-  local targetDebuffs = target.debuffs or {}
+  local targetDebuffs = on.targetDebuffs and target.debuffs or NONE
   auraFilters.hasTarget = not target.hidden
+  auraFilters.buffs = on.buffRows
+  auraFilters.keepUp = on.missingBuffs and saved.keepUp() or NONE
+  auraFilters.missing = on.missingBuffs and saved.missingBuffs() or nil
   rules()
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
   for _, sprite in ipairs(targetDebuffs) do
@@ -643,7 +689,9 @@ local function updateAuras(target, asBars)
   end
   local moved = false
   for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
-    if elements[name].update(models, asBars) then
+    local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
+    elements[name].inUse = shown
+    if elements[name].update(shown and models or NONE, asBars) then
       moved = true
     end
   end
@@ -727,8 +775,9 @@ end
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 local function refresh()
+  readModules()
   local appearance = saved.appearance()
-  gameui.apply(appearance, saved.windowOpacities())
+  gameui.apply(appearance, saved.windowOpacities(), hides)
   local moved = restyle()
   local target, framesMoved = updateFrames(appearance)
   moved = moved or framesMoved
@@ -751,8 +800,6 @@ end
 local function profileChanged()
   look = nil
   ranksVersion = nil
-  auraFilters.keepUp = saved.keepUp()
-  auraFilters.missing = saved.missingBuffs()
   auraFilters.seen = saved.seenFamilies()
   refresh()
   optionsWindow.placeAll()
@@ -959,14 +1006,22 @@ Event.SkillTransmit.Subscribe("unlocks", function(e)
   end
 end)
 
+-- The buff bars' reads while no module wants them.
+local NO_AURAS = { buffs = {}, debuffs = {} }
+
 Event.ServerLogic.Subscribe("refresh", function()
   if characterPending and readCharacter() then
     profileChanged()
   end
+  readModules()
   logicTicks = 0
-  channelTracker.onTick()
-  effectsTracker.onTick(adapter.iconStruct)
-  channelTracker.read(adapter.iconStruct)
+  if wants.channel then
+    channelTracker.onTick()
+    channelTracker.read(adapter.iconStruct)
+  end
+  if wants.effects then
+    effectsTracker.onTick(adapter.iconStruct)
+  end
   -- The var sends no changes, so it is read each tick, and only while the Out of combat setting, a bar's show rule
   -- or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or bars.usesCombat() or resources.usesCombat()
@@ -988,7 +1043,7 @@ Event.ServerLogic.Subscribe("refresh", function()
   syncTicks = syncTicks + 1
   if syncTicks > SYNC_TICKS then
     syncTicks = 0
-    syncEntities(appearance.enemyNames)
+    syncEntities(wants.players, appearance.enemyNames)
     local ignored = named and adapter.ignoredNames()
     if ignored then
       names.setIgnored(ignored)
@@ -1021,7 +1076,7 @@ Event.ServerLogic.Subscribe("refresh", function()
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)
   end
-  local auraReads = adapter.auraReads()
+  local auraReads = wants.auras and adapter.auraReads() or NO_AURAS
   for _, found in ipairs(auraTracker.onTick(auraReads)) do
     saved.learnAura(found.sprite, found.category)
     saved.seeBuff(found.sprite)

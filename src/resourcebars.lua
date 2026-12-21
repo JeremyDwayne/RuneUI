@@ -27,6 +27,12 @@ function resourcebars.create(deps)
     return model ~= nil or def.kind ~= "fill"
   end
 
+  -- Whether def's bar is on: its own setting, and the Resource bars module for every bar but the cast bar, which is
+  -- a module of its own.
+  local function on(def, bar)
+    return bar.on and (def.kind == "cast" or saved.appearance().resourceBars)
+  end
+
   -- Redraws every bar from models, a src/frames resources result, for state, a src/showrules state. A bar that is off
   -- takes no room, nor does one whose stacks, item or familiar the player lacks, unless state is configuring or the
   -- item was had before. One its rule hides keeps its room. Returns whether a bar's bounds changed.
@@ -37,9 +43,9 @@ function resourcebars.create(deps)
     local moved = false
     for _, def in ipairs(bardefs.BARS) do
       local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
-      element.inUse = bar.on
+      element.inUse = on(def, bar)
       local changed
-      if not bar.on then
+      if not element.inUse then
         changed = element.conceal(false)
       elseif not present(def, bar, model, state.configuring) then
         changed = element.conceal(state.configuring or def.name == "resource" or seen[def.name] == true)
@@ -55,8 +61,9 @@ function resourcebars.create(deps)
 
   -- Whether a bar shows only in combat, so the caller reads whether the player is.
   function bars.usesCombat()
-    for _, bar in pairs(saved.bars()) do
-      if bar.on and bar.rule.show == "combat" then
+    for _, def in ipairs(bardefs.BARS) do
+      local bar = saved.bars()[def.name]
+      if on(def, bar) and bar.rule.show == "combat" then
         return true
       end
     end

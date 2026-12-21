@@ -1,5 +1,5 @@
-local auralists = require("src/auralists")
 local fakeStore = require("spec/support/fake_store")
+local modules = require("src/modules")
 local profiles = require("src/profiles")
 local profilestring = require("src/profilestring")
 local settings = require("src/settings")
@@ -39,33 +39,38 @@ describe("templates", function()
       { { "porter", "aura", "juju", "perfectPlus", "familiar" }, true },
       { missing.families, missing.always }
     )
-    for _, name in ipairs(defaults.groupNames()) do
-      assert.are.equal("never", s.group(name).rule.show, name)
-    end
     local on = {}
     for name, bar in pairs(s.bars()) do
       on[name] = bar.on or nil
     end
     assert.are.same({ familiarLife = true, familiarPoints = true }, on)
+    local state = modules.state(s, {})
+    local off = {}
+    for _, module in ipairs(modules.LIST) do
+      off[#off + 1] = not state[module.id] and module.id or nil
+    end
+    assert.are.same({
+      "playerFrame",
+      "targetFrame",
+      "cooldownBars",
+      "castBar",
+      "ammo",
+      "playerDebuffs",
+      "targetDebuffs",
+      "meter",
+    }, off)
     local look = s.appearance()
-    assert.are.same({ false, false, false, 38 }, { look.playerFrame, look.targetFrame, look.meter, look.frameHeight })
-    look.playerFrame, look.targetFrame = true, true
+    for _, id in ipairs({ "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }) do
+      look[id] = true
+    end
     assert.are.same(defaults.appearance(), look)
-    for _, sprite in ipairs(auralists.TARGET_DEFAULTS) do
-      assert.is_false(auralists.tracked("target", s.tracked("target"), sprite))
-    end
-    for _, sprite in ipairs(auralists.PLAYER_DEFAULTS) do
-      assert.is_false(auralists.tracked("player", s.tracked("player"), sprite))
-    end
-    assert.is_false(s.ammo().icon.on or s.ammo().text.on)
   end)
 
-  it("keeps each Skilling bar's abilities, so a bar shown again holds its defaults", function()
+  it("keeps each Skilling bar as it starts, so turning the cooldown bars on shows the defaults", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     assert.are.same(defaults.groupNames(), s.groupNames())
     for _, name in ipairs(defaults.groupNames()) do
-      s.setGroup(name, "rule", defaults.group(name).rule)
       assert.are.same(defaults.group(name), s.group(name))
     end
   end)

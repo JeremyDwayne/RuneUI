@@ -8,6 +8,8 @@ local auras = {}
 local COMBAT_SECONDS = 60
 local BONE_SHIELD = id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD
 local MAX_ICONS = 10
+-- The buff order read while filters leave running buffs out of the rows.
+local NO_ORDER = {}
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
 local UNITS = { m = 60, h = 3600 }
@@ -203,7 +205,8 @@ function auras.tracker()
   -- upkeep row as { sprite, missing = true }. filters may add missing, settings' { families, always }, and seen,
   -- settings' { [family] = member }: each family listed that has been seen and has no member on the bar joins the
   -- upkeep row the same way under a member seen, while hasTarget or always, whichever row the member shows in
-  -- while running, since a buff with no timer such as a charge count starts hidden.
+  -- while running, since a buff with no timer such as a charge count starts hidden. filters.buffs false leaves the
+  -- running buffs out of both buff rows, keeping the missing tiles.
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -217,7 +220,7 @@ function auras.tracker()
         rows.playerDebuffs[#rows.playerDebuffs + 1] = model(bars.debuffs.states[sprite])
       end
     end
-    for _, sprite in ipairs(bars.buffs.order) do
+    for _, sprite in ipairs(filters.buffs ~= false and bars.buffs.order or NO_ORDER) do
       local state = bars.buffs.states[sprite]
       local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
       if row ~= nil and filters.shows("buffs", sprite) then

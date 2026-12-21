@@ -1,8 +1,8 @@
 -- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes, highlights,
 -- the labels of the unit frames, aura rows and damage meter,
 -- action bar fading, game window colours and opacity, the nameplates' look, whether the game's target panel, buff
--- bars and cast bar are hidden, how the HUD shows out of combat, the adrenaline bar's marker percents and the
--- recent custom colours.
+-- bars and cast bar are hidden, the src/modules switches kept here, how the HUD shows out of combat, the adrenaline
+-- bar's marker percents and the recent custom colours.
 -- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local frames = require("src/frames")
@@ -107,6 +107,14 @@ local FIELDS = {
   -- Draws the player frame, and the target frame while the player has a target.
   playerFrame = { true, isBoolean },
   targetFrame = { true, isBoolean },
+  -- The src/modules switches with no setting of their own elsewhere: the cooldown bars, the resource bars but the cast
+  -- bar, the combat and upkeep buff rows, each debuff row, and the missing buff tiles.
+  cooldownBars = { true, isBoolean },
+  resourceBars = { true, isBoolean },
+  buffRows = { true, isBoolean },
+  playerDebuffs = { true, isBoolean },
+  targetDebuffs = { true, isBoolean },
+  missingBuffs = { true, isBoolean },
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = { true, isBoolean },
   enemyNames = { true, isBoolean },

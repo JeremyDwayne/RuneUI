@@ -3,15 +3,14 @@
 -- boosts with or without a target. A new install gets all three with Endgame in use, and the Manage profiles page
 -- adds a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and
 -- delete(key), so specs use a fake.
-local auralists = require("src/auralists")
 local bardefs = require("src/bardefs")
+local modules = require("src/modules")
 local profiles = require("src/profiles")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 local savedupgrade = require("src/savedupgrade")
-local showrules = require("src/showrules")
 
 local templates = {}
 
@@ -23,25 +22,19 @@ for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", 
   LEVELING[#LEVELING + 1] = familyID
 end
 local SKILLING = { "porter", "aura", "juju", "perfectPlus", "familiar" }
--- The resource bars Skilling keeps on.
+-- The src/modules Skilling turns off, and the resource bars it keeps on.
+local SKILLING_OFF = { "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }
 local SKILLING_BARS = { familiarLife = true, familiarPoints = true }
 
--- Skilling: every cooldown bar shown never, every resource bar off but the familiar's, no target frame and no
--- debuff tracked, keeping up its families with no target too.
+-- Skilling: the unit frames, cooldown bars and debuff rows off, and every resource bar off but the familiar's, the
+-- cast bar's own switch being the Cast bar module, keeping up its families with no target too.
 local function skilling(s)
-  for _, name in ipairs(s.groupNames()) do
-    s.setGroup(name, "rule", showrules.with(s.group(name).rule, "show", "never"))
+  for _, id in ipairs(SKILLING_OFF) do
+    modules.set(s, id, false)
   end
   for _, def in ipairs(bardefs.BARS) do
     if not SKILLING_BARS[def.name] then
       s.setBar(def.name, "on", false)
-    end
-  end
-  s.setAppearance("playerFrame", false)
-  s.setAppearance("targetFrame", false)
-  for kind, list in pairs({ target = auralists.TARGET_DEFAULTS, player = auralists.PLAYER_DEFAULTS }) do
-    for _, sprite in ipairs(list) do
-      s.setTracked(kind, sprite, false)
     end
   end
   s.setMissingBuffs(SKILLING, true)

@@ -345,12 +345,12 @@ local function npcName(target)
   return targetName
 end
 
--- What src/frames builds the target frame from. With no target, returns { target } alone and skips the
--- panel's components. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
--- from it, else from the panel's debuff slots.
-function adapter.targetReads(effects)
+-- What src/frames builds the target frame from. With no target, or with bare true for whether there is one alone,
+-- returns { target } and skips the panel's components. effects is the src/targeteffects debuffs() result: while it
+-- is complete the debuffs come from it, else from the panel's debuff slots.
+function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
-  if target == nil or target == -1 then
+  if target == nil or target == -1 or bare then
     namedTarget = nil
     return { target = target }
   end

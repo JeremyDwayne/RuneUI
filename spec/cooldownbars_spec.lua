@@ -179,6 +179,22 @@ describe("cooldownbars", function()
     assert.are.same({ true, 0, false }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
 
+  it("hides every bar with no room and no combat read while the Cooldown bars module is off", function()
+    local h = setup()
+    h.saved.add("major", "magic", "MAGIC_A")
+    h.saved.setGroup("major", "rule", showrules.with(h.saved.group("major").rule, "show", "combat"))
+    h.state.inCombat = true
+    h.update()
+    local major = h.elements.major
+    local width = major.bounds.w
+    h.saved.setAppearance("cooldownBars", false)
+    assert.is_true(h.update())
+    assert.are.same({ true, 0, false, false }, { major.layer.hidden, major.bounds.w, major.inUse, h.bars.usesCombat() })
+    h.saved.setAppearance("cooldownBars", true)
+    h.update()
+    assert.are.same({ false, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
+  end)
+
   it("leaves out an ability once the books say the game no longer has it", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")

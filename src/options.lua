@@ -126,8 +126,12 @@ function options.create(root, deps)
             pickedProfile = id
           end,
           switched = profileSwitched,
+          changed = refresh,
           confirm = confirmFor,
         })
+      end,
+      show = function(page)
+        page.redraw()
       end,
     },
     {
