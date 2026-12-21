@@ -56,15 +56,22 @@ end
 describe("barspage", function()
   before_each(fake.reset)
 
-  it("lists the Bow of the Last Guardian only once the bow has been worn", function()
-    local store = fakeStore()
-    openPage(store)
-    assert.is_false(shows("Bow of the Last Guardian"))
-    settings.load(store).seeBar("bow")
-    fake.reset()
-    openPage(store)
-    assert.is_true(shows("Bow of the Last Guardian"))
-  end)
+  it(
+    "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
+    function()
+      local store = fakeStore()
+      openPage(store)
+      assert.is_false(shows("Bow of the Last..."))
+      settings.load(store).seeBar("bow")
+      fake.reset()
+      openPage(store)
+      assert.are.same({ true, false, true }, {
+        shows("Bow of the Last..."),
+        shows("Bow of the Last Guardian"),
+        shows("Familiar lifepoints"),
+      })
+    end
+  )
 
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()

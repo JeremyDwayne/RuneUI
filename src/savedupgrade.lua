@@ -12,9 +12,8 @@
 -- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
 -- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
 -- it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the
--- party grid beside the player frame.
--- Choices a player made stay. Pure: reads and writes go through a
--- store with get(key) and set(key, table), so specs use a fake.
+-- party grid beside the player frame. Choices a player made stay. Pure: reads and writes go through a store with
+-- get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local profiles = require("src/profiles")

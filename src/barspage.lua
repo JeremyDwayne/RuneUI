@@ -11,6 +11,7 @@ local ruleform = require("src/ruleform")
 local savedbars = require("src/savedbars")
 local showrules = require("src/showrules")
 local style = require("src/style")
+local util = require("src/util")
 
 local barspage = {}
 
@@ -26,6 +27,8 @@ local LIST_W = 190
 local LIST_Y = 8
 local LIST_ROW = 44
 local LIST_CHECK = 20
+-- The most characters of a bar's name its list row shows, the most that fit before the row's tick box.
+local TITLE_CHARS = 19
 local DETAIL_X = LIST_W + 14
 local PREVIEW_Y = 10
 local PREVIEW_H = 140
@@ -155,7 +158,7 @@ function barspage.create(page, width, height, deps)
       title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
       note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
     }
-    set(r.title, "content", def.label)
+    set(r.title, "content", util.cut(def.label, TITLE_CHARS))
     on(r.hit, "ONCLICK", function()
       popup.close()
       selected = def.name
