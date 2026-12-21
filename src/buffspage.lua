@@ -211,7 +211,6 @@ function buffspage.create(page, width, height, deps)
     custom.def = {
       custom = true,
       find = { kind = "buff", empty = "Find a buff or boss" },
-      iconStyle = AURA_ICONS_STYLE,
       labelRows = { { label = "" } },
       groups = { { note = GROUP_NOTE, kind = "custom" } },
     }
@@ -1001,7 +1000,8 @@ function buffspage.create(page, width, height, deps)
         local appearance = saved.appearance()
         local asBars = saved.auraTimers(labelsRow).show == "bars"
         for field, row in pairs(styleRows) do
-          set(row.layer, "hidden", field ~= tabDef.iconStyle.field or asBars and row.style.iconsOnly == true)
+          local own = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
+          set(row.layer, "hidden", not own or asBars and row.style.iconsOnly == true)
           for _, choice in ipairs(row.style.choices) do
             if choice.value == appearance[field] then
               row.dropdown.show(choice.id)

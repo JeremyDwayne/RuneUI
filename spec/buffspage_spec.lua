@@ -493,6 +493,8 @@ describe("buffspage", function()
     assert.are.equal("Defensives up", saved.buffGroup(name).title)
 
     fake.press("Look")
+    -- The icon style every row shares is set on their own tabs, not a group's.
+    assert.is_false(shows("Buff icons"))
     fake.press("Bars")
     assert.are.same({ "bars", "icons" }, { saved.auraTimers(name).show, saved.auraTimers("combatBuffs").show })
     fake.writes = 0
