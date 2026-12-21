@@ -141,7 +141,7 @@ describe("profilepage", function()
     local seen = open(saved)
     local _, exported, pasted = table.unpack(fields())
     fake.press("Export")
-    assert.are.equal("RuneUI:1:", exported.content:sub(1, 9))
+    assert.are.equal("RuneUI:2:", exported.content:sub(1, 9))
     pasted.content = "not a profile"
     fake.press("Import", 2)
     assert.is_true(says("That is not a RuneUI profile string."))
