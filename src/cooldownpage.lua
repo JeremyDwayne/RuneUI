@@ -112,9 +112,10 @@ end
 -- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page
 -- position's place on the screen, describe(struct) and cooldown(struct) reading an
 -- ability's description and its cooldown in seconds, room(tiles) saying whether the game has room for that many more
--- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, follow, destroy }: open
+-- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, menuEntries, follow,
+-- destroy }: open
 -- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
--- when the window closes; popupOpen says whether the picker, the tile menu or the colour popup is open; follow runs
+-- when the window closes; popupOpen says whether the picker or the colour popup is open; follow runs
 -- every frame to move a drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the
 -- page. The Labels tab's settings and the Ammo entry's pane build on their first visit.
 function cooldownpage.create(page, width, height, deps)
@@ -755,19 +756,6 @@ function cooldownpage.create(page, width, height, deps)
   local dropTarget = nil
   local feedback = dragdrop.feedback(page, TILE, GAP)
 
-  -- Tile menu: one Remove row under the clicked tile.
-  local menu = draw.new(ui.Layer, page)
-  draw.size(menu, 140, 30)
-  hitArea(rect(menu, COLOURS.border, 0, 0, 140, 30))
-  local menuKey = nil
-  button(menu, "Remove", 1, 1, 138, 28, "dark", function()
-    if menuKey ~= nil then
-      saved.remove(selected, editStyle, menuKey)
-      manager.closePopups()
-      changed()
-    end
-  end)
-
   editorDrag = dragdrop.create(page, TILE // 2, {
     press = function(t)
       if t.key == nil then
@@ -805,11 +793,6 @@ function cooldownpage.create(page, width, height, deps)
         saved.move(t.key, selected, editStyle, action.index)
       end
       changed()
-    end,
-    click = function(t)
-      menuKey = t.key
-      draw.pos(menu, t.group.x, t.group.y + TILE + 4)
-      set(menu, "hidden", false)
     end,
     finish = function(t)
       t.group.set("alpha", 1)
@@ -906,8 +889,6 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   function manager.closePopups()
-    set(menu, "hidden", true)
-    menuKey = nil
     picker.close()
     popup.close()
   end
@@ -925,23 +906,23 @@ function cooldownpage.create(page, width, height, deps)
     confirmDelete = false
   end
 
-  -- The right click menu's Remove entry over the hovered tile as its text, action and the action's argument, or nil
+  -- Adds the right click menu's Remove entry over the hovered tile to e through add(e, text, action, arg), unless
   -- over none or during a drag.
-  function manager.menuEntry()
+  function manager.menuEntries(e, add)
     local t = tileHover.index and editorTiles[tileHover.index]
     if t == nil or t.key == nil or editorDrag.dragging() then
-      return nil
+      return
     end
     local entry = removeLabels[t.key]
     if entry == nil then
       entry = "Remove " .. (sampleTiles({ t.key })[1].name or t.key)
       removeLabels[t.key] = entry
     end
-    return entry, removeKey, t.key
+    add(e, entry, removeKey, t.key)
   end
 
   function manager.popupOpen()
-    return picker.isOpen() or menuKey ~= nil or popup.isOpen()
+    return picker.isOpen() or popup.isOpen()
   end
 
   function manager.follow()

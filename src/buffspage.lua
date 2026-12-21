@@ -50,8 +50,6 @@ local TILES = 120
 local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
--- The width of the menu a click on an icon opens.
-local MENU_W = 140
 local MARGIN = 24
 -- The list down the left: its width, where it starts, each entry's height and tick box, and the gap each side of the
 -- line between the rows and the buff groups.
@@ -80,8 +78,8 @@ local PANEL_ICON = 44
 local HINT_H = 88
 local INFO_CHARS = 100
 local HANDS_TAGS = { two = "2H", dual = "DW" }
--- The bar colours an icon's panel offers: the row's, then each named colour.
-local BAR_CHOICES = { { id = "row", label = "Row's colour" }, table.unpack(style.COLOURS) }
+-- The bar colours an icon's panel offers: Default, the row's, then each named colour.
+local BAR_CHOICES = { { id = "row", label = "Default" }, table.unpack(style.COLOURS) }
 local LETTERS = { necromancy = "N", magic = "MG", ranged = "R", melee = "ML" }
 -- A tag's height and the width of a character in it.
 local TAG_H = 11
@@ -213,16 +211,6 @@ function buffspage.create(window, windowWidth, height, deps)
   local redraw, drag, finder, openSearch, showPanel, showDisplay, withAbilities, labelsPopup
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
-  -- The menu a click on an icon opens under it, built after the icons so it draws over them, and while it is open
-  -- { sprite, def, y }: the icon it removes, its group def and the content y of its top. It stays open through the
-  -- page's redraw each server tick.
-  local menu, menuFor = nil, nil
-  local function hideMenu()
-    if menu ~= nil then
-      set(menu, "hidden", true)
-      menuFor = nil
-    end
-  end
   -- How far the tab is scrolled.
   local scroll = 0
 
@@ -269,7 +257,6 @@ function buffspage.create(window, windowWidth, height, deps)
   -- List ------------------------------------------------------------------------------------------------
 
   local function showTab(id)
-    hideMenu()
     finder.close()
     labelsPopup.close()
     chosen = nil
@@ -403,7 +390,7 @@ function buffspage.create(window, windowWidth, height, deps)
   end
 
   -- Scrolls to y, kept in range, unless an icon is being dragged. A scroll that moves hides the tooltip and closes the
-  -- colour popup and the icon menu.
+  -- colour popup.
   local function scrollTo(y)
     if drag ~= nil and drag.dragging() then
       return
@@ -422,7 +409,6 @@ function buffspage.create(window, windowWidth, height, deps)
     if moved then
       deps.tooltip.hide()
       labelsPopup.close()
-      hideMenu()
     end
   end
 
@@ -994,11 +980,12 @@ function buffspage.create(window, windowWidth, height, deps)
       end
     end,
   }
+  -- Under its heading at the panel's left edge, as a swatch sits at the right end of the row it is given.
   local barColour = ruleform.swatch(
     form,
     0,
     BAR_Y,
-    PANEL_W,
+    PANEL_PAD + ruleform.PAD + ruleform.DROPDOWN_W,
     OPTION_H + 4,
     panelPopup,
     barColourSetting(function()
@@ -1286,28 +1273,6 @@ function buffspage.create(window, windowWidth, height, deps)
     changed()
   end
 
-  -- Icon menu under the clicked icon: Remove, which takes it off its row or out of its group, then for a buff shown
-  -- by its icon, Bar colour, which opens the colour popup on its bar colour.
-  menu = draw.new(ui.Layer, content)
-  set(menu, "hidden", true)
-  local menuBg = hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, TAB_H + 2))
-  controls.button(menu, "Remove", 1, 1, MENU_W - 2, TAB_H, "dark", function(_, cy)
-    if menuFor ~= nil and inView(menuFor.y + cy) then
-      local def, sprite = menuFor.def, menuFor.sprite
-      hideMenu()
-      track(def, sprite, false)
-    end
-  end)
-  local menuColour = barColourSetting(function()
-    return menuFor and menuFor.sprite
-  end)
-  local colourRow = controls.button(menu, "Bar colour", 1, TAB_H + 2, MENU_W - 2, TAB_H, "dark", function(_, cy)
-    if menuFor ~= nil and inView(menuFor.y + TAB_H + 1 + cy) then
-      local top = menuFor.y + TAB_H + 1 - scroll
-      labelsPopup.openBeside(menuFor.x + MENU_W, top, top + TAB_H + 2, menuColour)
-    end
-  end)
-
   -- Drag ------------------------------------------------------------------------------------------------
 
   -- The group slot under content position (px, py) with the src/editor drop target there, its index counted
@@ -1365,18 +1330,6 @@ function buffspage.create(window, windowWidth, height, deps)
     click = function(t)
       chosen = t.sprite
       redraw()
-      -- A hidden buff or untracked debuff has nothing to remove it from.
-      if not t.def.dim then
-        menuFor = { sprite = t.sprite, def = t.def, x = t.x, y = t.y + SIZE + 4 }
-        -- An ability a custom group holds by its key has no buff icon of its own to colour.
-        local colours = type(t.sprite) == "number"
-        local h = colours and 2 * TAB_H + 3 or TAB_H + 2
-        draw.size(menu, MENU_W, h)
-        draw.size(menuBg, MENU_W, h)
-        colourRow.group.set("hidden", not colours)
-        draw.pos(menu, t.x, menuFor.y)
-        set(menu, "hidden", false)
-      end
     end,
     finish = function(t)
       set(t.icon, "alpha", t.def.dim and DIM or 1)
@@ -1498,28 +1451,40 @@ function buffspage.create(window, windowWidth, height, deps)
     local x, y = toScreen(t.x, t.y - scroll)
     deps.tooltip.show({
       title = entryName(t.sprite) or "Unknown",
-      info = tabDef.custom and "Drag to sort it, or click to remove it"
+      info = tabDef.custom and "Drag to sort it, or right click to remove it or set its bar colour"
         or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)
 
   -- The game's right click menu over an icon gets Remove and its name, kept by name as the client builds the menu
-  -- every frame.
+  -- every frame, then Bar colour, which opens the colour popup beside the icon on its bar colour.
   local removeLabels = {}
   local function removeTile(t)
     if t.sprite ~= nil and t.def ~= nil then
       track(t.def, t.sprite, false)
     end
   end
+  local colourSprite = nil
+  local iconColour = barColourSetting(function()
+    return colourSprite
+  end)
+  local function colourTile(t)
+    if t.sprite == nil or not inView(t.y) or not inView(t.y + SIZE - 1) then
+      return
+    end
+    colourSprite = t.sprite
+    local right = math.min(width, math.max(colourpicker.W, t.x + SIZE))
+    labelsPopup.openBeside(right, t.y - scroll, t.y + SIZE - scroll, iconColour)
+  end
 
   return {
     redraw = redraw,
-    -- The right click menu's Remove entry over the hovered icon as its text, action and the action's argument, or
-    -- nil over none, a hidden buff or an untracked debuff, or during a drag.
-    menuEntry = function()
+    -- Adds the right click menu's entries over the hovered icon to e through add(e, text, action, arg): Remove, and
+    -- Bar colour for a buff shown by its own icon. None over a hidden buff or an untracked debuff, or during a drag.
+    menuEntries = function(e, add)
       local t = iconHover.index and tiles[iconHover.index]
       if t == nil or t.sprite == nil or t.def == nil or t.def.dim or drag.dragging() then
-        return nil
+        return
       end
       local name = entryName(t.sprite) or "this effect"
       local entry = removeLabels[name]
@@ -1527,7 +1492,11 @@ function buffspage.create(window, windowWidth, height, deps)
         entry = "Remove " .. name
         removeLabels[name] = entry
       end
-      return entry, removeTile, t
+      add(e, entry, removeTile, t)
+      -- An ability a custom group holds by its key has no buff icon of its own to colour.
+      if type(t.sprite) == "number" then
+        add(e, "Bar colour", colourTile, t)
+      end
     end,
     follow = function()
       drag.follow()
@@ -1536,7 +1505,6 @@ function buffspage.create(window, windowWidth, height, deps)
       bar.follow()
     end,
     close = function()
-      hideMenu()
       drag.cancel()
       bar.cancel()
       finder.close()
@@ -1544,7 +1512,7 @@ function buffspage.create(window, windowWidth, height, deps)
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return finder.isOpen() or labelsPopup.isOpen() or menuFor ~= nil
+      return finder.isOpen() or labelsPopup.isOpen()
     end,
     destroy = function()
       finder.destroy()

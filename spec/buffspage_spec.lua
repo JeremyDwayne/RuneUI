@@ -212,31 +212,42 @@ describe("buffspage", function()
     )
   end)
 
-  it("offers Remove in the game's right click menu over an icon, and none over a hidden one", function()
+  -- The right click menu's entries page adds over the hovered icon, as { text, action, arg } each.
+  local function entries(page)
+    local out = {}
+    page.menuEntries(nil, function(_, text, action, arg)
+      out[#out + 1] = { text = text, action = action, arg = arg }
+    end)
+    return out
+  end
+  local function pickEntry(page, text)
+    for _, entry in ipairs(entries(page)) do
+      if entry.text == text then
+        entry.action(entry.arg)
+        return
+      end
+    end
+    error("no entry " .. text)
+  end
+
+  it("offers Remove and Bar colour in the game's right click menu over an icon, and none over a hidden one", function()
     local page, saved = open()
-    assert.is_nil(page.menuEntry())
+    assert.are.same({}, entries(page))
+    -- A left click only chooses the icon for the panel.
+    click(tileEdge(BONE_SHIELD))
+    assert.is_false(shows("Remove"))
     fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
-    local text, action, arg = page.menuEntry()
-    assert.are.equal("Remove Icon", text)
-    action(arg)
+    pickEntry(page, "Bar colour")
+    assert.is_true(page.popupOpen())
+    page.close()
+    pickEntry(page, "Remove Icon")
     assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
     fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
-    assert.is_nil(page.menuEntry())
-  end)
-
-  it("removes an icon from its row or group from the menu a click opens under it", function()
-    local page, saved = open()
-    assert.is_false(shows("Remove"))
-    click(tileEdge(BONE_SHIELD))
-    -- The page redraws each server tick with the menu open.
-    page.redraw()
-    assert.is_true(page.popupOpen())
-    fake.press("Remove")
-    assert.are.same({ "hidden", false }, { saved.auras()[tostring(BONE_SHIELD)], page.popupOpen() })
+    assert.are.same({}, entries(page))
 
     fake.press("You inflict")
-    click(tileEdge(BLOATED))
-    fake.press("Remove")
+    fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
+    pickEntry(page, "Remove Icon")
     assert.is_false(saved.tracked("target")[tostring(BLOATED)])
 
     fake.press("New buff bar")
@@ -244,13 +255,8 @@ describe("buffspage", function()
     add()
     fake.press("Track")
     page.close()
-    click(tileEdge(ANTIFIRE))
-    -- A custom group's icon has no panel, so its menu also opens its bar colour.
-    fake.press("Bar colour")
-    assert.is_true(page.popupOpen())
-    page.close()
-    click(tileEdge(ANTIFIRE))
-    fake.press("Remove")
+    fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
+    pickEntry(page, "Remove Icon")
     assert.are.same({}, saved.buffGroup(name).sprites)
   end)
 

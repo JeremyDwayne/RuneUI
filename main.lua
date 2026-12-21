@@ -1042,13 +1042,10 @@ local hideMenu = hidemenu.create({
   changed = refresh,
 })
 Event.MiniMenuReady.Subscribe("runeuiHide", hideMenu.ready)
--- Remove <name> at the bottom of the right click menu over an icon on the options window's Buffs page or in its
--- Cooldown manager.
+-- Remove <name>, and on the Buffs page Bar colour, at the bottom of the right click menu over an icon on the options
+-- window's Buffs page or in its Cooldown manager.
 Event.MiniMenuReady.Subscribe("runeuiRemove", function(e)
-  local text, action, arg = optionsWindow.menuEntry()
-  if text ~= nil then
-    adapter.addMenuEntry(e, text, action, arg)
-  end
+  optionsWindow.menuEntries(e, adapter.addMenuEntry)
 end)
 
 Event.GameStateChanged.Subscribe("profiles", function(e)

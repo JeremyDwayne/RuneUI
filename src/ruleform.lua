@@ -9,7 +9,9 @@ local styling = require("src/style")
 local ruleform = {}
 
 local CHECK = 20
-local PAD = 14
+-- The space between a row's edge and its label or control.
+ruleform.PAD = 14
+local PAD = ruleform.PAD
 ruleform.DROPDOWN_W = 150
 local DROPDOWN_H = 28
 -- The rows a form takes.

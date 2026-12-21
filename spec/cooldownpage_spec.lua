@@ -330,22 +330,18 @@ describe("cooldownpage", function()
 
   it("offers Remove in the game's right click menu over a tile, which takes its ability off the bar", function()
     local h = openPage()
-    assert.is_nil(h.page.menuEntry())
+    local entry = nil
+    local function hovered()
+      entry = nil
+      h.page.menuEntries(nil, function(_, text, action, arg)
+        entry = { text = text, action = action, arg = arg }
+      end)
+      return entry
+    end
+    assert.is_nil(hovered())
     fake.hook(tiles()[1], "ONMOUSEOVER")
-    local text, action, arg = h.page.menuEntry()
-    assert.is_not_nil(text:match("^Remove %a"))
-    action(arg)
-    assert.are.same({ table.unpack(MAJOR, 2) }, h.saved.keys("major", "magic"))
-  end)
-
-  it("takes an ability off the bar from its tile's menu", function()
-    local h = openPage()
-    local tile = tiles()[1]
-    fake.mouse.x, fake.mouse.y = 500, 300
-    fake.hook(tile, "ONCLICK", 5, 5)
-    fake.hook(tile, "ONRELEASE")
-    assert.is_true(h.page.popupOpen())
-    fake.press("Remove")
+    assert.is_not_nil(hovered().text:match("^Remove %a"))
+    entry.action(entry.arg)
     assert.are.same({ table.unpack(MAJOR, 2) }, h.saved.keys("major", "magic"))
   end)
 

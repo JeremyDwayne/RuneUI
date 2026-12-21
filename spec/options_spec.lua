@@ -149,7 +149,11 @@ describe("options", function()
       view = view,
       refresh = function() end,
     })
-    assert.is_nil(window.menuEntry())
+    local added = 0
+    window.menuEntries(nil, function()
+      added = added + 1
+    end)
+    assert.are.equal(0, added)
   end)
 
   it("enters edit mode without the window, as the minimap button's menu does, and Done only leaves it", function()

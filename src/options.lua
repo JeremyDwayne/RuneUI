@@ -58,10 +58,10 @@ local BUTTON_H = 28
 -- optional function run first on Esc, returning true when a popup above the window took the key, history = function
 -- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
 -- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open }.
--- Returns { placeAll, open, editing, edit, flip, menuEntry, redrawPage, configuring, shutdown }; placeAll places the
+-- Returns { placeAll, open, editing, edit, flip, menuEntries, redrawPage, configuring, shutdown }; placeAll places the
 -- HUD and edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page,
--- editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntry gives the
--- right click menu's entry over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
+-- editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntries adds the
+-- right click menu's entries over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
 -- server tick, and configuring says whether the window or edit mode is open.
 -- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
 -- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is
@@ -698,12 +698,13 @@ function options.create(root, deps)
       switched()
       showRibbon()
     end,
-    -- The right click menu entry over the shown page's icon under the mouse, as its text, action and argument, or
-    -- nil: Remove on the Buffs page and in the Cooldown manager.
-    menuEntry = function()
+    -- Adds the right click menu's entries over the shown page's icon under the mouse to e through
+    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, and Bar colour on the Buffs
+    -- page.
+    menuEntries = function(e, add)
       local page = windowOpen and pages[currentPage] or nil
-      if page ~= nil and page.menuEntry ~= nil then
-        return page.menuEntry()
+      if page ~= nil and page.menuEntries ~= nil then
+        page.menuEntries(e, add)
       end
     end,
     redrawPage = function()
