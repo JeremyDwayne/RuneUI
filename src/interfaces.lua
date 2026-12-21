@@ -56,8 +56,8 @@ interfaces.MAIN_LOCK = {
 
 -- Native action bars 1 to 5, the main bar first, each with its first slot background ID and highest static ID.
 -- The background is the glow behind an active prayer's icon. Slots are SLOT_STRIDE IDs apart, with the button at
--- +1, the icon sprite at +2 and the keybind label at +9. The client tints the icon SLOT_DIM while its
--- ability can't be cast.
+-- +1, the icon sprite at +2, the keybind label at +9 and the label of its cooldown's seconds left at +10. The client
+-- tints the icon SLOT_DIM while its ability can't be cast.
 interfaces.ACTION_BARS = {
   {
     id = id.Interface.TOPLEVEL_V2_COMBAT_BAR,
@@ -90,6 +90,7 @@ interfaces.SLOT_STRIDE = 13
 interfaces.SLOT_BUTTON = 1
 interfaces.SLOT_ICON = 2
 interfaces.SLOT_KEYBIND = 9
+interfaces.SLOT_COOLDOWN = 10
 interfaces.SLOT_DIM = 0x333333
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.

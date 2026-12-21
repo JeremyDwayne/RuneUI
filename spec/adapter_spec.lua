@@ -263,6 +263,23 @@ describe("adapter.barSlots", function()
     assert.are.same({ [13309] = { keybind = "Q", usable = true }, [14385] = { usable = false } }, adapter.barSlots())
   end)
 
+  it("reads the cooldown label of the Essence of Finality's slot alone", function()
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 10231, rgb = 0xffffff },
+        [73] = { content = "V" },
+        [74] = { content = "17" },
+        [79] = { spriteID = 13309, rgb = 0xffffff },
+        [86] = { content = "Q" },
+        [87] = { content = "5" },
+      },
+    })
+    assert.are.same({
+      [10231] = { keybind = "V", usable = true, cooldown = "17" },
+      [13309] = { keybind = "Q", usable = true },
+    }, adapter.barSlots())
+  end)
+
   it("keeps the keybind of an ability on two bars from the bar that has one", function()
     -- Concentrated Blast on the main bar's slot 0 with Q, and on action bar 5's slot 0 with no keybind.
     loadBars({

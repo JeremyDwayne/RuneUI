@@ -1089,7 +1089,11 @@ end
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
--- { [iconSpriteID] = { keybind, usable } } for every filled action bar slot. keybind is nil on a slot with none,
+-- The icon of the one slot whose cooldown label barSlots reads; see src/cooldowns checkEssence.
+local ESSENCE_ICON = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
+
+-- { [iconSpriteID] = { keybind, usable, cooldown } } for every filled action bar slot. cooldown is the text of the
+-- Essence of Finality slot's cooldown label, nil while it is empty. keybind is nil on a slot with none,
 -- and usable is false while the client dims the slot's icon. An ability on several bars reads from the first
 -- bar, main bar first, whose slot has a keybind. Reads each slot's icon every tick, and its keybind label only
 -- when the icon changed or every KEYBIND_TICKS ticks.
@@ -1119,7 +1123,11 @@ function adapter.barSlots()
           cache[slot] = entry
         end
         if slots[sprite] == nil or slots[sprite].keybind == nil then
-          slots[sprite] = { keybind = entry.keybind, usable = read(icon, "rgb") ~= interfaces.SLOT_DIM }
+          slots[sprite] = {
+            keybind = entry.keybind,
+            usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
+            cooldown = sprite == ESSENCE_ICON and label(bar.id, base + interfaces.SLOT_COOLDOWN) or nil,
+          }
         end
       end
     end

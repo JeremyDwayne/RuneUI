@@ -318,6 +318,55 @@ describe("cooldowns.tracker", function()
       assert.is_false(ready(tracker))
     end)
 
+    describe("by the cooldown label of the game's own slot", function()
+      -- The slots as src/adapter barSlots reads them, the Essence of Finality's label reading text.
+      local function label(text)
+        return { [10231] = { keybind = "V", usable = true, cooldown = text } }
+      end
+      -- A tracker two ticks after the worn amulet's special, its label having counted when shown is true.
+      local function used(shown)
+        local tracker = cooldowns.tracker()
+        tracker.wear(nil, RED)
+        use(tracker, RAIN, 1000)
+        tracker.checkEssence(label(shown and "30" or nil))
+        tracker.onTick(noAbility)
+        tracker.onTick(noAbility)
+        return tracker
+      end
+
+      it("turns ready once the label clears for another amulet, and counts again once it shows", function()
+        local tracker = used(true)
+        tracker.checkEssence(label(nil))
+        assert.is_true(ready(tracker))
+        tracker.checkEssence(label("28"))
+        assert.are.equal(28.2, tracker.tiles({ ESSENCE }, {})[1].remaining)
+      end)
+
+      it("keeps counting before the label has shown, for a label never seen to count, and with no slot", function()
+        local tracker = cooldowns.tracker()
+        tracker.wear(nil, RED)
+        use(tracker, RAIN, 1000)
+        tracker.checkEssence(label("30"))
+        use(tracker, RAIN, 1001)
+        tracker.checkEssence(label(nil))
+        assert.is_false(ready(tracker))
+        tracker = used(false)
+        tracker.checkEssence(label(nil))
+        assert.is_false(ready(tracker))
+        tracker = used(true)
+        tracker.checkEssence({})
+        assert.is_false(ready(tracker))
+      end)
+
+      it("leaves the tile alone for a label no weapon special's cooldown matches", function()
+        local tracker = used(true)
+        for _, text in ipairs({ "1m", "12" }) do
+          tracker.checkEssence(label(text))
+          assert.are.equal(28.2, tracker.tiles({ ESSENCE }, {})[1].remaining)
+        end
+      end)
+    end)
+
     it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()
       local SURGE = "COMBATV2_COOLDOWN_MAGIC_SURGE"
       local tracker = cooldowns.tracker()
