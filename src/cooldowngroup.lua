@@ -310,9 +310,14 @@ local function showChase(parts, since)
 end
 
 -- Shows a reset tile's marquee lights in the turn they are in since seconds after the server tick, each turn a
--- canvas of its own built on its first show, over the parts built before it.
-local function stepMarquee(parts, layer, since)
+-- canvas of its own built on its first show, over the parts built before it. Returns at once while the turn is the
+-- one shown, unless again is true.
+local function stepMarquee(parts, layer, since, again)
   local shifted = math.floor(since % SERVER_TICK / LIGHTS_STEP) % 2 == 1
+  if shifted == parts.lightsTurn and not again then
+    return
+  end
+  parts.lightsTurn = shifted
   local x, y, size, rgb = parts.x, parts.y, parts.size, parts.lightsRgb
   highlight.show(parts, "lights", layer, not shifted, x, y, size, size, rgb, "lights")
   highlight.show(parts, "lightsShifted", layer, shifted, x, y, size, size, rgb, "lightsShifted")
@@ -327,7 +332,7 @@ local function showMarquee(parts, layer, on, since, rgb)
     highlight.show(parts, "lightsShifted", layer, false)
     return
   end
-  stepMarquee(parts, layer, since)
+  stepMarquee(parts, layer, since, true)
 end
 
 -- Shows or hides a tile's queued border in rgb, building it on the tile's first queue.

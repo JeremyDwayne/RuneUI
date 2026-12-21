@@ -125,6 +125,29 @@ describe("cooldowns.tracker", function()
     assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
   end)
 
+  it("marks no reset when every cooldown resets at once, as at an altar, or one that was not cooling", function()
+    local tracker = cooldowns.tracker()
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
+    local names = { "MAGIC_TSUNAMI", "MAGIC_SUNSHINE", "MAGIC_WILD_MAGIC" }
+    for _, name in ipairs(names) do
+      fire(tracker, "COMBATV2_COOLDOWN_" .. name, 1000, 100)
+    end
+    fire(tracker, CB, 900, 9)
+    tracker.onTick(noAbility)
+    for _, name in ipairs(names) do
+      tracker.onVar("COMBATV2_COOLDOWN_" .. name .. "_END", 1100, 0)
+    end
+    tracker.onVar(CB .. "_END", 909, 0)
+    tracker.onTick(noAbility)
+    local tiles = tracker.tiles(
+      { "MAGIC_TSUNAMI", "MAGIC_SUNSHINE", "MAGIC_WILD_MAGIC", "MAGIC_CONCENTRATED_BLAST" },
+      {}
+    )
+    for i, tile in ipairs(tiles) do
+      assert.are.same({ true, nil }, { tile.ready, tile.reset }, i)
+    end
+  end)
+
   it("gives each tile its cooldown length in seconds once the ability has fired", function()
     local tracker = cooldowns.tracker()
     assert.is_nil(tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].cooldown)

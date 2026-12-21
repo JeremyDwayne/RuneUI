@@ -36,6 +36,8 @@ local NO_COOLDOWN = {}
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
 local WEAPON = "WEAPON_"
 local NECRO_WEAPON = "WEAPON_NECRO_"
+-- More cooling abilities than this reset on one tick is a reset of every cooldown, not one ability's.
+local MAX_RESETS = 2
 
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
@@ -129,6 +131,9 @@ function cooldowns.tracker()
   local order = {}
   local now = nil
   local startedThisTick = {}
+  -- Cooling abilities whose END var went to 0 this tick, marked reset at the tick's end unless too many did, as at an
+  -- altar that resets every cooldown.
+  local resetThisTick = {}
   local justUsedChanged = false
   local changed = false
   -- The style of the latest styled cooldown to start, and of the worn main-hand weapon.
@@ -264,8 +269,11 @@ function cooldowns.tracker()
     elseif recast then
       a.lockout = new
     elseif key == base then
+      if new == 0 and not seeding and now ~= nil and (a.finish or 0) > now then
+        resetThisTick[#resetThisTick + 1] = a
+      end
       a.finish = new
-      a.reset = (new == 0 and not seeding) or nil
+      a.reset = nil
     else
       a.charged = new
     end
@@ -318,6 +326,13 @@ function cooldowns.tracker()
       a.icon = info.icon
       learned = { key = key, name = a.name, icon = a.icon }
     end
+    if #resetThisTick <= MAX_RESETS then
+      for _, reset in ipairs(resetThisTick) do
+        reset.reset = reset.finish == 0 or nil
+        changed = true
+      end
+    end
+    resetThisTick = {}
     startedThisTick = {}
     justUsedChanged = false
     if now ~= nil then
