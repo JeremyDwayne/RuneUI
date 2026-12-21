@@ -62,6 +62,8 @@ local CHECKS = {
   colour = colour,
   goldColour = colour,
   changeColour = colour,
+  timerColour = colour,
+  cooldownColour = colour,
   texture = optionOf(savedbars.TEXTURES),
   font = function(value)
     return (value == "hud" or styling.find(styling.FAMILIES, value)) and value or nil

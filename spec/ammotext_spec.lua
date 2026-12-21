@@ -5,7 +5,7 @@ local savedammo = require("src/savedammo")
 local view = require("src/view")
 
 local label = samples.label
-local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 }
+local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", bar = "ammoStacks", count = 7, max = 12 }
 
 local function text()
   local settings = savedammo.load(fakeStore()).ammo().text
@@ -64,7 +64,15 @@ describe("ammotext", function()
 
   it("writes the ammo's cooldown after its name in place of its stacks", function()
     local element, settings = text()
-    local waiting = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12, cooldown = "28" }
+    local waiting = {
+      icon = -52299,
+      name = "Deathspore arrows",
+      short = "Spore",
+      bar = "ammoStacks",
+      count = 0,
+      max = 12,
+      cooldown = "28",
+    }
     element.update(waiting, settings, true)
     assert.is_not_nil(label("Deathspore arrows cooldown 28"))
     settings.short = true
@@ -77,11 +85,15 @@ describe("ammotext", function()
 
   it("puts the earned buff's name and time on a plate in the next hit highlight", function()
     local element, settings = text()
-    element.update(
-      { icon = 1, name = "Icy Precision", short = "Icy", count = 10, max = 10, earned = { text = "9" } },
-      settings,
-      true
-    )
+    element.update({
+      icon = 1,
+      name = "Icy Precision",
+      short = "Icy",
+      bar = "wenStacks",
+      count = 10,
+      max = 10,
+      earned = { text = "9" },
+    }, settings, true)
     local words = label("Icy Precision 9")
     assert.are.same({ 0x111316 }, { words.rgb })
     assert.is_not_nil(fake.find(function(_, d)

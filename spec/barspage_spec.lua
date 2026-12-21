@@ -77,7 +77,7 @@ describe("barspage", function()
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()
     h.saved.setBar("bloodlust", "height", 12)
-    -- The ammo stacks bar starts off.
+    -- The two ammo bars start off.
     local function offs()
       local n = 0
       for _, c in ipairs(fake.created) do
@@ -85,12 +85,12 @@ describe("barspage", function()
       end
       return n
     end
-    assert.are.equal(1, offs())
+    assert.are.equal(2, offs())
     fake.tick(checks()[5], false)
     assert.are.same({ false, 12 }, { h.saved.bars().bloodlust.on, h.saved.bars().bloodlust.height })
-    assert.are.same({ 2, 1 }, { offs(), h.refreshed })
+    assert.are.same({ 3, 1 }, { offs(), h.refreshed })
     fake.tick(checks()[5], true)
-    assert.are.same({ true, 1 }, { h.saved.bars().bloodlust.on, offs() })
+    assert.are.same({ true, 2 }, { h.saved.bars().bloodlust.on, offs() })
   end)
 
   it("shows each kind of bar its own settings", function()
@@ -103,6 +103,16 @@ describe("barspage", function()
     )
     fake.press("Cast bar")
     assert.are.same({ true, false }, { shows("Font"), shows("Change colour") })
+  end)
+
+  it("gives an ammo bar its buff timer's colour, and a cooldown's only where the ammo has one", function()
+    openPage()
+    fake.press("Deathspore stacks")
+    assert.are.same({ true, true }, { shows("Buff timer colour"), shows("Cooldown colour") })
+    fake.press("Wen stacks")
+    assert.are.same({ true, false }, { shows("Buff timer colour"), shows("Cooldown colour") })
+    fake.press("Necrosis")
+    assert.is_false(shows("Buff timer colour"))
   end)
 
   it("sets the chosen bar alone", function()

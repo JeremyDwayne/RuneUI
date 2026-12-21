@@ -167,7 +167,7 @@ describe("savedupgrade", function()
     assert.are.equal("familiarPoints", anchors.castbar.target)
   end)
 
-  it("hangs what hung under Bloodlust under the ammo stacks bar, leaving a profile with no anchors alone", function()
+  it("hangs what hung under Bloodlust under the ammo bars, leaving a profile with no anchors alone", function()
     local under = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
     local beside = { target = "bloodlust", side = "right", align = "center", gap = 4, offset = 0 }
     local held = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
@@ -176,13 +176,37 @@ describe("savedupgrade", function()
       anchors = { familiarLife = under, target = beside, ammoStacks = held },
     })
     local anchors = settings.load(store).anchors()
-    assert.are.same({ "ammoStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
+    assert.are.same({ "wenStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
     assert.are.same({ "bloodlust", "bloodlust" }, { anchors.bow.target, anchors.ammoStacks.target })
     local empty = fakeStore({ upgraded = { version = 4 } })
     settings.load(empty)
     local saved = empty.get("anchors")
     assert.are.same({ nil, nil, nil }, { saved.familiarLife, saved.bow, saved.ammoStacks })
   end)
+
+  it(
+    "splits the ammo stacks bar into Deathspore's and Wen's, both as it was set but for an old default height",
+    function()
+      local under = { target = "ammoStacks", side = "bottom", align = "center", gap = 2, offset = 0 }
+      local function split(height)
+        local s = settings.load(fakeStore({
+          upgraded = { version = 9 },
+          anchors = { familiarLife = under },
+          resourceBars = { ammoStacks = { on = true, width = 200, height = height } },
+        }))
+        local spore, wen = s.bars().ammoStacks, s.bars().wenStacks
+        assert.are.same({ true, 200, height }, { wen.on, wen.width, height })
+        assert.are.same({ spore.on, spore.height }, { wen.on, wen.height })
+        assert.are.same(
+          { "wenStacks", "ammoStacks" },
+          { s.anchors().familiarLife.target, s.anchors().wenStacks.target }
+        )
+        return wen.height
+      end
+      assert.are.same({ 14, 14, 20 }, { split(6), split(8), split(20) })
+    end
+  )
+
   it("gives a new profile the thinner sizes, as Reset defaults does", function()
     local s = settings.load(fakeStore({}))
     local look, bars = s.appearance(), s.bars()
@@ -190,7 +214,7 @@ describe("savedupgrade", function()
       { 38, 40, 30, 30 },
       { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
     )
-    assert.are.same({ 3, 14, 6, 6, 12, 18 }, {
+    assert.are.same({ 3, 14, 6, 14, 12, 18 }, {
       bars.globalbar.height,
       bars.resource.height,
       bars.souls.height,

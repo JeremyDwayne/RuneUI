@@ -149,7 +149,9 @@ end
 -- meter, which has an out of combat setting of its own.
 view.holdable(elements)
 view.holdable({ elements.party, elements.meter, minimapIcon }, true)
-local tracker = cooldowns.tracker()
+local tracker = cooldowns.tracker(function(key)
+  return saved.fromEssence(key)
+end)
 -- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
 local book = abilitybook.create({
   book = adapter.abilityBook,
@@ -193,7 +195,7 @@ local buffGroups = buffgroups.create({
     return row
   end,
 })
-local channelTracker = channel.tracker()
+local channelTracker = channel.tracker(adapter.iconStruct)
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
 -- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
@@ -346,14 +348,15 @@ local auraFilters = {
 -- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
 -- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
--- Whether the ammo icon, the ammo text or the ammo stacks bar is on, or a cooldown bar holds the Ammo in use tile,
--- which read the ammo or spell in use.
+-- Whether an ammo's stacks bar is on, which reads the game's buff and debuff bars whatever ammo is in use.
+local function ammoBarOn()
+  return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
+end
+-- Whether the ammo icon or the ammo text is on, or a cooldown bar holds the Ammo in use tile, which read the ammo or
+-- spell in use.
 local function ammoShown()
   local shown = saved.ammo()
-  return on.resourceBars and saved.bars().ammoStacks.on
-    or shown.icon.on
-    or shown.text.on
-    or on.cooldownBars and bars.holdsAmmo(tracker.style(), adapter.hands())
+  return shown.icon.on or shown.text.on or on.cooldownBars and bars.holdsAmmo(tracker.style(), adapter.hands())
 end
 -- The src/ammo model last read, which the Ammo in use tile shows.
 local ammoInUse = nil
@@ -434,7 +437,6 @@ end
 Event.Logic.Subscribe("hud", function()
   logicTicks = logicTicks + 1
   if wants.channel and channelTracker.changed() then
-    channelTracker.read(adapter.iconStruct)
     elements.castbar.update(channelTracker.model())
   end
   elements.castbar.step(LOGIC_SECONDS)
@@ -610,8 +612,8 @@ local function updateSidebar()
   rowCells.update(model)
 end
 
--- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while neither the
--- ammo icon, the ammo text nor the ammo stacks bar is on, which then reads nothing.
+-- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while
+-- nothing shows it, which then reads nothing.
 local function ammoModel()
   if not ammoShown() then
     return nil
@@ -646,7 +648,7 @@ local function updateBars(appearance, debuffs)
   local models = NO_RESOURCES
   if wants.resources then
     local resourceReads = adapter.resourceReads(frames.SPENDERS)
-    resourceReads.ammo = ammo.row(inUse)
+    resourceReads.ammo = ammoBarOn() and ammo.rows(auraTracker.buff, auraTracker.debuff) or nil
     models = frames.resources(resourceReads, saved.markers())
   end
   stacks = models.byAbility
@@ -1080,7 +1082,6 @@ Event.ServerLogic.Subscribe("refresh", function()
   logicTicks = 0
   if wants.channel then
     channelTracker.onTick()
-    channelTracker.read(adapter.iconStruct)
   end
   if wants.effects then
     effectsTracker.onTick(adapter.iconStruct)
@@ -1155,7 +1156,7 @@ Event.Draw.Subscribe("tick", function()
     return
   end
   tickArrived = true
-  local auraReads = (wants.auras or ammoShown()) and adapter.auraReads() or NO_AURAS
+  local auraReads = (wants.auras or ammoShown() or ammoBarOn()) and adapter.auraReads() or NO_AURAS
   for _, found in ipairs(auraTracker.onTick(auraReads)) do
     saved.learnAura(found.sprite, found.category)
     saved.seeBuff(found.sprite)

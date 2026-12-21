@@ -51,10 +51,10 @@ end
 -- handlers: press(item) runs on a press and returns whether the item holds an icon to drag; ghost(item)
 -- returns a src/cooldowns-style tile { icon, initials } for the ghost; start(item) when a drag begins;
 -- move(item, x, y) as the cursor moves; drop(item, x, y) on release after dragging; click(item) on release
--- without dragging; finish(item) after either, or on a cancel. Items have edge, their hit area, x and y, where
--- edge sits, size, its side, and alpha, edge's alpha while not dragged, 1 when nil. Returns { attach(item),
--- follow(), cancel(), dragging() }: follow runs every frame and returns before reading the mouse unless a press is
--- held.
+-- without dragging, or nil for nothing; finish(item) after either, or on a cancel. Items have edge, their hit area, x
+-- and y, where edge sits, size, its side, and alpha, edge's alpha while not dragged, 1 when nil. Returns {
+-- attach(item), follow(), cancel(), dragging() }: follow runs every frame and returns before reading the mouse unless a
+-- press is held.
 function dragdrop.create(layer, ghostSize, handlers)
   local ghost = draw.group()
   local ghostIcon = ghost.add(draw.new(ui.Sprite, layer), 0, 0)
@@ -117,7 +117,9 @@ function dragdrop.create(layer, ghostSize, handlers)
       local mx, my = draw.cursor()
       local p = release()
       if not p.moved then
-        handlers.click(item)
+        if handlers.click ~= nil then
+          handlers.click(item)
+        end
       elseif mx ~= nil then
         handlers.drop(item, mx - origin.x, my - origin.y)
       end

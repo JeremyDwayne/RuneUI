@@ -12,7 +12,8 @@
 -- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
 -- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
 -- it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the
--- party grid beside the player frame. Choices a player made stay. Pure: reads and writes go through a store with
+-- party grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's, and runs last.
+-- Choices a player made stay. Pure: reads and writes go through a store with
 -- get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
@@ -23,7 +24,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 9
+local VERSION = 10
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -169,24 +170,48 @@ local function renameSpecial(store)
   end
 end
 
--- The fifth upgrade: what a profile anchored under Bloodlust goes under the ammo stacks bar, the last of the two bars
--- that now follow it. Saved anchors only, since a profile with none takes the new defaults.
-local function chainNewBars(store)
+-- Puts what a profile anchored under the bar called over, but for the bars in except, under the bar called last, which
+-- now follows it. Saved anchors only, since a profile with none takes the new defaults.
+local function chain(store, over, last, except)
   local anchors = store.get("anchors")
   if type(anchors) ~= "table" then
     return
   end
   local moved = false
   for name, anchor in pairs(anchors) do
-    local under = type(anchor) == "table" and anchor.target == "bloodlust" and anchor.side == "bottom"
-    if under and name ~= "bow" and name ~= "ammoStacks" then
-      anchor.target = "ammoStacks"
+    local under = type(anchor) == "table" and anchor.target == over and anchor.side == "bottom"
+    if under and not except[name] then
+      anchor.target = last
       moved = true
     end
   end
   if moved then
     store.set("anchors", anchors)
   end
+end
+
+-- The fifth upgrade: what hung under Bloodlust goes under the ammo stacks bar, the last of the two bars that follow it.
+local function chainNewBars(store)
+  chain(store, "bloodlust", "ammoStacks", { bow = true, ammoStacks = true })
+end
+
+-- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings and hangs under
+-- it. Both take the new default height, which their names fit, unless the player chose one.
+local function splitAmmo(store)
+  chain(store, "ammoStacks", "wenStacks", { wenStacks = true })
+  local bars = tableOr(store.get(savedbars.KEY))
+  local spore = bars.ammoStacks
+  if type(spore) ~= "table" then
+    return
+  end
+  if spore.height == 6 or spore.height == 8 then
+    spore.height = nil
+  end
+  bars.wenStacks = {}
+  for field, value in pairs(spore) do
+    bars.wenStacks[field] = value
+  end
+  store.set(savedbars.KEY, bars)
 end
 
 -- The sizes before the thinner defaults: the appearance fields', and each resource bar's height.
@@ -343,6 +368,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 9 and earlier then
     keepPlaces(store)
+  end
+  if version < 10 and earlier then
+    splitAmmo(store)
   end
   savedupgrade.markCurrent(store)
 end

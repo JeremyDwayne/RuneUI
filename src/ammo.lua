@@ -1,32 +1,46 @@
--- The ammo or spell in use as the ammo icon, the ammo text and the ammo stacks bar show it: each ammo's short name,
--- the buff bar icon that counts its stacks, the most it holds, the buff it earns at full and the debuff bar icon of the
--- cooldown before it builds stacks again, with the model built from what src/adapter reads and the buff and debuff bars
--- show. Pure data and logic.
+-- The ammo or spell in use as the ammo icon and the ammo text show it, and each ammo's stacks as its own bar does: each
+-- ammo's short name, the buff bar icon that counts its stacks, the most it holds, the buff it earns at full and the
+-- debuff bar icon of the cooldown before it builds stacks again, with the model built from what src/adapter reads and
+-- the buff and debuff bars show. Pure data and logic.
 local ammo = {}
 
--- Ammo RuneUI knows more of than its name, by item. short is the name on an icon, stacks the buff bar icon whose
--- label counts its stacks, as "30<br>(n)", max the most it holds, and earned the buff bar icon of the buff it gives at
--- full, with that buff's name and short name. cooldownItem is the item the debuff bar shows, labelled with seconds
--- left, while the ammo builds no stacks after its buff is earned. Deathspore's stacks, its free cast and its cooldown
--- show on the same item, the free cast and the cooldown with no count. A bar icon showing an item reads as minus the
--- item id, so those are given as items.
+-- Ammo RuneUI knows more of than its name, by item. short is the name on an icon, bar the src/bardefs bar of its
+-- stacks, stacks the buff bar icon whose label counts its stacks, as "30<br>(n)", max the most it holds, and earned the
+-- buff bar icon of the buff it gives at full, with that buff's name, its short name, its name on the stacks bar and its
+-- length in seconds. cooldownItem is the item the debuff bar shows, labelled with seconds left, while the ammo builds
+-- no stacks after its buff is earned. Deathspore's stacks, its free cast and its cooldown show on the same item, the
+-- free cast and the cooldown with no count. A bar icon showing an item reads as minus the item id, so those are given
+-- as items.
 local LIST = {
   {
     item = id.Obj.EGWD_BIK_CRITICAL_ARROW,
     short = "Spore",
+    bar = "ammoStacks",
     stacksItem = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
     max = 12,
-    earned = { item = id.Obj.EGWD_BIK_CRITICAL_ARROW_5, name = "Free ability", short = "Free" },
-    words = "next cast",
+    earned = {
+      item = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
+      name = "Free ability",
+      short = "Free",
+      bar = "Free cast",
+      seconds = 9,
+    },
     cooldownItem = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
+    cooldownSeconds = 30,
   },
   {
     item = id.Obj.DINARROW_WEN,
     short = "Wen",
+    bar = "wenStacks",
     stacks = id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
     max = 10,
-    earned = { sprite = id.Sprite.BUFF_ICON_WEN_PRECISION, name = "Icy Precision", short = "Icy" },
-    words = "Icy Precision",
+    earned = {
+      sprite = id.Sprite.BUFF_ICON_WEN_PRECISION,
+      name = "Icy Precision",
+      short = "Icy",
+      bar = "Icy",
+      seconds = 9,
+    },
   },
   { item = id.Obj.DINARROW_FUL, short = "Ful" },
   { item = id.Obj.DINARROW_BIK, short = "Bik" },
@@ -61,13 +75,35 @@ local function firstWord(name)
   return name:match("^(%S+)") or name
 end
 
+-- The share of length seconds left on a bar label such as "7". Read from the label, as src/auras measures a buff that
+-- shares its icon with its stacks, such as Deathspore's free cast, against the stacks' longer time.
+local function share(text, length)
+  return math.min(1, (tonumber(text) or length) / length)
+end
+
+-- How far kind, an ammo in LIST that counts stacks, has built, read from the buff and debuff bars alone, so it reads
+-- the same with other ammo in use: count, and while its earned buff runs that buff's src/auras model, or while its
+-- cooldown runs without it the cooldown's.
+local function progress(kind, buff, debuff)
+  -- The earned buff's label is a time with no count, read as the game shows it, even once it reads as a count.
+  local earned = kind.earned.sprite and buff(kind.earned.sprite)
+  if earned ~= nil and earned.stacks == nil and earned.text ~= nil then
+    return kind.max, earned
+  end
+  local waiting = kind.cooldown and debuff(kind.cooldown)
+  if waiting and waiting.text ~= nil then
+    return 0, nil, waiting
+  end
+  local counting = buff(kind.stacks)
+  return math.min(kind.max, counting and tonumber(counting.stacks) or 0)
+end
+
 -- The model of what reads names, { item, name } for ammo or { icon, name } for a spell, or nil for neither.
 -- buff(sprite) and debuff(sprite) give a buff or debuff bar icon's src/auras model or nil. Returns { icon, name, short,
--- count, max, earned, words, cooldown, cooldownFill }: icon is a sprite, or minus an item id; count and max are the
--- stacks, nil for ammo that counts none; earned is the buff earned at full as { text, fill } while it runs, when icon,
--- name and short are the buff's; words say what the earned buff does to the next hit or cast; cooldown is the debuff
--- bar's label of the time left before stacks build again, while it shows and the earned buff does not, when count is
--- 0, and cooldownFill the share of the cooldown left, or nil before its length is known.
+-- bar, count, max, earned, cooldown }: icon is a sprite, or minus an item id; bar is the src/bardefs bar of its stacks
+-- and count and max the stacks, nil for ammo that counts none; earned is the buff earned at full as { text, fill }
+-- while it runs, when icon, name and short are the buff's; cooldown is the debuff bar's label of the time left before
+-- stacks build again, while it shows and the earned buff does not, when count is 0.
 function ammo.model(reads, buff, debuff)
   if reads == nil or reads.name == nil then
     return nil
@@ -80,21 +116,12 @@ function ammo.model(reads, buff, debuff)
   if kind.stacks == nil then
     return model
   end
-  -- The earned buff's label is a time with no count, read as the game shows it, even once it reads as a count.
-  local earned = kind.earned and kind.earned.sprite and buff(kind.earned.sprite)
-  if earned ~= nil and earned.stacks == nil and earned.text ~= nil then
+  local count, earned, waiting = progress(kind, buff, debuff)
+  model.bar, model.count, model.cooldown = kind.bar, count, waiting and waiting.text
+  if earned ~= nil then
     model.icon, model.name, model.short = kind.earned.sprite, kind.earned.name, kind.earned.short
-    model.earned = { text = earned.text, fill = earned.fill }
-    model.count, model.words = kind.max, kind.words
-    return model
+    model.earned = { text = earned.text, fill = share(earned.text, kind.earned.seconds) }
   end
-  local waiting = kind.cooldown and debuff(kind.cooldown)
-  if waiting and waiting.text ~= nil then
-    model.count, model.cooldown, model.cooldownFill = 0, waiting.text, waiting.fill
-    return model
-  end
-  local counting = buff(kind.stacks)
-  model.count = math.min(kind.max, counting and tonumber(counting.stacks) or 0)
   return model
 end
 
@@ -105,6 +132,7 @@ ammo.SAMPLE = {
   icon = SPORE and -SPORE or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
   name = "Deathspore arrows",
   short = "Spore",
+  bar = "ammoStacks",
   count = 7,
   max = 12,
 }
@@ -139,24 +167,39 @@ function ammo.tile(model)
   }
 end
 
--- The src/frames stack row the ammo stacks bar shows for model, an ammo.model, or nil for ammo with no stacks. While
--- the earned buff runs the row is full, in the next hit highlight, with its words, and while the cooldown runs it is
--- cooling, with as many blocks lit as the share of the cooldown left and its seconds as text, such as "28".
-function ammo.row(model)
-  if model == nil or model.max == nil then
-    return nil
-  end
-  local earned = model.earned ~= nil
-  local cooling = model.cooldown ~= nil
+-- A timer's stack row: as many of kind's blocks lit as the share left of its length in seconds, at least one, with its
+-- name and seconds as text, such as "Icy 7s".
+local function timerRow(kind, label, length, timer, name)
+  local seconds = label:match("^%d+$") and label .. "s" or label
   return {
-    key = "ammoStacks",
-    count = cooling and math.ceil((model.cooldownFill or 1) * model.max) or model.count,
-    max = model.max,
-    gold = earned and model.max or 0,
-    words = earned and model.words or nil,
-    cooling = cooling or nil,
-    text = model.cooldown,
+    key = kind.bar,
+    count = math.max(1, math.ceil(share(label, length) * kind.max)),
+    max = kind.max,
+    gold = 0,
+    timer = timer,
+    text = name .. " " .. seconds,
   }
+end
+
+-- The src/frames stack row of each ammo stack bar by its src/bardefs name, whatever ammo is in use: its stacks with the
+-- ammo's name, gold at full; "buff" as its timer while the buff they earned runs; and "cooldown" while they cannot
+-- build. buff and debuff are as ammo.model takes them.
+function ammo.rows(buff, debuff)
+  local rows = {}
+  for _, kind in ipairs(LIST) do
+    if kind.bar ~= nil then
+      local count, earned, waiting = progress(kind, buff, debuff)
+      if earned ~= nil then
+        rows[kind.bar] = timerRow(kind, earned.text, kind.earned.seconds, "buff", kind.earned.bar)
+      elseif waiting ~= nil then
+        rows[kind.bar] = timerRow(kind, waiting.text, kind.cooldownSeconds, "cooldown", kind.short .. " wait")
+      else
+        local gold = count == kind.max and count or 0
+        rows[kind.bar] = { key = kind.bar, count = count, max = kind.max, gold = gold, name = kind.short }
+      end
+    end
+  end
+  return rows
 end
 
 return ammo

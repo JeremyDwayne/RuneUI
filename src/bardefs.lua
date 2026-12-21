@@ -8,7 +8,8 @@ local bardefs = {}
 -- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
 -- the combat style that builds a stack bar's stacks, max the most it holds, needs what a bar waits for before it shows
 -- at all, untilWorn that its bar stays off the Bars page and out of edit mode until its item has been worn once, and
--- off says it starts turned off.
+-- off says it starts turned off. ammo marks an ammo's stacks, whose bar also times the buff they earn and, with
+-- cooldown, the wait before they build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -51,12 +52,25 @@ bardefs.BARS = {
   },
   {
     name = "ammoStacks",
-    label = "Ammo stacks",
+    label = "Deathspore stacks",
     kind = "stacks",
     rgb = 0x9fd3ee,
     role = "small",
+    style = "ranged",
     max = 12,
-    needs = "Ammo with stacks",
+    ammo = true,
+    cooldown = true,
+    off = true,
+  },
+  {
+    name = "wenStacks",
+    label = "Wen stacks",
+    kind = "stacks",
+    rgb = 0x3a8dde,
+    role = "small",
+    style = "ranged",
+    max = 10,
+    ammo = true,
     off = true,
   },
   {
@@ -94,8 +108,9 @@ bardefs.LABELS = {
   cast = { label("name", "Ability", 4, true), label("time", "Time left", 6, true) },
 }
 
--- What a whole cast's stacks and the changed colour are by default.
+-- What a whole cast's stacks and an ammo's earned buff, the changed colour and an ammo's cooldown are by default.
 bardefs.GOLD = 0xf2c66d
+bardefs.COOLDOWN = 0xe5483b
 bardefs.CHANGED = 0xffffff
 
 bardefs.SHAPES = { { id = "blocks", label = "Blocks" }, { id = "bar", label = "Bar" } }
@@ -113,13 +128,14 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6, ammoStacks = 6 }
+local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6 }
+HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
 -- the adrenaline bar's width. texture is "hud" to follow the Style page, and labels holds each of the kind's LABELS
 -- settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or above, a percent or
--- number of stacks.
+-- number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local bar = { on = not def.off, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
@@ -156,6 +172,13 @@ function bardefs.defaults(name)
     bar.shape = "blocks"
     bar.goldColour = "default"
     bar.hideEmpty = false
+  end
+  if def.ammo then
+    bar.labels.value.on = true
+    bar.timerColour = "default"
+    if def.cooldown then
+      bar.cooldownColour = "default"
+    end
   end
   return bar
 end

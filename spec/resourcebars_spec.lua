@@ -94,6 +94,17 @@ describe("resourcebars", function()
     assert.is_true(settings.load(store).seenBars().bow)
   end)
 
+  it("keeps an ammo bar shown on an empty count and with another style, once ranged is wielded", function()
+    local h = hud()
+    h.saved.setBar("ammoStacks", "on", true)
+    local reads = { ammo = { ammoStacks = { key = "ammoStacks", count = 0, max = 12, gold = 0, name = "Spore" } } }
+    h.update({ style = "magic" }, reads)
+    assert.are.equal(0, h.elements.ammoStacks.bounds.h)
+    h.update({ style = "ranged" }, reads)
+    h.update({ style = "magic" }, reads)
+    assert.are.same({ 14, false }, { h.elements.ammoStacks.bounds.h, h.elements.ammoStacks.layer.hidden })
+  end)
+
   it("gives familiar bars room while a familiar is out", function()
     local h = hud()
     h.update({}, { familiar = FAMILIAR })

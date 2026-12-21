@@ -25,7 +25,7 @@ function resourcebars.create(deps)
       return model ~= nil and not (bar.hideEmpty and model.count == 0)
     end
     if def.kind == "stacks" then
-      return configuring or wielded[def.style] and not (bar.hideEmpty and model.count == 0)
+      return model ~= nil and (configuring or wielded[def.style] and not (bar.hideEmpty and model.count == 0))
     end
     return model ~= nil or def.kind ~= "fill"
   end

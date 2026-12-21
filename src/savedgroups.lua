@@ -372,11 +372,19 @@ function savedgroups.load(store)
   for _, field in ipairs(TILE_FIELDS) do
     all[field] = colourOr("default", type(savedIndex) == "table" and savedIndex[field]) or "default"
   end
+  -- The weapon specials used from an Essence of Finality.
+  local essence = stringsOnly(type(savedIndex) == "table" and savedIndex.essence)
   version = version + 1
 
-  -- Saves the added bars' names and the tile colours for every bar.
+  -- Saves the added bars' names, the tile colours for every bar and the specials used from an Essence of Finality.
   local function saveIndex()
-    store.set(savedgroups.INDEX, { names = added, order = order, background = all.background, border = all.border })
+    store.set(savedgroups.INDEX, {
+      names = added,
+      order = order,
+      background = all.background,
+      border = all.border,
+      essence = essence,
+    })
   end
 
   -- Saves the bars named, or every bar the first time anything is saved.
@@ -670,6 +678,25 @@ function savedgroups.load(store)
     end
     list[i], list[j] = b, a
     save(name)
+  end
+
+  -- Whether the weapon special with key is used from an Essence of Finality rather than from its weapon, on every bar.
+  function s.fromEssence(key)
+    return indexOf(essence, key) ~= nil
+  end
+
+  function s.setFromEssence(key, on)
+    local at = indexOf(essence, key)
+    if on == (at ~= nil) then
+      return
+    end
+    if on then
+      essence[#essence + 1] = key
+    else
+      table.remove(essence, at)
+    end
+    saveIndex()
+    save()
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.
