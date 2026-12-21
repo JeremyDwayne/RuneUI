@@ -15,6 +15,8 @@ local BY_KEY = {
   RANGED_IMBUE_SHADOWS = { S.BUFF_ICON_RANGED_IMBUED_SHADOWS },
   -- Asphyxiate's Channelled Might, the critical hit buff its channel leaves.
   MAGIC_CHOKE = { S.BUFF_ICON_MAGIC_ASPHYXIATE },
+  -- Tsunami's 30 s of magic critical hits giving 8% more adrenaline, which the ranged effect's icon shares.
+  MAGIC_TSUNAMI = { S.BUFF_ICON_COMBAT_ADRENALINE_CRIT },
   NECROMANCY_SPLIT_SOUL = { S.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
   NECROMANCY_INVOKE_DEATH = { S.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
   NECROMANCY_DARKNESS = { S.BUFF_ICON_NECROMANCY_DARKNESS },

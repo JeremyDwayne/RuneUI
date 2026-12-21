@@ -664,6 +664,16 @@ describe("cooldowns.tracker spender tiles", function()
     assert.are.equal(greater, sonic[1].buff)
   end)
 
+  it("shows on Tsunami's tile the time its critical hits give more adrenaline", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ MAGIC_TSUNAMI = { name = "Tsunami", icon = id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_9 } })
+    local crit = { sprite = 33962, text = "28", left = 28 }
+    local shown = tracker.tiles({ "MAGIC_TSUNAMI" }, {}, nil, nil, nil, function(sprite)
+      return sprite == id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT and crit or nil
+    end)
+    assert.are.equal(crit, shown[1].buff)
+  end)
+
   it("shows Galeshot's count of abilities left from Searing Winds, while the label counts or holds", function()
     local tracker = cooldowns.tracker()
     tracker.seed({ RANGED_GALESHOT = { name = "Galeshot", icon = id.Sprite.COMBAT_ABILITY_ICON_RANGED_GALESHOT } })
