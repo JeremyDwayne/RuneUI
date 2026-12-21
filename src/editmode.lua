@@ -1,7 +1,7 @@
 -- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it,
 -- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
 -- over a grid, a Shift click that locks onto an element for the arrow keys to nudge, and a toolbar with a snap
--- toggle, Reset positions and Done.
+-- toggle, Reset positions, Done and a one line hint under it.
 local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
 local controls = require("src/controls")
@@ -58,6 +58,8 @@ local HEADER_INSIDE_H = 40
 local HANDLE = 10
 local TOOLBAR_W = 600
 local TOOLBAR_H = 44
+local HINT_H = 22
+local HINT = "Drag to move, Shift and click to lock on, then arrow keys nudge 1 px."
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -372,12 +374,17 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Toolbar: Edit mode with Reset positions and Done, or the pick prompt with Cancel.
+  -- Toolbar: Edit mode with Reset positions and Done over a strip with the hint, or the pick prompt with Cancel.
   local toolbar = draw.new(ui.Layer, root)
-  toolbar:SetSize(TOOLBAR_W, TOOLBAR_H)
+  toolbar:SetSize(TOOLBAR_W, TOOLBAR_H + HINT_H)
   toolbar:SetPos(-TOOLBAR_W // 2, 14, 0.5, 0)
   rect(toolbar, COLOURS.border, 0, 0, TOOLBAR_W, TOOLBAR_H)
   hitArea(rect(toolbar, COLOURS.panel, 1, 1, TOOLBAR_W - 2, TOOLBAR_H - 2))
+  local hintEdge = rect(toolbar, COLOURS.border, 0, TOOLBAR_H - 1, TOOLBAR_W, HINT_H + 1)
+  local hintBg = hitArea(rect(toolbar, COLOURS.panel, 1, TOOLBAR_H, TOOLBAR_W - 2, HINT_H - 1))
+  local hint = text(toolbar, FONTS.small, ui.AlignMode.CENTRE, 1, TOOLBAR_H, TOOLBAR_W - 2, HINT_H - 1)
+  set(hint, "content", HINT)
+  set(hint, "rgb", COLOURS.dimText)
   local title = text(toolbar, FONTS.body, ui.AlignMode.TOPLEFT, 14, 1, 80, TOOLBAR_H - 2)
   set(title, "content", "Edit mode")
   local snapToggle = hitArea(rect(toolbar, COLOURS.button, 98, 7, 86, 30))
@@ -404,7 +411,10 @@ function editmode.create(root, deps)
 
   local function showToolbar()
     local picking = pick ~= nil
-    hideAll({ title, snapToggle, snapLabel, shiftHint, reset.bg, reset.label, done.bg, done.label }, picking)
+    hideAll(
+      { title, snapToggle, snapLabel, shiftHint, reset.bg, reset.label, done.bg, done.label, hintEdge, hintBg, hint },
+      picking
+    )
     hideAll({ prompt, escHint, cancel.bg, cancel.label }, not picking)
   end
 

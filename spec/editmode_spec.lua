@@ -601,4 +601,12 @@ describe("edit mode", function()
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_false(window.editing())
   end)
+
+  it("shows a one line hint under the toolbar, hidden while picking", function()
+    local elements = enterEditMode()
+    local hint = "Drag to move, Shift and click to lock on, then arrow keys nudge 1 px."
+    assert.is_true(shows(hint))
+    pickSmall(elements.major)
+    assert.is_false(shows(hint))
+  end)
 end)
