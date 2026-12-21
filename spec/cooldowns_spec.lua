@@ -148,6 +148,15 @@ describe("cooldowns.tracker", function()
     assert.are.equal("Spec", tiles[2].short)
   end)
 
+  it("shows Balance by Force's buff on its tile, which has no cooldown", function()
+    local running = { sprite = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, text = "25" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    local tile = cooldowns.tracker().tiles({ "WEAPON_BALANCE_BY_FORCE" }, {}, nil, nil, nil, buffs)[1]
+    assert.are.same({ true, "25" }, { tile.ready, tile.buff and tile.buff.text })
+  end)
+
   describe("the special attack tile", function()
     local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
     local EZK = { id = 1, name = "Augmented Ek-ZekKil" }

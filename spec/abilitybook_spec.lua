@@ -116,6 +116,11 @@ describe("abilitybook", function()
     assert.are.same({ "Fractured Staff of Armadyl", "Instability", -51856, "Weapons" }, shown)
     assert.are.equal("Fractured Staff of Armadyl", book.info().WEAPON_INSTABILITY.weapon)
     assert.are.equal("Igneous showdown", rowFor(book, "WEAPON_IGNEOUS_SHOWDOWN").name)
+    local bolg = rowFor(book, "WEAPON_BALANCE_BY_FORCE")
+    assert.are.same(
+      { "Bow of the Last Guardian", "Balance by Force", id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "Weapons" },
+      { bolg.name, bolg.subtitle, bolg.sprite, bolg.source }
+    )
   end)
 
   it("lists Ammo in use under Weapons with no struct, which stays available once every book has read", function()

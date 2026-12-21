@@ -41,9 +41,9 @@ local NAMED = {
   { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
   { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
 }
--- Each weapon special with a cooldown, by cooldown key, and the struct naming it and its weapon. Their rows are listed
--- under Weapons by the weapon's name, as players know weapons better than their specials, with the special's name below
--- and found by search.
+-- Each weapon special with a cooldown or a buff of its own, by key, the struct naming it and its weapon, and the row it
+-- takes when that struct does not read. Their rows are listed under Weapons by the weapon's name, as players know
+-- weapons better than their specials, with the special's name below and found by search.
 local WEAPONS = {
   { "WEAPON_BLACK_HOLE", "COMBATV2_ABILITY_WEAPON_BLACK_HOLE_COOLDOWN" },
   { "WEAPON_CRYSTAL_RAIN", "COMBATV2_ABILITY_WEAPON_CRYSTAL_RAIN_COOLDOWN" },
@@ -58,6 +58,12 @@ local WEAPONS = {
   { "WEAPON_NECRO_DEVOURER_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_DEVOURER_ARMGUARD_T95_WEAPON_COOLDOWN" },
   { "WEAPON_NECRO_RASIAL_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_RASIAL_ARMGUARD_T95_WEAPON_COOLDOWN" },
   { "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", "COMBATV2_DEBUFF_NECRO_UNDERWORLD_ARMGUARD_T70_WEAPON_COOLDOWN" },
+  -- Balance by Force has no cooldown, so its tile shows only its buff while it runs.
+  {
+    "WEAPON_BALANCE_BY_FORCE",
+    "COMBATV2_ABILITY_WEAPON_BALANCE_BY_FORCE",
+    { weapon = "Bow of the Last Guardian", name = "Balance by Force", icon = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE },
+  },
 }
 -- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
 local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
@@ -182,8 +188,11 @@ function abilitybook.create(client)
     for _, weapon in ipairs(WEAPONS) do
       local key, struct = weapon[1], weapon[2]
       local found = client.weapon and client.weapon(struct)
+      if found == nil or found.name == nil or found.weapon == nil then
+        found = weapon[3]
+      end
       local entry
-      if found ~= nil and found.name ~= nil and found.weapon ~= nil then
+      if found ~= nil then
         entry =
           { struct = struct, name = found.weapon, subtitle = found.name, icon = found.icon, weapon = found.weapon }
       else
