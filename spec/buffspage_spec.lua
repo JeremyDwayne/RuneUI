@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local auralists = require("src/auralists")
 local buffspage = require("src/buffspage")
 local settings = require("src/settings")
 local templates = require("src/templates")
@@ -497,10 +498,14 @@ describe("buffspage", function()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, 26466, true)
     saved.setInBuffGroup(name, "DEFENCE_RESONANCE", true)
+    saved.learnAura(34177, "hidden")
     page.redraw()
-    for _, line in ipairs({ "Buffs on you", "2 rows", "Debuffs on you", "Group 1", "2 buffs", "New buff bar" }) do
+    for _, line in ipairs({ "Buffs on you", "Debuffs on you", "Group 1", "New buff bar" }) do
       assert.is_true(shows(line), line)
     end
+    -- Buffs on you counts its rows' buffs, and each debuff entry every debuff its page lists, tracked or not.
+    local player, target = #auralists.PLAYER_DEFAULTS, #auralists.TARGET_DEFAULTS + 1
+    assert.are.same({ 2, 1, 1 }, { count("2 buffs"), count(player .. " debuffs"), count(target .. " debuffs") })
     local function tickRow(label)
       local row = fake.find(function(_, d)
         return d.content == label

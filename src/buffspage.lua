@@ -281,18 +281,19 @@ function buffspage.create(window, windowWidth, height, deps)
     end
   end
 
-  -- The number of debuffs of kind tracked.
-  local function trackedCount(kind)
-    local n = 0
-    for _, choice in pairs(saved.tracked(kind)) do
-      n = n + (choice == true and 1 or 0)
-    end
-    return n .. " tracked"
+  -- n with word, made plural unless n is 1.
+  local function counted(n, word)
+    return n .. " " .. word .. (n == 1 and "" or "s")
   end
 
-  -- Draws the list, and gives each custom group's tab its group.
-  local function showList()
-    local counts = { buffs = "2 rows", player = trackedCount("player"), target = trackedCount("target") }
+  -- Draws the list from groups, src/auralists' groups, each entry counting what its page lists: the buffs in its
+  -- rows, every debuff tracked or not, or a custom group's buffs; and gives each custom group's tab its group.
+  local function showList(groups)
+    local counts = {
+      buffs = counted(#groups.combat + #groups.upkeep, "buff"),
+      player = counted(#groups.player.tracked + #groups.player.untracked, "debuff"),
+      target = counted(#groups.target.tracked + #groups.target.untracked, "debuff"),
+    }
     for i, def in ipairs(TABS) do
       showEntry(rowEntries[i], counts[def.id], modules.BY_ID[def.module].get(saved) == true)
     end
@@ -308,8 +309,7 @@ function buffspage.create(window, windowWidth, height, deps)
         local slot = def.groups[1]
         slot.label, slot.value, slot.row = group.title, group.name, group.name
         set(r.title, "content", util.cut(group.title, 16))
-        local n = #group.sprites
-        showEntry(r, n .. (n == 1 and " buff" or " buffs"), group.on)
+        showEntry(r, counted(#group.sprites, "buff"), group.on)
       end
     end
     local full = #names >= savedauras.GROUP_MAX
@@ -576,7 +576,7 @@ function buffspage.create(window, windowWidth, height, deps)
     if savedauras.groupNumber(tab) ~= nil and saved.buffGroup(tab) == nil then
       tab = "buffs"
     end
-    showList()
+    showList(groups)
     tabDef = nil
     for _, def in ipairs(TABS) do
       tabDef = def.id == tab and def or tabDef
