@@ -282,4 +282,12 @@ describe("savedgroups", function()
     s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
     assert.are.equal(writes, store.writes)
   end)
+
+  it("starts the ability and item name labels at the bottom middle, clear of the keybind's corner", function()
+    local places = {}
+    for _, def in ipairs(savedgroups.LABELS) do
+      places[def.id] = def.default.place
+    end
+    assert.are.same({ 8, 8, 3 }, { places.name, places.itemName, places.keybind })
+  end)
 end)
