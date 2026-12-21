@@ -599,6 +599,53 @@ describe("edit mode", function()
     assert.is_false(concealed())
   end)
 
+  it("outlines a hidden display under every overlay and tag", function()
+    local elements = enterEditMode()
+    ctrlShiftClick(elements.major)
+    fake.tick(panelTicks()[1])
+    local at, b = elements.major.layer, elements.major.bounds
+    -- The player's overlay is the first built.
+    local firstOverlay = overlayOf(elements.player)
+    local outline, overlay
+    for i, c in ipairs(fake.created) do
+      local first = c.rects and c.rects[1]
+      if fake.shown(c) and first and first.x == 1710 // 2 + at.x + b.x and first.y == 1041 + at.y + b.y then
+        outline = i
+      elseif c == firstOverlay then
+        overlay = i
+      end
+    end
+    assert.is_true(outline < overlay)
+  end)
+
+  it("shows every hidden display again as Esc closes the overlap panel, staying in edit mode", function()
+    local elements, _, window = enterEditMode()
+    local function hidden()
+      local names = {}
+      for name, element in pairs(elements) do
+        names[name] = element.layer.hidden or nil
+      end
+      return names
+    end
+    local before = hidden()
+    ctrlShiftClick(elements.major)
+    fake.tick(panelTicks()[1])
+    fake.tick(panelTicks()[2])
+    assert.are_not.same(before, hidden())
+    local function clears()
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + (c.clears or 0)
+      end
+      return n
+    end
+    local drawn = clears()
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.equal(drawn, clears())
+    assert.are.same({ false, true }, { shows("Displays at the click"), window.editing() })
+    assert.are.same(before, hidden())
+  end)
+
   it("drops a small display's floating tag as it is hidden", function()
     local elements = enterEditMode()
     fake.hook(overlayOf(elements.combatBuffs), "ONMOUSEOVER")
@@ -636,6 +683,26 @@ describe("edit mode", function()
     assert.is_true(shows("Major locked"))
     pressLastAnchor()
     assert.is_true(shows("Click the element to anchor Major to"))
+  end)
+
+  it("outlines the locked element in white over every other overlay until it is unlocked", function()
+    local elements = enterEditMode()
+    local function onTop()
+      local lastOverlay, edge = 0, 0
+      for i, c in ipairs(fake.created) do
+        if fake.hasHook(c, "ONRELEASE") then
+          lastOverlay = i
+        elseif fake.shown(c) and c.rgb == 0xffffff and c.width == elements.major.bounds.w and c.height == 2 then
+          edge = i
+        end
+      end
+      return edge > lastOverlay
+    end
+    assert.is_false(onTop())
+    shiftClick(elements.major)
+    assert.is_true(onTop())
+    shiftClick(elements.major)
+    assert.is_false(onTop())
   end)
 
   it(
