@@ -29,8 +29,13 @@ local COOLDOWN_KEYS = {
 }
 local STRUCT = "COMBATV2_ABILITY_"
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
--- Abilities with a cooldown that no book read here holds, by source: { key, struct }.
+-- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no
+-- cooldown, so their tiles show their keybind and stay ready.
 local NAMED = {
+  { "NECROMANCY_BASIC_ATTACK", STRUCT .. "NECROMANCY_BASIC_ATTACK", "Necromancy", "Necromancy basic attack" },
+  { "MAGIC_BASIC_ATTACK", STRUCT .. "MAGIC_BASIC_ATTACK", "Magic", "Magic basic attack" },
+  { "RANGED_BASIC_ATTACK", STRUCT .. "RANGED_BASIC_ATTACK", "Ranged", "Ranged basic attack" },
+  { "MELEE_BASIC_ATTACK", STRUCT .. "MELEE_BASIC_ATTACK", "Melee", "Melee basic attack" },
   { "NECROMANCY_COMMAND_SKELETON_WARRIOR", STRUCT .. "NECROMANCY_COMMAND_SKELETON_WARRIOR", "Necromancy" },
   { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", STRUCT .. "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
   { "NECROMANCY_COMMAND_VENGEFUL_GHOST", STRUCT .. "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
@@ -182,6 +187,7 @@ function abilitybook.create(client)
       local entry = preset and { struct = struct, name = preset.name, icon = preset.icon } or client.struct(struct)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
+        keys[key].subtitle = named[4]
         findUnlock(keys[key], (struct:gsub("^" .. STRUCT, "")))
       end
     end
