@@ -128,7 +128,7 @@ function labeltable.create(parent, x, y, w, rows, deps)
     shows = deps.popup.shows,
     openBeside = function(right, boxTop, bottom, setting)
       if lands(bodyTop + boxTop, bottom - boxTop) then
-        deps.popup.openBeside(right, bodyTop + boxTop, bodyTop + bottom, setting)
+        deps.popup.openBeside(x + right, bodyTop + boxTop, bodyTop + bottom, setting)
       end
     end,
   }

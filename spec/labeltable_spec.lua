@@ -139,6 +139,17 @@ describe("labeltable", function()
     assert.are.same({ "colour", "yellow", false, "keybind" }, h.saves[#h.saves])
   end)
 
+  it("opens the colour popup beside the colour's box, on the page", function()
+    local h = table1()
+    local openBeside, right = h.popup.openBeside, nil
+    h.popup.openBeside = function(r, ...)
+      right = r
+      return openBeside(r, ...)
+    end
+    fake.press("Match HUD")
+    assert.is_true(right - colourpicker.W >= 0, right)
+  end)
+
   it("writes nothing redrawing unchanged settings", function()
     local h = table1()
     fake.writes = 0
