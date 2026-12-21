@@ -369,6 +369,18 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "MAGIC_CONCENTRATED_BLAST" }, tracker.known())
   end)
 
+  it("shows the Weapon Special Attack slot's keybind on weapon specials, and the Essence slot's on its tile", function()
+    local tracker = cooldowns.tracker()
+    local slots = {
+      [id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7] = { keybind = "3", usable = true },
+      [id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = { keybind = "4", usable = true },
+    }
+    local keys =
+      { "CONSTITUTION_SPECIAL_ATTACK", "WEAPON_NECRO_RASIAL_ARMGUARD_T95", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" }
+    local tiles = tracker.tiles(keys, slots)
+    assert.are.same({ "3", "3", "4" }, { tiles[1].keybind, tiles[2].keybind, tiles[3].keybind })
+  end)
+
   it("ignores a just-used ability that did not change on that tick", function()
     local tracker = cooldowns.tracker()
     fire(tracker, CB, 1000, 9)

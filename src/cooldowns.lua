@@ -38,6 +38,10 @@ local WEAPON = "WEAPON_"
 local NECRO_WEAPON = "WEAPON_NECRO_"
 -- More cooling abilities than this reset on one tick is a reset of every cooldown, not one ability's.
 local MAX_RESETS = 2
+-- The icons the action bar shows for the Weapon Special Attack and Essence of Finality abilities, whatever weapon or
+-- stored special they use.
+local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
+local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
@@ -432,6 +436,16 @@ function cooldowns.tracker()
     return NO_COOLDOWN
   end
 
+  -- The action bar slot of a weapon special's tile, the Weapon Special Attack slot, or of the Essence of Finality's,
+  -- or nil for any other tile.
+  local function specialSlot(key, slots)
+    if key == SPECIAL or key:sub(1, #WEAPON) == WEAPON then
+      return slots[SPECIAL_SLOT]
+    elseif key == ESSENCE then
+      return slots[ESSENCE_SLOT]
+    end
+  end
+
   -- The tile model of the ability with key, as tracker.tiles describes it.
   local function tile(key, slots, stacks, queuedIcon, buffs)
     local a = abilities[key] or {}
@@ -475,7 +489,7 @@ function cooldowns.tracker()
       left = ticksTo(a.lockout)
       count = (a.stage + 1) .. "/" .. RECASTS[key]
     end
-    local slot = icon and slots[icon]
+    local slot = specialSlot(key, slots) or icon and slots[icon]
     for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
       if slots[form.icon] ~= nil then
         name = form.name
