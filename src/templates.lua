@@ -25,7 +25,7 @@ local LEVELING = { table.unpack(ENDGAME) }
 for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", "necromancy", "combat" }) do
   LEVELING[#LEVELING + 1] = familyID
 end
-local SKILLING = { "porter", "aura", "juju", "perfectPlus", "familiar" }
+local SKILLING = { "porter", "juju", "perfectPlus", "familiar" }
 -- The src/modules Skilling turns off, and the resource bars it keeps on.
 local SKILLING_OFF = { "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }
 local SKILLING_BARS = { familiarLife = true, familiarPoints = true }

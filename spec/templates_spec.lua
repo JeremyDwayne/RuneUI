@@ -163,10 +163,7 @@ describe("templates", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
-    assert.are.same(
-      { { "porter", "aura", "juju", "perfectPlus", "familiar" }, true },
-      { missing.families, missing.always }
-    )
+    assert.are.same({ { "porter", "juju", "perfectPlus", "familiar" }, true }, { missing.families, missing.always })
     local on = {}
     for name, bar in pairs(s.bars()) do
       on[name] = bar.on or nil
