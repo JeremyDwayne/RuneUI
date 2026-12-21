@@ -168,6 +168,17 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(ENDGAME)
       fillAuras(s, true)
+      -- Magic's Major bar holds seven with the special attacks.
+      s.setGroup("major", "perRow", 7)
+      for _, key in ipairs(presets.SPECIALS) do
+        s.remove("utility", nil, key)
+        for style in pairs(presets.STYLES) do
+          s.add("major", style, key)
+        end
+      end
+      for _, key in ipairs(presets.ENDGAME_UTILITY) do
+        s.add("utility", nil, key)
+      end
     end,
   },
   {

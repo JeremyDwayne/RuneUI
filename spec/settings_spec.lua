@@ -11,6 +11,15 @@ local function groupsStore(groups)
 end
 
 describe("settings", function()
+  it("centres the Major bar's row at its own width until the bar is placed", function()
+    local s = settings.load(fakeStore())
+    assert.are.same(savedlayout.DEFAULT_POSITIONS.major, s.positions().major)
+    s.setGroup("major", "perRow", 7)
+    assert.are.same({ -128, savedlayout.DEFAULT_POSITIONS.major.y }, { s.positions().major.x, s.positions().major.y })
+    s.setPosition("major", { x = -50, y = -400, anchorX = 0.5, anchorY = 1 })
+    assert.are.equal(-50, s.positions().major.x)
+  end)
+
   it("round-trips positions, groups, markers and known abilities through the store", function()
     local store = groupsStore()
     local s = settings.load(store)

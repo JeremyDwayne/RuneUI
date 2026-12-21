@@ -243,11 +243,16 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   local s = {}
 
-  -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed.
-  function s.positions()
+  -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
+  -- major group's default centres a row majorWidth wide, or its default row without one.
+  function s.positions(majorWidth)
     local out = {}
     for name, default in pairs(defaults) do
       out[name] = default
+    end
+    if majorWidth ~= nil then
+      out.major = copyPosition(defaults.major)
+      out.major.x = -(majorWidth // 2)
     end
     for name, pos in pairs(positions) do
       out[name] = pos
