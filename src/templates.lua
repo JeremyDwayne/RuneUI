@@ -125,6 +125,9 @@ local function skilling(s)
   fillAuras(s, true, SKILLING_ROWS)
 end
 
+-- The unit frames' and combat buff icons' sizes every template starts with, smaller than an earlier profile's.
+local SIZES = { frameWidth = 220, frameHeight = 32, combatBuffsIcon = 32 }
+
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
@@ -181,6 +184,9 @@ function templates.write(store, template)
     for name, fn in pairs(part.load(memory)) do
       s[name] = fn
     end
+  end
+  for field, size in pairs(SIZES) do
+    s.setAppearance(field, size)
   end
   template.build(s)
   for key, value in pairs(data) do

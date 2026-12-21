@@ -24,7 +24,9 @@ describe("templates", function()
     local defaults = settings.load(fakeStore())
     local endgame = loaded("Endgame")
     assert.are.same({ families = ENDGAME, always = false }, endgame.missingBuffs())
-    assert.are.same(defaults.appearance(), endgame.appearance())
+    local look = defaults.appearance()
+    look.frameWidth, look.frameHeight, look.combatBuffsIcon = 220, 32, 32
+    assert.are.same(look, endgame.appearance())
     assert.are.same(defaults.bars(), endgame.bars())
     local leveling = loaded("Leveling").missingBuffs()
     assert.are.same({ "combat", false }, { leveling.families[#leveling.families], leveling.always })
@@ -119,7 +121,9 @@ describe("templates", function()
     for _, id in ipairs({ "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }) do
       look[id] = true
     end
-    assert.are.same(defaults.appearance(), look)
+    local sized = defaults.appearance()
+    sized.frameWidth, sized.frameHeight, sized.combatBuffsIcon = 220, 32, 32
+    assert.are.same(sized, look)
   end)
 
   it("keeps each Skilling bar as it starts, so turning the cooldown bars on shows the defaults", function()

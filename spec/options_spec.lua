@@ -481,7 +481,7 @@ describe("options", function()
     assert.are.same({ false, 300, true }, { shows("Reset Default?"), saved.appearance().frameWidth, shows("RuneUI") })
     fake.press("Reset defaults")
     fake.press("Skilling")
-    assert.are.same({ 250, 35, nil, 112, nil, false, true }, {
+    assert.are.same({ 220, 35, nil, 112, nil, false, true }, {
       saved.appearance().frameWidth,
       saved.group("major").size,
       saved.tracked("target")["123"],

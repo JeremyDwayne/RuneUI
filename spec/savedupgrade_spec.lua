@@ -221,9 +221,9 @@ describe("savedupgrade", function()
       bars.castbar.height,
     })
     s.resetDefaults(templates.LIST[1])
-    assert.are.same({ 38, 14 }, { s.appearance().frameHeight, s.bars().resource.height })
+    assert.are.same({ 32, 14 }, { s.appearance().frameHeight, s.bars().resource.height })
     assert.are.same(
-      { 38, 14 },
+      { 32, 14 },
       { settings.load(store).appearance().frameHeight, settings.load(store).bars().resource.height }
     )
   end)
