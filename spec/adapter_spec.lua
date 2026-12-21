@@ -228,6 +228,27 @@ local function loadBars(bars)
   return stub
 end
 
+describe("adapter.readItem", function()
+  it("names an item and says whether it can be worn or wielded, and reads nil for no item", function()
+    local items = {
+      [51813] = { name = "Scripture of Jas", interfaceOpNames = { "Drop" } },
+      [51814] = { name = "Scripture of Jas", interfaceOpNames = { "Check charge", "Wear", "Destroy" } },
+      [4151] = { name = "Abyssal whip", interfaceOpNames = { "Wield" } },
+    }
+    _G.config = {
+      Obj = {
+        FromID = function(objID)
+          return items[objID] or error("no item")
+        end,
+      },
+    }
+    assert.are.same({ "Scripture of Jas", false }, { adapter.readItem(51813) })
+    assert.are.same({ "Scripture of Jas", true }, { adapter.readItem(51814) })
+    assert.are.same({ "Abyssal whip", true }, { adapter.readItem(4151) })
+    assert.is_nil(adapter.readItem(1))
+  end)
+end)
+
 describe("adapter.barSlots", function()
   it("reads each slot's keybind, and that its ability can't be cast while the client dims its icon", function()
     -- Main bar 1430: slot 0 Concentrated Blast on Q, slot 1 Wild Magic dimmed with no keybind.

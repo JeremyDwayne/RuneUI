@@ -60,6 +60,9 @@ local function open(info, catalog, room)
     saved = saved,
     room = room,
     catalog = catalog or CATALOG,
+    items = function()
+      return { { sprite = -51814, name = "Scripture of Jas", source = "Items", kind = "buff", findOnly = true } }
+    end,
     describe = function()
       return "Chills you.<br>More."
     end,
@@ -702,6 +705,25 @@ describe("buffspage", function()
     fake.hook(grips[1], "ONCLICK", 10, 10)
     fake.hook(grips[1], "ONRELEASE")
     assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
+  end)
+
+  it("finds a wearable item in the buff search once three letters name it", function()
+    open()
+    add()
+    -- The search's field, the widest shown.
+    local field = nil
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONCONTENTCHANGED") and (field == nil or c.width > field.width) then
+        field = c
+      end
+    end
+    local function query(text)
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, text)
+    end
+    query("ja")
+    assert.is_false(shows("Scripture of Jas"))
+    query("jas")
+    assert.are.same({ true, true }, { shows("Scripture of Jas"), shows("Items") })
   end)
 
   it("adds any number of buff bars, scrolling the list to the newest past its height", function()

@@ -1,7 +1,9 @@
 -- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists.
--- Rows are { sprite, name, struct, source, kind, cause, info, subtitle, key }, from src/catalog or src/abilitybook,
--- struct nil for an icon the catalog lacks, kind "buff" or "debuff" for one on you, "target" for one you inflict or
--- "ability", subtitle the line under a weapon special's weapon name and key an ability's cooldown key.
+-- Rows are { sprite, name, struct, source, kind, cause, info, subtitle, key, findOnly }, from src/catalog,
+-- src/abilitybook or src/itemindex, struct nil for an icon the catalog lacks, kind "buff" or "debuff" for one on you,
+-- "target" for one you inflict or "ability", subtitle the line under a weapon special's weapon name, key an ability's
+-- cooldown key and findOnly true for a row listed only once a query names it. A query also finds what a nickname or
+-- a g before an ability's name stands for.
 -- Each call takes one kind. Rows of one icon and one name, such as a boss's shared effect, which is a second row for
 -- its struct, list once, since picking any of them picks the icon. Pure.
 local util = require("src/util")
@@ -21,20 +23,57 @@ search.GROUPS = {
   "Necromancy",
   "Any style",
   "Weapons and items",
+  "Items",
 }
+-- The short names players use, each with the name it stands for.
+search.NICKNAMES = {
+  aotd = "army of the dead",
+  ags = "armadyl godsword",
+  bgs = "bandos godsword",
+  bolg = "bow of the last guardian",
+  ecb = "eldritch crossbow",
+  eof = "essence of finality",
+  fsoa = "fractured staff of armadyl",
+  ingen = "ingenuity of the humans",
+  sgb = "seren godbow",
+  sgs = "saradomin godsword",
+  zgs = "zamorakian godsword",
+}
+-- Fewest characters a query needs before rows marked findOnly, such as every wearable item, match.
+local FIND_ONLY = 3
 -- Whether text, which can be nil, holds query, a lowercase string.
 local function holds(text, query)
   return text ~= nil and text:lower():find(query, 1, true) ~= nil
 end
 
--- Whether row's effect, source, cause, subtitle or own line holds query, or query is "".
+-- Whether row's effect, source, cause, subtitle or own line holds query, or query is "". A findOnly row needs
+-- FIND_ONLY characters.
 local function matches(row, query)
+  if row.findOnly and #query < FIND_ONLY then
+    return false
+  end
   return query == ""
     or holds(row.name, query)
     or holds(row.source, query)
     or holds(row.cause, query)
     or holds(row.subtitle, query)
     or holds(row.info, query)
+end
+
+-- What else query, in lower case, stands for: a nickname's full name, or for g and a word, the greater ability,
+-- such as gconc for Greater Concentrated Blast. nil for neither.
+local function alias(query)
+  if search.NICKNAMES[query] ~= nil then
+    return search.NICKNAMES[query]
+  end
+  if #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater" then
+    return "greater " .. query:sub(2)
+  end
+end
+
+-- Whether row matches query or what it stands for, also given.
+local function found(row, query, also)
+  return matches(row, query) or (also ~= nil and matches(row, also))
 end
 
 -- What a list shows once: an ability's key, or an icon under one name.
@@ -67,12 +106,13 @@ end
 -- those order lists, then the rest by name.
 function search.sources(rows, kind, query, order)
   query = query:lower()
+  local also = alias(query)
   local counts = {}
   local all = 0
   local listed = {}
   for _, row in ipairs(rows) do
     local id = identity(row)
-    if row.kind == kind and matches(row, query) then
+    if row.kind == kind and found(row, query, also) then
       local inSource = row.source .. "\n" .. id
       if not listed[inSource] then
         listed[inSource] = true
@@ -104,12 +144,13 @@ end
 -- tracked set to isTracked(row). "All" lists every source.
 function search.rows(rows, kind, source, query, isTracked)
   query = query:lower()
+  local also = alias(query)
   local out = {}
   local listed = {}
   for _, row in ipairs(rows) do
     local id = identity(row)
     local shown = not listed[id] and (source == "All" or row.source == source)
-    if row.kind == kind and shown and matches(row, query) then
+    if row.kind == kind and shown and found(row, query, also) then
       listed[id] = true
       local copy = {}
       for field, value in pairs(row) do

@@ -890,6 +890,7 @@ optionsWindow = options.create(top, {
   elements = elements,
   view = view,
   auraInfo = auraNames.info,
+  readItem = adapter.readItem,
   describe = adapter.structInfo,
   book = book,
   cooldown = adapter.abilityCooldown,

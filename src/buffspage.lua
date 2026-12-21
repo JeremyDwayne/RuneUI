@@ -190,8 +190,9 @@ local ABILITY = "Its buff, whatever icon it shows"
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
 -- an icon as src/icons does, ability(key) giving an ability's { name, icon }, either nil when unknown, wielded()
 -- giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y) turning page into screen coordinates,
--- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description, room(n)
--- saying whether the HUD has room for n more icons }. Returns { redraw, menuEntries, follow, close, popupOpen,
+-- refresh() redrawing the HUD, catalog = src/catalog rows, items() giving src/itemindex rows for the buff search,
+-- optional, describe(struct) reading a struct's description, room(n) saying whether the HUD has room for n more
+-- icons }. Returns { redraw, menuEntries, follow, close, popupOpen,
 -- destroy }: redraw draws the page from settings; follow runs each frame to
 -- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
 -- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
@@ -1517,6 +1518,21 @@ function buffspage.create(window, windowWidth, height, deps)
     return out
   end
 
+  -- rows with each wearable item row added whose icon none of them has.
+  local function withItems(rows, items)
+    local listed = {}
+    for _, row in ipairs(rows) do
+      listed[row.sprite] = true
+    end
+    local out = { table.unpack(rows) }
+    for _, row in ipairs(items) do
+      if not listed[row.sprite] then
+        out[#out + 1] = row
+      end
+    end
+    return out
+  end
+
   -- Opens the search over the current tab's kind, adding to the group def.
   function openSearch(def)
     adding = def
@@ -1529,6 +1545,9 @@ function buffspage.create(window, windowWidth, height, deps)
       local info = deps.info(sprite)
       return info.name, info.info
     end)
+    if tabDef.find.kind == "buff" and deps.items ~= nil then
+      rows = withItems(rows, deps.items())
+    end
     if def.kind == "custom" then
       rows = withAbilities(rows, saved.buffGroup(def.value).sprites)
     end

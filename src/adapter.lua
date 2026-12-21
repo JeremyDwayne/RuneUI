@@ -1266,6 +1266,31 @@ local function readItemName(objID)
   return config.Obj.FromID(objID).name
 end
 
+-- An item's options that mean it can be worn or wielded.
+local WEAR_OPS = { Wear = true, Wield = true }
+
+local function readWearable(objID)
+  local obj = config.Obj.FromID(objID)
+  local name = obj.name
+  if type(name) ~= "string" or name == "" or name == "null" then
+    return nil
+  end
+  for _, op in pairs(obj.interfaceOpNames) do
+    if WEAR_OPS[op] then
+      return name, true
+    end
+  end
+  return name, false
+end
+
+-- An item id's name and whether it can be worn or wielded, for src/itemindex, or nil for no item.
+function adapter.readItem(objID)
+  local ok, name, wearable = pcall(readWearable, objID)
+  if ok then
+    return name, wearable
+  end
+end
+
 -- The name of an item id, for src/icons, or nil.
 function adapter.itemName(objID)
   return text(readItemName, objID)

@@ -164,3 +164,25 @@ describe("search.withSeen", function()
     assert.are.same({ "Bloated", "Stunned" }, names(search.rows(rows, "target", "Any style", "", none)))
   end)
 end)
+
+describe("search finds", function()
+  local rows = {
+    { sprite = 1, name = "Greater Concentrated Blast", source = "Abilities", kind = "buff" },
+    { sprite = 2, name = "Essence of Finality", source = "Abilities", kind = "buff" },
+    { sprite = -51814, name = "Scripture of Jas", source = "Items", kind = "buff", findOnly = true },
+  }
+  local function found(query)
+    return names(search.rows(rows, "buff", "All", query, function() end))
+  end
+
+  it("what a nickname or a g before an ability's name stands for", function()
+    assert.are.same({ "Greater Concentrated Blast" }, found("gconc"))
+    assert.are.same({ "Essence of Finality" }, found("EOF"))
+  end)
+
+  it("an item only once the query has three characters", function()
+    assert.are.same({ "Essence of Finality", "Greater Concentrated Blast" }, found(""))
+    assert.are.same({}, found("ja"))
+    assert.are.same({ "Scripture of Jas" }, found("jas"))
+  end)
+end)
