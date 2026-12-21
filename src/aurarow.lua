@@ -166,15 +166,17 @@ end
 
 -- A row of up to 10 aura icons gathered at aura.align's end, sized by its look's auras entry. Each icon shows
 -- its time left and stacks, and in its refresh window a highlight: a white ring, or with bars on a dashed
--- outline and a striped bar. update takes src/auras models, whether bars are on and the row's src/timerbars record,
--- and returns whether bounds changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged
+-- outline and a striped bar. update takes src/auras models, whether bars are on, the row's src/timerbars record and,
+-- for a custom buff group, the entries it holds them by, a sprite or an ability key each, and returns whether bounds
+-- changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged
 -- in edit mode. With the record showing bars, the row is a src/timerlist of the models' bars, its first at the place
 -- the icons gather from, and origin is where that place sits in the layer; step(since) drains them on the Logic tick.
 -- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
 -- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
 -- whose debuff, and its time left or stacks. A custom buff group's row, whose aura.name is no row of the look's, takes
 -- its src/savedauras record's icon size and labels from aura.own, and from configure(record) after a change. While
--- the record colours bars per buff or by style, colour(sprite, colourBy) gives each bar's rgb, or nil for the row's.
+-- the record colours bars per buff or by style, colour(sprite, colourBy, entry) gives each bar's rgb, or nil for the
+-- row's, entry being what a custom buff group holds the buff by.
 function aurarow.create(root, aura, tooltip, info, colour)
   local size, step
   -- Each label's box from a tile's top left, its font and its colour, or nil for the look's: { time, stacks }.
@@ -199,6 +201,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   local current = {}
   local shownBars = false
   local shownTimers = nil
+  local shownHeld = nil
   local bounds = { x = 0, y = AURA_MARGIN, w = 0, h = 0 }
   local origin = { x = 0, y = 0 }
   row.bounds = bounds
@@ -273,7 +276,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   -- Shows models as timer bars by t, a src/timerbars record, lined up with where the icons gather.
-  local function updateList(models, t)
+  local function updateList(models, t, held)
     for _, parts in ipairs(tiles) do
       parts.group.set("hidden", true)
       set(parts.cover, "hidden", true)
@@ -292,7 +295,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
       local e = entries[i] or {}
       entries[i] = e
       e.icon, e.name, e.text, e.stacks = m.sprite, info(m.sprite).name, m.text, m.stacks
-      e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy) or nil
+      e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
     end
     timerlist.order(entries, n, t.longest, t.grow, sorted)
@@ -315,12 +318,13 @@ function aurarow.create(root, aura, tooltip, info, colour)
     return takeList()
   end
 
-  local function update(models, bars, timers)
+  local function update(models, bars, timers, held)
     current = models
     shownBars = bars
     shownTimers = timers
+    shownHeld = held
     if timers ~= nil and timers.show == "bars" then
-      return updateList(models, timers)
+      return updateList(models, timers, held)
     end
     if list ~= nil then
       list.hide()
@@ -399,7 +403,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     if shownTimers == nil or shownTimers.show ~= "bars" then
       draw.size(layer, row.width, row.height)
     end
-    return update(current, shownBars, shownTimers)
+    return update(current, shownBars, shownTimers, shownHeld)
   end
 
   local function setLook(look)

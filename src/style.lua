@@ -73,9 +73,10 @@ style.DARK_TEXT = 0x111316
 style.LIGHT_EDGE = 0xffffff
 style.DARK_EDGE = 0x000000
 
--- Fill colours by src/cooldowns combat style, shared by the cast bar, Combat style and buff bars coloured by style,
--- which also colour defensive buffs.
-style.STYLE_COLOURS =
+-- Fill colours by src/cooldowns combat style, shared by the cast bar and Combat style.
+style.STYLE_COLOURS = { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0x6b3fa0 }
+-- The starting bar colour of each combat style's buffs, with necromancy in lilac and defensive buffs white-grey.
+style.BUFF_STYLE_COLOURS =
   { magic = 0x2a5fa8, ranged = 0x2f7a33, melee = 0x8e2a26, necromancy = 0xb39ae6, defensive = 0xc8ccd2 }
 -- Each frame's default colour: the game's red for the player's and party's lifepoints and green for the target's.
 style.FRAME_COLOURS = { player = 0xb3160c, target = 0x38a02e, party = 0xb3160c }

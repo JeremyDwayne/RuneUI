@@ -196,6 +196,21 @@ describe("aurarow", function()
     assert.are.equal(0, fake.writes)
     row.update(two, false, timerbars.read({ show = "bars", colourBy = "row" }))
     assert.is_false(filled(0xaa0000))
+    -- A custom group's bar asks by the entry it holds the buff by.
+    local held = {}
+    local group = view.auraRow(
+      fake.component(),
+      view.AURA_STYLES.combatBuffs,
+      view.tooltip(fake.component()),
+      function()
+        return {}
+      end,
+      function(_, _, entry)
+        held[#held + 1] = entry
+      end
+    )
+    group.update(two, false, bars, { "DEFENCE_RESONANCE", 30093 })
+    assert.are.same({ "DEFENCE_RESONANCE", 30093 }, held)
   end)
 
   it("keeps a free placed row of bars still at its bottom edge as it grows up", function()

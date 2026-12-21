@@ -131,10 +131,12 @@ end
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
 local minimapIcon = minimapicon.create(hud, minimapDeps)
--- A buff bar's own colour while its row colours bars per buff or by combat style, or nil for the row's colour.
-local function barColour(sprite, colourBy)
-  if colourBy == "buff" then
-    return saved.auraColour(sprite)
+-- The colour of a buff's bar while its row colours bars per buff or by combat style: the buff's own, saved under
+-- entry where a custom group holds it by an ability key, else by style its style's, else nil for the row's colour.
+local function barColour(sprite, colourBy, entry)
+  local own = saved.auraColour(entry or sprite)
+  if own ~= nil or colourBy ~= "style" then
+    return own
   end
   local found = buffstyle.of(sprite, saved.auraRule("buffs", sprite))
   return found and saved.styleColour(found)

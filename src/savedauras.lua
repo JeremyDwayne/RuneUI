@@ -37,16 +37,17 @@ function savedauras.groupNumber(name)
 end
 
 -- An icon map, { [tostring(sprite)] = value }, keeping entries whose key is a whole number, a sprite id or minus an
--- item id, and whose value passes valid.
-local function readMap(saved, valid)
+-- item id, or with keys an ability key such as DEFENCE_RESONANCE, and whose value passes valid.
+local function readMap(saved, valid, keys)
   local out = {}
   if type(saved) ~= "table" then
     return out
   end
   for sprite, value in pairs(saved) do
     local n = math.tointeger(tonumber(sprite))
-    if n ~= nil and valid(value) then
-      out[tostring(n)] = value
+    local key = n and tostring(n) or keys and type(sprite) == "string" and sprite:match("^%u[%u%d_]*$")
+    if key and valid(value) then
+      out[key] = value
     end
   end
   return out
@@ -60,7 +61,7 @@ end
 -- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
 local function readStyleColours(saved)
   local out = {}
-  for name in pairs(style.STYLE_COLOURS) do
+  for name in pairs(style.BUFF_STYLE_COLOURS) do
     if type(saved) == "table" and isRgb(saved[name]) then
       out[name] = math.tointeger(saved[name])
     end
@@ -227,7 +228,7 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
-  local colours = readMap(store.get("auraColours"), isRgb)
+  local colours = readMap(store.get("auraColours"), isRgb, true)
   local styleColours = readStyleColours(store.get("styleColours"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
@@ -425,14 +426,14 @@ function savedauras.load(store)
     return true
   end
 
-  -- The bar colour of a combat style, one of src/style's STYLE_COLOURS names: the one saved or the game's.
+  -- The bar colour of a combat style, one of src/style's BUFF_STYLE_COLOURS names: the one saved or the game's.
   function s.styleColour(name)
-    return previewStyles[name] or styleColours[name] or style.STYLE_COLOURS[name]
+    return previewStyles[name] or styleColours[name] or style.BUFF_STYLE_COLOURS[name]
   end
 
   -- Saves a combat style's bar colour, or with preview shows it until the next save. Returns whether it changed.
   function s.setStyleColour(name, rgb, preview)
-    if style.STYLE_COLOURS[name] == nil or not isRgb(rgb) then
+    if style.BUFF_STYLE_COLOURS[name] == nil or not isRgb(rgb) then
       return false
     end
     if s.styleColour(name) == rgb and (preview or previewStyles[name] == nil) then
