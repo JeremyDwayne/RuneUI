@@ -857,8 +857,9 @@ end
 -- The role picker, opened from src/rolemenu's Set role entry in a party member's right click menu. Esc closes it
 -- before anything under it.
 local rolePicker = rolepicker.create(top, {
-  tag = partyTracker.tag,
-  setTag = partyTracker.setTag,
+  tags = partyTracker.tags,
+  toggleTag = partyTracker.toggleTag,
+  clearTags = partyTracker.clearTags,
   bosses = require("src/bossroles"),
   refresh = refresh,
 })

@@ -87,6 +87,34 @@ describe("partypage", function()
     assert.is_truthy(label("Show my frame"))
   end)
 
+  it("saves where the chosen size's tags sit from the Tags tab's map, naming the place and its ways to grow", function()
+    local _, saved = open()
+    fake.press("Tags")
+    assert.are.same({ true, true }, { label("Inside, at the bottom, on the left") ~= nil, label("Up") ~= nil })
+    -- The map's squares are 22 pixels apart from the cell's own top left square.
+    local first = fake.find(function(c, d)
+      return d.width == 16 and d.height == 16 and fake.hasHook(c, "ONCLICK")
+    end)
+    local square = fake.find(function(c, d)
+      return d.width == 16 and d.x == first.x + 3 * 22 and d.y == first.y and fake.hasHook(c, "ONCLICK")
+    end)
+    fake.hook(square, "ONCLICK")
+    assert.is_truthy(label("Right of the cell, at the top"))
+    fake.press("Down")
+    fake.press("+", 1)
+    fake.press("-", 2)
+    fake.press("+", 3)
+    local tier = saved.partyTiers().party
+    assert.are.same({ "right1", "column", 4, 2, 11 }, {
+      tier.tagPlace,
+      tier.tagGrow,
+      tier.tagLine,
+      tier.tagMost,
+      tier.tagSize,
+    })
+    assert.are.equal("in4", saved.partyTiers().raid.tagPlace)
+  end)
+
   it("saves a font, edge, text colour and lifepoints format for the chosen size alone", function()
     local _, saved = open()
     for _, name in ipairs({ "Cinzel", "Outline", "Game yellow", "Percent" }) do

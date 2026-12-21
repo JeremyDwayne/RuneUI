@@ -349,6 +349,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
       rgb = rgb,
       labels = tier.labels,
       family = family,
+      tagFont = noto[tier.tagSize],
       outline = edge == "outline" or edge == "outlineShadow",
       shadow = edge == "shadow" or edge == "outlineShadow",
       text = textColour.rgb,

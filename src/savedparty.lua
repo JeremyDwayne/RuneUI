@@ -1,16 +1,25 @@
--- Saved party choices: each tier's cell size, cells per row and column, fill, growth, Show my frame and
--- look, and the sidebar's state. Pure: reads and writes go through a store with get(key) and set(key,
+-- Saved party choices: each tier's cell size, cells per row and column, fill, growth, Show my frame, look and where
+-- its tags sit, and the sidebar's state. Pure: reads and writes go through a store with get(key) and set(key,
 -- table), so specs use a fake. Nothing here names another player.
 local labels = require("src/labels")
 local party = require("src/party")
 local savedbars = require("src/savedbars")
 local styling = require("src/style")
+local tagplaces = require("src/tagplaces")
 local util = require("src/util")
 
 local savedparty = {}
 
 -- The range of each tier number a player can set.
-savedparty.TIER_RANGES = { w = { 40, 200 }, h = { 16, 80 }, columns = { 1, 10 }, rows = { 1, 10 } }
+savedparty.TIER_RANGES = {
+  w = { 40, 200 },
+  h = { 16, 80 },
+  columns = { 1, 10 },
+  rows = { 1, 10 },
+  tagLine = { 1, party.MAX_TAGS },
+  tagMost = { 1, party.MAX_TAGS },
+  tagSize = { 10, 20 },
+}
 -- Keys whose saved data may hold other players' names. The store has no delete, so load empties each one
 -- that still holds anything.
 savedparty.NAME_KEYS = { "partyRoles" }
@@ -46,6 +55,10 @@ local CHECKS = {
   edge = optionOf(styling.OWN_EDGES),
   textColour = optionOf(styling.OWN_TEXT_COLOURS),
   lifepoints = optionOf(party.LIFEPOINTS),
+  tagPlace = function(value)
+    return tagplaces.find(value) and value or nil
+  end,
+  tagGrow = oneOf("row", "column"),
 }
 for field, range in pairs(savedparty.TIER_RANGES) do
   CHECKS[field] = function(value)

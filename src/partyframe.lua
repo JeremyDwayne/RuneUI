@@ -1,7 +1,7 @@
 -- The party grid: one cell per group member from a src/party model, each a lifepoints fill in its group size's colour
 -- and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's labels put
--- them, their tag and the leader's icon. Raid cells are one line of tag, name and icon. Cells take no clicks, and
--- hovering one shows the member's name, lifepoints and role.
+-- them, their tags in or round it and the leader's icon. Raid cells are one line of tags, name and icon. Cells take no
+-- clicks, and hovering one shows the member's name, lifepoints and every tag.
 local partyframe = {}
 
 local draw = require("src/draw")
@@ -22,37 +22,19 @@ local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
--- A tag's height, its width at up to two characters in a cell and in a Raid cell, the width of one of its
--- characters and of the padding round them in a cell and in a Raid cell, and the leader icon's size.
-local TAG_H = 13
-local TAG_W = 20
-local RAID_TAG_W = 16
-local TAG_CHAR_W = 7
-local TAG_PAD = 6
+-- The width kept each side of a number for a tag and the leader's icon, so it sits in the middle beside a narrow tag,
+-- the space between a cell's tags and its labels, and the leader icon's size.
+local SLOT_W = 20
+local BESIDE = 2
+local LEADER = 12
 -- A character's width in a name or number, as a share of its text size.
 local CHAR_W = 0.7
-local RAID_TAG_PAD = 2
-local LEADER = 12
 -- The opacity of a cell whose member is out of view.
 local FAR_ALPHA = 0.45
 -- The "Group window closed" line under the grid.
 local NOTE_W = 160
 local NOTE_H = 14
 local NO_CELLS = {}
-
--- The part of a tag a w wide cell shows: as many characters as fit in half its width, and never fewer than two.
--- The hover gives the whole tag.
-local function shownTag(tag, w, raid)
-  return tag:sub(1, math.max(2, (w // 2 - (raid and RAID_TAG_PAD or TAG_PAD)) // TAG_CHAR_W))
-end
-
--- The width of a tag's box: TAG_W, or RAID_TAG_W in a Raid cell, at up to two characters, and wider for more.
-local function tagWidth(tag, raid)
-  if raid then
-    return math.max(RAID_TAG_W, TAG_CHAR_W * #tag + RAID_TAG_PAD)
-  end
-  return math.max(TAG_W, TAG_CHAR_W * #tag + TAG_PAD)
-end
 
 -- Gives a label font and the text colour and shadow of look, a tier's in a src/style look, or rgb in place of its
 -- colour, with the font's own outline when that wants one and the font has it. dark draws Auto's dark text, plain.
@@ -101,17 +83,14 @@ local function buildCell(layer)
   p.dashes = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  p.tagEdge = rect(layer, COLOURS.text, 0, 0, 0, 0)
-  p.tagFace = rect(layer, COLOURS.border, 0, 0, 0, 0)
-  p.tagText = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  set(p.tagText, "isShadowed", false)
   p.leader = draw.new(ui.Sprite, layer)
   size(p.leader, LEADER, LEADER)
   p.edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   set(p.edge, "alpha", 0)
-  p.tagParts = { p.tagEdge, p.tagFace, p.tagText }
+  -- Each tag's parts, built the first time the cell has that many.
+  p.tags = {}
   -- Every part a far cell dims, and every part.
-  p.dimmed = { p.border, p.track, p.dashes, p.name, p.number, p.leader, table.unpack(p.tagParts) }
+  p.dimmed = { p.border, p.track, p.dashes, p.name, p.number, p.leader }
   for _, part in ipairs(p.fill.parts) do
     p.dimmed[#p.dimmed + 1] = part
   end
@@ -128,10 +107,76 @@ local function placeLabel(label, r, x, bx, by, bw, bh, spotH, padY)
   return { x = lx - x, w = lw, column = column }
 end
 
--- Fits a cell's parts to a w by h box at x, y with its labels' resolved styles name and number, noting where its name
--- and number sit. A cell's name has the top half and its number the bottom half, between the tag bottom left and the
--- leader icon bottom right, by default the name over the number; a Raid cell puts tag, name and icon on one line.
-local function fit(p, x, y, w, h, raid, tagW, leader, name, number)
+-- The parts of a cell's i-th tag, a face inside an edge with its text, built on layer the first time it is needed.
+local function tagParts(p, layer, i)
+  local tag = p.tags[i]
+  if tag == nil then
+    tag = {
+      edge = rect(layer, COLOURS.text, 0, 0, 0, 0),
+      face = rect(layer, COLOURS.border, 0, 0, 0, 0),
+      text = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
+    }
+    set(tag.text, "isShadowed", false)
+    tag.parts = { tag.edge, tag.face, tag.text }
+    p.tags[i] = tag
+    for _, part in ipairs(tag.parts) do
+      p.dimmed[#p.dimmed + 1] = part
+      p.all[#p.all + 1] = part
+    end
+  end
+  return tag
+end
+
+-- Draws tags, a src/tagplaces set, round the cell at p, its text in font, and hides the cell's other tags. The base
+-- tank's is gold with dark text.
+local function fitTags(p, layer, tags, font)
+  for i, model in ipairs(tags or NO_CELLS) do
+    local tag = tagParts(p, layer, i)
+    local x, y, gold = p.x + model.x, p.y + model.y, model.tag == party.BASE_TANK
+    pos(tag.edge, x, y)
+    size(tag.edge, model.w, model.h)
+    pos(tag.face, x + 1, y + 1)
+    size(tag.face, model.w - 2, model.h - 2)
+    pos(tag.text, x, y)
+    size(tag.text, model.w, model.h)
+    set(tag.edge, "rgb", gold and GOLD or COLOURS.text)
+    set(tag.face, "rgb", gold and GOLD or COLOURS.border)
+    set(tag.text, "rgb", gold and style.DARK_TEXT or COLOURS.text)
+    set(tag.text, "font", font)
+    set(tag.text, "content", model.text)
+  end
+  for i = tags and #tags + 1 or 1, #p.tags do
+    draw.hideAll(p.tags[i].parts, true)
+  end
+end
+
+-- How far tags, a set inside a w wide cell or nil, reaches in from the cell's left and right edges beside a label in
+-- row, 0 to 2, of the cell. A single line of tags at the top or bottom clears the labels in the other rows, and tags
+-- in the middle column reach in from neither edge.
+local function reach(tags, w, row)
+  local place = tags and tags.place
+  if
+    place == nil
+    or place.side ~= nil
+    or place.col == 1
+    or (tags.tall == 1 and place.row ~= 1 and place.row ~= row)
+  then
+    return 0, 0
+  end
+  return place.col == 0 and tags.x + tags.w or 0, place.col == 2 and w - tags.x or 0
+end
+
+-- The row, 0 to 2, a label's setting places it in.
+local function rowOf(r)
+  return (r.setting.place - 1) // 3
+end
+
+-- Fits a cell's parts to a w by h box at x, y with its tags, nil for none, and its labels' resolved styles name and
+-- number, noting where its name and number sit. A cell's name has the top half and its number the bottom half, beside
+-- the tags inside it and the leader icon bottom right, by default the name over the number, and both move clear of tags
+-- in the middle of the top or bottom. A Raid cell puts tags, name and icon on one line. The icon moves to the left
+-- when the tags have its corner.
+local function fit(p, x, y, w, h, raid, tags, leader, name, number)
   pos(p.border, x, y)
   size(p.border, w, h)
   pos(p.track, x + 1, y + 1)
@@ -141,27 +186,39 @@ local function fit(p, x, y, w, h, raid, tagW, leader, name, number)
   size(p.dashes, w, h)
   pos(p.edge, x, y)
   size(p.edge, w, h)
-  local tagY = raid and y + (h - TAG_H) // 2 or y + h - 1 - TAG_H
-  pos(p.tagEdge, x + 1, tagY)
-  size(p.tagEdge, tagW, TAG_H)
-  pos(p.tagFace, x + 2, tagY + 1)
-  size(p.tagFace, tagW - 2, TAG_H - 2)
-  pos(p.tagText, x + 1, tagY)
-  size(p.tagText, tagW, TAG_H)
+  local _, cornerR = reach(tags, w, 2)
+  local leaderX = cornerR > 0 and x + 3 or x + w - 3 - LEADER
   if raid then
-    local left = tagW > 0 and tagW + 3 or 3
-    local nameW = w - left - (leader and LEADER + 5 or 3)
-    p.nameBox = placeLabel(p.name, name, x, x + left, y + 1, nameW, h - 2, h - 2, 0)
-    pos(p.leader, x + w - 3 - LEADER, y + (h - LEADER) // 2)
+    local left, right = reach(tags, w, 1)
+    left, right = left > 0 and left + BESIDE or 3, right > 0 and right + BESIDE or 3
+    if tags ~= nil and tags.place.side == nil and tags.place.col == 1 then
+      right = w - tags.x + BESIDE
+    end
+    if leader then
+      left, right = cornerR > 0 and left + LEADER + 2 or left, cornerR > 0 and right or right + LEADER + 2
+    end
+    p.nameBox = placeLabel(p.name, name, x, x + left, y + 1, w - left - right, h - 2, h - 2, 0)
+    pos(p.leader, leaderX, y + (h - LEADER) // 2)
     return
   end
-  local half = (h - 2) // 2
-  p.nameBox = placeLabel(p.name, name, x, x + 2, y + 1, w - 4, h - 2, half, 1)
-  -- The number sits between the tag's slot and the icon's, which match unless the tag is a wide one.
-  local left = math.max(TAG_W + 2, tagW + 2)
-  local right = tagW > TAG_W and LEADER + 6 or TAG_W + 2
-  p.numberBox = placeLabel(p.number, number, x, x + left, y + 1, w - left - right, h - 2, h - 3 - half, 1)
-  pos(p.leader, x + w - 3 - LEADER, y + h - 3 - LEADER)
+  -- The part of the cell's height the labels share.
+  local top, bottom = 1, h - 1
+  if tags ~= nil and tags.place.side == nil and tags.place.col == 1 then
+    top = tags.place.row == 0 and tags.y + tags.h or top
+    bottom = tags.place.row == 2 and tags.y or bottom
+  end
+  local tall = bottom - top
+  local half = tall // 2
+  local nameL, nameR = reach(tags, w, rowOf(name))
+  nameL, nameR = nameL > 0 and nameL + BESIDE or 2, nameR > 0 and nameR + BESIDE or 2
+  p.nameBox = placeLabel(p.name, name, x, x + nameL, y + top, w - nameL - nameR, tall, half, 1)
+  -- The number sits between the tags and the icon, whose sides match unless the tags are wide.
+  local left, right = reach(tags, w, rowOf(number))
+  local wide = math.max(left, right) > SLOT_W + 1
+  left = (left > SLOT_W + 1 and left - 1 or wide and LEADER + 4 or SLOT_W) + BESIDE
+  right = (right > SLOT_W + 1 and right - 1 or wide and LEADER + 4 or SLOT_W) + BESIDE
+  p.numberBox = placeLabel(p.number, number, x, x + left, y + top, w - left - right, tall, tall - 1 - half, 1)
+  pos(p.leader, leaderX, y + h - 3 - LEADER)
 end
 
 -- The grid on root, hidden until a model shows it. tooltip is a src/tooltip. Returns { layer, bounds, update(model),
@@ -178,7 +235,9 @@ function partyframe.create(root, tooltip)
   set(layer, "hidden", true)
   local tier = party.TIER_DEFAULTS.party
   local bounds = { x = 0, y = 0, w = 5 * (tier.w + party.GAP) - party.GAP, h = tier.h }
-  local grid = { layer = layer, bounds = bounds }
+  -- origin is the point of the layer its place is, which stays on the grid's corner as tags outside the cells widen it.
+  local origin = { x = 0, y = 0 }
+  local grid = { layer = layer, bounds = bounds, origin = origin }
   local cells = {}
   local current = NO_CELLS
   local look = DEFAULT_LOOK
@@ -203,8 +262,6 @@ function partyframe.create(root, tooltip)
   -- Draws cell model c of model on parts p. Every write skips an unchanged value.
   local function show(p, c, model)
     local w, h, raid = model.w, model.h, model.raid
-    local tag = c.tag and shownTag(c.tag, w, raid)
-    local tagW = tag and tagWidth(tag, raid) or 0
     local leader = c.leader ~= nil
     local own = look.party[model.tier]
     local key = model.overRows and model.tier .. "Rows" or model.tier
@@ -215,15 +272,16 @@ function partyframe.create(root, tooltip)
       or p.w ~= w
       or p.h ~= h
       or p.raid ~= raid
-      or p.tagW ~= tagW
+      or p.tagSet ~= c.tags
       or p.hasLeader ~= leader
       or p.tier ~= model.tier
       or p.overRows ~= model.overRows
       or p.look ~= lookVersion
     if refit then
-      p.x, p.y, p.w, p.h, p.raid, p.tagW, p.hasLeader, p.tier, p.overRows, p.look =
-        c.x, c.y, w, h, raid, tagW, leader, model.tier, model.overRows, lookVersion
-      fit(p, c.x, c.y, w, h, raid, tagW, leader, name, number)
+      p.x, p.y, p.w, p.h, p.raid, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
+        c.x, c.y, w, h, raid, c.tags, leader, model.tier, model.overRows, lookVersion
+      fit(p, c.x, c.y, w, h, raid, c.tags, leader, name, number)
+      fitTags(p, layer, c.tags, id.Font[own.tagFont])
       p.fill.setColour(own.rgb)
       p.fill.setTexture(look.texture)
     end
@@ -259,13 +317,8 @@ function partyframe.create(root, tooltip)
     if c.text ~= nil then
       set(p.number, "content", c.text)
     end
-    draw.hideAll(p.tagParts, tag == nil)
-    if tag ~= nil then
-      local gold = c.tag == party.BASE_TANK
-      set(p.tagEdge, "rgb", gold and GOLD or COLOURS.text)
-      set(p.tagFace, "rgb", gold and GOLD or COLOURS.border)
-      set(p.tagText, "rgb", gold and style.DARK_TEXT or COLOURS.text)
-      set(p.tagText, "content", tag)
+    for i = 1, c.tags and #c.tags or 0 do
+      draw.hideAll(p.tags[i].parts, false)
     end
     set(p.leader, "hidden", not leader)
     if leader then
@@ -300,8 +353,11 @@ function partyframe.create(root, tooltip)
     if hover.index ~= nil then
       showTooltip(hover.index)
     end
-    local moved = bounds.x ~= model.x or bounds.y ~= model.y or bounds.w ~= model.width or bounds.h ~= model.height
-    bounds.x, bounds.y, bounds.w, bounds.h = model.x, model.y, model.width, model.height
+    local x, y = model.x - model.originX, model.y - model.originY
+    local moved = bounds.x ~= x or bounds.y ~= y or bounds.w ~= model.width or bounds.h ~= model.height
+    moved = moved or origin.x ~= model.originX or origin.y ~= model.originY
+    bounds.x, bounds.y, bounds.w, bounds.h = x, y, model.width, model.height
+    origin.x, origin.y = model.originX, model.originY
     return moved
   end
 

@@ -1,6 +1,7 @@
 -- The options window's Party page: the switch for the party frames and the sidebar, and the list of group
--- sizes beside the chosen one's preview and two tabs: Settings, with its cell size, fill, growth, colour and text, and
--- Labels, with the table of its cells' labels, built on the tab's first visit.
+-- sizes beside the chosen one's preview and three tabs: Settings, with its cell size, fill, growth, colour and text,
+-- Labels, with the table of its cells' labels, and Tags, with where a member's tags sit. Labels and Tags are built on
+-- their first visit.
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
@@ -9,6 +10,7 @@ local party = require("src/party")
 local ruleform = require("src/ruleform")
 local savedparty = require("src/savedparty")
 local style = require("src/style")
+local tagstab = require("src/tagstab")
 
 local partypage = {}
 
@@ -31,7 +33,11 @@ local PREVIEW_EDGE = 6
 local BUTTON_H = 28
 local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
 local TAB_W = 140
-local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
+local TABS = {
+  { id = "settings", label = "Settings" },
+  { id = "labels", label = "Labels" },
+  { id = "tags", label = "Tags" },
+}
 local HEAD_Y = TABS_Y + BUTTON_H + 8
 local HEAD_H = 24
 local ROWS_Y = HEAD_Y + HEAD_H
@@ -52,20 +58,20 @@ local GROWS = {
 -- The tier setting the fourth Cells row steps, by how the grid fills, and its label.
 local LINES = { rows = { "columns", "Max per row" }, columns = { "rows", "Max per column" } }
 
--- The player, and the preview's group in the window's order: a leader tagged as the base tank, the player, a member
--- low on lifepoints, one out of view and one with a long tag among them.
+-- The player, and the preview's group in the window's order: a leader tagged as the base tank and more, the player, a
+-- member low on lifepoints with three tags, and one out of view with none among them.
 local OWN = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 local MEMBERS = {
   {
     name = "Oakhelm",
     lifepoints = "12042/12042",
     rank = id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_0,
-    tag = party.BASE_TANK,
+    tags = { party.BASE_TANK, "Bomb" },
   },
-  { name = OWN.name, lifepoints = "9372/13200" },
-  { name = "Brunt", lifepoints = "2890/12000", tag = "2" },
+  { name = OWN.name, lifepoints = "9372/13200", tags = { "TL5" } },
+  { name = "Brunt", lifepoints = "2890/12000", tags = { "NT", "CPR", "PT" } },
   { name = "Tamsin", lifepoints = "10560/12000", far = true },
-  { name = "Corvale", lifepoints = "7410/13200", tag = "DPS" },
+  { name = "Corvale", lifepoints = "7410/13200", tags = { "DPS" } },
   { name = "Ysolde", lifepoints = "11200/12500" },
   { name = "Hask", lifepoints = "6100/12000" },
   { name = "Corwin", lifepoints = "9900/9900" },
@@ -87,7 +93,9 @@ local function sampleGroup(count)
   for i = 1, count do
     local member = MEMBERS[i]
     tracker.near(member.name, not member.far)
-    tracker.setTag(member.name, member.tag)
+    for _, tag in ipairs(member.tags or {}) do
+      tracker.toggleTag(member.name, tag)
+    end
   end
   return tracker
 end
@@ -187,11 +195,11 @@ function partypage.create(page, width, height, deps)
     local tiers = saved.partyTiers()
     preview.setLook(style.look(saved.appearance(), deps.tracker.style(), nil, tiers))
     preview.update(groups[selected].model(OWN, tiers))
-    local b = preview.bounds
+    local b, origin = preview.bounds, preview.origin
     draw.pos(
       preview.layer,
-      math.max(PREVIEW_EDGE, (stageW - b.w) // 2) - b.x,
-      math.max(PREVIEW_EDGE, (stageH - b.h) // 2) - b.y
+      math.max(PREVIEW_EDGE, (stageW - b.w) // 2) - b.x - origin.x,
+      math.max(PREVIEW_EDGE, (stageH - b.h) // 2) - b.y - origin.y
     )
   end
 
@@ -365,6 +373,8 @@ function partypage.create(page, width, height, deps)
     end)
   end
 
+  local tags = nil
+
   function redraw()
     sidebarCheck.show(saved.sidebar().on)
     for _, row in ipairs(listRows) do
@@ -378,6 +388,11 @@ function partypage.create(page, width, height, deps)
     if tab == "labels" and labelTable == nil then
       buildLabels()
     end
+    if tab == "tags" and tags == nil then
+      tags = tagstab.create(tabLayers.tags, DETAIL_X, HEAD_Y, columnW, COLUMN_GAP, function(field, value)
+        setting(field)(value)
+      end)
+    end
     for _, t in ipairs(tabButtons) do
       controls.showOption(t, t.id == tab)
       set(tabLayers[t.id], "hidden", t.id ~= tab)
@@ -387,6 +402,9 @@ function partypage.create(page, width, height, deps)
     end
     if labelTable ~= nil then
       labelTable.show()
+    end
+    if tags ~= nil then
+      tags.show(chosen())
     end
     set(raidNote, "hidden", selected ~= "raid")
     showPreview()

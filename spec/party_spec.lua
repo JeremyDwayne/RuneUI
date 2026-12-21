@@ -191,46 +191,101 @@ end)
 describe("party tags", function()
   local BOXES = { { x = 0, y = 0, w = 185, h = 34 }, { x = 0, y = 40, w = 185, h = 34 } }
 
-  it("tags a member on both models, naming Base tank on its hover, and clears on blank text", function()
+  -- The texts of a cell's tags in order.
+  local function texts(cell)
+    local out = {}
+    for i, tag in ipairs(cell.tags or {}) do
+      out[i] = tag.text
+    end
+    return out
+  end
+
+  it("gives a member several tags on both models, naming each on the hover, and takes one off again", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Brunt"))
-    tracker.setTag("oakhelm", party.BASE_TANK)
-    tracker.setTag("Brunt", "  NT ")
+    tracker.toggleTag("oakhelm", party.BASE_TANK)
+    tracker.toggleTag("Oakhelm", "  NT ")
     local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
-    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
-    assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
-    assert.are.same({ "BT", "NT" }, {
-      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[1].tag,
-      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[2].tag,
-    })
-    tracker.setTag("Brunt", " ")
-    tracker.setTag("Oakhelm", nil)
-    assert.are.same({ nil, nil }, { tracker.tag("Brunt"), tracker.tag("Oakhelm") })
+    assert.are.same({ { "BT", "NT" }, "Base tank, NT" }, { texts(cells[1]), cells[1].role })
+    assert.are.same({ {}, nil }, { texts(cells[2]), cells[2].role })
+    assert.are.same({ "BT", "NT" }, texts(tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[1]))
+    tracker.toggleTag("Oakhelm", party.BASE_TANK)
+    assert.are.same({ "NT" }, tracker.tags("Oakhelm"))
+    tracker.clearTags("Oakhelm")
+    assert.are.same({}, tracker.tags("Oakhelm"))
+    assert.is_nil(tracker.model(ME, samples.withSelf(TIERS)).cells[1].tags)
+  end)
+
+  it("holds four tags a member and refuses blank or long ones", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm"))
+    for _, tag in ipairs({ "A", " ", "B", "ElevenChars", "C", "D", "E" }) do
+      tracker.toggleTag("Oakhelm", tag)
+    end
+    assert.are.same({ "A", "B", "C", "D" }, tracker.tags("Oakhelm"))
+  end)
+
+  it("keeps a member's arranged tags the same table until a tag or a setting changes", function()
+    local tiers = samples.withSelf(TIERS)
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.toggleTag("Oakhelm", "BT")
+    local set = tracker.model(ME, tiers).cells[1].tags
+    assert.are.equal(set, tracker.model(ME, tiers).cells[1].tags)
+    tiers.duo.tagPlace = "in3"
+    assert.are_not.equal(set, tracker.model(ME, tiers).cells[1].tags)
+  end)
+
+  it("makes room between cells for the widest tags outside them, keeping the corner the grid grows from", function()
+    local tiers = samples.withSelf(TIERS)
+    tiers.party.tagPlace, tiers.party.growX = "right1", "left"
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Corwin"))
+    local plain = tracker.model(ME, tiers)
+    assert.are.same({ 428, 0, 344 }, { plain.width, plain.originX, plain.cells[1].x })
+    tracker.toggleTag("Ysolde", "BT")
+    local model = tracker.model(ME, tiers)
+    assert.are.same({ 538, 538, 110, 0 }, { model.width, model.boxW, model.originX, model.x })
+    -- Each cell keeps 22 pixels to its right.
+    assert.are.same({ 432, 324 }, { model.cells[1].x, model.cells[2].x })
+    tiers.party.tagPlace, tiers.party.growX = "top1", "right"
+    model = tracker.model(ME, tiers)
+    assert.are.same({ 428, 55, 0, 15 }, { model.width, model.height, model.cells[1].x, model.cells[1].y })
+  end)
+
+  it("keeps outside tags inside the cells over the group window's rows", function()
+    local tiers = samples.withSelf(TIERS)
+    tiers.duo.tagPlace = "right1"
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.toggleTag("Oakhelm", "BT")
+    local tag = tracker.rowModel(ME, tiers, BOXES, 0, 0).cells[1].tags[1]
+    assert.are.same({ 164, 1 }, { tag.x, tag.y })
   end)
 
   it("tags only a member of the roster", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm"))
-    tracker.setTag("Brunt", "NT")
-    assert.is_nil(tracker.tag("Brunt"))
+    tracker.toggleTag("Brunt", "NT")
+    assert.are.same({}, tracker.tags("Brunt"))
   end)
 
   it("keeps tags over a closed window and a short read, and drops a member's tag once they leave", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Brunt"))
-    tracker.setTag("Oakhelm", "BT")
-    tracker.setTag("Brunt", "NT")
+    tracker.toggleTag("Oakhelm", "BT")
+    tracker.toggleTag("Brunt", "NT")
     tracker.read({ open = false })
     for _ = 1, party.LEFT_READS - 1 do
       tracker.read(reads("Oakhelm"))
     end
     tracker.read(reads("Oakhelm", "Brunt"))
-    assert.are.same({ "BT", "NT" }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    assert.are.same({ { "BT" }, { "NT" } }, { tracker.tags("Oakhelm"), tracker.tags("Brunt") })
     for _ = 1, party.LEFT_READS do
       tracker.read(reads("Oakhelm"))
     end
     tracker.read(reads("Oakhelm", "Brunt"))
-    assert.are.same({ "BT", nil }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    assert.are.same({ { "BT" }, {} }, { tracker.tags("Oakhelm"), tracker.tags("Brunt") })
   end)
 end)
 
