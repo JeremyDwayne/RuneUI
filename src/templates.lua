@@ -125,8 +125,10 @@ local function skilling(s)
   fillAuras(s, true, SKILLING_ROWS)
 end
 
--- The sizes every template starts with: unit frames as tall as the rotation's icons and smaller combat buff icons.
-local SIZES = { playerWidth = 220, playerHeight = 45, targetWidth = 220, targetHeight = 45, combatBuffsIcon = 32 }
+-- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
+-- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
+local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
+LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 45, 220, 45
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
@@ -185,8 +187,8 @@ function templates.write(store, template)
       s[name] = fn
     end
   end
-  for field, size in pairs(SIZES) do
-    s.setAppearance(field, size)
+  for field, value in pairs(LOOK) do
+    s.setAppearance(field, value)
   end
   template.build(s)
   for key, value in pairs(data) do

@@ -1,8 +1,10 @@
 local fakeStore = require("spec/support/fake_store")
+local labels = require("src/labels")
 local modules = require("src/modules")
 local profiles = require("src/profiles")
 local profilestring = require("src/profilestring")
 local settings = require("src/settings")
+local style = require("src/style")
 local templates = require("src/templates")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
@@ -26,12 +28,34 @@ describe("templates", function()
     assert.are.same({ families = ENDGAME, always = false }, endgame.missingBuffs())
     local look = defaults.appearance()
     look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 45, 220, 45
-    look.combatBuffsIcon = 32
+    look.combatBuffsIcon, look.font, look.plateFont = 32, "verdana", "verdana"
     assert.are.same(look, endgame.appearance())
     assert.are.same(defaults.bars(), endgame.bars())
     local leveling = loaded("Leveling").missingBuffs()
     assert.are.same({ "combat", false }, { leveling.families[#leveling.families], leveling.always })
     assert.are.equal(#ENDGAME + 7, #leveling.families)
+  end)
+
+  it("writes every template in Verdana, its bars, party sizes, labels and nameplates too", function()
+    for _, template in ipairs(templates.LIST) do
+      local s = loaded(template.name)
+      local look = style.look(s.appearance(), nil, s.bars(), s.partyTiers())
+      local percent = look.bars.resource
+      assert.are.same({
+        "VERDANA_13PT_BOLD",
+        "VERDANA_11PT_BOLD",
+        "verdana",
+        "verdana",
+        "VERDANA_11PT_BOLD",
+      }, {
+        look.fonts.body,
+        labels.font(percent.labels.value, look, "body", percent.family),
+        look.party.duo.family,
+        look.plates.family,
+        style.plateFont(look.plates, 1),
+      }, template.name)
+    end
+    assert.are.equal("museo", settings.load(fakeStore({ upgraded = { version = 8 } })).appearance().font)
   end)
 
   it("makes a Defensives buff group of the damage reduction abilities above the combat buffs in Endgame", function()
@@ -124,7 +148,7 @@ describe("templates", function()
     end
     local sized = defaults.appearance()
     sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 45, 220, 45
-    sized.combatBuffsIcon = 32
+    sized.combatBuffsIcon, sized.font, sized.plateFont = 32, "verdana", "verdana"
     assert.are.same(sized, look)
   end)
 
