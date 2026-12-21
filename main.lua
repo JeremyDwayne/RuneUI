@@ -707,7 +707,6 @@ local function updateCooldowns()
     elements.castbar.update(channelTracker.model())
   end
   slots = wants.slots and adapter.barSlots() or NONE
-  tracker.checkEssence(slots)
   return updateGroups()
 end
 

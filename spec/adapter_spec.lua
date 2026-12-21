@@ -263,23 +263,6 @@ describe("adapter.barSlots", function()
     assert.are.same({ [13309] = { keybind = "Q", usable = true }, [14385] = { usable = false } }, adapter.barSlots())
   end)
 
-  it("reads the cooldown label of the Essence of Finality's slot alone", function()
-    loadBars({
-      [1430] = {
-        [66] = { spriteID = 10231, rgb = 0xffffff },
-        [73] = { content = "V" },
-        [74] = { content = "17" },
-        [79] = { spriteID = 13309, rgb = 0xffffff },
-        [86] = { content = "Q" },
-        [87] = { content = "5" },
-      },
-    })
-    assert.are.same({
-      [10231] = { keybind = "V", usable = true, cooldown = "17" },
-      [13309] = { keybind = "Q", usable = true },
-    }, adapter.barSlots())
-  end)
-
   it("keeps the keybind of an ability on two bars from the bar that has one", function()
     -- Concentrated Blast on the main bar's slot 0 with Q, and on action bar 5's slot 0 with no keybind.
     loadBars({
@@ -1119,33 +1102,68 @@ describe("adapter.hands", function()
 end)
 
 describe("adapter.amuletChange", function()
-  local PLAIN, BOW = 50467, 1
-  local names = { [PLAIN] = "Essence of Finality amulet", [BOW] = "Augmented Seren godbow", [2] = "Amulet of souls" }
+  local PLAIN, BOW, SOULS = 50467, 1, 2
+  local names =
+    { [PLAIN] = "Essence of Finality amulet", [BOW] = "Augmented Seren godbow", [SOULS] = "Amulet of souls" }
   local BACKPACK, WORN = 93, 94
-  -- Holds the items at the given slots of the backpack and the worn gear.
+  -- Holds the items at the given GetSlot indexes of the backpack and the worn gear.
   local function hold(pack, worn)
+    local function slot(items, i)
+      return { obj = { id = items[i] or -1, name = names[items[i]] or "" } }
+    end
     _G.Inventory = {
       Find = function(invID)
+        local items = invID == WORN and worn or pack
         return {
           GetSlot = function(_, i)
-            local item = (invID == WORN and worn or pack)[i] or -1
-            return { obj = { id = item, name = names[item] or "" } }
+            return slot(items, i)
+          end,
+          GetSlots = function()
+            local out = {}
+            for i = 1, 28 do
+              out[i] = slot(items, i)
+            end
+            return out
           end,
         }
       end,
     }
   end
+  -- Reads the change after the backpack slots with ids changed, and the neck too when geared.
+  local function change(ids, geared)
+    if geared then
+      adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 2 } })
+    end
+    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = ids })
+    return adapter.amuletChange()
+  end
+
+  before_each(function()
+    hold({}, {})
+    change({ 4, 5, 6 }, true)
+  end)
 
   it("gives the worn amulet and which changed backpack slots hold one, once a change", function()
     hold({ [5] = PLAIN, [6] = BOW }, { [3] = PLAIN })
-    adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 3 } })
-    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = { 5, 6 } })
-    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN, [6] = false } }, adapter.amuletChange())
+    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN, [6] = false } }, change({ 4, 5 }, true))
     assert.is_nil(adapter.amuletChange())
-    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = { 7 } })
-    assert.are.same({ geared = false, worn = PLAIN, slots = { [7] = false } }, adapter.amuletChange())
-    hold({}, { [3] = 2 })
-    adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 3 } })
-    assert.are.same({ geared = true, slots = {} }, adapter.amuletChange())
+    assert.are.same({ geared = false, worn = PLAIN, slots = { [7] = false } }, change({ 6 }))
+    hold({}, { [3] = SOULS })
+    assert.are.same({ geared = true, slots = { [5] = false, [6] = false } }, change({ 4, 5 }, true))
+  end)
+
+  it("reads the slot two amulets of one colour swapped through, whose item looks the same", function()
+    hold({ [5] = PLAIN, [6] = PLAIN }, { [3] = PLAIN })
+    change({ 4, 5 }, true)
+    assert.are.same({ geared = true, worn = PLAIN, slots = { [6] = PLAIN } }, change({ 5 }, true))
+  end)
+
+  it("takes the ids as counted from 1 once the items that moved show it", function()
+    hold({ [5] = PLAIN, [6] = BOW }, { [3] = PLAIN })
+    change({ 5, 6 }, true)
+    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN } }, change({ 5 }, true))
+    hold({ [5] = PLAIN }, { [3] = PLAIN })
+    change({ 5 })
+    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN } }, change({ 4 }, true))
   end)
 end)

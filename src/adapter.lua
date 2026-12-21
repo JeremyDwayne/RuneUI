@@ -144,9 +144,13 @@ local weapons = nil
 local handsRead = false
 local hands = nil
 
--- Whether the worn gear and which backpack slots changed since adapter.amuletChange last ran.
+-- Whether the worn gear changed since adapter.amuletChange last ran, and the backpack slot ids an update named since.
 local geared = true
 local packSlots = {}
+-- The backpack's item ids by GetSlot's index as amuletChange last read them, and what turns a slot id an update names
+-- into that index: 1 while its ids count from 0, or 0. readPack checks it against the items it sees move.
+local packItems = {}
+local slotOffset = 1
 
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
@@ -268,20 +272,44 @@ local function amuletIn(inv, index)
   return item ~= nil and item.lower:find(ESSENCE_NAME, 1, true) and item.id or nil
 end
 
+-- Whether every backpack slot whose item differs between was and now, lists of item ids, is in packSlots when its ids
+-- are offset below GetSlot's index.
+local function offsetFits(was, now, offset)
+  for i, item in ipairs(now) do
+    if was[i] ~= nil and was[i] ~= item and not packSlots[i - offset] then
+      return false
+    end
+  end
+  return true
+end
+
+-- Reads the backpack's items again, and moves slotOffset to the other count when only that one explains what moved.
+local function readPack(pack)
+  local items = {}
+  for i, slot in ipairs(pack:GetSlots()) do
+    items[i] = read(slot.obj, "id") or -1
+  end
+  if not offsetFits(packItems, items, slotOffset) and offsetFits(packItems, items, 1 - slotOffset) then
+    slotOffset = 1 - slotOffset
+  end
+  packItems = items
+end
+
 local function readAmulets()
   local change = { geared = geared, worn = amuletIn(Inventory.Find(interfaces.WORN_INV), NECK_SLOT), slots = {} }
-  if next(packSlots) ~= nil then
+  if next(packSlots) ~= nil or #packItems == 0 then
     local pack = Inventory.Find(interfaces.BACKPACK_INV)
+    readPack(pack)
     for slot in pairs(packSlots) do
-      change.slots[slot] = amuletIn(pack, slot) or false
+      change.slots[slot + slotOffset] = amuletIn(pack, slot + slotOffset) or false
     end
   end
   return change
 end
 
 -- What changed in the worn gear and the backpack since the last call, as src/amulets takes it: { geared, worn, slots },
--- worn being the worn Essence of Finality's item id and slots that of the one now in each changed backpack slot, or
--- false. nil when nothing changed or the client does not read.
+-- worn being the worn Essence of Finality's item id and slots, by GetSlot's index, that of the one now in each changed
+-- backpack slot, or false. nil when nothing changed or the client does not read.
 function adapter.amuletChange()
   if not geared and next(packSlots) == nil then
     return nil
@@ -1089,20 +1117,16 @@ end
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
--- The icon of the one slot whose cooldown label barSlots reads; see src/cooldowns checkEssence.
-local ESSENCE_ICON = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
-
 -- The icon of a slot whose icon component c shows sprite: minus the item id for a slot holding an item.
 local function slotIcon(c, sprite)
   local objID = sprite == interfaces.SLOT_ITEM and read(c, "associatedObjectID")
   return objID and objID >= 0 and -objID or sprite
 end
 
--- { [icon] = { keybind, usable, cooldown } } for every filled action bar slot, by its icon's sprite id, or minus the
--- item id for a slot holding an item. cooldown is the text of the Essence of Finality slot's cooldown label, nil while
--- it is empty. keybind is nil on a slot with none, and usable is false while the client dims the slot's icon. An
--- ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads each slot's icon
--- every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
+-- { [icon] = { keybind, usable } } for every filled action bar slot, by its icon's sprite id, or minus the item id
+-- for a slot holding an item. keybind is nil on a slot with none, and usable is false while the client dims the slot's
+-- icon. An ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads each
+-- slot's icon every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS
@@ -1136,7 +1160,6 @@ function adapter.barSlots()
           slots[entry.icon] = {
             keybind = entry.keybind,
             usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
-            cooldown = sprite == ESSENCE_ICON and label(bar.id, base + interfaces.SLOT_COOLDOWN) or nil,
           }
         end
       end

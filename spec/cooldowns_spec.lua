@@ -154,6 +154,14 @@ describe("cooldowns.tracker", function()
     assert.are.same({ true, "25" }, { tile.ready, tile.buff and tile.buff.text })
   end)
 
+  it("shows the Eldritch crossbow's Split Soul buff on its tile", function()
+    local running = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL, text = "12" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    assert.are.equal(running, cooldowns.tracker().tiles({ "WEAPON_SPLIT_SOUL" }, {}, nil, nil, nil, buffs)[1].buff)
+  end)
+
   describe("the special attack tile", function()
     local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
     local EZK = { id = 1, name = "Augmented Ek-ZekKil" }
@@ -191,6 +199,28 @@ describe("cooldowns.tracker", function()
       tracker.wear({ BOW })
       use(tracker, nil)
       assert.is_true(tile(tracker).ready)
+    end)
+
+    it("shows the running buff of the worn weapon's special, and no other weapon's", function()
+      local tracker = cooldowns.tracker()
+      tracker.seed({
+        WEAPON_BALANCE_BY_FORCE = { name = "Balance by Force", weapon = "Bow of the Last Guardian" },
+        WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" },
+      })
+      local running = { sprite = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, text = "25" }
+      local function buffs(sprite)
+        return sprite == running.sprite and running or nil
+      end
+      local function shown()
+        return tracker.tiles({ SPECIAL }, {}, nil, nil, nil, buffs)[1].buff
+      end
+      assert.is_nil(shown())
+      tracker.wear({ BOW })
+      use(tracker, nil)
+      assert.are.equal(running, shown())
+      assert.are.equal(running, tracker.buff(SPECIAL, buffs))
+      tracker.wear({ STAFF })
+      assert.is_nil(shown())
     end)
 
     it("redraws only when the worn weapons change", function()
@@ -316,55 +346,6 @@ describe("cooldowns.tracker", function()
       assert.is_true(ready(tracker))
       tracker.wear(nil, RED)
       assert.is_false(ready(tracker))
-    end)
-
-    describe("by the cooldown label of the game's own slot", function()
-      -- The slots as src/adapter barSlots reads them, the Essence of Finality's label reading text.
-      local function label(text)
-        return { [10231] = { keybind = "V", usable = true, cooldown = text } }
-      end
-      -- A tracker two ticks after the worn amulet's special, its label having counted when shown is true.
-      local function used(shown)
-        local tracker = cooldowns.tracker()
-        tracker.wear(nil, RED)
-        use(tracker, RAIN, 1000)
-        tracker.checkEssence(label(shown and "30" or nil))
-        tracker.onTick(noAbility)
-        tracker.onTick(noAbility)
-        return tracker
-      end
-
-      it("turns ready once the label clears for another amulet, and counts again once it shows", function()
-        local tracker = used(true)
-        tracker.checkEssence(label(nil))
-        assert.is_true(ready(tracker))
-        tracker.checkEssence(label("28"))
-        assert.are.equal(28.2, tracker.tiles({ ESSENCE }, {})[1].remaining)
-      end)
-
-      it("keeps counting before the label has shown, for a label never seen to count, and with no slot", function()
-        local tracker = cooldowns.tracker()
-        tracker.wear(nil, RED)
-        use(tracker, RAIN, 1000)
-        tracker.checkEssence(label("30"))
-        use(tracker, RAIN, 1001)
-        tracker.checkEssence(label(nil))
-        assert.is_false(ready(tracker))
-        tracker = used(false)
-        tracker.checkEssence(label(nil))
-        assert.is_false(ready(tracker))
-        tracker = used(true)
-        tracker.checkEssence({})
-        assert.is_false(ready(tracker))
-      end)
-
-      it("leaves the tile alone for a label no weapon special's cooldown matches", function()
-        local tracker = used(true)
-        for _, text in ipairs({ "1m", "12" }) do
-          tracker.checkEssence(label(text))
-          assert.are.equal(28.2, tracker.tiles({ ESSENCE }, {})[1].remaining)
-        end
-      end)
     end)
 
     it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()

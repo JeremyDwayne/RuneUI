@@ -30,8 +30,6 @@ local NO_STACKS = {}
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 local NO_AMULET = {}
 local NO_COOLDOWN = {}
--- Ticks after an Essence of Finality special in which the game's slot may not show its cooldown yet.
-local ESSENCE_LABEL_TICKS = 2
 -- The slot of a weapon special whose weapon has to be equipped first: no key, and not usable.
 local UNWORN = { usable = false }
 -- The just-used struct key every worn weapon's special reports, which is also the key of the special attack tile. That
@@ -159,13 +157,12 @@ function cooldowns.tracker(fromEssence)
   local essenceStored = {}
   -- The Essence of Finality worn, or last worn under another necklace, or NO_AMULET before one reads.
   local amulet = NO_AMULET
-  -- Server ticks since the last Essence of Finality special, and whether the game's slot has shown one's cooldown.
-  local sinceEssence = 0
-  local essenceLabelled = false
   -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
   -- the cooldown key its last special started, or false for a special that started none.
   local worn = {}
   local wornFrom = nil
+  -- The keys of the worn weapons' specials, or nil until next asked for.
+  local wornSpecials = nil
   local specialOf = {}
 
   local fired = {}
@@ -319,12 +316,6 @@ function cooldowns.tracker(fromEssence)
     return false
   end
 
-  -- Files key, the cooldown the worn amulet's special started, or false for none, under the worn weapon's style.
-  local function storeEssence(key)
-    essenceStored[amulet] = essenceStored[amulet] or {}
-    essenceStored[amulet][tracker.style() or ESSENCE] = key
-  end
-
   -- Names a cooldown that started this tick from the just-used ability, read here because it can be sent after the
   -- _START change. A just-used var not sent this tick is stale, so the cooldown keeps its earlier name. An Essence of
   -- Finality special takes the name on its own key, and the cooldown it started, if any, becomes its tile's for the
@@ -334,10 +325,9 @@ function cooldowns.tracker(fromEssence)
   function tracker.onTick(readJustUsed)
     local info = justUsedSent and readJustUsed() or nil
     local key = nil
-    sinceEssence = sinceEssence + 1
     if info ~= nil and info.key == ESSENCE then
-      storeEssence(specialStarted())
-      sinceEssence = 0
+      essenceStored[amulet] = essenceStored[amulet] or {}
+      essenceStored[amulet][tracker.style() or ESSENCE] = specialStarted()
       key = ESSENCE
       ability(ESSENCE)
       changed = true
@@ -394,6 +384,7 @@ function cooldowns.tracker(fromEssence)
     for i, weapon in ipairs(weapons or {}) do
       worn[i] = { id = weapon.id, name = weapon.name:lower() }
     end
+    wornSpecials = nil
     changed = true
   end
 
@@ -407,6 +398,7 @@ function cooldowns.tracker(fromEssence)
   -- keeps the one seeded before, so learned names can follow src/presets. forms lists { name, icon } for
   -- every form the ability's bar slot can show, such as Greater Sunshine, and weapon names a weapon special's weapon.
   function tracker.seed(saved)
+    wornSpecials = nil
     for key, info in pairs(saved) do
       local a = abilities[key] or {}
       abilities[key] = a
@@ -440,9 +432,24 @@ function cooldowns.tracker(fromEssence)
     return left * 6 / 10, (finish - globalStart) * 6 / 10
   end
 
+  -- The keys of the specials whose weapon's name is in a worn weapon's name, so an augmented one matches too.
+  local function specialsWorn()
+    if wornSpecials == nil then
+      wornSpecials = {}
+      for _, weapon in ipairs(worn) do
+        for key, a in pairs(abilities) do
+          if a.weapon ~= nil and key:sub(1, #WEAPON) == WEAPON and weapon.name:find(a.weapon, 1, true) then
+            wornSpecials[#wornSpecials + 1] = key
+          end
+        end
+      end
+    end
+    return wornSpecials
+  end
+
   -- The weapon special cooldown the special attack tile counts: the one a worn weapon's last special started, or
-  -- before its first special, such as after a reload, that of the special whose weapon's name is in a worn weapon's
-  -- name, so an augmented one matches too. A weapon whose special has no cooldown counts none.
+  -- before its first special, such as after a reload, that of the special found by its weapon's name. A weapon whose
+  -- special has no cooldown counts none.
   local function specialCooldown()
     for _, weapon in ipairs(worn) do
       local stored = specialOf[weapon.id]
@@ -450,56 +457,23 @@ function cooldowns.tracker(fromEssence)
         return stored and abilities[stored] or NO_COOLDOWN
       end
     end
-    for _, weapon in ipairs(worn) do
-      for key, a in pairs(abilities) do
-        if a.weapon ~= nil and key:sub(1, #WEAPON) == WEAPON and weapon.name:find(a.weapon, 1, true) then
-          return a
+    return abilities[specialsWorn()[1]] or NO_COOLDOWN
+  end
+
+  -- The running buff of the ability with key and icon, found by src/buffmatch through buffs(sprite), or nil. The
+  -- special attack's is that of a worn weapon's special.
+  local function runningBuff(key, icon, buffs)
+    if key == SPECIAL then
+      for _, special in ipairs(specialsWorn()) do
+        local a = abilities[special]
+        local buff = buffmatch.find(buffs, special, a.icon, a.forms)
+        if buff ~= nil then
+          return buff
         end
       end
+      return nil
     end
-    return NO_COOLDOWN
-  end
-
-  -- The cooldown the worn amulet's special started in the worn weapon's style, or NO_COOLDOWN.
-  local function essenceCooldown()
-    local byStyle = essenceStored[amulet] or NO_COOLDOWN
-    local stored = byStyle[tracker.style() or ESSENCE]
-    if stored == nil then
-      stored = byStyle[ESSENCE]
-    end
-    return abilities[stored] or NO_COOLDOWN
-  end
-
-  -- Corrects the Essence of Finality's tile by the cooldown label of the game's own slot for it, in slots as tiles
-  -- takes them, which counts the special of the amulet worn now. This catches a swap src/amulets cannot see. A label
-  -- with other seconds than the tile's names the weapon special whose cooldown it matches. An empty one means the
-  -- special has none, once a label has been seen to count and the last use is ESSENCE_LABEL_TICKS old.
-  function tracker.checkEssence(slots)
-    local slot = slots[ESSENCE_SLOT]
-    local shown = slot and tonumber(slot.cooldown or 0)
-    if shown == nil then
-      return
-    end
-    local function matches(a)
-      return math.abs(math.max(0, secondsLeft(ticksTo(a.finish))) - shown) <= 1
-    end
-    if shown == 0 then
-      if essenceLabelled and sinceEssence >= ESSENCE_LABEL_TICKS and not matches(essenceCooldown()) then
-        storeEssence(false)
-      end
-      return
-    end
-    if matches(essenceCooldown()) then
-      essenceLabelled = true
-      return
-    end
-    for key, a in pairs(abilities) do
-      if key:sub(1, #WEAPON) == WEAPON and matches(a) then
-        essenceLabelled = true
-        storeEssence(key)
-        return
-      end
-    end
+    return buffmatch.find(buffs, key, icon, abilities[key] and abilities[key].forms)
   end
 
   -- The item id of the worn weapon whose name holds name, in lower case, or nil with none worn.
@@ -546,7 +520,12 @@ function cooldowns.tracker(fromEssence)
     if key == SPECIAL then
       timed = specialCooldown()
     elseif key == ESSENCE then
-      timed = essenceCooldown()
+      local byStyle = essenceStored[amulet] or NO_COOLDOWN
+      local stored = byStyle[tracker.style() or ESSENCE]
+      if stored == nil then
+        stored = byStyle[ESSENCE]
+      end
+      timed = abilities[stored] or NO_COOLDOWN
     end
     local left = ticksTo(timed.finish)
     local cooldown = (timed.start ~= nil and timed.finish ~= nil and timed.finish > timed.start)
@@ -588,7 +567,7 @@ function cooldowns.tracker(fromEssence)
         break
       end
     end
-    local buff = buffs and buffmatch.find(buffs, key, icon, a.forms)
+    local buff = buffs and runningBuff(key, icon, buffs)
     if buff ~= nil and buff.text == nil then
       buff = nil
     end
@@ -616,8 +595,7 @@ function cooldowns.tracker(fromEssence)
   -- The src/auras model of the running buff of the ability with key, found by src/buffmatch through buffs(sprite),
   -- or nil while none runs. A custom buff group shows an ability's buff through this.
   function tracker.buff(key, buffs)
-    local a = abilities[key] or NO_COOLDOWN
-    return buffmatch.find(buffs, key, a.icon, a.forms)
+    return runningBuff(key, abilities[key] and abilities[key].icon, buffs)
   end
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
