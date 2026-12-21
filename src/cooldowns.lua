@@ -36,6 +36,10 @@ local NO_COOLDOWN = {}
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
 local WEAPON = "WEAPON_"
 local NECRO_WEAPON = "WEAPON_NECRO_"
+-- The icons the action bar shows for the Weapon Special Attack and Essence of Finality abilities, whatever weapon or
+-- stored special they use.
+local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
+local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
 -- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
 -- the first charge returns and the _CHARGE2 pair when the second does.
@@ -265,7 +269,6 @@ function cooldowns.tracker()
       a.lockout = new
     elseif key == base then
       a.finish = new
-      a.reset = (new == 0 and not seeding) or nil
     else
       a.charged = new
     end
@@ -417,6 +420,34 @@ function cooldowns.tracker()
     return NO_COOLDOWN
   end
 
+  -- Whether a weapon whose name holds name, in lower case, is worn.
+  local function wearing(name)
+    for _, weapon in ipairs(worn) do
+      if weapon.name:find(name, 1, true) then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
+  -- A weapon special's is the Weapon Special Attack slot while its weapon is worn, and else the Essence of
+  -- Finality's, which is the only way left to use it, or false with no Essence of Finality on the bars, as no key
+  -- uses it. nil for any other tile.
+  local function specialSlot(key, slots)
+    if key == ESSENCE then
+      return slots[ESSENCE_SLOT]
+    elseif key:sub(1, #WEAPON) == WEAPON then
+      local weapon = abilities[key] and abilities[key].weapon
+      if weapon ~= nil and not wearing(weapon) then
+        return slots[ESSENCE_SLOT] or false
+      end
+      return slots[SPECIAL_SLOT]
+    elseif key == SPECIAL then
+      return slots[SPECIAL_SLOT]
+    end
+  end
+
   -- The tile model of the ability with key, as tracker.tiles describes it.
   local function tile(key, slots, stacks, queuedIcon, buffs)
     local a = abilities[key] or {}
@@ -460,7 +491,10 @@ function cooldowns.tracker()
       left = ticksTo(a.lockout)
       count = (a.stage + 1) .. "/" .. RECASTS[key]
     end
-    local slot = icon and slots[icon]
+    local slot = specialSlot(key, slots)
+    if slot == nil then
+      slot = icon and slots[icon]
+    end
     for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
       if slots[form.icon] ~= nil then
         name = form.name
@@ -477,12 +511,13 @@ function cooldowns.tracker()
       key = key,
       name = name,
       initials = initials(name),
+      item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON,
+      short = key == SPECIAL and "Spec" or nil,
       buff = buff,
       icon = icon,
-      keybind = slot and slot.keybind,
+      keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
       ready = left <= 0,
-      reset = timed.reset,
       remaining = left > 0 and left * 6 / 10 or nil,
       cooldown = cooldown,
       count = count,
@@ -502,11 +537,10 @@ function cooldowns.tracker()
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
-  -- A tile with no matching slot counts as usable. A tile whose ability a reset brought back, its END var set to 0
-  -- this session, is reset until it fires again. A charge ability's tile is ready while a charge is left,
-  -- with charges and count its charges left and, below two, recharge = { remaining, length } in seconds for
-  -- the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such as
-  -- "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
+  -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge
+  -- is left, with charges and count its charges left and, below two, recharge = { remaining, length } in seconds
+  -- for the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such
+  -- as "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
   -- and stacks.
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown its special started in the worn weapon's style.

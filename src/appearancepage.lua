@@ -526,7 +526,7 @@ local function settingsPage(page, width, height, deps, define, plain)
   -- roles role(id) gives. Clicks on a row scrolled out of view do nothing, and its colour opens the page's colour
   -- popup.
   local function labelRows(list, role)
-    local row = addRow(labeltable.HEAD_H + #list * labeltable.ROW_H)
+    local row = addRow(labeltable.height(#list))
     buildColourPopup()
     local function lands(top, h)
       return shows(row, top) and shows(row, top + h - 1)
@@ -538,6 +538,7 @@ local function settingsPage(page, width, height, deps, define, plain)
           local offset = viewY + row.y - scroll
           colourPopup.openBeside(right, offset + top, offset + bottom, setting)
         end,
+        close = colourPopup.close,
       },
       value = function(labelID)
         return saved.appearance().labels[labelID]
@@ -558,6 +559,9 @@ local function settingsPage(page, width, height, deps, define, plain)
       addRecent = saved.addRecentColour,
       wheel = wheel,
       lands = lands,
+      moved = function()
+        scrollTo(scroll)
+      end,
     })
     for _, f in ipairs(t.fields) do
       row.fields[#row.fields + 1] = f

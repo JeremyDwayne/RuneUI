@@ -42,6 +42,15 @@ local function sprite(parent, name, x, y, w, h, tiling)
   return c
 end
 
+-- to snapped to a whole step, the next one from from in the way it moved, so an arrow step smaller than a list's
+-- row still moves it a row.
+function scrollbar.snap(to, from, step)
+  if to > from then
+    return -(-to // step) * step
+  end
+  return to // step * step
+end
+
 -- A scrollbar h tall at x, y on parent, for a view h tall. onScroll(y) asks the owner to scroll to y, which the
 -- owner does by calling set. Returns { set, wheel, grip, follow, cancel, destroy }: set(scroll, contentH) shows scroll
 -- within content contentH tall and returns scroll clamped to it; wheel(c) scrolls by the wheel over c;

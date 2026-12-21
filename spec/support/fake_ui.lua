@@ -26,6 +26,8 @@ local function call(method)
     -- AlignTo(both) or AlignTo(horizontal, vertical) makes the alignment readable as alignHorizontal and
     -- alignVertical, as on the client.
     if method == "AlignTo" then
+      -- The client has no overload for a nil alignment, such as an AlignMode it lacks.
+      assert(a ~= nil, "sol: no matching function call takes this number of arguments and the specified types")
       data.alignHorizontal = a
       data.alignVertical = b or a
     end
@@ -364,6 +366,11 @@ end
 -- Clicks the hit area textHit finds, as press does for a label.
 function fake.pressText(text)
   fake.hook(fake.textHit(text), "ONCLICK")
+end
+
+-- The parent c was built on, or nil for a root.
+function fake.parentOf(c)
+  return dataOf[c].parent
 end
 
 function fake.hasHook(c, name)

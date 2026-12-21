@@ -20,6 +20,13 @@ local indexOf = util.indexOf
 
 -- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
 savedgroups.STYLES = showrules.STYLES
+-- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
+savedgroups.HANDS = { "two", "dual" }
+
+-- The id of style's list for hands: its own for "two" or "dual", else the style's.
+function savedgroups.listId(style, hands)
+  return (hands == "two" or hands == "dual") and style .. "." .. hands or style
+end
 savedgroups.GROWS = { "up", "down", "left", "right" }
 -- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
 savedgroups.ABILITIES = {
@@ -61,6 +68,7 @@ savedgroups.LABELS = {
   label("keybind", "Keybind", 3, true, "keybinds"),
   label("count", "Charges and stacks", 7, true),
   label("name", "Ability name", 8, false),
+  label("itemName", "Item name", 8, true),
 }
 -- Each label's default setting by id.
 local LABEL_DEFAULTS = {}
@@ -77,8 +85,11 @@ savedgroups.BUFF_STYLES = {
   { id = "off", label = "Off" },
 }
 -- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
--- is a dark warm grey near the game's action bar slots, light enough to show an item icon's dark edges.
+-- is a dark warm grey near the game's action bar slots.
 savedgroups.TILE_COLOURS = { background = 0x3a342c, border = 0x000000 }
+-- The background an item tile, such as a weapon special's or Ammo in use, takes by default: a light stone grey, so
+-- the dark item sprites show on it.
+savedgroups.ITEM_BACKGROUND = 0xcfc8ba
 local TILE_FIELDS = { "background", "border" }
 
 -- value when it is a 0xRRGGBB colour or keyword, or nil.
@@ -90,14 +101,15 @@ local function colourOr(keyword, value)
   return type(value) == "number" and rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
 end
 
--- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
-function savedgroups.tileRgb(group, all, field)
+-- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or fallback, which
+-- is the field's default when nil.
+function savedgroups.tileRgb(group, all, field, fallback)
   local own = group[field]
   if type(own) == "number" then
     return own
   end
   local every = all and all[field]
-  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
+  return type(every) == "number" and every or fallback or savedgroups.TILE_COLOURS[field]
 end
 
 -- The list a per-style group shows before any combat style is known.
@@ -222,8 +234,8 @@ local function readLabels(saved)
 end
 
 -- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
--- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [style] = { key } }.
--- keys is the shared list.
+-- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
+-- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
   saved = type(saved) == "table" and saved or {}
   local styles = type(saved.styles) == "table" and saved.styles or {}
@@ -241,6 +253,10 @@ local function readGroup(saved, default)
   end
   for _, style in ipairs(savedgroups.STYLES) do
     group.styles[style] = stringsOnly(styles[style])
+    for _, hands in ipairs(savedgroups.HANDS) do
+      local id = savedgroups.listId(style, hands)
+      group.styles[id] = stringsOnly(styles[id])
+    end
   end
   return group
 end
@@ -261,14 +277,16 @@ function savedgroups.bar(settings)
   return readGroup(settings, customDefault("custom1"))
 end
 
--- The names of every bar store holds: the built-in ones, then the added ones in saved order.
-function savedgroups.saved(store)
+-- The names of every bar store holds, or with added those names in place of the saved ones: the built-in ones, then
+-- the added ones in saved order.
+function savedgroups.saved(store, added)
   local names = {}
   for _, default in ipairs(savedgroups.GROUPS) do
     names[#names + 1] = default.name
   end
   local index = store.get(savedgroups.INDEX)
-  for _, name in ipairs(type(index) == "table" and type(index.names) == "table" and index.names or {}) do
+  local saved = added or type(index) == "table" and type(index.names) == "table" and index.names or {}
+  for _, name in ipairs(saved) do
     if savedgroups.customNumber(name) ~= nil and indexOf(names, name) == nil then
       names[#names + 1] = name
     end
@@ -292,11 +310,26 @@ local function presetGroups()
   return groups, { DEFENSIVES.name }
 end
 
--- { [name] = record } of the bars store holds, the added ones' names in order, and whether any were saved.
+-- The list order of the bars names holds: a saved order of those same names, or names as they are.
+local function readOrder(saved, names)
+  if type(saved) ~= "table" or #saved ~= #names then
+    return { table.unpack(names) }
+  end
+  for _, name in ipairs(names) do
+    if indexOf(saved, name) == nil then
+      return { table.unpack(names) }
+    end
+  end
+  return { table.unpack(saved) }
+end
+
+-- { [name] = record } of the bars store holds, the added ones' names in order, whether any were saved, and every
+-- bar's name in list order.
 local function readGroups(store)
-  if type(store.get(savedgroups.INDEX)) ~= "table" then
+  local index = store.get(savedgroups.INDEX)
+  if type(index) ~= "table" then
     local groups, added = presetGroups()
-    return groups, added, false
+    return groups, added, false, readOrder(nil, savedgroups.saved(store, added))
   end
   local groups, added = {}, {}
   for i, name in ipairs(savedgroups.saved(store)) do
@@ -306,7 +339,7 @@ local function readGroups(store)
       added[#added + 1] = name
     end
   end
-  return groups, added, true
+  return groups, added, true, readOrder(index.order, savedgroups.saved(store))
 end
 
 local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
@@ -332,7 +365,7 @@ end
 
 -- Loads the bars and known abilities from store, dropping malformed values.
 function savedgroups.load(store)
-  local groups, added, stored = readGroups(store)
+  local groups, added, stored, order = readGroups(store)
   local known = readKnown(store.get("known"))
   local savedIndex = store.get(savedgroups.INDEX)
   local all = {}
@@ -343,7 +376,7 @@ function savedgroups.load(store)
 
   -- Saves the added bars' names and the tile colours for every bar.
   local function saveIndex()
-    store.set(savedgroups.INDEX, { names = added, background = all.background, border = all.border })
+    store.set(savedgroups.INDEX, { names = added, order = order, background = all.background, border = all.border })
   end
 
   -- Saves the bars named, or every bar the first time anything is saved.
@@ -361,6 +394,13 @@ function savedgroups.load(store)
     for _, name in ipairs(names) do
       local out = labels.saving(groups[name], LABEL_DEFAULTS)
       out.timers = timerbars.saving(groups[name].timers)
+      -- A hands list left empty shows the style's, so it is not saved.
+      out.styles = {}
+      for id, list in pairs(groups[name].styles) do
+        if #list > 0 or not id:find(".", 1, true) then
+          out.styles[id] = list
+        end
+      end
       store.set(savedgroups.PREFIX .. name, out)
     end
   end
@@ -380,6 +420,7 @@ function savedgroups.load(store)
     local name = "custom" .. number + 1
     groups[name] = group or readGroup(nil, customDefault(name))
     added[#added + 1] = name
+    order[#order + 1] = name
     saveIndex()
     save(name)
     return name
@@ -421,14 +462,23 @@ function savedgroups.load(store)
     return version
   end
 
-  -- Names of the bars in use, built-in ones first, then added ones in the order added.
+  -- Names of the bars in use, in the order the player put them in, a new one last.
   function s.groupNames()
-    local names = {}
-    for _, default in ipairs(savedgroups.GROUPS) do
-      names[#names + 1] = default.name
+    return { table.unpack(order) }
+  end
+
+  -- Moves name's bar to index in the list. Returns whether it moved.
+  function s.moveGroup(name, index)
+    local from = indexOf(order, name)
+    index = from and whole(clamp(index, 1, #order))
+    if from == nil or index == from then
+      return false
     end
-    table.move(added, 1, #added, #names + 1, names)
-    return names
+    table.remove(order, from)
+    table.insert(order, index, name)
+    saveIndex()
+    save()
+    return true
   end
 
   -- name's bar as its SETTINGS fields, or nil for one not in use. Read only.
@@ -545,6 +595,7 @@ function savedgroups.load(store)
       return false
     end
     table.remove(added, at)
+    table.remove(order, indexOf(order, name))
     groups[name] = nil
     saveIndex()
     store.delete(savedgroups.PREFIX .. name)
@@ -563,6 +614,16 @@ function savedgroups.load(store)
       return NO_KEYS
     end
     return listFor(name, style)
+  end
+
+  -- The keys name's bar shows with style and hands, as src/adapter.hands reads them: the style's list for those
+  -- hands while it holds any, else the style's own. nil when name is not in use. Read only.
+  function s.shownKeys(name, style, hands)
+    local own = style ~= nil and s.keys(name, savedgroups.listId(style, hands))
+    if own and #own > 0 then
+      return own
+    end
+    return s.keys(name, style)
   end
 
   -- Adds key to the end of name's list for style, leaving every other bar as it is. Returns false, changing nothing,

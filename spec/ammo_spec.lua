@@ -41,14 +41,25 @@ describe("ammo", function()
     tick({}, spore("29"))
     local waiting = tick({}, spore("29"))
     assert.are.same({ "Spore", 0, "29", nil }, { waiting.short, waiting.count, waiting.cooldown, waiting.earned })
-    assert.are.same(
-      { key = "ammoStacks", count = 0, max = 12, gold = 0, text = "cooldown 28" },
-      ammo.row(tick({}, spore("28")))
-    )
+    local row = ammo.row(tick({}, spore("28")))
+    assert.are.same({ "28", true }, { row.text, row.cooling })
     tick({}, spore("1"))
     tick({}, {})
     local building = tick(spore("30<br>(1)"), {})
     assert.are.same({ 1, nil }, { building.count, building.cooldown })
+  end)
+
+  it("shows the cooldown as red blocks for the time left of its full length, with its seconds", function()
+    local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
+    local function row(text, fill)
+      local waiting = { sprite = SPORE_BUFF, text = text, left = fill * 30, full = 30, fill = fill }
+      return ammo.row(ammo.model(reads, bar({}), bar({ [SPORE_BUFF] = waiting })))
+    end
+    assert.are.same(
+      { key = "ammoStacks", count = 8, max = 12, gold = 0, cooling = true, text = "20" },
+      row("20", 20 / 30)
+    )
+    assert.are.equal(1, row("1", 1 / 30).count)
   end)
 
   it("becomes the earned buff with its time while it runs, the stacks bar full with words", function()
@@ -78,8 +89,8 @@ describe("ammo", function()
       local building =
         ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, stacks = "7" } }), bar({})))
       assert.are.same(
-        { ammo.KEY, -DEATHSPORE, "7", true, nil },
-        { building.key, building.icon, building.count, building.ready, building.buff }
+        { ammo.KEY, -DEATHSPORE, "7", true, nil, true, "Spore" },
+        { building.key, building.icon, building.count, building.ready, building.buff, building.item, building.short }
       )
       local earned = { sprite = SPORE_BUFF, text = "9", fill = 1 }
       local free = ammo.tile(ammo.model(reads, bar({ [SPORE_BUFF] = earned }), bar({})))

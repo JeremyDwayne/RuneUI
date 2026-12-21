@@ -95,12 +95,28 @@ describe("stackbar", function()
 
   it("shows a row's text in place of its count even with its text off", function()
     local bar = necrosis()
-    local waiting = { key = "ammoStacks", count = 0, max = 12, gold = 0, text = "cooldown 28" }
+    local waiting = { key = "ammoStacks", count = 0, max = 12, gold = 0, text = "28" }
     bar.show(waiting)
-    assert.is_not_nil(samples.label("cooldown 28"))
+    assert.is_not_nil(samples.label("28"))
     fake.writes = 0
     bar.show(waiting)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("grows its layer round a label taller than the bar, keeping the bar where it is placed", function()
+    local bar = stackbar.create(fake.component(), "ammoStacks")
+    bar.show({ key = "ammoStacks", count = 3, max = 12, gold = 0, cooling = true, text = "20" })
+    local label = samples.label("20")
+    local layerH = bar.layer.height
+    assert.is_true(label.y >= 0 and label.y + label.height <= layerH)
+    assert.are.same({ 6, (layerH - 6) // 2 }, { bar.bounds.h, bar.bounds.y })
+  end)
+
+  it("fills a cooling row's blocks in the cooldown red", function()
+    local bar, _, drawn = necrosis()
+    bar.show({ key = "ammoStacks", count = 2, max = 12, gold = 0, cooling = true, text = "5" })
+    local fills = drawn()
+    assert.are.same({ draw.COLOURS.cooldown, draw.COLOURS.cooldown, EMPTY }, { fills[1], fills[2], fills[3] })
   end)
 
   it("shows its count when asked, and takes a look without a model", function()

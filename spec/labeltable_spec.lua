@@ -3,20 +3,28 @@ local samples = require("spec/support/samples")
 local colourpicker = require("src/colourpicker")
 local labeltable = require("src/labeltable")
 
--- A table of one Keybind label on a root, saving into its setting and logging each save. lands, when given, says
--- whether the row shows.
+-- A table of a Keybind and a Cooldown label on a root, saving into their settings and logging each save as
+-- { field, value, preview, id }. lands, when given, says whether a part shows.
 local function table1(lands)
   local root = fake.component()
-  local h = { saves = {}, setting = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" } }
+  local h = {
+    saves = {},
+    settings = {
+      keybind = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
+      cooldown = { on = false, place = 5, x = 0, y = 0, size = 14, colour = "yellow" },
+    },
+    moved = 0,
+  }
+  h.setting = h.settings.keybind
   local deps = {
     popup = colourpicker.create(root, { w = 884, h = 552 }),
-    value = function()
-      return h.setting
+    value = function(id)
+      return h.settings[id]
     end,
-    set = function(_, field, value, preview)
-      h.saves[#h.saves + 1] = { field, value, preview == true }
+    set = function(id, field, value, preview)
+      h.saves[#h.saves + 1] = { field, value, preview == true, id }
       if not preview then
-        h.setting[field] = value
+        h.settings[id][field] = value
       end
       h.table.show()
     end,
@@ -31,8 +39,13 @@ local function table1(lands)
     end,
     addRecent = function() end,
     lands = lands,
+    moved = function()
+      h.moved = h.moved + 1
+    end,
   }
-  h.table = labeltable.create(root, 164, 154, 706, { { id = "keybind", label = "Keybind" } }, deps)
+  h.popup = deps.popup
+  local rows = { { id = "keybind", label = "Keybind" }, { id = "cooldown", label = "Cooldown" } }
+  h.table = labeltable.create(root, 164, 154, 706, rows, deps)
   h.table.show()
   return h
 end
@@ -43,26 +56,54 @@ local function field(content)
   end)
 end
 
--- The HUD check box, the right of a row's two.
-local function hudCheck()
+-- The Match style page check box, the one in the open row's settings.
+local function matchCheck()
   return fake.find(function(c, d)
-    return d.check and d.x > 164 + 100 and fake.shown(c)
+    return d.check ~= nil and fake.shown(c) and d.x == 120
+  end)
+end
+
+-- The row reading label, as its click area.
+local function rowOf(label)
+  local name = samples.label(label)
+  return fake.find(function(c, d)
+    return fake.hasHook(c, "ONCLICK") and d.width == 706 and c.parent == name.parent
   end)
 end
 
 describe("labeltable", function()
   before_each(fake.reset)
 
-  it("ticks HUD for a size that follows the Style page, and steps on from the points it stands for", function()
+  it(
+    "ticks Match style page while size and colour follow the Style page, and unticking gives each its value",
+    function()
+      local h = table1()
+      assert.is_not_nil(field("10"))
+      assert.is_true(matchCheck().value)
+      fake.tick(matchCheck())
+      assert.are.same({ { "size", 10, false, "keybind" }, { "colour", 0xffffff, false, "keybind" } }, h.saves)
+      fake.press("+", 3)
+      assert.are.same({ "size", 11, false, "keybind" }, h.saves[3])
+      assert.is_not_nil(field("11"))
+      fake.tick(matchCheck())
+      assert.are.same({ h.settings.keybind.size, h.settings.keybind.colour }, { "hud", "hud" })
+      -- A size that follows with a colour of its own leaves the box unticked.
+      h.settings.keybind.colour = 0xaa0000
+      h.table.show()
+      assert.is_false(matchCheck().value)
+    end
+  )
+
+  it("opens another label's settings in place of the first, closing the colour popup", function()
     local h = table1()
-    assert.is_not_nil(field("10"))
-    fake.tick(hudCheck())
-    assert.are.same({ "size", 10, false }, h.saves[1])
+    assert.are.same({ "Top right", "Off" }, { samples.label("Top right").content, samples.label("Off").content })
+    fake.press("Match HUD")
+    assert.is_true(h.popup.isOpen())
+    fake.hook(rowOf("Cooldown"), "ONCLICK")
+    assert.are.same({ false, 1 }, { h.popup.isOpen(), h.moved })
+    assert.is_not_nil(field("14"))
     fake.press("+", 3)
-    assert.are.same({ "size", 11, false }, h.saves[2])
-    assert.is_not_nil(field("11"))
-    fake.tick(hudCheck())
-    assert.are.same({ "size", "hud", false }, h.saves[3])
+    assert.are.same({ "size", 15, false, "cooldown" }, h.saves[#h.saves])
   end)
 
   it("takes no click on its place or colour while its row is scrolled out of view", function()
@@ -86,16 +127,27 @@ describe("labeltable", function()
       return fake.hasHook(c, "ONCLICK") and d.width == 34 and d.height == 34
     end)
     fake.hook(places, "ONCLICK", 25, 13)
-    assert.are.same({ "place", 6, false }, h.saves[1])
+    assert.are.same({ "place", 6, false, "keybind" }, h.saves[1])
     fake.hook(field("0"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "-12")
-    assert.are.same({ "x", -12, false }, h.saves[2])
+    assert.are.same({ "x", -12, false, "keybind" }, h.saves[2])
   end)
 
   it("opens the colour popup on a label's colour and saves the colour clicked", function()
     local h = table1()
     fake.press("Match HUD")
     fake.hook(samples.chip("Game yellow"), "ONCLICK")
-    assert.are.same({ "colour", "yellow", false }, h.saves[#h.saves])
+    assert.are.same({ "colour", "yellow", false, "keybind" }, h.saves[#h.saves])
+  end)
+
+  it("opens the colour popup beside the colour's box, on the page", function()
+    local h = table1()
+    local openBeside, right = h.popup.openBeside, nil
+    h.popup.openBeside = function(r, ...)
+      right = r
+      return openBeside(r, ...)
+    end
+    fake.press("Match HUD")
+    assert.is_true(right - colourpicker.W >= 0, right)
   end)
 
   it("writes nothing redrawing unchanged settings", function()

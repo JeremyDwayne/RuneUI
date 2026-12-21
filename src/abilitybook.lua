@@ -29,8 +29,13 @@ local COOLDOWN_KEYS = {
 }
 local STRUCT = "COMBATV2_ABILITY_"
 local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
--- Abilities with a cooldown that no book read here holds, by source: { key, struct }.
+-- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no
+-- cooldown, so their tiles show their keybind and stay ready.
 local NAMED = {
+  { "NECROMANCY_BASIC_ATTACK", STRUCT .. "NECROMANCY_BASIC_ATTACK", "Necromancy", "Necromancy basic attack" },
+  { "MAGIC_BASIC_ATTACK", STRUCT .. "MAGIC_BASIC_ATTACK", "Magic", "Magic basic attack" },
+  { "RANGED_BASIC_ATTACK", STRUCT .. "RANGED_BASIC_ATTACK", "Ranged", "Ranged basic attack" },
+  { "MELEE_BASIC_ATTACK", STRUCT .. "MELEE_BASIC_ATTACK", "Melee", "Melee basic attack" },
   { "NECROMANCY_COMMAND_SKELETON_WARRIOR", STRUCT .. "NECROMANCY_COMMAND_SKELETON_WARRIOR", "Necromancy" },
   { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", STRUCT .. "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
   { "NECROMANCY_COMMAND_VENGEFUL_GHOST", STRUCT .. "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
@@ -41,9 +46,9 @@ local NAMED = {
   { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
   { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
 }
--- Each weapon special with a cooldown, by cooldown key, and the struct naming it and its weapon. Their rows are listed
--- under Weapons by the weapon's name, as players know weapons better than their specials, with the special's name below
--- and found by search.
+-- Each weapon special with a cooldown or a buff of its own, by key, the struct naming it and its weapon, and the row it
+-- takes when that struct does not read. Their rows are listed under Weapons by the weapon's name, as players know
+-- weapons better than their specials, with the special's name below and found by search.
 local WEAPONS = {
   { "WEAPON_BLACK_HOLE", "COMBATV2_ABILITY_WEAPON_BLACK_HOLE_COOLDOWN" },
   { "WEAPON_CRYSTAL_RAIN", "COMBATV2_ABILITY_WEAPON_CRYSTAL_RAIN_COOLDOWN" },
@@ -58,6 +63,76 @@ local WEAPONS = {
   { "WEAPON_NECRO_DEVOURER_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_DEVOURER_ARMGUARD_T95_WEAPON_COOLDOWN" },
   { "WEAPON_NECRO_RASIAL_ARMGUARD_T95", "COMBATV2_DEBUFF_NECRO_RASIAL_ARMGUARD_T95_WEAPON_COOLDOWN" },
   { "WEAPON_NECRO_UNDERWORLD_ARMGUARD_T70", "COMBATV2_DEBUFF_NECRO_UNDERWORLD_ARMGUARD_T70_WEAPON_COOLDOWN" },
+  -- Balance by Force has no cooldown, so its tile shows only its buff while it runs.
+  {
+    "WEAPON_BALANCE_BY_FORCE",
+    "COMBATV2_ABILITY_WEAPON_BALANCE_BY_FORCE",
+    { weapon = "Bow of the Last Guardian", name = "Balance by Force", icon = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE },
+  },
+}
+-- The weapon specials with no cooldown var, by the text every kind of their weapon's name holds and the special's
+-- name. Their tiles show the keybind that fires them and any buff they give. Each is keyed WEAPON_ and its name in
+-- capitals, and takes its weapon's item icon from the struct of that name where the game has one.
+local SPECIALS = {
+  { "Armadyl godsword", "Armadyl's Judgement" },
+  { "Bone dagger", "Backstab" },
+  { "Dragon hatchet", "Clobber" },
+  { "Korasi's sword", "Disrupt" },
+  { "Dragon mace", "Draconic Blow" },
+  { "Dragon longsword", "Draconic Cleave" },
+  { "Dragon dagger", "Draconic Puncture" },
+  { "Dragon scimitar", "Draconic Slash" },
+  { "Abyssal whip", "Energy Drain" },
+  { "Ancient mace", "Favour of the War God" },
+  { "Vesta's longsword", "Feint" },
+  { "Lava whip", "Get Over Here!" },
+  { "Annihilation", "Gravitate" },
+  { "Saradomin godsword", "Healing Blade" },
+  { "Zamorak godsword", "Ice Cleave" },
+  { "Rune claws", "Impale" },
+  { "Brackish blade", "Liquefy" },
+  { "Noxious", "Mirrorback" },
+  { "Statius's warhammer", "Obliterate" },
+  { "Dragon 2h sword", "Powerstab" },
+  { "Granite maul", "Quick Smash" },
+  { "Dragon battleaxe", "Rampage" },
+  { "Saradomin sword", "Saradomin's Lightning" },
+  { "Dragon spear", "Shove" },
+  { "Dragon claw", "Slice & Dice" },
+  { "Vesta's spear", "Spear Wall" },
+  { "Barrelchest anchor", "Sunder" },
+  { "Dragon halberd", "Sweep" },
+  { "Varanus's Mercy", "The Final Flurry" },
+  { "Bandos godsword", "Warstrike" },
+  { "Darklight", "Weaken" },
+  { "Hand cannon", "Aimed Shot" },
+  { "Guthix bow", "Balanced Shot" },
+  { "Rune throwing axe", "Chain Hit" },
+  { "Strykebow", "Deep Burn" },
+  { "Zanik's crossbow", "Defiance" },
+  { "Dark bow", "Descent of Darkness" },
+  { "Zamorak bow", "Destructive Shot" },
+  { "Decimation", "Locate" },
+  { "Morrigan's throwing axe", "Hamstring" },
+  { "Morrigan's javelin", "Phantom Strike" },
+  { "Magic longbow", "Powershot" },
+  { "Saradomin bow", "Restorative Shot" },
+  { "Malachi's tooth", "Sanguine Volley" },
+  { "Gloomfire bow", "Shadowfall" },
+  { "Seercull", "Soulshot" },
+  { "Eldritch crossbow", "Split Soul" },
+  { "Magic shortbow", "Twin Fang" },
+  { "Guthix staff", "Claws of Guthix" },
+  { "Obliteration", "Devour" },
+  { "Zamorak staff", "Flames of Zamorak" },
+  { "Staff of Sliske", "From the Shadows" },
+  { "Iban's staff", "Iban Blast" },
+  { "Zuriel's staff", "Miasmic Barrage" },
+  { "Staff of light", "Power of Light" },
+  { "Penance trident", "Reap" },
+  { "Saradomin staff", "Saradomin Strike" },
+  { "Armadyl battlestaff", "Tempest of Armadyl" },
+  { "Legatus's emberstaff", "The Last Command" },
 }
 -- The icon a weapon special's tile shows when its weapon's does not read: the action bar's special attack icon.
 local SPECIAL_ICON = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
@@ -176,19 +251,35 @@ function abilitybook.create(client)
       local entry = preset and { struct = struct, name = preset.name, icon = preset.icon } or client.struct(struct)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
+        keys[key].subtitle = named[4]
         findUnlock(keys[key], (struct:gsub("^" .. STRUCT, "")))
       end
     end
     for _, weapon in ipairs(WEAPONS) do
       local key, struct = weapon[1], weapon[2]
       local found = client.weapon and client.weapon(struct)
+      if found == nil or found.name == nil or found.weapon == nil then
+        found = weapon[3]
+      end
       local entry
-      if found ~= nil and found.name ~= nil and found.weapon ~= nil then
+      if found ~= nil then
         entry =
           { struct = struct, name = found.weapon, subtitle = found.name, icon = found.icon, weapon = found.weapon }
       else
         local words = key:sub(#WEAPON + 1):lower():gsub("_", " ")
         entry = { struct = struct, name = words:sub(1, 1):upper() .. words:sub(2), icon = SPECIAL_ICON }
+      end
+      if keys[key] == nil then
+        add(list, keys, key, "Weapons", entry)
+      end
+    end
+    for _, special in ipairs(SPECIALS) do
+      local weapon, name = special[1], special[2]
+      local key = WEAPON .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
+      local found = client.weapon and client.weapon(STRUCT .. key)
+      local entry = { name = weapon, subtitle = name, icon = SPECIAL_ICON, weapon = weapon }
+      if found ~= nil and found.icon ~= nil then
+        entry.struct, entry.icon = found.struct, found.icon
       end
       if keys[key] == nil then
         add(list, keys, key, "Weapons", entry)

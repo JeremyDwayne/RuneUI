@@ -159,8 +159,10 @@ function auralists.groups(categories, choices, orders)
   end
   for key, category in pairs(categories) do
     local sprite = tonumber(key)
-    members[category][sprite] = true
-    all[sprite] = true
+    if members[category] ~= nil then
+      members[category][sprite] = true
+      all[sprite] = true
+    end
   end
   groups.order.buffs = ordered(all, orders.buffs, {})
   for _, name in ipairs(CATEGORIES) do

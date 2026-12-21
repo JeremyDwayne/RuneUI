@@ -7,34 +7,55 @@ local globalbar = require("src/globalbar")
 describe("globalbar", function()
   before_each(fake.reset)
 
-  it("fills once over the global cooldown, hides after and keeps its place", function()
-    local bar = globalbar.create(fake.component())
-    bar.show()
-    local track, gold
+  -- The strip's segments and fills, left to right.
+  local function parts(bar)
+    local tracks, fills = {}, {}
     for _, c in ipairs(fake.created) do
       if c.parent == bar.layer then
-        track = track or c.rgb == draw.COLOURS.border and c or nil
-        gold = gold or c.rgb == bardefs.GOLD and c or nil
+        local list = c.rgb == bardefs.GOLD and fills or c.rgb == draw.COLOURS.border and tracks or nil
+        if list ~= nil then
+          list[#list + 1] = c
+        end
       end
     end
-    local inner = bar.bounds.w - 2
-    assert.is_false(fake.shown(gold))
+    return tracks, fills
+  end
+
+  local function widths(list)
+    return { list[1].width, list[2].width, list[3].width }
+  end
+
+  it("fills one segment over each server tick of the global cooldown, hides after and keeps its place", function()
+    local bar = globalbar.create(fake.component())
+    bar.show()
+    local tracks, fills = parts(bar)
+    local inner = tracks[1].width - 2
+    assert.is_false(fake.shown(fills[1]))
     fake.writes = 0
     bar.step(0.3)
     assert.are.equal(0, fake.writes)
     bar.setGlobal(0, 1.8, 1.8)
-    assert.are.same({ true, bar.bounds.w, 0 }, { fake.shown(gold), track.width, gold.width })
-    bar.step(0.6)
-    assert.are.equal(math.floor(inner / 3 + 0.5), gold.width)
+    assert.are.same({ true, 0, 0, 0 }, { fake.shown(fills[3]), fills[1].width, fills[2].width, fills[3].width })
+    bar.step(0.3)
+    assert.are.same({ math.floor(inner / 2 + 0.5), 0, 0 }, widths(fills))
     fake.writes = 0
-    bar.step(0.6)
+    bar.step(0.3)
     assert.are.equal(0, fake.writes)
     bar.setGlobal(0, 1.2, 1.8)
-    assert.are.equal(math.floor(inner / 3 + 0.5), gold.width, "the next tick carries on where the last left off")
+    assert.are.same({ inner, 0, 0 }, widths(fills), "the next tick carries on where the last left off")
     bar.setGlobal(0.6, 0.6, 1.8)
-    assert.are.equal(inner, gold.width)
+    assert.are.same({ inner, tracks[2].width - 2, tracks[3].width - 2 }, widths(fills))
     bar.setGlobal(0, nil)
-    assert.are.same({ false, 278, 3 }, { fake.shown(gold), bar.bounds.w, bar.bounds.h })
+    assert.are.same({ false, 278, 3 }, { fake.shown(fills[1]), bar.bounds.w, bar.bounds.h })
+  end)
+
+  it("splits the strip into three segments with a gap between each, spanning its width", function()
+    local bar = globalbar.create(fake.component())
+    bar.setLook(samples.look(nil, { globalbar = { height = 5 } }))
+    local tracks = parts(bar)
+    local last = tracks[3]
+    assert.are.same({ 0, tracks[1].width + 2, 5 }, { tracks[1].x, tracks[2].x, tracks[2].height })
+    assert.are.equal(bar.bounds.w, last.x + last.width)
   end)
 
   it("stays hidden through a global cooldown while concealed", function()

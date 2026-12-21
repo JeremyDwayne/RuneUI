@@ -3,9 +3,8 @@
 -- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
 -- becomes so. While its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running
--- buff highlight, and if a reset, such as Temporal Anomaly's, brings its ability back meanwhile, a flash and a marquee
--- of two segments round it. Highlight colours and borders come from the look's highlights. A group whose
--- src/timerbars record shows bars is instead a src/timerlist of its cooling abilities.
+-- buff highlight. Highlight colours and borders come from the look's highlights. A group whose src/timerbars record
+-- shows bars is instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
@@ -63,10 +62,6 @@ local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
--- A reset tile's marquee: two segments, each this share of the band, half way round from each other, dark over a
--- light running buff band and white over a dark one.
-local MARQUEE = 0x111111
-local MARQUEE_SHARE = 0.2
 -- A tile whose key is pressed: a thin frame and a wash over its icon in the queued highlight's colour, and its keybind
 -- on a box of that colour KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more, in dark or light text as the
 -- colour needs.
@@ -81,7 +76,7 @@ local DRAIN_H = 5
 -- Each label's text role while it follows the Style page's size, by src/savedgroups LABELS id. The seconds take the
 -- larger seconds role on a tile at least LARGE_TILE big. A buff's time takes the body role on a plate, the seconds role
 -- large and the small one over a bar.
-local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small" }
+local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small", itemName = "small" }
 -- Each label's box at that size on a size pixel tile in a buff style, and how far in from the tile's sides it sits;
 -- see labels.place.
 local SPOTS = {
@@ -106,6 +101,7 @@ local SPOTS = {
     return { w = size - 4, h = 12, padX = 2, padY = 2 }
   end,
 }
+SPOTS.itemName = SPOTS.name
 -- The text role label id draws in on a size pixel tile in buffStyle while it follows the Style page's size.
 function cooldowngroup.role(id, size, buffStyle)
   if id == "buff" then
@@ -137,7 +133,7 @@ end
 local function resolve(settings, size, look, buffStyle)
   local out = {}
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
-  for _, id in ipairs({ "buff", "seconds", "keybind", "count", "name" }) do
+  for _, id in ipairs({ "buff", "seconds", "keybind", "count", "name", "itemName" }) do
     local role = cooldowngroup.role(id, size, buffStyle)
     local setting = settings[id]
     local font = labels.font(setting, look, role)
@@ -309,36 +305,6 @@ local function showChase(parts, since)
   runSegment(parts, parts.border.chase, (since % SERVER_TICK) / SERVER_TICK, CHASE_SHARE)
 end
 
--- Moves a reset tile's marquee to where it is since seconds after the server tick: two segments half way
--- round from each other, each once round every two ticks, so the pair looks the same at every tick.
-local function stepMarquee(parts, since)
-  local phase = (since % SERVER_TICK) / SERVER_TICK / 2
-  runSegment(parts, parts.marquee[1], phase, MARQUEE_SHARE)
-  runSegment(parts, parts.marquee[2], phase + 0.5, MARQUEE_SHARE)
-end
-
--- Shows or hides a tile's marquee in rgb, building its six pieces on the tile's first, over the parts built before it.
-local function showMarquee(parts, layer, on, since, rgb)
-  parts.marqueeOn = on
-  if not on then
-    if parts.marquee ~= nil then
-      draw.hideAll(parts.marquee.all, true)
-    end
-    return
-  end
-  if parts.marquee == nil then
-    local all = {}
-    for i = 1, 6 do
-      all[i] = rect(layer, MARQUEE, 0, 0, 0, 0)
-    end
-    parts.marquee = { { all[1], all[2], all[3] }, { all[4], all[5], all[6] }, all = all }
-  end
-  for _, piece in ipairs(parts.marquee.all) do
-    set(piece, "rgb", rgb)
-  end
-  stepMarquee(parts, since)
-end
-
 -- Shows or hides a tile's queued border in rgb, building it on the tile's first queue.
 local function showQueued(parts, layer, queued, since, rgb)
   if not queued then
@@ -384,7 +350,6 @@ end
 local function hideTile(parts, layer)
   draw.hideAll(parts.all, true)
   showQueued(parts, layer, false)
-  showMarquee(parts, layer, false)
   showReady(parts, layer, false, DEFAULT_LOOK)
   highlight.show(parts, "run", layer, false)
   endFlash(parts)
@@ -518,12 +483,12 @@ end
 
 -- Shows a tile's running buff, a src/auras model or nil, in buffStyle: the running buff highlight's border, and the
 -- buff's time or count on a plate of its colour, large, or small over a bar that empties as a timed buff runs. A count
--- has no bar. The parts are built
--- on the tile's first buff, after its other parts so they draw over them, and hidden with no buff. r is the buff
--- label's resolved style and lift the height its bottom row clears.
+-- has no bar. The parts are built on the tile's first buff, after its other parts so they draw over them, and hidden
+-- with no buff. r is the buff label's resolved style and lift the height its bottom row clears.
 local function showBuff(parts, layer, buff, buffStyle, r, lift, look)
   local run = look.highlights.run
-  highlight.show(parts, "run", layer, buff ~= nil, parts.x, parts.y, parts.size, parts.size, run.rgb, run.border)
+  local s = parts.size
+  highlight.show(parts, "run", layer, buff ~= nil, parts.x, parts.y, s, s, run.rgb, run.border)
   if buff == nil then
     if parts.buffTime ~= nil then
       draw.hideAll(parts.buff, true)
@@ -565,9 +530,8 @@ end
 
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
 -- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
--- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends. While a reset has
--- brought its ability back meanwhile, its marquee runs: over the running buff band where the look draws one, else in
--- the band's colour.
+-- Off, it shows the buff's icon lit with no cooldown shown, and its own icon dims with its cooldown once the buff
+-- ends.
 local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   local buffStyle = display.buffStyle
@@ -575,14 +539,16 @@ local function showTile(parts, layer, model, since, look, display, styles)
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", display.background)
+  set(parts.background, "rgb", model.item and display.itemBackground or display.background)
   if model.icon == nil and parts.initials == nil then
     parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
     placeInitials(parts)
   end
-  set(parts.icon, "hidden", model.icon == nil)
-  if model.icon ~= nil then
-    draw.icon(parts.icon, model.icon)
+  -- A running buff shows its own icon, such as Balance by Force's, in place of its ability's.
+  local icon = buff and buff.sprite or model.icon
+  set(parts.icon, "hidden", icon == nil)
+  if icon ~= nil then
+    draw.icon(parts.icon, icon)
   end
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
@@ -625,26 +591,22 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if parts.count ~= nil then
     showLabel(parts, parts.count, styles.count, model.count ~= nil, model.count, lift, look)
   end
-  if parts.name == nil and styles.name.on then
+  -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings.
+  local nameStyle = model.item and styles.itemName or styles.name
+  if parts.name == nil and nameStyle.on then
     parts.name = labelOf(parts, layer, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
   end
   if parts.name ~= nil then
-    local name = model.name
+    local name = model.item and model.short or model.name
     if name ~= nil then
-      name = labels.fit(name, size - 4, styles.name.points)
+      -- A short item name may reach the tile's edges.
+      name = labels.fit(name, model.item and size or size - 4, nameStyle.points)
     end
-    showLabel(parts, parts.name, styles.name, name ~= nil, name, lift, look, labelColour)
+    showLabel(parts, parts.name, nameStyle, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
   showBuff(parts, layer, buff, buffStyle, styles.buff, lift, look)
-  local run = look.highlights.run
-  local banded = run.border == "solid" or run.border == "double"
-  local marqueeRgb = run.rgb
-  if banded then
-    marqueeRgb = style.dark(run.rgb) and MARQUEE or COLOURS.highlight
-  end
-  showMarquee(parts, layer, buff ~= nil and model.reset == true, since, marqueeRgb)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -659,12 +621,11 @@ end
 -- tiles from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
 -- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
 -- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
--- tile's border and the marquees from that tick, plays flashes on by seconds, and returns at once when none moves.
+-- tile's border from that tick, plays flashes on by seconds, and returns at once when none moves.
 -- Tiles are built as the group first needs them, inside its layer, and go with it on destroy; one the client refuses
 -- is left out whole.
 -- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
 -- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
--- A tile whose ability a reset brings back while its buff runs flashes once and runs a marquee round its buff border.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
@@ -733,8 +694,12 @@ function cooldowngroup.create(root, tooltip, describe)
 
   function group.configure(d, all)
     local background = savedgroups.tileRgb(d, all, "background")
+    local itemBackground = savedgroups.tileRgb(d, all, "background", savedgroups.ITEM_BACKGROUND)
     local edge = savedgroups.tileRgb(d, all, "border")
-    local changed = display == nil or display.background ~= background or display.border ~= edge
+    local changed = display == nil
+      or display.background ~= background
+      or display.itemBackground ~= itemBackground
+      or display.border ~= edge
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
@@ -745,7 +710,13 @@ function cooldowngroup.create(root, tooltip, describe)
       changed = changed or not timerbars.same(display.timers, d.timers)
     end
     if changed then
-      display = { labels = {}, background = background, border = edge, timers = timerbars.read(d.timers) }
+      display = {
+        labels = {},
+        background = background,
+        itemBackground = itemBackground,
+        border = edge,
+        timers = timerbars.read(d.timers),
+      }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
       end
@@ -827,9 +798,6 @@ function cooldowngroup.create(root, tooltip, describe)
       for _, part in ipairs(parts.border and parts.border.all or {}) do
         draw.drop(part)
       end
-      for _, part in ipairs(parts.marquee and parts.marquee.all or {}) do
-        draw.drop(part)
-      end
       for _, over in ipairs(OVERLAYS) do
         if parts[over] ~= nil then
           draw.drop(parts[over])
@@ -853,10 +821,9 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes or a reset brought it back while its buff shows on it.
+  -- for flashes.
   local function flashReady(parts, model)
-    local buffed = model.buff ~= nil and display.buffStyle ~= "off"
-    if (display.readyFlash or buffed and model.reset) and model.ready and parts.cooling == model.key then
+    if display.readyFlash and model.ready and parts.cooling == model.key then
       if parts.flash == nil then
         parts.flash = rect(layer, COLOURS.highlight, parts.x, parts.y, 0, 0)
       end
@@ -948,7 +915,7 @@ function cooldowngroup.create(root, tooltip, describe)
           queued = i
         end
         showQueued(parts, layer, isQueued, shownSince, look.highlights.queued.rgb)
-        if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.marqueeOn or parts.flashLeft ~= nil then
+        if model.remaining ~= nil or model.recharge ~= nil or isQueued or parts.flashLeft ~= nil then
           moving = moving + 1
         end
       end
@@ -1011,12 +978,9 @@ function cooldowngroup.create(root, tooltip, describe)
       end
       if parts.flashLeft ~= nil then
         showFlash(parts, parts.flashLeft - seconds)
-        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued and not parts.marqueeOn then
+        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued then
           moving = moving - 1
         end
-      end
-      if parts.marqueeOn then
-        stepMarquee(parts, since)
       end
     end
     if queued ~= nil then

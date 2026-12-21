@@ -88,7 +88,13 @@ describe("profiles", function()
     assert.are.same({ ["2"] = true }, p.store(id).get("trackedTarget"))
     assert.are.same({ nil, "unreadable" }, { p.import("RuneUI:1:{oops") })
     assert.are.equal(3, #p.list())
-    p.store(id).set("appearance", { font = string.rep("a", 10000) })
+    -- Letters in no repeating order, which packing cannot shorten.
+    local letters, seed = {}, 1
+    for i = 1, 10000 do
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      letters[i] = string.char(97 + seed // 65536 % 26)
+    end
+    p.store(id).set("appearance", { font = table.concat(letters) })
     assert.are.same({ nil, "long" }, { p.export(id) })
   end)
 

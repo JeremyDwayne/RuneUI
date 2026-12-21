@@ -105,6 +105,36 @@ describe("savedgroups", function()
     assert.are.same({ height = 12, longest = false }, store.data["bar/" .. copy].timers)
   end)
 
+  it("keeps a style's own list for two-handed or dual wield, shown with those hands until emptied", function()
+    local store = fakeStore()
+    local s = savedgroups.load(store)
+    local dual = savedgroups.listId("magic", "dual")
+    assert.is_true(s.add("major", dual, "D"))
+    assert.are.same(
+      { { "D" }, s.keys("major", "magic") },
+      { s.shownKeys("major", "magic", "dual"), s.shownKeys("major", "magic", "two") }
+    )
+    local reloaded = savedgroups.load(store)
+    assert.are.same({ "D" }, reloaded.keys("major", dual))
+    -- An emptied list shows the style's own again, and is saved as nothing.
+    reloaded.remove("major", dual, "D")
+    assert.are.same(reloaded.keys("major", "magic"), reloaded.shownKeys("major", "magic", "dual"))
+    assert.is_nil(store.data["bar/major"].styles[dual])
+  end)
+
+  it("moves a bar to another place in the list, built-in or added, across loads", function()
+    local store = fakeStore()
+    local s = savedgroups.load(store)
+    local added = s.addGroup()
+    assert.is_true(s.moveGroup(added, 1))
+    assert.is_false(s.moveGroup(added, 1))
+    assert.are.same(added, s.groupNames()[1])
+    local reloaded = savedgroups.load(store)
+    assert.are.same(s.groupNames(), reloaded.groupNames())
+    assert.is_true(reloaded.deleteGroup(added))
+    assert.is_nil(require("src/util").indexOf(savedgroups.load(store).groupNames(), added))
+  end)
+
   it("moves and swaps abilities within a group's list", function()
     local s = edited()
     s.move("C", "rotation", "magic", 1)
@@ -251,5 +281,13 @@ describe("savedgroups", function()
     local writes = store.writes
     s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
     assert.are.equal(writes, store.writes)
+  end)
+
+  it("starts the ability and item name labels at the bottom middle, clear of the keybind's corner", function()
+    local places = {}
+    for _, def in ipairs(savedgroups.LABELS) do
+      places[def.id] = def.default.place
+    end
+    assert.are.same({ 8, 8, 3 }, { places.name, places.itemName, places.keybind })
   end)
 end)

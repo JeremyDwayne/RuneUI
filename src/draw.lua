@@ -19,6 +19,8 @@ draw.COLOURS = {
   adrenaline = 0xffb000,
   text = 0xffffff,
   emptyBlock = 0x22262b,
+  -- The blocks of a cooldown before stacks build again, such as Deathspore's.
+  cooldown = 0xe5483b,
   tile = 0x141414,
   dimText = 0xc7ccd1,
   tooltipEdge = 0x3a3632,
@@ -98,6 +100,8 @@ local holdable = setmetatable({}, { __mode = "k" })
 local steady = setmetatable({}, { __mode = "k" })
 local holding = false
 local holdingAll = false
+-- draw.conceal layers, hidden whatever their element sets.
+local concealed = setmetatable({}, { __mode = "k" })
 -- Each component built through draw.new and its parent, so draw.fade finds the components under a holdable
 -- layer. Each component's root, the holdable layer it sits under or false, is cached until the next
 -- draw.holdable.
@@ -185,6 +189,7 @@ function draw.set(obj, field, value)
     else
       value = value or holding
     end
+    value = value or concealed[obj] == true
   elseif field == "alpha" then
     alphas[obj] = value
     if fading ~= 1 and rootOf(obj) then
@@ -350,11 +355,19 @@ function draw.hold(held, all)
   holding, holdingAll = held, all
   for layer, hidden in pairs(holdable) do
     if steady[layer] then
-      write(layer, "hidden", hidden or all)
+      write(layer, "hidden", hidden or all or concealed[layer] == true)
     else
-      write(layer, "hidden", hidden or held)
+      write(layer, "hidden", hidden or held or concealed[layer] == true)
     end
   end
+end
+
+-- Hides layer, a draw.holdable one, whatever its element sets while on is true, and gives it back the state
+-- draw.hold and its element give it once false.
+function draw.conceal(layer, on)
+  concealed[layer] = on or nil
+  local held = steady[layer] and holdingAll or not steady[layer] and holding
+  write(layer, "hidden", holdable[layer] == true or held or on == true)
 end
 
 -- Draws every component under a draw.holdable layer at level, from 0 to 1, times the alpha its element gave

@@ -164,3 +164,46 @@ describe("search.withSeen", function()
     assert.are.same({ "Bloated", "Stunned" }, names(search.rows(rows, "target", "Any style", "", none)))
   end)
 end)
+
+describe("search finds", function()
+  local rows = {
+    { sprite = 1, name = "Greater Concentrated Blast", source = "Abilities", kind = "buff" },
+    { sprite = 2, name = "Essence of Finality", source = "Abilities", kind = "buff" },
+    { sprite = -51814, name = "Scripture of Jas", source = "Items", kind = "buff", findOnly = true },
+  }
+  local function found(query)
+    return names(search.rows(rows, "buff", "All", query, function() end))
+  end
+
+  it("what a nickname or a g before an ability's name stands for", function()
+    assert.are.same({ "Greater Concentrated Blast" }, found("gconc"))
+    assert.are.same({ "Essence of Finality" }, found("EOF"))
+    -- The Cooldown manager lists the greater form among its ability's forms.
+    local forms = { { name = "Concentrated Blast" }, { name = "Greater Concentrated Blast" } }
+    local book = {
+      { key = "CB", sprite = 1, name = "Concentrated Blast", kind = "ability", source = "Magic", forms = forms },
+      { key = "WM", sprite = 2, name = "Wild Magic", kind = "ability", source = "Magic" },
+      {
+        key = "BD",
+        sprite = 3,
+        name = "Bladed Dive",
+        kind = "ability",
+        source = "Ranged",
+        forms = { { name = "Dive" } },
+      },
+    }
+    local function inBook(query)
+      return names(search.rows(book, "ability", "All", query, function() end))
+    end
+    assert.are.same({ "Concentrated Blast" }, inBook("gconc"))
+    -- The word after the g names the ability, not its style, and only one with a greater form.
+    assert.are.same({}, inBook("gran"))
+    assert.are.same({}, inBook("gdive"))
+  end)
+
+  it("an item only once the query has three characters", function()
+    assert.are.same({ "Essence of Finality", "Greater Concentrated Blast" }, found(""))
+    assert.are.same({}, found("ja"))
+    assert.are.same({ "Scripture of Jas" }, found("jas"))
+  end)
+end)

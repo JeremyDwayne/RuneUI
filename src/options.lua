@@ -11,6 +11,7 @@ local controls = require("src/controls")
 local cooldownpage = require("src/cooldownpage")
 local draw = require("src/draw")
 local editmode = require("src/editmode")
+local itemindex = require("src/itemindex")
 local pagenav = require("src/pagenav")
 local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
@@ -57,16 +58,24 @@ local BUTTON_H = 28
 -- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
 -- optional function run first on Esc, returning true when a popup above the window took the key, history = function
 -- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
--- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open }.
--- Returns { placeAll, open, editing, edit, flip, redrawPage, configuring, shutdown }; placeAll places the HUD and
--- edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page, editing
--- says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, redrawPage redraws the
--- Buffs page while it is shown, each server tick, and configuring says whether the window or edit mode is open.
+-- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open, readItem =
+-- optional function giving an item id's name and whether it can be worn, for src/itemindex }.
+-- Returns { placeAll, open, editing, edit, flip, menuEntries, redrawPage, configuring, shutdown }; placeAll places the
+-- HUD and edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page,
+-- editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntries adds the
+-- right click menu's entries over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
+-- server tick, and configuring says whether the window or edit mode is open.
 -- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
 -- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is
 -- refused logs and stays closed.
+-- The highest item id the Buffs search reads, and how many it reads a frame while the window is open.
+local ITEM_LAST = 100000
+local ITEM_BATCH = 300
+
 function options.create(root, deps)
   local saved = deps.saved
+  -- Every wearable item for the Buffs search, built a batch a frame from the window's first open.
+  local items = nil
   local tracker = deps.tracker
   local elements = deps.elements
   local configured = deps.configured
@@ -176,12 +185,16 @@ function options.create(root, deps)
       build = function(layer)
         return buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
+          room = deps.room,
           info = deps.auraInfo,
           ability = function(key)
             return tracker.tiles({ key }, NO_SLOTS)[1]
           end,
           wielded = tracker.style,
           catalog = catalog.rows,
+          items = function()
+            return items and items.rows() or {}
+          end,
           describe = deps.describe,
           tooltip = buffsTooltip,
           toScreen = toScreen,
@@ -612,6 +625,9 @@ function options.create(root, deps)
       end
     end
     windowOpen = true
+    if items == nil and deps.readItem ~= nil then
+      items = itemindex.create(deps.readItem, ITEM_LAST)
+    end
     configured()
     showPage(PAGES[pageID] and pageID or currentPage or "appearance")
   end
@@ -629,6 +645,9 @@ function options.create(root, deps)
     end
     for _, page in pairs(pages) do
       page.follow()
+    end
+    if windowOpen and items ~= nil and not items.done() then
+      items.step(ITEM_BATCH)
     end
     if window ~= nil then
       window.follow()
@@ -696,6 +715,15 @@ function options.create(root, deps)
       ribbon.flip(saved, switch)
       switched()
       showRibbon()
+    end,
+    -- Adds the right click menu's entries over the shown page's icon under the mouse to e through
+    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, and Bar colour on the Buffs
+    -- page.
+    menuEntries = function(e, add)
+      local page = windowOpen and pages[currentPage] or nil
+      if page ~= nil and page.menuEntries ~= nil then
+        page.menuEntries(e, add)
+      end
     end,
     redrawPage = function()
       if windowOpen and currentPage == "buffs" then

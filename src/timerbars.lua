@@ -1,6 +1,7 @@
 -- How a buff row, debuff row, custom buff group or cooldown bar shows: as icons, or as a list of timer bars with or
 -- without each icon and name, thick with the name and time inside the bar or thin under them, sized, growing down or
--- up from where the list is placed, in a colour, longest at the bottom or the top. A record holds every field;
+-- up from where the list is placed, in a colour, longest at the bottom or the top. An aura row's bars take that one
+-- colour, each buff's own, or the colour of each buff's combat style. A record holds every field;
 -- saving keeps only those that differ from the defaults, so a profile string stays short. Pure.
 local style = require("src/style")
 
@@ -14,7 +15,12 @@ timerbars.HEIGHT = { min = 12, max = 40 }
 -- The bar colour Default reads as: blue for buffs and debuffs, steel for cooldowns.
 timerbars.DEFAULT_RGB = { aura = 0x2a5fa8, cooldown = 0x8a96a3 }
 timerbars.COLOURS = { { id = "default", label = "Default" }, table.unpack(style.COLOURS) }
-timerbars.FIELDS = { "show", "icon", "name", "style", "width", "height", "grow", "colour", "longest" }
+timerbars.COLOUR_BY = {
+  { id = "row", label = "One colour" },
+  { id = "buff", label = "Per buff" },
+  { id = "style", label = "By combat style" },
+}
+timerbars.FIELDS = { "show", "icon", "name", "style", "width", "height", "grow", "colour", "colourBy", "longest" }
 local DEFAULTS = {
   show = "icons",
   icon = true,
@@ -24,6 +30,7 @@ local DEFAULTS = {
   height = 20,
   grow = "down",
   colour = "default",
+  colourBy = "style",
   longest = true,
 }
 
@@ -61,6 +68,7 @@ local CHECKS = {
     end
     return oneOf(timerbars.COLOURS)(value)
   end,
+  colourBy = oneOf(timerbars.COLOUR_BY),
   longest = isBoolean,
 }
 

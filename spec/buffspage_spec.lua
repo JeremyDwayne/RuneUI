@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
 local auralists = require("src/auralists")
 local buffspage = require("src/buffspage")
 local settings = require("src/settings")
@@ -47,7 +48,7 @@ end
 -- info names every icon "Icon" unless given, and the search lists catalog, CATALOG unless given. Returns the
 -- page, the settings, a count of HUD refreshes, the page layer, and the layer that scrolls right of the list, which
 -- holds the icons.
-local function open(info, catalog)
+local function open(info, catalog, room)
   local saved = settings.load(fakeStore())
   saved.learnAura(BONE_SHIELD, "combat")
   saved.learnAura(ANTIFIRE, "upkeep")
@@ -57,7 +58,11 @@ local function open(info, catalog)
   local refreshed = { count = 0 }
   local page = buffspage.create(layer, 698, 498, {
     saved = saved,
+    room = room,
     catalog = catalog or CATALOG,
+    items = function()
+      return { { sprite = -51814, name = "Scripture of Jas", source = "Items", kind = "buff", findOnly = true } }
+    end,
     describe = function()
       return "Chills you.<br>More."
     end,
@@ -212,6 +217,69 @@ describe("buffspage", function()
     )
   end)
 
+  -- The right click menu's entries page adds over the hovered icon, as { text, action, arg } each.
+  local function entries(page)
+    local out = {}
+    page.menuEntries(nil, function(_, text, action, arg)
+      out[#out + 1] = { text = text, action = action, arg = arg }
+    end)
+    return out
+  end
+  local function pickEntry(page, text)
+    for _, entry in ipairs(entries(page)) do
+      if entry.text == text then
+        entry.action(entry.arg)
+        return
+      end
+    end
+    error("no entry " .. text)
+  end
+
+  it(
+    "offers Remove and Bar colour in the game's right click menu over an icon, and only Remove over a hidden one",
+    function()
+      local page, saved = open()
+      assert.are.same({}, entries(page))
+      -- A left click only chooses the icon for the panel.
+      click(tileEdge(BONE_SHIELD))
+      assert.is_false(shows("Remove"))
+      fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
+      pickEntry(page, "Bar colour")
+      assert.is_true(page.popupOpen())
+      page.close()
+      pickEntry(page, "Remove Icon")
+      assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
+      -- Removed from Hidden, it leaves the page and stays off the HUD when seen again, until tracked by hand.
+      fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
+      assert.are.equal(1, #entries(page))
+      pickEntry(page, "Remove Icon")
+      saved.learnAura(BONE_SHIELD, "combat")
+      assert.are.equal("removed", saved.auras()[tostring(BONE_SHIELD)])
+      assert.is_nil(fake.find(function(_, d)
+        return d.sprite == BONE_SHIELD and not d.hidden
+      end))
+      -- A row's + still finds it, and tracks it again.
+      add()
+      fake.press("Track")
+      assert.are.equal("combat", saved.auras()[tostring(BONE_SHIELD)])
+      page.close()
+
+      fake.press("You inflict")
+      fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
+      pickEntry(page, "Remove Icon")
+      assert.is_false(saved.tracked("target")[tostring(BLOATED)])
+
+      fake.press("New buff bar")
+      local name = saved.buffGroupNames()[1]
+      add()
+      fake.press("Track")
+      page.close()
+      fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
+      pickEntry(page, "Remove Icon")
+      assert.are.same({}, saved.buffGroup(name).sprites)
+    end
+  )
+
   it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
     local _, saved, _, layer = open()
     assert.is_nil(fake.find(function(_, d)
@@ -251,14 +319,14 @@ describe("buffspage", function()
 
   it("sets the labels of the aura row picked under the icons, and puts the row's back", function()
     local page, saved = open()
-    -- Each group's heading reads the same as its row's button, and the + of each Icon size and group come first.
+    -- Each group's heading reads the same as its row's button.
     fake.press("Upkeep buffs", 2)
-    fake.press("+", 7)
+    samples.stepLabel("Time left", "+", 3)
     fake.press("Debuffs on you")
     assert.is_false(shows("Upkeep buffs"))
     -- Its Labels sit under the view until scrolled to.
     wheel(1, 50)
-    fake.press("+", 6)
+    samples.stepLabel("Stacks", "+", 1)
     local own = saved.appearance().labels
     assert.are.same({ 11, 1, "hud" }, { own.upkeepBuffsTime.size, own.playerDebuffsStacks.x, own.combatBuffsTime.size })
     fake.press("Reset labels")
@@ -270,6 +338,71 @@ describe("buffspage", function()
     assert.is_true(page.popupOpen())
     page.close()
     assert.is_false(page.popupOpen())
+  end)
+
+  it("sets a buff's own bar colour from its panel, and puts the row's back", function()
+    local page, saved = open()
+    click(tileEdge(BONE_SHIELD))
+    wheel(1, 50)
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and c.parent ~= nil and d.y > 300
+    end)
+    -- The popup's chips, in the order its choices list them: the row's colour, then each named colour.
+    local function chip(i)
+      page.close()
+      local built = #fake.created
+      fake.hook(swatch, "ONCLICK", 5, 5)
+      local chips = {}
+      for n = built + 1, #fake.created do
+        local c = fake.created[n]
+        if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
+          chips[#chips + 1] = c
+        end
+      end
+      fake.hook(chips[i], "ONCLICK", 5, 5)
+    end
+    chip(2)
+    assert.are.equal(require("src/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
+    chip(1)
+    assert.is_nil(saved.auraColour(BONE_SHIELD))
+  end)
+
+  it("puts no buff in a group once the HUD has no room for its icon", function()
+    local page, saved = open(nil, nil, function()
+      return false
+    end)
+    fake.press("New buff bar")
+    add()
+    fake.press("Track")
+    assert.are.same({}, saved.buffGroup(saved.buffGroupNames()[1]).sprites)
+    page.close()
+  end)
+
+  it("sets the bar colour of a custom group's icon from its panel, which shows nothing else", function()
+    local page, saved = open()
+    fake.press("New buff bar")
+    add()
+    fake.press("Track")
+    page.close()
+    assert.is_true(shows("Click an icon to set its bar colour."))
+    click(tileEdge(ANTIFIRE))
+    assert.are.same({ false, false }, { shows("Show while wielding"), shows("Click an icon to set its bar colour.") })
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 100 and d.y < 200
+    end)
+    local built = #fake.created
+    fake.hook(swatch, "ONCLICK", 5, 5)
+    assert.is_true(page.popupOpen())
+    -- The second chip, after Default, is the first named colour.
+    local chips = {}
+    for n = built + 1, #fake.created do
+      local c = fake.created[n]
+      if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
+        chips[#chips + 1] = c
+      end
+    end
+    fake.hook(chips[2], "ONCLICK", 5, 5)
+    assert.are.equal(require("src/style").COLOURS[1].rgb, saved.auraColour(ANTIFIRE))
   end)
 
   it("sizes only the tracked row on a debuff tab", function()
@@ -547,11 +680,97 @@ describe("buffspage", function()
     tickRow("Group 1")
     assert.are.same({ false, false }, { saved.appearance().playerDebuffs, saved.buffGroup(name).on })
     assert.is_true(shows("Off"))
-    -- With three groups there is no room for another.
-    saved.addBuffGroup()
-    saved.addBuffGroup()
-    page.redraw()
-    assert.is_false(shows("New buff bar"))
+  end)
+
+  it("drags a buff bar by its grip to another place in the list", function()
+    local page, saved = open()
+    for _ = 1, 3 do
+      fake.press("New buff bar")
+    end
+    local names = saved.buffGroupNames()
+    local grips = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
+        grips[#grips + 1] = c
+      end
+    end
+    local grip = grips[3]
+    fake.mouse.x, fake.mouse.y = 10, 500
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 500 - 2 * 44 - 10
+    page.follow()
+    fake.hook(grip, "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
+    -- A click on a grip without moving changes nothing.
+    fake.hook(grips[1], "ONCLICK", 10, 10)
+    fake.hook(grips[1], "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, saved.buffGroupNames())
+  end)
+
+  it("moves the buff bar whose grip was pressed, though the wheel scrolls the list mid drag", function()
+    local page, saved = open()
+    for _ = 1, 8 do
+      fake.press("New buff bar")
+    end
+    local entry = fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width == 170 - 16 and d.height == 44 and d.y > 150
+    end)
+    for _ = 1, 10 do
+      fake.hook(entry, "ONSCROLLWHEEL", -1)
+    end
+    local first = saved.buffGroupNames()[1]
+    local grip = fake.find(function(c, d)
+      return fake.shown(c) and fake.hasHook(c, "ONRELEASE") and d.width == 20 and d.x == 4
+    end)
+    fake.mouse.x, fake.mouse.y = 10, 500
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 500 + 44
+    page.follow()
+    fake.hook(grip, "ONSCROLLWHEEL", 1)
+    fake.mouse.y = 500 + 50
+    page.follow()
+    fake.hook(grip, "ONRELEASE")
+    assert.are_not.equal(first, saved.buffGroupNames()[1])
+  end)
+
+  it("finds a wearable item in the buff search once three letters name it", function()
+    open()
+    add()
+    -- The search's field, the widest shown.
+    local field = nil
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONCONTENTCHANGED") and (field == nil or c.width > field.width) then
+        field = c
+      end
+    end
+    local function query(text)
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, text)
+    end
+    query("ja")
+    assert.is_false(shows("Scripture of Jas"))
+    query("jas")
+    assert.are.same({ true, true }, { shows("Scripture of Jas"), shows("Items") })
+  end)
+
+  it("adds any number of buff bars, scrolling the list to the newest past its height", function()
+    local _, saved = open()
+    for _ = 1, 8 do
+      fake.press("New buff bar")
+    end
+    assert.are.equal(8, #saved.buffGroupNames())
+    assert.are.same({ false, true, true }, { shows("Group 1"), shows("Group 8"), shows("New buff bar") })
+    -- The chosen entry stops short of the scrollbar.
+    assert.is_nil(fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width == 170 and d.height == 44 and fake.shown(c) and d.y > 150
+    end))
+    -- The wheel over the list scrolls it back to the first.
+    local entry = fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width == 170 - 16 and d.height == 44 and d.y > 150
+    end)
+    for _ = 1, 10 do
+      fake.hook(entry, "ONSCROLLWHEEL", -1)
+    end
+    assert.is_true(shows("Group 1"))
   end)
 
   it("fits every icon of a template's Buffs on you lists on the page", function()

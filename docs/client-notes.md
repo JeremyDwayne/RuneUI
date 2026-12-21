@@ -13,6 +13,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - `Mouse.GetX` and `GetY` report physical pixels, twice the UI units on a Retina display. Convert with the ratio taken in a press hook.
 - Plain components start with `enabled = false` and `clickthrough = true`. Hover still fires on them. Each clickable thing has one hit area with both flipped, drawn under its label.
 - A hit area stops a click from reaching hit areas under it, on other layers too, so a click on a popup row never also clicks the page behind it.
+- `ui.AlignMode` holds only `TOPLEFT`, `CENTRE`, `BOTTOMRIGHT` and `JUSTIFY`, so right-aligned text takes `BOTTOMRIGHT`. A name it lacks reads nil, and `AlignTo(nil, ...)` raises "sol: no matching function call".
 - `ui.Text` reports no wrapped height or line count. A label's wrapped height is estimated from its character count, as the tooltip does: `NOTOSANS_BOLD_10` lines sit 14 px apart, and 224 px holds 37 to 41 characters of prose.
 - `ui.Text` draws `<br>` as a line break, `<br><br>` as a blank line, and `<col=ff8a1f>` text in that colour. A label whose text is `<` draws nothing, while `>` draws.
 - Alpha 0 is not hidden. Treat a transparent component as still taking clicks.

@@ -14,6 +14,7 @@ local draw = require("src/draw")
 local editor = require("src/editor")
 local labeltable = require("src/labeltable")
 local presets = require("src/presets")
+local listdrag = require("src/listdrag")
 local ruleform = require("src/ruleform")
 local savedgroups = require("src/savedgroups")
 local scrollbar = require("src/scrollbar")
@@ -112,9 +113,10 @@ end
 -- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page
 -- position's place on the screen, describe(struct) and cooldown(struct) reading an
 -- ability's description and its cooldown in seconds, room(tiles) saying whether the game has room for that many more
--- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, follow, destroy }: open
+-- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, menuEntries, follow,
+-- destroy }: open
 -- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
--- when the window closes; popupOpen says whether the picker, the tile menu or the colour popup is open; follow runs
+-- when the window closes; popupOpen says whether the picker or the colour popup is open; follow runs
 -- every frame to move a drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the
 -- page. The Labels tab's settings and the Ammo entry's pane build on their first visit.
 function cooldownpage.create(page, width, height, deps)
@@ -131,9 +133,13 @@ function cooldownpage.create(page, width, height, deps)
     deps.refresh()
   end
 
-  -- The style whose lists the page edits, the bar chosen, whether its Delete button has been clicked once, and the
-  -- tab shown.
+  -- The style whose lists the page edits, and of a per-style bar the hands whose list of it, "any" for the style's
+  -- own; the bar chosen, whether its Delete button has been clicked once, and the tab shown.
   local editStyle = "magic"
+  local editHands = "any"
+  local function editList()
+    return savedgroups.listId(editStyle, editHands)
+  end
   local selected = "major"
   local confirmDelete = false
   local tab = "abilities"
@@ -181,15 +187,15 @@ function cooldownpage.create(page, width, height, deps)
   local listRows = {}
   local listBar
   local function scrollBars(to)
-    firstBar = listBar.set(to // LIST_ROW * LIST_ROW, #listEntries() * LIST_ROW) // LIST_ROW
+    firstBar = listBar.set(scrollbar.snap(to, firstBar * LIST_ROW, LIST_ROW), #listEntries() * LIST_ROW) // LIST_ROW
     manager.rebuild()
   end
   for i = 1, LIST_ROWS do
     local y = LIST_Y + (i - 1) * LIST_ROW
     local r = {
       hit = hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 40, 14),
+      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 5, LIST_W - 40 - listdrag.TEXT_X, 20),
+      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 24, LIST_W - 28 - listdrag.TEXT_X, 14),
       count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, LIST_W - 60, y, 40, LIST_ROW),
     }
     on(r.hit, "ONCLICK", function()
@@ -211,6 +217,31 @@ function cooldownpage.create(page, width, height, deps)
   listBar, listBarLayer = addScrollbar(page, LIST_W - scrollbar.WIDTH, LIST_Y, LIST_ROWS * LIST_ROW, scrollBars)
   for _, r in ipairs(listRows) do
     listBar.wheel(r.hit)
+  end
+  -- A grip on each bar's entry drags it to another place among the bars; Ammo, after them, has none.
+  local listGrips = listdrag.create(page, 0, LIST_Y, LIST_W, LIST_ROW, LIST_ROWS, {
+    count = function()
+      return #saved.groupNames()
+    end,
+    first = function()
+      return firstBar
+    end,
+    title = function(index)
+      return saved.group(listEntries()[index]).title
+    end,
+    dim = function(row, dimmed)
+      for _, part in ipairs({ listRows[row].title, listRows[row].note, listRows[row].count }) do
+        set(part, "alpha", dimmed and 0.4 or 1)
+      end
+    end,
+    move = function(from, to)
+      if saved.moveGroup(listEntries()[from], to) then
+        changed()
+      end
+    end,
+  })
+  for _, grip in ipairs(listGrips.grips) do
+    listBar.wheel(grip)
   end
 
   -- Shows a bar just added, at the end of the list.
@@ -242,7 +273,7 @@ function cooldownpage.create(page, width, height, deps)
     end
   end)
   button(detail, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
-    if not deps.room(#saved.keys(selected, editStyle)) then
+    if not deps.room(#saved.keys(selected, editList())) then
       say("The game has no room for more icons")
       return
     end
@@ -349,7 +380,7 @@ function cooldownpage.create(page, width, height, deps)
   local gridBack = hitArea(rect(abilitiesTab, COLOURS.panel, DETAIL_X, GRID_Y, TILES_ACROSS * STEP, GRID_H))
   local gridBar
   local function gridRows()
-    return #saved.keys(selected, editStyle) // TILES_ACROSS + 1
+    return #saved.keys(selected, editList()) // TILES_ACROSS + 1
   end
   local function scrollGrid(to)
     local max = math.max(0, gridRows() - TILE_ROWS)
@@ -401,6 +432,50 @@ function cooldownpage.create(page, width, height, deps)
     end)
     listChoices[i].shared = choice[1]
   end
+
+  -- Under them on a per-style bar, which hands' list of the style the grid edits: Any's shows unless the list for the
+  -- hands wielded holds an ability.
+  local handsParts = {}
+  local handsX = detailRight - 2 * LIST_CHOICE_W + 4
+  local handsW = 2 * LIST_CHOICE_W - 4
+  local handsY = GRID_Y + BUTTON_H + 12
+  local handsHeading = text(abilitiesTab, FONTS.body, ui.AlignMode.TOPLEFT, handsX, handsY, handsW, 22)
+  set(handsHeading, "content", "Hands")
+  handsParts[1] = handsHeading
+  local handsChoices = {}
+  for i, choice in ipairs(showrules.HANDS) do
+    local y = handsY + 26 + (i - 1) * (BUTTON_H + 4)
+    handsChoices[i] = controls.option(abilitiesTab, choice.label, handsX, y, handsW, BUTTON_H, function()
+      editHands = choice.id
+      firstRow = 0
+      manager.closePopups()
+      manager.rebuild()
+    end)
+    handsChoices[i].id = choice.id
+    for _, part in ipairs({ handsChoices[i].bg, handsChoices[i].label, handsChoices[i].canvas }) do
+      handsParts[#handsParts + 1] = part
+    end
+  end
+  local handsNoteY = handsY + 26 + #showrules.HANDS * (BUTTON_H + 4) + 2
+  local handsNote = text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, handsX, handsNoteY, handsW, 36)
+  set(handsNote, "rgb", COLOURS.mutedText)
+  handsParts[#handsParts + 1] = handsNote
+  local clearHands = button(
+    abilitiesTab,
+    "Clear this list",
+    handsX,
+    handsNoteY + 40,
+    handsW,
+    BUTTON_H,
+    "dark",
+    function()
+      local list = editList()
+      for _, key in ipairs({ table.unpack(saved.keys(selected, list)) }) do
+        saved.remove(selected, list, key)
+      end
+      changed()
+    end
+  )
 
   -- Look and When to show -----------------------------------------------------------------------------
 
@@ -609,6 +684,8 @@ function cooldownpage.create(page, width, height, deps)
       if name ~= nil then
         local chosen = name == selected
         set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
+        -- Clear of the scrollbar while it shows.
+        draw.size(r.hit, LIST_W - (#names > LIST_ROWS and scrollbar.WIDTH or 0), LIST_ROW)
         draw.pos(r.count, LIST_W - (#names > LIST_ROWS and 60 or 50), r.hit.y)
         for _, label in ipairs({ r.title, r.note, r.count }) do
           set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
@@ -616,6 +693,7 @@ function cooldownpage.create(page, width, height, deps)
         end
       end
     end
+    listGrips.show()
     newBar.group.place(12, LIST_Y + math.min(#names, LIST_ROWS) * LIST_ROW + 10)
   end
 
@@ -635,7 +713,8 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
-  local function showTiles(keys, models, background)
+  -- Shows the chosen bar's tiles in its background colours: itemBackground for an item tile, background for others.
+  local function showTiles(keys, models, background, itemBackground)
     firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
     set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
     gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
@@ -650,7 +729,7 @@ function cooldownpage.create(page, width, height, deps)
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
         hideAll({ t.edge, t.bg }, false)
-        set(t.bg, "rgb", background)
+        set(t.bg, "rgb", model.item and itemBackground or background)
         draw.iconOrInitials(t.icon, t.initials, model)
         -- An ability the game no longer has stays on the bar, dim, so it can be removed.
         set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
@@ -705,9 +784,22 @@ function cooldownpage.create(page, width, height, deps)
     for _, choice in ipairs(listChoices) do
       controls.showOption(choice, choice.shared == group.shared)
     end
-    local keys = saved.keys(selected, editStyle)
+    local keys = saved.keys(selected, editList())
+    draw.hideAll(handsParts, group.shared)
+    for _, choice in ipairs(handsChoices) do
+      controls.showOption(choice, choice.id == editHands)
+    end
+    local own = editHands ~= "any"
+    set(handsNote, "content", own and (#keys == 0 and "Empty, so Any's list shows" or "Own list of " .. #keys) or "")
+    clearHands.group.set("hidden", group.shared or not own or #keys == 0)
     local models = sampleTiles(keys)
-    showTiles(keys, models, savedgroups.tileRgb(group, saved.tileColours(), "background"))
+    local all = saved.tileColours()
+    showTiles(
+      keys,
+      models,
+      savedgroups.tileRgb(group, all, "background"),
+      savedgroups.tileRgb(group, all, "background", savedgroups.ITEM_BACKGROUND)
+    )
     showPreview(group, models)
     for field, control in pairs(controlsBy) do
       control.show(group[field])
@@ -748,19 +840,6 @@ function cooldownpage.create(page, width, height, deps)
   local dropTarget = nil
   local feedback = dragdrop.feedback(page, TILE, GAP)
 
-  -- Tile menu: one Remove row under the clicked tile.
-  local menu = draw.new(ui.Layer, page)
-  draw.size(menu, 140, 30)
-  hitArea(rect(menu, COLOURS.border, 0, 0, 140, 30))
-  local menuKey = nil
-  button(menu, "Remove", 1, 1, 138, 28, "dark", function()
-    if menuKey ~= nil then
-      saved.remove(selected, editStyle, menuKey)
-      manager.closePopups()
-      changed()
-    end
-  end)
-
   editorDrag = dragdrop.create(page, TILE // 2, {
     press = function(t)
       if t.key == nil then
@@ -788,21 +867,16 @@ function cooldownpage.create(page, width, height, deps)
         return
       end
       local target = { kind = dropTarget.kind, index = dropTarget.index + skipped }
-      local action = editor.dropAction(saved.keys(selected, editStyle), t.key, target)
+      local action = editor.dropAction(saved.keys(selected, editList()), t.key, target)
       if action == nil then
         return
       end
       if action.op == "swap" then
-        saved.swap(t.key, action.other, selected, editStyle)
+        saved.swap(t.key, action.other, selected, editList())
       else
-        saved.move(t.key, selected, editStyle, action.index)
+        saved.move(t.key, selected, editList(), action.index)
       end
       changed()
-    end,
-    click = function(t)
-      menuKey = t.key
-      draw.pos(menu, t.group.x, t.group.y + TILE + 4)
-      set(menu, "hidden", false)
     end,
     finish = function(t)
       t.group.set("alpha", 1)
@@ -814,19 +888,28 @@ function cooldownpage.create(page, width, height, deps)
   for _, t in ipairs(editorTiles) do
     editorDrag.attach(t)
   end
+  -- The tile under the mouse, for the game's right click menu, which gets Remove and its ability's name, kept by key
+  -- as the client builds the menu every frame.
+  local tileHover = deps.tooltip.hover(editorTiles, function() end)
+  local removeLabels = {}
+  local function removeKey(key)
+    saved.remove(selected, editList(), key)
+    manager.closePopups()
+    changed()
+  end
   listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
   gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
   -- Picker ----------------------------------------------------------------------------------------------
 
   local function holds(name, key)
-    return util.indexOf(saved.keys(name, editStyle), key) ~= nil
+    return util.indexOf(saved.keys(name, savedgroups.listId(editStyle, editHands)), key) ~= nil
   end
 
   -- Puts row's ability on the chosen bar or takes it off. Returns why not when the game has no room for its icon.
   local function choose(row, add)
     if not add then
-      saved.remove(selected, editStyle, row.key)
+      saved.remove(selected, editList(), row.key)
     else
       if not deps.room(1) then
         return "The game has no room for more icons"
@@ -836,7 +919,7 @@ function cooldownpage.create(page, width, height, deps)
         saved.learn(row.key, row.name, row.sprite)
         tracker.seed({ [row.key] = { name = row.name, icon = row.sprite, forms = row.forms } })
       end
-      saved.add(selected, editStyle, row.key)
+      saved.add(selected, editList(), row.key)
     end
     changed()
   end
@@ -890,8 +973,6 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   function manager.closePopups()
-    set(menu, "hidden", true)
-    menuKey = nil
     picker.close()
     popup.close()
   end
@@ -904,18 +985,35 @@ function cooldownpage.create(page, width, height, deps)
   function manager.close()
     editorDrag.cancel()
     listBar.cancel()
+    listGrips.cancel()
     gridBar.cancel()
     manager.closePopups()
     confirmDelete = false
   end
 
+  -- Adds the right click menu's Remove entry over the hovered tile to e through add(e, text, action, arg), unless
+  -- over none or during a drag.
+  function manager.menuEntries(e, add)
+    local t = tileHover.index and editorTiles[tileHover.index]
+    if t == nil or t.key == nil or editorDrag.dragging() then
+      return
+    end
+    local entry = removeLabels[t.key]
+    if entry == nil then
+      entry = "Remove " .. (sampleTiles({ t.key })[1].name or t.key)
+      removeLabels[t.key] = entry
+    end
+    add(e, entry, removeKey, t.key)
+  end
+
   function manager.popupOpen()
-    return picker.isOpen() or menuKey ~= nil or popup.isOpen()
+    return picker.isOpen() or popup.isOpen()
   end
 
   function manager.follow()
     editorDrag.follow()
     listBar.follow()
+    listGrips.follow()
     gridBar.follow()
     picker.follow()
     popup.follow()

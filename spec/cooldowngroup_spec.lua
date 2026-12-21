@@ -243,8 +243,9 @@ describe("cooldowngroup", function()
       buff = { sprite = 20185, text = "24", left = 24, full = 30, fill = 0.8 },
     }
     g.update({ tile })
+    -- The tile shows the buff's icon while it runs, the same component as its own.
     local icon = fake.find(function(_, d)
-      return d.sprite == 20186
+      return d.sprite == 20185
     end)
     assert.are.same({ 0xffffff, 1 }, { icon.rgb, label("V").alpha })
     tile.buff = nil
@@ -280,6 +281,24 @@ describe("cooldowngroup", function()
     assert.is_nil(label("Q"))
   end)
 
+  it("names an item tile by its short name, or its weapon's initials, by default, and no ability tile", function()
+    local g = group(35)
+    local tiles = {
+      { key = "WEAPON_X", name = "Ek-ZekKil", initials = "E", icon = 1, ready = true, item = true },
+      { key = "AMMO_IN_USE", name = "Deathspore arrows", short = "Spore", icon = 2, ready = true, item = true },
+      { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 3, ready = true },
+      { key = "SPECIAL", name = "Weapon Special Attack", short = "Spec", icon = 4, ready = true, item = true },
+    }
+    g.update(tiles)
+    assert.are.same({ true, true, false }, { label("EZK") ~= nil, label("Spore") ~= nil, label("Surge") ~= nil })
+    assert.is_not_nil(label("Spec"))
+    local settings = savedgroups.bar({ size = 35, perRow = 7 })
+    settings.labels.itemName.on = false
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    assert.is_nil(label("Spore"))
+  end)
+
   it("shortens each name to its initials on a 45 px tile, at 9 pt in the 9 pt font", function()
     local g = group(45)
     local settings = savedgroups.bar({ size = 45, perRow = 7 })
@@ -299,6 +318,25 @@ describe("cooldowngroup", function()
     fake.writes = 0
     g.update(tiles)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("fills an item tile, such as a weapon special's, in the lighter item colour until the bar has its own", function()
+    local g = group(36)
+    local tiles = readyTiles(2)
+    tiles[2].item = true
+    g.update(tiles)
+    local function filled(rgb)
+      local n = 0
+      fake.find(function(_, d)
+        n = n + ((d.rgb == rgb and d.width == 34 and d.height == 34) and 1 or 0)
+        return false
+      end)
+      return n
+    end
+    assert.are.same({ 1, 1 }, { filled(savedgroups.TILE_COLOURS.background), filled(savedgroups.ITEM_BACKGROUND) })
+    g.configure(savedgroups.bar({ size = 36, perRow = 7 }), { background = 0x445566, border = "default" })
+    g.update(tiles)
+    assert.are.equal(2, filled(0x445566))
   end)
 
   it(
@@ -656,70 +694,20 @@ describe("cooldowngroup", function()
     end
   )
 
-  it("flashes a buffed tile a reset brings back and runs a dark marquee round it until the buff ends", function()
+  it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()
     local g = group(38)
-    local buff = { sprite = 20184, text = "22" }
-    local function sunshine(ready, withBuff, reset)
-      local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, buff = withBuff }
-      model.ready, model.remaining, model.reset = ready or nil, not ready and 52 or nil, reset
-      return { model }
-    end
-    local function marquee()
-      local list = {}
-      for _, c in ipairs(fake.created) do
-        if fake.shown(c) and c.rgb == 0x111111 then
-          list[#list + 1] = { c.x, c.y, c.width, c.height }
-        end
-      end
-      return list
-    end
-    local function flash()
+    local function shows(sprite)
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 38 and d.height == 38
-      end)
+        return c.parent == g.layer and d.sprite == sprite
+      end) ~= nil
     end
-    -- A cooldown that ends on its own while the buff still runs gets neither.
-    g.update(sunshine(false, buff), 0)
-    g.update(sunshine(true, buff), 0)
-    assert.are.same({}, marquee())
-    assert.is_nil(flash())
-    g.update(sunshine(false, buff), 0)
-    g.update(sunshine(true, buff, true), 0)
-    assert.is_not_nil(flash())
-    local x = fake.find(function(_, d)
-      return d.width == 38 and d.rgb == draw.COLOURS.border
-    end).x
-    -- At the tick the segments, each a fifth of the way round, start the top and the bottom.
-    assert.are.same({ { x, 0, 30, 2 }, { x + 8, 36, 30, 2 } }, marquee())
-    -- Half a tick later each has gone a quarter of the way round.
-    g.step(0.3, 0.3)
-    assert.are.same({ { x + 36, 0, 2, 30 }, { x, 8, 2, 30 } }, marquee())
-    g.step(0.5, 0.2)
-    assert.is_nil(flash())
-    fake.writes = 0
-    g.step(0.5, 0.02)
-    assert.are.equal(0, fake.writes)
-    g.update(sunshine(true, nil, true), 0)
-    assert.are.same({}, marquee())
-    fake.writes = 0
-    g.step(0.3, 0.3)
-    assert.are.equal(0, fake.writes)
-  end)
-
-  it("runs the marquee white over a dark running buff band, and in the band's colour where none is drawn", function()
-    local reset =
-      { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true, reset = true }
-    reset.buff = { sprite = 20184, text = "22" }
-    for _, case in ipairs({ { 0x202060, "solid", 0xffffff }, { 0x5fd3ff, "corners", 0x5fd3ff } }) do
-      fake.reset()
-      local g = group(38)
-      g.setLook(samples.look({ runColour = case[1], runBorder = case[2] }))
-      g.update({ reset }, 0)
-      local piece = fake.find(function(_, d)
-        return d.height == 2 and d.width == 30
-      end)
-      assert.are.equal(case[3], piece.rgb, case[2])
-    end
+    local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true }
+    model.buff = { sprite = 20184, text = "22" }
+    g.update({ model })
+    assert.are.same({ true, false }, { shows(20184), shows(20183) })
+    model.buff = nil
+    g.update({ model })
+    assert.are.same({ false, true }, { shows(20184), shows(20183) })
   end)
 
   -- Galeshot cooling with Searing Winds' count of abilities left running.

@@ -1,6 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
 local savedauras = require("src/savedauras")
 local showrules = require("src/showrules")
+local style = require("src/style")
 
 describe("savedauras", function()
   it("keeps the first category learned for each buff icon across loads, dropping malformed entries", function()
@@ -150,11 +151,44 @@ describe("savedauras", function()
     assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "grow", "left"))
+    assert.are.equal("style", debuffs.colourBy)
+    assert.is_true(s.setAuraTimer("combatBuffs", "colourBy", "row"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "colourBy", "rainbow"))
     assert.are.same(
-      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin" } },
+      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin", colourBy = "row" } },
       store.data.auraTimers
     )
     assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
+  end)
+
+  it("keeps each buff's bar colour and each combat style's across loads, a style's starting as the game's", function()
+    local store = fakeStore({ auraColours = { ["1"] = "red" }, styleColours = { magic = -5, bogus = 1 } })
+    local s = savedauras.load(store)
+    assert.are.same({ nil, style.STYLE_COLOURS.magic }, { s.auraColour(30099), s.styleColour("magic") })
+    assert.is_true(s.setAuraColour(30099, 0x123456))
+    assert.is_false(s.setAuraColour(30099, 0x123456))
+    assert.is_true(s.setAuraColour(26466, 0x222222, true))
+    -- A preview of no colour of its own, as a cancelled drag shows, puts the buff back to none.
+    assert.is_true(s.setAuraColour(26466, nil, true))
+    assert.is_nil(s.auraColour(26466))
+    assert.is_true(s.setAuraColour("DEFENCE_RESONANCE", 0x333333))
+    assert.is_true(s.setStyleColour("ranged", 0x00ff00))
+    assert.is_false(s.setStyleColour("bogus", 0x00ff00))
+    local reloaded = savedauras.load(store)
+    assert.are.same(
+      { 0x123456, 0x00ff00, style.STYLE_COLOURS.defensive },
+      { reloaded.auraColour(30099), reloaded.styleColour("ranged"), reloaded.styleColour("defensive") }
+    )
+    assert.is_nil(reloaded.auraColour(26466))
+    assert.are.equal(0x333333, reloaded.auraColour("DEFENCE_RESONANCE"))
+  end)
+
+  it("moves a custom buff group to another place in the list, across loads", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local first, second = s.addBuffGroup(), s.addBuffGroup()
+    assert.is_true(s.moveBuffGroup(second, 1))
+    assert.are.same({ second, first }, savedauras.load(store).buffGroupNames())
   end)
 
   it("makes, renames, fills and deletes custom buff groups, keeping them across loads", function()
@@ -176,7 +210,6 @@ describe("savedauras", function()
     local second = s.addBuffGroup()
     assert.are.equal("buffs2", second)
     s.addBuffGroup()
-    assert.is_nil(s.addBuffGroup())
     assert.is_true(s.deleteBuffGroup(second))
     assert.is_false(s.deleteBuffGroup(second))
 

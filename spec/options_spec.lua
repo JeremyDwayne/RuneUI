@@ -88,8 +88,9 @@ end
 
 -- Whether c is an ability tile's hit area: the one other component a release ends a press on is the window's
 -- title grab, which sits straight on the root.
+-- A Cooldown manager tile's hit area, not a list entry's drag grip.
 local function isTile(c)
-  return fake.hasHook(c, "ONRELEASE") and c.parent.parent ~= nil
+  return fake.hasHook(c, "ONRELEASE") and c.parent.parent ~= nil and c.width ~= 20
 end
 
 local function editorTile()
@@ -138,6 +139,22 @@ describe("options", function()
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_false(window.configuring())
     assert.are.same({ true, false, true, false }, seen)
+  end)
+
+  it("gives no right click menu entry while the window is closed", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+    })
+    local added = 0
+    window.menuEntries(nil, function()
+      added = added + 1
+    end)
+    assert.are.equal(0, added)
   end)
 
   it("enters edit mode without the window, as the minimap button's menu does, and Done only leaves it", function()

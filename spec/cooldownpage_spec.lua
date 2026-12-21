@@ -149,6 +149,39 @@ describe("cooldownpage", function()
     assert.is_true(shows(rows[#rows].name))
   end)
 
+  it("edits a style's own list for dual wield from Hands, showing Any's until it holds one", function()
+    local h = openPage()
+    fake.press("Dual wield")
+    assert.are.same({ 0, true }, { #tiles(), shows("Empty, so Any's list shows") })
+    h.page.openPicker()
+    fake.press("Add")
+    h.page.closePopups()
+    local dual = h.saved.keys("major", require("src/savedgroups").listId("magic", "dual"))
+    assert.are.same({ 1, MAJOR, true }, { #dual, h.saved.keys("major", "magic"), shows("Own list of 1") })
+    fake.press("Clear this list")
+    assert.are.same({}, dual)
+    fake.press("Every style")
+    assert.is_false(shows("Hands"))
+  end)
+
+  it("drags a bar by its grip to another place in the list, with Ammo kept last and no grip of its own", function()
+    local h = openPage()
+    local names = h.saved.groupNames()
+    local grips = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
+        grips[#grips + 1] = c
+      end
+    end
+    assert.are.equal(#names, #grips)
+    fake.mouse.x, fake.mouse.y = 10, 400
+    fake.hook(grips[3], "ONCLICK", 10, 10)
+    fake.mouse.y = 400 - 2 * 44 - 10
+    h.page.follow()
+    fake.hook(grips[3], "ONRELEASE")
+    assert.are.same({ names[3], names[1], names[2] }, { table.unpack(h.saved.groupNames(), 1, 3) })
+  end)
+
   it("refuses an ability and a copy of a bar while the game has no room, and says so", function()
     local h = openPage()
     h.room = false
@@ -254,7 +287,11 @@ describe("cooldownpage", function()
     local h = openPage()
     assert.is_false(shows("Ability name"))
     fake.press("Labels")
-    fake.press("Ability name")
+    -- The tick box on the label's row, not its name, which opens its settings.
+    local row = fake.parentOf(samples.label("Ability name"))
+    fake.tick(fake.find(function(c, d)
+      return d.check and fake.parentOf(c) == row
+    end))
     assert.is_true(h.saved.group("major").labels.name.on)
     assert.is_false(h.saved.group("rotation").labels.name.on)
     fake.press("Copy to every bar")
@@ -328,14 +365,20 @@ describe("cooldownpage", function()
     assert.is_true(shows("Major"))
   end)
 
-  it("takes an ability off the bar from its tile's menu", function()
+  it("offers Remove in the game's right click menu over a tile, which takes its ability off the bar", function()
     local h = openPage()
-    local tile = tiles()[1]
-    fake.mouse.x, fake.mouse.y = 500, 300
-    fake.hook(tile, "ONCLICK", 5, 5)
-    fake.hook(tile, "ONRELEASE")
-    assert.is_true(h.page.popupOpen())
-    fake.press("Remove")
+    local entry = nil
+    local function hovered()
+      entry = nil
+      h.page.menuEntries(nil, function(_, text, action, arg)
+        entry = { text = text, action = action, arg = arg }
+      end)
+      return entry
+    end
+    assert.is_nil(hovered())
+    fake.hook(tiles()[1], "ONMOUSEOVER")
+    assert.is_not_nil(hovered().text:match("^Remove %a"))
+    entry.action(entry.arg)
     assert.are.same({ table.unpack(MAJOR, 2) }, h.saved.keys("major", "magic"))
   end)
 

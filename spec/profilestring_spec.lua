@@ -6,13 +6,29 @@ describe("profilestring", function()
       layout = { player = { x = -427, y = 10, anchorX = 0.5 } },
       cooldownGroups = { groups = { rotation = { keys = { "A", "B" }, shared = true } } },
       trackedTarget = { ["21239"] = "seen" },
-      appearance = { font = 'say "hi" \\ <col=ff0000>', nameplates = false },
+      appearance = { font = 'say "hi" \\ <col=ff0000> ~~ ~AAA', nameplates = false },
     }
     local text = profilestring.write("Bossing", data)
-    assert.are.equal("RuneUI:1:", text:sub(1, 9))
+    assert.are.equal("RuneUI:2:", text:sub(1, 9))
     local name, read = profilestring.read("  " .. text .. "\n")
     assert.are.equal("Bossing", name)
     assert.are.same(data, read)
+  end)
+
+  it("packs a profile's repeated text into a string a fraction of its length", function()
+    local anchors = {}
+    for i = 1, 60 do
+      anchors["custom" .. i] = { align = "center", gap = 6, offset = 0, side = "bottom", target = "custom" .. i - 1 }
+    end
+    local text = profilestring.write("P", { anchors = anchors })
+    assert.is_true(#text < 1500, #text)
+    assert.are.same(anchors, select(2, profilestring.read(text)).anchors)
+  end)
+
+  it("reads a string an earlier version wrote as plain text", function()
+    local name, read = profilestring.read('RuneUI:1:{"data":{"layout":{"x":-4,"on":t}},"name":"Old"}')
+    assert.are.equal("Old", name)
+    assert.are.same({ layout = { x = -4, on = true } }, read)
   end)
 
   it("writes whole floats as integers", function()
@@ -24,7 +40,10 @@ describe("profilestring", function()
     local text = profilestring.write("P", { layout = { x = 1 } })
     assert.are.same({ nil, "unreadable" }, { profilestring.read("hello") })
     assert.are.same({ nil, "unreadable" }, { profilestring.read(text:sub(1, -3)) })
-    assert.are.same({ nil, "newer" }, { profilestring.read("RuneUI:2:{}") })
+    assert.are.same({ nil, "newer" }, { profilestring.read("RuneUI:3:{}") })
+    -- A repeat of text before the start, and one cut short.
+    assert.are.same({ nil, "unreadable" }, { profilestring.read('RuneUI:2:{"name"~//A') })
+    assert.are.same({ nil, "unreadable" }, { profilestring.read('RuneUI:2:{"name"~A') })
     local deep = string.rep("{", 40) .. string.rep("}", 40)
     assert.are.same({ nil, "unreadable" }, { profilestring.read('RuneUI:1:{"name":"P","data":' .. deep .. "}") })
     for _, number in ipairs({ "1e999", "-1e999", "1e300" }) do

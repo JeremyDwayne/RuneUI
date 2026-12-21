@@ -148,11 +148,12 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, name, text, stacks, left, full, floor, count, missing }: left and full are seconds at the server tick,
--- floor the least left can be before the next one, count marks a cooling ability whose bar fills and whose seconds
--- count down, and missing a Keep up buff that is not running. settings is { t, look, text, rgb, edge }: t a
--- src/timerbars record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour and
--- edge the icon edge's. since is the seconds after the server tick the entries were read at, 0 when nil. It returns
+-- each { icon, name, text, stacks, left, full, floor, count, missing, rgb }: left and full are seconds at the server
+-- tick, floor the least left can be before the next one, count marks a cooling ability whose bar fills and whose
+-- seconds count down, missing a Keep up buff that is not running, and rgb a fill colour of its own. settings is
+-- { t, look, text, rgb, edge }: t a src/timerbars record, text the { name, time, stacks } labels'
+-- { font, rgb, on, points }, rgb the fill colour of a bar with none of its own and edge the icon edge's. since is
+-- the seconds after the server tick the entries were read at, 0 when nil. It returns
 -- whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the seconds of cooling
 -- abilities, since seconds after the server tick. hide() hides every bar. With hover, a src/tooltip hover, each
 -- bar's icon edge is added to it as the bar is built, so its index is the bar's place in the list, and place(i)
@@ -219,7 +220,7 @@ function timerlist.create(layer, hover)
       set(s.track, "hidden", false)
       pos(s.track, sx + barX, sy + trackY)
       draw.size(s.track, w - barX, trackH)
-      set(s.fill, "rgb", settings.rgb)
+      set(s.fill, "rgb", e.rgb or settings.rgb)
       pos(s.fill, sx + barX + (t.icon and thick and 0 or 1), sy + trackY + 1)
       s.fillH = trackH - 2
       s.inner, s.left, s.full, s.floor, s.count, s.missing = inner, e.left, e.full, e.floor or 0, e.count, e.missing

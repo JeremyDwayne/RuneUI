@@ -88,7 +88,7 @@ function buffgroups.create(deps)
       end
       local element = elements[name]
       element.inUse = shown
-      if element.update(list, asBars, saved.auraTimers(name)) then
+      if element.update(list, asBars, saved.auraTimers(name), from) then
         moved = true
       end
     end

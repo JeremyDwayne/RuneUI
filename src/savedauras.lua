@@ -1,27 +1,27 @@
 -- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs and
 -- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, how each
--- row shows as src/timerbars, the custom buff groups, and the member of each family last seen, which every profile
--- shares. Pure: reads and
+-- row shows as src/timerbars, each buff's and combat style's bar colour, the custom buff groups, and the member of
+-- each family last seen, which every profile shares. Pure: reads and
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local families = require("src/families")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
+local style = require("src/style")
 local timerbars = require("src/timerbars")
 local util = require("src/util")
 
 local savedauras = {}
 
 -- Aura rows a buff icon can be sorted into.
-local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true }
+local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true, removed = true }
 -- Saved keys of each debuff row's tracked choices, by kind.
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
 -- The aura rows whose src/timerbars records the "auraTimers" key holds.
 local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }
--- Custom buff groups: how many a profile holds, a title's length, an icon size's default and range, and each label's
--- id on the Look tab's table with its default src/labels setting, as the buff rows' are.
-savedauras.GROUP_MAX = 3
+-- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
+-- table with its default src/labels setting, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
 savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
 savedauras.GROUP_LABELS = {
@@ -37,16 +37,33 @@ function savedauras.groupNumber(name)
 end
 
 -- An icon map, { [tostring(sprite)] = value }, keeping entries whose key is a whole number, a sprite id or minus an
--- item id, and whose value passes valid.
-local function readMap(saved, valid)
+-- item id, or with keys an ability key such as DEFENCE_RESONANCE, and whose value passes valid.
+local function readMap(saved, valid, keys)
   local out = {}
   if type(saved) ~= "table" then
     return out
   end
   for sprite, value in pairs(saved) do
     local n = math.tointeger(tonumber(sprite))
-    if n ~= nil and valid(value) then
-      out[tostring(n)] = value
+    local key = n and tostring(n) or keys and type(sprite) == "string" and sprite:match("^%u[%u%d_]*$")
+    if key and valid(value) then
+      out[key] = value
+    end
+  end
+  return out
+end
+
+local function isRgb(value)
+  local rgb = math.tointeger(value)
+  return type(value) == "number" and rgb ~= nil and rgb >= 0 and rgb <= 0xFFFFFF
+end
+
+-- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
+local function readStyleColours(saved)
+  local out = {}
+  for name in pairs(style.STYLE_COLOURS) do
+    if type(saved) == "table" and isRgb(saved[name]) then
+      out[name] = math.tointeger(saved[name])
     end
   end
   return out
@@ -174,13 +191,13 @@ local function readGroup(saved)
   return record
 end
 
--- The custom groups from saved, each once by number, at most GROUP_MAX.
+-- The custom groups from saved, each once by number.
 local function readGroups(saved)
   local out = {}
   local taken = {}
   for _, entry in ipairs(type(saved) == "table" and saved or {}) do
     local record = readGroup(entry)
-    if record ~= nil and not taken[record.name] and #out < savedauras.GROUP_MAX then
+    if record ~= nil and not taken[record.name] then
       taken[record.name] = true
       out[#out + 1] = record
     end
@@ -211,6 +228,8 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
+  local colours = readMap(store.get("auraColours"), isRgb, true)
+  local styleColours = readStyleColours(store.get("styleColours"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
   -- A Keep up saved on a family's member before Keep up kept up whole families keeps up its family, under that
@@ -242,7 +261,8 @@ function savedauras.load(store)
 
   local s = {}
 
-  -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" }: the aura row each buff icon seen so far joins.
+  -- { [tostring(sprite)] = "combat" | "upkeep" | "hidden" | "removed" }: the aura row each buff icon seen so far
+  -- joins, or removed for one taken off Hidden, which stays off the HUD and the Buffs page until tracked again.
   function s.auras()
     return auras
   end
@@ -374,6 +394,66 @@ function savedauras.load(store)
     store.set("auraRules", rules)
   end
 
+  -- Bar colours shown while a colour drag previews them, by buff key and by style, until the next save.
+  local previewColours, previewStyles = {}, {}
+
+  -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
+  function s.auraColour(sprite)
+    local key = tostring(sprite)
+    return previewColours[key] or colours[key]
+  end
+
+  -- Saves the bar colour of the buff under sprite, nil for the row's, or with preview shows it until the next save
+  -- without saving it, as a colour drag does before its release, a nil preview showing the saved one again. Returns
+  -- whether it changed.
+  function s.setAuraColour(sprite, rgb, preview)
+    local key = tostring(sprite)
+    if rgb == nil and preview then
+      if previewColours[key] == nil then
+        return false
+      end
+      previewColours[key] = nil
+      return true
+    elseif rgb == nil then
+      if colours[key] == nil and previewColours[key] == nil then
+        return false
+      end
+      colours[key], previewColours[key] = nil, nil
+      store.set("auraColours", colours)
+      return true
+    end
+    if not isRgb(rgb) or s.auraColour(sprite) == rgb and (preview or previewColours[key] == nil) then
+      return false
+    end
+    previewColours[key] = preview and rgb or nil
+    if not preview then
+      colours[key] = rgb
+      store.set("auraColours", colours)
+    end
+    return true
+  end
+
+  -- The bar colour of a combat style, one of src/style's STYLE_COLOURS names: the one saved or the game's.
+  function s.styleColour(name)
+    return previewStyles[name] or styleColours[name] or style.STYLE_COLOURS[name]
+  end
+
+  -- Saves a combat style's bar colour, or with preview shows it until the next save. Returns whether it changed.
+  function s.setStyleColour(name, rgb, preview)
+    if style.STYLE_COLOURS[name] == nil or not isRgb(rgb) then
+      return false
+    end
+    if s.styleColour(name) == rgb and (preview or previewStyles[name] == nil) then
+      return false
+    end
+    previewStyles[name] = preview and rgb or nil
+    if not preview then
+      styleColours[name] = rgb
+      store.set("styleColours", styleColours)
+    end
+    return true
+  end
+
   -- Saves each row's src/timerbars record, keeping only what differs from the defaults.
   local function saveTimers()
     local out = {}
@@ -435,12 +515,8 @@ function savedauras.load(store)
     return groupsVersion
   end
 
-  -- Adds an empty custom group after the others, named Group and its number. Returns its name, or nil once there are
-  -- GROUP_MAX.
+  -- Adds an empty custom group after the others, named Group and its number. Returns its name.
   function s.addBuffGroup()
-    if #groups >= savedauras.GROUP_MAX then
-      return nil
-    end
     local number = 0
     for _, group in ipairs(groups) do
       number = math.max(number, savedauras.groupNumber(group.name))
@@ -462,6 +538,19 @@ function savedauras.load(store)
       group.title = title
       saveGroups()
     end
+    return true
+  end
+
+  -- Moves custom group name to index in the list. Returns whether it moved.
+  function s.moveBuffGroup(name, index)
+    local group, from = groupOf(name)
+    index = from and math.max(1, math.min(#groups, index))
+    if from == nil or index == from then
+      return false
+    end
+    table.remove(groups, from)
+    table.insert(groups, index, group)
+    saveGroups()
     return true
   end
 

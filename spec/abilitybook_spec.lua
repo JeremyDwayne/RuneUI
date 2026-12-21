@@ -72,12 +72,12 @@ describe("abilitybook", function()
     local c = client({
       [MAGIC] = {
         entry("MAGIC_DRAGONBREATH", "Dragon<nbsp>Breath", 10),
-        entry("MAGIC_BASIC_ATTACK", "Basic Attack", 11),
+        entry("MAGIC_NO_COOLDOWN", "No Cooldown", 11),
         entry("MAGIC_NEW_ONE", "New One", 12),
       },
       [MELEE] = { entry("ATTACK_BLADED_DIVE", "Bladed Dive", 13), entry("ATTACK_DIVE", "Dive (Targeted)", 14) },
     })
-    c.uncooled.MAGIC_BASIC_ATTACK = true
+    c.uncooled.MAGIC_NO_COOLDOWN = true
     local book = abilitybook.create(c)
     readAll(book)
     local breath = rowFor(book, "MAGIC_DRAGON_BREATH")
@@ -88,7 +88,7 @@ describe("abilitybook", function()
       breath.kind,
     })
     assert.is_not_nil(rowFor(book, "MAGIC_NEW_ONE"))
-    assert.is_nil(rowFor(book, "MAGIC_BASIC_ATTACK"))
+    assert.is_nil(rowFor(book, "MAGIC_NO_COOLDOWN"))
     local dive = { { name = "Bladed Dive", icon = 13 }, { name = "Dive", icon = 14 } }
     assert.are.same(dive, rowFor(book, "ATTACK_BLADED_DIVE").forms)
     assert.are.same(dive, book.info().ATTACK_BLADED_DIVE.forms)
@@ -101,6 +101,44 @@ describe("abilitybook", function()
     assert.is_not_nil(rowFor(book, "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"))
     assert.is_not_nil(rowFor(book, "NECROMANCY_COMMAND_PUTRID_ZOMBIE"))
   end)
+
+  it("lists each combat style's basic attack under its style, though none has a cooldown", function()
+    local book = abilitybook.create(client({}))
+    readAll(book)
+    local magic = rowFor(book, "MAGIC_BASIC_ATTACK")
+    assert.are.same({ "Magic", "Magic basic attack" }, { magic.source, magic.subtitle })
+    for _, key in ipairs({ "NECROMANCY_BASIC_ATTACK", "RANGED_BASIC_ATTACK", "MELEE_BASIC_ATTACK" }) do
+      assert.is_not_nil(rowFor(book, key), key)
+    end
+  end)
+
+  it(
+    "lists the weapon specials with no cooldown by their weapon, with the item's icon where the game has one",
+    function()
+      local c = client({})
+      function c.weapon(struct)
+        if struct == "COMBATV2_ABILITY_WEAPON_AIMED_SHOT" then
+          return { struct = struct, name = "Aimed Shot", icon = -15241, weapon = "Hand cannon" }
+        end
+      end
+      local book = abilitybook.create(c)
+      readAll(book)
+      local crossbow = rowFor(book, "WEAPON_SPLIT_SOUL")
+      assert.are.same(
+        { "Eldritch crossbow", "Split Soul", "Weapons", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
+        { crossbow.name, crossbow.subtitle, crossbow.source, crossbow.sprite }
+      )
+      assert.are.same(
+        { "Hand cannon", -15241 },
+        { rowFor(book, "WEAPON_AIMED_SHOT").name, rowFor(book, "WEAPON_AIMED_SHOT").sprite }
+      )
+      local keys = { "WEAPON_SHADOWFALL", "WEAPON_LOCATE", "WEAPON_ARMADYLS_JUDGEMENT", "WEAPON_GET_OVER_HERE" }
+      for _, key in ipairs(keys) do
+        assert.is_not_nil(rowFor(book, key), key)
+      end
+      assert.are.equal("Gloomfire bow", rowFor(book, "WEAPON_SHADOWFALL").weapon)
+    end
+  )
 
   it("lists each weapon special under Weapons by its weapon, with the special's name below, or by its key", function()
     local c = client({})
@@ -116,6 +154,11 @@ describe("abilitybook", function()
     assert.are.same({ "Fractured Staff of Armadyl", "Instability", -51856, "Weapons" }, shown)
     assert.are.equal("Fractured Staff of Armadyl", book.info().WEAPON_INSTABILITY.weapon)
     assert.are.equal("Igneous showdown", rowFor(book, "WEAPON_IGNEOUS_SHOWDOWN").name)
+    local bolg = rowFor(book, "WEAPON_BALANCE_BY_FORCE")
+    assert.are.same(
+      { "Bow of the Last Guardian", "Balance by Force", id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "Weapons" },
+      { bolg.name, bolg.subtitle, bolg.sprite, bolg.source }
+    )
   end)
 
   it("lists Ammo in use under Weapons with no struct, which stays available once every book has read", function()

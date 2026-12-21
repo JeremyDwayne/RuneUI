@@ -119,10 +119,7 @@ describe("cooldowns.tracker", function()
     local tiles = tracker.tiles({ "MAGIC_CONCENTRATED_BLAST", "MAGIC_TSUNAMI" }, {})
     assert.are.same({ 58.8, true }, { tiles[1].remaining, tiles[2].ready })
     assert.is_nil(tiles[2].cooldown)
-    assert.is_true(tiles[2].reset)
     assert.is_nil(tracker.globalCooldown())
-    fire(tracker, TSUNAMI, 1002, 100)
-    assert.is_nil(tracker.tiles({ "MAGIC_TSUNAMI" }, {})[1].reset)
   end)
 
   it("gives each tile its cooldown length in seconds once the ability has fired", function()
@@ -140,6 +137,21 @@ describe("cooldowns.tracker", function()
     tracker.onTick(noAbility)
     local tiles = tracker.tiles({ "WEAPON_INSTABILITY", "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, {})
     assert.are.same({ 59.4, 29.4 }, { tiles[1].remaining, tiles[2].remaining })
+  end)
+
+  it("marks the weapon special and special attack tiles as items, and no ability's", function()
+    local tiles = cooldowns.tracker().tiles({ "WEAPON_INSTABILITY", "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_SURGE" }, {})
+    assert.are.same({ true, true, false }, { tiles[1].item, tiles[2].item, tiles[3].item })
+    assert.are.equal("Spec", tiles[2].short)
+  end)
+
+  it("shows Balance by Force's buff on its tile, which has no cooldown", function()
+    local running = { sprite = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, text = "25" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    local tile = cooldowns.tracker().tiles({ "WEAPON_BALANCE_BY_FORCE" }, {}, nil, nil, nil, buffs)[1]
+    assert.are.same({ true, "25" }, { tile.ready, tile.buff and tile.buff.text })
   end)
 
   describe("the special attack tile", function()
@@ -329,6 +341,36 @@ describe("cooldowns.tracker", function()
     assert.are.same({}, tracker.known())
     fire(tracker, CB, 1000, 9)
     assert.are.same({ "MAGIC_CONCENTRATED_BLAST" }, tracker.known())
+  end)
+
+  it("shows the special attack slot's keybind on a worn weapon's special, else the Essence of Finality's", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({
+      WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" },
+      WEAPON_POWER_OF_DARKNESS = { name = "Power of Darkness", weapon = "Roar of Awakening" },
+    })
+    tracker.wear({ { id = 51856, name = "Augmented fractured Staff of Armadyl" } })
+    local slots = {
+      [id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7] = { keybind = "3", usable = true },
+      [id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = { keybind = "4", usable = true },
+    }
+    local keys = {
+      "CONSTITUTION_SPECIAL_ATTACK",
+      "WEAPON_INSTABILITY",
+      "WEAPON_POWER_OF_DARKNESS",
+      "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET",
+    }
+    local function keybinds()
+      local out = {}
+      for i, tile in ipairs(tracker.tiles(keys, slots)) do
+        out[i] = tile.keybind
+      end
+      return out
+    end
+    assert.are.same({ "3", "3", "4", "4" }, keybinds())
+    -- With no Essence of Finality on the bars, a special not worn has no key that uses it.
+    slots[id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = nil
+    assert.are.same({ "3", "3" }, keybinds())
   end)
 
   it("ignores a just-used ability that did not change on that tick", function()
