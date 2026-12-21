@@ -3,8 +3,8 @@
 -- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
 -- becomes so. While its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running
--- buff highlight, and if its ability comes back meanwhile, as after a Temporal Anomaly reset, a flash and a marquee of
--- two dark segments round it. Highlight colours and borders come from the look's highlights. A group whose
+-- buff highlight, and if a reset, such as Temporal Anomaly's, brings its ability back meanwhile, a flash and a marquee
+-- of two segments round it. Highlight colours and borders come from the look's highlights. A group whose
 -- src/timerbars record shows bars is instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
@@ -63,7 +63,8 @@ local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
--- A buffed ready tile's marquee: two dark segments, each this share of the band, half way round from each other.
+-- A reset tile's marquee: two segments, each this share of the band, half way round from each other, dark over a
+-- light running buff band and white over a dark one.
 local MARQUEE = 0x111111
 local MARQUEE_SHARE = 0.2
 -- A tile whose key is pressed: a thin frame and a wash over its icon in the queued highlight's colour, and its keybind
@@ -308,7 +309,7 @@ local function showChase(parts, since)
   runSegment(parts, parts.border.chase, (since % SERVER_TICK) / SERVER_TICK, CHASE_SHARE)
 end
 
--- Moves a buffed ready tile's marquee to where it is since seconds after the server tick: two segments half way
+-- Moves a reset tile's marquee to where it is since seconds after the server tick: two segments half way
 -- round from each other, each once round every two ticks, so the pair looks the same at every tick.
 local function stepMarquee(parts, since)
   local phase = (since % SERVER_TICK) / SERVER_TICK / 2
@@ -316,8 +317,8 @@ local function stepMarquee(parts, since)
   runSegment(parts, parts.marquee[2], phase + 0.5, MARQUEE_SHARE)
 end
 
--- Shows or hides a tile's marquee, building its six pieces on the tile's first, over the parts built before it.
-local function showMarquee(parts, layer, on, since)
+-- Shows or hides a tile's marquee in rgb, building its six pieces on the tile's first, over the parts built before it.
+local function showMarquee(parts, layer, on, since, rgb)
   parts.marqueeOn = on
   if not on then
     if parts.marquee ~= nil then
@@ -331,6 +332,9 @@ local function showMarquee(parts, layer, on, since)
       all[i] = rect(layer, MARQUEE, 0, 0, 0, 0)
     end
     parts.marquee = { { all[1], all[2], all[3] }, { all[4], all[5], all[6] }, all = all }
+  end
+  for _, piece in ipairs(parts.marquee.all) do
+    set(piece, "rgb", rgb)
   end
   stepMarquee(parts, since)
 end
@@ -561,8 +565,9 @@ end
 
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
 -- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
--- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends. While its ability is
--- ready meanwhile, its marquee runs.
+-- Off, the icon is lit with no cooldown shown, and it dims with its cooldown once the buff ends. While a reset has
+-- brought its ability back meanwhile, its marquee runs: over the running buff band where the look draws one, else in
+-- the band's colour.
 local function showTile(parts, layer, model, since, look, display, styles)
   local size = display.size
   local buffStyle = display.buffStyle
@@ -633,7 +638,13 @@ local function showTile(parts, layer, model, since, look, display, styles)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
   showBuff(parts, layer, buff, buffStyle, styles.buff, lift, look)
-  showMarquee(parts, layer, buff ~= nil and model.ready == true and not model.empty, since)
+  local run = look.highlights.run
+  local banded = run.border == "solid" or run.border == "double"
+  local marqueeRgb = run.rgb
+  if banded then
+    marqueeRgb = style.dark(run.rgb) and MARQUEE or COLOURS.highlight
+  end
+  showMarquee(parts, layer, buff ~= nil and model.reset == true, since, marqueeRgb)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -653,7 +664,7 @@ end
 -- is left out whole.
 -- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
 -- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
--- A tile whose ability is ready while its buff runs flashes once and runs a marquee round its buff border.
+-- A tile whose ability a reset brings back while its buff runs flashes once and runs a marquee round its buff border.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
 -- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
@@ -842,10 +853,10 @@ function cooldowngroup.create(root, tooltip, describe)
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes or the ability's buff shows on it.
+  -- for flashes or a reset brought it back while its buff shows on it.
   local function flashReady(parts, model)
     local buffed = model.buff ~= nil and display.buffStyle ~= "off"
-    if (display.readyFlash or buffed) and model.ready and parts.cooling == model.key then
+    if (display.readyFlash or buffed and model.reset) and model.ready and parts.cooling == model.key then
       if parts.flash == nil then
         parts.flash = rect(layer, COLOURS.highlight, parts.x, parts.y, 0, 0)
       end

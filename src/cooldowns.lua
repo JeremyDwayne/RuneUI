@@ -265,6 +265,7 @@ function cooldowns.tracker()
       a.lockout = new
     elseif key == base then
       a.finish = new
+      a.reset = (new == 0 and not seeding) or nil
     else
       a.charged = new
     end
@@ -481,6 +482,7 @@ function cooldowns.tracker()
       keybind = slot and slot.keybind,
       usable = not slot or slot.usable,
       ready = left <= 0,
+      reset = timed.reset,
       remaining = left > 0 and left * 6 / 10 or nil,
       cooldown = cooldown,
       count = count,
@@ -500,7 +502,8 @@ function cooldowns.tracker()
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
-  -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge is left,
+  -- A tile with no matching slot counts as usable. A tile whose ability a reset brought back, its END var set to 0
+  -- this session, is reset until it fires again. A charge ability's tile is ready while a charge is left,
   -- with charges and count its charges left and, below two, recharge = { remaining, length } in seconds for
   -- the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such as
   -- "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count

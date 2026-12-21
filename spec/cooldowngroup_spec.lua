@@ -656,12 +656,12 @@ describe("cooldowngroup", function()
     end
   )
 
-  it("flashes a buffed tile as its ability comes back and runs a dark marquee round it until the buff ends", function()
+  it("flashes a buffed tile a reset brings back and runs a dark marquee round it until the buff ends", function()
     local g = group(38)
     local buff = { sprite = 20184, text = "22" }
-    local function sunshine(ready, withBuff)
+    local function sunshine(ready, withBuff, reset)
       local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, buff = withBuff }
-      model.ready, model.remaining = ready or nil, not ready and 52 or nil
+      model.ready, model.remaining, model.reset = ready or nil, not ready and 52 or nil, reset
       return { model }
     end
     local function marquee()
@@ -678,9 +678,13 @@ describe("cooldowngroup", function()
         return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 38 and d.height == 38
       end)
     end
+    -- A cooldown that ends on its own while the buff still runs gets neither.
     g.update(sunshine(false, buff), 0)
-    assert.are.same({}, marquee())
     g.update(sunshine(true, buff), 0)
+    assert.are.same({}, marquee())
+    assert.is_nil(flash())
+    g.update(sunshine(false, buff), 0)
+    g.update(sunshine(true, buff, true), 0)
     assert.is_not_nil(flash())
     local x = fake.find(function(_, d)
       return d.width == 38 and d.rgb == draw.COLOURS.border
@@ -695,11 +699,27 @@ describe("cooldowngroup", function()
     fake.writes = 0
     g.step(0.5, 0.02)
     assert.are.equal(0, fake.writes)
-    g.update(sunshine(true, nil), 0)
+    g.update(sunshine(true, nil, true), 0)
     assert.are.same({}, marquee())
     fake.writes = 0
     g.step(0.3, 0.3)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("runs the marquee white over a dark running buff band, and in the band's colour where none is drawn", function()
+    local reset =
+      { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true, reset = true }
+    reset.buff = { sprite = 20184, text = "22" }
+    for _, case in ipairs({ { 0x202060, "solid", 0xffffff }, { 0x5fd3ff, "corners", 0x5fd3ff } }) do
+      fake.reset()
+      local g = group(38)
+      g.setLook(samples.look({ runColour = case[1], runBorder = case[2] }))
+      g.update({ reset }, 0)
+      local piece = fake.find(function(_, d)
+        return d.height == 2 and d.width == 30
+      end)
+      assert.are.equal(case[3], piece.rgb, case[2])
+    end
   end)
 
   -- Galeshot cooling with Searing Winds' count of abilities left running.
