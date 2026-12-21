@@ -177,6 +177,7 @@ function options.create(root, deps)
       build = function(layer)
         return buffspage.create(layer, PAGE_W, PAGE_H, {
           saved = saved,
+          room = deps.room,
           info = deps.auraInfo,
           ability = function(key)
             return tracker.tiles({ key }, NO_SLOTS)[1]

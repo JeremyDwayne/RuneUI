@@ -76,6 +76,8 @@ local PANEL_W = 268
 local PANEL_PAD = 14
 local PANEL_ICON = 44
 local HINT_H = 88
+local HINT = "Click an icon to choose its row and the weapons it shows with."
+local CUSTOM_HINT = "Click an icon to set its bar colour."
 local INFO_CHARS = 100
 local HANDS_TAGS = { two = "2H", dual = "DW" }
 -- The bar colours an icon's panel offers: Default, the row's, then each named colour.
@@ -187,8 +189,9 @@ local ABILITY = "Its buff, whatever icon it shows"
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, info(sprite) naming
 -- an icon as src/icons does, ability(key) giving an ability's { name, icon }, either nil when unknown, wielded()
 -- giving the combat style worn or nil, tooltip = view.tooltip, toScreen(x, y) turning page into screen coordinates,
--- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description }.
--- Returns { redraw, follow, close, popupOpen, destroy }: redraw draws the page from settings; follow runs each frame to
+-- refresh() redrawing the HUD, catalog = src/catalog rows, describe(struct) reading a struct's description, room(n)
+-- saying whether the HUD has room for n more icons }. Returns { redraw, menuEntries, follow, close, popupOpen,
+-- destroy }: redraw draws the page from settings; follow runs each frame to
 -- move a drag or a press on the colour popup; close ends a drag and closes the search and the colour popup; popupOpen
 -- says whether either is open; destroy frees what their scrollbars and the popup built outside the page.
 function buffspage.create(window, windowWidth, height, deps)
@@ -389,6 +392,7 @@ function buffspage.create(window, windowWidth, height, deps)
         set(r.title, "content", util.cut(group.title, 16))
         showEntry(r, counted(#group.sprites, "buff"), group.on)
         -- Clear of the scrollbar while it shows.
+        draw.size(r.hit, LIST_W - (scrolls and scrollbar.WIDTH or 0), LIST_ROW)
         local checkX = LIST_W - 12 - LIST_CHECK - (scrolls and scrollbar.WIDTH or 0)
         draw.pos(r.check.check, checkX, r.y + (LIST_ROW - LIST_CHECK) // 2)
       end
@@ -871,7 +875,7 @@ function buffspage.create(window, windowWidth, height, deps)
   local panelLine = rect(panel, COLOURS.line, 0, 0, 1, 0)
   local innerW = PANEL_W - 2 * PANEL_PAD
   local hint = text(panel, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, 14, innerW, 60)
-  set(hint, "content", "Click an icon to choose its row and the weapons it shows with.")
+
   -- Everything the panel shows for an icon.
   local form = draw.new(ui.Layer, panel)
   rect(form, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
@@ -883,9 +887,11 @@ function buffspage.create(window, windowWidth, height, deps)
   set(formName, "rgb", COLOURS.accent)
   local formInfo = text(form, FONTS.small, ui.AlignMode.TOPLEFT, PANEL_PAD, 64, innerW, 42)
   set(formInfo, "rgb", COLOURS.mutedText)
-  local function heading(y, label)
-    set(text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", label)
+  local function heading(parent, y, label)
+    set(text(parent, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", label)
   end
+  -- The rows a buff row's or a debuff tab's icon sets: its row, Keep up, its weapons and its bar colour.
+  local rules = draw.new(ui.Layer, form)
 
   -- The tile of the icon shown and its src/showrules rule.
   local shownTile, shownRule = nil, nil
@@ -896,10 +902,10 @@ function buffspage.create(window, windowWidth, height, deps)
 
   -- One button for each group of a tab, in a layer for each way the tabs name theirs.
   local ROW_Y = 136
-  heading(ROW_Y - 26, "Row")
+  heading(rules, ROW_Y - 26, "Row")
   local rowChoices = {}
   for id, labels in pairs({ buff = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
-    local layer = draw.new(ui.Layer, form)
+    local layer = draw.new(ui.Layer, rules)
     draw.pos(layer, 0, ROW_Y - 4)
     draw.size(layer, PANEL_W, OPTION_H + 8)
     local options = {}
@@ -926,19 +932,19 @@ function buffspage.create(window, windowWidth, height, deps)
     rowChoices[id] = { layer = layer, options = options }
   end
   local KEEP_Y = ROW_Y + OPTION_H + 10
-  local keepCheck = controls.check(form, PANEL_PAD, KEEP_Y, 20, function(ticked)
+  local keepCheck = controls.check(rules, PANEL_PAD, KEEP_Y, 20, function(ticked)
     saved.setKeepUp(shownTile.sprite, ticked)
     changed()
   end)
   wheel(keepCheck.check)
-  local keepLabel = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, KEEP_Y - 1, innerW - 30, 22)
+  local keepLabel = text(rules, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, KEEP_Y - 1, innerW - 30, 22)
   set(keepLabel, "content", "Keep a tile while missing")
 
   local STYLES_Y = KEEP_Y + 60
-  heading(STYLES_Y - 26, "Show while wielding")
+  heading(rules, STYLES_Y - 26, "Show while wielding")
   local styleLanding = PANEL_Y + STYLES_Y
   local anyStyle = controls.option(
-    form,
+    rules,
     "Any weapon",
     PANEL_PAD,
     STYLES_Y,
@@ -950,7 +956,7 @@ function buffspage.create(window, windowWidth, height, deps)
   )
   -- Starts on the style worn, since ticking every style is the same as any weapon.
   local onlyThese = controls.option(
-    form,
+    rules,
     "Only these",
     PANEL_PAD + 118,
     STYLES_Y,
@@ -967,22 +973,22 @@ function buffspage.create(window, windowWidth, height, deps)
   local styleChecks = {}
   for i, name in ipairs(showrules.STYLES) do
     local y = STYLES_Y + OPTION_H + 10 + (i - 1) * 30
-    styleChecks[name] = controls.check(form, PANEL_PAD, y, 20, function(ticked)
+    styleChecks[name] = controls.check(rules, PANEL_PAD, y, 20, function(ticked)
       saveRule(showrules.withStyle(shownRule, name, ticked))
     end)
     wheel(styleChecks[name].check)
-    local label = text(form, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, y - 1, innerW - 30, 22)
+    local label = text(rules, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD + 30, y - 1, innerW - 30, 22)
     set(label, "content", showrules.STYLE_LABELS[name])
   end
 
   local HANDS_Y = STYLES_Y + OPTION_H + 10 + #showrules.STYLES * 30 + 32
-  heading(HANDS_Y - 26, "Hands")
+  heading(rules, HANDS_Y - 26, "Hands")
   local handsChoices = {}
   local handsX = PANEL_PAD
   for i, choice in ipairs(showrules.HANDS) do
     local w = #choice.label * 8 + 16
     handsChoices[i] = controls.option(
-      form,
+      rules,
       choice.label,
       handsX,
       HANDS_Y,
@@ -997,7 +1003,7 @@ function buffspage.create(window, windowWidth, height, deps)
   end
   -- The icon's own bar colour, for a row that colours its bars per buff, through the colour popup.
   local BAR_Y = HANDS_Y + OPTION_H + 36
-  heading(BAR_Y - 26, "Bar colour")
+  heading(rules, BAR_Y - 26, "Bar colour")
   local panelPopup = {
     shows = function(setting)
       return labelsPopup.shows(setting)
@@ -1010,7 +1016,7 @@ function buffspage.create(window, windowWidth, height, deps)
   }
   -- Under its heading at the panel's left edge, as a swatch sits at the right end of the row it is given.
   local barColour = ruleform.swatch(
-    form,
+    rules,
     0,
     BAR_Y,
     PANEL_PAD + ruleform.PAD + ruleform.DROPDOWN_W,
@@ -1023,28 +1029,57 @@ function buffspage.create(window, windowWidth, height, deps)
   wheel(barColour.edge)
   local FORM_H = BAR_Y + OPTION_H + 4 + PANEL_PAD
   draw.size(form, PANEL_W, FORM_H)
+  draw.size(rules, PANEL_W, FORM_H)
+  -- A custom group's icon sets only its bar colour, which its other rows share.
+  local ownForm = draw.new(ui.Layer, form)
+  draw.size(ownForm, PANEL_W, FORM_H)
+  heading(ownForm, ROW_Y - 26, "Bar colour")
+  local ownColour = ruleform.swatch(
+    ownForm,
+    0,
+    ROW_Y,
+    PANEL_PAD + ruleform.PAD + ruleform.DROPDOWN_W,
+    OPTION_H + 4,
+    panelPopup,
+    barColourSetting(function()
+      return shownTile and shownTile.sprite
+    end)
+  )
+  wheel(ownColour.edge)
+  local OWN_H = ROW_Y + OPTION_H + 4 + PANEL_PAD
 
   -- Shows t's icon in the panel, or the hint when nil, the panel reaching down to the icons' end at bottom, and
-  -- returns where the icons and the panel end on the content. A custom group has no panel, and its icons may be
-  -- ability keys.
+  -- returns where the icons and the panel end on the content. A custom group's icon, which may be an ability key,
+  -- shows only its bar colour.
   function showPanel(t, bottom)
-    set(panel, "hidden", tabDef.custom == true)
+    local custom = tabDef.custom == true
     set(form, "hidden", t == nil)
     set(hint, "hidden", t ~= nil)
-    local panelH = tabDef.custom and 0 or t ~= nil and FORM_H or HINT_H
+    set(hint, "content", custom and CUSTOM_HINT or HINT)
+    local panelH = t == nil and HINT_H or custom and OWN_H or FORM_H
     local h = math.max(bottom, PANEL_Y + panelH) - PANEL_Y
     draw.size(panel, PANEL_W, h)
     draw.size(panelBg, PANEL_W, h)
     draw.size(panelLine, 1, h)
-    if t == nil or tabDef.custom then
+    if t == nil then
       return PANEL_Y + h
     end
     shownTile = t
-    shownRule = saved.auraRule(kindOf(t.def), t.sprite)
-    local info = deps.info(t.sprite)
-    draw.icon(formIcon, t.sprite)
-    set(formName, "content", info.name or "Unknown effect")
+    set(rules, "hidden", custom)
+    set(ownForm, "hidden", not custom)
+    local icon = entryIcon(t.sprite)
+    set(formIcon, "hidden", icon == nil)
+    if icon ~= nil then
+      draw.icon(formIcon, icon)
+    end
+    local info = type(t.sprite) == "number" and deps.info(t.sprite) or {}
+    set(formName, "content", entryName(t.sprite) or "Unknown effect")
     set(formInfo, "content", info.info and util.cut(util.firstLine(info.info), INFO_CHARS) or "")
+    if custom then
+      ownColour.show()
+      return PANEL_Y + h
+    end
+    shownRule = saved.auraRule(kindOf(t.def), t.sprite)
     local kind = t.def.kind == "buff" and "buff" or "debuff"
     for id, choices in pairs(rowChoices) do
       set(choices.layer, "hidden", id ~= kind)
@@ -1394,7 +1429,11 @@ function buffspage.create(window, windowWidth, height, deps)
   end
 
   -- Tracks a search row into the group the search adds to, or untracks it.
+  -- A buff group builds its icons and bars on the HUD, so one more is refused once the game has no room for them.
   local function choose(row, on)
+    if on and adding.kind == "custom" and deps.room ~= nil and not deps.room(1) then
+      return "The game has no room for more icons"
+    end
     track(adding, adding.kind == "custom" and row.key or row.sprite, on)
   end
 
@@ -1485,7 +1524,7 @@ function buffspage.create(window, windowWidth, height, deps)
     local x, y = toScreen(t.x, t.y - scroll)
     deps.tooltip.show({
       title = entryName(t.sprite) or "Unknown",
-      info = tabDef.custom and "Drag to sort it, or right click to remove it or set its bar colour"
+      info = tabDef.custom and "Drag to sort it, click to set its bar colour, or right click to remove it"
         or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)
@@ -1527,8 +1566,7 @@ function buffspage.create(window, windowWidth, height, deps)
         removeLabels[name] = entry
       end
       add(e, entry, removeTile, t)
-      -- An ability a custom group holds by its key has no buff icon of its own to colour.
-      if type(t.sprite) == "number" and not t.def.dim then
+      if not t.def.dim then
         add(e, "Bar colour", colourTile, t)
       end
     end,

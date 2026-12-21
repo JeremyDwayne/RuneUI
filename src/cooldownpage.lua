@@ -610,6 +610,8 @@ function cooldownpage.create(page, width, height, deps)
       if name ~= nil then
         local chosen = name == selected
         set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
+        -- Clear of the scrollbar while it shows.
+        draw.size(r.hit, LIST_W - (#names > LIST_ROWS and scrollbar.WIDTH or 0), LIST_ROW)
         draw.pos(r.count, LIST_W - (#names > LIST_ROWS and 60 or 50), r.hit.y)
         for _, label in ipairs({ r.title, r.note, r.count }) do
           set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
