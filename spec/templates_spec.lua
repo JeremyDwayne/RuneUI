@@ -18,8 +18,7 @@ local function loaded(name)
   return settings.load(store), store
 end
 
-local ENDGAME =
-  { "overload", "prayerRenewal", "weaponPoison", "antifire", "antisanguine", "antipoison", "aura", "familiar" }
+local ENDGAME = { "overload" }
 
 describe("templates", function()
   it("keeps up the upkeep families in Endgame and the combat potions too in Leveling, with a target", function()

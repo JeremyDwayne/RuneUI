@@ -18,9 +18,9 @@ local savedupgrade = require("src/savedupgrade")
 
 local templates = {}
 
--- The src/families ids each template keeps up.
-local ENDGAME = { "overload", "prayerRenewal", "weaponPoison", "antifire", "antisanguine", "antipoison", "aura" }
-ENDGAME[#ENDGAME + 1] = "familiar"
+-- The src/families ids each template keeps up, whose tiles show while missing. The other potions only show while
+-- they run.
+local ENDGAME = { "overload" }
 local LEVELING = { table.unpack(ENDGAME) }
 for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", "necromancy", "combat" }) do
   LEVELING[#LEVELING + 1] = familyID
