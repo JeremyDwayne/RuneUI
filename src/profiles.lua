@@ -4,7 +4,9 @@
 -- the bare keys and cannot be deleted, though it can be renamed. A character is known by a hash of its display
 -- name, so no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys,
 -- delete(key).
+local bardefs = require("src/bardefs")
 local profilestring = require("src/profilestring")
+local savedappearance = require("src/savedappearance")
 local savedgroups = require("src/savedgroups")
 
 local profiles = {}
@@ -57,6 +59,40 @@ local function isBar(key)
   end
   return savedgroups.customNumber(name) ~= nil
 end
+
+-- Whether a and b hold the same values, comparing tables by their contents.
+local function same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then
+    return a == b
+  end
+  for k, v in pairs(a) do
+    if not same(v, b[k]) then
+      return false
+    end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then
+      return false
+    end
+  end
+  return true
+end
+
+-- A copy of saved, a stored table, without the fields equal to defaults'. Those listed in keep stay, as do labels,
+-- which save only what differs already.
+local function differences(saved, defaults, keep)
+  local out = {}
+  for field, value in pairs(saved) do
+    if field == "labels" or keep[field] or not same(value, defaults[field]) then
+      out[field] = value
+    end
+  end
+  return out
+end
+
+-- An appearance saved without restyleWindows reads it as on, so it always goes with the rest.
+local KEEP_LOOK = { restyleWindows = true }
+local KEEP_NONE = {}
 
 -- Every key a profile's store holds settings under: KEYS, then its bars'.
 local function keysIn(store)
@@ -322,8 +358,9 @@ function profiles.load(store)
     return index.characters[character] or profiles.DEFAULT
   end
 
-  -- Profile id as a src/profilestring string, leaving out debuffs only seen with no choice made and the bars as
-  -- an earlier version saved them, or nil and "long" when it is longer than a text field holds.
+  -- Profile id as a src/profilestring string, leaving out debuffs only seen with no choice made, the bars as an
+  -- earlier version saved them and the look and resource bar fields at their defaults, or nil and "long" when it is
+  -- longer than a text field holds.
   function p.export(id)
     local data = {}
     local from = p.store(id)
@@ -332,6 +369,17 @@ function profiles.load(store)
     end
     if data[savedgroups.INDEX] ~= nil then
       data.cooldownGroups = nil
+    end
+    if type(data.appearance) == "table" then
+      data.appearance = differences(data.appearance, savedappearance.defaults(), KEEP_LOOK)
+    end
+    if type(data.resourceBars) == "table" then
+      local bars = {}
+      for name, bar in pairs(data.resourceBars) do
+        local known = type(bar) == "table" and bardefs.BY_NAME[name] ~= nil
+        bars[name] = known and differences(bar, bardefs.defaults(name), KEEP_NONE) or bar
+      end
+      data.resourceBars = bars
     end
     for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
       local tracked = data[key]

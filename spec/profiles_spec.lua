@@ -92,6 +92,28 @@ describe("profiles", function()
     assert.are.same({ nil, "long" }, { p.export(id) })
   end)
 
+  it(
+    "exports a touched look and bars as what differs, under the limit with 100 sorted buffs, and imports them back",
+    function()
+      local saved = settings.load(fakeStore())
+      saved.setAppearance("frameHeight", 50)
+      saved.setBar("resource", "height", 20)
+      local order = {}
+      for sprite = 30000, 30099 do
+        saved.learnAura(sprite)
+        order[#order + 1] = sprite
+      end
+      saved.setOrder("buffs", order)
+      local p = saved.profiles()
+      local text = p.export(p.active())
+      assert.is_true(#text < 1500, #text)
+      local back = settings.load(fakeStore())
+      back.useProfile(back.importProfile(text, "Back"))
+      assert.are.same(saved.appearance(), back.appearance())
+      assert.are.same(saved.bars(), back.bars())
+    end
+  )
+
   it("exports a profile with two full custom buff groups and every row and bar as bars under the text limit", function()
     local saved = settings.load(fakeStore())
     for _, row in ipairs({ "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
