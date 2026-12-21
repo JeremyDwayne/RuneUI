@@ -62,6 +62,8 @@ The client API is thinly documented. These facts came from testing in the game. 
 - `COMBATV2_LAST_MAGIC_SPELL` holds the struct of the last magic spell cast, and changes as another spell is cast.
 - Deathspore arrows' stacks show on the buff bar as item `EGWD_BIK_CRITICAL_ARROW_5` labelled `30<br>(n)`. At the free cast the same item comes back labelled with a 9 s time and no count, while the debuff bar shows it labelled with 30 s. `EGWD_BIK_CRITICAL_ARROW_STACKS` and the label can disagree for a tick, so the label is read.
 - Wen arrows' stacks show on `BUFF_ICON_WEN_ICY_CHILL` labelled `30<br>(n)`, up to 10. Spending them replaces it with `BUFF_ICON_WEN_PRECISION` labelled with a 9 s time.
+- Deathspore's stacks and cooldown stay on the game's buff and debuff bars after a switch to other ammo.
+- A canvas draws `AddLine(x, y, endX, endY, thickness, colourRGBA)` as a diagonal line over its earlier rectangles.
 - The Bow of the Last Guardian's varbit `COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS` counts 0 to 7 and goes back to 0 on the buffed hit, never reading 8. The buff bar shows the same count on sprite `BUFF_ICON_EGW_GUTHIX_RUNE_H`.
 - On the action bars 1430 and 1670 to 1673, which share one slot layout, the client resets every keybind label's alpha 1 or 2 frames after a server tick, on every bar at once. It sets a slot's frame, the children of the slot's `BUTTON_HOLDER_BG`, opaque on any frame of a tick, so a fade cannot hold there and a faded bar hides the frame. A hidden keybind label still takes a rebind's text.
 - An action bar slot's background, sprite `COMBATV2_PRAYERGLOW`, is the ring behind an active prayer's icon. Turning a prayer on sets it opaque on a faded bar.
