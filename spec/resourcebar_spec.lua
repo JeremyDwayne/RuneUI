@@ -64,6 +64,17 @@ describe("resourcebar", function()
     assert.are.same({ true, false }, { filled(AMBER) ~= nil, filled(0x123456) ~= nil })
   end)
 
+  it("draws adrenaline's percent at 11 pt across the bar, a pixel low to sit in the middle of its fill", function()
+    local bar = resourcebar.create(fake.component(), "resource")
+    bar.setLook(look())
+    bar.show({ fill = 0.5, text = "50%", markers = {} })
+    local label = samples.label("50%")
+    assert.are.same(
+      { 0, 1, 278, 14, ui.AlignMode.CENTRE, "NOTOSANS_BOLD_11" },
+      { label.x, label.y, label.width, label.height, label.alignHorizontal, label.font }
+    )
+  end)
+
   it("hides its text when turned off", function()
     local bar = adrenaline({ labels = samples.barLabels("resource", { value = { on = false } }) })
     bar.show({ fill = 0.5, text = "50%" })
@@ -76,7 +87,7 @@ describe("resourcebar", function()
     bar.show({ fill = 0.1, text = "50%" })
     local text = samples.label("50%")
     assert.are.same(
-      { 4, 0, 270, 14, ui.AlignMode.TOPLEFT },
+      { 4, 1, 270, 14, ui.AlignMode.TOPLEFT },
       { text.x, text.y, text.width, text.height, text.alignHorizontal }
     )
     assert.are.equal(0xffffff, text.rgb)

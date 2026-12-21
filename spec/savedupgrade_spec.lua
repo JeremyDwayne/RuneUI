@@ -229,10 +229,17 @@ describe("savedupgrade", function()
     )
   end)
 
-  it("writes adrenaline's percent at 12 pt on a new profile, and keeps an earlier one on the HUD text size", function()
-    assert.are.equal(12, settings.load(fakeStore({})).bars().resource.labels.value.size)
-    local earlier = fakeStore({ upgraded = { version = 6 }, resourceBars = { resource = { width = 300 } } })
-    assert.are.equal("hud", settings.load(earlier).bars().resource.labels.value.size)
+  it("writes adrenaline's percent at 11 pt a pixel low on a new profile, keeping an earlier one as it drew", function()
+    local function percent(data)
+      local value = settings.load(fakeStore(data)).bars().resource.labels.value
+      return { value.size, value.y }
+    end
+    assert.are.same({ 11, 1 }, percent({}))
+    assert.are.same({ 12, 0 }, percent({ upgraded = { version = 8 } }))
+    assert.are.same(
+      { "hud", 0 },
+      percent({ upgraded = { version = 6 }, resourceBars = { resource = { width = 300 } } })
+    )
     local chosen = fakeStore({
       upgraded = { version = 6 },
       resourceBars = { resource = { labels = { value = { size = 15 } } } },

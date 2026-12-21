@@ -69,7 +69,7 @@ return {
       { content = "5", x = 4, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["resource"] = { at = { -139, -307, 0, 0, 278, 14 }, labels = {
-      { content = "80%", x = 0, y = 0, w = 278, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 1118998, alpha = 1, shadow = false },
+      { content = "80%", x = 0, y = 1, w = 278, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_11", rgb = 1118998, alpha = 1, shadow = false },
     } },
     ["rotation"] = { at = { -140, -357, 0, 0, 280, 45 }, labels = {
       { content = "1", x = 192, y = 24, w = 37, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },

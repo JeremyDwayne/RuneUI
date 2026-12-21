@@ -11,7 +11,8 @@
 -- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
 -- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
 -- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
--- it before it started 3 px high on top of adrenaline. Choices a player made stay. Pure: reads and writes go through a
+-- it before it started 3 px high on top of adrenaline, and adrenaline's percent at 12 pt on the bar's middle.
+-- Choices a player made stay. Pure: reads and writes go through a
 -- store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
@@ -270,9 +271,10 @@ local function oldAnchors()
   }
 end
 local OLD_GLOBAL_HEIGHT = 4
+local OLD_PERCENT_SIZE = 12
 
 -- The ninth upgrade, after the rest: each element with an old anchor that the profile neither anchored nor placed
--- keeps it, and the global cooldown keeps its height unless the profile saved one.
+-- keeps it, and the global cooldown's height and adrenaline's percent keep what the profile has not saved.
 local function keepPlaces(store)
   local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
   for name, anchor in pairs(oldAnchors()) do
@@ -282,12 +284,19 @@ local function keepPlaces(store)
   end
   store.set("anchors", anchors)
   local bars = tableOr(store.get(savedbars.KEY))
-  local global = tableOr(bars.globalbar)
+  local global, resource = tableOr(bars.globalbar), tableOr(bars.resource)
+  local labelSet = tableOr(resource.labels)
+  local value = tableOr(labelSet.value)
   if type(global.height) ~= "number" then
     global.height = OLD_GLOBAL_HEIGHT
-    bars.globalbar = global
-    store.set(savedbars.KEY, bars)
   end
+  if value.size == nil and resource.textSize == nil then
+    value.size = OLD_PERCENT_SIZE
+  end
+  value.y = value.y or 0
+  labelSet.value, resource.labels = value, labelSet
+  bars.globalbar, bars.resource = global, resource
+  store.set(savedbars.KEY, bars)
 end
 
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
