@@ -15,7 +15,8 @@ local COLOURS = draw.COLOURS
 -- stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the whole casts
 -- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
 -- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
--- "next hit", show after it whether or not the label is on, so its colour is never the only sign, and its text, such as
+-- "next hit", show after it whether or not the label is on, so its colour is never the only sign, or on a bar too thin
+-- for them the blocks join into one bar, and its text, such as
 -- "cooldown 28", shows in place of both the same way. conceal(room) hides
 -- the bar, keeping its place when room is true; a bar that needs an item starts with none. All of these and
 -- setLook(look) return whether the bounds changed. The canvas is redrawn only when the row or the look changes what it
@@ -73,11 +74,19 @@ function stackbar.create(root, name)
     end
   end
 
+  local role = bardefs.BY_NAME[name].role
+  -- Whether row's words, such as "next hit", fit inside the bar at its label's size. A bar too thin for them draws as
+  -- one bar instead of blocks while they hold, so the change of shape tells what the words would.
+  local function merged(row)
+    return row.words ~= nil and own.height < labels.points(own.labels.value, shown, role) + 2
+  end
+
   local function redraw()
     local row = last
     local filled = style.barColourAt(own, row.count)
     local gold = filled == own.rgb and own.gold or filled
-    local now = { row.count, row.gold, row.max, own.width, own.height, own.shape, filled, gold }
+    local whole = merged(row)
+    local now = { row.count, row.gold, row.max, own.width, own.height, own.shape, filled, gold, whole }
     local same = true
     for i, value in ipairs(now) do
       same = same and drawn[i] == value
@@ -87,13 +96,12 @@ function stackbar.create(root, name)
     end
     drawn = now
     canvas:Clear()
-    local paint = own.shape == "bar" and drawBar or drawBlocks
+    local paint = (own.shape == "bar" or whole) and drawBar or drawBlocks
     paint(row, filled, gold)
   end
 
-  local role = bardefs.BY_NAME[name].role
   local function showLabel()
-    local words = last and last.words
+    local words = last and not merged(last) and last.words or nil
     local text = last and last.text
     local setting = own.labels.value
     local on = setting.on or words ~= nil or text ~= nil
