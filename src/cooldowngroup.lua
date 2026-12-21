@@ -81,7 +81,7 @@ local DRAIN_H = 5
 -- Each label's text role while it follows the Style page's size, by src/savedgroups LABELS id. The seconds take the
 -- larger seconds role on a tile at least LARGE_TILE big. A buff's time takes the body role on a plate, the seconds role
 -- large and the small one over a bar.
-local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small" }
+local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small", itemName = "small" }
 -- Each label's box at that size on a size pixel tile in a buff style, and how far in from the tile's sides it sits;
 -- see labels.place.
 local SPOTS = {
@@ -106,6 +106,7 @@ local SPOTS = {
     return { w = size - 4, h = 12, padX = 2, padY = 2 }
   end,
 }
+SPOTS.itemName = SPOTS.name
 -- The text role label id draws in on a size pixel tile in buffStyle while it follows the Style page's size.
 function cooldowngroup.role(id, size, buffStyle)
   if id == "buff" then
@@ -137,7 +138,7 @@ end
 local function resolve(settings, size, look, buffStyle)
   local out = {}
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
-  for _, id in ipairs({ "buff", "seconds", "keybind", "count", "name" }) do
+  for _, id in ipairs({ "buff", "seconds", "keybind", "count", "name", "itemName" }) do
     local role = cooldowngroup.role(id, size, buffStyle)
     local setting = settings[id]
     local font = labels.font(setting, look, role)
@@ -625,15 +626,17 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if parts.count ~= nil then
     showLabel(parts, parts.count, styles.count, model.count ~= nil, model.count, lift, look)
   end
-  if parts.name == nil and styles.name.on then
+  -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings.
+  local nameStyle = model.item and styles.itemName or styles.name
+  if parts.name == nil and nameStyle.on then
     parts.name = labelOf(parts, layer, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
   end
   if parts.name ~= nil then
-    local name = model.name
+    local name = model.item and model.short or model.name
     if name ~= nil then
-      name = labels.fit(name, size - 4, styles.name.points)
+      name = labels.fit(name, size - 4, nameStyle.points)
     end
-    showLabel(parts, parts.name, styles.name, name ~= nil, name, lift, look, labelColour)
+    showLabel(parts, parts.name, nameStyle, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)

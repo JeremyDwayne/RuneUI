@@ -61,6 +61,7 @@ savedgroups.LABELS = {
   label("keybind", "Keybind", 3, true, "keybinds"),
   label("count", "Charges and stacks", 7, true),
   label("name", "Ability name", 8, false),
+  label("itemName", "Item name", 8, true),
 }
 -- Each label's default setting by id.
 local LABEL_DEFAULTS = {}

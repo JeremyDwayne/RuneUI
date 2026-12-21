@@ -130,6 +130,7 @@ function ammo.tile(model)
     key = ammo.KEY,
     name = model.name,
     initials = model.short,
+    short = model.short,
     icon = model.icon,
     item = true,
     ready = true,

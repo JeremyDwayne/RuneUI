@@ -280,6 +280,22 @@ describe("cooldowngroup", function()
     assert.is_nil(label("Q"))
   end)
 
+  it("names an item tile by its short name, or its weapon's initials, by default, and no ability tile", function()
+    local g = group(45)
+    local tiles = {
+      { key = "WEAPON_X", name = "Ek-ZekKil", initials = "E", icon = 1, ready = true, item = true },
+      { key = "AMMO_IN_USE", name = "Deathspore arrows", short = "Spore", icon = 2, ready = true, item = true },
+      { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 3, ready = true },
+    }
+    g.update(tiles)
+    assert.are.same({ true, true, false }, { label("EZK") ~= nil, label("Spore") ~= nil, label("Surge") ~= nil })
+    local settings = savedgroups.bar({ size = 45, perRow = 7 })
+    settings.labels.itemName.on = false
+    assert.is_true(g.configure(settings))
+    g.update(tiles)
+    assert.is_nil(label("Spore"))
+  end)
+
   it("shortens each name to its initials on a 45 px tile, at 9 pt in the 9 pt font", function()
     local g = group(45)
     local settings = savedgroups.bar({ size = 45, perRow = 7 })

@@ -145,6 +145,7 @@ describe("cooldowns.tracker", function()
   it("marks the weapon special and special attack tiles as items, and no ability's", function()
     local tiles = cooldowns.tracker().tiles({ "WEAPON_INSTABILITY", "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_SURGE" }, {})
     assert.are.same({ true, true, false }, { tiles[1].item, tiles[2].item, tiles[3].item })
+    assert.are.equal("Spec", tiles[2].short)
   end)
 
   describe("the special attack tile", function()
