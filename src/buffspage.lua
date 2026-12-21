@@ -980,7 +980,8 @@ function buffspage.create(window, windowWidth, height, deps)
     end
     table.sort(seen)
     local rows = search.withSeen(deps.catalog, tabDef.find.kind, seen, function(sprite)
-      return deps.info(sprite).name
+      local info = deps.info(sprite)
+      return info.name, info.info
     end)
     if def.kind == "custom" then
       rows = withAbilities(rows, saved.buffGroup(def.value).sprites)

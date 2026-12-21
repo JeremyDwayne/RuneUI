@@ -1,7 +1,7 @@
--- Names buff and debuff icons for tooltips and the Buffs page. A sprite takes the name and struct the catalog
--- gives it, an item icon, minus its item id, takes the item's name, and a sprite the catalog lacks takes a label
--- made from its sprite config name. A named icon's description is read from its struct the first time it is
--- asked for. Pure: src/adapter supplies the client lookups.
+-- Names buff and debuff icons for tooltips and the Buffs page. An icon takes the name and struct the catalog gives
+-- it, an item icon, minus its item id, the item's name, and a sprite the catalog lacks a label made from its sprite
+-- config name; a blank name is none. A named icon's description is the catalog's line for it, or read from its
+-- struct the first time it is asked for. Pure: src/adapter supplies the client lookups.
 local icons = {}
 
 -- Combat style words that spriteLabel drops from the start of a label.
@@ -57,9 +57,9 @@ function icons.split(name)
   return short, (rest:gsub("^%l", string.upper))
 end
 
--- names: the catalog's names, a list of { sprite, name, struct }. client: { spriteName(sprite), itemName(objID),
--- describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives { name, info }, each
--- nil when nothing supplies it, and the same table on every ask.
+-- names: the catalog's names, a list of { sprite, name, struct, info }. client: { spriteName(sprite),
+-- itemName(objID), describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives
+-- { name, info }, each nil when nothing supplies it, and the same table on every ask.
 function icons.index(names, client)
   local cache = {}
   local index = {}
@@ -75,14 +75,17 @@ function icons.index(names, client)
     end
     entry = {}
     local known = bySprite[sprite]
-    if sprite < 0 then
+    if known ~= nil then
+      entry.name = known.name
+      entry.info = known.info or known.struct and client.describe(known.struct)
+    elseif sprite < 0 then
       local item = client.itemName(-sprite)
       entry.name = item and (item:gsub(" %(%d+%)$", "")) or nil
-    elseif known ~= nil then
-      entry.name = known.name
-      entry.info = client.describe(known.struct)
     else
       entry.name = icons.spriteLabel(client.spriteName(sprite) or "")
+    end
+    if entry.name == "" then
+      entry.name = nil
     end
     cache[sprite] = entry
     return entry

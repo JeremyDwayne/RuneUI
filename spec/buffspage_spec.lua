@@ -390,6 +390,15 @@ describe("buffspage", function()
     assert.are.equal("combat", saved.auras()[tostring(SUNSHINE)])
   end)
 
+  it("lines a search row with its own words over its struct's", function()
+    local line = "Its buff shows as Critical adrenaline"
+    open(nil, {
+      { sprite = 33962, name = "Critical adrenaline", struct = 48283, source = "General", kind = "buff", info = line },
+    })
+    add()
+    assert.are.same({ true, false }, { shows(line), shows("Chills you.") })
+  end)
+
   it("lists only debuffs you inflict on the target tab, by combat style", function()
     local _, saved = open()
     fake.press("You inflict")

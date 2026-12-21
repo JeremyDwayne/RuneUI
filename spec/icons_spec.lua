@@ -3,10 +3,11 @@ local icons = require("src/icons")
 local NAMES = {
   { sprite = 30098, name = "Bloated", struct = "COMBATV2_NECROMANCY_BLOAT" },
   { sprite = 26104, name = "Stun Immune", struct = "COMBATV2_STUN_IMMUNITY" },
+  { sprite = -52303, name = "Deathspore stacks", info = "Its stacks, then the free ability they earn" },
 }
 local SPRITES = { [14766] = "BUFF_ICON_INCITE_FEAR", [26104] = "COMBAT_ICON_BUFF_11" }
 local INFOS = { COMBATV2_NECROMANCY_BLOAT = "Swollen." }
-local ITEMS = { [49039] = "Elder overload salve (6)" }
+local ITEMS = { [49039] = "Elder overload salve (6)", [52303] = "", [53055] = "" }
 
 -- The client lookups icons.index takes, counting description reads.
 local described = 0
@@ -78,5 +79,14 @@ describe("icons.index", function()
     local index = icons.index(NAMES, client)
     assert.are.same({ name = "Elder overload salve" }, index.info(-49039))
     assert.are.same({}, index.info(-1))
+  end)
+
+  it("names an item icon the game leaves blank by RuneUI's own name, or nothing", function()
+    local index = icons.index(NAMES, client)
+    assert.are.same(
+      { name = "Deathspore stacks", info = "Its stacks, then the free ability they earn" },
+      index.info(-52303)
+    )
+    assert.are.same({}, index.info(-53055))
   end)
 end)
