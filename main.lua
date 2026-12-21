@@ -1050,6 +1050,8 @@ end)
 
 -- The buff bars' reads while no module wants them.
 local NO_AURAS = { buffs = {}, debuffs = {} }
+-- Whether the first Draw frame since the last server tick has read the buff bars and redrawn the HUD.
+local tickArrived = true
 
 Event.ServerLogic.Subscribe("refresh", function()
   if characterPending and readCharacter() then
@@ -1118,6 +1120,17 @@ Event.ServerLogic.Subscribe("refresh", function()
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)
   end
+  tickArrived = false
+end)
+
+-- Reads the game's buff bars and redraws the HUD on the first Draw frame after a server tick. The tick's changes
+-- arrive after its ServerLogic and before that frame, so the buff rows and action bar slots read then show the same
+-- tick as the game's own interfaces. Every other frame returns before any client call.
+Event.Draw.Subscribe("tick", function()
+  if tickArrived then
+    return
+  end
+  tickArrived = true
   local auraReads = (wants.auras or ammoShown()) and adapter.auraReads() or NO_AURAS
   for _, found in ipairs(auraTracker.onTick(auraReads)) do
     saved.learnAura(found.sprite, found.category)
