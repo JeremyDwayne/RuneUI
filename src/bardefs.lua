@@ -44,7 +44,7 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0x2b8a1e,
     role = "small",
-    max = 8,
+    max = 7,
     needs = "Bow worn",
   },
   {

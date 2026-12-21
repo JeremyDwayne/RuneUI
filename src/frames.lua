@@ -16,8 +16,8 @@ frames.LIFEPOINTS = {
 -- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
 -- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
 -- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
--- stacks reads them only while a worn weapon's name holds weapon. The Bow of the Last Guardian counts to 7 of 8, or 3
--- of 4 while Balance by Force runs, as balanceVar says, and its next hit, at one short of full, is buffed.
+-- stacks reads them only while a worn weapon's name holds weapon. The Bow of the Last Guardian fills at 7, or 3 while
+-- Balance by Force runs, as balanceVar says, and once full its next hit is buffed, which turns the bar gold.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -43,11 +43,11 @@ frames.SPENDERS = {
   {
     key = "bow",
     var = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS",
-    max = 8,
-    balanceMax = 4,
+    max = 7,
+    balanceMax = 3,
     balanceVar = "COMBATV2_BUFF_BALANCE_BY_FORCE_ACTIVE",
     weapon = "bow of the last guardian",
-    nextHit = "next hit",
+    goldFull = true,
   },
 }
 
@@ -203,11 +203,11 @@ end
 -- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
 -- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%".
 -- familiarLife and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock,
--- words, text }: gold counts the stacks in whole casts, or the stacks before a buffed next hit, notch marks one cast
--- when the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say that the next hit is
--- buffed, and text, such as the ammo's "cooldown 28", shows in place of the count. A weapon's bar is nil while the
--- weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the cooldown key of the ability
--- that spends it.
+-- words, text }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, notch marks
+-- one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say what the next
+-- hit or cast gains, and text, such as the ammo's "cooldown 28", shows in place of the count. A weapon's bar is nil
+-- while the weapon is not worn, and ammoStacks nil with no ammo stacks. byAbility holds each by the cooldown key of
+-- the ability that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
@@ -244,8 +244,8 @@ function frames.resources(reads, markers)
         notch = perCast < max and perCast or nil,
         perBlock = spender.perBlock,
       }
-      if spender.nextHit ~= nil and count >= max - 1 then
-        row.gold, row.words = count, spender.nextHit
+      if spender.goldFull and count >= max then
+        row.gold = count
       end
       models[spender.key] = row
       if spender.ability ~= nil then
