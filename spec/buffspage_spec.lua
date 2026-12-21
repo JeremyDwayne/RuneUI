@@ -245,6 +245,11 @@ describe("buffspage", function()
     fake.press("Track")
     page.close()
     click(tileEdge(ANTIFIRE))
+    -- A custom group's icon has no panel, so its menu also opens its bar colour.
+    fake.press("Bar colour")
+    assert.is_true(page.popupOpen())
+    page.close()
+    click(tileEdge(ANTIFIRE))
     fake.press("Remove")
     assert.are.same({}, saved.buffGroup(name).sprites)
   end)
@@ -307,6 +312,33 @@ describe("buffspage", function()
     assert.is_true(page.popupOpen())
     page.close()
     assert.is_false(page.popupOpen())
+  end)
+
+  it("sets a buff's own bar colour from its panel, and puts the row's back", function()
+    local page, saved = open()
+    click(tileEdge(BONE_SHIELD))
+    wheel(1, 50)
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and c.parent ~= nil and d.y > 300
+    end)
+    -- The popup's chips, in the order its choices list them: the row's colour, then each named colour.
+    local function chip(i)
+      page.close()
+      local built = #fake.created
+      fake.hook(swatch, "ONCLICK", 5, 5)
+      local chips = {}
+      for n = built + 1, #fake.created do
+        local c = fake.created[n]
+        if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
+          chips[#chips + 1] = c
+        end
+      end
+      fake.hook(chips[i], "ONCLICK", 5, 5)
+    end
+    chip(2)
+    assert.are.equal(require("src/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
+    chip(1)
+    assert.is_nil(saved.auraColour(BONE_SHIELD))
   end)
 
   it("sizes only the tracked row on a debuff tab", function()

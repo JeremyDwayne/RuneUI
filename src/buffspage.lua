@@ -31,6 +31,7 @@ local savedauras = require("src/savedauras")
 local showrules = require("src/showrules")
 local style = require("src/style")
 local timerform = require("src/timerform")
+local timerbars = require("src/timerbars")
 local util = require("src/util")
 
 local buffspage = {}
@@ -79,6 +80,8 @@ local PANEL_ICON = 44
 local HINT_H = 88
 local INFO_CHARS = 100
 local HANDS_TAGS = { two = "2H", dual = "DW" }
+-- The bar colours an icon's panel offers: the row's, then each named colour.
+local BAR_CHOICES = { { id = "row", label = "Row's colour" }, table.unpack(style.COLOURS) }
 local LETTERS = { necromancy = "N", magic = "MG", ranged = "R", melee = "ML" }
 -- A tag's height and the width of a character in it.
 local TAG_H = 11
@@ -226,6 +229,41 @@ function buffspage.create(window, windowWidth, height, deps)
   local function changed()
     redraw()
     deps.refresh()
+  end
+
+  -- The colour popup's setting for the bar colour of the buff spriteOf() gives: its own, or the row's.
+  local function barColourSetting(spriteOf)
+    local function save(value, preview)
+      local rgb = type(value) == "number" and value or nil
+      if type(value) == "string" and value ~= "row" then
+        rgb = style.find(style.COLOURS, value).rgb
+      end
+      local sprite = spriteOf()
+      if sprite ~= nil and saved.setAuraColour(sprite, rgb, preview) then
+        changed()
+      end
+    end
+    return {
+      choices = BAR_CHOICES,
+      value = function()
+        local sprite = spriteOf()
+        return sprite and saved.auraColour(sprite) or "row"
+      end,
+      rgbOf = function(value)
+        local choice = type(value) == "string" and style.find(style.COLOURS, value)
+        return type(value) == "number" and value or choice and choice.rgb or timerbars.DEFAULT_RGB.aura
+      end,
+      preview = function(value)
+        save(value, true)
+      end,
+      commit = function(value)
+        if type(value) == "number" then
+          saved.addRecentColour(value)
+        end
+        save(value)
+      end,
+      recent = saved.recentColours,
+    }
   end
 
   -- List ------------------------------------------------------------------------------------------------
@@ -943,7 +981,32 @@ function buffspage.create(window, windowWidth, height, deps)
     wheel(handsChoices[i].bg)
     handsX = handsX + w + 4
   end
-  local FORM_H = HANDS_Y + OPTION_H + PANEL_PAD
+  -- The icon's own bar colour, for a row that colours its bars per buff, through the colour popup.
+  local BAR_Y = HANDS_Y + OPTION_H + 36
+  heading(BAR_Y - 26, "Bar colour")
+  local panelPopup = {
+    shows = function(setting)
+      return labelsPopup.shows(setting)
+    end,
+    openBeside = function(right, top, bottom, setting)
+      if inView(PANEL_Y + top) and inView(PANEL_Y + bottom - 1) then
+        labelsPopup.openBeside(bodyW + right, PANEL_Y + top - scroll, PANEL_Y + bottom - scroll, setting)
+      end
+    end,
+  }
+  local barColour = ruleform.swatch(
+    form,
+    0,
+    BAR_Y,
+    PANEL_W,
+    OPTION_H + 4,
+    panelPopup,
+    barColourSetting(function()
+      return shownTile and shownTile.sprite
+    end)
+  )
+  wheel(barColour.edge)
+  local FORM_H = BAR_Y + OPTION_H + 4 + PANEL_PAD
   draw.size(form, PANEL_W, FORM_H)
 
   -- Shows t's icon in the panel, or the hint when nil, the panel reaching down to the icons' end at bottom, and
@@ -985,6 +1048,7 @@ function buffspage.create(window, windowWidth, height, deps)
     for i, choice in ipairs(showrules.HANDS) do
       controls.showOption(handsChoices[i], choice.id == shownRule.hands)
     end
+    barColour.show()
     return PANEL_Y + h
   end
 
@@ -1127,6 +1191,14 @@ function buffspage.create(window, windowWidth, height, deps)
         changed()
       end
     end,
+    styleColour = {
+      value = saved.styleColour,
+      set = function(name, rgb, preview)
+        if saved.setStyleColour(name, rgb, preview) then
+          changed()
+        end
+      end,
+    },
     recent = saved.recentColours,
     addRecent = saved.addRecentColour,
     wheel = wheel,
@@ -1180,7 +1252,7 @@ function buffspage.create(window, windowWidth, height, deps)
     end
     local appearance = saved.appearance()
     local asBars = saved.auraTimers(labelsRow).show == "bars"
-    displaySection.h = formY + (asBars and 5 or 1) * DISPLAY_ROW_H
+    displaySection.h = formY + timers.rows() * DISPLAY_ROW_H
     for field, row in pairs(styleRows) do
       local shared = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
       set(row.layer, "hidden", not shared or asBars and row.style.iconsOnly == true)
@@ -1214,16 +1286,25 @@ function buffspage.create(window, windowWidth, height, deps)
     changed()
   end
 
-  -- Icon menu: one Remove row under the clicked icon, which takes it off its row or out of its group.
+  -- Icon menu under the clicked icon: Remove, which takes it off its row or out of its group, then for a buff shown
+  -- by its icon, Bar colour, which opens the colour popup on its bar colour.
   menu = draw.new(ui.Layer, content)
-  draw.size(menu, MENU_W, TAB_H + 2)
   set(menu, "hidden", true)
-  hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, TAB_H + 2))
+  local menuBg = hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, TAB_H + 2))
   controls.button(menu, "Remove", 1, 1, MENU_W - 2, TAB_H, "dark", function(_, cy)
     if menuFor ~= nil and inView(menuFor.y + cy) then
       local def, sprite = menuFor.def, menuFor.sprite
       hideMenu()
       track(def, sprite, false)
+    end
+  end)
+  local menuColour = barColourSetting(function()
+    return menuFor and menuFor.sprite
+  end)
+  local colourRow = controls.button(menu, "Bar colour", 1, TAB_H + 2, MENU_W - 2, TAB_H, "dark", function(_, cy)
+    if menuFor ~= nil and inView(menuFor.y + TAB_H + 1 + cy) then
+      local top = menuFor.y + TAB_H + 1 - scroll
+      labelsPopup.openBeside(menuFor.x + MENU_W, top, top + TAB_H + 2, menuColour)
     end
   end)
 
@@ -1286,7 +1367,13 @@ function buffspage.create(window, windowWidth, height, deps)
       redraw()
       -- A hidden buff or untracked debuff has nothing to remove it from.
       if not t.def.dim then
-        menuFor = { sprite = t.sprite, def = t.def, y = t.y + SIZE + 4 }
+        menuFor = { sprite = t.sprite, def = t.def, x = t.x, y = t.y + SIZE + 4 }
+        -- An ability a custom group holds by its key has no buff icon of its own to colour.
+        local colours = type(t.sprite) == "number"
+        local h = colours and 2 * TAB_H + 3 or TAB_H + 2
+        draw.size(menu, MENU_W, h)
+        draw.size(menuBg, MENU_W, h)
+        colourRow.group.set("hidden", not colours)
         draw.pos(menu, t.x, menuFor.y)
         set(menu, "hidden", false)
       end
