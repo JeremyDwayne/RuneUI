@@ -49,6 +49,8 @@ local TILES = 120
 local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
+-- The width of the menu a click on an icon opens.
+local MENU_W = 140
 local MARGIN = 24
 -- The list down the left: its width, where it starts, each entry's height and tick box, and the gap each side of the
 -- line between the rows and the buff groups.
@@ -208,6 +210,15 @@ function buffspage.create(window, windowWidth, height, deps)
   local redraw, drag, finder, openSearch, showPanel, showDisplay, withAbilities, labelsPopup
   -- The icon the panel edits, on the current tab, or nil.
   local chosen = nil
+  -- The menu a click on an icon opens under it, built after the icons so it draws over them, and the icon's tile
+  -- while it is open.
+  local menu, menuTile = nil, nil
+  local function hideMenu()
+    if menu ~= nil then
+      set(menu, "hidden", true)
+      menuTile = nil
+    end
+  end
   -- How far the tab is scrolled.
   local scroll = 0
 
@@ -352,7 +363,7 @@ function buffspage.create(window, windowWidth, height, deps)
   end
 
   -- Scrolls to y, kept in range, unless an icon is being dragged. A scroll that moves hides the tooltip and closes the
-  -- colour popup.
+  -- colour popup and the icon menu.
   local function scrollTo(y)
     if drag ~= nil and drag.dragging() then
       return
@@ -371,6 +382,7 @@ function buffspage.create(window, windowWidth, height, deps)
     if moved then
       deps.tooltip.hide()
       labelsPopup.close()
+      hideMenu()
     end
   end
 
@@ -672,6 +684,7 @@ function buffspage.create(window, windowWidth, height, deps)
     if drag ~= nil and drag.dragging() then
       return
     end
+    hideMenu()
     local choices = { target = saved.tracked("target"), player = saved.tracked("player") }
     local groups = auralists.groups(saved.auras(), choices, saved.orders())
     orders = groups.order
@@ -1187,6 +1200,30 @@ function buffspage.create(window, windowWidth, height, deps)
     labelsPopup.redraw()
   end
 
+  -- Puts entry in the group def describes or takes it out: hidden for a buff, untracked for a debuff, and in or out
+  -- of a custom group, which holds an ability's row by its key.
+  local function track(def, entry, on)
+    if def.kind == "custom" then
+      saved.setInBuffGroup(def.value, entry, on)
+    elseif def.kind == "buff" then
+      saved.setAuraCategory(entry, on and def.value or "hidden")
+    else
+      saved.setTracked(def.kind, entry, on)
+    end
+    changed()
+  end
+
+  -- Icon menu: one Remove row under the clicked icon, which takes it off its row or out of its group.
+  menu = draw.new(ui.Layer, content)
+  draw.size(menu, MENU_W, TAB_H + 2)
+  set(menu, "hidden", true)
+  hitArea(rect(menu, COLOURS.border, 0, 0, MENU_W, TAB_H + 2))
+  controls.button(menu, "Remove", 1, 1, MENU_W - 2, TAB_H, "dark", function(_, cy)
+    if menuTile ~= nil and inView(menuTile.y + SIZE + 4 + cy) then
+      track(menuTile.def, menuTile.sprite, false)
+    end
+  end)
+
   -- Drag ------------------------------------------------------------------------------------------------
 
   -- The group slot under content position (px, py) with the src/editor drop target there, its index counted
@@ -1244,6 +1281,9 @@ function buffspage.create(window, windowWidth, height, deps)
     click = function(t)
       chosen = t.sprite
       redraw()
+      menuTile = t
+      draw.pos(menu, t.x, t.y + SIZE + 4)
+      set(menu, "hidden", false)
     end,
     finish = function(t)
       set(t.icon, "alpha", t.def.dim and DIM or 1)
@@ -1274,21 +1314,9 @@ function buffspage.create(window, windowWidth, height, deps)
     return auralists.tracked(tab, saved.tracked(tab), sprite)
   end
 
-  -- Tracks a search row into the group the search adds to, or untracks it: hidden for a buff, and out of a custom
-  -- group, which holds an ability's row by its key.
-  local function choose(row, track)
-    if adding.kind == "custom" then
-      saved.setInBuffGroup(adding.value, row.key or row.sprite, track)
-      deps.refresh()
-      redraw()
-      return
-    end
-    if adding.kind == "buff" then
-      saved.setAuraCategory(row.sprite, track and adding.value or "hidden")
-    else
-      saved.setTracked(tab, row.sprite, track)
-    end
-    changed()
+  -- Tracks a search row into the group the search adds to, or untracks it.
+  local function choose(row, on)
+    track(adding, adding.kind == "custom" and row.key or row.sprite, on)
   end
 
   -- Over the page, after everything on it, and under the colour popup, which builds its parts as it opens.
@@ -1377,7 +1405,8 @@ function buffspage.create(window, windowWidth, height, deps)
     local x, y = toScreen(t.x, t.y - scroll)
     deps.tooltip.show({
       title = entryName(t.sprite) or "Unknown",
-      info = tabDef.custom and "Drag to sort it" or "Drag to sort or move it, or click for options",
+      info = tabDef.custom and "Drag to sort it, or click to remove it"
+        or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)
 
@@ -1390,6 +1419,7 @@ function buffspage.create(window, windowWidth, height, deps)
       bar.follow()
     end,
     close = function()
+      hideMenu()
       drag.cancel()
       bar.cancel()
       finder.close()
@@ -1397,7 +1427,7 @@ function buffspage.create(window, windowWidth, height, deps)
       deps.tooltip.hide()
     end,
     popupOpen = function()
-      return finder.isOpen() or labelsPopup.isOpen()
+      return finder.isOpen() or labelsPopup.isOpen() or menuTile ~= nil
     end,
     destroy = function()
       finder.destroy()
