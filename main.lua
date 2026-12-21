@@ -1,7 +1,8 @@
 -- RuneUI: player frame, target frame, resource bars, cast bar, cooldown groups, aura rows and party grid drawn
--- over the game. Each server tick reads the client through src/adapter and redraws from the src/frames,
--- src/cooldowns, src/channel, src/auras and src/party models. The cast bar and cooldown groups also redraw on
--- the Logic tick after their vars change, and count down on every Logic tick.
+-- over the game. Each server tick reads the client through src/adapter, and the first Draw frame after it reads the
+-- game's buff bars and redraws from the src/frames, src/cooldowns, src/channel, src/auras and src/party models. The
+-- cast bar and cooldown groups also redraw on the Logic tick after their vars change, and count down on every Logic
+-- tick.
 
 -- Checked before any other module loads, since several read the interface map as they load.
 local interfaces = require("src/interfaces")
@@ -1119,6 +1120,11 @@ Event.ServerLogic.Subscribe("refresh", function()
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)
+  end
+  -- The cooldown tiles count down from this tick, so they are rebuilt from it now, as the HUD's redraw waits for
+  -- the next frame.
+  if updateGroups() then
+    optionsWindow.placeAll()
   end
   tickArrived = false
 end)

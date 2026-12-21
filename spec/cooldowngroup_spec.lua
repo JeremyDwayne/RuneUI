@@ -281,15 +281,17 @@ describe("cooldowngroup", function()
   end)
 
   it("names an item tile by its short name, or its weapon's initials, by default, and no ability tile", function()
-    local g = group(45)
+    local g = group(35)
     local tiles = {
       { key = "WEAPON_X", name = "Ek-ZekKil", initials = "E", icon = 1, ready = true, item = true },
       { key = "AMMO_IN_USE", name = "Deathspore arrows", short = "Spore", icon = 2, ready = true, item = true },
       { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 3, ready = true },
+      { key = "SPECIAL", name = "Weapon Special Attack", short = "Spec", icon = 4, ready = true, item = true },
     }
     g.update(tiles)
     assert.are.same({ true, true, false }, { label("EZK") ~= nil, label("Spore") ~= nil, label("Surge") ~= nil })
-    local settings = savedgroups.bar({ size = 45, perRow = 7 })
+    assert.is_not_nil(label("Spec"))
+    local settings = savedgroups.bar({ size = 35, perRow = 7 })
     settings.labels.itemName.on = false
     assert.is_true(g.configure(settings))
     g.update(tiles)

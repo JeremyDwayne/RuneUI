@@ -634,7 +634,8 @@ local function showTile(parts, layer, model, since, look, display, styles)
   if parts.name ~= nil then
     local name = model.item and model.short or model.name
     if name ~= nil then
-      name = labels.fit(name, size - 4, nameStyle.points)
+      -- A short item name may reach the tile's edges.
+      name = labels.fit(name, model.item and size or size - 4, nameStyle.points)
     end
     showLabel(parts, parts.name, nameStyle, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
