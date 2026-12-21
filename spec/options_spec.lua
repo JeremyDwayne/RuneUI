@@ -102,6 +102,17 @@ local function shows(content)
   end) ~= nil
 end
 
+-- Turns the wheel down over the shown Buffs tab, which scrolls it to its end, where Display shows.
+local function scrollBuffs()
+  fake.hook(
+    fake.find(function(c, d)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and d.width ~= nil and d.width > 600
+    end),
+    "ONSCROLLWHEEL",
+    40
+  )
+end
+
 describe("options", function()
   before_each(fake.reset)
 
@@ -408,20 +419,20 @@ describe("options", function()
     assert.is_true(shows("Buffs on you"))
   end)
 
-  it("saves the debuff border colour from the Buffs page's Look tab", function()
+  it("saves the debuff border colour from the Buffs page's Display", function()
     local saved = openWindow(nil, "Buffs")
     fake.press("Debuffs on you")
-    fake.press("Look")
+    scrollBuffs()
     fake.press("White")
     assert.are.equal("white", saved.appearance().debuffEdge)
   end)
 
-  it("shows the saved icon style on the Buffs page's first visit to Look", function()
+  it("shows the saved icon style on the Buffs page's first visit", function()
     local saved = openWindow(nil, "Style")
     saved.setAppearance("debuffEdge", "white")
     fake.press("Buffs")
     fake.press("You inflict")
-    fake.press("Look")
+    scrollBuffs()
     local edges = fake.find(function(_, d)
       return d.entries ~= nil and d.entries[1].label == "Orange"
     end)
@@ -436,7 +447,7 @@ describe("options", function()
       return false
     end)
     fake.press("Debuffs on you")
-    fake.press("Look")
+    scrollBuffs()
     fake.press("White")
     assert.are.equal("white", saved.appearance().debuffEdge)
   end)

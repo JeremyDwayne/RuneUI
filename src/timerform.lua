@@ -1,6 +1,6 @@
--- The settings rows of a src/timerbars record, which the Buffs page's and the Cooldown manager's Look tabs share:
--- Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and grow down the left and whether
--- each bar shows its icon and name, which end the longest sits at and the bar colour down the right.
+-- The settings rows of a src/timerbars record, which the Buffs page's Display and the Cooldown manager's Look tab
+-- share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and grow down the left and
+-- whether each bar shows its icon and name, which end the longest sits at and the bar colour down the right.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local ruleform = require("src/ruleform")
@@ -15,9 +15,12 @@ local PAD = 14
 -- The rows on parent, each columnW by rowH, the left column at x and the right at rightX, from y down; the right
 -- column's first row is left to the caller. popup is the page's src/colourpicker. deps: { value() giving the record
 -- shown, set(field, value, preview) saving one of its fields, kind, "aura" or "cooldown", for the Default bar colour,
--- recent() and addRecent(rgb) for the custom colours }. Returns { show(), bars }: show draws the record, and hides
--- every row but Show as while it shows icons; bars is the layer of those rows.
+-- recent() and addRecent(rgb) for the custom colours }, and on a page that scrolls wheel(c), which scrolls it by the
+-- wheel over c. Returns { show(), bars, fields, dropdowns }: show draws the record, and hides every row but Show as
+-- while it shows icons; bars is the layer of those rows; fields lists each stepper's number field as { y, h,
+-- clip(clipped) } and dropdowns each dropdown's row as { y, h, list }, with y on parent, for a page that clips them.
 function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
+  local wheel = deps.wheel or function() end
   local function rowY(i)
     return y + (i - 1) * rowH
   end
@@ -45,6 +48,7 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
       group
     )
     shows[i].id = choice.id
+    wheel(shows[i].bg)
   end
 
   local bars = draw.new(ui.Layer, parent)
@@ -60,15 +64,22 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
   local stepperY = (rowH - OPTION_H) // 2
   local limits = { width = timerbars.WIDTH, height = timerbars.HEIGHT }
   local steppers = {}
+  local fields = {}
   for i, field in ipairs({ "width", "height" }) do
     local range = limits[field]
-    steppers[field] = controls.stepper(bars, stepperX, rowY(i + 2) + stepperY, range.min, range.max, 1, save(field))
+    local s = controls.stepper(bars, stepperX, rowY(i + 2) + stepperY, range.min, range.max, 1, save(field))
+    steppers[field] = s
+    fields[i] = { y = s.fieldY, h = s.fieldH, clip = s.clip }
+    for _, c in ipairs({ s.field, s.buttons[1], s.buttons[2] }) do
+      wheel(c)
+    end
   end
   local checks = {}
   for i, field in ipairs({ "icon", "name", "longest" }) do
     checks[field] = ruleform.check(bars, rightX, rowY(i + 1), columnW, rowH, function(ticked)
       deps.set(field, ticked)
     end)
+    wheel(checks[field].check)
   end
   local colour = ruleform.swatch(bars, rightX, rowY(5), columnW, rowH, popup, {
     choices = timerbars.COLOURS,
@@ -89,12 +100,15 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
     end,
     recent = deps.recent,
   })
+  wheel(colour.edge)
   -- Built lowest first, so each opens over the rows under it.
   local grow = ruleform.dropdown(bars, x, rowY(5), columnW, rowH, timerbars.GROWS, save("grow"))
   local barStyle = ruleform.dropdown(bars, x, rowY(2), columnW, rowH, timerbars.STYLES, save("style"))
 
   return {
     bars = bars,
+    fields = fields,
+    dropdowns = { { y = rowY(5), h = rowH, list = grow.list }, { y = rowY(2), h = rowH, list = barStyle.list } },
     show = function()
       local t = deps.value()
       for _, option in ipairs(shows) do
