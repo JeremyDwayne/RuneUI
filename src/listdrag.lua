@@ -58,7 +58,6 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
         deps.move(held, to)
       end
     end,
-    click = function() end,
     finish = function(item)
       target, held = nil, nil
       draw.set(line, "hidden", true)

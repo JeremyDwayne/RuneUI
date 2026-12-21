@@ -149,7 +149,9 @@ end
 -- meter, which has an out of combat setting of its own.
 view.holdable(elements)
 view.holdable({ elements.party, elements.meter, minimapIcon }, true)
-local tracker = cooldowns.tracker()
+local tracker = cooldowns.tracker(function(key)
+  return saved.fromEssence(key)
+end)
 -- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
 local book = abilitybook.create({
   book = adapter.abilityBook,

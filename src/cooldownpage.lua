@@ -897,6 +897,10 @@ function cooldownpage.create(page, width, height, deps)
     manager.closePopups()
     changed()
   end
+  local function switchEssence(key)
+    saved.setFromEssence(key, not saved.fromEssence(key))
+    changed()
+  end
   listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
   gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
@@ -1004,6 +1008,10 @@ function cooldownpage.create(page, width, height, deps)
       removeLabels[t.key] = entry
     end
     add(e, entry, removeKey, t.key)
+    if t.key:sub(1, 7) == "WEAPON_" then
+      local use = saved.fromEssence(t.key) and "Use from equipped weapon" or "Use from Essence of Finality"
+      add(e, use, switchEssence, t.key)
+    end
   end
 
   function manager.popupOpen()

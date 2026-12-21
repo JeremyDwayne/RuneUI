@@ -127,8 +127,9 @@ end
 -- Returns a tracker. onVar takes every numeric var change, onTick runs once per server tick with a
 -- function returning the just-used ability as { key, name, icon } or nil, and returns what it learned.
 -- changed() reports once whether a cooldown, the global cooldown, the queued ability or the weapon style changed
--- since the last call.
-function cooldowns.tracker()
+-- since the last call. fromEssence(key), which may be left out, says whether the player uses a weapon special from an
+-- Essence of Finality rather than from its weapon.
+function cooldowns.tracker(fromEssence)
   local abilities = {}
   local order = {}
   local now = nil
@@ -431,18 +432,18 @@ function cooldowns.tracker()
   end
 
   -- The action bar slot of the special attack tile, the Weapon Special Attack slot, or of the Essence of Finality's.
-  -- A weapon special's is the Weapon Special Attack slot while its weapon is worn, and else the Essence of
-  -- Finality's, which is the only way left to use it, or false with no Essence of Finality on the bars, as no key
-  -- uses it. nil for any other tile.
+  -- A weapon special's is the Essence of Finality slot when the player uses it from one, and else the Weapon Special
+  -- Attack slot while its weapon is worn. false when no key uses it, as with its weapon not worn, and nil for any
+  -- other tile.
   local function specialSlot(key, slots)
     if key == ESSENCE then
       return slots[ESSENCE_SLOT]
     elseif key:sub(1, #WEAPON) == WEAPON then
-      local weapon = abilities[key] and abilities[key].weapon
-      if weapon ~= nil and not wearing(weapon) then
+      if fromEssence ~= nil and fromEssence(key) then
         return slots[ESSENCE_SLOT] or false
       end
-      return slots[SPECIAL_SLOT]
+      local weapon = abilities[key] and abilities[key].weapon
+      return (weapon == nil or wearing(weapon)) and slots[SPECIAL_SLOT] or false
     elseif key == SPECIAL then
       return slots[SPECIAL_SLOT]
     end

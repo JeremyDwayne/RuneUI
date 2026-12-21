@@ -365,6 +365,36 @@ describe("cooldownpage", function()
     assert.is_true(shows("Major"))
   end)
 
+  it("does nothing on a click that does not drag a tile", function()
+    local h = openPage()
+    local tile = tiles()[1]
+    fake.hook(tile, "ONCLICK", 5, 5)
+    fake.hook(tile, "ONRELEASE")
+    assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+  end)
+
+  it("sets a weapon special as equipped or the Essence of Finality's from its right click menu", function()
+    local h = openPage()
+    for _, key in ipairs({ table.unpack(MAJOR) }) do
+      h.saved.remove("major", "magic", key)
+    end
+    h.saved.add("major", "magic", "WEAPON_INSTABILITY")
+    h.page.open()
+    fake.hook(tiles()[1], "ONMOUSEOVER")
+    local function choose()
+      local found = {}
+      h.page.menuEntries(nil, function(_, text, action, arg)
+        found[#found + 1] = { text = text, action = action, arg = arg }
+      end)
+      found[2].action(found[2].arg)
+      return found[2].text
+    end
+    assert.are.equal("Use from Essence of Finality", choose())
+    assert.is_true(h.saved.fromEssence("WEAPON_INSTABILITY"))
+    assert.are.equal("Use from equipped weapon", choose())
+    assert.is_false(h.saved.fromEssence("WEAPON_INSTABILITY"))
+  end)
+
   it("offers Remove in the game's right click menu over a tile, which takes its ability off the bar", function()
     local h = openPage()
     local entry = nil
