@@ -70,7 +70,6 @@ presets.STYLES = {
         id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED,
         { { "Greater Concentrated Blast", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER } },
       },
-      { "MAGIC_CHOKE", "Asphyxiate", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_6 },
       { "MAGIC_COMBUST", "Combust", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST },
       {
         "MAGIC_SONIC_BOOM",
@@ -79,6 +78,7 @@ presets.STYLES = {
         { { "Greater Sonic Wave", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SONIC_WAVE_GREATER } },
       },
       { "MAGIC_WILD_MAGIC", "Wild Magic", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_8 },
+      { "MAGIC_CHOKE", "Asphyxiate", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_6 },
       {
         "MAGIC_CHAIN",
         "Chain",
