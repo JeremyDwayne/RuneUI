@@ -113,7 +113,7 @@ end
 -- The hit area under the shown icon of sprite.
 local function tileEdge(sprite)
   local icon = fake.find(function(_, d)
-    return d.sprite == sprite
+    return d.sprite == sprite and d.width == 28
   end)
   return fake.find(function(c, d)
     return fake.hasHook(c, "ONRELEASE") and d.x == icon.x - 1 and d.y == icon.y - 1
@@ -136,7 +136,7 @@ end
 local function add(nth)
   local seen, at = 0, nil
   fake.find(function(_, d)
-    if d.content == "+" then
+    if d.content == "+" and d.width == 30 then
       seen, at = seen + 1, d
     end
     return seen == (nth or 1)
@@ -159,6 +159,21 @@ local function query(text)
     end
   end
   fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, text)
+end
+
+-- Presses "+" or "-" on the nth shown Icon size line.
+local function stepSize(label, nth)
+  local seen, line = 0, nil
+  fake.find(function(c, d)
+    if d.content == "Icon size" then
+      seen, line = seen + 1, fake.parentOf(c)
+    end
+    return seen == nth
+  end)
+  local button = fake.find(function(c, d)
+    return d.label == label and fake.parentOf(c) == line
+  end)
+  fake.hook(button, "ONBUTTONPRESSED", 0, 1)
 end
 
 local function click(edge)
@@ -222,12 +237,12 @@ describe("buffspage", function()
     local _, saved = open()
     fake.press("You inflict")
     click(tileEdge(BLOATED))
-    fake.press("Not tracked", 2)
+    fake.press("Not tracked")
     assert.is_false(saved.tracked("target")[tostring(BLOATED)])
     assert.are.equal(
       0.38,
       fake.find(function(_, d)
-        return d.sprite == BLOATED
+        return d.sprite == BLOATED and d.width == 28
       end).alpha
     )
   end)
@@ -326,8 +341,8 @@ describe("buffspage", function()
 
   it("saves combat and upkeep buff sizes apart from Buffs on you, refreshing the HUD", function()
     local _, saved, refreshed = open()
-    fake.press("+", 1)
-    fake.press("-", 2)
+    stepSize("+", 1)
+    stepSize("-", 2)
     assert.are.same({ 41, 29 }, { saved.appearance().combatBuffsIcon, saved.appearance().upkeepBuffsIcon })
     assert.are.equal(2, refreshed.count)
     assert.is_true(shows("41"))
@@ -335,8 +350,8 @@ describe("buffspage", function()
 
   it("sets the labels of the aura row picked under the icons, and puts the row's back", function()
     local page, saved = open()
-    -- Each group's heading reads the same as its row's button.
-    fake.press("Upkeep buffs", 2)
+    -- Its row's button, before the group's heading that reads the same.
+    fake.press("Upkeep buffs")
     samples.stepLabel("Time left", "+", 3)
     fake.press("Debuffs on you")
     assert.is_false(shows("Upkeep buffs"))
@@ -468,7 +483,7 @@ describe("buffspage", function()
     local _, saved = open()
     fake.press("You inflict")
     assert.are.same({ 1, 0 }, { count("Icon size"), count("Text size") })
-    fake.press("+", 1)
+    stepSize("+", 1)
     assert.are.same({ 31, 30 }, { saved.appearance().targetDebuffsIcon, saved.appearance().playerDebuffsIcon })
   end)
 
@@ -565,14 +580,14 @@ describe("buffspage", function()
 
   it("shows the picked row as bars, with the bar settings in place of the icon style", function()
     local page, saved = open()
-    fake.press("Upkeep buffs", 2)
+    fake.press("Upkeep buffs")
     assert.is_false(shows("Bar width"))
     fake.press("Bars")
     assert.are.same({ "icons", "bars" }, { saved.auraTimers("combatBuffs").show, saved.auraTimers("upkeepBuffs").show })
     assert.are.same({ true, false }, { shows("Bar width"), shows("Buff icons") })
     fake.press("Thin")
     assert.are.equal("thin", saved.auraTimers("upkeepBuffs").style)
-    fake.press("Combat buffs", 2)
+    fake.press("Combat buffs")
     assert.are.same({ false, true }, { shows("Bar width"), shows("Buff icons") })
     fake.writes = 0
     page.open()
