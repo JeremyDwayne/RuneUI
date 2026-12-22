@@ -122,20 +122,20 @@ local function note(def, bar, own)
   return showrules.summary(bar.rule) or stacks and "Any style" or def.needs or "Always"
 end
 
--- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, view = src/view, widthOf(name) = the width a bar draws at on the HUD, refresh() redrawing the HUD, edit()
--- entering edit mode }. Returns { open, closePopups, popupOpen, follow, cancel, destroy }: open redraws the page from
--- settings with the style in hand unfolded, follow runs every frame to move a held press on the colour popup, cancel
--- ends one, and destroy frees what the popup holds outside the page. The chosen bar's settings build the first time a
--- bar of its kind is chosen.
-function barspage.create(page, width, height, deps)
+-- A src/pageset page. deps: { saved = src/settings, tracker = src/cooldowns tracker, view = src/view, widthOf(name) =
+-- the width a bar draws at on the HUD, refresh() redrawing the HUD, edit() entering edit mode }. It opens with the
+-- style in hand unfolded, and builds the chosen bar's settings the first time a bar of its kind is chosen.
+function barspage.create(page, width, height, deps, state)
   local saved = deps.saved
   local detailW = width - DETAIL_X - 14
-  local selected = "resource"
+  -- The bar chosen, its tab, the style in hand as the page last opened, whose bars the list puts first, whether the
+  -- bars of every style are unfolded, and the combat style whose bars are, one at a time so the list always fits.
+  state.bar = state.bar or "resource"
+  state.everyOpen = state.everyOpen ~= false
   local redraw, popup
 
   local function chosen()
-    return saved.bars()[selected]
+    return saved.bars()[state.bar]
   end
 
   -- Redraws the HUD, which works out each bar's width, then the page.
@@ -147,9 +147,6 @@ function barspage.create(page, width, height, deps)
   -- Bars ------------------------------------------------------------------------------------------------
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
-  -- The style in hand as the page last opened, whose bars it lists first, the style whose bars are unfolded, one at a
-  -- time so the list always fits, and whether the bars of every style are.
-  local hand, unfolded, everyOpen = nil, nil, true
   -- The bars listed: every bar but an untilWorn one whose item has not been worn. sections holds their rows by combat
   -- style, those that build no style's stacks under "every", each { rows, group, arrow, title }.
   local isListed, listRows, sections = {}, {}, {}
@@ -157,12 +154,12 @@ function barspage.create(page, width, height, deps)
   local function fold(key)
     popup.close()
     if key == "every" then
-      everyOpen = not everyOpen
-    elseif unfolded == key then
-      unfolded = nil
+      state.everyOpen = not state.everyOpen
+    elseif state.unfolded == key then
+      state.unfolded = nil
     else
-      unfolded = key
-      selected = sections[key].rows[1].def.name
+      state.unfolded = key
+      state.bar = sections[key].rows[1].def.name
     end
     redraw()
   end
@@ -194,7 +191,7 @@ function barspage.create(page, width, height, deps)
     set(r.title, "content", util.cut(def.label, TITLE_CHARS))
     on(r.hit, "ONCLICK", function()
       popup.close()
-      selected = def.name
+      state.bar = def.name
       redraw()
     end)
     r.check = controls.check(page, 0, 0, LIST_CHECK, function(ticked)
@@ -238,15 +235,15 @@ function barspage.create(page, width, height, deps)
         end
       end
     end
-    showSection("every", "Every style", everyOpen)
-    if hand ~= nil then
-      showSection(hand, showrules.STYLE_LABELS[hand] .. ", in hand", unfolded == hand)
+    showSection("every", "Every style", state.everyOpen)
+    if state.hand ~= nil then
+      showSection(state.hand, showrules.STYLE_LABELS[state.hand] .. ", in hand", state.unfolded == state.hand)
     end
     for _, combat in ipairs(showrules.STYLES) do
-      if combat ~= hand and sections[combat] ~= nil then
+      if combat ~= state.hand and sections[combat] ~= nil then
         local count = #sections[combat].rows
         local label = ("%s, %d %s"):format(showrules.STYLE_LABELS[combat], count, count == 1 and "bar" or "bars")
-        showSection(combat, label, unfolded == combat)
+        showSection(combat, label, state.unfolded == combat)
       end
     end
   end
@@ -298,7 +295,7 @@ function barspage.create(page, width, height, deps)
   -- of every style, the one in hand, in the middle of the preview. A stack too tall for it scrolls to the chosen bar.
   local function showPreview()
     local bars, order = saved.bars(), inOrder()
-    local combat = bardefs.BY_NAME[selected].style or hand
+    local combat = bardefs.BY_NAME[state.bar].style or state.hand
     local models = frames.resources(SAMPLE, saved.markers())
     deps.view.setLook(preview, style.look(saved.appearance(), deps.tracker.style(), bars))
     for name, element in pairs(preview) do
@@ -309,9 +306,9 @@ function barspage.create(page, width, height, deps)
     for _, def in ipairs(order) do
       local element, bar = preview[def.name], bars[def.name]
       local with = bar.on and (combat == nil and def.style == nil or showrules.hasStyle(bar.rule, combat))
-      if isListed[def.name] and (with or def.name == selected) then
+      if isListed[def.name] and (with or def.name == state.bar) then
         element.show(models[def.name])
-        if def.name == selected then
+        if def.name == state.bar then
           chosenY = tall + PREVIEW_GAP
         end
         tall = tall + PREVIEW_GAP + element.bounds.h
@@ -330,7 +327,7 @@ function barspage.create(page, width, height, deps)
       if b.h > 0 then
         local x = (stageW - b.w) // 2
         draw.pos(element.layer, x, y)
-        if def.name == selected then
+        if def.name == state.bar then
           placeRing(x, y, b.w, b.h)
         end
         y = y + b.h + PREVIEW_GAP
@@ -345,7 +342,7 @@ function barspage.create(page, width, height, deps)
     return chosen()[name]
   end, function(name, value, unsaved)
     local save = unsaved and saved.previewBar or saved.setBar
-    save(selected, name, value)
+    save(state.bar, name, value)
     changed()
   end)
 
@@ -354,7 +351,7 @@ function barspage.create(page, width, height, deps)
     return field("colour", label, name, {
       choices = COLOUR_FIELDS[name].choices,
       rgbOf = function(value)
-        local default = COLOUR_FIELDS[name].rgb or bardefs.BY_NAME[selected].rgb
+        local default = COLOUR_FIELDS[name].rgb or bardefs.BY_NAME[state.bar].rgb
         if name == "goldColour" then
           default = style.highlightRgb(saved.appearance(), "nextColour")
         end
@@ -391,11 +388,11 @@ function barspage.create(page, width, height, deps)
       field("stepper", "Width", "width", {
         limits = bardefs.WIDTH,
         get = function()
-          return deps.widthOf(selected)
+          return deps.widthOf(state.bar)
         end,
         set = function(n)
-          saved.setBar(selected, "match", false)
-          saved.setBar(selected, "width", n)
+          saved.setBar(state.bar, "match", false)
+          saved.setBar(state.bar, "width", n)
           changed()
         end,
         faded = function()
@@ -420,10 +417,10 @@ function barspage.create(page, width, height, deps)
         kind = "check",
         label = "In the stack bars group",
         get = function()
-          return not saved.stackAlone(selected)
+          return not saved.stackAlone(state.bar)
         end,
         set = function(ticked)
-          saved.setStackAlone(selected, not ticked)
+          saved.setStackAlone(state.bar, not ticked)
           changed()
         end,
       },
@@ -455,7 +452,7 @@ function barspage.create(page, width, height, deps)
 
   -- Fills layer with the settings every bar of the chosen one's kind has. Returns their redraw.
   local function buildSettings(layer)
-    local def = bardefs.BY_NAME[selected]
+    local def = bardefs.BY_NAME[state.bar]
     local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
     -- The row for keeping the bar, under the left column on a layer of its own that shows for a bar with the setting.
     local keepRow = draw.new(ui.Layer, layer)
@@ -470,8 +467,8 @@ function barspage.create(page, width, height, deps)
     local move = controls.button(layer, "Move in edit mode", DETAIL_X, 0, 150, BUTTON_H, "dark", deps.edit)
     local reset = controls.button(layer, "Reset this bar", DETAIL_X + 160, 0, 120, BUTTON_H, "dark", function()
       popup.close()
-      saved.resetBar(selected)
-      if selected == "resource" then
+      saved.resetBar(state.bar)
+      if state.bar == "resource" then
         saved.resetMarkers()
       end
       changed()
@@ -491,7 +488,7 @@ function barspage.create(page, width, height, deps)
 
   -- Fills layer with the table of the chosen kind of bar's labels. Returns its redraw.
   local function buildLabels(layer)
-    return labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[bardefs.BY_NAME[selected].kind], {
+    return labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[bardefs.BY_NAME[state.bar].kind], {
       popup = popup,
       saved = saved,
       changed = changed,
@@ -499,13 +496,13 @@ function barspage.create(page, width, height, deps)
         return chosen().labels[labelID]
       end,
       set = function(...)
-        return saved.setBarLabel(selected, ...)
+        return saved.setBarLabel(state.bar, ...)
       end,
       points = function(_, step)
-        return style.ROLES[bardefs.BY_NAME[selected].role] + step
+        return style.ROLES[bardefs.BY_NAME[state.bar].role] + step
       end,
       reset = function()
-        saved.resetBarLabels(selected)
+        saved.resetBarLabels(state.bar)
       end,
     }).show
   end
@@ -513,32 +510,24 @@ function barspage.create(page, width, height, deps)
   -- Tabs ------------------------------------------------------------------------------------------------
 
   local showLayer = tabs.stack(page, width, height)
-  -- Each tab's button draws its frame on a canvas of its own, so Labels can hide for a bar with none.
-  local tab = "settings"
-  local tabButtons = {}
-  for i, t in ipairs(TABS) do
-    tabButtons[i] = controls.option(page, t.label, DETAIL_X + (i - 1) * (TAB_W + 6), TABS_Y, TAB_W, BUTTON_H, function()
-      popup.close()
-      tab = t.id
-      redraw()
-    end)
-    tabButtons[i].id = t.id
-  end
+  local tabBox = { x = DETAIL_X, y = TABS_Y, w = TAB_W }
+  local showButtons, tabButtons = tabs.buttons(page, tabBox, TABS, state, function()
+    popup.close()
+    redraw()
+  end)
 
   -- Draws the tab in front. Bars of a kind share their layers, but for adrenaline, which has its markers, and each
   -- ammo's stacks, which have the colours of their timers.
   local function showTab()
-    local def = bardefs.BY_NAME[selected]
+    local def = bardefs.BY_NAME[state.bar]
     local hasLabels = #bardefs.LABELS[def.kind] > 0
     if not hasLabels then
-      tab = "settings"
+      state.tab = "settings"
     end
     local labelsTab = tabButtons[2]
     draw.hideAll({ labelsTab.bg, labelsTab.label, labelsTab.canvas }, not hasLabels)
-    for _, t in ipairs(tabButtons) do
-      controls.showOption(t, t.id == tab)
-    end
-    if tab == "labels" then
+    showButtons()
+    if state.tab == "labels" then
       showLayer("labels " .. def.kind, buildLabels)
     else
       showLayer((def.name == "resource" or def.ammo) and def.name or def.kind, buildSettings)
@@ -553,7 +542,7 @@ function barspage.create(page, width, height, deps)
     showList()
     for _, r in ipairs(listRows) do
       local bar = saved.bars()[r.def.name]
-      local picked = r.def.name == selected
+      local picked = r.def.name == state.bar
       set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
       set(r.note, "content", note(r.def, bar, r.own))
       r.check.show(bar.on)
@@ -570,15 +559,14 @@ function barspage.create(page, width, height, deps)
   return {
     open = function()
       local combat = deps.tracker.style()
-      if combat ~= hand then
-        hand, unfolded = combat, combat
+      if combat ~= state.hand then
+        state.hand, state.unfolded = combat, combat
       end
       redraw()
     end,
     closePopups = popup.close,
     popupOpen = popup.isOpen,
     follow = popup.follow,
-    cancel = popup.cancel,
     destroy = popup.destroy,
   }
 end

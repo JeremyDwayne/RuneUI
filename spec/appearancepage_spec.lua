@@ -20,6 +20,15 @@ local function fakeStore()
   return store
 end
 
+-- How far the page open() built is scrolled, which it reads as it opens.
+local state
+
+-- Scrolls page's rows to y.
+local function scrollTo(page, y)
+  state.scroll = y
+  page.open()
+end
+
 -- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes,
 -- the number of components the page built, the layer and the store.
 local function open()
@@ -29,6 +38,7 @@ local function open()
   local refreshed = { count = 0 }
   local tooltip = view.tooltip(root)
   local before = fake.live(root)
+  state = {}
   local page = appearancepage.create(root, 698, 562, {
     saved = saved,
     view = view,
@@ -40,7 +50,7 @@ local function open()
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  })
+  }, state)
   page.open()
   return page, saved, refreshed, fake.live(root) - before, root, store
 end
@@ -66,7 +76,7 @@ local function openBars(build, saved, history)
     end,
     tracker = cooldowns.tracker(),
     refresh = function() end,
-  })
+  }, {})
   page.open()
   return saved
 end
@@ -90,7 +100,7 @@ local function openWindows()
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  })
+  }, {})
   page.open()
   return saved, refreshed, page
 end
@@ -292,12 +302,12 @@ describe("appearance page", function()
   it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
     local page, saved = open()
     local _, _, row = scrollParts("Player colour")
-    page.scrollTo(row.y + 20)
+    scrollTo(page, row.y + 20)
     fake.hook(fake.textHit("Default"), "ONCLICK", 4, 2)
     assert.has_error(function()
       chip("Green")
     end)
-    page.scrollTo(row.y)
+    scrollTo(page, row.y)
     fake.pressText("Default")
     fake.hook(chip("Green"), "ONCLICK")
     assert.are.equal("green", saved.appearance().playerColour)
@@ -307,7 +317,7 @@ describe("appearance page", function()
     local page, saved = open()
     -- The label list's own row layer sits on the page's row.
     local _, layer = scrollParts("Player name")
-    page.scrollTo(layer.y)
+    scrollTo(page, layer.y)
     samples.stepLabel("Player name", "+", 1)
     assert.are.equal(1, saved.appearance().labels.playerName.x)
     local swatches = {}
@@ -318,16 +328,16 @@ describe("appearance page", function()
       end
     end
     -- With the colour, in the open label's settings, scrolled past the top.
-    page.scrollTo(layer.y + 110)
+    scrollTo(page, layer.y + 110)
     fake.hook(swatches[1], "ONCLICK", 5, 5)
     assert.is_false(page.popupOpen())
-    page.scrollTo(layer.y)
+    scrollTo(page, layer.y)
     fake.hook(swatches[1], "ONCLICK", 5, 5)
     assert.is_true(page.popupOpen())
     fake.hook(chip("Game yellow"), "ONCLICK")
     assert.are.equal("yellow", saved.appearance().labels.playerName.colour)
-    page.closePopup()
-    page.scrollTo(layer.y - 40)
+    page.closePopups()
+    scrollTo(page, layer.y - 40)
     fake.press("Reset labels")
     assert.are.same(
       { 0, "hud" },
@@ -443,7 +453,7 @@ describe("appearance page", function()
     local square = squareAndStrip()
     local writes = store.writes
     fake.hook(square, "ONCLICK", 200, 0)
-    page.closePopup()
+    page.closePopups()
     assert.are.same({ "default", writes }, { saved.appearance().playerColour, store.writes })
     assert.has_error(function()
       chip("Green")
@@ -494,7 +504,7 @@ describe("appearance page", function()
   it("sets each highlight's border and puts every highlight back from Reset highlights", function()
     local page, saved, refreshed = open()
     local _, _, head = scrollParts("Highlights")
-    page.scrollTo(head.y)
+    scrollTo(page, head.y)
     fake.press("Corners")
     saved.setAppearance("readyColour", 0x5fd3ff)
     saved.setAppearance("endFlash", false)
@@ -639,7 +649,7 @@ describe("appearance page", function()
     assert.is_true(label("Open now").parent.parent.parent.y > 200)
     fake.press("Public chat")
     assert.are.same({ CHAT_WINDOW = 60 }, saved.windowOpacities())
-    page.closePopup()
+    page.closePopups()
     pressInRow("Public chat", "+")
     assert.are.same({ CHAT_WINDOW = 65 }, saved.windowOpacities())
     fake.press("Remove")

@@ -16,44 +16,35 @@ local GAP = 2
 local PAD = 6
 local RING = 2
 
--- Builds the list on parent at 0, 0, w wide and h tall. groups is { { label, pages = { { id, label } } } } in
--- order, a group with no label drawing no heading, and choose(id) runs when a page's button is clicked. Returns
--- show(id), which marks page id chosen.
-function pagenav.create(parent, w, h, groups, choose)
+-- Builds the list on parent at 0, 0, w wide and h tall. pages lists { id, label, group } in order, a heading over the
+-- first of each group, and choose(id) runs when a page's button is clicked. Returns show(id), which marks page id
+-- chosen.
+function pagenav.create(parent, w, h, pages, choose)
   rect(parent, COLOURS.sidebar, 0, 0, w, h)
   rect(parent, COLOURS.line, w - 1, 0, 1, h)
   local buttons = {}
   local y = 0
-  for _, group in ipairs(groups) do
-    if group.label ~= nil then
+  local group = nil
+  for _, page in ipairs(pages) do
+    if page.group ~= group then
+      group = page.group
       local heading = draw.windowText(parent, FONTS.small, ui.AlignMode.TOPLEFT, PAD + 6, y + 14, w - 2 * PAD, 16)
-      set(heading, "content", group.label)
+      set(heading, "content", group)
       set(heading, "rgb", COLOURS.accent)
       y = y + GROUP_H
     end
-    for _, page in ipairs(group.pages) do
-      local button = {
-        ring = rect(parent, COLOURS.ring, PAD, y, w - 2 * PAD - 1, BUTTON_H),
-        fill = draw.hitArea(
-          rect(parent, COLOURS.sidebar, PAD + RING, y + RING, w - 2 * PAD - 1 - 2 * RING, BUTTON_H - 2 * RING)
-        ),
-      }
-      button.label = draw.windowText(
-        parent,
-        FONTS.body,
-        ui.AlignMode.TOPLEFT,
-        PAD + 8,
-        y + RING,
-        w - 2 * PAD - 8,
-        BUTTON_H - 2 * RING
-      )
-      set(button.label, "content", page.label)
-      draw.on(button.fill, "ONCLICK", function()
-        choose(page.id)
-      end)
-      buttons[page.id] = button
-      y = y + BUTTON_H + GAP
-    end
+    local fillW, fillH = w - 2 * PAD - 1 - 2 * RING, BUTTON_H - 2 * RING
+    local button = {
+      ring = rect(parent, COLOURS.ring, PAD, y, w - 2 * PAD - 1, BUTTON_H),
+      fill = draw.hitArea(rect(parent, COLOURS.sidebar, PAD + RING, y + RING, fillW, fillH)),
+      label = draw.windowText(parent, FONTS.body, ui.AlignMode.TOPLEFT, PAD + 8, y + RING, w - 2 * PAD - 8, fillH),
+    }
+    set(button.label, "content", page.label)
+    draw.on(button.fill, "ONCLICK", function()
+      choose(page.id)
+    end)
+    buttons[page.id] = button
+    y = y + BUTTON_H + GAP
   end
 
   return function(chosen)

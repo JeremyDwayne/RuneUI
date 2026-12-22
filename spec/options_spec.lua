@@ -691,7 +691,7 @@ describe("options", function()
     assert.are.equal(-96, at[3])
   end)
 
-  it("builds Style as the window opens and each other page once, on its first visit", function()
+  it("builds each page once, on its first visit", function()
     local root = optionsOnRoot()
     fake.press("Options")
     local opened = fake.live(root)

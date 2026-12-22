@@ -43,11 +43,9 @@ local MESSAGES = {
   long = "This profile is too long to export.",
 }
 
--- Builds the page on layer, w by h. deps: { saved = src/settings, pick(id) putting a profile picked in the list in
--- use, switched = function run after the profile in use changes, changed = function redrawing the HUD after a
--- module is turned on or off, confirm = function(options) opening a src/popupwindow confirm }. Returns { follow,
--- redraw }: follow is a no-op the options window calls on each frame, and redraw ticks each module's box as its
--- setting stands, as another page or the ribbon can change one.
+-- A src/pageset page. deps: { saved = src/settings, pickProfile(id) putting a profile picked in the list in use,
+-- profileSwitched(), run after the profile in use changes, refresh() redrawing the HUD, confirm(options) opening a
+-- src/popupwindow confirm }.
 function profilepage.create(layer, w, h, deps)
   local saved = deps.saved
   local list = saved.profiles()
@@ -64,7 +62,7 @@ function profilepage.create(layer, w, h, deps)
 
   -- Left: the list, then the profile in use's name and actions.
   label("Profiles", MARGIN, TOP, LIST_W)
-  local profileList = controls.dropdown(layer, MARGIN, TOP + 28, LIST_W, LIST_H, deps.pick, 0)
+  local profileList = controls.dropdown(layer, MARGIN, TOP + 28, LIST_W, LIST_H, deps.pickProfile, 0)
   profileList.show(list.list(), active)
 
   local status = label("", rightX, h - TOP - 22, rightW, FONTS.small, COLOURS.text)
@@ -78,7 +76,7 @@ function profilepage.create(layer, w, h, deps)
   name.content = list.name(active)
   local function rename()
     if list.rename(active, name.content) then
-      deps.switched()
+      deps.profileSwitched()
     else
       say("name")
     end
@@ -93,7 +91,7 @@ function profilepage.create(layer, w, h, deps)
   local actionsY = nameY + ROW + GAP + 4
   controls.gameButton(layer, "New", MARGIN, actionsY, BUTTON_W, ROW, function()
     saved.newProfile()
-    deps.switched()
+    deps.profileSwitched()
   end)
   controls.gameButton(layer, "Delete", MARGIN + BUTTON_W + GAP, actionsY, BUTTON_W, ROW, function()
     if active == profiles.DEFAULT then
@@ -109,7 +107,7 @@ function profilepage.create(layer, w, h, deps)
       confirmLabel = "Delete",
       onConfirm = function()
         saved.deleteProfile(active)
-        deps.switched()
+        deps.profileSwitched()
       end,
     })
   end)
@@ -120,7 +118,7 @@ function profilepage.create(layer, w, h, deps)
     local x = MARGIN + (i - 1) * (templateW + GAP)
     controls.gameButton(layer, "New " .. template.name, x, templatesY, templateW, ROW, function()
       saved.newProfile(template)
-      deps.switched()
+      deps.profileSwitched()
     end)
   end
 
@@ -160,7 +158,7 @@ function profilepage.create(layer, w, h, deps)
       say(reason)
       return
     end
-    deps.switched()
+    deps.profileSwitched()
   end)
 
   -- Below Import: the modules in two columns, the first holding the larger half, each column on a layer of its own.
@@ -184,7 +182,7 @@ function profilepage.create(layer, w, h, deps)
     local checkY = y + (MODULE_ROW - MODULE_CHECK) // 2
     boxes[i] = controls.check(column, columnW - MODULE_PAD - MODULE_CHECK, checkY, MODULE_CHECK, function(ticked)
       modules.set(saved, module.id, ticked)
-      deps.changed()
+      deps.refresh()
     end)
   end
 
@@ -193,9 +191,8 @@ function profilepage.create(layer, w, h, deps)
       boxes[i].show(module.get(saved) == true)
     end
   end
-  redraw()
 
-  return { follow = function() end, redraw = redraw }
+  return { open = redraw }
 end
 
 return profilepage

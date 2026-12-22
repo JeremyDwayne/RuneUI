@@ -101,18 +101,17 @@ local function sampleGroup(count)
   return tracker
 end
 
--- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, view = src/view, refresh() redrawing the HUD }. Returns { open, closePopups, popupOpen, follow, cancel,
--- destroy }: open redraws the page from settings, follow runs every frame to move a held press on the colour popup,
--- cancel ends one, and destroy frees what the popup holds outside the page.
-function partypage.create(page, width, height, deps)
+-- A src/pageset page. deps: { saved = src/settings, tracker = src/cooldowns tracker, view = src/view, refresh()
+-- redrawing the HUD }.
+function partypage.create(page, width, height, deps, state)
   local saved = deps.saved
   local detailW = width - DETAIL_X - PAD
-  local selected = "party"
+  -- The group size chosen, a src/party tier.
+  state.tier = state.tier or "party"
   local redraw
 
   local function chosen()
-    return saved.partyTiers()[selected]
+    return saved.partyTiers()[state.tier]
   end
 
   local function changed()
@@ -148,7 +147,7 @@ function partypage.create(page, width, height, deps)
     local hit = draw.hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW))
     draw.on(hit, "ONCLICK", function()
       popup.close()
-      selected = tier.id
+      state.tier = tier.id
       redraw()
     end)
     listRows[i] = {
@@ -179,9 +178,9 @@ function partypage.create(page, width, height, deps)
   -- but the first.
   local function showPreview()
     local tiers = saved.partyTiers()
-    local tier = tiers[selected]
+    local tier = tiers[state.tier]
     preview.setLook(style.look(saved.appearance(), deps.tracker.style(), nil, tiers))
-    local model = groups[selected].model(OWN, tiers)
+    local model = groups[state.tier].model(OWN, tiers)
     local box = party.fitCells(model, tier, stageW - 2 * PREVIEW_EDGE, stageH - 2 * PREVIEW_EDGE)
     preview.update(model)
     draw.pos(preview.layer, (stageW - box.w) // 2 - box.x, (stageH - box.h) // 2 - box.y)
@@ -194,7 +193,7 @@ function partypage.create(page, width, height, deps)
     return chosen()[name]
   end, function(name, value, unsaved)
     local save = unsaved and saved.previewPartyTier or saved.setPartyTier
-    save(selected, name, value)
+    save(state.tier, name, value)
     changed()
   end)
 
@@ -232,7 +231,7 @@ function partypage.create(page, width, height, deps)
             return chosen()[line().field]
           end,
           set = function(n)
-            saved.setPartyTier(selected, line().field, n)
+            saved.setPartyTier(state.tier, line().field, n)
             changed()
           end,
         }
@@ -244,8 +243,8 @@ function partypage.create(page, width, height, deps)
         end,
         set = function(id)
           local picked = style.find(GROWS, id)
-          saved.setPartyTier(selected, "growY", picked.growY)
-          saved.setPartyTier(selected, "growX", picked.growX)
+          saved.setPartyTier(state.tier, "growY", picked.growY)
+          saved.setPartyTier(state.tier, "growX", picked.growX)
           changed()
         end,
       }),
@@ -274,7 +273,7 @@ function partypage.create(page, width, height, deps)
       "dark",
       function()
         popup.close()
-        saved.copyPartyLook(selected)
+        saved.copyPartyLook(state.tier)
         changed()
       end
     )
@@ -299,17 +298,17 @@ function partypage.create(page, width, height, deps)
         return chosen().labels[labelID]
       end,
       set = function(...)
-        return saved.setPartyLabel(selected, ...)
+        return saved.setPartyLabel(state.tier, ...)
       end,
       points = function(labelID, step)
-        return style.ROLES[style.partyRole(selected, labelID)] + step
+        return style.ROLES[style.partyRole(state.tier, labelID)] + step
       end,
       hudRgb = function()
         local own = chosen().textColour
         return own == "hud" and labeltable.hudRgb(saved) or style.find(style.TEXT_COLOURS, own).rgb
       end,
       reset = function()
-        saved.resetPartyLabels(selected)
+        saved.resetPartyLabels(state.tier)
       end,
     }).show
   end
@@ -337,23 +336,32 @@ function partypage.create(page, width, height, deps)
     end
   end
 
-  local tabRow = tabs.create(page, { x = DETAIL_X, y = TABS_Y, w = TAB_W }, width, height, TABS, BUILD, function()
-    popup.close()
-    redraw()
-  end)
+  local showTab = tabs.create(
+    page,
+    { x = DETAIL_X, y = TABS_Y, w = TAB_W },
+    width,
+    height,
+    TABS,
+    state,
+    BUILD,
+    function()
+      popup.close()
+      redraw()
+    end
+  )
 
   function redraw()
     sidebarCheck.show(saved.sidebar().on)
     for _, row in ipairs(listRows) do
-      local picked = row.id == selected
+      local picked = row.id == state.tier
       set(row.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
       for _, t in ipairs(row.labels) do
         set(t, "rgb", picked and COLOURS.accentText or COLOURS.text)
         set(t, "isShadowed", not picked)
       end
     end
-    tabRow.show()
-    set(raidNote, "hidden", selected ~= "raid")
+    showTab()
+    set(raidNote, "hidden", state.tier ~= "raid")
     showPreview()
     popup.redraw()
   end
@@ -363,7 +371,6 @@ function partypage.create(page, width, height, deps)
     closePopups = popup.close,
     popupOpen = popup.isOpen,
     follow = popup.follow,
-    cancel = popup.cancel,
     destroy = popup.destroy,
   }
 end

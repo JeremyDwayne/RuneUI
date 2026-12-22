@@ -10,19 +10,20 @@ local function open(saved)
   local seen = { switched = 0, changed = 0 }
   seen.page = profilepage.create(fake.component(fake.component()), 884, 548, {
     saved = saved,
-    pick = function(id)
+    pickProfile = function(id)
       seen.picked = id
     end,
-    switched = function()
+    profileSwitched = function()
       seen.switched = seen.switched + 1
     end,
-    changed = function()
+    refresh = function()
       seen.changed = seen.changed + 1
     end,
     confirm = function(options)
       seen.confirm = options
     end,
   })
+  seen.page.open()
   return seen
 end
 
@@ -130,7 +131,7 @@ describe("profilepage", function()
     assert.are.equal(3, seen.changed)
     saved.setAppearance("meter", false)
     saved.setAmmo("text", "on", true)
-    seen.page.redraw()
+    seen.page.open()
     local now = ticked()
     assert.are.same({ false, true, false, false }, { now[3], now[7], now[12], now[14] })
   end)

@@ -29,7 +29,7 @@ local function openPage(store, style)
     edit = function()
       h.edits = h.edits + 1
     end,
-  })
+  }, {})
   h.page.open()
   return h
 end

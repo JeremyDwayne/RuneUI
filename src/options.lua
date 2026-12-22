@@ -1,8 +1,5 @@
--- The options window and the src/ribbon panel that opens it: a src/popupwindow with a Profile dropdown over a
--- src/pagenav list of pages down its left side, the src/profilepage Manage profiles page, the src/appearancepage
--- Style page, the src/barspage Bars page, the src/cooldownpage Cooldown manager, the src/buffspage Buffs
--- page, the src/partypage Party page, and a footer with Edit mode into src/editmode, Reset defaults, Reset
--- positions and Done.
+-- The options window, a src/popupwindow with a Profile dropdown over a src/pagenav list of pages, src/pageset's pages
+-- beside it and a footer, with the src/ribbon panel that opens it and the src/editmode it opens.
 local appearancepage = require("src/appearancepage")
 local barspage = require("src/barspage")
 local buffspage = require("src/buffspage")
@@ -14,6 +11,7 @@ local editmode = require("src/editmode")
 local iconsearch = require("src/iconsearch")
 local itemindex = require("src/itemindex")
 local pagenav = require("src/pagenav")
+local pageset = require("src/pageset")
 local partypage = require("src/partypage")
 local popupwindow = require("src/popupwindow")
 local profilepage = require("src/profilepage")
@@ -23,8 +21,6 @@ local templates = require("src/templates")
 local options = {}
 
 local rect = draw.rect
-local hitArea = draw.hitArea
-local on = draw.on
 local COLOURS = draw.WINDOW
 
 -- The list of pages' width.
@@ -51,28 +47,30 @@ local FOOTER_GAP = 12
 -- The action bar slots an ability's model is built with on the Buffs page: none, as its keybind is not shown.
 local NO_SLOTS = {}
 local BUTTON_H = 28
--- deps: { saved = src/settings, tracker = src/cooldowns tracker, elements = src/view elements by name,
--- view = src/view, book = src/abilitybook, cooldown(struct) reading an ability's cooldown in seconds, room(tiles)
--- saying whether the game has room for that many more cooldown tiles, auraInfo(sprite) naming an aura icon,
--- describe(struct) reading a struct's description, windows = function returning the game windows the Windows page
--- lists, each { name, label }, refresh = function redrawing the HUD, configured = function run as the window or edit
--- mode opens or closes, profileChanged = function redrawing the HUD from a profile just put in use, escape =
--- optional function run first on Esc, returning true when a popup above the window took the key, history = function
--- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
--- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open, readItem =
--- optional function giving an item id's name and whether it can be worn, for src/itemindex }.
--- Returns { placeAll, open, editing, edit, flip, menuEntries, redrawPage, configuring, stackStyle, shutdown }; placeAll
--- places the HUD and edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that
--- page, editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntries adds
--- the right click menu's entries over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
--- server tick, configuring says whether the window or edit mode is open, and stackStyle whose stack bars edit mode
--- shows. Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
--- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is refused
--- logs and stays closed.
 -- The highest item id the searches read, and how many it reads a frame while the window is open.
 local ITEM_LAST = 100000
 local ITEM_BATCH = 300
+-- The pages in the order the sidebar lists them, a heading over the first of each group, each as src/pageset takes it.
+local HUD, GAME = "RuneUI HUD", "Game interfaces"
+local PAGES = {
+  { id = "profiles", label = "Manage profiles", create = profilepage.create },
+  { id = "appearance", label = "Style", group = HUD, create = appearancepage.create, settings = true },
+  { id = "bars", label = "Bars", group = HUD, create = barspage.create },
+  { id = "nameplates", label = "Nameplates", group = HUD, create = appearancepage.nameplates, settings = true },
+  { id = "cooldowns", label = "Cooldown manager", group = HUD, create = cooldownpage.create },
+  { id = "buffs", label = "Buffs", group = HUD, create = buffspage.create },
+  { id = "party", label = "Party", group = HUD, create = partypage.create },
+  { id = "meter", label = "Damage meter", group = HUD, create = appearancepage.meter, settings = true },
+  { id = "windows", label = "Windows", group = GAME, create = appearancepage.windows, settings = true },
+  { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
+  { id = "hidden", label = "Hidden interfaces", group = GAME, create = appearancepage.hidden, settings = true },
+}
 
+-- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, each page builds on
+-- its first visit, and closing destroys them all. A window whose build is refused logs and stays closed. deps is what
+-- the pages take and { elements = src/view elements by name, configured(), run as the window or edit mode opens or
+-- closes, profileChanged(), run after another profile is put in use, and optionally escape(), run first on Esc and
+-- true when it took the key, typed(), how many characters wait in chat, and readItem for src/itemindex }.
 function options.create(root, deps)
   local saved = deps.saved
   -- Every named item for the icon search, and the wearable ones for the Buffs search, built a batch a frame from the
@@ -90,274 +88,68 @@ function options.create(root, deps)
     showRibbon()
   end
 
-  -- The window, its list's show(id), each page's layer by id and the Buffs tooltip while the window is open, nil
-  -- otherwise, and each page's module by id once built in the window's life.
-  local window, showNav, pageLayers, buffsTooltip
-  local pages = {}
-  local currentPage = nil
+  -- The window, its list's show(id), its src/pageset pages and the icons' tooltip while the window is open, nil
+  -- otherwise.
+  local window, showNav, pages, tooltip
+  local currentPage = "appearance"
   local windowOpen = false
-  -- Where the window last sat, { x, y }, and each settings page's last scroll by id, kept while the plugin runs so
-  -- the window opens as it closed.
+  -- Where the window last sat, { x, y }, and what src/pageset keeps of each page, kept while the plugin runs so the
+  -- window opens as it closed.
   local windowAt = nil
-  local scrolls = {}
-
-  -- What the Style page and the others src/appearancepage builds take.
-  local function settingsDeps()
-    return {
-      saved = saved,
-      view = deps.view,
-      tooltip = buffsTooltip,
-      auraInfo = deps.auraInfo,
-      tracker = tracker,
-      refresh = refresh,
-      history = deps.history,
-    }
-  end
-
-  local function open(page)
-    page.open()
-  end
-
-  -- The screen position of the point px, py on the page shown.
-  local function toScreen(px, py)
-    return window.root.x + PAGE_X + px, window.root.y + PAGE_Y + py
-  end
-
-  -- The pages. build(layer) builds one on its layer, once per window, and show(page), when given, redraws it as
-  -- it is chosen. A settings page is a src/appearancepage page, whose scrollbar drag cancel ends.
+  local states = {}
   -- Set under Profiles below: the profile picked on a list, to put in use next frame, and what a switch and the
   -- Delete confirm run.
   local pickedProfile, profileSwitched, confirmFor
   -- Closes the window for edit mode, whose Done opens it again. Set under Edit mode below.
   local editFromWindow
-  local PAGE_LIST = {
-    {
-      id = "profiles",
-      label = "Manage profiles",
-      build = function(layer)
-        return profilepage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          pick = function(id)
-            pickedProfile = id
-          end,
-          switched = profileSwitched,
-          changed = refresh,
-          confirm = confirmFor,
-        })
-      end,
-      show = function(page)
-        page.redraw()
-      end,
-    },
-    {
-      id = "appearance",
-      label = "Style",
-      settings = true,
-      build = function(layer)
-        return appearancepage.create(layer, PAGE_W, PAGE_H, settingsDeps())
-      end,
-      show = open,
-    },
-    {
-      id = "cooldowns",
-      label = "Cooldown manager",
-      build = function(layer)
-        local page = cooldownpage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          tracker = tracker,
-          book = deps.book,
-          view = deps.view,
-          tooltip = buffsTooltip,
-          toScreen = toScreen,
-          describe = deps.describe,
-          cooldown = deps.cooldown,
-          findIcons = function(query)
-            return iconsearch.find(query, deps.book.rows(), catalog.rows, items)
-          end,
-          readingItems = function()
-            return items ~= nil and not items.done()
-          end,
-          room = deps.room,
-          refresh = refresh,
-        })
-        page.open()
-        return page
-      end,
-      show = function(page)
-        page.rebuild()
-      end,
-    },
-    {
-      id = "buffs",
-      label = "Buffs",
-      build = function(layer)
-        return buffspage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          room = deps.room,
-          info = deps.auraInfo,
-          ability = function(key)
-            return tracker.tiles({ key }, NO_SLOTS)[1]
-          end,
-          wielded = tracker.style,
-          catalog = catalog.rows,
-          items = function()
-            return items and items.rows() or {}
-          end,
-          describe = deps.describe,
-          tooltip = buffsTooltip,
-          toScreen = toScreen,
-          refresh = refresh,
-        })
-      end,
-      show = function(page)
-        page.redraw()
-      end,
-    },
-    {
-      id = "bars",
-      label = "Bars",
-      build = function(layer)
-        return barspage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          tracker = tracker,
-          view = deps.view,
-          refresh = refresh,
-          widthOf = function(name)
-            return elements[name].width()
-          end,
-          edit = editFromWindow,
-        })
-      end,
-      show = open,
-    },
-    {
-      id = "nameplates",
-      label = "Nameplates",
-      settings = true,
-      build = function(layer)
-        return appearancepage.nameplates(layer, PAGE_W, PAGE_H, settingsDeps())
-      end,
-      show = open,
-    },
-    {
-      id = "party",
-      label = "Party",
-      build = function(layer)
-        return partypage.create(layer, PAGE_W, PAGE_H, {
-          saved = saved,
-          tracker = tracker,
-          view = deps.view,
-          refresh = refresh,
-        })
-      end,
-      show = open,
-    },
-    {
-      id = "meter",
-      label = "Damage meter",
-      settings = true,
-      build = function(layer)
-        return appearancepage.meter(layer, PAGE_W, PAGE_H, settingsDeps())
-      end,
-      show = open,
-    },
-    {
-      id = "windows",
-      label = "Windows",
-      settings = true,
-      build = function(layer)
-        local pageDeps = settingsDeps()
-        pageDeps.windows = deps.windows
-        return appearancepage.windows(layer, PAGE_W, PAGE_H, pageDeps)
-      end,
-      show = open,
-    },
-    {
-      id = "actionbars",
-      label = "Action bars",
-      settings = true,
-      build = function(layer)
-        return appearancepage.actionBars(layer, PAGE_W, PAGE_H, settingsDeps())
-      end,
-      show = open,
-    },
-    {
-      id = "hidden",
-      label = "Hidden interfaces",
-      settings = true,
-      build = function(layer)
-        return appearancepage.hidden(layer, PAGE_W, PAGE_H, settingsDeps())
-      end,
-      show = open,
-    },
-  }
-  local PAGES = {}
-  for _, entry in ipairs(PAGE_LIST) do
-    PAGES[entry.id] = entry
-  end
-  -- The list of pages' groups, each { label, pages = { { id, label } } } in list order.
-  local NAV_GROUPS = {}
-  for i, group in ipairs({
-    { pages = { "profiles" } },
-    {
-      label = "RuneUI HUD",
-      pages = { "appearance", "bars", "nameplates", "cooldowns", "buffs", "party", "meter" },
-    },
-    { label = "Game interfaces", pages = { "windows", "actionbars", "hidden" } },
-  }) do
-    NAV_GROUPS[i] = { label = group.label, pages = {} }
-    for j, pageID in ipairs(group.pages) do
-      NAV_GROUPS[i].pages[j] = { id = pageID, label = PAGES[pageID].label }
-    end
+
+  local function pickProfile(id)
+    pickedProfile = id
   end
 
-  -- Builds page pageID on its layer unless it is built.
-  local function buildPage(pageID)
-    if pages[pageID] == nil then
-      pages[pageID] = PAGES[pageID].build(pageLayers[pageID])
-      if scrolls[pageID] ~= nil then
-        pages[pageID].scrollTo(scrolls[pageID])
-      end
-    end
-  end
-
-  -- Closes the popups of every built page, as a click on a page's background or Esc does.
   local function closePopups()
-    if pages.buffs ~= nil then
-      pages.buffs.close()
-    end
-    for id, page in pairs(pages) do
-      if page.closePopups ~= nil then
-        page.closePopups()
-      elseif PAGES[id].settings then
-        page.closePopup()
-      end
+    if pages ~= nil then
+      pages.closePopups()
     end
   end
 
-  -- Whether a built page shows a popup.
-  local function popupOpen()
-    for _, page in pairs(pages) do
-      if page.popupOpen ~= nil and page.popupOpen() then
-        return true
-      end
-    end
-    return false
-  end
-
-  -- Shows page pageID, building it on its first visit, and hides the rest.
   local function showPage(pageID)
-    buildPage(pageID)
-    closePopups()
     currentPage = pageID
-    for id, layer in pairs(pageLayers) do
-      draw.set(layer, "hidden", id ~= pageID)
-    end
     showNav(pageID)
-    local show = PAGES[pageID].show
-    if show ~= nil then
-      show(pages[pageID])
-    end
+    pages.show(pageID)
+  end
+
+  -- What the pages take: deps, and what the window adds to them.
+  local function pageDeps()
+    return setmetatable({
+      refresh = refresh,
+      tooltip = tooltip,
+      -- The screen position of the point x, y on the page shown.
+      toScreen = function(x, y)
+        return window.root.x + PAGE_X + x, window.root.y + PAGE_Y + y
+      end,
+      widthOf = function(name)
+        return elements[name].width()
+      end,
+      -- An ability's { name, icon }.
+      ability = function(key)
+        return tracker.tiles({ key }, NO_SLOTS)[1]
+      end,
+      catalog = catalog.rows,
+      items = function()
+        return items and items.rows() or {}
+      end,
+      readingItems = function()
+        return items ~= nil and not items.done()
+      end,
+      findIcons = function(query)
+        return iconsearch.find(query, deps.book.rows(), catalog.rows, items)
+      end,
+      edit = editFromWindow,
+      pickProfile = pickProfile,
+      profileSwitched = profileSwitched,
+      confirm = confirmFor,
+    }, { __index = deps })
   end
 
   -- Edit mode ----------------------------------------------------------------------------------------
@@ -440,34 +232,22 @@ function options.create(root, deps)
     end
   end
 
-  -- Destroys the Buffs tooltip, which sits on root, and forgets the window and its pages.
+  -- Destroys the tooltip, which sits on root, and forgets the window and its pages.
   local function forgetWindow()
-    if buffsTooltip ~= nil then
-      buffsTooltip.destroy()
+    if tooltip ~= nil then
+      tooltip.destroy()
     end
     -- A page's scrollbars hold a grab area on root, which destroying the window does not reach.
-    for _, page in pairs(pages) do
-      if page.destroy ~= nil then
-        page.destroy()
-      end
+    if pages ~= nil then
+      pages.destroy()
     end
-    window, showNav, pageLayers, buffsTooltip = nil, nil, nil, nil
-    pages = {}
+    window, showNav, pages, tooltip = nil, nil, nil, nil
   end
 
   -- Runs as the window closes, before it is destroyed.
   local function closeWindow()
     closeConfirm()
-    if pages.cooldowns ~= nil then
-      pages.cooldowns.close()
-    end
-    for id, page in pairs(pages) do
-      if PAGES[id].settings then
-        page.cancel()
-        scrolls[id] = page.scroll()
-      end
-    end
-    closePopups()
+    pages.close()
     windowAt = window.at()
     forgetWindow()
     windowOpen = false
@@ -559,42 +339,27 @@ function options.create(root, deps)
     draw.set(heading, "content", "Profile")
     draw.set(heading, "rgb", COLOURS.accent)
     local innerW = NAV_W - 2 * PROFILE_PAD - 1
-    local dropdown = controls.dropdown(parent, PROFILE_PAD, 34, innerW, BUTTON_H, function(id)
-      pickedProfile = id
-    end)
+    local dropdown = controls.dropdown(parent, PROFILE_PAD, 34, innerW, BUTTON_H, pickProfile)
     dropdown.show(saved.profiles().list(), saved.profiles().active())
   end
 
   -- Window --------------------------------------------------------------------------------------------
 
-  -- Builds the window, its list of pages, a layer per page, the footer and the Style page. Closing destroys it.
+  -- Builds the window, its list of pages, the pages and the footer. Closing destroys it.
   local function build()
     window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closeWindow, windowAt)
 
     local nav = draw.new(ui.Layer, window.content)
     draw.pos(nav, 0, PROFILE_H)
     draw.size(nav, NAV_W, PAGE_H - PROFILE_H)
-    showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, NAV_GROUPS, showPage)
+    showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, PAGES, showPage)
 
-    -- Each page is a layer beside the list, which the page's module draws on.
-    pageLayers = {}
-    for _, entry in ipairs(PAGE_LIST) do
-      local page = draw.new(ui.Layer, window.content)
-      draw.pos(page, NAV_W, 0)
-      draw.size(page, PAGE_W, PAGE_H)
-      -- A click on the page's background closes its popups. A settings page's backdrop takes the wheel instead.
-      if not entry.settings then
-        on(hitArea(rect(page, COLOURS.panel, 0, 0, PAGE_W, PAGE_H)), "ONCLICK", function()
-          closePopups()
-        end)
-      end
-      pageLayers[entry.id] = page
-    end
+    tooltip = deps.view.tooltip(root)
+    pages = pageset.create(window.content, NAV_W, PAGE_W, PAGE_H, PAGES, pageDeps(), states)
     -- Built after the list of pages, so the dropdown's open list draws over it.
     local profilePart = draw.new(ui.Layer, window.content)
     draw.size(profilePart, NAV_W, PROFILE_H)
     buildProfiles(profilePart)
-    buffsTooltip = deps.view.tooltip(root)
 
     -- Edit mode closes the window, which covers the HUD, and its toolbar's Done returns to the window.
     local footerActions = {
@@ -620,11 +385,12 @@ function options.create(root, deps)
       )
       footerX = footerX - FOOTER_GAP
     end
-    buildPage("appearance")
+    pages.build(currentPage)
   end
 
   -- Opens the window on the page whose id is pageID, or on the page it last showed, Style at first.
   function openWindow(pageID)
+    currentPage = pageID or currentPage
     -- An open window is built again, so its popups and tooltip stay over it as it comes to the front.
     if window ~= nil then
       window.close()
@@ -644,22 +410,22 @@ function options.create(root, deps)
       items = itemindex.create(deps.readItem, ITEM_LAST)
     end
     configured()
-    showPage(PAGES[pageID] and pageID or currentPage or "appearance")
+    showPage(currentPage)
   end
 
   -- Ticks ---------------------------------------------------------------------------------------------
 
   -- Puts a profile picked on the window's dropdown or list in use, and moves a drag with the cursor, on every rendered
-  -- frame. Each page returns before reading the mouse unless a press is held, and no page is built while the
-  -- window is closed.
+  -- frame. A page returns before reading the mouse unless a press is held, and no page is built while the window
+  -- is closed.
   Event.Draw.Subscribe("runeuiOptions", function()
     if pickedProfile ~= nil then
       local id = pickedProfile
       pickedProfile = nil
       useProfile(id)
     end
-    for _, page in pairs(pages) do
-      page.follow()
+    if pages ~= nil then
+      pages.follow()
     end
     if windowOpen and items ~= nil and not items.done() then
       items.step(ITEM_BATCH)
@@ -684,7 +450,7 @@ function options.create(root, deps)
       closeConfirm()
     elseif editing() then
       editMode.escape()
-    elseif popupOpen() then
+    elseif pages ~= nil and pages.popupOpen() then
       closePopups()
     elseif windowOpen then
       window.close()
@@ -712,7 +478,9 @@ function options.create(root, deps)
   placeAll()
 
   return {
+    -- Places the HUD, and edit mode's overlays, from the saved positions and anchors.
     placeAll = placeAll,
+    -- Opens the window on page pageID, or the one it last showed.
     open = openWindow,
     editing = editing,
     -- Enters edit mode from outside the window, closing the window first. Does nothing while editing.
@@ -731,20 +499,20 @@ function options.create(root, deps)
       switched()
       showRibbon()
     end,
-    -- Adds the right click menu's entries over the shown page's icon under the mouse to e through
-    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, Bar colour on the Buffs page,
-    -- and Change icon and Background colour in the Cooldown manager.
+    -- Adds the right click menu's entries over the shown page's icon under the mouse to e, through
+    -- add(e, text, action, arg).
     menuEntries = function(e, add)
-      local page = windowOpen and pages[currentPage] or nil
-      if page ~= nil and page.menuEntries ~= nil then
-        page.menuEntries(e, add)
+      if windowOpen then
+        pages.menuEntries(e, add)
       end
     end,
+    -- Runs each server tick.
     redrawPage = function()
-      if windowOpen and currentPage == "buffs" then
-        pages.buffs.redraw()
+      if windowOpen then
+        pages.tick()
       end
     end,
+    -- Whether the window or edit mode is open.
     configuring = function()
       return windowOpen or editing()
     end,

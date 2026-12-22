@@ -18,6 +18,7 @@ local scrollbar = require("src/scrollbar")
 local savedappearance = require("src/savedappearance")
 local savedgroups = require("src/savedgroups")
 local style = require("src/style")
+local tabs = require("src/tabs")
 local windowframes = require("src/windowframes")
 local windowpicker = require("src/windowpicker")
 
@@ -146,6 +147,8 @@ local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
 local RESET_W = 160
+-- How far down a heading's row its button sits.
+local HEAD_BUTTON_Y = HEADING_H - ADD_H - 4
 -- The Style page's highlight rows: each highlight's name, and the borders it can take, if any.
 local HIGHLIGHT_ROWS = {
   { kind = "run", label = "Running buff", borders = style.RUN_BORDERS },
@@ -159,22 +162,11 @@ for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
 end
 
--- A settings page on page, width by height, with a preview strip above its rows unless plain is true. deps: { saved =
--- src/settings, view = src/view, tooltip = view.tooltip, auraInfo(sprite), tracker = src/cooldowns tracker for the
--- equipped style, refresh() redrawing the HUD }. define(b) builds the preview's elements on b.preview, nil on a plain
--- page, and the rows through b, and returns drawPreview(look, appearance). b holds the scrolling rows, each a new row
--- with a control at its right end: a heading, a settingRow with a label alone, a choiceSetting, checkSetting or
--- stepperSetting bound to an appearance field, a stepperRow bound to value and save callbacks, a colour row, a columns
--- row of headings and labels(rows, role), a row holding the src/labeltable of appearance labels; and controls added to
--- a row: checkSettingOn for a field, checkOn and stepperOn for callbacks. choose saves a field, changed redraws after a
--- save outside the appearance, and rowRight is the right edge controls end at. hideRow(row, hidden) takes a row out of
--- the stack or puts it back and restacks the rows, shows(row, y) says whether a click at y in row lands where it shows,
--- top(row) is where row's top shows on the page, wheel(c) scrolls by the wheel over c, and popup(p) puts p, { close,
--- isOpen, follow, cancel, destroy } built on b.layer, the page, under the page's Esc, frame and close. Returns { open,
--- scroll, scrollTo, follow, cancel, destroy, closePopup, popupOpen }: open redraws the page from settings, scroll() is
--- how far the rows are scrolled and scrollTo(y) scrolls them. follow runs every frame to move a held scrollbar thumb
--- or popup press, cancel ends one, and destroy frees what the scrollbars and popups built.
-local function settingsPage(page, width, height, deps, define, plain)
+-- A src/pageset page of settings that scroll, with a preview strip above them unless plain is true. deps: { saved =
+-- src/settings, view = src/view, tooltip = view.tooltip, auraInfo(sprite), tracker = src/cooldowns tracker, refresh()
+-- redrawing the HUD }. define(b) adds the rows through b, the builder below, and the preview's elements on b.preview,
+-- and returns drawPreview(look, appearance), run on each redraw. state.scroll is how far the rows are scrolled.
+local function settingsPage(page, width, height, deps, state, define, plain)
   local saved = deps.saved
   local redraw
 
@@ -194,7 +186,7 @@ local function settingsPage(page, width, height, deps, define, plain)
     end
   end
 
-  -- The page's popups, each { close, isOpen, follow, cancel, destroy }, and the colour popup when built.
+  -- The page's popups, each { close, isOpen, follow, destroy }, and the colour popup when built.
   local popups = {}
   local colourPopup = nil
 
@@ -296,18 +288,21 @@ local function settingsPage(page, width, height, deps, define, plain)
   local content = draw.new(ui.Layer, viewport)
   local rowW = width - 2 * MARGIN - scrollbar.WIDTH - 4
   local rowRight = MARGIN + rowW - 12
-  -- Rows from the top: { layer, y, h, fields }, the content's height and how far it is scrolled. Each of fields
-  -- is { y, h, clip(clipped) }, a text field y px down its row and h tall, whose clip blanks its text.
+  -- Where the rows were left, which they go back to once all are built.
+  local left = state.scroll or 0
+  state.scroll = 0
+  -- Rows from the top: { layer, y, h, fields }, and the content's height. Each of fields is { y, h, clip(clipped) }, a
+  -- text field y px down its row and h tall, whose clip blanks its text.
   local rows = {}
   local contentH = 0
-  local scroll = 0
   local bar
 
   local function scrollTo(y)
-    if colourPopup ~= nil and y ~= scroll then
+    if colourPopup ~= nil and y ~= state.scroll then
       colourPopup.close()
     end
-    scroll = bar.set(y, contentH)
+    local scroll = bar.set(y, contentH)
+    state.scroll = scroll
     draw.pos(content, 0, -scroll)
     for _, row in ipairs(rows) do
       set(row.layer, "hidden", row.hidden or row.y + row.h <= scroll or row.y >= scroll + viewH)
@@ -341,12 +336,12 @@ local function settingsPage(page, width, height, deps, define, plain)
     end
     contentH = y + END_SPACE
     draw.size(content, width, contentH)
-    scrollTo(scroll)
+    scrollTo(state.scroll)
   end
 
   -- Whether a click at y inside row's layer lands where the viewport shows it.
   local function shows(row, y)
-    local top = row.y + y - scroll
+    local top = row.y + y - state.scroll
     return top >= 0 and top < viewH
   end
 
@@ -416,6 +411,19 @@ local function settingsPage(page, width, height, deps, define, plain)
     return checkSettingOn(settingRow(label), rowRight - CHECK, CHECK, field)
   end
 
+  -- A dark button w wide at row's right end, y down it, or centred down a settingRow when nil, whose click lands only
+  -- where it shows. Returns the controls.button.
+  local function rowButton(row, label, w, onClick, y)
+    y = y or (ROW_H - ADD_H) // 2
+    local button = controls.button(row.layer, label, rowRight - w, y, w, ADD_H, "dark", function(_, cy)
+      if shows(row, y + cy) then
+        onClick()
+      end
+    end)
+    wheel(button.bg)
+    return button
+  end
+
   -- A row of column labels, each { label, x, w } centred over its column, under the first, which sits left.
   local function columns(heads)
     local row = addRow(COLUMNS_H)
@@ -480,7 +488,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       if not shows(row, barY + y) then
         return
       end
-      local top = viewY + row.y - scroll + barY
+      local top = viewY + row.y - state.scroll + barY
       colourPopup.openBeside(rowRight, top, top + COLOUR_BAR_H, setting)
       openField = field
       redraw()
@@ -522,7 +530,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       popup = {
         shows = colourPopup.shows,
         openBeside = function(right, top, bottom, setting)
-          local offset = viewY + row.y - scroll
+          local offset = viewY + row.y - state.scroll
           colourPopup.openBeside(right, offset + top, offset + bottom, setting)
         end,
         close = colourPopup.close,
@@ -545,7 +553,7 @@ local function settingsPage(page, width, height, deps, define, plain)
         row.fields[#row.fields + 1] = field
       end,
       moved = function()
-        scrollTo(scroll)
+        scrollTo(state.scroll)
       end,
     }).show
   end
@@ -565,14 +573,13 @@ local function settingsPage(page, width, height, deps, define, plain)
     stepperOn = stepperOn,
     columns = columns,
     colour = colourRow,
+    button = rowButton,
     labels = labelRows,
     choose = choose,
-    shows = shows,
     -- Where row's top shows on the page.
     top = function(row)
-      return viewY + row.y - scroll
+      return viewY + row.y - state.scroll
     end,
-    wheel = wheel,
     hideRow = function(row, hidden)
       row.hidden = hidden
       relayout()
@@ -585,6 +592,7 @@ local function settingsPage(page, width, height, deps, define, plain)
 
   bar.grip(page, width - scrollbar.WIDTH - 4, viewY)
   relayout()
+  scrollTo(left)
 
   function redraw()
     local appearance = saved.appearance()
@@ -606,31 +614,22 @@ local function settingsPage(page, width, height, deps, define, plain)
     open = function()
       redraw()
       showBackdrop()
-      scrollTo(scroll)
+      scrollTo(state.scroll)
     end,
-    scroll = function()
-      return scroll
-    end,
-    scrollTo = scrollTo,
     follow = function()
       bar.follow()
       for _, p in ipairs(popups) do
         p.follow()
       end
     end,
-    cancel = function()
-      bar.cancel()
-      for _, p in ipairs(popups) do
-        p.cancel()
-      end
-    end,
+    close = bar.cancel,
     destroy = function()
       bar.destroy()
       for _, p in ipairs(popups) do
         p.destroy()
       end
     end,
-    closePopup = function()
+    closePopups = function()
       for _, p in ipairs(popups) do
         p.close()
       end
@@ -647,9 +646,9 @@ local function settingsPage(page, width, height, deps, define, plain)
 end
 
 -- The Style page; see settingsPage.
-function appearancepage.create(page, width, height, deps)
+function appearancepage.create(page, width, height, deps, state)
   local view = deps.view
-  return settingsPage(page, width, height, deps, function(b)
+  return settingsPage(page, width, height, deps, state, function(b)
     local tiles = view.cooldownGroup(b.preview, deps.tooltip)
     tiles.configure(savedgroups.bar({ size = TILE_SIZE, perRow = #SAMPLE_TILES, readyBorder = true }))
     local aura = view.auraRow(b.preview, view.AURA_STYLES.combatBuffs, deps.tooltip, deps.auraInfo)
@@ -697,42 +696,21 @@ function appearancepage.create(page, width, height, deps)
 
     -- The unit frames' labels, with a button that puts them back.
     local frameLabels = savedappearance.LABEL_GROUPS.frames
-    local labelsHead = b.heading("Labels")
-    local labelsResetY = HEADING_H - ADD_H - 4
-    b.wheel(
-      controls.button(
-        labelsHead.layer,
-        "Reset labels",
-        b.rowRight - RESET_W,
-        labelsResetY,
-        RESET_W,
-        ADD_H,
-        "dark",
-        function(_, cy)
-          if b.shows(labelsHead, labelsResetY + cy) then
-            deps.saved.resetElementLabels(frameLabels)
-            b.changed()
-          end
-        end
-      ).bg
-    )
+    b.button(b.heading("Labels"), "Reset labels", RESET_W, function()
+      deps.saved.resetElementLabels(frameLabels)
+      b.changed()
+    end, HEAD_BUTTON_Y)
     b.labels(frameLabels, function(labelID)
       return labelID == "playerPrayer" and "small" or "body"
     end)
 
     -- Every highlight's colour and border, set once for the whole HUD.
-    local head = b.heading("Highlights")
-    local resetY = HEADING_H - ADD_H - 4
-    local function reset(_, cy)
-      if b.shows(head, resetY + cy) then
-        for _, field in ipairs(savedappearance.HIGHLIGHTS) do
-          deps.saved.setAppearance(field, nil)
-        end
-        b.changed()
+    b.button(b.heading("Highlights"), "Reset highlights", RESET_W, function()
+      for _, field in ipairs(savedappearance.HIGHLIGHTS) do
+        deps.saved.setAppearance(field, nil)
       end
-    end
-    local resetX = b.rowRight - RESET_W
-    b.wheel(controls.button(head.layer, "Reset highlights", resetX, resetY, RESET_W, ADD_H, "dark", reset).bg)
+      b.changed()
+    end, HEAD_BUTTON_Y)
     for _, row in ipairs(HIGHLIGHT_ROWS) do
       local field = row.kind .. "Colour"
       b.colour(row.label, field, style.HIGHLIGHT_COLOURS, function(value)
@@ -773,8 +751,8 @@ end
 
 -- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
 -- and the names' font, size, edge and colours, with a sample of each colour in the preview; see settingsPage.
-function appearancepage.nameplates(page, width, height, deps)
-  return settingsPage(page, width, height, deps, function(b)
+function appearancepage.nameplates(page, width, height, deps, state)
+  return settingsPage(page, width, height, deps, state, function(b)
     local views = {}
     for i in ipairs(SAMPLE_PLATES) do
       views[i] = plateView.create(b.preview)
@@ -785,24 +763,10 @@ function appearancepage.nameplates(page, width, height, deps)
     b.checkSetting("Names over enemies", "enemyNames")
     b.checkSetting("Short boss names", "shortBossNames")
     -- The enemies hidden from the right click menu, all shown again by the button.
-    local hiddenRow = b.settingRow("Hidden enemies")
-    local showY = (ROW_H - ADD_H) // 2
-    local showAll = controls.button(
-      hiddenRow.layer,
-      "",
-      b.rowRight - SHOW_ALL_W,
-      showY,
-      SHOW_ALL_W,
-      ADD_H,
-      "dark",
-      function(_, cy)
-        if b.shows(hiddenRow, showY + cy) then
-          deps.saved.showNpcs()
-          b.changed()
-        end
-      end
-    )
-    b.wheel(showAll.bg)
+    local showAll = b.button(b.settingRow("Hidden enemies"), "", SHOW_ALL_W, function()
+      deps.saved.showNpcs()
+      b.changed()
+    end)
 
     b.heading("Text")
     b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
@@ -835,8 +799,8 @@ end
 
 -- The Action bars page: a switch over every action bar's fading, and whether each game action bar fades, to
 -- what opacity, and shows at full on hover; see settingsPage.
-function appearancepage.actionBars(page, width, height, deps)
-  return settingsPage(page, width, height, deps, function(b)
+function appearancepage.actionBars(page, width, height, deps, state)
+  return settingsPage(page, width, height, deps, state, function(b)
     b.checkSetting("Fade action bars", "fadeBars")
     local right = b.rowRight
     local hoverX = right - HOVER_COL
@@ -888,8 +852,8 @@ end
 
 -- The Hidden interfaces page: whether the game's target panel, cast bar and buff bars stay hidden while RuneUI
 -- draws its own; see settingsPage.
-function appearancepage.hidden(page, width, height, deps)
-  return settingsPage(page, width, height, deps, function(b)
+function appearancepage.hidden(page, width, height, deps, state)
+  return settingsPage(page, width, height, deps, state, function(b)
     b.checkSetting("Hide default target panel", "hideTargetPanel")
     b.checkSetting("Hide game cast bar", "hideCastBar")
     b.checkSetting("Hide game buff bars", "hideBuffBars")
@@ -904,59 +868,50 @@ local METER_TABS_H = 46
 
 -- The Damage meter page: two tabs, Settings, with whether the meter shows, its rate, whether it lists abilities, how it
 -- shows while the HUD is in its out of combat state with the opacity it fades to, and a button that runs deps.history
--- to open the fight history, and Labels, with the table of its header's labels, built on the tab's first visit; see
--- settingsPage.
-function appearancepage.meter(page, width, height, deps)
+-- to open the fight history, and Labels, with the table of its header's labels; see settingsPage.
+function appearancepage.meter(page, width, height, deps, state)
   local saved = deps.saved
-  local settingsLayer = draw.new(ui.Layer, page)
-  draw.pos(settingsLayer, 0, METER_TABS_H)
-  draw.size(settingsLayer, width, height - METER_TABS_H)
-  local settings = settingsPage(settingsLayer, width, height - METER_TABS_H, deps, function(b)
-    b.checkSetting("Show the damage meter", "meter")
-    b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
-    b.checkSetting("Show abilities", "meterAbilities")
-    b.choiceSetting("Out of combat", autohide.MODES, "meterOutOfCombat", 90)
-    local opacity = savedappearance.HUD_OPACITY
-    local fadeOpacity =
-      b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
-    local historyRow = b.settingRow("Saved boss fights")
-    local openY = (ROW_H - ADD_H) // 2
-    local open = controls.button(
-      historyRow.layer,
-      "Fight history",
-      b.rowRight - SHOW_ALL_W,
-      openY,
-      SHOW_ALL_W,
-      ADD_H,
-      "dark",
-      function(_, cy)
-        if b.shows(historyRow, openY + cy) then
-          deps.history()
-        end
-      end
-    )
-    b.wheel(open.bg)
-    return function(_, appearance)
-      fadeOpacity.fade(appearance.meterOutOfCombat ~= "fade")
-    end
-  end, true)
-
-  local tab = "settings"
-  local tabButtons = {}
-  local labelsLayer, labelTable = nil, nil
+  -- The Settings tab's settingsPage once built.
+  local settings = nil
   local redraw
   local popup = colourpicker.create(page, width, height, saved, function()
     redraw()
   end)
 
-  -- Builds the Labels tab: the table of the meter's header labels.
-  local function buildLabels()
+  local function closePopups()
+    if settings ~= nil then
+      settings.closePopups()
+    end
+    popup.close()
+  end
+
+  local BUILD = {}
+
+  function BUILD.settings(parent)
+    local layer = draw.new(ui.Layer, parent)
+    draw.pos(layer, 0, METER_TABS_H)
+    draw.size(layer, width, height - METER_TABS_H)
+    settings = settingsPage(layer, width, height - METER_TABS_H, deps, state, function(b)
+      b.checkSetting("Show the damage meter", "meter")
+      b.choiceSetting("Rate", style.METER_RATES, "meterRate", 80)
+      b.checkSetting("Show abilities", "meterAbilities")
+      b.choiceSetting("Out of combat", autohide.MODES, "meterOutOfCombat", 90)
+      local opacity = savedappearance.HUD_OPACITY
+      local fadeOpacity =
+        b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
+      b.button(b.settingRow("Saved boss fights"), "Fight history", SHOW_ALL_W, deps.history)
+      return function(_, appearance)
+        fadeOpacity.fade(appearance.meterOutOfCombat ~= "fade")
+      end
+    end, true)
+    return settings.open
+  end
+
+  function BUILD.labels(parent)
     local group = savedappearance.LABEL_GROUPS.meter
     local roles = { meterName = "body", meterTime = "body", meterRate = "seconds", meterTotal = "smallSeconds" }
-    labelsLayer = draw.new(ui.Layer, page)
-    draw.size(labelsLayer, width, height)
-    rect(labelsLayer, COLOURS.panel, 0, METER_TABS_H, width, height - METER_TABS_H)
-    labelTable = labeltable.create(labelsLayer, MARGIN, METER_TABS_H, width - 2 * MARGIN, group, {
+    rect(parent, COLOURS.panel, 0, METER_TABS_H, width, height - METER_TABS_H)
+    return labeltable.create(parent, MARGIN, METER_TABS_H, width - 2 * MARGIN, group, {
       popup = popup,
       saved = saved,
       changed = function()
@@ -976,57 +931,37 @@ function appearancepage.meter(page, width, height, deps)
       reset = function()
         saved.resetElementLabels(group)
       end,
-    })
+    }).show
   end
+
+  local showLayer = tabs.stack(page, width, height)
+  local showButtons = tabs.buttons(page, { x = MARGIN, y = 10, w = METER_TAB_W }, METER_TABS, state, function()
+    closePopups()
+    redraw()
+  end)
 
   function redraw()
-    if tab == "labels" and labelsLayer == nil then
-      buildLabels()
-    end
-    for _, t in ipairs(tabButtons) do
-      controls.showOption(t, t.id == tab)
-    end
-    set(settingsLayer, "hidden", tab ~= "settings")
-    if labelsLayer ~= nil then
-      set(labelsLayer, "hidden", tab ~= "labels")
-      labelTable.show()
-    end
+    showButtons()
+    showLayer(state.tab, BUILD[state.tab])
     popup.redraw()
-  end
-
-  for i, t in ipairs(METER_TABS) do
-    local x = MARGIN + (i - 1) * (METER_TAB_W + 6)
-    tabButtons[i] = controls.option(page, t.label, x, 10, METER_TAB_W, OPTION_H, function()
-      settings.closePopup()
-      popup.close()
-      tab = t.id
-      redraw()
-    end)
-    tabButtons[i].id = t.id
   end
 
   local function each(name)
     return function()
-      settings[name]()
+      if settings ~= nil then
+        settings[name]()
+      end
       popup[name]()
     end
   end
   return {
-    open = function()
-      settings.open()
-      redraw()
-    end,
-    scroll = settings.scroll,
-    scrollTo = settings.scrollTo,
+    open = redraw,
     follow = each("follow"),
-    cancel = each("cancel"),
+    close = each("close"),
     destroy = each("destroy"),
-    closePopup = function()
-      settings.closePopup()
-      popup.close()
-    end,
+    closePopups = closePopups,
     popupOpen = function()
-      return settings.popupOpen() or popup.isOpen()
+      return settings ~= nil and settings.popupOpen() or popup.isOpen()
     end,
   }
 end
@@ -1034,9 +969,9 @@ end
 -- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
 -- background, every window's background opacity, and the windows given their own, added from a
 -- src/windowpicker popup. deps.windows() is src/windowskin's windows(), read as the popup opens; see settingsPage.
-function appearancepage.windows(page, width, height, deps)
+function appearancepage.windows(page, width, height, deps, state)
   local saved = deps.saved
-  return settingsPage(page, width, height, deps, function(b)
+  return settingsPage(page, width, height, deps, state, function(b)
     b.heading("Window frames")
     b.checkSetting("Recolour and fade game windows", "restyleWindows")
     for _, row in ipairs({
@@ -1056,18 +991,14 @@ function appearancepage.windows(page, width, height, deps)
     b.stepperSetting("All windows", "windowOpacity", 0, 100, savedappearance.OPACITY_STEP)
 
     local head = b.heading("Overrides")
-    local addY = HEADING_H - ADD_H - 4
     local picker
-    b.wheel(controls.button(head.layer, "Add window", b.rowRight - ADD_W, addY, ADD_W, ADD_H, "dark", function(_, cy)
-      if not b.shows(head, addY + cy) then
-        return
-      end
+    b.button(head, "Add window", ADD_W, function()
       if picker.isOpen() then
         picker.close()
       else
         picker.open(math.max(0, math.min(b.top(head) + HEADING_H, height - PICKER_H)))
       end
-    end).bg)
+    end, HEAD_BUTTON_Y)
 
     -- Each window's row by name once it has had its own opacity: a stepper and a Remove button.
     local rows = {}
@@ -1082,16 +1013,11 @@ function appearancepage.windows(page, width, height, deps)
           saved.setWindowOpacity(frame.name, n)
           b.changed()
         end)
-        local removeY = (ROW_H - ADD_H) // 2
-        b.wheel(
-          controls.button(row.layer, "Remove", b.rowRight - REMOVE_W, removeY, REMOVE_W, ADD_H, "dark", function(_, cy)
-            if b.shows(row, removeY + cy) then
-              saved.setWindowOpacity(frame.name, nil)
-              showRow(frame, false)
-              b.changed()
-            end
-          end).bg
-        )
+        b.button(row, "Remove", REMOVE_W, function()
+          saved.setWindowOpacity(frame.name, nil)
+          showRow(frame, false)
+          b.changed()
+        end)
         rows[frame.name] = row
       end
       if row ~= nil then

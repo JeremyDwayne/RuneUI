@@ -46,7 +46,7 @@ local function openPage(mainhand)
       return h.room
     end,
     refresh = function() end,
-  })
+  }, {})
   h.page.open()
   return h
 end
@@ -284,7 +284,7 @@ describe("cooldownpage", function()
     while #h.saved.groupNames() < 11 do
       h.saved.addGroup()
     end
-    h.page.rebuild()
+    h.page.open()
     local grips = {}
     for _, c in ipairs(fake.created) do
       if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
@@ -346,9 +346,9 @@ describe("cooldownpage", function()
     fake.press("Reset labels")
     assert.is_false(h.saved.group("major").labels.name.on)
     assert.is_true(h.saved.group("rotation").labels.name.on)
-    h.page.rebuild()
+    h.page.open()
     fake.writes = 0
-    h.page.rebuild()
+    h.page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -456,7 +456,7 @@ describe("cooldownpage", function()
   it("gives one icon its own background from its right click menu, and puts the bar's back", function()
     local h = openPage()
     h.saved.setGroup("major", "background", 0x445566)
-    h.page.rebuild()
+    h.page.open()
     fake.hook(tiles()[1], "ONMOUSEOVER")
     h.page.menuEntries(nil, function(_, text, action, arg)
       if text == "Background colour" then
@@ -490,10 +490,10 @@ describe("cooldownpage", function()
       end) ~= nil
     end
     h.saved.setTileIcon(MAJOR[1], "icon", 501)
-    h.page.rebuild()
+    h.page.open()
     assert.is_true(shown())
     h.saved.newProfile(require("src/templates").LIST[1])
-    h.page.rebuild()
+    h.page.open()
     assert.is_false(shown())
   end)
 
@@ -576,15 +576,15 @@ describe("cooldownpage", function()
     end)
     assert.are.equal(2, bars)
     fake.writes = 0
-    h.page.rebuild()
+    h.page.open()
     assert.are.equal(0, fake.writes)
   end)
 
   it("writes nothing redrawing unchanged settings", function()
     local h = openPage()
-    h.page.rebuild()
+    h.page.open()
     fake.writes = 0
-    h.page.rebuild()
+    h.page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -685,9 +685,9 @@ describe("cooldownpage", function()
     for _, tab in ipairs({ "Look", "Labels", "When to show", "Ammo" }) do
       fake.press(tab)
     end
-    h.page.rebuild()
+    h.page.open()
     fake.writes = 0
-    h.page.rebuild()
+    h.page.open()
     h.page.follow()
     assert.are.equal(0, fake.writes)
     assert.is_true(fake.live(h.root) - before <= 330, fake.live(h.root) - before)

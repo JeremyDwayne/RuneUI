@@ -39,9 +39,9 @@ end
 -- layer: an empty layer over the Cooldown manager page, width by height, that the pane fills. box: { x, w, previewY,
 -- previewH, tabsY, contentY }, the pane's left and width, its preview's top and height, and where its tabs and their
 -- settings start. deps: { saved = src/settings, tracker = src/cooldowns tracker, view = src/view, popup = the page's
--- src/colourpicker, changed() redrawing the HUD and the page }. Returns { show() }, which draws the pane from
--- settings, building the tab shown on its first visit.
-function ammopane.create(layer, width, height, box, deps)
+-- src/colourpicker, changed() redrawing the HUD and the page }. state holds the tab in front. Returns { show() }, which
+-- draws the pane from settings, building the tab shown on its first visit.
+function ammopane.create(layer, width, height, box, deps, state)
   local saved = deps.saved
   local popup = deps.popup
   local x = box.x
@@ -183,14 +183,14 @@ function ammopane.create(layer, width, height, box, deps)
   end
 
   local pane = {}
-  local tabRow = tabs.create(layer, { x = x, y = box.tabsY, w = TAB_W }, width, height, TABS, BUILD, function()
+  local showTab = tabs.create(layer, { x = x, y = box.tabsY, w = TAB_W }, width, height, TABS, state, BUILD, function()
     popup.close()
     pane.show()
   end)
 
   function pane.show()
     showPreview()
-    tabRow.show()
+    showTab()
   end
 
   return pane

@@ -58,7 +58,9 @@ local function open(info, catalog, room)
   local refreshed = { count = 0 }
   local page = buffspage.create(layer, 698, 498, {
     saved = saved,
-    room = room,
+    room = room or function()
+      return true
+    end,
     catalog = catalog or CATALOG,
     items = function()
       return { { sprite = -51814, name = "Scripture of Jas", source = "Items", kind = "buff", findOnly = true } }
@@ -66,12 +68,14 @@ local function open(info, catalog, room)
     describe = function()
       return "Chills you.<br>More."
     end,
-    info = info or function()
+    auraInfo = info or function()
       return { name = "Icon" }
     end,
-    wielded = function()
-      return "magic"
-    end,
+    tracker = {
+      style = function()
+        return "magic"
+      end,
+    },
     ability = function(key)
       return ABILITIES[key] or {}
     end,
@@ -82,8 +86,8 @@ local function open(info, catalog, room)
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  })
-  page.redraw()
+  }, {})
+  page.open()
   local body = fake.find(function(_, d)
     return d.sprite == BONE_SHIELD
   end).parent
@@ -192,7 +196,7 @@ describe("buffspage", function()
     fake.mouse.y = edge.y + 45
     page.follow()
     local at = { edge.x, edge.y, edge.width }
-    page.redraw()
+    page.open()
     assert.are.same(at, { edge.x, edge.y, edge.width })
   end)
 
@@ -200,7 +204,7 @@ describe("buffspage", function()
     local page, saved = open()
     saved.learnAura(34177, "combat")
     saved.learnAura(34178, "combat")
-    page.redraw()
+    page.open()
     local after = tileEdge(34178)
     dragTo(page, BONE_SHIELD, after.x - 1, after.y + 15)
     assert.are.same({ ANTIFIRE, 34177, BONE_SHIELD, 34178 }, saved.orders().buffs)
@@ -257,7 +261,7 @@ describe("buffspage", function()
       fake.hook(tileEdge(BONE_SHIELD), "ONMOUSEOVER")
       pickEntry(page, "Bar colour")
       assert.is_true(page.popupOpen())
-      page.close()
+      page.closePopups()
       pickEntry(page, "Remove Icon")
       assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
       -- Removed from Hidden, it leaves the page and stays off the HUD when seen again, until tracked by hand.
@@ -273,7 +277,7 @@ describe("buffspage", function()
       add()
       fake.press("Track")
       assert.are.equal("combat", saved.auras()[tostring(BONE_SHIELD)])
-      page.close()
+      page.closePopups()
 
       fake.press("You inflict")
       fake.hook(tileEdge(BLOATED), "ONMOUSEOVER")
@@ -285,7 +289,7 @@ describe("buffspage", function()
       add()
       query("icon")
       fake.press("Track")
-      page.close()
+      page.closePopups()
       fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
       pickEntry(page, "Remove Icon")
       assert.are.same({}, saved.buffGroup(name).sprites)
@@ -348,7 +352,7 @@ describe("buffspage", function()
     end)
     fake.hook(swatch, "ONCLICK", 5, 5)
     assert.is_true(page.popupOpen())
-    page.close()
+    page.closePopups()
     assert.is_false(page.popupOpen())
   end)
 
@@ -361,7 +365,7 @@ describe("buffspage", function()
     end)
     -- The popup's chips, in the order its choices list them: the row's colour, then each named colour.
     local function chip(i)
-      page.close()
+      page.closePopups()
       local built = #fake.created
       fake.hook(swatch, "ONCLICK", 5, 5)
       local chips = {}
@@ -395,7 +399,7 @@ describe("buffspage", function()
       return d.maxLength == 7
     end)
     hex.content = "#12"
-    page.redraw()
+    page.open()
     assert.are.equal("#12", hex.content)
   end)
 
@@ -405,7 +409,7 @@ describe("buffspage", function()
     local name = saved.buffGroupNames()[1]
     saved.setInBuffGroup(name, ANTIFIRE, true)
     saved.setInBuffGroup(name, BONE_SHIELD, true)
-    page.redraw()
+    page.open()
     click(tileEdge(ANTIFIRE))
     fake.hook(
       fake.find(function(c, d)
@@ -417,7 +421,7 @@ describe("buffspage", function()
     )
     assert.is_true(page.popupOpen())
     saved.setInBuffGroup(name, ANTIFIRE, false)
-    page.redraw()
+    page.open()
     assert.is_false(page.popupOpen())
   end)
 
@@ -429,7 +433,7 @@ describe("buffspage", function()
     add()
     fake.press("Track")
     assert.are.same({}, saved.buffGroup(saved.buffGroupNames()[1]).sprites)
-    page.close()
+    page.closePopups()
   end)
 
   it("sets the bar colour of a custom group's icon from its panel, which shows nothing else", function()
@@ -438,7 +442,7 @@ describe("buffspage", function()
     add()
     query("icon")
     fake.press("Track")
-    page.close()
+    page.closePopups()
     assert.is_true(shows("Click an icon to set its bar colour."))
     click(tileEdge(ANTIFIRE))
     assert.are.same({ false, false }, { shows("Show while wielding"), shows("Click an icon to set its bar colour.") })
@@ -471,7 +475,7 @@ describe("buffspage", function()
   it("makes no client writes when redrawn unchanged", function()
     local page = open()
     fake.writes = 0
-    page.redraw()
+    page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -555,7 +559,7 @@ describe("buffspage", function()
     assert.is_true(saved.appearance().auraBars)
     assert.are.equal(built, fake.live(layer))
     fake.writes = 0
-    page.redraw()
+    page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -571,7 +575,7 @@ describe("buffspage", function()
     fake.press("Combat buffs", 2)
     assert.are.same({ false, true }, { shows("Bar width"), shows("Buff icons") })
     fake.writes = 0
-    page.redraw()
+    page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -615,7 +619,7 @@ describe("buffspage", function()
     )
     assert.is_false(searchShows("Find a buff or boss"))
     add()
-    page.close()
+    page.closePopups()
     assert.is_false(page.popupOpen())
     assert.is_false(searchShows("Find a buff or boss"))
   end)
@@ -686,7 +690,7 @@ describe("buffspage", function()
     local page = open()
     add()
     fake.writes = 0
-    page.redraw()
+    page.open()
     assert.are.equal(0, fake.writes)
   end)
 
@@ -694,14 +698,14 @@ describe("buffspage", function()
     local page, saved = open()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, "DEFENCE_RESONANCE", true)
-    page.redraw()
+    page.open()
     fake.press("Group 1")
     assert.is_not_nil(fake.find(function(_, d)
       return d.sprite == RESONANCE and not d.hidden
     end))
     -- A click on an ability held by key shows no panel, as on any custom group, and the page still redraws.
     click(tileEdge(RESONANCE))
-    page.redraw()
+    page.open()
     add()
     assert.is_true(shows("Resonance"))
     fake.press("Tracked")
@@ -716,7 +720,7 @@ describe("buffspage", function()
     saved.setInBuffGroup(name, 26466, true)
     saved.setInBuffGroup(name, "DEFENCE_RESONANCE", true)
     saved.learnAura(34177, "hidden")
-    page.redraw()
+    page.open()
     for _, line in ipairs({ "Buffs on you", "Debuffs on you", "Group 1", "New buff bar" }) do
       assert.is_true(shows(line), line)
     end
@@ -852,20 +856,23 @@ describe("buffspage", function()
       saved = saved,
       catalog = CATALOG,
       describe = function() end,
-      info = function()
+      auraInfo = function()
         return {}
       end,
       ability = function()
         return {}
       end,
-      wielded = function() end,
+      items = function()
+        return {}
+      end,
+      tracker = { style = function() end },
       tooltip = view.tooltip(root),
       toScreen = function(x, y)
         return x, y
       end,
       refresh = function() end,
-    })
-    page.redraw()
+    }, {})
+    page.open()
     local listed, shown, bottom = 0, 0, 0
     for _ in pairs(saved.auras()) do
       listed = listed + 1
@@ -915,7 +922,7 @@ describe("buffspage", function()
     fake.press("Bars")
     assert.are.same({ "bars", "icons" }, { saved.auraTimers(name).show, saved.auraTimers("combatBuffs").show })
     fake.writes = 0
-    page.redraw()
+    page.open()
     assert.are.equal(0, fake.writes)
 
     fake.press("Delete")

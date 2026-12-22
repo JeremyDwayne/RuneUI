@@ -18,7 +18,7 @@ local function open()
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  })
+  }, {})
   page.open()
   return page, saved, refreshed
 end

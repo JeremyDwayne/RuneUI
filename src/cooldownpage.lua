@@ -116,17 +116,12 @@ local function listed(titles)
   return #line <= WHERE_CHARS and "In " .. line or "On " .. #titles .. " bars"
 end
 
--- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page position's place on the
--- screen, describe(struct) and cooldown(struct) reading an ability's description and its cooldown in seconds,
--- findIcons(query) returning src/iconsearch rows, readingItems() saying whether the game's items are still being read
--- for it, room(tiles) saying whether the game has room for that many more tiles, refresh() redrawing the HUD }.
--- Returns { open, rebuild, close, closePopups, popupOpen, menuEntries, follow, destroy }: open shows the page on the
--- wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as when the window closes;
--- popupOpen says whether the picker, the icon editor or the colour popup is open; follow runs every frame to move a
--- drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the page. The Labels
--- tab's settings and the Ammo entry's pane build on their first visit.
-function cooldownpage.create(page, width, height, deps)
+-- A src/pageset page. deps: { saved = src/settings, tracker = src/cooldowns tracker, book = src/abilitybook, view =
+-- src/view, tooltip, toScreen(x, y) giving a page position's place on the screen, describe(struct) and cooldown(struct)
+-- reading an ability's description and its cooldown in seconds, findIcons(query) returning src/iconsearch rows,
+-- readingItems() saying whether the game's items are still being read for it, room(tiles) saying whether the game has
+-- room for that many more tiles, refresh() redrawing the HUD }. It starts on the wielded style.
+function cooldownpage.create(page, width, height, deps, state)
   local saved = deps.saved
   local tracker = deps.tracker
   local book = deps.book
@@ -140,18 +135,19 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   local function changed()
-    manager.rebuild()
+    manager.open()
     deps.refresh()
   end
 
   -- The style whose lists the page edits, and of a per-style bar the hands whose list of it, "any" for the style's
   -- own; the bar chosen, whether its Delete button has been clicked once, and the tab shown.
-  local editStyle = "magic"
+  local editStyle = tracker.style() or "magic"
   local editHands = "any"
   local function editList()
     return savedgroups.listId(editStyle, editHands)
   end
   local selected = "major"
+  state.ammo = state.ammo or {}
   local confirmDelete = false
   local tab = "abilities"
   -- The first bar and the first row of abilities the two lists show.
@@ -190,7 +186,7 @@ function cooldownpage.create(page, width, height, deps)
   local listBar
   local function scrollBars(to)
     firstBar = listBar.set(scrollbar.snap(to, firstBar * LIST_ROW, LIST_ROW), #listEntries() * LIST_ROW) // LIST_ROW
-    manager.rebuild()
+    manager.open()
   end
   for i = 1, LIST_ROWS do
     local y = LIST_Y + (i - 1) * LIST_ROW
@@ -203,7 +199,7 @@ function cooldownpage.create(page, width, height, deps)
     on(r.hit, "ONCLICK", function()
       if r.name ~= nil then
         select(r.name)
-        manager.rebuild()
+        manager.open()
       end
     end)
     listRows[i] = r
@@ -365,7 +361,7 @@ function cooldownpage.create(page, width, height, deps)
     tabButtons[i] = controls.option(detail, t.label, x, TABS_Y, TAB_W, BUTTON_H, function()
       manager.closePopups()
       tab = t.id
-      manager.rebuild()
+      manager.open()
     end, tabGroup)
     tabButtons[i].id = t.id
   end
@@ -390,7 +386,7 @@ function cooldownpage.create(page, width, height, deps)
     end
     local max = math.max(0, gridRows() - TILE_ROWS)
     firstRow = clamp(to > firstRow * STEP and math.ceil(to / STEP) or to // STEP, 0, max) // 1
-    manager.rebuild()
+    manager.open()
   end
   gridBar, gridBarLayer = addScrollbar(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y, GRID_H, scrollGrid)
   gridBar.wheel(gridBack)
@@ -457,7 +453,7 @@ function cooldownpage.create(page, width, height, deps)
       editHands = choice.id
       firstRow = 0
       manager.closePopups()
-      manager.rebuild()
+      manager.open()
     end)
     handsChoices[i].id = choice.id
     for _, part in ipairs({ handsChoices[i].bg, handsChoices[i].label, handsChoices[i].canvas }) do
@@ -488,7 +484,7 @@ function cooldownpage.create(page, width, height, deps)
   -- Look and When to show -----------------------------------------------------------------------------
 
   local popup = colourpicker.create(page, width, height, saved, function()
-    manager.rebuild()
+    manager.open()
   end)
 
   local noticeX = DETAIL_X + #TABS * (TAB_W + TAB_GAP)
@@ -619,7 +615,7 @@ function cooldownpage.create(page, width, height, deps)
     editStyle = id
     firstRow = 0
     manager.closePopups()
-    manager.rebuild()
+    manager.open()
   end)
 
   -- Redraw ----------------------------------------------------------------------------------------------
@@ -771,13 +767,13 @@ function cooldownpage.create(page, width, height, deps)
         view = deps.view,
         popup = popup,
         changed = changed,
-      })
+      }, state.ammo)
     end
     ammoPane.show()
     popup.redraw()
   end
 
-  function manager.rebuild()
+  function manager.open()
     if selected ~= AMMO and saved.group(selected) == nil then
       selected = "major"
     end
@@ -1026,11 +1022,6 @@ function cooldownpage.create(page, width, height, deps)
     picker.close()
     popup.close()
     iconEditor.close()
-  end
-
-  function manager.open()
-    editStyle = tracker.style() or editStyle
-    manager.rebuild()
   end
 
   function manager.close()
