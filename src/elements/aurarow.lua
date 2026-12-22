@@ -52,6 +52,9 @@ local SPOTS = {
   end,
 }
 
+-- The labels in the order they draw, the stacks over the time.
+local LABELS = { "time", "stacks" }
+
 -- Whether two rows of label boxes, as setLook builds them, place every label alike.
 local function sameBoxes(a, b)
   if b == nil then
@@ -66,17 +69,22 @@ local function sameBoxes(a, b)
   return true
 end
 
--- Builds one aura tile, a src/elements/icontile with a time and stacks and the bar under it, sized by fitTile.
+-- Builds a label of an aura tile's on layer, as hudparts.iconLabel asks.
+local function buildLabel(parts, layer)
+  local label = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+  parts.all[#parts.all + 1] = label
+  return label
+end
+
+-- Builds one aura tile, a src/elements/icontile with the bar under it, its time and stacks built and sized by fitTile.
 local function auraTile(layer, ringed)
   local parts = icontile.create(layer, ringed)
-  parts.time = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  parts.stacks = draw.edgedText(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   parts.track = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR)
   parts.fill = rect(layer, COLOURS.dimText, 0, 0, 0, AURA_BAR - 2)
   parts.stripes = draw.new(ui.Canvas, layer)
   parts.cover = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR - 2)
   parts.bar = { parts.track, parts.fill, parts.stripes, parts.cover }
-  parts.all = { parts.edge, parts.background, parts.icon, parts.time, parts.stacks, parts.ring }
+  parts.all = { parts.edge, parts.background, parts.icon, parts.ring }
   return parts
 end
 
@@ -84,9 +92,11 @@ end
 local function fitTile(parts, size, text)
   local inner = size - 2
   local white = draw.opaque(COLOURS.highlight)
-  for name, box in pairs(text) do
-    draw.size(parts[name], box.w, box.h)
-    draw.align(parts[name], draw.COLUMNS[box.column])
+  for _, name in ipairs(LABELS) do
+    local box = text[name]
+    local label = hudparts.iconLabel(parts, name, box.outside, buildLabel)
+    draw.size(label, box.w, box.h)
+    draw.align(label, draw.COLUMNS[box.column])
   end
   draw.width(parts.track, size)
   draw.size(parts.stripes, inner, AURA_BAR - 2)
@@ -133,14 +143,18 @@ local function showAura(parts, model, x, ring, shown)
   local share = labels.timeShare(model.text or "", false)
   styleFont(parts.time, text.time.fonts[share], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
-  -- The time keeps clear of stacks shown with it.
-  local at = { place = text.time.place, points = text.time.shares[share] }
-  pos(parts.time, x + text.time.x, y + text.time.y + (counted and labels.clearance(at, text.stacks, size, 0) or 0))
+  -- The time keeps clear of stacks shown with it, and a label under the icon of the bar there.
+  local at = { place = text.time.place, outside = text.time.outside, points = text.time.shares[share] }
+  local timeY, stacksY = y + text.time.y, y + text.stacks.y
+  if bars then
+    timeY, stacksY = timeY + text.time.barred, stacksY + text.stacks.barred
+  end
+  pos(parts.time, x + text.time.x, timeY + (counted and labels.clearance(at, text.stacks, size, 0) or 0))
   set(parts.time, "hidden", not time)
   set(parts.time, "content", model.text or "")
   set(parts.stacks, "hidden", not counted)
   set(parts.stacks, "content", model.stacks or "")
-  pos(parts.stacks, x + text.stacks.x, y + text.stacks.y)
+  pos(parts.stacks, x + text.stacks.x, stacksY)
 
   local barShown = bars and timed
   local inner = size - 2
@@ -179,7 +193,8 @@ end
 -- empty row.
 function aurarow.create(root, aura, tooltip, info, colour)
   -- What the row draws by, from the last update and look: { look, size, text, bars, timers, held }, text holding each
-  -- label's resolved style, { time, stacks }, with its box from a tile's top left.
+  -- label's resolved style, { time, stacks }, with its box from a tile's top left and how far down barred, a bar under
+  -- the icon, moves it.
   local shown = { bars = false }
   -- From one tile's left side to the next one's.
   local step
@@ -362,7 +377,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local text = { time = hudparts.resolveTime(time, look, newSize), stacks = hudparts.resolve(stacks, look, "small") }
     for name, r in pairs(text) do
       local spot = SPOTS[name](newSize, r.points)
-      r.x, r.y, r.w, r.h, r.column = labels.place(r.setting, spot, 0, 0, newSize, newSize, 0, 0)
+      r.x, r.y, r.w, r.h, r.column = hudparts.iconBox(r, spot, 0, 0, newSize, 0, 0)
+      r.barred = r.outside and labels.shownPlace(r.setting) == 8 and AURA_BAR_SPACE or 0
     end
     local refit = newSize ~= shown.size or not sameBoxes(text, shown.text)
     shown.size, shown.text = newSize, text

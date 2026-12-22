@@ -85,13 +85,14 @@ function hudparts.styleFont(label, font, look, dark, rgb, outlined)
 end
 
 -- How a label draws by its src/settings/labels setting in look, a src/settings/style look, with a size that follows
--- role until the setting has its own: { on, setting, place, points, font, rgb }, rgb being nil for the look's text
--- colour. family is the font family it takes, the look's when nil.
+-- role until the setting has its own: { on, setting, place, outside, points, font, rgb }, rgb being nil for the look's
+-- text colour. family is the font family it takes, the look's when nil.
 function hudparts.resolve(setting, look, role, family)
   return {
     on = setting.on,
     setting = setting,
     place = setting.place,
+    outside = setting.outside == true,
     points = labels.points(setting, look, role),
     font = labels.font(setting, look, role, family),
     rgb = labels.rgb(setting.colour),
@@ -115,6 +116,40 @@ function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])
   return x, y, w, h, column
+end
+
+-- The component that shows an icon's label key, where parts keeps it: on the icon's own layer, parts.layer, or while
+-- outside is true on its draw.float. build(parts, layer, key) makes each on its first use, and the other one hides.
+function hudparts.iconLabel(parts, key, outside, build)
+  local sides = parts.sides and parts.sides[key]
+  if sides == nil then
+    if not outside then
+      parts[key] = parts[key] or build(parts, parts.layer, key)
+      return parts[key]
+    end
+    sides = { [false] = parts[key] }
+    parts.sides = parts.sides or {}
+    parts.sides[key] = sides
+  end
+  if sides[outside] == nil then
+    sides[outside] = build(parts, outside and draw.float(parts.layer) or parts.layer, key)
+  end
+  if parts[key] ~= sides[outside] then
+    if parts[key] ~= nil then
+      set(parts[key], "hidden", true)
+    end
+    parts[key] = sides[outside]
+  end
+  return parts[key]
+end
+
+-- Where a label resolved as r draws on the hudparts.iconLabel layer of an icon side pixels square at x, y, as
+-- labels.place returns it and takes spot, lift and grow.
+function hudparts.iconBox(r, spot, x, y, side, lift, grow)
+  if r.outside then
+    return labels.outside(r.setting, spot.h + math.max(0, grow), x + draw.FLOAT.x, y + draw.FLOAT.y, side, side)
+  end
+  return labels.place(r.setting, spot, x, y, side, side, lift, grow)
 end
 
 -- Each stack's colour on the bar of a cooldown tile.

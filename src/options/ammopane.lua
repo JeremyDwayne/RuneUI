@@ -148,6 +148,7 @@ function ammopane.create(layer, width, height, box, deps, state)
   -- The icon's labels.
   function BUILD.labels(parent)
     return labeltable.create(parent, x, box.contentY, box.w, savedammo.LABELS, {
+      icon = true,
       popup = popup,
       saved = saved,
       changed = deps.changed,

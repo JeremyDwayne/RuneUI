@@ -62,6 +62,10 @@ function view.roomFor(root, tiles)
   return draw.room(root, tiles * TILE_PARTS + SPARE)
 end
 
+-- The layer the bars made after load go on, and the one over it for the labels icons show outside; see draw.span.
+view.span = draw.span
+view.setFront = draw.setFront
+
 local NO_ORIGIN = { x = 0, y = 0 }
 
 -- Places an element by its origin, the point inside its layer its bounds are measured from, when it has one.

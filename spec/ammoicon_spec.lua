@@ -53,6 +53,25 @@ describe("ammoicon", function()
     assert.is_nil(label("Deathspore arrows"))
   end)
 
+  it("draws outside stacks left of the icon and an outside name whole, and back on it", function()
+    local element, settings = icon({ short = false, name = "on" })
+    settings.labels.stacks.outside, settings.labels.stacks.place = true, 1
+    settings.labels.name.outside = true
+    element.update(SPORE, settings, true)
+    local float, reach = draw.float(element.layer), draw.FLOAT
+    local stacks, name = label("7"), label("Deathspore arrows")
+    assert.are.same({ float, float }, { fake.parentOf(stacks), fake.parentOf(name) })
+    assert.are.same({ -2, 0 }, { stacks.x + stacks.width - reach.x, stacks.y - reach.y })
+    assert.are.same({ 45, 45 }, { element.bounds.w, element.bounds.h })
+    settings.labels.stacks.outside = false
+    settings.name = "under"
+    element.update(SPORE, settings, true)
+    assert.are.same(
+      { element.layer, element.layer },
+      { fake.parentOf(label("7")), fake.parentOf(label("Deathspore arrows")) }
+    )
+  end)
+
   it("counts its stacks as a number at the top right or as blocks under the icon", function()
     local element, settings = icon()
     element.update(SPORE, settings, true)

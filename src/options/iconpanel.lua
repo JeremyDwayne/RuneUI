@@ -39,11 +39,19 @@ local LABEL_W = 90
 local TABLE_X = 202
 local TABLE_HEAD = 18
 local ROW_H = 36
-local SHOWS_X, SHOWS_W = 144, 118
-local PLACE_X, PLACE_CELL = 271, 8
-local X_X, Y_X, NUDGE_W = 312, 358, 40
-local SIZE_X, SIZE_W = 404, 48
-local COLOUR_X = 470
+local SHOWS_X, SHOWS_W = 139, 108
+local PLACE_X, PLACE_CELL = 250, 8
+local SIDE_X, SIDE_W = 282, 56
+local ALIGN_X, ALIGN_W = 342, 28
+local X_X, Y_X, NUDGE_W = 372, 405, 30
+local SIZE_X, SIZE_W = 438, 32
+local COLOUR_X = 474
+-- The place picker's side.
+local PLACES_W = 3 * PLACE_CELL + 4
+-- The height of a label's Inside and align buttons.
+local SMALL_H = 26
+-- The align button's picture: the width of each of its three lines, 2 px tall and 4 apart.
+local LINES, LINES_W = { 14, 8, 11 }, 14
 iconpanel.H = HEAD_H + TABLE_HEAD + 6 * ROW_H
 
 -- What an icon's background or border can be: its bar's, a named colour or a picked one.
@@ -229,6 +237,35 @@ local function lookColumn(layer, x, y, bar, e, popup, choose)
   end
 end
 
+-- A button at x, y on layer showing how a label lines up with its icon as three lines of text. onPick(align) takes the
+-- next align as it is clicked. Returns show(align, applies), which leaves only faint lines while align moves nothing.
+local function alignButton(layer, x, y, onPick)
+  local at = 1
+  local button = controls.option(layer, "", x, y, ALIGN_W, SMALL_H, function()
+    onPick(labels.ALIGNS[at % #labels.ALIGNS + 1].id)
+  end)
+  local glyph = draw.new(ui.Canvas, layer)
+  draw.pos(glyph, x + (ALIGN_W - LINES_W) // 2, y + (SMALL_H - 10) // 2)
+  draw.size(glyph, LINES_W, 10)
+  local shown = nil
+  return function(align, applies)
+    draw.hideAll({ button.canvas, button.bg }, not applies)
+    local key = align .. tostring(applies)
+    if key == shown then
+      return
+    end
+    shown = key
+    glyph:Clear()
+    for i, choice in ipairs(labels.ALIGNS) do
+      at = choice.id == align and i or at
+    end
+    for i, w in ipairs(LINES) do
+      local rgb = applies and COLOURS.text or COLOURS.bronze
+      glyph:AddRectangle((LINES_W - w) * (at - 1) // 2, (i - 1) * 4, w, 2, draw.opaque(rgb))
+    end
+  end
+end
+
 -- The table's row for the label row at x, y on layer, w wide, but for its list. Returns its redraw.
 local function labelRow(layer, x, y, w, i, row, bar, e)
   draw.rect(layer, i % 2 == 1 and COLOURS.row or COLOURS.rowAlt, x, y, w, ROW_H)
@@ -242,20 +279,31 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
       end
     end
   end
-  local side = 3 * PLACE_CELL + 4
-  local places = controls.places(layer, x + PLACE_X, y + (ROW_H - side) // 2, save("place"), PLACE_CELL)
+  local places = controls.places(layer, x + PLACE_X, y + (ROW_H - PLACES_W) // 2, save("place"), PLACE_CELL)
 
   -- The values an icon's own label takes, and its bar's in their place while it follows the bar.
   local own, barred = draw.new(ui.Layer, layer), draw.new(ui.Layer, layer)
   for _, part in ipairs({ own, barred }) do
-    draw.pos(part, x + X_X, y)
-    draw.size(part, w - X_X, ROW_H)
+    draw.pos(part, x + SIDE_X - 2, y)
+    draw.size(part, w - SIDE_X + 2, ROW_H)
   end
+  -- Each column's x in those two.
+  local function inRow(columnX)
+    return columnX - SIDE_X + 2
+  end
+  local buttonY = (ROW_H - SMALL_H) // 2
+  local side = controls.option(own, "", inRow(SIDE_X), buttonY, SIDE_W, SMALL_H, function()
+    save("outside")(not e.label(e.id(row)).outside)
+  end)
+  set(side.label, "font", FONTS.small)
+  local showAlign = alignButton(own, inRow(ALIGN_X), buttonY, save("align"))
+  local barredSide = text(barred, FONTS.small, CENTRE, inRow(SIDE_X), 0, SIDE_W, ROW_H)
+  set(barredSide, "rgb", COLOURS.mutedText)
   local fieldY, limits = (ROW_H - FIELD_H) // 2, labels.NUDGE
   local columns = {
-    { field = "x", x = 0, w = NUDGE_W, limits = limits },
-    { field = "y", x = Y_X - X_X, w = NUDGE_W, limits = limits },
-    { field = "size", x = SIZE_X - X_X, w = SIZE_W, limits = labels.SIZE },
+    { field = "x", x = inRow(X_X), w = NUDGE_W, limits = limits },
+    { field = "y", x = inRow(Y_X), w = NUDGE_W, limits = limits },
+    { field = "size", x = inRow(SIZE_X), w = SIZE_W, limits = labels.SIZE },
   }
   for _, c in ipairs(columns) do
     c.own = controls.numberField(own, c.x, fieldY, c.w, FIELD_H, c.limits.min, c.limits.max, save(c.field), 1)
@@ -263,7 +311,7 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
     set(c.barred, "rgb", COLOURS.mutedText)
   end
   local off = say(layer, "Off on the bar", FONTS.body, LEFT, x + PLACE_X, y, w - PLACE_X, ROW_H, COLOURS.mutedText)
-  local colourX = COLOUR_X - X_X
+  local colourX = inRow(COLOUR_X)
   say(barred, "Bar", FONTS.body, CENTRE, colourX - 7, 0, 40, ROW_H, COLOURS.mutedText)
   local colour = form.swatch(own, colourX, (ROW_H - form.SWATCH) // 2, tablePopup(bar, x + w, y), {
     choices = labels.COLOURS,
@@ -283,9 +331,17 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
     set(own, "hidden", not (shown and isOwn))
     set(barred, "hidden", not shown or isOwn)
     set(off, "hidden", shown or isOwn)
-    places.show(shown and setting.place or nil, not isOwn)
+    places.show(shown and labels.shownPlace(setting) or nil, not isOwn, setting.outside)
     if not shown then
       return
+    end
+    local sideName = setting.outside and "Outside" or "Inside"
+    if isOwn then
+      controls.showOption(side, setting.outside)
+      set(side.label, "content", sideName)
+      showAlign(setting.align, labels.aligns(setting))
+    else
+      set(barredSide, "content", sideName)
     end
     local step = { step = bar.saved.appearance().textStep }
     for _, c in ipairs(columns) do
@@ -386,14 +442,14 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
   local shows = { lookColumn(layer, x, top, bar, e, tablePopup(bar, x + w, 0), choose) }
   draw.rect(layer, COLOURS.line, x + LEFT_W, top, 1, iconpanel.H - HEAD_H)
   local tableX, tableW = x + TABLE_X, w - TABLE_X
-  local side = 3 * PLACE_CELL + 4
   for _, head in ipairs({
     { "Label", 6, 100, LEFT },
     { "Shows", SHOWS_X, SHOWS_W, LEFT },
-    { "Place", PLACE_X - 6, side + 12, CENTRE },
+    { "Place", PLACE_X - 6, PLACES_W + 12, CENTRE },
+    { "Align", ALIGN_X - 8, ALIGN_W + 16, CENTRE },
     { "X", X_X, NUDGE_W, CENTRE },
     { "Y", Y_X, NUDGE_W, CENTRE },
-    { "Size", SIZE_X, SIZE_W, CENTRE },
+    { "Size", SIZE_X - 3, SIZE_W + 6, CENTRE },
     { "Colour", COLOUR_X - 12, form.SWATCH + 24, CENTRE },
   }) do
     say(layer, head[1], FONTS.small, head[4], tableX + head[2], top, head[3], TABLE_HEAD, COLOURS.accent)

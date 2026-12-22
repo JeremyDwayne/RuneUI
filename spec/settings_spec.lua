@@ -244,7 +244,10 @@ describe("settings", function()
     s.importProfile(text, "Copy")
     local imported = s.group("major").labels
     assert.is_false(imported.keybind.on)
-    assert.are.same({ on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" }, imported.seconds)
+    assert.are.same(
+      { on = true, place = 5, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" },
+      imported.seconds
+    )
   end)
 
   it("lets go of a bar's anchors as it is deleted, and of ones to bars that are not there", function()

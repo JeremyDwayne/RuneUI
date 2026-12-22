@@ -597,6 +597,56 @@ describe("cooldownpage", function()
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
   end)
 
+  it("puts an icon's own label outside it, and lines one above or below up with each edge in turn", function()
+    local h = openPage()
+    choose(2)
+    local function keybind()
+      return h.saved.tileIcon(MAJOR[2]).labels.keybind
+    end
+    -- The buttons on the row: whether it is outside, then how it aligns.
+    local function buttons()
+      return onRow("Keybind", function(c)
+        return (c.width == 56 or c.width == 28) and c.height == 26 and fake.hasHook(c, "ONCLICK")
+      end)
+    end
+    assert.are.equal(0, #buttons())
+    labelShows("Keybind", "Own")
+    assert.are.equal(1, #buttons())
+    fake.hook(buttons()[1], "ONCLICK", 5, 5)
+    assert.are.same({ true, 1 }, { keybind().outside, #buttons() })
+    local places = onRow("Keybind", function(c)
+      return c.width == 28 and c.height == 28 and fake.hasHook(c, "ONCLICK")
+    end)[1]
+    fake.hook(places, "ONCLICK", 13, 25)
+    assert.are.equal(8, keybind().place)
+    local aligned = {}
+    for i = 1, 3 do
+      fake.hook(buttons()[2], "ONCLICK", 5, 5)
+      aligned[i] = keybind().align
+    end
+    assert.are.same({ "right", "left", "center" }, aligned)
+    fake.hook(buttons()[1], "ONCLICK", 5, 5)
+    assert.are.same({ false, 1 }, { keybind().outside, #buttons() })
+  end)
+
+  it("moves the preview's icons up for names only below them, and back to the middle for some above too", function()
+    local h = openPage()
+    -- How far down the strip the icons sit.
+    local function top()
+      return place(fake.find(function(c)
+        return c.content == "Q"
+      end)).y
+    end
+    local middle = top()
+    h.saved.setLabel("major", "itemName", "outside", true)
+    h.page.open()
+    assert.is_true(top() < middle)
+    h.saved.setLabel("major", "count", "place", 2)
+    h.saved.setLabel("major", "count", "outside", true)
+    h.page.open()
+    assert.are.equal(middle, top())
+  end)
+
   it("samples a running buff and a count on the icon chosen, or the cooldown whose label is changed", function()
     local h = openPage()
     -- More than the preview has room for.

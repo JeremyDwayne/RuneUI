@@ -1,7 +1,9 @@
+require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local samples = require("spec/support/samples")
 
-local DEFAULT = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" }
+local DEFAULT = { on = true, place = 3, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" }
 -- The keybind's box on a tile: 21 by 12, 3 px in from the right and 2 down from the top.
 local KEYBIND = { w = 21, h = 12, padX = 3, padY = 2 }
 
@@ -25,12 +27,12 @@ describe("labels", function()
   it("reads a saved setting, taking the default for each field missing or malformed and clamping numbers", function()
     assert.are.same({ keybind = DEFAULT }, labels.read(nil, { keybind = DEFAULT }))
     assert.are.same(
-      { on = true, place = 9, x = -40, y = 5, size = 27, colour = "hud" },
-      read({ on = "yes", place = 12, x = -99, y = 4.6, size = 99, colour = "pink" })
+      { on = true, place = 9, outside = false, align = "center", x = -40, y = 5, size = 27, colour = "hud" },
+      read({ on = "yes", place = 12, outside = 1, align = "top", x = -99, y = 4.6, size = 99, colour = "pink" })
     )
     assert.are.same(
-      { on = false, place = 1, x = 0, y = 0, size = 15, colour = 0x9fd3ee },
-      read({ on = false, place = 1, size = 15, colour = 0x9fd3ee })
+      { on = false, place = 1, outside = true, align = "left", x = 0, y = 0, size = 15, colour = 0x9fd3ee },
+      read({ on = false, place = 1, outside = true, align = "left", size = 15, colour = 0x9fd3ee })
     )
     assert.are.equal("yellow", read({ colour = "yellow" }).colour)
   end)
@@ -52,6 +54,52 @@ describe("labels", function()
       { 1, 16, 35, 12, 1 },
       { 12, 16, 21, 12, 2 },
     }, spots)
+  end)
+
+  it("places an outside label off its side of the icon, against the icon, with its nudge", function()
+    local spots = {}
+    for place = 1, 9 do
+      local own = setting({ outside = true, place = place, x = 1, y = -1 })
+      spots[place] = { labels.outside(own, 12, 100, 50, 36, 36) }
+    end
+    local below = { 100 + 18 - 200 + 1, 50 + 36 + 2 - 1, 400, 12, 1 }
+    assert.are.same({
+      { 100 - 2 - 400 + 1, 50 - 1, 400, 12, 2 },
+      { 100 + 18 - 200 + 1, 50 - 2 - 12 - 1, 400, 12, 1 },
+      { 100 + 36 + 2 + 1, 50 - 1, 400, 12, 0 },
+      { 100 - 2 - 400 + 1, 50 + 12 - 1, 400, 12, 2 },
+      -- The middle is the icon itself, so it sits below.
+      below,
+      { 100 + 36 + 2 + 1, 50 + 12 - 1, 400, 12, 0 },
+      { 100 - 2 - 400 + 1, 50 + 24 - 1, 400, 12, 2 },
+      below,
+      { 100 + 36 + 2 + 1, 50 + 24 - 1, 400, 12, 0 },
+    }, spots)
+  end)
+
+  it("lines an outside label above or below the icon up with an edge of it, and no other", function()
+    local function across(place, align)
+      local own = setting({ outside = true, place = place, align = align })
+      local x, _, _, _, column = labels.outside(own, 12, 100, 50, 36, 36)
+      return { x, column, labels.aligns(own) }
+    end
+    assert.are.same({ 100, 0, true }, across(8, "left"))
+    assert.are.same({ 100 + 36 - 400, 2, true }, across(2, "right"))
+    assert.are.same({ 100 + 36 + 2, 0, false }, across(3, "right"))
+    assert.is_false(labels.aligns(setting({ place = 8 })))
+  end)
+
+  it("keeps any outside label inside the layer that holds it", function()
+    for place = 1, 9 do
+      for _, nudge in ipairs({ labels.NUDGE.min, labels.NUDGE.max }) do
+        for _, align in ipairs(labels.ALIGNS) do
+          local own = setting({ outside = true, place = place, align = align.id, x = nudge, y = nudge })
+          local x, y, w, h = labels.outside(own, 36, 0, 0, 24, 24)
+          assert.is_true(x > -draw.FLOAT.x and x + w < 24 + draw.FLOAT.x)
+          assert.is_true(y > -draw.FLOAT.y and y + h < 24 + draw.FLOAT.y)
+        end
+      end
+    end
   end)
 
   it("widens a label's box to its element and grows it by its points over the Style page's, never shrinking", function()
@@ -105,6 +153,8 @@ describe("labels", function()
     -- It stops at the icon's edge.
     assert.are.equal(-13, shift(5, 7, 40))
     assert.are.same({ 0, 0 }, { shift(8, 7, 6), shift(5, 4, 6) })
+    local time, count = { place = 5, points = 16 }, { place = 7, points = 12, outside = true }
+    assert.are.equal(0, labels.clearance(time, count, 40, 6))
   end)
 
   it("draws an icon's time smaller over a count, and smaller still at three characters", function()

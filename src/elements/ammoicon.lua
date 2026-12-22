@@ -27,6 +27,11 @@ local PAD = 2
 -- How dark the icon is while its cooldown runs, as an icon on a cooldown bar starts.
 local DIM_ALPHA = 0.62
 
+-- Builds a label of the icon's on layer, as hudparts.iconLabel asks.
+local function buildLabel(_, layer)
+  return draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+end
+
 -- The ammo icon on root, the HUD layer: a src/elements/ammoelement taking the src/settings/savedammo icon's settings.
 -- Its name, stacks and plate build on the first model.
 function ammoicon.create(root)
@@ -41,19 +46,24 @@ function ammoicon.create(root)
     set(parts.dim, "alpha", DIM_ALPHA)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
-    parts.name = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-    parts.stacks = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-    parts.earned = draw.edgedText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+    for _, key in ipairs({ "name", "stacks", "earned" }) do
+      hudparts.iconLabel(parts, key, false, buildLabel)
+    end
   end
 
-  -- Shows a label on the icon in its resolved style r, its box w wide, or hides it for no content or while it is off.
-  local function onIcon(label, r, content, w, look)
+  -- Shows label key on the icon, or outside it, in its resolved style r, its box on it w wide, or hides it for no
+  -- content or while it is off.
+  local function onIcon(key, r, content, w, look)
+    local label = hudparts.iconLabel(parts, key, r.outside, buildLabel)
     local shown = content ~= nil and r.on
     set(label, "hidden", not shown)
     if shown then
       local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
+      local x, y, boxW, h, column = hudparts.iconBox(r, spot, parts.x, 0, parts.size, 0, 0)
       set(label, "content", content)
-      hudparts.placeLabel(label, r.setting, spot, parts.x, 0, parts.size, parts.size)
+      pos(label, x, y)
+      draw.size(label, boxW, h)
+      draw.align(label, draw.COLUMNS[column])
       hudparts.styleFont(label, r.font, look, false, r.rgb)
     end
   end
@@ -109,9 +119,9 @@ function ammoicon.create(root)
       draw.size(parts.plate, nameBoxW, nameH)
     end
     if mode == "on" then
-      onIcon(parts.name, text, labels.fit(name, size - 2 * PAD, text.points), size - 4, look)
+      onIcon("name", text, text.outside and name or labels.fit(name, size - 2 * PAD, text.points), size - 4, look)
     else
-      set(parts.name, "hidden", mode == "none")
+      set(hudparts.iconLabel(parts, "name", false, buildLabel), "hidden", mode == "none")
     end
     if mode == "under" or mode == "beside" then
       set(parts.name, "content", name)
@@ -123,9 +133,9 @@ function ammoicon.create(root)
     end
     local number = settings.stacks == "number" and not earned and model.cooldown == nil
     local count = number and model.count and tostring(model.count) or nil
-    onIcon(parts.stacks, hudparts.resolve(own.stacks, look, ROLES.stacks), count, size // 2, look)
+    onIcon("stacks", hudparts.resolve(own.stacks, look, ROLES.stacks), count, size // 2, look)
     local time = earned and model.earned.text or model.cooldown
-    onIcon(parts.earned, hudparts.resolve(own.earned, look, ROLES.earned), time, size, look)
+    onIcon("earned", hudparts.resolve(own.earned, look, ROLES.earned), time, size, look)
     boxSize = size
     return w, h
   end

@@ -1138,6 +1138,69 @@ describe("cooldowngroup", function()
     assert.is_false(shown("ending", "10", "4/4"))
   end)
 
+  -- A bar of two abilities whose labels take settings, over the defaults, by id. Returns the bar and a function giving
+  -- the shown label reading content and whether it draws over the HUD, outside its tile.
+  local function outsideBar(settings)
+    local g = group(36)
+    local bar = savedgroups.bar({ size = 36, perRow = 7, labels = settings })
+    g.configure(bar)
+    local float = draw.float(g.layer)
+    return g,
+      function(content)
+        local c = label(content)
+        return c, c ~= nil and fake.parentOf(c) == float
+      end,
+      bar
+  end
+
+  it("draws an outside label over the HUD beside its icon, a name whole, and back on the icon", function()
+    local g, find, bar = outsideBar({
+      name = { on = true, place = 8, outside = true },
+      count = { place = 1, outside = true },
+    })
+    local tiles = readyTiles(2)
+    tiles[1].name, tiles[1].count, tiles[1].keybind = "Greater Concentrated Blast", "7", "Q"
+    g.update(tiles)
+    local left, reach = g.origin.x + g.bounds.x, draw.FLOAT
+    local name, count = find("Greater Concentrated Blast"), find("7")
+    assert.are.same({ true, true, false }, {
+      select(2, find("Greater Concentrated Blast")),
+      select(2, find("7")),
+      select(2, find("Q")),
+    })
+    assert.are.same({ left + 18, 38 }, { name.x + name.width // 2 - reach.x, name.y - reach.y })
+    assert.are.same({ left - 2, 0 }, { count.x + count.width - reach.x, count.y - reach.y })
+    -- Nothing moves to make room.
+    assert.are.same({ 2 * 36 + 2, 36 }, { g.bounds.w, g.bounds.h })
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+
+    bar.labels.name.outside, bar.labels.count.outside = false, false
+    g.configure(bar)
+    g.update(tiles)
+    assert.is_nil(find("Greater Concentrated Blast"))
+    assert.are.same({ false, false }, { select(2, find("GCB")), select(2, find("7")) })
+    bar.labels.count.outside = true
+    g.configure(bar)
+    g.update(tiles)
+    assert.are.equal(count, (find("7")))
+    g.conceal(1)
+    assert.is_nil(find("7"))
+  end)
+
+  it("counts a cooldown down in an outside label, clear of nothing on the icon", function()
+    local g, find = outsideBar({ seconds = { place = 2, outside = true, align = "left" } })
+    local tiles = { { key = "A", name = "Blast", initials = "B", icon = 5, count = "3", remaining = 9.6 } }
+    g.update(tiles, 0)
+    assert.is_true(select(2, find("10")))
+    g.step(1.2, 0.6)
+    local seconds, over = find("9")
+    assert.is_true(over)
+    local left = g.origin.x + g.bounds.x
+    assert.are.same({ left + draw.FLOAT.x, draw.FLOAT.y - 2 }, { seconds.x, seconds.y + seconds.height })
+  end)
+
   it("hides an item's name while a time shows over its icon", function()
     local g = group(30)
     local bomb = { key = "ITEM_VULNERABILITY_BOMB", name = "Vulnerability bomb", initials = "V", icon = -48951 }

@@ -85,6 +85,12 @@ local function edgeOn(obj)
   return edge ~= nil and edge.on and edge or nil
 end
 
+-- The draw.float layer of each layer with one, and the layer those of each root go on.
+local floats = setmetatable({}, { __mode = "k" })
+local fronts = setmetatable({}, { __mode = "k" })
+-- How far a float reaches past each side of its layer: room for the widest and tallest label outside an icon.
+draw.FLOAT = { x = 450, y = 90 }
+
 local function assign(obj, field, value)
   obj[field] = value
 end
@@ -163,6 +169,9 @@ local function write(obj, field, value, raw)
       for _, copy in ipairs(edge.copies) do
         draw.set(copy, field, raw)
       end
+    end
+    if field == "hidden" and floats[obj] ~= nil then
+      write(floats[obj], field, value)
     end
   elseif not warned[field] then
     warned[field] = true
@@ -250,6 +259,42 @@ function draw.new(kind, parent)
   return c
 end
 
+-- A layer that covers root, whatever size root takes.
+function draw.span(root)
+  local layer = draw.new(ui.Layer, root)
+  layer:SetSize(0, 0, 1, 1)
+  return layer
+end
+
+-- Has every draw.float under root go on front, a draw.span of it.
+function draw.setFront(root, front)
+  fronts[root] = front
+end
+
+-- The layer for what the element on layer draws outside its own box, over every element, built on the first call. Its
+-- corner is draw.FLOAT up and left of layer's, and it moves, sizes, hides, fades and goes with layer. It is on the
+-- draw.setFront layer of their root, or with none beside layer.
+function draw.float(layer)
+  local float = floats[layer]
+  if float ~= nil then
+    return float
+  end
+  float = draw.new(ui.Layer, fronts[draw.screen(layer)] or parents[layer])
+  floats[layer], parents[float] = float, layer
+  local fields = writtenFor(layer)
+  write(float, "hidden", fields.hidden == true)
+  if fields["place.x"] ~= nil then
+    local x, y = fields["place.x"] - draw.FLOAT.x, fields["place.y"] - draw.FLOAT.y
+    draw.place(float, x, y, fields["place.anchorX"], fields["place.anchorY"])
+  elseif fields["SetPos.x"] ~= nil then
+    draw.pos(float, fields["SetPos.x"] - draw.FLOAT.x, fields["SetPos.y"] - draw.FLOAT.y)
+  end
+  if fields["SetSize.w"] ~= nil then
+    draw.size(float, fields["SetSize.w"] + 2 * draw.FLOAT.x, fields["SetSize.h"] + 2 * draw.FLOAT.y)
+  end
+  return float
+end
+
 -- Whether draw.new returned a stand-in since the last call.
 function draw.refused()
   local was = refused
@@ -319,6 +364,10 @@ function draw.destroy(layer)
   end
   holdable[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
+  if floats[layer] ~= nil then
+    floats[layer]:Destroy()
+    floats[layer] = nil
+  end
   layer:Destroy()
 end
 
@@ -402,6 +451,9 @@ function draw.pos(obj, x, y)
       draw.pos(copy, x + EDGE_OFFSETS[i][1], y + EDGE_OFFSETS[i][2])
     end
   end
+  if floats[obj] ~= nil then
+    draw.pos(floats[obj], x - draw.FLOAT.x, y - draw.FLOAT.y)
+  end
 end
 
 -- SetPos with anchors as fractions of the parent, with the same unchanged-value skip as draw.pos.
@@ -417,6 +469,9 @@ function draw.place(obj, x, y, anchorX, anchorY)
   end
   obj:SetPos(x, y, anchorX, anchorY)
   fields["place.x"], fields["place.y"], fields["place.anchorX"], fields["place.anchorY"] = x, y, anchorX, anchorY
+  if floats[obj] ~= nil then
+    draw.place(floats[obj], x - draw.FLOAT.x, y - draw.FLOAT.y, anchorX, anchorY)
+  end
 end
 
 -- SetWidth with the same unchanged-value skip as draw.pos.
@@ -442,6 +497,9 @@ function draw.size(obj, width, height)
     for _, copy in ipairs(edge.copies) do
       draw.size(copy, width, height)
     end
+  end
+  if floats[obj] ~= nil then
+    draw.size(floats[obj], width + 2 * draw.FLOAT.x, height + 2 * draw.FLOAT.y)
   end
 end
 

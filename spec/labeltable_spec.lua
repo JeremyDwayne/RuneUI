@@ -6,14 +6,23 @@ local labeltable = require("src/options/labeltable")
 local settings = require("src/settings/settings")
 
 -- A table of a Keybind and a Cooldown label on a root, saving into their settings and logging each save as
--- { field, value, preview, id }. lands, when given, says whether a part shows.
-local function table1(lands)
+-- { field, value, preview, id }. lands, when given, says whether a part shows, and icon has the labels be an icon's.
+local function table1(lands, icon)
   local root = fake.component()
   local h = {
     saves = {},
     settings = {
-      keybind = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
-      cooldown = { on = false, place = 5, x = 0, y = 0, size = 14, colour = "yellow" },
+      keybind = { on = true, place = 3, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" },
+      cooldown = {
+        on = false,
+        place = 5,
+        outside = false,
+        align = "center",
+        x = 0,
+        y = 0,
+        size = 14,
+        colour = "yellow",
+      },
     },
     moved = 0,
   }
@@ -41,6 +50,7 @@ local function table1(lands)
     hudRgb = function()
       return 0xffffff
     end,
+    icon = icon,
   }
   local function nothing() end
   local view = {
@@ -140,6 +150,33 @@ describe("labeltable", function()
     assert.are.same({ "place", 6, false, "keybind" }, h.saves[1])
     fake.hook(field("0"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "-12")
     assert.are.same({ "x", -12, false, "keybind" }, h.saves[2])
+  end)
+
+  it("puts an icon's label outside from its list, aligned only above or below, and no other element's", function()
+    local h = table1(nil, true)
+    local places = fake.find(function(c, d)
+      return fake.hasHook(c, "ONCLICK") and d.width == 34 and d.height == 34
+    end)
+    fake.hook(places, "ONCLICK", 13, 13)
+    assert.are.same({ "place", 5, false, "keybind" }, h.saves[1])
+    h.table.show()
+    fake.press("Outside")
+    assert.are.same({ "outside", true, false, "keybind" }, h.saves[2])
+    h.table.show()
+    -- The middle is the icon now, so the label shows below it and cannot be put there.
+    assert.are.same({ true, true }, { samples.label("Outside, bottom") ~= nil, samples.label("Align") ~= nil })
+    fake.hook(places, "ONCLICK", 13, 13)
+    assert.are.equal(2, #h.saves)
+    fake.press("Left")
+    assert.are.same({ "align", "left", false, "keybind" }, h.saves[3])
+    fake.hook(places, "ONCLICK", 1, 1)
+    h.table.show()
+    assert.are.same({ true, true }, { samples.label("Outside, top left") ~= nil, samples.label("Align") == nil })
+    fake.press("Inside")
+    assert.is_false(h.settings.keybind.outside)
+    fake.reset()
+    table1()
+    assert.is_nil(samples.label("Outside"))
   end)
 
   it("opens the colour popup on a label's colour and saves the colour clicked", function()

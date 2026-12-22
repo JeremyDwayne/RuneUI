@@ -3,6 +3,7 @@
 local ammo = require("src/track/ammo")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 
@@ -16,6 +17,10 @@ local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 local SAMPLE_COUNT = "2"
 -- 22 s of 30 left.
 local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 / 30 }
+
+-- The space between the strip's edge and icons moved toward it.
+local EDGE = 2
+local NONE = {}
 
 -- The tile model of the ith ability shown, on cooldown for a sample time or ready. chosen has a count of charges and a
 -- running buff, or its cooldown for the label "seconds". A time hides an item's name, so an item shows none until its
@@ -67,6 +72,21 @@ local function sampled(models, chosen)
   end
 end
 
+-- Whether a label of the icons in tiles sits outside above them, and whether one does below. shared holds their bar's
+-- settings by label id, and ownOf(key) those an icon has of its own, which go first.
+local function outsideRows(tiles, shared, ownOf)
+  local above, below = false, false
+  for _, tile in ipairs(tiles) do
+    local own = ownOf(tile.key)
+    for id, setting in pairs(shared) do
+      setting = own[id] or setting
+      local place = setting.on and setting.outside and labels.shownPlace(setting)
+      above, below = above or place == 2, below or place == 8
+    end
+  end
+  return above, below
+end
+
 -- A strip w by h at x, y on parent, for the page's deps. Returns show(group, models, styleName, chosen, label), which
 -- draws the saved bar group with the tile models of its abilities in that style's look, the icon at chosen among them
 -- showing the samples for a change to its label.
@@ -103,7 +123,17 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     preview.configure(shown, saved.tileColours())
     preview.update(tiles)
     local b, o = preview.bounds, preview.origin
-    draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, (h - 2 - b.h) // 2 - b.y - o.y)
+    -- Icons with labels only above or only below them move to give those the room.
+    local room = h - 2 - b.h
+    local above, below = outsideRows(tiles, group.labels, function(key)
+      local art = saved.tileIcon(key)
+      return art and art.labels or NONE
+    end)
+    local top = room // 2
+    if above ~= below then
+      top = above and room - EDGE or EDGE
+    end
+    draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, top - b.y - o.y)
   end
 end
 

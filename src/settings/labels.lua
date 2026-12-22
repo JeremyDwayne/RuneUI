@@ -1,7 +1,8 @@
--- One label's settings, their checks, and where, in what font and colour the label draws. A setting is { on,
--- place, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, x and y a nudge in
--- pixels, size "hud" to follow the Style page's text size or points, and colour "hud" to follow the element's own
--- text colour, a COLOURS id or 0xRRGGBB. Pure.
+-- One label's settings, their checks, and where, in what font and colour the label draws. A setting is { on, place,
+-- outside, align, x, y, size, colour }: place 1 to 9 across then down from the top left of its element, outside to sit
+-- off that side of an icon and not on it, align which edge of the icon one above or below it lines up with, x and y a
+-- nudge in pixels, size "hud" to follow the Style page's text size or points, and colour "hud" to follow the element's
+-- own text colour, a COLOURS id or 0xRRGGBB. Only what draws icons takes outside and align. Pure.
 local fields = require("src/settings/fields")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
@@ -10,6 +11,11 @@ local labels = {}
 
 labels.NUDGE = { min = -40, max = 40 }
 labels.SIZE = { min = 9, max = 27 }
+labels.ALIGNS =
+  { { id = "left", label = "Left" }, { id = "center", label = "Centre" }, { id = "right", label = "Right" } }
+-- The width of an outside label's box, which holds any name, and its gap from the icon.
+labels.OUTSIDE_W = 400
+local OUTSIDE_GAP = 2
 -- The client's one font below 10 pt, which every family takes at size 9.
 local SMALLEST = { size = 9, font = "NOTOSANS_9" }
 -- The colours a label offers before a custom one.
@@ -23,6 +29,8 @@ local FONT_SIZE = fields.rounded(labels.SIZE)
 local SCHEMA = {
   on = fields.bool(),
   place = fields.rounded({ min = 1, max = 9 }),
+  outside = fields.bool(),
+  align = fields.option(labels.ALIGNS),
   x = fields.rounded(labels.NUDGE),
   y = fields.rounded(labels.NUDGE),
   size = {
@@ -133,10 +141,11 @@ local CAP_H = 0.75
 local TEXT_GAP = 6
 
 -- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in
--- the top or bottom row, which clears lift pixels of the bottom. time and other are each { place, points }.
+-- the top or bottom row, which clears lift pixels of the bottom. time and other are each { place, points, outside },
+-- and one outside the icon is clear of the other already.
 function labels.clearance(time, other, size, lift)
   local row = (other.place - 1) // 3
-  if (time.place - 1) // 3 ~= 1 or row == 1 then
+  if time.outside or other.outside or (time.place - 1) // 3 ~= 1 or row == 1 then
     return 0
   end
   local half = time.points * CAP_H / 2
@@ -231,6 +240,34 @@ function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
     y, h = by, bh
   elseif row == 2 then
     y = by + bh - spot.padY - lift - h
+  end
+  return x + setting.x, y + setting.y, w, h, column
+end
+
+-- The place a label shows at: its own, or for one outside its icon whose place is the middle, below the icon.
+function labels.shownPlace(setting)
+  return setting.outside and setting.place == 5 and 8 or setting.place
+end
+
+-- Whether a label's align moves it, as it does one above or below its icon.
+function labels.aligns(setting)
+  return setting.outside and labels.shownPlace(setting) % 3 == 2
+end
+
+-- Where a label h tall draws outside the box bx, by, bw, bh, as labels.place returns it: above or below it, lined up
+-- by its align, or else beside it, level with its top, middle or bottom.
+function labels.outside(setting, h, bx, by, bw, bh)
+  local place, w = labels.shownPlace(setting), labels.OUTSIDE_W
+  local side, row = (place - 1) % 3, (place - 1) // 3
+  local x, y, column
+  if side == 1 then
+    for i, align in ipairs(labels.ALIGNS) do
+      column = align.id == setting.align and i - 1 or column
+    end
+    x, y = bx + (bw - w) * column // 2, row == 0 and by - OUTSIDE_GAP - h or by + bh + OUTSIDE_GAP
+  else
+    column = 2 - side
+    x, y = side == 0 and bx - OUTSIDE_GAP - w or bx + bw + OUTSIDE_GAP, by + (bh - h) * row // 2
   end
   return x + setting.x, y + setting.y, w, h, column
 end

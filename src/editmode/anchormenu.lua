@@ -131,8 +131,8 @@ function anchormenu.create(root, deps)
     end, 130)
     set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, 224, row.y, 24, ROW_H), "content", "px")
   end
-  controls.button(own, "Change target", PAD, BUTTON_Y, BUTTON_W, BUTTON_H, "plain", deps.retarget)
-  controls.button(own, "Remove anchor", W - PAD - BUTTON_W, BUTTON_Y, BUTTON_W, BUTTON_H, "plain", deps.remove)
+  controls.button(own, "Change target", PAD, BUTTON_Y, BUTTON_W, BUTTON_H, "edged", deps.retarget)
+  controls.button(own, "Remove anchor", W - PAD - BUTTON_W, BUTTON_Y, BUTTON_W, BUTTON_H, "edged", deps.remove)
 
   function menu.show(name, target, anchor)
     shown = anchor

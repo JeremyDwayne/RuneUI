@@ -1160,6 +1160,29 @@ describe("edit mode", function()
     assert.is_false(window.editing())
   end)
 
+  it("shows nothing of Cancel but while picking, and then nothing of the buttons under it", function()
+    local elements = enterEditMode()
+    local layer = fake.parentOf(fake.find(function(_, d)
+      return d.content == "Cancel" or d.content == "Done"
+    end))
+    -- What of the toolbar shows from x across, by its place and size.
+    local function from(x)
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if fake.parentOf(c) == layer and fake.shown(c) and c.x >= x then
+          out[#out + 1] = (c.content or "box") .. " " .. c.x
+        end
+      end
+      return out
+    end
+    local buttons = { "box 454", "Reset positions 454", "box 581", "Done 581" }
+    assert.are.same(buttons, from(420))
+    pickSmall(elements.major)
+    assert.are.same({ "box 569", "Cancel 569" }, from(420))
+    fake.press("Cancel")
+    assert.are.same(buttons, from(420))
+  end)
+
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
     local hint =
