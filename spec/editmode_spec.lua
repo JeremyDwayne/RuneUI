@@ -557,6 +557,33 @@ describe("edit mode", function()
     end
   )
 
+  it("hides the group's bars with its row in the overlap panel, and shows them again on leaving", function()
+    local elements, _, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    ctrlShiftClick(elements.stacks)
+    fake.tick(panelTicks()[1])
+    assert.is_true(elements.souls.layer.hidden)
+    fake.press("Done")
+    assert.is_false(elements.souls.layer.hidden)
+  end)
+
+  it("puts what is anchored under the group from its button there, wherever the group is", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    saved.setPosition("stacks", { x = -500, y = -600, anchorX = 0.5, anchorY = 1 })
+    saved.setAnchor("stacks", nil)
+    window.placeAll()
+    fake.press("Rotation, left, center  x")
+    fake.press("Anchor")
+    fake.hook(overlayOf(elements.stacks), "ONCLICK")
+    chooseSpot("Bottom side, left")
+    local under = { elements.stacks.layer.x, elements.stacks.layer.y + elements.stacks.bounds.h }
+    assert.are.same(under, { elements.player.layer.x, elements.player.layer.y })
+  end)
+
   it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true

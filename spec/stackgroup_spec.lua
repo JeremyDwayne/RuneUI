@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local settings = require("src/settings")
+local style = require("src/style")
 local view = require("src/view")
 
 -- An element w by h whose bounds start at x, y inside its layer.
@@ -19,6 +20,7 @@ local function hud(store)
   end
   h.elements.souls, h.elements.necrosis = element(root, 278, 6), element(root, 200, 8, 0, 3)
   h.elements.stacks = view.stackGroup(root, h.saved.groupedStacks)
+  h.elements.stacks.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
   function h.arrange()
     view.arrange(h.elements, h.saved.positions(), h.saved.anchors(), h.saved.homes())
   end
@@ -164,5 +166,95 @@ describe("the stack bars group", function()
     h.saved.deleteGroup(name)
     h.saved.useStackStyle("magic")
     assert.are.same({ "resource", "resource" }, { h.saved.anchors().stacks.target, h.saved.homes().stacks.target })
+  end)
+
+  -- Empties every stack bar, as a style with none does.
+  local function empty(h)
+    for _, name in ipairs(h.saved.stackOrder()) do
+      h.elements[name].bounds.w, h.elements[name].bounds.h = 0, 0
+    end
+    h.arrange()
+  end
+
+  it("keeps its place with no bars, for what is anchored to it, and takes no room where it started", function()
+    local h = hud()
+    empty(h)
+    assert.are.equal(h.at("resource")[2] + 14, h.at("castbar")[2])
+    h = hud()
+    h.saved.setStackAlone("bow", true)
+    h.elements.bow.bounds.w, h.elements.bow.bounds.h = 278, 6
+    h.saved.setPosition("stacks", { x = 40, y = -600, anchorX = 0.5, anchorY = 1 })
+    h.saved.setAnchor("stacks", nil)
+    h.arrange()
+    local alone = h.at("bow")
+    h.elements.souls.bounds.h, h.elements.necrosis.bounds.h = 0, 0
+    h.arrange()
+    assert.are.same(alone, h.at("bow"))
+  end)
+
+  it("keeps under it what was anchored there once it had moved", function()
+    local h = hud()
+    h.saved.setPosition("stacks", { x = 40, y = -600, anchorX = 0.5, anchorY = 1 })
+    h.saved.setAnchor("stacks", nil)
+    h.arrange()
+    assert.are.equal(h.at("resource")[2] + 14, h.at("castbar")[2])
+    local anchor = under("stacks")
+    anchor.follow = true
+    h.saved.setAnchor("castbar", anchor)
+    h.arrange()
+    assert.are.equal(-600 + 16, h.at("castbar")[2])
+  end)
+
+  it("follows its home no further than itself, as when adrenaline is hung from what hangs from it", function()
+    local h = hud()
+    h.saved.setPosition("stacks", { x = 40, y = -600, anchorX = 0.5, anchorY = 1 })
+    h.saved.setAnchor("stacks", nil)
+    h.saved.setAnchor("resource", under("castbar"))
+    h.arrange()
+    assert.are.same({ -584, -566 }, { h.at("castbar")[2], h.at("resource")[2] })
+  end)
+
+  it("saves the one place it goes back to", function()
+    local store = fakeStore()
+    local s = settings.load(store)
+    s.useStackStyle("melee")
+    s.setStacksPerStyle(true)
+    s.setAnchor("stacks", under("major"))
+    s.useStackStyle("magic")
+    s.setStacksPerStyle(false)
+    assert.are.equal("resource", settings.load(store).anchors().stacks.target)
+  end)
+
+  it("keeps a style's free place as the bar it once hung from is deleted", function()
+    local h = hud()
+    h.saved.useStackStyle("magic")
+    h.saved.setStacksPerStyle(true)
+    local name = h.saved.addGroup()
+    h.saved.setAnchor("stacks", under(name))
+    h.saved.setPosition("stacks", { x = 300, y = -700, anchorX = 0.5, anchorY = 1 })
+    h.saved.setAnchor("stacks", nil)
+    h.saved.useStackStyle("melee")
+    h.saved.deleteGroup(name)
+    h.saved.useStackStyle("magic")
+    assert.are.same({ 300, nil }, { h.saved.positions().stacks.x, h.saved.anchors().stacks })
+  end)
+
+  it("starts each bar taken out clear of those already out", function()
+    local s = settings.load(fakeStore())
+    s.setStackAlone("souls", true)
+    s.setStackAlone("ammoStacks", true)
+    s.setStackAlone("souls", false)
+    s.setStackAlone("wenStacks", true)
+    local spore, wen = s.anchors().ammoStacks, s.anchors().wenStacks
+    assert.are.same({ "top", "top", true }, { spore.align, wen.align, wen.offset >= spore.offset + 14 })
+  end)
+
+  it("lines its bars up as it is aligned to its anchor", function()
+    local h = hud()
+    local anchor = under("resource")
+    anchor.align = "left"
+    h.saved.setAnchor("stacks", anchor)
+    h.arrange()
+    assert.are.equal(h.at("souls")[1], h.at("necrosis")[1])
   end)
 end)

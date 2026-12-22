@@ -81,7 +81,8 @@ function view.resolve(elements, positions, anchors, homes, bounds)
   local resolved, against = layout.resolve(positions, anchors, bounds, homes)
   local group = elements[bardefs.GROUP]
   if group ~= nil then
-    group.settle(elements, resolved)
+    local anchor = anchors[bardefs.GROUP]
+    group.settle(elements, resolved, anchor and anchor.align)
   end
   return resolved, against
 end

@@ -454,12 +454,20 @@ function editmode.create(root, deps)
     end
   end
 
+  -- Hides name's display, for the stack bars group its bars, or lets it show.
+  local function conceal(name, hidden)
+    draw.conceal(overlays[name].element.layer, hidden)
+    for _, bar in ipairs(name == bardefs.GROUP and saved.groupedStacks() or {}) do
+      draw.conceal(elements[bar].layer, hidden)
+    end
+  end
+
   -- Hides name's display until the overlap panel closes, with its overlay and the hit areas over it, or shows it
   -- again. placeHidden then redraws the outlines.
   local function setShown(name, shown)
     local o = overlays[name]
     hiddenNames[name] = not shown or nil
-    draw.conceal(o.element.layer, not shown)
+    conceal(name, not shown)
     set(o.layer, "hidden", not shown)
     set(o.grab, "hidden", not shown)
     if o.handle ~= nil then
@@ -745,7 +753,9 @@ function editmode.create(root, deps)
       if pick == nil or pick.target == nil then
         return
       end
-      saved.setAnchor(pick.name, { target = pick.target, side = spot.side, align = spot.align, gap = 0, offset = 0 })
+      local anchor = { target = pick.target, side = spot.side, align = spot.align, gap = 0, offset = 0 }
+      anchor.follow = pick.target == bardefs.GROUP
+      saved.setAnchor(pick.name, anchor)
       cancelPick()
       mode.placeAll()
     end,
@@ -991,7 +1001,7 @@ function editmode.create(root, deps)
         anchor.side,
         anchor.align
       )
-      captured.target = anchor.target
+      captured.target, captured.follow = anchor.target, anchor.follow
       saved.setAnchor(o.name, captured)
     else
       saved.setPosition(o.name, to)
@@ -1191,7 +1201,7 @@ function editmode.create(root, deps)
       sizing = nil
     end
     for name in pairs(hiddenNames) do
-      draw.conceal(overlays[name].element.layer, false)
+      conceal(name, false)
     end
     for _, c in ipairs({
       toolbar,

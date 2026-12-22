@@ -149,6 +149,7 @@ local function copyAnchor(anchor)
     align = anchor.align,
     gap = whole(anchor.gap),
     offset = whole(anchor.offset),
+    follow = anchor.follow == true or nil,
   }
 end
 
@@ -283,9 +284,11 @@ function savedlayout.load(store, windowHeight, windowWidth)
       places.home = copyAnchor(anchors[STACKS])
     end
     for _, place in pairs(places.styles) do
-      if place.anchor ~= nil and place.anchor.target == name or place.home ~= nil and place.home.target == name then
+      if place.anchor ~= nil and place.anchor.target == name then
         place.anchor = copyAnchor(savedlayout.DEFAULT_ANCHORS[STACKS])
-        place.home = place.anchor
+      end
+      if place.home ~= nil and place.home.target == name then
+        place.home = copyAnchor(place.anchor)
       end
     end
     savePlace()
@@ -358,8 +361,16 @@ function savedlayout.load(store, windowHeight, windowWidth)
   end
 
   -- The anchor last chosen for each element that closes up what hangs from it once it is dragged away, for
-  -- src/layout's resolve: the stack bars group's.
+  -- src/layout's resolve: the stack bars group's, unless it leads back to the group.
   function s.homes()
+    local seen, at = {}, places.home
+    while at ~= nil and not seen[at.target] do
+      if at.target == STACKS then
+        return {}
+      end
+      seen[at.target] = true
+      at = anchors[at.target]
+    end
     return { [STACKS] = places.home }
   end
 
@@ -382,6 +393,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
           { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
       end
     end
+    store.set("layout", positions)
+    store.set("anchors", anchors)
     savePlace()
   end
 
@@ -414,7 +427,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     for child, anchor in pairs(anchors) do
       if anchor.target == name then
-        anchor.target = STACKS
+        anchor.target, anchor.follow = STACKS, true
         if cyclic(anchors, child) then
           anchors[child] = nil
         end

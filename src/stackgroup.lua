@@ -10,9 +10,10 @@ local GAP = 2
 local EMPTY_H = 6
 
 -- The group as a src/view element on root. names() lists the bars in it, top to bottom. pack(elements) sizes it to
--- those that take room, and settle(elements, resolved) writes where each of them goes into resolved, src/layout
--- positions by name, from the group's own. reserve(on) gives it a box while it has no bars, which empty then says, and
--- returns whether that changed.
+-- those that take room, keeping its width with none, and settle(elements, resolved, align) writes where each of them
+-- goes into resolved, src/layout positions by name, from the group's own, lined up at its left or right or, for any
+-- other align, its middle. reserve(on) gives it a box while it has no bars, which empty then says, and returns whether
+-- that changed.
 function stackgroup.create(root, names)
   local layer = draw.new(ui.Layer, root)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
@@ -38,19 +39,20 @@ function stackgroup.create(root, names)
         w, h = math.max(w, b.w), h + (h > 0 and GAP or 0) + b.h
       end
     end
-    if h == 0 and group.empty then
-      w, h = width, EMPTY_H
+    if h == 0 then
+      w, h = width, group.empty and EMPTY_H or 0
     end
     bounds.w, bounds.h = w, h
     draw.size(layer, w, h)
   end
 
-  function group.settle(elements, resolved)
+  function group.settle(elements, resolved, align)
     local at = resolved[bardefs.GROUP]
     local y = at.y
     for _, name in ipairs(names()) do
       local b = elements[name].bounds
-      local x = at.x + (bounds.w - b.w) // 2
+      local spare = bounds.w - b.w
+      local x = at.x + (align == "left" and 0 or align == "right" and spare or spare // 2)
       resolved[name] = { x = x - b.x, y = y - b.y, anchorX = at.anchorX, anchorY = at.anchorY }
       y = b.h > 0 and y + b.h + GAP or y
     end

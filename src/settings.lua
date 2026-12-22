@@ -114,16 +114,24 @@ function settings.load(store, windowHeight, windowWidth)
       pruneAnchors()
     end
     local setStackAlone = s.setStackAlone
-    -- Takes stack bar name out of the group, starting at its right clear of any other, or puts it back, forgetting the
-    -- place it had.
+    -- How far down the group's right side a bar taken out starts, clear of those already there.
+    local function besideGroup()
+      local y = 0
+      for name, anchor in pairs(s.anchors()) do
+        if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
+          y = math.max(y, anchor.offset + s.bars()[name].height + 4)
+        end
+      end
+      return y
+    end
+    -- Takes stack bar name out of the group, starting at its right, or puts it back, forgetting the place it had.
     function s.setStackAlone(name, out)
       if out == s.stackAlone(name) then
         return
       end
-      local outside = #s.stackOrder() - #s.groupedStacks()
       setStackAlone(name, out)
       if out then
-        s.setAnchor(name, { target = bardefs.GROUP, side = "right", align = "center", gap = 4, offset = 10 * outside })
+        s.setAnchor(name, { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() })
       else
         s.rejoinStacks(name)
       end
