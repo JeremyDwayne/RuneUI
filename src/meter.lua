@@ -1,9 +1,7 @@
--- The damage meter: a panel with the fight's name and time, its damage per second or per minute and its total
--- damage, each where its label's setting puts it in the panel's header, and the abilities cast in it, most cast
--- first. The panel stops clicks reaching the game under it. It
--- keeps the size it is given: abilities past what fits scroll by the wheel and a src/scrollbar, and a grip in its
--- corner, shown with the mouse on the panel, drags it wider and taller by whole rows. A dashed box says when the
--- game's Metrics window is not supplying the damage, and another when its precise values setting is off.
+-- The damage meter: a panel with the fight's name and time, its damage a second or a minute and its total, and the
+-- abilities cast in it, most cast first, which scroll past what fits. A grip in its corner, shown with the mouse on
+-- the panel, drags it wider and taller by whole rows. A dashed box says when the game's Metrics window is not supplying
+-- the damage, and another when its precise values setting is off.
 local meter = {}
 
 local draw = require("src/draw")
@@ -79,22 +77,10 @@ local function initials(name)
   return (name or ""):sub(1, 2)
 end
 
--- A meter on root. deps, optional: { resized = function(width, rows) saving a size the grip was dragged to, after
--- which the owner updates the meter with it, moved = function run as a drag of the grip changes the panel's
--- bounds, fights = function run by a click on the fights button, menuOpen = function saying whether the game's
--- right click menu is open, which lets go of a press on the grip }. Returns a src/view element with:
--- update(settings, model, precise): settings is the appearance, read for meter, meterRate, meterAbilities,
--- meterWidth and meterRows, model a src/fights model, nil before the first fight, and precise whether Metrics
--- shows precise values. A fight with no damage in its model shows a MISSING line in place of the numbers. Returns
--- whether the panel's bounds changed. inUse is false while the meter is off, which keeps edit mode off it.
--- resize: { start(), by(dx, dy), finish(), cancel() }, a drag of the panel's bottom right corner from where
--- start found it: by returns whether the bounds changed, finish saves through deps.resized and cancel puts the
--- size back, returning whether a drag was under way. The grip and edit mode both drive it.
--- setAway(away) hides the panel while away is true, whatever its setting, and leaves inUse alone.
--- setListOpen(open) edges the fights button in gold while its list is open.
--- follow() runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless
--- one is held. cancel() ends either, for Esc, and returns whether the grip was held. destroy() frees what the
--- grip and the scrollbar built on root's screen layer.
+-- A meter on root. deps may give resized(width, rows), which saves a size the grip was dragged to and updates the meter
+-- with it, moved(), run as a drag of the grip changes the panel's bounds, fights(), run by a click on the fights
+-- button, and menuOpen(), whether the game's right click menu is open, which lets go of the grip. inUse is false while
+-- the meter is off, which keeps edit mode off it.
 function meter.create(root, deps)
   deps = deps or {}
   local layer = draw.new(ui.Layer, root)
@@ -234,6 +220,7 @@ function meter.create(root, deps)
     end
   end
 
+  -- Edges the fights button in gold while its list is open.
   function element.setListOpen(open)
     if open == listOpen then
       return
@@ -384,6 +371,9 @@ function meter.create(root, deps)
     return moved
   end
 
+  -- Shows a src/fights model, nil before the first fight, by the appearance's meter settings. A fight whose model has
+  -- no damage shows a MISSING line in place of the numbers, and isPrecise is whether Metrics shows precise values.
+  -- Returns whether the panel's bounds changed.
   function element.update(newSettings, newModel, isPrecise)
     settings = newSettings
     model = newModel
@@ -397,6 +387,7 @@ function meter.create(root, deps)
     set(grip, "hidden", not (onPanel or onCorner))
   end
 
+  -- Hides the panel while isAway is true, whatever its setting, and leaves inUse alone.
   function element.setAway(isAway)
     if isAway ~= away then
       away = isAway
@@ -407,6 +398,9 @@ function meter.create(root, deps)
     end
   end
 
+  -- A drag of the panel's bottom right corner from where start found it, driven by the grip and by edit mode. by
+  -- returns whether the bounds changed, finish saves the size through deps.resized, and cancel puts it back, returning
+  -- whether a drag was under way.
   function element.resize.start()
     drag = { w = bounds.w, rows = settings.meterRows, toW = bounds.w, toRows = settings.meterRows }
   end
@@ -482,6 +476,7 @@ function meter.create(root, deps)
     showGrip()
   end)
 
+  -- Runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless one is held.
   function element.follow()
     if bar ~= nil then
       bar.follow()
@@ -489,6 +484,7 @@ function meter.create(root, deps)
     hold.follow()
   end
 
+  -- Lets go of a held grip or thumb, for Esc. Returns whether the grip was held.
   function element.cancel()
     if bar ~= nil then
       bar.cancel()
@@ -496,6 +492,7 @@ function meter.create(root, deps)
     return hold.cancel()
   end
 
+  -- Frees what the grip and the scrollbar built on root's screen layer.
   function element.destroy()
     dropBar()
     hold.destroy()

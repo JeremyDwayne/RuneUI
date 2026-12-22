@@ -1,9 +1,6 @@
--- A list of timer bars on an element's layer, as src/aurarow and src/cooldowngroup draw when a src/timerbars record
--- shows them as bars: one bar per buff, debuff or cooling ability, each with its icon, name, stacks and time, and a
--- fill that drains as a buff runs out or fills as an ability comes back. The list grows down or up from its place,
--- keeping that edge still. Each bar is built on its first use and reused: an edge round the icon, the icon, the bar's
--- track and fill, and labels for the name and time, with one for stacks built when a bar first shows some. A debuff's
--- icon has a coloured ring just inside its edge, so the edge and the track outline the whole bar alike.
+-- A list of timer bars, one per buff, debuff or cooling ability, as src/aurarow and src/cooldowngroup draw them when a
+-- src/timerbars record shows bars. Each has its icon, name, stacks and time, and a fill that drains as a buff runs out
+-- or grows as an ability comes back. The list grows down or up from its place, and builds each bar on its first use.
 local draw = require("src/draw")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
@@ -180,22 +177,9 @@ local function nameText(s, name, stacks, w, points)
   return s.nameText
 end
 
--- A list drawn on the layer of element, a src/view element with an origin, whose layer it sizes and whose bounds and
--- origin it sets. show(n, settings) shows the first n of the entries entry(i) returns, reused between calls, sorted by
--- time left, and update(entries, n, settings) the first n of entries in the order given. Both return whether the bounds
--- or origin changed.
--- An entry is { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring, mark, border, rank }: art
--- is the src/tileicon record icon zooms by, or nil, left and full are seconds at the server tick, floor the least left
--- can be before the next one, count marks a cooling ability whose bar fills and whose seconds count down, missing a
--- Keep up buff that is not running, rgb a fill colour of its own, ring the colour of a debuff's ring, or nil, drawn
--- only on a list created ringed, and mark the colour of a src/highlight border round the icon, or nil, which a solid
--- one gives the time too. settings is { t, look, text, rgb, background, x, y, capacity, since }: t a src/timerbars
--- record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour of a bar with none of
--- its own, x and y the first bar's place, capacity the most bars, and since the seconds after the server tick the
--- entries were read at.
--- step(since) moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides
--- every bar. With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is
--- the bar's place in the list, place(i) gives bar i's icon x, y and size in the layer, and rank(i) its entry's rank.
+-- A list on the layer of element, a src/view element with an origin, whose layer it sizes and whose bounds and origin
+-- it sets. hover, or nil, is a src/tooltip hover that takes each bar's icon, its index the bar's place in the list, and
+-- ringed says entries can have a ring.
 function timerlist.create(element, hover, ringed)
   local layer = element.layer
   local slots = {}
@@ -204,16 +188,25 @@ function timerlist.create(element, hover, ringed)
   local held, sorted = {}, {}
   local list = {}
 
+  -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the src/tileicon
+  -- record its icon is drawn by, rgb its own fill colour, ring a debuff's ring colour, and mark and border a
+  -- src/highlight round the icon. left and full are seconds at the server tick, floor the least left can be before the
+  -- next. count marks a cooling ability, which fills and counts down, and missing a Keep up buff that is not running.
   function list.entry(i)
     held[i] = held[i] or {}
     return held[i]
   end
 
+  -- Shows the first n entries, sorted by time left, and returns whether the element's bounds or origin changed.
+  -- settings holds t, a src/timerbars record, the look, text, the { name, time, stacks } labels' resolved styles, rgb
+  -- and background, the fill and icon background of an entry with none of its own, x and y, the first bar's place,
+  -- capacity, the most bars, and since, the seconds from the server tick the entries were read at.
   function list.show(n, settings)
     timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
     return list.update(sorted, n, settings)
   end
 
+  -- show for the first n of entries in the order given.
   function list.update(entries, n, settings)
     local t, look, text, since = settings.t, settings.look, settings.text, settings.since
     n = math.min(n, settings.capacity)
@@ -330,6 +323,7 @@ function timerlist.create(element, hover, ringed)
     return moved
   end
 
+  -- Moves the fills, and the seconds of cooling abilities, to since seconds after the server tick.
   function list.step(since)
     if moving == 0 then
       return
@@ -345,11 +339,13 @@ function timerlist.create(element, hover, ringed)
     end
   end
 
+  -- Bar i's icon's x, y and size in the layer.
   function list.place(i)
     local s = slots[i]
     return s.x, s.y, s.size
   end
 
+  -- The rank of the entry bar i shows, or nil.
   function list.rank(i)
     return sorted[i] and sorted[i].rank
   end

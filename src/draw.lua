@@ -742,12 +742,8 @@ end
 -- Seconds a bar takes to ease to a new fill, under the 0.6 s between server ticks so each ends before the next.
 draw.EASE = 0.4
 
--- A bar fill over its track, flat or with a savedappearance.TEXTURES gradient. The gradient is drawn once per
--- texture on a canvas, and a track-coloured cover hides the empty part, so a fill change moves one rect.
--- Returns { setFill(fill from 0 to 1, or nil to hide), easeTo(fill), step(seconds), setTexture(texture),
--- setColour(rgb), setBox(x, y, w, h), parts }, parts listing its components. easeTo moves to a fill over EASE
--- seconds, fast then slowing, or at once from or to nil. step moves it on and returns the fill now drawn, or nil,
--- doing nothing, while the bar is still.
+-- A bar fill over its track, flat or with a savedappearance.TEXTURES gradient, its components in parts. The gradient is
+-- drawn once per texture on a canvas, and a track-coloured cover hides the empty part, so a fill change moves one rect.
 function draw.bar(parent, rgb, trackRgb, x, y, width, height)
   local solid = draw.rect(parent, rgb, x, y, width, height)
   local canvas = draw.new(ui.Canvas, parent)
@@ -779,11 +775,13 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
 
   local bar = { parts = { solid, canvas, cover } }
 
+  -- Shows a fill from 0 to 1, or hides the bar for nil.
   function bar.setFill(value)
     fill, goal, left = value, value, 0
     redraw()
   end
 
+  -- Moves to a fill over EASE seconds, fast then slowing, or at once from or to nil.
   function bar.easeTo(value)
     if fill == nil or value == nil then
       bar.setFill(value)
@@ -792,6 +790,7 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     end
   end
 
+  -- Moves easeTo on by seconds and returns the fill now drawn, or nil, doing nothing, while the bar is still.
   function bar.step(seconds)
     if left <= 0 then
       return nil

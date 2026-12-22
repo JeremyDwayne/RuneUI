@@ -252,12 +252,9 @@ local function fit(p, name, number)
   pos(p.leader, leaderX, y + h - 3 - LEADER)
 end
 
--- The grid on root, hidden until a model shows it. tooltip is a src/tooltip. Returns { layer, bounds, update(model),
--- hovered(), cornerOf(name), rowBoxes(), setLook(look) }: update draws a src/party model, building each cell the first
--- time the group reaches it and hiding the cells past the group's size, and returns whether the bounds or origin
--- changed. bounds is the shown cells' box from where the grid is placed, which stays put as the group grows and takes
--- tags. It is kept from the last group shown so edit mode can place the grid with no group, and is a Party column of
--- five until there is one.
+-- The grid on root, hidden until a model shows it, with tooltip, a src/tooltip, for its cells. bounds is the shown
+-- cells' box from where the grid is placed, which stays put as the group grows and takes tags. It is kept from the last
+-- group shown, or is a Party column of five, so edit mode can place the grid with no group.
 function partyframe.create(root, tooltip)
   local layer = draw.new(ui.Layer, root)
   local under, over = draw.new(ui.Layer, layer), draw.new(ui.Layer, layer)
@@ -355,6 +352,8 @@ function partyframe.create(root, tooltip)
     set(p.edge, "hidden", false)
   end
 
+  -- Draws a src/party model, building each cell the first time the group reaches it. Returns whether the bounds or
+  -- origin changed.
   function grid.update(model)
     set(layer, "hidden", model.hidden)
     current = model.cells or NO_CELLS

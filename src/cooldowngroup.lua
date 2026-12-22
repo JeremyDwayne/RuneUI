@@ -1,13 +1,6 @@
--- A cooldown group: a grid of ability tiles, each with its icon or initials, labels for its keybind, seconds left
--- while cooling, count of charges, recast stages and spender stacks, and name, each placed, sized and coloured as the
--- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
--- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
--- becomes so. Where the look asks for it, the global cooldown runs over each ready tile as a clock wipe. While
--- its ability's buff runs, a tile shows the buff's time large, with the running buff highlight or, in the bar style and
--- for an ability cast in stages, over a draining bar. An effect kept up, the necromancy spirits or an ability's debuff
--- on the target, shows its time plainly, with a solid border and a flash near its end and a dashed one while missing.
--- Highlight colours and borders come from the look's highlights. A group whose src/timerbars record shows bars is
--- instead a src/timerlist of its cooling abilities.
+-- A cooldown bar: a grid of ability tiles that shows which are ready, how long the others take, and what their
+-- effects have left, as its src/savedgroups record and the src/style look say. While the record's src/timerbars part
+-- shows bars, it is instead a src/timerlist of the abilities that are cooling.
 local cooldowngroup = {}
 
 local buffmatch = require("src/buffmatch")
@@ -676,28 +669,10 @@ local function wanted(abilities, model)
   return abilities == "all" or (abilities == "ready") == (model.ready == true)
 end
 
--- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes the src/savedgroups record
--- it shows, which it reads from then on, and the tile colours of every bar, or nil for the defaults. Call it again
--- after a change to either, which the next update draws. It returns whether bounds changed. update takes src/cooldowns
--- tiles, the seconds since the server tick they were read at and the global
--- cooldown running then, { start, remaining, length, still }, or nil, and returns whether bounds changed: start tells
--- one from the next, remaining and length are seconds, and still holds the wipe in place. bounds spans the shown tiles
--- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis. One showing
--- fewer tiles than least, which the caller sets, takes the room of that many.
--- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
--- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
--- tile's border from that tick, plays flashes and the light on running buffs' borders on by seconds, and returns at
--- once when none moves.
--- Tiles are built as the group first needs them, inside its layer, and go with it on destroy; one the client refuses
--- is left out whole.
--- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
--- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
--- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
--- tooltip, with the description describe(key) returns, when given. artOf(key), which may be left out, returns how the
--- player changed an ability's icon, a src/tileicon record or nil. setLook(look) restyles the tiles' text and
--- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
--- shows. With its record showing bars, the group lists only its cooling abilities as bars, the soonest ready nearest
--- its place, each filling as its ability comes back, and step counts them down.
+-- A cooldown bar on root, showing nothing until its first update. Hovering a tile shows its src/tooltip, with the
+-- description describe(key) gives, and artOf(key) returns the src/tileicon record of how the player changed an
+-- ability's icon, or nil; both may be left out. bounds spans the shown tiles from the bar's place, or least tiles when
+-- it shows fewer, and shownBuffs holds as keys the buff sprites whose time or count a tile shows.
 function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
@@ -759,6 +734,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
   end
 
+  -- Lights the tiles with keybind until the next press, nil for none.
   function group.press(keybind)
     if keybind ~= pressed then
       pressed = keybind
@@ -766,6 +742,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
   end
 
+  -- Takes the src/savedgroups record the bar shows, which it reads from then on, and the tile colours of every bar, or
+  -- nil for the defaults. Call it again after a change to either. Returns whether bounds changed.
   function group.configure(record, colours)
     shown.display, all = record, colours
     return restyle()
@@ -776,6 +754,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 
+  -- Hides the bar in place of an update, keeping the room of room tiles, or none for nil. Returns whether bounds
+  -- changed.
   function group.conceal(room)
     group.inUse = room ~= nil
     set(layer, "hidden", true)
@@ -902,6 +882,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return list.show(n, s)
   end
 
+  -- Shows src/cooldowns tile models read since seconds after the server tick. global is the global cooldown running
+  -- then, or nil: { start, remaining, length, still }, start telling one from the next and still holding its wipe in
+  -- place. Returns whether bounds changed.
   function group.update(models, since, global)
     group.inUse = true
     set(layer, "hidden", false)
@@ -983,6 +966,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     refusedFor = nil
   end
 
+  -- Restyles the tiles for a src/style look. Returns false, as it moves no bounds.
   function group.setLook(newLook)
     if newLook == shown.look then
       return false
@@ -1005,6 +989,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return false
   end
 
+  -- Counts the cooling tiles down since seconds after the server tick, and plays flashes and lights on by seconds.
+  -- Returns at once while nothing moves.
   function group.step(since, seconds)
     if list ~= nil then
       list.step(since)

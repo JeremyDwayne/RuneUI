@@ -71,13 +71,9 @@ local VALUE_WIDTH = 95
 local VALUE_SPACE = 110
 local LABEL_PAD = 6
 
--- A unit frame for kind, "player" or "target", at that kind's size in look.frames: a black border, the game's window
--- border over it or none as look.border picks, a health bar in the look's colour for kind, with the name and value
--- where the look's labels put them, left and right by default, and with power a prayer bar along the bottom inside the
--- same box, with its own label. Auto text goes dark over a bright fill once the fill reaches the label's right end,
--- unless the label has its own colour.
--- update(model) sets the bars easing to the model's fills, or jumps to them when the frame was hidden or shows
--- another model.id, and ease(seconds) moves them on, doing nothing while they are still.
+-- A unit frame for kind, "player" or "target", at its size in look.frames: a black border, the game's window border
+-- over it or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
+-- with a label of its own.
 local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -155,6 +151,7 @@ local function unitFrame(root, kind, power)
     end
   end
 
+  -- Styles the labels, one with no colour of its own dark once a bright fill reaches its right end.
   local function styleLabels()
     for _, part in ipairs(parts) do
       local on, text = part.bar, part.style
@@ -172,6 +169,7 @@ local function unitFrame(root, kind, power)
     set(part.label, "content", content)
   end
 
+  -- Shows a src/frames model. The bars ease to its fills, or jump to them when the frame was hidden or model.id is new.
   function frame.update(model)
     set(layer, "hidden", model.hidden)
     local jump = not live or model.id ~= shownID
@@ -200,6 +198,7 @@ local function unitFrame(root, kind, power)
     styleLabels()
   end
 
+  -- Moves the bars on by seconds, doing nothing while they are still.
   function frame.ease(seconds)
     if not live then
       return

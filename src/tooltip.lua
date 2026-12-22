@@ -49,14 +49,8 @@ local function paragraphs(info)
   return out
 end
 
--- The tooltip on root. show(content, x, y, size, width) takes the icon's screen position, its height and, when
--- it is not square, its width, and { title, left, right, info, foot, key, around }: the name, a status row with left
--- and right ends when either is given, the description split into paragraphs at <br>, a last line, and under a line the
--- colours and marks the item draws with, each { rgb, label, mark }, a mark being a dark line on that colour. around
--- draws the outline round the item rather than on it, for one too thin to hold it. hide() clears the tooltip and
--- destroy() removes it. It draws above the HUD from its first show. hover(items, show) wires each item's edge to the
--- tooltip. With shiftOnly, a hovered item shows its tooltip only while Shift is held, as shift(down) reports, so the
--- HUD stays clear in play.
+-- The tooltip on root, hidden, which draws above the HUD from its first show. With shiftOnly a hovered item shows its
+-- tooltip only while Shift is held, as tip.shift reports, so the HUD stays clear in play.
 function tooltip.create(root, shiftOnly)
   local layer = draw.new(ui.Layer, root)
   local edge = rect(layer, COLOURS.border, 0, 0, TOOLTIP_WIDTH, 0)
@@ -154,6 +148,10 @@ function tooltip.create(root, shiftOnly)
     return y
   end
 
+  -- Shows content for the item at x, y on screen, size tall and width wide, or square for nil. content is { title,
+  -- left, right, info, foot, key, around }: the name, a status row's two ends, a description split at <br>, a last
+  -- line, and the item's colours, each { rgb, label, mark }, a mark being a dark line on that colour. around outlines
+  -- the item from outside, for one too thin to hold it.
   function tip.show(content, x, y, size, width)
     set(title, "content", content.title)
     set(left, "content", content.left or "")
@@ -245,10 +243,9 @@ function tooltip.create(root, shiftOnly)
     end
   end
 
-  -- Entering item i's edge calls show(i) and leaving the hovered edge hides the tooltip. Returns a table
-  -- whose index is the item's whose tooltip shows, or nil, so an update can redraw it, whose over is the item's the
-  -- mouse is over, with or without a tooltip, whose add(item) wires one more item as the next index and whose clear()
-  -- hides its tooltip.
+  -- Runs show(i) as the mouse enters items[i]'s edge, and hides the tooltip as it leaves. Returns a hover: index is the
+  -- item whose tooltip shows, or nil, for an update to redraw it, over is the item under the mouse with or without a
+  -- tooltip, and add(item) wires one more as the next index.
   function tip.hover(items, show)
     local hover = {}
     local count = 0

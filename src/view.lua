@@ -1,7 +1,7 @@
--- Draws the HUD from display models. Each element constructor returns { layer, update(model), setLook(look),
--- bounds }: setLook takes a src/style look, returns at once for the look the element shows, and returns whether
--- its bounds changed; bounds is the shown { x, y, w, h } inside the layer. place() positions a layer on the game
--- window and arrange() places every element from saved positions and anchors.
+-- The HUD's elements and what is done to all of them: made to match a saved list, placed, hidden, faded and given a
+-- look. An element is { layer, bounds, setLook(look) } and what draws it, usually update(model). bounds is the box its
+-- shown parts take up, { x, y, w, h } from its origin in the layer, or from the layer's corner with none, and setLook
+-- takes a src/style look and returns whether the bounds changed.
 local ammoicon = require("src/ammoicon")
 local ammotext = require("src/ammotext")
 local aurarow = require("src/aurarow")

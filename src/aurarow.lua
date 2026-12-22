@@ -204,20 +204,10 @@ local function auraStatus(model)
   return stacks and (time .. ", " .. stacks) or time
 end
 
--- A row of up to 10 aura icons gathered at aura.align's end, sized by its look's auras entry. Each icon shows
--- its time left and stacks, and near its end a ring in the running buff highlight's colour, with a striped bar while
--- bars are on. update takes src/auras models, whether bars are on, the row's src/timerbars record and,
--- for a custom buff group, the entries it holds them by, a sprite or an ability key each, and returns whether bounds
--- changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged
--- in edit mode. With the record showing bars, the row is a src/timerlist of the models' bars, its first at the place
--- the icons gather from, and origin is where that place sits in the layer; step(since, seconds) drains them and plays
--- flashes on by seconds on the Logic tick.
--- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
--- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
--- whose debuff, and its time left or stacks. A custom buff group's row, whose aura.name is no row of the look's, takes
--- its src/savedauras record's icon size and labels from aura.own, and from configure(record) after a change. While
--- the record colours bars per buff or by style, colour(sprite, colourBy, entry) gives each bar's rgb, or nil for the
--- row's, entry being what a custom buff group holds the buff by.
+-- A row of up to 10 icons on root for aura, an aurarow.STYLES entry, or for a custom buff group one whose own is its
+-- src/savedauras record. info(sprite) is a src/icons index for the tooltips. While the row's timer record colours bars
+-- per buff or by style, colour(sprite, colourBy, entry) gives a bar's rgb, or nil for the row's, entry being what the
+-- group holds the buff by. bounds spans the shown icons, at least one, so edit mode can drag an empty row.
 function aurarow.create(root, aura, tooltip, info, colour)
   -- What the row draws by, from the last update and look: { look, size, text, bars, timers, held }, text holding each
   -- label's resolved style, { time, stacks }, with its box from a tile's top left.
@@ -342,6 +332,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
     return moved
   end
 
+  -- Shows src/auras models, with a bar under each icon while bars is true, or as a src/timerlist while timers, the
+  -- row's src/timerbars record, shows bars. held lists the entries a custom buff group holds them by, a sprite or an
+  -- ability key each. Returns whether bounds changed.
   local function update(models, bars, timers, held)
     current = models
     shown.bars, shown.timers, shown.held = bars, timers, held
@@ -415,6 +408,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     return update(current, shown.bars, shown.timers, shown.held)
   end
 
+  -- Refits the icons when a src/style look changes their size or a text height. Returns whether bounds changed.
   local function setLook(look)
     if look == shown.look then
       return false
@@ -449,6 +443,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     end
     draw.destroy(layer)
   end
+  -- Drains the timer bars to since seconds after the server tick, and plays flashes on by seconds.
   function row.step(since, seconds)
     if list ~= nil then
       list.step(since)
