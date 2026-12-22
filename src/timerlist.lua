@@ -4,6 +4,7 @@
 local draw = require("src/draw")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
+local icontile = require("src/icontile")
 local labels = require("src/labels")
 local tileicon = require("src/tileicon")
 local zoomicon = require("src/zoomicon")
@@ -77,21 +78,12 @@ end
 
 -- A bar's parts, with the list of all but its stacks, which hide together.
 local function slot(layer, ringed)
-  local s = {
-    layer = layer,
-    edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
-    background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
-    icon = draw.new(ui.Sprite, layer),
-    track = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0),
-    name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0),
-    time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
-  }
-  s.parts = { s.edge, s.background, s.icon, s.track, s.fill, s.name, s.time }
-  if ringed then
-    s.parts[#s.parts + 1] = s.ring
-  end
+  local s = icontile.create(layer, ringed)
+  s.track = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  s.fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
+  s.name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
+  s.time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+  s.parts = { s.edge, s.background, s.icon, s.track, s.fill, s.name, s.time, s.ring }
   return s
 end
 
@@ -104,9 +96,9 @@ local function hideSlot(s)
   s.left = nil
 end
 
--- Shows entry e's icon zoomed on slot s in place of its own, inset from the tile's sides, or hides it. Built when first
--- needed, and the stacks, which draw over it, are built again after it.
-local function showZoom(s, zoomed, e, inset)
+-- Shows entry e's icon zoomed on slot s in place of its own, or hides it. Built when first needed, and the stacks,
+-- which draw over it, are built again after it.
+local function showZoom(s, zoomed, e)
   if not zoomed then
     if s.clip ~= nil then
       set(s.clip, "hidden", true)
@@ -122,8 +114,8 @@ local function showZoom(s, zoomed, e, inset)
     end
   end
   set(s.clip, "hidden", false)
-  local side = s.size - 2 * inset
-  pos(s.clip, s.x + inset, s.y + inset)
+  local side = s.size - 2 * s.inset
+  pos(s.clip, s.x + s.inset, s.y + s.inset)
   draw.size(s.clip, side, side)
   draw.icon(s.zoom, e.icon)
   zoomicon.place(s.zoom, side, e.art)
@@ -242,33 +234,16 @@ function timerlist.create(element, hover, ringed)
         end
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
-      s.x, s.y, s.size = sx, sy, h
       local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
+      icontile.place(s, sx, sy, h, ringed and t.icon and e.ring or nil)
       set(s.edge, "hidden", not t.icon)
       set(s.background, "hidden", not t.icon)
+      set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
       set(s.icon, "hidden", not t.icon or zoomed or e.icon == nil)
-      local ring = ringed and t.icon and e.ring or nil
-      local inset = ring and 2 or 1
-      local side = h - 2 * inset
-      if s.ring ~= nil then
-        set(s.ring, "hidden", ring == nil)
-        set(s.ring, "rgb", ring or COLOURS.border)
-        pos(s.ring, sx + 1, sy + 1)
-        draw.size(s.ring, h - 2, h - 2)
+      if e.icon ~= nil then
+        draw.icon(s.icon, e.icon)
       end
-      showZoom(s, zoomed, e, inset)
-      if t.icon then
-        pos(s.edge, sx, sy)
-        draw.size(s.edge, h, h)
-        pos(s.background, sx + inset, sy + inset)
-        draw.size(s.background, side, side)
-        set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
-        pos(s.icon, sx + inset, sy + inset)
-        draw.size(s.icon, side, side)
-        if e.icon ~= nil then
-          draw.icon(s.icon, e.icon)
-        end
-      end
+      showZoom(s, zoomed, e)
       highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")
       set(s.track, "hidden", false)
       pos(s.track, sx + barX, sy + trackY)

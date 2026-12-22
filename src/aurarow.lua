@@ -7,9 +7,9 @@ local draw = require("src/draw")
 local flash = require("src/flash")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
+local icontile = require("src/icontile")
 local labels = require("src/labels")
 local style = require("src/style")
-local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
 local set = draw.set
@@ -69,56 +69,39 @@ local function sameBoxes(a, b)
   return true
 end
 
--- Builds one aura tile's components, sized by fitTile: a black edge, with ringed a debuff's ring just inside it, and
--- the icon over its background.
+-- Builds one aura tile, a src/icontile with a time and stacks and the bar under it, sized by fitTile.
 local function auraTile(layer, ringed)
-  return {
-    layer = layer,
-    edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
-    slot = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
-    icon = draw.new(ui.Sprite, layer),
-    time = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
-    stacks = draw.edgedText(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
-    track = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR),
-    fill = rect(layer, COLOURS.dimText, 0, 0, 0, AURA_BAR - 2),
-    stripes = draw.new(ui.Canvas, layer),
-    cover = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR - 2),
-  }
+  local parts = icontile.create(layer, ringed)
+  parts.time = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+  parts.stacks = draw.edgedText(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+  parts.track = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR)
+  parts.fill = rect(layer, COLOURS.dimText, 0, 0, 0, AURA_BAR - 2)
+  parts.stripes = draw.new(ui.Canvas, layer)
+  parts.cover = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR - 2)
+  parts.bar = { parts.track, parts.fill, parts.stripes, parts.cover }
+  parts.all = { parts.edge, parts.background, parts.icon, parts.time, parts.stacks, parts.ring }
+  return parts
 end
 
--- Sizes an aura tile's parts for a size pixel tile, with its time and stacks in the boxes text gives, each { x, y, w,
--- h, column } from the tile's top left, and gathers them into parts.group, which moves them together. The time, the
--- bar's cover, and the icon and its slot, which a ring insets, move on their own, so they sit outside the group.
+-- Sizes an aura tile's bar for a size pixel tile, and its time and stacks for the boxes text gives.
 local function fitTile(parts, size, text)
   local inner = size - 2
   local white = draw.opaque(COLOURS.highlight)
-  local group = draw.group()
-  draw.size(group.add(parts.edge, 0, 0), size, size)
-  if parts.ring ~= nil then
-    draw.size(group.add(parts.ring, 1, 1), inner, inner)
-  end
   for name, box in pairs(text) do
     draw.size(parts[name], box.w, box.h)
     draw.align(parts[name], draw.COLUMNS[box.column])
   end
-  group.add(parts.stacks, text.stacks.x, text.stacks.y)
-  draw.size(group.add(parts.track, 0, size + 1), size, AURA_BAR)
-  group.add(parts.fill, 1, size + 2)
-  draw.size(group.add(parts.stripes, 1, size + 2), inner, AURA_BAR - 2)
+  draw.width(parts.track, size)
+  draw.size(parts.stripes, inner, AURA_BAR - 2)
   parts.stripes:Clear()
   for x = 0, inner - 1, STRIPE + STRIPE_GAP do
     parts.stripes:AddRectangle(x, 0, math.min(STRIPE, inner - x), AURA_BAR - 2, white)
   end
-  parts.group = group
 end
 
 local function hideAura(parts)
-  parts.group.set("hidden", true)
-  set(parts.slot, "hidden", true)
-  set(parts.icon, "hidden", true)
-  set(parts.time, "hidden", true)
-  set(parts.cover, "hidden", true)
+  draw.hideAll(parts.all, true)
+  draw.hideAll(parts.bar, true)
   highlight.hide(parts, "outline")
   flash.stop(parts)
 end
@@ -142,18 +125,7 @@ end
 local function showAura(parts, model, x, ring, shown)
   local look, size, text, bars = shown.look, shown.size, shown.text, shown.bars
   local y = AURA_MARGIN
-  parts.x, parts.y, parts.size = x, y, size
-  parts.group.place(x, y)
-  if parts.ring ~= nil then
-    set(parts.ring, "hidden", ring == nil)
-    set(parts.ring, "rgb", ring or COLOURS.border)
-  end
-  local inset = ring and 2 or 1
-  local side = size - 2 * inset
-  pos(parts.slot, x + inset, y + inset)
-  draw.size(parts.slot, side, side)
-  pos(parts.icon, x + inset, y + inset)
-  draw.size(parts.icon, side, side)
+  icontile.place(parts, x, y, size, ring)
   local mark, border = markOf(model, look)
   local ending = border == "solid" and mark or nil
   local time = model.text ~= nil and text.time.on
@@ -161,7 +133,7 @@ local function showAura(parts, model, x, ring, shown)
   local striped = ending and bars
   highlight.show(parts, "outline", mark, border)
   set(parts.edge, "hidden", false)
-  set(parts.slot, "hidden", false)
+  set(parts.background, "hidden", false)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
@@ -176,6 +148,7 @@ local function showAura(parts, model, x, ring, shown)
   set(parts.time, "content", model.text or "")
   set(parts.stacks, "hidden", not counted)
   set(parts.stacks, "content", model.stacks or "")
+  pos(parts.stacks, x + text.stacks.x, y + text.stacks.y)
 
   local barShown = bars and timed
   local inner = size - 2
@@ -185,8 +158,11 @@ local function showAura(parts, model, x, ring, shown)
   set(parts.stripes, "hidden", not barShown or not striped)
   set(parts.cover, "hidden", not barShown or not striped or filled == inner)
   if barShown then
-    draw.width(parts.fill, math.max(filled, 1))
+    pos(parts.track, x, y + size + 1)
+    pos(parts.fill, x + 1, y + size + 2)
+    pos(parts.stripes, x + 1, y + size + 2)
     pos(parts.cover, x + 1 + filled, y + size + 2)
+    draw.width(parts.fill, math.max(filled, 1))
     draw.width(parts.cover, inner - filled)
   end
 end

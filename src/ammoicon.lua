@@ -5,9 +5,9 @@ local ammoelement = require("src/ammoelement")
 local draw = require("src/draw")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
+local icontile = require("src/icontile")
 local labels = require("src/labels")
 local style = require("src/style")
-local tileicon = require("src/tileicon")
 
 local ammoicon = {}
 
@@ -28,15 +28,13 @@ local PAD = 2
 -- and plate build on the first model.
 function ammoicon.create(root)
   local layer = draw.new(ui.Layer, root)
-  local edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
-  local background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0)
-  local icon = draw.new(ui.Sprite, layer)
-  local parts, blocks = nil, nil
+  local parts = icontile.create(layer)
+  local blocks = nil
   -- The icon size its box was last sized for.
   local boxSize = nil
 
   local function build()
-    parts = { layer = layer, y = 0, plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0) }
+    parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
     parts.name = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     parts.stacks = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -56,7 +54,7 @@ function ammoicon.create(root)
   end
 
   local function paint(model, settings, look)
-    if parts == nil then
+    if blocks == nil then
       build()
     end
     local size, own = settings.size, settings.labels
@@ -90,14 +88,8 @@ function ammoicon.create(root)
       h = h + PAD + ammoelement.BLOCKS_H
     end
 
-    parts.x, parts.size = iconX, size
-    pos(edge, iconX, 0)
-    draw.size(edge, size, size)
-    pos(background, iconX + 1, 1)
-    draw.size(background, size - 2, size - 2)
-    pos(icon, iconX + 1, 1)
-    draw.size(icon, size - 2, size - 2)
-    draw.icon(icon, model.icon)
+    icontile.place(parts, iconX, 0, size)
+    draw.icon(parts.icon, model.icon)
     highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.
