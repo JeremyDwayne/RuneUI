@@ -33,6 +33,9 @@ local function create()
     changed = function()
       state.changes = state.changes + 1
     end,
+    pointed = function(static)
+      state.pointed = static
+    end,
   })
   s.layer:SetPos(0, 300)
   return s, root, saved, state
@@ -213,6 +216,17 @@ describe("sidebar", function()
     fake.hook(cover, "ONMOUSEOVER")
     s.update(false, nil)
     assert.is_false(s.hovered)
+  end)
+
+  it("says which of the game's buttons the cursor is on", function()
+    local s, _, _, state = create()
+    s.update(true, buttons())
+    -- The second tile, right of the first.
+    local face = fake.find(function(_, d)
+      return d.hooks.ONMOUSEOVER ~= nil and d.width == 24 and d.x == 34
+    end)
+    fake.hook(face, "ONMOUSEOVER")
+    assert.are.equal(19, state.pointed)
   end)
 
   it("keeps only its layer while the window is not shown or the sidebar is off, when edit mode leaves it be", function()

@@ -588,22 +588,26 @@ local function stripOf(staticID, c)
   return strip or nil
 end
 
--- Adds the group window's static staticID to buttons when the game shows it.
-local function addButton(buttons, staticID, sprite, text)
+-- Adds the group window's static staticID to buttons when the game shows it, or when kept is true.
+local function addButton(buttons, staticID, sprite, text, kept)
   local c = component(GROUP_WINDOW, staticID)
-  if box(c) ~= nil then
+  if c ~= nil and (kept or box(c) ~= nil) then
     local leave = staticID == interfaces.GROUP_LEAVE or nil
     buttons[#buttons + 1] =
       { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c), leave = leave }
   end
 end
 
+-- Whether the game has shown the Ready button since the player joined their group.
+local readyShown = false
+
 -- The buttons and labels the group window shows, for src/elements/sidebar's column, in the game's order. A button is
 -- { static, sprite, text, strip, leave }: its static id, its icon or its text, the click-stopping strip that
 -- holds it, nil for none, and leave true for Leave Group. The group size is { text, plain = true }, a label with
 -- no button under it. The tabs that swap the member list for the banned list are left out, as the party grid
--- shows members only.
-function adapter.groupButtons()
+-- shows members only. The game takes the Ready button away while the cursor is off the window, so with grouped,
+-- whether the player is in a group, it stays once shown.
+function adapter.groupButtons(grouped)
   local buttons = {}
   for _, button in ipairs(interfaces.GROUP_ICON_BUTTONS) do
     addButton(buttons, button[1], spriteOf(component(GROUP_WINDOW, button[2])))
@@ -612,7 +616,8 @@ function adapter.groupButtons()
     buttons[#buttons + 1] = { text = label(GROUP_WINDOW, interfaces.GROUP_SIZE), plain = true }
   end
   local ready = interfaces.GROUP_READY
-  addButton(buttons, ready.layer, nil, label(GROUP_WINDOW, ready.text))
+  readyShown = grouped == true and (readyShown or box(component(GROUP_WINDOW, ready.layer)) ~= nil)
+  addButton(buttons, ready.layer, nil, label(GROUP_WINDOW, ready.text), readyShown)
   return buttons
 end
 

@@ -24,7 +24,12 @@ function grouphud.create(hud, top, tooltip, deps)
   local grid = view.partyGrid(hud, tooltip)
   local cellTooltip = view.tooltip(top, true)
   local cells = view.partyGrid(top, cellTooltip)
-  local bar = sidebar.create(top, { saved = saved, blocked = deps.configuring, changed = deps.refresh })
+  local bar = sidebar.create(top, {
+    saved = saved,
+    blocked = deps.configuring,
+    changed = deps.refresh,
+    pointed = groupwindow.point,
+  })
   local picker = rolepicker.create(top, {
     tags = tracker.tags,
     toggleTag = tracker.toggleTag,
@@ -84,11 +89,12 @@ function grouphud.create(hud, top, tooltip, deps)
     local placed = held and open
     local rows = placed and #reads.rows or 0
     groupwindow.hold(held, rows, open, mode.tiles)
+    local grouped = open and #reads.rows > 0
     local buttons = nil
     if placed then
-      buttons = adapter.groupButtons()
+      buttons = adapter.groupButtons(grouped)
     elseif mode.sidebar == "status" and not state.collapsed then
-      buttons = sidebar.status(adapter.groupButtons())
+      buttons = sidebar.status(adapter.groupButtons(grouped))
     end
     local column, moved = bar.update(mode.sidebar ~= nil, buttons)
     if moved then

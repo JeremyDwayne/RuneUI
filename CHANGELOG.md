@@ -18,6 +18,11 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - A keybind on each cooldown icon that lights as you press it.
 - Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel.
 
+## Fixed
+
+- The group sidebar keeps its Ready button and its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
+- With the cooldown bars off, the rest of the HUD starts in the middle of the screen.
+
 ## What moderators may want to know
 
 - RuneUI still sends no input, makes no web requests and needs no permissions. Its right click entries change only RuneUI's own settings.

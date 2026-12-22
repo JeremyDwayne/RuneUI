@@ -354,6 +354,74 @@ describe("groupwindow.spread", function()
     assert.are.same({ 334, 316 }, { window[23].xyGlobal.x, window[23].xyGlobal.y })
     groupwindow.spread(nil)
   end)
+
+  -- A column of two buttons' tiles one above the other, at 306, 316 and 306, 344.
+  local function pair()
+    return {
+      x = 300,
+      y = 316,
+      w = 64,
+      h = 56,
+      bands = { { strip = 18, x = 300, y = 316, w = 64, h = 56 } },
+      tiles = {
+        { static = 20, x = 306, y = 316, w = 24, h = 24 },
+        { static = 23, x = 306, y = 344, w = 24, h = 24 },
+      },
+    }
+  end
+
+  local function place(c)
+    return { c.xyGlobal.x, c.xyGlobal.y }
+  end
+
+  it("has the client's own layout leave the button under the cursor where it is, once it has seen one", function()
+    local moves = { n = 0 }
+    local _, window = loadLayers(moves)
+    local column = pair()
+    -- The client puts both buttons in its own row along the bottom of their strip.
+    local function layOut()
+      window[20]:SetPos(3, -3, 0, 1, 0, 1)
+      window[23]:SetPos(161, -3, 0, 1, 0, 1)
+    end
+    groupwindow.spread(nil, 0, column, true)
+    groupwindow.placeButtons(column)
+    layOut()
+    groupwindow.keep()
+    assert.are.same({ { 306, 316 }, { 306, 344 } }, { place(window[20]), place(window[23]) })
+    for static, at in pairs({ [20] = { 306, 316 }, [23] = { 306, 344 } }) do
+      groupwindow.point(static)
+      assert.are.same({ { 306, 316 }, { 306, 344 } }, { place(window[20]), place(window[23]) })
+      layOut()
+      assert.are.same(at, place(window[static]))
+      groupwindow.keep()
+      assert.are.same({ { 306, 316 }, { 306, 344 } }, { place(window[20]), place(window[23]) })
+    end
+    local placed = moves.n
+    groupwindow.keep()
+    groupwindow.placeButtons(column)
+    assert.are.equal(placed, moves.n)
+    -- With the cursor gone the client's row lies outside the column again.
+    groupwindow.spread(nil, 0, column, false)
+    groupwindow.placeButtons(column)
+    layOut()
+    assert.is_true(place(window[23])[1] + 24 <= 300)
+    groupwindow.spread(nil)
+  end)
+
+  it("moves no button the game is not showing, whose place on the screen reads as it last was", function()
+    local moves = { n = 0 }
+    local _, window = loadLayers(moves)
+    local column = pair()
+    groupwindow.spread(nil, 0, column)
+    window[20].visibleGlobal = false
+    local x = window[20].x
+    groupwindow.placeButtons(column)
+    assert.are.equal(x, window[20].x)
+    window[20].visibleGlobal = true
+    groupwindow.placeButtons(column)
+    assert.are.equal(306, window[20].xyGlobal.x)
+    groupwindow.spread(nil)
+  end)
 end)
 
 describe("groupwindow.hold", function()

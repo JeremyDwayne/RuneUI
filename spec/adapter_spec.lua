@@ -615,6 +615,19 @@ describe("adapter.groupButtons", function()
     assert.are.same({}, adapter.groupButtons())
   end)
 
+  it("keeps the Ready button once the game has shown it, until the player is in no group", function()
+    local function ready(grouped, shown)
+      groupWindow(525, shown)
+      local buttons = adapter.groupButtons(grouped)
+      return buttons[#buttons] ~= nil and buttons[#buttons].text == "Ready"
+    end
+    assert.is_false(ready(true, false))
+    assert.is_true(ready(true, true))
+    assert.is_true(ready(true, false))
+    assert.is_false(ready(false, false))
+    assert.is_false(ready(true, false))
+  end)
+
   it("says whether the window has its window frame alone or shares it with other windows' tabs", function()
     groupWindow(525, true)
     assert.are.equal("alone", adapter.groupFrame())

@@ -141,7 +141,8 @@ end
 
 -- The sidebar as a src/elements/view element on root, the plugin layer over game windows. Its hovered field is
 -- whether the cursor is on the game's buttons. deps: { saved = src/settings/settings, blocked() = whether the options
--- window or edit mode is open, changed = runs after a fold and as hovered changes }.
+-- window or edit mode is open, changed = runs after a fold and as hovered changes, pointed(static) = runs as the
+-- cursor comes onto a tile, with the static id of the game's button under it }.
 function sidebar.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
@@ -202,6 +203,9 @@ function sidebar.create(root, deps)
     if t == nil then
       t = { face = rect(p.layer, COLOURS.button, 0, 0, 0, 0) }
       p.tiles[i] = t
+      draw.on(t.face, "ONMOUSEOVER", function()
+        deps.pointed(t.static)
+      end)
     end
     return t
   end
@@ -210,6 +214,7 @@ function sidebar.create(root, deps)
   local function showTile(t, model, left, top)
     local x, y = model.x - left, model.y - top
     local inset = model.plain and 0 or 2
+    t.static = model.static
     set(t.face, "hidden", model.plain == true)
     fit(t.face, x, y, model.w, model.h)
     local sprite = model.text == nil and model.sprite or nil
