@@ -82,6 +82,9 @@ savedlayout.DEFAULT_ANCHORS = {
   -- The first custom buff group, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
 }
+-- The upkeep buffs' anchor in place of their default while the player frame and the cooldown bars are both off: under
+-- the last bar in the middle of the HUD.
+local UPKEEP_ALONE = { target = "castbar", side = "bottom", align = "center", gap = 4, offset = 0 }
 -- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
 -- its middle, each a step from the last so none covers another. A group starts under where a bar would.
 local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
@@ -179,6 +182,16 @@ local function cyclic(anchors, name)
     at = anchors[at.target]
   end
   return false
+end
+
+-- Whether anchor, name's or nil, is still the one it starts with.
+local function isDefault(name, anchor)
+  for field, value in pairs(savedlayout.DEFAULT_ANCHORS[name]) do
+    if anchor == nil or anchor[field] ~= value then
+      return false
+    end
+  end
+  return true
 end
 
 -- Saved anchors without malformed entries or cycles, or the defaults when none were ever saved. An element
@@ -341,9 +354,18 @@ function savedlayout.load(store, windowHeight, windowWidth)
     savePlace()
   end
 
-  -- { [name] = src/lib/layout anchor } for every anchored element.
-  function s.anchors()
-    return anchors
+  -- { [name] = src/lib/layout anchor } for every anchored element, for reading alone. With upkeepAlone, the upkeep
+  -- buffs hang by UPKEEP_ALONE until they are placed.
+  function s.anchors(upkeepAlone)
+    if not upkeepAlone or not isDefault("upkeepBuffs", anchors.upkeepBuffs) then
+      return anchors
+    end
+    local out = {}
+    for name, anchor in pairs(anchors) do
+      out[name] = anchor
+    end
+    out.upkeepBuffs = UPKEEP_ALONE
+    return out
   end
 
   -- Anchors name by a src/lib/layout anchor, or unanchors it when anchor is nil. The caller checks

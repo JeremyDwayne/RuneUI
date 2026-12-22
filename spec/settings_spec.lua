@@ -33,6 +33,26 @@ describe("settings", function()
     assert.are.equal(0, s.positions().major.x)
   end)
 
+  it("hangs the upkeep buffs under the middle bars while there is no player frame or cooldown bar", function()
+    local s = settings.load(fakeStore())
+    local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
+    s.resetDefaults(templates.LIST[#templates.LIST])
+    local alone = s.anchors().upkeepBuffs
+    assert.are.same({ "castbar", "bottom", "center" }, { alone.target, alone.side, alone.align })
+    for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
+      s.setAppearance(part, true)
+      assert.are.same(default, s.anchors().upkeepBuffs)
+      s.setAppearance(part, false)
+    end
+    s.resetPositions()
+    assert.are.same(alone, s.anchors().upkeepBuffs)
+    local placed = { target = "party", side = "top", align = "left", gap = 2, offset = 0 }
+    s.setAnchor("upkeepBuffs", placed)
+    assert.are.same(placed, s.anchors().upkeepBuffs)
+    s.setAnchor("upkeepBuffs", nil)
+    assert.is_nil(s.anchors().upkeepBuffs)
+  end)
+
   it("round-trips positions, groups, markers and known abilities through the store", function()
     local store = groupsStore()
     local s = settings.load(store)

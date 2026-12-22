@@ -106,6 +106,13 @@ function settings.load(store, windowHeight, windowWidth)
       local rows = major.grow == "down" or major.grow == "up"
       return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
     end
+    local anchors = s.anchors
+    -- Every element's anchor, with the upkeep buffs in the middle while neither the player frame they sit on nor the
+    -- cooldown bars beside it are on.
+    function s.anchors()
+      local look = s.appearance()
+      return anchors(not look.playerFrame and not look.cooldownBars)
+    end
     local resetPositions = s.resetPositions
     -- Restores the default positions and anchors, around the bars in use, and the stack bars group.
     function s.resetPositions()

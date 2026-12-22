@@ -21,7 +21,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Fixed
 
 - The group sidebar keeps its Ready button and its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
-- With the cooldown bars off, the rest of the HUD starts in the middle of the screen.
+- With the cooldown bars off, the rest of the HUD starts in the middle of the screen. With the player frame off too, so do the upkeep buffs, such as Skilling's familiar reminder.
 
 ## What moderators may want to know
 
