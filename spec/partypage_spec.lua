@@ -80,7 +80,7 @@ describe("partypage", function()
     fake.press("Duo")
     fake.press("Labels")
     samples.stepLabel("Name", "+", 3)
-    samples.stepLabel("Number", "-", 1)
+    samples.stepLabel("Health", "-", 1)
     local own = saved.partyTiers().duo.labels
     assert.are.same({ 14, -1 }, { own.name.size, own.number.x })
     assert.are.same("hud", saved.partyTiers().party.labels.name.size)
@@ -90,9 +90,9 @@ describe("partypage", function()
     assert.is_truthy(label("Show my frame"))
   end)
 
-  it("notes on the raid size's Settings tab alone that its cells show no number", function()
+  it("notes on the raid size's Settings tab alone that its cells show no health", function()
     open()
-    local note = "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
+    local note = "Raid cells show no health. Its label and Lifepoints apply to the cells over the game's group window."
     assert.is_nil(label(note))
     fake.press("Raid")
     assert.is_truthy(label(note))
@@ -106,7 +106,7 @@ describe("partypage", function()
     assert.is_false(samples.overList("Copy colour, text and labels to every size"))
     assert.is_false(
       samples.overList(
-        "Raid cells show no number. Its label and Lifepoints apply to the cells over the " .. "game's group window."
+        "Raid cells show no health. Its label and Lifepoints apply to the cells over the " .. "game's group window."
       )
     )
   end)
