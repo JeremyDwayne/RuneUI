@@ -20,6 +20,17 @@ end
 
 local opaque = transparency.opaque
 
+-- Hides c and notes in were[key] whether the client had it hidden, for putting it back. One the client shows later is
+-- hidden again and noted as shown.
+function transparency.conceal(c, were, key)
+  if read(c, "hidden") ~= true then
+    were[key] = false
+    write(c, "hidden", true)
+  elseif were[key] == nil then
+    were[key] = true
+  end
+end
+
 -- Holds the statics of interfaceID from firstStatic, 0 when nil, to lastStatic, with their dynamic children. watched
 -- lists { staticID, categoryID, dynamicID } addresses, without the last two for a static, that read opaque once the
 -- client shows a part again. animated lists static ids whose alpha the client animates, which take hidden instead.
@@ -60,11 +71,10 @@ function transparency.hold(interfaceID, lastStatic, watched, animated, firstStat
     for _, staticID in ipairs(animated or {}) do
       local c = component(interfaceID, staticID)
       local key = "hidden " .. staticID
-      if c ~= nil and (transparent or originals[key] ~= nil) then
-        if transparent and originals[key] == nil then
-          originals[key] = read(c, "hidden") == true
-        end
-        write(c, "hidden", transparent or originals[key])
+      if c ~= nil and transparent then
+        transparency.conceal(c, originals, key)
+      elseif c ~= nil and originals[key] ~= nil then
+        write(c, "hidden", originals[key])
       end
     end
   end

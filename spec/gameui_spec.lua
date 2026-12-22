@@ -119,6 +119,17 @@ describe("gameui.apply holding the cast bar", function()
     gameui.apply({}, nil, { castBar = false })
     assert.are.same({ 1, false }, { bar[0].alpha, bar[19].hidden })
   end)
+
+  it("shows a glow again that the client had hidden at first and showed while it was held", function()
+    local bar = loadCastBar()
+    bar[19].hidden = true
+    gameui.apply({}, nil, { castBar = true })
+    bar[0].alpha, bar[5].alpha, bar[19].hidden = 1, 1, false
+    gameui.onFrame()
+    assert.is_true(bar[19].hidden)
+    gameui.apply({}, nil, { castBar = false })
+    assert.is_false(bar[19].hidden)
+  end)
 end)
 
 -- Interface 284 with a static root and a buff in slot :19, as the client builds it. fill(staticID) gives a

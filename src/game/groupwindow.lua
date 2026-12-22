@@ -25,19 +25,15 @@ local iconStripsWere = nil
 local partsWere = nil
 local chromeWere = nil
 
--- Hides statics of interfaceID while on, and puts each back as it was once off. were is what an earlier call
--- returned, nil for none. Returns each one's hidden before the first call, by static id, or nil once off.
+-- Hides statics of interfaceID while on, and puts each back as the client last had it once off. were is what an
+-- earlier call returned, nil for none. Returns each one's hidden as the client had it, by static id, or nil once off.
 local function hideStatics(interfaceID, statics, were, on)
   if on then
     were = were or {}
     for _, staticID in ipairs(statics) do
       local c = component(interfaceID, staticID)
-      local hidden = c ~= nil and read(c, "hidden") == true
-      if c ~= nil and were[staticID] == nil then
-        were[staticID] = hidden
-      end
-      if c ~= nil and not hidden then
-        write(c, "hidden", true)
+      if c ~= nil then
+        transparency.conceal(c, were, staticID)
       end
     end
     return were

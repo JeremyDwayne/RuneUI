@@ -472,6 +472,17 @@ describe("groupwindow.hold", function()
     assert.are.same({ false, false, false }, hidden())
   end)
 
+  it("shows a strip again that the client showed while it was held, such as on joining a group", function()
+    local window = loadGroupWindow()
+    window[0] = { hidden = true }
+    groupwindow.hold(true, 0, true, true)
+    window[0].hidden = false
+    groupwindow.hold(true, 2, true, true)
+    assert.is_true(window[0].hidden)
+    groupwindow.hold(false)
+    assert.is_false(window[0].hidden)
+  end)
+
   it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
     local _, _, labels = loadGroupWindow()
     groupwindow.hold(true, 0, true, true)
