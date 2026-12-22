@@ -142,6 +142,33 @@ describe("frames.resources", function()
     assert.are.equal(5, resources(0, { spenders = { [SPARKS] = 5 }, wearing = worn }).sparks.gold)
   end)
 
+  it(
+    "counts Soul Reave to 4 and Primordial Ice to 10 only while their weapons are worn, full in the highlight",
+    function()
+      for key, bar in pairs({
+        reave = { var = "COMBATV2_BUFF_NECRO_DEVOURER_ARMGUARD_T95_PASSIVE_STACKS", max = 4 },
+        ice = { var = "COMBATV2_BUFF_PRIMORDIAL_ICE_STACKS", max = 10 },
+      }) do
+        local function row(count, wearing)
+          return resources(0, { spenders = { [bar.var] = count }, wearing = wearing })[key]
+        end
+        local worn = { [key] = true }
+        assert.is_nil(row(3))
+        assert.are.same({ key = key, count = 3, max = bar.max, gold = 0 }, row(3, worn))
+        assert.are.equal(bar.max, row(bar.max, worn).gold)
+      end
+    end
+  )
+
+  it("marks Essence Corruption at 10 and 25 of 100, in the highlight from 25", function()
+    local function row(count)
+      local spenders = { COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = count }
+      return resources(0, { spenders = spenders, wearing = { corruption = true } }).corruption
+    end
+    assert.are.same({ { 10, 25 }, 100, 0 }, { row(24).marks, row(24).max, row(24).gold })
+    assert.are.equal(25, row(25).gold)
+  end)
+
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()
     local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
     assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)

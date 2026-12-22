@@ -1,5 +1,5 @@
--- A resource bar of stacks: residual souls, necrosis, Death Spark, Bloodlust, the Bow of the Last Guardian or an ammo,
--- as a row of blocks or one bar.
+-- A resource bar of stacks, such as residual souls, necrosis, a weapon's passive or an ammo, as a row of blocks or one
+-- bar.
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
@@ -10,21 +10,24 @@ local stackbar = {}
 
 local set = draw.set
 local COLOURS = draw.COLOURS
+local NO_MARKS = {}
 -- Pixels from one of a cooldown's stripes to the next.
 local STRIPE = 5
+-- The width of the line at each of a row's marks.
+local MARK = 2
 
 -- The src/bardefs bar called name on root, drawn in its look from look.bars on one canvas. show(row) takes a src/frames
 -- stack row: each of its blocks stands for perBlock stacks and fills once every one is held, gold up to the whole casts
--- held. As one bar, the fill runs to the count, gold up to the whole casts. Past the number of stacks the look names,
--- everything filled takes the changed colour. The count shows where its label's setting puts it. A row's words, such as
--- "next hit", show after it whether or not the label is on, so its colour is never the only sign, or on a bar too thin
--- for them the blocks join into one bar. A row's name shows before its count, and its text, such as "Icy 7s", shows in
--- place of all of them whether or not the label is on. A row with a timer fills in that timer's colour, striped for a
--- cooldown, so its colour is never the only sign. conceal(room) hides the bar, keeping its place when room is true; a
--- bar that needs an item or starts off begins with none. All of these and setLook(look) return whether the bounds
--- changed. The canvas is redrawn only when the row or the look changes what it shows. While its name, words or
--- text show, the layer, which clips, reaches above and below a bar thinner than the label by bounds.y, so it shows
--- whole while the bar stays where it is placed.
+-- held. As one bar, the fill runs to the count, gold up to the whole casts, with a line at each of the row's marks,
+-- dark once passed and white until then. Past the number of stacks the look names, everything filled takes the changed
+-- colour. The count shows where its label's setting puts it. A row's words, such as "next hit", show after it whether
+-- or not the label is on, so its colour is never the only sign, or on a bar too thin for them the blocks join into one
+-- bar. A row's name shows before its count, and its text, such as "Icy 7s", shows in place of all of them whether or
+-- not the label is on. A row with a timer fills in that timer's colour, striped for a cooldown, so its colour is never
+-- the only sign. conceal(room) hides the bar, keeping its place when room is true; a bar that needs an item or starts
+-- off begins with none. All of these and setLook(look) return whether the bounds changed. The canvas is redrawn only
+-- when the row or the look changes what it shows. While its name, words or text show, the layer, which clips, reaches
+-- above and below a bar thinner than the label by bounds.y, so it shows whole while the bar stays where it is placed.
 function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
@@ -90,6 +93,10 @@ function stackbar.create(root, name)
       if w > 0 then
         canvas:AddRectangle(1, 1, w, own.height - 2, draw.opaque(part[2]))
       end
+    end
+    for _, at in ipairs(row.marks or NO_MARKS) do
+      local rgb = row.count >= at and COLOURS.border or COLOURS.highlight
+      canvas:AddRectangle(1 + inner * at // row.max, 1, MARK, own.height - 2, draw.opaque(rgb))
     end
     if row.timer == "cooldown" then
       stripe(1, inner * row.count // row.max, filled)

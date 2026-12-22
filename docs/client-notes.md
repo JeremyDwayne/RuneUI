@@ -44,6 +44,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A cooldown running at load keeps its `_START` and `_END` values, and `VarTransmit` sends nothing for them until the ability fires again, so they are read once at load.
 - Bloodlust's stacks reach 8 while Berserk runs, against 4 without it.
 - Storm Shards' stacks on the target are the varbit `COMBATV2_STORM_SHARD_STACKS_TARGET`, and Shattering bones counts up in a var of its own, `COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION`. `VarTransmit` sends both.
+- Abyssal Parasite, the abyssal scourge's bleed, is the bit `COMBATV2_TARGET_SIDE_PANEL_TARGET_ABYSSAL_PARASITE` with its stacks in `COMBATV2_ABYSSAL_PARASITE_STACKS_TARGET`. It has no icon sprite and shows as the scourge's item.
 - On a target change, `NPCTARGET` arrives in the same burst as some of the `COMBATV2_TARGET_EFFECTS` vars, which can come before it. Others follow a tick later, so for one tick a var can still hold the old target's debuffs, and a debuff on the new target can arrive a tick or two late.
 - Bloat's bit in `COMBATV2_TARGET_EFFECTS_11` and `COMBATV2_TARGET_SIDE_PANEL_TARGET_NECROMANCY_BLOATED` set in the same burst as `COMBATV2_COOLDOWN_NECROMANCY_BLOAT_START` on the cast tick. They cleared 35 ticks after a recast on a target in melee range and 38 after an opening cast from further off.
 - `NPCList.ByUID(NPCTARGET)` finds the target, but the entity's `uid` reads `NPCTARGET` + 65536, so never compare the two.

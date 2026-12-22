@@ -7,9 +7,9 @@ local bardefs = {}
 -- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
 -- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
 -- the combat style that builds a stack bar's stacks, max the most it holds, needs what a bar waits for before it shows
--- at all, untilWorn that its bar stays off the Bars page and out of edit mode until its item has been worn once, and
--- off says it starts turned off. ammo marks an ammo's stacks, whose bar also times the buff they earn and, with
--- cooldown, the wait before they build again.
+-- at all, untilWorn that its bar stays off the Bars page and out of edit mode until its item has been worn once, shape
+-- the one of SHAPES it starts in, blocks when nil, and off says it starts turned off. ammo marks an ammo's stacks,
+-- whose bar also times the buff they earn and, with cooldown, the wait before they build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -42,6 +42,16 @@ bardefs.BARS = {
     untilWorn = true,
   },
   {
+    name = "reave",
+    label = "Soul Reave",
+    kind = "stacks",
+    rgb = 0xd977b0,
+    role = "small",
+    max = 4,
+    needs = "Devourer's Guard worn",
+    untilWorn = true,
+  },
+  {
     name = "bloodlust",
     label = "Bloodlust",
     kind = "stacks",
@@ -51,6 +61,16 @@ bardefs.BARS = {
     max = 8,
   },
   {
+    name = "ice",
+    label = "Primordial Ice",
+    kind = "stacks",
+    rgb = 0x8fd0f0,
+    role = "small",
+    max = 10,
+    needs = "Dark ice or Leng worn",
+    untilWorn = true,
+  },
+  {
     name = "bow",
     label = "Bow of the Last Guardian",
     kind = "stacks",
@@ -58,6 +78,17 @@ bardefs.BARS = {
     role = "small",
     max = 7,
     needs = "Bow worn",
+    untilWorn = true,
+  },
+  {
+    name = "corruption",
+    label = "Essence Corruption",
+    kind = "stacks",
+    rgb = 0xc56a1a,
+    role = "small",
+    max = 100,
+    shape = "bar",
+    needs = "Roar or Ode worn",
     untilWorn = true,
   },
   {
@@ -138,7 +169,8 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, sparks = 6, bloodlust = 6, bow = 6 }
+local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, sparks = 6, reave = 6, bloodlust = 6 }
+HEIGHT.ice, HEIGHT.bow, HEIGHT.corruption = 6, 6, 6
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
@@ -179,7 +211,7 @@ function bardefs.defaults(name)
   bar.changeAt = def.kind == "fill" and 25 or def.max // 2
   bar.changeColour = "default"
   if def.kind == "stacks" then
-    bar.shape = "blocks"
+    bar.shape = def.shape or "blocks"
     bar.goldColour = "default"
     bar.hideEmpty = false
   end

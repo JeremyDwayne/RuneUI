@@ -178,7 +178,7 @@ describe("savedupgrade", function()
     })
     local anchors = settings.load(store).anchors()
     assert.are.same({ "wenStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
-    assert.are.same({ "bloodlust", "bloodlust" }, { anchors.bow.target, anchors.ammoStacks.target })
+    assert.are.same({ "ice", "ice" }, { anchors.bow.target, anchors.ammoStacks.target })
     local empty = fakeStore({ upgraded = { version = 4 } })
     settings.load(empty)
     local saved = empty.get("anchors")
@@ -189,7 +189,23 @@ describe("savedupgrade", function()
     local under = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 }
     local store = fakeStore({ upgraded = { version = 13 }, anchors = { bloodlust = under } })
     local anchors = settings.load(store).anchors()
-    assert.are.same({ "sparks", "necrosis" }, { anchors.bloodlust.target, anchors.sparks.target })
+    assert.are.same({ "reave", "necrosis" }, { anchors.bloodlust.target, anchors.sparks.target })
+  end)
+
+  it("hangs what hung under three bars under the weapon bars that now follow them", function()
+    local function under(target)
+      return { target = target, side = "bottom", align = "center", gap = 2, offset = 0 }
+    end
+    local saved = { bloodlust = under("sparks"), bow = under("bloodlust"), ammoStacks = under("bow") }
+    local anchors = settings.load(fakeStore({ upgraded = { version = 14 }, anchors = saved })).anchors()
+    assert.are.same(
+      { "reave", "ice", "corruption" },
+      { anchors.bloodlust.target, anchors.bow.target, anchors.ammoStacks.target }
+    )
+    assert.are.same(
+      { "sparks", "bloodlust", "bow" },
+      { anchors.reave.target, anchors.ice.target, anchors.corruption.target }
+    )
   end)
 
   it(

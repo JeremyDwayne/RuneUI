@@ -61,6 +61,20 @@ describe("bartips.content", function()
     assert.are.same({ "3 of 5 stacks", nil }, { sparks(3).left, sparks(3).right })
   end)
 
+  it("says which of Essence Corruption's marks are passed and what each gives", function()
+    local function corruption(count)
+      local spenders = { COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = count }
+      return bar("corruption", { spenders = spenders, wearing = { corruption = true } })
+    end
+    assert.is_nil(corruption(5).right)
+    assert.are.equal("Past the first mark", corruption(18).right)
+    assert.are.equal("Past both marks", corruption(40).right)
+    assert.are.same(
+      { "Under 25 stacks", "25 stacks or more", "10, more magic damage", "25, more adrenaline" },
+      labels(corruption(18))
+    )
+  end)
+
   it("shows an ammo bar's timer in place of its stacks", function()
     local row = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" }
     assert.are.equal("Icy 7s", bartips.content("wenStacks", row, LOOK).left)

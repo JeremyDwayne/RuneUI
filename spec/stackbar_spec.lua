@@ -65,6 +65,20 @@ describe("stackbar", function()
     assert.are.same({ { EMPTY, PURPLE, bardefs.GOLD }, { 120, 90, 60 } }, { fills, widths })
   end)
 
+  it("marks one bar at the row's marks, white until the stacks reach them", function()
+    local bar, _, drawn = necrosis({ shape = "bar" })
+    local function marks(count)
+      bar.show({ key = "corruption", count = count, max = 100, gold = 0, marks = { 10, 25 } })
+      local fills, widths = drawn()
+      local white = 0
+      for i, rgb in ipairs(fills) do
+        white = white + (rgb == draw.COLOURS.highlight and widths[i] == 2 and 1 or 0)
+      end
+      return white
+    end
+    assert.are.same({ 2, 1, 0 }, { marks(9), marks(18), marks(25) })
+  end)
+
   it("takes the changed colour for every filled block at the stacks chosen", function()
     local bar, _, drawn = necrosis({ changeWhen = "above", changeAt = 6 })
     bar.show(stacks(4, 0))

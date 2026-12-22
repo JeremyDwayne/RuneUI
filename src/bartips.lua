@@ -10,8 +10,8 @@ local hudparts = require("src/hudparts")
 local style = require("src/style")
 
 -- What builds and spends each stack bar's stacks, and its key: held is a filled block's label, full the highlighted
--- ones', nil for a bar that highlights none, and ready the state while a full bar buffs the next hit. buff and
--- cooldown are the labels of an ammo's timers.
+-- ones', nil for a bar that highlights none, and ready the state while a full bar buffs the next hit. marks are the
+-- labels of a row's marks. buff and cooldown are the labels of an ammo's timers.
 local STACKS = {
   souls = {
     info = "Soul Sap adds 1. Soul Strike spends 1 and Volley of Souls spends them all.",
@@ -28,6 +28,24 @@ local STACKS = {
     held = "Building",
     full = "Next basic attack buffed",
     ready = "Next hit buffed",
+  },
+  reave = {
+    info = "The Devourer's Guard's passive. Each basic attack adds 1, and at 4 the next one gives a Residual Soul.",
+    held = "Building",
+    full = "Next basic attack buffed",
+    ready = "Next hit buffed",
+  },
+  ice = {
+    info = "Hits with a dark ice or Leng weapon can add 1, for 2 minutes. Icy Tempest spends them all for more damage "
+      .. "and less adrenaline.",
+    held = "Stack held",
+    full = "Full",
+  },
+  corruption = {
+    info = "Each hit of Combust, Corruption Blast or Soulfire adds 1. They last 30 seconds from the last one.",
+    held = "Under 25 stacks",
+    full = "25 stacks or more",
+    marks = { "10, more magic damage", "25, more adrenaline" },
   },
   bloodlust = {
     info = "Basic melee attacks add 1, or 2 while Berserk runs. At 4 the next Flurry, Hurricane or Assault is "
@@ -57,7 +75,7 @@ local STACKS = {
     buff = "Icy Precision running",
   },
 }
-bartips.STACKS = STACKS
+local NO_MARKS = {}
 
 -- "12,242 / 15,695", or "12,242" while the most is unread.
 local function amount(value, max)
@@ -80,6 +98,14 @@ local function addChange(key, own, unit)
   end
 end
 
+-- How many of row's two marks its count has passed, in words, or nil for neither.
+local function marksPassed(row)
+  if row.count >= row.marks[2] then
+    return "Past both marks"
+  end
+  return row.count >= row.marks[1] and "Past the first mark" or nil
+end
+
 local function stackTip(name, row, own)
   local words = STACKS[name]
   local left, right = row.count .. " of " .. row.max .. " stacks", nil
@@ -88,6 +114,8 @@ local function stackTip(name, row, own)
   elseif row.gold > 0 and row.notch ~= nil then
     local casts = row.gold // row.notch
     right = casts .. (casts == 1 and " full cast" or " full casts")
+  elseif row.marks ~= nil then
+    right = marksPassed(row)
   elseif row.gold > 0 then
     right = words.ready
   end
@@ -98,7 +126,11 @@ local function stackTip(name, row, own)
     -- The whole casts' blocks come first on a bar that holds more than one.
     key[1], key[2] = full, held
   end
-  if row.perBlock ~= nil then
+  if own.shape == "bar" then
+    for i in ipairs(row.marks or NO_MARKS) do
+      key[#key + 1] = { rgb = own.rgb, label = words.marks[i], mark = true }
+    end
+  elseif row.perBlock ~= nil then
     key[#key + 1] = { rgb = draw.COLOURS.emptyBlock, label = "Empty, " .. row.perBlock .. " stacks a block" }
   end
   for _, timer in ipairs({ "buff", "cooldown" }) do

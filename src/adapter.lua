@@ -325,11 +325,14 @@ function adapter.weapons()
   return weapons
 end
 
--- Whether a worn weapon's name holds name, in lower case, such as "bow of the last guardian" for any of its kinds.
-function adapter.wears(name)
+-- Whether a worn weapon's name holds one of names, in lower case, such as "bow of the last guardian" for any of its
+-- kinds.
+function adapter.wears(names)
   for _, weapon in ipairs(adapter.weapons() or {}) do
-    if weapon.lower:find(name, 1, true) then
-      return true
+    for _, name in ipairs(names) do
+      if weapon.lower:find(name, 1, true) then
+        return true
+      end
     end
   end
   return false
@@ -364,9 +367,9 @@ function adapter.resourceReads(spenders)
   local wearing = {}
   local balance = false
   for _, spender in ipairs(spenders) do
-    if spender.weapon == nil then
+    if spender.weapons == nil then
       counts[spender.var] = varValue("VarPlayer", spender.var)
-    elseif adapter.wears(spender.weapon) then
+    elseif adapter.wears(spender.weapons) then
       wearing[spender.key] = true
       counts[spender.var] = varValue("VarPlayer", spender.var)
       balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0

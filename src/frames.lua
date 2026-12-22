@@ -19,9 +19,11 @@ frames.PRAYER = { { id = "points", label = "Points" }, { id = "percent", label =
 -- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
 -- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
 -- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
--- stacks reads them only while a worn weapon's name holds weapon. The Bow of the Last Guardian fills at 7, or 3 while
--- Balance by Force runs, as balanceVar says, and once full its next hit is buffed, which turns the bar gold. The Omni
--- guard's Death Spark does the same at 5.
+-- stacks reads them only while a worn weapon's name holds one of weapons. goldAt is the count that turns a bar gold,
+-- and goldFull says a full one does. The Bow of the Last Guardian fills at 7, or 3 while Balance by Force runs, as
+-- balanceVar says, and once full its next hit is buffed, as the Omni guard's Death Spark is at 5 and the Devourer's
+-- Guard's Soul Reave at 4. Primordial Ice builds to 10 with a dark ice or Leng weapon, for Icy Tempest to spend.
+-- Essence Corruption builds to 100 and gives more at each of its marks.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -50,15 +52,38 @@ frames.SPENDERS = {
     max = 7,
     balanceMax = 3,
     balanceVar = "COMBATV2_BUFF_BALANCE_BY_FORCE_ACTIVE",
-    weapon = "bow of the last guardian",
+    weapons = { "bow of the last guardian" },
     goldFull = true,
   },
   {
     key = "sparks",
     var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS",
     max = 5,
-    weapon = "omni guard",
+    weapons = { "omni guard" },
     goldFull = true,
+  },
+  {
+    key = "reave",
+    var = "COMBATV2_BUFF_NECRO_DEVOURER_ARMGUARD_T95_PASSIVE_STACKS",
+    max = 4,
+    weapons = { "devourer's guard" },
+    goldFull = true,
+  },
+  {
+    key = "ice",
+    var = "COMBATV2_BUFF_PRIMORDIAL_ICE_STACKS",
+    max = 10,
+    weapons = { "dark ice shard", "dark ice sliver", "of leng" },
+    goldFull = true,
+  },
+  {
+    key = "corruption",
+    var = "COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS",
+    max = 100,
+    perBlock = 10,
+    marks = { 10, 25 },
+    goldAt = 25,
+    weapons = { "roar of awakening", "ode to deceit" },
   },
 }
 
@@ -227,12 +252,12 @@ local NO_ROWS = {}
 -- markers: { threshold = percent, ultimate = percent }
 -- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
 -- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%". familiarLife
--- and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, perBlock, words, text }:
--- gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, notch marks one cast when
--- the bar holds more, perBlock is the stacks one block stands for, 1 when nil, words say what the next hit or cast
--- gains, name shows before the count, and text, such as an ammo's "Icy 7s", in place of both. timer says what a row
--- that drains with time shows, "buff" or "cooldown". A weapon's bar is nil while the weapon is not worn. byAbility
--- holds each by the cooldown key of the ability that spends it.
+-- and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, marks, perBlock, words, text
+-- }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, marks lists the counts
+-- it marks, notch marks one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil,
+-- words say what the next hit or cast gains, name shows before the count, and text, such as an ammo's "Icy 7s", in
+-- place of both. timer says what a row that drains with time shows, "buff" or "cooldown". A weapon's bar is nil while
+-- the weapon is not worn. byAbility holds each by the cooldown key of the ability that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
@@ -250,7 +275,7 @@ function frames.resources(reads, markers)
     models.familiarPoints = familiarBar(reads.familiar.points, frames.FAMILIAR_POINTS)
   end
   for _, spender in ipairs(frames.SPENDERS) do
-    if spender.weapon == nil or reads.wearing and reads.wearing[spender.key] then
+    if spender.weapons == nil or reads.wearing and reads.wearing[spender.key] then
       local held = reads.spenders[spender.var] or 0
       local max = reads.lantern and spender.lanternMax or spender.max
       if spender.berserkMax ~= nil and (reads.berserk or held > max) then
@@ -267,9 +292,10 @@ function frames.resources(reads, markers)
         max = max,
         gold = spender.ability and count // perCast * perCast or 0,
         notch = perCast < max and perCast or nil,
+        marks = spender.marks,
         perBlock = spender.perBlock,
       }
-      if spender.goldFull and count >= max then
+      if count >= (spender.goldAt or spender.goldFull and max or math.huge) then
         row.gold = count
       end
       models[spender.key] = row

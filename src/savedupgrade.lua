@@ -18,8 +18,8 @@
 -- and runs last. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives a solid
 -- running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it draws
 -- large. The fourteenth hangs what hung under Necrosis under Death Spark's bar, which takes no room until the Omni
--- guard is worn. Choices a player made stay. Pure: reads and writes go through a store with get(key) and
--- set(key, table), so specs use a fake.
+-- guard is worn, and the fifteenth does the same with the bars of three more weapons. Choices a player made stay.
+-- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
 local presets = require("src/presets")
@@ -31,7 +31,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 14
+local VERSION = 15
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -197,9 +197,9 @@ local function chain(store, over, last, except)
   end
 end
 
--- The fifth upgrade: what hung under Bloodlust goes under the ammo stacks bar, the last of the two bars that follow it.
+-- The fifth upgrade: what hung under Bloodlust goes under the ammo stacks bar, the last of the bars that follow it.
 local function chainNewBars(store)
-  chain(store, "bloodlust", "ammoStacks", { bow = true, ammoStacks = true })
+  chain(store, "bloodlust", "ammoStacks", { ice = true, bow = true, ammoStacks = true })
 end
 
 -- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings and hangs under
@@ -468,6 +468,11 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 14 and earlier then
     chain(store, "necrosis", "sparks", { sparks = true })
+  end
+  if version < 15 and earlier then
+    chain(store, "sparks", "reave", { reave = true })
+    chain(store, "bloodlust", "ice", { ice = true })
+    chain(store, "bow", "corruption", { corruption = true })
   end
   savedupgrade.markCurrent(store)
 end
