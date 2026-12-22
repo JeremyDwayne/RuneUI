@@ -1,0 +1,154 @@
+-- The damage meter: follows the player's fights through src/fights, draws the one running or last ended in
+-- src/meter's element, saves each boss fight, and opens the quick list and the history window that show them.
+local adapter = require("src/adapter")
+local fightlist = require("src/fightlist")
+local fights = require("src/fights")
+local historywindow = require("src/historywindow")
+local savedfights = require("src/savedfights")
+local view = require("src/view")
+
+local damagemeter = {}
+
+-- hud is the layer the meter draws on and top the one its windows open on. deps: { saved = src/settings, store = the
+-- store fights are saved in, character = whose fights to list, a src/profiles characterKey or nil, placeAll() placing
+-- what is anchored to the meter, refresh() redrawing the HUD }. Returns the functions below, element = the src/meter
+-- element and openHistory(id) = src/historywindow's open.
+function damagemeter.create(hud, top, deps)
+  local saved = deps.saved
+  -- The character's saved boss fights, empty and saving nothing while the character is nil.
+  local log = savedfights.load(deps.store, deps.character)
+  local tracker = fights.tracker()
+  local reads = { inCombat = false, total = nil, shown = false, open = false, boss = nil, target = nil }
+  -- Whether the game's Metrics window shows precise values, read again on the tick after its settings change.
+  local precise = false
+  local preciseStale = true
+  -- Whether the meter was on, and the appearance version and precise setting it was last drawn from.
+  local wasOn = false
+  local drawnVersion = nil
+  local drawnPrecise = nil
+  local element, list, history
+
+  -- Opens the quick list under the meter, or closes it.
+  local function toggleList()
+    local at = element.layer.xyGlobal
+    if list.isOpen() or at == nil then
+      list.close()
+      return
+    end
+    local bounds = element.bounds
+    list.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, log.list(), saved.appearance().meterRate)
+  end
+
+  element = view.meter(hud, {
+    menuOpen = adapter.menuOpen,
+    fights = toggleList,
+    moved = deps.placeAll,
+    resized = function(width, rows)
+      saved.setAppearance("meterWidth", width)
+      saved.setAppearance("meterRows", rows)
+      deps.refresh()
+    end,
+  })
+  history = historywindow.create(top, {
+    fights = function()
+      return log
+    end,
+    rate = function()
+      return saved.appearance().meterRate
+    end,
+  })
+  list = fightlist.create(top, { pick = history.open, changed = element.setListOpen })
+
+  local s = { element = element, openHistory = history.open }
+
+  -- Lists the fights saved for character from now on.
+  function s.setCharacter(character)
+    log = savedfights.load(deps.store, character)
+  end
+
+  function s.onLogin()
+    preciseStale = true
+  end
+
+  -- Takes a changed var by name. TELEMETRY_SETUP is the base var of the Metrics window's settings.
+  function s.onVar(name)
+    if name == "TELEMETRY_SETUP" then
+      preciseStale = true
+    end
+    tracker.onVar(name)
+  end
+
+  -- Feeds the fight one server tick, saving a boss fight on the tick it ends. The Metrics total and the boss bar are
+  -- read only while a fight runs or still waits for its total.
+  function s.tick(inCombat)
+    if preciseStale then
+      preciseStale = false
+      precise = adapter.preciseValues()
+    end
+    reads.inCombat = inCombat
+    if inCombat or tracker.wantsTotal() then
+      reads.total, reads.shown, reads.open = adapter.metricsDamage()
+      reads.boss = adapter.bossName()
+    else
+      reads.total, reads.shown, reads.open, reads.boss = nil, false, false, nil
+    end
+    local finished = tracker.onTick(reads, adapter.justUsed)
+    -- A fight is saved when a boss bar showed in it and its damage was read.
+    if finished ~= nil and finished.boss and finished.damage ~= nil then
+      log.add(finished, adapter.runeday(), adapter.clockText())
+    end
+  end
+
+  -- Redraws the meter when its fight, the appearance or the precise values setting changed, and keeps the target's
+  -- name for the next tick. Returns whether its bounds changed.
+  function s.update(appearance, target)
+    reads.target = target
+    -- Turning the meter on starts from no fight, since casts and damage went untracked while it was off.
+    if appearance.meter and not wasOn then
+      tracker = fights.tracker()
+    end
+    wasOn = appearance.meter
+    local changed = tracker.changed()
+    local version = saved.appearanceVersion()
+    if not changed and version == drawnVersion and precise == drawnPrecise then
+      return false
+    end
+    drawnVersion, drawnPrecise = version, precise
+    return element.update(appearance, tracker.model(), precise)
+  end
+
+  -- Moves a held grip, window or scrollbar thumb, each frame. Reads nothing while none is held.
+  function s.follow()
+    element.follow()
+    history.follow()
+  end
+
+  -- Takes Esc: lets go of the meter's grip, else closes the quick list, else puts back a dragged history window, else
+  -- closes it. Returns whether there was one to take it.
+  function s.escape()
+    if element.cancel() then
+      return true
+    end
+    if list.isOpen() then
+      list.close()
+      return true
+    end
+    if history.isOpen() then
+      if not history.cancel() then
+        history.close()
+      end
+      return true
+    end
+    return false
+  end
+
+  function s.destroy()
+    list.close()
+    history.destroy()
+    element.destroy()
+  end
+
+  return s
+end
+
+return damagemeter

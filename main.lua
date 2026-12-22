@@ -23,19 +23,16 @@ local buffstyle = require("src/buffstyle")
 local buffgroups = require("src/buffgroups")
 local catalog = require("src/catalog")
 local channel = require("src/channel")
-local controls = require("src/controls")
 local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
+local damagemeter = require("src/damagemeter")
 local entities = require("src/entities")
-local fightlist = require("src/fightlist")
-local fights = require("src/fights")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
 local hidemenu = require("src/hidemenu")
-local historywindow = require("src/historywindow")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
-local keypress = require("src/keypress")
+local keys = require("src/keys")
 local minimapicon = require("src/minimapicon")
 local modules = require("src/modules")
 local options = require("src/options")
@@ -46,7 +43,6 @@ local profiles = require("src/profiles")
 local resourcebars = require("src/resourcebars")
 local ribbon = require("src/ribbon")
 local savedammo = require("src/savedammo")
-local savedfights = require("src/savedfights")
 local settings = require("src/settings")
 local rolemenu = require("src/rolemenu")
 local rolepicker = require("src/rolepicker")
@@ -72,19 +68,15 @@ end
 local store = adapter.store()
 templates.install(store)
 local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
--- The character's saved boss fights, empty and saving nothing until the character is read.
-local fightLog = savedfights.load(store, nil)
--- Whether the character playing is still to be read. Its name picks the profile it last used, read at load and
--- after each login, retried each server tick until it reads.
-local characterPending = true
--- Reads the character playing. Returns whether that put another profile in use.
+-- The character playing as src/profiles knows it, nil until its name reads: at load, and again after each login.
+local character = nil
+-- Reads the character playing and puts the profile it last used in use. Returns whether that changed the profile.
 local function readCharacter()
   local name = adapter.playerName()
   if name == nil then
     return false
   end
-  characterPending = false
-  fightLog = savedfights.load(store, profiles.characterKey(name))
+  character = profiles.characterKey(name)
   return saved.setCharacter(name)
 end
 readCharacter()
@@ -114,16 +106,26 @@ local tooltip = view.tooltip(hud, true)
 local rowTooltip = view.tooltip(top, true)
 local rowCells = view.partyGrid(top, rowTooltip)
 local NO_ROW_CELLS = { hidden = true }
--- What the damage meter calls as its grip is dragged, set once the functions it needs exist.
-local meterDeps = { menuOpen = adapter.menuOpen }
+local optionsWindow, refresh
 local elements = {
   player = view.playerFrame(hud),
   target = view.targetFrame(hud),
   party = view.partyGrid(hud, tooltip),
-  meter = view.meter(hud, meterDeps),
-  ammoIcon = view.ammoIcon(hud),
-  ammoText = view.ammoText(hud),
 }
+local damageMeter = damagemeter.create(hud, top, {
+  saved = saved,
+  store = store,
+  character = character,
+  placeAll = function()
+    optionsWindow.placeAll()
+  end,
+  refresh = function()
+    refresh()
+  end,
+})
+elements.meter = damageMeter.element
+elements.ammoIcon = view.ammoIcon(hud)
+elements.ammoText = view.ammoText(hud)
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
 end
@@ -206,13 +208,6 @@ local buffGroups = buffgroups.create({
 local channelTracker = channel.tracker(adapter.iconStruct)
 local auraTracker = auras.tracker()
 local effectsTracker = targeteffects.tracker(adapter.varbit)
--- The damage meter's fights, what each server tick reads for them, and whether the game's Metrics window shows
--- precise values, read again on the tick after preciseStale is set.
-local fightTracker = fights.tracker()
-local fightReads = { inCombat = false, total = nil, shown = false, open = false, boss = nil, target = nil }
-local precise = false
-local preciseStale = true
-local optionsWindow
 -- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the
 -- player has a target, which showHud draws the HUD from.
 local mapOpen = adapter.mapOpen()
@@ -312,10 +307,6 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
     mapOpen = new ~= -1
     showHud()
   end
-  -- The base var of the Metrics window's settings, precise values among them.
-  if name == "TELEMETRY_SETUP" then
-    preciseStale = true
-  end
   if name == "COMBATV2_MAINHAND_STYLE" or name == "COMBATV2_OFFHAND_STYLE" then
     adapter.gearChanged()
     barsChanged = true
@@ -331,7 +322,7 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
   effectsTracker.onVar(name, old, new)
-  fightTracker.onVar(name)
+  damageMeter.onVar(name)
 end)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 
@@ -403,49 +394,12 @@ Event.Logic.Subscribe("hud", function()
   end
   buffGroups.step(since)
 end)
--- Lights the cooldown tiles bound to the key pressed, unless it was typed into chat or one of RuneUI's text fields.
-local presses = keypress.tracker(function()
-  return adapter.typedLength() + controls.edits()
-end)
-local function showPress()
-  bars.press(presses.shown())
-end
-Event.KeyDown.Subscribe("press", function(e)
-  if not e.isRepeat then
-    presses.down(e.gameKey)
-  end
-end)
-Event.KeyUp.Subscribe("press", function(e)
-  presses.up(e.gameKey)
-end)
-Event.WindowFocusChanged.Subscribe("press", function(e)
-  if not e.hasFocus then
-    presses.release()
-  end
+local pressed = keys.follow(function(held)
+  tooltip.shift(held)
+  rowTooltip.shift(held)
 end)
 Event.Logic.Subscribe("press", function()
-  presses.step(LOGIC_SECONDS)
-  showPress()
-end)
--- HUD tooltips show while Shift is held, tracked from Shift's own key events. Losing focus counts as a release,
--- since Shift's KeyUp then goes to another window.
-Event.KeyDown.Subscribe("tooltip", function(e)
-  if e.gameKey == GameKey.SHIFT then
-    tooltip.shift(true)
-    rowTooltip.shift(true)
-  end
-end)
-Event.KeyUp.Subscribe("tooltip", function(e)
-  if e.gameKey == GameKey.SHIFT then
-    tooltip.shift(false)
-    rowTooltip.shift(false)
-  end
-end)
-Event.WindowFocusChanged.Subscribe("tooltip", function(e)
-  if not e.hasFocus then
-    tooltip.shift(false)
-    rowTooltip.shift(false)
-  end
+  bars.press(pressed(LOGIC_SECONDS))
 end)
 
 Event.InventoryAdded.Subscribe("lantern", adapter.inventoryChanged)
@@ -702,29 +656,6 @@ local function updateAuras(asBars)
   return buffGroups.update(groupModels, asBars, on.buffRows) or moved
 end
 
--- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.
-local meterOn = false
-local meterVersion = nil
-local meterPrecise = nil
-
--- Redraws the damage meter when its fight, the appearance or the precise values setting changed. Returns whether
--- its bounds changed.
-local function updateMeter(appearance)
-  -- Turning the meter on starts from no fight, since casts and damage went untracked while it was off.
-  if appearance.meter and not meterOn then
-    fightTracker = fights.tracker()
-  end
-  meterOn = appearance.meter
-  local changed = fightTracker.changed()
-  local version = saved.appearanceVersion()
-  if not changed and version == meterVersion and precise == meterPrecise then
-    return false
-  end
-  meterVersion = version
-  meterPrecise = precise
-  return elements.meter.update(appearance, fightTracker.model(), precise)
-end
-
 -- The minimap's box as last read and whether it showed, the server ticks until it is read again, and the
 -- appearance version the button was last drawn from. The minimap moves only when the player rearranges the game's
 -- interface, so a button on its border reads the box every MAP_WAIT ticks and a free or hidden one never does.
@@ -755,28 +686,6 @@ local function updateMinimap(appearance)
   minimapIcon.update(appearance, locked and readMinimap() or nil)
 end
 
--- Feeds the fight tracker one server tick: combat is COMBATV2_PLAYER_IS_IN_COMBAT as just read. The Metrics total
--- and the boss bar are read only while a fight runs or still waits for its total, so a tick out of combat reads
--- neither. Saves a boss fight on the tick it ends.
-local function tickMeter(combat)
-  if preciseStale then
-    preciseStale = false
-    precise = adapter.preciseValues()
-  end
-  fightReads.inCombat = combat == 1
-  if fightReads.inCombat or fightTracker.wantsTotal() then
-    fightReads.total, fightReads.shown, fightReads.open = adapter.metricsDamage()
-    fightReads.boss = adapter.bossName()
-  else
-    fightReads.total, fightReads.shown, fightReads.open, fightReads.boss = nil, false, false, nil
-  end
-  local finished = fightTracker.onTick(fightReads, adapter.justUsed)
-  -- A fight is saved when a boss bar showed in it and its damage was read.
-  if finished ~= nil and finished.boss and finished.damage ~= nil then
-    fightLog.add(finished, adapter.runeday(), adapter.clockText())
-  end
-end
-
 -- The tooltips of the frames, resource bars, cast bar and ammo in use.
 local barTips = bartips.create({
   elements = elements,
@@ -795,7 +704,7 @@ local barTips = bartips.create({
 })
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
-local function refresh()
+function refresh()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowOpacities(), hides)
@@ -806,8 +715,7 @@ local function refresh()
   targetSettled = effectsTracker.settled()
   moved = updateCooldowns() or moved
   moved = updateAuras(appearance.auraBars) or moved
-  fightReads.target = hasTarget and target.name ~= "" and target.name or nil
-  moved = updateMeter(appearance) or moved
+  moved = damageMeter.update(appearance, hasTarget and target.name ~= "" and target.name or nil) or moved
   updateMinimap(appearance)
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
@@ -839,34 +747,10 @@ local rolePicker = rolepicker.create(top, {
   refresh = refresh,
 })
 
--- The fight history window and the quick list under the damage meter's fights button. Both sit on the plugin
--- layer and hold nothing while closed.
-local history = historywindow.create(top, {
-  fights = function()
-    return fightLog
-  end,
-  rate = function()
-    return saved.appearance().meterRate
-  end,
-})
-local fightList = fightlist.create(top, {
-  pick = history.open,
-  changed = elements.meter.setListOpen,
-})
-meterDeps.fights = function()
-  local at = elements.meter.layer.xyGlobal
-  if fightList.isOpen() or at == nil then
-    fightList.close()
-    return
-  end
-  local bounds = elements.meter.bounds
-  fightList.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, fightLog.list(), saved.appearance().meterRate)
-end
-
 optionsWindow = options.create(top, {
   saved = saved,
   typed = adapter.typedLength,
-  history = history.open,
+  history = damageMeter.openHistory,
   tracker = tracker,
   elements = elements,
   view = view,
@@ -886,30 +770,9 @@ optionsWindow = options.create(top, {
   escape = function()
     local open = rolePicker.isOpen()
     rolePicker.close()
-    if minimapIcon.cancel() or elements.meter.cancel() or open then
-      return true
-    end
-    -- Esc closes the quick list, then puts a dragged history window back, then closes it.
-    if fightList.isOpen() then
-      fightList.close()
-      return true
-    end
-    if history.isOpen() then
-      if not history.cancel() then
-        history.close()
-      end
-      return true
-    end
-    return false
+    return minimapIcon.cancel() or open or damageMeter.escape()
   end,
 })
--- A drag of the damage meter's grip re-places what is anchored to it, and its release saves the size.
-meterDeps.moved = optionsWindow.placeAll
-meterDeps.resized = function(width, rows)
-  saved.setAppearance("meterWidth", width)
-  saved.setAppearance("meterRows", rows)
-  refresh()
-end
 -- A click on the minimap button opens the options, and a drag saves where it was left.
 minimapDeps.open = function()
   optionsWindow.open()
@@ -938,13 +801,8 @@ Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
     end
   end
 end)
--- Moves a held grip or scrollbar thumb on the damage meter, a held history window or its thumb, and a held
--- minimap button. Each returns before reading the mouse while nothing is held.
-Event.Draw.Subscribe("meter", function()
-  elements.meter.follow()
-  history.follow()
-  minimapIcon.follow()
-end)
+Event.Draw.Subscribe("meter", damageMeter.follow)
+Event.Draw.Subscribe("minimap", minimapIcon.follow)
 
 -- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
 -- edit mode places it.
@@ -1027,8 +885,8 @@ end)
 
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
-    characterPending = true
-    preciseStale = true
+    character = nil
+    damageMeter.onLogin()
     unlocksStale = true
     book.retry()
   end
@@ -1047,8 +905,14 @@ local NO_AURAS = { buffs = {}, debuffs = {} }
 local tickArrived = true
 
 Event.ServerLogic.Subscribe("refresh", function()
-  if characterPending and readCharacter() then
-    profileChanged()
+  if character == nil then
+    local switched = readCharacter()
+    if character ~= nil then
+      damageMeter.setCharacter(character)
+    end
+    if switched then
+      profileChanged()
+    end
   end
   readModules()
   logicTicks = 0
@@ -1065,11 +929,11 @@ Event.ServerLogic.Subscribe("refresh", function()
   local combat = (needed or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
   inCombat = needed and combat or nil
   if metered then
-    tickMeter(combat)
+    damageMeter.tick(combat == 1)
   end
   nearby.tick()
   rolePicker.tick()
-  if not characterPending and book.step() then
+  if character ~= nil and book.step() then
     tracker.seed(book.info())
     tracker.seed(saved.known())
     -- Cooldowns running since before the plugin loaded send no change until they next fire.
@@ -1079,7 +943,7 @@ Event.ServerLogic.Subscribe("refresh", function()
         tracker.seedVar(name, math.floor(value))
       end
     end
-  elseif unlocksStale and not characterPending then
+  elseif unlocksStale and character ~= nil then
     unlocksStale = false
     book.relock()
   end
@@ -1122,10 +986,8 @@ function PluginShutdown()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
-  fightList.close()
-  history.destroy()
+  damageMeter.destroy()
   minimapIcon.destroy()
-  elements.meter.destroy()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end
