@@ -316,6 +316,19 @@ function interfaces.write(obj, field, value)
   pcall(assign, obj, field, value)
 end
 
+local function results(ok, ...)
+  if ok then
+    return ...
+  end
+end
+
+-- fn wrapped to return its results, or nothing when it raises, as a client call on a missing thing does.
+function interfaces.guarded(fn)
+  return function(...)
+    return results(pcall(fn, ...))
+  end
+end
+
 -- Calls fn(key, child, categoryID, dynamicID, arg) for each dynamic child of c, with key
 -- prefix .. ":category:dynamic". An id that cannot be read reads nil. arg passes through, so a caller needs no
 -- closure of its own.

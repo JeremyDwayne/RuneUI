@@ -10,6 +10,7 @@ local adapter = {}
 
 local read = interfaces.read
 local component = interfaces.component
+local guarded = interfaces.guarded
 local label = interfaces.label
 local MAIN_BAR = interfaces.MAIN_BAR
 local TARGET_PANEL = interfaces.TARGET_PANEL
@@ -71,17 +72,12 @@ function adapter.typedLength()
   return length
 end
 
-local function readVarbit(name)
-  local varbit = var.VarPlayer[name]
-  return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
-end
-
 -- The VarPlayer varbit name as { base, mask }: its base var's name and the bits it covers, or nil when the
 -- client lacks it.
-function adapter.varbit(name)
-  local ok, found = pcall(readVarbit, name)
-  return ok and found or nil
-end
+adapter.varbit = guarded(function(name)
+  local varbit = var.VarPlayer[name]
+  return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
+end)
 
 -- Name, old value and new value of an Event.VarTransmit payload.
 function adapter.varChange(e)
@@ -111,34 +107,7 @@ function adapter.playerName()
   return entity and read(entity, "displayName") or nil
 end
 
-local equipmentWarned = false
-
--- Whether a Soulbound lantern, augmented or not, is worn. The inventory proxy's valid reads nil, so a nil
--- result from Find is the only failure check.
-local function lanternEquipped()
-  local ok, result = pcall(function()
-    local inv = Inventory.Find(interfaces.WORN_INV)
-    if inv == nil then
-      return false
-    end
-    for _, slot in ipairs(inv:GetSlots() or {}) do
-      local name = read(slot.obj, "name")
-      if type(name) == "string" and name:lower():find("soulbound lantern", 1, true) then
-        return true
-      end
-    end
-    return false
-  end)
-  if not ok and not equipmentWarned then
-    equipmentWarned = true
-    log("cannot read equipment:", result)
-  end
-  return ok and result
-end
-
--- Cached lanternEquipped() result; nil until the next read rescans.
-local lantern = nil
--- The worn weapons as { id, name }, main hand first, cached until the worn gear changes.
+-- What adapter.weapons read, until the worn gear changes.
 local weapons = nil
 -- Whether the worn gear has been read for adapter.hands since it changed, and the hands it gave.
 local handsRead = false
@@ -163,7 +132,6 @@ end
 
 -- Makes the next read of the worn gear read the client again.
 function adapter.gearChanged()
-  lantern = nil
   handsRead = false
   weapons = nil
   adapter.ammoChanged()
@@ -358,6 +326,8 @@ function adapter.hands()
   return hands
 end
 
+local LANTERN = { "soulbound lantern" }
+
 -- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
 -- wearing marks, by the spender's key, each that needs a weapon and has it worn, and balance is whether a worn one's
 -- balanceVar reads on. familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as
@@ -373,9 +343,6 @@ function adapter.resourceReads(spenders)
       balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0
     end
   end
-  if lantern == nil then
-    lantern = lanternEquipped()
-  end
   local familiarLife = varValue("VarPlayer", "LORE_FOLLOWER_LIFEPOINTS")
   local familiar = nil
   if type(familiarLife) == "number" and familiarLife > 0 then
@@ -388,7 +355,7 @@ function adapter.resourceReads(spenders)
   return {
     adrenaline = varValue("VarPlayer", "SA_ENERGY"),
     spenders = counts,
-    lantern = lantern,
+    lantern = adapter.wears(LANTERN),
     berserk = (varValue("VarPlayer", "COMBATV2_BUFF_MELEE_BERSERK_ACTIVE") or 0) > 0,
     familiar = familiar,
     wearing = wearing,
@@ -757,37 +724,25 @@ end
 
 -- Nameplates ------------------------------------------------------------------------------------------------
 
-local function placeOf(entity)
-  local tile = entity.coordGrid
-  return tile.x, tile.z
-end
-
 -- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC each
 -- server tick while NPC names are shown.
-function adapter.place(entity)
-  local ok, x, z = pcall(placeOf, entity)
-  if ok then
-    return x, z
-  end
-end
-
-local function selfEntity()
-  return PlayerList.Self()
-end
+adapter.place = guarded(function(entity)
+  local tile = entity.coordGrid
+  return tile.x, tile.z
+end)
 
 -- adapter.place for the player, or nil before login.
-function adapter.selfPlace()
-  local ok, entity = pcall(selfEntity)
-  if ok and entity ~= nil then
-    return adapter.place(entity)
-  end
-end
+adapter.selfPlace = guarded(function()
+  return adapter.place(PlayerList.Self())
+end)
 
 -- Tiles either side of the camera's focus that tileWidth measures across, so a whole screen unit of rounding is
 -- a small part of a tile.
 local ZOOM_TILES = 2
 
-local function widthAtFocus()
+-- How many UI units wide a tile draws at the camera's focus, which grows as the player zooms in, or nil while the
+-- camera does not read. Runs each server tick while plates are shown.
+adapter.tileWidth = guarded(function()
   if not Camera.IsAvailable() then
     return nil
   end
@@ -803,16 +758,7 @@ local function widthAtFocus()
   local from = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x - x, focus.y, focus.z - z))
   local to = ScreenConvert.Vector3ToScreen(Vector3.new(focus.x + x, focus.y, focus.z + z))
   return math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2) / (2 * ZOOM_TILES)
-end
-
--- How many UI units wide a tile draws at the camera's focus, which grows as the player zooms in, or nil while the
--- camera does not read. Runs each server tick while plates are shown.
-function adapter.tileWidth()
-  local ok, width = pcall(widthAtFocus)
-  if ok then
-    return width
-  end
-end
+end)
 
 -- The name the boss bar shows, or nil while none shows.
 function adapter.bossName()
@@ -937,38 +883,20 @@ function adapter.runeday()
   end
 end
 
-local function boxOf(interfaceID, staticID)
-  local c = ui.Interfaces:GetComponent(interfaceID, staticID)
-  if c == nil or c.visibleGlobal ~= true then
-    return nil
-  end
-  local at = c.xyGlobal
-  return at.x, at.y, c.width, c.height
-end
-
 -- Where the game's minimap sits on the screen as x, y, width and height, or nil while it does not show.
 function adapter.minimapBox()
-  local ok, x, y, w, h = pcall(boxOf, interfaces.MINIMAP, interfaces.MINIMAP_ROOT)
-  w, h = tonumber(w), tonumber(h)
-  if ok and type(x) == "number" and type(y) == "number" and w ~= nil and h ~= nil and w > 0 and h > 0 then
-    return x, y, w, h
-  end
+  return box(component(interfaces.MINIMAP, interfaces.MINIMAP_ROOT))
 end
 
-local function resource(name)
+-- The image resources/<name>.png, loaded, as a ui.Sprite takes it, or nil when the plugin holds none or it does
+-- not load.
+adapter.image = guarded(function(name)
   local image = Plugin.resources[name]
   if image ~= nil and not image.loaded then
     image:Load()
   end
   return image ~= nil and image.loaded and image or nil
-end
-
--- The image resources/<name>.png, loaded, as a ui.Sprite takes it, or nil when the plugin holds none or it does
--- not load.
-function adapter.image(name)
-  local ok, image = pcall(resource, name)
-  return ok and image or nil
-end
+end)
 
 -- Whether the game's right click menu is open.
 function adapter.menuOpen()
@@ -978,29 +906,22 @@ end
 
 -- The time on the game's clock, such as "22:43", or nil while its label holds none.
 function adapter.clockText()
-  local ok, text = pcall(label, interfaces.MINIMAP, interfaces.CLOCK_TEXT)
-  if ok and type(text) == "string" and text:match("^%d%d?:%d%d$") then
+  local text = label(interfaces.MINIMAP, interfaces.CLOCK_TEXT)
+  if text ~= nil and text:match("^%d%d?:%d%d$") then
     return text
   end
-end
-
-local function headOnScreen(entity, overlay)
-  local feet = entity.position
-  local y = (overlay ~= nil and overlay >= 0) and feet.y + overlay or entity.aabb.maxY
-  local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
-  return at.x, at.y
 end
 
 -- Where the game anchors a player or NPC entity's health bar on screen: over its position, overlay fine units over
 -- its feet, else at the top of its bounding box, whose centre a model reaching past its tile pulls off the
 -- position. nil once the entity is gone or the point cannot be placed. Runs for every plate in view on every
 -- rendered frame while plates are shown.
-function adapter.headPosition(entity, overlay)
-  local ok, x, y = pcall(headOnScreen, entity, overlay)
-  if ok then
-    return x, y
-  end
-end
+adapter.headPosition = guarded(function(entity, overlay)
+  local feet = entity.position
+  local y = (overlay ~= nil and overlay >= 0) and feet.y + overlay or entity.aabb.maxY
+  local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
+  return at.x, at.y
+end)
 
 -- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
@@ -1199,7 +1120,9 @@ local function nameAndIcon(struct)
   return name, icon
 end
 
-local function readJustUsed()
+-- The ability in COMBATV2_JUST_USED_ABILITY as { key, name, icon }, or nil when it has neither a name nor an
+-- icon. key is the struct name without COMBATV2_ABILITY_, matching the cooldown keys in src/cooldowns.
+adapter.justUsed = guarded(function()
   local struct = varValue("VarClient", "COMBATV2_JUST_USED_ABILITY")
   if struct == nil then
     return nil
@@ -1209,16 +1132,12 @@ local function readJustUsed()
     return nil
   end
   return { key = (tostring(read(struct, "configName")):gsub("^COMBATV2_ABILITY_", "")), name = name, icon = icon }
-end
+end)
 
--- The ability in COMBATV2_JUST_USED_ABILITY as { key, name, icon }, or nil when it has neither a name nor an
--- icon. key is the struct name without COMBATV2_ABILITY_, matching the cooldown keys in src/cooldowns.
-function adapter.justUsed()
-  local ok, info = pcall(readJustUsed)
-  return ok and info or nil
-end
-
-local function readIconStruct(structID)
+-- The combat or spell struct at structID, named COMBATV2_ or MAGIC_ such as MAGIC_VULNERABILITY, as
+-- { configName, icon, name, isCast }, or nil when it is another kind of struct or lacks either param. Names the
+-- channelled ability for src/channel and the just-used ability for src/targeteffects.
+adapter.iconStruct = guarded(function(structID)
   local struct = config.Struct.FromID(structID)
   if struct == nil then
     return nil
@@ -1238,15 +1157,7 @@ local function readIconStruct(structID)
     name = name,
     isCast = isCast ~= nil and struct:HasParam(isCast) and struct:GetParamValue(isCast) == true,
   }
-end
-
--- The combat or spell struct at structID, named COMBATV2_ or MAGIC_ such as MAGIC_VULNERABILITY, as
--- { configName, icon, name, isCast }, or nil when it is another kind of struct or lacks either param. Names the
--- channelled ability for src/channel and the just-used ability for src/targeteffects.
-function adapter.iconStruct(structID)
-  local ok, struct = pcall(readIconStruct, structID)
-  return ok and struct or nil
-end
+end)
 
 local function readEntry(struct)
   local name, icon = nameAndIcon(struct)
@@ -1260,47 +1171,31 @@ local function readEntry(struct)
   return { struct = configName, name = name, icon = math.tointeger(icon), level = level and level > 1 and level or nil }
 end
 
-local function readBook(enum)
+-- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon, level }, struct
+-- being the config name and level the one its COMBATV2_ABILITY_LEVEL_REQ param asks, or nil when it does not read.
+-- Reads the client once for each entry, so src/abilitybook asks for one book a tick and keeps what it gets.
+adapter.abilityBook = guarded(function(enum)
   local entries = {}
   for _, pair in ipairs(config.Enum[enum].values) do
     entries[#entries + 1] = readEntry(pair[2])
   end
   return entries
-end
-
--- The abilities of one of the game's ability books, an enum of structs, as { struct, name, icon, level }, struct
--- being the config name and level the one its COMBATV2_ABILITY_LEVEL_REQ param asks, or nil when it does not read.
--- Reads the client once for each entry, so src/abilitybook asks for one book a tick and keeps what it gets.
-function adapter.abilityBook(enum)
-  local ok, entries = pcall(readBook, enum)
-  return ok and entries or nil
-end
-
-local function readNamed(name)
-  return readEntry(config.Struct[name])
-end
+end)
 
 -- The ability struct with config name name as { struct, name, icon, level }, or nil.
-function adapter.abilityStruct(name)
-  local ok, entry = pcall(readNamed, name)
-  return ok and entry or nil
-end
-
-local function readLevel(skill)
-  return Player.GetLevelCapped(SkillType[skill])
-end
+adapter.abilityStruct = guarded(function(name)
+  return readEntry(config.Struct[name])
+end)
 
 -- The player's level in skill, a SkillType name such as MAGIC, from their experience and not boosted or drained, or
 -- nil when it does not read.
-function adapter.skillLevel(skill)
-  local ok, level = pcall(readLevel, skill)
-  return ok and type(level) == "number" and level or nil
-end
+adapter.skillLevel = guarded(function(skill)
+  return Player.GetLevelCapped(SkillType[skill])
+end)
 
 -- Whether the client has a cooldown var for a src/cooldowns key.
 function adapter.hasCooldown(key)
-  local ok, found = pcall(read, var.VarPlayer, "COMBATV2_COOLDOWN_" .. key .. "_START")
-  return ok and found ~= nil
+  return read(var.VarPlayer, "COMBATV2_COOLDOWN_" .. key .. "_START") ~= nil
 end
 
 local function readCooldown(name)
@@ -1367,7 +1262,9 @@ end
 -- An item's options that mean it can be worn or wielded.
 local WEAR_OPS = { Wear = true, Wield = true }
 
-local function readWearable(objID)
+-- An item id's name and whether it can be worn or wielded, for src/itemindex, or nil for no item and for one that is
+-- neither worn nor sold on the Grand Exchange, which leaves out items the game holds and players cannot get.
+adapter.readItem = guarded(function(objID)
   local obj = config.Obj.FromID(objID)
   local name = obj.name
   if type(name) ~= "string" or name == "" or name == "null" then
@@ -1381,23 +1278,17 @@ local function readWearable(objID)
   if obj.isStockmarket then
     return name, false
   end
-end
-
--- An item id's name and whether it can be worn or wielded, for src/itemindex, or nil for no item and for one that is
--- neither worn nor sold on the Grand Exchange, which leaves out items the game holds and players cannot get.
-function adapter.readItem(objID)
-  local ok, name, wearable = pcall(readWearable, objID)
-  if ok then
-    return name, wearable
-  end
-end
+end)
 
 -- The name of an item id, for src/icons, or nil.
 function adapter.itemName(objID)
   return text(readItemName, objID)
 end
 
-local function readWeapon(name)
+-- A weapon special's struct with config name name, such as COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN, as
+-- { struct, name, icon, weapon }: the special's name, its weapon's item as a negative icon and that item's name, or
+-- nil.
+adapter.weaponSpecial = guarded(function(name)
   local struct = config.Struct[name]
   local special = nameAndIcon(struct)
   local param = config.Param.COMBATV2_ABILITY_OBJECT
@@ -1407,15 +1298,7 @@ local function readWeapon(name)
     return nil
   end
   return { struct = name, name = special, icon = -objID, weapon = readItemName(objID) }
-end
-
--- A weapon special's struct with config name name, such as COMBATV2_ABILITY_WEAPON_INSTABILITY_COOLDOWN, as
--- { struct, name, icon, weapon }: the special's name, its weapon's item as a negative icon and that item's name, or
--- nil.
-function adapter.weaponSpecial(name)
-  local ok, entry = pcall(readWeapon, name)
-  return ok and entry or nil
-end
+end)
 
 -- The config name of a sprite id, for src/icons, or nil.
 function adapter.spriteName(sprite)

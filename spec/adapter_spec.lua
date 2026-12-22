@@ -2,18 +2,13 @@ _G.log = function() end
 _G.var = { VarPlayer = {} }
 local adapter = require("src/adapter")
 
--- The worn inventory as the client returns it: valid reads nil and slots hold ObjType proxies.
-local function wearing(...)
-  local slots = {}
-  for i, name in ipairs({ ... }) do
-    slots[i] = { obj = { name = name }, count = 1 }
-  end
-  slots[#slots + 1] = { obj = { name = "" }, count = 0 }
+-- The worn inventory as the client returns it, holding offhand, an item's name, in the off-hand slot.
+local function wearing(offhand)
   _G.Inventory = {
     Find = function()
       return {
-        GetSlots = function()
-          return slots
+        GetSlot = function(_, index)
+          return index == 6 and { obj = { id = 1, name = offhand }, count = 1 } or { obj = { id = -1 }, count = 0 }
         end,
       }
     end,
@@ -22,10 +17,10 @@ end
 
 describe("adapter.resourceReads", function()
   it("detects a worn soulbound lantern, augmented or not, rescanning only when worn gear changes", function()
-    wearing("Crown of the First Necromancer", "Augmented Soulbound lantern")
+    wearing("Augmented Soulbound lantern")
     adapter.inventoryChanged({ inv = { id = 94 } })
     assert.is_true(adapter.resourceReads({}).lantern)
-    wearing("Crown of the First Necromancer")
+    wearing("Dragon defender")
     adapter.inventoryChanged({ inv = { id = 93 } })
     assert.is_true(adapter.resourceReads({}).lantern)
     adapter.inventoryChanged({ inv = { id = 94 } })
