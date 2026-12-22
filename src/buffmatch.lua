@@ -7,32 +7,31 @@ local spirits = require("src/spirits")
 
 local buffmatch = {}
 
-local S = id.Sprite
 local NONE = {}
 
 -- The buff bar sprites of the abilities whose buff shows under another sprite than the tile's icon, by cooldown key.
 local BY_KEY = {
-  MAGIC_SUNSHINE = { S.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE },
+  MAGIC_SUNSHINE = { id.Sprite.COMBAT_ABILITY_ICON_MAGIC_SOLAR_CHARGE },
   -- Greater Death's Swiftness's tile shows its own icon, and its buff the base ability's.
-  RANGED_DEATHS_SWIFTNESS = { S.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS },
+  RANGED_DEATHS_SWIFTNESS = { id.Sprite.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS },
   -- Searing Winds counts the abilities left that Galeshot buffs.
-  RANGED_GALESHOT = { S.BUFF_ICON_RANGED_SEARING_WINDS },
-  RANGED_IMBUE_SHADOWS = { S.BUFF_ICON_RANGED_IMBUED_SHADOWS },
+  RANGED_GALESHOT = { id.Sprite.BUFF_ICON_RANGED_SEARING_WINDS },
+  RANGED_IMBUE_SHADOWS = { id.Sprite.BUFF_ICON_RANGED_IMBUED_SHADOWS },
   -- Asphyxiate's Channelled Might, the critical hit buff its channel leaves.
-  MAGIC_CHOKE = { S.BUFF_ICON_MAGIC_ASPHYXIATE },
+  MAGIC_CHOKE = { id.Sprite.BUFF_ICON_MAGIC_ASPHYXIATE },
   -- Tsunami's 30 s of magic critical hits giving 8% more adrenaline, which the ranged effect's icon shares.
-  MAGIC_TSUNAMI = { S.BUFF_ICON_COMBAT_ADRENALINE_CRIT },
-  NECROMANCY_SPLIT_SOUL = { S.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
-  WEAPON_BALANCE_BY_FORCE = { S.BUFF_ICON_BALANCE_BY_FORCE },
-  WEAPON_SOULFIRE = { S.SWORLDS_ICON_02_COMBUSTION_72PX },
+  MAGIC_TSUNAMI = { id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT },
+  NECROMANCY_SPLIT_SOUL = { id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
+  WEAPON_BALANCE_BY_FORCE = { id.Sprite.BUFF_ICON_BALANCE_BY_FORCE },
+  WEAPON_SOULFIRE = { id.Sprite.SWORLDS_ICON_02_COMBUSTION_72PX },
   -- Death Essence, which the buff bar shows as the guard itself.
   WEAPON_NECRO_RASIAL_ARMGUARD_T95 = { ids.item(id.Obj.NECRO_RASIAL_ARMGUARD_T95) },
   -- The Eldritch crossbow's buff shares the icon of the necromancy ability of the same name.
-  WEAPON_SPLIT_SOUL = { S.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
-  NECROMANCY_INVOKE_DEATH = { S.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
-  NECROMANCY_DARKNESS = { S.BUFF_ICON_NECROMANCY_DARKNESS },
-  NECROMANCY_THREADS_OF_FATE = { S.BUFF_ICON_NECROMANCY_THREADS_OF_FATE },
-  NECROMANCY_INVOKE_LORD_OF_BONES = { S.BUFF_ICON_NECROMANCY_LORD_OF_BONES },
+  WEAPON_SPLIT_SOUL = { id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL },
+  NECROMANCY_INVOKE_DEATH = { id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
+  NECROMANCY_DARKNESS = { id.Sprite.BUFF_ICON_NECROMANCY_DARKNESS },
+  NECROMANCY_THREADS_OF_FATE = { id.Sprite.BUFF_ICON_NECROMANCY_THREADS_OF_FATE },
+  NECROMANCY_INVOKE_LORD_OF_BONES = { id.Sprite.BUFF_ICON_NECROMANCY_LORD_OF_BONES },
 }
 for _, spirit in ipairs(spirits.LIST) do
   BY_KEY[spirit.conjure] = { spirit.buff }
