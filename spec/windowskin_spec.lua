@@ -1,4 +1,5 @@
 _G.log = function() end
+local style = require("src/settings/style")
 
 -- Interface 1477 as the client builds it for four windows from src/data/windowframes: the backpack, open, with
 -- sprites under its background :104, border :108 and tab strip :110 plus a label under the border, and its tabs
@@ -115,6 +116,37 @@ describe("windowskin", function()
     assert.are.same({ DARK, DARK, DARK }, stub.rgbs(344))
     assert.are.same({ BLUE, BLUE, BLUE }, stub.rgbs(348))
     assert.are.same({ BLUE, BLUE, BLUE }, stub.rgbs(349))
+  end)
+
+  it("tints by the worn weapon's combat style, in the default colours before one is known", function()
+    local stub, windowskin = loadWindows()
+    local look = { windowFrameColour = "style", windowBackgroundColour = "style" }
+    windowskin.apply(look, nil, nil)
+    assert.are.same({ BLUE, DARK }, { stub.rgbs(108)[1], stub.rgbs(104)[1] })
+    windowskin.apply(look, nil, "melee")
+    local melee = style.windowRgb("windowFrameColour", "style", "melee")
+    assert.are.same({ melee, melee }, { stub.rgbs(108)[1], stub.rgbs(104)[1] })
+    stub.writes = 0
+    windowskin.apply(look, nil, "melee")
+    windowskin.onFrame()
+    assert.are.equal(0, stub.writes)
+    windowskin.apply({ windowFrameColour = "blue", windowBackgroundColour = "dark" }, nil, "magic")
+    assert.are.same({ BLUE, DARK }, { stub.rgbs(108)[1], stub.rgbs(104)[1] })
+  end)
+
+  it("repaints only the open windows on a weapon swap, and a closed one as it opens", function()
+    local stub, windowskin = loadWindows()
+    local look = { windowFrameColour = "style", windowBackgroundColour = "game" }
+    local magic = style.windowRgb("windowFrameColour", "style", "magic")
+    local ranged = style.windowRgb("windowFrameColour", "style", "ranged")
+    stub.open()
+    windowskin.apply(look, nil, "magic")
+    stub.windows[94].visibleGlobal = false
+    windowskin.apply(look, nil, "ranged")
+    assert.are.same({ ranged, magic }, { stub.rgbs(108)[1], stub.rgbs(100)[1] })
+    stub.windows[94].visibleGlobal = true
+    windowskin.apply(look, nil, "ranged")
+    assert.are.equal(ranged, stub.rgbs(100)[1])
   end)
 
   it("puts the game's look back on every window once restyling is turned off", function()

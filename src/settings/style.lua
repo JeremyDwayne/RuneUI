@@ -94,8 +94,12 @@ local DEFAULT = { id = "default", label = "Default" }
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
 -- Nameplate colours have no Combat style.
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
--- Game leaves a window's sprites untinted.
-style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
+-- Game leaves a window's sprites untinted, and Combat style takes the worn weapon's WINDOW_STYLES tint.
+style.WINDOW_COLOURS =
+  { DEFAULT, { id = "game", label = "Game" }, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- The tint each combat style gives a window. A tint darkens the game's brown sprite, which leaves STYLE_COLOURS too
+-- close to tell apart with red-green colour blindness, so these differ in lightness as well as hue.
+local WINDOW_STYLES = { magic = 0x73d0ff, ranged = 0xcbffa6, melee = 0xb30909, necromancy = 0x8833ff }
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do
@@ -212,6 +216,12 @@ local OUTLINE_FONTS = {
 }
 
 -- The client's outlined copy of a font name, or nil when it has none.
+-- A window colour field's saved value as the tint its sprites take, Combat style taking equippedStyle's.
+function style.windowRgb(field, saved, equippedStyle)
+  local default = style.DEFAULT_COLOURS[field]
+  return style.colourRgb(saved, default, WINDOW_STYLES[equippedStyle] or default)
+end
+
 function style.outlineFont(name)
   return OUTLINE_FONTS[name]
 end

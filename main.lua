@@ -285,7 +285,7 @@ end
 function refresh()
   readModules()
   local appearance = saved.appearance()
-  gameui.apply(appearance, saved.windowOpacities(), hides)
+  gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
   local restyled = restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)

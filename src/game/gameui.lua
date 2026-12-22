@@ -40,14 +40,14 @@ local HELD = {
 }
 
 -- Runs each server tick with the appearance settings and hides, { targetPanel, castBar, buffs, debuffs } saying
--- which game interfaces RuneUI stands in for, hiding or showing each, and each window's opacity, { [name] = percent }
--- for the windows below 100.
-function gameui.apply(appearance, windowOpacities, hides)
+-- which game interfaces RuneUI stands in for, hiding or showing each, each window's opacity, { [name] = percent }
+-- for the windows below 100, and the worn weapon's combat style, which can colour the windows.
+function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
   for name, held in pairs(HELD) do
     held.hide(hides[name])
   end
   actionbars.fade(appearance)
-  windowskin.apply(appearance, windowOpacities)
+  windowskin.apply(appearance, windowOpacities, equippedStyle)
 end
 
 -- Runs on each var change.

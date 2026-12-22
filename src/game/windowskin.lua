@@ -38,7 +38,9 @@ local frameTint, backgroundTint = NO_TINT, NO_TINT
 local globalOpacity = 100
 local opacities = {}
 local fading = false
--- Frames restyled since load, by name, so a change repaints closed ones too.
+-- Whether every window is in the game's look, so there is nothing to keep restyled.
+local idle = true
+-- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
 local painted = {}
 -- Each faded sprite's own alpha, and the alpha RuneUI last wrote on it, by static * KEY + dynamic.
 local originals = {}
@@ -204,17 +206,16 @@ local function opacitiesChanged(saved)
   return false
 end
 
--- Runs each server tick with the appearance settings and the windows given their own opacity, { [name] =
--- percent }. With restyleWindows false every window takes the game's look. A change repaints every frame
--- restyled so far; with nothing to restyle nothing more is read until a setting changes.
-function windowskin.apply(appearance, saved)
+-- Runs each server tick with the appearance settings, the windows given their own opacity, { [name] = percent }, and
+-- the worn weapon's combat style. With restyleWindows false every window takes the game's look. A change repaints the
+-- open frames, and a closed one as it opens; with nothing to restyle nothing more is read until a setting changes.
+function windowskin.apply(appearance, saved, equippedStyle)
   if appearance.restyleWindows == false then
     appearance, saved = GAME_LOOK, NO_OPACITIES
   end
   saved = saved or {}
-  local defaults = style.DEFAULT_COLOURS
-  local frame = style.colourRgb(appearance.windowFrameColour, defaults.windowFrameColour)
-  local background = style.colourRgb(appearance.windowBackgroundColour, defaults.windowBackgroundColour)
+  local frame = style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle)
+  local background = style.windowRgb("windowBackgroundColour", appearance.windowBackgroundColour, equippedStyle)
   local global = appearance.windowOpacity or 100
   if frame ~= frameTint or background ~= backgroundTint or global ~= globalOpacity or opacitiesChanged(saved) then
     frameTint, backgroundTint, globalOpacity = frame, background, global
@@ -224,20 +225,18 @@ function windowskin.apply(appearance, saved)
       opacities[name] = percent
       fading = fading or percent < 100
     end
-    for _, f in pairs(painted) do
-      paint(f)
-    end
-    probes = {}
-    watch = nil
-    tabbedCount = 0
-    if frameTint == NO_TINT and backgroundTint == NO_TINT and not fading then
+    probes, watch, tabbedCount = {}, nil, 0
+    idle = frameTint == NO_TINT and backgroundTint == NO_TINT and not fading
+    if idle then
+      for _, f in pairs(painted) do
+        paint(f)
+      end
       painted = {}
     end
   end
-  if frameTint == NO_TINT and backgroundTint == NO_TINT and not fading then
-    return
+  if not idle then
+    paintOpen()
   end
-  paintOpen()
 end
 
 -- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per

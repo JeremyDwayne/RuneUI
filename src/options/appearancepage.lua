@@ -477,7 +477,7 @@ function appearancepage.windows(page, width, height, deps, state)
         if value == "game" then
           return GAME_SWATCHES[field]
         end
-        return style.colourRgb(value, style.DEFAULT_COLOURS[field])
+        return style.windowRgb(field, value, deps.tracker.style())
       end)
     end
 

@@ -186,7 +186,7 @@ describe("savedappearance", function()
         lifepoints = "all",
         playerWidth = 175,
         targetHeight = 100,
-        windowFrameColour = "style",
+        windowFrameColour = "none",
         windowBackgroundColour = -1,
         windowOpacity = 42,
         plateFont = "papyrus",
