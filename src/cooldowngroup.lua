@@ -805,16 +805,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     if changed then
       display = {
-        labels = {},
+        labels = labels.read(d.labels, d.labels),
         background = background,
         border = edge,
         timers = timerbars.read(d.timers),
       }
       for _, field in ipairs(DISPLAY) do
         display[field] = d[field]
-      end
-      for id, setting in pairs(d.labels) do
-        display.labels[id] = labels.read(setting, setting)
       end
       restyle()
     end

@@ -5,6 +5,7 @@
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local edits = require("src/edits")
 local families = require("src/families")
+local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
 local spirits = require("src/spirits")
@@ -26,10 +27,8 @@ local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuf
 -- table with its default src/labels setting, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
 savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
-savedauras.GROUP_LABELS = {
-  Time = { on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" },
-  Stacks = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
-}
+savedauras.GROUP_LABELS =
+  labeldefs.defaults({ labeldefs.new("Time", "Time left", 5), labeldefs.new("Stacks", "Stacks", 3) })
 
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
@@ -195,19 +194,15 @@ local function readGroup(saved)
     return nil
   end
   local sprites = readEntries(saved.sprites)
-  local own = util.tableOr(saved.labels)
   local record = {
     name = "buffs" .. number,
     title = groupTitle(saved.title) or ("Group " .. number),
     sprites = sprites,
     size = groupSize(saved.size) or savedauras.GROUP_SIZE.default,
-    labels = {},
+    labels = labels.read(saved.labels, savedauras.GROUP_LABELS),
     timers = timerbars.read(saved.timers),
     on = saved.on ~= false,
   }
-  for id, default in pairs(savedauras.GROUP_LABELS) do
-    record.labels[id] = labels.read(own[id], default)
-  end
   return record
 end
 
@@ -653,9 +648,7 @@ function savedauras.load(store)
   function s.resetBuffGroupLabels(name)
     local group = groupOf(name)
     if group ~= nil then
-      for id, default in pairs(savedauras.GROUP_LABELS) do
-        group.labels[id] = labels.read(nil, default)
-      end
+      group.labels = labels.read(nil, savedauras.GROUP_LABELS)
       groupEdit.changed()
     end
   end

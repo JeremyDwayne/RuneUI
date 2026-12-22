@@ -67,17 +67,6 @@ for field, range in pairs(savedparty.TIER_RANGES) do
   end
 end
 
--- Tier id's labels from saved, a stored tier. A tier saved before labels had settings kept its name's and number's
--- sizes under nameSize and numberSize.
-local function readLabels(saved, id)
-  local own = util.tableOr(saved.labels)
-  local out = {}
-  for name, default in pairs(party.defaultLabels(id)) do
-    out[name] = labels.read(own[name], labels.read({ size = saved[name .. "Size"] }, default))
-  end
-  return out
-end
-
 -- Tier id's saved settings over its defaults, dropping each malformed one. grid is the one { fill, growX, growY } that
 -- earlier saves hold for every tier, which a tier with none of its own takes.
 local function readTier(saved, grid, id)
@@ -95,7 +84,9 @@ local function readTier(saved, grid, id)
       end
     end
   end
-  tier.labels = readLabels(saved, id)
+  -- A tier saved before labels had settings kept its name's and number's sizes under these.
+  local older = { name = { size = saved.nameSize }, number = { size = saved.numberSize } }
+  tier.labels = labels.read(saved.labels, labels.read(older, party.defaultLabels(id)))
   return tier
 end
 
@@ -168,7 +159,7 @@ function savedparty.load(store)
         tier[field] = tiers[id][field]
       end
       if tier ~= tiers[id] then
-        tier.labels = readLabels({ labels = tiers[id].labels }, each)
+        tier.labels = labels.read(tiers[id].labels, party.defaultLabels(each))
       end
     end
     edit.changed()

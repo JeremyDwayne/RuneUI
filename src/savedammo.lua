@@ -1,6 +1,7 @@
 -- Saved ammo icon and ammo text: whether each shows, its look, when it shows and its labels, under one key. Pure:
 -- reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local edits = require("src/edits")
+local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
 local styling = require("src/style")
@@ -29,14 +30,12 @@ savedammo.STACKS = {
 savedammo.ICON_SIZE = { min = 24, max = 80 }
 -- Each label of the icon and its default: on the icon, the name along the bottom, the stacks top right and the
 -- earned buff's time in the middle. The text draws in its name label's size and colour.
-local function label(id, name, place)
-  return { id = id, label = name, default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
-end
-savedammo.LABELS = { label("name", "Name", 8), label("stacks", "Stacks", 3), label("earned", "Earned buff time", 5) }
-local LABEL_DEFAULTS = {}
-for _, def in ipairs(savedammo.LABELS) do
-  LABEL_DEFAULTS[def.id] = def.default
-end
+savedammo.LABELS = {
+  labeldefs.new("name", "Name", 8),
+  labeldefs.new("stacks", "Stacks", 3),
+  labeldefs.new("earned", "Earned buff time", 5),
+}
+local LABEL_DEFAULTS = labeldefs.defaults(savedammo.LABELS)
 
 -- Which edge of the text stays still as it grows: its left, its middle or its right.
 savedammo.ALIGNS = {
@@ -79,19 +78,10 @@ local CHECKS = {
   end,
 }
 
-local function readLabels(saved)
-  saved = util.tableOr(saved)
-  local out = {}
-  for _, def in ipairs(savedammo.LABELS) do
-    out[def.id] = labels.read(saved[def.id], def.default)
-  end
-  return out
-end
-
 -- An element's settings from saved, a stored table or nil, with each missing or malformed one at its default.
 local function readElement(saved, id)
   saved = util.tableOr(saved)
-  local out = { rule = showrules.read(nil), labels = readLabels(saved.labels) }
+  local out = { rule = showrules.read(nil), labels = labels.read(saved.labels, LABEL_DEFAULTS) }
   for field, value in pairs(DEFAULTS[id]) do
     out[field] = value
   end
@@ -139,7 +129,7 @@ function savedammo.load(store)
   end
 
   function s.resetAmmoLabels(id)
-    elements[id].labels = readLabels(nil)
+    elements[id].labels = labels.read(nil, LABEL_DEFAULTS)
     edit.changed(id)
   end
 

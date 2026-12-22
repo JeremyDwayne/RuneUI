@@ -7,6 +7,7 @@
 local autohide = require("src/autohide")
 local edits = require("src/edits")
 local frames = require("src/frames")
+local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local styling = require("src/style")
 local util = require("src/util")
@@ -218,61 +219,47 @@ for row, size in pairs(savedappearance.AURA_ICONS) do
   FIELDS[row .. "Icon"] = { size, range(savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max) }
 end
 
--- A label's id, its name on its Labels table and its default src/labels setting, which shows it unless off. A look
--- saved before labels had settings kept the text size of some under legacy, which they start at.
-local function label(id, title, place, legacy, off)
-  return {
-    id = id,
-    label = title,
-    legacy = legacy,
-    default = { on = not off, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
-  }
-end
 -- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
 -- frames, meter for the damage meter's header, and each aura row's by its name.
 savedappearance.LABEL_GROUPS = {
   frames = {
-    label("playerName", "Player name", 4),
-    label("playerValue", "Player value", 6),
-    label("playerPrayer", "Player prayer", 5, nil, true),
-    label("targetName", "Target name", 4),
-    label("targetValue", "Target value", 6),
+    labeldefs.new("playerName", "Player name", 4),
+    labeldefs.new("playerValue", "Player value", 6),
+    labeldefs.new("playerPrayer", "Player prayer", 5, false),
+    labeldefs.new("targetName", "Target name", 4),
+    labeldefs.new("targetValue", "Target value", 6),
   },
   meter = {
-    label("meterName", "Fight", 1),
-    label("meterTime", "Time", 3),
-    label("meterRate", "Rate", 7),
-    label("meterTotal", "Total", 9),
+    labeldefs.new("meterName", "Fight", 1),
+    labeldefs.new("meterTime", "Time", 3),
+    labeldefs.new("meterRate", "Rate", 7),
+    labeldefs.new("meterTotal", "Total", 9),
   },
 }
 for row in pairs(savedappearance.AURA_ICONS) do
   savedappearance.LABEL_GROUPS[row] = {
-    label(row .. "Time", "Time left", 5, row .. "Text"),
-    label(row .. "Stacks", "Stacks", 3, row .. "Text"),
+    labeldefs.new(row .. "Time", "Time left", 5),
+    labeldefs.new(row .. "Stacks", "Stacks", 3),
   }
 end
-local LABELS = {}
 local LABEL_DEFAULTS = {}
 for _, group in pairs(savedappearance.LABEL_GROUPS) do
   for _, def in ipairs(group) do
-    LABELS[def.id] = def
     LABEL_DEFAULTS[def.id] = def.default
   end
 end
 
--- Each label's src/labels setting by id, from saved, a stored appearance or nil.
+-- Each label's src/labels setting by id, from saved, a stored appearance. One saved before labels had settings kept the
+-- text size of each aura row's two under the row's name and Text.
 local function readLabels(saved)
-  local own = util.tableOr(saved.labels)
-  local out = {}
-  for id, def in pairs(LABELS) do
-    local default = def.default
-    local size = def.legacy and saved[def.legacy]
+  local older = {}
+  for row in pairs(savedappearance.AURA_ICONS) do
+    local size = saved[row .. "Text"]
     if wholeIn(size, savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max) then
-      default = labels.read({ size = whole(size) }, default)
+      older[row .. "Time"], older[row .. "Stacks"] = { size = size }, { size = size }
     end
-    out[id] = labels.read(own[id], default)
   end
-  return out
+  return labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
 end
 
 -- A saved appearance field's value, or its default when unknown or malformed.
@@ -362,8 +349,8 @@ function savedappearance.load(store)
 
   -- Puts the labels of group, a LABEL_GROUPS entry, back to their defaults.
   function s.resetElementLabels(group)
-    for _, def in ipairs(group) do
-      appearance.labels[def.id] = labels.read(nil, def.default)
+    for id, setting in pairs(labeldefs.defaults(group)) do
+      appearance.labels[id] = setting
     end
     edit.changed()
   end

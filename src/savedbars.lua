@@ -86,16 +86,9 @@ savedbars.CHECKS = CHECKS
 -- A bar's labels from saved, a stored bar, over defaults, a src/bardefs bar's labels. A bar saved before labels had
 -- settings kept whether its value showed under text and the size of every label under textSize.
 local function readLabels(saved, defaults)
-  local own = util.tableOr(saved.labels)
-  local out = {}
-  for id, default in pairs(defaults) do
-    local legacy = { size = labels.check("size", saved.textSize) }
-    if id == "value" then
-      legacy.on = labels.check("on", saved.text)
-    end
-    out[id] = labels.read(own[id], labels.read(legacy, default))
-  end
-  return out
+  local size = saved.textSize
+  local older = { value = { on = saved.text, size = size }, name = { size = size }, time = { size = size } }
+  return labels.read(saved.labels, labels.read(older, defaults))
 end
 
 local function readBar(saved, def)

@@ -58,23 +58,28 @@ function labels.check(field, value)
   return check and check(value)
 end
 
--- A setting from saved, a stored table or nil, with default's value for each field missing or malformed.
-function labels.read(saved, default)
+-- An element's settings by label id, one for each of defaults, from saved, a stored table or nil, with the default's
+-- value for each field missing or malformed.
+function labels.read(saved, defaults)
   saved = util.tableOr(saved)
-  local setting = {}
-  for _, field in ipairs(labels.FIELDS) do
-    local value = CHECKS[field](saved[field])
-    if value == nil then
-      value = default[field]
+  local settings = {}
+  for id, default in pairs(defaults) do
+    local own, setting = util.tableOr(saved[id]), {}
+    for _, field in ipairs(labels.FIELDS) do
+      local value = CHECKS[field](own[field])
+      if value == nil then
+        value = default[field]
+      end
+      setting[field] = value
     end
-    setting[field] = value
+    settings[id] = setting
   end
-  return setting
+  return settings
 end
 
 -- A copy of record, an element's saved settings, for saving, its labels, settings by id, holding only the fields that
--- differ from defaults, the default settings by id, so a profile string stays short. labels.read takes each setting
--- back over its default. With none differing the copy holds no labels.
+-- differ from defaults, the default settings by id, so a profile string stays short. labels.read takes them back. With
+-- none differing the copy holds no labels.
 function labels.saving(record, defaults)
   local out = {}
   for field, value in pairs(record) do

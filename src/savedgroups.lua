@@ -7,6 +7,7 @@
 -- set(key, table) and delete(key), so specs use a fake.
 local buffmatch = require("src/buffmatch")
 local edits = require("src/edits")
+local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
@@ -54,29 +55,16 @@ savedgroups.GROUPS = {
 -- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
 local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
 local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
--- The labels a bar's tiles draw, in the order its Labels tab lists them, each with its default setting. A bar saved
--- before labels had settings kept whether it showed some of them under legacy.
-local function label(id, title, place, on, legacy)
-  return {
-    id = id,
-    label = title,
-    legacy = legacy,
-    default = { on = on, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
-  }
-end
+-- The labels a bar's tiles draw, in the order its Labels tab lists them.
 savedgroups.LABELS = {
-  label("buff", "Buff time", 5, true),
-  label("seconds", "Cooldown", 5, true, "seconds"),
-  label("keybind", "Keybind", 3, true, "keybinds"),
-  label("count", "Charges and stacks", 7, true),
-  label("name", "Ability name", 8, false),
-  label("itemName", "Item name", 8, true),
+  labeldefs.new("buff", "Buff time", 5),
+  labeldefs.new("seconds", "Cooldown", 5),
+  labeldefs.new("keybind", "Keybind", 3),
+  labeldefs.new("count", "Charges and stacks", 7),
+  labeldefs.new("name", "Ability name", 8, false),
+  labeldefs.new("itemName", "Item name", 8),
 }
--- Each label's default setting by id.
-local LABEL_DEFAULTS = {}
-for _, def in ipairs(savedgroups.LABELS) do
-  LABEL_DEFAULTS[def.id] = def.default
-end
+local LABEL_DEFAULTS = labeldefs.defaults(savedgroups.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
 savedgroups.BUFF_STYLES = {
@@ -213,28 +201,16 @@ local COMMON = {
   border = "all",
 }
 
--- Each of a bar's src/labels settings by LABELS id, from saved, a stored bar or nil.
-local function readLabels(saved)
-  local own = util.tableOr(saved.labels)
-  local out = {}
-  for _, def in ipairs(savedgroups.LABELS) do
-    local default = def.default
-    if def.legacy ~= nil and type(saved[def.legacy]) == "boolean" then
-      default = labels.read({ on = saved[def.legacy] }, default)
-    end
-    out[def.id] = labels.read(own[def.id], default)
-  end
-  return out
-end
-
 -- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
 -- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
 -- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
   saved = util.tableOr(saved)
   local styles = util.tableOr(saved.styles)
-  local group =
-    { keys = stringsOnly(saved.keys), styles = {}, labels = readLabels(saved), timers = timerbars.read(saved.timers) }
+  local group = { keys = stringsOnly(saved.keys), styles = {}, timers = timerbars.read(saved.timers) }
+  -- A bar saved before labels had settings kept whether it showed two of them under these.
+  local older = { seconds = { on = saved.seconds }, keybind = { on = saved.keybinds } }
+  group.labels = labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
   for field, check in pairs(SETTINGS) do
     local value = check(saved[field])
     if value == nil then
@@ -529,7 +505,7 @@ function savedgroups.load(store)
         same = same and labels.same(setting, group.labels[id])
       end
       if not same then
-        group.labels = readLabels({ labels = source.labels })
+        group.labels = labels.read(source.labels, LABEL_DEFAULTS)
         group.buffStyle = source.buffStyle
         edit.changed(other)
       end
@@ -539,7 +515,7 @@ function savedgroups.load(store)
   -- Puts name's labels and buff style back to their defaults.
   function s.resetLabels(name)
     local group = groups[name]
-    group.labels = readLabels({})
+    group.labels = labels.read(nil, LABEL_DEFAULTS)
     group.buffStyle = COMMON.buffStyle
     edit.changed(name)
   end

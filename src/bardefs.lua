@@ -1,5 +1,6 @@
 -- The resource bars: each one's element name, label, kind and colour, in list order, and the settings it starts with.
 -- Pure data that src/style and src/savedbars share.
+local labeldefs = require("src/labeldefs")
 local showrules = require("src/showrules")
 
 local bardefs = {}
@@ -157,16 +158,12 @@ for _, def in ipairs(bardefs.BARS) do
   end
 end
 
--- The labels each kind of bar draws, in the order its Labels tab lists them, each with its id, name and default
--- src/labels setting.
-local function label(id, title, place, on)
-  return { id = id, label = title, default = { on = on, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
-end
+-- The labels each kind of bar draws, in the order its Labels tab lists them.
 bardefs.LABELS = {
   global = {},
-  fill = { label("value", "Percent", 5, true) },
-  stacks = { label("value", "Count", 5, false) },
-  cast = { label("name", "Ability", 4, true), label("time", "Time left", 6, true) },
+  fill = { labeldefs.new("value", "Percent", 5) },
+  stacks = { labeldefs.new("value", "Count", 5, false) },
+  cast = { labeldefs.new("name", "Ability", 4), labeldefs.new("time", "Time left", 6) },
 }
 
 -- What a whole cast's stacks and an ammo's earned buff, the changed colour and an ammo's cooldown are by default.
@@ -207,14 +204,7 @@ function bardefs.defaults(name)
   if def.kind == "global" then
     return bar
   end
-  bar.labels = {}
-  for _, each in ipairs(bardefs.LABELS[def.kind]) do
-    local setting = {}
-    for field, value in pairs(each.default) do
-      setting[field] = value
-    end
-    bar.labels[each.id] = setting
-  end
+  bar.labels = labeldefs.defaults(bardefs.LABELS[def.kind])
   -- Adrenaline's percent fits its thinner bar at 11 pt, a pixel low so its digits sit in the middle of the fill.
   if name == "resource" then
     bar.labels.value.size = 11

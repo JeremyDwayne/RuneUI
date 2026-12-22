@@ -2,6 +2,7 @@
 -- gives members and the saved tier settings. Pure: no client calls, so specs drive it with fake reads from
 -- src/adapter's shape.
 local frames = require("src/frames")
+local labeldefs = require("src/labeldefs")
 local tagplaces = require("src/tagplaces")
 
 local party = {}
@@ -37,24 +38,14 @@ party.LOOK_DEFAULTS = {
 -- Where each tier's tags sit until the player changes them, as src/tagplaces arrange takes them: the place's id,
 -- "row" or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
--- A cell's labels in the order the Party page's Labels tab lists them, each with its id, name and default src/labels
--- setting. In a Raid cell's one line the name keeps the line's height wherever it is placed.
-local function label(id, title, place)
-  return { id = id, label = title, default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" } }
-end
-party.LABELS = { label("name", "Name", 2), label("number", "Number", 8) }
+-- A cell's labels in the order the Party page's Labels tab lists them. In a Raid cell's one line the name keeps the
+-- line's height wherever it is placed.
+party.LABELS = { labeldefs.new("name", "Name", 2), labeldefs.new("number", "Number", 8) }
 
 -- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its
 -- tags.
 function party.defaultLabels(id)
-  local out = {}
-  for _, def in ipairs(party.LABELS) do
-    local setting = {}
-    for field, value in pairs(def.default) do
-      setting[field] = value
-    end
-    out[def.id] = setting
-  end
+  local out = labeldefs.defaults(party.LABELS)
   if id == "raid" then
     out.name.place = 1
   end

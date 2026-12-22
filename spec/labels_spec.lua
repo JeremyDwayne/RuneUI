@@ -16,16 +16,23 @@ local function setting(changes)
   return out
 end
 
+-- One label read from saved over DEFAULT.
+local function read(saved)
+  return labels.read({ keybind = saved }, { keybind = DEFAULT }).keybind
+end
+
 describe("labels", function()
   it("reads a saved setting, taking the default for each field missing or malformed and clamping numbers", function()
-    assert.are.same(DEFAULT, labels.read(nil, DEFAULT))
-    local read = labels.read({ on = "yes", place = 12, x = -99, y = 4.6, size = 99, colour = "pink" }, DEFAULT)
-    assert.are.same({ on = true, place = 9, x = -40, y = 5, size = 27, colour = "hud" }, read)
+    assert.are.same({ keybind = DEFAULT }, labels.read(nil, { keybind = DEFAULT }))
+    assert.are.same(
+      { on = true, place = 9, x = -40, y = 5, size = 27, colour = "hud" },
+      read({ on = "yes", place = 12, x = -99, y = 4.6, size = 99, colour = "pink" })
+    )
     assert.are.same(
       { on = false, place = 1, x = 0, y = 0, size = 15, colour = 0x9fd3ee },
-      labels.read({ on = false, place = 1, size = 15, colour = 0x9fd3ee }, DEFAULT)
+      read({ on = false, place = 1, size = 15, colour = 0x9fd3ee })
     )
-    assert.are.equal("yellow", labels.read({ colour = "yellow" }, DEFAULT).colour)
+    assert.are.equal("yellow", read({ colour = "yellow" }).colour)
   end)
 
   it("places a label as the tile drew it by default, and in each of nine places with its nudge", function()
@@ -73,7 +80,7 @@ describe("labels", function()
 
   it("draws size 9 in the client's one 9 pt font, whatever the family", function()
     local look = samples.look({ font = "museo" })
-    assert.are.equal(9, labels.read({ size = 9 }, DEFAULT).size)
+    assert.are.equal(9, read({ size = 9 }).size)
     assert.are.equal("NOTOSANS_9", labels.font(setting({ size = 9 }), look, "small"))
   end)
 
@@ -82,7 +89,7 @@ describe("labels", function()
     local defaults = { keybind = DEFAULT, seconds = DEFAULT }
     local saving = labels.saving(record, defaults)
     assert.are.same({ size = 30, labels = { keybind = { on = false } } }, saving)
-    assert.are.same(record.labels.keybind, labels.read(saving.labels.keybind, DEFAULT))
+    assert.are.same(record.labels, labels.read(saving.labels, defaults))
     assert.is_true(record.labels.seconds.on)
     assert.is_nil(labels.saving({ labels = { seconds = setting() } }, defaults).labels)
   end)

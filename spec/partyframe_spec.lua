@@ -22,8 +22,7 @@ end
 
 -- Party labels with changes to the name's and number's default settings.
 local function labelsWith(name, number)
-  local defaults = party.defaultLabels()
-  return { name = labels.read(name, defaults.name), number = labels.read(number, defaults.number) }
+  return labels.read({ name = name, number = number }, party.defaultLabels())
 end
 
 -- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
