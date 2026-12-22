@@ -3,6 +3,7 @@
 local controls = require("src/controls")
 local draw = require("src/draw")
 local grab = require("src/grab")
+local popup = require("src/popup")
 
 local popupwindow = {}
 
@@ -65,10 +66,7 @@ function popupwindow.create(parent, title, w, h, onClose, at)
     return parent.width or w, parent.height or h
   end
   local pw, ph = bounds()
-  local x = math.max(0, math.min(at and at.x or (pw - w) // 2, pw - w))
-  local y = math.max(0, math.min(at and at.y or (ph - h) // 2, ph - h))
   local root = draw.new(ui.Layer, parent)
-  draw.pos(root, x, y)
   draw.size(root, w, h)
   frame(root, w, h)
   local label = draw.windowText(root, TITLE_FONT, ui.AlignMode.CENTRE, 0, 0, w, TITLE_H)
@@ -78,15 +76,14 @@ function popupwindow.create(parent, title, w, h, onClose, at)
   draw.pos(content, BORDER, TITLE_H)
   draw.size(content, w - 2 * BORDER, h - TITLE_H - BORDER)
 
-  -- The title's grab area sits on parent, over the title bar left of the X, and from is where the window sat as a drag
-  -- began.
+  -- The title's grab area sits on parent, over the title bar left of the X. The window sits at x, y, and at from as a
+  -- drag of it began.
   local area = draw.hitArea(draw.rect(parent, 0, 0, 0, 0, 0))
   draw.set(area, "alpha", 0)
-  local from, hold
+  local x, y, from, hold
 
-  local function moveTo(toX, toY)
-    x = math.max(0, math.min(toX, pw - w))
-    y = math.max(0, math.min(toY, ph - h))
+  local function moveTo(to)
+    x, y = popup.place(to, w, h, pw, ph)
     draw.pos(root, x, y)
     hold.rest(x, y, w - CLOSE_RIGHT - 4, TITLE_H)
   end
@@ -97,14 +94,14 @@ function popupwindow.create(parent, title, w, h, onClose, at)
       pw, ph = bounds()
     end,
     move = function(dx, dy)
-      moveTo(math.floor(from.x + dx), math.floor(from.y + dy))
+      moveTo({ x = math.floor(from.x + dx), y = math.floor(from.y + dy) })
     end,
     release = function() end,
     cancel = function()
-      moveTo(from.x, from.y)
+      moveTo(from)
     end,
   })
-  moveTo(x, y)
+  moveTo(at or { x = (pw - w) // 2, y = (ph - h) // 2 })
 
   local win = { root = root, content = content, follow = hold.follow, cancel = hold.cancel }
 

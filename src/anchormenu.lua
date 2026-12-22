@@ -2,6 +2,7 @@
 -- opened at the cursor once an element to anchor to is picked.
 local draw = require("src/draw")
 local layout = require("src/layout")
+local popup = require("src/popup")
 
 local anchormenu = {}
 
@@ -101,7 +102,7 @@ function anchormenu.create(root, deps)
     local w = tonumber(root.width)
     local h = tonumber(root.height)
     if mx ~= nil and w ~= nil and h ~= nil then
-      menu:SetPos(math.max(0, math.min(mx, w - MENU_W)), math.max(0, math.min(my, h - MENU_H)))
+      draw.pos(menu, popup.place({ x = mx, y = my }, MENU_W, MENU_H, w, h))
     end
     set(menu, "hidden", false)
   end

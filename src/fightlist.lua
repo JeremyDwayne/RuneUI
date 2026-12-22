@@ -3,6 +3,7 @@
 -- list. It is built as it opens and destroyed as it closes, so it holds nothing while closed.
 local draw = require("src/draw")
 local fights = require("src/fights")
+local popup = require("src/popup")
 local savedfights = require("src/savedfights")
 
 local fightlist = {}
@@ -56,15 +57,11 @@ function fightlist.create(parent, deps)
     local rows = table.move(saved, 1, shown, 1, {})
     local h = (shown + 1) * ROW + 2
     local screenW, screenH = tonumber(parent.width) or 0, tonumber(parent.height) or 0
-    local y = at.y + at.h
-    if y + h > screenH and at.y - h >= 0 then
-      y = at.y - h
-    end
     -- A clear sheet over the window closes the list on a click outside it.
     local sheet = hitArea(rect(parent, PANEL, 0, 0, screenW, screenH))
     set(sheet, "alpha", 0)
     local layer = draw.new(ui.Layer, parent)
-    draw.pos(layer, at.x, y)
+    draw.pos(layer, popup.place(at, at.w, h, screenW, screenH))
     draw.size(layer, at.w, h)
     local edge = hitArea(rect(layer, GOLD, 0, 0, at.w, h))
     rect(layer, PANEL, 1, 1, at.w - 2, h - 2)
