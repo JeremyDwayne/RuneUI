@@ -2,6 +2,7 @@
 -- windowOpacity, keyed by src/windowframes name. A held frame, whose alpha the action bar fade or the group
 -- window hold owns, takes none. Pure: reads and writes go through a store with get(key) and set(key, table), so
 -- specs use a fake.
+local fields = require("src/fields")
 local savedappearance = require("src/savedappearance")
 local util = require("src/util")
 local windowframes = require("src/windowframes")
@@ -15,12 +16,7 @@ for _, frame in ipairs(windowframes) do
 end
 
 -- percent as a whole step of savedappearance.OPACITY_STEP from 0 to 100, or nil.
-local function opacity(percent)
-  percent = type(percent) == "number" and util.whole(percent)
-  if math.type(percent) == "integer" and percent >= 0 and percent <= 100 then
-    return percent % savedappearance.OPACITY_STEP == 0 and percent or nil
-  end
-end
+local opacity = fields.strict(savedappearance.OPACITY).check
 
 -- Loads the opacities from store, dropping unknown windows and malformed values.
 function savedwindows.load(store)

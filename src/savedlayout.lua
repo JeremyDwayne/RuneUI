@@ -223,10 +223,7 @@ end
 
 local function readPositions(saved)
   local positions = {}
-  if type(saved) ~= "table" then
-    return positions
-  end
-  for name, pos in pairs(saved) do
+  for name, pos in pairs(util.tableOr(saved)) do
     if isElement(name) then
       positions[name] = copyPosition(pos)
     end

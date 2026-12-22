@@ -2,9 +2,9 @@
 -- its tags sit, and the sidebar's state. Pure: reads and writes go through a store with get(key) and set(key,
 -- table), so specs use a fake. Nothing here names another player.
 local edits = require("src/edits")
+local fields = require("src/fields")
 local labels = require("src/labels")
 local party = require("src/party")
-local savedbars = require("src/savedbars")
 local styling = require("src/style")
 local tagplaces = require("src/tagplaces")
 local util = require("src/util")
@@ -28,62 +28,29 @@ for slot = 1, 8 do
   savedparty.NAME_KEYS[#savedparty.NAME_KEYS + 1] = "partyPreset" .. slot
 end
 
-local function optionOf(list)
-  return function(value)
-    return styling.find(list, value) and value or nil
-  end
-end
-
-local function oneOf(...)
-  local choices = { ... }
-  return function(value)
-    return util.indexOf(choices, value) and value or nil
-  end
-end
-
--- Each tier setting's check, returning a stored or chosen value as the tier holds it, or nil.
-local CHECKS = {
-  showSelf = function(value)
-    if type(value) == "boolean" then
-      return value
-    end
-  end,
-  fill = oneOf("rows", "columns"),
-  growX = oneOf("right", "left"),
-  growY = oneOf("down", "up"),
-  colour = savedbars.CHECKS.colour,
-  font = savedbars.CHECKS.font,
-  edge = optionOf(styling.OWN_EDGES),
-  textColour = optionOf(styling.OWN_TEXT_COLOURS),
-  lifepoints = optionOf(party.LIFEPOINTS),
-  tagPlace = function(value)
-    return tagplaces.find(value) and value or nil
-  end,
-  tagGrow = oneOf("row", "column"),
+-- Every tier setting. A number outside its range is refused.
+local SCHEMA = {
+  showSelf = fields.bool(),
+  fill = fields.option({ "rows", "columns" }),
+  growX = fields.option({ "right", "left" }),
+  growY = fields.option({ "down", "up" }),
+  colour = fields.colour(styling.BAR_COLOURS),
+  font = fields.option(styling.OWN_FONTS),
+  edge = fields.option(styling.OWN_EDGES),
+  textColour = fields.option(styling.OWN_TEXT_COLOURS),
+  lifepoints = fields.option(party.LIFEPOINTS),
+  tagPlace = fields.option(tagplaces.PLACES),
+  tagGrow = fields.option({ "row", "column" }),
 }
 for field, range in pairs(savedparty.TIER_RANGES) do
-  CHECKS[field] = function(value)
-    return type(value) == "number" and value >= range[1] and value <= range[2] and math.tointeger(value) or nil
-  end
+  SCHEMA[field] = fields.strict({ min = range[1], max = range[2] })
 end
 
 -- Tier id's saved settings over its defaults, dropping each malformed one. grid is the one { fill, growX, growY } that
 -- earlier saves hold for every tier, which a tier with none of its own takes.
 local function readTier(saved, grid, id)
   saved = util.tableOr(saved)
-  local tier = {}
-  for field, value in pairs(party.TIER_DEFAULTS[id]) do
-    if field ~= "labels" then
-      tier[field] = value
-      local own = CHECKS[field](saved[field])
-      if own == nil and party.GRID_DEFAULTS[field] ~= nil then
-        own = CHECKS[field](grid[field])
-      end
-      if own ~= nil then
-        tier[field] = own
-      end
-    end
-  end
+  local tier = fields.read(SCHEMA, saved, fields.read(SCHEMA, grid, party.TIER_DEFAULTS[id]))
   -- A tier saved before labels had settings kept its name's and number's sizes under these.
   local older = { name = { size = saved.nameSize }, number = { size = saved.numberSize } }
   tier.labels = labels.read(saved.labels, labels.read(older, party.defaultLabels(id)))
@@ -94,6 +61,7 @@ end
 function savedparty.load(store)
   local saved = util.tableOr(store.get("party"))
   local grid = util.tableOr(saved.grid)
+  grid = { fill = grid.fill, growX = grid.growX, growY = grid.growY }
   local tiers = {}
   for id in pairs(party.TIER_DEFAULTS) do
     tiers[id] = readTier(util.tableOr(saved.tiers)[id], grid, id)
@@ -131,7 +99,7 @@ function savedparty.load(store)
 
   -- Shows value for one of a tier's settings until the next save. A value its check refuses changes nothing.
   function s.previewPartyTier(id, field, value)
-    edit.put(id, tiers[id], field, CHECKS[field](value), true)
+    edit.put(id, tiers[id], field, SCHEMA[field].check(value), true)
   end
 
   -- Saves one of a tier's settings.

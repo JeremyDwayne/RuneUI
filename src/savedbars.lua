@@ -3,8 +3,8 @@
 -- through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
 local edits = require("src/edits")
+local fields = require("src/fields")
 local labels = require("src/labels")
-local showrules = require("src/showrules")
 local styling = require("src/style")
 local util = require("src/util")
 
@@ -20,68 +20,37 @@ savedbars.TEXTURES = {
   { id = "horizontal", label = "Horizontal" },
 }
 
-local function inRange(value, limits)
-  return type(value) == "number" and util.whole(clamp(value, limits.min, limits.max)) or nil
-end
-
-local function isBoolean(value)
-  if type(value) == "boolean" then
-    return value
-  end
-end
-
-local function optionOf(list)
-  return function(value)
-    return styling.find(list, value) and value or nil
-  end
-end
-
-local function colour(value)
-  if type(value) == "number" then
-    local rgb = math.tointeger(value)
-    return rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
-  end
-  return styling.find(styling.BAR_COLOURS, value) and value or nil
-end
-
--- Each setting's check, taking a stored or chosen value for a bar and returning it as the bar holds it, or nil.
--- src/savedparty reads its colours and fonts with them too.
-local CHECKS = {
-  on = isBoolean,
-  match = function(value, def)
-    if value == "parent" or value == false or value == true and def.name ~= "resource" then
-      return value
-    end
-  end,
-  hideEmpty = isBoolean,
-  keep = isBoolean,
-  rule = function(value)
-    local rule = type(value) == "table" and showrules.read(value)
-    return rule and rule.show ~= "never" and rule or nil
-  end,
-  width = function(value)
-    return inRange(value, bardefs.WIDTH)
-  end,
-  height = function(value, def)
-    return inRange(value, bardefs.HEIGHTS[def.kind])
-  end,
-  colour = colour,
-  goldColour = colour,
-  changeColour = colour,
-  timerColour = colour,
-  cooldownColour = colour,
-  texture = optionOf(savedbars.TEXTURES),
-  font = function(value)
-    return (value == "hud" or styling.find(styling.FAMILIES, value)) and value or nil
-  end,
-  shape = optionOf(bardefs.SHAPES),
-  changeWhen = optionOf(bardefs.CHANGES),
-  changeAt = function(value, def)
-    return inRange(value, { min = 0, max = def.max or 100 })
-  end,
+local COLOUR = fields.colour(styling.BAR_COLOURS)
+-- Every setting a bar may have, whose src/bardefs defaults say which it has.
+local SCHEMA = {
+  on = fields.bool(),
+  hideEmpty = fields.bool(),
+  keep = fields.bool(),
+  rule = fields.rule(),
+  width = fields.number(bardefs.WIDTH),
+  colour = COLOUR,
+  goldColour = COLOUR,
+  changeColour = COLOUR,
+  timerColour = COLOUR,
+  cooldownColour = COLOUR,
+  texture = fields.option(savedbars.TEXTURES),
+  font = fields.option(styling.OWN_FONTS),
+  shape = fields.option(bardefs.SHAPES),
+  changeWhen = fields.option(bardefs.CHANGES),
 }
-
-savedbars.CHECKS = CHECKS
+-- Each bar's schema by name: the settings it has, those with a range or choices of the bar's own among them.
+local SCHEMAS = {}
+for _, def in ipairs(bardefs.BARS) do
+  local own = {
+    match = fields.option(def.name == "resource" and { "parent", false } or { "parent", false, true }),
+    height = fields.number(bardefs.HEIGHTS[def.kind]),
+    changeAt = fields.number({ min = 0, max = def.max or 100 }),
+  }
+  SCHEMAS[def.name] = {}
+  for field in pairs(bardefs.defaults(def.name)) do
+    SCHEMAS[def.name][field] = own[field] or SCHEMA[field]
+  end
+end
 
 -- A bar's labels from saved, a stored bar, over defaults, a src/bardefs bar's labels. A bar saved before labels had
 -- settings kept whether its value showed under text and the size of every label under textSize.
@@ -91,19 +60,10 @@ local function readLabels(saved, defaults)
   return labels.read(saved.labels, labels.read(older, defaults))
 end
 
-local function readBar(saved, def)
-  saved = util.tableOr(saved)
-  local bar = bardefs.defaults(def.name)
-  for field in pairs(bar) do
-    if field == "labels" then
-      bar.labels = readLabels(saved, bar.labels)
-    else
-      local value = CHECKS[field](saved[field], def)
-      if value ~= nil then
-        bar[field] = value
-      end
-    end
-  end
+local function readBar(saved, name)
+  local defaults = bardefs.defaults(name)
+  local bar = fields.read(SCHEMAS[name], saved, defaults)
+  bar.labels = defaults.labels and readLabels(util.tableOr(saved), defaults.labels)
   return bar
 end
 
@@ -112,7 +72,7 @@ function savedbars.load(store)
   local saved = util.tableOr(store.get(KEY))
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
-    bars[def.name] = readBar(saved[def.name], def)
+    bars[def.name] = readBar(saved[def.name], def.name)
   end
   local seen = util.tableOr(store.get("seenBars"))
 
@@ -138,8 +98,8 @@ function savedbars.load(store)
   -- Shows value for one of name's settings until the next save. A value its check refuses, or a setting the bar does
   -- not have, changes nothing.
   function s.previewBar(name, field, value)
-    local bar = bars[name]
-    edit.put(name, bar[field] ~= nil and bar or nil, field, CHECKS[field](value, bardefs.BY_NAME[name]), true)
+    local def = SCHEMAS[name][field]
+    edit.put(name, bars[name], field, def and def.check(value), true)
   end
 
   -- Saves one of name's settings.

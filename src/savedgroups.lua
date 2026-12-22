@@ -7,6 +7,7 @@
 -- set(key, table) and delete(key), so specs use a fake.
 local buffmatch = require("src/buffmatch")
 local edits = require("src/edits")
+local fields = require("src/fields")
 local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local presets = require("src/presets")
@@ -74,16 +75,8 @@ savedgroups.BUFF_STYLES = {
 }
 -- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here.
 savedgroups.TILE_COLOURS = { background = tileicon.BACKGROUND, border = 0x000000 }
-local TILE_FIELDS = { "background", "border" }
-
--- value when it is a 0xRRGGBB colour or keyword, or nil.
-local function colourOr(keyword, value)
-  if value == keyword then
-    return value
-  end
-  local rgb = math.tointeger(value)
-  return type(value) == "number" and rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
-end
+local EVERY_BAR =
+  { background = fields.colour({ "default" }, "default"), border = fields.colour({ "default" }, "default") }
 
 -- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
 function savedgroups.tileRgb(group, all, field)
@@ -101,10 +94,7 @@ local NO_KEYS = {}
 -- The ability keys in a saved list, each kept once, in order.
 local function stringsOnly(list)
   local out = {}
-  if type(list) ~= "table" then
-    return out
-  end
-  for _, key in ipairs(list) do
+  for _, key in ipairs(util.tableOr(list)) do
     if type(key) == "string" and indexOf(out, key) == nil then
       out[#out + 1] = key
     end
@@ -112,115 +102,45 @@ local function stringsOnly(list)
   return out
 end
 
-local function isGrow(value)
-  return indexOf(savedgroups.GROWS, value) ~= nil
-end
-
-local function title(value)
-  return util.title(value, TITLE_MAX)
-end
-
--- A number clamped from low to high as a setting holds it, or nil when value is not a number.
-local function inRange(value, low, high)
-  if type(value) == "number" then
-    return whole(clamp(value, low, high))
-  end
-end
-
-local function isBoolean(value)
-  if type(value) == "boolean" then
-    return value
-  end
-end
-
--- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
--- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
--- abilities an ABILITIES id, grow one of GROWS, buffStyle a BUFF_STYLES id, and the rest booleans. buffRow says
+-- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
 -- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon shows
 -- the time its ability's debuff has left on the target, and warn whether an icon marks an effect kept up that is
 -- missing or running out.
 local SETTINGS = {
-  title = title,
-  size = function(value)
-    return inRange(value, savedgroups.SIZE_MIN, savedgroups.SIZE_MAX)
-  end,
-  perRow = function(value)
-    return inRange(value, 1, savedgroups.PER_ROW_MAX)
-  end,
-  gap = function(value)
-    return inRange(value, 0, savedgroups.GAP_MAX)
-  end,
-  grow = function(value)
-    if isGrow(value) then
-      return value
-    end
-  end,
-  shared = isBoolean,
-  cooling = function(value)
-    return inRange(value, 0, 100)
-  end,
-  rule = showrules.read,
-  abilities = function(value)
-    for _, choice in ipairs(savedgroups.ABILITIES) do
-      if choice.id == value then
-        return value
-      end
-    end
-  end,
-  readyBorder = isBoolean,
-  readyFlash = isBoolean,
-  buffStyle = function(value)
-    for _, choice in ipairs(savedgroups.BUFF_STYLES) do
-      if choice.id == value then
-        return value
-      end
-    end
-  end,
-  buffRow = isBoolean,
-  targetTime = isBoolean,
-  warn = isBoolean,
-  background = function(value)
-    return colourOr("all", value)
-  end,
-  border = function(value)
-    return colourOr("all", value)
-  end,
-}
--- The settings every bar starts with, beside its title, size, icons per row, grow and shared.
-local COMMON = {
-  gap = 2,
-  cooling = 38,
-  abilities = "all",
-  readyBorder = false,
-  readyFlash = false,
-  buffStyle = "large",
-  buffRow = false,
-  targetTime = true,
-  warn = true,
-  background = "all",
-  border = "all",
+  title = {
+    check = function(value)
+      return util.title(value, TITLE_MAX)
+    end,
+  },
+  size = fields.number({ min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX }),
+  perRow = fields.number({ min = 1, max = savedgroups.PER_ROW_MAX }),
+  gap = fields.number({ min = 0, max = savedgroups.GAP_MAX }, 2),
+  grow = fields.option(savedgroups.GROWS),
+  shared = fields.bool(),
+  cooling = fields.number({ min = 0, max = 100 }, 38),
+  rule = { check = showrules.read },
+  abilities = fields.option(savedgroups.ABILITIES, "all"),
+  readyBorder = fields.bool(false),
+  readyFlash = fields.bool(false),
+  buffStyle = fields.option(savedgroups.BUFF_STYLES, "large"),
+  buffRow = fields.bool(false),
+  targetTime = fields.bool(true),
+  warn = fields.bool(true),
+  background = fields.colour({ "all" }, "all"),
+  border = fields.colour({ "all" }, "all"),
 }
 
--- A bar's record from saved, a stored table or nil, with default's or COMMON's value for anything missing or
+-- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
 -- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
 -- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
   saved = util.tableOr(saved)
   local styles = util.tableOr(saved.styles)
-  local group = { keys = stringsOnly(saved.keys), styles = {}, timers = timerbars.read(saved.timers) }
+  local group = fields.read(SETTINGS, saved, default)
+  group.keys, group.styles, group.timers = stringsOnly(saved.keys), {}, timerbars.read(saved.timers)
   -- A bar saved before labels had settings kept whether it showed two of them under these.
   local older = { seconds = { on = saved.seconds }, keybind = { on = saved.keybinds } }
   group.labels = labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
-  for field, check in pairs(SETTINGS) do
-    local value = check(saved[field])
-    if value == nil then
-      value = default[field]
-    end
-    if value == nil then
-      value = COMMON[field]
-    end
-    group[field] = value
-  end
   for _, style in ipairs(savedgroups.STYLES) do
     group.styles[style] = stringsOnly(styles[style])
     for _, hands in ipairs(savedgroups.HANDS) do
@@ -336,10 +256,7 @@ local ESSENCE = presets.INFO[ESSENCE_KEY]
 -- out, as the amulet has its own key, and so is a weapon special's, which took the shared special attack icon.
 local function readKnown(saved)
   local known = {}
-  if type(saved) ~= "table" then
-    return known
-  end
-  for key, info in pairs(saved) do
+  for key, info in pairs(util.tableOr(saved)) do
     local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ESSENCE_KEY
       or type(key) == "string" and key:sub(1, 7) == "WEAPON_"
     if type(key) == "string" and type(info) == "table" and not stale then
@@ -355,10 +272,7 @@ function savedgroups.load(store)
   local groups, added, stored, order = readGroups(store)
   local known = readKnown(store.get("known"))
   local savedIndex = util.tableOr(store.get(savedgroups.INDEX))
-  local all = {}
-  for _, field in ipairs(TILE_FIELDS) do
-    all[field] = colourOr("default", savedIndex[field]) or "default"
-  end
+  local all = fields.read(EVERY_BAR, savedIndex)
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(savedIndex.essence)
   -- How the player changed abilities' icons, src/tileicon records by key.
@@ -440,7 +354,8 @@ function savedgroups.load(store)
   -- Saves the tile colour field, "background" or "border", for every bar, "default" or 0xRRGGBB, or with preview
   -- shows it, and returns whether it changed, as edits.put.
   function s.setTileColour(field, value, preview)
-    return edit.put("all", all[field] and all, field, colourOr("default", value), preview)
+    local def = EVERY_BAR[field]
+    return edit.put("all", all, field, def and def.check(value), preview)
   end
 
   s.groupsVersion = edit.version
@@ -472,11 +387,10 @@ function savedgroups.load(store)
   -- changed, as edits.put.
   function s.setGroup(name, field, value, preview)
     local group = groups[name]
-    local check = SETTINGS[field]
-    if group == nil or check == nil then
+    if group == nil or SETTINGS[field] == nil then
       return false
     end
-    value = check(value)
+    value = SETTINGS[field].check(value)
     if field == "rule" and showrules.same(value, group.rule) then
       value = group.rule
     end
@@ -516,7 +430,7 @@ function savedgroups.load(store)
   function s.resetLabels(name)
     local group = groups[name]
     group.labels = labels.read(nil, LABEL_DEFAULTS)
-    group.buffStyle = COMMON.buffStyle
+    group.buffStyle = SETTINGS.buffStyle.default
     edit.changed(name)
   end
 
@@ -529,7 +443,7 @@ function savedgroups.load(store)
   function s.duplicateGroup(name)
     local group = groups[name]
     local copy = readGroup(group, group)
-    copy.title = title(group.title:sub(1, TITLE_MAX - 5) .. " copy")
+    copy.title = util.title(group.title:sub(1, TITLE_MAX - 5) .. " copy", TITLE_MAX)
     return addNew(copy)
   end
 

@@ -5,6 +5,7 @@
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
 local edits = require("src/edits")
 local families = require("src/families")
+local fields = require("src/fields")
 local labeldefs = require("src/labeldefs")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
@@ -59,10 +60,7 @@ end
 -- item id, or with keys an ability key such as DEFENCE_RESONANCE, and whose value passes valid.
 local function readMap(saved, valid, keys)
   local out = {}
-  if type(saved) ~= "table" then
-    return out
-  end
-  for sprite, value in pairs(saved) do
+  for sprite, value in pairs(util.tableOr(saved)) do
     local n = math.tointeger(tonumber(sprite))
     local key = n and tostring(n) or keys and type(sprite) == "string" and sprite:match("^%u[%u%d_]*$")
     if key and valid(value) then
@@ -72,19 +70,12 @@ local function readMap(saved, valid, keys)
   return out
 end
 
-local function isRgb(value)
-  local rgb = math.tointeger(value)
-  return type(value) == "number" and rgb ~= nil and rgb >= 0 and rgb <= 0xFFFFFF
-end
-
 -- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
 local function readStyleColours(saved)
   saved = util.tableOr(saved)
   local out = {}
   for name in pairs(style.STYLE_COLOURS) do
-    if isRgb(saved[name]) then
-      out[name] = math.tointeger(saved[name])
-    end
+    out[name] = fields.rgb(saved[name])
   end
   return out
 end
@@ -105,10 +96,7 @@ end
 local function readOrder(saved)
   local out = {}
   local seen = {}
-  if type(saved) ~= "table" then
-    return out
-  end
-  for _, sprite in ipairs(saved) do
+  for _, sprite in ipairs(util.tableOr(saved)) do
     local n = math.tointeger(sprite)
     if n ~= nil and not seen[n] then
       seen[n] = true
@@ -243,7 +231,7 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
-  local colours = readMap(store.get("auraColours"), isRgb, true)
+  local colours = readMap(store.get("auraColours"), fields.rgb, true)
   local styleColours = readStyleColours(store.get("styleColours"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
@@ -452,7 +440,7 @@ function savedauras.load(store)
       store.set("auraColours", colours)
       return true
     end
-    if not isRgb(rgb) or s.auraColour(sprite) == rgb and (preview or previewColours[key] == nil) then
+    if not fields.rgb(rgb) or s.auraColour(sprite) == rgb and (preview or previewColours[key] == nil) then
       return false
     end
     previewColours[key] = preview and rgb or nil
@@ -470,7 +458,7 @@ function savedauras.load(store)
 
   -- Saves a combat style's bar colour, or with preview shows it until the next save. Returns whether it changed.
   function s.setStyleColour(name, rgb, preview)
-    if style.STYLE_COLOURS[name] == nil or not isRgb(rgb) then
+    if style.STYLE_COLOURS[name] == nil or not fields.rgb(rgb) then
       return false
     end
     if s.styleColour(name) == rgb and (preview or previewStyles[name] == nil) then
