@@ -176,11 +176,11 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
-  it("hides the combat HUD in Skilling, keeping the player and familiar, and keeps up skilling boosts", function()
+  it("hides the combat HUD in Skilling, keeping the familiar and its reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
-    assert.are.same({ "porter", "juju", "perfectPlus", "familiar" }, missing.families)
+    assert.are.same({ "familiar" }, missing.families)
     local on = {}
     for name, bar in pairs(s.bars()) do
       on[name] = bar.on or nil
@@ -242,7 +242,7 @@ describe("templates.install", function()
     assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
     assert.are.same({ profiles.DEFAULT, ENDGAME }, { list.active(), s.missingBuffs().families })
     s.useProfile(list.list()[3].id)
-    assert.are.equal("porter", s.missingBuffs().families[1])
+    assert.are.equal("familiar", s.missingBuffs().families[1])
     assert.is_false(templates.install(store))
   end)
 

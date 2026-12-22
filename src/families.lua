@@ -124,12 +124,7 @@ families.LIST = {
     name = "Antisanguine",
     members = members(items(
       id.Obj._4DOSEANTISANGUINE, -- antisanguine 4
-      id.Obj.BIGPOT_6DOSEANTISANGUINE, -- antisanguine flask 6
-      -- Super and extreme antisanguine named as the other potions' tiers are, which the name lists lack.
-      id.Obj._4DOSE2ANTISANGUINE,
-      id.Obj.BIGPOT_6DOSE2ANTISANGUINE,
-      id.Obj._4DOSE3ANTISANGUINE,
-      id.Obj.BIGPOT_6DOSE3ANTISANGUINE
+      id.Obj.BIGPOT_6DOSEANTISANGUINE -- antisanguine flask 6
     )),
   },
   {
@@ -280,77 +275,6 @@ families.LIST = {
     members = members(items(
       id.Obj._4DOSECOMBAT, -- combat potion 4
       id.Obj.BIGPOT_6DOSECOMBAT -- combat flask 6
-    )),
-  },
-  {
-    id = "porter",
-    name = "Sign of the porter",
-    members = members(items(
-      id.Obj.DIV_SIGN_PORTER1, -- sign of the porter 1
-      id.Obj.DIV_SIGN_PORTER1_ACTIVE, -- sign of the porter 1 active form
-      id.Obj.DIV_SIGN_PORTER2, -- sign of the porter 2
-      id.Obj.DIV_SIGN_PORTER2_ACTIVE, -- sign of the porter 2 active form
-      id.Obj.DIV_SIGN_PORTER3, -- sign of the porter 3
-      id.Obj.DIV_SIGN_PORTER3_ACTIVE, -- sign of the porter 3 active form
-      id.Obj.DIV_SIGN_PORTER4, -- sign of the porter 4
-      id.Obj.DIV_SIGN_PORTER4_ACTIVE, -- sign of the porter 4 active form
-      id.Obj.DIV_SIGN_PORTER5, -- sign of the porter 5
-      id.Obj.DIV_SIGN_PORTER5_ACTIVE, -- sign of the porter 5 active form
-      id.Obj.DIV_SIGN_PORTER6, -- sign of the porter 6
-      id.Obj.DIV_SIGN_PORTER6_ACTIVE, -- sign of the porter 6 active form
-      id.Obj.DIV_SIGN_PORTER7, -- sign of the porter 7
-      id.Obj.DIV_SIGN_PORTER7_ACTIVE -- sign of the porter 7 active form
-    )),
-  },
-  {
-    id = "juju",
-    name = "Juju",
-    members = members(items(
-      id.Obj.MINING_POTION4, -- juju mining 4
-      id.Obj.BIGPOT_6DOSEMINING, -- juju mining flask 6
-      id.Obj.COOKING_POTION4, -- juju cooking 4
-      id.Obj.BIGPOT_6DOSECOOKING, -- juju cooking flask 6
-      id.Obj.FARMING_POTION4, -- juju farming 4
-      id.Obj.BIGPOT_6DOSEFARMING, -- juju farming flask 6
-      id.Obj.WOODCUTTING_POTION4, -- juju woodcutting 4
-      id.Obj.BIGPOT_6DOSEWOODCUTTING, -- juju woodcutting flask 6
-      id.Obj.ADVANCED_FISHING_POTION4, -- juju advanced_fishing 4
-      id.Obj.BIGPOT_6DOSEADVANCED_FISHING, -- juju advanced_fishing flask 6
-      id.Obj.ADVANCED_HUNTER_POTION4, -- juju advanced_hunter 4
-      id.Obj.BIGPOT_6DOSEADVANCED_HUNTER, -- juju advanced_hunter flask 6
-      id.Obj.SCENTLESS_POTION4, -- juju scentless 4
-      id.Obj.BIGPOT_6DOSESCENTLESS, -- juju scentless flask 6
-      id.Obj.SARADOMIN_POTION4, -- juju saradomin 4
-      id.Obj.BIGPOT_6DOSESARADOMIN, -- juju saradomin flask 6
-      id.Obj.GUTHIX_POTION4, -- juju guthix 4
-      id.Obj.BIGPOT_6DOSEGUTHIX, -- juju guthix flask 6
-      id.Obj.ZAMORAK_POTION4, -- juju zamorak 4
-      id.Obj.BIGPOT_6DOSEZAMORAK, -- juju zamorak flask 6
-      id.Obj._4DOSEPERFECTWOODCUTTING, -- perfect juju woodcutting 4
-      id.Obj.BIGPOT_6DOSEPERFECTWOODCUTTING, -- perfect juju woodcutting flask 6
-      id.Obj._4DOSEPERFECTFARMING, -- perfect juju farming 4
-      id.Obj.BIGPOT_6DOSEPERFECTFARMING, -- perfect juju farming flask 6
-      id.Obj._4DOSEPERFECTMINING, -- perfect juju mining 4
-      id.Obj.BIGPOT_6DOSEPERFECTMINING, -- perfect juju mining flask 6
-      id.Obj._4DOSEPERFECTSMITHING, -- perfect juju smithing 4
-      id.Obj.BIGPOT_6DOSEPERFECTSMITHING, -- perfect juju smithing flask 6
-      id.Obj._4DOSEPERFECTAGILITY, -- perfect juju agility 4
-      id.Obj.BIGPOT_6DOSEPERFECTAGILITY, -- perfect juju agility flask 6
-      id.Obj._4DOSEPERFECTPRAYER, -- perfect juju prayer 4
-      id.Obj.BIGPOT_6DOSEPERFECTPRAYER, -- perfect juju prayer flask 6
-      id.Obj._4DOSEPERFECTHERBLORE, -- perfect juju herblore 4
-      id.Obj.BIGPOT_6DOSEPERFECTHERBLORE, -- perfect juju herblore flask 6
-      id.Obj._4DOSEPERFECTDUNGEONEERING, -- perfect juju dungeoneering 4
-      id.Obj.BIGPOT_6DOSEPERFECTDUNGEONEERING, -- perfect juju dungeoneering flask 6
-      id.Obj._4DOSEPERFECTFISHING, -- perfect juju fishing 4
-      id.Obj.BIGPOT_6DOSEPERFECTFISHING -- perfect juju fishing flask 6
-    )),
-  },
-  {
-    id = "perfectPlus",
-    name = "Perfect plus",
-    members = members(items(
-      id.Obj._6DOSECOMBOPERFECTPLUS -- perfect plus 6
     )),
   },
 }

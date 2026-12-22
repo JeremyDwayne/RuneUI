@@ -2,7 +2,7 @@
 -- debuffs as timer bars under them, every party size showing the player's own cell and a Defensives buff group, and
 -- fills the Buffs page's lists. All hold the src/presets cooldown bars, which show an ability once it is unlocked.
 -- Endgame keeps an overload up, Leveling adds the combat potions a player levels with, and Skilling hides the combat
--- HUD and keeps up skilling boosts. A new install gets all three with Endgame in use, and the Manage profiles page adds
+-- HUD and keeps up a familiar. A new install gets all three with Endgame in use, and the Manage profiles page adds
 -- a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key),
 -- so specs use a fake.
 local bardefs = require("src/bardefs")
@@ -26,7 +26,7 @@ local LEVELING = { table.unpack(ENDGAME) }
 for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", "necromancy", "combat" }) do
   LEVELING[#LEVELING + 1] = familyID
 end
-local SKILLING = { "porter", "juju", "perfectPlus", "familiar" }
+local SKILLING = { "familiar" }
 -- The src/modules Skilling turns off, and the resource bars it keeps on.
 local SKILLING_OFF = { "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }
 local SKILLING_BARS = { familiarLife = true, familiarPoints = true }

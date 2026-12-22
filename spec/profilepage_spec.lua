@@ -102,7 +102,7 @@ describe("profilepage", function()
     assert.are.same({ "Endgame 2", 3 }, { list.name(list.active()), seen.switched })
     assert.are.same({ "overload" }, saved.missingBuffs().families)
     saved.useProfile(list.list()[2].id)
-    assert.are.same({ "Skilling", "porter" }, { list.name(list.active()), saved.missingBuffs().families[1] })
+    assert.are.same({ "Skilling", "familiar" }, { list.name(list.active()), saved.missingBuffs().families[1] })
   end)
 
   it("ticks each Enabled Modules box as the setting it mirrors stands, and turns that setting on and off", function()
