@@ -146,6 +146,17 @@ local function add(nth)
   )
 end
 
+-- Types text in the open search's field, the widest shown.
+local function query(text)
+  local field = nil
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and fake.hasHook(c, "ONCONTENTCHANGED") and (field == nil or c.width > field.width) then
+      field = c
+    end
+  end
+  fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, text)
+end
+
 local function click(edge)
   fake.mouse.x = 100
   fake.mouse.y = 100
@@ -272,6 +283,7 @@ describe("buffspage", function()
       fake.press("New buff bar")
       local name = saved.buffGroupNames()[1]
       add()
+      query("icon")
       fake.press("Track")
       page.close()
       fake.hook(tileEdge(ANTIFIRE), "ONMOUSEOVER")
@@ -382,6 +394,7 @@ describe("buffspage", function()
     local page, saved = open()
     fake.press("New buff bar")
     add()
+    query("icon")
     fake.press("Track")
     page.close()
     assert.is_true(shows("Click an icon to set its bar colour."))
@@ -733,19 +746,33 @@ describe("buffspage", function()
     assert.are_not.equal(first, saved.buffGroupNames()[1])
   end)
 
+  it("lists debuffs on you and ones you inflict in a custom group's search, each named as one", function()
+    local _, saved = open(function(sprite)
+      return { name = sprite == STUN_IMMUNE and "Stun Immune" or "Icon" }
+    end)
+    fake.press("New buff bar")
+    local name = saved.buffGroupNames()[1]
+    add()
+    assert.is_true(searchShows("Find a buff, debuff or boss"))
+    query("zamorak")
+    assert.is_true(shows("Debuff on you. Chills you."))
+    fake.press("Track")
+    query("smoke")
+    assert.is_true(shows("Debuff you inflict. From Smoke Cloud"))
+    fake.press("Track")
+    -- One only seen in play, and a buff.
+    query("stun immune")
+    fake.press("Track")
+    query("sunshine")
+    fake.press("Track")
+    local held = { "player:41001", "target:41003", "target:" .. STUN_IMMUNE, SUNSHINE }
+    assert.are.same(held, saved.buffGroup(name).sprites)
+    assert.is_false(auralists.tracked("target", saved.tracked("target"), 41003))
+  end)
+
   it("finds a wearable item in the buff search once three letters name it", function()
     open()
     add()
-    -- The search's field, the widest shown.
-    local field = nil
-    for _, c in ipairs(fake.created) do
-      if fake.shown(c) and fake.hasHook(c, "ONCONTENTCHANGED") and (field == nil or c.width > field.width) then
-        field = c
-      end
-    end
-    local function query(text)
-      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, text)
-    end
     query("ja")
     assert.is_false(shows("Scripture of Jas"))
     query("jas")
@@ -827,6 +854,7 @@ describe("buffspage", function()
     assert.are.equal(1, pluses)
     assert.is_false(shows("Click an icon to choose its row and the weapons it shows with."))
     add()
+    query("icon")
     fake.press("Track")
     assert.are.same({ ANTIFIRE }, saved.buffGroup(name).sprites)
     -- The buff still shows in its normal row.

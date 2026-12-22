@@ -20,9 +20,9 @@ local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
 
--- The rendered frames after each server tick in which keepFaded checks every keybind label and prayer glow, the name RuneUI's hooks on game components go by, and how far an alpha
--- may drift from the one written before it counts as the client's own change: the client holds an alpha in a
--- byte, so a read differs from the write by under 1/255.
+-- The rendered frames after each server tick in which keepFaded checks every keybind label and prayer glow, the name
+-- RuneUI's hooks on game components go by, and how far an alpha may drift from the one written before it counts as
+-- the client's own change: the client holds an alpha in a byte, so a read differs from the write by under 1/255.
 local KEEP_FRAMES = 2
 local FADE_HOOK = "runeuiFade"
 local EPSILON = 0.005

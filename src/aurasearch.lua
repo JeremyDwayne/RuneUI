@@ -117,8 +117,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
 
   -- The most characters of a row's second line, set with the columns below.
   local infoChars
-  -- A row's second line: its subtitle, what causes it, its own line or its struct's description, read once.
-  local function infoOf(item)
+  -- A row's second line after its tag: its subtitle, what causes it, its own line or its struct's description, read
+  -- once.
+  local function lineOf(item)
     if item.subtitle ~= nil then
       return util.cut(item.subtitle, infoChars)
     end
@@ -136,6 +137,15 @@ function aurasearch.create(parent, x, y, w, h, deps)
       infos[item.struct] = info and util.cut(util.firstLine(info), infoChars) or false
     end
     return infos[item.struct] or ""
+  end
+
+  -- The whole second line, as "Debuff on you. From Flames of Zamorak".
+  local function infoOf(item)
+    local line = lineOf(item)
+    if item.tag == nil then
+      return line
+    end
+    return util.cut(line == "" and item.tag or item.tag .. ". " .. line, infoChars)
   end
 
   local effectCol

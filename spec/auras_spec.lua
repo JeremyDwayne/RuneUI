@@ -177,6 +177,17 @@ describe("auras.tracker", function()
     assert.are.same({ { sprite = 30098 }, { sprite = 30212 } }, rows.targetDebuffs)
   end)
 
+  it("gives a custom group the debuffs on you and on your target one at a time, each saying which", function()
+    local tracker = auras.tracker()
+    tracker.onTick({ buffs = {}, debuffs = { { sprite = STUN, label = "4" } } })
+    assert.are.same({ "player", "4" }, { tracker.debuff(STUN).kind, tracker.debuff(STUN).text })
+    local timers = { [30098] = { left = 33, full = 33 } }
+    local bloated = tracker.targetDebuff(30098, { 30098, 30212 }, timers)
+    assert.are.same({ "target", "20" }, { bloated.kind, bloated.text })
+    assert.are.same({ sprite = 30212, kind = "target" }, tracker.targetDebuff(30212, { 30098, 30212 }, timers))
+    assert.is_nil(tracker.targetDebuff(STUN, { 30098 }, timers))
+  end)
+
   it("times a target debuff from its timer in ticks, as the game's bars show a time", function()
     local timers =
       { [30098] = { left = 33, full = 33 }, [30212] = { left = 4, full = 50 }, [14771] = { left = 200, full = 200 } }

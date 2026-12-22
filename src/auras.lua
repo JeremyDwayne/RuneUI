@@ -1,6 +1,7 @@
 -- Tracks buffs and debuffs from the native bars' slot labels and builds the four aura rows.
 -- Pure: main.lua feeds it src/adapter's slot reads once per server tick.
 local families = require("src/families")
+local util = require("src/util")
 
 local auras = {}
 
@@ -149,10 +150,14 @@ function auras.tracker()
     return state and model(state)
   end
 
-  -- The model of the debuff on the game's debuff bar under sprite, as tracker.buff gives a buff's.
+  -- The model of the debuff on the game's debuff bar under sprite, as tracker.buff gives a buff's, with kind "player".
   function tracker.debuff(sprite)
     local state = bars.debuffs.states[sprite]
-    return state and model(state)
+    local m = state and model(state)
+    if m then
+      m.kind = "player"
+    end
+    return m
   end
 
   -- A target debuff's model from its timer, { left, full } in ticks, labelled as the game's bars label a time:
@@ -169,6 +174,23 @@ function auras.tracker()
       fill = left / full,
       highlight = left * 10 <= full or left <= HIGHLIGHT_SECONDS * 10,
     }
+  end
+
+  -- The model of target debuff sprite, with its time when timers, as tracker.rows takes them, has one.
+  local function targetModel(sprite, timers)
+    local timer = timers and timers[sprite]
+    return timer and timedModel(sprite, timer) or { sprite = sprite }
+  end
+
+  -- The model of the debuff under sprite on the target, with kind "target", or nil while targetDebuffs, the debuffs on
+  -- it, lacks it.
+  function tracker.targetDebuff(sprite, targetDebuffs, timers)
+    if util.indexOf(targetDebuffs, sprite) == nil then
+      return nil
+    end
+    local m = targetModel(sprite, timers)
+    m.kind = "target"
+    return m
   end
 
   -- Sorts row's models by rank, a { [sprite] = position } map, keeping the row's order among unranked ones,
@@ -213,8 +235,7 @@ function auras.tracker()
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
       if filters.tracked("target", sprite) and filters.shows("target", sprite) then
-        local timer = timers and timers[sprite]
-        rows.targetDebuffs[#rows.targetDebuffs + 1] = timer and timedModel(sprite, timer) or { sprite = sprite }
+        rows.targetDebuffs[#rows.targetDebuffs + 1] = targetModel(sprite, timers)
       end
     end
     for _, sprite in ipairs(bars.debuffs.order) do

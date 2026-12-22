@@ -24,6 +24,8 @@ aurarow.STYLES = {
   upkeepBuffs = { name = "upkeepBuffs", align = "left", kind = "Buff" },
   combatBuffs = { name = "combatBuffs", align = "centre", kind = "Buff" },
 }
+-- What a tooltip calls a model that says its kind, as a debuff in a custom buff group does.
+local KINDS = { player = aurarow.STYLES.playerDebuffs.kind, target = aurarow.STYLES.targetDebuffs.kind }
 local MAX_TILES = 10
 local AURA_GAP = 2
 -- Room around the tiles for the highlight, which draws up to 3px outside a tile.
@@ -216,6 +218,12 @@ function aurarow.create(root, aura, tooltip, info, colour)
   -- The look shown.
   local shown = nil
 
+  -- Whether model is a debuff, edged in the look's debuffEdge colour: every one in a debuff row, and in a custom buff
+  -- group each that says its kind.
+  local function isDebuff(model)
+    return aura.debuff or model.kind ~= nil
+  end
+
   -- Shows model's tooltip over its icon, at x, y in the layer and h tall, or hides it for no model.
   local function showModel(model, x, y, h)
     if model == nil then
@@ -224,8 +232,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
     end
     local found = info(model.sprite)
     local sx, sy = screenPos(layer, x, y)
-    local title = found.name or (aura.debuff and "Unknown debuff" or "Unknown buff")
-    tooltip.show({ title = title, left = aura.kind, right = auraStatus(model), info = found.info }, sx, sy, h)
+    local title = found.name or (isDebuff(model) and "Unknown debuff" or "Unknown buff")
+    local kind = KINDS[model.kind] or aura.kind
+    tooltip.show({ title = title, left = kind, right = auraStatus(model), info = found.info }, sx, sy, h)
   end
 
   local function showTooltip(i)
@@ -241,14 +250,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
     showModel(e and current[e.rank], x, y, h)
   end
 
-  -- Gives parts the labels' fonts and colours, whether each shows, and the debuff colours of the look shown.
+  -- Gives parts the labels' fonts and colours.
   local function styleTile(parts)
     for _, name in ipairs({ "time", "stacks" }) do
       styleFont(parts[name], text[name].font, shown, false, text[name].rgb)
-    end
-    if aura.debuff then
-      set(parts.edge, "rgb", shown.debuffEdge)
-      set(parts.fill, "rgb", shown.debuffEdge)
     end
   end
 
@@ -297,12 +302,12 @@ function aurarow.create(root, aura, tooltip, info, colour)
       e.icon, e.name, e.text, e.stacks = m.sprite, info(m.sprite).name, m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
+      e.edge = isDebuff(m) and shown.debuffEdge or COLOURS.border
     end
     timerlist.order(entries, n, t.longest, t.grow, sorted)
     barText.name, barText.time, barText.stacks = text.time, text.time, text.stacks
     barSettings.t, barSettings.look = t, shown
     barSettings.rgb = timerbars.rgb(t.colour, "aura")
-    barSettings.edge = aura.debuff and shown.debuffEdge or COLOURS.border
     local rowW = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
     local x = (rowW - t.width) // 2
     if aura.align == "left" then
@@ -348,7 +353,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
     bounds.h = h
     local first = left(count)
     for i = 1, count do
-      showAura(tile(i), models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text)
+      local parts, debuff = tile(i), isDebuff(models[i])
+      showAura(parts, models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text)
+      set(parts.edge, "rgb", debuff and shown.debuffEdge or COLOURS.border)
+      set(parts.fill, "rgb", debuff and shown.debuffEdge or COLOURS.dimText)
     end
     for i = count + 1, #tiles do
       tiles[i].group.set("hidden", true)

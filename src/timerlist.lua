@@ -173,17 +173,16 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb }: art is the src/tileicon record icon
--- zooms by, or nil, left and full are seconds at the server
--- tick, floor the least left can be before the next one, count marks a cooling ability whose bar fills and whose
--- seconds count down, missing a Keep up buff that is not running, and rgb a fill colour of its own. settings is
--- { t, look, text, rgb, edge }: t a src/timerbars record, text the { name, time, stacks } labels'
--- { font, rgb, on, points }, rgb the fill colour of a bar with none of its own and edge the icon edge's. since is
--- the seconds after the server tick the entries were read at, 0 when nil. It returns
--- whether the origin or bounds moved, and the layer's size. step(since) moves the fills, and the seconds of cooling
--- abilities, since seconds after the server tick. hide() hides every bar. With hover, a src/tooltip hover, each
--- bar's icon edge is added to it as the bar is built, so its index is the bar's place in the list, and place(i)
--- gives bar i's icon x, y and size in the layer.
+-- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, edge }: art is the src/tileicon record
+-- icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be before the next one,
+-- count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up buff that is not
+-- running, rgb a fill colour of its own and edge its icon edge's. settings is { t, look, text, rgb, edge }: t a
+-- src/timerbars record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour of a bar
+-- with none of its own and edge the icon edge's of one with none. since is the seconds after the server tick the
+-- entries were read at, 0 when nil. It returns whether the origin or bounds moved, and the layer's size. step(since)
+-- moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides every bar.
+-- With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is the bar's
+-- place in the list, and place(i) gives bar i's icon x, y and size in the layer.
 function timerlist.create(layer, hover)
   local slots = {}
   local count = 0
@@ -240,7 +239,7 @@ function timerlist.create(layer, hover)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)
-        set(s.edge, "rgb", settings.edge)
+        set(s.edge, "rgb", e.edge or settings.edge)
         pos(s.icon, sx + 1, sy + 1)
         draw.size(s.icon, h - 2, h - 2)
         draw.icon(s.icon, e.icon)

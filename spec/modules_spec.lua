@@ -57,6 +57,8 @@ describe("modules", function()
     assert.are.same({ "resources" }, wanted(modules.reads(only("resourceBars"), {})))
     assert.are.same({ "auras", "resources", "slots" }, wanted(modules.reads(only("cooldownBars"), {})))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetDebuffs"), {})))
+    assert.are.same({ "auras", "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
+    assert.are.same({}, wanted(modules.reads(only(), {}, true)))
   end)
 
   it(

@@ -1,11 +1,11 @@
--- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists.
--- Rows are { sprite, name, struct, source, kind, cause, info, subtitle, key, findOnly }, from src/catalog,
+-- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists. Rows
+-- are { sprite, name, struct, source, kind, cause, info, subtitle, key, tag, findOnly }, from src/catalog,
 -- src/abilitybook or src/itemindex, struct nil for an icon the catalog lacks, kind "buff" or "debuff" for one on you,
 -- "target" for one you inflict or "ability", subtitle the line under a weapon special's weapon name, key an ability's
--- cooldown key and findOnly true for a row listed only once a query names it. A query also finds what a nickname or
--- a g before an ability's name stands for.
--- Each call takes one kind. Rows of one icon and one name, such as a boss's shared effect, which is a second row for
--- its struct, list once, since picking any of them picks the icon. Pure.
+-- cooldown key or what a custom buff group holds a debuff by, tag the words before its second line and findOnly true
+-- for a row listed only once a query names it. A query also finds what a nickname or a g before an ability's name
+-- stands for. Each call takes one kind, or nil for every kind. Rows of one icon and one name, such as a boss's shared
+-- effect, which is a second row for its struct, list once, since picking any of them picks the icon. Pure.
 local util = require("src/util")
 
 local search = {}
@@ -92,6 +92,11 @@ local function found(row, query, also)
     or also ~= nil and also.base ~= nil and greaterOf(row, also.base)
 end
 
+-- Whether a list of kind, or of every kind for nil, holds row.
+local function ofKind(row, kind)
+  return kind == nil or row.kind == kind
+end
+
 -- What a list shows once: an ability's key, or an icon under one name.
 local function identity(row)
   return row.key or row.sprite .. ":" .. row.name:lower()
@@ -128,7 +133,7 @@ function search.sources(rows, kind, query, order)
   local listed = {}
   for _, row in ipairs(rows) do
     local id = identity(row)
-    if row.kind == kind and found(row, query, also) then
+    if ofKind(row, kind) and found(row, query, also) then
       local inSource = row.source .. "\n" .. id
       if not listed[inSource] then
         listed[inSource] = true
@@ -166,7 +171,7 @@ function search.rows(rows, kind, source, query, isTracked)
   for _, row in ipairs(rows) do
     local id = identity(row)
     local shown = not listed[id] and (source == "All" or row.source == source)
-    if row.kind == kind and shown and found(row, query, also) then
+    if ofKind(row, kind) and shown and found(row, query, also) then
       listed[id] = true
       local copy = {}
       for field, value in pairs(row) do

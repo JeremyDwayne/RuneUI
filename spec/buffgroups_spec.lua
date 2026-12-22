@@ -1,7 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local buffgroups = require("src/buffgroups")
+local draw = require("src/draw")
+local savedappearance = require("src/savedappearance")
+local savedauras = require("src/savedauras")
 local settings = require("src/settings")
+local style = require("src/style")
 local view = require("src/view")
 
 -- A HUD of no elements but the custom groups, made on root, with saved settings.
@@ -31,6 +35,8 @@ local function running(sprite)
   return sprite == BARRICADE.sprite and BARRICADE or nil
 end
 
+local BUFFS = { buff = running }
+
 describe("buffgroups", function()
   before_each(fake.reset)
 
@@ -38,16 +44,16 @@ describe("buffgroups", function()
     local groups, saved, elements, root = hud()
     local name = saved.addBuffGroup()
     local before = fake.live(root)
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     assert.are.same({ nil, before }, { elements[name], fake.live(root) })
     saved.setInBuffGroup(name, BARRICADE.sprite, true)
-    assert.is_true(groups.update(running, false, true))
+    assert.is_true(groups.update(BUFFS, false, true))
     assert.is_not_nil(elements[name])
     assert.is_not_nil(fake.find(function(_, d)
       return d.sprite == BARRICADE.sprite
     end))
     saved.setInBuffGroup(name, BARRICADE.sprite, false)
-    assert.is_true(groups.update(running, false, true))
+    assert.is_true(groups.update(BUFFS, false, true))
     assert.is_nil(elements[name])
     assert.are.equal(before, fake.live(root))
     -- The world map's hold and the out of combat fade leave the freed row alone.
@@ -63,9 +69,11 @@ describe("buffgroups", function()
     local groups, saved, elements = hud()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, "DEFENCE_BARRICADE", true)
-    groups.update(running, false, true, function(key)
-      return key == "DEFENCE_BARRICADE" and BARRICADE or nil
-    end)
+    groups.update({
+      ability = function(key)
+        return key == "DEFENCE_BARRICADE" and BARRICADE or nil
+      end,
+    }, false, true)
     assert.is_not_nil(elements[name])
     assert.is_not_nil(fake.find(function(_, d)
       return d.sprite == BARRICADE.sprite
@@ -83,32 +91,59 @@ describe("buffgroups", function()
     assert.are.same({ name, "DEFENCE_BARRICADE", BARRICADE }, { groups.hovered() })
   end)
 
+  it("shows debuffs on you and on your target beside a buff of the same icon, edged as debuffs", function()
+    local groups, saved, elements = hud()
+    local name = saved.addBuffGroup()
+    local bound = id.Sprite.AIF_MAGIC_STANDARD_ICONS_60
+    saved.setInBuffGroup(name, savedauras.debuffEntry("player", bound), true)
+    saved.setInBuffGroup(name, savedauras.debuffEntry("target", bound), true)
+    saved.setInBuffGroup(name, bound, true)
+    local asked = {}
+    local function model(kind)
+      return function(sprite)
+        asked[#asked + 1] = kind or "buff"
+        return { sprite = sprite, kind = kind }
+      end
+    end
+    groups.update({ buff = model(nil), player = model("player"), target = model("target") }, false, true)
+    assert.are.same({ "player", "target", "buff" }, asked)
+    local edges = {}
+    fake.find(function(_, d)
+      if d.parent == elements[name].layer and d.width == 30 and d.height == 30 and d.rgb ~= nil then
+        edges[#edges + 1] = d.rgb
+      end
+      return false
+    end)
+    local debuff = style.look(savedappearance.defaults(), nil).debuffEdge
+    assert.are.same({ debuff, debuff, draw.COLOURS.border }, edges)
+  end)
+
   it("shows only its running buffs, in its size and as bars when set, steady when unchanged", function()
     local groups, saved, elements = hud()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, 26466, true)
     saved.setInBuffGroup(name, BARRICADE.sprite, true)
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     saved.setBuffGroupSize(name, 44)
-    assert.is_true(groups.update(running, false, true))
+    assert.is_true(groups.update(BUFFS, false, true))
     assert.are.same({ w = 44, h = 44 }, { w = elements[name].bounds.w, h = elements[name].bounds.h })
     fake.writes = 0
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     assert.are.equal(0, fake.writes)
     saved.setAuraTimer(name, "show", "bars")
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     assert.is_not_nil(fake.find(function(_, d)
       return d.content == "Barricade"
     end))
     -- With its module off, or itself, it shows nothing and takes no place in edit mode.
-    groups.update(running, false, false)
+    groups.update(BUFFS, false, false)
     assert.is_false(elements[name].inUse)
     assert.is_nil(fake.find(function(_, d)
       return d.content == "Barricade"
     end))
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     saved.setBuffGroupOn(name, false)
-    groups.update(running, false, true)
+    groups.update(BUFFS, false, true)
     assert.is_false(elements[name].inUse)
     assert.is_nil(fake.find(function(_, d)
       return d.content == "Barricade"

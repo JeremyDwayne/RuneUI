@@ -1,7 +1,9 @@
--- The custom buff groups on the HUD: one src/aurarow element for each saved group that holds a buff, made as it gets
--- its first and destroyed as it loses its last or is deleted, showing which of its buffs run, as icons or bars. The
+-- The custom buff groups on the HUD: one src/aurarow element for each saved group that holds a buff or debuff, made as
+-- it gets its first and destroyed as it loses its last or is deleted, showing which of them run, as icons or bars. The
 -- elements sit in the HUD's element table under the groups' names, so view.arrange and edit mode place them like any
 -- other.
+local savedauras = require("src/savedauras")
+
 local buffgroups = {}
 
 -- The most icons a group shows, as an aura row.
@@ -57,11 +59,20 @@ function buffgroups.create(deps)
 
   local groups = {}
 
-  -- Redraws every group from buff(sprite), the src/auras model of a buff on the game's buff bar or nil, and
-  -- abilityBuff(key), the model of an ability's running buff or nil, with the buff icons' bars when asBars. A group
-  -- shows nothing while on is false, as with the Buff rows module off, or while it is turned off itself. Returns
-  -- whether a group's bounds changed.
-  function groups.update(buff, asBars, on, abilityBuff)
+  -- The model of entry, a src/savedauras group entry, from the find functions groups.update takes.
+  local function modelOf(find, entry)
+    local kind, sprite = savedauras.debuffOf(entry)
+    if kind ~= nil then
+      return find[kind](sprite)
+    end
+    return find[type(entry) == "string" and "ability" or "buff"](entry)
+  end
+
+  -- Redraws every group with the buff icons' bars when asBars, from find, whose functions each return a src/auras model
+  -- or nil while it is not running: buff(sprite) on the game's buff bar, ability(key) an ability's buff, player(sprite)
+  -- a debuff on you and target(sprite) one on your target. A group shows nothing while on is false, as with the Buff
+  -- rows module off, or while it is turned off itself. Returns whether a group's bounds changed.
+  function groups.update(find, asBars, on)
     local moved = match()
     for _, name in ipairs(names) do
       local list, from = models[name], sources[name]
@@ -72,14 +83,10 @@ function buffgroups.create(deps)
       local shown = on and group.on
       if shown then
         for _, entry in ipairs(group.sprites) do
-          local model
           if #list >= MAX_SHOWN then
             break
-          elseif type(entry) == "string" then
-            model = abilityBuff(entry)
-          else
-            model = buff(entry)
           end
+          local model = modelOf(find, entry)
           if model then
             list[#list + 1] = model
             from[#list] = entry

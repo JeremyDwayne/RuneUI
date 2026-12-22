@@ -91,7 +91,7 @@ readCharacter()
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
-  modules.reads(on, wants)
+  modules.reads(on, wants, saved.buffGroupsReadTarget())
   modules.hides(on, saved.appearance(), hides)
 end
 readModules()
@@ -719,32 +719,40 @@ local ROW_MODULES = {
   targetDebuffs = "targetDebuffs",
 }
 
--- The running buff of the ability with key, which a custom buff group shows.
-local function abilityBuff(key)
-  return tracker.buff(key, auraTracker.buff)
-end
+-- The debuffs on the target from the last redraw, and where the custom buff groups find what they hold.
+local onTarget = NONE
+local groupModels = {
+  buff = auraTracker.buff,
+  ability = function(key)
+    return tracker.buff(key, auraTracker.buff)
+  end,
+  player = auraTracker.debuff,
+  target = function(sprite)
+    return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
+  end,
+}
 
 -- Redraws each aura row for the target shown and each custom buff group, and empties each row whose module is off.
 -- Returns whether a row's bounds changed.
 local function updateAuras(target, asBars)
-  local targetDebuffs = on.targetDebuffs and target.debuffs or NONE
+  onTarget = wants.effects and target.debuffs or NONE
   auraFilters.buffs = on.buffRows
   auraFilters.keepUp = on.missingBuffs and saved.keepUp() or NONE
   auraFilters.missing = on.missingBuffs and saved.missingBuffs() or nil
   rules()
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
-  for _, sprite in ipairs(targetDebuffs) do
+  for _, sprite in ipairs(onTarget) do
     saved.seeDebuff("target", sprite)
   end
   local moved = false
-  for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
+  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, effectsTracker.timers())) do
     local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
     elements[name].inUse = shown
     if elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) then
       moved = true
     end
   end
-  return buffGroups.update(auraTracker.buff, asBars, on.buffRows, abilityBuff) or moved
+  return buffGroups.update(groupModels, asBars, on.buffRows) or moved
 end
 
 -- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.
