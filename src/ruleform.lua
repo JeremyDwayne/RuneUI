@@ -3,6 +3,7 @@
 -- weapon takes.
 local controls = require("src/controls")
 local draw = require("src/draw")
+local form = require("src/form")
 local showrules = require("src/showrules")
 local styling = require("src/style")
 
@@ -77,6 +78,37 @@ function ruleform.swatch(parent, x, y, w, h, popup, setting)
     show()
   end)
   return { show = show, edge = edge }
+end
+
+-- The showrules.SHOWS a setting beside a tick box offers, whose box stands for Never.
+ruleform.SHOWS = {}
+for _, show in ipairs(showrules.SHOWS) do
+  if show.id ~= "never" then
+    ruleform.SHOWS[#ruleform.SHOWS + 1] = show
+  end
+end
+
+-- The src/form rows that edit a src/showrules rule, get() giving it and set(rule) saving one: a dropdown reading title
+-- over shows, the showrules.SHOWS it offers, a check box for each combat style and a dropdown for the hands.
+function ruleform.rows(title, shows, get, set)
+  local field = form.fields(function(name)
+    return get()[name]
+  end, function(name, value)
+    set(showrules.with(get(), name, value))
+  end)
+  local rows = { field("dropdown", title, "show", { choices = shows }) }
+  for _, style in ipairs(showrules.STYLES) do
+    rows[#rows + 1] = field("check", showrules.STYLE_LABELS[style], nil, {
+      get = function()
+        return showrules.hasStyle(get(), style)
+      end,
+      set = function(ticked)
+        set(showrules.withStyle(get(), style, ticked))
+      end,
+    })
+  end
+  rows[#rows + 1] = field("dropdown", "Hands", "hands", { choices = showrules.HANDS })
+  return rows
 end
 
 -- The form's rows, each w by h from x, y on parent. shows: the showrules.SHOWS the first row offers. onChange(rule)

@@ -2,43 +2,30 @@
 -- elements' settings, Ammo, Look, Labels and When to show. Each tab builds on its first visit.
 local ammo = require("src/ammo")
 local ammoicon = require("src/ammoicon")
-local controls = require("src/controls")
 local draw = require("src/draw")
+local form = require("src/form")
 local labels = require("src/labels")
 local labeltable = require("src/labeltable")
 local ruleform = require("src/ruleform")
 local savedammo = require("src/savedammo")
-local showrules = require("src/showrules")
 local style = require("src/style")
+local tabs = require("src/tabs")
 
 local ammopane = {}
 
-local set = draw.set
 local rect = draw.rect
 local COLOURS = draw.WINDOW
 
 local PREVIEW_FILL = 0x3c4a40
 local PREVIEW_GAP = 60
 local TAB_W = 116
-local TAB_GAP = 6
 local ROW_H = 38
-local COLUMN_GAP = 14
-local BUTTON_H = 28
-local PAD = 14
 local TABS = {
   { id = "ammo", label = "Ammo" },
   { id = "look", label = "Look" },
   { id = "labels", label = "Labels" },
   { id = "show", label = "When to show" },
 }
-
--- The shows an element offers: its Show tick box stands for Never.
-local SHOWS = {}
-for _, show in ipairs(showrules.SHOWS) do
-  if show.id ~= "never" then
-    SHOWS[#SHOWS + 1] = show
-  end
-end
 
 -- The Ammo entry's line under its name in the bar list: which elements are on.
 function ammopane.note(settings)
@@ -58,16 +45,6 @@ function ammopane.create(layer, width, height, box, deps)
   local saved = deps.saved
   local popup = deps.popup
   local x = box.x
-  local columnW = (box.w - COLUMN_GAP) // 2
-  local rightX = x + columnW + COLUMN_GAP
-  local tab = "ammo"
-
-  local function setting(id, field)
-    return function(value)
-      saved.setAmmo(id, field, value)
-      deps.changed()
-    end
-  end
 
   -- The points the ammo text draws at while it follows the Style page.
   local function hudPoints()
@@ -104,138 +81,79 @@ function ammopane.create(layer, width, height, box, deps)
 
   -- Tabs ------------------------------------------------------------------------------------------------
 
-  local pane = {}
-  local tabLayers = {}
-  -- Each built tab's redraws from settings.
-  local shows = {}
-  local tabGroup = controls.optionGroup(layer)
-  local tabButtons = {}
-  for i, t in ipairs(TABS) do
-    tabButtons[i] = controls.option(
-      layer,
-      t.label,
-      x + (i - 1) * (TAB_W + TAB_GAP),
-      box.tabsY,
-      TAB_W,
-      BUTTON_H,
-      function()
-        popup.close()
-        tab = t.id
-        pane.show()
-      end,
-      tabGroup
-    )
-    tabButtons[i].id = t.id
+  -- Makes form rows for the fields of element id, "icon" or "text".
+  local function fieldsOf(id)
+    return form.fields(function(name)
+      return saved.ammo()[id][name]
+    end, function(name, value)
+      saved.setAmmo(id, name, value)
+      deps.changed()
+    end)
+  end
+  local icon, text = fieldsOf("icon"), fieldsOf("text")
+  -- Makes rows for the fields of the text's name label, which sets the text's size and colour.
+  local textLabel = form.fields(function(name)
+    return saved.ammo().text.labels.name[name]
+  end, function(name, value, unsaved)
+    if saved.setAmmoLabel("text", "name", name, value, unsaved) then
+      deps.changed()
+    end
+  end)
+
+  -- Two columns of form rows on parent. Returns their redraw.
+  local function columns(parent, left, right)
+    return form.columns(parent, { x = x, y = box.contentY, w = box.w, rowH = ROW_H }, popup, left, right).show
   end
 
-  local function rowY(i)
-    return box.contentY + (i - 1) * ROW_H
-  end
-
-  -- The settings rows of one tab on parent, from the top of each column. Dropdowns build once the rows under them
-  -- have, so each opens over them.
-  local function rows(parent)
-    local r = { counts = {}, dropdowns = {} }
-    local function nextRow(left, label)
-      local i = (r.counts[left] or 0) + 1
-      r.counts[left] = i
-      ruleform.row(parent, i, left, rowY(i), columnW, ROW_H, label)
-      return rowY(i)
-    end
-    function r.check(left, label, id, field)
-      local check = ruleform.check(parent, left, nextRow(left, label), columnW, ROW_H, setting(id, field))
-      shows[#shows + 1] = function()
-        check.show(saved.ammo()[id][field])
-      end
-      return check
-    end
-    function r.stepper(left, label, limits, value, save)
-      local y = nextRow(left, label)
-      local stepperX = left + columnW - PAD - controls.STEPPER_W
-      local stepper = controls.stepper(parent, stepperX, y + (ROW_H - BUTTON_H) // 2, limits.min, limits.max, 1, save)
-      shows[#shows + 1] = function()
-        stepper.show(value())
-      end
-    end
-    function r.dropdown(left, label, choices, id, field)
-      local y = nextRow(left, label)
-      r.dropdowns[#r.dropdowns + 1] = function()
-        local dropdown = ruleform.dropdown(parent, left, y, columnW, ROW_H, choices, setting(id, field))
-        shows[#shows + 1] = function()
-          dropdown.show(saved.ammo()[id][field])
-        end
-      end
-    end
-    function r.row(left, label)
-      return nextRow(left, label)
-    end
-    function r.done()
-      for i = #r.dropdowns, 1, -1 do
-        r.dropdowns[i]()
-      end
-    end
-    return r
-  end
-
-  -- Saves a field of the text's name label, which sets the text's size and colour.
-  local function setTextName(field)
-    return function(value, unsaved)
-      if saved.setAmmoLabel("text", "name", field, value, unsaved) then
-        deps.changed()
-      end
-    end
-  end
-
+  -- What fills each tab's layer.
   local BUILD = {}
 
   -- Both elements on and off, their stacks and short names on the left, and the text's align, size and colour on
   -- the right.
   function BUILD.ammo(parent)
-    local r = rows(parent)
-    r.check(x, "Show icon", "icon", "on")
-    r.check(x, "Show text", "text", "on")
-    r.dropdown(x, "Icon stacks", savedammo.STACKS, "icon", "stacks")
-    r.dropdown(x, "Text stacks", savedammo.STACKS, "text", "stacks")
-    r.check(x, "Short name on icon", "icon", "short")
-    r.check(x, "Short name in text", "text", "short")
-    r.dropdown(rightX, "Text align", savedammo.ALIGNS, "text", "align")
-    r.stepper(rightX, "Text size", labels.SIZE, function()
-      local size = saved.ammo().text.labels.name.size
-      return size == "hud" and hudPoints() or size
-    end, setTextName("size"))
-    local match = ruleform.check(parent, rightX, r.row(rightX, "Match HUD text size"), columnW, ROW_H, function(ticked)
-      setTextName("size")(ticked and "hud" or hudPoints())
-    end)
-    local colour = ruleform.swatch(parent, rightX, r.row(rightX, "Text colour"), columnW, ROW_H, popup, {
-      choices = labels.COLOURS,
-      get = function()
-        return saved.ammo().text.labels.name.colour
-      end,
-      rgbOf = function(value)
-        return labels.rgb(value) or labeltable.hudRgb(saved)
-      end,
-      set = setTextName("colour"),
-    })
-    shows[#shows + 1] = function()
-      match.show(saved.ammo().text.labels.name.size == "hud")
-      colour.show()
+    local size = textLabel("stepper", "Text size", "size", { limits = labels.SIZE })
+    local sizeOf, setSize = size.get, size.set
+    function size.get()
+      return sizeOf() == "hud" and hudPoints() or sizeOf()
     end
-    r.done()
+    return columns(parent, {
+      icon("check", "Show icon", "on"),
+      text("check", "Show text", "on"),
+      icon("dropdown", "Icon stacks", "stacks", { choices = savedammo.STACKS }),
+      text("dropdown", "Text stacks", "stacks", { choices = savedammo.STACKS }),
+      icon("check", "Short name on icon", "short"),
+      text("check", "Short name in text", "short"),
+    }, {
+      text("dropdown", "Text align", "align", { choices = savedammo.ALIGNS }),
+      size,
+      textLabel("check", "Match HUD text size", "size", {
+        get = function()
+          return sizeOf() == "hud"
+        end,
+        set = function(ticked)
+          setSize(ticked and "hud" or hudPoints())
+        end,
+      }),
+      textLabel("colour", "Text colour", "colour", {
+        choices = labels.COLOURS,
+        rgbOf = function(value)
+          return labels.rgb(value) or labeltable.hudRgb(saved)
+        end,
+      }),
+    })
   end
 
   -- The icon's size and where its name goes.
   function BUILD.look(parent)
-    local r = rows(parent)
-    r.stepper(x, "Icon size", savedammo.ICON_SIZE, function()
-      return saved.ammo().icon.size
-    end, setting("icon", "size"))
-    r.dropdown(x, "Icon name", savedammo.NAMES, "icon", "name")
-    r.done()
+    return columns(parent, {
+      icon("stepper", "Icon size", "size", { limits = savedammo.ICON_SIZE }),
+      icon("dropdown", "Icon name", "name", { choices = savedammo.NAMES }),
+    }, {})
   end
 
   -- The icon's labels.
   function BUILD.labels(parent)
-    shows[#shows + 1] = labeltable.create(parent, x, box.contentY, box.w, savedammo.LABELS, {
+    return labeltable.create(parent, x, box.contentY, box.w, savedammo.LABELS, {
       popup = popup,
       saved = saved,
       changed = deps.changed,
@@ -257,33 +175,22 @@ function ammopane.create(layer, width, height, box, deps)
 
   -- When the icon shows on the left, and the text on the right.
   function BUILD.show(parent)
-    for _, def in ipairs(savedammo.ELEMENTS) do
-      local left = def.id == "icon" and x or rightX
-      local form =
-        ruleform.create(parent, left, box.contentY, columnW, ROW_H, "Show " .. def.id, SHOWS, setting(def.id, "rule"))
-      shows[#shows + 1] = function()
-        form.show(saved.ammo()[def.id].rule)
-      end
+    local function rule(title, field)
+      local row = field(nil, title, "rule")
+      return ruleform.rows(title, ruleform.SHOWS, row.get, row.set)
     end
+    return columns(parent, rule("Show icon", icon), rule("Show text", text))
   end
+
+  local pane = {}
+  local tabRow = tabs.create(layer, { x = x, y = box.tabsY, w = TAB_W }, width, height, TABS, BUILD, function()
+    popup.close()
+    pane.show()
+  end)
 
   function pane.show()
     showPreview()
-    if tabLayers[tab] == nil then
-      local parent = draw.new(ui.Layer, layer)
-      draw.size(parent, width, height)
-      tabLayers[tab] = parent
-      BUILD[tab](parent)
-    end
-    for _, t in ipairs(tabButtons) do
-      controls.showOption(t, t.id == tab)
-    end
-    for id, parent in pairs(tabLayers) do
-      set(parent, "hidden", id ~= tab)
-    end
-    for _, show in ipairs(shows) do
-      show()
-    end
+    tabRow.show()
   end
 
   return pane

@@ -5,8 +5,8 @@
 -- height. Built once per page; show redraws it from the settings.
 local controls = require("src/controls")
 local draw = require("src/draw")
+local form = require("src/form")
 local labels = require("src/labels")
-local ruleform = require("src/ruleform")
 local style = require("src/style")
 
 local labeltable = {}
@@ -51,26 +51,13 @@ function labeltable.hudRgb(saved)
   return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
 end
 
-local function nothing() end
--- The view of a page that does not scroll. One that does passes its own: wheel(c) scrolls it by the wheel over c,
--- lands(y, h) says whether the h pixels from y on parent show, edge(part) takes a { y, h, clip(clipped) } to clip while
--- it reaches past the view, and moved() runs after such parts moved.
-local STILL = {
-  wheel = nothing,
-  lands = function()
-    return true
-  end,
-  edge = nothing,
-  moved = nothing,
-}
-
 -- The list w wide at x, y on parent, a row for each of rows, { id, label }. deps: { popup, the page's src/colourpicker;
 -- saved = src/settings; get(id), a label's setting; set(id, field, value, unsaved), saving a field or only showing it,
 -- and saying whether it changed; changed(), run after that; points(id, step), a label's points at the Style page's
 -- size, step up from its role's; reset(), putting every label back; and what differs of hudRgb() and resetAt }.
 -- Returns { h, show() }: its height, and its redraw from the settings.
 function labeltable.create(parent, x, y, w, rows, deps, view)
-  view = view or STILL
+  view = view or form.STILL
   local W = draw.WINDOW
   local wheel, lands = view.wheel, view.lands
   local open = 1
@@ -159,7 +146,7 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
       end
     end,
   }
-  local colour = ruleform.swatch(body, sizeX, 6 + 2 * LINE_H, ruleform.PAD + ruleform.DROPDOWN_W, BUTTON_H, popup, {
+  local colour = form.swatch(body, sizeX, 6 + 2 * LINE_H, popup, {
     choices = labels.COLOURS,
     get = function()
       return deps.get(openId()).colour
