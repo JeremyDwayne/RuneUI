@@ -598,6 +598,38 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "Sunshine", 20183 }, { tile.name, tile.icon })
   end)
 
+  it("shows a conjure and its command as the one the action bar's slot holds, with its key and cooldown", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({
+      NECROMANCY_CONJURE_PUTRID_ZOMBIE = { name = "Conjure Putrid Zombie", icon = 34173 },
+      NECROMANCY_COMMAND_PUTRID_ZOMBIE = { name = "Command Putrid Zombie", icon = 34167 },
+    })
+    fire(tracker, "COMBATV2_COOLDOWN_NECROMANCY_CONJURE_PUTRID_ZOMBIE", 1000, 50)
+    fire(tracker, "COMBATV2_COOLDOWN_NECROMANCY_COMMAND_PUTRID_ZOMBIE", 1000, 6)
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", nil, 1000)
+    local running = nil
+    local function shown(slots)
+      local out = {}
+      for i, key in ipairs({ "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "NECROMANCY_CONJURE_PUTRID_ZOMBIE" }) do
+        local tile = tracker.tiles({ key }, slots, nil, nil, nil, function(sprite)
+          return sprite == id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE and running or nil
+        end)[1]
+        assert.are.equal(key, tile.key)
+        out[i] = { tile.name, tile.icon, tile.keybind, tile.cooldown }
+      end
+      assert.are.same(out[1], out[2])
+      return out[1]
+    end
+    local conjure = { "Conjure Putrid Zombie", 34173, "R", 30 }
+    local command = { "Command Putrid Zombie", 34167, "R", 4 }
+    assert.are.same(conjure, shown({ [34173] = { keybind = "R", usable = true } }))
+    assert.are.same(command, shown({ [34167] = { keybind = "R", usable = true } }))
+    -- With neither on a bar, the spirit's buff says which.
+    assert.are.equal(conjure[1], shown({})[1])
+    running = { sprite = 1, text = "50" }
+    assert.are.equal(command[1], shown({})[1])
+  end)
+
   it("keeps a seeded name when a later seed gives only an icon", function()
     local tracker = cooldowns.tracker()
     tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = 20183 } })

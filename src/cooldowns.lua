@@ -37,6 +37,13 @@ local UNWORN = { usable = false }
 -- keyed WEAPON_<NAME>.
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
 local WEAPON = "WEAPON_"
+-- Each spirit's conjure and command keys, by either: the action bar's slot holds the conjure until the spirit is up,
+-- and the command while it is.
+local SPIRITS = {}
+for _, spirit in ipairs({ "SKELETON_WARRIOR", "PUTRID_ZOMBIE", "VENGEFUL_GHOST", "PHANTOM_GUARDIAN" }) do
+  local keys = { conjure = "NECROMANCY_CONJURE_" .. spirit, command = "NECROMANCY_COMMAND_" .. spirit }
+  SPIRITS[keys.conjure], SPIRITS[keys.command] = keys, keys
+end
 -- The start of the key of an item's tile, which shows the action bar slot the item sits in.
 local ITEM = "ITEM_"
 -- The names on item tiles too long for one.
@@ -540,9 +547,26 @@ function cooldowns.tracker(fromEssence)
     end
   end
 
+  -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
+  -- holds, or with neither on a bar, the command while the spirit's buff runs and else the conjure.
+  local function standsFor(key, slots, buffs)
+    local keys = SPIRITS[key]
+    local conjure = keys and abilities[keys.conjure] or NO_COOLDOWN
+    local command = keys and abilities[keys.command] or NO_COOLDOWN
+    if conjure.icon == nil or command.icon == nil then
+      return key
+    end
+    local up = slots[command.icon] ~= nil
+    if not up and slots[conjure.icon] == nil and buffs ~= nil then
+      up = buffmatch.find(buffs, keys.conjure) ~= nil
+    end
+    return up and keys.command or keys.conjure
+  end
+
   -- The tile model of the ability with key, as tracker.tiles describes it.
   local function tile(key, slots, stacks, queuedIcon, buffs)
-    local a = abilities[key] or {}
+    local acting = standsFor(key, slots, buffs)
+    local a = abilities[acting] or {}
     local name = a.name or nameFromKey(key)
     local icon = a.icon
     -- A weapon special with only the shared icon takes its weapon's item, once that weapon has been worn.
@@ -607,6 +631,7 @@ function cooldowns.tracker(fromEssence)
     end
     return {
       key = key,
+      acting = acting,
       name = name,
       initials = initials(name),
       item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON or key:sub(1, #ITEM) == ITEM,
@@ -634,11 +659,12 @@ function cooldowns.tracker(fromEssence)
 
   -- keys: ability keys in display order. slots: { [iconSpriteID] = { keybind, usable } } from the native
   -- bars. A tile whose icon no slot shows takes the name, icon and slot of the first form a slot does show.
-  -- A tile with no matching slot counts as usable. A charge ability's tile is ready while a charge
-  -- is left, with charges and count its charges left and, below two, recharge = { remaining, length } in seconds
-  -- for the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with count such
-  -- as "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as count
-  -- and stacks.
+  -- A tile with no matching slot counts as usable. A conjure's tile and its command's are both the one of the two
+  -- that can be cast, whose key is acting, which for any other tile is its own key. A charge ability's tile is ready
+  -- while a charge is left, with charges and count its charges left and, below two, recharge = { remaining, length }
+  -- in seconds for the next charge. A recast ability's tile counts down its stage lockout while a stage is open, with
+  -- count such as "2/3". stacks: a src/frames resource model's byAbility, whose row a spender ability's tile shows as
+  -- count and stacks.
   -- queuedIcon: the icon of the action bar slot whose ability is queued, which marks its tile queued.
   -- The Essence of Finality's tile counts the cooldown the worn amulet's special started in the worn weapon's style.
   -- built: the models already built for this update by key, so bars that share an ability share its model.

@@ -721,7 +721,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       title = model.name,
       left = model.cooldown and ("Cooldown " .. model.cooldown .. "s") or nil,
       right = model.keybind and ("Key " .. model.keybind) or nil,
-      info = describe and describe(model.key),
+      info = describe and describe(model.acting or model.key),
       foot = model.ready and "Ready" or ("Ready in " .. tiles[i].shown .. "s"),
     }, x, y, display.size)
   end

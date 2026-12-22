@@ -86,6 +86,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - `prl` runs `PluginShutdown` before the reload, so a reload restores what the plugin changed.
 - The client holds an alpha in a byte: 0.01 written reads back as 2/255. Compare an alpha with what was written to it by a margin of 1/255 or more.
 - The client resets an action bar's root alpha on its own while the bar's other components keep theirs, so a fade keeps each component's original alpha until the client sets that component itself.
+- A conjure's action bar slot shows the conjure's icon until its spirit is up, then its command's icon, with the same keybind.
 - An action bar slot showing an item draws the item's stack count at full whatever the icon's alpha, and hiding the icon stops the item being used while abilities still cast.
 - An action bar slot's button fires `ONCLICK` on press, `ONHOLD` once, and `ONRELEASE` on release or as soon as the cursor leaves it with the button held. `ONDRAG` and `ONDRAGCOMPLETE` never fire, so nothing marks the end of a drag off the bar.
 - Loading builds components at a cost of seconds for a few thousand, and the client queues the server and logic ticks it missed and replays them after. Keep the load to what the HUD shows and build the rest on first use.
