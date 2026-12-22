@@ -1,7 +1,7 @@
 -- The ammo icon: the src/track/ammo model of the ammo or spell in use as an icon, with its name under it, beside it,
 -- on it or nowhere, its stacks as a number or a row of blocks, while its earned buff runs that buff's icon in the
--- next hit highlight with the buff's time over it, and while its cooldown runs that time in the same place with no
--- stacks.
+-- next hit highlight with the buff's time over it, and while its cooldown runs a dimmed icon with that time in the same
+-- place and no stacks.
 local ammoelement = require("src/elements/ammoelement")
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
@@ -24,6 +24,8 @@ local LEFT, CENTRE = 0, 1
 -- The gap between the icon and a name beside it, and between the icon and a name or blocks under it.
 local GAP = 6
 local PAD = 2
+-- How dark the icon is while its cooldown runs, as an icon on a cooldown bar starts.
+local DIM_ALPHA = 0.62
 
 -- The ammo icon on root, the HUD layer: a src/elements/ammoelement taking the src/settings/savedammo icon's settings.
 -- Its name, stacks and plate build on the first model.
@@ -35,6 +37,8 @@ function ammoicon.create(root)
   local boxSize = nil
 
   local function build()
+    parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
+    set(parts.dim, "alpha", DIM_ALPHA)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
     parts.name = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -91,6 +95,9 @@ function ammoicon.create(root)
 
     icontile.place(parts, iconX, 0, size)
     draw.icon(parts.icon, model.icon)
+    set(parts.dim, "hidden", model.cooldown == nil)
+    pos(parts.dim, iconX + parts.inset, parts.inset)
+    draw.size(parts.dim, size - 2 * parts.inset, size - 2 * parts.inset)
     highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.

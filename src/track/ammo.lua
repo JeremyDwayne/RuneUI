@@ -82,10 +82,11 @@ local function progress(kind, buff, debuff)
   return math.min(kind.max, counting and tonumber(counting.stacks) or 0)
 end
 
--- { icon, name, short, bar, count, max, earned, cooldown } for what reads names, { item, name } for ammo or { icon,
--- name } for a spell, or nil for neither. buff(sprite) and debuff(sprite) give a bar icon's src/track/auras model or
--- nil. Ammo that counts no stacks has no bar, count or max. While the buff earned at full runs, earned is its { text,
--- fill } and icon, name and short are the buff's. cooldown is the label of the time before stacks build again.
+-- { icon, name, short, bar, count, max, earned, cooldown, cooldownSeconds } for what reads names, { item, name } for
+-- ammo or { icon, name } for a spell, or nil for neither. buff(sprite) and debuff(sprite) give a bar icon's
+-- src/track/auras model or nil. Ammo that counts no stacks has no bar, count or max. While the buff earned at full
+-- runs, earned is its { text, fill } and icon, name and short are the buff's. cooldown is the label of the time before
+-- stacks build again, out of cooldownSeconds.
 function ammo.model(reads, buff, debuff)
   if reads == nil or reads.name == nil then
     return nil
@@ -99,7 +100,10 @@ function ammo.model(reads, buff, debuff)
     return model
   end
   local count, earned, waiting = progress(kind, buff, debuff)
-  model.bar, model.count, model.cooldown = kind.bar, count, waiting and waiting.text
+  model.bar, model.count = kind.bar, count
+  if waiting ~= nil then
+    model.cooldown, model.cooldownSeconds = waiting.text, kind.cooldownSeconds
+  end
   if earned ~= nil then
     model.icon, model.name, model.short = kind.earned.sprite, kind.earned.name, kind.earned.short
     model.earned = { text = earned.text, fill = share(earned.text, kind.earned.seconds) }
@@ -130,9 +134,9 @@ end
 ammo.KEY = ids.AMMO_KEY
 ammo.NAME = "Ammo in use"
 
--- The src/track/cooldowns tile model of the Ammo in use tile for model, an ammo.model or nil. It is always ready,
--- counts the stacks, and shows the earned buff's time, or the cooldown before stacks build again, as its running
--- buff. It is an item tile, and with no ammo or spell an empty, dimmed one.
+-- The src/track/cooldowns tile model of the Ammo in use tile for model, an ammo.model or nil. It counts the stacks,
+-- shows the earned buff as its running buff, and cools down while stacks cannot build. It is an item tile, and with no
+-- ammo or spell an empty, dimmed one.
 function ammo.tile(model)
   if model == nil then
     return {
@@ -146,12 +150,7 @@ function ammo.tile(model)
       passive = true,
     }
   end
-  local buff = nil
-  if model.earned ~= nil then
-    buff = { sprite = model.icon, text = model.earned.text, fill = model.earned.fill }
-  elseif model.cooldown ~= nil then
-    buff = { sprite = model.icon, text = model.cooldown }
-  end
+  local earned, waiting = model.earned, model.cooldown ~= nil
   return {
     key = ammo.KEY,
     name = model.name,
@@ -159,10 +158,12 @@ function ammo.tile(model)
     short = model.short,
     icon = model.icon,
     item = true,
-    ready = true,
+    ready = not waiting,
+    remaining = waiting and (tonumber(model.cooldown) or model.cooldownSeconds) or nil,
+    cooldown = model.cooldownSeconds,
     passive = true,
-    count = buff == nil and model.count ~= nil and tostring(model.count) or nil,
-    buff = buff,
+    count = earned == nil and not waiting and model.count ~= nil and tostring(model.count) or nil,
+    buff = earned and { sprite = model.icon, text = earned.text, fill = earned.fill },
   }
 end
 

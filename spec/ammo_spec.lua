@@ -118,7 +118,7 @@ describe("ammo", function()
   end)
 
   it(
-    "makes the Ammo in use tile: stacks as its count, the earned buff or cooldown as its buff, empty with none",
+    "makes the Ammo in use tile: stacks as its count, the earned buff as its buff, cooling as stacks wait, or empty",
     function()
       local reads = { item = DEATHSPORE, name = "Deathspore arrows" }
       local building =
@@ -133,7 +133,8 @@ describe("ammo", function()
       assert.is_nil(free.count)
       local waiting =
         ammo.tile(ammo.model(reads, bar({}), bar({ [SPORE_BUFF] = { sprite = SPORE_BUFF, text = "28" } })))
-      assert.are.same({ "28", nil }, { waiting.buff.text, waiting.count })
+      assert.are.same({ false, 28, 30 }, { waiting.ready, waiting.remaining, waiting.cooldown })
+      assert.are.same({ -DEATHSPORE }, { waiting.icon, waiting.buff, waiting.count })
       local none = ammo.tile(nil)
       assert.are.same({ ammo.KEY, nil, true, true }, { none.key, none.icon, none.ready, none.empty })
     end
