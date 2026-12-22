@@ -565,11 +565,36 @@ function editmode.create(root, deps)
     panel.show()
   end
 
+  -- Shows the overlay of each element in use that the overlap panel does not hide, and lets go of one gone out of use,
+  -- such as a stack bar after a weapon swap.
+  local function showOverlays()
+    for name, o in pairs(overlays) do
+      local gone = o.element.inUse == false
+      set(o.layer, "hidden", gone or hiddenNames[name] ~= nil)
+      set(o.grab, "hidden", gone or hiddenNames[name] ~= nil)
+      if o.handle ~= nil then
+        set(o.handle, "hidden", gone or hiddenNames[name] ~= nil)
+      end
+      if gone and move ~= nil and move.name == name then
+        move = nil
+        showGuides(nil, nil)
+      end
+      if gone and locked == o then
+        lock(nil)
+      end
+      if gone and floatOwner == o then
+        floatOwner = nil
+        placeFloat()
+      end
+    end
+  end
+
   local mode = {}
 
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
+    showOverlays()
     resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors())
     for name, o in pairs(overlays) do
       placeOverlay(o, resolved[name])
@@ -946,13 +971,6 @@ function editmode.create(root, deps)
       return
     end
     editing = true
-    for _, o in pairs(overlays) do
-      set(o.layer, "hidden", o.element.inUse == false)
-      set(o.grab, "hidden", o.element.inUse == false)
-      if o.handle ~= nil then
-        set(o.handle, "hidden", o.element.inUse == false)
-      end
-    end
     floatOwner = nil
     placeFloat()
     set(toolbar, "hidden", false)

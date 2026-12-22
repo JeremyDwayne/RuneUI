@@ -193,8 +193,9 @@ end
 
 -- The src/frames stack row of each ammo stack bar by its src/bardefs name, whatever ammo is in use: its stacks with the
 -- ammo's name, gold at full; "buff" as its timer while the buff they earned runs; and "cooldown" while they cannot
--- build. buff and debuff are as ammo.model takes them.
-function ammo.rows(buff, debuff)
+-- build. buff and debuff are as ammo.model takes them, and inUse is the bar of the ammo in use, or nil. The rows of the
+-- others are marked kept.
+function ammo.rows(buff, debuff, inUse)
   local rows = {}
   for _, kind in ipairs(LIST) do
     if kind.bar ~= nil then
@@ -207,6 +208,7 @@ function ammo.rows(buff, debuff)
         local gold = count == kind.max and count or 0
         rows[kind.bar] = { key = kind.bar, count = count, max = kind.max, gold = gold, name = kind.short }
       end
+      rows[kind.bar].kept = kind.bar ~= inUse or nil
     end
   end
   return rows

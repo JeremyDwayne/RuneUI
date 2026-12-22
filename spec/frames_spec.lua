@@ -133,7 +133,8 @@ describe("frames.resources", function()
 
   it("counts Death Spark to 5 on its own bar only while the Omni guard is worn, full in the highlight", function()
     local SPARKS = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
-    assert.is_nil(resources(0, { spenders = { [SPARKS] = 3 } }).sparks)
+    assert.is_true(resources(0, { spenders = { [SPARKS] = 3 } }).sparks.kept)
+    assert.is_nil(resources(0, { spenders = { [SPARKS] = 0 } }).sparks)
     local worn = { sparks = true }
     assert.are.same(
       { key = "sparks", count = 3, max = 5, gold = 0 },
@@ -153,7 +154,7 @@ describe("frames.resources", function()
           return resources(0, { spenders = { [bar.var] = count }, wearing = wearing })[key]
         end
         local worn = { [key] = true }
-        assert.is_nil(row(3))
+        assert.is_true(row(3).kept)
         assert.are.same({ key = key, count = 3, max = bar.max, gold = 0 }, row(3, worn))
         assert.are.equal(bar.max, row(bar.max, worn).gold)
       end
@@ -171,7 +172,7 @@ describe("frames.resources", function()
 
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()
     local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
-    assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)
+    assert.is_nil(resources(0, { spenders = { [BOW] = 0 } }).bow)
     local worn = { bow = true }
     assert.are.same(
       { key = "bow", count = 5, max = 7, gold = 0 },

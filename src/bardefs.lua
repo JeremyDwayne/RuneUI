@@ -6,10 +6,12 @@ local bardefs = {}
 
 -- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
 -- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
--- the combat style that builds a stack bar's stacks, max the most it holds, needs what a bar waits for before it shows
--- at all, untilWorn that its bar stays off the Bars page and out of edit mode until its item has been worn once, shape
--- the one of SHAPES it starts in, blocks when nil, and off says it starts turned off. ammo marks an ammo's stacks,
--- whose bar also times the buff they earn and, with cooldown, the wait before they build again.
+-- the combat style that builds a stack bar's stacks, whose weapons alone it starts out showing with, max the most it
+-- holds, needs what a bar waits for before it shows at all, keep, set on a bar for a weapon or an ammo, whether it
+-- starts out staying after a swap to another while it has stacks, untilWorn that its bar stays off the Bars page and
+-- out of edit mode until its item has been worn once, shape the one of SHAPES it starts in, blocks when nil, and off
+-- says it starts turned off. ammo marks an ammo's stacks, whose bar also times the buff they earn and, with cooldown,
+-- the wait before they build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },
@@ -37,6 +39,8 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0x2fb8b0,
     role = "small",
+    style = "necromancy",
+    keep = false,
     max = 5,
     needs = "Omni guard worn",
     untilWorn = true,
@@ -47,6 +51,8 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0xd977b0,
     role = "small",
+    style = "necromancy",
+    keep = false,
     max = 4,
     needs = "Devourer's Guard worn",
     untilWorn = true,
@@ -66,6 +72,8 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0x8fd0f0,
     role = "small",
+    style = "melee",
+    keep = true,
     max = 10,
     needs = "Dark ice or Leng worn",
     untilWorn = true,
@@ -76,6 +84,8 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0x2b8a1e,
     role = "small",
+    style = "ranged",
+    keep = false,
     max = 7,
     needs = "Bow worn",
     untilWorn = true,
@@ -86,6 +96,8 @@ bardefs.BARS = {
     kind = "stacks",
     rgb = 0xc56a1a,
     role = "small",
+    style = "magic",
+    keep = true,
     max = 100,
     shape = "bar",
     needs = "Roar or Ode worn",
@@ -100,6 +112,7 @@ bardefs.BARS = {
     style = "ranged",
     max = 12,
     ammo = true,
+    keep = true,
     cooldown = true,
     off = true,
   },
@@ -112,6 +125,7 @@ bardefs.BARS = {
     style = "ranged",
     max = 10,
     ammo = true,
+    keep = true,
     off = true,
   },
   {
@@ -180,7 +194,8 @@ HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 -- number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
-  local bar = { on = not def.off, rule = showrules.read(nil), width = 278, height = HEIGHT[name], colour = "default" }
+  local rule = showrules.read(def.style and { styles = { [def.style] = true } })
+  local bar = { on = not def.off, rule = rule, width = 278, height = HEIGHT[name], colour = "default", keep = def.keep }
   if name ~= "resource" then
     bar.match = true
   end

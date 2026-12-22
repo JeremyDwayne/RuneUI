@@ -405,7 +405,7 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
   if (name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL") and old ~= new then
     adapter.ammoChanged()
-    barsChanged = barsChanged or ammoShown()
+    barsChanged = barsChanged or ammoShown() or ammoBarOn()
   end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
@@ -636,7 +636,7 @@ end
 -- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while
 -- nothing shows it, which then reads nothing.
 local function ammoModel()
-  if not ammoShown() then
+  if not (ammoShown() or ammoBarOn()) then
     return nil
   end
   local style = tracker.style()
@@ -673,7 +673,7 @@ local function updateBars(appearance, debuffs)
   local models = NO_RESOURCES
   if wants.resources then
     local resourceReads = adapter.resourceReads(frames.SPENDERS)
-    resourceReads.ammo = ammoBarOn() and ammo.rows(auraTracker.buff, auraTracker.debuff) or nil
+    resourceReads.ammo = ammoBarOn() and ammo.rows(auraTracker.buff, auraTracker.debuff, inUse and inUse.bar) or nil
     models = frames.resources(resourceReads, saved.markers())
   end
   stacks = models.byAbility

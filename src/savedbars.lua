@@ -49,9 +49,10 @@ local CHECKS = {
   on = isBoolean,
   match = isBoolean,
   hideEmpty = isBoolean,
+  keep = isBoolean,
   rule = function(value)
-    local rule = showrules.read(value)
-    return rule.show ~= "never" and rule or nil
+    local rule = type(value) == "table" and showrules.read(value)
+    return rule and rule.show ~= "never" and rule or nil
   end,
   width = function(value)
     return inRange(value, bardefs.WIDTH)

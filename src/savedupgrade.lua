@@ -18,8 +18,10 @@
 -- and runs last. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives a solid
 -- running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it draws
 -- large. The fourteenth hangs what hung under Necrosis under Death Spark's bar, which takes no room until the Omni
--- guard is worn, and the fifteenth does the same with the bars of three more weapons. Choices a player made stay.
+-- guard is worn, and the fifteenth does the same with the bars of three more weapons. The sixteenth has a
+-- stack bar that showed with every style show with its own. Choices a player made stay.
 -- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+local bardefs = require("src/bardefs")
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
 local presets = require("src/presets")
@@ -27,11 +29,12 @@ local profiles = require("src/profiles")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
+local showrules = require("src/showrules")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 15
+local VERSION = 16
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -410,6 +413,20 @@ local function renewBuffLook(store)
   savedauras.load(store).trackArmy()
 end
 
+-- The sixteenth upgrade: a stack bar saved showing with every style, which each started as, shows with its own alone.
+local function ownStyles(store)
+  local bars = tableOr(store.get(savedbars.KEY))
+  for name, bar in pairs(bars) do
+    local def = bardefs.BY_NAME[name]
+    if def ~= nil and def.style ~= nil and type(bar) == "table" and type(bar.rule) == "table" then
+      if showrules.read(bar.rule).styles == nil then
+        bar.rule.styles = { [def.style] = true }
+      end
+    end
+  end
+  store.set(savedbars.KEY, bars)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -473,6 +490,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
     chain(store, "sparks", "reave", { reave = true })
     chain(store, "bloodlust", "ice", { ice = true })
     chain(store, "bow", "corruption", { corruption = true })
+  end
+  if version < 16 and earlier then
+    ownStyles(store)
   end
   savedupgrade.markCurrent(store)
 end

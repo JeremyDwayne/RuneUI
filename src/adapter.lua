@@ -358,8 +358,8 @@ function adapter.hands()
   return hands
 end
 
--- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name, and one
--- that needs a weapon only while it is worn, which wearing marks by the spender's key, with balance whether its
+-- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
+-- wearing marks, by the spender's key, each that needs a weapon and has it worn, and balance is whether a worn one's
 -- balanceVar reads on. familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as
 -- no lifepoints. berserk says whether Berserk is running.
 function adapter.resourceReads(spenders)
@@ -367,11 +367,9 @@ function adapter.resourceReads(spenders)
   local wearing = {}
   local balance = false
   for _, spender in ipairs(spenders) do
-    if spender.weapons == nil then
-      counts[spender.var] = varValue("VarPlayer", spender.var)
-    elseif adapter.wears(spender.weapons) then
+    counts[spender.var] = varValue("VarPlayer", spender.var)
+    if spender.weapons ~= nil and adapter.wears(spender.weapons) then
       wearing[spender.key] = true
-      counts[spender.var] = varValue("VarPlayer", spender.var)
       balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0
     end
   end

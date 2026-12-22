@@ -19,9 +19,9 @@ frames.PRAYER = { { id = "points", label = "Points" }, { id = "percent", label =
 -- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
 -- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
 -- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
--- stacks reads them only while a worn weapon's name holds one of weapons. goldAt is the count that turns a bar gold,
--- and goldFull says a full one does. The Bow of the Last Guardian fills at 7, or 3 while Balance by Force runs, as
--- balanceVar says, and once full its next hit is buffed, as the Omni guard's Death Spark is at 5 and the Devourer's
+-- stacks has its weapon worn while a worn weapon's name holds one of weapons. goldAt is the count that turns a bar
+-- gold, and goldFull says a full one does. The Bow of the Last Guardian fills at 7, or 3 while Balance by Force runs,
+-- as balanceVar says, and once full its next hit is buffed, as the Omni guard's Death Spark is at 5 and the Devourer's
 -- Guard's Soul Reave at 4. Primordial Ice builds to 10 with a dark ice or Leng weapon, for Icy Tempest to spend.
 -- Essence Corruption builds to 100 and gives more at each of its marks.
 frames.SPENDERS = {
@@ -256,8 +256,9 @@ local NO_ROWS = {}
 -- }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, marks lists the counts
 -- it marks, notch marks one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil,
 -- words say what the next hit or cast gains, name shows before the count, and text, such as an ammo's "Icy 7s", in
--- place of both. timer says what a row that drains with time shows, "buff" or "cooldown". A weapon's bar is nil while
--- the weapon is not worn. byAbility holds each by the cooldown key of the ability that spends it.
+-- place of both. timer says what a row that drains with time shows, "buff" or "cooldown". kept marks a
+-- weapon's bar while the weapon is not worn, which is nil once it holds no stacks, and an ammo's while other ammo is in
+-- use. byAbility holds each by the cooldown key of the ability that spends it.
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
@@ -275,8 +276,9 @@ function frames.resources(reads, markers)
     models.familiarPoints = familiarBar(reads.familiar.points, frames.FAMILIAR_POINTS)
   end
   for _, spender in ipairs(frames.SPENDERS) do
-    if spender.weapons == nil or reads.wearing and reads.wearing[spender.key] then
-      local held = reads.spenders[spender.var] or 0
+    local held = reads.spenders[spender.var] or 0
+    local worn = spender.weapons == nil or reads.wearing ~= nil and reads.wearing[spender.key] == true
+    if worn or held > 0 then
       local max = reads.lantern and spender.lanternMax or spender.max
       if spender.berserkMax ~= nil and (reads.berserk or held > max) then
         max = spender.berserkMax
@@ -294,6 +296,7 @@ function frames.resources(reads, markers)
         notch = perCast < max and perCast or nil,
         marks = spender.marks,
         perBlock = spender.perBlock,
+        kept = not worn or nil,
       }
       if count >= (spender.goldAt or spender.goldFull and max or math.huge) then
         row.gold = count

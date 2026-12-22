@@ -192,6 +192,22 @@ describe("savedupgrade", function()
     assert.are.same({ "reave", "necrosis" }, { anchors.bloodlust.target, anchors.sparks.target })
   end)
 
+  it("shows a stack bar saved for every style in its own alone, keeping any other choice of styles", function()
+    local two = { show = "combat", hands = "any", styles = { magic = true, melee = true } }
+    local store = fakeStore({
+      upgraded = { version = 15 },
+      resourceBars = {
+        souls = { rule = { show = "combat", hands = "any" } },
+        bloodlust = { rule = two },
+        resource = {},
+      },
+    })
+    local bars = settings.load(store).bars()
+    assert.are.same({ show = "combat", hands = "any", styles = { necromancy = true } }, bars.souls.rule)
+    assert.are.same(two, bars.bloodlust.rule)
+    assert.is_nil(bars.resource.rule.styles)
+  end)
+
   it("hangs what hung under three bars under the weapon bars that now follow them", function()
     local function under(target)
       return { target = target, side = "bottom", align = "center", gap = 2, offset = 0 }

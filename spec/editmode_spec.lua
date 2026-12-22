@@ -520,6 +520,21 @@ describe("edit mode", function()
     assert.are.same({ 40, -300 }, { layer.x, layer.y })
   end)
 
+  it("drops the box and the lock of a bar that goes out of use, and shows a box for one that comes into use", function()
+    local elements, _, window = enterEditMode()
+    local souls, resource = elements.souls, elements.resource
+    souls.inUse = true
+    souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    shiftClick(souls)
+    assert.is_true(shows("Residual souls locked"))
+    souls.inUse = false
+    souls.conceal(false)
+    window.placeAll()
+    assert.is_false(shows("Residual souls locked"))
+    assert.is_not_nil(overlayOf(resource))
+  end)
+
   it("puts each overlay over its element on entering, where an anchor places it over a saved position", function()
     local elements, saved = openOptions()
     saved.setPosition("player", { x = 500, y = -100, anchorX = 0.5, anchorY = 1 })
