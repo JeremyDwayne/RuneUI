@@ -1,6 +1,8 @@
 -- Preset cooldown bar lists: what each style's Major and Rotation bars, the shared Utility bar and a new install's
 -- Defensives and Conjures bars start with, and each preset ability's name and icon so its tile draws before the
 -- ability first fires. Pure data.
+local ids = require("src/ids")
+
 local presets = {}
 
 -- { [key] = { name, icon, forms } } for every preset key. The icon is the ability struct's sprite, which the
@@ -194,14 +196,12 @@ end
 -- The tile for the ammo worn, which src/ammo names, as ranged swaps it for a burst.
 table.insert(presets.STYLES.ranged.major, 1, "AMMO_IN_USE")
 
--- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind. A client
--- without the item leaves the bomb's icon out.
-local BOMB = id.Obj.HERB_VULNERABILITY_BOMB
+-- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind.
 presets.UTILITY = list({
   { "ATTACK_BLADED_DIVE", "Dive", id.Sprite.COMBAT_ABILITY_ICON_ATTACK_DIVE },
   { "MAGIC_SURGE", "Surge", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_2 },
   { "RANGED_ESCAPE", "Escape", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_2 },
-  { "ITEM_VULNERABILITY_BOMB", "Vulnerability bomb", BOMB and -BOMB },
+  { "ITEM_VULNERABILITY_BOMB", "Vulnerability bomb", ids.item(id.Obj.HERB_VULNERABILITY_BOMB) },
 })
 
 -- The Defensives bar's keys: what is used often, shortest cooldown first, then what answers one big hit.

@@ -1,6 +1,8 @@
 -- Tracks the debuffs on the player's target from the game's target effect vars, and times the ones whose length
 -- is known, for the target frame. It remembers each target's running timers, so swapping away and back keeps
 -- them. Pure: main.lua feeds it var changes, server ticks, and the target and debuffs shown.
+local ids = require("src/ids")
+
 local targeteffects = {}
 
 -- The target effect bitfields, in the order the game's target panel fills its debuff slots.
@@ -9,9 +11,8 @@ for n = 2, 12 do
   targeteffects.VARS[n] = "COMBATV2_TARGET_EFFECTS_" .. n
 end
 
--- Abyssal Parasite's icon, the abyssal scourge, as minus its item id, or nil when the client lacks it.
-local SCOURGE = id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW
-local PARASITE = SCOURGE and -SCOURGE
+-- Abyssal Parasite's icon, the abyssal scourge.
+local PARASITE = ids.item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW)
 
 -- The target panel varbits whose debuff sprite is known, each { varbit, sprite }, by base var then bit ascending.
 targeteffects.BITS = {

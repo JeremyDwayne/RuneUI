@@ -2,10 +2,7 @@
 -- each, for the Buffs page search and for tooltips. Sprites are named through id.Sprite, items through id.Obj and
 -- structs by their config name. An entry whose sprite or item the client lacks is left out.
 
--- The buff bar icon of item obj, minus its id, or nil when the client lacks it.
-local function item(obj)
-  return obj and -obj
-end
+local item = require("src/ids").item
 
 -- The search's rows, one for the effects of a kind that share an icon and a source. Abilities no longer in the game have
 -- none. kind is "buff" or "debuff" for one on you and "target" for one you inflict. source is the search's column, and

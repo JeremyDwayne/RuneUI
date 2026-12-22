@@ -7,6 +7,7 @@
 -- so specs use a fake.
 local bardefs = require("src/bardefs")
 local buffmatch = require("src/buffmatch")
+local ids = require("src/ids")
 local modules = require("src/modules")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
@@ -36,32 +37,30 @@ local SKILLING_BARS = { familiarLife = true, familiarPoints = true }
 -- its ammo, which Leveling leaves out. A buff not listed still joins a row by its time when first seen. A name the
 -- client lacks resolves to nil and is left out.
 local LISTED = {}
+local item = ids.item
 local function entry(sprite, row, gear)
   if sprite ~= nil then
     LISTED[#LISTED + 1] = { sprite = sprite, row = row, gear = gear }
   end
 end
-local function item(obj, row, gear)
-  entry(obj and -obj, row, gear)
-end
 -- Gear and ability effects no cooldown icon shows.
 entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat", true)
 entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat", true) -- Death Spark
-item(id.Obj.NECRO_RASIAL_ARMGUARD_T95, "combat", true) -- Death Essence
-item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW, "combat", true)
-item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5, "combat", true) -- Deathspore's free cast
+entry(item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), "combat", true) -- Death Essence
+entry(item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW), "combat", true)
+entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), "combat", true) -- Deathspore's free cast
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_EXSANGUINATE, "combat") -- Blood Tithe
 entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
 entry(id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, "combat") -- Cease
 -- Potions and buffs kept up.
 entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
-item(id.Obj._6DOSECOMBOELDEROVERLOAD, "upkeep")
-item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD, "upkeep")
+entry(item(id.Obj._6DOSECOMBOELDEROVERLOAD), "upkeep")
+entry(item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD), "upkeep")
 entry(id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, "upkeep")
 entry(id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, "upkeep")
 entry(id.Sprite.BUFF_ICON_ANTI_POISON, "upkeep")
-item(id.Obj._4DOSEANTISANGUINE, "upkeep")
+entry(item(id.Obj._4DOSEANTISANGUINE), "upkeep")
 entry(id.Sprite.BUFF_ICON_WEAPON_POISON, "upkeep")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
 entry(id.Sprite.COMBAT_ICON_BUFF_2, "upkeep") -- Familiar summoned
@@ -77,9 +76,9 @@ entry(id.Sprite.BUFF_ICON_NECROMANCY_NECROSIS, "hidden")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_RESIDUAL_SOUL, "hidden")
 entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, "hidden", true) -- Perfect Equilibrium
 entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden", true)
-item(id.Obj.EGWD_BIK_CRITICAL_ARROW, "hidden", true)
-item(id.Obj.EGWD_WEN_BOOK, "hidden", true)
-item(id.Obj.DINARROW_FUL, "hidden", true)
+entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW), "hidden", true)
+entry(item(id.Obj.EGWD_WEN_BOOK), "hidden", true)
+entry(item(id.Obj.DINARROW_FUL), "hidden", true)
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
 -- and the defensive abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
 local SHOWN_ELSEWHERE = {

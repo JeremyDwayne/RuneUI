@@ -2,30 +2,29 @@
 -- ammo's short name, the buff bar icon that counts its stacks, the most it holds, the buff it earns at full and the
 -- debuff bar icon of the cooldown before it builds stacks again, with the model built from what src/adapter reads and
 -- the buff and debuff bars show. Pure data and logic.
+local ids = require("src/ids")
+
 local ammo = {}
 
--- Ammo RuneUI knows more of than its name, by item. short is the name on an icon, bar the src/bardefs bar of its
--- stacks, stacks the buff bar icon whose label counts its stacks, as "30<br>(n)", max the most it holds, and earned the
--- buff bar icon of the buff it gives at full, with that buff's name, its short name, its name on the stacks bar and its
--- length in seconds. cooldownItem is the item the debuff bar shows, labelled with seconds left, while the ammo builds
--- no stacks after its buff is earned. Deathspore's stacks, its free cast and its cooldown show on the same item, the
--- free cast and the cooldown with no count. A bar icon showing an item reads as minus the item id, so those are given
--- as items.
+-- Ammo RuneUI knows more of than its name. short is the name on an icon, bar the src/bardefs bar of its stacks, stacks
+-- the buff bar icon whose label counts them, as "30<br>(n)", and max the most it holds. earned is the buff it gives at
+-- full, bar being its name on the stacks bar. cooldown is the debuff bar icon, labelled with seconds left, while the
+-- ammo then builds no stacks. Deathspore shows all three on one icon, its free cast and its cooldown with no count.
 local LIST = {
   {
     item = id.Obj.EGWD_BIK_CRITICAL_ARROW,
     short = "Spore",
     bar = "ammoStacks",
-    stacksItem = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
+    stacks = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5),
     max = 12,
     earned = {
-      item = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
+      sprite = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5),
       name = "Free ability",
       short = "Free",
       bar = "Free cast",
       seconds = 9,
     },
-    cooldownItem = id.Obj.EGWD_BIK_CRITICAL_ARROW_5,
+    cooldown = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5),
     cooldownSeconds = 30,
   },
   {
@@ -48,25 +47,11 @@ local LIST = {
   { item = id.Obj.DINARROW_JAS_DEMONBANE, short = "Jas" },
 }
 
--- An item id as id.Obj gave it, or nil when the client lacks the name.
-local function itemID(value)
-  return type(value) == "number" and math.tointeger(value) or nil
-end
-
--- LIST by item id, with each item buff and cooldown as its bar sprite. An entry whose item the client lacks is left
--- out.
+-- LIST by item id, without the ammo the client lacks.
 local KINDS = {}
 for _, kind in ipairs(LIST) do
-  local item = itemID(kind.item)
-  if item ~= nil then
-    local stacksItem, earnedItem = itemID(kind.stacksItem), itemID(kind.earned and kind.earned.item)
-    kind.stacks = kind.stacks or stacksItem and -stacksItem
-    local cooldownItem = itemID(kind.cooldownItem)
-    kind.cooldown = cooldownItem and -cooldownItem
-    if kind.earned ~= nil then
-      kind.earned.sprite = kind.earned.sprite or earnedItem and -earnedItem
-    end
-    KINDS[item] = kind
+  if kind.item ~= nil then
+    KINDS[kind.item] = kind
   end
 end
 
@@ -127,9 +112,8 @@ end
 
 -- The model the options window's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's icon
 -- where the client lacks the arrows' item.
-local SPORE = itemID(id.Obj.EGWD_BIK_CRITICAL_ARROW)
 ammo.SAMPLE = {
-  icon = SPORE and -SPORE or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
+  icon = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW) or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
   name = "Deathspore arrows",
   short = "Spore",
   bar = "ammoStacks",

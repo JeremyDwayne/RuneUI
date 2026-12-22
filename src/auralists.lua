@@ -1,26 +1,15 @@
 -- The debuffs each debuff row tracks by default, and the Buffs page's groups. Pure: settings supplies the
 -- saved choices.
 local editor = require("src/editor")
+local ids = require("src/ids")
 local util = require("src/util")
 
 local auralists = {}
 
 local indexOf = util.indexOf
 
--- The sprites given, in order, without those the client lacks a name for, which resolve to nil.
-local function sprites(...)
-  local out = {}
-  for i = 1, select("#", ...) do
-    local sprite = select(i, ...)
-    if sprite ~= nil then
-      out[#out + 1] = sprite
-    end
-  end
-  return out
-end
-
 -- Debuffs a player applies to the target and keeps up or times, by sprite, most important first.
-auralists.TARGET_DEFAULTS = sprites(
+auralists.TARGET_DEFAULTS = ids.list(
   id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, -- Vulnerability
   id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH, -- Death Mark
   id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, -- Bloated
@@ -50,7 +39,7 @@ auralists.TARGET_DEFAULTS = sprites(
 )
 
 -- Debuffs on the player that call for a reaction, by sprite or minus an item id, most important first.
-auralists.PLAYER_DEFAULTS = sprites(
+auralists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
   id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
   id.Sprite.AIF_MAGIC_LUNAR_ICONS_13, -- Frozen
@@ -83,7 +72,7 @@ auralists.PLAYER_DEFAULTS = sprites(
   id.Sprite.RS3_ICON_SKILL_BUFF_12, -- Magic Stat Reduced
   id.Sprite.RS3_ICON_SKILL_BUFF_13, -- Stat Reduced
   id.Sprite.DEBUFF_ICON_NECROMANCY_SKILL, -- Necromancy Stat Reduced
-  id.Obj.DIV_SIGN_LIFE and -id.Obj.DIV_SIGN_LIFE, -- Sign of life, which the debuff bar shows as its item
+  ids.item(id.Obj.DIV_SIGN_LIFE), -- Sign of life, which the debuff bar shows as its item
   id.Sprite.DEBUFF_ICON_RESURRECTION_SICKNESS -- Resurrection Sickness
 )
 

@@ -4,6 +4,7 @@
 -- from each one's level against the player's level, and from the game's unlock var for those it has one for. Pure:
 -- client reads the books, levels and vars.
 local ammo = require("src/ammo")
+local ids = require("src/ids")
 local presets = require("src/presets")
 local spells = require("src/spells")
 
@@ -284,8 +285,7 @@ function abilitybook.create(client)
       local weapon, name = special[1], special[2]
       local key = WEAPON .. name:upper():gsub("'", ""):gsub("[^%w]+", "_"):gsub("_$", "")
       local found = client.weapon and client.weapon(STRUCT .. key)
-      local item = type(special[3]) == "number" and math.tointeger(special[3])
-      local entry = { name = weapon, subtitle = name, icon = item and -item or SPECIAL_ICON, weapon = weapon }
+      local entry = { name = weapon, subtitle = name, icon = ids.item(special[3]) or SPECIAL_ICON, weapon = weapon }
       if found ~= nil and found.icon ~= nil then
         entry.struct, entry.icon = found.struct, found.icon
       end
