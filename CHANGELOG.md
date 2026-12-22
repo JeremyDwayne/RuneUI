@@ -17,7 +17,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
-- Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel.
+- Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
 
 ## Fixed
 

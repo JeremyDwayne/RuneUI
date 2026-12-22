@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
+local layout = require("src/lib/layout")
 local options = require("src/options/options")
 local overlappanel = require("src/editmode/overlappanel")
 local savedgroups = require("src/settings/savedgroups")
@@ -131,17 +132,37 @@ local function pickSmall(element)
   pressLastAnchor()
 end
 
--- Hovers each spot in the open anchor menu until its name reads label, then clicks it.
-local function chooseSpot(label)
-  for _, c in ipairs(fake.created) do
-    if fake.shown(c) and fake.hasHook(c, "ONMOUSEOVER") and fake.hasHook(c, "ONCLICK") then
-      fake.hook(c, "ONMOUSEOVER")
-      if shows(label) then
-        return fake.hook(c, "ONCLICK")
-      end
+-- Clicks the spot at align of side in the open anchor popup, hovering it first as a mouse does.
+local function chooseSpot(side, align)
+  local wanted, count = nil, 0
+  for _, name in ipairs({ "left", "right", "top", "bottom" }) do
+    for _, each in ipairs(layout.ALIGNS[name]) do
+      count = count + 1
+      wanted = name == side and each == align and count or wanted
     end
   end
-  error("no spot " .. label)
+  local spot = fake.find(function(c, d)
+    wanted = d.width == 28 and d.height == 18 and fake.hasHook(c, "ONCLICK") and wanted - 1 or wanted
+    return wanted == 0
+  end)
+  fake.hook(spot, "ONMOUSEOVER")
+  fake.hook(spot, "ONCLICK")
+end
+
+-- Clears the anchor of the element whose button reads label, from the popup it opens.
+local function removeAnchor(label)
+  fake.press(label)
+  fake.press("Remove anchor")
+end
+
+-- The shown stepper field of the anchor popup's row reading label.
+local function field(label)
+  local row = fake.find(function(_, d)
+    return d.content == label
+  end)
+  return fake.find(function(c, d)
+    return d.maxLength ~= nil and fake.parentOf(c) == fake.parentOf(row) and d.y == row.y + 2
+  end)
 end
 
 -- Presses element's overlay with the cursor at 300, 300, holding Shift so the move ignores snapping.
@@ -211,11 +232,11 @@ describe("edit mode", function()
 
   it("names each element's anchor on its button again once a reset brings it back", function()
     enterEditMode()
-    fake.press("Rotation, left, center  x")
-    assert.is_false(shows("Rotation, left, center  x"))
+    removeAnchor("Rotation, left, 0")
+    assert.is_false(shows("Rotation, left, 0"))
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
-    assert.is_true(shows("Rotation, left, center  x"))
+    assert.is_true(shows("Rotation, left, 0"))
   end)
 
   it("holds a press with a grab over the whole window, then puts it back over the element", function()
@@ -326,33 +347,86 @@ describe("edit mode", function()
 
   it("anchors an element to the side and alignment chosen in the pick, flush against it", function()
     local elements, saved = enterEditMode()
-    fake.press("Rotation, left, center  x")
+    removeAnchor("Rotation, left, 0")
     fake.press("Anchor")
     assert.is_true(shows("Click the element to anchor Player to"))
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
-    assert.is_true(shows("Anchor Player to Rotation"))
-    chooseSpot("Left side, top")
+    assert.is_true(shows("Player to Rotation"))
+    chooseSpot("left", "top")
 
     assert.are.same({ target = "rotation", side = "left", align = "top", gap = 0, offset = 0 }, saved.anchors().player)
     local rotation = elements.rotation.layer
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
-    assert.is_true(shows("Rotation, left, top  x"))
-    assert.is_false(shows("Anchor Player to Rotation"))
+    assert.is_true(shows("Rotation, left, 0"))
   end)
 
-  it("opens the anchor menu at the cursor when the mouse reports physical pixels", function()
-    local elements = enterEditMode()
-    fake.press("Rotation, left, center  x")
-    fake.press("Anchor")
-    local tint = overlayOf(elements.rotation)
-    tint.xyGlobal = { x = 150, y = 150 }
-    fake.mouse.x = 300
-    fake.mouse.y = 300
-    fake.hook(tint, "ONCLICK")
-    local menu = fake.parentOf(fake.find(function(_, d)
-      return d.content == "Anchor Player to Rotation"
+  -- The box of the open popup titled title, from the window's bottom center.
+  local function popupBox(title)
+    local layer = fake.parentOf(fake.find(function(_, d)
+      return d.content == title
     end))
-    assert.are.same({ 150, 150 }, { menu.x, menu.y })
+    return { x = layer.x, y = layer.y, w = layer.width, h = layer.height }
+  end
+
+  -- What of the HUD and the toolbar box covers.
+  local function covered(elements, box)
+    local names = {}
+    for name, element in pairs(elements) do
+      local r = layout.rect(element.layer, element.bounds)
+      if element.inUse ~= false and layout.touches(box.x, box.y, box.w, box.h, r, 0) then
+        names[#names + 1] = name
+      end
+    end
+    if box.y < 80 - 1041 or box.x < -855 or box.x + box.w > 855 or box.y + box.h > 0 then
+      names[#names + 1] = "toolbar or edge"
+    end
+    return names
+  end
+
+  it("opens each popup as near the click as it goes clear of the HUD, the toolbar and the others", function()
+    local elements, _, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    -- The cursor on element's middle.
+    local function clickOn(element, press)
+      local r = layout.rect(element.layer, element.bounds)
+      fake.mouse.x, fake.mouse.y = 855 + r.x + r.w // 2, 1041 + r.y + r.h // 2
+      press(element)
+      return { x = fake.mouse.x - 855, y = fake.mouse.y - 1041 }
+    end
+    local function plain(element)
+      local tint = overlayOf(element)
+      fake.hook(tint, "ONCLICK")
+      fake.hook(tint, "ONRELEASE")
+    end
+    local function still(element)
+      shift(true)
+      plain(element)
+      shift(false)
+    end
+    local at = clickOn(elements.player, plain)
+    local anchor = popupBox("Player to Rotation")
+    assert.are.same({}, covered(elements, anchor))
+    assert.is_true(math.abs(anchor.x + anchor.w / 2 - at.x) < 200 and at.y - anchor.y - anchor.h < 200)
+    clickOn(elements.stacks, still)
+    local stacks = popupBox("Stack bars")
+    assert.are.same({}, covered(elements, stacks))
+    fake.fire("KeyDown", { gameKey = GameKey.CONTROL })
+    clickOn(elements.major, still)
+    assert.are.same({}, covered(elements, popupBox("Displays at the click")))
+  end)
+
+  it("opens a popup beside the cursor when the mouse reports physical pixels", function()
+    enterEditMode()
+    local button = fake.find(function(c, d)
+      return d.height == 16 and fake.hasHook(c, "ONCLICK") and d.width == #"Rotation, left, 0" * 6 + 26
+    end)
+    button.xyGlobal = { x = 150, y = 150 }
+    fake.mouse.x, fake.mouse.y = 300, 300
+    fake.hook(button, "ONCLICK")
+    local box = popupBox("Player to Rotation")
+    assert.are.same({ 150 - 855 - 132, 150 - 1041 - 133 }, { box.x, box.y })
   end)
 
   it("cancels a pick on Esc and saves nothing", function()
@@ -361,7 +435,7 @@ describe("edit mode", function()
     fake.hook(overlayOf(elements.player), "ONCLICK")
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_nil(saved.anchors().major)
-    assert.is_false(shows("Anchor Major to Player"))
+    assert.is_false(shows("Major to Player"))
     assert.is_false(shows("Click the element to anchor Major to"))
     assert.is_true(shows("Edit mode"))
   end)
@@ -380,7 +454,7 @@ describe("edit mode", function()
     pickSmall(elements.major)
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
     assert.is_true(shows("Rotation is anchored to Major"))
-    assert.is_false(shows("Anchor Major to Rotation"))
+    assert.is_false(shows("Major to Rotation"))
     assert.is_nil(saved.anchors().major)
   end)
 
@@ -413,7 +487,7 @@ describe("edit mode", function()
     end)
     assert.is_not_nil(tag)
     assert.are.equal(tag.parent.y + 18, combat.y)
-    fake.press("Major, top, center  x")
+    removeAnchor("Major, above, 10")
     assert.is_nil(saved.anchors().combatBuffs)
 
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
@@ -425,22 +499,109 @@ describe("edit mode", function()
     local elements, saved = enterEditMode(nil, {})
     assert.are.equal(38, elements.player.bounds.h)
     assert.has_error(function()
-      fake.press("Rotation, left, center  x")
+      removeAnchor("Rotation, left, 0")
     end)
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
-    fake.press("Rotation, left, center  x")
+    removeAnchor("Rotation, left, 0")
     assert.is_nil(saved.anchors().player)
   end)
 
-  it("removes an anchor when its button is pressed, leaving the element where it is", function()
+  it("removes an anchor from its popup, leaving the element where it is", function()
     local elements, saved = enterEditMode()
     local x = elements.player.layer.x
     local y = elements.player.layer.y
-    fake.press("Rotation, left, center  x")
+    removeAnchor("Rotation, left, 0")
     assert.is_nil(saved.anchors().player)
     assert.are.same({ x = x, y = y, anchorX = 0.5, anchorY = 1 }, saved.positions().player)
     assert.are.same({ x, y }, { elements.player.layer.x, elements.player.layer.y })
-    assert.is_false(shows("Rotation, left, center  x"))
+    assert.are.same({ false, false }, { shows("Rotation, left, 0"), shows("Player to Rotation") })
+  end)
+
+  -- Clicks element's overlay, the cursor wandering as far as a click may.
+  local function click(element)
+    local tint = overlayOf(element)
+    fake.mouse.x, fake.mouse.y = 300, 300
+    fake.hook(tint, "ONCLICK")
+    fake.mouse.x = 303
+    frame()
+    fake.hook(tint, "ONRELEASE")
+  end
+
+  it("opens an element's anchor from a click, which moves nothing, until it is clicked again or Esc", function()
+    local elements, saved, window = enterEditMode()
+    local anchors = saved.anchors()
+    local before = { table.unpack({ anchors.player.gap, anchors.player.offset }) }
+    click(elements.player)
+    assert.is_true(shows("Player to Rotation"))
+    assert.are.same(before, { saved.anchors().player.gap, saved.anchors().player.offset })
+    click(elements.target)
+    assert.are.same({ false, true }, { shows("Player to Rotation"), shows("Target to Rotation") })
+    click(elements.target)
+    assert.is_false(shows("Target to Rotation"))
+    click(elements.target)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.same({ false, true }, { shows("Target to Rotation"), window.editing() })
+  end)
+
+  it("changes an anchor's spacing, slide and side in place, with the gap measured on the HUD", function()
+    local elements, saved = enterEditMode()
+    click(elements.player)
+    local x, y = elements.player.layer.x, elements.player.layer.y
+    fake.press("+")
+    fake.hook(field("Slide"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "-7")
+    assert.are.same(
+      { target = "rotation", side = "left", align = "center", gap = 1, offset = -7 },
+      saved.anchors().player
+    )
+    assert.are.same({ x - 1, y - 7 }, { elements.player.layer.x, elements.player.layer.y })
+    fake.hook(field("Spacing"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "12")
+    local function measured()
+      return fake.find(function(_, d)
+        return d.texts ~= nil and d.texts[1].text == "12 px"
+      end) ~= nil
+    end
+    assert.is_true(measured())
+    chooseSpot("top", "left")
+    assert.are.same({ target = "rotation", side = "top", align = "left", gap = 12, offset = 0 }, saved.anchors().player)
+    assert.is_true(shows("Rotation, above, 12"))
+    -- A nudge or drag of the element shows in the popup too.
+    fake.hook(field("Spacing"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "0")
+    assert.are.same({ "0", "0" }, { field("Spacing").content, field("Slide").content })
+    assert.is_false(measured())
+  end)
+
+  it("hands an anchor to another target with its side and spacing, or keeps it when that is cancelled", function()
+    local elements, saved = enterEditMode()
+    saved.setAnchor("player", { target = "rotation", side = "left", align = "top", gap = 6, offset = 3 })
+    click(elements.player)
+    fake.press("Change target")
+    assert.is_true(shows("Click the element to anchor Player to"))
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.are.equal("rotation", saved.anchors().player.target)
+    click(elements.player)
+    fake.press("Change target")
+    fake.hook(overlayOf(elements.major), "ONCLICK")
+    assert.are.same({ target = "major", side = "left", align = "top", gap = 6, offset = 3 }, saved.anchors().player)
+    assert.is_true(shows("Player to Major"))
+  end)
+
+  it("moves an open popup clear of its element once a change puts that under it", function()
+    local elements, saved = enterEditMode()
+    click(elements.player)
+    local box = popupBox("Player to Rotation")
+    fake.press("+")
+    assert.are.same(box, popupBox("Player to Rotation"))
+    local middle = box.x + box.w // 2
+    local tint = grab(elements.player)
+    fake.mouse.x = 300 + middle - elements.player.layer.x
+    fake.mouse.y = 300 + box.y + box.h // 2 - elements.player.layer.y
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    shift(false)
+    box = popupBox("Player to Rotation")
+    local r = layout.rect(elements.player.layer, elements.player.bounds)
+    assert.is_false(layout.touches(box.x, box.y, box.w, box.h, r, 0))
+    assert.are.equal(tostring(saved.anchors().player.gap), field("Spacing").content)
   end)
 
   it("drags an element's whole chain and saves only the dragged position", function()
@@ -481,7 +642,7 @@ describe("edit mode", function()
     for _, held in ipairs({ false, true }) do
       fake.reset()
       local elements, saved = enterEditMode()
-      fake.press("Rotation, left, center  x")
+      removeAnchor("Rotation, left, 0")
       local tint = grab(elements.player)
       shift(held)
       -- Out past a Shift click's slop and back, so a Shift press makes a drag.
@@ -508,7 +669,7 @@ describe("edit mode", function()
 
   it("saves whole-unit positions when the cursor scale is fractional", function()
     local elements, saved = enterEditMode()
-    fake.press("Rotation, left, center  x")
+    removeAnchor("Rotation, left, 0")
     local tint = overlayOf(elements.player)
     tint.xyGlobal = { x = 149, y = 150 }
     fake.mouse.x = 300
@@ -623,10 +784,10 @@ describe("edit mode", function()
     saved.setPosition("stacks", { x = -500, y = -600, anchorX = 0.5, anchorY = 1 })
     saved.setAnchor("stacks", nil)
     window.placeAll()
-    fake.press("Rotation, left, center  x")
+    removeAnchor("Rotation, left, 0")
     fake.press("Anchor")
     fake.hook(overlayOf(elements.stacks), "ONCLICK")
-    chooseSpot("Bottom side, left")
+    chooseSpot("bottom", "left")
     local under = { elements.stacks.layer.x, elements.stacks.layer.y + elements.stacks.bounds.h }
     assert.are.same(under, { elements.player.layer.x, elements.player.layer.y })
   end)
@@ -675,7 +836,7 @@ describe("edit mode", function()
     view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
     window.placeAll()
     hover(elements.castbar)
-    fake.press("Familiar special, bottom, center  x")
+    removeAnchor("Familiar special, below, 0")
     assert.are.same(
       { elements.rotation.bounds.w, "parent" },
       { saved.bars().castbar.width, saved.bars().castbar.match }
@@ -692,7 +853,7 @@ describe("edit mode", function()
     window.placeAll()
     assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
     shiftClick(elements.stacks)
-    fake.press("Rotation, bottom, center  x")
+    removeAnchor("Rotation, below, 0")
     assert.are.equal(278, elements.resource.width())
   end)
 
@@ -1002,7 +1163,7 @@ describe("edit mode", function()
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
     local hint =
-      "Drag to move. Shift click to nudge with H J K L or edit the stack bars. Ctrl Shift click lists overlaps."
+      "Drag to move. Click to anchor. Shift click for H J K L nudges or stack bars. Ctrl Shift click for overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

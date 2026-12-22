@@ -1,8 +1,10 @@
--- Edit mode's anchor menu: a dashed sketch of the target element with a spot on each side for each alignment,
--- opened at the cursor once an element to anchor to is picked.
+-- Edit mode's anchor popup: a dashed sketch of an element's target with a spot on each side for each alignment, the one
+-- it is anchored at marked, and under it the anchor's spacing and slide, and buttons that change its target or remove
+-- it. Until a spot is chosen only the sketch shows.
+local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
-local popup = require("src/ui/popup")
+local util = require("src/lib/util")
 
 local anchormenu = {}
 
@@ -14,108 +16,153 @@ local on = draw.on
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
-local MENU_W = 220
-local MENU_H = 166
--- The target's sketch, and the 24 by 16 spots around it.
-local SKETCH_X = 60
-local SKETCH_Y = 46
-local SKETCH_W = 100
-local SKETCH_H = 56
-local SPOT_W = 24
-local SPOT_H = 16
-local SIDE_LABELS = { left = "Left side", right = "Right side", top = "Top side", bottom = "Bottom side" }
+local W, H = 264, 266
+-- The popup's height while only the sketch shows.
+local SKETCH_ONLY_H = 156
+local PAD = 12
+-- The most characters of the title that surely fit beside the close X.
+local TITLE_MAX = 28
+-- The target's sketch, and the spots around it.
+local SKETCH_X, SKETCH_Y, SKETCH_W, SKETCH_H = 74, 62, 116, 58
+local SPOT_W, SPOT_H, SPOT_GAP = 28, 18, 6
+local DOT = 6
+-- The rows of the anchor's distances from its target, by the field each changes, and how far they go.
+local ROWS = { { field = "gap", label = "Spacing", y = 158 }, { field = "offset", label = "Slide", y = 190 } }
+local ROW_H = 28
+local FAR = 2000
+local BUTTON_Y, BUTTON_W, BUTTON_H = 228, 118, 26
 
 -- Spots: a column of three beside each of the sketch's left and right sides, a row of three above and below it.
 local SPOTS = {}
 for _, side in ipairs({ "left", "right", "top", "bottom" }) do
   for i, align in ipairs(layout.ALIGNS[side]) do
-    local spot = { side = side, align = align, label = SIDE_LABELS[side] .. ", " .. align }
+    local spot = { side = side, align = align }
     if side == "left" or side == "right" then
-      spot.x = side == "left" and SKETCH_X - 6 - SPOT_W or SKETCH_X + SKETCH_W + 6
-      spot.y = SKETCH_Y + (i - 1) * 20
+      spot.x = side == "left" and SKETCH_X - SPOT_GAP - SPOT_W or SKETCH_X + SKETCH_W + SPOT_GAP
+      spot.y = SKETCH_Y + (i - 1) * (SKETCH_H - SPOT_H) // 2
     else
-      spot.x = SKETCH_X + (i - 1) * 38
-      spot.y = side == "top" and SKETCH_Y - 6 - SPOT_H or SKETCH_Y + SKETCH_H + 6
+      spot.x = SKETCH_X + (i - 1) * (SKETCH_W - SPOT_W) // 2
+      spot.y = side == "top" and SKETCH_Y - SPOT_GAP - SPOT_H or SKETCH_Y + SKETCH_H + SPOT_GAP
     end
     SPOTS[#SPOTS + 1] = spot
   end
 end
 
--- deps: { hover(spot) with the hovered { side, align }, or nil once the cursor leaves it; choose(spot) when a
--- spot is clicked }. Returns { open(title, targetName), close(), destroy() }: open names the menu and the
--- sketch and shows the menu at the cursor, kept inside root.
+-- deps: { hover(spot) with the hovered { side, align }, or nil once the cursor leaves it; choose(spot) as one is
+-- clicked; change(field, value) for the anchor's gap or offset; retarget(), remove() and close() for its buttons }.
+-- Returns a src/editmode/popups popup, hidden, with show(title, target, anchor), which names the popup and the sketch
+-- and marks anchor, or shows only the sketch for nil, hide() and destroy().
 function anchormenu.create(root, deps)
-  local menu = draw.new(ui.Layer, root)
-  menu:SetSize(MENU_W, MENU_H)
-  rect(menu, COLOURS.border, 0, 0, MENU_W, MENU_H)
-  hitArea(rect(menu, COLOURS.popup, 1, 1, MENU_W - 2, MENU_H - 2))
-  local title = text(menu, FONTS.small, ui.AlignMode.TOPLEFT, 8, 4, MENU_W - 16, 16)
-  set(title, "rgb", COLOURS.dimText)
-  local sketch = draw.new(ui.Canvas, menu)
-  sketch:SetPos(SKETCH_X, SKETCH_Y)
-  sketch:SetSize(SKETCH_W, SKETCH_H)
-  draw.dashedBox(sketch, SKETCH_W, SKETCH_H, 1, draw.opaque(COLOURS.dimText))
-  local sketchName = text(menu, FONTS.small, ui.AlignMode.CENTRE, SKETCH_X, SKETCH_Y, SKETCH_W, SKETCH_H)
-  set(sketchName, "rgb", COLOURS.dimText)
-  local spotName = text(menu, FONTS.small, ui.AlignMode.CENTRE, 8, MENU_H - 28, MENU_W - 16, 20)
-  local spots = {}
-  set(menu, "hidden", true)
+  local layer = draw.new(ui.Layer, root)
+  set(layer, "hidden", true)
+  local menu = { layer = layer, w = W, h = H }
+  local edge = rect(layer, COLOURS.border, 0, 0, W, H)
+  local face = hitArea(rect(layer, COLOURS.popup, 1, 1, W - 2, H - 2))
+  local title = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 6, W - 2 * PAD - controls.CLOSE_SIZE, 22)
+  controls.closeButton(layer, W - PAD - controls.CLOSE_SIZE, 7, deps.close)
 
-  -- Lights the hovered spot, names it under the sketch and tells deps.hover.
-  local function hoverSpot(spot, hovered)
-    for _, s in ipairs(spots) do
-      local hot = hovered and s == spot
-      set(s.edge, "rgb", hot and COLOURS.border or COLOURS.spotEdge)
-      set(s.fill, "rgb", hot and COLOURS.chip or COLOURS.button)
-    end
-    set(spotName, "content", hovered and spot.label or "")
-    deps.hover(hovered and spot or nil)
+  local sketch = draw.new(ui.Canvas, layer)
+  draw.pos(sketch, SKETCH_X, SKETCH_Y)
+  draw.size(sketch, SKETCH_W, SKETCH_H)
+  draw.dashedBox(sketch, SKETCH_W, SKETCH_H, 1, draw.opaque(COLOURS.dimText))
+  local sketchName = text(layer, FONTS.small, ui.AlignMode.CENTRE, SKETCH_X, SKETCH_Y, SKETCH_W, SKETCH_H)
+  set(sketchName, "rgb", COLOURS.dimText)
+
+  -- The anchor shown, or nil, and the spot under the cursor.
+  local shown, hovered = nil, nil
+  local spots = {}
+  local dot
+
+  local function isChosen(spot)
+    return shown ~= nil and shown.side == spot.side and shown.align == spot.align
   end
 
-  for _, spot in ipairs(SPOTS) do
+  -- Paints the spots: the anchor's teal inside a thick white edge with a dark dot, the hovered one light.
+  local function paint()
+    set(dot, "hidden", shown == nil)
+    for _, s in ipairs(spots) do
+      local chosen, hot = isChosen(s.spot), s.spot == hovered
+      local inset = chosen and 2 or 1
+      set(s.edge, "rgb", chosen and COLOURS.highlight or hot and COLOURS.border or COLOURS.spotEdge)
+      set(s.fill, "rgb", chosen and COLOURS.accent or hot and COLOURS.chip or COLOURS.button)
+      draw.pos(s.fill, s.spot.x + inset, s.spot.y + inset)
+      draw.size(s.fill, SPOT_W - 2 * inset, SPOT_H - 2 * inset)
+      if chosen then
+        draw.pos(dot, s.spot.x + (SPOT_W - DOT) // 2, s.spot.y + (SPOT_H - DOT) // 2)
+      end
+    end
+  end
+
+  local function hover(spot)
+    hovered = spot
+    paint()
+    deps.hover(spot)
+  end
+
+  for i, spot in ipairs(SPOTS) do
     local s = {
-      label = spot.label,
-      side = spot.side,
-      align = spot.align,
-      edge = hitArea(rect(menu, COLOURS.spotEdge, spot.x, spot.y, SPOT_W, SPOT_H)),
-      fill = rect(menu, COLOURS.button, spot.x + 1, spot.y + 1, SPOT_W - 2, SPOT_H - 2),
+      spot = spot,
+      edge = hitArea(rect(layer, COLOURS.spotEdge, spot.x, spot.y, SPOT_W, SPOT_H)),
+      fill = rect(layer, COLOURS.button, spot.x + 1, spot.y + 1, SPOT_W - 2, SPOT_H - 2),
     }
     on(s.edge, "ONMOUSEOVER", function()
-      hoverSpot(s, true)
+      hover(spot)
     end)
     on(s.edge, "ONMOUSELEAVE", function()
-      hoverSpot(s, false)
+      if hovered == spot then
+        hover(nil)
+      end
     end)
     on(s.edge, "ONCLICK", function()
-      deps.choose(s)
+      deps.choose(spot)
     end)
-    spots[#spots + 1] = s
+    spots[i] = s
   end
+  dot = rect(layer, COLOURS.accentText, 0, 0, DOT, DOT)
 
-  local m = {}
+  -- What shows only with an anchor, in a layer of its own.
+  local own = draw.new(ui.Layer, layer)
+  draw.pos(own, 0, 0)
+  local steppers = {}
+  for _, row in ipairs(ROWS) do
+    set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, PAD, row.y, 70, ROW_H), "content", row.label)
+    steppers[row.field] = controls.stepper(own, 88, row.y, -FAR, FAR, 1, function(value)
+      deps.change(row.field, value)
+    end, 130)
+    set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, 224, row.y, 24, ROW_H), "content", "px")
+  end
+  controls.button(own, "Change target", PAD, BUTTON_Y, BUTTON_W, BUTTON_H, "plain", deps.retarget)
+  controls.button(own, "Remove anchor", W - PAD - BUTTON_W, BUTTON_Y, BUTTON_W, BUTTON_H, "plain", deps.remove)
 
-  function m.open(menuTitle, targetName)
-    set(title, "content", menuTitle)
-    set(sketchName, "content", targetName)
-    hoverSpot(nil, false)
-    local mx, my = draw.cursor()
-    local w = tonumber(root.width)
-    local h = tonumber(root.height)
-    if mx ~= nil and w ~= nil and h ~= nil then
-      draw.pos(menu, popup.place({ x = mx, y = my }, MENU_W, MENU_H, w, h))
+  function menu.show(name, target, anchor)
+    shown = anchor
+    menu.h = anchor ~= nil and H or SKETCH_ONLY_H
+    set(title, "content", util.cut(name .. " to " .. target, TITLE_MAX))
+    set(sketchName, "content", target)
+    paint()
+    set(own, "hidden", anchor == nil)
+    if anchor ~= nil then
+      for field, stepper in pairs(steppers) do
+        stepper.show(anchor[field])
+      end
     end
-    set(menu, "hidden", false)
+    draw.size(layer, W, menu.h)
+    draw.size(own, W, menu.h)
+    draw.size(edge, W, menu.h)
+    draw.size(face, W - 2, menu.h - 2)
+    set(layer, "hidden", false)
   end
 
-  function m.close()
-    set(menu, "hidden", true)
+  function menu.hide()
+    hovered = nil
+    set(layer, "hidden", true)
   end
 
-  function m.destroy()
-    menu:Destroy()
+  function menu.destroy()
+    layer:Destroy()
   end
 
-  return m
+  return menu
 end
 
 return anchormenu

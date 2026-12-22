@@ -11,7 +11,7 @@ local controls = {}
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
 -- plain and accent suit edit mode; dark and gold suit the options window.
 local FILLS = {
-  plain = { draw.COLOURS.button, draw.COLOURS.buttonHover },
+  plain = { draw.COLOURS.button, draw.COLOURS.buttonHover, edge = draw.COLOURS.spotEdge },
   accent = { draw.COLOURS.accent, draw.COLOURS.accentHover, dark = draw.COLOURS.accentText },
   dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
   gold = { draw.WINDOW.accent, draw.WINDOW.accentHover, dark = draw.WINDOW.accentText },

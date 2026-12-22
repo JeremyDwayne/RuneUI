@@ -1,10 +1,9 @@
--- Edit mode's overlap panel, opened by a Ctrl and Shift click and docked under the toolbar's right end: the displays
--- at the click, each with a Shown tick, and Show all. Hovering a row outlines its display in white. A hidden display
+-- Edit mode's overlap panel, opened beside a Ctrl and Shift click: the displays at the click, each with a Shown tick,
+-- and Show all. Hovering a row outlines its display in white. A hidden display
 -- keeps a faint dashed outline, and shows again as the panel closes.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local edittoolbar = require("src/editmode/edittoolbar")
 local util = require("src/lib/util")
 
 local overlappanel = {}
@@ -61,9 +60,9 @@ end
 
 -- edit is what src/editmode/editmode shares with its parts. This is built before the overlays, so the outlines of
 -- hidden displays cross no tag or shown display, while the panel itself is built the first time it opens. hidden
--- holds the names of the displays hidden, and hover that of the row under the mouse.
+-- holds the names of the displays hidden, and hover that of the row under the mouse. It is a src/editmode/popups popup.
 function overlappanel.create(edit)
-  local panel = { hidden = {}, hover = nil }
+  local panel = { hidden = {}, hover = nil, layer = nil, w = W, h = 0 }
   local outlines = draw.new(ui.Canvas, edit.root)
   set(outlines, "hidden", true)
   -- The stack bars hidden with their group.
@@ -122,7 +121,7 @@ function overlappanel.create(edit)
 
   local function build()
     local layer = draw.new(ui.Layer, edit.root)
-    draw.place(layer, edittoolbar.RIGHT - W, edittoolbar.BELOW, 0.5, 0)
+    panel.layer = layer
     parts = { layer = layer, rows = {} }
     parts.edge = rect(layer, COLOURS.border, 0, 0, W, 0)
     parts.bg = hitArea(rect(layer, COLOURS.panel, 1, 1, W - 2, 0))
@@ -181,8 +180,9 @@ function overlappanel.create(edit)
     local y = LIST_Y + #names * ROW_H + 6
     parts.showAll.group.place(10, y)
     draw.pos(parts.note, 10, y + 34)
-    draw.size(parts.layer, W, y + 56)
-    draw.size(parts.edge, W, y + 56)
+    panel.h = y + 56
+    draw.size(parts.layer, W, panel.h)
+    draw.size(parts.edge, W, panel.h)
     draw.size(parts.bg, W - 2, y + 54)
     set(parts.layer, "hidden", false)
   end
@@ -205,6 +205,8 @@ function overlappanel.create(edit)
     table.insert(names, 1, name)
     names = { table.unpack(names, 1, ROWS) }
     show()
+    edit.popups.close(panel)
+    edit.popups.open(panel, name)
     panel.isOpen = true
   end
 
@@ -214,6 +216,7 @@ function overlappanel.create(edit)
       return false
     end
     panel.isOpen = false
+    edit.popups.close(panel)
     showEvery()
     panel.hover = nil
     set(parts.layer, "hidden", true)

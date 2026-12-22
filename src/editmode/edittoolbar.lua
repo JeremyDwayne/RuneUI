@@ -16,10 +16,10 @@ local W = 660
 local H = 44
 local TOP = 14
 local HINT_H = 22
-local HINT = "Drag to move. Shift click to nudge with H J K L or edit the stack bars. Ctrl Shift click lists overlaps."
--- Where a panel docks under the toolbar: its right end from the window's middle, and the first free line.
-edittoolbar.RIGHT = W // 2
-edittoolbar.BELOW = TOP + H + HINT_H + 6
+local HINT =
+  "Drag to move. Click to anchor. Shift click for H J K L nudges or stack bars. Ctrl Shift click for overlaps."
+-- The toolbar's box, from the middle of the window's top.
+edittoolbar.BOX = { x = -W // 2, y = TOP, w = W, h = H + HINT_H }
 
 -- edit is what src/editmode/editmode shares with its parts. onReset and onDone run by the buttons.
 function edittoolbar.create(edit, onReset, onDone)
