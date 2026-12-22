@@ -280,7 +280,7 @@ function cooldowns.tracker(fromEssence)
       if key == base then
         a.start = new
       end
-      if not seeding and (now == nil or new >= now) then
+      if not seeding and new > 0 and (now == nil or new >= now) then
         now = new
         abilityStyle = cooldowns.styleOf(base) or abilityStyle
         if not recast then
