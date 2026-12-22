@@ -268,7 +268,7 @@ describe("savedupgrade", function()
       { 38, 40, 30, 30 },
       { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
     )
-    assert.are.same({ 3, 14, 6, 14, 12, 18 }, {
+    assert.are.same({ 4, 14, 10, 14, 12, 18 }, {
       bars.globalbar.height,
       bars.resource.height,
       bars.souls.height,
@@ -392,6 +392,31 @@ describe("savedupgrade", function()
     assert.are.same({ x = 145, y = -232, anchorX = 0.5, anchorY = 1 }, own.positions().ammoIcon)
   end)
 
+  it("keeps an earlier profile's thinner bars, their width and adrenaline's gap, but for what it saved", function()
+    -- The bars' heights and widths, then adrenaline's gap.
+    local function drawn(data)
+      local s = settings.load(fakeStore(data))
+      local bars, anchor = s.bars(), s.anchors().resource
+      return {
+        { bars.globalbar.height, bars.souls.height, bars.corruption.height, bars.wenStacks.height },
+        { bars.globalbar.match, bars.souls.match, bars.wenStacks.match, bars.castbar.match, bars.resource.match },
+        anchor and anchor.gap,
+      }
+    end
+    local all = "parent"
+    assert.are.same({ { 4, 10, 10, 14 }, { all, all, all, all, all }, 6 }, drawn({}))
+    assert.are.same({ { 3, 6, 6, 14 }, { true, true, true, true, all }, 5 }, drawn({ upgraded = { version = 17 } }))
+    assert.are.same(
+      { { 5, 20, 6, 14 }, { true, false, true, true, all } },
+      drawn({
+        upgraded = { version = 17 },
+        resourceBars = { globalbar = { height = 5 }, souls = { height = 20, match = false } },
+        layout = { resource = { x = 1, y = 2, anchorX = 0.5, anchorY = 1 } },
+        anchors = {},
+      })
+    )
+  end)
+
   it("keeps an earlier profile's global cooldown between Rotation and adrenaline, and its party grid", function()
     local s = settings.load(fakeStore({ upgraded = { version = 8 } }))
     local anchors = s.anchors()
@@ -411,7 +436,7 @@ describe("savedupgrade", function()
       .anchors()
     assert.are.same({ moved, nil }, { placed.resource, placed.globalbar })
     local new = settings.load(fakeStore({}))
-    assert.are.same({ 3, "resource", "rotation" }, {
+    assert.are.same({ 4, "resource", "rotation" }, {
       new.bars().globalbar.height,
       new.anchors().globalbar.target,
       new.anchors().resource.target,

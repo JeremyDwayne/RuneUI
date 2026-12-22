@@ -97,12 +97,15 @@ describe("templates", function()
           look.targetWidth,
           look.targetHeight,
         }, template.name)
-        assert.are.same({ 3, "resource", "top", "rotation" }, {
+        assert.are.same({ 4, "resource", "top", "rotation" }, {
           s.bars().globalbar.height,
           anchors.globalbar.target,
           anchors.globalbar.side,
           anchors.resource.target,
         }, template.name)
+        for name, bar in pairs(s.bars()) do
+          assert.are.equal("parent", bar.match, template.name .. " " .. name)
+        end
         assert.are.same({ nil, s.positions().party }, { anchors.party, settings.load(fakeStore()).positions().party })
       end
     end

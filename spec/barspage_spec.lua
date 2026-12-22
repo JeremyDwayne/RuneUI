@@ -137,7 +137,7 @@ describe("barspage", function()
       local tops = {}
       for _, c in ipairs(fake.created) do
         local stage = fake.parentOf(c)
-        if stage ~= nil and stage.height == 138 and c.height == 6 and fake.shown(c) and c.y > 0 then
+        if stage ~= nil and stage.height == 138 and c.height == 10 and fake.shown(c) and c.y > 0 then
           tops[#tops + 1] = c.y
         end
       end

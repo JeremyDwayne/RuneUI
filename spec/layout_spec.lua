@@ -13,7 +13,7 @@ local function fullBounds()
   return {
     player = { x = 0, y = 0, w = 220, h = 40 },
     target = { x = 0, y = 0, w = 220, h = 40 },
-    globalbar = { x = 0, y = 0, w = 376, h = 3 },
+    globalbar = { x = 0, y = 0, w = 376, h = 4 },
     resource = { x = 0, y = 0, w = 376, h = 14 },
     stacks = none,
     souls = none,

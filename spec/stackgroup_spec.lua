@@ -111,7 +111,7 @@ describe("the stack bars group", function()
     end
     takeOut()
     local anchors = s.anchors()
-    assert.are.same({ "stacks", 0, 10 }, { anchors.souls.target, anchors.souls.offset, anchors.necrosis.offset })
+    assert.are.same({ "stacks", 0, 14 }, { anchors.souls.target, anchors.souls.offset, anchors.necrosis.offset })
     s.setAnchor("castbar", { target = "souls", side = "bottom", align = "center", gap = 0, offset = 0 })
     for _, name in ipairs(s.stackOrder()) do
       s.setStackAlone(name, false)

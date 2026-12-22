@@ -23,13 +23,11 @@ function matchparent.on(saved, name)
   return true
 end
 
--- Has the bars match their parent, or go back to what each starts with, which for adrenaline, matching its parent
--- from the start, is its own width.
+-- Has the bars match their parent, or each take its own width.
 function matchparent.flip(saved, name)
-  local match = matchparent.on(saved, name)
+  local match = not matchparent.on(saved, name) and "parent"
   for _, bar in ipairs(matchparent.bars(saved, name)) do
-    local own = bardefs.defaults(bar).match
-    saved.setBar(bar, "match", not match and "parent" or own ~= "parent" and own)
+    saved.setBar(bar, "match", match)
   end
 end
 
