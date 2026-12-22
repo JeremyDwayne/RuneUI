@@ -248,6 +248,18 @@ describe("sidebar", function()
     end)
     fake.hook(face, "ONMOUSEOVER")
     assert.are.equal(19, state.pointed)
+    -- The first button goes, and the last slides under the cursor.
+    s.update(true, { { static = 19, sprite = 25851 }, { static = 27, sprite = 25860 }, { text = "2/50" } })
+    assert.are.equal(27, state.pointed)
+    s.update(true, { { static = 19, sprite = 25851 }, { text = "2/50" } })
+    assert.is_nil(state.pointed)
+    s.update(true, buttons())
+    assert.are.equal(19, state.pointed)
+    -- Between the tiles it is on none.
+    fake.hook(face, "ONMOUSELEAVE")
+    assert.is_nil(state.pointed)
+    s.update(true, buttons())
+    assert.is_nil(state.pointed)
   end)
 
   it("keeps only its layer while the window is not shown or the sidebar is off, when edit mode leaves it be", function()

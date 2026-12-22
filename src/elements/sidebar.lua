@@ -1,8 +1,7 @@
 -- The group sidebar: a panel two buttons wide with a tile over each of the game's group window buttons, which
--- src/game/groupwindow moves under the tiles, so a click lands on the game's own button. One more of RuneUI's own, its
--- logo, opens the options. The tab on its right edge
--- folds it to Leave Group alone and back. A clear cover says when the cursor is on the buttons, the only time they
--- take clicks.
+-- src/game/groupwindow moves under the tiles, so a click lands on the game's own button. RuneUI's own button, its logo,
+-- comes after them and opens the options. The tab on the panel's right edge folds it to Leave Group alone and back. A
+-- clear cover says when the cursor is on the buttons, the only time they take clicks.
 local sidebar = {}
 
 local controls = require("src/ui/controls")
@@ -110,17 +109,18 @@ end
 
 -- The sidebar as a src/elements/view element on root, the plugin layer over game windows. Its hovered field is
 -- whether the cursor is on the game's buttons. deps: { saved = src/settings/settings, blocked() = whether the options
--- window or edit mode is open, changed = runs after a fold and as hovered changes, pointed(static) = runs as the
--- cursor comes onto a tile, with the static id of the game's button under it, image = the plugin's icon resource, or
--- nil for a letter, open = runs by a click on it }.
+-- window or edit mode is open, changed = runs after a fold and as hovered changes, pointed(static) = takes the static
+-- id of the game's button under the cursor, or nil, as the cursor moves and on each update with it on a tile, image =
+-- the plugin's icon resource, or nil for a letter, open = runs by a click on it }.
 function sidebar.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
   size(layer, COLUMN_W + TAB_W, BAR_H)
   local bounds = { x = 0, y = 0, w = COLUMN_W + TAB_W, h = BAR_H }
   local s = { layer = layer, bounds = bounds, inUse = saved.sidebar().on, hovered = false }
-  -- The built panel's parts, nil while there is none.
+  -- The built panel's parts, nil while there is none, and the tile the cursor is on, nil for none.
   local p = nil
+  local over = nil
 
   local function hover(on)
     if s.hovered ~= on then
@@ -179,7 +179,14 @@ function sidebar.create(root, deps)
       t = { face = rect(p.layer, COLOURS.button, 0, 0, 0, 0) }
       p.tiles[i] = t
       draw.on(t.face, "ONMOUSEOVER", function()
+        over = t
         deps.pointed(t.static)
+      end)
+      draw.on(t.face, "ONMOUSELEAVE", function()
+        if over == t then
+          over = nil
+          deps.pointed(nil)
+        end
       end)
     end
     return t
@@ -215,6 +222,7 @@ function sidebar.create(root, deps)
   end
 
   local function hideTile(t)
+    t.static = nil
     set(t.face, "hidden", true)
     if t.icon ~= nil then
       set(t.icon, "hidden", true)
@@ -229,7 +237,7 @@ function sidebar.create(root, deps)
     if p ~= nil then
       p.cover:Destroy()
       p.layer:Destroy()
-      p = nil
+      p, over = nil, nil
     end
     s.hovered = false
   end
@@ -288,6 +296,10 @@ function sidebar.create(root, deps)
     end
     for i = #tiles + 1, #p.tiles do
       hideTile(p.tiles[i])
+    end
+    -- A button that comes or goes puts another under a still cursor.
+    if over ~= nil then
+      deps.pointed(over.static)
     end
     return column, moved
   end
