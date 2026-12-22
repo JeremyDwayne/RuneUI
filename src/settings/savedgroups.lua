@@ -273,13 +273,17 @@ function savedgroups.load(store)
   -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and
   -- the changed icons.
   local function saveIndex()
+    local art = {}
+    for key, record in pairs(icons) do
+      art[key] = tileicon.saving(record)
+    end
     store.set(savedgroups.INDEX, {
       names = added,
       order = order,
       background = all.background,
       border = all.border,
       essence = essence,
-      icons = icons,
+      icons = art,
     })
   end
 

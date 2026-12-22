@@ -71,6 +71,24 @@ function tileicon.read(saved)
   return fields.saving(FIELDS, art) ~= nil and art or nil
 end
 
+-- art as it is saved, only what it changes. A label's setting always says whether it shows, so one that matches the
+-- label's default is still the icon's own.
+function tileicon.saving(art)
+  local out = fields.saving(FIELDS, art)
+  if art.labels ~= nil then
+    out.labels = {}
+    for _, def in ipairs(tileicon.LABELS) do
+      local setting = art.labels[def.id]
+      if setting ~= nil then
+        local changes = labels.changes(setting, def.default) or {}
+        changes.on = setting.on
+        out.labels[def.id] = changes
+      end
+    end
+  end
+  return out
+end
+
 -- A copy of map, a table or nil, with value under key.
 local function set(map, key, value)
   local copy = {}

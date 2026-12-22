@@ -55,7 +55,7 @@ cooldowntile.LAP = 2.4
 local LIGHT_SHARE = 0.16
 local LIGHT_PALE = 0.75
 
--- Each label's text role while it follows the Style page's size, by src/settings/savedgroups LABELS id, but a buff's
+-- Each label's text role while it follows the Style page's size, by src/settings/tileicon LABELS id, but a buff's
 -- time, which follows the tile's. The seconds take the larger seconds role on a tile at least LARGE_TILE big.
 local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small", itemName = "small" }
 -- Each label's box at that size on a size pixel tile, and how far in from the tile's sides it sits; see labels.place.

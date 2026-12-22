@@ -53,8 +53,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Whether the tiles' labels are built with edge copies, which the bar's own settings need in the look shown, or an
   -- icon's.
   local edged, barEdged = false, false
-  -- What each icon the player changed draws by, { art, styles, own, edged } by key: its cooldowntile.ownStyles for the
-  -- record and the bar's styles they were worked out from.
+  -- What each icon the player changed draws by, { art, styles, own, edged, text, unnamed } by key: its
+  -- cooldowntile.ownStyles for the record and the bar's styles they were worked out from, and as a timer bar its
+  -- src/elements/timerlist labels and whether it hides its name.
   local ownStyles = {}
   -- The step the light on running buffs' borders was last drawn at.
   local lightAt = 0
@@ -165,17 +166,30 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return artOf and artOf(model.key) or nil
   end
 
-  -- What the tile of model draws by, the bar's styles or the icon's own, and whether those need edge copies.
-  local function stylesOf(model)
+  -- What the icon of model draws by in place of the bar's styles, or nil for one the player has not changed.
+  local function ownOf(model)
     local changed, styles = art(model), shown.styles
     if changed == nil then
-      return styles, false
+      return nil
     end
     local held = ownStyles[model.key]
     if held == nil or held.art ~= changed or held.styles ~= styles then
       held = { art = changed, styles = styles }
       held.own, held.edged = cooldowntile.ownStyles(styles, changed, shown.display.size, shown.look)
+      local id = model.item and "itemName" or "name"
+      local name = changed.labels and changed.labels[id]
+      held.unnamed = name ~= nil and not name.on
+      held.text = { name = name and held.own[id] or styles.name, time = held.own.seconds, stacks = held.own.count }
       ownStyles[model.key] = held
+    end
+    return held
+  end
+
+  -- What the tile of model draws by, the bar's styles or the icon's own, and whether the icon's need edge copies.
+  local function stylesOf(model)
+    local held = ownOf(model)
+    if held == nil then
+      return shown.styles, false
     end
     return held.own, held.edged
   end
@@ -247,7 +261,12 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         n = n + 1
         local e = list.entry(n)
         e.art = art(model)
+        local own = ownOf(model)
         e.icon, e.name = e.art and e.art.icon or model.icon, e.art and e.art.text or model.name
+        e.labels = own and own.text
+        if own ~= nil and own.unnamed then
+          e.name = nil
+        end
         e.stacks, e.rank = model.count, i
         e.left, e.full, e.count = model.remaining, model.cooldown, true
       end

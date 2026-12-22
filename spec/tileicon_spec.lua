@@ -1,3 +1,4 @@
+local labels = require("src/settings/labels")
 local tileicon = require("src/settings/tileicon")
 
 describe("tileicon", function()
@@ -35,5 +36,14 @@ describe("tileicon", function()
     assert.are.same({ 0, 0, 40 }, { tileicon.box(40) })
     assert.are.same({ -20, -20, 80 }, { tileicon.box(40, { zoom = 200, x = 0, y = 0 }) })
     assert.are.same({ -10, -30, 80 }, { tileicon.box(40, { zoom = 200, x = 25, y = -25 }) })
+  end)
+
+  it("saves only what an icon changes, and reads it back whole, even a label like its default", function()
+    local default = tileicon.LABELS[3].default
+    local art = tileicon.withLabel(tileicon.read({ zoom = 150 }), "keybind", default)
+    art = tileicon.withLabel(art, "count", labels.setting({ on = false, x = 4 }, tileicon.LABELS[4].default))
+    local saved = tileicon.saving(art)
+    assert.are.same({ zoom = 150, labels = { keybind = { on = true }, count = { on = false, x = 4 } } }, saved)
+    assert.are.same(art, tileicon.read(saved))
   end)
 end)

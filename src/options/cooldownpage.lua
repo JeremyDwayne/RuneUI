@@ -131,10 +131,14 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.keys()
     return saved.keys(state.bar, bar.listId())
   end
+  -- Whether the list edited is for any hands, as a shared bar's is.
+  function bar.anyHands()
+    return state.hands == "any" or bar.group().shared
+  end
   -- The hands whose ability an icon that shows either shows here: those of the list edited, or with any hands those
   -- whose settings the Abilities tab shows.
   function bar.hands()
-    return state.hands ~= "any" and state.hands or state.wield
+    return bar.anyHands() and state.wield or state.hands
   end
   function bar.shown(key)
     return cooldowns.forHands(key, bar.hands())
@@ -166,10 +170,13 @@ function cooldownpage.create(page, width, height, deps, state)
     },
       art
   end
-  -- The key of the icon whose settings show, the one last picked or else the first, or nil on an empty bar.
+  -- The icon whose settings show, the one last picked or else the first: its place on the bar, and its key, nil on an
+  -- empty bar.
+  function bar.chosenAt()
+    return util.indexOf(bar.keys(), state.icon) or 1
+  end
   function bar.chosen()
-    local keys = bar.keys()
-    return util.indexOf(keys, state.icon) ~= nil and state.icon or keys[1]
+    return bar.keys()[bar.chosenAt()]
   end
   function bar.choose(key)
     bar.closePopups()
@@ -339,8 +346,7 @@ function cooldownpage.create(page, width, height, deps, state)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)
     showStyles(group)
-    local chosen = bar.chosen()
-    showPreview(group, bar.tiles(bar.keys()), state.style, chosen and bar.shown(chosen), state.sampled)
+    showPreview(group, bar.tiles(bar.keys()), state.style, bar.chosenAt(), state.sampled)
     showTab()
   end
 

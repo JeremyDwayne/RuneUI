@@ -57,23 +57,19 @@ local function firstCooling(tiles, max)
   return cooling
 end
 
--- The index among models of the one with key, or of the first ability while that is Ammo in use, which samples none.
-local function sampled(models, key)
-  local first = nil
-  for i, model in ipairs(models) do
-    if model.key ~= ammo.KEY then
-      if model.key == key then
-        return i
-      end
-      first = first or i
+-- The index of the icon among models that shows the samples: the chosen one, or the first ability in place of Ammo in
+-- use, which takes none.
+local function sampled(models, chosen)
+  for i = 1, #models do
+    if models[i].key ~= ammo.KEY and (i == chosen or models[chosen].key == ammo.KEY) then
+      return i
     end
   end
-  return first
 end
 
--- A strip w by h at x, y on parent, for the page's deps. Returns show(group, models, styleName, key, label), which
--- draws the saved bar group with the tile models of its abilities in that style's look, key's icon among them showing
--- the samples for a change to its label.
+-- A strip w by h at x, y on parent, for the page's deps. Returns show(group, models, styleName, chosen, label), which
+-- draws the saved bar group with the tile models of its abilities in that style's look, the icon at chosen among them
+-- showing the samples for a change to its label.
 function cooldownpreview.create(parent, x, y, w, h, deps)
   local saved = deps.saved
   local stage = controls.stage(parent, x, y, w, h)
@@ -89,13 +85,13 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     return saved.tileIcon(key)
   end)
 
-  return function(group, models, styleName, key, label)
+  return function(group, models, styleName, chosen, label)
     local count = math.min(#models, (w - 20) // (group.size + group.gap))
-    local tiles, chosen = {}, sampled(models, key)
+    local tiles, at = {}, sampled(models, chosen)
     -- The icons that do not fit are left off the end, or the start for one past it.
-    local skipped = math.max(0, (chosen or 0) - count)
+    local skipped = math.max(0, (at or 0) - count)
     for i = 1, count do
-      tiles[i] = sample(models[skipped + i], i, skipped + i == chosen, label)
+      tiles[i] = sample(models[skipped + i], i, skipped + i == at, label)
     end
     local shown = savedgroups.bar(group)
     shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false

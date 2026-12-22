@@ -189,7 +189,8 @@ end
 
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
--- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
+-- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take. A
+-- number left half typed goes when another control redraws the page, which may show another bar's or icon's setting.
 -- Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks the
 -- field's text while clipped.
 function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
@@ -197,6 +198,9 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   local number = { field = field }
   local shown
   local clipped = false
+  -- Whether the field holds typing not yet entered, a number it reported is being saved, and its next report is of
+  -- typing it has dropped, as the client reports the focus loss after the click that caused it.
+  local typing, choosing, dropped = false, false, false
 
   local function showText()
     draw.set(field, "content", clipped and "" or shown)
@@ -204,6 +208,10 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
 
   function number.show(n, text)
     shown = text or tostring(n)
+    if typing and not choosing then
+      typing, dropped = false, true
+      draw.forget(field, "content")
+    end
     showText()
   end
 
@@ -219,14 +227,19 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   controls.onEdit(field, function(_, reason, contents)
     local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      typing, dropped = true, false
       if n ~= nil and n >= low and n <= high and n % step == 0 then
+        choosing = true
         onChoose(n)
+        choosing = false
       end
       return
     end
-    if n ~= nil and tostring(n) ~= shown then
+    typing = false
+    if not dropped and n ~= nil and tostring(n) ~= shown then
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
+    dropped = false
     if shown == nil then
       return
     end

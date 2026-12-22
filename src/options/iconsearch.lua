@@ -1,4 +1,4 @@
--- The search in src/options/iconeditor over every icon a tile can take: the abilities' and spells', the buffs' and
+-- The search in src/options/iconpicker over every icon a tile can take: the abilities' and spells', the buffs' and
 -- debuffs', and the named items src/game/adapter reads. Pure.
 local search = require("src/options/search")
 

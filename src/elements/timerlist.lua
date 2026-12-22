@@ -182,10 +182,10 @@ function timerlist.create(element, hover, ringed)
   local list = {}
 
   -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the
-  -- src/settings/tileicon record its icon is drawn by, rgb its own fill colour, ring a debuff's ring colour, and mark
-  -- and border a src/elements/highlight round the icon. left and full are seconds at the server tick, floor the least
-  -- left can be before the next. count marks a cooling ability, which fills and counts down, and missing a Keep up
-  -- buff that is not running.
+  -- src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill colour,
+  -- ring a debuff's ring colour, and mark and border a src/elements/highlight round the icon. left and full are
+  -- seconds at the server tick, floor the least left can be before the next. count marks a cooling ability, which
+  -- fills and counts down, and missing a Keep up buff that is not running.
   function list.entry(i)
     held[i] = held[i] or {}
     return held[i]
@@ -202,7 +202,7 @@ function timerlist.create(element, hover, ringed)
 
   -- show for the first n of entries in the order given.
   function list.update(entries, n, settings)
-    local t, look, text, since = settings.t, settings.look, settings.text, settings.since
+    local t, look, since = settings.t, settings.look, settings.since
     n = math.min(n, settings.capacity)
     local w, h = t.width, t.height
     local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y)
@@ -227,6 +227,7 @@ function timerlist.create(element, hover, ringed)
     count = n
     for i = 1, n do
       local e = entries[i]
+      local text = e.labels or settings.text
       local s = slots[i]
       if s == nil then
         s = slot(layer, ringed)

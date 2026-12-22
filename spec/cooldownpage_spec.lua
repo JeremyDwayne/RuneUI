@@ -609,6 +609,20 @@ describe("cooldownpage", function()
     labelShows("Cooldown", "Own")
     assert.is_false(shows("22"))
     assert.is_true(shows("2"))
+    -- On the icon chosen of two that show one ability.
+    local function sampleX()
+      return place(fake.find(function(_, d)
+        return d.content == "22"
+      end)).x
+    end
+    pick("Two-handed")
+    for _, key in ipairs({ presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY].two, ids.FLURRY_HURRICANE_KEY }) do
+      h.saved.add("major", savedgroups.listId("magic", "two"), key)
+    end
+    h.page.open()
+    local first = sampleX()
+    choose(2)
+    assert.is_true(sampleX() > first)
   end)
 
   it("names an icon as typed, turning its name on, and leaves the other icons' names off", function()
@@ -652,6 +666,54 @@ describe("cooldownpage", function()
     h.page.open()
     assert.is_false(shows("Flurry or Hurricane"))
     assert.are.equal("150", tostring(rowField("Zoom %").content))
+  end)
+
+  it(
+    "edits both abilities of such an icon on a bar for every style, whatever hands another bar's list is for",
+    function()
+      local h = openPage()
+      h.saved.setGroup("rotation", "shared", true)
+      h.saved.add("rotation", "all", ids.FLURRY_HURRICANE_KEY)
+      pick("Two-handed")
+      fake.press("Rotation")
+      choose(1)
+      fake.press("Dual wield")
+      type_(rowField("Zoom %"), "150")
+      assert.are.equal(150, h.saved.tileIcon(presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY].dual).zoom)
+    end
+  )
+
+  it("closes a popup open for an icon as another's settings show, or none's, and holds one popup at a time", function()
+    local h = openPage()
+    h.saved.add("major", savedgroups.listId("magic", "two"), MAJOR[2])
+    pick("Two-handed")
+    fake.press("Choose icon")
+    fake.press("Clear this list")
+    fake.press("Click to clear")
+    assert.is_false(h.page.popupOpen())
+    pick("Any")
+    fake.press("Choose icon")
+    fake.hook(swatch("Border"), "ONCLICK")
+    assert.are.same({ true, false }, { h.page.popupOpen(), shows("Use its own icon") })
+    -- The list for every style is empty.
+    fake.press("Every style")
+    assert.is_false(h.page.popupOpen())
+  end)
+
+  it("drops a number left half typed as another icon's settings show, even reported after the click", function()
+    local h = openPage()
+    choose(2)
+    local zoom = rowField("Zoom %")
+    zoom.content = "1"
+    fake.hook(zoom, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "1")
+    choose(3)
+    assert.are.equal("100", tostring(zoom.content))
+    h.saved.setTileIcon(MAJOR[3], "zoom", 150)
+    fake.hook(zoom, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "1")
+    assert.are.equal(150, h.saved.tileIcon(MAJOR[3]).zoom)
+    -- Typing in it again is saved.
+    type_(zoom, "20")
+    assert.is_nil(h.saved.tileIcon(MAJOR[3]))
   end)
 
   it("shows the icons of the profile in use after a switch", function()

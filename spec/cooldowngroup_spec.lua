@@ -156,6 +156,26 @@ describe("cooldowngroup", function()
     assert.are.same({ [12] = true }, g.shownBuffs)
   end)
 
+  it("draws a timer bar by its icon's own labels, and hides a name turned off for it", function()
+    local g, tiles, art = owned({ timers = { show = "bars" } })
+    art[tiles[1].key] = tileicon.read({
+      text = "Mine",
+      labels = { name = setting({ on = true }), seconds = setting({ colour = 0x112233 }) },
+    })
+    art[tiles[2].key] = tileicon.read({ labels = { name = setting({ on = false }) } })
+    for i, tile in ipairs(tiles) do
+      tile.name, tile.ready, tile.remaining, tile.cooldown = "Ability", false, 10 * i, 60
+    end
+    g.update(tiles)
+    assert.are.equal(0x112233, label("10").rgb)
+    assert.are_not.equal(0x112233, label("20").rgb)
+    assert.is_not_nil(label("Mine"))
+    assert.is_nil(label("Ability"))
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("follows a change to its bar in the labels an icon has not set, and outlines a size only it uses", function()
     -- Noto Sans at these sizes has outlined copies, and none at 26.
     local g, tiles, art = owned({})

@@ -53,6 +53,11 @@ function labels.read(saved, defaults)
   return settings
 end
 
+-- What setting changes of default, for saving, or nil with nothing.
+function labels.changes(setting, default)
+  return fields.saving(SCHEMA, setting, default)
+end
+
 -- A copy of record, an element's saved settings, for saving, its labels, settings by id, holding only the fields that
 -- differ from defaults, the default settings by id, so a profile string stays short. labels.read takes them back.
 -- With none differing the copy holds no labels.
@@ -63,7 +68,7 @@ function labels.saving(record, defaults)
   end
   out.labels = nil
   for id, setting in pairs(record.labels) do
-    local own = fields.saving(SCHEMA, setting, defaults[id])
+    local own = labels.changes(setting, defaults[id])
     if own ~= nil then
       out.labels = out.labels or {}
       out.labels[id] = own

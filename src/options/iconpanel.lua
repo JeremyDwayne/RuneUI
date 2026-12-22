@@ -164,6 +164,7 @@ local function tablePopup(bar, right, down)
   return {
     shows = bar.popup.shows,
     openBeside = function(_, top, bottom, setting)
+      bar.closePopups()
       bar.popup.openBeside(right, down + top, down + bottom, setting)
     end,
   }
@@ -371,7 +372,6 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
     local choice = showrules.HANDS[i]
     local button = controls.option(layer, choice.label, x + 200 + (i - 2) * 112, y, 106, BUTTON_H, function()
       bar.state.wield = choice.id
-      bar.closePopups()
       bar.redraw()
     end)
     hands[#hands + 1] = { id = choice.id, button = button }
@@ -423,14 +423,22 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
   end
 
   local panel = { choose = choose, close = picker.close, isOpen = picker.isOpen, follow = picker.follow }
+  -- The ability whose settings last showed.
+  local shownKey = nil
 
   function panel.show()
     local key = bar.chosen()
     set(layer, "hidden", key == nil)
+    -- A popup changes the icon chosen, so none stays open for the last one.
+    if shownKey ~= (key and e.key()) then
+      shownKey = key and e.key()
+      picker.close()
+      bar.popup.close()
+    end
     if key == nil then
       return
     end
-    local either = presets.BY_HANDS[key] ~= nil and bar.state.hands == "any"
+    local either = presets.BY_HANDS[key] ~= nil and bar.anyHands()
     local name = bar.name(either and key or bar.shown(key))
     set(title, "content", util.cut(name, TITLE_W // NAME_CHAR_W))
     set(note, "hidden", either)
