@@ -12,6 +12,7 @@ local labeltable = require("src/labeltable")
 local ruleform = require("src/ruleform")
 local savedbars = require("src/savedbars")
 local showrules = require("src/showrules")
+local sidelist = require("src/sidelist")
 local style = require("src/style")
 local tabs = require("src/tabs")
 local util = require("src/util")
@@ -28,15 +29,12 @@ local COLOURS = draw.WINDOW
 
 local LIST_W = 190
 local LIST_Y = 8
-local LIST_ROW = 44
-local LIST_CHECK = 20
 local LIST_HEAD = 28
 -- The most characters of a bar's name its list row shows, the most that fit before the row's tick box.
 local TITLE_CHARS = 19
 local DETAIL_X = LIST_W + 14
 local PREVIEW_Y = 10
 local PREVIEW_H = 140
-local PREVIEW_FILL = 0x3c4a40
 local PREVIEW_GAP = 3
 -- The white ring round the chosen bar in the preview: its distance from the bar and its thickness.
 local RING_GAP = 2
@@ -179,27 +177,15 @@ function barspage.create(page, width, height, deps, state)
   end
 
   local function addRow(def)
-    local group = draw.group()
-    local r = {
-      def = def,
-      own = bardefs.defaults(def.name).rule,
-      group = group,
-      hit = group.add(hitArea(rect(page, COLOURS.panel, 0, 0, LIST_W, LIST_ROW)), 0, 0),
-      title = group.add(text(page, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, LIST_W - 52, 20), 12, 5),
-      note = group.add(text(page, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, LIST_W - 52, 14), 12, 24),
-    }
-    set(r.title, "content", util.cut(def.label, TITLE_CHARS))
-    on(r.hit, "ONCLICK", function()
+    local entry = sidelist.entry(page, LIST_W, 12, sidelist.END_W, function()
       popup.close()
       state.bar = def.name
       redraw()
-    end)
-    r.check = controls.check(page, 0, 0, LIST_CHECK, function(ticked)
+    end, function(ticked)
       saved.setBar(def.name, "on", ticked)
       changed()
     end)
-    group.add(r.check.check, LIST_W - 12 - LIST_CHECK, (LIST_ROW - LIST_CHECK) // 2)
-    return r
+    return { def = def, own = bardefs.defaults(def.name).rule, entry = entry, group = entry.group }
   end
 
   for _, def in ipairs(bardefs.BARS) do
@@ -231,7 +217,7 @@ function barspage.create(page, width, height, deps, state)
         r.group.set("hidden", not open)
         if open then
           r.group.place(0, y)
-          y = y + LIST_ROW
+          y = y + sidelist.ROW_H
         end
       end
     end
@@ -250,12 +236,8 @@ function barspage.create(page, width, height, deps, state)
 
   -- Preview ---------------------------------------------------------------------------------------------
 
-  rect(page, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
+  local stage = controls.stage(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
   local stageW, stageH = detailW - 2, PREVIEW_H - 2
-  local stage = draw.new(ui.Layer, page)
-  draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
-  draw.size(stage, stageW, stageH)
-  rect(stage, PREVIEW_FILL, 0, 0, stageW, stageH)
   local preview = deps.view.resourceBars(stage)
   preview.globalbar.setGlobal(0, SAMPLE_GLOBAL.length, SAMPLE_GLOBAL.length)
   preview.castbar.update(SAMPLE_CAST)
@@ -542,14 +524,8 @@ function barspage.create(page, width, height, deps, state)
     showList()
     for _, r in ipairs(listRows) do
       local bar = saved.bars()[r.def.name]
-      local picked = r.def.name == state.bar
-      set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
-      set(r.note, "content", note(r.def, bar, r.own))
-      r.check.show(bar.on)
-      for _, label in ipairs({ r.title, r.note }) do
-        set(label, "rgb", picked and COLOURS.accentText or COLOURS.text)
-        set(label, "isShadowed", not picked)
-      end
+      r.entry.show(util.cut(r.def.label, TITLE_CHARS), note(r.def, bar, r.own), r.def.name == state.bar)
+      r.entry.tick.show(bar.on)
     end
     showPreview()
     showTab()

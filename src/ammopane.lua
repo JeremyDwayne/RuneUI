@@ -2,6 +2,7 @@
 -- elements' settings, Ammo, Look, Labels and When to show. Each tab builds on its first visit.
 local ammo = require("src/ammo")
 local ammoicon = require("src/ammoicon")
+local controls = require("src/controls")
 local draw = require("src/draw")
 local form = require("src/form")
 local labels = require("src/labels")
@@ -13,10 +14,6 @@ local tabs = require("src/tabs")
 
 local ammopane = {}
 
-local rect = draw.rect
-local COLOURS = draw.WINDOW
-
-local PREVIEW_FILL = 0x3c4a40
 local PREVIEW_GAP = 60
 local TAB_W = 116
 local ROW_H = 38
@@ -53,12 +50,8 @@ function ammopane.create(layer, width, height, box, deps, state)
 
   -- Preview ----------------------------------------------------------------------------------------------
 
-  rect(layer, COLOURS.line, x, box.previewY, box.w, box.previewH)
+  local stage = controls.stage(layer, x, box.previewY, box.w, box.previewH)
   local stageW, stageH = box.w - 2, box.previewH - 2
-  local stage = draw.new(ui.Layer, layer)
-  draw.pos(stage, x + 1, box.previewY + 1)
-  draw.size(stage, stageW, stageH)
-  rect(stage, PREVIEW_FILL, 0, 0, stageW, stageH)
   local preview = { icon = deps.view.ammoIcon(stage), text = deps.view.ammoText(stage) }
 
   -- Draws both elements side by side in the middle of the preview, each as its settings make it even while off.

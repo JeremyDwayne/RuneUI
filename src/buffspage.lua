@@ -31,10 +31,10 @@ local search = require("src/search")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local showrules = require("src/showrules")
+local sidelist = require("src/sidelist")
 local style = require("src/style")
 local timerform = require("src/timerform")
 local timerbars = require("src/timerbars")
-local listdrag = require("src/listdrag")
 local tileicon = require("src/tileicon")
 local util = require("src/util")
 
@@ -55,12 +55,10 @@ local MARK = 11
 -- Untracked and hidden icons draw dim inside a dashed box.
 local DIM = 0.38
 local MARGIN = 24
--- The list down the left: its width, where it starts, each entry's height and tick box, and the gap each side of the
+-- The list down the left: its width, where it starts, and the gap each side of the
 -- line between the rows and the buff groups.
 local LIST_W = 170
 local LIST_Y = 8
-local LIST_ROW = 44
-local LIST_CHECK = 20
 local LINE_GAP = 6
 local TAB_H = 28
 -- Where the groups start, under a custom group's name row when it has one, and where the panel starts.
@@ -213,9 +211,9 @@ function buffspage.create(window, windowWidth, height, deps, state)
   local contentW = width - BAR_SPACE
   local bodyW = contentW - PANEL_W
   local cols = (bodyW - 2 * MARGIN - 2 * PAD + GAP) // STEP
-  -- The entry of the list shown, how far its tab is scrolled, the first custom group listed, the icon the panel edits,
+  -- The entry of the list shown, how far its tab is scrolled, the icon the panel edits,
   -- on the current tab, or nil, and the aura row Display and Labels show, one of the current tab's labelRows.
-  state.tab, state.scroll, state.firstGroup = state.tab or "buffs", state.scroll or 0, state.firstGroup or 0
+  state.tab, state.scroll = state.tab or "buffs", state.scroll or 0
   -- The TABS entry of state.tab, from the last redraw.
   local tabDef = nil
   local redraw, drag, finder, openSearch, showPanel, showDisplay, withAbilities, labelsPopup
@@ -260,45 +258,27 @@ function buffspage.create(window, windowWidth, height, deps, state)
     state.scroll = 0
     redraw()
   end
-  -- An entry of the list at y: a hit area that shows its tab, its name and count from textX, and a tick box calling
-  -- onTick.
-  local function listEntry(y, onTick, textX)
-    textX = textX or 12
-    local r = {
-      y = y,
-      hit = hitArea(rect(window, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(window, FONTS.body, ui.AlignMode.TOPLEFT, textX, y + 5, LIST_W - 40 - textX, 20),
-      count = text(window, FONTS.small, ui.AlignMode.TOPLEFT, textX, y + 24, LIST_W - 40 - textX, 14),
-    }
-    r.check = controls.check(window, LIST_W - 12 - LIST_CHECK, y + (LIST_ROW - LIST_CHECK) // 2, LIST_CHECK, onTick)
-    draw.on(r.hit, "ONCLICK", function()
-      if r.id ~= nil then
-        showTab(r.id)
-      end
-    end)
-    return r
-  end
   local rowEntries = {}
   for i, def in ipairs(TABS) do
-    rowEntries[i] = listEntry(LIST_Y + (i - 1) * LIST_ROW, function(ticked)
+    local entry = sidelist.entry(window, LIST_W, 12, sidelist.END_W, function()
+      showTab(def.id)
+    end, function(ticked)
       modules.set(saved, def.module, ticked)
       changed()
     end)
-    rowEntries[i].id = def.id
-    set(rowEntries[i].title, "content", def.label)
+    entry.group.place(0, LIST_Y + (i - 1) * sidelist.ROW_H)
+    rowEntries[i] = entry
   end
   -- The list's edge and the line under the rows, on one canvas.
-  local lineY = LIST_Y + #TABS * LIST_ROW + LINE_GAP
+  local lineY = LIST_Y + #TABS * sidelist.ROW_H + LINE_GAP
   local edges = draw.new(ui.Canvas, window)
   draw.pos(edges, 0, 0)
   draw.size(edges, LIST_W + 1, height)
   edges:AddRectangle(LIST_W, 0, 1, height, draw.opaque(COLOURS.line))
   edges:AddRectangle(0, lineY, LIST_W, 2, draw.opaque(COLOURS.line))
-  -- An entry for each custom group that fits between the line and New buff bar, showing the groups from firstGroup in
-  -- the order made, hidden past the last. A scrollbar beside them scrolls the rest into view.
+  -- The custom groups that fit between the line and New buff bar, in the order made.
   local groupsY = lineY + 2 + LINE_GAP
-  local GROUP_ROWS = math.max(1, (height - groupsY - TAB_H - 20) // LIST_ROW)
-  local groupEntries = {}
+  local GROUP_ROWS = math.max(1, (height - groupsY - TAB_H - 20) // sidelist.ROW_H)
   -- Each custom group's tab as a TABS entry, by group name, made on first use and kept, scrolled into view or not.
   local groupDefs = {}
   local function groupDef(group)
@@ -318,77 +298,49 @@ function buffspage.create(window, windowWidth, height, deps, state)
     slot.label, slot.value, slot.row = group.title, group.name, group.name
     return def
   end
-  for i = 1, GROUP_ROWS do
-    local r
-    r = listEntry(groupsY + (i - 1) * LIST_ROW, function(ticked)
-      saved.setBuffGroupOn(r.id, ticked)
-      changed()
-    end, listdrag.TEXT_X)
-    groupEntries[i] = r
-  end
-  local groupBarLayer = draw.new(ui.Layer, window)
-  draw.pos(groupBarLayer, LIST_W - scrollbar.WIDTH, groupsY)
-  draw.size(groupBarLayer, scrollbar.WIDTH, GROUP_ROWS * LIST_ROW)
-  local groupBar
-  groupBar = scrollbar.create(groupBarLayer, 0, 0, GROUP_ROWS * LIST_ROW, function(to)
-    state.firstGroup = groupBar.set(
-      scrollbar.snap(to, state.firstGroup * LIST_ROW, LIST_ROW),
-      #saved.buffGroupNames() * LIST_ROW
-    ) // LIST_ROW
-    redraw()
-  end)
-  for _, r in ipairs(groupEntries) do
-    groupBar.wheel(r.hit)
-  end
-  -- A grip on each entry drags its group to another place in the list.
-  local groupGrips = listdrag.create(window, 0, groupsY, LIST_W, LIST_ROW, GROUP_ROWS, {
-    count = function()
-      return #saved.buffGroupNames()
-    end,
-    first = function()
-      return state.firstGroup
-    end,
-    title = function(index)
-      local group = saved.buffGroup(saved.buffGroupNames()[index])
-      return group and group.title or ""
-    end,
-    dim = function(row, dimmed)
-      for _, part in ipairs({ groupEntries[row].title, groupEntries[row].count }) do
-        set(part, "alpha", dimmed and 0.4 or 1)
-      end
-    end,
-    move = function(from, to)
-      if saved.moveBuffGroup(saved.buffGroupNames()[from], to) then
-        changed()
-      end
-    end,
-  })
-  for _, grip in ipairs(groupGrips.grips) do
-    groupBar.wheel(grip)
-  end
-  local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
-    local name = saved.addBuffGroup()
-    state.firstGroup = math.max(0, #saved.buffGroupNames() - GROUP_ROWS)
-    showTab(name)
-    deps.refresh()
-  end)
-
-  -- Shows entry r chosen or not, with count under its name and its tick box ticked while on.
-  local function showEntry(r, count, on)
-    local picked = r.id == state.tab
-    set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
-    set(r.count, "content", on and count or "Off")
-    r.check.show(on)
-    for _, label in ipairs({ r.title, r.count }) do
-      set(label, "rgb", picked and COLOURS.accentText or COLOURS.text)
-      set(label, "isShadowed", not picked)
-    end
-  end
-
   -- n with word, made plural unless n is 1.
   local function counted(n, word)
     return n .. " " .. word .. (n == 1 and "" or "s")
   end
+
+  -- Shows an entry with count under its name, or Off, and its tick box ticked, while on.
+  local function showEntry(entry, title, count, on, picked)
+    entry.show(title, on and count or "Off", picked)
+    entry.tick.show(on)
+  end
+
+  local groupList = sidelist.create(window, groupsY, LIST_W, GROUP_ROWS, state, {
+    names = saved.buffGroupNames,
+    movable = function()
+      return #saved.buffGroupNames()
+    end,
+    title = function(name)
+      return saved.buffGroup(name).title
+    end,
+    move = function(name, to)
+      if saved.moveBuffGroup(name, to) then
+        changed()
+      end
+    end,
+    pick = showTab,
+    tick = function(name, ticked)
+      saved.setBuffGroupOn(name, ticked)
+      changed()
+    end,
+    fill = function(entry, name)
+      local group = saved.buffGroup(name)
+      showEntry(entry, util.cut(group.title, 16), counted(#group.sprites, "buff"), group.on, name == state.tab)
+    end,
+    redraw = function()
+      redraw()
+    end,
+  })
+  local newGroup = controls.button(window, "New buff bar", 12, 0, LIST_W - 24, TAB_H, "dark", function()
+    local name = saved.addBuffGroup()
+    groupList.last()
+    showTab(name)
+    deps.refresh()
+  end)
 
   -- Draws the list from groups, src/auralists' groups, each entry counting what its page lists: the buffs in its
   -- rows, every debuff tracked or not, or a custom group's buffs; and gives each custom group's tab its group.
@@ -399,29 +351,10 @@ function buffspage.create(window, windowWidth, height, deps, state)
       target = counted(#groups.target.tracked + #groups.target.untracked, "debuff"),
     }
     for i, def in ipairs(TABS) do
-      showEntry(rowEntries[i], counts[def.id], modules.BY_ID[def.module].get(saved) == true)
+      local on = modules.BY_ID[def.module].get(saved) == true
+      showEntry(rowEntries[i], def.label, counts[def.id], on, def.id == state.tab)
     end
-    local names = saved.buffGroupNames()
-    local scrolls = #names > GROUP_ROWS
-    state.firstGroup = math.min(state.firstGroup, math.max(0, #names - GROUP_ROWS))
-    set(groupBarLayer, "hidden", not scrolls)
-    groupBar.set(state.firstGroup * LIST_ROW, #names * LIST_ROW)
-    for i, r in ipairs(groupEntries) do
-      local name = names[state.firstGroup + i]
-      local group = saved.buffGroup(name)
-      r.id = name
-      draw.hideAll({ r.hit, r.title, r.count, r.check.check }, group == nil)
-      if group ~= nil then
-        set(r.title, "content", util.cut(group.title, 16))
-        showEntry(r, counted(#group.sprites, "buff"), group.on)
-        -- Clear of the scrollbar while it shows.
-        draw.size(r.hit, LIST_W - (scrolls and scrollbar.WIDTH or 0), LIST_ROW)
-        local checkX = LIST_W - 12 - LIST_CHECK - (scrolls and scrollbar.WIDTH or 0)
-        draw.pos(r.check.check, checkX, r.y + (LIST_ROW - LIST_CHECK) // 2)
-      end
-    end
-    groupGrips.show()
-    newGroup.group.place(12, groupsY + math.min(#names, GROUP_ROWS) * LIST_ROW + 10)
+    newGroup.group.place(12, groupList.show() + 10)
   end
 
   -- Scrolling -------------------------------------------------------------------------------------------
@@ -514,27 +447,22 @@ function buffspage.create(window, windowWidth, height, deps, state)
       deps.refresh()
     end
   end)
-  local confirmDelete = false
-  local deleteButton
-  local deleteX = MARGIN + NAME_W + 10
-  deleteButton = controls.button(
+  local deleteButton = controls.askButton(
     content,
     "Delete",
-    deleteX,
+    "Click to delete",
+    MARGIN + NAME_W + 10,
     GROUPS_Y,
     DELETE_W,
     TAB_H,
-    "dark",
-    landing(GROUPS_Y, function()
-      if not confirmDelete then
-        confirmDelete = true
-        set(deleteButton.label, "content", "Click to delete")
-        return
-      end
+    function()
       saved.deleteBuffGroup(state.tab)
       showTab("buffs")
       deps.refresh()
-    end)
+    end,
+    function(cy)
+      return inView(GROUPS_Y + cy)
+    end
   )
   wheel(deleteButton.bg)
 
@@ -778,13 +706,12 @@ function buffspage.create(window, windowWidth, height, deps, state)
     deleteButton.group.set("hidden", not custom)
     if nameFor ~= state.tab then
       nameFor = state.tab
-      confirmDelete = false
+      deleteButton.reset()
       if custom then
         draw.forget(nameField, "content")
         set(nameField, "content", tabDef.label)
       end
     end
-    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
     local y = custom and GROUPS_Y + TAB_H + 12 or GROUPS_Y
     local used = 0
     local ringAt = nil
@@ -1432,7 +1359,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
 
   -- Over the page, after everything on it, and under the colour popup, which builds its parts as it opens.
   bar.grip(page, width - scrollbar.WIDTH - 4, 0)
-  groupBar.grip(window, LIST_W - scrollbar.WIDTH, groupsY)
+  groupList.grip()
   labelsPopup = colourpicker.create(page, width, height, saved, function()
     redraw()
   end)
@@ -1614,14 +1541,12 @@ function buffspage.create(window, windowWidth, height, deps, state)
       finder.follow()
       labelsPopup.follow()
       bar.follow()
-      groupBar.follow()
-      groupGrips.follow()
+      groupList.follow()
     end,
     closePopups = function()
       drag.cancel()
       bar.cancel()
-      groupBar.cancel()
-      groupGrips.cancel()
+      groupList.cancel()
       finder.close()
       labelsPopup.close()
       deps.tooltip.hide()
@@ -1633,7 +1558,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
       finder.destroy()
       labelsPopup.destroy()
       bar.destroy()
-      groupBar.destroy()
+      groupList.destroy()
     end,
   }
 end

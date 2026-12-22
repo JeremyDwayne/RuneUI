@@ -17,6 +17,8 @@ local FILLS = {
   gold = { draw.WINDOW.accent, draw.WINDOW.accentHover, dark = draw.WINDOW.accentText },
 }
 
+local STAGE_FILL = 0x3c4a40
+
 -- A flat button with a centred label that lightens on hover. fill names a FILLS entry, plain when nil. An edged
 -- fill draws a 1px edge inside the button's box. onClick takes the click's x and y inside the button. Returns
 -- { bg, label, group }: bg is the hit area, and group, a draw.group of every part, moves and hides the button.
@@ -41,6 +43,39 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
     onClick(cx, cy)
   end)
   return { bg = bg, label = t, group = group }
+end
+
+-- A dark button that acts on its second click: the first changes its label to asking. lands(cy), when given, says
+-- whether a click cy down it counts. Returns the controls.button with reset(), which puts label back.
+function controls.askButton(parent, label, asking, x, y, w, h, onClick, lands)
+  local asked = false
+  local button
+  button = controls.button(parent, label, x, y, w, h, "dark", function(_, cy)
+    if lands ~= nil and not lands(cy) then
+      return
+    end
+    asked = not asked
+    draw.set(button.label, "content", asked and asking or label)
+    if not asked then
+      onClick()
+    end
+  end)
+  function button.reset()
+    asked = false
+    draw.set(button.label, "content", label)
+  end
+  return button
+end
+
+-- The framed strip a page previews on, w by h at x, y on parent. Returns the layer inside its frame, whose size is 2
+-- less each way.
+function controls.stage(parent, x, y, w, h)
+  draw.rect(parent, draw.WINDOW.line, x, y, w, h)
+  local stage = draw.new(ui.Layer, parent)
+  draw.pos(stage, x + 1, y + 1)
+  draw.size(stage, w - 2, h - 2)
+  draw.rect(stage, STAGE_FILL, 0, 0, w - 2, h - 2)
+  return stage
 end
 
 -- A w by h text field at x, y taking up to maxLength characters, drawn with the plain input style, or the search

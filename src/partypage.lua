@@ -9,6 +9,7 @@ local form = require("src/form")
 local labeltable = require("src/labeltable")
 local party = require("src/party")
 local savedparty = require("src/savedparty")
+local sidelist = require("src/sidelist")
 local style = require("src/style")
 local tabs = require("src/tabs")
 local tagmap = require("src/tagmap")
@@ -24,12 +25,10 @@ local COLOURS = draw.WINDOW
 
 local LIST_W = 190
 local LIST_Y = 48
-local LIST_ROW = 44
 local PAD = 14
 local DETAIL_X = LIST_W + PAD
 local PREVIEW_Y = 10
 local PREVIEW_H = 158
-local PREVIEW_FILL = 0x3c4a40
 -- The least space kept left of and over the preview's cells.
 local PREVIEW_EDGE = 6
 local BUTTON_H = 28
@@ -141,33 +140,20 @@ function partypage.create(page, width, height, deps, state)
   end)
   label("Party frames", PAD + 30, 12, LIST_W - PAD - 34, 24, FONTS.body)
 
-  local listRows = {}
+  local entries = {}
   for i, tier in ipairs(party.TIERS) do
-    local y = LIST_Y + (i - 1) * LIST_ROW
-    local hit = draw.hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW))
-    draw.on(hit, "ONCLICK", function()
+    entries[i] = sidelist.entry(page, LIST_W, 12, 12, function()
       popup.close()
       state.tier = tier.id
       redraw()
     end)
-    listRows[i] = {
-      id = tier.id,
-      hit = hit,
-      labels = {
-        label(tier.label, 12, y + 5, LIST_W - 24, 20, FONTS.body),
-        label(SIZES[tier.id], 12, y + 24, LIST_W - 24, 14, FONTS.small),
-      },
-    }
+    entries[i].group.place(0, LIST_Y + (i - 1) * sidelist.ROW_H)
   end
 
   -- Preview -----------------------------------------------------------------------------------------------
 
-  rect(page, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
+  local stage = controls.stage(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
   local stageW, stageH = detailW - 2, PREVIEW_H - 2
-  local stage = draw.new(ui.Layer, page)
-  draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
-  draw.size(stage, stageW, stageH)
-  rect(stage, PREVIEW_FILL, 0, 0, stageW, stageH)
   local preview = deps.view.partyGrid(stage, NO_TOOLTIP)
   local groups = {}
   for id, count in pairs(SAMPLE_SIZES) do
@@ -352,13 +338,8 @@ function partypage.create(page, width, height, deps, state)
 
   function redraw()
     sidebarCheck.show(saved.sidebar().on)
-    for _, row in ipairs(listRows) do
-      local picked = row.id == state.tier
-      set(row.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
-      for _, t in ipairs(row.labels) do
-        set(t, "rgb", picked and COLOURS.accentText or COLOURS.text)
-        set(t, "isShadowed", not picked)
-      end
+    for i, t in ipairs(party.TIERS) do
+      entries[i].show(t.label, SIZES[t.id], t.id == state.tier)
     end
     showTab()
     set(raidNote, "hidden", state.tier ~= "raid")

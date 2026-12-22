@@ -21,6 +21,7 @@ local ruleform = require("src/ruleform")
 local savedgroups = require("src/savedgroups")
 local scrollbar = require("src/scrollbar")
 local showrules = require("src/showrules")
+local sidelist = require("src/sidelist")
 local style = require("src/style")
 local timerform = require("src/timerform")
 local util = require("src/util")
@@ -41,7 +42,6 @@ local COLOURS = draw.WINDOW
 -- The list of bars down the left.
 local LIST_W = 150
 local LIST_Y = 8
-local LIST_ROW = 44
 local LIST_ROWS = 11
 -- The list's last entry, which is no bar.
 local AMMO = "ammo"
@@ -54,7 +54,6 @@ local BUTTON_H = 28
 local STYLE_W = 170
 local PREVIEW_Y = 48
 local PREVIEW_H = 62
-local PREVIEW_FILL = 0x3c4a40
 local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
 local TAB_W = 116
 local TAB_GAP = 6
@@ -128,7 +127,7 @@ function cooldownpage.create(page, width, height, deps, state)
   local manager = {}
   local detailW = width - DETAIL_X - 14
   local detailRight = DETAIL_X + detailW
-  local picker, iconEditor, editorDrag
+  local picker, iconEditor, editorDrag, deleteButton
   -- Looked up on each call, as a profile switch replaces it.
   local function tileIcon(key)
     return saved.tileIcon(key)
@@ -140,7 +139,7 @@ function cooldownpage.create(page, width, height, deps, state)
   end
 
   -- The style whose lists the page edits, and of a per-style bar the hands whose list of it, "any" for the style's
-  -- own; the bar chosen, whether its Delete button has been clicked once, and the tab shown.
+  -- own; the bar chosen and the tab shown.
   local editStyle = tracker.style() or "magic"
   local editHands = "any"
   local function editList()
@@ -148,10 +147,8 @@ function cooldownpage.create(page, width, height, deps, state)
   end
   local selected = "major"
   state.ammo = state.ammo or {}
-  local confirmDelete = false
   local tab = "abilities"
-  -- The first bar and the first row of abilities the two lists show.
-  local firstBar = 0
+  -- The first row of abilities shown.
   local firstRow = 0
 
   local notice
@@ -161,7 +158,7 @@ function cooldownpage.create(page, width, height, deps, state)
 
   local function select(name)
     selected = name
-    confirmDelete = false
+    deleteButton.reset()
     firstRow = 0
     say(nil)
     manager.closePopups()
@@ -182,70 +179,51 @@ function cooldownpage.create(page, width, height, deps, state)
   end
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
-  local listRows = {}
-  local listBar
-  local function scrollBars(to)
-    firstBar = listBar.set(scrollbar.snap(to, firstBar * LIST_ROW, LIST_ROW), #listEntries() * LIST_ROW) // LIST_ROW
-    manager.open()
-  end
-  for i = 1, LIST_ROWS do
-    local y = LIST_Y + (i - 1) * LIST_ROW
-    local r = {
-      hit = hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 5, LIST_W - 40 - listdrag.TEXT_X, 20),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, listdrag.TEXT_X, y + 24, LIST_W - 28 - listdrag.TEXT_X, 14),
-      count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, LIST_W - 60, y, 40, LIST_ROW),
-    }
-    on(r.hit, "ONCLICK", function()
-      if r.name ~= nil then
-        select(r.name)
-        manager.open()
-      end
-    end)
-    listRows[i] = r
-  end
-  -- A scrollbar h tall at x, y on parent in a layer of its own, hidden while there is nothing to scroll.
-  local function addScrollbar(parent, x, y, h, onScroll)
-    local layer = draw.new(ui.Layer, parent)
-    draw.pos(layer, x, y)
-    draw.size(layer, scrollbar.WIDTH, h)
-    return scrollbar.create(layer, 0, 0, h, onScroll), layer
-  end
-  local listBarLayer, gridBarLayer
-  listBar, listBarLayer = addScrollbar(page, LIST_W - scrollbar.WIDTH, LIST_Y, LIST_ROWS * LIST_ROW, scrollBars)
-  for _, r in ipairs(listRows) do
-    listBar.wheel(r.hit)
-  end
-  -- A grip on each bar's entry drags it to another place among the bars; Ammo, after them, has none.
-  local listGrips = listdrag.create(page, 0, LIST_Y, LIST_W, LIST_ROW, LIST_ROWS, {
-    count = function()
+  -- Ammo, after the bars, has no grip.
+  local barList = sidelist.create(page, LIST_Y, LIST_W, LIST_ROWS, state, {
+    names = listEntries,
+    movable = function()
       return #saved.groupNames()
     end,
-    first = function()
-      return firstBar
+    title = function(name)
+      return saved.group(name).title
     end,
-    title = function(index)
-      return saved.group(listEntries()[index]).title
-    end,
-    dim = function(row, dimmed)
-      for _, part in ipairs({ listRows[row].title, listRows[row].note, listRows[row].count }) do
-        set(part, "alpha", dimmed and 0.4 or 1)
-      end
-    end,
-    move = function(from, to)
-      if saved.moveGroup(listEntries()[from], to) then
+    move = function(name, to)
+      if saved.moveGroup(name, to) then
         changed()
       end
     end,
+    pick = function(name)
+      select(name)
+      manager.open()
+    end,
+    fill = function(entry, name, scrolls)
+      local group = saved.group(name)
+      if group == nil then
+        entry.show("Ammo", ammopane.note(saved.ammo()), name == selected)
+        set(entry.count, "content", "")
+      else
+        entry.show(group.title, showrules.summary(group.rule) or (group.shared and "" or "Per style"), name == selected)
+        set(entry.count, "content", tostring(#saved.keys(name, editStyle)))
+      end
+      draw.pos(entry.count, LIST_W - (scrolls and 60 or 50), entry.group.y)
+    end,
+    redraw = function()
+      manager.open()
+    end,
   })
-  for _, grip in ipairs(listGrips.grips) do
-    listBar.wheel(grip)
+  -- Each entry ends in how many abilities its bar has.
+  for _, entry in ipairs(barList.entries) do
+    draw.size(entry.note, LIST_W - 28 - listdrag.TEXT_X, 14)
+    entry.count =
+      entry.group.add(text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 40, sidelist.ROW_H), LIST_W - 60, 0)
+    entry.labels[3] = entry.count
   end
 
   -- Shows a bar just added, at the end of the list.
   local function chooseNew(name)
     select(name)
-    firstBar = math.max(0, #listEntries() - LIST_ROWS)
+    barList.last()
     changed()
   end
   local newBar = button(page, "New bar", 12, 0, LIST_W - 24, 30, "dark", function()
@@ -277,26 +255,25 @@ function cooldownpage.create(page, width, height, deps, state)
     end
     chooseNew(saved.duplicateGroup(selected))
   end)
-  local deleteButton
-  deleteButton = button(detail, "Delete", DETAIL_X + NAME_W + 116, NAME_Y, 110, BUTTON_H, "dark", function()
-    if not confirmDelete then
-      confirmDelete = true
-      set(deleteButton.label, "content", "Click to delete")
-      return
+  deleteButton = controls.askButton(
+    detail,
+    "Delete",
+    "Click to delete",
+    DETAIL_X + NAME_W + 116,
+    NAME_Y,
+    110,
+    BUTTON_H,
+    function()
+      local name = selected
+      select("major")
+      saved.deleteGroup(name)
+      changed()
     end
-    local name = selected
-    select("major")
-    saved.deleteGroup(name)
-    changed()
-  end)
+  )
 
   -- Preview: the bar's first abilities in one row, as its settings draw them --------------------------------
 
-  rect(detail, COLOURS.line, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
-  local stage = draw.new(ui.Layer, detail)
-  draw.pos(stage, DETAIL_X + 1, PREVIEW_Y + 1)
-  draw.size(stage, detailW - 2, PREVIEW_H - 2)
-  rect(stage, PREVIEW_FILL, 0, 0, detailW - 2, PREVIEW_H - 2)
+  local stage = controls.stage(detail, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
   -- The page's tooltip for the preview's icons, which know only their place on the stage.
   local stageTooltip = setmetatable({
     show = function(content, x, y, size)
@@ -388,7 +365,11 @@ function cooldownpage.create(page, width, height, deps, state)
     firstRow = clamp(to > firstRow * STEP and math.ceil(to / STEP) or to // STEP, 0, max) // 1
     manager.open()
   end
-  gridBar, gridBarLayer = addScrollbar(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y, GRID_H, scrollGrid)
+  -- In a layer of its own, hidden while there is nothing to scroll.
+  local gridBarLayer = draw.new(ui.Layer, abilitiesTab)
+  draw.pos(gridBarLayer, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
+  draw.size(gridBarLayer, scrollbar.WIDTH, GRID_H)
+  gridBar = scrollbar.create(gridBarLayer, 0, 0, GRID_H, scrollGrid)
   gridBar.wheel(gridBack)
 
   -- An editor tile as a draw.group. Its edge is the hit area, which src/dragdrop drags.
@@ -620,41 +601,6 @@ function cooldownpage.create(page, width, height, deps, state)
 
   -- Redraw ----------------------------------------------------------------------------------------------
 
-  local function showBars()
-    local names = listEntries()
-    firstBar = math.min(firstBar, math.max(0, #names - LIST_ROWS))
-    set(listBarLayer, "hidden", #names <= LIST_ROWS)
-    listBar.set(firstBar * LIST_ROW, #names * LIST_ROW)
-    for i, r in ipairs(listRows) do
-      local name = names[firstBar + i]
-      r.name = name
-      hideAll({ r.hit, r.title, r.note, r.count }, name == nil)
-      if name == AMMO then
-        set(r.title, "content", "Ammo")
-        set(r.note, "content", ammopane.note(saved.ammo()))
-        set(r.count, "content", "")
-      elseif name ~= nil then
-        local group = saved.group(name)
-        set(r.title, "content", group.title)
-        set(r.note, "content", showrules.summary(group.rule) or (group.shared and "" or "Per style"))
-        set(r.count, "content", tostring(#saved.keys(name, editStyle)))
-      end
-      if name ~= nil then
-        local chosen = name == selected
-        set(r.hit, "rgb", chosen and COLOURS.accent or COLOURS.panel)
-        -- Clear of the scrollbar while it shows.
-        draw.size(r.hit, LIST_W - (#names > LIST_ROWS and scrollbar.WIDTH or 0), LIST_ROW)
-        draw.pos(r.count, LIST_W - (#names > LIST_ROWS and 60 or 50), r.hit.y)
-        for _, label in ipairs({ r.title, r.note, r.count }) do
-          set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
-          set(label, "isShadowed", not chosen)
-        end
-      end
-    end
-    listGrips.show()
-    newBar.group.place(12, LIST_Y + math.min(#names, LIST_ROWS) * LIST_ROW + 10)
-  end
-
   -- What the dropdown of styles was last drawn for.
   local stylesFor = {}
   local function showStyles(group)
@@ -777,7 +723,7 @@ function cooldownpage.create(page, width, height, deps, state)
     if selected ~= AMMO and saved.group(selected) == nil then
       selected = "major"
     end
-    showBars()
+    newBar.group.place(12, barList.show() + 10)
     set(detail, "hidden", selected == AMMO)
     set(ammoLayer, "hidden", selected ~= AMMO)
     if selected == AMMO then
@@ -791,7 +737,6 @@ function cooldownpage.create(page, width, height, deps, state)
       set(nameField, "content", group.title)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(selected) == nil)
-    set(deleteButton.label, "content", confirmDelete and "Click to delete" or "Delete")
     showStyles(group)
     for _, choice in ipairs(listChoices) do
       controls.showOption(choice, choice.shared == group.shared)
@@ -926,7 +871,7 @@ function cooldownpage.create(page, width, height, deps, state)
     saved.setFromEssence(key, not saved.fromEssence(key))
     changed()
   end
-  listBar.grip(page, LIST_W - scrollbar.WIDTH, LIST_Y)
+  barList.grip()
   gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
 
   -- Picker ----------------------------------------------------------------------------------------------
@@ -1026,11 +971,10 @@ function cooldownpage.create(page, width, height, deps, state)
 
   function manager.close()
     editorDrag.cancel()
-    listBar.cancel()
-    listGrips.cancel()
+    barList.cancel()
     gridBar.cancel()
     manager.closePopups()
-    confirmDelete = false
+    deleteButton.reset()
   end
 
   -- Adds the right click menu's Change icon, Background colour and Remove entries over the hovered tile to e through
@@ -1060,8 +1004,7 @@ function cooldownpage.create(page, width, height, deps, state)
 
   function manager.follow()
     editorDrag.follow()
-    listBar.follow()
-    listGrips.follow()
+    barList.follow()
     gridBar.follow()
     picker.follow()
     popup.follow()
@@ -1069,7 +1012,7 @@ function cooldownpage.create(page, width, height, deps, state)
   end
 
   function manager.destroy()
-    listBar.destroy()
+    barList.destroy()
     gridBar.destroy()
     picker.destroy()
     popup.destroy()
