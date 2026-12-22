@@ -45,6 +45,7 @@ function options.create(root, deps)
       end,
       reset = dialogs.resetPositions,
       done = function()
+        dialogs.close()
         if back then
           window.open()
         end

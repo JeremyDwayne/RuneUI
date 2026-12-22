@@ -503,6 +503,24 @@ describe("options", function()
     assert.is_false(shows("New bar"))
   end)
 
+  it("closes the reset confirm opened from edit mode as Done brings the window back", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+    })
+    window.open()
+    fake.press("Edit mode")
+    fake.press("Reset positions")
+    assert.is_true(shows("Reset positions?"))
+    fake.press("Done")
+    assert.are.same({ false, true }, { shows("Reset positions?"), window.configuring() })
+  end)
+
   it("resets positions only once the confirm is accepted", function()
     local saved = openWindow()
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
