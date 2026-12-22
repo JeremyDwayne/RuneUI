@@ -919,7 +919,7 @@ function cooldownpage.create(page, width, height, deps)
   local function openBackground(t)
     manager.closePopups()
     colouredKey = t.key
-    popup.openBeside(math.min(width, t.x + colourpicker.W), t.y, t.y + TILE, iconBackground)
+    popup.openBeside(t.x + colourpicker.W, t.y, t.y + TILE, iconBackground)
     markEdited()
   end
 

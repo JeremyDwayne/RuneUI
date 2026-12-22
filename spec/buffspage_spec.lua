@@ -379,6 +379,48 @@ describe("buffspage", function()
     assert.is_nil(saved.auraColour(BONE_SHIELD))
   end)
 
+  it("leaves a half typed hex colour alone as the page redraws each tick", function()
+    local page = open()
+    click(tileEdge(BONE_SHIELD))
+    wheel(1, 50)
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
+      end),
+      "ONCLICK",
+      5,
+      5
+    )
+    local hex = fake.find(function(_, d)
+      return d.maxLength == 7
+    end)
+    hex.content = "#12"
+    page.redraw()
+    assert.are.equal("#12", hex.content)
+  end)
+
+  it("closes the bar colour popup as its buff leaves the custom group", function()
+    local page, saved = open()
+    fake.press("New buff bar")
+    local name = saved.buffGroupNames()[1]
+    saved.setInBuffGroup(name, ANTIFIRE, true)
+    saved.setInBuffGroup(name, BONE_SHIELD, true)
+    page.redraw()
+    click(tileEdge(ANTIFIRE))
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 100 and d.y < 200
+      end),
+      "ONCLICK",
+      5,
+      5
+    )
+    assert.is_true(page.popupOpen())
+    saved.setInBuffGroup(name, ANTIFIRE, false)
+    page.redraw()
+    assert.is_false(page.popupOpen())
+  end)
+
   it("puts no buff in a group once the HUD has no room for its icon", function()
     local page, saved = open(nil, nil, function()
       return false

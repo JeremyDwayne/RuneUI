@@ -906,6 +906,11 @@ function buffspage.create(window, windowWidth, height, deps)
     end
     showDisplay()
     relayout(showPanel(ringAt, y))
+    -- The chosen icon left the tab, as from a right click on the HUD, and its colour popup goes with it.
+    if chosen ~= nil and ringAt == nil then
+      chosen = nil
+      labelsPopup.close()
+    end
   end
 
   -- Panel -----------------------------------------------------------------------------------------------
@@ -1067,7 +1072,7 @@ function buffspage.create(window, windowWidth, height, deps)
     OPTION_H + 4,
     panelPopup,
     barColourSetting(function()
-      return shownTile and shownTile.sprite
+      return chosen
     end)
   )
   wheel(barColour.edge)
@@ -1086,7 +1091,7 @@ function buffspage.create(window, windowWidth, height, deps)
     OPTION_H + 4,
     panelPopup,
     barColourSetting(function()
-      return shownTile and shownTile.sprite
+      return chosen
     end)
   )
   wheel(ownColour.edge)
@@ -1651,8 +1656,7 @@ function buffspage.create(window, windowWidth, height, deps)
       return
     end
     colourSprite = t.sprite
-    local right = math.min(width, math.max(colourpicker.W, t.x + SIZE))
-    labelsPopup.openBeside(right, t.y - scroll, t.y + SIZE - scroll, iconColour)
+    labelsPopup.openBeside(t.x + SIZE, t.y - scroll, t.y + SIZE - scroll, iconColour)
   end
 
   return {

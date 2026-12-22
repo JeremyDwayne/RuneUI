@@ -85,6 +85,8 @@ function colourpicker.create(layer, deps)
   -- The hue the square is painted in, kept across greys, which have none of their own.
   local hue = 0
   local painted = nil
+  -- The colour last written to the hex field, which a redraw leaves alone while it is typed in.
+  local hexShown = nil
   -- A held press: { onHue, from, origin, hit, last, hue }: from the colour before it, origin the cursor's offset
   -- from layer, hit the hit area pressed, and last and hue the colour and hue it last showed.
   local press = nil
@@ -180,7 +182,8 @@ function colourpicker.create(layer, deps)
     draw.pos(parts.mark, sx + math.floor(sat * SQUARE_W) - 3, sy + math.floor((1 - v) * SQUARE_H) - 3)
     local hx, hy = at(box.hue)
     draw.pos(parts.hueMark, hx - 2, hy + math.floor((1 - hue / 360) * SQUARE_H) - 2)
-    if style.parseHex(parts.hex.content) ~= rgb then
+    if rgb ~= hexShown then
+      hexShown = rgb
       parts.hex.content = style.formatHex(rgb)
     end
     drawSwatches(rgb)
@@ -369,7 +372,7 @@ function colourpicker.create(layer, deps)
     if y + h > deps.h then
       y = math.max(0, top - OPEN_GAP - h)
     end
-    p.open(right - colourpicker.W, y, s)
+    p.open(math.max(0, math.min(right, deps.w) - colourpicker.W), y, s)
   end
 
   function p.shows(s)
@@ -394,6 +397,7 @@ function colourpicker.create(layer, deps)
     box.x, box.y = x, y
     before = s.value()
     committed = before
+    hexShown = nil
     build()
     p.redraw()
   end
