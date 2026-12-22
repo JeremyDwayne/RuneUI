@@ -349,8 +349,8 @@ function partyframe.create(root, tooltip)
   function grid.update(model)
     set(layer, "hidden", model.hidden)
     current = model.cells or NO_CELLS
-    -- The client sends no leave for a cell that hides under the mouse.
-    if hover.over ~= nil and current[hover.over] == nil then
+    -- The client sends no leave for a cell that hides under the mouse, as when a member leaves or the world map opens.
+    if hover.over ~= nil and (current[hover.over] == nil or layer.hidden) then
       hover.over = nil
     end
     if model.hidden then
