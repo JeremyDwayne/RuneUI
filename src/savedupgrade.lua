@@ -617,7 +617,7 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version < 2 then
     splitBars(store)
   end
-  if earlier then
+  if version < 17 and earlier then
     keepStart(store, windowHeight, windowWidth)
   end
   if version < 3 then
