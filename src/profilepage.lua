@@ -1,9 +1,7 @@
--- The options window's Manage profiles page. On the left, every profile in the game's list, a click on one putting
--- it in use, then for the profile in use its name field with Rename, New and Delete, and a button that adds a profile
--- from each src/templates template. On the right, an Export field that fills with the profile's src/profilestring
--- string, an Import field that takes one with a name field it fills from the string, the profile's Enabled Modules
--- as two columns of tick boxes, one per src/modules module, and a line saying what went wrong. src/options builds it
--- on its first visit and again after each profile change.
+-- The options window's Manage profiles page. On the left, the game's list of profiles, a click putting one in use, the
+-- name of the one in use with Rename, New and Delete, and a button that adds a profile from each src/templates
+-- template. On the right, an Export field that fills with the profile's src/profilestring string, an Import field
+-- that takes one with a name for it, the src/modules modules as tick boxes, and a line saying what went wrong.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local modules = require("src/modules")

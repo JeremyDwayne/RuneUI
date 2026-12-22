@@ -36,17 +36,11 @@ local LENGTH_W = 58
 -- The width that surely fits one character of a row's second line.
 local INFO_CHAR_W = 7
 
--- A w by h popup at x, y on parent, hidden until opened. deps:
--- - describe(struct) returns a description or nil.
--- - choose(row, on) picks a src/search row or puts it back, and returns why not when it cannot.
--- - words = { pick, picked, none } are the button's two labels and the line for no match.
--- - sources is the order the sources list in.
--- - where(row) and length(row), each optional, return the text of a column before the button or nil.
--- Returns { open(view), close, isOpen, follow, destroy }. open shows view, { title, empty, kind, rows, tracked(row),
--- count(picked, all), source }: empty is the field's placeholder, rows the src/search rows, kind the src/search kind
--- listed, tracked says whether a row is picked now, count gives the line over the rows and source names the source to
--- start on, All when nil. follow runs every frame to move a held scrollbar thumb; destroy frees what the scrollbars
--- built on the screen layer.
+-- A w by h popup at x, y on parent, hidden until opened. deps: { describe(struct) giving a description or nil,
+-- choose(row, on), picking a src/search row or putting it back and returning why not when it cannot, words = { pick,
+-- picked, none }, the button's two labels and the line for no match, sources, the order the sources list in, and
+-- optionally where(row) and length(row), the text of a column before the button or nil }. Returns { open(view), close,
+-- isOpen, follow, destroy }: destroy frees what the scrollbars built on the screen layer.
 function aurasearch.create(parent, x, y, w, h, deps)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, x, y)
@@ -104,14 +98,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
       fillEffects()
     end)
   end, function(row, item)
-    local chosen = item.name == source
     set(row.name, "content", item.name)
     set(row.count, "content", tostring(item.count))
-    set(row.bg, "rgb", chosen and COLOURS.accent or COLOURS.panel)
-    for _, label in ipairs({ row.name, row.count }) do
-      set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
-      set(label, "isShadowed", not chosen)
-    end
+    controls.paintChosen(row.bg, { row.name, row.count }, item.name == source, COLOURS.panel)
   end)
 
   -- Effect list -----------------------------------------------------------------------------------------
@@ -285,6 +274,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
   end
 
   return {
+    -- v: { title, empty, the field's placeholder, rows, src/search rows, kind, the src/search kind listed, all when
+    -- nil, tracked(row), whether a row is picked now, count(picked, all), the line over the rows, source, the one to
+    -- start on, All when nil }.
     open = function(v)
       view = v
       set(title, "content", v.title)

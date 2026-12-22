@@ -100,15 +100,10 @@ function iconeditor.create(parent, x, y, deps)
   end
 
   local function fillRow(row, item)
-    local chosen = item.sprite == shownIcon()
     draw.icon(row.icon, item.sprite)
     set(row.name, "content", util.cut(item.name, NAME_W // NAME_CHAR_W))
     set(row.kind, "content", item.kind)
-    set(row.bg, "rgb", chosen and COLOURS.accent or COLOURS.rowAlt)
-    for _, label in ipairs({ row.name, row.kind }) do
-      set(label, "rgb", chosen and COLOURS.accentText or COLOURS.text)
-      set(label, "isShadowed", not chosen)
-    end
+    controls.paintChosen(row.bg, { row.name, row.kind }, item.sprite == shownIcon(), COLOURS.rowAlt)
   end
 
   local function build()

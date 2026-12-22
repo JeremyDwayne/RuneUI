@@ -298,12 +298,10 @@ local STEPPER_FIELD_H = 24
 -- Alpha of a control whose setting has no effect at the moment.
 controls.FADED = 0.45
 
--- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
--- buttons that move the shown number by step from low to high. save(n) takes each new number, from a button or the
--- field. Returns { show(n, text), fade(faded), clip(clipped), field, fieldY, fieldH, buttons }: show puts n in the
--- field, or text in its place when given, fade dims the stepper while its setting has no effect, clip blanks the
--- field's text while clipped, fieldY and fieldH give the field's top on parent and its height, and buttons holds
--- the two game buttons.
+-- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game buttons
+-- that move the number by step from low to high. save(n) takes each new one. Returns { show(n, text), fade(faded),
+-- clip(clipped), field, fieldY, fieldH, buttons }: show puts n, or text when given, in the field, fade dims it all
+-- while its setting has no effect, clip blanks the field while clipped, and fieldY is the field's top on parent.
 function controls.stepper(parent, x, y, low, high, step, save, w)
   w = w or controls.STEPPER_W
   local field = numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
@@ -435,6 +433,16 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
   end)
   o.group = group
   return o
+end
+
+-- Paints a row's hit area bg gold with dark labels while chosen, and plain with light ones otherwise.
+function controls.paintChosen(bg, labels, chosen, plain)
+  local W = draw.WINDOW
+  draw.set(bg, "rgb", chosen and W.accent or plain)
+  for _, label in ipairs(labels) do
+    draw.set(label, "rgb", chosen and W.accentText or W.text)
+    draw.set(label, "isShadowed", not chosen)
+  end
 end
 
 -- Marks a controls.option chosen or not, redrawing its group's frames when that changes.

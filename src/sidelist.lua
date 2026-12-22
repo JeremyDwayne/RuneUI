@@ -35,11 +35,7 @@ function sidelist.entry(parent, w, x, room, onPick, onTick)
   function entry.show(name, line, picked)
     draw.set(title, "content", name)
     draw.set(note, "content", line)
-    draw.set(hit, "rgb", picked and W.accent or W.panel)
-    for _, label in ipairs(entry.labels) do
-      draw.set(label, "rgb", picked and W.accentText or W.text)
-      draw.set(label, "isShadowed", not picked)
-    end
+    controls.paintChosen(hit, entry.labels, picked, W.panel)
   end
   return entry
 end
