@@ -61,7 +61,7 @@ function pagenav.create(parent, w, h, groups, choose)
       local on = id == chosen
       set(button.ring, "hidden", not on)
       set(button.fill, "rgb", on and COLOURS.accent or COLOURS.sidebar)
-      set(button.label, "rgb", on and COLOURS.darkText or COLOURS.text)
+      set(button.label, "rgb", on and COLOURS.accentText or COLOURS.text)
       set(button.label, "isShadowed", not on)
     end
   end

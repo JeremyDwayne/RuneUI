@@ -3,7 +3,6 @@
 -- attacks and items only while an action bar holds them. The elements sit in the HUD's element table under the bars'
 -- names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/ammo")
-local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
 local util = require("src/util")
 local view = require("src/view")
@@ -172,16 +171,6 @@ function cooldownbars.create(deps)
   end
 
   return bars
-end
-
--- Whether name is a cooldown bar's element name.
-function cooldownbars.isBar(name)
-  for _, group in ipairs(savedgroups.GROUPS) do
-    if group.name == name then
-      return true
-    end
-  end
-  return savedgroups.customNumber(name) ~= nil
 end
 
 return cooldownbars

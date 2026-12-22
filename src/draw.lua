@@ -1,6 +1,8 @@
 -- Drawing primitives shared by the HUD elements, the options window and edit mode: fonts, colours, and
 -- component builders and writers that skip unchanged values and log a refused property write once instead of
 -- erroring. src/controls builds the window's buttons and fields on them.
+local style = require("src/style")
+
 local draw = {}
 
 -- Closest client fonts to 13px values, 10px labels and seconds sized to each tile.
@@ -35,7 +37,7 @@ draw.COLOURS = {
 }
 
 -- Options window palette: black panels, parchment text, and gold for what is chosen, with a white ring and dark
--- text. Its keys name the same roles as draw.COLOURS, so window code reads one palette or the other.
+-- text. A key it shares with draw.COLOURS names the same role.
 draw.WINDOW = {
   border = 0x000000,
   edge = 0x5a4b33,
@@ -54,9 +56,6 @@ draw.WINDOW = {
   ring = 0xffffff,
   text = 0xf4ead2,
   mutedText = 0xe0d3b2,
-  dimText = 0xe0d3b2,
-  darkText = 0x140e03,
-  highlight = 0xffffff,
 }
 
 local warned = {}
@@ -494,15 +493,11 @@ draw.COLUMNS = { [0] = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE, ui.AlignMode.B
 -- Canvas text configs by font and colour, each built once: centred in its box and unshadowed.
 local textConfigs = {}
 
-local function textConfig(font, rgb)
+local function plainConfig(font, rgb)
   local key = tostring(font) .. ":" .. rgb
   local config = textConfigs[key]
   if config == nil then
-    config = ui.TextDataConfig.new()
-    config.font = font
-    config.alignHorizontal = ui.AlignMode.CENTRE
-    config.alignVertical = ui.AlignMode.CENTRE
-    config.rgba = draw.opaque(rgb)
+    config = draw.textConfig(font, ui.AlignMode.CENTRE, rgb)
     config.isShadowed = false
     textConfigs[key] = config
   end
@@ -512,11 +507,11 @@ end
 -- Adds text centred in the w by h box at x, y on canvas, in font and rgb over four copies in edgeRgb offset 1px
 -- diagonally, the outline draw.edgedText draws with five components.
 function draw.addEdgedText(canvas, x, y, w, h, text, font, rgb, edgeRgb)
-  local edge = textConfig(font, edgeRgb)
+  local edge = plainConfig(font, edgeRgb)
   for _, offset in ipairs(EDGE_OFFSETS) do
     canvas:AddText(x + offset[1], y + offset[2], w, h, text, edge)
   end
-  canvas:AddText(x, y, w, h, text, textConfig(font, rgb))
+  canvas:AddText(x, y, w, h, text, plainConfig(font, rgb))
 end
 
 -- A draw.text label with four hidden copies under it, offset 1px diagonally, that draw.setEdge shows as an
@@ -728,17 +723,6 @@ end
 local LIGHTEN = 0.15
 local DARKEN = 0.35
 
--- Moves each channel of a 0xRRGGBB colour toward target by amount, from 0 to 1.
-local function mix(rgb, target, amount)
-  local out = 0
-  for shift = 16, 0, -8 do
-    local from = (rgb >> shift) & 0xFF
-    local to = (target >> shift) & 0xFF
-    out = out | (math.floor(from + (to - from) * amount + 0.5) << shift)
-  end
-  return out
-end
-
 -- Canvas colours are 0xRRGGBBAA.
 function draw.opaque(rgb)
   return (rgb << 8) | 0xFF
@@ -823,8 +807,8 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
   -- Draws the gradient for the texture and colour, once per change.
   local function paint()
     if texture ~= "flat" then
-      local light = draw.opaque(mix(rgb, 0xffffff, LIGHTEN))
-      local dark = draw.opaque(mix(rgb, 0x000000, DARKEN))
+      local light = draw.opaque(style.mix(rgb, 0xffffff, LIGHTEN))
+      local dark = draw.opaque(style.mix(rgb, 0x000000, DARKEN))
       canvas:Clear()
       if texture == "vertical" then
         canvas:AddGradientV(0, 0, width, height, light, dark)

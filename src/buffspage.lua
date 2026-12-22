@@ -673,9 +673,9 @@ function buffspage.create(window, windowWidth, height, deps)
       if letters == nil then
         return
       end
-      m = { bg = rect(content, COLOURS.highlight, 0, 0, MARK, MARK) }
+      m = { bg = rect(content, COLOURS.ring, 0, 0, MARK, MARK) }
       m.label = text(content, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
-      set(m.label, "rgb", COLOURS.darkText)
+      set(m.label, "rgb", COLOURS.accentText)
       set(m.label, "isShadowed", false)
       t[name] = m
     end
@@ -882,7 +882,7 @@ function buffspage.create(window, windowWidth, height, deps)
           for k = 1, shown do
             local x = MARGIN + PAD + ((k - 1) % cols) * STEP
             local ty = boxY + PAD + ((k - 1) // cols) * STEP
-            draw.dashedBoxAt(dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
+            draw.dashedBoxAt(dashes, x - 1, ty - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.mutedText))
           end
         end
         dim = dim or def.dim == true

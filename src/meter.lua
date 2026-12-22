@@ -192,8 +192,9 @@ function meter.create(root, deps)
     end
   end
 
-  -- Draws fit abilities from the one after first at y, nil for none, leaving right px clear for the scrollbar.
-  local function drawRows(w, h, y, abilities, first, fit, right)
+  -- Draws fit abilities from the one after first at y, nil for none, clear of the scrollbar while it shows.
+  local function drawRows(w, h, y, abilities, first, fit)
+    local right = barShown and scrollbar.WIDTH + 2 or 0
     local top = abilities[1] and abilities[1].casts or 1
     local same = y == rowsAt and first == rowsFirst and w == rowsW and right == rowsRight and top == rowsTop
     for i = 1, ROWS.max do
@@ -379,7 +380,7 @@ function meter.create(root, deps)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
     pos(corner, w - GRIP, h - GRIP)
     drawWarnings(w, h, open and meter.MISSING[model.missing] or nil, preciseY, preciseH)
-    drawRows(w, h, rowsY, abilities, first, fit, scrolls and scrollbar.WIDTH + 2 or 0)
+    drawRows(w, h, rowsY, abilities, first, fit)
     return moved
   end
 
