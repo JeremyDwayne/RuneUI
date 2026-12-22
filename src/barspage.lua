@@ -6,12 +6,14 @@ local bardefs = require("src/bardefs")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
 local draw = require("src/draw")
+local form = require("src/form")
 local frames = require("src/frames")
 local labeltable = require("src/labeltable")
 local ruleform = require("src/ruleform")
 local savedbars = require("src/savedbars")
 local showrules = require("src/showrules")
 local style = require("src/style")
+local tabs = require("src/tabs")
 local util = require("src/util")
 
 local barspage = {}
@@ -44,11 +46,7 @@ local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
 local TAB_W = 140
 local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
 local HEAD_Y = TABS_Y + BUTTON_H + 8
-local HEAD_H = 24
-local ROWS_Y = HEAD_Y + HEAD_H
 local ROW_H = 34
-local COLUMN_GAP = 14
-local PAD = 14
 
 -- What a bar's width can come from, by its match setting. Adrenaline has no Match adrenaline.
 local MATCHES = {
@@ -57,14 +55,6 @@ local MATCHES = {
   { id = "parent", label = "Match anchored parent" },
 }
 local MATCH_W = 190
-
--- The shows a resource bar offers: its tick box stands for Never.
-local SHOWS = {}
-for _, show in ipairs(showrules.SHOWS) do
-  if show.id ~= "never" then
-    SHOWS[#SHOWS + 1] = show
-  end
-end
 
 -- style.BAR_COLOURS with Default reading as the colour it stands for, in place of a fixed one of that name.
 local function coloursFrom(label)
@@ -141,8 +131,6 @@ end
 function barspage.create(page, width, height, deps)
   local saved = deps.saved
   local detailW = width - DETAIL_X - 14
-  local columnW = (detailW - COLUMN_GAP) // 2
-  local rightX = DETAIL_X + columnW + COLUMN_GAP
   local selected = "resource"
   local redraw, popup
 
@@ -154,14 +142,6 @@ function barspage.create(page, width, height, deps)
   local function changed()
     deps.refresh()
     redraw()
-  end
-
-  -- Saves one of the chosen bar's settings.
-  local function setting(field)
-    return function(value)
-      saved.setBar(selected, field, value)
-      changed()
-    end
   end
 
   -- Bars ------------------------------------------------------------------------------------------------
@@ -360,165 +340,133 @@ function barspage.create(page, width, height, deps)
 
   -- Settings --------------------------------------------------------------------------------------------
 
-  -- The src/colourpicker setting for one of the chosen bar's colours.
-  local function colourSetting(field)
-    return {
-      choices = COLOUR_FIELDS[field].choices,
+  -- Makes form rows for the chosen bar's settings.
+  local field = form.fields(function(name)
+    return chosen()[name]
+  end, function(name, value, unsaved)
+    local save = unsaved and saved.previewBar or saved.setBar
+    save(selected, name, value)
+    changed()
+  end)
+
+  -- A row for one of the chosen bar's colours, a COLOUR_FIELDS name.
+  local function colour(label, name)
+    return field("colour", label, name, {
+      choices = COLOUR_FIELDS[name].choices,
       rgbOf = function(value)
-        local default = COLOUR_FIELDS[field].rgb or bardefs.BY_NAME[selected].rgb
-        if field == "goldColour" then
+        local default = COLOUR_FIELDS[name].rgb or bardefs.BY_NAME[selected].rgb
+        if name == "goldColour" then
           default = style.highlightRgb(saved.appearance(), "nextColour")
         end
         return style.colourRgb(value, default, style.STYLE_COLOURS[deps.tracker.style()] or default)
       end,
+    })
+  end
+
+  local function marker(label, name)
+    return {
+      kind = "stepper",
+      label = label,
+      limits = { min = 0, max = 100 },
       get = function()
-        return chosen()[field]
+        return saved.markers()[name]
       end,
-      set = function(value, unsaved)
-        local save = unsaved and saved.previewBar or saved.setBar
-        save(selected, field, value)
+      set = function(n)
+        saved.setMarker(name, n)
         changed()
       end,
     }
   end
 
-  -- The settings of every bar of def's kind on a layer of their own. Returns { layer, show(bar) }.
-  local function buildPane(def)
-    local kind = def.kind
-    local layer = draw.new(ui.Layer, page)
-    draw.size(layer, width, height)
-    local shows = {}
-    -- The left column's dropdowns, built last from the lowest up, so each opens over what is under it.
-    local dropdowns = {}
-    local count = 0
-
-    local function heading(label, x, y)
-      set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, x, y, columnW, HEAD_H), "content", label)
-    end
-
-    local function leftRow(label)
-      count = count + 1
-      local y = ROWS_Y + (count - 1) * ROW_H
-      ruleform.row(layer, count, DETAIL_X, y, columnW, ROW_H, label)
-      return y
-    end
-
-    local function stepperAt(x, y, limits, save)
-      local left = x + columnW - PAD - controls.STEPPER_W
-      return controls.stepper(layer, left, y + (ROW_H - BUTTON_H) // 2, limits.min, limits.max, 1, save)
-    end
-
-    -- A stepper row for field that follows something else while followed(bar), showing value(bar), and stops following
-    -- it when stepped.
-    local function followingStepper(label, field, limits, followed, value, unfollow)
-      local stepper = stepperAt(DETAIL_X, leftRow(label), limits, function(n)
-        unfollow()
-        setting(field)(n)
-      end)
-      shows[#shows + 1] = function(bar)
-        stepper.show(value(bar))
-        stepper.fade(followed(bar))
-      end
-    end
-
-    local function dropdownRow(label, choices, value, save, boxW)
-      local y = leftRow(label)
-      dropdowns[#dropdowns + 1] = function()
-        local dropdown = ruleform.dropdown(layer, DETAIL_X, y, columnW, ROW_H, choices, save, boxW)
-        shows[#shows + 1] = function(bar)
-          dropdown.show(value(bar))
-        end
-      end
-    end
-
-    local function fieldRow(label, field, choices)
-      dropdownRow(label, choices, function(bar)
-        return bar[field]
-      end, setting(field))
-    end
-
-    local function colourAt(x, y, field)
-      shows[#shows + 1] = ruleform.swatch(layer, x, y, columnW, ROW_H, popup, colourSetting(field)).show
-    end
-
-    local function never()
-      return false
-    end
-
-    heading("Look", DETAIL_X, HEAD_Y)
-    local matches = def.name == "resource" and { MATCHES[1], MATCHES[3] } or MATCHES
-    dropdownRow("Width from", matches, function(bar)
-      return bar.match
-    end, setting("match"), MATCH_W)
-    followingStepper("Width", "width", bardefs.WIDTH, function(bar)
-      return bar.match ~= false
-    end, function()
-      return deps.widthOf(selected)
-    end, function()
-      saved.setBar(selected, "match", false)
-    end)
-    followingStepper("Height", "height", bardefs.HEIGHTS[kind], never, function(bar)
-      return bar.height
-    end, never)
-    if kind == "stacks" then
-      fieldRow("Shape", "shape", bardefs.SHAPES)
-    end
-    colourAt(DETAIL_X, leftRow(def.ammo and "Stacks colour" or "Colour"), "colour")
-    if kind == "stacks" then
-      colourAt(DETAIL_X, leftRow(def.ammo and "Full stacks colour" or "Full cast colour"), "goldColour")
-      if def.ammo then
-        colourAt(DETAIL_X, leftRow("Buff timer colour"), "timerColour")
-      end
-      if def.cooldown then
-        colourAt(DETAIL_X, leftRow("Cooldown colour"), "cooldownColour")
-      end
-    elseif kind ~= "global" then
-      fieldRow("Shading", "texture", savedbars.TEXTURES)
-    end
-    if kind == "cast" then
-      fieldRow("Font", "font", style.OWN_FONTS)
-    end
-    if def.name == "resource" then
-      for _, marker in ipairs({ { "threshold", "Threshold marker" }, { "ultimate", "Ultimate marker" } }) do
-        local stepper = stepperAt(DETAIL_X, leftRow(marker[2]), { min = 0, max = 100 }, function(n)
-          saved.setMarker(marker[1], n)
+  -- The bar's look, then for a stack bar whether it stacks in the group.
+  local function leftRows(def)
+    local kind, stacks = def.kind, def.kind == "stacks"
+    local ammo, cooldown = def.ammo == true, def.cooldown == true
+    return {
+      { kind = "heading", label = "Look" },
+      field("dropdown", "Width from", "match", {
+        choices = def.name == "resource" and { MATCHES[1], MATCHES[3] } or MATCHES,
+        boxW = MATCH_W,
+      }),
+      field("stepper", "Width", "width", {
+        limits = bardefs.WIDTH,
+        get = function()
+          return deps.widthOf(selected)
+        end,
+        set = function(n)
+          saved.setBar(selected, "match", false)
+          saved.setBar(selected, "width", n)
           changed()
-        end)
-        shows[#shows + 1] = function()
-          stepper.show(saved.markers()[marker[1]])
-        end
-      end
-    end
-    local bottom = ROWS_Y + count * ROW_H
-    -- The rows for the group, and on a layer of its own for a bar that has it, for keeping the bar.
-    local keepRow = nil
-    if kind == "stacks" then
+        end,
+        faded = function()
+          return chosen().match ~= false
+        end,
+      }),
+      field("stepper", "Height", "height", { limits = bardefs.HEIGHTS[kind] }),
+      stacks and field("dropdown", "Shape", "shape", { choices = bardefs.SHAPES }),
+      colour(ammo and "Stacks colour" or "Colour", "colour"),
+      stacks and colour(ammo and "Full stacks colour" or "Full cast colour", "goldColour"),
+      ammo and colour("Buff timer colour", "timerColour"),
+      cooldown and colour("Cooldown colour", "cooldownColour"),
+      not stacks and kind ~= "global" and field("dropdown", "Shading", "texture", { choices = savedbars.TEXTURES }),
+      kind == "cast" and field("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
+      def.name == "resource" and {
+        marker("Threshold marker", "threshold"),
+        marker("Ultimate marker", "ultimate"),
+      },
       -- The longest list of colours leaves no room for a heading.
-      if not def.cooldown then
-        heading("Group and weapon", DETAIL_X, bottom + 4)
-        bottom = bottom + 4 + HEAD_H
-      end
-      ruleform.row(layer, 1, DETAIL_X, bottom, columnW, ROW_H, "In the stack bars group")
-      local grouped = ruleform.check(layer, DETAIL_X, bottom, columnW, ROW_H, function(ticked)
-        saved.setStackAlone(selected, not ticked)
-        changed()
-      end)
-      shows[#shows + 1] = function()
-        grouped.show(not saved.stackAlone(selected))
-      end
-      bottom = bottom + ROW_H
-      keepRow = draw.new(ui.Layer, layer)
-      draw.pos(keepRow, DETAIL_X, bottom)
-      draw.size(keepRow, columnW, ROW_H)
-      ruleform.row(keepRow, 2, 0, 0, columnW, ROW_H, "Keep after swapping weapon")
-      local keep = ruleform.check(keepRow, 0, 0, columnW, ROW_H, setting("keep"))
-      shows[#shows + 1] = function(bar)
-        keep.show(bar.keep == true)
-      end
-    end
-    for i = #dropdowns, 1, -1 do
-      dropdowns[i]()
-    end
+      stacks and not cooldown and { kind = "heading", label = "Group and weapon" },
+      stacks and {
+        kind = "check",
+        label = "In the stack bars group",
+        get = function()
+          return not saved.stackAlone(selected)
+        end,
+        set = function(ticked)
+          saved.setStackAlone(selected, not ticked)
+          changed()
+        end,
+      },
+    }
+  end
+
+  -- When the bar shows, then for a bar that can when its colour changes.
+  local function rightRows(def)
+    local stacks = def.kind == "stacks"
+    local rule = field(nil, nil, "rule")
+    return {
+      { kind = "heading", label = "When to show" },
+      ruleform.rows("Show", ruleform.SHOWS, rule.get, rule.set),
+      stacks and field("check", "Hide at 0 stacks", "hideEmpty"),
+      (stacks or def.kind == "fill") and {
+        { kind = "heading", label = "Change colour" },
+        field("dropdown", "When", "changeWhen", { choices = bardefs.CHANGES }),
+        field("stepper", stacks and "Stacks" or "Percent", "changeAt", {
+          -- A bar holding fewer stacks than another of its kind keeps its own most, as src/savedbars saves it.
+          limits = { min = 0, max = stacks and bardefs.BY_NAME.necrosis.max or 100 },
+          faded = function()
+            return chosen().changeWhen == "off"
+          end,
+        }),
+        colour("Colour", "changeColour"),
+      },
+    }
+  end
+
+  -- Fills layer with the settings every bar of the chosen one's kind has. Returns their redraw.
+  local function buildSettings(layer)
+    local def = bardefs.BY_NAME[selected]
+    local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
+    -- The row for keeping the bar, under the left column on a layer of its own that shows for a bar with the setting.
+    local keepRow = draw.new(ui.Layer, layer)
+    local columns = form.columns(layer, box, popup, leftRows(def), rightRows(def))
+    local bottom = HEAD_Y + columns.left.h
+    draw.pos(keepRow, DETAIL_X, bottom)
+    draw.size(keepRow, form.columnW(detailW), ROW_H)
+    local keep = form.create(keepRow, { x = 0, y = -ROW_H, w = form.columnW(detailW), rowH = ROW_H }, popup, {
+      { kind = "skip", count = 1 },
+      field("check", "Keep after swapping weapon", "keep"),
+    })
     local move = controls.button(layer, "Move in edit mode", DETAIL_X, 0, 150, BUTTON_H, "dark", deps.edit)
     local reset = controls.button(layer, "Reset this bar", DETAIL_X + 160, 0, 120, BUTTON_H, "dark", function()
       popup.close()
@@ -528,86 +476,22 @@ function barspage.create(page, width, height, deps)
       end
       changed()
     end)
-    shows[#shows + 1] = function(bar)
-      local under = bottom
-      if keepRow ~= nil then
-        set(keepRow, "hidden", bar.keep == nil)
-        under = bar.keep ~= nil and bottom + ROW_H or bottom
+    return function()
+      columns.show()
+      local keeps = chosen().keep ~= nil
+      set(keepRow, "hidden", not keeps)
+      if keeps then
+        keep.show()
       end
-      local y = math.min(under + 10, height - BUTTON_H - 4)
+      local y = math.min(bottom + (keeps and ROW_H or 0) + 10, height - BUTTON_H - 4)
       move.group.place(DETAIL_X, y)
       reset.group.place(DETAIL_X + 160, y)
     end
-
-    heading("When to show", rightX, HEAD_Y)
-    local y = ROWS_Y + ruleform.ROWS * ROW_H
-    if kind == "stacks" then
-      ruleform.row(layer, ruleform.ROWS + 1, rightX, y, columnW, ROW_H, "Hide at 0 stacks")
-      local check = ruleform.check(layer, rightX, y, columnW, ROW_H, setting("hideEmpty"))
-      shows[#shows + 1] = function(bar)
-        check.show(bar.hideEmpty)
-      end
-      y = y + ROW_H
-    end
-    if kind == "stacks" or kind == "fill" then
-      heading("Change colour", rightX, y + 4)
-      local top = y + 4 + HEAD_H
-      for i, label in ipairs({ "When", kind == "stacks" and "Stacks" or "Percent", "Colour" }) do
-        ruleform.row(layer, i, rightX, top + (i - 1) * ROW_H, columnW, ROW_H, label)
-      end
-      colourAt(rightX, top + 2 * ROW_H, "changeColour")
-      -- A bar holding fewer stacks than another of its kind keeps its own most, as src/savedbars saves it.
-      local limits = { min = 0, max = kind == "stacks" and bardefs.BY_NAME.necrosis.max or 100 }
-      local at = stepperAt(rightX, top + ROW_H, limits, setting("changeAt"))
-      local when = ruleform.dropdown(layer, rightX, top, columnW, ROW_H, bardefs.CHANGES, setting("changeWhen"))
-      shows[#shows + 1] = function(bar)
-        when.show(bar.changeWhen)
-        at.show(bar.changeAt)
-        at.fade(bar.changeWhen == "off")
-      end
-    end
-    local rule = ruleform.create(layer, rightX, ROWS_Y, columnW, ROW_H, "Show", SHOWS, setting("rule"))
-    return {
-      layer = layer,
-      show = function(bar)
-        for _, show in ipairs(shows) do
-          show(bar)
-        end
-        rule.show(bar.rule)
-      end,
-    }
   end
 
-  -- The panes built, by what their bars share: adrenaline has one of its own for its markers, and
-  -- each ammo's stacks for the colours of its timers.
-  local panes = {}
-  local function paneFor(def)
-    local key = (def.name == "resource" or def.ammo) and def.name or def.kind
-    if panes[key] == nil then
-      panes[key] = buildPane(def)
-    end
-    return panes[key]
-  end
-
-  -- Tabs and labels ---------------------------------------------------------------------------------------
-
-  -- Each tab's button draws its frame on a canvas of its own, so Labels can hide for a bar with none.
-  local tab = "settings"
-  local tabButtons = {}
-  for i, t in ipairs(TABS) do
-    tabButtons[i] = controls.option(page, t.label, DETAIL_X + (i - 1) * (TAB_W + 6), TABS_Y, TAB_W, BUTTON_H, function()
-      popup.close()
-      tab = t.id
-      redraw()
-    end)
-    tabButtons[i].id = t.id
-  end
-
-  -- The table of a kind of bar's labels on a layer of its own. Returns { layer, show }.
-  local function buildLabels(kind)
-    local layer = draw.new(ui.Layer, page)
-    draw.size(layer, width, height)
-    local labelTable = labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[kind], {
+  -- Fills layer with the table of the chosen kind of bar's labels. Returns its redraw.
+  local function buildLabels(layer)
+    return labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[bardefs.BY_NAME[selected].kind], {
       popup = popup,
       saved = saved,
       changed = changed,
@@ -623,12 +507,43 @@ function barspage.create(page, width, height, deps)
       reset = function()
         saved.resetBarLabels(selected)
       end,
-    })
-    return { layer = layer, show = labelTable.show }
+    }).show
   end
 
-  -- The label tables built, by the kind of bar they serve.
-  local labelPanes = {}
+  -- Tabs ------------------------------------------------------------------------------------------------
+
+  local showLayer = tabs.stack(page, width, height)
+  -- Each tab's button draws its frame on a canvas of its own, so Labels can hide for a bar with none.
+  local tab = "settings"
+  local tabButtons = {}
+  for i, t in ipairs(TABS) do
+    tabButtons[i] = controls.option(page, t.label, DETAIL_X + (i - 1) * (TAB_W + 6), TABS_Y, TAB_W, BUTTON_H, function()
+      popup.close()
+      tab = t.id
+      redraw()
+    end)
+    tabButtons[i].id = t.id
+  end
+
+  -- Draws the tab in front. Bars of a kind share their layers, but for adrenaline, which has its markers, and each
+  -- ammo's stacks, which have the colours of their timers.
+  local function showTab()
+    local def = bardefs.BY_NAME[selected]
+    local hasLabels = #bardefs.LABELS[def.kind] > 0
+    if not hasLabels then
+      tab = "settings"
+    end
+    local labelsTab = tabButtons[2]
+    draw.hideAll({ labelsTab.bg, labelsTab.label, labelsTab.canvas }, not hasLabels)
+    for _, t in ipairs(tabButtons) do
+      controls.showOption(t, t.id == tab)
+    end
+    if tab == "labels" then
+      showLayer("labels " .. def.kind, buildLabels)
+    else
+      showLayer((def.name == "resource" or def.ammo) and def.name or def.kind, buildSettings)
+    end
+  end
 
   popup = colourpicker.create(page, width, height, saved, function()
     redraw()
@@ -648,32 +563,7 @@ function barspage.create(page, width, height, deps)
       end
     end
     showPreview()
-    local def = bardefs.BY_NAME[selected]
-    local hasLabels = #bardefs.LABELS[def.kind] > 0
-    if not hasLabels then
-      tab = "settings"
-    end
-    local labelsTab = tabButtons[2]
-    draw.hideAll({ labelsTab.bg, labelsTab.label, labelsTab.canvas }, not hasLabels)
-    for _, t in ipairs(tabButtons) do
-      controls.showOption(t, t.id == tab)
-    end
-    local pane = tab == "settings" and paneFor(def) or nil
-    if tab == "labels" and labelPanes[def.kind] == nil then
-      labelPanes[def.kind] = buildLabels(def.kind)
-    end
-    local labelPane = tab == "labels" and labelPanes[def.kind] or nil
-    for _, other in pairs(panes) do
-      set(other.layer, "hidden", other ~= pane)
-    end
-    for _, other in pairs(labelPanes) do
-      set(other.layer, "hidden", other ~= labelPane)
-    end
-    if pane ~= nil then
-      pane.show(chosen())
-    else
-      labelPane.show()
-    end
+    showTab()
     popup.redraw()
   end
 
