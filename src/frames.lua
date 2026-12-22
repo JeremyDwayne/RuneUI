@@ -106,6 +106,19 @@ for _, spender in ipairs(frames.SPENDERS) do
   end
 end
 
+-- Watches the base var of each of those that is a varbit, whose change arrives under that name. varbit(name) is
+-- src/adapter's.
+function frames.watch(varbit)
+  for _, spender in ipairs(frames.SPENDERS) do
+    for _, name in ipairs({ spender.var, spender.balanceVar }) do
+      local found = varbit(name)
+      if found ~= nil then
+        frames.VARS[found.base] = true
+      end
+    end
+  end
+end
+
 -- The most special move points a familiar holds.
 frames.FAMILIAR_POINTS = 60
 

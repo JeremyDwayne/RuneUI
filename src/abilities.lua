@@ -1,0 +1,90 @@
+-- The player's abilities: which the game's ability books hold and the player has unlocked, through src/abilitybook,
+-- and which are cooling down or queued, through src/cooldowns.
+local abilitybook = require("src/abilitybook")
+local adapter = require("src/adapter")
+local amulets = require("src/amulets")
+local cooldowns = require("src/cooldowns")
+local presets = require("src/presets")
+
+local abilities = {}
+
+-- saved is src/settings. Returns the functions below, tracker = the src/cooldowns tracker and book = the
+-- src/abilitybook book.
+function abilities.create(saved)
+  local tracker = cooldowns.tracker(function(key)
+    return saved.fromEssence(key)
+  end)
+  local essences = amulets.follower()
+  -- Read one book a server tick after login.
+  local book = abilitybook.create({
+    book = adapter.abilityBook,
+    struct = adapter.abilityStruct,
+    hasCooldown = adapter.hasCooldown,
+    weapon = adapter.weaponSpecial,
+    level = adapter.skillLevel,
+    varbit = adapter.varbit,
+    var = adapter.playerVar,
+  })
+  -- Whether the abilities the player has unlocked are read again on the next server tick: after a login, a level that
+  -- changed or an unlock var that changed.
+  local unlocksStale = false
+
+  tracker.seed(presets.INFO)
+  tracker.seed(saved.known())
+  -- The var sends no change until it next differs.
+  tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, adapter.playerVar("COMBATV2_MAINHAND_STYLE"))
+  -- XP sends a change on every hit, and only a level that changed can unlock an ability.
+  Event.SkillTransmit.Subscribe("unlocks", function(e)
+    if e.oldGameplayLevel ~= e.newGameplayLevel then
+      unlocksStale = true
+    end
+  end)
+
+  local s = { tracker = tracker, book = book }
+
+  function s.onLogin()
+    unlocksStale = true
+    book.retry()
+  end
+
+  function s.onVar(name, old, new)
+    if old ~= new and book.watches(name) then
+      unlocksStale = true
+    end
+    tracker.onVar(name, old, new)
+  end
+
+  -- Reads the next book, or what is unlocked again once that may have changed.
+  local function readBook()
+    if book.step() then
+      tracker.seed(book.info())
+      tracker.seed(saved.known())
+      -- Cooldowns running since before the plugin loaded send no change until they next fire.
+      for _, name in ipairs(cooldowns.loadVars(book.rows())) do
+        local value = adapter.playerVar(name)
+        if type(value) == "number" then
+          tracker.seedVar(name, math.floor(value))
+        end
+      end
+    elseif unlocksStale then
+      unlocksStale = false
+      book.relock()
+    end
+  end
+
+  -- Runs each server tick, reading the books only while loggedIn, and saves an ability used that it did not know.
+  function s.tick(loggedIn)
+    if loggedIn then
+      readBook()
+    end
+    tracker.wear(adapter.weapons(), essences.update(adapter.amuletChange()))
+    local learned = tracker.onTick(adapter.justUsed)
+    if learned ~= nil then
+      saved.learn(learned.key, learned.name, learned.icon)
+    end
+  end
+
+  return s
+end
+
+return abilities
