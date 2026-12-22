@@ -13,12 +13,9 @@ listdrag.PAD = 4
 listdrag.TEXT_X = listdrag.PAD + listdrag.GRIP + 6
 
 -- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps: { count(), how many movable
--- entries open the list; first(), how many are scrolled above the first row; title(index), the entry at list index's
--- name for the ghost; dim(row, dimmed), dimming row while it is dragged; move(from, to), moving the entry at list index
--- from to index to; and, each optional, over(from, to), run as the place it would drop at changes, finish(), run after
--- a drop or a cancel, and palette, { accent, border, mutedText } in place of the window's }. Returns { show(),
--- follow(), cancel(), dragging(), grips }: show hides the grip of each row with no movable entry, follow and cancel run
--- as src/dragdrop's do, and grips holds each row's hit area, for a page's wheel.
+-- entries open the list; first(), how many are scrolled above the first row; title(index), an entry's name for the
+-- ghost; dim(row, dimmed); move(from, to), list indexes; and, optional, over(from, to) as the place it would drop at
+-- changes, finish() after a drop or a cancel, and palette, { accent, border, mutedText } in place of the window's }.
 function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local W = deps.palette or draw.WINDOW
   local line = draw.rect(layer, W.accent, x, 0, w, 3)
@@ -28,8 +25,8 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
 
   -- The list index an entry dropped at layer y goes in front of, from 1 to one past the last.
   local function slotAt(y)
-    local slot = math.floor((y - top) / rowH + 0.5)
-    slot = math.max(0, math.min(slot, math.min(rows, deps.count() - deps.first())))
+    local last = math.min(rows, deps.count() - deps.first())
+    local slot = math.floor(clamp((y - top) / rowH + 0.5, 0, last))
     return deps.first() + slot + 1, slot
   end
 
@@ -102,7 +99,9 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   end
 
   return {
+    -- Each row's hit area, for a page's wheel.
     grips = grips,
+    -- Shows each grip whose row holds a movable entry.
     show = function()
       for _, item in ipairs(items) do
         showGrip(item)

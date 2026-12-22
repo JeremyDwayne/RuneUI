@@ -43,8 +43,7 @@ end
 -- How far round box's border the point nearest x, y sits, as point takes it, and how far that point is from x, y.
 function minimapicon.nearest(box, x, y)
   local right, bottom = box.x + box.w, box.y + box.h
-  local px = math.max(box.x, math.min(right, x))
-  local py = math.max(box.y, math.min(bottom, y))
+  local px, py = clamp(x, box.x, right), clamp(y, box.y, bottom)
   -- A point inside the box goes to its nearest edge. One outside already sits on an edge, at no distance.
   local least = math.min(py - box.y, right - px, bottom - py, px - box.x)
   local d
@@ -68,16 +67,10 @@ local function setSprite(c, image)
   c.sprite = image
 end
 
--- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = the resource of the
--- round backing, or nil for a gold edged tile, open = function run
--- by a click, box = function returning the minimap's { x, y, w, h } as a drag begins, or nil, moved =
--- function(lock, spot, x, y) saving where a drag left the button, menuOpen = function saying whether the game's
--- right click menu is open, since a right click presses the button too and its press is then let go }. Returns
--- { layer, hovered, update, follow, cancel, destroy }: update(settings, box) shows the button for the
--- appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY, on the border of box while locked
--- and hidden while locked with no box; hovered is whether the mouse is on it; follow runs every frame to move a
--- held button and returns before reading the mouse unless one is held; cancel puts a held button back, for Esc,
--- and returns whether one was held.
+-- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round backing,
+-- or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x, y, w, h },
+-- or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function saying whether
+-- the game's right click menu is open, since a right click presses the button too and its press is then let go }.
 function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
@@ -111,6 +104,7 @@ function minimapicon.create(root, deps)
   end
   set(layer, "hidden", true)
 
+  -- hovered is whether the mouse is on the button.
   local icon = { layer = layer, hovered = false }
   local settings = nil
   local box = nil
@@ -141,8 +135,7 @@ function minimapicon.create(root, deps)
       local screenW, screenH = tonumber(root.width), tonumber(root.height)
       x, y = settings.minimapX, settings.minimapY
       if screenW ~= nil and screenH ~= nil then
-        x = math.max(0, math.min(screenW - SIZE, x))
-        y = math.max(0, math.min(screenH - SIZE, y))
+        x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
       end
     end
     draw.pos(layer, x, y)
@@ -191,6 +184,8 @@ function minimapicon.create(root, deps)
     lost = deps.menuOpen,
   })
 
+  -- Shows the button for the appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY: on the border
+  -- of newBox while locked, and hidden while locked without one.
   function icon.update(newSettings, newBox)
     settings = newSettings
     box = newBox
@@ -199,6 +194,7 @@ function minimapicon.create(root, deps)
     end
   end
 
+  -- follow moves a held button, run every frame, and cancel puts one back, returning whether one was held.
   icon.follow = hold.follow
   icon.cancel = hold.cancel
 

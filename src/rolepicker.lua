@@ -70,17 +70,17 @@ function rolepicker.chips(tags)
 end
 
 -- root is the plugin layer that draws over game windows. deps: { tags(name), toggleTag(name, tag) and clearTags(name) =
--- a src/party tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. Returns
--- { open(name, x, y), close(), isOpen() }: open shows the picker for the member called name with its corner at
--- x, y on the screen, moved to stay on it. A second line of chosen tags grows it upward, so the tiles stay under the
--- mouse while there is room over it. A click on a tile gives that tag or takes it off, and one on None takes
--- them all off. Enter gives the typed tag and clears the field. Its X or a click anywhere else closes it.
+-- a src/party tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. A click on
+-- a tile gives that tag or takes it off, one on None takes them all off, and Enter gives the typed tag and clears the
+-- field.
 function rolepicker.create(root, deps)
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
   local box = popup.create(root, W.popup, W.bronze)
   local picker = { isOpen = box.isOpen, close = box.close }
 
+  -- Shows the picker for the member called name with its corner at x, y on the screen, moved to stay on it. A second
+  -- line of chosen tags grows it upward, so the tiles stay under the mouse while there is room over it.
   function picker.open(name, x, y)
     local layer = box.open()
     -- Everything under the chosen tags, moved down as one by their lines past the first.

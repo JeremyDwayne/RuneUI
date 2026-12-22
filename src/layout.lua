@@ -58,13 +58,10 @@ local function edgeOf(target, anchor)
   return { x = target.x + offset, y = side == "top" and target.y or target.y + target.h, w = target.w, h = 0 }
 end
 
--- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the rest at their
--- entry in positions. bounds holds each element's shown rect inside its layer. An anchored element with no size, or not
--- built, takes no gap either: what is anchored to it meets its target's edge. homes, by name, are anchors of elements
--- that leave a place behind: once one sits more than REACH from where its home puts it, what is anchored to the same
--- side of it meets its home target's edge instead, as it does while one with no depth is at its home, unless its anchor
--- says follow. Also returns the rect each anchored element was placed against, by
--- name, for capturing its gap and offset back.
+-- Positions for every element in bounds, each one's shown rect inside its layer by name: anchored ones placed against
+-- their targets' resolved rects, the rest at their entry in positions. homes, by name, are anchors of elements that
+-- leave a place behind. Also returns the rect each anchored element was placed against, for capturing its gap and
+-- offset back.
 function layout.resolve(positions, anchors, bounds, homes)
   local out = {}
   local rects = {}
@@ -83,8 +80,9 @@ function layout.resolve(positions, anchors, bounds, homes)
     return rects[name] or layout.rect(position, boundsOf(name))
   end
 
-  -- What an element anchored by anchor to target, a rect, is placed against: target, or its home target's edge once it
-  -- has left its home.
+  -- What an element anchored by anchor to target, a rect, is placed against: target, or once target has gone more than
+  -- REACH from where its home puts it, or has no depth there, its home target's edge. An anchor on another side of
+  -- target, or one that says follow, keeps to target.
   local function hung(anchor, target)
     local home = homes ~= nil and homes[anchor.target] or nil
     if home == nil or anchor.follow or home.side ~= anchor.side or boundsOf(home.target) == nil then
@@ -117,6 +115,7 @@ function layout.resolve(positions, anchors, bounds, homes)
     against[name] = target
     local b = boundsOf(name)
     local x, y
+    -- One with no size takes no gap either, so what is anchored to it meets its target's edge.
     if b.w == 0 and b.h == 0 then
       rects[name] = edgeOf(target, anchor)
       x, y = rects[name].x, rects[name].y
@@ -147,13 +146,10 @@ function layout.capture(child, target, side, align)
   return anchor
 end
 
--- Tile layout for a cooldown group of count tiles, each size wide with gap between, in rows of up to perRow
--- that stack in the grow direction: "down" or "up" rows, or "left" or "right" columns. Every row is centred on
--- the group's axis. The box fits max tiles, or more when count or perRow is larger, and the edge opposite grow
--- stays put as rows are added. Returns { w, h, originX, originY, tiles = { { x, y } }, bounds = { x, y, w, h } }:
--- the group's place is the box's point at the origin, which keeps that edge still when an up or left group grows
--- past max, and bounds spans the shown tiles from there, as wide as least tiles when fewer show. An empty group's
--- bounds are one row deep with their sides meeting at the axis.
+-- Tile layout for a cooldown group of count tiles, each size wide with gap between, in rows of up to perRow centred on
+-- its axis, that stack in the grow direction: "down" or "up" rows, or "left" or "right" columns. The box fits max
+-- tiles, or more when count or perRow is larger. Returns { w, h, originX, originY, tiles = { { x, y } }, bounds }: the
+-- group's place is the box's point at the origin, which keeps the edge opposite grow still as rows are added.
 function layout.grid(count, size, gap, perRow, grow, max, least)
   local step = size + gap
   local vertical = grow == "up" or grow == "down"
@@ -185,6 +181,8 @@ function layout.grid(count, size, gap, perRow, grow, max, least)
     tiles[#tiles + 1] = { x = x, y = y }
   end
 
+  -- bounds spans the shown tiles from the origin, as wide as least tiles when fewer show. An empty group's are one row
+  -- deep with their sides meeting at the axis.
   local widest = count == 0 and 0 or math.min(math.max(count, least or 0), perRow) * step - gap
   local deep = math.max(1, math.ceil(count / perRow)) * step - gap
   local bx, by = place((along - widest) // 2, 0, deep)

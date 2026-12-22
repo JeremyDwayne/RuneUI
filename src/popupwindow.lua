@@ -54,12 +54,10 @@ local function frame(root, w, h)
   piece(root, "RS3_MODAL_WINDOW_1_CLOSE_CORNER", w - TITLE_PIECE_W, 0, TITLE_PIECE_W, TITLE_H)
 end
 
--- Builds a w by h window reading title, at at = { x, y } on parent, or centred without it. onClose runs as the X
--- or close() closes it, before it is destroyed. Returns { root, content, at, raise, close, destroy, follow,
--- cancel }: root is the window's layer, placed by its top left on parent, content the layer inside the frame,
--- at() returns where the window sits as { x, y }, raise() brings the window to the front, destroy() frees it
--- without onClose, follow() runs every frame to move a held window and returns before reading the mouse unless
--- its title is held, and cancel() puts a held window back where the drag began, returning whether one was held.
+-- Builds a w by h window reading title on parent, at at, { x, y }, or centred without it. onClose runs as the X or
+-- close closes it, before it is destroyed. Returns the functions below with root, the window's layer, content, the
+-- layer inside the frame, follow, run every frame to move a held window, and cancel, which puts a held one back where
+-- the drag began and returns whether one was held.
 function popupwindow.create(parent, title, w, h, onClose, at)
   -- The parent's size, which a window never leaves.
   local function bounds()
@@ -105,6 +103,7 @@ function popupwindow.create(parent, title, w, h, onClose, at)
 
   local win = { root = root, content = content, follow = hold.follow, cancel = hold.cancel }
 
+  -- Where the window sits, for opening it there again.
   function win.at()
     return { x = x, y = y }
   end
@@ -114,6 +113,7 @@ function popupwindow.create(parent, title, w, h, onClose, at)
     area:MoveToFront()
   end
 
+  -- Frees the window without running onClose.
   function win.destroy()
     root:Destroy()
     area:Destroy()

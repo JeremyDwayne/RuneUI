@@ -47,14 +47,10 @@ function dragdrop.feedback(layer, size, gap)
   return feedback
 end
 
--- layer: where the icons and the ghost live; positions are in its coordinates. ghostSize: the ghost's side.
--- handlers: press(item) runs on a press and returns whether the item holds an icon to drag; ghost(item)
--- returns a src/cooldowns-style tile { icon, initials } for the ghost; start(item) when a drag begins;
--- move(item, x, y) as the cursor moves; drop(item, x, y) on release after dragging; click(item) on release
--- without dragging, or nil for nothing; finish(item) after either, or on a cancel. Items have edge, their hit area, x
--- and y, where edge sits, size, its side, and alpha, edge's alpha while not dragged, 1 when nil. Returns {
--- attach(item), follow(), cancel(), dragging() }: follow runs every frame and returns before reading the mouse unless a
--- press is held.
+-- Drags for items on layer, with a ghost ghostSize across. handlers: press(item), whether it holds an icon to drag;
+-- ghost(item), a src/cooldowns-style tile { icon, initials }; start(item) as a drag begins; move(item, x, y) and
+-- drop(item, x, y), in layer's coordinates; click(item), optional, on a release without dragging; and finish(item)
+-- after a release or a cancel.
 function dragdrop.create(layer, ghostSize, handlers)
   local ghost = draw.group()
   local ghostIcon = ghost.add(draw.new(ui.Sprite, layer), 0, 0)
@@ -84,6 +80,7 @@ function dragdrop.create(layer, ghostSize, handlers)
     return p
   end
 
+  -- Ends a press without dropping or clicking.
   function d.cancel()
     if press ~= nil then
       handlers.finish(release().item)
@@ -94,6 +91,8 @@ function dragdrop.create(layer, ghostSize, handlers)
     return press ~= nil and press.moved
   end
 
+  -- Lets item be dragged: { edge, its hit area, x, y and size, where edge sits and its side, and alpha, edge's alpha
+  -- while not dragged, 1 when nil }.
   function d.attach(item)
     draw.on(item.edge, "ONCLICK", function(_, x, y)
       -- The client sends no release for a press whose component hid.
@@ -129,6 +128,7 @@ function dragdrop.create(layer, ghostSize, handlers)
     end)
   end
 
+  -- Moves a drag with the cursor. Run every frame, it returns before reading the mouse unless a press is held.
   function d.follow()
     if press == nil then
       return
