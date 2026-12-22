@@ -1,7 +1,7 @@
 -- The Cooldown manager's Look, Labels and When to show tabs. Each fills its tab's layer in box, { x, y, w, rowH }, for
 -- bar, src/cooldownpage's chosen bar, and returns its redraw.
 local controls = require("src/controls")
-local cooldowngroup = require("src/cooldowngroup")
+local cooldowntile = require("src/cooldowntile")
 local draw = require("src/draw")
 local form = require("src/form")
 local labeltable = require("src/labeltable")
@@ -132,7 +132,7 @@ function cooldowntabs.labels(layer, box, bar)
       return saved.setLabel(bar.state.bar, ...)
     end,
     points = function(id, step)
-      return cooldowngroup.points(id, bar.group().size, { step = step })
+      return cooldowntile.points(id, bar.group().size, { step = step })
     end,
     reset = function()
       saved.resetLabels(bar.state.bar)
