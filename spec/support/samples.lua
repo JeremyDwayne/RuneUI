@@ -51,6 +51,18 @@ function samples.rowTiers()
   return out
 end
 
+-- Opens the colour popup of Player colour, the open Style page's first, turning the wheel until its row is in view.
+function samples.pressPlayerColour()
+  local viewport = samples.label("Font").parent.parent.parent
+  local bg = fake.find(function(c, d)
+    return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
+  end)
+  for _ = 1, 12 do
+    fake.hook(bg, "ONSCROLLWHEEL", 1 / 6)
+  end
+  fake.pressText("Default")
+end
+
 -- n ready tiles for a cooldown group.
 function samples.readyTiles(n)
   local out = {}

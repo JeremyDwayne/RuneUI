@@ -365,15 +365,18 @@ local function wiped(parts, model, global)
   return global ~= nil and parts.swipe ~= nil and model.ready == true and not model.passive
 end
 
--- Runs the wipe of global over a tile from since seconds after the server tick it was read at, once for each global
--- cooldown, or hides it.
-local function showSwipe(parts, on, global, since)
+-- Runs the wipe of global over a tile at alpha from since seconds after the server tick it was read at, once for each
+-- global cooldown, or hides it.
+local function showSwipe(parts, on, global, since, alpha)
   if not on then
     if parts.swipeStart ~= nil then
       parts.swipeStart = nil
       set(parts.swipe, "hidden", true)
     end
-  elseif parts.swipeStart ~= global.start or parts.swipeLength ~= global.length then
+    return
+  end
+  set(parts.swipe, "alpha", alpha)
+  if parts.swipeStart ~= global.start or parts.swipeLength ~= global.length then
     parts.swipeStart, parts.swipeLength = global.start, global.length
     swipe.run(parts.swipe, global.length - global.remaining + since, global.length, global.still)
   end
@@ -594,7 +597,7 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
   set(parts.dim, "alpha", 1 - display.cooling / 100)
-  showSwipe(parts, wiped(parts, model, global), global, since)
+  showSwipe(parts, wiped(parts, model, global), global, since, look.globalSwipe)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
     showSeconds(parts, since)
@@ -865,7 +868,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   function restyle()
     local d = display or { labels = DEFAULT_LABELS, size = 0, buffStyle = "plate" }
     styles, edged = resolve(d.labels, d.size, look, d.buffStyle)
-    if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe ~= nil) ~= look.globalSwipe) then
+    if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe == nil) == (look.globalSwipe ~= false)) then
       dropTiles()
       group.update(current, shownSince, shownGlobal)
     end

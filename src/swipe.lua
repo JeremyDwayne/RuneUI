@@ -4,13 +4,9 @@ local draw = require("src/draw")
 
 local swipe = {}
 
--- The wipe's opacity, which keeps the icon under it readable.
-local ALPHA = 0.375
-
 -- Builds the wipe on parent, hidden. The caller places and sizes it.
 function swipe.create(parent)
   local c = draw.styled(draw.new(ui.RadialProgressOverlay, parent), "RADIAL_SQUARE")
-  draw.set(c, "alpha", ALPHA)
   draw.set(c, "hidden", true)
   return c
 end

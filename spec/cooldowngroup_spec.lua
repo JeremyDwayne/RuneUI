@@ -275,14 +275,16 @@ describe("cooldowngroup", function()
     assert.are.equal(0, #wipes(g))
   end)
 
-  it("draws no wipe once the look turns it off, and one again as it turns on", function()
+  it("draws no wipe once the look turns it off, and one again at the look's opacity as it turns on", function()
     local g = group()
     local global = { start = 1000, remaining = 1.8, length = 1.8 }
     g.update(readyTiles(2), 0, global)
     g.setLook(samples.look({ globalSwipe = false }))
     assert.are.equal(0, #wipes(g))
     g.setLook(samples.look())
-    assert.are.equal(2, #wipes(g))
+    assert.are.same({ 2, 0.45 }, { #wipes(g), wipes(g)[1].alpha })
+    g.setLook(samples.look({ swipeOpacity = 70 }))
+    assert.are.same({ 0.7, 1 }, { wipes(g)[1].alpha, wipes(g)[1].runs })
   end)
 
   it("tints a tile's icon and keybind as the native bar does while its ability can't be cast", function()

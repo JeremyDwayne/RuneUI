@@ -38,6 +38,8 @@ savedappearance.ACTION_BARS = 5
 savedappearance.OPACITY_STEP = 5
 -- The HUD's faded opacity out of combat, in percent. Above 0, since a transparent component still takes clicks.
 savedappearance.HUD_OPACITY = { min = 10, max = 90 }
+-- The global cooldown swipe's opacity, in percent.
+savedappearance.SWIPE_OPACITY = { min = 10, max = 100 }
 local DEFAULT_MARKERS = { threshold = 25, ultimate = 60 }
 -- How many custom colours the colour popup's Recent row keeps.
 savedappearance.RECENT_COLOURS = 5
@@ -89,6 +91,10 @@ local function isHudOpacity(value)
   return isOpacity(value) and value >= limits.min and value <= limits.max
 end
 
+local function isSwipeOpacity(value)
+  return isOpacity(value) and value >= savedappearance.SWIPE_OPACITY.min
+end
+
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
   texture = { "vertical", oneOf(savedappearance.TEXTURES) },
@@ -96,8 +102,9 @@ local FIELDS = {
   hideTargetPanel = { true, isBoolean },
   hideBuffBars = { true, isBoolean },
   hideCastBar = { true, isBoolean },
-  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars.
+  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
   globalSwipe = { true, isBoolean },
+  swipeOpacity = { 45, isSwipeOpacity },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
   -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in

@@ -385,8 +385,8 @@ end
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
 -- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
 -- family they take, and bright says whether Auto draws dark text over rgb.
--- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued, and globalSwipe says whether
--- the global cooldown runs over the cooldown bars' icons.
+-- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued, and globalSwipe is the
+-- opacity of the global cooldown's wipe over the cooldown bars' icons, or false with none.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local fonts = {}
@@ -426,7 +426,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     highlights = highlights(appearance),
-    globalSwipe = appearance.globalSwipe,
+    globalSwipe = appearance.globalSwipe and appearance.swipeOpacity / 100,
     plates = {
       family = appearance.plateFont,
       size = appearance.plateTextSize,

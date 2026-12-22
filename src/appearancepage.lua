@@ -697,6 +697,9 @@ function appearancepage.create(page, width, height, deps)
 
     b.heading("Cooldown icons")
     b.checkSetting("Global cooldown swipe", "globalSwipe")
+    local swipe = savedappearance.SWIPE_OPACITY
+    local swipeOpacity =
+      b.stepperSetting("Swipe opacity %", "swipeOpacity", swipe.min, swipe.max, savedappearance.OPACITY_STEP)
 
     b.heading("Unit frames")
     for _, row in ipairs({
@@ -776,6 +779,7 @@ function appearancepage.create(page, width, height, deps)
     local fadeWithTarget = b.checkSetting("Show while you have a target", "showWithTarget")
 
     return function(look, appearance)
+      swipeOpacity.fade(not appearance.globalSwipe)
       fadeOpacity.fade(appearance.outOfCombat ~= "fade")
       fadeWithTarget(appearance.outOfCombat == "show")
       view.setLook(elements, look)
