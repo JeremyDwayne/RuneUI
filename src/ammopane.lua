@@ -182,8 +182,8 @@ function ammopane.create(layer, width, height, box, deps)
   end
 
   -- Saves a field of the text's name label, which sets the text's size and colour.
-  local function setTextName(field, unsaved)
-    return function(value)
+  local function setTextName(field)
+    return function(value, unsaved)
       if saved.setAmmoLabel("text", "name", field, value, unsaved) then
         deps.changed()
       end
@@ -212,20 +212,13 @@ function ammopane.create(layer, width, height, box, deps)
     end)
     local colour = ruleform.swatch(parent, rightX, r.row(rightX, "Text colour"), columnW, ROW_H, popup, {
       choices = labels.COLOURS,
-      value = function()
+      get = function()
         return saved.ammo().text.labels.name.colour
       end,
       rgbOf = function(value)
         return labels.rgb(value) or hudRgb()
       end,
-      preview = setTextName("colour", true),
-      commit = function(value)
-        if type(value) == "number" then
-          saved.addRecentColour(value)
-        end
-        setTextName("colour")(value)
-      end,
-      recent = saved.recentColours,
+      set = setTextName("colour"),
     })
     shows[#shows + 1] = function()
       match.show(saved.ammo().text.labels.name.size == "hud")
@@ -260,8 +253,6 @@ function ammopane.create(layer, width, height, box, deps)
         return hudPoints(ammoicon.ROLES[labelID])
       end,
       hudRgb = hudRgb,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
     })
     shows[#shows + 1] = labelRows.show
     controls.button(parent, "Reset labels", x, box.contentY + labelRows.h + 10, 150, BUTTON_H, "dark", function()

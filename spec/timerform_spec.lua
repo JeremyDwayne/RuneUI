@@ -39,10 +39,6 @@ describe("timerform", function()
       set = function(field, value)
         record[field] = value
       end,
-      recent = function()
-        return {}
-      end,
-      addRecent = function() end,
       lands = function()
         return inView
       end,
@@ -74,10 +70,6 @@ describe("timerform", function()
           styles[name] = rgb
         end,
       },
-      recent = function()
-        return {}
-      end,
-      addRecent = function() end,
     })
     form.show()
     assert.are.same({ 9, true }, { form.rows(), shows("Necromancy") })

@@ -46,12 +46,12 @@ end
 -- The list w wide at x, y on parent, a row for each of rows, { id, label } in order. deps: { popup, the page's
 -- src/colourpicker, or { shows, openBeside, close }; value(id), the label's src/labels setting; set(id, field, value,
 -- preview), saving one field, or with preview showing it unsaved; points(id), the points the label draws at while it
--- follows the Style page; hudRgb(), the colour "hud" stands for; recent() and addRecent(rgb), the recent custom
--- colours }, and on a page that scrolls { wheel(c), which scrolls the page by the wheel over c; lands(top, h), whether
--- a part from top h tall on parent shows, else a click on it does nothing; moved(), run when the open row changes so
--- the page can clip the moved fields }. Returns { show, h, fields }: show() draws every row from its setting, writing
--- only what changed, h is the list's height, and fields lists each stepper's number field as { y, h, clip(clipped) },
--- its top on parent, kept up to date as the open row changes, its height and clip, for a page that clips them.
+-- follows the Style page; hudRgb(), the colour "hud" stands for }, and on a page that scrolls { wheel(c), which scrolls
+-- the page by the wheel over c; lands(top, h), whether a part from top h tall on parent shows, else a click on it does
+-- nothing; moved(), run when the open row changes so the page can clip the moved fields }. Returns { show, h, fields }:
+-- show() draws every row from its setting, writing only what changed, h is the list's height, and fields lists each
+-- stepper's number field as { y, h, clip(clipped) }, its top on parent, kept up to date as the open row changes, its
+-- height and clip, for a page that clips them.
 function labeltable.create(parent, x, y, w, rows, deps)
   local W = draw.WINDOW
   local wheel = deps.wheel or function() end
@@ -134,22 +134,15 @@ function labeltable.create(parent, x, y, w, rows, deps)
   }
   local colour = ruleform.swatch(body, sizeX, 6 + 2 * LINE_H, ruleform.PAD + ruleform.DROPDOWN_W, BUTTON_H, popup, {
     choices = labels.COLOURS,
-    value = function()
+    get = function()
       return deps.value(openId()).colour
     end,
     rgbOf = function(value)
       return labels.rgb(value) or deps.hudRgb()
     end,
-    preview = function(value)
-      deps.set(openId(), "colour", value, true)
+    set = function(value, unsaved)
+      deps.set(openId(), "colour", value, unsaved)
     end,
-    commit = function(value)
-      if type(value) == "number" then
-        deps.addRecent(value)
-      end
-      deps.set(openId(), "colour", value)
-    end,
-    recent = deps.recent,
   })
   -- Ticked while both size and colour follow the Style page; ticking sets both, and unticking gives each the value
   -- it stood for.

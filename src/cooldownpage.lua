@@ -495,13 +495,9 @@ function cooldownpage.create(page, width, height, deps)
 
   -- Look and When to show -----------------------------------------------------------------------------
 
-  local popup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      manager.rebuild()
-    end,
-  })
+  local popup = colourpicker.create(page, width, height, saved, function()
+    manager.rebuild()
+  end)
 
   local columnW = (detailW - COLUMN_GAP) // 2
   local rightX = DETAIL_X + columnW + COLUMN_GAP
@@ -546,18 +542,9 @@ function cooldownpage.create(page, width, height, deps)
     ruleform.row(iconsLook, n, x, lookY(i, x), columnW, ROW_H, label)
     swatches[#swatches + 1] = ruleform.swatch(iconsLook, x, lookY(i, x), columnW, ROW_H, popup, {
       choices = { choice },
-      value = value,
+      get = value,
       rgbOf = rgbOf,
-      preview = function(colour)
-        save(colour, true)
-      end,
-      commit = function(colour)
-        if type(colour) == "number" then
-          saved.addRecentColour(colour)
-        end
-        save(colour)
-      end,
-      recent = saved.recentColours,
+      set = save,
     }).show
   end
   for i, field in ipairs({ "background", "border" }) do
@@ -594,8 +581,6 @@ function cooldownpage.create(page, width, height, deps)
         changed()
       end
     end,
-    recent = saved.recentColours,
-    addRecent = saved.addRecentColour,
   })
 
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
@@ -636,8 +621,6 @@ function cooldownpage.create(page, width, height, deps)
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
       end,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
     })
     local buffY = CONTENT_Y + labelTable.h + 8
     local buttonsY = buffY + ROW_H + 12
@@ -730,18 +713,9 @@ function cooldownpage.create(page, width, height, deps)
 
   -- The colour popup's setting for the background of one icon, the ability with key colouredKey.
   local colouredKey = nil
-  local function saveBackground(value, unsaved)
-    local choice = style.find(BACKGROUNDS, value)
-    if choice == nil and not unsaved then
-      saved.addRecentColour(value)
-    end
-    if saved.setTileBackground(colouredKey, choice == nil and value or choice.rgb, unsaved) then
-      changed()
-    end
-  end
   local iconBackground = {
     choices = BACKGROUNDS,
-    value = function()
+    get = function()
       local art = saved.tileIcon(colouredKey)
       local rgb = art and art.background
       for _, choice in ipairs(BACKGROUNDS) do
@@ -755,11 +729,12 @@ function cooldownpage.create(page, width, height, deps)
       local choice = style.find(BACKGROUNDS, value)
       return choice == nil and value or choice.rgb or barBackground()
     end,
-    preview = function(value)
-      saveBackground(value, true)
+    set = function(value, unsaved)
+      local choice = style.find(BACKGROUNDS, value)
+      if saved.setTileBackground(colouredKey, choice == nil and value or choice.rgb, unsaved) then
+        changed()
+      end
     end,
-    commit = saveBackground,
-    recent = saved.recentColours,
   }
 
   -- Rings the tile whose icon the icon editor or the colour popup is changing.

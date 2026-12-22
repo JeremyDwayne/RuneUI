@@ -140,13 +140,9 @@ function partypage.create(page, width, height, deps)
     return t
   end
 
-  local popup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      redraw()
-    end,
-  })
+  local popup = colourpicker.create(page, width, height, saved, function()
+    redraw()
+  end)
 
   -- Group sizes ------------------------------------------------------------------------------------------
 
@@ -263,20 +259,14 @@ function partypage.create(page, width, height, deps)
     rgbOf = function(value)
       return style.partyRgb(value, deps.tracker.style())
     end,
-    value = function()
+    get = function()
       return chosen().colour
     end,
-    preview = function(value)
-      saved.previewPartyTier(selected, "colour", value)
+    set = function(value, unsaved)
+      local save = unsaved and saved.previewPartyTier or saved.setPartyTier
+      save(selected, "colour", value)
       changed()
     end,
-    commit = function(value)
-      if type(value) == "number" then
-        saved.addRecentColour(value)
-      end
-      setting("colour")(value)
-    end,
-    recent = saved.recentColours,
   })
   shows[#shows + 1] = function(tier)
     local lineOf = LINES[tier.fill]
@@ -362,8 +352,6 @@ function partypage.create(page, width, height, deps)
         local own = chosen().textColour
         return style.find(style.TEXT_COLOURS, own == "hud" and saved.appearance().textColour or own).rgb
       end,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
     })
     controls.button(layer, "Reset labels", DETAIL_X, HEAD_Y + labelTable.h + 12, 130, BUTTON_H, "dark", function()
       popup.close()

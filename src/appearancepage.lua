@@ -438,26 +438,12 @@ local function settingsPage(page, width, height, deps, define, plain)
   -- Builds the page's colour popup unless it is built.
   local function buildColourPopup()
     if colourPopup == nil then
-      colourPopup = colourpicker.create(page, {
-        w = width,
-        h = height,
-        closed = function()
-          openField = nil
-          redraw()
-        end,
-      })
+      colourPopup = colourpicker.create(page, width, height, saved, function()
+        openField = nil
+        redraw()
+      end)
       popups[#popups + 1] = colourPopup
     end
-  end
-
-  -- Saves a colour field's value, and keeps a hex number among the recent colours.
-  local function commitColour(field, value)
-    saved.setAppearance(field, value)
-    if type(value) == "number" then
-      saved.addRecentColour(value)
-    end
-    redraw()
-    deps.refresh()
   end
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
@@ -476,18 +462,15 @@ local function settingsPage(page, width, height, deps, define, plain)
     local setting = {
       choices = choices,
       rgbOf = rgbOf,
-      value = function()
+      get = function()
         return saved.appearance()[field]
       end,
-      preview = function(value)
-        saved.previewAppearance(field, value)
+      set = function(value, unsaved)
+        local save = unsaved and saved.previewAppearance or saved.setAppearance
+        save(field, value)
         redraw()
         deps.refresh()
       end,
-      commit = function(value)
-        commitColour(field, value)
-      end,
-      recent = saved.recentColours,
     }
     on(hit, "ONCLICK", function(_, _, y)
       if not shows(row, barY + y) then
@@ -558,8 +541,6 @@ local function settingsPage(page, width, height, deps, define, plain)
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
       end,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
       wheel = wheel,
       lands = lands,
       moved = function()
@@ -972,13 +953,9 @@ function appearancepage.meter(page, width, height, deps)
   local tabButtons = {}
   local labelsLayer, labelTable = nil, nil
   local redraw
-  local popup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      redraw()
-    end,
-  })
+  local popup = colourpicker.create(page, width, height, saved, function()
+    redraw()
+  end)
 
   -- Builds the Labels tab: the table of the meter's header labels and a button that puts them back.
   local function buildLabels()
@@ -1007,8 +984,6 @@ function appearancepage.meter(page, width, height, deps)
       hudRgb = function()
         return draw.COLOURS.text
       end,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
     })
     local resetY = METER_TABS_H + labelTable.h + 12
     controls.button(labelsLayer, "Reset labels", MARGIN, resetY, 130, ADD_H, "dark", function()

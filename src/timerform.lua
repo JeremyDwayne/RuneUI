@@ -22,7 +22,7 @@ local PAD = 14
 -- The rows on parent, each columnW by rowH, the left column at x and the right at rightX, from y down; the right
 -- column's first row is left to the caller. popup is the page's src/colourpicker. deps: { value() giving the record
 -- shown, set(field, value, preview) saving one of its fields, kind, "aura" or "cooldown", for the Default bar colour,
--- recent() and addRecent(rgb) for the custom colours, styleColour { value(name), set(name, rgb, preview) } for an
+-- styleColour { value(name), set(name, rgb, preview) } for an
 -- aura row's combat style colours, and on a page that scrolls wheel(c), which scrolls it by the wheel over c, and
 -- lands(y), whether a click at y on parent lands in view }. Returns { show(), rows(), bars, fields, dropdowns }:
 -- show draws the record, and hides every row but Show as while it shows icons; rows gives how many rows show; bars
@@ -89,22 +89,15 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
   end
   local colour = ruleform.swatch(bars, rightX, rowY(5), columnW, rowH, popup, {
     choices = timerbars.COLOURS,
-    value = function()
+    get = function()
       return deps.value().colour
     end,
     rgbOf = function(value)
       return timerbars.rgb(value, deps.kind)
     end,
-    preview = function(value)
-      deps.set("colour", value, true)
+    set = function(value, unsaved)
+      deps.set("colour", value, unsaved)
     end,
-    commit = function(value)
-      if type(value) == "number" then
-        deps.addRecent(value)
-      end
-      deps.set("colour", value)
-    end,
-    recent = deps.recent,
   })
   wheel(colour.edge)
   -- Where an aura row's bar colours come from, and the style colours in three rows of two under it.
@@ -122,20 +115,13 @@ function timerform.create(parent, x, rightX, y, columnW, rowH, popup, deps)
       ruleform.row(styleLayer, row, rowX, rowY(row), columnW, rowH, STYLE_NAMES[name])
       local swatch = ruleform.swatch(styleLayer, rowX, rowY(row), columnW, rowH, popup, {
         choices = style.COLOURS,
-        value = function()
+        get = function()
           return deps.styleColour.value(name)
         end,
         rgbOf = rgbOf,
-        preview = function(value)
-          deps.styleColour.set(name, rgbOf(value), true)
+        set = function(value, unsaved)
+          deps.styleColour.set(name, rgbOf(value), unsaved)
         end,
-        commit = function(value)
-          if type(value) == "number" then
-            deps.addRecent(value)
-          end
-          deps.styleColour.set(name, rgbOf(value))
-        end,
-        recent = deps.recent,
       })
       wheel(swatch.edge)
       styleSwatches[i] = swatch

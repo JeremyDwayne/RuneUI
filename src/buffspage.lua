@@ -234,19 +234,9 @@ function buffspage.create(window, windowWidth, height, deps)
 
   -- The colour popup's setting for the bar colour of the buff spriteOf() gives: its own, or the row's.
   local function barColourSetting(spriteOf)
-    local function save(value, preview)
-      local rgb = type(value) == "number" and value or nil
-      if type(value) == "string" and value ~= "row" then
-        rgb = style.find(style.COLOURS, value).rgb
-      end
-      local sprite = spriteOf()
-      if sprite ~= nil and saved.setAuraColour(sprite, rgb, preview) then
-        changed()
-      end
-    end
     return {
       choices = BAR_CHOICES,
-      value = function()
+      get = function()
         local sprite = spriteOf()
         return sprite and saved.auraColour(sprite) or "row"
       end,
@@ -254,16 +244,16 @@ function buffspage.create(window, windowWidth, height, deps)
         local choice = type(value) == "string" and style.find(style.COLOURS, value)
         return type(value) == "number" and value or choice and choice.rgb or timerbars.DEFAULT_RGB.aura
       end,
-      preview = function(value)
-        save(value, true)
-      end,
-      commit = function(value)
-        if type(value) == "number" then
-          saved.addRecentColour(value)
+      set = function(value, unsaved)
+        local rgb = type(value) == "number" and value or nil
+        if type(value) == "string" and value ~= "row" then
+          rgb = style.find(style.COLOURS, value).rgb
         end
-        save(value)
+        local sprite = spriteOf()
+        if sprite ~= nil and saved.setAuraColour(sprite, rgb, unsaved) then
+          changed()
+        end
       end,
-      recent = saved.recentColours,
     }
   end
 
@@ -1238,8 +1228,6 @@ function buffspage.create(window, windowWidth, height, deps)
     hudRgb = function()
       return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
     end,
-    recent = saved.recentColours,
-    addRecent = saved.addRecentColour,
     wheel = wheel,
     lands = function(top, h)
       return inView(labelsSection.y + top) and inView(labelsSection.y + top + h - 1)
@@ -1305,8 +1293,6 @@ function buffspage.create(window, windowWidth, height, deps)
         end
       end,
     },
-    recent = saved.recentColours,
-    addRecent = saved.addRecentColour,
     wheel = wheel,
     lands = function(y)
       return inView(displaySection.y + y)
@@ -1496,13 +1482,9 @@ function buffspage.create(window, windowWidth, height, deps)
   -- Over the page, after everything on it, and under the colour popup, which builds its parts as it opens.
   bar.grip(page, width - scrollbar.WIDTH - 4, 0)
   groupBar.grip(window, LIST_W - scrollbar.WIDTH, groupsY)
-  labelsPopup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      redraw()
-    end,
-  })
+  labelsPopup = colourpicker.create(page, width, height, saved, function()
+    redraw()
+  end)
 
   -- Over the whole window, list included, as the popup it is.
   local findH = math.min(SEARCH_H, height - SEARCH_Y - 16)

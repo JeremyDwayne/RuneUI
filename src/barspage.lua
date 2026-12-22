@@ -371,20 +371,14 @@ function barspage.create(page, width, height, deps)
         end
         return style.colourRgb(value, default, style.STYLE_COLOURS[deps.tracker.style()] or default)
       end,
-      value = function()
+      get = function()
         return chosen()[field]
       end,
-      preview = function(value)
-        saved.previewBar(selected, field, value)
+      set = function(value, unsaved)
+        local save = unsaved and saved.previewBar or saved.setBar
+        save(selected, field, value)
         changed()
       end,
-      commit = function(value)
-        if type(value) == "number" then
-          saved.addRecentColour(value)
-        end
-        setting(field)(value)
-      end,
-      recent = saved.recentColours,
     }
   end
 
@@ -629,8 +623,6 @@ function barspage.create(page, width, height, deps)
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
       end,
-      recent = saved.recentColours,
-      addRecent = saved.addRecentColour,
     })
     controls.button(layer, "Reset labels", DETAIL_X, HEAD_Y + labelTable.h + 12, 130, BUTTON_H, "dark", function()
       popup.close()
@@ -643,13 +635,9 @@ function barspage.create(page, width, height, deps)
   -- The label tables built, by the kind of bar they serve.
   local labelPanes = {}
 
-  popup = colourpicker.create(page, {
-    w = width,
-    h = height,
-    closed = function()
-      redraw()
-    end,
-  })
+  popup = colourpicker.create(page, width, height, saved, function()
+    redraw()
+  end)
 
   function redraw()
     showList()

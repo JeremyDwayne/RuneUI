@@ -1,7 +1,9 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local colourpicker = require("src/colourpicker")
 local labeltable = require("src/labeltable")
+local settings = require("src/settings")
 
 -- A table of a Keybind and a Cooldown label on a root, saving into their settings and logging each save as
 -- { field, value, preview, id }. lands, when given, says whether a part shows.
@@ -17,7 +19,7 @@ local function table1(lands)
   }
   h.setting = h.settings.keybind
   local deps = {
-    popup = colourpicker.create(root, { w = 884, h = 552 }),
+    popup = colourpicker.create(root, 884, 552, settings.load(fakeStore()), function() end),
     value = function(id)
       return h.settings[id]
     end,
@@ -34,10 +36,6 @@ local function table1(lands)
     hudRgb = function()
       return 0xffffff
     end,
-    recent = function()
-      return {}
-    end,
-    addRecent = function() end,
     lands = lands,
     moved = function()
       h.moved = h.moved + 1

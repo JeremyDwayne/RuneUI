@@ -66,16 +66,11 @@ function colourpicker.layout(count)
   }
 end
 
--- A popup on layer, the options page it shows over. Returns { open(x, y, setting), openBeside(right, top, bottom,
--- setting), shows(setting), redraw, close, isOpen, follow, cancel, destroy }. setting is { choices, value(),
--- rgbOf(value), preview(value), commit(value), recent() }: choices lists { id, label }, value() is the setting's
--- value, an id or a 0xRRGGBB number, rgbOf gives a chip's or a value's colour, preview(value) shows a value on the HUD
--- unsaved, commit(value) saves one and recent() lists the recent custom colours. open shows the popup with its top
--- left at x, y on layer, closing it first if open, openBeside ends it at right under a control from top to bottom, or
--- over one too low for it, shows says whether it is open for a setting, and redraw draws it from the setting's value.
--- deps is { w, h, closed }: the page's size, where a click outside the popup closes it, and a function run as it
--- closes.
-function colourpicker.create(layer, deps)
+-- A popup on layer, an options page pageW by pageH, closed by a click outside it. saved is src/settings, for the recent
+-- custom colours, and closed runs as it closes. A colour setting is { choices, get(), rgbOf(value), set(value, unsaved)
+-- }: choices lists { id, label }, get gives its value, an id or a 0xRRGGBB number, rgbOf the colour a value stands for,
+-- and set saves a value, or with unsaved only shows it on the HUD.
+function colourpicker.create(layer, pageW, pageH, saved, closed)
   local parts = nil
   local setting = nil
   local box = nil
@@ -145,7 +140,7 @@ function colourpicker.create(layer, deps)
 
   -- Draws the Before and Now swatches and the recent colours.
   local function drawSwatches(rgb)
-    local recent = setting.recent()
+    local recent = saved.recentColours()
     local key = rgb .. ":" .. table.concat(recent, ":")
     if key == swatchesDrawn then
       return
@@ -192,7 +187,7 @@ function colourpicker.create(layer, deps)
   -- The colour at px, py on the square, or at py on the strip when onHue. A hue picked for a grey keeps the
   -- colour, and only the square repaints in that hue.
   local function colourAt(px, py, onHue)
-    local _, sat, v = style.hsv(setting.rgbOf(setting.value()))
+    local _, sat, v = style.hsv(setting.rgbOf(setting.get()))
     local down = clamp(py / SQUARE_H, 0, 1)
     if onHue then
       hue = (1 - down) * 360
@@ -202,11 +197,14 @@ function colourpicker.create(layer, deps)
     return style.rgb(hue, sat, v)
   end
 
-  -- Saves value unless it is the value last saved.
+  -- Saves value unless it is the value last saved, and keeps a custom one among the recent colours.
   local function commit(value)
     if value ~= committed then
       committed = value
-      setting.commit(value)
+      if type(value) == "number" then
+        saved.addRecentColour(value)
+      end
+      setting.set(value)
     end
   end
 
@@ -218,7 +216,7 @@ function colourpicker.create(layer, deps)
       return
     end
     press.last, press.hue = rgb, hue
-    setting.preview(rgb)
+    setting.set(rgb, true)
   end
 
   -- Ends a held press: the grab area shrinks back over the part pressed.
@@ -236,7 +234,7 @@ function colourpicker.create(layer, deps)
     parts = {}
     local x, y = box.x, box.y
     -- A transparent catcher over the whole page under the popup: a click anywhere else on the page only closes it.
-    parts.catcher = clickArea(0, 0, deps.w, deps.h, function()
+    parts.catcher = clickArea(0, 0, pageW, pageH, function()
       p.close()
     end)
     parts.bg = rect(layer, COLOURS.border, x, y, colourpicker.W, box.h)
@@ -275,7 +273,7 @@ function colourpicker.create(layer, deps)
       hit = clickArea(bx, by, b.w, b.h, function(_, px, py)
         draw.pressAt(hit, px)
         local mx, my = draw.cursor()
-        press = { onHue = onHue, from = setting.value(), hit = hit }
+        press = { onHue = onHue, from = setting.get(), hit = hit }
         if mx ~= nil then
           press.origin = { x = mx - (bx + px), y = my - (by + py) }
         end
@@ -322,7 +320,7 @@ function colourpicker.create(layer, deps)
     for i = 1, savedappearance.RECENT_COLOURS do
       local rx = x + r.x + (i - 1) * (r.size + r.gap)
       parts.recentHits[i] = clickArea(rx, y + r.y, r.size, r.size, function()
-        local rgb = setting.recent()[i]
+        local rgb = saved.recentColours()[i]
         if rgb ~= nil then
           commit(rgb)
         end
@@ -350,7 +348,7 @@ function colourpicker.create(layer, deps)
   -- Ends a held press, putting back the colour from before it.
   function p.cancel()
     if press ~= nil then
-      setting.preview(release().from)
+      setting.set(release().from, true)
     end
   end
 
@@ -361,20 +359,10 @@ function colourpicker.create(layer, deps)
     p.cancel()
     destroyParts()
     setting = nil
-    if deps.closed then
-      deps.closed()
-    end
+    closed()
   end
 
-  function p.openBeside(right, top, bottom, s)
-    local h = colourpicker.layout(#s.choices).h
-    local y = bottom + OPEN_GAP
-    if y + h > deps.h then
-      y = math.max(0, top - OPEN_GAP - h)
-    end
-    p.open(math.max(0, math.min(right, deps.w) - colourpicker.W), y, s)
-  end
-
+  -- Whether the popup is open for setting s.
   function p.shows(s)
     return parts ~= nil and setting == s
   end
@@ -390,12 +378,17 @@ function colourpicker.create(layer, deps)
     setting = nil
   end
 
-  function p.open(x, y, s)
+  -- Opens the popup for setting s ending at right, under its control from top to bottom or over one too low for it.
+  function p.openBeside(right, top, bottom, s)
     p.close()
     setting = s
     box = colourpicker.layout(#s.choices)
-    box.x, box.y = x, y
-    before = s.value()
+    box.x = math.max(0, math.min(right, pageW) - colourpicker.W)
+    box.y = bottom + OPEN_GAP
+    if box.y + box.h > pageH then
+      box.y = math.max(0, top - OPEN_GAP - box.h)
+    end
+    before = s.get()
     committed = before
     hexShown = nil
     build()
@@ -407,7 +400,7 @@ function colourpicker.create(layer, deps)
     if parts == nil then
       return
     end
-    local value = setting.value()
+    local value = setting.get()
     drawChips(type(value) == "string" and value or nil)
     mark(setting.rgbOf(value))
   end
