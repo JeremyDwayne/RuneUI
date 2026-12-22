@@ -749,6 +749,17 @@ describe("adapter.bossName", function()
   end)
 end)
 
+describe("adapter.mapOpen", function()
+  it("tells the world map open from closed or never read", function()
+    _G.var = { VarClient = { WORLDMAP_FOCUS = { value = 93454336.0 } } }
+    assert.is_true(adapter.mapOpen())
+    _G.var.VarClient.WORLDMAP_FOCUS.value = -1.0
+    assert.is_false(adapter.mapOpen())
+    _G.var = { VarClient = {} }
+    assert.is_false(adapter.mapOpen())
+  end)
+end)
+
 describe("adapter.headPosition", function()
   it(
     "gives the screen point over an entity's position at its overlay height or its box's top, and nil for none",

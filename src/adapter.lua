@@ -822,6 +822,12 @@ function adapter.bossName()
   end
 end
 
+-- Whether the world map is open: the var holds a component id while it is, and -1 once it closed.
+function adapter.mapOpen()
+  local focus = varValue("VarClient", "WORLDMAP_FOCUS")
+  return type(focus) == "number" and focus > 0
+end
+
 -- The Metrics statistic whose column holds the damage dealt.
 local DAMAGE_STATISTIC = 15
 -- Calls that read nothing after a walk of the combat row found no damage column, before it is walked again.

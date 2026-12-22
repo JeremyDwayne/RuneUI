@@ -296,7 +296,7 @@ Event.Draw.Subscribe("nameplates", names.frame)
 local optionsWindow
 -- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the
 -- player has a target, which showHud draws the HUD from.
-local mapOpen = false
+local mapOpen = adapter.mapOpen()
 local inCombat = nil
 local hasTarget = false
 -- Whether the player has opted into Wilderness PvP, where plates stay off.
