@@ -8,7 +8,8 @@ local popups = {}
 
 -- edit is what src/editmode/editmode shares with its parts. Returns { open, settle, close }.
 function popups.create(edit)
-  -- The open popups in the order opened, each { popup, name, x, y }: the part it works on and where it sits.
+  -- The open popups in the order opened, each { popup, name, x, y, w, h }: the part it works on, where it sits and its
+  -- size there.
   local open = {}
   local self = {}
 
@@ -56,7 +57,7 @@ function popups.create(edit)
         x, y = layout.beside(at, w, h, avoid, area)
       end
     end
-    entry.x, entry.y = x or area.x, y or area.y
+    entry.x, entry.y, entry.w, entry.h = x or area.x, y or area.y, w, h
     draw.place(entry.popup.layer, entry.x, entry.y, 0.5, 1)
   end
 
@@ -80,14 +81,28 @@ function popups.create(edit)
     open[#open + 1] = entry
   end
 
-  -- Moves each popup that its part, or a new size, has left over the part or past the window's edge, no further than
-  -- it needs to go.
+  -- Whether entry's popup covers its part or reaches past the window, or covers anything else in having grown since the
+  -- last call.
+  local function misplaced(entry)
+    local x, y, w, h = entry.x, entry.y, entry.popup.w, entry.popup.h
+    if x < -edit.w // 2 or y < -edit.h or x + w > edit.w // 2 or y + h > 0 then
+      return true
+    end
+    local grown = w > entry.w or h > entry.h
+    entry.w, entry.h = w, h
+    for _, r in ipairs(grown and avoids(entry)[1] or { edit.overlays.box(entry.name) }) do
+      if layout.touches(x, y, w, h, r, 0) then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- Moves each misplaced popup no further than it needs to go.
   function self.settle()
     for _, entry in ipairs(open) do
-      local w, h = entry.popup.w, entry.popup.h
-      local over = layout.touches(entry.x, entry.y, w, h, edit.overlays.box(entry.name), 0)
-      if over or entry.x + w > edit.w // 2 or entry.y + h > 0 then
-        place(entry, { x = entry.x + w // 2, y = entry.y + h // 2 })
+      if misplaced(entry) then
+        place(entry, { x = entry.x + entry.popup.w // 2, y = entry.y + entry.popup.h // 2 })
       end
     end
   end

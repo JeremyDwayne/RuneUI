@@ -85,6 +85,11 @@ function anchorpick.create(edit)
     return pick.name or pick.editing
   end
 
+  -- Whether name's element is in use and in sight.
+  local function inSight(name)
+    return edit.elements[name].inUse ~= false and not edit.panel.hidden[name]
+  end
+
   local function closeMenu()
     edit.popups.close(edit.menu)
     edit.menu.hide()
@@ -92,7 +97,7 @@ function anchorpick.create(edit)
     pick.target = nil
   end
 
-  -- Ends what is under way, returning whether anything was.
+  -- Ends what is under way, returning whether anything was. The shared header goes back over a locked element.
   function pick.cancel()
     if subject() == nil then
       return false
@@ -101,13 +106,20 @@ function anchorpick.create(edit)
     pick.name, pick.hover, pick.editing = nil, nil, nil
     draw.hideAll({ edit.dim, outline }, true)
     edit.toolbar.show()
+    if edit.locked ~= nil then
+      edit.overlays.raise(edit.locked)
+    end
     edit.overlays.refresh()
     edit.catchClicks()
     return true
   end
 
-  -- Opens the popup on name's anchor, where it already is when it is open.
+  -- Opens the popup on name's anchor, where it already is when it is open, unless name went out of sight meanwhile.
   local function open(name)
+    if not inSight(name) then
+      pick.cancel()
+      return
+    end
     pick.name, pick.hover, pick.target, pick.editing = nil, nil, nil, name
     draw.hideAll({ edit.dim, outline, landing }, true)
     edit.overlays.raise(edit.overlays.byName[name])
@@ -118,9 +130,13 @@ function anchorpick.create(edit)
     edit.catchClicks()
   end
 
-  -- Keeps the dashed outline over the picking element, or the popup and its measure as the anchor it is open on is,
-  -- closing it once that is gone or its element is out of sight.
+  -- Keeps the dashed outline over the picking element, or the popup and its measure as the anchor it is open on is.
+  -- Ends either once its element is out of sight, and the popup once its anchor is gone.
   function pick.place()
+    if subject() ~= nil and not inSight(subject()) then
+      pick.cancel()
+      return
+    end
     if pick.name ~= nil then
       local r = edit.rectOf(pick.name)
       dashedAt(outline, r.x, r.y, r.w, r.h)
@@ -130,7 +146,7 @@ function anchorpick.create(edit)
       return
     end
     local anchor = saved.anchors()[name]
-    if anchor == nil or edit.elements[name].inUse == false or edit.panel.hidden[name] then
+    if anchor == nil then
       pick.cancel()
       return
     end
@@ -150,7 +166,8 @@ function anchorpick.create(edit)
     edit.overlays.refresh()
   end
 
-  -- Saves name's anchor with the fields of changes in place of its own.
+  -- Saves name's anchor with the fields of changes in place of its own. One given the stack bars group as its target
+  -- goes where they do from then on.
   local function save(name, changes)
     local anchor = { gap = 0, offset = 0 }
     for _, from in ipairs({ saved.anchors()[name] or {}, changes }) do
@@ -158,7 +175,9 @@ function anchorpick.create(edit)
         anchor[field] = value
       end
     end
-    anchor.follow = anchor.target == bardefs.GROUP
+    if changes.target ~= nil then
+      anchor.follow = changes.target == bardefs.GROUP
+    end
     saved.setAnchor(name, anchor)
     edit.placeAll()
   end
@@ -206,9 +225,11 @@ function anchorpick.create(edit)
     open(name)
   end
 
-  -- Changes the gap or offset of the anchor the popup is open on.
+  -- Changes the gap or offset of the anchor the popup is open on. A field can report its number after the popup closed.
   function pick.change(field, value)
-    save(pick.editing, { [field] = value })
+    if pick.editing ~= nil then
+      save(pick.editing, { [field] = value })
+    end
   end
 
   function pick.retarget()
@@ -247,6 +268,7 @@ function anchorpick.create(edit)
     elseif pick.choose(o) then
       return
     elseif saved.anchors()[o.name] ~= nil then
+      pick.cancel()
       open(o.name)
     else
       start(o.name)

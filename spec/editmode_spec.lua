@@ -604,6 +604,117 @@ describe("edit mode", function()
     assert.are.equal(tostring(saved.anchors().player.gap), field("Spacing").content)
   end)
 
+  it(
+    "keeps an anchor closed up under Adrenaline there as its spacing changes, with the stack bars dragged away",
+    function()
+      local elements, saved, window = enterEditMode()
+      elements.familiarLife.inUse = true
+      elements.familiarLife.show({ fill = 0.5, text = "50%" })
+      saved.setPosition("stacks", { x = 300, y = -700, anchorX = 0.5, anchorY = 1 })
+      saved.setAnchor("stacks", nil)
+      window.placeAll()
+      local x, y = elements.familiarLife.layer.x, elements.familiarLife.layer.y
+      click(elements.familiarLife)
+      fake.press("+")
+      assert.are.same({ x, y + 1 }, { elements.familiarLife.layer.x, elements.familiarLife.layer.y })
+    end
+  )
+
+  it("drops a number out of range that the field reports after the popup has closed", function()
+    local elements, saved = enterEditMode()
+    click(elements.player)
+    local spacing = field("Spacing")
+    fake.hook(spacing, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "3000")
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    fake.hook(spacing, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "3000")
+    assert.are.same({ 0, "0" }, { saved.anchors().player.gap, spacing.content })
+  end)
+
+  it("puts a dragged element back on Esc and stays in edit mode, with its popup still open", function()
+    local elements, saved, window = enterEditMode()
+    click(elements.player)
+    local x = elements.player.layer.x
+    local tint = grab(elements.player)
+    fake.mouse.x = 200
+    frame()
+    assert.are.equal(x - 100, elements.player.layer.x)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    fake.mouse.x = 190
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    assert.are.same({ x, 0 }, { elements.player.layer.x, saved.anchors().player.gap })
+    assert.are.same({ true, true }, { shows("Player to Rotation"), window.editing() })
+  end)
+
+  it("keeps the popup clear of every part as choosing a first spot makes it taller", function()
+    local elements, saved, window = enterEditMode()
+    for _, side in ipairs({ "left", "right", "top", "bottom" }) do
+      saved.setAnchor("target", nil)
+      window.placeAll()
+      click(elements.target)
+      local at = layout.rect(elements.major.layer, elements.major.bounds)
+      fake.mouse.x, fake.mouse.y = 855 + at.x + at.w // 2, 1041 + at.y + at.h // 2
+      fake.hook(overlayOf(elements.major), "ONCLICK")
+      assert.are.same({}, covered(elements, popupBox("Target to Major")))
+      chooseSpot(side, "center")
+      assert.are.same({}, covered(elements, popupBox("Target to Major")), side)
+      fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    end
+  end)
+
+  it("gives a locked element its header back as another's popup closes", function()
+    local elements = enterEditMode()
+    shiftClick(elements.major)
+    click(elements.player)
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    assert.is_true(shows("Major locked"))
+  end)
+
+  it("brings an open popup back into a window made smaller", function()
+    local elements, _, window, root = enterEditMode()
+    click(elements.player)
+    root:SetSize(500, 400)
+    window.placeAll()
+    local box = popupBox("Player to Rotation")
+    assert.is_true(box.x >= -250 and box.x + box.w <= 250 and box.y >= -400 and box.y + box.h <= 0)
+  end)
+
+  it("opens an anchor beside the button pressed for it, from another's popup", function()
+    local elements = enterEditMode()
+    local function pressButton()
+      fake.mouse.x, fake.mouse.y = 1200, 700
+      fake.press("Rotation, right, 0")
+      return popupBox("Target to Rotation")
+    end
+    local wanted = pressButton()
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    click(elements.player)
+    assert.are.same(wanted, pressButton())
+  end)
+
+  it("closes an element's popup as the overlap panel hides it", function()
+    local elements = enterEditMode()
+    click(elements.player)
+    ctrlShiftClick(elements.player)
+    assert.is_true(shows("Player to Rotation"))
+    fake.tick(panelTicks()[1])
+    assert.is_false(shows("Player to Rotation"))
+  end)
+
+  it("ends a pick whose element has gone out of use, and opens the next popup beside its click", function()
+    local elements, _, window = enterEditMode()
+    click(elements.player)
+    local wanted = popupBox("Player to Rotation")
+    fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+    click(elements.target)
+    fake.press("Change target")
+    elements.target.inUse = false
+    window.placeAll()
+    assert.is_false(shows("Click the element to anchor Target to"))
+    click(elements.player)
+    assert.are.same(wanted, popupBox("Player to Rotation"))
+  end)
+
   it("drags an element's whole chain and saves only the dragged position", function()
     local elements, saved = enterEditMode()
     local before = {}
@@ -1185,8 +1296,7 @@ describe("edit mode", function()
 
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
-    local hint =
-      "Drag to move. Click to anchor. Shift click for H J K L nudges or stack bars. Ctrl Shift click for overlaps."
+    local hint = "Drag to move. Click to anchor. Shift click: H J K L nudges or stack bars. Ctrl Shift click: overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

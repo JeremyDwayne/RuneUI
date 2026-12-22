@@ -16,8 +16,7 @@ local W = 660
 local H = 44
 local TOP = 14
 local HINT_H = 22
-local HINT =
-  "Drag to move. Click to anchor. Shift click for H J K L nudges or stack bars. Ctrl Shift click for overlaps."
+local HINT = "Drag to move. Click to anchor. Shift click: H J K L nudges or stack bars. Ctrl Shift click: overlaps."
 -- The toolbar's box, from the middle of the window's top.
 edittoolbar.BOX = { x = -W // 2, y = TOP, w = W, h = H + HINT_H }
 

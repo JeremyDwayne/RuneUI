@@ -313,12 +313,14 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc puts back a row held in the stack bars panel, or cancels a pick or closes the anchor popup, or closes the
-  -- overlap panel, or unlocks a locked element with no drag under way, or else leaves edit mode.
+  -- Esc puts back a dragged element, or a row held in the stack bars panel, or cancels a pick or closes the anchor
+  -- popup, or closes the overlap panel, or unlocks a locked element, or else leaves edit mode.
   function mode.escape()
-    if (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
+    if edit.drag.cancel() then
+      mode.placeAll()
+    elseif (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
       return
-    elseif edit.locked ~= nil and not edit.drag.isHeld() then
+    elseif edit.locked ~= nil then
       edit.lock(nil)
     else
       leave()

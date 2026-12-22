@@ -104,6 +104,7 @@ function overlappanel.create(edit)
     if not shown and edit.locked == o then
       edit.lock(nil)
     end
+    edit.pick.place()
     edit.overlays.show(o, shown)
   end
 

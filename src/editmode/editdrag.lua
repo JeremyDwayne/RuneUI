@@ -201,10 +201,6 @@ function editdrag.create(edit, typed)
     end
   end
 
-  function drag.isHeld()
-    return held ~= nil
-  end
-
   -- Ends a drag without saving, only one of overlay o when it is given. Returns whether it did.
   function drag.cancel(o)
     return held ~= nil and (o == nil or held == o.hold or held == o.sizer) and held.cancel()
