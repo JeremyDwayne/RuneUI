@@ -118,15 +118,6 @@ function partypage.create(page, width, height, deps, state)
     deps.refresh()
   end
 
-  local function label(content, x, y, w, h, font, rgb)
-    local t = text(page, font, ui.AlignMode.TOPLEFT, x, y, w, h)
-    set(t, "content", content)
-    if rgb ~= nil then
-      set(t, "rgb", rgb)
-    end
-    return t
-  end
-
   local popup = colourpicker.create(page, width, height, saved, function()
     redraw()
   end)
@@ -138,7 +129,7 @@ function partypage.create(page, width, height, deps, state)
     saved.setSidebar("on", ticked)
     changed()
   end)
-  label("Party frames", PAD + 30, 12, LIST_W - PAD - 34, 24, FONTS.body)
+  set(text(page, FONTS.body, ui.AlignMode.TOPLEFT, PAD + 30, 12, LIST_W - PAD - 34, 24), "content", "Party frames")
 
   local entries = {}
   for i, tier in ipairs(party.TIERS) do
@@ -195,7 +186,6 @@ function partypage.create(page, width, height, deps, state)
   end
 
   local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
-  local raidNote = nil
   -- What fills each tab's layer.
   local BUILD = {}
 
@@ -264,15 +254,17 @@ function partypage.create(page, width, height, deps, state)
       end
     )
     local columnW = form.columnW(detailW)
-    raidNote = label(
-      "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window.",
-      DETAIL_X + detailW - columnW,
-      HEAD_Y + columns.right.h + 6,
-      columnW,
-      32,
-      FONTS.small
+    local noteX, noteY = DETAIL_X + detailW - columnW, HEAD_Y + columns.right.h + 6
+    local raidNote = text(parent, FONTS.small, ui.AlignMode.TOPLEFT, noteX, noteY, columnW, 32)
+    set(
+      raidNote,
+      "content",
+      "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
     )
-    return columns.show
+    return function()
+      columns.show()
+      set(raidNote, "hidden", state.tier ~= "raid")
+    end
   end
 
   function BUILD.labels(parent)
@@ -342,7 +334,6 @@ function partypage.create(page, width, height, deps, state)
       entries[i].show(t.label, SIZES[t.id], t.id == state.tier)
     end
     showTab()
-    set(raidNote, "hidden", state.tier ~= "raid")
     showPreview()
     popup.redraw()
   end

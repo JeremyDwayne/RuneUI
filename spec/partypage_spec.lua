@@ -90,6 +90,16 @@ describe("partypage", function()
     assert.is_truthy(label("Show my frame"))
   end)
 
+  it("notes on the raid size's Settings tab alone that its cells show no number", function()
+    open()
+    local note = "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
+    assert.is_nil(label(note))
+    fake.press("Raid")
+    assert.is_truthy(label(note))
+    fake.press("Labels")
+    assert.is_nil(label(note))
+  end)
+
   it("saves where the chosen size's tags sit from the Tags tab's map, naming the place and its ways to grow", function()
     local _, saved = open()
     fake.press("Tags")
