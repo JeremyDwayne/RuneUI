@@ -549,6 +549,7 @@ local function item(obj)
 end
 
 local names = {
+  { sprite = item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), name = "Death Essence", info = "The Omni guard's special: Touch of Death, Finger of Death and Death Skulls also ready Death Spark" },
   { sprite = item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), name = "Deathspore", info = "Its stacks and free ability, or on the debuff bar its cooldown" },
   { sprite = id.Sprite.REXKINGS_BUFF_ICONS_0, name = "Pyroclastic Shock", struct = "COMBATV2_BUFF_REXKINGS_MELEE_THAWED" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_REPRISAL, name = "Reprisal", struct = "COMBATV2_ABILITY_CONSTITUTION_REPRISAL" },

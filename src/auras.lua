@@ -8,6 +8,23 @@ local auras = {}
 -- Buffs with a first time left of at most this many seconds default to the combat row.
 local COMBAT_SECONDS = 60
 local BONE_SHIELD = id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD
+-- The icon a weapon passive's buff counts up under, which names it in every setting, by the icon the game swaps in at
+-- full stacks.
+local STACKING = {}
+local function swaps(ready, stacking)
+  if ready ~= nil then
+    STACKING[ready] = stacking
+  end
+end
+-- The Omni guard's Death Spark and the Devourer's Guard's Soul Reave.
+swaps(
+  id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95,
+  id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE
+)
+swaps(
+  id.Sprite.BUFF_ICON_NECROMANCY_NECRO_DEVOURER_ARMGUARD_T95,
+  id.Sprite.BUFF_ICON_NECROMANCY_NECRO_DEVOURER_ARMGUARD_T95_INACTIVE
+)
 local MAX_ICONS = 10
 -- The buff order read while filters leave running buffs out of the rows.
 local NO_ORDER = {}
@@ -98,21 +115,23 @@ function auras.tracker()
     local states = {}
     local order = {}
     for _, read in ipairs(reads) do
-      local state = states[read.sprite]
+      local sprite = STACKING[read.sprite] or read.sprite
+      local state = states[sprite]
       if state == nil then
-        state = bar.states[read.sprite]
+        state = bar.states[sprite]
         if state == nil then
-          state = { sprite = read.sprite, still = 0 }
+          state = { sprite = sprite, still = 0 }
           follow(state, read.label)
           state.category = category(state.sprite, state.seconds)
           if appeared ~= nil then
-            appeared[#appeared + 1] = { sprite = read.sprite, category = state.category }
+            appeared[#appeared + 1] = { sprite = sprite, category = state.category }
           end
         else
           follow(state, read.label)
         end
-        states[read.sprite] = state
-        order[#order + 1] = read.sprite
+        state.icon = sprite ~= read.sprite and read.sprite or nil
+        states[sprite] = state
+        order[#order + 1] = sprite
       end
     end
     bar.states = states
@@ -131,9 +150,9 @@ function auras.tracker()
   -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
   -- longest time left seen since the aura appeared, and floor the least the label can mean, which left stops at until
   -- the label changes. A buff with no timer, or a count, has only sprite, text and stacks. Only a time seen falling is
-  -- highlighted.
+  -- highlighted. icon is the sprite to draw when the game shows another than the one that names the buff.
   local function model(state)
-    local m = { sprite = state.sprite, text = state.text, stacks = state.stacks, highlight = false }
+    local m = { sprite = state.sprite, icon = state.icon, text = state.text, stacks = state.stacks, highlight = false }
     if state.left ~= nil and not state.count then
       m.left = state.left / 10
       m.full = state.full / 10

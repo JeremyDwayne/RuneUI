@@ -154,6 +154,15 @@ describe("cooldowns.tracker", function()
     assert.are.same({ true, "25" }, { tile.ready, tile.buff and tile.buff.text })
   end)
 
+  it("shows the Omni guard's Death Essence, which the buff bar shows as the guard, on its tile", function()
+    local running = { sprite = -id.Obj.NECRO_RASIAL_ARMGUARD_T95, text = "30" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    local tile = cooldowns.tracker().tiles({ "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, {}, nil, nil, nil, buffs)[1]
+    assert.are.equal(running, tile.buff)
+  end)
+
   it("shows the Eldritch crossbow's Split Soul buff on its tile", function()
     local running = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL, text = "12" }
     local function buffs(sprite)

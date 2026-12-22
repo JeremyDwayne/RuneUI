@@ -132,7 +132,7 @@ local function showAura(parts, model, x, y, size, bars, text)
   set(parts.edge, "hidden", false)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
-  draw.icon(parts.icon, model.sprite)
+  draw.icon(parts.icon, model.icon or model.sprite)
   set(parts.icon, "alpha", model.missing and MISSING_ALPHA or 1)
   set(parts.time, "hidden", model.text == nil or not text.time.on)
   set(parts.time, "content", model.text or "")
@@ -299,7 +299,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
       local m = models[i]
       local e = entries[i] or {}
       entries[i] = e
-      e.icon, e.name, e.text, e.stacks = m.sprite, info(m.sprite).name, m.text, m.stacks
+      e.icon, e.name, e.text, e.stacks = m.icon or m.sprite, info(m.sprite).name, m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
       e.edge = isDebuff(m) and shown.debuffEdge or COLOURS.border

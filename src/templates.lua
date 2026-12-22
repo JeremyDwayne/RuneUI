@@ -46,6 +46,7 @@ end
 -- Gear and ability effects no cooldown icon shows.
 entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat", true)
 entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat", true) -- Death Spark
+item(id.Obj.NECRO_RASIAL_ARMGUARD_T95, "combat", true) -- Death Essence
 item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW, "combat", true)
 item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5, "combat", true) -- Deathspore's free cast
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")

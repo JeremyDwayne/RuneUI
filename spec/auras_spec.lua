@@ -89,6 +89,23 @@ describe("auras.tracker", function()
     assert.are.same({ sprite = AFTERSHOCK, highlight = false }, model)
   end)
 
+  it("keeps Death Spark in its row under its ready icon, which the game swaps in at 5 stacks", function()
+    local STACKING = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE
+    local READY = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95
+    local tracker = auras.tracker()
+    local filed = { [tostring(STACKING)] = "combat" }
+    tracker.onTick(buffs(STACKING, "4"))
+    assert.is_nil(shown(tracker, "combatBuffs", STACKING, filed).icon)
+    tracker.onTick(buffs(READY, ""))
+    assert.are.same(
+      { sprite = STACKING, icon = READY, highlight = false },
+      shown(tracker, "combatBuffs", STACKING, filed)
+    )
+    assert.are.equal(READY, tracker.buff(STACKING).icon)
+    tracker.onTick(buffs(STACKING, "1"))
+    assert.is_nil(tracker.buff(STACKING).icon)
+  end)
+
   it("shows the label's time and stacks, and drops a buff the bar no longer shows", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs(INCITE, "20<br>(5)"))

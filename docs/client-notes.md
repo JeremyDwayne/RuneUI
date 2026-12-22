@@ -86,6 +86,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - `prl` runs `PluginShutdown` before the reload, so a reload restores what the plugin changed.
 - The client holds an alpha in a byte: 0.01 written reads back as 2/255. Compare an alpha with what was written to it by a margin of 1/255 or more.
 - The client resets an action bar's root alpha on its own while the bar's other components keep theirs, so a fade keeps each component's original alpha until the client sets that component itself.
+- The Omni guard's Death Spark shows on the buff bar as `BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE` labelled 1 to 4, then as `BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95` at 5. Its special's Death Essence shows as the guard's item, labelled 30, and its cooldown as the same item on the debuff bar, labelled 60.
 - A conjure's action bar slot shows the conjure's icon until its spirit is up, then its command's icon, with the same keybind.
 - An action bar slot showing an item draws the item's stack count at full whatever the icon's alpha, and hiding the icon stops the item being used while abilities still cast.
 - An action bar slot's button fires `ONCLICK` on press, `ONHOLD` once, and `ONRELEASE` on release or as soon as the cursor leaves it with the button held. `ONDRAG` and `ONDRAGCOMPLETE` never fire, so nothing marks the end of a drag off the bar.
