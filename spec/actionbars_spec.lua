@@ -205,6 +205,18 @@ describe("actionbars.fade", function()
     assert.are.same({ 1, 1 }, { stub.window[71].alpha, stub.window[71].children[1].alpha })
   end)
 
+  it("reads nothing of a bar that opened and closed while the mouse showed every bar", function()
+    local stub = loadActionBars(1430)
+    local on = look({ fadeBar1 = true, fadeBar2 = true, hoverAllBars = true })
+    actionbars.fade(on)
+    stub.hook(1430, "ONMOUSEOVER")
+    stub.load(1670)
+    actionbars.fade(on)
+    stub.bars[1670] = nil
+    stub.hook(1430, "ONMOUSELEAVE")
+    assert.has_no.errors(actionbars.keepFaded)
+  end)
+
   it("hides each item's stack count, again on the frame after the client shows it, and restores it", function()
     local stub = loadActionBars(1430)
     -- A vulnerability bomb in slot 2, whose icon is :79, beside an ability in slot 1.
