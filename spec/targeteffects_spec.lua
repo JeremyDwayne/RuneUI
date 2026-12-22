@@ -7,6 +7,8 @@ local VULNERABILITY, ENFEEBLE, BLOATED, DEATH_MARK, SMOKE_CLOUD = 14395, 14371, 
 local BIND, SNARE, CAST_ENFEEBLE = 1, 2, 3
 local NAMES = { [BIND] = "Bind", [SNARE] = "Snare", [CAST_ENFEEBLE] = "Enfeeble" }
 local BOUND = 14392
+local PUNCTURED, BLACK_STONE = id.Sprite.COMBAT_ICON_BUFF_26, id.Sprite.COMBAT_ICON_BUFF_21
+local DISMEMBER = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER
 
 local function nameOf(struct)
   return NAMES[struct] and { name = NAMES[struct] }
@@ -37,7 +39,7 @@ end
 
 describe("targeteffects.tracker", function()
   it("shows no debuffs before any var arrives", function()
-    assert.are.same({ sprites = {}, complete = true }, targeteffects.tracker(varbit).debuffs())
+    assert.are.same({ sprites = {}, stacks = {}, complete = true }, targeteffects.tracker(varbit).debuffs())
   end)
 
   it("lists known bits from several vars in the order the game's target panel shows them", function()
@@ -71,6 +73,64 @@ describe("targeteffects.tracker", function()
     local debuffs = tracker.debuffs()
     assert.are.same({ 26104, 17255 }, debuffs.sprites)
     assert.is_true(debuffs.complete)
+  end)
+
+  it("counts the stacks of Punctured and black stone arrows from their varbits", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, 212 << 13)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_7", 0, 20 << 23)
+    assert.are.same({ [PUNCTURED] = 212, [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 212 << 13, 0)
+    assert.are.same({ [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
+  end)
+
+  it("restarts Punctured as its count rises, until a full count hides any renewal", function()
+    local tracker = timed()
+    local function hit(count)
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, count << 13)
+      step(tracker, { PUNCTURED })
+    end
+    hit(1)
+    steps(tracker, 10, { PUNCTURED })
+    assert.are.same({ [PUNCTURED] = { left = 40, full = 50 } }, tracker.timers())
+    hit(2)
+    assert.are.same({ [PUNCTURED] = { left = 50, full = 50 } }, tracker.timers())
+    hit(250)
+    assert.are.same({}, tracker.timers())
+  end)
+
+  it("times no Punctured already on a new target from its count", function()
+    local tracker = timed()
+    tracker.onVar("NPCTARGET", TARGET, OTHER)
+    step(tracker, {}, OTHER)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, 30 << 13)
+    step(tracker, { PUNCTURED }, OTHER)
+    assert.are.same({}, tracker.timers())
+  end)
+
+  it("learns a longer Dismember from gear once it has run its course, and a shorter one after", function()
+    local tracker = timed()
+    local function full()
+      step(tracker, { DISMEMBER })
+      return tracker.timers()[DISMEMBER].full
+    end
+    assert.are.equal(16, full())
+    steps(tracker, 21, { DISMEMBER })
+    step(tracker, {})
+    assert.are.equal(22, full())
+    steps(tracker, 15, { DISMEMBER })
+    step(tracker, {})
+    assert.are.equal(16, full())
+  end)
+
+  it("learns no length from a debuff cut short or on for longer than gear allows", function()
+    local tracker = timed()
+    for _, ticks in ipairs({ 5, 60 }) do
+      steps(tracker, ticks, { DISMEMBER })
+      step(tracker, {})
+    end
+    step(tracker, { DISMEMBER })
+    assert.are.equal(16, tracker.timers()[DISMEMBER].full)
   end)
 
   it("ignores other vars and returns the same result until a target effect var changes", function()

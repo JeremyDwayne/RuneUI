@@ -440,7 +440,7 @@ local globalCooldown = {}
 -- buff group show.
 local onTarget = NONE
 local function targetDebuff(sprite)
-  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
+  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers(), effectsTracker.debuffs().stacks)
 end
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
@@ -767,7 +767,8 @@ local function updateAuras(asBars)
     saved.seeDebuff("target", sprite)
   end
   local moved = false
-  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, effectsTracker.timers())) do
+  local timers, counts = effectsTracker.timers(), effectsTracker.debuffs().stacks
+  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, timers, counts)) do
     local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
     elements[name].inUse = shown
     if elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) then

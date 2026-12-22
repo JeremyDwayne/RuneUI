@@ -232,19 +232,23 @@ function auras.tracker()
     }
   end
 
-  -- The model of target debuff sprite, with its time when timers, as tracker.rows takes them, has one.
-  local function targetModel(sprite, timers)
+  -- The model of target debuff sprite, with its time and count when timers and stacks, as tracker.rows takes them,
+  -- have one.
+  local function targetModel(sprite, timers, stacks)
     local timer = timers and timers[sprite]
-    return timer and timedModel(sprite, timer) or { sprite = sprite }
+    local m = timer and timedModel(sprite, timer) or { sprite = sprite }
+    local held = stacks and stacks[sprite]
+    m.stacks = held and tostring(held)
+    return m
   end
 
   -- The model of the debuff under sprite on the target, with kind "target", or nil while targetDebuffs, the debuffs on
   -- it, lacks it.
-  function tracker.targetDebuff(sprite, targetDebuffs, timers)
+  function tracker.targetDebuff(sprite, targetDebuffs, timers, stacks)
     if util.indexOf(targetDebuffs, sprite) == nil then
       return nil
     end
-    local m = targetModel(sprite, timers)
+    local m = targetModel(sprite, timers, stacks)
     m.kind = "target"
     return m
   end
@@ -281,18 +285,19 @@ function auras.tracker()
   -- sorted order as { [sprite] = position }. Returns { targetDebuffs, playerDebuffs, upkeepBuffs,
   -- combatBuffs }, keyed by HUD element, each a list of up to 10 models in rank order, with unranked icons
   -- after in bar order. timers: { [sprite] = { left, full } } in ticks for the target debuffs with a time;
-  -- the rest carry only their sprite. Each Keep up upkeep buff missing from the bar joins the upkeep row as
-  -- { sprite, missing = true }. filters may add missing, settings' { families }, and seen, settings'
-  -- { [family] = member }: each family listed that has been seen and has no member on the bar joins the upkeep row
+  -- the rest carry only their sprite. stacks: { [sprite] = count } for those the game counts. Each Keep up
+  -- upkeep buff missing from the bar joins the upkeep row as { sprite, missing = true }. filters may add
+  -- missing, settings' { families }, and seen, settings' { [family] = member }: each family listed that has
+  -- been seen and has no member on the bar joins the upkeep row
   -- the same way under a member seen, whichever row the member shows in while running, since a buff with no timer
   -- such as a charge count starts hidden. filters.buffs false leaves the running buffs out of both buff rows,
   -- keeping the missing tiles. While categories files the army icon in a row, one model for the spirits joins it in
   -- place of theirs.
-  function tracker.rows(categories, targetDebuffs, filters, timers)
+  function tracker.rows(categories, targetDebuffs, filters, timers, stacks)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
       if filters.tracked("target", sprite) and filters.shows("target", sprite) then
-        rows.targetDebuffs[#rows.targetDebuffs + 1] = targetModel(sprite, timers)
+        rows.targetDebuffs[#rows.targetDebuffs + 1] = targetModel(sprite, timers, stacks)
       end
     end
     for _, sprite in ipairs(bars.debuffs.order) do
