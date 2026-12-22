@@ -69,6 +69,7 @@ local function loadActionBars(...)
     stub.load(interfaceID)
   end
   _G.ui = {
+    ObjectQuantityDisplayMode = { NEVER = 0, ALWAYS = 1, MULTIPLE = 2 },
     Hook = { ONMOUSEOVER = "ONMOUSEOVER", ONMOUSELEAVE = "ONMOUSELEAVE", ONCLICK = "ONCLICK", ONRESIZE = "ONRESIZE" },
     Interfaces = {
       GetComponent = function(_, ...)
@@ -113,7 +114,7 @@ local function look(fields)
   return appearance
 end
 
--- Runs the Draw handler for the frames after a server tick in which the client resets keybind labels.
+-- Runs the Draw handler for the frames after a server tick in which the client lights prayer glows.
 local function framesAfterTick()
   for _ = 1, 3 do
     actionbars.keepFaded()
@@ -130,9 +131,9 @@ describe("actionbars.fade", function()
     local main = stub.bars[1430]
     actionbars.fade(look({ fadeBar1 = true, fadeBar2 = true, barOpacity2 = 50 }))
     -- Main bar slot 0: frame :63, flash :68, queue holder :70, highlight :72 and keybind :73.
-    assert.are.same({ 0.125, 0.25, true, true, true, 0.25, 0.25, 0.5 }, {
+    assert.are.same({ 0.125, true, true, true, true, 0.25, 0.25, 0.5 }, {
       main[62].alpha,
-      main[73].alpha,
+      main[73].hidden,
       main[63].hidden,
       main[68].hidden,
       main[70].hidden,
@@ -141,9 +142,9 @@ describe("actionbars.fade", function()
       stub.bars[1670][1].alpha,
     })
     actionbars.fade(look())
-    assert.are.same({ 0.5, 1, false, false, true, 1, 1 }, {
+    assert.are.same({ 0.5, false, false, false, true, 1, 1 }, {
       main[62].alpha,
-      main[73].alpha,
+      main[73].hidden,
       main[63].hidden,
       main[68].hidden,
       main[72].hidden,
@@ -167,36 +168,28 @@ describe("actionbars.fade", function()
     end
   )
 
-  it("fades a keybind label again from the alpha the client resets it to after a tick", function()
+  it("hides each item's stack count, again on the frame after the client shows it, and restores it", function()
     local stub = loadActionBars(1430)
-    actionbars.fade(look({ fadeBar1 = true }))
-    stub.bars[1430][86].alpha = 0.608
+    -- A vulnerability bomb in slot 2, whose icon is :79, beside an ability in slot 1.
+    local bomb, ability = stub.bars[1430][79], stub.bars[1430][66]
+    bomb.associatedObjectID, bomb.associatedObjectQuantityMode = 48951, 2
+    ability.associatedObjectID, ability.associatedObjectQuantityMode = -1, 2
+    local on = look({ fadeBar1 = true })
+    actionbars.fade(on)
+    assert.are.same({ 0, 2 }, { bomb.associatedObjectQuantityMode, ability.associatedObjectQuantityMode })
     framesAfterTick()
-    assert.is_true(math.abs(stub.bars[1430][86].alpha - 0.152) < 1e-9)
-    actionbars.fade(look())
-    assert.are.equal(0.608, stub.bars[1430][86].alpha)
-  end)
-
-  it("fades every keybind label again on the frame after the client resets them, however late in a tick", function()
-    local stub = loadActionBars(1430)
-    actionbars.fade(look({ fadeBar1 = true }))
-    for _ = 1, 20 do
-      actionbars.keepFaded()
-    end
-    local labels = {}
-    for slot = 0, 13 do
-      labels[slot + 1] = stub.bars[1430][73 + slot * 13]
-      labels[slot + 1].alpha = 1
-    end
-    actionbars.keepFaded()
-    for _, label in ipairs(labels) do
-      assert.are.equal(0.25, label.alpha)
-    end
     local writes = stub.writes
-    for _ = 1, 20 do
-      actionbars.keepFaded()
-    end
+    actionbars.keepFaded()
     assert.are.equal(writes, stub.writes)
+    bomb.associatedObjectQuantityMode = 2
+    actionbars.keepFaded()
+    assert.are.equal(0, bomb.associatedObjectQuantityMode)
+    stub.hook(1430, "ONMOUSEOVER")
+    assert.are.equal(2, bomb.associatedObjectQuantityMode)
+    stub.hook(1430, "ONMOUSELEAVE")
+    assert.are.equal(0, bomb.associatedObjectQuantityMode)
+    actionbars.restore()
+    assert.are.equal(2, bomb.associatedObjectQuantityMode)
   end)
 
   it("keeps the glow the client lights under an active prayer hidden at 0%, and at the bar's opacity above", function()
@@ -388,7 +381,7 @@ describe("actionbars.fade", function()
   end)
 
   it(
-    "makes no writes on a steady tick, reads three components on frames long after it, and none while no bar fades",
+    "makes no writes on a steady tick, reads two components on frames long after it, and none while no bar fades",
     function()
       local stub = loadActionBars(1430)
       actionbars.fade(look())
@@ -402,7 +395,7 @@ describe("actionbars.fade", function()
       assert.are.equal(0, stub.writes)
       stub.lookups = 0
       actionbars.keepFaded()
-      assert.are.equal(3, stub.lookups)
+      assert.are.equal(2, stub.lookups)
     end
   )
 end)

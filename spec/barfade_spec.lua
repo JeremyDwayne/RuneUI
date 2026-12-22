@@ -45,19 +45,19 @@ describe("barfade.level", function()
 end)
 
 describe("barfade.state", function()
-  it("hides the frame, flash, queue, highlight and keybind at 0, and draws the rest at 1%", function()
+  it("hides the frame, flash, queue, highlight and keybind below 100, and scales the rest by the level", function()
     for _, part in ipairs({ "frame", "flash", "queue", "highlight", "keybind" }) do
-      assert.are.same({ true, 1 }, state(part, 0))
+      for _, level in ipairs({ 0, 5, 95 }) do
+        assert.are.same({ true, 1 }, state(part, level))
+      end
     end
-    assert.are.same({ false, 0.01 }, state("other", 0))
+    assert.are.same({ false, 0.05 }, state("other", 5))
+    assert.are.same({ false, 0.25 }, state("prayer", 25))
   end)
 
-  it("hides only the frame, flash, queue and highlight between 5 and 95, and scales the rest by the level", function()
-    assert.are.same({ true, 1 }, state("flash", 25))
-    assert.are.same({ true, 1 }, state("highlight", 95))
-    assert.are.same({ true, 1 }, state("frame", 5))
-    assert.are.same({ false, 0.25 }, state("keybind", 25))
-    assert.are.same({ false, 0.05 }, state("other", 5))
+  it("draws at 1% at 0, and hides the prayer glow", function()
+    assert.are.same({ false, 0.01 }, state("other", 0))
+    assert.are.same({ true, 1 }, state("prayer", 0))
   end)
 
   it("restores every part at 100", function()
