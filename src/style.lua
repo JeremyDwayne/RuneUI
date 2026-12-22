@@ -2,6 +2,7 @@
 -- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
 -- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
 -- Pure: fonts are client font names, which src/view turns into ids.
+local aurarows = require("src/aurarows")
 local bardefs = require("src/bardefs")
 local party = require("src/party")
 
@@ -17,10 +18,6 @@ style.DEBUFF_EDGES = {
   { id = "white", label = "White", rgb = 0xffffff },
   { id = "blue", label = "Blue", rgb = 0x3a8dde },
 }
-
--- Each aura row's time's text role on its timer bars. On its icons the time follows the icon's size, as
--- labels.timePoints says. Its stacks use the small role.
-style.AURA_TEXT = { combatBuffs = "body", upkeepBuffs = "small", playerDebuffs = "small", targetDebuffs = "small" }
 
 -- Bold font names by point size.
 local function sizes(pattern, list)
@@ -391,8 +388,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     fonts[role] = style.font(appearance.font, role, appearance.textStep)
   end
   local auras = {}
-  for row in pairs(style.AURA_TEXT) do
-    auras[row] = { size = appearance[row .. "Icon"] }
+  for _, row in ipairs(aurarows) do
+    auras[row.name] = { size = appearance[row.name .. "Icon"] }
   end
   local edge = appearance.edge
   local plateEdge = appearance.plateEdge

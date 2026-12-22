@@ -2,6 +2,7 @@
 -- highlight near its end, or shown as a src/timerlist of bars sorted by time left.
 local aurarow = {}
 
+local aurarows = require("src/aurarows")
 local auras = require("src/auras")
 local draw = require("src/draw")
 local flash = require("src/flash")
@@ -9,7 +10,6 @@ local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local icontile = require("src/icontile")
 local labels = require("src/labels")
-local style = require("src/style")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
 local set = draw.set
@@ -20,15 +20,11 @@ local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
--- Aura rows by HUD element: which end the icons gather at, and whether they are debuffs, ringed in the look's
--- debuffEdge colour. name keys the row's icon size in a src/style look's auras, and its labels' settings. kept marks
--- the row of buffs to keep up, whose icons flash near their end and as they then go.
-aurarow.STYLES = {
-  targetDebuffs = { name = "targetDebuffs", align = "right", debuff = true, kind = "Debuff on target" },
-  playerDebuffs = { name = "playerDebuffs", align = "left", debuff = true, kind = "Debuff on you" },
-  upkeepBuffs = { name = "upkeepBuffs", align = "left", kind = "Buff", kept = true },
-  combatBuffs = { name = "combatBuffs", align = "centre", kind = "Buff" },
-}
+-- The src/aurarows entries by name.
+aurarow.STYLES = {}
+for _, row in ipairs(aurarows) do
+  aurarow.STYLES[row.name] = row
+end
 -- What a tooltip calls a model that says its kind, as a debuff in a custom buff group does.
 local KINDS = { player = aurarow.STYLES.playerDebuffs.kind, target = aurarow.STYLES.targetDebuffs.kind }
 local MAX_TILES = 10
@@ -359,7 +355,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local newSize = own and own.size or look.auras[aura.name].size
     local time = own and own.labels.Time or look.labels[aura.name .. "Time"]
     local stacks = own and own.labels.Stacks or look.labels[aura.name .. "Stacks"]
-    barTime = hudparts.resolve(time, look, style.AURA_TEXT[aura.name] or "small")
+    barTime = hudparts.resolve(time, look, aura.timeRole or "small")
     local text = { time = hudparts.resolveTime(time, look, newSize), stacks = hudparts.resolve(stacks, look, "small") }
     for name, r in pairs(text) do
       local spot = SPOTS[name](newSize, r.points)

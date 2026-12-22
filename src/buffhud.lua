@@ -2,6 +2,7 @@
 -- target, and the custom buff groups.
 local adapter = require("src/adapter")
 local auralists = require("src/auralists")
+local aurarows = require("src/aurarows")
 local buffgroups = require("src/buffgroups")
 local buffstyle = require("src/buffstyle")
 local showrules = require("src/showrules")
@@ -14,15 +15,6 @@ local NONE = {}
 -- The buff bars' reads while no module wants them.
 local NO_READS = { buffs = {}, debuffs = {} }
 
--- The src/modules module each row shows under. The upkeep row also shows under Missing buffs, holding only the
--- missing tiles while the Buff rows module is off.
-local ROW_MODULES = {
-  combatBuffs = "buffRows",
-  upkeepBuffs = "buffRows",
-  playerDebuffs = "playerDebuffs",
-  targetDebuffs = "targetDebuffs",
-}
-
 -- The colour of a buff's bar while its row colours bars per buff or by combat style: the buff's own, saved under
 -- entry where a custom group holds it by an ability key, else by style its style's, else nil for the row's colour.
 local function barColour(saved, sprite, colourBy, entry)
@@ -34,7 +26,7 @@ local function barColour(saved, sprite, colourBy, entry)
   return style and saved.styleColour(style)
 end
 
--- Adds a row to elements for each of view.AURA_STYLES, on hud. deps: { saved = src/settings, on and wants = the
+-- Adds a row to elements for each of src/aurarows, on hud. deps: { saved = src/settings, on and wants = the
 -- src/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/tooltip, info(sprite)
 -- naming an icon, abilities = src/abilities, combat = src/combathud, buffs = a src/auras tracker, effects = a
 -- src/targeteffects tracker, rules() = what src/showrules checks against, adopt(element) readying one made after load
@@ -49,8 +41,8 @@ function buffhud.create(hud, deps)
       return barColour(saved, ...)
     end)
   end
-  for name, style in pairs(view.AURA_STYLES) do
-    elements[name] = row(style)
+  for _, entry in ipairs(aurarows) do
+    elements[entry.name] = row(entry)
   end
   -- Each made as it gets its first buff.
   local groups = buffgroups.create({
@@ -132,18 +124,21 @@ function buffhud.create(hud, deps)
     end
     local moved = false
     local timers, counts = effects.timers(), effects.debuffs().stacks
-    for name, models in pairs(buffs.rows(saved.auras(), onTarget, filters, timers, counts)) do
-      local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
+    local rows = buffs.rows(saved.auras(), onTarget, filters, timers, counts)
+    for _, entry in ipairs(aurarows) do
+      local name = entry.name
+      -- The upkeep row also shows for the missing buffs alone.
+      local shown = on[entry.module] or entry.kept == true and on.missingBuffs
       elements[name].inUse = shown
-      moved = elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) or moved
+      moved = elements[name].update(shown and rows[name] or NONE, asBars, saved.auraTimers(name)) or moved
     end
     return groups.update(sources, asBars, on.buffRows) or moved
   end
 
   -- Drains the timer bars, each logic tick, since seconds after the server tick and seconds after the last.
   function s.step(since, seconds)
-    for name in pairs(view.AURA_STYLES) do
-      elements[name].step(since, seconds)
+    for _, entry in ipairs(aurarows) do
+      elements[entry.name].step(since, seconds)
     end
     groups.step(since)
   end

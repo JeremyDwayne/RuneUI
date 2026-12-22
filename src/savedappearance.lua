@@ -1,6 +1,7 @@
 -- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
 -- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes go
 -- through a store with get(key) and set(key, table), so specs use a fake.
+local aurarows = require("src/aurarows")
 local autohide = require("src/autohide")
 local edits = require("src/edits")
 local fields = require("src/fields")
@@ -26,8 +27,7 @@ savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
 savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
--- Each aura row's default icon size, and the range of one.
-local AURA_ICONS = { combatBuffs = 40, upkeepBuffs = 30, playerDebuffs = 30, targetDebuffs = 30 }
+-- The range of an aura row's icon size.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 local ACTION_BARS = 5
@@ -159,8 +159,8 @@ for bar = 1, ACTION_BARS do
   FIELDS["hoverBar" .. bar] = fields.bool(true)
 end
 -- Each aura row's icon size, such as combatBuffsIcon.
-for row, size in pairs(AURA_ICONS) do
-  FIELDS[row .. "Icon"] = fields.strict(savedappearance.AURA_ICON, size)
+for _, row in ipairs(aurarows) do
+  FIELDS[row.name .. "Icon"] = fields.strict(savedappearance.AURA_ICON, row.icon)
 end
 
 -- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
@@ -180,10 +180,10 @@ savedappearance.LABEL_GROUPS = {
     labeldefs.new("meterTotal", "Total", 9),
   },
 }
-for row in pairs(AURA_ICONS) do
-  savedappearance.LABEL_GROUPS[row] = {
-    labeldefs.new(row .. "Time", "Time left", 5),
-    labeldefs.new(row .. "Stacks", "Stacks", 3),
+for _, row in ipairs(aurarows) do
+  savedappearance.LABEL_GROUPS[row.name] = {
+    labeldefs.new(row.name .. "Time", "Time left", 5),
+    labeldefs.new(row.name .. "Stacks", "Stacks", 3),
   }
 end
 local LABEL_DEFAULTS = {}
@@ -197,9 +197,9 @@ end
 -- text size of each aura row's two under the row's name and Text.
 local function readLabels(saved)
   local older = {}
-  for row in pairs(AURA_ICONS) do
-    local text = { size = FIELDS.plateTextSize.check(saved[row .. "Text"]) }
-    older[row .. "Time"], older[row .. "Stacks"] = text, text
+  for _, row in ipairs(aurarows) do
+    local text = { size = FIELDS.plateTextSize.check(saved[row.name .. "Text"]) }
+    older[row.name .. "Time"], older[row.name .. "Stacks"] = text, text
   end
   return labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
 end

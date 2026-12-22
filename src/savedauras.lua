@@ -1,6 +1,7 @@
 -- Saved aura choices: which row, order and bars each buff and debuff icon shows with, what is tracked and kept up, and
 -- the custom buff groups. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a
 -- fake.
+local aurarows = require("src/aurarows")
 local edits = require("src/edits")
 local families = require("src/families")
 local fields = require("src/fields")
@@ -20,8 +21,6 @@ local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true, removed =
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
--- The aura rows whose src/timerbars records the "auraTimers" key holds.
-local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }
 -- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
 -- table with its default src/labels setting, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
@@ -205,12 +204,12 @@ local function readGroups(saved)
   return out
 end
 
--- Each row's src/timerbars record from saved.
+-- Each src/aurarows row's src/timerbars record from saved.
 local function readTimers(saved)
   saved = util.tableOr(saved)
   local out = {}
-  for _, row in ipairs(TIMER_ROWS) do
-    out[row] = timerbars.read(saved[row])
+  for _, row in ipairs(aurarows) do
+    out[row.name] = timerbars.read(saved[row.name])
   end
   return out
 end

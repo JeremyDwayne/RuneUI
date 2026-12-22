@@ -4,6 +4,7 @@
 -- and src/edittoolbar the toolbar.
 local anchormenu = require("src/anchormenu")
 local anchorpick = require("src/anchorpick")
+local aurarows = require("src/aurarows")
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local editdrag = require("src/editdrag")
@@ -32,17 +33,16 @@ for _, def in ipairs(bardefs.BARS) do
   end
   BELOW[#BELOW + 1] = { name = def.name, label = def.label }
 end
-local ABOVE = {
-  { name = "targetDebuffs", label = "Target debuffs" },
-  { name = "playerDebuffs", label = "Player debuffs" },
-  { name = "upkeepBuffs", label = "Upkeep buffs" },
-  { name = "combatBuffs", label = "Combat buffs" },
+local ABOVE = { table.unpack(aurarows) }
+for _, entry in ipairs({
   { name = "party", label = "Party" },
   { name = "meter", label = "Damage meter" },
   { name = "ammoIcon", label = "Ammo icon" },
   { name = "ammoText", label = "Ammo text" },
   { name = "sidebar", label = "Group sidebar" },
-}
+}) do
+  ABOVE[#ABOVE + 1] = entry
+end
 local LABELS = {}
 for _, list in ipairs({ BELOW, ABOVE }) do
   for _, entry in ipairs(list) do

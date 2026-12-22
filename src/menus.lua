@@ -8,6 +8,8 @@
 -- The client builds the menu again on every rendered frame the mouse rests on something, so an entry seen before
 -- allocates nothing. Each part below returns { entry, ready } or one of them: entry takes each of the game's entries as
 -- it is added, and ready adds to the menu once they are all in.
+local aurarows = require("src/aurarows")
+
 local menus = {}
 
 -- The most names one menu gets a nameplate entry for, so a crowd under the mouse cannot fill it.
@@ -88,22 +90,6 @@ function menus.plates(deps)
   }
 end
 
--- What hiding a sprite does in each aura row, by element name.
-local HIDE = {
-  combatBuffs = function(saved, sprite)
-    saved.setAuraCategory(sprite, "hidden")
-  end,
-  upkeepBuffs = function(saved, sprite)
-    saved.setAuraCategory(sprite, "hidden")
-  end,
-  targetDebuffs = function(saved, sprite)
-    saved.setTracked("target", sprite, false)
-  end,
-  playerDebuffs = function(saved, sprite)
-    saved.setTracked("player", sprite, false)
-  end,
-}
-
 -- Hide, which hides a buff in its row as the Buffs page does, stops tracking a debuff, or takes a buff out of its
 -- custom group. deps: { saved = src/settings, elements = the HUD's elements by name, groups = src/buffgroups,
 -- info(sprite) = { name }, changed() redrawing the HUD, add }.
@@ -111,9 +97,13 @@ function menus.hide(deps)
   local saved = deps.saved
   -- Each row's and group's action by name, a group's made on its first use.
   local actions = {}
-  for name, hide in pairs(HIDE) do
-    actions[name] = function(sprite)
-      hide(saved, sprite)
+  for _, entry in ipairs(aurarows) do
+    actions[entry.name] = function(sprite)
+      if entry.tracks == "buffs" then
+        saved.setAuraCategory(sprite, "hidden")
+      else
+        saved.setTracked(entry.tracks, sprite, false)
+      end
       deps.changed()
     end
   end
@@ -134,12 +124,12 @@ function menus.hide(deps)
 
   return {
     ready = function(e)
-      for name in pairs(HIDE) do
-        local row = deps.elements[name]
+      for _, entry in ipairs(aurarows) do
+        local row = deps.elements[entry.name]
         local model = row.inUse and row.hovered()
         -- A missing Keep up buff's tile is set on the Buffs page.
         if model and not model.missing then
-          add(e, model, actions[name], model.sprite)
+          add(e, model, actions[entry.name], model.sprite)
           return
         end
       end
