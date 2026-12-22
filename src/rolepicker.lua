@@ -181,7 +181,11 @@ function rolepicker.create(root, deps)
       draw.set(chip.x, "content", "x")
       draw.set(chip.hit, "alpha", 0)
       draw.on(chip.hit, "ONCLICK", function()
-        toggle(deps.tags(name)[i])
+        -- The tags go with a member who leaves while the picker is open.
+        local tag = deps.tags(name)[i]
+        if tag ~= nil then
+          toggle(tag)
+        end
       end)
       chip.parts = { chip.edge, chip.face, chip.text, chip.x, chip.hit }
       chips[i] = chip

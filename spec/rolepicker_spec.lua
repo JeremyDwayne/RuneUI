@@ -117,6 +117,17 @@ describe("rolepicker", function()
     assert.are.same({}, tracker.tags("Oakhelm"))
   end)
 
+  it("does nothing on the x of a tag whose member has just left the group", function()
+    local picker, _, tracker, state = create()
+    tracker.toggleTag("Oakhelm", "Bomb")
+    picker.open("Oakhelm", 100, 100)
+    for _ = 1, party.LEFT_READS do
+      tracker.read({ open = true, rows = { { name = "Mirelle" } } })
+    end
+    fake.press("x")
+    assert.are.equal(0, state.refreshes)
+  end)
+
   it("gives no fifth tag until one is taken off", function()
     local picker, _, tracker = create()
     picker.open("Oakhelm", 100, 100)
