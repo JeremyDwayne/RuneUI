@@ -58,8 +58,8 @@ function combathud.create(hud, deps)
   -- The debuffs on the target from the last redraw, and whether they are sure to be its own.
   local onTarget = NONE
   local settled = false
-  -- Whether a var the bars show has changed since they were last drawn, and whether stacks a cooldown icon shows
-  -- have.
+  -- Whether a var the bars show has changed since they were last drawn, and whether the stacks, ammo or spell a
+  -- cooldown icon shows have.
   local barsChanged = false
   local iconsChanged = false
   -- The models last drawn, which the tooltips read.
@@ -70,6 +70,13 @@ function combathud.create(hud, deps)
   effects.seed(adapter.playerVar)
   -- A varbit's change arrives under its base var's name.
   frames.watch(adapter.varbit)
+  -- The vars that change the ammo or spell in use with no change of worn items: the quiver's active slot, the last
+  -- spell cast and the spell selected.
+  local ammoVars = { QUIVER_ACTIVE_AMMO = true, COMBATV2_LAST_MAGIC_SPELL = true }
+  local selected = adapter.varbit("AUTOCAST_SPELL")
+  if selected ~= nil then
+    ammoVars[selected.base] = true
+  end
 
   local tips = bartips.create({
     elements = elements,
@@ -189,12 +196,13 @@ function combathud.create(hud, deps)
     end
     if name == "COMBATV2_MAINHAND_STYLE" or name == "COMBATV2_OFFHAND_STYLE" then
       adapter.gearChanged()
-      barsChanged = true
+      barsChanged, iconsChanged = true, true
     end
-    -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
-    if (name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL") and old ~= new then
+    if ammoVars[name] and old ~= new then
       adapter.ammoChanged()
-      barsChanged = barsChanged or s.readsBuffs()
+      if s.readsBuffs() then
+        barsChanged, iconsChanged = true, true
+      end
     end
     cast.onVar(name, old, new)
     effects.onVar(name, old, new)

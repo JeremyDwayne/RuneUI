@@ -2,6 +2,7 @@
 require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local adapter = require("src/game/adapter")
 local auras = require("src/track/auras")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
@@ -19,11 +20,9 @@ end
 describe("combathud", function()
   before_each(fake.reset)
 
-  -- What the upkeep buffs hang from depends on the player frame, which keeps its bounds while hidden.
-  it("asks for the HUD to be placed again as the player frame goes off or on, and not on a steady tick", function()
+  -- A combat HUD for saved with the modules in on, and its cooldown tracker.
+  local function hud(saved, on)
     local root = fake.component()
-    local saved = settings.load(fakeStore())
-    local tooltip = view.tooltip(root)
     local elements = {
       player = view.playerFrame(root),
       target = view.targetFrame(root),
@@ -34,26 +33,35 @@ describe("combathud", function()
       elements[name] = bar
     end
     elements.stacks = view.stackGroup(root, saved.groupedStacks)
-    local on = { playerFrame = true }
+    local tracker = cooldowns.tracker(none)
     local combat = combathud.create(root, {
       saved = saved,
       on = on,
       wants = {},
       elements = elements,
-      tooltip = tooltip,
+      tooltip = view.tooltip(root),
       abilities = {
-        tracker = cooldowns.tracker(none),
+        tracker = tracker,
         book = { version = zero, lockVersion = zero, available = zero, unlocked = zero },
       },
       buffs = auras.tracker(),
       effects = targeteffects.tracker(function() end),
       state = {},
-      rules = none,
+      rules = function()
+        return { style = tracker.style() }
+      end,
       adopt = function(element)
         return element
       end,
       look = none,
     })
+    return combat, tracker
+  end
+
+  -- What the upkeep buffs hang from depends on the player frame, which keeps its bounds while hidden.
+  it("asks for the HUD to be placed again as the player frame goes off or on, and not on a steady tick", function()
+    local on = { playerFrame = true }
+    local combat = hud(settings.load(fakeStore()), on)
     local function moved()
       return (select(3, combat.update())) == true
     end
@@ -64,5 +72,52 @@ describe("combathud", function()
     on.playerFrame = true
     out[4], out[5] = moved(), moved()
     assert.are.same({ false, true, false, true, false }, out)
+  end)
+
+  it("shows a change of ammo, spell or weapon on the ammo icon and its cooldown tile on the next logic tick", function()
+    local ammo, spell, hands, varbit = adapter.ammo, adapter.spell, adapter.hands, adapter.varbit
+    finally(function()
+      adapter.ammo, adapter.spell, adapter.hands, adapter.varbit = ammo, spell, hands, varbit
+    end)
+    function adapter.varbit(name)
+      return name == "AUTOCAST_SPELL" and { base = "LASTCASTSPELL", mask = 0x1fffe } or varbit(name)
+    end
+    local arrows, cast = 9001, 9101
+    function adapter.ammo()
+      return { item = arrows, name = "Arrows" }
+    end
+    function adapter.spell()
+      return { icon = cast, name = "Spell" }
+    end
+    adapter.hands = none
+    local saved = settings.load(fakeStore())
+    saved.setAmmo("icon", "on", true)
+    local name = saved.addGroup()
+    saved.setGroup(name, "shared", false)
+    saved.add(name, "ranged", "AMMO_IN_USE")
+    saved.add(name, "magic", "AMMO_IN_USE")
+    saved.remove("major", "ranged", "AMMO_IN_USE")
+    local combat, tracker = hud(saved, { cooldownBars = true })
+    -- How many icons show the item or sprite after a var changes and one logic tick runs.
+    local function after(var, old, new, field, shown)
+      tracker.onVar(var, old, new)
+      combat.onVar(var, old, new)
+      combat.step()
+      combat.redrawChanged()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        count = count + (fake.shown(c) and c[field] == shown and 1 or 0)
+      end
+      return count
+    end
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 8)
+    combat.update()
+    arrows = 9002
+    assert.are.equal(2, after("QUIVER_ACTIVE_AMMO", 9001, 9002, "object", 9002))
+    assert.are.equal(2, after("COMBATV2_MAINHAND_STYLE", 8, 1, "sprite", 9101))
+    cast = 9102
+    assert.are.equal(2, after("COMBATV2_LAST_MAGIC_SPELL", 1, 2, "sprite", 9102))
+    cast = 9103
+    assert.are.equal(2, after("LASTCASTSPELL", 1, 2, "sprite", 9103))
   end)
 end)

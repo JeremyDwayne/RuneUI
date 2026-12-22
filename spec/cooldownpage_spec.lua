@@ -677,7 +677,7 @@ describe("cooldownpage", function()
     end
   )
 
-  it("adds Ammo in use to a bar from the search, showing the sample ammo's icon", function()
+  it("adds Ammo in use to a bar from the search, showing a spell for magic and arrows for ranged", function()
     local h = openPage()
     fake.press("+")
     fake.hook(
@@ -692,10 +692,15 @@ describe("cooldownpage", function()
     assert.are.same(with(MAJOR, "AMMO_IN_USE"), h.saved.keys("major", "magic"))
     assert.is_nil(h.saved.known().AMMO_IN_USE)
     h.page.closePopups()
-    local icon = fake.find(function(_, d)
-      return d.object == 52299
-    end)
-    assert.is_not_nil(icon)
+    local function sample(field, icon)
+      return fake.find(function(_, d)
+        return d[field] == icon
+      end) ~= nil
+    end
+    local SPELL = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_INCITE_FEAR
+    assert.are.same({ true, false }, { sample("sprite", SPELL), sample("object", 52299) })
+    fake.press("Ranged")
+    assert.are.same({ false, true }, { sample("sprite", SPELL), sample("object", 52299) })
   end)
 
   it("writes nothing redrawing the Ammo entry with every tab built, and builds it on its first visit", function()

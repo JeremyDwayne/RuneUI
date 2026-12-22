@@ -107,8 +107,8 @@ function ammo.model(reads, buff, debuff)
   return model
 end
 
--- The model the options window's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's icon
--- where the client lacks the arrows' item.
+-- The model the ammo icon's and text's previews draw: Deathspore with 7 of its 12 stacks, under its building buff's
+-- icon where the client lacks the arrows' item.
 ammo.SAMPLE = {
   icon = ids.item(id.Obj.EGWD_BIK_CRITICAL_ARROW) or id.Sprite.BUFF_ICON_WEN_ICY_CHILL,
   name = "Deathspore arrows",
@@ -117,6 +117,14 @@ ammo.SAMPLE = {
   count = 7,
   max = 12,
 }
+
+-- The model the Ammo in use tile's previews draw for a combat style: a spell for magic, else ammo.SAMPLE.
+function ammo.sample(style)
+  if style == "magic" then
+    return { icon = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_INCITE_FEAR, name = "Incite Fear", short = "Incite" }
+  end
+  return ammo.SAMPLE
+end
 
 -- The cooldown key of the Ammo in use tile a cooldown bar can hold, and its name.
 ammo.KEY = ids.AMMO_KEY

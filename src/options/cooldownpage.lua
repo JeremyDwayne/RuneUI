@@ -49,8 +49,6 @@ local TABS = {
   { id = "labels", label = "Labels" },
   { id = "show", label = "When to show" },
 }
--- The Ammo in use tile the tiles and preview show: the sample ammo.
-local AMMO_TILE = ammo.tile(ammo.SAMPLE)
 
 -- The list of bars and the New bar button under it. bar is the page's chosen bar, and pick(name) chooses another.
 -- Returns the src/ui/sidelist, whose show places the button too.
@@ -130,9 +128,9 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.keys()
     return saved.keys(state.bar, bar.listId())
   end
-  -- The tile models of keys with no action bar slots, the Ammo in use tile showing the sample ammo.
+  -- The tile models of keys with no action bar slots, the Ammo in use tile showing a sample for the style.
   function bar.tiles(keys)
-    return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = AMMO_TILE })
+    return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(state.style)) })
   end
   function bar.redraw()
     manager.open()

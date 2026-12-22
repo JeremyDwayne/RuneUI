@@ -144,8 +144,8 @@ local AMMO_SLOT = 14
 local ammoRead = nil
 local spellRead = nil
 
--- Makes the next read of the ammo or spell in use read the client again, as after QUIVER_ACTIVE_AMMO or
--- COMBATV2_LAST_MAGIC_SPELL changes.
+-- Makes the next read of the ammo or spell in use read the client again, as after a quiver's slot switch or another
+-- spell's selection or cast.
 function adapter.ammoChanged()
   ammoRead = nil
   spellRead = nil
@@ -177,13 +177,28 @@ function adapter.ammo()
   return ammoRead or nil
 end
 
+-- The output of the client's enum name for key.
+local function enumValue(name, key)
+  return config.Enum[name]:GetOutputValue(key)
+end
+
+-- The spell the player selected to cast as their basic attack, by its number in the game's list of magic, or nil with
+-- none selected or one the list does not name.
+local selectedSpell = guarded(function()
+  if adapter.playerVar("AUTOCAST_SET") ~= 1 then
+    return nil
+  end
+  local struct = adapter.iconStruct(enumValue("COMBATV2_ABILITIES_MAGIC", adapter.playerVar("AUTOCAST_SPELL")).id)
+  return struct and struct.configName:find("^MAGIC_") and struct or nil
+end)
+
 local function readSpell()
-  local struct = adapter.iconStruct(adapter.playerVar("COMBATV2_LAST_MAGIC_SPELL"))
+  local struct = selectedSpell() or adapter.iconStruct(adapter.playerVar("COMBATV2_LAST_MAGIC_SPELL"))
   return struct and { icon = struct.icon, name = struct.name } or false
 end
 
--- The magic spell last cast, as src/track/ammo takes it, { icon, name }, or nil when none reads. Read again only
--- after it changes or the gear does.
+-- The magic spell in use, as src/track/ammo takes it, { icon, name }: the one selected, else the one last cast, or nil
+-- when neither reads. Read again only after it changes or the gear does.
 function adapter.spell()
   if spellRead == nil then
     local ok, found = pcall(readSpell)
@@ -748,10 +763,6 @@ local FIND_WAIT = 8
 local damageColumn = nil
 local findWait = 0
 local metricsOpen = false
-
-local function enumValue(name, key)
-  return config.Enum[name]:GetOutputValue(key)
-end
 
 -- The names the game gives the damage statistic, short and long, in the client's language.
 local function damageNames()

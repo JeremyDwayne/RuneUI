@@ -349,6 +349,59 @@ describe("adapter.barSlots", function()
   end)
 end)
 
+describe("adapter.spell", function()
+  -- The client with the selected spell's var at number, its set var at set and Ice Barrage cast last. The game's list
+  -- of magic holds Fire Surge at 214 and an ability at 166.
+  local function magic(set, number)
+    local params = { COMBATV2_ABILITY_NAME = 1, COMBATV2_ABILITY_ICON = 2 }
+    local function struct(structID, configName, name, icon)
+      return {
+        id = structID,
+        configName = configName,
+        HasParam = function()
+          return true
+        end,
+        GetParamValue = function(_, p)
+          return p == 1 and name or icon
+        end,
+      }
+    end
+    local surge = struct(7, "MAGIC_FIRE_SURGE", "Fire Surge", 21)
+    local barrage = struct(8, "MAGIC_ICE_BARRAGE", "Ice Barrage", 22)
+    local blast = struct(9, "COMBATV2_ABILITY_MAGIC_CONCENTRATED_BLAST", "Concentrated Blast", 23)
+    _G.var = {
+      VarPlayer = {
+        AUTOCAST_SET = { value = set },
+        AUTOCAST_SPELL = { value = number },
+        COMBATV2_LAST_MAGIC_SPELL = { value = barrage },
+      },
+    }
+    _G.config = {
+      Param = params,
+      Enum = {
+        COMBATV2_ABILITIES_MAGIC = {
+          GetOutputValue = function(_, key)
+            return ({ [214] = surge, [166] = blast })[key]
+          end,
+        },
+      },
+      Struct = {
+        FromID = function(structID)
+          return ({ [7] = surge, [8] = barrage, [9] = blast })[structID]
+        end,
+      },
+    }
+    adapter.ammoChanged()
+    return adapter.spell()
+  end
+
+  it("reads the selected spell, and the last one cast with none selected or one that does not read", function()
+    assert.are.same({ icon = 21, name = "Fire Surge" }, magic(1, 214))
+    local last = { icon = 22, name = "Ice Barrage" }
+    assert.are.same({ last, last, last, last }, { magic(0, 214), magic(1, 999), magic(1, 166), magic(nil, nil) })
+  end)
+end)
+
 describe("adapter.iconStruct", function()
   it("reads combat and spell structs with an icon and a name, and skips other structs", function()
     local params = {
