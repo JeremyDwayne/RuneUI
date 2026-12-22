@@ -6,6 +6,7 @@
 local partyframe = {}
 
 local draw = require("src/draw")
+local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local party = require("src/party")
@@ -19,10 +20,12 @@ local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
--- The track of a cell whose lifepoints are unknown, the base tank tag's gold, and a dead cell's dashes.
+-- The track of a cell whose lifepoints are unknown, the base tank tag's gold, a dead cell's dashes and a low cell's
+-- border.
 local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
+local LOW_EDGE = draw.opaque(COLOURS.highlight)
 -- The width kept each side of a number for a tag and the leader's icon, so it sits in the middle beside a narrow tag,
 -- the space between a cell's tags and its labels, and the leader icon's size.
 local SLOT_W = 20
@@ -81,7 +84,7 @@ local function buildCell(layer)
   p.border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   p.track = rect(layer, COLOURS.healthTrack, 0, 0, 0, 0)
   p.fill = draw.bar(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
-  p.dashes = draw.new(ui.Canvas, layer)
+  p.mark = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.leader = draw.new(ui.Sprite, layer)
@@ -91,13 +94,29 @@ local function buildCell(layer)
   -- Each tag's parts, built the first time the cell has that many.
   p.tags = {}
   -- Every part a far cell dims, and every part.
-  p.dimmed = { p.border, p.track, p.dashes, p.name, p.number, p.leader }
+  p.dimmed = { p.border, p.track, p.mark, p.name, p.number, p.leader }
   for _, part in ipairs(p.fill.parts) do
     p.dimmed[#p.dimmed + 1] = part
   end
   p.all = { p.edge, table.unpack(p.dimmed) }
   draw.hideAll(p.all, true)
   return p
+end
+
+-- Draws state's mark just inside the black edge of the cell at p, w by h within it: dashes for "dead", a border for
+-- "low", or none for nil. Painted only for another state or size.
+local function showMark(p, state, w, h)
+  set(p.mark, "hidden", state == nil)
+  if state == nil or p.marked == state and p.markW == w and p.markH == h then
+    return
+  end
+  p.marked, p.markW, p.markH = state, w, h
+  if state == "dead" then
+    draw.dashedBox(p.mark, w, h, 1, DEAD_EDGE)
+  else
+    p.mark:Clear()
+    highlight.frame(p.mark, 0, 0, w, h, 1, LOW_EDGE)
+  end
 end
 
 -- Places a label as its resolved style r says in the box bx, by, bw, bh, a cell's at x, its spot as tall as spotH and
@@ -200,8 +219,8 @@ local function fit(p, x, y, w, h, oneLine, tags, leader, name, number)
   pos(p.track, x + 1, y + 1)
   size(p.track, w - 2, h - 2)
   p.fill.setBox(x + 1, y + 1, w - 2, h - 2)
-  pos(p.dashes, x, y)
-  size(p.dashes, w, h)
+  pos(p.mark, x + 1, y + 1)
+  size(p.mark, w - 2, h - 2)
   pos(p.edge, x, y)
   size(p.edge, w, h)
   local _, cornerR = reach(tags, w, not oneLine and 2 or nil)
@@ -321,17 +340,11 @@ function partyframe.create(root, tooltip)
     for _, part in ipairs(p.dimmed) do
       set(part, "alpha", alpha)
     end
-    local dead = c.state == "dead"
     set(p.border, "hidden", false)
-    set(p.border, "rgb", dead and COLOURS.healthTrack or c.state == "low" and COLOURS.highlight or COLOURS.border)
     set(p.track, "hidden", false)
     set(p.track, "rgb", c.fill == nil and IDLE or COLOURS.healthTrack)
     p.fill.setFill(c.fill)
-    set(p.dashes, "hidden", not dead)
-    if dead and (p.dashW ~= w or p.dashH ~= h) then
-      p.dashW, p.dashH = w, h
-      draw.dashedBox(p.dashes, w, h, 1, DEAD_EDGE)
-    end
+    showMark(p, c.state, w - 2, h - 2)
     set(p.name, "hidden", not name.setting.on)
     set(p.name, "content", p.shownName)
     set(p.number, "hidden", c.text == nil or not number.setting.on)

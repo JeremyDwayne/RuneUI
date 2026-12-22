@@ -234,16 +234,17 @@ describe("cooldowngroup", function()
     local firstEdge = fake.find(function(_, d)
       return d.width == 38 and d.rgb == draw.COLOURS.border
     end)
-    assert.are.same({ 4, 40 }, { #band, x - firstEdge.x })
-    -- At the tick the segment, 30% of the way round, covers the top and the first 7 px of the right side.
+    -- The band is inside the tile's black edge.
+    assert.are.same({ 4, 41 }, { #band, x - firstEdge.x })
+    -- At the tick the segment, 30% of the way round, covers the top and the first 6 px of the right side.
     local chase = shownOf(0xfff1c4)
-    assert.are.same({ x, 0, 38, 2 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
-    assert.are.same({ x + 36, 0, 2, 9 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
-    -- A quarter of a tick later it covers the right side and the first 7 px of the bottom.
+    assert.are.same({ x, 1, 36, 2 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
+    assert.are.same({ x + 34, 1, 2, 8 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
+    -- A quarter of a tick later it covers the right side and the first 6 px of the bottom.
     g.step(0.15)
     chase = shownOf(0xfff1c4)
-    assert.are.same({ x + 36, 0, 2, 38 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
-    assert.are.same({ x + 29, 36, 9, 2 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
+    assert.are.same({ x + 34, 1, 2, 36 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
+    assert.are.same({ x + 28, 35, 8, 2 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
     fake.writes = 0
     g.step(0.151)
     assert.are.equal(0, fake.writes)
@@ -558,14 +559,14 @@ describe("cooldowngroup", function()
     g.press("Q")
     assert.is_nil(lit())
     g.press("c-E")
-    assert.are.same({ 40, 38 }, { lit().x - firstX, lit().width })
+    assert.are.same({ 41, 36 }, { lit().x - firstX, lit().width })
     fake.writes = 0
     g.press("c-E")
     g.update(tiles, 0)
     assert.are.equal(0, fake.writes)
     tiles[2], tiles[3] = tiles[3], tiles[2]
     g.update(tiles, 0)
-    assert.are.equal(80, lit().x - firstX)
+    assert.are.equal(81, lit().x - firstX)
     g.press(nil)
     assert.is_nil(lit())
     g.press("c-E")
@@ -650,7 +651,7 @@ describe("cooldowngroup", function()
     local ready = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, ready = true }
     local function flash()
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 36
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end)
     end
     g.update({ cooling })
@@ -717,10 +718,13 @@ describe("cooldowngroup", function()
         frames[#frames + 1] = c
       end
     end
-    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box.
+    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box, all inside the black edge.
     assert.are.equal(3, #frames)
+    for _, frame in ipairs(frames) do
+      assert.are.same({ 1, 34, 34 }, { frame.y, frame.width, frame.height })
+    end
     local band = fake.find(function(_, d)
-      return d.rgb == 0xffffff and d.width == 36 and d.height == 2
+      return d.rgb == 0xffffff and d.width == 34 and d.height == 2
     end)
     assert.is_not_nil(band)
     assert.is_not_nil(fake.find(function(_, d)
@@ -755,7 +759,7 @@ describe("cooldowngroup", function()
     local out = { border = false, light = {}, drain = nil }
     for _, c in ipairs(fake.created) do
       if c.parent == g.layer and fake.shown(c) then
-        if c.rects ~= nil and c.width == 36 and c.height == 36 then
+        if c.rects ~= nil and c.width == 34 and c.height == 34 then
           out.border = true
         elseif c.rgb == style.mix(BLUE, 0xffffff, 0.75) then
           out.light[#out.light + 1] = c.x .. "," .. c.y
@@ -841,7 +845,7 @@ describe("cooldowngroup", function()
   -- and its colour, or 0 with none.
   local function borderOf(g)
     local canvas = fake.find(function(c, d)
-      return c.parent == g.layer and d.rects ~= nil and d.width == 36 and d.height == 36
+      return c.parent == g.layer and d.rects ~= nil and d.width == 34 and d.height == 34
     end)
     return canvas and #canvas.rects or 0
   end
@@ -911,7 +915,7 @@ describe("cooldowngroup", function()
     local g = group(36)
     local function flashes()
       local flash = fake.find(function(c, d)
-        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 36
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end)
       g.step(1, 1)
       return flash ~= nil

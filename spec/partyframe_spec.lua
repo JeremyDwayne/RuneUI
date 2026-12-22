@@ -322,6 +322,26 @@ describe("partyframe", function()
     )
   end)
 
+  it("draws a low cell's border and a dead cell's dashes inside the black edge every cell keeps", function()
+    local element, tracker = grid()
+    draws(element, tracker, reads(PARTY, { Brunt = 0, Oakhelm = 100 }))
+    local edges, marks = {}, {}
+    fake.find(function(c, d)
+      if within(element, d) and fake.shown(c) and d.fill and d.rgb == draw.COLOURS.border and c.height > 13 then
+        edges[c.x .. "," .. c.y] = c
+      elseif within(element, d) and fake.shown(c) and d.rects ~= nil then
+        marks[#marks + 1] = c
+      end
+      return false
+    end)
+    assert.are.equal(2, #marks)
+    for _, mark in ipairs(marks) do
+      local edge = edges[(mark.x - 1) .. "," .. (mark.y - 1)]
+      assert.is_not_nil(edge)
+      assert.are.same({ edge.width - 2, edge.height - 2 }, { mark.width, mark.height })
+    end
+  end)
+
   it("shows flat cells and the closed line while the group window is closed", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY))

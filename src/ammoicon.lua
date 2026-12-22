@@ -33,6 +33,7 @@ local BLOCK_W = 9
 function ammoicon.create(root)
   local layer = draw.new(ui.Layer, root)
   set(layer, "hidden", true)
+  local edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0)
   local icon = draw.new(ui.Sprite, layer)
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
@@ -125,10 +126,12 @@ function ammoicon.create(root)
     end
     set(parts.blocks, "hidden", not blocks)
 
-    pos(background, iconX, 0)
-    draw.size(background, size, size)
-    pos(icon, iconX, 0)
-    draw.size(icon, size, size)
+    pos(edge, iconX, 0)
+    draw.size(edge, size, size)
+    pos(background, iconX + 1, 1)
+    draw.size(background, size - 2, size - 2)
+    pos(icon, iconX + 1, 1)
+    draw.size(icon, size - 2, size - 2)
     draw.icon(icon, model.icon)
     highlight.show(parts, "next", layer, earned, iconX, 0, size, size, buffed.rgb, buffed.border)
 

@@ -1,5 +1,6 @@
--- A flash over an icon: white over the whole of it, stepping down to nothing. src/cooldowngroup and src/aurarow start
--- one on a tile's parts, which hold its rectangle and the seconds it has left, and step it on the Logic tick.
+-- A flash over an icon: white over all of it inside its 1 pixel black edge, stepping down to nothing.
+-- src/cooldowngroup and src/aurarow start one on a tile's parts, which hold its rectangle and the seconds it has left,
+-- and step it on the Logic tick.
 local draw = require("src/draw")
 
 local flash = {}
@@ -22,10 +23,10 @@ end
 -- Flashes the size pixel tile at x, y on layer, building its rectangle on the first.
 function flash.start(parts, layer, x, y, size)
   if parts.flash == nil then
-    parts.flash = draw.rect(layer, draw.COLOURS.highlight, x, y, 0, 0)
+    parts.flash = draw.rect(layer, draw.COLOURS.highlight, 0, 0, 0, 0)
   end
-  draw.pos(parts.flash, x, y)
-  draw.size(parts.flash, size, size)
+  draw.pos(parts.flash, x + 1, y + 1)
+  draw.size(parts.flash, size - 2, size - 2)
   show(parts, LENGTH)
 end
 

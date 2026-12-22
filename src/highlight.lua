@@ -24,6 +24,7 @@ local function frame(canvas, x, y, w, h, t, colour)
   canvas:AddRectangle(x, y + t, t, h - 2 * t, colour)
   canvas:AddRectangle(x + w - t, y + t, t, h - 2 * t, colour)
 end
+highlight.frame = frame
 
 -- Draws dashes along a side from a to b: across when along is "x" at row y, else down at column x.
 local function dashes(canvas, along, fixed, a, b, colour)
@@ -69,9 +70,9 @@ function highlight.paint(canvas, w, h, rgb, border)
   end
 end
 
--- Shows a highlight round the w by h box at x, y on layer, holding its canvas and what it last painted in holder under
--- key: the canvas is built on first show, and repainted only when the size, colour or border changes. Hidden with on
--- false, or with border "none".
+-- Shows a highlight on the w by h icon at x, y on layer, just inside its 1 pixel black edge, holding its canvas and
+-- what it last painted in holder under key: the canvas is built on first show, and repainted only when the size, colour
+-- or border changes. Hidden with on false, or with border "none".
 function highlight.show(holder, key, layer, on, x, y, w, h, rgb, border)
   local canvas = holder[key]
   if not on or border == "none" then
@@ -84,7 +85,8 @@ function highlight.show(holder, key, layer, on, x, y, w, h, rgb, border)
     canvas = draw.new(ui.Canvas, layer)
     holder[key] = canvas
   end
-  draw.pos(canvas, x, y)
+  w, h = w - 2, h - 2
+  draw.pos(canvas, x + 1, y + 1)
   local painted = w .. ":" .. h .. ":" .. rgb .. ":" .. border
   if holder[key .. "Painted"] ~= painted then
     holder[key .. "Painted"] = painted

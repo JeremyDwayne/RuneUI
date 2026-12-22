@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
+local draw = require("src/draw")
 local savedammo = require("src/savedammo")
 local view = require("src/view")
 
@@ -79,6 +80,36 @@ describe("ammoicon", function()
     fake.writes = 0
     element.update(FREE, settings, true)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("has a black edge like every other icon, with its picture and the next hit highlight inside it", function()
+    local element, settings = icon({ name = "none" })
+    element.update(FREE, settings, true)
+    local function box(match)
+      local c = fake.find(function(c, d)
+        return match(d) and fake.shown(c)
+      end)
+      return { c.x, c.y, c.width, c.height }
+    end
+    local inside = { 1, 1, 43, 43 }
+    assert.are.same(
+      { 0, 0, 45, 45 },
+      box(function(d)
+        return d.fill and d.rgb == draw.COLOURS.border
+      end)
+    )
+    assert.are.same(
+      inside,
+      box(function(d)
+        return d.rects ~= nil
+      end)
+    )
+    assert.are.same(
+      inside,
+      box(function(d)
+        return d.object == 52303
+      end)
+    )
   end)
 
   it("shows the ammo's cooldown time where the earned time goes, with no stacks or highlight", function()

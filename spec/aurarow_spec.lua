@@ -33,7 +33,9 @@ describe("aurarow", function()
       local row = auraRow()
       row.update({ case.model }, case.bars == true)
       local b = row.bounds
-      assert.is_not_nil(outlineOf(row))
+      -- The outline leaves the icon's black edge showing round it.
+      local o = outlineOf(row)
+      assert.are.same({ b.x + 1, b.y + 1, b.w - 2, b.w - 2 }, { o.x, o.y, o.width, o.height })
       assert.is_nil(fake.find(function(_, d)
         return d.parent == row.layer
           and d.content == nil

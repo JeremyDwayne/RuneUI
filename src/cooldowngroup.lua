@@ -234,7 +234,7 @@ local function border(layer)
   return { sides = sides, chase = chase, all = all }
 end
 
--- Parts drawn over the whole tile, each built when first shown.
+-- Parts drawn over all of a tile inside its black edge, each built when first shown.
 local OVERLAYS = { "lit", "ready", "run", "flash" }
 
 -- Moves and sizes a tile's parts but its labels, which showTile places, for a size pixel tile at x, y.
@@ -253,41 +253,41 @@ local function placeTile(parts, x, y, size)
   end
   for _, over in ipairs(OVERLAYS) do
     if parts[over] ~= nil then
-      pos(parts[over], x, y)
+      pos(parts[over], x + 1, y + 1)
     end
   end
   local b = parts.border
   if b ~= nil then
-    local sides = b.sides
-    pos(sides[1], x, y)
-    draw.size(sides[1], size, BAND)
-    pos(sides[2], x + size - BAND, y)
-    draw.size(sides[2], BAND, size)
-    pos(sides[3], x, y + size - BAND)
-    draw.size(sides[3], size, BAND)
-    pos(sides[4], x, y)
-    draw.size(sides[4], BAND, size)
+    local sides, inner, far = b.sides, size - 2, size - 1 - BAND
+    pos(sides[1], x + 1, y + 1)
+    draw.size(sides[1], inner, BAND)
+    pos(sides[2], x + far, y + 1)
+    draw.size(sides[2], BAND, inner)
+    pos(sides[3], x + 1, y + far)
+    draw.size(sides[3], inner, BAND)
+    pos(sides[4], x + 1, y + 1)
+    draw.size(sides[4], BAND, inner)
   end
 end
 
 -- Moves piece over the part from a to b of side, 1 to 4 clockwise from the top, of parts' queued border band,
 -- measured from the corner the side starts at.
 local function placePiece(piece, parts, side, a, b)
-  local x = parts.x
-  local y = parts.y
+  local x, y = parts.x + 1, parts.y + 1
+  local far = parts.size - 2 - BAND
   local long = b - a + BAND
   set(piece, "hidden", false)
   if side == 1 then
     pos(piece, x + a, y)
     draw.size(piece, long, BAND)
   elseif side == 2 then
-    pos(piece, x + parts.size - BAND, y + a)
+    pos(piece, x + far, y + a)
     draw.size(piece, BAND, long)
   elseif side == 3 then
-    pos(piece, x + parts.size - BAND - b, y + parts.size - BAND)
+    pos(piece, x + far - b, y + far)
     draw.size(piece, long, BAND)
   else
-    pos(piece, x, y + parts.size - BAND - b)
+    pos(piece, x, y + far - b)
     draw.size(piece, BAND, long)
   end
 end
@@ -295,7 +295,7 @@ end
 -- Moves pieces, three at most, over share of a tile's band from phase of the way round it, clockwise from the top
 -- left corner, split across the sides it spans, and hides the pieces it needs none of.
 local function runSegment(parts, pieces, phase, share)
-  local run = parts.size - BAND
+  local run = parts.size - 2 - BAND
   local around = run * 4
   local from = math.floor(around * phase)
   local left = math.floor(around * share)
@@ -423,19 +423,16 @@ local function showLit(parts, layer, keybind, rgb)
   if lit == nil then
     lit = draw.new(ui.Canvas, layer)
     parts.lit = lit
-    pos(lit, parts.x, parts.y)
+    pos(lit, parts.x + 1, parts.y + 1)
   end
-  local size = parts.size
+  local size = parts.size - 2
   if parts.litSize ~= size or parts.litKey ~= keybind or parts.litRgb ~= rgb then
     parts.litSize, parts.litKey, parts.litRgb = size, keybind, rgb
     local solid = draw.opaque(rgb)
     draw.size(lit, size, size)
     lit:Clear()
     lit:AddRectangle(0, 0, size, size, rgb << 8 | WASH_ALPHA)
-    lit:AddRectangle(0, 0, size, 1, solid)
-    lit:AddRectangle(0, size - 1, size, 1, solid)
-    lit:AddRectangle(0, 0, 1, size, solid)
-    lit:AddRectangle(size - 1, 0, 1, size, solid)
+    highlight.frame(lit, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     lit:AddRectangle(size - w, 0, w, KEY_H, solid)
     local dark = style.dark(rgb)
