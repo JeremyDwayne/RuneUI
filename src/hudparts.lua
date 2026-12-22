@@ -89,15 +89,6 @@ function hudparts.blockSpans(count, width)
   return spans
 end
 
--- Paints count of max blocks across a w by h canvas, cleared first: held ones in rgb, the rest empty, each edged.
-function hudparts.blocks(canvas, count, max, w, h, rgb)
-  canvas:Clear()
-  for i, span in ipairs(hudparts.blockSpans(max, w)) do
-    canvas:AddRectangle(span.x, 0, span.w, h, draw.opaque(COLOURS.border))
-    canvas:AddRectangle(span.x + 1, 1, span.w - 2, h - 2, draw.opaque(i <= count and rgb or COLOURS.emptyBlock))
-  end
-end
-
 -- Bar marks are faint 1px lines across a bar: dark where the fill has passed them, light ahead of it.
 local MARK_DARK_ALPHA = 0.4
 local MARK_LIGHT_ALPHA = 0.3
