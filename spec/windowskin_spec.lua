@@ -1,14 +1,16 @@
 _G.log = function() end
 
--- Interface 1477 as the client builds it for three windows from src/data/windowframes: the backpack, open, with
+-- Interface 1477 as the client builds it for four windows from src/data/windowframes: the backpack, open, with
 -- sprites under its background :104, border :108 and tab strip :110 plus a label under the border, and its tabs
 -- :111, a selected and an unselected tab's background with an icon between them, the minimap,
--- closed until open() shows it, and the main action bar's window, open. Every write and component lookup counts.
+-- closed until open() shows it, the main action bar's window, open, and the Metrics window, closed. Every write and
+-- component lookup counts.
 -- lock() replaces every frame sprite with a new one in the game's look, as locking the interface does.
 local FRAMES = {
   { window = 103, statics = { 104, 108, 110, 111 } },
   { window = 94, statics = { 95, 100 } },
   { window = 69, statics = { 70, 71 } },
+  { window = 343, statics = { 344, 348, 349 } },
 }
 
 local function loadWindows()
@@ -48,7 +50,7 @@ local function loadWindows()
     end
   end
   for _, frame in ipairs(FRAMES) do
-    stub.windows[frame.window] = { visibleGlobal = frame.window ~= 94 }
+    stub.windows[frame.window] = { visibleGlobal = frame.window ~= 94 and frame.window ~= 343 }
     for _, staticID in ipairs(frame.statics) do
       local data = { children = children(staticID) }
       function data.IterateDynamicComponents(_, fn)
@@ -104,6 +106,15 @@ describe("windowskin", function()
     assert.are.same({ BLUE, BLUE, BLUE }, stub.rgbs(110))
     assert.are.same({ WHITE, WHITE, WHITE }, stub.rgbs(111))
     assert.are.same({ WHITE, WHITE, WHITE }, stub.rgbs(100))
+  end)
+
+  it("tints the Metrics window like any other", function()
+    local stub, windowskin = loadWindows()
+    stub.windows[343].visibleGlobal = true
+    windowskin.apply(SKIN)
+    assert.are.same({ DARK, DARK, DARK }, stub.rgbs(344))
+    assert.are.same({ BLUE, BLUE, BLUE }, stub.rgbs(348))
+    assert.are.same({ BLUE, BLUE, BLUE }, stub.rgbs(349))
   end)
 
   it("puts the game's look back on every window once restyling is turned off", function()

@@ -21,6 +21,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## Fixed
 
+- The game's Metrics window and its graph take your window colours and opacity like every other window.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 
 ## What moderators may want to know
