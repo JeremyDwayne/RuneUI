@@ -1,10 +1,7 @@
--- The profiles a player can start from. Each starts from one base, the HUD in Verdana with 220 by 40 unit frames, the
--- debuffs as timer bars under them, every party size showing the player's own cell and a Defensives buff group, and
--- fills the Buffs page's lists. All hold the src/presets cooldown bars, which show an ability once it is unlocked.
--- Endgame keeps an overload up, Leveling adds the combat potions a player levels with, and Skilling hides the combat
--- HUD and keeps up a familiar. A new install gets all three with Endgame in use, and the Manage profiles page adds
--- a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key),
--- so specs use a fake.
+-- The profiles a player can start from: Endgame, which keeps an overload up, Leveling, which adds the combat potions a
+-- player levels with, and Skilling, which hides the combat HUD and keeps up a familiar. A new install gets all three
+-- with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go through
+-- a store with get(key), set(key, table) and delete(key).
 local bardefs = require("src/bardefs")
 local buffmatch = require("src/buffmatch")
 local ids = require("src/ids")
@@ -142,10 +139,8 @@ LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME
 local DEFENSIVES_SIZE = 36
 
 -- What every template starts from before its own changes: LOOK, the debuffs on the player and the target as timer bars
--- as wide as their frames, every party size showing the player's own cell, and the Defensives buff group, the first,
--- which src/savedlayout places over the combat buffs, holding the defensive abilities' buffs by ability key. The global
--- cooldown on adrenaline and the party grid's place are the src/bardefs and src/savedlayout defaults, which a template
--- keeps as it is marked current.
+-- as wide as their frames, every party size showing the player's own cell, and a Defensives buff group of the defensive
+-- abilities' buffs. The first buff group's place in src/savedlayout is over the combat buffs.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)

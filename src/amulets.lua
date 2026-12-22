@@ -11,12 +11,9 @@ local function take(list, id)
   end
 end
 
--- Returns { update(change) }. change is an src/adapter amuletChange, or nil for none: { worn, pack, alike }, the worn
--- amulet's item id or nil, a list of the item id of the amulet in each backpack slot or false, and whether an amulet
--- may have swapped with one of its colour, which changes no item. update returns the amulet worn, or last worn under
--- another necklace, as a table { item } that stays the same one for as long as it can be followed, or nil before one is
--- worn. One that comes from elsewhere, as from the bank, is taken for the last one of its colour that went there, if
--- any did.
+-- Returns { update(change) }, which takes an src/adapter amuletChange or nil for none, and returns the amulet worn, or
+-- last worn under another necklace: a table { item } that stays the same one for as long as it can be followed, or nil
+-- before one is worn.
 function amulets.follower()
   -- The amulet in each backpack slot, those that went elsewhere, the latest first, the one on the neck and the one last
   -- on it.
@@ -43,6 +40,8 @@ function amulets.follower()
     end
   end
 
+  -- change is { worn, pack, alike }: the worn amulet's item id or nil, the id of the amulet in each backpack slot or
+  -- false, and whether an amulet may have swapped with one of its colour, which changes no item.
   function follower.update(change)
     if change == nil then
       return shown
@@ -61,6 +60,7 @@ function amulets.follower()
     if neck ~= nil and change.alike then
       swapAlike(pack)
     end
+    -- One from elsewhere, as from the bank, is taken for the last one of its colour that went there.
     local function arriving(id)
       return take(gone, id) or take(away, id) or { item = id }
     end

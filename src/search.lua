@@ -1,11 +1,7 @@
--- The search behind the src/aurasearch popup: which sources list a query's matches, and the rows a source lists. Rows
--- are { sprite, name, struct, source, kind, cause, info, subtitle, key, tag, findOnly }, from src/catalog,
--- src/abilitybook or src/itemindex, struct nil for an icon the catalog lacks, kind "buff" or "debuff" for one on you,
--- "target" for one you inflict or "ability", subtitle the line under a weapon special's weapon name, key an ability's
--- cooldown key or what a custom buff group holds a debuff by, tag the words before its second line and findOnly true
--- for a row listed only once a query names it. A query also finds what a nickname or a g before an ability's name
--- stands for. Each call takes one kind, or nil for every kind. Rows of one icon and one name, such as a boss's shared
--- effect, which is a second row for its struct, list once, since picking any of them picks the icon. Pure.
+-- Finds buffs, debuffs, abilities and items by name for the src/aurasearch popup: the sources that list a query's
+-- matches, and the rows a source lists. A row is one of src/catalog, src/abilitybook or src/itemindex. A query also
+-- finds what a nickname, or a g before an ability's name, stands for. Each call takes a row's kind, "buff", "debuff",
+-- "target" or "ability", or nil for every kind. Pure.
 local util = require("src/util")
 
 local search = {}
@@ -40,6 +36,7 @@ search.NICKNAMES = {
 }
 -- Fewest characters a query needs before rows marked findOnly, such as every wearable item, match.
 local FIND_ONLY = 3
+
 -- Whether text, which can be nil, holds query, a lowercase string.
 local function holds(text, query)
   return text ~= nil and text:lower():find(query, 1, true) ~= nil
@@ -96,7 +93,7 @@ local function ofKind(row, kind)
   return kind == nil or row.kind == kind
 end
 
--- What a list shows once: an ability's key, or an icon under one name.
+-- What a list shows once: an ability's key, or an icon under one name, since picking any row of an icon picks the icon.
 local function identity(row)
   return row.key or row.sprite .. ":" .. row.name:lower()
 end

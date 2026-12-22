@@ -1,8 +1,6 @@
--- Every ability a cooldown bar can hold, read from the game's own ability books, so an ability the game adds or
--- removes needs no update here. One book is read a call, and until all of them have been, a list kept here stands
--- in. An ability is known by its cooldown key, as in src/cooldowns. Which abilities the player has unlocked comes
--- from each one's level against the player's level, and from the game's unlock var for those it has one for. Pure:
--- client reads the books, levels and vars.
+-- Every ability a cooldown bar can hold, by its src/cooldowns key, and whether the player has unlocked it. They are
+-- read from the game's own ability books, one a call, so an ability the game adds or removes needs no update here.
+-- Until all have been read a list kept here stands in. Pure: client reads the books, levels and vars.
 local ammo = require("src/ammo")
 local ids = require("src/ids")
 local presets = require("src/presets")
@@ -189,14 +187,10 @@ local function plainName(name)
   return (name:gsub("<nbsp>", " "):gsub("<[^>]*>", ""):gsub(" %(Targeted%)$", ""))
 end
 
--- client: { book(enum), struct(name), hasCooldown(key), weapon(struct), level(skill), varbit(name), var(name) }. book
--- returns an enum's { struct, name, icon, level } entries, struct being the config name and level the one the ability
--- needs or nil, or nil when it does not read; struct returns one such entry or nil; hasCooldown says whether the
--- client has a cooldown var for a key; and weapon returns a weapon special's struct as { struct, name, icon, weapon },
--- weapon being its weapon's name, or nil. level returns the player's level in a SKILLS skill, varbit a varbit's
--- { base, mask } or nil when the client lacks it, and var a var's value. Those four may be left out, and a read that
--- gives nil leaves an ability unlocked. Returns { step, retry, complete, rows, info, available, version, unlocked,
--- relock, lockVersion, watches }.
+-- client is the src/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a book's
+-- { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's, with its
+-- weapon's name. hasCooldown(key) says whether a key has a cooldown var. level(skill), varbit(name) and var(name) say
+-- what the player has unlocked, and with none of the three every ability counts as unlocked.
 function abilitybook.create(client)
   -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
   -- book has been read.
@@ -346,8 +340,7 @@ function abilitybook.create(client)
   end
 
   -- Reads the next book, if any is left. One that does not read, or holds no ability with a cooldown, as before the
-  -- character's vars arrive, stops the reading until retry. Returns whether
-  -- this call read the last one.
+  -- character's vars arrive, stops the reading until retry. Returns whether this call read the last one.
   function book.step()
     if nextBook == nil then
       return false
@@ -382,10 +375,9 @@ function abilitybook.create(client)
     return version
   end
 
-  -- Every ability as a src/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name: the
-  -- books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
-  -- cooldown var. A stand-in the client has no struct for is left out, unless
-  -- src/presets names it. Read only.
+  -- Every ability as a src/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name: the books',
+  -- or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no cooldown var. A
+  -- stand-in that neither the client nor src/presets names is left out. Read only.
   function book.rows()
     if complete then
       return read

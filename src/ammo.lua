@@ -1,7 +1,5 @@
--- The ammo or spell in use as the ammo icon and the ammo text show it, and each ammo's stacks as its own bar does: each
--- ammo's short name, the buff bar icon that counts its stacks, the most it holds, the buff it earns at full and the
--- debuff bar icon of the cooldown before it builds stacks again, with the model built from what src/adapter reads and
--- the buff and debuff bars show. Pure data and logic.
+-- The ammo or spell in use, as the ammo icon, text and cooldown tile show it, and each ammo's stacks, as its own bar
+-- does, built from what src/adapter reads and what the buff and debuff bars show. Pure data and logic.
 local ids = require("src/ids")
 
 local ammo = {}
@@ -83,12 +81,10 @@ local function progress(kind, buff, debuff)
   return math.min(kind.max, counting and tonumber(counting.stacks) or 0)
 end
 
--- The model of what reads names, { item, name } for ammo or { icon, name } for a spell, or nil for neither.
--- buff(sprite) and debuff(sprite) give a buff or debuff bar icon's src/auras model or nil. Returns { icon, name, short,
--- bar, count, max, earned, cooldown }: icon is a sprite, or minus an item id; bar is the src/bardefs bar of its stacks
--- and count and max the stacks, nil for ammo that counts none; earned is the buff earned at full as { text, fill }
--- while it runs, when icon, name and short are the buff's; cooldown is the debuff bar's label of the time left before
--- stacks build again, while it shows and the earned buff does not, when count is 0.
+-- { icon, name, short, bar, count, max, earned, cooldown } for what reads names, { item, name } for ammo or { icon,
+-- name } for a spell, or nil for neither. buff(sprite) and debuff(sprite) give a bar icon's src/auras model or nil.
+-- Ammo that counts no stacks has no bar, count or max. While the buff earned at full runs, earned is its { text, fill }
+-- and icon, name and short are the buff's. cooldown is the label of the time before stacks build again.
 function ammo.model(reads, buff, debuff)
   if reads == nil or reads.name == nil then
     return nil

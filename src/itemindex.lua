@@ -4,11 +4,7 @@
 local itemindex = {}
 
 -- An index over item ids 0 to last. read(objID) returns an item's name and whether it can be worn or wielded, or nil
--- for no item. Returns { step(batch), done(), rows(), find(query, most) }: step reads the next batch ids and returns
--- whether every id is read, rows gives one row a name, { sprite, name, source = "Items", kind = "buff", findOnly =
--- true }, for the first id that can be worn under it, the copy the buff bar shows, minus the id as its sprite, and find
--- lists up to most items whose name holds query, in lower case, as { id, name }, each name once by its first id, those
--- whose name starts with it first.
+-- for no item.
 function itemindex.create(read, last)
   local nextID = 0
   local rows = {}
@@ -17,6 +13,7 @@ function itemindex.create(read, last)
   local names, ids, known = {}, {}, {}
   local index = {}
 
+  -- Reads the next batch ids and returns whether every id has been read.
   function index.step(batch)
     local to = math.min(last, nextID + batch - 1)
     for objID = nextID, to do
@@ -42,10 +39,13 @@ function itemindex.create(read, last)
     return nextID > last
   end
 
+  -- A src/search row for each name with an item that can be worn, under the first such id, the copy the buff bar shows.
   function index.rows()
     return rows
   end
 
+  -- Up to most items whose name holds query, in lower case, as { id, name }, each name once by its first id, those
+  -- whose name starts with it first.
   function index.find(query, most)
     local first, rest = {}, {}
     for i, name in ipairs(names) do

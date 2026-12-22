@@ -134,25 +134,8 @@ local function byCasts(a, b)
   return a.first < b.first
 end
 
--- Returns a tracker. onVar takes every var change and counts each send of the just-used ability as a cast, a
--- repeat of the same ability included. onTick(reads, readJustUsed) runs once per server tick with
--- { inCombat, total, shown, open, boss, target }: total is the Metrics total's text, shown whether its label shows,
--- since a hidden label is stale, and open whether the Metrics window is open; boss is the boss bar's name and target
--- the target's, each nil or false for none. readJustUsed returns { key, name, icon } for the ability just used and is
--- called only on a tick with a cast. A fight starts on combat and ends after GRACE ticks out of it, unless the boss
--- bar still names its boss.
--- onTick returns the fight on the tick it ends: { name, boss, ticks, damage, casts, abilities }, with boss
--- whether a boss bar showed, ticks running to its last cast or hit, casts a list of { ticks since the start, key }
--- and abilities { name, icon } by key. damage is nil unless the total showed on that tick, so it counts every
--- hit, and unless the fight had a total to count from: the one before it, or one read within LEAD ticks.
--- model() is nil before the first fight, then one table kept between calls: { name, active, ticks, damage, dps,
--- dpm, missing, casts, abilities }, with abilities every one cast, most cast first, as { key, name, icon, casts }. Its
--- damage counts from the first total shown in the fight, and its rates run over the ticks since, so Metrics opened mid
--- fight still measures the rest. damage is nil while no total shows, and missing then says why: "closed" for Metrics
--- closed, "column" for open with no damage column, and "missed" for a fight that ended and can no longer be measured.
--- A fight that ended without its damage takes it from a total that shows before the next fight.
--- wantsTotal() says whether the total is worth reading this tick, and changed() reports once whether the model
--- changed.
+-- Returns a tracker of the fight in progress, or the last one. A fight starts on combat and ends after GRACE ticks out
+-- of it, unless the boss bar still names its boss.
 function fights.tracker()
   local now = 0
   local pending = 0
@@ -171,6 +154,7 @@ function fights.tracker()
 
   local tracker = {}
 
+  -- Takes every var change. Each send of the just-used ability is a cast, a repeat of the same one included.
   function tracker.onVar(name)
     if name == "COMBATV2_JUST_USED_ABILITY" then
       pending = pending + 1
@@ -256,6 +240,10 @@ function fights.tracker()
     changed = true
   end
 
+  -- The fight as src/savedfights saves it: boss says whether a boss bar showed, ticks runs to its last cast or hit,
+  -- casts lists { ticks since the start, key } and abilities holds { name, icon } by key. damage is nil unless it
+  -- counts every hit: the total has to show on this tick, and to have shown before the fight or within LEAD ticks of
+  -- its start.
   local function finished()
     local abilities = {}
     for key, ability in pairs(fight.abilities) do
@@ -271,7 +259,8 @@ function fights.tracker()
     }
   end
 
-  -- Why the fight shows no damage.
+  -- Why the fight shows no damage: "closed" for Metrics closed, "column" for open with no damage column, and "missed"
+  -- for a fight that ended and can no longer be measured.
   local function missing(reads)
     if reads.open then
       return "column"
@@ -279,6 +268,10 @@ function fights.tracker()
     return (fight.active or tracker.wantsTotal()) and "closed" or "missed"
   end
 
+  -- Runs once per server tick and returns the fight on the tick it ends. reads is { inCombat, total, shown, open, boss,
+  -- target }: total the text of the Metrics total, shown whether its label shows, since a hidden one is stale, open
+  -- whether the window is open, and boss and target the names of the boss bar and the target, nil or false for none.
+  -- readJustUsed returns the ability just used as { key, name, icon }, and is called only on a tick with a cast.
   function tracker.onTick(reads, readJustUsed)
     now = now + 1
     local casts = pending
@@ -357,10 +350,16 @@ function fights.tracker()
     return ended
   end
 
+  -- nil before the first fight, then one table kept between calls: { name, active, ticks, damage, dps, dpm, missing,
+  -- casts, abilities }. abilities lists { key, name, icon, casts }, most cast first. damage counts from the first total
+  -- shown in the fight, and the rates run over the ticks since, so Metrics opened mid fight measures the rest. It is
+  -- nil while no total shows, when missing says why.
   function tracker.model()
     return model
   end
 
+  -- Whether the Metrics total is worth reading this tick: in a fight, or for CATCH_UP ticks after one that ended
+  -- without its damage.
   function tracker.wantsTotal()
     if fight == nil then
       return false
@@ -368,6 +367,7 @@ function fights.tracker()
     return fight.active or (fight.baseline ~= nil and not fresh and sinceEnd < fights.CATCH_UP)
   end
 
+  -- Reports once whether the model changed.
   function tracker.changed()
     local was = changed
     changed = false
