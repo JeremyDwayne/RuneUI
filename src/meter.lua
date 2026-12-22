@@ -370,8 +370,7 @@ function meter.create(root, deps)
     scroll = showBar(scrolls, w - PAD - scrollbar.WIDTH, rowsY or 0, fit, #abilities * ROW_H)
     local first = math.floor(scroll / ROW_H + 0.5)
 
-    local moved = bounds.w ~= w or bounds.h ~= h
-    bounds.w, bounds.h = w, h
+    local moved = hudparts.setBounds(element, 0, 0, w, h)
     size(layer, w, h)
     size(edge, w, h)
     size(fill, w - 2, h - 2)

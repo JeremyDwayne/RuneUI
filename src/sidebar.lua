@@ -286,8 +286,7 @@ function sidebar.create(root, deps)
     end
     local face = column and column.w or BAR_W
     local w, h = face + TAB_W, column and column.h or BAR_H
-    local moved = bounds.w ~= w or bounds.h ~= h
-    bounds.w, bounds.h = w, h
+    local moved = hudparts.setBounds(s, 0, 0, w, h)
     size(layer, COLUMN_W + TAB_W, h)
     size(p.layer, COLUMN_W + TAB_W, h)
     fit(p.face, 0, 0, face, h)

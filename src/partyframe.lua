@@ -267,9 +267,8 @@ function partyframe.create(root, tooltip)
   set(layer, "hidden", true)
   local tier = party.TIER_DEFAULTS.party
   local bounds = { x = 0, y = 0, w = tier.w, h = 5 * (tier.h + party.GAP) - party.GAP }
-  -- origin is the point of the layer its place is, which moves in as the layer makes room for tags outside the cells.
-  local origin = { x = 0, y = 0 }
-  local grid = { layer = layer, bounds = bounds, origin = origin }
+  -- The origin moves in as the layer makes room for tags outside the cells.
+  local grid = { layer = layer, bounds = bounds, origin = { x = 0, y = 0 } }
   local cells = {}
   local current = NO_CELLS
   local look = DEFAULT_LOOK
@@ -386,11 +385,8 @@ function partyframe.create(root, tooltip)
       showTooltip(hover.index)
     end
     local x, y = model.x - model.originX, model.y - model.originY
-    local moved = bounds.x ~= x or bounds.y ~= y or bounds.w ~= model.width or bounds.h ~= model.height
-    moved = moved or origin.x ~= model.originX or origin.y ~= model.originY
-    bounds.x, bounds.y, bounds.w, bounds.h = x, y, model.width, model.height
-    origin.x, origin.y = model.originX, model.originY
-    return moved
+    local moved = hudparts.setBounds(grid, x, y, model.width, model.height)
+    return hudparts.setOrigin(grid, model.originX, model.originY) or moved
   end
 
   -- The name of the member whose cell the mouse is over, or nil.

@@ -126,10 +126,6 @@ local function unitFrame(root, kind, power)
     prayerBar.h = power and math.min(prayerHeight, h - 3 - MIN_HEALTH) or 0
     healthBar.h = power and h - prayerBar.h - 3 or h - 2
     prayerBar.y = healthBar.h + 2
-    frame.width = w
-    frame.height = h
-    bounds.w = w
-    bounds.h = h
     draw.size(layer, w, h)
     draw.size(border, w, h)
     draw.size(track, inner, healthBar.h)
@@ -151,8 +147,8 @@ local function unitFrame(root, kind, power)
       part.style = text
       part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
-      local y = math.min(part.bar.y, frame.height - 1 - h)
-      local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, frame.width, h)
+      local y = math.min(part.bar.y, bounds.h - 1 - h)
+      local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
       part.right = x + w
       part.centre = column == 1 and x + w / 2 or nil
       set(part.label, "hidden", not text.on)
@@ -165,7 +161,7 @@ local function unitFrame(root, kind, power)
       local dark = false
       if text.rgb == nil and on.bright and on.fill ~= nil then
         local right = part.centre and part.centre + labels.width(part.text or "", text.points) / 2 or part.right
-        dark = on.fill >= (right - 1) / (frame.width - 2)
+        dark = on.fill >= (right - 1) / (bounds.w - 2)
       end
       hudparts.styleFont(part.label, text.font, shown, dark, text.rgb)
     end
@@ -225,11 +221,8 @@ local function unitFrame(root, kind, power)
     end
     shown = look
     local size = look.frames[kind]
-    local moved = frame.width ~= size.width or frame.height ~= size.height
-    if moved or frame.prayer ~= size.prayer then
-      frame.prayer = size.prayer
-      resize(size.width, size.height, size.prayer)
-    end
+    local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
+    resize(size.width, size.height, size.prayer)
     local rgb = look[kind]
     healthBar.bright = look.auto and style.dark(rgb)
     health.setColour(rgb)

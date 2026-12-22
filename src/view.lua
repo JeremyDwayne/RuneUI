@@ -19,6 +19,7 @@ local stackbar = require("src/stackbar")
 local stackgroup = require("src/stackgroup")
 local tooltip = require("src/tooltip")
 local unitframe = require("src/unitframe")
+local util = require("src/util")
 
 local view = {}
 
@@ -101,6 +102,26 @@ function view.arrange(elements, positions, anchors, homes)
     view.place(element, resolved[name])
   end
   return resolved, against
+end
+
+-- Makes elements, by name, hold those of wanted, a list of names, in place of held, the last such list: destroys each
+-- one left out and adds each new one as create(name) returns it. Returns whether one went or came.
+function view.match(elements, held, wanted, create)
+  local changed = false
+  for _, name in ipairs(held) do
+    if util.indexOf(wanted, name) == nil then
+      elements[name].destroy()
+      elements[name] = nil
+      changed = true
+    end
+  end
+  for _, name in ipairs(wanted) do
+    if elements[name] == nil then
+      elements[name] = create(name)
+      changed = true
+    end
+  end
+  return changed
 end
 
 -- Lets view.hold hide and view.fade fade every element, by name: the world map hides the HUD, and the Out of

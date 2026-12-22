@@ -6,6 +6,7 @@ local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
 local util = require("src/util")
+local view = require("src/view")
 
 local cooldownbars = {}
 
@@ -35,32 +36,24 @@ function cooldownbars.create(deps)
   -- The combat style of the last update.
   local shownStyle = nil
 
-  -- Makes the elements match the saved bars and their settings. Returns whether one went or changed its bounds.
+  -- Makes the elements match the saved bars and their settings. Returns whether one came, went or changed its bounds.
   local function match()
     if matched == saved.groupsVersion() then
       return false
     end
-    local went = false
     matched = saved.groupsVersion()
-    for _, name in ipairs(names) do
-      if saved.group(name) == nil then
-        elements[name].destroy()
-        elements[name] = nil
-        went = true
-      end
-    end
-    names = saved.groupNames()
+    local wanted = saved.groupNames()
+    local moved = view.match(elements, names, wanted, deps.create)
+    names = wanted
     combat = false
     for _, name in ipairs(names) do
-      combat = combat or saved.group(name).rule.show == "combat"
-      if elements[name] == nil then
-        elements[name] = deps.create()
-        elements[name].press(pressed)
-      end
-      went = elements[name].configure(saved.group(name), saved.tileColours()) or went
-      elements[name].retry()
+      local group, element = saved.group(name), elements[name]
+      combat = combat or group.rule.show == "combat"
+      moved = element.configure(group, saved.tileColours()) or moved
+      element.press(pressed)
+      element.retry()
     end
-    return went
+    return moved
   end
 
   local function keysOf(name, style, hands)

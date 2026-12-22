@@ -793,7 +793,7 @@ function appearancepage.create(page, width, height, deps)
       draw.pos(aura.layer, PREVIEW_X + tilesW + 2 * PREVIEW_GAP - aura.bounds.x, PREVIEW_Y - aura.bounds.y)
       local framesY = PREVIEW_Y + TILE_SIZE + 2 * PREVIEW_GAP
       draw.pos(player.layer, PREVIEW_X, framesY)
-      draw.pos(target.layer, PREVIEW_X + player.width + PREVIEW_GAP, framesY)
+      draw.pos(target.layer, PREVIEW_X + player.bounds.w + PREVIEW_GAP, framesY)
     end
   end)
 end

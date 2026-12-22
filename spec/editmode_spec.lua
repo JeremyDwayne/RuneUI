@@ -490,7 +490,7 @@ describe("edit mode", function()
       fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
-      local bottom = saved.positions().player.y + elements.player.height
+      local bottom = saved.positions().player.y + elements.player.bounds.h
       assert.are.equal(held and -313 or -312, bottom)
     end
   end)

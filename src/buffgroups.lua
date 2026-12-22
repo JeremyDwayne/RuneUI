@@ -3,6 +3,7 @@
 -- elements sit in the HUD's element table under the groups' names, so view.arrange and edit mode place them like any
 -- other.
 local savedauras = require("src/savedauras")
+local view = require("src/view")
 
 local buffgroups = {}
 
@@ -26,35 +27,21 @@ function buffgroups.create(deps)
       return false
     end
     matched = saved.buffGroupsVersion()
-    local went = false
-    local held = {}
+    local wanted = {}
     for _, name in ipairs(saved.buffGroupNames()) do
-      local group = saved.buffGroup(name)
-      if #group.sprites > 0 then
-        held[#held + 1] = name
+      if #saved.buffGroup(name).sprites > 0 then
+        wanted[#wanted + 1] = name
       end
     end
+    local moved = view.match(elements, names, wanted, function(name)
+      models[name], sources[name] = {}, {}
+      return deps.create(name, saved.buffGroup(name))
+    end)
+    names = wanted
     for _, name in ipairs(names) do
-      local group = saved.buffGroup(name)
-      if group == nil or #group.sprites == 0 then
-        elements[name].destroy()
-        elements[name] = nil
-        models[name] = nil
-        sources[name] = nil
-        went = true
-      end
+      moved = elements[name].configure(saved.buffGroup(name)) or moved
     end
-    names = held
-    for _, name in ipairs(names) do
-      if elements[name] == nil then
-        elements[name] = deps.create(name, saved.buffGroup(name))
-        models[name] = {}
-        sources[name] = {}
-        went = true
-      end
-      went = elements[name].configure(saved.buffGroup(name)) or went
-    end
-    return went
+    return moved
   end
 
   local groups = {}
