@@ -133,14 +133,12 @@ end
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
 local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 45, 220, 45
--- The src/party tiers every template fills by columns, a duo's and a party's cells in one column.
-local COLUMNS = { "duo", "party" }
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- What every template starts from before its own changes: LOOK, every party size showing the player's own cell with a
--- duo's and a party's in one column, and the Defensives buff group, the first, which src/savedlayout places over the
+-- What every template starts from before its own changes: LOOK, every party size showing the player's own cell, and the
+-- Defensives buff group, the first, which src/savedlayout places over the
 -- combat buffs, holding the defensive abilities' buffs by ability key. The global cooldown on adrenaline and the party
 -- grid's place are the src/bardefs and src/savedlayout defaults, which a template keeps as it is marked current.
 local function base(s)
@@ -149,9 +147,6 @@ local function base(s)
   end
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
-  end
-  for _, id in ipairs(COLUMNS) do
-    s.setPartyTier(id, "fill", "columns")
   end
   local name = s.addBuffGroup()
   s.renameBuffGroup(name, "Defensives")

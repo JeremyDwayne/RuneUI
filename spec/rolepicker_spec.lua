@@ -54,17 +54,17 @@ describe("rolepicker.layout", function()
     assert.are.same({ 54, 184, "CPR" }, { layout.tiles[9].x, layout.tiles[9].y, layout.tiles[9].tag })
   end)
 
-  it("lists the chosen tags whole, or cut alike until their line fits", function()
-    assert.are.same(
-      { { text = "BT", x = 8, w = 32 }, { text = "Bomb", x = 44, w = 46 } },
-      rolepicker.chips({ "BT", "Bomb" })
-    )
-    local cut = {}
-    for i, chip in ipairs(rolepicker.chips({ "Chinner", "Bomb", "BT", "Protector" })) do
-      cut[i] = chip.text
+  it("lists the chosen tags whole, starting a line when one is full", function()
+    local chips, extra = rolepicker.chips({ "BT", "Bomb" })
+    assert.are.same({ { text = "BT", x = 8, y = 0, w = 32 }, { text = "Bomb", x = 44, y = 0, w = 46 } }, chips)
+    assert.are.equal(0, extra)
+    local lines = {}
+    chips, extra = rolepicker.chips({ "Chinner", "Bomb", "BT", "Protector" })
+    for i, chip in ipairs(chips) do
+      lines[i] = chip.y // 20
       assert.is_true(chip.x + chip.w <= 188)
     end
-    assert.are.same({ "Chi", "Bom", "BT", "Pro" }, cut)
+    assert.are.same({ { 0, 0, 0, 1 }, 20 }, { lines, extra })
   end)
 end)
 
@@ -128,14 +128,20 @@ describe("rolepicker", function()
     assert.are.equal(0, state.refreshes)
   end)
 
-  it("gives no fifth tag until one is taken off", function()
+  it("takes any number of tags, growing upward for each line of them so the tiles stay under the mouse", function()
     local picker, _, tracker = create()
     picker.open("Oakhelm", 100, 100)
-    for _, tag in ipairs({ "BT", "TL5", "Vit", "NT", "CPR" }) do
+    local layer, body = label("Oakhelm").parent, label("Vorago").parent
+    local tiles = layer.y + body.y
+    for _, tag in ipairs({ "BT", "TL5", "Vit", "NT", "CPR", "PT" }) do
       fake.press(tag)
+      assert.are.equal(tiles, layer.y + body.y)
     end
-    assert.are.same({ "BT", "TL5", "Vit", "NT" }, tracker.tags("Oakhelm"))
-    assert.are.equal(draw.WINDOW.mutedText, label("CPR").rgb)
+    assert.are.same({ "BT", "TL5", "Vit", "NT", "CPR", "PT" }, tracker.tags("Oakhelm"))
+    assert.are.same({ 80, 232 }, { layer.y, layer.height })
+    -- With no room over it, it grows down instead.
+    picker.open("Oakhelm", 100, 0)
+    assert.are.equal(0, label("Oakhelm").parent.y)
   end)
 
   it("gives a typed tag on Enter, once, and clears the field, leaving it alone as it is typed", function()

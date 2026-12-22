@@ -1,20 +1,20 @@
--- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first
--- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
--- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of
--- its own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into
--- its bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
--- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
--- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
--- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
--- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
--- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
--- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest.
--- The ninth gives the player and target frames the one size both shared, and runs before the third, which reads it.
--- After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew
--- it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the
--- party grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's, and runs last.
--- Choices a player made stay. Pure: reads and writes go through a store with
--- get(key) and set(key, table), so specs use a fake.
+-- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first takes
+-- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the current
+-- src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
+-- leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its bars.
+-- The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The fifth
+-- hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so the two
+-- new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew with,
+-- before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has never
+-- saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size, which it
+-- drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a running
+-- buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest. The
+-- ninth gives the player and target frames the one size both shared, and runs before the third, which reads it. After
+-- the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew it
+-- before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the party
+-- grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's. The eleventh keeps a
+-- duo's and a party's cells the size they were, filling rows with their tags inside, and runs last. Choices a player
+-- made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
@@ -24,7 +24,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 10
+local VERSION = 11
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -325,6 +325,29 @@ local function keepPlaces(store)
   store.set(savedbars.KEY, bars)
 end
 
+-- How a duo's and a party's cells drew before they started in one column with their tags left of them.
+local OLD_PARTY = {
+  duo = { w = 112, h = 46, fill = "rows", tagPlace = "in7", tagGrow = "row" },
+  party = { w = 84, h = 40, fill = "rows", tagPlace = "in7", tagGrow = "row" },
+}
+
+-- The eleventh upgrade: a duo's and a party's cells keep each of those the profile has not saved.
+local function keepParty(store)
+  local saved = tableOr(store.get("party"))
+  local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
+  for id, old in pairs(OLD_PARTY) do
+    local tier = tableOr(tiers[id])
+    for field, value in pairs(old) do
+      if tier[field] == nil and grid[field] == nil then
+        tier[field] = value
+      end
+    end
+    tiers[id] = tier
+  end
+  saved.tiers = tiers
+  store.set("party", saved)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -371,6 +394,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 10 and earlier then
     splitAmmo(store)
+  end
+  if version < 11 and earlier then
+    keepParty(store)
   end
   savedupgrade.markCurrent(store)
 end

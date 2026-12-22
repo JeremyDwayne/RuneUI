@@ -9,8 +9,10 @@ local AWAY = 2
 local TALLER = 3
 local WIDER = 6
 local RAID_WIDER = 2
--- The width a line of tags inside a cell leaves for the leader's icon and for the label beside it.
+-- The width a line of tags inside a cell leaves for the leader's icon and for the label beside it, and the height tags
+-- in its middle column leave for each of its two labels.
 local LABEL_ROOM = 48
+local LABEL_H = 13
 
 -- Every place as { id, side, col, row, label }: side nil inside the cell, or the side of it the tags are on, and col
 -- and row from 0 to 2 across and down the cell.
@@ -112,7 +114,7 @@ end
 
 -- Lays tags, a member's list in order, on a w by h cell from the place with id as a tier's settings say: tagGrow "row"
 -- or "column", tagLine the tags in a line, tagMost how many show and tagSize their text size. raid narrows them.
--- Inside a cell a line leaves room for a label, and tags that do not fit are left out but the first. Returns
+-- Inside a cell tags leave room for the labels, and those that do not fit are left out but the first. Returns
 -- { x, y, w, h, place, lines, <each tag> }, the set's box from the cell's top left, how many tags tall it is and each
 -- tag as { text, tag, x, y, w, h }, where one without tag counts those left out, such as "+2".
 function tagplaces.arrange(tags, settings, id, w, h, raid)
@@ -126,6 +128,9 @@ function tagplaces.arrange(tags, settings, id, w, h, raid)
   if inside then
     maxW = raid and w // 2 or place.col == 1 and w - 2 or w - 2 - LABEL_ROOM
     maxH = h - 2
+    if place.col == 1 and not raid then
+      maxH = math.min(maxH, math.max(tagH, maxH - 2 * LABEL_H))
+    end
   end
 
   local texts, lines, setW, setH

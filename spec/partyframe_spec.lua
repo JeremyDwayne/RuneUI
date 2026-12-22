@@ -8,11 +8,12 @@ local view = require("src/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
-local TIERS = samples.withSelf(party.TIER_DEFAULTS)
+local ROWS = samples.rowTiers()
+local TIERS = samples.withSelf(ROWS)
 
 -- The default tiers with changes to the Party size's settings, each tier showing the player's cell.
 local function partyTiers(changes)
-  local tiers = samples.withSelf(party.TIER_DEFAULTS)
+  local tiers = samples.withSelf(ROWS)
   for field, value in pairs(changes) do
     tiers.party[field] = value
   end
@@ -56,6 +57,11 @@ local function draws(element, tracker, group)
 end
 
 local PARTY = { "Oakhelm", "Mirelle", "Brunt" }
+
+-- Whether d is a part of a cell or a tag of element's, which its layer holds a layer each for.
+local function within(element, d)
+  return d.parent ~= nil and d.parent.parent == element.layer
+end
 
 describe("partyframe", function()
   before_each(fake.reset)
@@ -174,7 +180,7 @@ describe("partyframe", function()
 
   it("sizes its bounds to the tier's grid, reports the change once and keeps them while hidden", function()
     local element, tracker = grid()
-    assert.are.same({ 428, 40 }, { element.bounds.w, element.bounds.h })
+    assert.are.same({ 112, 233 }, { element.bounds.w, element.bounds.h })
     assert.is_true(draws(element, tracker, reads(PARTY)))
     assert.are.same({ 256, 40 }, { element.bounds.w, element.bounds.h })
     assert.is_false(draws(element, tracker, reads(PARTY)))
@@ -190,7 +196,7 @@ describe("partyframe", function()
     assert.is_nil(element.rowBoxes())
     element.layer:SetPos(300, 500)
     tracker.read(reads({ "Oakhelm", "Mirelle", "Brunt" }))
-    element.update(tracker.model(ME, party.TIER_DEFAULTS))
+    element.update(tracker.model(ME, ROWS))
     assert.are.same(
       { { x = 300, y = 500, w = 84, h = 40 }, false, { x = 386, y = 500, w = 84, h = 40 } },
       element.rowBoxes()
@@ -199,7 +205,7 @@ describe("partyframe", function()
 
   it("keeps its bottom right corner in place as a grid growing up and left gains members", function()
     local element, tracker = grid()
-    local tiers = samples.withSelf(party.TIER_DEFAULTS, { growX = "left", growY = "up" })
+    local tiers = samples.withSelf(ROWS, { growX = "left", growY = "up" })
     local function corner(group)
       tracker.read(reads(group))
       element.update(tracker.model(ME, tiers))
@@ -219,7 +225,7 @@ describe("partyframe", function()
     assert.is_nil(label("Chinner"))
     assert.is_truthy(label("NT"))
     local cover = fake.find(function(_, d)
-      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+      return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cover, "ONMOUSEOVER")
     assert.is_truthy(label("Chinner"))
@@ -243,7 +249,7 @@ describe("partyframe", function()
     assert.are.same({ x, w }, { name.x, name.width })
   end)
 
-  it("draws tags outside the cell in their own text size and reports the bounds they widen", function()
+  it("draws tags outside the cell in their own text size over every cell, leaving the bounds alone", function()
     local tiers = partyTiers({ tagPlace = "right1", tagSize = 12 })
     local element, tracker = grid()
     element.setLook(samples.look({}, nil, tiers))
@@ -251,9 +257,39 @@ describe("partyframe", function()
     element.update(tracker.model(ME, tiers))
     assert.is_false(element.update(tracker.model(ME, tiers)))
     tracker.toggleTag("Oakhelm", "NT")
-    assert.is_true(element.update(tracker.model(ME, tiers)))
+    assert.is_false(element.update(tracker.model(ME, tiers)))
     assert.are.same({ 86, 0, "NOTOSANS_BOLD_12" }, { label("NT").x, label("NT").y, label("NT").font })
-    assert.are.equal(3 * (84 + 2 + 23 + 2) - 2, element.bounds.w)
+    assert.are.equal(3 * 86 - 2, element.bounds.w)
+    -- Its layer comes after the cells', which the client draws first.
+    local names, tags = label("Brunt").parent, label("NT").parent
+    assert.are.equal(element.layer, tags.parent)
+    local at = {}
+    for i, c in ipairs(fake.created) do
+      at[c] = i
+    end
+    assert.is_true(at[names] < at[tags])
+    tiers.party.tagPlace = "left1"
+    assert.is_true(element.update(tracker.model(ME, tiers)))
+    assert.are.same({ 25, 0, 256 }, { element.origin.x, element.bounds.x, element.bounds.w })
+  end)
+
+  it("cuts a name to the room its tags leave, and each label keeps clear of tags in the middle", function()
+    local tiers = partyTiers({ w = 60 })
+    local element, tracker = grid()
+    tracker.near("Bo", true)
+    tracker.read(reads({ "Wilhelmina", "Mirelle", "Bo" }, { Bo = 5000 }))
+    element.update(tracker.model(ME, tiers))
+    assert.is_nil(label("Wilhelmina"))
+    assert.is_truthy(label("Wilhelmi"))
+    assert.is_truthy(label("Bo"))
+    tiers = partyTiers({ w = 112, h = 45, tagPlace = "in5", tagGrow = "column" })
+    for _, tag in ipairs({ "BT", "NT", "PT" }) do
+      tracker.toggleTag("Bo", tag)
+    end
+    element.update(tracker.model(ME, tiers))
+    local name, number, tag = label("Bo"), label("5,000"), label("BT")
+    assert.is_true(name.y + name.height <= tag.y)
+    assert.is_true(number.y >= tag.y + tag.height)
   end)
 
   it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
@@ -269,19 +305,19 @@ describe("partyframe", function()
     assert.are.equal(
       1,
       fake.find(function(_, d)
-        return d.parent == element.layer and (d.clears or 0) > 0
+        return within(element, d) and (d.clears or 0) > 0
       end).clears
     )
     assert.are.equal(
       draw.COLOURS.adrenaline,
       fake.find(function(_, d)
-        return d.parent == element.layer and d.width == 20 and d.height == 13 and d.rgb ~= draw.COLOURS.text
+        return within(element, d) and d.width == 20 and d.height == 13 and d.rgb ~= draw.COLOURS.text
       end).rgb
     )
     assert.are.equal(
       25847,
       fake.find(function(_, d)
-        return d.parent == element.layer and d.sprite ~= nil
+        return within(element, d) and d.sprite ~= nil
       end).sprite
     )
   end)
@@ -301,7 +337,7 @@ describe("partyframe", function()
     local element, tracker = view.partyGrid(fake.component(), view.tooltip(fake.component())), party.tracker()
     draws(element, tracker, reads(PARTY))
     local cell = fake.find(function(_, d)
-      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+      return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cell, "ONMOUSEOVER")
     element.update({ hidden = true })
@@ -315,7 +351,7 @@ describe("partyframe", function()
     draws(element, tracker, reads(PARTY))
     draws(element, tracker, { open = false })
     local cell = fake.find(function(_, d)
-      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+      return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cell, "ONMOUSEOVER")
     assert.are.equal("Oakhelm", element.hovered())
@@ -330,7 +366,7 @@ describe("partyframe", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY))
     local cover = fake.find(function(_, d)
-      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+      return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
     end)
     fake.hook(cover, "ONMOUSEOVER")
     assert.is_truthy(label("Base tank"))

@@ -52,13 +52,13 @@ return {
     } },
     ["necrosis"] = { at = { -139, -283, 0, 0, 278, 6 }, labels = {
     } },
-    ["party"] = { at = { -428, -624, 0, 0, 256, 40 }, labels = {
-      { content = "9,372", x = 108, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "9,400", x = 194, y = 20, w = 40, h = 18, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Brunt", x = 174, y = 2, w = 80, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Mirelle", x = 88, y = 2, w = 80, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Oakhelm", x = 2, y = 2, w = 80, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["party"] = { at = { -428, -624, 0, 0, 112, 139 }, labels = {
+      { content = "9,372", x = 22, y = 69, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 22, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 116, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Brunt", x = 2, y = 96, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Mirelle", x = 2, y = 49, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Oakhelm", x = 2, y = 2, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["player"] = { at = { -390, -354, 0, 0, 250, 38 }, labels = {
       { content = "13.1K | 78%", x = 149, y = 1, w = 95, h = 29, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -1029,7 +1029,7 @@ return {
       { content = "Edda", x = 207, y = 25, w = 60, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
       { content = "Hask", x = 71, y = 25, w = 60, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
       { content = "Mirelle", x = 71, y = 1, w = 60, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
-      { content = "Oakhelm", x = 3, y = 1, w = 46, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
+      { content = "Oakhe", x = 3, y = 1, w = 46, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
       { content = "Tamsin", x = 207, y = 1, w = 60, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
       { content = "Ysolde", x = 3, y = 25, w = 60, h = 20, alignH = 1, alignV = 1, font = "CINZEL_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = false },
     } },

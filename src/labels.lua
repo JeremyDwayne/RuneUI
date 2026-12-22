@@ -140,6 +140,31 @@ function labels.width(text, points)
   return math.ceil(#text * points * CHAR_W)
 end
 
+-- A character's width as a share of its text size in the bold HUD fonts, by the kind it is.
+local NARROW, WIDE, CAPITAL, OTHER = 0.42, 1.05, 0.78, 0.66
+
+-- As much of name as fits w pixels at points, no shorter than one character, by each character's own width, so a name
+-- with room is never cut.
+function labels.cut(name, w, points)
+  local room = w / points
+  for i = 1, #name do
+    local c = name:sub(i, i)
+    if c:find("[fijlrtI%s%-]") then
+      room = room - NARROW
+    elseif c:find("[mwMW]") then
+      room = room - WIDE
+    elseif c:find("%u") then
+      room = room - CAPITAL
+    elseif c:find("[^\x80-\xBF]") then
+      room = room - OTHER
+    end
+    if room < 0 and i > 1 then
+      return (name:sub(1, i - 1):gsub("[\xC2-\xF4]$", ""))
+    end
+  end
+  return name
+end
+
 -- "Ek-ZekKil" -> "EZK", "Fractured Staff of Armadyl" -> "FSoA": the first letter of each part of a name split at
 -- spaces, hyphens and inner capitals, in its own case. Nil for a name of one part.
 local function initials(name)

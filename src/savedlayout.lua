@@ -86,7 +86,7 @@ local WINDOW_H = 1041
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
--- Half a column of five party cells, which the default party grid's top sits above the window's middle.
+-- How far the default party grid's top sits above the window's middle, about half a column of five party cells.
 local PARTY_HALF = 104
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 

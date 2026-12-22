@@ -7,6 +7,7 @@ local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local abilitybook = require("src/abilitybook")
+local party = require("src/party")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local view = require("src/view")
@@ -25,6 +26,20 @@ function samples.withSelf(tiers, changes)
     for field, value in pairs(changes or {}) do
       out[id][field] = value
     end
+  end
+  return out
+end
+
+-- The default party tiers with a duo's and a party's cells in rows, 112 by 46 and 84 by 40, and their tags at the
+-- bottom left inside them.
+function samples.rowTiers()
+  local out = samples.withSelf(party.TIER_DEFAULTS)
+  for id, size in pairs({ duo = { w = 112, h = 46 }, party = { w = 84, h = 40 } }) do
+    out[id].w, out[id].h, out[id].fill = size.w, size.h, "rows"
+    out[id].tagPlace, out[id].tagGrow = "in7", "row"
+  end
+  for _, tier in pairs(out) do
+    tier.showSelf = tier == out.raid
   end
   return out
 end

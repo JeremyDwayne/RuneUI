@@ -190,17 +190,16 @@ function partypage.create(page, width, height, deps)
     groups[id] = sampleGroup(count)
   end
 
-  -- Draws the chosen tier's grid in the middle of the preview, or from its top left when it is too big for it.
+  -- Draws the chosen tier's grid in the middle of the preview with its tags, leaving out the cells there is no room for
+  -- but the first.
   local function showPreview()
     local tiers = saved.partyTiers()
+    local tier = tiers[selected]
     preview.setLook(style.look(saved.appearance(), deps.tracker.style(), nil, tiers))
-    preview.update(groups[selected].model(OWN, tiers))
-    local b, origin = preview.bounds, preview.origin
-    draw.pos(
-      preview.layer,
-      math.max(PREVIEW_EDGE, (stageW - b.w) // 2) - b.x - origin.x,
-      math.max(PREVIEW_EDGE, (stageH - b.h) // 2) - b.y - origin.y
-    )
+    local model = groups[selected].model(OWN, tiers)
+    local box = party.fitCells(model, tier, stageW - 2 * PREVIEW_EDGE, stageH - 2 * PREVIEW_EDGE)
+    preview.update(model)
+    draw.pos(preview.layer, (stageW - box.w) // 2 - box.x, (stageH - box.h) // 2 - box.y)
   end
 
   -- Tabs ------------------------------------------------------------------------------------------------

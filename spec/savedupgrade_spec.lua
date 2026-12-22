@@ -326,6 +326,27 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("keeps an earlier profile's duo and party cells as they drew, but for what it saved", function()
+    local function cells(data)
+      local tiers = settings.load(fakeStore(data)).partyTiers()
+      local out = {}
+      for _, id in ipairs({ "duo", "party" }) do
+        local t = tiers[id]
+        out[id] = table.concat({ t.w, t.h, t.fill, t.tagPlace, t.tagGrow }, " ")
+      end
+      return out
+    end
+    local old = { duo = "112 46 rows in7 row", party = "84 40 rows in7 row" }
+    assert.are.same(old, cells({ upgraded = { version = 10 } }))
+    local saved = { tiers = { party = { w = 90, fill = "columns", tagPlace = "top1" } }, grid = { fill = "columns" } }
+    assert.are.same(
+      { duo = "112 46 columns in7 row", party = "90 40 columns top1 row" },
+      cells({ upgraded = { version = 10 }, party = saved })
+    )
+    local new = { duo = "112 45 columns left2 column", party = "112 45 columns left2 column" }
+    assert.are.same(new, cells({}))
+  end)
+
   it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()
     local function sizes(data)
       local look = settings.load(fakeStore(data)).appearance()

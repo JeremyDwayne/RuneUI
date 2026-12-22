@@ -1,7 +1,7 @@
 local party = require("src/party")
 local samples = require("spec/support/samples")
 
-local TIERS = party.TIER_DEFAULTS
+local TIERS = samples.rowTiers()
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 
 -- A group window read listing names, the first as leader, each at 9400 of 12000 lifepoints with rank sprite 25847.
@@ -216,13 +216,32 @@ describe("party tags", function()
     assert.is_nil(tracker.model(ME, samples.withSelf(TIERS)).cells[1].tags)
   end)
 
-  it("holds four tags a member and refuses blank or long ones", function()
+  it("holds as many tags as a member is given and refuses blank or long ones", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm"))
-    for _, tag in ipairs({ "A", " ", "B", "ElevenChars", "C", "D", "E" }) do
+    for _, tag in ipairs({ "A", " ", "B", "ElevenChars", "C", "D", "E", "F" }) do
       tracker.toggleTag("Oakhelm", tag)
     end
-    assert.are.same({ "A", "B", "C", "D" }, tracker.tags("Oakhelm"))
+    assert.are.same({ "A", "B", "C", "D", "E", "F" }, tracker.tags("Oakhelm"))
+  end)
+
+  it("starts a duo and a party in one column of 112 by 45 cells, three tags stacked left of each", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Mirelle", "Brunt"))
+    for _, tag in ipairs({ "BT", "Bomb", "TL5", "NT" }) do
+      tracker.toggleTag("Oakhelm", tag)
+    end
+    local model = tracker.model(ME, tiers)
+    assert.are.same({ 112, 139 }, { model.width, model.height })
+    local set = model.cells[1].tags
+    local shownTags = {}
+    for i, tag in ipairs(set) do
+      shownTags[i] = tag.text
+      assert.is_true(tag.x + tag.w <= -2)
+    end
+    assert.are.same({ "BT", "Bomb", "TL5", "+1" }, shownTags)
+    assert.are.same({ 2, 16, 30 }, { set[1].y, set[2].y, set[3].y })
   end)
 
   it("keeps a member's arranged tags the same table until a tag or a setting changes", function()
@@ -236,21 +255,50 @@ describe("party tags", function()
     assert.are_not.equal(set, tracker.model(ME, tiers).cells[1].tags)
   end)
 
-  it("makes room between cells for the widest tags outside them, keeping the corner the grid grows from", function()
-    local tiers = samples.withSelf(TIERS)
-    tiers.party.tagPlace, tiers.party.growX = "right1", "left"
+  it("never moves a cell for tags outside it, whichever side they are on and way the grid grows", function()
+    -- Each cell's place from the point the grid is placed at, then the cells' box from there.
+    local function places(model)
+      local out = { model.x - model.originX, model.y - model.originY, model.width, model.height }
+      for _, c in ipairs(model.cells) do
+        out[#out + 1] = c.x - model.originX
+        out[#out + 1] = c.y - model.originY
+      end
+      return out
+    end
+    for _, place in ipairs({ "left2", "right1", "top3", "bottom2" }) do
+      for _, grow in ipairs({ { "right", "down" }, { "left", "up" } }) do
+        local tiers = samples.withSelf(TIERS)
+        local tier = tiers.party
+        tier.tagPlace, tier.growX, tier.growY = place, grow[1], grow[2]
+        local tracker = party.tracker()
+        tracker.read(reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Corwin"))
+        local plain = places(tracker.model(ME, tiers))
+        for _, tag in ipairs({ "BT", "Bomb", "TL5", "NT", "CPR" }) do
+          tracker.toggleTag("Oakhelm", tag)
+          tracker.toggleTag("Corwin", tag)
+          local model = tracker.model(ME, tiers)
+          assert.are.same(plain, places(model), place)
+          -- The box holds every tag, which the layer drawn to it would cut off.
+          for _, i in ipairs({ 1, 5 }) do
+            local c = model.cells[i]
+            assert.is_true(c.x + c.tags.x >= 0 and c.y + c.tags.y >= 0)
+            assert.is_true(c.x + c.tags.x + c.tags.w <= model.boxW and c.y + c.tags.y + c.tags.h <= model.boxH)
+          end
+        end
+      end
+    end
+  end)
+
+  it("fits a preview by leaving out the last cells with their tags, but never the first", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
     local tracker = party.tracker()
-    tracker.read(reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Corwin"))
-    local plain = tracker.model(ME, tiers)
-    assert.are.same({ 428, 0, 344 }, { plain.width, plain.originX, plain.cells[1].x })
-    tracker.toggleTag("Ysolde", "BT")
+    tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde"))
+    tracker.toggleTag("Oakhelm", "BT")
     local model = tracker.model(ME, tiers)
-    assert.are.same({ 538, 538, 110, 0 }, { model.width, model.boxW, model.originX, model.x })
-    -- Each cell keeps 22 pixels to its right.
-    assert.are.same({ 432, 324 }, { model.cells[1].x, model.cells[2].x })
-    tiers.party.tagPlace, tiers.party.growX = "top1", "right"
-    model = tracker.model(ME, tiers)
-    assert.are.same({ 428, 55, 0, 15 }, { model.width, model.height, model.cells[1].x, model.cells[1].y })
+    local box = party.fitCells(model, tiers.party, 300, 150)
+    assert.are.same({ 3, 0, 0, 134, 139 }, { #model.cells, box.x, box.y, box.w, box.h })
+    party.fitCells(model, tiers.party, 10, 10)
+    assert.are.equal(1, #model.cells)
   end)
 
   it("keeps outside tags inside the cells over the group window's rows", function()

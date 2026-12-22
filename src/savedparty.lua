@@ -16,8 +16,8 @@ savedparty.TIER_RANGES = {
   h = { 16, 80 },
   columns = { 1, 10 },
   rows = { 1, 10 },
-  tagLine = { 1, party.MAX_TAGS },
-  tagMost = { 1, party.MAX_TAGS },
+  tagLine = { 1, 10 },
+  tagMost = { 1, 10 },
   tagSize = { 10, 20 },
 }
 -- Keys whose saved data may hold other players' names. The store has no delete, so load empties each one
