@@ -24,18 +24,20 @@ local PAGE = {
   tick = nothing,
 }
 
+-- The most pages kept built, as the biggest hold about 1,000 of the plugin layer's 4,096 ids each.
+local KEPT = 3
+
 -- The pages of list on layers w by h at x, 0 on parent. list: { id, label, settings, create } each, create(layer, w, h,
 -- deps, state) making a page, settings true for one whose backdrop takes the wheel. states holds each page's state by
--- id, a table for the choices made on it, which outlives the window. Returns { build(id), show(id) } and the PAGE
--- functions: build makes page id unless it is made, show shows it alone, closePopups, close and destroy run on every
--- page made and the rest on the one shown.
+-- id, a table for the choices made on it, which outlives its page and the window. Returns the functions below and the
+-- other PAGE functions, which run on the page shown.
 function pageset.create(parent, x, w, h, list, deps, states)
   -- Holds the pages' layers, so one built later still draws under what the window built after them.
   local body = draw.new(ui.Layer, parent)
   draw.pos(body, x, 0)
   draw.size(body, w, h)
-  -- Each page made, with its layer, by id, and the page shown.
-  local made = {}
+  -- The pages built, { id, page, layer } each, the one shown last at the end, and the page shown.
+  local built = {}
   local shown = PAGE
 
   local pages = {}
@@ -45,8 +47,8 @@ function pageset.create(parent, x, w, h, list, deps, states)
     end
   end
   local function each(name)
-    for _, m in pairs(made) do
-      m.page[name]()
+    for _, b in ipairs(built) do
+      b.page[name]()
     end
   end
 
@@ -68,6 +70,14 @@ function pageset.create(parent, x, w, h, list, deps, states)
     end
   end
 
+  local function indexOf(id)
+    for i, b in ipairs(built) do
+      if b.id == id then
+        return i
+      end
+    end
+  end
+
   local function add(entry)
     local layer = draw.new(ui.Layer, body)
     draw.size(layer, w, h)
@@ -76,24 +86,38 @@ function pageset.create(parent, x, w, h, list, deps, states)
       draw.on(backdrop, "ONCLICK", pages.closePopups)
     end
     states[entry.id] = states[entry.id] or {}
-    local page = entry.create(layer, w, h, deps, states[entry.id])
-    made[entry.id] = { page = setmetatable(page, { __index = PAGE }), layer = layer }
+    local page = setmetatable(entry.create(layer, w, h, deps, states[entry.id]), { __index = PAGE })
+    built[#built + 1] = { id = entry.id, page = page, layer = layer }
   end
 
+  -- Builds page id unless it is, in place of the one shown longest ago once KEPT are.
   function pages.build(id)
+    if indexOf(id) ~= nil then
+      return
+    end
+    if #built == KEPT then
+      local oldest = table.remove(built, 1)
+      oldest.page.closePopups()
+      oldest.page.close()
+      oldest.page.destroy()
+      draw.destroy(oldest.layer)
+    end
     for _, entry in ipairs(list) do
-      if entry.id == id and made[id] == nil then
+      if entry.id == id then
         add(entry)
       end
     end
   end
 
+  -- Shows page id alone, building it on its first visit.
   function pages.show(id)
     pages.build(id)
     pages.closePopups()
-    shown = made[id].page
-    for other, m in pairs(made) do
-      draw.set(m.layer, "hidden", other ~= id)
+    local front = table.remove(built, indexOf(id))
+    built[#built + 1] = front
+    shown = front.page
+    for _, b in ipairs(built) do
+      draw.set(b.layer, "hidden", b ~= front)
     end
     shown.open()
   end

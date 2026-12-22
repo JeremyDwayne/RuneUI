@@ -703,6 +703,27 @@ describe("options", function()
     assert.are.equal(visited, fake.live(root))
   end)
 
+  it("keeps three pages built, and builds one again with the bar and tab last chosen on it", function()
+    local root = optionsOnRoot()
+    fake.press("Options")
+    local function visit()
+      for _, page in ipairs({ "Party", "Bars", "Nameplates" }) do
+        fake.press(page)
+      end
+      return fake.live(root)
+    end
+    local three = visit()
+    fake.press("Cooldown manager")
+    fake.press("Utility")
+    fake.press("Look")
+    assert.are.equal(three, visit())
+    fake.press("Cooldown manager")
+    assert.is_true(shows("Icon size"))
+    assert.is_not_nil(fake.find(function(c, d)
+      return d.content == "Utility" and fake.hasHook(c, "ONCONTENTCHANGED")
+    end))
+  end)
+
   it("leaves nothing on the root and the window closed while the plugin layer is full", function()
     local root, window, hud = optionsOnRoot()
     fake.limit = hud + 40
