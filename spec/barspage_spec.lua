@@ -2,17 +2,27 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local fakeStore = require("spec/support/fake_store")
 local barspage = require("src/barspage")
-local cooldowns = require("src/cooldowns")
 local settings = require("src/settings")
 local view = require("src/view")
 
--- The page open over store's settings, a new install's when nil. Returns { page, saved, root, edits, refreshed }.
-local function openPage(store)
+-- The page open over store's settings, a new install's when nil, with a weapon of style in hand, necromancy's when
+-- nil. Returns { page, saved, root, style, widths, edits, refreshed }, widths
+-- holding what the HUD draws a bar at where it is not its own width.
+local function openPage(store, style)
   local h = { root = fake.component(), saved = settings.load(store or fakeStore()), edits = 0, refreshed = 0 }
+  h.style = style or "necromancy"
+  h.widths = {}
   h.page = barspage.create(h.root, 896, 596, {
     saved = h.saved,
-    tracker = cooldowns.tracker(),
+    tracker = {
+      style = function()
+        return h.style
+      end,
+    },
     view = view,
+    widthOf = function(name)
+      return h.widths[name] or h.saved.bars()[name].width
+    end,
     refresh = function()
       h.refreshed = h.refreshed + 1
     end,
@@ -30,7 +40,7 @@ local function shows(content)
   end) ~= nil
 end
 
--- The shown check boxes, top to bottom: the list's eight, then the pane's.
+-- The shown check boxes: the list's, top to bottom, then the pane's.
 local function checks()
   local out = {}
   for _, c in ipairs(fake.created) do
@@ -61,11 +71,11 @@ describe("barspage", function()
     "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
     function()
       local store = fakeStore()
-      openPage(store)
+      openPage(store, "ranged")
       assert.is_false(shows("Bow of the Last..."))
       settings.load(store).seeBar("bow")
       fake.reset()
-      openPage(store)
+      openPage(store, "ranged")
       assert.are.same({ true, false, true }, {
         shows("Bow of the Last..."),
         shows("Bow of the Last Guardian"),
@@ -76,8 +86,7 @@ describe("barspage", function()
 
   it("turns a bar off and on from its tick box in the list, noting Off and keeping its settings", function()
     local h = openPage()
-    h.saved.setBar("bloodlust", "height", 12)
-    -- The two ammo bars start off.
+    h.saved.setBar("necrosis", "height", 12)
     local function offs()
       local n = 0
       for _, c in ipairs(fake.created) do
@@ -85,12 +94,70 @@ describe("barspage", function()
       end
       return n
     end
-    assert.are.equal(2, offs())
-    fake.tick(checks()[5], false)
-    assert.are.same({ false, 12 }, { h.saved.bars().bloodlust.on, h.saved.bars().bloodlust.height })
-    assert.are.same({ 3, 1 }, { offs(), h.refreshed })
-    fake.tick(checks()[5], true)
-    assert.are.same({ true, 2 }, { h.saved.bars().bloodlust.on, offs() })
+    assert.are.equal(0, offs())
+    fake.tick(checks()[4], false)
+    assert.are.same({ false, 12 }, { h.saved.bars().necrosis.on, h.saved.bars().necrosis.height })
+    assert.are.same({ 1, 1 }, { offs(), h.refreshed })
+    fake.tick(checks()[4], true)
+    assert.are.same({ true, 0 }, { h.saved.bars().necrosis.on, offs() })
+  end)
+
+  it("unfolds the style in hand first, then one other at a time, choosing its first bar", function()
+    local h = openPage()
+    local function listed()
+      return { shows("Global cooldown"), shows("Necrosis"), shows("Bloodlust") }
+    end
+    assert.are.same({ true, true, false }, listed())
+    assert.are.same({ true, true }, { shows("Necromancy, in hand"), shows("Ranged, 2 bars") })
+    assert.is_false(shows("Magic, 0 bars"))
+    fake.press("Melee, 1 bar")
+    assert.are.same({ true, false, true }, listed())
+    pick("Bar")
+    assert.are.equal("bar", h.saved.bars().bloodlust.shape)
+    fake.press("Melee, 1 bar")
+    fake.press("Every style")
+    assert.are.same({ false, false, false }, listed())
+    h.style = "melee"
+    h.page.open()
+    assert.are.same({ true, true }, { shows("Melee, in hand"), shows("Necromancy, 2 bars") })
+    assert.are.same({ false, false, true }, listed())
+  end)
+
+  it("previews the chosen bar with those that show in its style, the stack bars in the group's order", function()
+    local h = openPage()
+    h.saved.setStackOrder({ "necrosis", "souls" })
+    local function preview()
+      local tops = {}
+      for _, c in ipairs(fake.created) do
+        local stage = fake.parentOf(c)
+        if stage ~= nil and stage.height == 138 and c.height == 6 and fake.shown(c) and c.y > 0 then
+          tops[#tops + 1] = c.y
+        end
+      end
+      return tops
+    end
+    h.page.open()
+    local tops = preview()
+    assert.are.equal(2, #tops)
+    assert.is_true(tops[1] > tops[2])
+    fake.press("Melee, 1 bar")
+    assert.are.equal(1, #preview())
+  end)
+
+  it("takes a stack bar out of the group and back, and offers to keep only a weapon's or an ammo's", function()
+    local store = fakeStore()
+    settings.load(store).seeBar("sparks")
+    local h = openPage(store)
+    fake.press("Residual souls")
+    assert.is_false(shows("Keep after swapping weapon"))
+    local grouped = fake.tickBeside("In the stack bars group")
+    fake.tick(grouped, false)
+    assert.are.same({ true, 1 }, { h.saved.stackAlone("souls"), h.refreshed })
+    fake.tick(grouped, true)
+    assert.is_false(h.saved.stackAlone("souls"))
+    fake.press("Death Spark")
+    fake.tick(fake.tickBeside("Keep after swapping weapon"), true)
+    assert.is_true(h.saved.bars().sparks.keep)
   end)
 
   it("shows each kind of bar its own settings", function()
@@ -106,12 +173,12 @@ describe("barspage", function()
   end)
 
   it("gives an ammo bar its buff timer's colour, and a cooldown's only where the ammo has one", function()
-    openPage()
+    openPage(nil, "ranged")
     fake.press("Deathspore stacks")
     assert.are.same({ true, true }, { shows("Buff timer colour"), shows("Cooldown colour") })
     fake.press("Wen stacks")
     assert.are.same({ true, false }, { shows("Buff timer colour"), shows("Cooldown colour") })
-    fake.press("Necrosis")
+    fake.press("Melee, 1 bar")
     assert.is_false(shows("Buff timer colour"))
   end)
 
@@ -126,9 +193,32 @@ describe("barspage", function()
     assert.are.same({ "blocks", "off", "always" }, { souls.shape, souls.changeWhen, souls.rule.show })
   end)
 
+  it(
+    "matches a bar's anchored parent from Width from, showing the width that gives, and adrenaline never itself",
+    function()
+      local h = openPage()
+      local function offers(label)
+        return fake.find(function(_, d)
+          for _, entry in ipairs(d.entries or {}) do
+            if entry.label == label then
+              return true
+            end
+          end
+        end) ~= nil
+      end
+      assert.are.same({ true, false }, { offers("Match anchored parent"), offers("Match adrenaline") })
+      h.widths.resource = 327
+      pick("Match anchored parent")
+      assert.are.equal("parent", h.saved.bars().resource.match)
+      assert.is_true(shows("327"))
+      fake.press("Necrosis")
+      assert.is_true(offers("Match adrenaline"))
+    end
+  )
+
   it("stops matching the adrenaline bar's width once its own is stepped", function()
     local h = openPage()
-    h.saved.setBar("resource", "width", 300)
+    h.widths.souls = 300
     fake.press("Residual souls")
     fake.press("+")
     local souls = h.saved.bars().souls

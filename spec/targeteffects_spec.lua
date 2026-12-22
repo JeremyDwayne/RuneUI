@@ -7,6 +7,12 @@ local VULNERABILITY, ENFEEBLE, BLOATED, DEATH_MARK, SMOKE_CLOUD = 14395, 14371, 
 local BIND, SNARE, CAST_ENFEEBLE = 1, 2, 3
 local NAMES = { [BIND] = "Bind", [SNARE] = "Snare", [CAST_ENFEEBLE] = "Enfeeble" }
 local BOUND = 14392
+local PUNCTURED, BLACK_STONE = id.Sprite.COMBAT_ICON_BUFF_26, id.Sprite.COMBAT_ICON_BUFF_21
+local STORM_SHARDS = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS
+local TOXIN = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN
+local SHATTERING_BONES = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES
+local PARASITE = -52931
+local DISMEMBER = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER
 
 local function nameOf(struct)
   return NAMES[struct] and { name = NAMES[struct] }
@@ -37,7 +43,8 @@ end
 
 describe("targeteffects.tracker", function()
   it("shows no debuffs before any var arrives", function()
-    assert.are.same({ sprites = {}, complete = true }, targeteffects.tracker(varbit).debuffs())
+    local debuffs = targeteffects.tracker(varbit).debuffs()
+    assert.are.same({ {}, {}, true }, { debuffs.sprites, debuffs.stacks, debuffs.complete })
   end)
 
   it("lists known bits from several vars in the order the game's target panel shows them", function()
@@ -59,7 +66,7 @@ describe("targeteffects.tracker", function()
 
   it("reports an unknown set bit as incomplete and keeps the known debuffs", function()
     local tracker = targeteffects.tracker(varbit)
-    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x1000)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x2000)
     local debuffs = tracker.debuffs()
     assert.are.same({ BLOATED }, debuffs.sprites)
     assert.is_false(debuffs.complete)
@@ -71,6 +78,120 @@ describe("targeteffects.tracker", function()
     local debuffs = tracker.debuffs()
     assert.are.same({ 26104, 17255 }, debuffs.sprites)
     assert.is_true(debuffs.complete)
+  end)
+
+  it("counts the stacks of Punctured and black stone arrows from their varbits", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, 212 << 13)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_7", 0, 20 << 23)
+    assert.are.same({ [PUNCTURED] = 212, [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 212 << 13, 0)
+    assert.are.same({ [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
+  end)
+
+  it("counts Storm Shards, Evolving Toxin and Shattering bones, the last from a var of its own", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 0x2 | 7 << 2)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, 150 << 20)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 12)
+    assert.are.same({ [STORM_SHARDS] = 7, [TOXIN] = 150, [SHATTERING_BONES] = 12 }, tracker.debuffs().stacks)
+  end)
+
+  it("shows Storm Shards and Shattering bones for as long as the game's own bits are set", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 0x2 | 7 << 2)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x1000)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 15)
+    assert.are.same({ STORM_SHARDS, SHATTERING_BONES }, tracker.debuffs().sprites)
+    assert.is_true(tracker.debuffs().complete)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0x1000, 0)
+    assert.are.same({ STORM_SHARDS }, tracker.debuffs().sprites)
+  end)
+
+  it("shows Abyssal Parasite under the scourge's icon, counted, and restarted by each stack", function()
+    local tracker = timed()
+    for count = 1, 3 do
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, 0x800 | count << 12)
+      steps(tracker, 2, tracker.debuffs().sprites)
+    end
+    local debuffs = tracker.debuffs()
+    assert.are.same({ { PARASITE }, { [PARASITE] = 3 }, true }, { debuffs.sprites, debuffs.stacks, debuffs.complete })
+    assert.are.same({ [PARASITE] = { left = 14, full = 15 } }, tracker.timers())
+  end)
+
+  it("counts neither of two debuffs that share an icon while both are on", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 5 << 23)
+    assert.are.same({ [BLACK_STONE] = 5 }, tracker.debuffs().stacks)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_7", 0, 20 << 23)
+    assert.are.same({}, tracker.debuffs().stacks)
+  end)
+
+  it("hides the old target's counts on the tick its target changes", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 12)
+    tracker.onTick(nameOf)
+    tracker.onVar("NPCTARGET", TARGET, OTHER)
+    tracker.onTick(nameOf)
+    assert.are.same({}, tracker.debuffs().stacks)
+  end)
+
+  it("restarts Evolving Toxin's 30 seconds with each new stack", function()
+    local tracker = timed()
+    for count = 1, 2 do
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, count << 20)
+      steps(tracker, 5, { TOXIN })
+    end
+    assert.are.same({ [TOXIN] = { left = 46, full = 50 } }, tracker.timers())
+  end)
+
+  it("restarts Punctured as its count rises, until a full count hides any renewal", function()
+    local tracker = timed()
+    local function hit(count)
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, count << 13)
+      step(tracker, { PUNCTURED })
+    end
+    hit(1)
+    steps(tracker, 10, { PUNCTURED })
+    assert.are.same({ [PUNCTURED] = { left = 40, full = 50 } }, tracker.timers())
+    hit(2)
+    assert.are.same({ [PUNCTURED] = { left = 50, full = 50 } }, tracker.timers())
+    hit(250)
+    assert.are.same({}, tracker.timers())
+  end)
+
+  it("times no Punctured already on a new target from its count", function()
+    local tracker = timed()
+    tracker.onVar("NPCTARGET", TARGET, OTHER)
+    step(tracker, {}, OTHER)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 0, 30 << 13)
+    step(tracker, { PUNCTURED }, OTHER)
+    assert.are.same({}, tracker.timers())
+  end)
+
+  it("learns a longer Dismember from gear once it has run its course, and a shorter one after", function()
+    local tracker = timed()
+    local function full()
+      step(tracker, { DISMEMBER })
+      return tracker.timers()[DISMEMBER].full
+    end
+    assert.are.equal(16, full())
+    steps(tracker, 21, { DISMEMBER })
+    step(tracker, {})
+    assert.are.equal(22, full())
+    steps(tracker, 15, { DISMEMBER })
+    step(tracker, {})
+    assert.are.equal(16, full())
+  end)
+
+  it("learns no length from a debuff cut short or on for longer than gear allows", function()
+    local tracker = timed()
+    for _, ticks in ipairs({ 5, 60 }) do
+      steps(tracker, ticks, { DISMEMBER })
+      step(tracker, {})
+    end
+    step(tracker, { DISMEMBER })
+    assert.are.equal(16, tracker.timers()[DISMEMBER].full)
   end)
 
   it("ignores other vars and returns the same result until a target effect var changes", function()
@@ -186,6 +307,33 @@ describe("targeteffects.tracker", function()
     steps(tracker, 3, {})
     step(tracker, { BLOATED })
     assert.are.same({ [BLOATED] = { left = 35, full = 35 } }, tracker.timers())
+  end)
+
+  it("keeps a remembered timer through the tick a debuff both targets have is hidden after the swap back", function()
+    local tracker = targeteffects.tracker(varbit)
+    local target = TARGET
+    local function look()
+      tracker.observe(target, tracker.debuffs().sprites)
+    end
+    -- A server tick, then its var changes, then the frame that draws them.
+    local function tick(name, old, new)
+      tracker.onTick(nameOf)
+      look()
+      if name ~= nil then
+        tracker.onVar(name, old, new)
+        target = name == "NPCTARGET" and new or target
+      end
+      look()
+    end
+    tick()
+    tick("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
+    assert.are.same({ [BLOATED] = { left = 35, full = 35 } }, tracker.timers())
+    tick("NPCTARGET", TARGET, OTHER)
+    tick()
+    tick("NPCTARGET", OTHER, TARGET)
+    tick()
+    tick()
+    assert.are.same({ [BLOATED] = { left = 30, full = 35 } }, tracker.timers())
   end)
 
   it("keeps a remembered timer when the player swaps away again before its debuff shows", function()

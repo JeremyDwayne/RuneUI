@@ -209,6 +209,7 @@ function hudshot.take(data, members)
   for name, bar in pairs(view.resourceBars(root)) do
     elements[name] = bar
   end
+  elements.stacks = view.stackGroup(root, saved.groupedStacks)
   for name, rowStyle in pairs(view.AURA_STYLES) do
     elements[name] = view.auraRow(root, rowStyle, tooltip, function()
       return {}
@@ -234,7 +235,7 @@ function hudshot.take(data, members)
   for _, name in ipairs(saved.groupNames()) do
     elements[name].update(tiles(), 0)
   end
-  view.arrange(elements, saved.positions(), saved.anchors())
+  view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
   local record = {}
   for name, element in pairs(elements) do
     local b = element.bounds

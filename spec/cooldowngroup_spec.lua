@@ -65,6 +65,34 @@ describe("cooldowngroup", function()
     end
   )
 
+  it("draws an icon's own background solid in place of its bar's, and the bar's again once it has none", function()
+    local art = {}
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
+      return art[key]
+    end)
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
+    local tiles = readyTiles(2)
+    -- The two tiles' backgrounds as { rgb, alpha }.
+    local function backgrounds()
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.width == 34 and c.alpha ~= nil and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
+          out[#out + 1] = { c.rgb, c.alpha }
+        end
+      end
+      return out
+    end
+    art[tiles[1].key] = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
+    g.update(tiles)
+    assert.are.same({ { 0xffffff, 1 }, { 0x445566, 0.6 } }, backgrounds())
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+    art[tiles[1].key] = nil
+    g.update(tiles)
+    assert.are.same({ { 0x445566, 0.6 }, { 0x445566, 0.6 } }, backgrounds())
+  end)
+
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
@@ -832,44 +860,6 @@ describe("cooldowngroup", function()
     g.configure(savedgroups.bar({ size = 36, targetTime = false }))
     g.update({ bloat }, 0)
     assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
-  end)
-
-  it("marks stacks shown as pips along the icon's bottom, and borders the icon once all are held", function()
-    local g = group(36)
-    g.setLook(samples.look({ nextColour = BLUE }))
-    local function guard(count)
-      return {
-        {
-          key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95",
-          name = "Omni guard",
-          short = "OG",
-          item = true,
-          initials = "OG",
-          icon = -55480,
-          ready = true,
-          pips = { count = count, max = 5 },
-        },
-      }
-    end
-    g.update(guard(3), 0)
-    local marks = fake.find(function(c, d)
-      return c.parent == g.layer and d.width == 36 and d.height == 8
-    end)
-    assert.are.same({ 11, 1 }, { #marks.rects, marks.clears })
-    assert.are.same({ false, false }, { running(g).border, label("OG") ~= nil })
-    fake.writes = 0
-    g.update(guard(3), 0)
-    assert.are.equal(0, fake.writes)
-    g.update(guard(5), 0)
-    assert.are.same({ 2, true }, { marks.clears, running(g).border })
-    -- The marks take the bottom, so a running buff has a border there in the bar style too.
-    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
-    local timed = guard(3)
-    timed[1].buff = SUN
-    g.update(timed, 0)
-    assert.are.same({ true, nil }, { running(g).border, running(g).drain })
-    g.update({ { key = "A", name = "A", initials = "A", icon = 1, ready = true } }, 0)
-    assert.is_false(fake.shown(marks))
   end)
 
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()

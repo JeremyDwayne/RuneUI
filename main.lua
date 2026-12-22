@@ -18,6 +18,7 @@ local amulets = require("src/amulets")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
+local bartips = require("src/bartips")
 local buffstyle = require("src/buffstyle")
 local buffgroups = require("src/buffgroups")
 local catalog = require("src/catalog")
@@ -130,6 +131,9 @@ local elements = {
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
 end
+elements.stacks = view.stackGroup(hud, function()
+  return saved.groupedStacks()
+end)
 -- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }
@@ -404,7 +408,7 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   -- A quiver's slot switch changes no worn item, and a spell cast changes the spell shown.
   if (name == "QUIVER_ACTIVE_AMMO" or name == "COMBATV2_LAST_MAGIC_SPELL") and old ~= new then
     adapter.ammoChanged()
-    barsChanged = barsChanged or ammoShown()
+    barsChanged = barsChanged or ammoShown() or ammoBarOn()
   end
   tracker.onVar(name, old, new)
   channelTracker.onVar(name, old, new)
@@ -429,6 +433,7 @@ local function rules()
   end
   ruleState.hasTarget = hasTarget
   ruleState.configuring = optionsWindow ~= nil and optionsWindow.configuring()
+  ruleState.stackStyle = optionsWindow ~= nil and optionsWindow.stackStyle() or nil
   return ruleState
 end
 
@@ -440,7 +445,7 @@ local globalCooldown = {}
 -- buff group show.
 local onTarget = NONE
 local function targetDebuff(sprite)
-  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
+  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers(), effectsTracker.debuffs().stacks)
 end
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
@@ -635,7 +640,7 @@ end
 -- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while
 -- nothing shows it, which then reads nothing.
 local function ammoModel()
-  if not ammoShown() then
+  if not (ammoShown() or ammoBarOn()) then
     return nil
   end
   local style = tracker.style()
@@ -650,6 +655,8 @@ local NO_FRAME = { hidden = true }
 local NO_PLAYER = {}
 local NO_DEBUFFS = { sprites = {}, complete = true }
 local NO_RESOURCES = { byAbility = {} }
+-- The models the frames and resource bars last drew, which their tooltips read: { player, target, bars }.
+local drawn = { bars = NO_RESOURCES }
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result, reading only what the modules on want. Returns the player and target reads, the target model and
@@ -657,23 +664,24 @@ local NO_RESOURCES = { byAbility = {} }
 local function updateBars(appearance, debuffs)
   local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
   elements.player.inUse = on.playerFrame
-  elements.player.update(
-    on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
-  )
+  drawn.player = on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
+  elements.player.update(drawn.player)
   local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.inUse = on.targetFrame
-  elements.target.update(on.targetFrame and target or NO_FRAME)
+  drawn.target = on.targetFrame and target or NO_FRAME
+  elements.target.update(drawn.target)
   hasTarget = not target.hidden
   local inUse = ammoModel()
   ammoInUse = inUse
   local models = NO_RESOURCES
   if wants.resources then
     local resourceReads = adapter.resourceReads(frames.SPENDERS)
-    resourceReads.ammo = ammoBarOn() and ammo.rows(auraTracker.buff, auraTracker.debuff) or nil
+    resourceReads.ammo = ammoBarOn() and ammo.rows(auraTracker.buff, auraTracker.debuff, inUse and inUse.bar) or nil
     models = frames.resources(resourceReads, saved.markers())
   end
   stacks = models.byAbility
+  drawn.bars = models
   local state = rules()
   local moved = resources.update(models, state)
   for _, def in ipairs(savedammo.ELEMENTS) do
@@ -767,7 +775,8 @@ local function updateAuras(asBars)
     saved.seeDebuff("target", sprite)
   end
   local moved = false
-  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, effectsTracker.timers())) do
+  local timers, counts = effectsTracker.timers(), effectsTracker.debuffs().stacks
+  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, timers, counts)) do
     local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
     elements[name].inUse = shown
     if elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) then
@@ -852,6 +861,23 @@ local function tickMeter(combat)
   end
 end
 
+-- The tooltips of the frames, resource bars, cast bar and ammo in use.
+local barTips = bartips.create({
+  elements = elements,
+  tooltip = tooltip,
+  model = function(name)
+    if name == "castbar" then
+      return channelTracker.model()
+    elseif name == "ammoIcon" or name == "ammoText" then
+      return ammoInUse
+    end
+    return drawn[name] or drawn.bars[name]
+  end,
+  look = function()
+    return look
+  end,
+})
+
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 local function refresh()
   readModules()
@@ -871,6 +897,7 @@ local function refresh()
   if moved then
     optionsWindow.placeAll()
   end
+  barTips.update()
   updateSidebar()
   optionsWindow.redrawPage()
 end
@@ -926,6 +953,7 @@ optionsWindow = options.create(top, {
   tracker = tracker,
   elements = elements,
   view = view,
+  stackAway = resources.away,
   auraInfo = auraNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,
@@ -1074,8 +1102,8 @@ local hideMenu = hidemenu.create({
   changed = refresh,
 })
 Event.MiniMenuReady.Subscribe("runeuiHide", hideMenu.ready)
--- Remove <name>, and on the Buffs page Bar colour, at the bottom of the right click menu over an icon on the options
--- window's Buffs page or in its Cooldown manager.
+-- Remove <name>, on the Buffs page Bar colour, and in the Cooldown manager Change icon and Background colour, at the
+-- bottom of the right click menu over an icon on the options window.
 Event.MiniMenuReady.Subscribe("runeuiRemove", function(e)
   optionsWindow.menuEntries(e, adapter.addMenuEntry)
 end)

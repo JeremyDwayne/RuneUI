@@ -415,6 +415,35 @@ describe("cooldownpage", function()
     assert.are.equal(held, fake.live(h.root))
   end)
 
+  it("gives one icon its own background from its right click menu, and puts the bar's back", function()
+    local h = openPage()
+    h.saved.setGroup("major", "background", 0x445566)
+    h.page.rebuild()
+    fake.hook(tiles()[1], "ONMOUSEOVER")
+    h.page.menuEntries(nil, function(_, text, action, arg)
+      if text == "Background colour" then
+        action(arg)
+      end
+    end)
+    assert.is_true(h.page.popupOpen())
+    -- The hex field starts at the bar's colour.
+    local hex = fake.find(function(_, d)
+      return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "#445566"
+    end)
+    fake.hook(hex, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "#FFFFFE")
+    assert.are.equal(0xFFFFFE, h.saved.tileIcon(MAJOR[1]).background)
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+    assert.are.equal(0x445566, h.saved.group("major").background)
+    local shown = 0
+    for _, c in ipairs(fake.created) do
+      shown = shown + (fake.shown(c) and c.rgb == 0xFFFFFE and 1 or 0)
+    end
+    -- The bar's preview and the tile.
+    assert.are.equal(2, shown)
+    fake.hook(samples.chip("Bar default"), "ONCLICK")
+    assert.is_nil(h.saved.tileIcon(MAJOR[1]))
+  end)
+
   it("shows the icons of the profile in use after a switch", function()
     local h = openPage()
     local function shown()
@@ -466,8 +495,8 @@ describe("cooldownpage", function()
       h.page.menuEntries(nil, function(_, text, action, arg)
         found[#found + 1] = { text = text, action = action, arg = arg }
       end)
-      found[3].action(found[3].arg)
-      return found[3].text
+      found[4].action(found[4].arg)
+      return found[4].text
     end
     assert.are.equal("Use from Essence of Finality", choose())
     assert.is_true(h.saved.fromEssence("WEAPON_INSTABILITY"))

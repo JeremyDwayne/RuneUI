@@ -284,6 +284,17 @@ function fake.tick(c)
   d.hooks.ONBUTTONPRESSED(c, d.value and 1 or 0, d.value and 0 or 1)
 end
 
+-- The shown check box on the row whose label reads text.
+function fake.tickBeside(text)
+  local label = fake.find(function(_, d)
+    return d.content == text
+  end)
+  return fake.find(function(_, d)
+    local middle = d.y + (d.height or 0) // 2
+    return d.check and d.parent == dataOf[label].parent and middle == label.y + label.height // 2
+  end)
+end
+
 -- Picks a game RadioGroup's entry id, as a click on it does: the old entry reports (id, 0), then the new
 -- (id, 1), each once the selection has moved. A click on the chosen entry reports nothing.
 local function pick(c, entryID)

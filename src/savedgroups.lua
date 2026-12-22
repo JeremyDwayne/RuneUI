@@ -462,7 +462,8 @@ function savedgroups.load(store)
   end
 
   local s = {}
-  -- The bars, and "all" for the tile colours of every bar, holding a previewed value not yet saved.
+  -- The bars, "all" for the tile colours of every bar and "icons" for the icons' own, holding a previewed value not yet
+  -- saved.
   local previewed = {}
 
   -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
@@ -747,21 +748,39 @@ function savedgroups.load(store)
   -- Saves one field of the ability's src/tileicon record. A value its check refuses changes nothing.
   function s.setTileIcon(key, field, value)
     value = tileicon.check(field, value)
-    local art = icons[key] or {}
-    if value ~= nil and value ~= art[field] then
-      icons[key] = tileicon.read({ icon = art.icon, zoom = art.zoom, x = art.x, y = art.y, [field] = value })
+    local art = icons[key]
+    if value ~= nil and value ~= (art and art[field]) then
+      icons[key] = tileicon.with(art, field, value)
       saveIndex()
       save()
     end
   end
 
-  -- Puts the ability's own icon back, whole and in place.
+  -- Puts the ability's own icon back, whole and in place, on the background it has.
   function s.resetTileIcon(key)
     if icons[key] ~= nil then
-      icons[key] = nil
+      icons[key] = tileicon.read({ background = icons[key].background })
       saveIndex()
       save()
     end
+  end
+
+  -- Saves rgb, 0xRRGGBB, as the background of the ability's icon on every bar, or nil for each bar's own, or with
+  -- preview shows it until the next save without saving it. Returns whether it changed or saved a previewed value.
+  function s.setTileBackground(key, rgb, preview)
+    local art = icons[key]
+    rgb = tileicon.check("background", rgb)
+    if rgb == (art and art.background) and (preview or not previewed.icons) then
+      return false
+    end
+    icons[key] = tileicon.with(art, "background", rgb)
+    version = version + 1
+    previewed.icons = preview or nil
+    if not preview then
+      saveIndex()
+      save()
+    end
+    return true
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.

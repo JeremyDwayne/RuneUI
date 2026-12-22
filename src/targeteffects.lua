@@ -9,6 +9,10 @@ for n = 2, 12 do
   targeteffects.VARS[n] = "COMBATV2_TARGET_EFFECTS_" .. n
 end
 
+-- Abyssal Parasite's icon, the abyssal scourge, as minus its item id, or nil when the client lacks it.
+local SCOURGE = id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW
+local PARASITE = SCOURGE and -SCOURGE
+
 -- The target panel varbits whose debuff sprite is known, each { varbit, sprite }, by base var then bit ascending.
 targeteffects.BITS = {
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_CURSE", sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_59 },
@@ -19,6 +23,10 @@ targeteffects.BITS = {
   {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_RANGED_CORRUPTION",
     sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT,
+  },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_STORM_SHARDS",
+    sprite = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS,
   },
   -- Sap Magic Attack.
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_MAGIC_CURSE", sprite = id.Sprite.PRAYER_ICON_CURSES_7 },
@@ -31,12 +39,38 @@ targeteffects.BITS = {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_SMOKE_CLOUD",
     sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD,
   },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_ABYSSAL_PARASITE", sprite = PARASITE },
   {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_NECROMANCY_BLOATED",
     sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED,
   },
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_HAUNTED", sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED },
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DEATH_MARK", sprite = id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES",
+    sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES,
+  },
+}
+
+-- Debuffs the game counts stacks of, each { varbit or var, sprite }: the varbit, or the whole var, holds the count,
+-- from 0 with none on.
+targeteffects.COUNTS = {
+  { varbit = "COMBATV2_STORM_SHARD_STACKS_TARGET", sprite = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS },
+  -- Base hit chance increased, from Backstab and Obliterate. It shares its icon with the black stone arrows' debuff.
+  { varbit = "COMBATV2_AFFINITY_DEBUFF_STACKS", sprite = id.Sprite.COMBAT_ICON_BUFF_21 },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DUNGEON_ULTHVEN_ARROW_DEBUFF",
+    sprite = id.Sprite.COMBAT_ICON_BUFF_21,
+  },
+  { varbit = "COMBATV2_ABYSSAL_PARASITE_STACKS_TARGET", sprite = PARASITE },
+  -- Evolving Toxin, from Bik arrows.
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_DINARROW_BIK_DEBUFF", sprite = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN },
+  -- Punctured, from splintering arrows.
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_PUNCTURED_STACKS", sprite = id.Sprite.COMBAT_ICON_BUFF_26 },
+  {
+    var = "COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION",
+    sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES,
+  },
 }
 
 -- A debuff one ability applies for ticks, and whose use again restarts it.
@@ -46,8 +80,10 @@ end
 
 -- Target debuff lengths in ticks by sprite. ticks is the length when no cause is known. causes gives the length
 -- each inflicting ability or spell applies, by name, and a use of one while the debuff is on restarts it, unless
--- keep names it. Debuffs whose length varies with gear, renews on plain hits, has no end, or is unsettled have
--- no entry and show no time, such as Death Mark, which lasts until it executes.
+-- keep names it. most is the longest gear makes a debuff, whose length is then learned from how long it was last on.
+-- cap marks a debuff in COUNTS that each new stack renews, and is its fullest count, at which a renewal cannot be
+-- seen. Debuffs that stay until the target dies, such as Haunted and Death Mark, or until spent, such as Storm Shards,
+-- have no entry and show no time.
 -- Each length is the one the inflicting ability or spell's own description states, in ticks of 0.6 s: "1 minute"
 -- is 100 ticks, and a spell's "10 seconds" rounds to 17. A damage over time's length is its hits times their
 -- spacing, as the description gives them.
@@ -118,6 +154,17 @@ length(id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, one("Bloat", 35))
 length(id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, one("Corruption Shot", 10)) -- 5 hits, 2 ticks apart
 length(id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, { ticks = 18 }) -- Soulfire: 6 burns, 3 ticks apart
 
+-- Dismember and its two recasts, each a bleed of its own: 8 hits 2 ticks apart, 6 hits 3 apart and 6 hits 4 apart.
+-- A Strength cape or a masterwork spear adds hits to the first.
+length(id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, { ticks = 16, causes = { Dismember = 16 }, most = 30 })
+length(id.Sprite.COMBAT_ABILITY_ICON_MELEE_SLAUGHTER, { ticks = 18, causes = { Slaughter = 18 }, most = 30 })
+length(id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, { ticks = 24, causes = { Massacre = 24 }, most = 36 })
+-- Debilitate lasts longer the higher the shield's level.
+length(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7, { ticks = 13, causes = { Debilitate = 13 }, most = 25 })
+length(id.Sprite.COMBAT_ICON_BUFF_26, { ticks = 50, cap = 250 }) -- Punctured
+length(id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN, { ticks = 50, cap = 150 })
+length(PARASITE, { ticks = 15, cap = 50 })
+
 -- Ticks after a debuff shows within which the ability named as just used is the one that applied it. A spell's
 -- name arrives a tick after its debuff.
 local CAUSE_WINDOW = 2
@@ -126,21 +173,18 @@ local CAUSE_WINDOW = 2
 -- timer when it shows, so a debuff var arriving after the target changes still finds it.
 local RECALL_WINDOW = 2
 
--- Known bits of each var as { mask, sprite }, keyed by var name. varbit(name) gives a varbit's { base, mask },
--- the base var's name and the bits it covers, or nil when the client lacks it.
-local function knownBits(varbit)
-  local bitsOf = {}
-  for _, name in ipairs(targeteffects.VARS) do
-    bitsOf[name] = {}
-  end
-  for _, bit in ipairs(targeteffects.BITS) do
-    local found = varbit(bit.varbit)
-    local list = found and bitsOf[found.base]
-    if list ~= nil and bit.sprite ~= nil then
-      list[#list + 1] = { mask = found.mask, sprite = bit.sprite }
+-- The entries of list, BITS or COUNTS, as { base, mask, sprite } in its order, without those the client lacks.
+-- varbit(name) gives a varbit's { base, mask }, the base var's name and the bits it covers, or nil when the client
+-- lacks it.
+local function known(list, varbit)
+  local out = {}
+  for _, each in ipairs(list) do
+    local found = each.var and { base = each.var, mask = 0xFFFFFFFF } or varbit(each.varbit)
+    if found ~= nil and each.sprite ~= nil then
+      out[#out + 1] = { base = found.base, mask = found.mask, sprite = each.sprite }
     end
   end
-  return bitsOf
+  return out
 end
 
 -- A var value as an unsigned 32-bit integer; the game sends the top bit as a negative number.
@@ -151,13 +195,30 @@ end
 -- Returns a tracker of the target's debuffs and their timers. varbit is src/adapter's varbit, which names the
 -- bits of the target effect vars.
 function targeteffects.tracker(varbit)
-  local bitsOf = knownBits(varbit)
+  local bits = known(targeteffects.BITS, varbit)
+  local counts = known(targeteffects.COUNTS, varbit)
+  -- Whether a sprite's debuff has a bit of its own in BITS, by sprite.
+  local hasBit = {}
+  for _, bit in ipairs(bits) do
+    hasBit[bit.sprite] = true
+  end
+  -- The value of each var the debuffs are read from, by name.
   local values = {}
+  for _, name in ipairs(targeteffects.VARS) do
+    values[name] = 0
+  end
+  for _, count in ipairs(counts) do
+    values[count.base] = 0
+  end
   local result = nil
   local tick = 0
-  -- Shown debuffs by sprite as { start, ticks }: the tick each showed and its length, nil while untimed.
+  -- Shown debuffs by sprite as { start, ticks, timed }: the tick each showed or was renewed, its length, nil while
+  -- untimed, and whether start is when it was applied rather than first seen.
   local shown = {}
   local count = 0
+  -- The length each debuff with a most in LENGTHS last ran, by sprite, and the counts last observed.
+  local learned = {}
+  local counted = nil
   -- Whether the next observe sees newly applied debuffs, rather than ones already on.
   local primed = false
   -- The struct of a just-used ability not yet named, and the last name read with its tick.
@@ -187,7 +248,7 @@ function targeteffects.tracker(varbit)
       if old ~= new then
         retargeted = true
       end
-    elseif bitsOf[name] ~= nil then
+    elseif values[name] ~= nil then
       local value = unsigned(new)
       if values[name] ~= value then
         values[name] = value
@@ -199,7 +260,7 @@ function targeteffects.tracker(varbit)
 
   -- Takes read(name) returning a var's value at load.
   function tracker.seed(read)
-    for _, name in ipairs(targeteffects.VARS) do
+    for name in pairs(values) do
       values[name] = unsigned(read(name))
     end
     result = nil
@@ -212,6 +273,8 @@ function targeteffects.tracker(varbit)
       local def = targeteffects.LENGTHS[sprite]
       local ticks = def and def.causes and def.causes[name]
       if ticks ~= nil then
+        ticks = learned[sprite] or ticks
+        entry.timed = true
         if tick - entry.start <= CAUSE_WINDOW then
           entry.ticks = ticks
         elseif not (def.keep and def.keep[name]) then
@@ -232,7 +295,7 @@ function targeteffects.tracker(varbit)
     end
     if retargeted then
       stale = {}
-      for _, name in ipairs(targeteffects.VARS) do
+      for name in pairs(values) do
         stale[name] = not arrived[name]
       end
       retargeted = false
@@ -300,17 +363,45 @@ function targeteffects.tracker(varbit)
     if def ~= nil and lastName ~= nil and tick - lastTick <= CAUSE_WINDOW and def.causes then
       ticks = def.causes[lastName]
     end
-    if ticks == nil and recalled ~= nil and recalled[sprite] ~= nil then
-      local entry = recalled[sprite]
-      recalled[sprite] = nil
-      if hasTime(entry) then
-        return entry
-      end
+    -- It stays recalled, since a debuff both targets have shows, hides for a tick and shows again on a swap.
+    local entry = recalled ~= nil and recalled[sprite] or nil
+    if ticks == nil and entry ~= nil and hasTime(entry) then
+      return entry
     end
     if ticks == nil and def ~= nil and primed then
       ticks = def.ticks
     end
-    return { start = tick, ticks = ticks }
+    if ticks ~= nil then
+      ticks = learned[sprite] or ticks
+    end
+    return { start = tick, ticks = ticks, timed = ticks ~= nil }
+  end
+
+  -- Learns the length of a debuff that just cleared from how long it was on, when that is one gear can give it: less is
+  -- a debuff cut short, and more a renewal that went unseen.
+  local function cleared(sprite, entry)
+    local def = targeteffects.LENGTHS[sprite]
+    local ran = tick - entry.start
+    if entry.timed and def.most ~= nil and ran >= def.ticks and ran <= def.most then
+      learned[sprite] = ran
+    end
+  end
+
+  -- Restarts each shown debuff that a new stack renews and whose count rose. At its cap it shows no time, as the next
+  -- hit renews it without a change to see.
+  local function renew()
+    local stacks = tracker.debuffs().stacks
+    if stacks == counted then
+      return
+    end
+    for sprite, held in pairs(stacks) do
+      local entry, def = shown[sprite], targeteffects.LENGTHS[sprite]
+      if primed and entry ~= nil and def ~= nil and def.cap ~= nil and held > (counted[sprite] or 0) then
+        entry.start, entry.ticks = tick, held < def.cap and def.ticks or nil
+        timers = nil
+      end
+    end
+    counted = stacks
   end
 
   -- Runs each server tick after onTick, with the NPCTARGET read and the debuffs the target frame shows. Only debuffs
@@ -344,10 +435,16 @@ function targeteffects.tracker(varbit)
           now[sprite] = shown[sprite]
         end
       end
+      for sprite, entry in pairs(shown) do
+        if now[sprite] == nil then
+          cleared(sprite, entry)
+        end
+      end
       shown = now
       count = #sprites
       timers = nil
     end
+    renew()
     -- A debuff left out on the tick the target changed may have been on already when it shows next tick.
     primed = stale == nil
   end
@@ -373,22 +470,41 @@ function targeteffects.tracker(varbit)
     return timers
   end
 
-  -- { sprites, complete }: the sprites of the known set bits in target panel order and whether every set bit is
-  -- known, the same table until a target effect var changes or a tick passes after a target change.
+  -- The value of var name, or 0 while it may still be the old target's.
+  local function current(name)
+    return (stale == nil or not stale[name]) and values[name] or 0
+  end
+
+  -- { sprites, stacks, known, complete }: the sprites of the known set bits in target panel order, the count of each
+  -- debuff in COUNTS on the target as { [sprite] = count }, every sprite with a known bit as { [sprite] = true }, and
+  -- whether every set bit is known, the same table until a target effect var changes or a tick passes after a target
+  -- change. Two debuffs that share an icon cannot be told apart, so neither has a count while both are on.
   function tracker.debuffs()
     if result == nil then
-      result = { sprites = {}, complete = true }
+      result = { sprites = {}, stacks = {}, known = hasBit, complete = true }
+      local rest = {}
       for _, name in ipairs(targeteffects.VARS) do
-        local rest = (stale == nil or not stale[name]) and values[name] or 0
-        for _, bit in ipairs(bitsOf[name]) do
-          if rest & bit.mask ~= 0 then
-            result.sprites[#result.sprites + 1] = bit.sprite
-            rest = rest & ~bit.mask
-          end
+        rest[name] = current(name)
+      end
+      for _, bit in ipairs(bits) do
+        if rest[bit.base] & bit.mask ~= 0 then
+          result.sprites[#result.sprites + 1] = bit.sprite
+          rest[bit.base] = rest[bit.base] & ~bit.mask
         end
-        if rest ~= 0 then
-          result.complete = false
+      end
+      local stacks = result.stacks
+      for _, stack in ipairs(counts) do
+        -- A mask's lowest bit is where its count starts.
+        local held = (current(stack.base) & stack.mask) // (stack.mask & -stack.mask)
+        if held > 0 then
+          stacks[stack.sprite] = stacks[stack.sprite] == nil and held or nil
         end
+        if hasBit[stack.sprite] and rest[stack.base] ~= nil then
+          rest[stack.base] = rest[stack.base] & ~stack.mask
+        end
+      end
+      for _, name in ipairs(targeteffects.VARS) do
+        result.complete = result.complete and rest[name] == 0
       end
     end
     return result

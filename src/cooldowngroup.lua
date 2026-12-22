@@ -5,7 +5,7 @@
 -- becomes so. Where the look asks for it, the global cooldown runs over each ready tile as a clock wipe. While
 -- its ability's buff runs, a tile shows the buff's time large, with the running buff highlight or, in the bar style and
 -- for an ability cast in stages, over a draining bar. An ability's debuff on the target shows the same way in a dashed
--- border, and the Omni guard's Death Spark as marks along its icon.
+-- border.
 -- Highlight colours and borders come from the look's highlights. A group whose src/timerbars record shows bars is
 -- instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
@@ -32,7 +32,7 @@ local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local STACK_COLOURS = hudparts.STACK_COLOURS
--- Tile backgrounds are translucent so the game shows through empty tiles.
+-- A bar's tile background is translucent. One the player picked for an icon draws solid, as the colour they picked.
 local TILE_ALPHA = 0.6
 
 -- Tiles at least this big show their seconds in the larger font.
@@ -84,9 +84,6 @@ local LAP = 2.4
 local LIGHT_STEP = 0.04
 local LIGHT_SHARE = 0.16
 local LIGHT_PALE = 0.75
--- The marks of a tile's stacks shown as pips, and a held one's colour until all are.
-local PIPS_H = 8
-local PIP = 0xe8d9ff
 
 -- Each label's text role while it follows the Style page's size, by src/savedgroups LABELS id, but a buff's time, which
 -- follows the tile's. The seconds take the larger seconds role on a tile at least LARGE_TILE big.
@@ -202,7 +199,6 @@ local function tile(layer, edged, clipped, swiped)
     return nil
   end
   parts.inner = { parts.background, parts.clip or parts.icon, parts.dim, parts.swipe }
-  set(parts.background, "alpha", TILE_ALPHA)
   return parts
 end
 
@@ -557,47 +553,16 @@ local function showLabel(parts, label, r, shown, content, lift, look, rgb, outli
   styleFont(label, font or r.font, look, false, r.rgb or rgb, outlined)
 end
 
--- Draws a tile's pips, a src/frames row of stacks or nil, along its bottom: a box for each stack it can hold, filled
--- for each held, in rgb once all are.
-local function showPips(parts, layer, row, rgb)
-  if row == nil then
-    if parts.pips ~= nil then
-      set(parts.pips, "hidden", true)
-    end
-    return
-  end
-  if parts.pips == nil then
-    parts.pips = addPart(parts, draw.new(ui.Canvas, layer))
-  end
-  local size = parts.size
-  local fill = row.count >= row.max and rgb or PIP
-  pos(parts.pips, parts.x, parts.y + size - PIPS_H)
-  if parts.pipSize ~= size or parts.pipCount ~= row.count or parts.pipRgb ~= fill then
-    parts.pipSize, parts.pipCount, parts.pipRgb = size, row.count, fill
-    draw.size(parts.pips, size, PIPS_H)
-    parts.pips:Clear()
-    parts.pips:AddRectangle(0, 0, size, PIPS_H, draw.opaque(COLOURS.border))
-    for i, span in ipairs(hudparts.blockSpans(row.max, size - 2)) do
-      parts.pips:AddRectangle(span.x + 1, 1, span.w, PIPS_H - 2, draw.opaque(COLOURS.highlight))
-      parts.pips:AddRectangle(span.x + 2, 2, span.w - 2, PIPS_H - 4, draw.opaque(i <= row.count and fill or 0))
-    end
-  end
-  set(parts.pips, "hidden", false)
-end
-
 -- Shows what runs on a tile, over its other parts: buff, its ability's running buff, or else debuff, the one its
 -- ability left on the target, each a src/auras model or nil, as a border and the time or count large in the icon, clear
 -- of count, the resolved style of a count shown over lift pixels along the bottom, or nil. The buff has the running
--- buff highlight's border and colour, or barred a bar that empties as it runs and no border, the debuff a dashed border
--- in the debuff edge colour, and full, a row of pips all held, a solid border in the next hit highlight's colour over
--- either. r is the buff label's resolved style.
-local function showRunning(parts, layer, buff, debuff, barred, full, r, count, lift, look, clock)
+-- buff highlight's border and colour, or barred a bar that empties as it runs and no border, and the debuff a dashed
+-- border in the debuff edge colour. r is the buff label's resolved style.
+local function showRunning(parts, layer, buff, debuff, barred, r, count, lift, look, clock)
   local size = parts.size
   local run = look.highlights.run
   local rgb, edge = run.rgb, run.border
-  if full then
-    rgb, edge = look.highlights.next.rgb, "solid"
-  elseif buff == nil and debuff ~= nil then
+  if buff == nil and debuff ~= nil then
     rgb, edge = look.debuffEdge, "dashed"
   elseif buff == nil or barred then
     edge = "none"
@@ -646,11 +611,13 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   local size = display.size
   local buff = display.buffStyle ~= "off" and model.buff or nil
   local debuff = buff == nil and display.targetTime and model.debuff or nil
-  local barred = model.pips == nil and (display.buffStyle == "bar" or model.recast == true)
+  local barred = display.buffStyle == "bar" or model.recast == true
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", model.item and display.itemBackground or display.background)
+  local own = art and art.background
+  set(parts.background, "rgb", own or model.item and display.itemBackground or display.background)
+  set(parts.background, "alpha", own and 1 or TILE_ALPHA)
   -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
   -- one the player chose.
   local chosen = art and art.icon
@@ -685,10 +652,6 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   if buff ~= nil and barred and buff.fill ~= nil then
     lift = math.max(lift, DRAIN_H + 1)
   end
-  if model.pips ~= nil then
-    lift = PIPS_H
-  end
-  showPips(parts, layer, model.pips, look.highlights.next.rgb)
   -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
   local usable = model.usable ~= false or buff ~= nil
   set(parts.icon, "rgb", usable and UNTINTED or BLOCKED_ICON)
@@ -726,14 +689,12 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
       -- A short item name may reach the tile's edges.
       name = labels.fit(name, model.item and size or size - 4, nameStyle.points)
     end
-    -- Pips take the place of an item's short name.
-    showLabel(parts, parts.name, nameStyle, name ~= nil and model.pips == nil, name, lift, look, labelColour)
+    showLabel(parts, parts.name, nameStyle, name ~= nil, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
-  local full = model.pips ~= nil and model.pips.count >= model.pips.max
   local counted = model.count ~= nil and styles.count.on and styles.count or nil
-  showRunning(parts, layer, buff, debuff, barred, full, styles.buff, counted, lift, look, clock)
+  showRunning(parts, layer, buff, debuff, barred, styles.buff, counted, lift, look, clock)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.

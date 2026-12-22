@@ -11,8 +11,8 @@ local style = require("src/style")
 local view = require("src/view")
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
--- number. A custom group starts not in use.
-local function group(root, tooltip, name, count)
+-- number in rows of perRow. A custom group starts not in use.
+local function group(root, tooltip, name, count, perRow)
   local g = view.cooldownGroup(root, tooltip)
   local display = savedgroups.GROUPS[1]
   for _, default in ipairs(savedgroups.GROUPS) do
@@ -20,7 +20,9 @@ local function group(root, tooltip, name, count)
       display = default
     end
   end
-  g.configure(savedgroups.bar(display))
+  local bar = savedgroups.bar(display)
+  bar.perRow = perRow or bar.perRow
+  g.configure(bar)
   local tiles = {}
   for i = 1, count or display.perRow do
     tiles[i] = { key = "K" .. i, name = "K", initials = "K", ready = true }
@@ -57,6 +59,7 @@ local function openOptions(extra, data, typed)
     elements[name] = element
   end
   local saved = settings.load(fakeStore(data or { appearance = { frameWidth = 250 } }))
+  elements.stacks = view.stackGroup(root, saved.groupedStacks)
   view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
     saved = saved,
@@ -520,6 +523,157 @@ describe("edit mode", function()
     assert.are.same({ 40, -300 }, { layer.x, layer.y })
   end)
 
+  -- Shows bar on the HUD with a stack, in use on its own.
+  local function use(bar)
+    bar.inUse = true
+    bar.show({ count = 1, max = 3, gold = 0 })
+  end
+
+  it(
+    "opens the stack bars panel as the group or a bar out of it is locked, and closes it as either is let go",
+    function()
+      local elements, saved, window = enterEditMode()
+      elements.stacks.inUse = true
+      elements.souls.show({ count = 1, max = 3, gold = 0 })
+      window.placeAll()
+      assert.is_nil(window.stackStyle())
+      shiftClick(elements.stacks)
+      assert.are.same({ true, true }, { shows("Stack bars locked"), shows("Per style") })
+      assert.are.equal("necromancy", window.stackStyle())
+      fake.press("Magic")
+      assert.are.equal("magic", window.stackStyle())
+      fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+      assert.is_nil(window.stackStyle())
+      saved.setStackAlone("souls", true)
+      use(elements.souls)
+      window.placeAll()
+      ctrlShiftClick(elements.major)
+      shiftClick(elements.souls)
+      assert.are.same({ true, false }, { shows("Residual souls locked"), shows("Displays at the click") })
+      saved.setStackAlone("souls", false)
+      elements.souls.inUse = false
+      window.placeAll()
+      assert.are.same({ false, true }, { shows("Residual souls locked"), shows("Stack bars locked") })
+      ctrlShiftClick(elements.major)
+      assert.are.same({ true, false }, { shows("Displays at the click"), shows("Per style") })
+    end
+  )
+
+  it("hides the group's bars with its row in the overlap panel, and shows them again on leaving", function()
+    local elements, _, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    ctrlShiftClick(elements.stacks)
+    fake.tick(panelTicks()[1])
+    assert.is_true(elements.souls.layer.hidden)
+    fake.press("Done")
+    assert.is_false(elements.souls.layer.hidden)
+  end)
+
+  it("shows again on leaving a bar hidden with the group that has left it since", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    ctrlShiftClick(elements.stacks)
+    fake.tick(panelTicks()[1])
+    saved.setStackAlone("souls", true)
+    fake.press("Done")
+    assert.is_false(elements.souls.layer.hidden)
+  end)
+
+  it("puts what is anchored under the group from its button there, wherever the group is", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    saved.setPosition("stacks", { x = -500, y = -600, anchorX = 0.5, anchorY = 1 })
+    saved.setAnchor("stacks", nil)
+    window.placeAll()
+    fake.press("Rotation, left, center  x")
+    fake.press("Anchor")
+    fake.hook(overlayOf(elements.stacks), "ONCLICK")
+    chooseSpot("Bottom side, left")
+    local under = { elements.stacks.layer.x, elements.stacks.layer.y + elements.stacks.bounds.h }
+    assert.are.same(under, { elements.player.layer.x, elements.player.layer.y })
+  end)
+
+  -- Hovers element, which shows the shared header over it.
+  local function hover(element)
+    fake.hook(overlayOf(element), "ONMOUSEOVER")
+  end
+
+  it("has a bar match its anchored parent's width from its button, and go back to what it starts with", function()
+    local elements, saved = enterEditMode()
+    hover(elements.major)
+    assert.is_false(shows("Match parent"))
+    hover(elements.castbar)
+    fake.press("Match parent")
+    assert.are.equal("parent", saved.bars().castbar.match)
+    fake.press("Match parent")
+    assert.is_true(saved.bars().castbar.match)
+    hover(elements.resource)
+    fake.press("Match parent")
+    fake.press("Match parent")
+    assert.is_false(saved.bars().resource.match)
+  end)
+
+  it("sets every bar of the stack bars group from the group's button, and offers it to no bar at a side", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    hover(elements.stacks)
+    fake.press("Match parent")
+    assert.are.same({ "parent", "parent" }, { saved.bars().souls.match, saved.bars().corruption.match })
+    saved.setAnchor("castbar", { target = "major", side = "right", align = "top", gap = 0, offset = 0 })
+    window.placeAll()
+    hover(elements.castbar)
+    assert.is_false(shows("Match parent"))
+  end)
+
+  it("keeps a matching bar's width as its anchor is cleared, under a row wider than a bar is by itself", function()
+    local elements, saved, window = enterEditMode(function(root)
+      return { rotation = group(root, view.tooltip(root), "rotation", 12, 12) }
+    end)
+    saved.setBar("castbar", "match", "parent")
+    saved.setBar("resource", "match", "parent")
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    window.placeAll()
+    hover(elements.castbar)
+    fake.press("Familiar special, bottom, center  x")
+    assert.are.same(
+      { elements.rotation.bounds.w, "parent" },
+      { saved.bars().castbar.width, saved.bars().castbar.match }
+    )
+  end)
+
+  it("sizes the bars that match through the group as soon as its anchor is cleared", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    saved.setBar("resource", "match", "parent")
+    saved.setAnchor("resource", { target = "stacks", side = "bottom", align = "center", gap = 0, offset = 0 })
+    saved.setAnchor("stacks", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    window.placeAll()
+    assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
+    shiftClick(elements.stacks)
+    fake.press("Rotation, bottom, center  x")
+    assert.are.equal(278, elements.resource.width())
+  end)
+
+  it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.stacks.reserve(true)
+    saved.useStackStyle("magic")
+    window.placeAll()
+    shiftClick(elements.stacks)
+    assert.is_true(shows("Stack bars, empty locked"))
+    fake.press("Per style")
+    assert.is_true(shows("Magic bars, empty locked"))
+  end)
+
   it("puts each overlay over its element on entering, where an anchor places it over a saved position", function()
     local elements, saved = openOptions()
     saved.setPosition("player", { x = 500, y = -100, anchorX = 0.5, anchorY = 1 })
@@ -814,7 +968,7 @@ describe("edit mode", function()
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
     local hint =
-      "Drag to move. An anchor's x clears it. Shift click to nudge with H J K L. Ctrl Shift click lists overlaps."
+      "Drag to move. Shift click to nudge with H J K L or edit the stack bars. Ctrl Shift click lists overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

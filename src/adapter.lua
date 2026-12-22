@@ -325,11 +325,14 @@ function adapter.weapons()
   return weapons
 end
 
--- Whether a worn weapon's name holds name, in lower case, such as "bow of the last guardian" for any of its kinds.
-function adapter.wears(name)
+-- Whether a worn weapon's name holds one of names, in lower case, such as "bow of the last guardian" for any of its
+-- kinds.
+function adapter.wears(names)
   for _, weapon in ipairs(adapter.weapons() or {}) do
-    if weapon.lower:find(name, 1, true) then
-      return true
+    for _, name in ipairs(names) do
+      if weapon.lower:find(name, 1, true) then
+        return true
+      end
     end
   end
   return false
@@ -355,8 +358,8 @@ function adapter.hands()
   return hands
 end
 
--- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name, and one
--- that needs a weapon only while it is worn, which wearing marks by the spender's key, with balance whether its
+-- What src/frames builds the resource bar from. spenders is frames.SPENDERS; each is read by its var name.
+-- wearing marks, by the spender's key, each that needs a weapon and has it worn, and balance is whether a worn one's
 -- balanceVar reads on. familiar is the familiar's { life, lifeMax, points }, nil with no familiar out, which reads as
 -- no lifepoints. berserk says whether Berserk is running.
 function adapter.resourceReads(spenders)
@@ -364,11 +367,9 @@ function adapter.resourceReads(spenders)
   local wearing = {}
   local balance = false
   for _, spender in ipairs(spenders) do
-    if spender.weapon == nil then
-      counts[spender.var] = varValue("VarPlayer", spender.var)
-    elseif adapter.wears(spender.weapon) then
+    counts[spender.var] = varValue("VarPlayer", spender.var)
+    if spender.weapons ~= nil and adapter.wears(spender.weapons) then
       wearing[spender.key] = true
-      counts[spender.var] = varValue("VarPlayer", spender.var)
       balance = balance or spender.balanceVar ~= nil and (varValue("VarPlayer", spender.balanceVar) or 0) > 0
     end
   end
@@ -417,10 +418,22 @@ local function npcName(target)
   return targetName
 end
 
+-- The sprite icon component c shows, minus the item id for one that shows an item, or -1 or nil for none.
+local function iconOf(c)
+  local sprite = read(c, "spriteID")
+  if sprite == -1 then
+    local objID = read(c, "associatedObjectID")
+    if objID ~= nil and objID >= 0 then
+      return -objID
+    end
+  end
+  return sprite
+end
+
 -- What src/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
 -- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
--- target that has none. effects is the src/targeteffects debuffs() result: while it is complete the debuffs come
--- from it, else from the panel's debuff slots.
+-- target that has none. effects is the src/targeteffects debuffs() result, which the debuffs come from, followed while
+-- it is not complete by those in the panel's debuff slots that it does not know.
 function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
@@ -432,11 +445,11 @@ function adapter.targetReads(effects, bare)
   end
   local debuffs = effects.sprites
   if not effects.complete then
-    debuffs = {}
+    debuffs = { table.unpack(effects.sprites) }
     for staticID = interfaces.DEBUFF_FIRST, interfaces.DEBUFF_LAST, interfaces.DEBUFF_STEP do
       local c = component(TARGET_PANEL, staticID)
-      local sprite = c and read(c, "spriteID")
-      if sprite ~= nil and sprite ~= -1 and read(c, "visibleGlobal") ~= false then
+      local sprite = c and iconOf(c)
+      if sprite ~= nil and sprite ~= -1 and not effects.known[sprite] and read(c, "visibleGlobal") ~= false then
         debuffs[#debuffs + 1] = sprite
       end
     end
@@ -1061,21 +1074,15 @@ end
 
 -- Buff bars -------------------------------------------------------------------------------------------------
 
--- { sprite, label } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots. A slot
--- that shows an item, as an overload's does, reads as minus the item id. Sets the bar's watchLast.
+-- { sprite, label } for each shown icon on bar, a BUFF_BARS entry, stopping after EMPTY_RUN empty slots, each sprite
+-- as iconOf gives it, since a slot such as an overload's shows an item. Sets the bar's watchLast.
 local function barReads(bar)
   local list = {}
   local empty = 0
   local filled = bar.first - 1
   for staticID = bar.first, bar.last do
     local icon = component(bar.id, staticID, 0, 0)
-    local sprite = icon and read(icon, "spriteID")
-    if sprite == -1 then
-      local objID = read(icon, "associatedObjectID")
-      if objID ~= nil and objID >= 0 then
-        sprite = -objID
-      end
-    end
+    local sprite = icon and iconOf(icon)
     local slotLabel = component(bar.id, staticID, 0, 1)
     local text = slotLabel and read(slotLabel, "content")
     if type(text) ~= "string" or text == "" then

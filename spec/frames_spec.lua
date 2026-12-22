@@ -131,17 +131,48 @@ describe("frames.resources", function()
     assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
   end)
 
-  it("hands Death Spark's stacks to the Omni guard's icon as pips, only while it is worn", function()
-    local var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
-    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
-    assert.is_nil(resources(0, { spenders = { [var] = 3 } }).byAbility[key])
-    local row = resources(0, { spenders = { [var] = 3 }, wearing = { sparks = true } }).byAbility[key]
-    assert.are.same({ 3, 5, true }, { row.count, row.max, row.pips })
+  it("counts Death Spark to 5 on its own bar only while the Omni guard is worn, full in the highlight", function()
+    local SPARKS = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
+    assert.is_true(resources(0, { spenders = { [SPARKS] = 3 } }).sparks.kept)
+    assert.is_nil(resources(0, { spenders = { [SPARKS] = 0 } }).sparks)
+    local worn = { sparks = true }
+    assert.are.same(
+      { key = "sparks", count = 3, max = 5, gold = 0 },
+      resources(0, { spenders = { [SPARKS] = 3 }, wearing = worn }).sparks
+    )
+    assert.are.equal(5, resources(0, { spenders = { [SPARKS] = 5 }, wearing = worn }).sparks.gold)
+  end)
+
+  it(
+    "counts Soul Reave to 4 and Primordial Ice to 10 only while their weapons are worn, full in the highlight",
+    function()
+      for key, bar in pairs({
+        reave = { var = "COMBATV2_BUFF_NECRO_DEVOURER_ARMGUARD_T95_PASSIVE_STACKS", max = 4 },
+        ice = { var = "COMBATV2_BUFF_PRIMORDIAL_ICE_STACKS", max = 10 },
+      }) do
+        local function row(count, wearing)
+          return resources(0, { spenders = { [bar.var] = count }, wearing = wearing })[key]
+        end
+        local worn = { [key] = true }
+        assert.is_true(row(3).kept)
+        assert.are.same({ key = key, count = 3, max = bar.max, gold = 0 }, row(3, worn))
+        assert.are.equal(bar.max, row(bar.max, worn).gold)
+      end
+    end
+  )
+
+  it("marks Essence Corruption at 10 and 25 of 100, in the highlight from 25", function()
+    local function row(count)
+      local spenders = { COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = count }
+      return resources(0, { spenders = spenders, wearing = { corruption = true } }).corruption
+    end
+    assert.are.same({ { 10, 25 }, 100, 0 }, { row(24).marks, row(24).max, row(24).gold })
+    assert.are.equal(25, row(25).gold)
   end)
 
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()
     local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
-    assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)
+    assert.is_nil(resources(0, { spenders = { [BOW] = 0 } }).bow)
     local worn = { bow = true }
     assert.are.same(
       { key = "bow", count = 5, max = 7, gold = 0 },

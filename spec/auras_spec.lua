@@ -250,6 +250,15 @@ describe("auras.tracker", function()
     assert.is_nil(tracker.targetDebuff(STUN, { 30098 }, timers))
   end)
 
+  it("counts a target debuff's stacks, with its time when it has one", function()
+    local timers = { [30098] = { left = 33, full = 33 } }
+    local rows = auras.tracker().rows({}, { 30098, 30212, 30100 }, ALL, timers, { [30098] = 4, [30212] = 212 })
+    local both, counted, neither = table.unpack(rows.targetDebuffs)
+    assert.are.same({ "20", "4" }, { both.text, both.stacks })
+    assert.are.same({ nil, "212" }, { counted.text, counted.stacks })
+    assert.is_nil(neither.stacks)
+  end)
+
   it("times a target debuff from its timer in ticks, as the game's bars show a time", function()
     local timers =
       { [30098] = { left = 33, full = 33 }, [30212] = { left = 4, full = 50 }, [14771] = { left = 200, full = 200 } }

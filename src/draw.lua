@@ -574,6 +574,12 @@ function draw.windowText(parent, font, horizontal, x, y, width, height)
   return t
 end
 
+-- Draws a tick 12 by 10 on canvas in rgb.
+function draw.tick(canvas, rgb)
+  pcall(canvas.AddLine, canvas, 1, 5, 4, 8, 2, draw.opaque(rgb))
+  pcall(canvas.AddLine, canvas, 4, 8, 10, 1, 2, draw.opaque(rgb))
+end
+
 -- Makes c take clicks and stop them, like a button: plain components start enabled = false and
 -- clickthrough = true, so a click reaches everything beneath and the game world. Each clickable thing has
 -- one hit area at the bottom; components drawn over it keep the defaults and pass clicks down to it.

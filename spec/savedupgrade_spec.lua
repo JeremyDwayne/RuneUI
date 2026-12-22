@@ -168,40 +168,91 @@ describe("savedupgrade", function()
     assert.are.equal("familiarPoints", anchors.castbar.target)
   end)
 
-  it("hangs what hung under Bloodlust under the ammo bars, leaving a profile with no anchors alone", function()
-    local under = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
-    local beside = { target = "bloodlust", side = "right", align = "center", gap = 4, offset = 0 }
-    local held = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 }
+  it("shows a stack bar saved for every style in its own alone, keeping any other choice of styles", function()
+    local two = { show = "combat", hands = "any", styles = { magic = true, melee = true } }
     local store = fakeStore({
-      upgraded = { version = 4 },
-      anchors = { familiarLife = under, target = beside, ammoStacks = held },
+      upgraded = { version = 15 },
+      resourceBars = {
+        souls = { rule = { show = "combat", hands = "any" } },
+        bloodlust = { rule = two },
+        resource = {},
+      },
     })
-    local anchors = settings.load(store).anchors()
-    assert.are.same({ "wenStacks", "bloodlust" }, { anchors.familiarLife.target, anchors.target.target })
-    assert.are.same({ "bloodlust", "bloodlust" }, { anchors.bow.target, anchors.ammoStacks.target })
-    local empty = fakeStore({ upgraded = { version = 4 } })
-    settings.load(empty)
-    local saved = empty.get("anchors")
-    assert.are.same({ nil, nil, nil }, { saved.familiarLife, saved.bow, saved.ammoStacks })
+    local bars = settings.load(store).bars()
+    assert.are.same({ show = "combat", hands = "any", styles = { necromancy = true } }, bars.souls.rule)
+    assert.are.same(two, bars.bloodlust.rule)
+    assert.is_nil(bars.resource.rule.styles)
+  end)
+
+  -- An anchor under target's middle, gap below it.
+  local function under(target, gap)
+    return { target = target, side = "bottom", align = "center", gap = gap or 2, offset = 0 }
+  end
+  local ORDER = "souls necrosis sparks reave bloodlust ice bow corruption ammoStacks wenStacks"
+
+  it("puts the stack bars that hang from one another in the group, where the first hung, from any version", function()
+    for _, version in ipairs({ 4, 9, 13, 15 }) do
+      local beside = { target = "bloodlust", side = "right", align = "center", gap = 4, offset = 0 }
+      local s = settings.load(fakeStore({
+        upgraded = { version = version },
+        anchors = {
+          souls = { target = "major", side = "bottom", align = "left", gap = 5, offset = 3 },
+          bloodlust = under("necrosis"),
+          familiarLife = under("bloodlust"),
+          target = beside,
+        },
+      }))
+      local anchors = s.anchors()
+      assert.are.equal(ORDER, table.concat(s.groupedStacks(), " "))
+      assert.are.same({ target = "major", side = "bottom", align = "left", gap = 5, offset = 3 }, anchors.stacks)
+      assert.are.same(
+        { "stacks", "stacks", nil },
+        { anchors.familiarLife.target, anchors.target.target, anchors.souls }
+      )
+    end
+  end)
+
+  it("leaves a stack bar moved out of the column on its own where it was", function()
+    local s = settings.load(fakeStore({
+      upgraded = { version = 15 },
+      layout = { ice = { x = 40, y = -500, anchorX = 0.5, anchorY = 1 } },
+      anchors = { bow = under("bloodlust"), sparks = under("major", 60), reave = under("necrosis") },
+    }))
+    assert.are.same({ true, true, false }, { s.stackAlone("ice"), s.stackAlone("sparks"), s.stackAlone("bow") })
+    assert.are.equal(
+      "souls necrosis reave bloodlust bow corruption ammoStacks wenStacks",
+      table.concat(s.groupedStacks(), " ")
+    )
+    assert.are.equal(ORDER, table.concat(s.stackOrder(), " "))
+    assert.are.same({ 40, under("major", 60) }, { s.positions().ice.x, s.anchors().sparks })
+  end)
+
+  it("keeps the order of a column that hangs upwards, and its place without an anchor", function()
+    local function over(target)
+      return { target = target, side = "top", align = "center", gap = 2, offset = 0 }
+    end
+    local s = settings.load(fakeStore({
+      upgraded = { version = 15 },
+      layout = { bloodlust = { x = 7, y = -400, anchorX = 0.5, anchorY = 1 } },
+      anchors = { necrosis = over("bloodlust"), souls = over("necrosis") },
+    }))
+    assert.are.same({ "souls", "necrosis" }, { table.unpack(s.groupedStacks(), 1, 2) })
+    assert.are.same({ 7, nil }, { s.positions().stacks.x, s.anchors().stacks })
   end)
 
   it(
     "splits the ammo stacks bar into Deathspore's and Wen's, both as it was set but for an old default height",
     function()
-      local under = { target = "ammoStacks", side = "bottom", align = "center", gap = 2, offset = 0 }
       local function split(height)
         local s = settings.load(fakeStore({
           upgraded = { version = 9 },
-          anchors = { familiarLife = under },
+          anchors = { familiarLife = under("ammoStacks") },
           resourceBars = { ammoStacks = { on = true, width = 200, height = height } },
         }))
         local spore, wen = s.bars().ammoStacks, s.bars().wenStacks
         assert.are.same({ true, 200, height }, { wen.on, wen.width, height })
         assert.are.same({ spore.on, spore.height }, { wen.on, wen.height })
-        assert.are.same(
-          { "wenStacks", "ammoStacks" },
-          { s.anchors().familiarLife.target, s.anchors().wenStacks.target }
-        )
+        assert.are.equal("stacks", s.anchors().familiarLife.target)
         return wen.height
       end
       assert.are.same({ 14, 14, 20 }, { split(6), split(8), split(20) })

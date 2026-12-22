@@ -50,14 +50,15 @@ describe("ammo", function()
     assert.are.same({ 1, nil }, { building.count, building.cooldown })
   end)
 
-  it("gives each ammo's stacks bar a row whatever ammo is in use, gold at full", function()
+  it("gives each ammo's stacks bar a row, gold at full, marked kept while its ammo is not in use", function()
     local rows = ammo.rows(
       bar({ [SPORE_BUFF] = { text = "30", stacks = "7" }, [CHILL] = { text = "30", stacks = "10" } }),
-      bar({})
+      bar({}),
+      "ammoStacks"
     )
     assert.are.same({
       ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
-      wenStacks = { key = "wenStacks", count = 10, max = 10, gold = 10, name = "Wen" },
+      wenStacks = { key = "wenStacks", count = 10, max = 10, gold = 10, name = "Wen", kept = true },
     }, rows)
     rows = ammo.rows(bar({}), bar({}))
     assert.are.same({ 0, 0 }, { rows.ammoStacks.count, rows.wenStacks.count })
@@ -66,7 +67,8 @@ describe("ammo", function()
   it("drains a bar over its earned buff's time and over its cooldown", function()
     local rows = ammo.rows(
       bar({ [id.Sprite.BUFF_ICON_WEN_PRECISION] = { text = "7", fill = 7 / 9 } }),
-      bar({ [SPORE_BUFF] = { text = "18", fill = 18 / 30 } })
+      bar({ [SPORE_BUFF] = { text = "18", fill = 18 / 30 } }),
+      "wenStacks"
     )
     assert.are.same({
       ammoStacks = {
@@ -76,6 +78,7 @@ describe("ammo", function()
         gold = 0,
         timer = "cooldown",
         text = "Spore wait 18s",
+        kept = true,
       },
       wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
     }, rows)

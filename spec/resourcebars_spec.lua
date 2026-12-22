@@ -8,12 +8,15 @@ local style = require("src/style")
 local view = require("src/view")
 
 local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
+local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
+local CORRUPTION = "COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS"
 local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 
 -- The bars over store's settings, a new install's when nil. Returns { saved, bars, elements, update(state, reads) };
 -- update returns whether bounds changed.
 local function hud(store)
   local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
+  h.elements.stacks = view.stackGroup(fake.component(), h.saved.groupedStacks)
   h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
   local look, version
   function h.update(state, reads)
@@ -48,15 +51,20 @@ end
 describe("resourcebars", function()
   before_each(fake.reset)
 
-  it("gives stack bars room once their style is wielded, and keeps it through swaps", function()
+  it("shows each stack bar in its own style alone, with no room kept after a swap, also while configuring", function()
     local h = hud()
     h.update({})
     assert.are.same({ "globalbar", "resource", "castbar" }, (shown(h)))
     h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
-    assert.is_true(h.update({ style = "melee" }))
+    for _, configuring in ipairs({ false, true }) do
+      assert.is_true(h.update({ style = "melee", configuring = configuring }))
+      assert.are.same({ "globalbar", "resource", "bloodlust", "castbar" }, (shown(h)))
+      h.update({ style = "necromancy" })
+    end
+    h.saved.setBar("bloodlust", "rule", { styles = { melee = true, necromancy = true } })
+    h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "bloodlust", "castbar" }, (shown(h)))
-    assert.is_false(h.update({ style = "necromancy" }))
   end)
 
   it("hides every bar but the cast bar with no room while the Resource bars module is off", function()
@@ -71,45 +79,113 @@ describe("resourcebars", function()
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
   end)
 
-  it("gives the bow's bar no room until the bow is first worn, and keeps it after", function()
+  it(
+    "boxes the group alone for its bars, a bar out of it on its own, and an empty group only while configuring",
+    function()
+      local h = hud()
+      local function boxes()
+        return { h.elements.stacks.inUse, h.elements.souls.inUse, h.elements.necrosis.inUse }
+      end
+      h.update({ style = "necromancy" })
+      assert.are.same({ true, false, false }, boxes())
+      h.saved.setStackAlone("souls", true)
+      h.update({ style = "necromancy" })
+      assert.are.same({ true, true, false }, boxes())
+      h.update({ style = "magic" })
+      assert.are.same({ false, false, false }, boxes())
+      assert.is_true(h.update({ style = "magic", configuring = true }))
+      assert.are.same({ true, false, false }, boxes())
+      h.elements.stacks.fit(278)
+      h.elements.stacks.pack(h.elements)
+      assert.are.same({ 278, 6 }, { h.elements.stacks.bounds.w, h.elements.stacks.bounds.h })
+    end
+  )
+
+  it(
+    "shows the bars of a style edit mode edits, empty and in its place, with those whose weapon has been worn",
+    function()
+      local h = hud()
+      h.saved.setStacksPerStyle(true)
+      h.saved.seeBar("sparks")
+      local reads = { spenders = { [CORRUPTION] = 40 }, wearing = { corruption = true } }
+      h.update({ style = "magic", configuring = true }, reads)
+      assert.are.same({ false, true }, { h.bars.away("corruption"), h.bars.away("sparks") })
+      h.update({ style = "magic", stackStyle = "necromancy", configuring = true }, reads)
+      assert.are.same({ "globalbar", "resource", "souls", "necrosis", "sparks", "castbar" }, (shown(h)))
+      assert.are.equal("necromancy", h.saved.stackStyle())
+      h.update({ style = "magic" }, reads)
+      assert.are.same({ "globalbar", "resource", "corruption", "castbar" }, (shown(h)))
+      assert.are.equal("magic", h.saved.stackStyle())
+    end
+  )
+
+  it("reports a move as a bar leaves the group or changes its place in it, and not after", function()
     local h = hud()
-    local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
-    h.update({ style = "ranged" })
-    assert.are.equal(0, h.elements.bow.bounds.h)
-    h.update({ style = "ranged" }, { spenders = { [BOW] = 2 }, wearing = { bow = true } })
-    assert.are.same({ 6, false }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
-    h.update({ style = "magic" })
-    assert.are.same({ 6, true }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+    local state = { style = "necromancy" }
+    h.update(state)
+    for _, change in ipairs({
+      function()
+        h.saved.setStackAlone("souls", true)
+      end,
+      function()
+        h.saved.setStackOrder({ "necrosis", "souls" })
+      end,
+    }) do
+      change()
+      assert.are.same({ true, false }, { h.update(state), h.update(state) })
+    end
   end)
 
-  it("leaves the bow's bar out of edit mode until the bow has been worn, then keeps it for every profile", function()
+  it("lists a weapon's bar from its stacks too, which show after a swap made before RuneUI loaded", function()
+    local h = hud()
+    h.update({ style = "magic" }, { spenders = { [CORRUPTION] = 40 } })
+    assert.are.same({ "globalbar", "resource", "corruption", "castbar" }, (shown(h)))
+    assert.are.same({ corruption = true }, h.saved.seenBars())
+  end)
+
+  it("gives a weapon's bar room only while the weapon is worn, and lists it for every profile from then on", function()
     local store = fakeStore()
     local h = hud(store)
+    local reads = { spenders = { [BOW] = 2 }, wearing = { bow = true } }
     h.update({ style = "ranged", configuring = true })
+    assert.are.same({ 0, false }, { h.elements.bow.bounds.h, h.elements.bow.inUse })
+    h.update({ style = "ranged" }, reads)
+    assert.are.same({ 6, false }, { h.elements.bow.bounds.h, h.elements.bow.layer.hidden })
+    h.update({ style = "ranged" }, { spenders = { [BOW] = 2 } })
     assert.are.equal(0, h.elements.bow.bounds.h)
-    h.update({ style = "ranged" }, { spenders = {}, wearing = { bow = true } })
-    local later = hud(store)
-    later.update({ style = "ranged", configuring = true })
-    assert.are.equal(6, later.elements.bow.bounds.h)
     assert.is_true(settings.load(store).seenBars().bow)
   end)
 
-  it("keeps an ammo bar shown on an empty count and with another style, once ranged is wielded", function()
+  it("keeps a weapon's bar after a swap while it has stacks, in its style, only with Keep after swapping", function()
     local h = hud()
-    h.saved.setBar("ammoStacks", "on", true)
-    local reads = { ammo = { ammoStacks = { key = "ammoStacks", count = 0, max = 12, gold = 0, name = "Spore" } } }
-    h.update({ style = "magic" }, reads)
-    assert.are.equal(0, h.elements.ammoStacks.bounds.h)
-    h.update({ style = "ranged" }, reads)
-    h.update({ style = "magic" }, reads)
-    assert.are.same({ 14, false }, { h.elements.ammoStacks.bounds.h, h.elements.ammoStacks.layer.hidden })
+    local function height(wielded, count)
+      h.update({ style = wielded }, { spenders = { [CORRUPTION] = count } })
+      return h.elements.corruption.bounds.h
+    end
+    assert.are.same({ 6, 0, 0 }, { height("magic", 40), height("magic", 0), height("melee", 40) })
+    h.saved.setBar("corruption", "keep", false)
+    assert.are.equal(0, height("magic", 40))
   end)
 
-  it("gives familiar bars room while a familiar is out", function()
+  it("keeps an ammo bar while other ammo is in use the same way, and shows its own at 0", function()
+    local h = hud()
+    h.saved.setBar("ammoStacks", "on", true)
+    local function height(count, kept)
+      local row = { key = "ammoStacks", count = count, max = 12, gold = 0, name = "Spore", kept = kept }
+      h.update({ style = "ranged" }, { ammo = { ammoStacks = row } })
+      return h.elements.ammoStacks.bounds.h
+    end
+    assert.are.same({ 14, 14, 0 }, { height(0), height(3, true), height(0, true) })
+    h.saved.setBar("ammoStacks", "keep", false)
+    assert.are.equal(0, height(3, true))
+  end)
+
+  it("gives familiar bars room, and a box in edit mode, only while a familiar is out", function()
     local h = hud()
     h.update({}, { familiar = FAMILIAR })
     assert.are.same({ "globalbar", "resource", "familiarLife", "familiarPoints", "castbar" }, (shown(h)))
-    assert.is_true(h.update({}))
+    assert.is_true(h.update({ configuring = true }))
+    assert.is_false(h.elements.familiarLife.inUse)
     assert.are.same({ "globalbar", "resource", "castbar" }, (shown(h)))
   end)
 
@@ -124,10 +200,9 @@ describe("resourcebars", function()
     assert.are.same({ 30, true }, { h.elements.resource.bounds.h, h.elements.resource.inUse })
   end)
 
-  it("hides a bar its rule rules out in place, and shows it while configuring", function()
+  it("hides a bar out of combat in place, and shows it while configuring", function()
     local h = hud()
     h.saved.setBar("resource", "rule", { show = "combat" })
-    h.saved.setBar("castbar", "rule", { styles = { magic = true } })
     assert.is_true(h.bars.usesCombat())
     h.update({ style = "ranged", inCombat = false })
     local roomy, drawn = shown(h)
@@ -166,7 +241,7 @@ describe("resourcebars", function()
       h.update({ style = "necromancy", configuring = true }, { familiar = FAMILIAR, spenders = { [NECROSIS] = 4 } })
     end
     tick()
-    assert.are.equal(8, #shown(h))
+    assert.are.equal(7, #shown(h))
     fake.writes = 0
     tick()
     assert.are.equal(0, fake.writes)

@@ -1,6 +1,6 @@
--- Reordering an options window list by dragging a grip of six dots at each entry's left: the entry dims while it is
--- dragged and a gold line shows the gap it would drop into. Built on src/dragdrop, so a press starts a drag only
--- once the cursor travels a few pixels and a click on the grip does nothing.
+-- Reordering a list in the options window or edit mode by dragging a grip of six dots at each entry's left: the entry
+-- dims while it is dragged and a gold line shows the gap it would drop into. Built on src/dragdrop, so a press starts a
+-- drag only once the cursor travels a few pixels and a click on the grip does nothing.
 local dragdrop = require("src/dragdrop")
 local draw = require("src/draw")
 
@@ -12,14 +12,15 @@ listdrag.PAD = 4
 -- Where an entry's text starts once a grip sits before it.
 listdrag.TEXT_X = listdrag.PAD + listdrag.GRIP + 6
 
--- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps: { count(), how many
--- movable entries open the list; first(), how many are scrolled above the first row; title(index), the entry at
--- list index's name for the ghost; dim(row, dimmed), dimming row while it is dragged; move(from, to), moving the
--- entry at list index from to index to }. Returns { show(), follow(), cancel(), dragging(), grips }: show hides
--- the grip of each row with no movable entry, follow and cancel run as src/dragdrop's do, and grips holds each
--- row's hit area, for a page's wheel.
+-- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps: { count(), how many movable
+-- entries open the list; first(), how many are scrolled above the first row; title(index), the entry at list index's
+-- name for the ghost; dim(row, dimmed), dimming row while it is dragged; move(from, to), moving the entry at list index
+-- from to index to; and, each optional, over(from, to), run as the place it would drop at changes, finish(), run after
+-- a drop or a cancel, and palette, { accent, border, mutedText } in place of the window's }. Returns { show(),
+-- follow(), cancel(), dragging(), grips }: show hides the grip of each row with no movable entry, follow and cancel run
+-- as src/dragdrop's do, and grips holds each row's hit area, for a page's wheel.
 function listdrag.create(layer, x, top, w, rowH, rows, deps)
-  local W = draw.WINDOW
+  local W = deps.palette or draw.WINDOW
   local line = draw.rect(layer, W.accent, x, 0, w, 3)
   draw.set(line, "hidden", true)
   local items = {}
@@ -47,8 +48,11 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
       deps.dim(item.row, true)
     end,
     move = function(_, _, y)
-      local slot
+      local was, slot = target
       target, slot = slotAt(y)
+      if target ~= was and deps.over ~= nil then
+        deps.over(held, target > held and target - 1 or target)
+      end
       draw.pos(line, x, top + slot * rowH - 2)
       draw.set(line, "hidden", false)
     end,
@@ -62,6 +66,9 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
       target, held = nil, nil
       draw.set(line, "hidden", true)
       deps.dim(item.row, false)
+      if deps.finish ~= nil then
+        deps.finish()
+      end
     end,
   })
 

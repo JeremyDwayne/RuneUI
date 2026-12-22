@@ -1,0 +1,188 @@
+local fake = require("spec/support/fake_ui")
+local samples = require("spec/support/samples")
+local bardefs = require("src/bardefs")
+local bartips = require("src/bartips")
+local frames = require("src/frames")
+local savedappearance = require("src/savedappearance")
+local style = require("src/style")
+local view = require("src/view")
+
+local LOOK = style.look(savedappearance.defaults(), nil)
+local GOLD, EMPTY = LOOK.bars.necrosis.gold, 0x22262b
+local MARKERS = { threshold = 25, ultimate = 60 }
+
+-- The tooltip of name from the frames.resources models of reads.
+local function bar(name, reads)
+  reads.spenders = reads.spenders or {}
+  return bartips.content(name, frames.resources(reads, MARKERS)[name], LOOK)
+end
+
+local function labels(content)
+  local out = {}
+  for i, entry in ipairs(content.key) do
+    out[i] = entry.label
+  end
+  return out
+end
+
+describe("bartips.content", function()
+  it("names the lifepoints and prayer with their exact numbers whatever the frame shows", function()
+    local reads = { available = true, name = "J", lifepoints = 12242, lifepointsLabel = "12,242/15,695" }
+    reads.prayerValue, reads.prayerLabel = 6400, "640/990"
+    local content = bartips.content("player", frames.player(reads, "percent"), LOOK)
+    assert.are.same({ "12,242 / 15,695", "77%" }, { content.left, content.right })
+    assert.are.same({ "Lifepoints", "Prayer, 640 / 990" }, labels(content))
+  end)
+
+  it("says which adrenaline markers are passed and what each stands for", function()
+    assert.are.equal("Below both markers", bar("resource", { adrenaline = 200 }).right)
+    assert.are.equal("Past the threshold marker", bar("resource", { adrenaline = 300 }).right)
+    local content = bar("resource", { adrenaline = 820 })
+    assert.are.same({ "82%", "Past both markers" }, { content.left, content.right })
+    assert.are.same({ "Threshold marker, 25%", "Ultimate marker, 60%" }, labels(content))
+  end)
+
+  it("counts necrosis in stacks and whole casts, with a key to its blocks", function()
+    local content = bar("necrosis", { spenders = { COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 8 } })
+    assert.are.same({ "8 of 12 stacks", "1 full cast" }, { content.left, content.right })
+    assert.are.same({
+      { rgb = GOLD, label = "Makes a full cast" },
+      { rgb = LOOK.bars.necrosis.rgb, label = "Builds the next cast" },
+      { rgb = EMPTY, label = "Empty, 2 stacks a block" },
+    }, content.key)
+  end)
+
+  it("says a full Death Spark buffs the next hit, and nothing of it before", function()
+    local function sparks(count)
+      local spenders = { COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS = count }
+      return bar("sparks", { spenders = spenders, wearing = { sparks = true } })
+    end
+    assert.are.same({ "5 of 5 stacks", "Next hit buffed" }, { sparks(5).left, sparks(5).right })
+    assert.are.same({ "3 of 5 stacks", nil }, { sparks(3).left, sparks(3).right })
+  end)
+
+  it("says which of Essence Corruption's marks are passed and what each gives", function()
+    local function corruption(count)
+      local spenders = { COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = count }
+      return bar("corruption", { spenders = spenders, wearing = { corruption = true } })
+    end
+    assert.is_nil(corruption(5).right)
+    assert.are.equal("Past the first mark", corruption(18).right)
+    assert.are.equal("Past both marks", corruption(40).right)
+    assert.are.same(
+      { "Under 25 stacks", "25 stacks or more", "10, more magic damage", "25, more adrenaline" },
+      labels(corruption(18))
+    )
+  end)
+
+  it("shows an ammo bar's timer in place of its stacks", function()
+    local row = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" }
+    assert.are.equal("Icy 7s", bartips.content("wenStacks", row, LOOK).left)
+  end)
+
+  it("adds the colour a bar changes to, once set to", function()
+    local bars = {}
+    for _, def in ipairs(bardefs.BARS) do
+      bars[def.name] = bardefs.defaults(def.name)
+    end
+    bars.souls.changeWhen, bars.souls.changeAt = "below", 2
+    local look = style.look(savedappearance.defaults(), nil, bars)
+    local content = bartips.content("souls", { count = 1, max = 3, gold = 0 }, look)
+    assert.are.equal("Below 2 stacks", labels(content)[3])
+  end)
+
+  it("gives every element a title and what it is for, and none while it shows nothing", function()
+    local models = {
+      player = { lifepoints = 100 },
+      target = { name = "War", lifepoints = 6800, percent = "58%" },
+      ammoIcon = { name = "Ruby bolts (e)" },
+      ammoText = { name = "Deathspore arrows", bar = "ammoStacks", count = 7, max = 12 },
+      resource = { fill = 0.5, text = "50%", markers = {} },
+      familiarLife = { fill = 0.5, text = "50%" },
+      familiarPoints = { fill = 0.75, text = "75%" },
+      castbar = { name = "Asphyxiate", ticksLeft = 4, duration = 4.8, hits = { 0, 1.2 } },
+    }
+    for _, name in ipairs(bartips.NAMES) do
+      local model = models[name] or { count = 1, max = 5, gold = 0 }
+      local content = bartips.content(name, model, LOOK)
+      assert.is_truthy(content.title and content.info, name)
+      if name ~= "globalbar" then
+        assert.is_nil(bartips.content(name, nil, LOOK), name)
+      end
+    end
+    assert.is_nil(bartips.content("player", { hidden = true }, LOOK))
+  end)
+end)
+
+describe("bartips.create", function()
+  before_each(fake.reset)
+
+  -- The tooltips over a fresh HUD, with the model every element but the ammo shows held in models.
+  local function hud()
+    local root = fake.component()
+    local h = { models = {}, elements = view.resourceBars(root) }
+    h.elements.player, h.elements.target = view.playerFrame(root), view.targetFrame(root)
+    h.elements.ammoIcon, h.elements.ammoText = view.ammoIcon(root), view.ammoText(root)
+    h.tooltip = view.tooltip(root, true)
+    h.tips = bartips.create({
+      elements = h.elements,
+      tooltip = h.tooltip,
+      model = function(name)
+        return h.models[name]
+      end,
+      look = function()
+        return LOOK
+      end,
+    })
+    function h.cover(name)
+      return fake.find(function(c, d)
+        return d.parent == h.elements[name].layer and fake.hasHook(c, "ONMOUSEOVER")
+      end)
+    end
+    return h
+  end
+
+  it("covers a bar without blocking clicks, and shows its tooltip only while Shift is held", function()
+    local h = hud()
+    h.models.resource = { fill = 0.82, text = "82%", markers = {} }
+    h.elements.resource.show(h.models.resource)
+    h.tips.update()
+    local cover = h.cover("resource")
+    assert.are.same({ 278, 14 }, { cover.width, cover.height })
+    assert.is_not_false(cover.clickthrough)
+    fake.hook(cover, "ONMOUSEOVER")
+    assert.is_nil(samples.label("Adrenaline"))
+    h.tooltip.shift(true)
+    assert.is_not_nil(samples.label("Adrenaline"))
+    h.models.resource = { fill = 0.5, text = "50%", markers = {} }
+    h.tips.update()
+    assert.is_not_nil(samples.label("50%"))
+  end)
+
+  it("hides the tooltip once its element hides", function()
+    local h = hud()
+    h.models.resource = { fill = 0.82, text = "82%", markers = {} }
+    h.elements.resource.show(h.models.resource)
+    h.tips.update()
+    h.tooltip.shift(true)
+    fake.hook(h.cover("resource"), "ONMOUSEOVER")
+    h.elements.resource.conceal(true)
+    h.tips.update()
+    assert.is_nil(samples.label("Adrenaline"))
+  end)
+
+  it("writes nothing on a tick where nothing changed, hovered or not", function()
+    local h = hud()
+    h.models.resource = { fill = 0.82, text = "82%", markers = { { at = 0.25 }, { at = 0.6 } } }
+    h.elements.resource.show(h.models.resource)
+    h.tips.update()
+    fake.writes = 0
+    h.tips.update()
+    assert.are.equal(0, fake.writes)
+    h.tooltip.shift(true)
+    fake.hook(h.cover("resource"), "ONMOUSEOVER")
+    fake.writes = 0
+    h.tips.update()
+    assert.are.equal(0, fake.writes)
+  end)
+end)

@@ -222,6 +222,14 @@ describe("view.meter", function()
     assert.are.same({ 272, 171 }, { meter.bounds.w, meter.bounds.h })
   end)
 
+  it("says its size changed where a new look draws it at a width just set", function()
+    local meter = view.meter(fake.component())
+    local appearance = meterSettings()
+    meter.update(appearance, nil, true)
+    appearance.meterWidth = 400
+    assert.are.same({ true, 400 }, { meter.setLook(look()), meter.bounds.w })
+  end)
+
   it("shows a fight's name, time, rate, total and abilities without changing size", function()
     local meter = view.meter(fake.component())
     meter.update(meterSettings(), nil, true)

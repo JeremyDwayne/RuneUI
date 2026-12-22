@@ -163,19 +163,6 @@ describe("cooldowns.tracker", function()
     assert.are.equal(running, tile.buff)
   end)
 
-  it("carries Death Spark as pips on the Omni guard's tile, and on the special attack's while it is worn", function()
-    local tracker = cooldowns.tracker()
-    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
-    tracker.seed({ [key] = { name = "Omni guard", weapon = "Omni guard" } })
-    local row = { key = "sparks", count = 3, max = 5, gold = 0, pips = true }
-    local keys = { key, "CONSTITUTION_SPECIAL_ATTACK" }
-    local tiles = tracker.tiles(keys, {}, { [key] = row })
-    assert.are.same({ row, nil, nil }, { tiles[1].pips, tiles[1].stacks, tiles[1].count })
-    assert.is_nil(tiles[2].pips)
-    tracker.wear({ { id = 1, name = "Augmented Omni guard" } })
-    assert.are.equal(row, tracker.tiles(keys, {}, { [key] = row })[2].pips)
-  end)
-
   it("carries the time Bloat has left on the target on its tile", function()
     local bloated = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "18" }
     local function debuffs(sprite)

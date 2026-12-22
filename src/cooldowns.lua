@@ -592,11 +592,7 @@ function cooldowns.tracker(fromEssence)
     local count = nil
     local charges = nil
     local recharge = nil
-    local spender = stacks[key] or key == SPECIAL and stacks[specialsWorn()[1]] or nil
-    local pips = nil
-    if spender ~= nil and spender.pips then
-      pips, spender = spender, nil
-    end
+    local spender = stacks[key]
     if spender ~= nil then
       count = tostring(spender.count)
     elseif CHARGES[key] then
@@ -643,7 +639,6 @@ function cooldowns.tracker(fromEssence)
       buff = buff,
       debuff = debuffs ~= nil and buffmatch.DEBUFFS[key] ~= nil and debuffs(buffmatch.DEBUFFS[key]) or nil,
       recast = RECASTS[key] ~= nil,
-      pips = pips,
       icon = icon,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
@@ -678,8 +673,7 @@ function cooldowns.tracker(fromEssence)
   -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
   -- buff runs with a time or a count carries that model as buff, found by src/buffmatch.
   -- debuffs(sprite): the src/auras model of a debuff on the target, or nil, which a tile whose ability leaves one
-  -- carries as debuff. recast marks an ability cast in stages, and pips holds the row of stacks shown as marks, Death
-  -- Spark's on the Omni guard's tile and on the special attack's while it is worn.
+  -- carries as debuff. recast marks an ability cast in stages.
   function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)
     built = built or {}
     local tiles = {}

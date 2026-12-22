@@ -310,7 +310,8 @@ local function barLooks(bars, appearance, equippedStyle)
       return style.colourRgb(value, default, styleRgb)
     end
     local look = {
-      width = bar.match and main.width or bar.width,
+      width = bar.match == true and main.width or bar.width,
+      match = bar.match,
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
       texture = bar.texture == "hud" and appearance.texture or bar.texture,

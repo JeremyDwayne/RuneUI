@@ -92,6 +92,12 @@ local AMMO_TILE = ammo.tile(ammo.SAMPLE)
 local GONE = 0.3
 -- The longest list of bars an ability's row names before it counts them.
 local WHERE_CHARS = 24
+-- What an icon's background can be: its bar's, a named colour or a picked one.
+local BACKGROUNDS = {
+  { id = "bar", label = "Bar default" },
+  { id = "white", label = "White", rgb = 0xffffff },
+  table.unpack(style.COLOURS),
+}
 local GROWS = {
   { id = "up", label = "Up" },
   { id = "down", label = "Down" },
@@ -706,10 +712,58 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
-  -- Rings the tile whose icon the icon editor is changing.
+  -- The background the chosen bar gives a tile model's icon.
+  local function barBackground(model)
+    local fallback = model.item and savedgroups.ITEM_BACKGROUND or nil
+    return savedgroups.tileRgb(saved.group(selected), saved.tileColours(), "background", fallback)
+  end
+
+  -- The background a tile model's icon shows on: its own, or else the chosen bar's.
+  local function shownBackground(model)
+    local art = saved.tileIcon(model.key)
+    return art and art.background or barBackground(model)
+  end
+
+  -- The colour popup's setting for the background of one icon, the ability with key colouredKey.
+  local colouredKey = nil
+  local function saveBackground(value, unsaved)
+    local choice = style.find(BACKGROUNDS, value)
+    if choice == nil and not unsaved then
+      saved.addRecentColour(value)
+    end
+    if saved.setTileBackground(colouredKey, choice == nil and value or choice.rgb, unsaved) then
+      changed()
+    end
+  end
+  local iconBackground = {
+    choices = BACKGROUNDS,
+    value = function()
+      local art = saved.tileIcon(colouredKey)
+      local rgb = art and art.background
+      for _, choice in ipairs(BACKGROUNDS) do
+        if choice.rgb == rgb then
+          return choice.id
+        end
+      end
+      return rgb
+    end,
+    rgbOf = function(value)
+      local choice = style.find(BACKGROUNDS, value)
+      return choice == nil and value or choice.rgb or barBackground(sampleTiles({ colouredKey })[1])
+    end,
+    preview = function(value)
+      saveBackground(value, true)
+    end,
+    commit = saveBackground,
+    recent = saved.recentColours,
+  }
+
+  -- Rings the tile whose icon the icon editor or the colour popup is changing.
   local function markEdited()
+    local coloured = popup.shows(iconBackground) and colouredKey or nil
     for _, t in ipairs(editorTiles) do
-      set(t.edge, "rgb", t.key ~= nil and iconEditor.shows(t.key) and COLOURS.ring or COLOURS.border)
+      local edited = t.key ~= nil and (t.key == coloured or iconEditor.shows(t.key))
+      set(t.edge, "rgb", edited and COLOURS.ring or COLOURS.border)
     end
   end
 
@@ -719,8 +773,8 @@ function cooldownpage.create(page, width, height, deps)
     return { icon = art and art.icon or model.icon, initials = model.initials }
   end
 
-  -- Shows the chosen bar's tiles in its background colours: itemBackground for an item tile, background for others.
-  local function showTiles(keys, models, background, itemBackground)
+  -- Shows the chosen bar's tiles, each on its own background or the bar's.
+  local function showTiles(keys, models)
     firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
     set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
     gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
@@ -735,7 +789,7 @@ function cooldownpage.create(page, width, height, deps)
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
         hideAll({ t.edge, t.bg, t.clip }, false)
-        set(t.bg, "rgb", model.item and itemBackground or background)
+        set(t.bg, "rgb", shownBackground(model))
         draw.iconOrInitials(t.icon, t.initials, shownTile(model))
         zoomicon.place(t.icon, TILE - 2, saved.tileIcon(t.key))
         -- An ability the game no longer has stays on the bar, dim, so it can be removed.
@@ -801,13 +855,7 @@ function cooldownpage.create(page, width, height, deps)
     set(handsNote, "content", own and (#keys == 0 and "Empty, so Any's list shows" or "Own list of " .. #keys) or "")
     clearHands.group.set("hidden", group.shared or not own or #keys == 0)
     local models = sampleTiles(keys)
-    local all = saved.tileColours()
-    showTiles(
-      keys,
-      models,
-      savedgroups.tileRgb(group, all, "background"),
-      savedgroups.tileRgb(group, all, "background", savedgroups.ITEM_BACKGROUND)
-    )
+    showTiles(keys, models)
     showPreview(group, models)
     for field, control in pairs(controlsBy) do
       control.show(group[field])
@@ -852,20 +900,22 @@ function cooldownpage.create(page, width, height, deps)
   -- Opens the icon editor on the ability with key, centred under the tiles.
   local function openIcon(key)
     manager.closePopups()
-    local group = saved.group(selected)
     local model = sampleTiles({ key })[1]
     iconEditor.open({
       key = key,
       name = model.name or key,
       icon = model.icon,
-      size = group.size,
-      rgb = savedgroups.tileRgb(
-        group,
-        saved.tileColours(),
-        "background",
-        model.item and savedgroups.ITEM_BACKGROUND or nil
-      ),
+      size = saved.group(selected).size,
+      rgb = shownBackground(model),
     })
+    markEdited()
+  end
+
+  -- Opens the colour popup under tile t on its icon's background.
+  local function openBackground(t)
+    manager.closePopups()
+    colouredKey = t.key
+    popup.openBeside(math.min(width, t.x + colourpicker.W), t.y, t.y + TILE, iconBackground)
     markEdited()
   end
 
@@ -921,8 +971,8 @@ function cooldownpage.create(page, width, height, deps)
   for _, t in ipairs(editorTiles) do
     editorDrag.attach(t)
   end
-  -- The tile under the mouse, for the game's right click menu, which gets Change icon and Remove with its name, kept
-  -- by key as the client builds the menu every frame.
+  -- The tile under the mouse, for the game's right click menu, which gets Change icon, Background colour and Remove
+  -- with its name, kept by key as the client builds the menu every frame.
   local tileHover = deps.tooltip.hover(editorTiles, function() end)
   local removeLabels = {}
   local function removeKey(key)
@@ -1046,7 +1096,7 @@ function cooldownpage.create(page, width, height, deps)
     confirmDelete = false
   end
 
-  -- Adds the right click menu's Change icon and Remove entries over the hovered tile to e through
+  -- Adds the right click menu's Change icon, Background colour and Remove entries over the hovered tile to e through
   -- add(e, text, action, arg), unless over none or during a drag.
   function manager.menuEntries(e, add)
     local t = tileHover.index and editorTiles[tileHover.index]
@@ -1059,6 +1109,7 @@ function cooldownpage.create(page, width, height, deps)
       removeLabels[t.key] = entry
     end
     add(e, "Change icon", openIcon, t.key)
+    add(e, "Background colour", openBackground, t)
     add(e, entry, removeKey, t.key)
     if t.key:sub(1, 7) == "WEAPON_" then
       local use = saved.fromEssence(t.key) and "Use from equipped weapon" or "Use from Essence of Finality"

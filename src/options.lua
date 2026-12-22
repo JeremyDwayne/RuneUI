@@ -61,14 +61,14 @@ local BUTTON_H = 28
 -- opening the fight history, run from the Damage meter page, typed = optional function counting the characters typed
 -- into chat and not sent; edit mode's nudge keys do nothing while it is above 0 or the window is open, readItem =
 -- optional function giving an item id's name and whether it can be worn, for src/itemindex }.
--- Returns { placeAll, open, editing, edit, flip, menuEntries, redrawPage, configuring, shutdown }; placeAll places the
--- HUD and edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that page,
--- editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntries adds the
--- right click menu's entries over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
--- server tick, and configuring says whether the window or edit mode is open.
--- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
--- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is
--- refused logs and stays closed.
+-- Returns { placeAll, open, editing, edit, flip, menuEntries, redrawPage, configuring, stackStyle, shutdown }; placeAll
+-- places the HUD and edit mode's overlays from the saved positions and anchors, open(pageID) opens the window on that
+-- page, editing says whether edit mode is open, edit enters it, flip(switch) flips a ribbon switch, menuEntries adds
+-- the right click menu's entries over the shown page's icon, redrawPage redraws the Buffs page while it is shown, each
+-- server tick, configuring says whether the window or edit mode is open, and stackStyle whose stack bars edit mode
+-- shows. Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
+-- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is refused
+-- logs and stays closed.
 -- The highest item id the searches read, and how many it reads a frame while the window is open.
 local ITEM_LAST = 100000
 local ITEM_BATCH = 300
@@ -222,6 +222,9 @@ function options.create(root, deps)
           tracker = tracker,
           view = deps.view,
           refresh = refresh,
+          widthOf = function(name)
+            return elements[name].width()
+          end,
           edit = editFromWindow,
         })
       end,
@@ -400,7 +403,11 @@ function options.create(root, deps)
           editMode = nil
         end
         configured()
+        deps.refresh()
       end,
+      style = deps.tracker.style,
+      stackAway = deps.stackAway,
+      refresh = deps.refresh,
     })
     editMode.open()
   end
@@ -418,7 +425,7 @@ function options.create(root, deps)
     elseif editing() then
       editMode.placeAll()
     else
-      deps.view.arrange(elements, saved.positions(), saved.anchors())
+      deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     end
   end
 
@@ -472,8 +479,8 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset positions?",
-      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot. "
-        .. "Your groups and settings stay.",
+      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot, "
+        .. "and every stack bar into the stack bars group. Your ability groups and settings stay.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset positions",
       onConfirm = function()
@@ -725,8 +732,8 @@ function options.create(root, deps)
       showRibbon()
     end,
     -- Adds the right click menu's entries over the shown page's icon under the mouse to e through
-    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, and Bar colour on the Buffs
-    -- page.
+    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, Bar colour on the Buffs page,
+    -- and Change icon and Background colour in the Cooldown manager.
     menuEntries = function(e, add)
       local page = windowOpen and pages[currentPage] or nil
       if page ~= nil and page.menuEntries ~= nil then
@@ -740,6 +747,10 @@ function options.create(root, deps)
     end,
     configuring = function()
       return windowOpen or editing()
+    end,
+    -- The combat style whose stack bars edit mode is showing, or nil for the one in hand.
+    stackStyle = function()
+      return editing() and editMode.stackStyle() or nil
     end,
     shutdown = function()
       closeConfirm()

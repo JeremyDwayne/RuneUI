@@ -47,11 +47,16 @@ end
 -- src/savedparty reads its colours and fonts with them too.
 local CHECKS = {
   on = isBoolean,
-  match = isBoolean,
+  match = function(value, def)
+    if value == "parent" or value == false or value == true and def.name ~= "resource" then
+      return value
+    end
+  end,
   hideEmpty = isBoolean,
+  keep = isBoolean,
   rule = function(value)
-    local rule = showrules.read(value)
-    return rule.show ~= "never" and rule or nil
+    local rule = type(value) == "table" and showrules.read(value)
+    return rule and rule.show ~= "never" and rule or nil
   end,
   width = function(value)
     return inRange(value, bardefs.WIDTH)
