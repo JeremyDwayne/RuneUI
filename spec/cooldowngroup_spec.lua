@@ -967,6 +967,11 @@ describe("cooldowngroup", function()
     bomb.debuff, bomb.upkeep = nil, "missing"
     g.update({ bomb }, 0)
     assert.is_not_nil(label("Vuln"))
+    -- With the time's label off nothing needs the room.
+    g.configure(savedgroups.bar({ size = 30, labels = { buff = { on = false } } }))
+    bomb.upkeep, bomb.buff = nil, { sprite = 1, text = "9" }
+    g.update({ bomb }, 0)
+    assert.are.same({ false, true }, { label("9") ~= nil, label("Vuln") ~= nil })
   end)
 
   it("shows a debuff's time on the target in place of the cooldown, until its bar says not to", function()
