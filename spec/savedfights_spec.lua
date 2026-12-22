@@ -77,6 +77,7 @@ describe("savedfights", function()
     s.add(fight("Yakamaru", 3), 9060, nil)
     store.data["fight.c0000aaaa.2"] = { v = 1, boss = "Raksha", ticks = "long", damage = 2 }
     store.data["fight.c0000aaaa.3"] = nil
+    table.insert(store.data["fights.c0000aaaa"].ids, "x")
     local list = savedfights.load(store, "c0000aaaa").list()
     assert.are.same({ 1, "Vorago" }, { #list, list[1].boss })
   end)

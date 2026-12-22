@@ -146,7 +146,7 @@ function savedfights.load(store, character)
     for _, value in ipairs(saved.ids) do
       local id = type(value) == "number" and whole(value)
       local fight = id and read(id, store.get(key(id)))
-      if fight ~= nil then
+      if fight then
         ids[#ids + 1] = id
         table.insert(list, 1, fight)
         nextId = math.max(nextId, id + 1)
