@@ -4,6 +4,7 @@
 local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
+local spirits = require("src/spirits")
 local util = require("src/util")
 
 local cooldownbars = {}
@@ -79,9 +80,8 @@ function cooldownbars.create(deps)
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
   -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them, inUse is the src/ammo model
   -- the Ammo in use tile shows, or nil, global the global cooldown as src/cooldowngroup takes it, and debuffs(sprite)
-  -- the target's debuffs as src/cooldowns tiles takes them. A bar its rule
-  -- hides keeps its room, unless the rule is never. Every bar hides with no room while the Cooldown bars module is off.
-  -- Returns whether a bar's bounds changed.
+  -- the target's debuffs as src/cooldowns tiles takes them. A bar its rule hides keeps its room, unless the rule is
+  -- never. Every bar hides with no room while the Cooldown bars module is off. Returns whether a bar's bounds changed.
   function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse, global, debuffs)
     local moved = match()
     local shown = saved.appearance().cooldownBars
@@ -113,7 +113,8 @@ function cooldownbars.create(deps)
         changed = element.update(tiles, since, global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do
-            bars.hidden[sprite] = true
+            -- The spirits' tracker stays in its row, as an icon shows no count of the spirits up.
+            bars.hidden[sprite] = sprite ~= spirits.ARMY or nil
           end
         end
       else

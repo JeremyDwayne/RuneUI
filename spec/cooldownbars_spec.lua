@@ -179,6 +179,20 @@ describe("cooldownbars", function()
     assert.are.same({ empty, nil }, { fake.live(h.root), h.elements[name] })
   end)
 
+  it("keeps the spirits' tracker in its buff row while the icon that conjures them all shows their time", function()
+    local h = setup()
+    local army = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP
+    h.tracker.seed({ MAGIC_A = { name = "A", icon = army } })
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "MAGIC_A")
+    h.saved.setGroup(name, "buffRow", false)
+    h.update(function(sprite)
+      return sprite == army and { sprite = army, text = "31", stacks = "4/4", left = 31, full = 60, fill = 0.5 } or nil
+    end)
+    assert.is_true(h.elements[name].shownBuffs[army])
+    assert.is_nil(h.bars.hidden[army])
+  end)
+
   it("hides a bar its rule does not pass but keeps its room, and gives it up for never", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")
