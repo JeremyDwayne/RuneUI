@@ -15,6 +15,16 @@ function util.whole(n)
   return math.tointeger(n) or n
 end
 
+-- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the game
+-- reads as markup, or nil when nothing is left.
+function util.title(value, max)
+  if type(value) ~= "string" then
+    return nil
+  end
+  local name = value:gsub("[%c<>]", ""):match("^%s*(.*)$"):sub(1, max):match("^(.-)%s*$")
+  return name ~= "" and name or nil
+end
+
 -- line cut at a word to fit chars, ending "..." when cut.
 function util.cut(line, chars)
   if #line <= chars then

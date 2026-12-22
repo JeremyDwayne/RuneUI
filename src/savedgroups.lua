@@ -130,15 +130,8 @@ local function isGrow(value)
   return indexOf(savedgroups.GROWS, value) ~= nil
 end
 
--- value cut to TITLE_MAX characters without surrounding spaces, or nil when that leaves nothing.
 local function title(value)
-  if type(value) ~= "string" then
-    return nil
-  end
-  local cut = value:sub(1, TITLE_MAX):match("^%s*(.-)%s*$")
-  if cut ~= "" then
-    return cut
-  end
+  return util.title(value, TITLE_MAX)
 end
 
 -- A number clamped from low to high as a setting holds it, or nil when value is not a number.

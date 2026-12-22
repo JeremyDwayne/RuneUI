@@ -82,6 +82,12 @@ describe("savedgroups", function()
     assert.are.equal(5, store.data["bar/major"].gap)
   end)
 
+  it("drops the characters the game reads as markup from a bar's title", function()
+    local s = edited()
+    s.setGroup("rotation", "title", " <br>Main bar\n")
+    assert.are.equal("brMain bar", s.group("rotation").title)
+  end)
+
   it("duplicates a bar with its settings and lists, apart from the first", function()
     local s = edited()
     s.setGroup("rotation", "size", 50)

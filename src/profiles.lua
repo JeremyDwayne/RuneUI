@@ -8,6 +8,7 @@ local bardefs = require("src/bardefs")
 local profilestring = require("src/profilestring")
 local savedappearance = require("src/savedappearance")
 local savedgroups = require("src/savedgroups")
+local util = require("src/util")
 
 local profiles = {}
 
@@ -111,15 +112,8 @@ profiles.DEFAULT = 1
 profiles.NAME_MAX = 24
 local INDEX = "profiles"
 
--- name trimmed and cut to NAME_MAX, without control characters or the < and > the game reads as markup, or nil
--- when nothing is left.
 local function cleanName(name)
-  if type(name) ~= "string" then
-    return nil
-  end
-  name = name:gsub("[%c<>]", ""):match("^%s*(.-)%s*$"):sub(1, profiles.NAME_MAX)
-  name = name:match("^(.-)%s*$")
-  return name ~= "" and name or nil
+  return util.title(name, profiles.NAME_MAX)
 end
 
 -- The key a character's display name is kept under: an FNV-1a hash of the name as the game compares names,

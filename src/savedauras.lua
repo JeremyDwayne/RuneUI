@@ -163,13 +163,14 @@ local function readSeen(saved)
   return out
 end
 
--- value cut to GROUP_TITLE_MAX characters without surrounding spaces, or nil when that leaves nothing.
 local function groupTitle(value)
-  if type(value) ~= "string" then
-    return nil
-  end
-  local cut = value:gsub("[%c<>]", ""):sub(1, GROUP_TITLE_MAX):match("^%s*(.-)%s*$")
-  return cut ~= "" and cut or nil
+  return util.title(value, GROUP_TITLE_MAX)
+end
+
+-- An icon size within GROUP_SIZE, or nil when value is not a whole number.
+local function groupSize(value)
+  local size = math.tointeger(value)
+  return size and util.whole(clamp(size, savedauras.GROUP_SIZE.min, savedauras.GROUP_SIZE.max))
 end
 
 -- A custom group's entries: whole numbers, ability keys such as "DEFENCE_RESONANCE" and debuffEntry strings, each
@@ -195,14 +196,12 @@ local function readGroup(saved)
     return nil
   end
   local sprites = readEntries(saved.sprites)
-  local size = math.tointeger(saved.size)
-  local limits = savedauras.GROUP_SIZE
   local own = type(saved.labels) == "table" and saved.labels or {}
   local record = {
     name = "buffs" .. number,
     title = groupTitle(saved.title) or ("Group " .. number),
     sprites = sprites,
-    size = size and clamp(size, limits.min, limits.max) or limits.default,
+    size = groupSize(saved.size) or savedauras.GROUP_SIZE.default,
     labels = {},
     timers = timerbars.read(saved.timers),
     on = saved.on ~= false,
@@ -654,10 +653,9 @@ function savedauras.load(store)
   -- Saves custom group name's icon size, clamped to GROUP_SIZE.
   function s.setBuffGroupSize(name, size)
     local group = groupOf(name)
-    local limits = savedauras.GROUP_SIZE
-    size = math.tointeger(size)
-    if group ~= nil and size ~= nil and clamp(size, limits.min, limits.max) ~= group.size then
-      group.size = clamp(size, limits.min, limits.max)
+    size = groupSize(size)
+    if group ~= nil and size ~= nil and size ~= group.size then
+      group.size = size
       saveGroups()
     end
   end
