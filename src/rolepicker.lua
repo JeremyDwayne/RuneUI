@@ -1,8 +1,8 @@
 -- The role picker: a popup that sets one group member's tags, as many as they need. The tags they have sit at the top,
 -- each with an x that takes it off, on as many lines as they fill, over a field for a typed one, then Base tank and
 -- None, then each boss's tags as tiles under its name. It stays open as tags are picked. It sits on the plugin layer
--- that draws over game windows, builds as it opens and is destroyed on the tick after it closes, so it holds none of
--- that layer's ids while closed.
+-- that draws over game windows, built as it opens and destroyed as it closes, so it holds none of that layer's ids
+-- while closed.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local party = require("src/party")
@@ -72,43 +72,31 @@ end
 
 -- root is the plugin layer that draws over game windows. deps: { tags(name), toggleTag(name, tag) and clearTags(name) =
 -- a src/party tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. Returns
--- { open(name, x, y), close(), isOpen(), tick() }: open shows the picker for the member called name with its corner at
+-- { open(name, x, y), close(), isOpen() }: open shows the picker for the member called name with its corner at
 -- x, y on the screen, moved to stay on it. A second line of chosen tags grows it upward, so the tiles stay under the
 -- mouse while there is room over it. A click on a tile gives that tag or takes it off, and one on None takes
--- them all off. Enter gives the typed tag and clears the field. Its X or a click anywhere else closes it. close hides
--- it, since it runs inside the picker's own hooks, and tick, run each server tick, destroys what close hid.
+-- them all off. Enter gives the typed tag and clears the field. Its X or a click anywhere else closes it.
 function rolepicker.create(root, deps)
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
-  -- The open picker's layer and the screen-wide hit area under it, or nil, and the closed one's until a tick
-  -- destroys them.
+  -- The open picker's layer and the screen-wide hit area under it, or nil.
   local shown = nil
-  local closed = nil
   local picker = {}
 
   function picker.isOpen()
     return shown ~= nil
   end
 
-  function picker.tick()
-    if closed ~= nil then
-      closed.layer:Destroy()
-      closed.catcher:Destroy()
-      closed = nil
-    end
-  end
-
   function picker.close()
     if shown ~= nil then
-      draw.set(shown.layer, "hidden", true)
-      draw.set(shown.catcher, "hidden", true)
-      closed, shown = shown, nil
+      shown.layer:Destroy()
+      shown.catcher:Destroy()
+      shown = nil
     end
   end
 
   function picker.open(name, x, y)
     picker.close()
-    picker.tick()
     local rootW, rootH = tonumber(root.width) or 0, tonumber(root.height) or 0
     local catcher = draw.hitArea(draw.rect(root, W.border, 0, 0, rootW, rootH))
     draw.set(catcher, "alpha", 0)

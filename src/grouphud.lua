@@ -139,13 +139,11 @@ function grouphud.create(hud, top, tooltip, deps)
     return open
   end
 
-  s.tick = picker.tick
   s.shift = cellTooltip.shift
 
   -- Destroys what is not one of the HUD's elements.
   function s.destroy()
     picker.close()
-    picker.tick()
     cells.layer:Destroy()
     cellTooltip.destroy()
   end

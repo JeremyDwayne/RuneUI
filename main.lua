@@ -446,7 +446,6 @@ Event.ServerLogic.Subscribe("tick", function()
     damageMeter.tick(inCombat == 1)
   end
   nearby.tick()
-  group.tick()
   skills.tick(character ~= nil)
   -- The cooldown tiles count down from this tick, so they are rebuilt from it now, as the redraw waits for a frame.
   if combat.updateCooldowns() then
