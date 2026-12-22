@@ -175,7 +175,7 @@ local bars = cooldownbars.create({
   tracker = tracker,
   book = book,
   create = function()
-    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
+    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo, saved.tileIcon)
     view.holdable({ bar })
     if look ~= nil then
       bar.setLook(look)

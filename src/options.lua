@@ -11,6 +11,7 @@ local controls = require("src/controls")
 local cooldownpage = require("src/cooldownpage")
 local draw = require("src/draw")
 local editmode = require("src/editmode")
+local iconsearch = require("src/iconsearch")
 local itemindex = require("src/itemindex")
 local pagenav = require("src/pagenav")
 local partypage = require("src/partypage")
@@ -68,13 +69,14 @@ local BUTTON_H = 28
 -- Every plugin on the plugin layer shares its 4096 dynamic ids, so the window builds as it opens, with the Style
 -- page, each other page builds on the first visit to it, and closing destroys them all. A window whose build is
 -- refused logs and stays closed.
--- The highest item id the Buffs search reads, and how many it reads a frame while the window is open.
+-- The highest item id the searches read, and how many it reads a frame while the window is open.
 local ITEM_LAST = 100000
 local ITEM_BATCH = 300
 
 function options.create(root, deps)
   local saved = deps.saved
-  -- Every wearable item for the Buffs search, built a batch a frame from the window's first open.
+  -- Every named item for the icon search, and the wearable ones for the Buffs search, built a batch a frame from the
+  -- window's first open.
   local items = nil
   local tracker = deps.tracker
   local elements = deps.elements
@@ -169,6 +171,12 @@ function options.create(root, deps)
           toScreen = toScreen,
           describe = deps.describe,
           cooldown = deps.cooldown,
+          findIcons = function(query)
+            return iconsearch.find(query, deps.book.rows(), catalog.rows, items)
+          end,
+          readingItems = function()
+            return items ~= nil and not items.done()
+          end,
           room = deps.room,
           refresh = refresh,
         })

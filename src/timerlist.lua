@@ -6,6 +6,8 @@
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
+local tileicon = require("src/tileicon")
+local zoomicon = require("src/zoomicon")
 
 local timerlist = {}
 
@@ -76,7 +78,7 @@ function timerlist.layout(count, capacity, w, h, grow, x, y)
   }
 end
 
--- A bar's parts, with the lists of them hidden together: its icon's, and all but its stacks.
+-- A bar's parts, with the list of all but its stacks, which hide together.
 local function slot(layer)
   local s = {
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
@@ -86,7 +88,6 @@ local function slot(layer)
     name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0),
     time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
   }
-  s.iconParts = { s.edge, s.icon }
   s.parts = { s.edge, s.icon, s.track, s.fill, s.name, s.time }
   return s
 end
@@ -97,6 +98,30 @@ local function hideSlot(s)
     set(s.stacks, "hidden", true)
   end
   s.left = nil
+end
+
+-- Shows entry e's icon zoomed on slot s in place of its own, side pixels square at x, y, or hides it. Built when first
+-- needed, and the stacks, which draw over it, are built again after it.
+local function showZoom(s, layer, zoomed, x, y, side, e)
+  if not zoomed then
+    if s.clip ~= nil then
+      set(s.clip, "hidden", true)
+    end
+    return
+  end
+  if s.clip == nil then
+    s.clip, s.zoom = zoomicon.create(layer)
+    s.parts[#s.parts + 1] = s.clip
+    if s.stacks ~= nil then
+      draw.drop(s.stacks)
+      s.stacks = nil
+    end
+  end
+  set(s.clip, "hidden", false)
+  pos(s.clip, x, y)
+  draw.size(s.clip, side, side)
+  draw.icon(s.zoom, e.icon)
+  zoomicon.place(s.zoom, side, e.art)
 end
 
 -- The fill width of slot s, since seconds after the server tick its entry was read at.
@@ -148,7 +173,8 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, name, text, stacks, left, full, floor, count, missing, rgb }: left and full are seconds at the server
+-- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb }: art is the src/tileicon record icon
+-- zooms by, or nil, left and full are seconds at the server
 -- tick, floor the least left can be before the next one, count marks a cooling ability whose bar fills and whose
 -- seconds count down, missing a Keep up buff that is not running, and rgb a fill colour of its own. settings is
 -- { t, look, text, rgb, edge }: t a src/timerbars record, text the { name, time, stacks } labels'
@@ -207,7 +233,10 @@ function timerlist.create(layer, hover)
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
       s.x, s.y, s.h = sx, sy, h
-      draw.hideAll(s.iconParts, not t.icon)
+      local zoomed = t.icon and tileicon.clips(e.art)
+      set(s.edge, "hidden", not t.icon)
+      set(s.icon, "hidden", not t.icon or zoomed)
+      showZoom(s, layer, zoomed, sx + 1, sy + 1, h - 2, e)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)

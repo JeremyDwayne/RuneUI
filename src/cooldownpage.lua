@@ -12,6 +12,7 @@ local cooldowngroup = require("src/cooldowngroup")
 local dragdrop = require("src/dragdrop")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local iconeditor = require("src/iconeditor")
 local labeltable = require("src/labeltable")
 local presets = require("src/presets")
 local listdrag = require("src/listdrag")
@@ -22,6 +23,7 @@ local showrules = require("src/showrules")
 local style = require("src/style")
 local timerform = require("src/timerform")
 local util = require("src/util")
+local zoomicon = require("src/zoomicon")
 
 local cooldownpage = {}
 
@@ -110,15 +112,15 @@ local function listed(titles)
 end
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page
--- position's place on the screen, describe(struct) and cooldown(struct) reading an
--- ability's description and its cooldown in seconds, room(tiles) saying whether the game has room for that many more
--- tiles, refresh() redrawing the HUD }. Returns { open, rebuild, close, closePopups, popupOpen, menuEntries, follow,
--- destroy }: open
--- shows the page on the wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as
--- when the window closes; popupOpen says whether the picker or the colour popup is open; follow runs
--- every frame to move a drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the
--- page. The Labels tab's settings and the Ammo entry's pane build on their first visit.
+-- tracker, book = src/abilitybook, view = src/view, tooltip, toScreen(x, y) giving a page position's place on the
+-- screen, describe(struct) and cooldown(struct) reading an ability's description and its cooldown in seconds,
+-- findIcons(query) returning src/iconsearch rows, readingItems() saying whether the game's items are still being read
+-- for it, room(tiles) saying whether the game has room for that many more tiles, refresh() redrawing the HUD }.
+-- Returns { open, rebuild, close, closePopups, popupOpen, menuEntries, follow, destroy }: open shows the page on the
+-- wielded style; rebuild redraws it from settings; close ends a drag and closes its popups, as when the window closes;
+-- popupOpen says whether the picker, the icon editor or the colour popup is open; follow runs every frame to move a
+-- drag or a colour pick; destroy frees what the scrollbars and the colour popup hold outside the page. The Labels
+-- tab's settings and the Ammo entry's pane build on their first visit.
 function cooldownpage.create(page, width, height, deps)
   local saved = deps.saved
   local tracker = deps.tracker
@@ -126,7 +128,7 @@ function cooldownpage.create(page, width, height, deps)
   local manager = {}
   local detailW = width - DETAIL_X - 14
   local detailRight = DETAIL_X + detailW
-  local picker, editorDrag
+  local picker, iconEditor, editorDrag
 
   local function changed()
     manager.rebuild()
@@ -306,7 +308,7 @@ function cooldownpage.create(page, width, height, deps)
       deps.tooltip.show(content, px, py, size)
     end,
   }, { __index = deps.tooltip })
-  local preview = deps.view.cooldownGroup(stage, stageTooltip)
+  local preview = deps.view.cooldownGroup(stage, stageTooltip, nil, saved.tileIcon)
 
   local function showPreview(group, models)
     local count = math.min(#models, (detailW - 20) // (group.size + group.gap))
@@ -398,10 +400,11 @@ function cooldownpage.create(page, width, height, deps)
       size = TILE,
       edge = group.add(hitArea(rect(abilitiesTab, COLOURS.border, 0, 0, TILE, TILE)), 0, 0),
       bg = group.add(rect(abilitiesTab, COLOURS.editorTile, 0, 0, TILE - 2, TILE - 2), 1, 1),
-      icon = group.add(draw.new(ui.Sprite, abilitiesTab), 1, 1),
-      initials = group.add(text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, TILE - 6, 12), 4, TILE - 15),
     }
-    draw.size(t.icon, TILE - 2, TILE - 2)
+    t.clip, t.icon = zoomicon.create(abilitiesTab)
+    group.add(t.clip, 1, 1)
+    draw.size(t.clip, TILE - 2, TILE - 2)
+    t.initials = group.add(text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, TILE - 6, 12), 4, TILE - 15)
     gridBar.wheel(t.edge)
     return t
   end
@@ -713,6 +716,19 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
+  -- Rings the tile whose icon the icon editor is changing.
+  local function markEdited()
+    for _, t in ipairs(editorTiles) do
+      set(t.edge, "rgb", t.key ~= nil and iconEditor.shows(t.key) and COLOURS.ring or COLOURS.border)
+    end
+  end
+
+  -- A tile model's icon as the player changed it, or its initials, for draw.iconOrInitials.
+  local function shownTile(model)
+    local art = saved.tileIcon(model.key)
+    return { icon = art and art.icon or model.icon, initials = model.initials }
+  end
+
   -- Shows the chosen bar's tiles in its background colours: itemBackground for an item tile, background for others.
   local function showTiles(keys, models, background, itemBackground)
     firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
@@ -728,15 +744,17 @@ function cooldownpage.create(page, width, height, deps)
       else
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
-        hideAll({ t.edge, t.bg }, false)
+        hideAll({ t.edge, t.bg, t.clip }, false)
         set(t.bg, "rgb", model.item and itemBackground or background)
-        draw.iconOrInitials(t.icon, t.initials, model)
+        draw.iconOrInitials(t.icon, t.initials, shownTile(model))
+        zoomicon.place(t.icon, TILE - 2, saved.tileIcon(t.key))
         -- An ability the game no longer has stays on the bar, dim, so it can be removed.
         set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
       end
     end
     plus.place(slotPos(count + 1))
     plus.set("hidden", count >= #editorTiles)
+    markEdited()
   end
 
   -- Shows the Ammo entry's pane in place of the chosen bar's settings, building it on its first visit.
@@ -825,6 +843,7 @@ function cooldownpage.create(page, width, height, deps)
     set(iconsLook, "hidden", group.timers.show == "bars")
     timers.show()
     popup.redraw()
+    iconEditor.redraw()
   end
 
   -- Dragging --------------------------------------------------------------------------------------------
@@ -840,6 +859,26 @@ function cooldownpage.create(page, width, height, deps)
   local dropTarget = nil
   local feedback = dragdrop.feedback(page, TILE, GAP)
 
+  -- Opens the icon editor on the ability with key, centred under the tiles.
+  local function openIcon(key)
+    manager.closePopups()
+    local group = saved.group(selected)
+    local model = sampleTiles({ key })[1]
+    iconEditor.open({
+      key = key,
+      name = model.name or key,
+      icon = model.icon,
+      size = group.size,
+      rgb = savedgroups.tileRgb(
+        group,
+        saved.tileColours(),
+        "background",
+        model.item and savedgroups.ITEM_BACKGROUND or nil
+      ),
+    })
+    markEdited()
+  end
+
   editorDrag = dragdrop.create(page, TILE // 2, {
     press = function(t)
       if t.key == nil then
@@ -849,10 +888,14 @@ function cooldownpage.create(page, width, height, deps)
       return true
     end,
     ghost = function(t)
-      return sampleTiles({ t.key })[1]
+      return shownTile(sampleTiles({ t.key })[1])
+    end,
+    click = function(t)
+      openIcon(t.key)
     end,
     start = function(t)
       t.group.set("alpha", 0.3)
+      set(t.icon, "alpha", 0.3)
     end,
     move = function(_, px, py)
       dropTarget = targetAt(px, py)
@@ -888,8 +931,8 @@ function cooldownpage.create(page, width, height, deps)
   for _, t in ipairs(editorTiles) do
     editorDrag.attach(t)
   end
-  -- The tile under the mouse, for the game's right click menu, which gets Remove and its ability's name, kept by key
-  -- as the client builds the menu every frame.
+  -- The tile under the mouse, for the game's right click menu, which gets Change icon and Remove with its name, kept
+  -- by key as the client builds the menu every frame.
   local tileHover = deps.tooltip.hover(editorTiles, function() end)
   local removeLabels = {}
   local function removeKey(key)
@@ -976,9 +1019,27 @@ function cooldownpage.create(page, width, height, deps)
     })
   end
 
+  iconEditor = iconeditor.create(page, DETAIL_X + (detailW - iconeditor.W) // 2, GRID_Y + GRID_H + 8, {
+    art = saved.tileIcon,
+    set = function(key, field, value)
+      saved.setTileIcon(key, field, value)
+      changed()
+    end,
+    reset = function(key)
+      saved.resetTileIcon(key)
+      changed()
+    end,
+    find = function(query)
+      return deps.findIcons(query), deps.readingItems()
+    end,
+    reading = deps.readingItems,
+    closed = markEdited,
+  })
+
   function manager.closePopups()
     picker.close()
     popup.close()
+    iconEditor.close()
   end
 
   function manager.open()
@@ -995,8 +1056,8 @@ function cooldownpage.create(page, width, height, deps)
     confirmDelete = false
   end
 
-  -- Adds the right click menu's Remove entry over the hovered tile to e through add(e, text, action, arg), unless
-  -- over none or during a drag.
+  -- Adds the right click menu's Change icon and Remove entries over the hovered tile to e through
+  -- add(e, text, action, arg), unless over none or during a drag.
   function manager.menuEntries(e, add)
     local t = tileHover.index and editorTiles[tileHover.index]
     if t == nil or t.key == nil or editorDrag.dragging() then
@@ -1007,6 +1068,7 @@ function cooldownpage.create(page, width, height, deps)
       entry = "Remove " .. (sampleTiles({ t.key })[1].name or t.key)
       removeLabels[t.key] = entry
     end
+    add(e, "Change icon", openIcon, t.key)
     add(e, entry, removeKey, t.key)
     if t.key:sub(1, 7) == "WEAPON_" then
       local use = saved.fromEssence(t.key) and "Use from equipped weapon" or "Use from Essence of Finality"
@@ -1015,7 +1077,7 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   function manager.popupOpen()
-    return picker.isOpen() or popup.isOpen()
+    return picker.isOpen() or popup.isOpen() or iconEditor.isOpen()
   end
 
   function manager.follow()
@@ -1025,6 +1087,7 @@ function cooldownpage.create(page, width, height, deps)
     gridBar.follow()
     picker.follow()
     popup.follow()
+    iconEditor.follow()
   end
 
   function manager.destroy()
@@ -1032,6 +1095,7 @@ function cooldownpage.create(page, width, height, deps)
     gridBar.destroy()
     picker.destroy()
     popup.destroy()
+    iconEditor.destroy()
   end
 
   manager.closePopups()

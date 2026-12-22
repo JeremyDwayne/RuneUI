@@ -1,0 +1,49 @@
+-- How the player changed an ability's icon: { icon, zoom, x, y }, icon the sprite id, or minus the item id, shown in
+-- place of its own or nil, zoom a percent of the tile, and x and y a nudge in percent of the tile. Pure.
+local tileicon = {}
+
+tileicon.ZOOM = { min = 100, max = 300, step = 10 }
+tileicon.NUDGE = { min = -50, max = 50, step = 5 }
+
+local DEFAULT = { zoom = 100, x = 0, y = 0 }
+
+local function within(value, limits)
+  return type(value) == "number" and math.floor(clamp(value, limits.min, limits.max) + 0.5) or nil
+end
+
+-- value as field holds it, or nil when it is not one.
+function tileicon.check(field, value)
+  if field == "icon" then
+    value = type(value) == "number" and math.tointeger(value) or nil
+    return value ~= 0 and value or nil
+  end
+  return within(value, field == "zoom" and tileicon.ZOOM or tileicon.NUDGE)
+end
+
+-- A record from saved, a stored table, dropping malformed fields, or nil when it changes nothing.
+function tileicon.read(saved)
+  if type(saved) ~= "table" then
+    return nil
+  end
+  local art = { icon = tileicon.check("icon", saved.icon) }
+  local changed = art.icon ~= nil
+  for field, default in pairs(DEFAULT) do
+    art[field] = tileicon.check(field, saved[field]) or default
+    changed = changed or art[field] ~= default
+  end
+  return changed and art or nil
+end
+
+-- Whether art, a record or nil, draws its icon at another size or place than the whole tile, which needs a clip.
+function tileicon.clips(art)
+  return art ~= nil and (art.zoom ~= 100 or art.x ~= 0 or art.y ~= 0)
+end
+
+-- Where art, or nil for none, puts its icon in a tile side pixels square: its left, top and size.
+function tileicon.box(side, art)
+  art = art or DEFAULT
+  local size = (side * art.zoom + 50) // 100
+  return (side - size) // 2 + side * art.x // 100, (side - size) // 2 + side * art.y // 100, size
+end
+
+return tileicon

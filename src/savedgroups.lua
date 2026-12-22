@@ -2,11 +2,13 @@
 -- src/timerbars bars and its show rule, its
 -- ability list per combat style or shared, the tile colours every bar follows until it has its own, and the name and
 -- icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the "bars" key
--- lists the added ones with the tile colours for every bar. Pure: reads and writes go through a store with get(key),
+-- lists the added ones with the tile colours for every bar, the specials used from an Essence of Finality and the
+-- icons changed. Pure: reads and writes go through a store with get(key),
 -- set(key, table) and delete(key), so specs use a fake.
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local util = require("src/util")
 
@@ -374,9 +376,15 @@ function savedgroups.load(store)
   end
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(type(savedIndex) == "table" and savedIndex.essence)
+  -- How the player changed abilities' icons, src/tileicon records by key.
+  local icons = {}
+  for key, art in pairs(type(savedIndex) == "table" and type(savedIndex.icons) == "table" and savedIndex.icons or {}) do
+    icons[key] = type(key) == "string" and tileicon.read(art) or nil
+  end
   version = version + 1
 
-  -- Saves the added bars' names, the tile colours for every bar and the specials used from an Essence of Finality.
+  -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and the
+  -- changed icons.
   local function saveIndex()
     store.set(savedgroups.INDEX, {
       names = added,
@@ -384,6 +392,7 @@ function savedgroups.load(store)
       background = all.background,
       border = all.border,
       essence = essence,
+      icons = icons,
     })
   end
 
@@ -697,6 +706,31 @@ function savedgroups.load(store)
     end
     saveIndex()
     save()
+  end
+
+  -- How the player changed the icon of the ability with key on every bar, a src/tileicon record, or nil. Read only.
+  function s.tileIcon(key)
+    return icons[key]
+  end
+
+  -- Saves one field of the ability's src/tileicon record. A value its check refuses changes nothing.
+  function s.setTileIcon(key, field, value)
+    value = tileicon.check(field, value)
+    local art = icons[key] or {}
+    if value ~= nil and value ~= art[field] then
+      icons[key] = tileicon.read({ icon = art.icon, zoom = art.zoom, x = art.x, y = art.y, [field] = value })
+      saveIndex()
+      save()
+    end
+  end
+
+  -- Puts the ability's own icon back, whole and in place.
+  function s.resetTileIcon(key)
+    if icons[key] ~= nil then
+      icons[key] = nil
+      saveIndex()
+      save()
+    end
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.

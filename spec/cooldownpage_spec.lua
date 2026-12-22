@@ -10,10 +10,14 @@ local view = require("src/view")
 local MAJOR = presets.STYLES.magic.major
 
 -- The page on a necromancer's, or mainhand's, weapon over a new install's bars, opened. Returns { page, saved, book,
--- root, room }: room false refuses new icons.
+-- root, room, icons, reading }: room false refuses new icons, icons(query) gives the icon search's rows and reading
+-- says whether the items are still being read.
 local function openPage(mainhand)
   local root = fake.component()
-  local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true, root = root }
+  local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true, root = root, reading = false }
+  h.icons = function()
+    return { { sprite = 501, name = "Fractured stabilisation gem", kind = "Item" } }
+  end
   local tracker = cooldowns.tracker()
   tracker.seed(presets.INFO)
   tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, mainhand or 1)
@@ -31,6 +35,12 @@ local function openPage(mainhand)
     end,
     cooldown = function()
       return 10.2
+    end,
+    findIcons = function(query)
+      return h.icons(query)
+    end,
+    readingItems = function()
+      return h.reading
     end,
     room = function()
       return h.room
@@ -365,12 +375,66 @@ describe("cooldownpage", function()
     assert.is_true(shows("Major"))
   end)
 
-  it("does nothing on a click that does not drag a tile", function()
+  it("opens the icon editor on a click that does not drag a tile, and changes the tile on every bar", function()
     local h = openPage()
-    local tile = tiles()[1]
-    fake.hook(tile, "ONCLICK", 5, 5)
-    fake.hook(tile, "ONRELEASE")
+    local function click()
+      fake.hook(tiles()[1], "ONCLICK", 5, 5)
+      fake.hook(tiles()[1], "ONRELEASE")
+    end
+    click()
     assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+    assert.is_true(h.page.popupOpen())
+    fake.hook(
+      fake.find(function(c)
+        return c.rgb ~= nil and fake.hasHook(c, "ONCLICK") and c.height == 34
+      end),
+      "ONCLICK",
+      5,
+      5
+    )
+    -- The first + adds an ability to the bar.
+    fake.press("+", 2)
+    fake.press("-", 2)
+    local art = { icon = 501, zoom = 110, x = -5, y = 0 }
+    assert.are.same(art, h.saved.tileIcon(MAJOR[1]))
+    local shown = 0
+    for _, c in ipairs(fake.created) do
+      shown = shown + (fake.shown(c) and c.sprite == 501 and 1 or 0)
+    end
+    -- The bar's preview, the tile, the editor's two previews and the row in its search.
+    assert.are.equal(5, shown)
+    fake.press("Use its own icon")
+    assert.is_nil(h.saved.tileIcon(MAJOR[1]))
+    h.page.closePopups()
+    assert.is_false(h.page.popupOpen())
+    -- A closed editor holds no components.
+    local held = fake.live(h.root)
+    click()
+    h.page.closePopups()
+    assert.are.equal(held, fake.live(h.root))
+  end)
+
+  it("searches icons as the player types, and again once every item is read", function()
+    local h = openPage()
+    local asked = {}
+    h.icons = function(query)
+      asked[#asked + 1] = query
+      return {}
+    end
+    h.reading = true
+    fake.hook(tiles()[1], "ONCLICK", 5, 5)
+    fake.hook(tiles()[1], "ONRELEASE")
+    assert.is_true(shows("Still reading the game's items"))
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Find an icon"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", 2, " Staff ")
+    h.page.follow()
+    h.reading = false
+    h.page.follow()
+    h.page.follow()
+    assert.are.same({ "", "staff", "staff" }, asked)
+    assert.is_true(shows("No icon has that name"))
   end)
 
   it("sets a weapon special as equipped or the Essence of Finality's from its right click menu", function()
@@ -386,8 +450,8 @@ describe("cooldownpage", function()
       h.page.menuEntries(nil, function(_, text, action, arg)
         found[#found + 1] = { text = text, action = action, arg = arg }
       end)
-      found[2].action(found[2].arg)
-      return found[2].text
+      found[3].action(found[3].arg)
+      return found[3].text
     end
     assert.are.equal("Use from Essence of Finality", choose())
     assert.is_true(h.saved.fromEssence("WEAPON_INSTABILITY"))

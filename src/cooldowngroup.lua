@@ -14,8 +14,10 @@ local labels = require("src/labels")
 local layout = require("src/layout")
 local savedgroups = require("src/savedgroups")
 local style = require("src/style")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
+local zoomicon = require("src/zoomicon")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -159,27 +161,32 @@ end
 
 -- Builds one cooldown tile's components, or returns nil when the client refuses one. placeTile positions and sizes
 -- them. What few tiles show, such as initials, a count and a bar, is built when first needed. edged builds labels
--- that can take an outline.
-local function tile(layer, edged)
+-- that can take an outline, and clipped an icon that can zoom.
+local function tile(layer, edged, clipped)
   draw.refused()
   local label = edged and draw.edgedText or draw.text
   local parts = {
     edged = edged,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     background = rect(layer, COLOURS.tile, 0, 0, 0, 0),
-    icon = draw.new(ui.Sprite, layer),
-    dim = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    keybind = label(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 21, 12),
-    seconds = label(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0),
   }
-  parts.all = { parts.edge, parts.background, parts.icon, parts.dim, parts.keybind, parts.seconds }
+  if clipped then
+    parts.clip, parts.icon = zoomicon.create(layer)
+  else
+    parts.icon = draw.new(ui.Sprite, layer)
+  end
+  parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  parts.keybind = label(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 21, 12)
+  parts.seconds = label(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+  -- The icon comes before the layer that holds it, as the parts are destroyed in this order.
+  parts.all = { parts.edge, parts.background, parts.icon, parts.dim, parts.keybind, parts.seconds, parts.clip }
   if draw.refused() then
     for _, part in ipairs(parts.all) do
       draw.drop(part)
     end
     return nil
   end
-  parts.inner = { parts.background, parts.icon, parts.dim }
+  parts.inner = { parts.background, parts.clip or parts.icon, parts.dim }
   set(parts.background, "alpha", TILE_ALPHA)
   return parts
 end
@@ -531,8 +538,8 @@ end
 -- Shows a src/cooldowns tile model on a tile's parts in a src/style look with a group's display settings and its
 -- labels' resolved styles, since seconds after the server tick it was read at. While its buff runs, in any style but
 -- Off, it shows the buff's icon lit with no cooldown shown, and its own icon dims with its cooldown once the buff
--- ends.
-local function showTile(parts, layer, model, since, look, display, styles)
+-- ends. art is the src/tileicon record of how the player changed its icon, or nil.
+local function showTile(parts, layer, model, since, look, display, styles, art)
   local size = display.size
   local buffStyle = display.buffStyle
   local buff = buffStyle ~= "off" and model.buff or nil
@@ -540,13 +547,20 @@ local function showTile(parts, layer, model, since, look, display, styles)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
   set(parts.background, "rgb", model.item and display.itemBackground or display.background)
-  if model.icon == nil and parts.initials == nil then
+  -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
+  -- one the player chose.
+  local chosen = art and art.icon
+  local buffIcon = chosen == nil and buff and buff.sprite or nil
+  local icon = chosen or buffIcon or model.icon
+  if icon == nil and parts.initials == nil then
     parts.initials = labelOf(parts, layer, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
     placeInitials(parts)
   end
-  -- A running buff shows its own icon, such as Balance by Force's, in place of its ability's.
-  local icon = buff and buff.sprite or model.icon
   set(parts.icon, "hidden", icon == nil)
+  if parts.clip ~= nil then
+    set(parts.clip, "hidden", icon == nil)
+    zoomicon.place(parts.icon, size - 2, buffIcon == nil and art or nil)
+  end
   if icon ~= nil then
     draw.icon(parts.icon, icon)
   end
@@ -577,7 +591,7 @@ local function showTile(parts, layer, model, since, look, display, styles)
   end
   local labelAlpha = usable and 1 or BLOCKED_ALPHA
   if parts.initials ~= nil then
-    set(parts.initials, "hidden", model.icon ~= nil)
+    set(parts.initials, "hidden", icon ~= nil)
     set(parts.initials, "content", model.initials)
     styleText(parts.initials, "small", look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
@@ -627,11 +641,12 @@ end
 -- Ready tiles are bright with their keybind; cooling tiles are dimmed with whole seconds left; tiles whose ability
 -- can't be cast are tinted dark. The queued ability's tile has a border with a light segment running round it.
 -- press(keybind) lights the tiles with that keybind until the next press, nil for none. Hovering a tile shows its
--- tooltip, with the description describe(key) returns, when given. setLook(look) restyles the tiles' text and
+-- tooltip, with the description describe(key) returns, when given. artOf(key), which may be left out, returns how the
+-- player changed an ability's icon, a src/tileicon record or nil. setLook(look) restyles the tiles' text and
 -- returns false, as it moves no bounds. shownBuffs holds as keys the buff sprites whose time or count a shown tile
 -- shows. With its record showing bars, the group lists only its cooling abilities as bars, the soonest ready nearest
 -- its place, each filling as its ability comes back, and step counts them down.
-function cooldowngroup.create(root, tooltip, describe)
+function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
   local display = nil
@@ -651,6 +666,8 @@ function cooldowngroup.create(root, tooltip, describe)
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
   local styles, edged = resolve(DEFAULT_LABELS, 0, look, "plate")
+  -- Whether the tiles' icons can zoom, which takes a layer each, from the first shown that does.
+  local clipped = false
   local restyle, updateList
   -- The timer bars, built on the first update that shows them, the entries they show and their sorted order, each
   -- reused, and the settings they draw with.
@@ -778,7 +795,7 @@ function cooldowngroup.create(root, tooltip, describe)
       refusedFor = nil
     end
     while #tiles < n and refusedFor == nil do
-      local parts = tile(layer, edged)
+      local parts = tile(layer, edged, clipped)
       if parts == nil then
         refusedFor = n
       else
@@ -789,8 +806,12 @@ function cooldowngroup.create(root, tooltip, describe)
     return math.min(n, #tiles)
   end
 
-  -- Builds every tile again, as a new text edge needs.
-  local function rebuild()
+  local function art(model)
+    return artOf and artOf(model.key) or nil
+  end
+
+  -- Destroys every tile, for the next update to build again with what a new text edge or a zoomed icon needs.
+  local function dropTiles()
     for _, parts in ipairs(tiles) do
       for _, part in ipairs(parts.all) do
         draw.drop(part)
@@ -807,7 +828,6 @@ function cooldowngroup.create(root, tooltip, describe)
     tiles = {}
     hover = tooltip.hover({}, showTooltip)
     refusedFor = nil
-    group.update(current, shownSince)
   end
 
   -- Resolves the labels' styles for the display and look shown, building every tile again when their labels
@@ -816,7 +836,8 @@ function cooldowngroup.create(root, tooltip, describe)
     local d = display or { labels = DEFAULT_LABELS, size = 0, buffStyle = "plate" }
     styles, edged = resolve(d.labels, d.size, look, d.buffStyle)
     if #tiles > 0 and tiles[1].edged ~= edged then
-      rebuild()
+      dropTiles()
+      group.update(current, shownSince)
     end
   end
 
@@ -854,7 +875,8 @@ function cooldowngroup.create(root, tooltip, describe)
         n = n + 1
         local e = entries[n] or {}
         entries[n] = e
-        e.icon, e.name, e.stacks, e.rank = model.icon, model.name, model.count, i
+        e.art = art(model)
+        e.icon, e.name, e.stacks, e.rank = e.art and e.art.icon or model.icon, model.name, model.count, i
         e.left, e.full, e.count = model.remaining, model.cooldown, true
       end
     end
@@ -888,6 +910,13 @@ function cooldowngroup.create(root, tooltip, describe)
     if list ~= nil then
       list.hide()
     end
+    for _, model in ipairs(clipped and NO_MODELS or models) do
+      if tileicon.clips(art(model)) then
+        clipped = true
+        dropTiles()
+        break
+      end
+    end
     count = build(#models)
     moving = 0
     queued = nil
@@ -905,7 +934,7 @@ function cooldowngroup.create(root, tooltip, describe)
       else
         parts.visible = true
         placeTile(parts, g.tiles[i].x, g.tiles[i].y, display.size)
-        showTile(parts, layer, model, shownSince, look, display, styles)
+        showTile(parts, layer, model, shownSince, look, display, styles, art(model))
         flashReady(parts, model)
         if model.buff ~= nil and display.buffStyle ~= "off" and styles.buff.on then
           shownBuffs[model.buff.sprite] = true
@@ -951,7 +980,7 @@ function cooldowngroup.create(root, tooltip, describe)
     end
     for i = 1, count do
       if tiles[i].visible then
-        showTile(tiles[i], layer, current[i], shownSince, look, display, styles)
+        showTile(tiles[i], layer, current[i], shownSince, look, display, styles, art(current[i]))
       end
     end
     if queued ~= nil then

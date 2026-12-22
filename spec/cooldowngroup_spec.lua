@@ -34,6 +34,37 @@ describe("cooldowngroup", function()
     end
   end)
 
+  it(
+    "shows the icon the player chose, zoomed under its labels, while its buff runs, with no writes when steady",
+    function()
+      local art = {}
+      local root = fake.component()
+      local g = view.cooldownGroup(root, view.tooltip(fake.component()), nil, function(key)
+        return art[key]
+      end)
+      g.configure(savedgroups.bar({ size = 42, perRow = 7 }))
+      local tiles = readyTiles(2)
+      tiles[1].buff = { sprite = 77, text = "9", left = 9, full = 10, fill = 0.9 }
+      tiles[2].buff = tiles[1].buff
+      g.update(tiles)
+      local before = fake.live(root)
+      art[tiles[1].key] = { icon = 555, zoom = 200, x = 0, y = 0 }
+      art[tiles[2].key] = { zoom = 200, x = 0, y = 0 }
+      g.update(tiles)
+      assert.are.equal(before + 2, fake.live(root))
+      local function icon(sprite)
+        return fake.find(function(c)
+          return c.sprite == sprite
+        end)
+      end
+      local chosen, whole = icon(555), icon(77)
+      assert.are.same({ 80, -20, 40, 40 }, { chosen.width, chosen.x, chosen.parent.width, whole.width })
+      fake.writes = 0
+      g.update(tiles)
+      assert.are.equal(0, fake.writes)
+    end
+  )
+
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }

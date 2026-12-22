@@ -24,4 +24,18 @@ describe("itemindex", function()
     assert.are.same({ "Scripture of Jas", "Bronze sword" }, { rows[1].name, rows[2].name })
     assert.are.same({ -3, -4, "Items", true }, { rows[1].sprite, rows[2].sprite, rows[2].source, rows[2].findOnly })
   end)
+
+  it("finds every named item once by its first id, those starting with the query first, up to a limit", function()
+    local items = { "Broken staff", "Staff", "Staff", "Staff of air", "Logs" }
+    local index = itemindex.create(function(objID)
+      return items[objID], false
+    end, 5)
+    index.step(5)
+    assert.are.same(
+      { { id = 2, name = "Staff" }, { id = 4, name = "Staff of air" }, { id = 1, name = "Broken staff" } },
+      index.find("staff", 9)
+    )
+    assert.are.equal(2, #index.find("staff", 2))
+    assert.are.same({}, index.rows())
+  end)
 end)
