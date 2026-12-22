@@ -26,6 +26,7 @@ local channel = require("src/channel")
 local controls = require("src/controls")
 local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
+local entities = require("src/entities")
 local fightlist = require("src/fightlist")
 local fights = require("src/fights")
 local frames = require("src/frames")
@@ -37,7 +38,6 @@ local icons = require("src/icons")
 local keypress = require("src/keypress")
 local minimapicon = require("src/minimapicon")
 local modules = require("src/modules")
-local nameplates = require("src/nameplates")
 local options = require("src/options")
 local party = require("src/party")
 local platemenu = require("src/platemenu")
@@ -102,16 +102,12 @@ local auraNames = icons.index(catalog.names, {
   itemName = adapter.itemName,
   describe = adapter.structInfo,
 })
+-- The group's roster, which the party grid draws.
+local partyTracker = party.tracker()
 -- Built first, so the names draw under the rest of the HUD.
-local names = nameplates.create(bottom, {
-  position = adapter.headPosition,
-  valid = adapter.entityValid,
-  place = adapter.place,
-  tileWidth = adapter.tileWidth,
-  npcHidden = function(name)
-    return saved.npcHidden(name)
-  end,
-})
+local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = partyTracker.near })
+local names = nearby.names
+Event.Draw.Subscribe("nameplates", names.frame)
 local tooltip = view.tooltip(hud, true)
 -- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
 -- a tooltip of their own there. Not a HUD element: the rows place them.
@@ -216,91 +212,12 @@ local fightTracker = fights.tracker()
 local fightReads = { inCombat = false, total = nil, shown = false, open = false, boss = nil, target = nil }
 local precise = false
 local preciseStale = true
--- The group's roster and the players in view, which the party grid dims members out of and the nameplates
--- name.
-local partyTracker = party.tracker()
-local function playerEntered(player)
-  if names.add(player) then
-    partyTracker.near(player.name, true)
-  end
-end
--- Players and NPCs are taken in only while a module wants them, and the entity sync catches up once one does.
-if wants.players then
-  for _, player in ipairs(adapter.nearbyPlayers()) do
-    playerEntered(player)
-  end
-end
-Event.PlayerEntityAdded.Subscribe("party", function(e)
-  if wants.players then
-    playerEntered(adapter.entityPlayer(e))
-  end
-end)
-Event.PlayerEntityRemoved.Subscribe("party", function(e)
-  local player = adapter.entityPlayer(e)
-  -- A player who has left may no longer give a name, so the one they entered with is used. One who gives no
-  -- uid either is found as an entity that has gone.
-  local name = names.remove(player.uid)
-  if name ~= nil then
-    partyTracker.near(name, false)
-    return
-  end
-  local gone = names.prune()
-  for _, left in ipairs(gone) do
-    partyTracker.near(left, false)
-  end
-  if #gone == 0 then
-    partyTracker.near(player.name, false)
-  end
-end)
--- NPCs in view, which names keeps the attackable ones of.
-if on.enemyNames then
-  for _, npc in ipairs(adapter.nearbyNpcs()) do
-    names.addNpc(npc)
-  end
-end
-Event.NPCEntityAdded.Subscribe("nameplates", function(e)
-  if on.enemyNames then
-    names.addNpc(adapter.entityNpc(e))
-  end
-end)
-Event.NPCEntityRemoved.Subscribe("nameplates", function(e)
-  local npc = adapter.entityNpc(e)
-  if npc.uid ~= nil then
-    names.removeNpc(npc.uid)
-  else
-    names.pruneNpcs()
-  end
-end)
-local function holdsPlayer(uid)
-  return names.holds("player", uid)
-end
-local function holdsNpc(uid)
-  return names.holds("npc", uid)
-end
--- Catches up with the players and NPCs in view, since the client's events can miss some on a teleport. Each list
--- is read only while wanted.
-local NONE = {}
-local function syncEntities(withPlayers, withNpcs)
-  local players = withPlayers and adapter.nearbyPlayers(holdsPlayer) or NONE
-  local entered, left = names.sync(players, withNpcs and adapter.nearbyNpcs(holdsNpc) or NONE)
-  for _, name in ipairs(entered) do
-    partyTracker.near(name, true)
-  end
-  for _, name in ipairs(left) do
-    partyTracker.near(name, false)
-  end
-end
--- Each rendered frame moves every shown plate to its player's or NPC's head, and reads nothing while plates are
--- off.
-Event.Draw.Subscribe("nameplates", names.frame)
 local optionsWindow
 -- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the
 -- player has a target, which showHud draws the HUD from.
 local mapOpen = adapter.mapOpen()
 local inCombat = nil
 local hasTarget = false
--- Whether the player has opted into Wilderness PvP, where plates stay off.
-local inPvp = false
 
 -- Hides the HUD while the world map is open, and fades or hides it out of combat as src/autohide says, but for
 -- the party grid, the group sidebar and the minimap button, which only the world map hides, and the damage meter,
@@ -315,8 +232,7 @@ local function showHud()
   local meterAway, meterLevel = autohide.meter(appearance, inCombat, hasTarget, optionsWindow.configuring())
   elements.meter.setAway(meterAway)
   view.fadeLayer(elements.meter.layer, meterLevel)
-  local plates = not mapOpen and not inPvp
-  names.setShown(appearance.nameplates and plates, appearance.enemyNames and plates)
+  nearby.show(mapOpen)
 end
 tracker.seed(presets.INFO)
 tracker.seed(saved.known())
@@ -335,6 +251,8 @@ local function rank(kind)
   end
   return auraRanks[kind]
 end
+-- What a list reads as while no module wants it.
+local NONE = {}
 -- What the show rules of bars and buffs are checked against, refilled by rules() on each use.
 local ruleState = {}
 -- What the aura rows show: tracked debuffs in their sorted order, the buffs while the Buff rows module is on, and
@@ -565,12 +483,6 @@ end
 -- window as last read.
 local own = {}
 local groupReads = { open = false }
--- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
-local RELATION_TICKS = 50
-local relationTicks = RELATION_TICKS
--- Server ticks between catching up with the entities in view and the ignore list, which send no reliable change.
-local SYNC_TICKS = 5
-local syncTicks = SYNC_TICKS
 local groupSidebar
 
 -- Redraws the party grid from the game's group window and the player's own lifepoints, reading neither and hiding
@@ -1155,31 +1067,7 @@ Event.ServerLogic.Subscribe("refresh", function()
   if metered then
     tickMeter(combat)
   end
-  -- The game's friends, clan and chat lists send no change, so they are read every RELATION_TICKS while names
-  -- are shown, and on the first tick after they are turned on.
-  local appearance = saved.appearance()
-  local named = appearance.nameplates
-  relationTicks = named and relationTicks + 1 or RELATION_TICKS
-  if relationTicks > RELATION_TICKS then
-    relationTicks = 0
-    names.setRelations(adapter.relationNames(), adapter.chatColours())
-  end
-  syncTicks = syncTicks + 1
-  if syncTicks > SYNC_TICKS then
-    syncTicks = 0
-    syncEntities(wants.players, appearance.enemyNames)
-    local ignored = named and adapter.ignoredNames()
-    if ignored then
-      names.setIgnored(ignored)
-    end
-  end
-  inPvp = (named or appearance.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
-  if appearance.enemyNames then
-    names.setBoss(adapter.bossName())
-    names.tick(adapter.selfPlace())
-  else
-    names.tick(nil)
-  end
+  nearby.tick()
   rolePicker.tick()
   if not characterPending and book.step() then
     tracker.seed(book.info())
