@@ -1,0 +1,32 @@
+# Changelog for mod.io
+
+Everything since 1.0.0, the last version Jagex approved. The next release is 1.1.0.
+
+## New for players
+
+- Profiles. Keep several setups, start from Endgame, Leveling or Skilling, and share one as a line of text. Each character goes back to the profile it last used. Manage profiles turns whole parts of RuneUI on or off, and the game's own interface comes back for each part turned off.
+- Cooldown bars. As many as you want, from every ability, spell and weapon special with a cooldown. Each bar sets its size, labels, combat style and when it shows. Icons can be zoomed, swapped or given a background.
+- Running buffs on cooldown icons, with their time and stacks, and a flash and a moving border when a reset brings an ability back while its buff still runs.
+- Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group.
+- Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing.
+- Reminders. A gold border and a flash as a kept up buff, a conjure, Bloat, Combust or Vulnerability runs out. The Style page turns both off.
+- Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
+- Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
+- Damage meter, off until turned on. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
+- Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
+- A minimap button for the options and edit mode.
+- A keybind on each cooldown icon that lights as you press it.
+- Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel.
+
+## What moderators may want to know
+
+- RuneUI still sends no input, makes no web requests and needs no permissions. Its right click entries change only RuneUI's own settings.
+- It reads the key you press to light a cooldown icon, and the length of what is typed in chat, never the text, to tell typing from a keybind.
+- It reads worn gear, the backpack, action bar icons and keybinds, the group window, the friends, ignore and chat lists, and the names and places of players and NPCs in view. The README lists all of it.
+- It saves nothing about other players. A character's own name is saved only as a hash. Names you hide with the right click menu are saved for NPCs only.
+- As in 1.0.0, the party cells sit over the group window's own member rows, which RuneUI moves under them so every click is the player's own on the game's own row. It moves no part of the action bars, inventory, worn equipment, familiar or powers, and puts the rows back when the party frames are off or RuneUI stops.
+- A saved boss fight holds the time on the game's own clock label, and no date.
+- Player names hide in the Wilderness while you are opted in to PvP.
+- One new image, resources/ring.png, the minimap button's rim, made for RuneUI.
+- The code in src is now in folders by layer, and main.lua lists them at the top.
+- A shared profile is text the player copies and pastes. It is packed because a full profile passes the 9,999 characters the game's text field takes, and src/settings/profilestring.lua only ever reads it as data.

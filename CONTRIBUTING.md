@@ -9,7 +9,7 @@ RuneUI has to pass Jagex's plugin moderation, so:
 - It only shows what the player can already see or know in the game. It never predicts hidden or future state.
 - It never acts for the player. It sends no input, clicks, casts or menu actions.
 
-Hiding or recolouring a game interface is fine as long as turning the option off, reloading or disabling the plugin restores it. Never unhide a game component, or move or resize the click zones of action bars, inventory or equipment.
+Hiding or recolouring a game interface is fine as long as turning the option off, reloading or disabling the plugin restores it. Never unhide a game component, or move or resize the click zones of action bars, inventory or equipment. [CLAUDE.md](CLAUDE.md) lists every moderation rule, and what makes a pull request ready to launch.
 
 ## Setup
 
@@ -34,7 +34,7 @@ for f in main.lua src/*/*.lua spec/*.lua spec/support/*.lua; do luac5.4 -p "$f";
 stylua --check main.lua src spec
 ```
 
-A bug fix starts with a spec that fails without it.
+A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks the code itself, such as for copied blocks and ids given by number: fix the code when it fails, not the limit.
 
 ## How the code fits together
 
@@ -76,7 +76,7 @@ tools/release.sh
 
 It tags main with the version and pushes the tag. The release workflow runs the checks, builds the zip, such as `runeui-010.zip` for 0.1.0, and attaches it to a GitHub release.
 
-Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. The release notes list changes since the previous tag; when that tag was never approved, list the changes since the last approved one with `gh release view` on each release in between.
+Upload that zip to mod.io as a new file with the same version, and never delete an earlier file. Moderators review the newest file against the last approved version, so its changelog lists every change since that version. `CHANGELOG.md` holds that text, kept current by each pull request. Paste it in, and start it again once the version is approved.
 
 ## Style
 
