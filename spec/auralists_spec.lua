@@ -1,4 +1,4 @@
-local auralists = require("src/auralists")
+local auralists = require("src/track/auralists")
 
 local BLOATED = 30098
 local STUN_IMMUNE = 26104

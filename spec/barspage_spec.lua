@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local fakeStore = require("spec/support/fake_store")
-local barspage = require("src/barspage")
-local settings = require("src/settings")
-local view = require("src/view")
+local barspage = require("src/options/barspage")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 -- The page open over store's settings, a new install's when nil, with a weapon of style in hand, necromancy's when
 -- nil. Returns { page, saved, root, style, widths, edits, refreshed }, widths
@@ -29,7 +29,7 @@ local function openPage(store, style)
     edit = function()
       h.edits = h.edits + 1
     end,
-  })
+  }, {})
   h.page.open()
   return h
 end
@@ -66,6 +66,13 @@ end
 
 describe("barspage", function()
   before_each(fake.reset)
+
+  it("draws the lists of its dropdowns over the buttons under them", function()
+    openPage()
+    fake.press("Cast bar")
+    assert.is_false(samples.overList("Move in edit mode"))
+    assert.is_false(samples.overList("Reset this bar"))
+  end)
 
   it(
     "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
@@ -231,7 +238,21 @@ describe("barspage", function()
     assert.are.equal(26, h.saved.markers().threshold)
     fake.press("+", 1)
     fake.press("Reset this bar")
+    fake.press("Click to reset")
     assert.are.same({ 25, 278 }, { h.saved.markers().threshold, h.saved.bars().resource.width })
+  end)
+
+  it("resets a bar on a second click, and forgets the first on leaving the bar or the tab", function()
+    local h = openPage()
+    fake.press("+", 1)
+    local width = h.saved.bars().resource.width
+    for _, leave in ipairs({ { "Familiar lifepoints", "Adrenaline" }, { "Labels", "Settings" } }) do
+      fake.press("Reset this bar")
+      assert.are.same({ width, true }, { h.saved.bars().resource.width, shows("Click to reset") })
+      fake.press(leave[1])
+      fake.press(leave[2])
+      assert.are.same({ true, false }, { shows("Reset this bar"), shows("Click to reset") })
+    end
   end)
 
   it("sets the chosen bar's labels on its Labels tab, which a bar with none does not offer", function()

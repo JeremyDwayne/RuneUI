@@ -1,4 +1,4 @@
-local barfade = require("src/barfade")
+local barfade = require("src/game/barfade")
 
 -- A part's state as { hidden, scale }.
 local function state(part, level)

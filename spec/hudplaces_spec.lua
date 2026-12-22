@@ -1,15 +1,16 @@
 -- Where the HUD draws each resource bar and what is anchored around them, for settings saved by version 1.0 and
 -- before: the places an update must keep. With the stacks under the player frame, the frame itself now stays still as
--- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it draws
--- at the current default sizes.
+-- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it
+-- draws at the current default sizes.
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local frames = require("src/frames")
-local resourcebars = require("src/resourcebars")
+local frames = require("src/track/frames")
+local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local savedgroups = require("src/settings/savedgroups")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local READS = {
   adrenaline = 800,
@@ -128,10 +129,9 @@ local function bounds(element)
   return { element.layer.x + b.x, element.layer.y + b.y, b.w, b.h }
 end
 
--- The HUD a store's settings give a necromancer with a familiar out, 2 souls and 4 necrosis, as window boxes.
-local function places(save)
+-- The HUD the settings s give a necromancer with a familiar out, 2 souls and 4 necrosis. Returns its elements.
+local function build(s)
   fake.reset()
-  local s = settings.load(fakeStore(SAVES[save]))
   local root = fake.component()
   local tooltip = view.tooltip(root)
   local elements = {
@@ -156,6 +156,12 @@ local function places(save)
     .create({ elements = elements, saved = s })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
   view.arrange(elements, s.positions(), s.anchors(), s.homes())
+  return elements
+end
+
+-- The window boxes of the save's HUD.
+local function places(save)
+  local elements = build(settings.load(fakeStore(SAVES[save])))
   local boxes = {}
   for name in pairs(PLACES[save]) do
     boxes[name] = bounds(elements[name])
@@ -169,4 +175,45 @@ describe("the HUD's places", function()
       assert.are.same(PLACES[name], places(name))
     end)
   end
+
+  it("keeps the rest of the HUD where it is as a weapon swap changes how many icons Major and Rotation hold", function()
+    local s = settings.load(fakeStore())
+    local elements = build(s)
+    local before = bounds(elements.target)
+    for _, combat in ipairs(savedgroups.STYLES) do
+      for _, name in ipairs({ "major", "rotation" }) do
+        elements[name].update(samples.readyTiles(#s.keys(name, combat)), 0)
+      end
+      view.arrange(elements, s.positions(), s.anchors(), s.homes())
+      assert.are.same(before, bounds(elements.target), combat)
+    end
+  end)
+
+  it("moves nothing sideways as the bars it hangs from go off, wherever they were dragged", function()
+    for _, dragged in ipairs({ "none", "major", "resource" }) do
+      local s = settings.load(fakeStore())
+      if dragged ~= "none" then
+        s.setPosition(dragged, { x = 90, y = -600, anchorX = 0.5, anchorY = 1 })
+        s.setAnchor(dragged, nil)
+      end
+      local elements = build(s)
+      local function castbar()
+        view.arrange(elements, s.positions(), s.anchors(), s.homes())
+        local box = bounds(elements.castbar)
+        return box[1] + box[3] // 2
+      end
+      local middle = castbar()
+      local out = {}
+      s.setAppearance("cooldownBars", false)
+      for _, name in ipairs(s.groupNames()) do
+        elements[name].conceal(nil)
+      end
+      out[1] = castbar()
+      s.setAppearance("resourceBars", false)
+      resourcebars.create({ elements = elements, saved = s }).update({}, { style = "necromancy" })
+      out[2] = castbar()
+      assert.are.same({ middle, middle }, out, dragged)
+      assert.are.equal(dragged == "none", middle == 0)
+    end
+  end)
 end)

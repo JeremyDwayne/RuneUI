@@ -1,5 +1,5 @@
-local party = require("src/party")
-local tagplaces = require("src/tagplaces")
+local party = require("src/track/party")
+local tagplaces = require("src/lib/tagplaces")
 
 -- tags on a 120 by 60 cell from the place with id, with changes to the default settings.
 local function arrange(tags, id, changes, w, h, labels)

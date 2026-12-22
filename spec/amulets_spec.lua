@@ -1,4 +1,4 @@
-local amulets = require("src/amulets")
+local amulets = require("src/track/amulets")
 
 local PLAIN, RED = 50467, 51051
 

@@ -1,6 +1,6 @@
 _G.log = function() end
 
--- Interface 1477 as the client builds it for three windows from src/windowframes: the backpack, open, with
+-- Interface 1477 as the client builds it for three windows from src/data/windowframes: the backpack, open, with
 -- sprites under its background :104, border :108 and tab strip :110 plus a label under the border, and its tabs
 -- :111, a selected and an unselected tab's background with an icon between them, the minimap,
 -- closed until open() shows it, and the main action bar's window, open. Every write and component lookup counts.
@@ -88,8 +88,8 @@ local function loadWindows()
       end,
     },
   }
-  package.loaded["src/windowskin"] = nil
-  return stub, require("src/windowskin")
+  package.loaded["src/game/windowskin"] = nil
+  return stub, require("src/game/windowskin")
 end
 
 local BLUE, DARK, WHITE = 0x3a8dde, 0x404040, 0xffffff

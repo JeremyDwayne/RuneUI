@@ -1,11 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local buffgroups = require("src/buffgroups")
-local savedappearance = require("src/savedappearance")
-local savedauras = require("src/savedauras")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local buffgroups = require("src/hud/buffgroups")
+local savedappearance = require("src/settings/savedappearance")
+local savedauras = require("src/settings/savedauras")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 -- A HUD of no elements but the custom groups, made on root, with saved settings.
 local function hud()

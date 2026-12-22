@@ -1,7 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local settings = require("src/settings")
-local stackpanel = require("src/stackpanel")
+local settings = require("src/settings/settings")
+local stackpanel = require("src/editmode/stackpanel")
 
 -- The panel open over store's settings with a necromancy weapon in hand, the Omni guard worn once and the Devourer's
 -- Guard put away. Returns { saved, panel, changes }, changes counting the HUD's redraws.

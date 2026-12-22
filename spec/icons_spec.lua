@@ -1,9 +1,9 @@
-local icons = require("src/icons")
+local icons = require("src/data/icons")
 
 local NAMES = {
-  { sprite = 30098, name = "Bloated", struct = "COMBATV2_NECROMANCY_BLOAT" },
-  { sprite = 26104, name = "Stun Immune", struct = "COMBATV2_STUN_IMMUNITY" },
-  { sprite = -52303, name = "Deathspore stacks", info = "Its stacks, then the free ability they earn" },
+  [30098] = { name = "Bloated", struct = "COMBATV2_NECROMANCY_BLOAT" },
+  [26104] = { name = "Stun Immune", struct = "COMBATV2_STUN_IMMUNITY" },
+  [-52303] = { name = "Deathspore stacks", info = "Its stacks, then the free ability they earn" },
 }
 local SPRITES = { [14766] = "BUFF_ICON_INCITE_FEAR", [26104] = "COMBAT_ICON_BUFF_11" }
 local INFOS = { COMBATV2_NECROMANCY_BLOAT = "Swollen." }

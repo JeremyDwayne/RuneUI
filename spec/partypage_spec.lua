@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local cooldowns = require("src/cooldowns")
-local partypage = require("src/partypage")
-local settings = require("src/settings")
-local view = require("src/view")
+local cooldowns = require("src/track/cooldowns")
+local partypage = require("src/options/partypage")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 local label = samples.label
 -- A Party page, which opens on the Party size. Returns the page, the settings and a count of HUD refreshes.
@@ -18,7 +18,7 @@ local function open()
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  })
+  }, {})
   page.open()
   return page, saved, refreshed
 end
@@ -90,6 +90,27 @@ describe("partypage", function()
     assert.is_truthy(label("Show my frame"))
   end)
 
+  it("notes on the raid size's Settings tab alone that its cells show no number", function()
+    open()
+    local note = "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
+    assert.is_nil(label(note))
+    fake.press("Raid")
+    assert.is_truthy(label(note))
+    fake.press("Labels")
+    assert.is_nil(label(note))
+  end)
+
+  it("draws the lists of its dropdowns over what sits under them", function()
+    open()
+    fake.press("Raid")
+    assert.is_false(samples.overList("Copy colour, text and labels to every size"))
+    assert.is_false(
+      samples.overList(
+        "Raid cells show no number. Its label and Lifepoints apply to the cells over the " .. "game's group window."
+      )
+    )
+  end)
+
   it("saves where the chosen size's tags sit from the Tags tab's map, naming the place and its ways to grow", function()
     local _, saved = open()
     fake.press("Tags")
@@ -142,6 +163,12 @@ describe("partypage", function()
     page.closePopups()
     assert.are.same({ "gold", "default" }, { saved.partyTiers().party.colour, saved.partyTiers().raid.colour })
     fake.press("Copy colour, text and labels to every size")
+    assert.are.equal("default", saved.partyTiers().raid.colour)
+    -- Leaving the size forgets the first click.
+    fake.press("Raid")
+    fake.press("Party")
+    fake.press("Copy colour, text and labels to every size")
+    fake.press("Click to copy")
     assert.are.equal("gold", saved.partyTiers().raid.colour)
   end)
 

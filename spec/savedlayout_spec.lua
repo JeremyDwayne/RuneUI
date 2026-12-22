@@ -1,7 +1,7 @@
-local bardefs = require("src/bardefs")
+local bardefs = require("src/settings/bardefs")
 local fakeStore = require("spec/support/fake_store")
-local layout = require("src/layout")
-local savedlayout = require("src/savedlayout")
+local layout = require("src/lib/layout")
+local savedlayout = require("src/settings/savedlayout")
 
 describe("savedlayout", function()
   it("resets positions to the defaults", function()
@@ -89,7 +89,7 @@ describe("savedlayout", function()
   it("hangs adrenaline from Rotation with the global cooldown on top of it, 2 px under the tiles", function()
     local s = savedlayout.load(fakeStore())
     local bounds = {
-      major = { x = 0, y = 0, w = 257, h = 35 },
+      major = { x = 0, y = 0, w = 331, h = 35 },
       rotation = { x = 0, y = 0, w = 376, h = 40 },
       resource = { x = 0, y = 0, w = 376, h = bardefs.defaults("resource").height },
       globalbar = { x = 0, y = 0, w = 376, h = bardefs.defaults("globalbar").height },

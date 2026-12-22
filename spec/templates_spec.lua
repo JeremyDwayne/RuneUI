@@ -1,11 +1,11 @@
 local fakeStore = require("spec/support/fake_store")
-local labels = require("src/labels")
-local modules = require("src/modules")
-local profiles = require("src/profiles")
-local profilestring = require("src/profilestring")
-local settings = require("src/settings")
-local style = require("src/style")
-local templates = require("src/templates")
+local labels = require("src/settings/labels")
+local modules = require("src/data/modules")
+local profiles = require("src/settings/profiles")
+local profilestring = require("src/settings/profilestring")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local templates = require("src/settings/templates")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
 local function loaded(name)
@@ -176,11 +176,11 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
-  it("hides the combat HUD in Skilling, keeping the player and familiar, and keeps up skilling boosts", function()
+  it("hides the combat HUD in Skilling, keeping the familiar and its reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
-    assert.are.same({ "porter", "juju", "perfectPlus", "familiar" }, missing.families)
+    assert.are.same({ "familiar" }, missing.families)
     local on = {}
     for name, bar in pairs(s.bars()) do
       on[name] = bar.on or nil
@@ -242,7 +242,7 @@ describe("templates.install", function()
     assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
     assert.are.same({ profiles.DEFAULT, ENDGAME }, { list.active(), s.missingBuffs().families })
     s.useProfile(list.list()[3].id)
-    assert.are.equal("porter", s.missingBuffs().families[1])
+    assert.are.equal("familiar", s.missingBuffs().families[1])
     assert.is_false(templates.install(store))
   end)
 

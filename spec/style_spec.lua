@@ -1,5 +1,5 @@
-local bardefs = require("src/bardefs")
-local style = require("src/style")
+local bardefs = require("src/settings/bardefs")
+local style = require("src/settings/style")
 
 local DEFAULTS = {
   font = "museo",
@@ -29,7 +29,6 @@ local DEFAULTS = {
   plateNameColour = "default",
   plateBossColour = "default",
   plateEnemyColour = "default",
-  plateIdleColour = "default",
 }
 
 local function appearance(changes)
@@ -125,7 +124,7 @@ describe("style.look", function()
   end)
 
   it("draws every highlight in gold until it has a colour, and a stack bar's whole casts in the next hit's", function()
-    local changed = require("src/savedappearance").defaults()
+    local changed = require("src/settings/savedappearance").defaults()
     local look = style.look(changed, nil)
     assert.are.same({ rgb = 0xf2c66d, border = "light" }, look.highlights.run)
     assert.are.same({ rgb = 0xf2c66d, border = "double" }, look.highlights.next)
@@ -199,7 +198,6 @@ describe("style.look", function()
       name = 0xffffff,
       boss = 0xffff00,
       enemy = 0xffffff,
-      idle = 0xa8a8a8,
       outline = false,
       shadow = true,
     }, style.look(appearance(), nil).plates)
@@ -209,13 +207,13 @@ describe("style.look", function()
         plateTextSize = 15,
         plateEdge = "outline",
         plateNameColour = 0x123456,
-        plateIdleColour = "blue",
+        plateEnemyColour = "blue",
       }),
       "magic"
     ).plates
     assert.are.same(
       { "museo", 15, 0x123456, 0x3a8dde, true, false },
-      { plates.family, plates.size, plates.name, plates.idle, plates.outline, plates.shadow }
+      { plates.family, plates.size, plates.name, plates.enemy, plates.outline, plates.shadow }
     )
   end)
 

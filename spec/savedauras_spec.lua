@@ -1,7 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
-local savedauras = require("src/savedauras")
-local showrules = require("src/showrules")
-local style = require("src/style")
+local savedauras = require("src/settings/savedauras")
+local showrules = require("src/track/showrules")
+local style = require("src/settings/style")
 
 describe("savedauras", function()
   it("keeps the first category learned for each buff icon across loads, dropping malformed entries", function()
@@ -220,6 +220,7 @@ describe("savedauras", function()
       { "Defensives up", { 26466, 14222 }, 56, "bars", 16 },
       { group.title, group.sprites, group.size, reloaded.auraTimers(first).show, group.labels.Time.size }
     )
+    assert.are.same({ "integer", "integer" }, { math.type(s.buffGroup(first).size), math.type(group.size) })
     -- Saved as only what differs from the defaults.
     assert.are.same({
       id = 1,

@@ -36,7 +36,14 @@ A new install has three profiles. Endgame is in use first, Leveling adds reminde
 
 RuneUI shows what the game already tells you. It never sends input and sends nothing off your computer.
 
-It reads the names and positions of players and NPCs in view, your group's lifepoints from the game's group window, and your friends, ignore, friends chat and clan chat lists to colour names. It saves nothing about other players. Your settings and last 50 boss fights stay on your computer, and a hash of your character's name keeps each character's fights apart.
+It reads:
+
+- Your lifepoints, prayer, adrenaline, cooldowns, buffs, familiar, worn gear and backpack, and your action bars' icons and keybinds
+- Your target and its debuffs, the boss bar, and your damage total in the Metrics window
+- The names and positions of players and NPCs in view, your group window, and your friends, ignore and chat lists, to colour or hide names
+- The key you press, to light its cooldown icon, and the length of what you type in chat, to tell typing from a keybind
+
+It saves your settings, the abilities, buffs and debuffs you have seen, the NPC names you hid and each character's last 50 boss fights. Characters are kept apart by a hash of their name. It saves nothing about other players.
 
 Turning an option off, or disabling RuneUI, restores any game interface it hid, moved or recoloured.
 

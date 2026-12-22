@@ -1,19 +1,20 @@
 local fake = require("spec/support/fake_ui")
-local draw = require("src/draw")
-local hudparts = require("src/hudparts")
-local tileicon = require("src/tileicon")
-local timerbars = require("src/timerbars")
-local timerlist = require("src/timerlist")
-local util = require("src/util")
+local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
+local samples = require("spec/support/samples")
+local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
+local timerlist = require("src/elements/timerlist")
+local util = require("src/lib/util")
 
 local look = hudparts.DEFAULT_LOOK
 local FONT = { font = look.fonts.small, points = 10, on = true }
 local TEXT = { name = FONT, time = FONT, stacks = FONT }
 
--- Settings for a src/timerbars record with changes.
+-- Settings for a src/settings/timerbars record with changes.
 local function settings(changes)
   local t = timerbars.read(changes)
-  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, edge = draw.COLOURS.border }
+  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, x = 0, y = 0, capacity = 10, since = 0 }
 end
 
 local function entries()
@@ -22,6 +23,11 @@ local function entries()
     { icon = 2, name = "Death Mark", text = "7", stacks = "3", left = 7, full = 10, rank = 2 },
     { icon = 3, name = "Bloated", text = "11", left = 11, full = 20, rank = 3 },
   }
+end
+
+-- A HUD element to draw a list on.
+local function host()
+  return { layer = fake.component(), bounds = {}, origin = {} }
 end
 
 local function label(content)
@@ -34,24 +40,23 @@ describe("timerlist", function()
   before_each(fake.reset)
 
   it("zooms a changed icon on its bar, with the stacks still over it, and writes nothing when steady", function()
-    local layer = fake.component()
-    local list = timerlist.create(layer)
+    local list = timerlist.create(host())
     local shown = entries()
-    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    list.update(shown, 3, settings({ height = 22 }))
     shown[2].art = { zoom = 200, x = 0, y = 0 }
-    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    list.update(shown, 3, settings({ height = 22 }))
     local icon = fake.find(function(c)
       return c.sprite == 2
     end)
     assert.are.same({ 40, 20 }, { icon.width, icon.parent.width })
     assert.is_true(util.indexOf(fake.created, label("3")) > util.indexOf(fake.created, icon))
     fake.writes = 0
-    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    list.update(shown, 3, settings({ height = 22 }))
     assert.are.equal(0, fake.writes)
   end)
 
   it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
-    local list = timerlist.create(fake.component())
+    local list = timerlist.create(host())
     local shown = entries()
     shown[2].art = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
     local function filled(rgb)
@@ -60,15 +65,15 @@ describe("timerlist", function()
       end) ~= nil
     end
     local own = settings({ height = 22 })
-    list.update(shown, 3, own, 0, 0, 3, 0)
+    list.update(shown, 3, own)
     assert.are.same({ true, true }, { filled(tileicon.BACKGROUND), filled(0xffffff) })
     own.background = 0x445566
-    list.update(shown, 3, own, 0, 0, 3, 0)
+    list.update(shown, 3, own)
     assert.are.same({ false, true, true }, { filled(tileicon.BACKGROUND), filled(0x445566), filled(0xffffff) })
   end)
 
   it("draws a debuff's ring inside the black edge round its icon, so its bar keeps one outline", function()
-    local list = timerlist.create(fake.component(), nil, true)
+    local list = timerlist.create(host(), nil, true)
     local shown = entries()
     shown[2].ring = 0xf08a24
     -- The second bar's part that match picks, as its box, or false.
@@ -94,11 +99,11 @@ describe("timerlist", function()
         end),
       }
     end
-    list.update(shown, 3, settings({ height = 20 }), 0, 0, 3, 0)
+    list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, { 1, 23, 18, 18 }, { 2, 24, 16, 16 }, { 2, 24, 16, 16 } }, boxes())
     -- The same bar holding a buff next has no ring.
     shown[2].ring = nil
-    list.update(shown, 3, settings({ height = 20 }), 0, 0, 3, 0)
+    list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, false, { 1, 23, 18, 18 }, { 1, 23, 18, 18 } }, boxes())
   end)
 
@@ -134,9 +139,9 @@ describe("timerlist", function()
   end)
 
   it("draws a thick bar's name and time inside it beside the icon, with stacks on the icon", function()
-    local list = timerlist.create(fake.component())
+    local list = timerlist.create(host())
     local sorted = timerlist.order(entries(), 3, true, "down", {})
-    list.update(sorted, 3, settings(), 0, 0, 10)
+    list.update(sorted, 3, settings())
     local name = label("Death Mark")
     assert.are.same({ 24, 0, 188, 20 }, { name.x, name.y, name.width, name.height })
     local time = label("7")
@@ -152,9 +157,9 @@ describe("timerlist", function()
   end)
 
   it("draws a thin bar under the name and time, and stacks after the name with no icon", function()
-    local list = timerlist.create(fake.component())
+    local list = timerlist.create(host())
     local sorted = timerlist.order(entries(), 3, true, "down", {})
-    list.update(sorted, 3, settings({ style = "thin", icon = false }), 0, 0, 10)
+    list.update(sorted, 3, settings({ style = "thin", icon = false }))
     local name = label("Death Mark (3)")
     assert.are.same({ 0, 0, 216, 14 }, { name.x, name.y, name.width, name.height })
     assert.is_nil(label("3"))
@@ -171,24 +176,23 @@ describe("timerlist", function()
   end)
 
   it("shows the time alone with the name off", function()
-    local list = timerlist.create(fake.component())
-    list.update(entries(), 1, settings({ name = false }), 0, 0, 10)
+    local list = timerlist.create(host())
+    list.update(entries(), 1, settings({ name = false }))
     assert.is_nil(label("Vulnerability"))
     assert.is_not_nil(label("54"))
   end)
 
   it("makes no writes on an unchanged update or an idle step, and drains a timed bar on the Logic tick", function()
-    local layer = fake.component()
-    local list = timerlist.create(layer)
+    local list = timerlist.create(host())
     local untimed = { { icon = 5, name = "Prayer", text = "", rank = 1 } }
-    list.update(untimed, 1, settings(), 0, 0, 10)
+    list.update(untimed, 1, settings())
     fake.writes = 0
-    list.update(untimed, 1, settings(), 0, 0, 10)
+    list.update(untimed, 1, settings())
     list.step(0.3)
     assert.are.equal(0, fake.writes)
 
     local timed = { { icon = 1, name = "Vulnerability", text = "6", left = 6, full = 6, floor = 5, rank = 1 } }
-    list.update(timed, 1, settings(), 0, 0, 10)
+    list.update(timed, 1, settings())
     local fill = fake.find(function(_, d)
       return d.rgb == 0x2a5fa8
     end)
@@ -199,18 +203,18 @@ describe("timerlist", function()
     list.step(0.9)
     assert.are.equal(206, fill.width)
     timed[1].left = 5.4
-    list.update(timed, 1, settings(), 0, 0, 10)
+    list.update(timed, 1, settings())
     fake.writes = 0
-    list.update(timed, 1, settings(), 0, 0, 10)
+    list.update(timed, 1, settings())
     assert.are.equal(0, fake.writes)
     list.step(0.6)
     assert.are.equal(190, fill.width)
   end)
 
   it("fills a cooling ability's bar as it comes back and counts its seconds down", function()
-    local list = timerlist.create(fake.component())
+    local list = timerlist.create(host())
     local cooling = { { icon = 1, name = "Sunshine", left = 48, full = 60, count = true, rank = 1 } }
-    list.update(cooling, 1, settings(), 0, 0, 10)
+    list.update(cooling, 1, settings())
     local fill = fake.find(function(_, d)
       return d.rgb == 0x2a5fa8
     end)
@@ -219,5 +223,23 @@ describe("timerlist", function()
     list.step(1.1)
     assert.is_not_nil(label("47"))
     assert.are.equal(49, fill.width)
+  end)
+
+  it("shows a slot with no icon for an ability whose own is not known", function()
+    local list = timerlist.create(host())
+    list.update({ { icon = 1, name = "Sunshine", left = 48, full = 60, rank = 1 } }, 1, settings())
+    list.update({ { name = "Impact", left = 5, full = 10, rank = 1 } }, 1, settings())
+    assert.is_not_nil(label("Impact"))
+    assert.is_nil(fake.find(function(_, d)
+      return d.sprite == 1
+    end))
+  end)
+
+  it("shadows a name whose font has no outline, where the look asks for one", function()
+    local list = timerlist.create(host())
+    local outlined = settings()
+    outlined.look = samples.look({ font = "museo", edge = "outline" })
+    list.update({ { icon = 1, name = "Sunshine", left = 48, full = 60, rank = 1 } }, 1, outlined)
+    assert.is_true(label("Sunshine").isShadowed)
   end)
 end)

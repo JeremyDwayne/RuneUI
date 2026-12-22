@@ -1,6 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
-local modules = require("src/modules")
-local settings = require("src/settings")
+local modules = require("src/data/modules")
+local settings = require("src/settings/settings")
 
 -- Every module's state by id with each module in only on and the rest off, over a new install's settings.
 local function only(...)

@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/savedgroups")
-local settings = require("src/settings")
-local view = require("src/view")
+local savedgroups = require("src/settings/savedgroups")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
 local group = samples.group
@@ -131,7 +131,7 @@ describe("view", function()
   end)
 end)
 
--- A src/fights model of a fight on Vorago, 130 s in with 1.6M dealt and count abilities cast, 2 unless given.
+-- A src/track/fights model of a fight on Vorago, 130 s in with 1.6M dealt and count abilities cast, 2 unless given.
 local function fightModel(count, changes)
   local model = {
     name = "Vorago",
@@ -210,8 +210,19 @@ describe("view.meter", function()
     assert.are.same({ false, true }, { fake.shown(meter.layer), meter.inUse })
     meter.update(meterSettings(), fightModel(2, { ticks = 218 }), true)
     assert.is_false(fake.shown(meter.layer))
+    -- Its grip, shown while the mouse is on the panel, does not come back with it.
+    local panel = meterHits(meter, nil, "ONMOUSEOVER")[1]
+    local function gripShown()
+      return fake.find(function(_, d)
+        return d.parent == meter.layer and d.rects ~= nil and #d.rects == 6
+      end) ~= nil
+    end
     meter.setAway(false)
-    assert.is_true(fake.shown(meter.layer))
+    fake.hook(panel, "ONMOUSEOVER")
+    assert.is_true(gripShown())
+    meter.setAway(true)
+    meter.setAway(false)
+    assert.are.same({ true, false }, { fake.shown(meter.layer), gripShown() })
   end)
 
   it("says no fight has run yet, at the size of five ability rows", function()

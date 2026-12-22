@@ -1,6 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
-local party = require("src/party")
-local savedparty = require("src/savedparty")
+local party = require("src/track/party")
+local savedparty = require("src/settings/savedparty")
 
 -- The default settings of tier id with changes.
 local function tier(id, changes)
@@ -113,7 +113,7 @@ describe("savedparty", function()
     local store = fakeStore()
     local s = savedparty.load(store)
     local version = s.partyVersion()
-    s.previewPartyTier("duo", "colour", 0x123456)
+    s.setPartyTier("duo", "colour", 0x123456, true)
     assert.are.same({ 0x123456, 0 }, { s.partyTiers().duo.colour, store.writes })
     assert.are_not.equal(version, s.partyVersion())
   end)

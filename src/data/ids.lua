@@ -1,0 +1,33 @@
+-- Ids several modules share. The client gives nil for a name it lacks, which item and list leave out.
+local ids = {}
+
+-- What COMBATV2_MAINHAND_STYLE holds with no main-hand weapon.
+ids.BARE_HANDED = 7
+
+-- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the Essence of
+-- Finality's, the ammo in use's, and that of the one tile for Flurry and Hurricane.
+ids.WEAPON_KEY = "WEAPON_"
+ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+ids.AMMO_KEY = "AMMO_IN_USE"
+ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
+
+-- Whether tile key is a weapon special's.
+function ids.isWeapon(key)
+  return key:sub(1, #ids.WEAPON_KEY) == ids.WEAPON_KEY
+end
+
+-- The icon of item obj as a buff bar slot showing one reads it, minus the item's id, or nil for nil.
+function ids.item(obj)
+  return obj and -obj
+end
+
+-- The ids given as a list, in order, without the nils.
+function ids.list(...)
+  local out = {}
+  for i = 1, select("#", ...) do
+    out[#out + 1] = (select(i, ...))
+  end
+  return out
+end
+
+return ids

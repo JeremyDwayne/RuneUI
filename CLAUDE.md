@@ -1,6 +1,6 @@
 # RuneUI for agents
 
-RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by the game client. `CONTRIBUTING.md` has the setup, the checks, the code layout and the style rules. This file adds what an agent needs beyond it.
+RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by the game client. `CONTRIBUTING.md` has the setup, the checks, the code layout and the style rules: read it before writing code. This file adds what an agent needs beyond it.
 
 ## Priorities
 
@@ -9,22 +9,64 @@ RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by 
 3. Game UI practice: tick-driven updates, components built once, no allocation on the hot path, accessible colour, every drag cancellable.
 4. Features and polish.
 
-## Working rules
+## Ready to launch
 
-- Done means all four checks pass. Paste their output, not "should pass".
-- A bug fix starts with a spec that fails without it.
-- Specs prove logic and write counts, not what the client draws. Anything visible is done when it has been seen in the game after `prl runeui`. Say which in-game checks are still open.
+Every pull request can go live the day it merges. Jagex's moderators read all of the code against the last approved version, and reject what breaks a rule or is hard to follow. There is no cleanup pass later, so a pull request is ready when:
+
+- All four checks pass, with their output pasted. "Should pass" is not a result.
+- Its whole diff has had a review for bugs, frame cost and the moderation rules below, and what that confirmed is fixed.
+- Everything visible has been seen in the game after `prl runeui`. Specs prove logic and write counts, not what the client draws. An agent cannot do this, so list the open checks in the pull request and leave it unmerged until the owner ticks them.
+- Settings saved by the last release and by main load as they did, unless the change says otherwise. A change to what is saved takes one numbered step in `src/settings/savedupgrade`, with a spec. Settle the format before merging, since each merged one needs a step of its own.
+- `CHANGELOG.md` says what changed for players, and what a moderator would ask about. The README changes only when a feature in its list does, and stays under 600 words.
+- Nothing is left over: no dead code, copied blocks, debug logs, unused settings or half a feature.
+
+## Moderation rules
+
+Each comes from Jagex's plugin rules or from their review of an earlier version. When a request comes near one, say so and ask before building it.
+
+Never:
+
+- Send input or an action to the game, or add a right click entry that does. RuneUI's entries change only its own settings.
+- Show what the player could not already see or know: a coming attack, a timer for a mechanic the game does not time, a safe spot, hidden state, which player an NPC is targeting, or more about a player in PvP. For combat information, name in the pull request where the game shows it.
+- Recommend an ability, a prayer or a place to stand. Showing that a buff the player chose to keep up is running out is fine, and telling them what to press is not.
+- Unhide a game component, or move, resize or detach the click zones of action bars, inventory, worn equipment, familiar, powers or anything 3D.
+- Save, send or export anything about another player, including a key made from their name.
+- Name anything to do with purchases, Treasure Hunter, subscriptions, banking or account security, even to read a harmless value from it.
+- Add a permission, a web request, a bundled image or a client global to `.luacheckrc` without asking first. Each gets a closer review.
+- Copy another plugin's code, or read its source without its author's permission.
+
+Always:
+
+- Name every sprite, item, interface, component, struct and varbit through the client's tables, never by number, and read a varbit by its own name, not as a mask on its base var.
+- Expect a name to go missing after a game update. One the plugin cannot run without stops it at load through `interfaces.missing`, and any other is left out through `src/data/ids`.
+- Keep `src/data` to what the HUD shows. A list of everything in the game is rejected, and so are skilling and event entries in a combat HUD.
+- Start new players on the game's own colours: their lifepoints red, the target's green, prayer purple, channels blue. Adrenaline goes past 100% as the game's does.
+- Put a game interface back when its option goes off, on a reload and on shutdown. Hiding one hides nothing tabbed with it and no control the player needs, such as Leave Group.
+- Open tooltips over the game only while Shift is held, and let clicks through. Show stack bars only with their own combat style.
+- Use the game's words in anything a player reads: buffs and debuffs, never auras.
+- Use the client's `clamp`, `lerp` and `random` over a helper.
+
+## Writing code here
+
+- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `sidelist` and `rowlist`, `src/settings/fields` for reading saved values, `src/data/aurarows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
+- The second use of a block moves it to a shared module in the same pull request, in the lowest layer both can require.
+- A module does one job, which its first comment says along with how to use it. Split a function before it passes about 300 lines.
+- Write for a moderator who has never seen the plugin: plain names, short functions, and a comment where the client forces something odd, in game terms.
+- `spec/rules_spec.lua` and `spec/layers_spec.lua` fail on off-limits names, bare ids, components built outside `src/ui/draw`, unused functions, copied blocks, long functions and comments, and a folder that requires one above it. Fix the code, and never raise a limit or add an exception to pass. When a review finds a mistake a spec could catch, add it there.
+- A bug fix starts with a spec that fails without it, and fixes the same mistake wherever else it is.
 - Agree on the look of a visible change with a mockup before building it.
-- Keep the README under 600 words, and update it only when a feature in its list changes.
+- Build what sits under a dropdown before the dropdown, in its form's `foot` row where it has one. Later components draw on top, so anything built after it covers its open list.
 - Comments say what code does and how it is used, never history. Commits are imperative with no AI attribution. No em dashes anywhere.
 
 ## How it runs
 
-- The adapter reads the client through `pcall` and returns plain tables, and any read can be nil. Everything else is pure or draws through primitives that skip unchanged writes.
-- `main.lua` wires the events: var changes feed the trackers and mark the bars for a redraw on the next logic tick, the server tick reads the adapter, the first draw frame after it reads the buff bars and redraws, the logic tick counts the cast bar and cooldowns down and eases the unit frame, adrenaline and familiar bars for 0.4 s after a change, the draw frame keeps hidden game interfaces hidden, and shutdown restores everything.
+- `src` is layered, lowest first: `lib`, `data`, `track`, `settings`, `game`, `ui`, `elements`, `hud`, `editmode`, `options`. `CONTRIBUTING.md` says what each holds, and a spec fails when a folder requires one above it.
+- `src/game/adapter` reads the client through `pcall` and returns plain tables, and any read can be nil. The rest of `src/game` holds the game interfaces RuneUI hides or restyles, and `src/game/menus` every right click entry. Everything else is pure or draws through primitives that skip unchanged writes.
+- `main.lua` wires the events to the parts: `src/hud/combathud`, `buffhud`, `grouphud`, `damagemeter`, `entities` and `abilities`. Var changes feed the trackers and mark the bars for a redraw on the next logic tick, the server tick reads the adapter, the first draw frame after it reads the buff bars and redraws, the draw frame keeps hidden game interfaces hidden, and shutdown restores everything.
+- The logic tick moves only what a game state is running: the cast bar, cooldowns and timer bars counting down, the light round a running buff, a flash, a pressed key, and the unit frame, adrenaline and familiar bars for 0.4 s after a change.
 - Measured rates: Draw about 30 a second, Logic 50 a second, ServerLogic every 0.6 s, var changes in bursts during combat.
 - A steady tick makes zero component writes, and the view, options and edit mode specs assert it. Draw and Logic handlers return before any client call when idle. The few per-frame reads exist because the client rebuilds a hidden interface between ticks, and each is commented where it happens.
-- Every plugin on a root layer shares its 4096 dynamic component ids. The HUD on `TOPLEVEL_V2__GAME_AREA` is built at load, with a cooldown bar made as it is added and destroyed as it is deleted; the options window and edit mode on `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP` hold nothing while closed. A create the client refuses gets a stand-in from `draw.new`, so build every component through it, and never pass a constructor straight to `pcall`, which aborts the client.
+- Every plugin on a root layer shares its 4096 dynamic component ids. The HUD on `TOPLEVEL_V2__GAME_AREA` is built at load, with a cooldown bar made as it is added and destroyed as it is deleted. On `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP` the options window and edit mode hold nothing while closed, and the cells over the group window and the sidebar stay. Names over heads are on `TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM`. A create the client refuses gets a stand-in from `draw.new`, so build every component through it, and never pass a constructor straight to `pcall`, which aborts the client.
 - Save to PersistentDB when a value changes, never per tick.
 
 ## Client behaviour

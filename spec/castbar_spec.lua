@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local castbar = require("src/castbar")
-local draw = require("src/draw")
-local style = require("src/style")
+local bardefs = require("src/settings/bardefs")
+local castbar = require("src/elements/castbar")
+local draw = require("src/ui/draw")
+local style = require("src/settings/style")
 
 local asphyxiate = samples.asphyxiate
 local marks = samples.marks

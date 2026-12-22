@@ -1,13 +1,13 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local cooldowns = require("src/cooldowns")
-local options = require("src/options")
-local ribbon = require("src/ribbon")
+local cooldowns = require("src/track/cooldowns")
+local options = require("src/options/options")
+local ribbon = require("src/options/ribbon")
 local samples = require("spec/support/samples")
-local settings = require("src/settings")
-local view = require("src/view")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
--- The options window over a player frame and a major group, with groups filled from src/presets, after
+-- The options window over a player frame and a major group, with groups filled from src/data/presets, after
 -- Sunshine, Soul Sap and then Wild Magic fired, so magic is the current style unless mainhand gives the worn
 -- weapon's style. Opened from the ribbon, then on the Cooldown manager's Major group unless page names another
 -- page tab to stay on. Returns the settings.
@@ -226,6 +226,24 @@ describe("options", function()
     assert.are.same({ false, true }, { shows("Open now"), window.configuring() })
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.is_false(window.configuring())
+  end)
+
+  it("says over the Windows page's list that no window matches a search", function()
+    local _, window = optionsOnRoot()
+    window.open("windows")
+    fake.press("Add window")
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Search windows"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "zzz")
+    local list = fake.find(function(c)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and fake.parentOf(fake.parentOf(c)) == fake.parentOf(field)
+    end)
+    local order = {}
+    for i, c in ipairs(fake.created) do
+      order[c] = i
+    end
+    assert.is_true(order[samples.label("No window matches")] > order[list])
   end)
 
   it("closes the Style page's colour popup on Esc, then the window on the next", function()
@@ -485,6 +503,24 @@ describe("options", function()
     assert.is_false(shows("New bar"))
   end)
 
+  it("closes the reset confirm opened from edit mode as Done brings the window back", function()
+    local root = fake.component()
+    local window = options.create(root, {
+      saved = settings.load(fakeStore()),
+      tracker = cooldowns.tracker(),
+      elements = { player = view.playerFrame(root) },
+      view = view,
+      refresh = function() end,
+      configured = function() end,
+    })
+    window.open()
+    fake.press("Edit mode")
+    fake.press("Reset positions")
+    assert.is_true(shows("Reset positions?"))
+    fake.press("Done")
+    assert.are.same({ false, true }, { shows("Reset positions?"), window.configuring() })
+  end)
+
   it("resets positions only once the confirm is accepted", function()
     local saved = openWindow()
     saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
@@ -520,7 +556,7 @@ describe("options", function()
       saved.partyTiers().duo.w,
       saved.windowOpacities().CHAT_WINDOW,
       saved.appearance().targetFrame,
-      saved.missingBuffs().families[1] == "porter",
+      saved.missingBuffs().families[1] == "familiar",
     })
     assert.are_not.equal(10, saved.positions().player.x)
     assert.are.same({ true, false }, { shows("RuneUI"), shows("Reset Default?") })
@@ -691,7 +727,7 @@ describe("options", function()
     assert.are.equal(-96, at[3])
   end)
 
-  it("builds Style as the window opens and each other page once, on its first visit", function()
+  it("builds each page once, on its first visit", function()
     local root = optionsOnRoot()
     fake.press("Options")
     local opened = fake.live(root)
@@ -701,6 +737,27 @@ describe("options", function()
     fake.press("Style")
     fake.press("Cooldown manager")
     assert.are.equal(visited, fake.live(root))
+  end)
+
+  it("keeps three pages built, and builds one again with the bar and tab last chosen on it", function()
+    local root = optionsOnRoot()
+    fake.press("Options")
+    local function visit()
+      for _, page in ipairs({ "Party", "Bars", "Nameplates" }) do
+        fake.press(page)
+      end
+      return fake.live(root)
+    end
+    local three = visit()
+    fake.press("Cooldown manager")
+    fake.press("Utility")
+    fake.press("Look")
+    assert.are.equal(three, visit())
+    fake.press("Cooldown manager")
+    assert.is_true(shows("Icon size"))
+    assert.is_not_nil(fake.find(function(c, d)
+      return d.content == "Utility" and fake.hasHook(c, "ONCONTENTCHANGED")
+    end))
   end)
 
   it("leaves nothing on the root and the window closed while the plugin layer is full", function()

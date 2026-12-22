@@ -1,10 +1,10 @@
-local abilitybook = require("src/abilitybook")
-local presets = require("src/presets")
+local abilitybook = require("src/track/abilitybook")
+local presets = require("src/data/presets")
 
--- The names of the books src/abilitybook asks for, in order.
+-- The names of the books src/track/abilitybook asks for, in order.
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
-local BOOKS = 6 + 4 -- and a call for each spellbook
+local BOOKS = 6 + 3 -- and a call for each spellbook
 
 local function entry(struct, name, icon, level)
   return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon, level = level }
@@ -68,7 +68,7 @@ describe("abilitybook", function()
     assert.are.equal(6, c.reads)
   end)
 
-  it("lists every spellbook's spells by book, with or without a cooldown, leaving out one the client lacks", function()
+  it("lists the combat spells by spellbook, with or without a cooldown, leaving out one the client lacks", function()
     local c = client({})
     c.uncooled.MAGIC_SMOKE_CLOUD = true
     local struct = c.struct
@@ -80,10 +80,10 @@ describe("abilitybook", function()
     local book = abilitybook.create(c)
     readAll(book)
     local sources = {}
-    for _, key in ipairs({ "VULNERABILITY", "SMOKE_CLOUD", "VENGEANCE", "DUNG_CREATE_GATESTONE" }) do
+    for _, key in ipairs({ "VULNERABILITY", "SMOKE_CLOUD", "VENGEANCE" }) do
       sources[#sources + 1] = rowFor(book, "MAGIC_" .. key).source
     end
-    assert.are.same({ "Standard spells", "Ancient spells", "Lunar spells", "Dungeoneering spells" }, sources)
+    assert.are.same({ "Standard spells", "Ancient spells", "Lunar spells" }, sources)
     assert.are.same({ true, nil }, {
       rowFor(book, "MAGIC_SMOKE_CLOUD").untimed,
       rowFor(book, "MAGIC_VENGEANCE").untimed,
@@ -212,7 +212,7 @@ describe("abilitybook", function()
     c.refuses = true
     local book = abilitybook.create(c)
     readAll(book)
-    assert.are.same({ 1, false }, { c.reads, book.complete() })
+    assert.are.equal(1, c.reads)
     for _, lists in pairs(presets.STYLES) do
       for _, keys in pairs(lists) do
         for _, key in ipairs(keys) do
@@ -224,7 +224,7 @@ describe("abilitybook", function()
     c.refuses = false
     book.retry()
     readAll(book)
-    assert.is_true(book.complete())
+    assert.is_false(book.available("MAGIC_GONE"))
   end)
 
   it("calls an ability gone only once every book has read, and weapon specials never", function()
@@ -249,11 +249,11 @@ describe("abilitybook", function()
     })
     local book = abilitybook.create(c)
     readAll(book)
-    assert.are.same({ false, true }, { book.complete(), book.available("MAGIC_CHAIN") })
+    assert.is_true(book.available("MAGIC_GONE"))
     c.uncooled = uncooled
     book.retry()
     readAll(book)
-    assert.is_true(book.complete())
+    assert.is_false(book.available("MAGIC_GONE"))
   end)
 
   it(

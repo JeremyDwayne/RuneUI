@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local controls = require("src/controls")
+local controls = require("src/ui/controls")
 
 describe("controls", function()
   it("steps a stepper's shown number by step inside its bounds and saves each", function()

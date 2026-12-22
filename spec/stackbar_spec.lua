@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local draw = require("src/draw")
-local stackbar = require("src/stackbar")
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local stackbar = require("src/elements/stackbar")
 
 local PURPLE = bardefs.BY_NAME.necrosis.rgb
 local EMPTY = draw.COLOURS.emptyBlock

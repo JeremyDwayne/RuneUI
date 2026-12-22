@@ -10,7 +10,7 @@ local function copy(value)
   return out
 end
 
--- An in-memory stand-in for src/adapter's PersistentDB store that counts writes. fakeStore(data) starts from
+-- An in-memory stand-in for src/game/adapter's PersistentDB store that counts writes. fakeStore(data) starts from
 -- data, { [key] = saved table }, and exposes it as store.data.
 return function(data)
   local store = { data = data or {}, writes = 0 }

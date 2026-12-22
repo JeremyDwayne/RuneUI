@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local savedammo = require("src/savedammo")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local savedammo = require("src/settings/savedammo")
+local view = require("src/elements/view")
 
 local label = samples.label
 local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", bar = "ammoStacks", count = 7, max = 12 }
@@ -146,6 +146,9 @@ describe("ammoicon", function()
     element.update(SPORE, settings, true)
     element.update(nil, settings, true)
     assert.are.same({ true, 45, true }, { element.layer.hidden, element.bounds.w, element.inUse })
+    settings.size = settings.size + 20
+    assert.is_true(element.update(nil, settings, true))
+    assert.are.equal(settings.size, element.bounds.w)
     settings.on = false
     element.update(SPORE, settings, true)
     assert.are.same({ true, 0, false }, { element.layer.hidden, element.bounds.w, element.inUse })

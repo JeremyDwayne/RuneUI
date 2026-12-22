@@ -1,14 +1,14 @@
 local fake = require("spec/support/fake_ui")
-local editmode = require("src/editmode")
 local fakeStore = require("spec/support/fake_store")
-local cooldowns = require("src/cooldowns")
-local draw = require("src/draw")
-local options = require("src/options")
-local savedgroups = require("src/savedgroups")
-local savedlayout = require("src/savedlayout")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local cooldowns = require("src/track/cooldowns")
+local draw = require("src/ui/draw")
+local options = require("src/options/options")
+local overlappanel = require("src/editmode/overlappanel")
+local savedgroups = require("src/settings/savedgroups")
+local savedlayout = require("src/settings/savedlayout")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 -- An earlier profile, whose unit frames are tall enough for their own header, and the bars it holds.
 local function earlier()
@@ -209,6 +209,15 @@ describe("edit mode", function()
     assert.is_false(shows("Cancel"))
   end)
 
+  it("names each element's anchor on its button again once a reset brings it back", function()
+    enterEditMode()
+    fake.press("Rotation, left, center  x")
+    assert.is_false(shows("Rotation, left, center  x"))
+    fake.press("Reset positions")
+    fake.press("Reset positions", 2)
+    assert.is_true(shows("Rotation, left, center  x"))
+  end)
+
   it("holds a press with a grab over the whole window, then puts it back over the element", function()
     local elements = enterEditMode()
     local tint = grab(elements.player)
@@ -216,6 +225,13 @@ describe("edit mode", function()
     fake.hook(tint, "ONRELEASE")
     local b = elements.player.bounds
     assert.are.same({ b.w, b.h }, { tint.width, tint.height })
+  end)
+
+  it("covers the window with a held press after the window was resized", function()
+    local elements, _, _, root = enterEditMode()
+    root:SetSize(2400, 1300)
+    local tint = grab(elements.player)
+    assert.are.same({ 2400, 1300 }, { tint.width, tint.height })
   end)
 
   it("puts a moved element back on Esc", function()
@@ -322,6 +338,21 @@ describe("edit mode", function()
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
     assert.is_true(shows("Rotation, left, top  x"))
     assert.is_false(shows("Anchor Player to Rotation"))
+  end)
+
+  it("opens the anchor menu at the cursor when the mouse reports physical pixels", function()
+    local elements = enterEditMode()
+    fake.press("Rotation, left, center  x")
+    fake.press("Anchor")
+    local tint = overlayOf(elements.rotation)
+    tint.xyGlobal = { x = 150, y = 150 }
+    fake.mouse.x = 300
+    fake.mouse.y = 300
+    fake.hook(tint, "ONCLICK")
+    local menu = fake.parentOf(fake.find(function(_, d)
+      return d.content == "Anchor Player to Rotation"
+    end))
+    assert.are.same({ 150, 150 }, { menu.x, menu.y })
   end)
 
   it("cancels a pick on Esc and saves nothing", function()
@@ -459,7 +490,7 @@ describe("edit mode", function()
       fake.mouse.y = 299
       frame()
       fake.hook(tint, "ONRELEASE")
-      local bottom = saved.positions().player.y + elements.player.height
+      local bottom = saved.positions().player.y + elements.player.bounds.h
       assert.are.equal(held and -313 or -312, bottom)
     end
   end)
@@ -733,7 +764,7 @@ describe("edit mode", function()
       { name = "b", x = 15, y = 0, w = 10, h = 10 },
       { name = "c", x = 20, y = 5, w = 30, h = 4 },
     }
-    assert.are.same({ "a", "b", "c" }, editmode.cluster(rects, "a", 8))
+    assert.are.same({ "a", "b", "c" }, overlappanel.cluster(rects, "a", 8))
   end)
 
   it("lists the displays a Ctrl and Shift click lands among, to hide each until edit mode closes", function()

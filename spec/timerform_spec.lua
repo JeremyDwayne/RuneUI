@@ -1,6 +1,9 @@
 local fake = require("spec/support/fake_ui")
-local timerbars = require("src/timerbars")
-local timerform = require("src/timerform")
+local settingsform = require("src/ui/form")
+local timerbars = require("src/settings/timerbars")
+local timerform = require("src/options/timerform")
+
+local BOX = { x = 0, y = 0, w = 580, rowH = 32 }
 
 local function pick(name)
   for _, c in ipairs(fake.created) do
@@ -31,22 +34,25 @@ describe("timerform", function()
         return false
       end,
     }
-    local form = timerform.create(fake.component(), 0, 300, 0, 280, 32, popup, {
-      kind = "aura",
-      value = function()
-        return record
-      end,
-      set = function(field, value)
-        record[field] = value
-      end,
-      recent = function()
-        return {}
-      end,
-      addRecent = function() end,
-      lands = function()
-        return inView
-      end,
-    })
+    local form = timerform.create(
+      fake.component(),
+      BOX,
+      popup,
+      {
+        kind = "aura",
+        get = function()
+          return record
+        end,
+        set = function(field, value)
+          record[field] = value
+        end,
+      },
+      setmetatable({
+        lands = function()
+          return inView
+        end,
+      }, { __index = settingsform.STILL })
+    )
     form.show()
     fake.press("Bars")
     assert.are.equal("icons", record.show)
@@ -58,31 +64,27 @@ describe("timerform", function()
   it("sets an aura row's colour source, with each combat style's colour while it colours by style", function()
     local record = timerbars.read({ show = "bars" })
     local styles = {}
-    local form = timerform.create(fake.component(), 0, 300, 0, 280, 32, { shows = function() end }, {
+    local form = timerform.create(fake.component(), BOX, { shows = function() end }, {
       kind = "aura",
-      value = function()
+      get = function()
         return record
       end,
       set = function(field, value)
         record[field] = value
       end,
       styleColour = {
-        value = function(name)
+        get = function(name)
           return styles[name] or 0x101010
         end,
         set = function(name, rgb)
           styles[name] = rgb
         end,
       },
-      recent = function()
-        return {}
-      end,
-      addRecent = function() end,
     })
     form.show()
-    assert.are.same({ 9, true }, { form.rows(), shows("Necromancy") })
+    assert.are.same({ 9 * BOX.rowH, true }, { form.h(), shows("Necromancy") })
     pick("One colour")
     form.show()
-    assert.are.same({ "row", 6, false }, { record.colourBy, form.rows(), shows("Necromancy") })
+    assert.are.same({ "row", 6 * BOX.rowH, false }, { record.colourBy, form.h(), shows("Necromancy") })
   end)
 end)

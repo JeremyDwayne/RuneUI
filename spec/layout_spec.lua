@@ -1,8 +1,8 @@
-local bardefs = require("src/bardefs")
-local layout = require("src/layout")
-local savedlayout = require("src/savedlayout")
+local bardefs = require("src/settings/bardefs")
+local layout = require("src/lib/layout")
+local savedlayout = require("src/settings/savedlayout")
 
--- Shown bounds inside each element's layer in a template with full first rows: 7 major, 9 rotation, 4 utility, 10
+-- Shown bounds inside each element's layer in a template with full first rows: 9 major, 9 rotation, 4 utility, 10
 -- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 aura tiles, the party
 -- grid's row of five and the damage meter before a fight.
 local function fullBounds()
@@ -29,7 +29,7 @@ local function fullBounds()
     familiarLife = none,
     familiarPoints = none,
     castbar = { x = 0, y = 0, w = 376, h = 18 },
-    major = row(35, 7),
+    major = row(35, 9),
     rotation = row(40, 9, 2),
     utility = row(30, 4),
     custom1 = row(30, 10),
@@ -67,7 +67,7 @@ describe("layout", function()
 
   it("pushes everything below a major group that wraps to a second row", function()
     local bounds = fullBounds()
-    bounds.major = layout.grid(8, 35, 2, 7, "down", 20).bounds
+    bounds.major = layout.grid(10, 35, 2, 9, "down", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     local defaults = savedlayout.DEFAULT_POSITIONS
     assert.are.same(

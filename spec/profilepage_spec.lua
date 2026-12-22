@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local profilepage = require("src/profilepage")
-local profiles = require("src/profiles")
-local settings = require("src/settings")
+local profilepage = require("src/options/profilepage")
+local profiles = require("src/settings/profiles")
+local settings = require("src/settings/settings")
 
 -- Builds the page over saved. Returns what its deps saw: the profile picked, switches counted, and the last
 -- confirm's options.
@@ -10,19 +10,20 @@ local function open(saved)
   local seen = { switched = 0, changed = 0 }
   seen.page = profilepage.create(fake.component(fake.component()), 884, 548, {
     saved = saved,
-    pick = function(id)
+    pickProfile = function(id)
       seen.picked = id
     end,
-    switched = function()
+    profileSwitched = function()
       seen.switched = seen.switched + 1
     end,
-    changed = function()
+    refresh = function()
       seen.changed = seen.changed + 1
     end,
     confirm = function(options)
       seen.confirm = options
     end,
   })
+  seen.page.open()
   return seen
 end
 
@@ -102,7 +103,7 @@ describe("profilepage", function()
     assert.are.same({ "Endgame 2", 3 }, { list.name(list.active()), seen.switched })
     assert.are.same({ "overload" }, saved.missingBuffs().families)
     saved.useProfile(list.list()[2].id)
-    assert.are.same({ "Skilling", "porter" }, { list.name(list.active()), saved.missingBuffs().families[1] })
+    assert.are.same({ "Skilling", "familiar" }, { list.name(list.active()), saved.missingBuffs().families[1] })
   end)
 
   it("ticks each Enabled Modules box as the setting it mirrors stands, and turns that setting on and off", function()
@@ -130,7 +131,7 @@ describe("profilepage", function()
     assert.are.equal(3, seen.changed)
     saved.setAppearance("meter", false)
     saved.setAmmo("text", "on", true)
-    seen.page.redraw()
+    seen.page.open()
     local now = ticked()
     assert.are.same({ false, true, false, false }, { now[3], now[7], now[12], now[14] })
   end)

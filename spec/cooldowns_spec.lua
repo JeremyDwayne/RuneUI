@@ -1,7 +1,7 @@
-local auras = require("src/auras")
-local cooldowns = require("src/cooldowns")
-local frames = require("src/frames")
-local presets = require("src/presets")
+local auras = require("src/track/auras")
+local cooldowns = require("src/track/cooldowns")
+local frames = require("src/track/frames")
+local presets = require("src/data/presets")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"
@@ -298,6 +298,15 @@ describe("cooldowns.tracker", function()
     end)
   end)
 
+  it("keeps a cooldown running at load ready when another resets before the clock starts", function()
+    local tracker = cooldowns.tracker()
+    tracker.seedVar(CB .. "_START", 990)
+    tracker.seedVar(CB .. "_END", 1010)
+    tracker.onVar("COMBATV2_COOLDOWN_MAGIC_TSUNAMI_START", 980, 0)
+    tracker.onVar("COMBATV2_COOLDOWN_MAGIC_TSUNAMI_END", 1080, 0)
+    assert.is_true(tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].ready)
+  end)
+
   it("counts cooldowns already running at load from the next global cooldown, without moving the clock", function()
     local tracker = cooldowns.tracker()
     tracker.seedVar(CB .. "_START", 990)
@@ -305,7 +314,8 @@ describe("cooldowns.tracker", function()
     assert.is_true(tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].ready)
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
     assert.are.equal(6, tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1].remaining)
-    assert.are.same({}, tracker.known())
+    justUsedChanged(tracker)
+    assert.is_nil(tracker.onTick(blast))
   end)
 
   it(
@@ -465,7 +475,8 @@ describe("cooldowns.tracker", function()
     local tracker = cooldowns.tracker()
     tracker.onVar(CB .. "_START", 1000, 1000)
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
-    assert.are.same({}, tracker.known())
+    justUsedChanged(tracker)
+    assert.is_nil(tracker.onTick(blast))
   end)
 
   it("takes name and icon from the just-used ability on the tick a single cooldown starts", function()
@@ -519,13 +530,10 @@ describe("cooldowns.tracker", function()
     local tile = tracker.tiles({ "MAGIC_CONCENTRATED_BLAST" }, {})[1]
     assert.are.equal(13309, tile.icon)
     assert.is_true(tile.ready)
-    assert.are.same({}, tracker.known())
-    fire(tracker, CB, 1000, 9)
-    assert.are.same({ "MAGIC_CONCENTRATED_BLAST" }, tracker.known())
   end)
 
   it(
-    "shows the special attack keybind on a worn weapon's special, the Essence of Finality's on one set to it",
+    "shows the special attack's key and queue on a worn weapon's special, an Essence of Finality's on one set to it",
     function()
       local stored = {}
       local tracker = cooldowns.tracker(function(key)
@@ -553,14 +561,25 @@ describe("cooldowns.tracker", function()
         end
         return out
       end
+      -- Whether each is marked as queued while the slot showing icon is.
+      local function queued(icon)
+        local out = {}
+        for i, tile in ipairs(tracker.tiles(keys, slots, nil, icon)) do
+          out[i] = tile.queued
+        end
+        return out
+      end
       -- A special whose weapon is not worn has no key until the weapon is equipped.
       assert.are.same({ "3", "3", "none", "4" }, keybinds())
+      assert.are.same({ true, true, false, false }, queued(id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7))
+      assert.are.same({ false, false, false, true }, queued(id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX))
       local function usable(key)
         return tracker.tiles({ key }, slots)[1].usable
       end
       assert.are.same({ true, false }, { usable("WEAPON_INSTABILITY"), usable("WEAPON_POWER_OF_DARKNESS") })
       stored.WEAPON_INSTABILITY, stored.WEAPON_POWER_OF_DARKNESS = true, true
       assert.are.same({ "3", "4", "4", "4" }, keybinds())
+      assert.are.same({ false, true, true, true }, queued(id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX))
       -- With no Essence of Finality on the bars, one set to it has no key that uses it.
       slots[id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = nil
       assert.are.same({ "3", "none", "none", "none" }, keybinds())
@@ -772,7 +791,6 @@ describe("cooldowns.tracker charges and recast stages", function()
     ticks(tracker, 11)
     tile = surge(tracker)
     assert.are.same({ true, nil, "1", 3.0 }, { tile.ready, tile.remaining, tile.count, tile.recharge.remaining })
-    assert.are.same({ "MAGIC_SURGE" }, tracker.known())
   end)
 
   it("counts each recast lockout down, then shows the open stage, then the main cooldown", function()
@@ -799,7 +817,6 @@ describe("cooldowns.tracker charges and recast stages", function()
     tracker.onTick(noAbility)
     tile = scythe()
     assert.are.same({ false, 10.8, nil, 15 }, { tile.ready, tile.remaining, tile.count, tile.cooldown })
-    assert.are.same({ SCYTHE }, tracker.known())
   end)
 
   it("names Dismember from its first cast and keeps the name through its stages", function()

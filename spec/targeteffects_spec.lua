@@ -1,5 +1,5 @@
-local targeteffects = require("src/targeteffects")
-local varbit = require("src/adapter").varbit
+local targeteffects = require("src/track/targeteffects")
+local varbit = require("src/game/adapter").varbit
 
 local VULNERABILITY, ENFEEBLE, BLOATED, DEATH_MARK, SMOKE_CLOUD = 14395, 14371, 30098, 30100, 14771
 
@@ -169,19 +169,22 @@ describe("targeteffects.tracker", function()
     assert.are.same({}, tracker.timers())
   end)
 
-  it("learns a longer Dismember from gear once it has run its course, and a shorter one after", function()
+  it("learns a longer Dismember from gear once it has run its course, and a shorter one run twice", function()
     local tracker = timed()
-    local function full()
+    -- The length a Dismember shows, which then runs for ticks.
+    local function run(ticks)
       step(tracker, { DISMEMBER })
-      return tracker.timers()[DISMEMBER].full
+      local full = tracker.timers()[DISMEMBER].full
+      steps(tracker, ticks - 1, { DISMEMBER })
+      step(tracker, {})
+      return full
     end
-    assert.are.equal(16, full())
-    steps(tracker, 21, { DISMEMBER })
-    step(tracker, {})
-    assert.are.equal(22, full())
-    steps(tracker, 15, { DISMEMBER })
-    step(tracker, {})
-    assert.are.equal(16, full())
+    assert.are.equal(16, run(22))
+    -- The target died partway through the first of these.
+    assert.are.equal(22, run(18))
+    assert.are.equal(22, run(16))
+    assert.are.equal(22, run(16))
+    assert.are.equal(16, run(16))
   end)
 
   it("learns no length from a debuff cut short or on for longer than gear allows", function()
@@ -275,12 +278,13 @@ describe("targeteffects.tracker", function()
     tracker.onVar("COMBATV2_JUST_USED_ABILITY", 0, SNARE)
     step(tracker, { ENFEEBLE, BOUND })
     steps(tracker, 10, { ENFEEBLE, BOUND })
+    -- Each use arrives after its server tick, as a debuff's own bit does, and is named on the next.
     tracker.onVar("COMBATV2_JUST_USED_ABILITY", SNARE, CAST_ENFEEBLE)
     step(tracker, { ENFEEBLE, BOUND })
     tracker.onVar("COMBATV2_JUST_USED_ABILITY", CAST_ENFEEBLE, SNARE)
     step(tracker, { ENFEEBLE, BOUND })
     assert.are.same({
-      [ENFEEBLE] = { left = 99, full = 100 },
+      [ENFEEBLE] = { left = 98, full = 100 },
       [BOUND] = { left = 18, full = 30 },
     }, tracker.timers())
   end)

@@ -1,6 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
-local profiles = require("src/profiles")
-local settings = require("src/settings")
+local profiles = require("src/settings/profiles")
+local settings = require("src/settings/settings")
 
 -- The names of p's profiles in order.
 local function names(p)

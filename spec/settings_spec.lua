@@ -1,9 +1,9 @@
 local fakeStore = require("spec/support/fake_store")
-local profiles = require("src/profiles")
-local profilestring = require("src/profilestring")
-local savedlayout = require("src/savedlayout")
-local settings = require("src/settings")
-local templates = require("src/templates")
+local profiles = require("src/settings/profiles")
+local profilestring = require("src/settings/profilestring")
+local savedlayout = require("src/settings/savedlayout")
+local settings = require("src/settings/settings")
+local templates = require("src/settings/templates")
 
 -- A store whose saved cooldown groups are groups, { [name] = saved group }.
 local function groupsStore(groups)
@@ -18,6 +18,50 @@ describe("settings", function()
     assert.are.same({ -128, savedlayout.DEFAULT_POSITIONS.major.y }, { s.positions().major.x, s.positions().major.y })
     s.setPosition("major", { x = -50, y = -400, anchorX = 0.5, anchorY = 1 })
     assert.are.equal(-50, s.positions().major.x)
+  end)
+
+  it("hangs the upkeep buffs under the middle bars while there is no player frame or cooldown bar", function()
+    local s = settings.load(fakeStore())
+    local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
+    s.resetDefaults(templates.LIST[#templates.LIST])
+    local alone = s.anchors().upkeepBuffs
+    assert.are.same({ "castbar", "bottom", "center" }, { alone.target, alone.side, alone.align })
+    for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
+      s.setAppearance(part, true)
+      assert.are.same(default, s.anchors().upkeepBuffs)
+      s.setAppearance(part, false)
+    end
+    s.resetPositions()
+    assert.are.same(alone, s.anchors().upkeepBuffs)
+    local placed = { target = "party", side = "top", align = "left", gap = 2, offset = 0 }
+    s.setAnchor("upkeepBuffs", placed)
+    assert.are.same(placed, s.anchors().upkeepBuffs)
+    s.setAnchor("upkeepBuffs", nil)
+    assert.is_nil(s.anchors().upkeepBuffs)
+  end)
+
+  it("never hangs the upkeep buffs in a loop as the player frame and cooldown bars go off or on", function()
+    local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
+    local function under(target)
+      return { target = target, side = "bottom", align = "left", gap = 0, offset = 0 }
+    end
+    local function show(s, on)
+      s.setAppearance("playerFrame", on)
+      s.setAppearance("cooldownBars", on)
+    end
+    -- The cast bar hangs from them, so they cannot hang from it.
+    local s = settings.load(fakeStore())
+    s.setAnchor("castbar", under("upkeepBuffs"))
+    show(s, false)
+    assert.are.same(default, s.anchors().upkeepBuffs)
+    -- The target frame is hung from them while they are off the player frame, which hangs from the target frame.
+    s = settings.load(fakeStore())
+    s.setAnchor("player", under("target"))
+    show(s, false)
+    local alone = s.anchors().upkeepBuffs
+    s.setAnchor("target", under("upkeepBuffs"))
+    show(s, true)
+    assert.are.same(alone, s.anchors().upkeepBuffs)
   end)
 
   it("round-trips positions, groups, markers and known abilities through the store", function()
@@ -156,7 +200,7 @@ describe("settings", function()
     s.newProfile()
     s.learn("A", "Alpha", 1)
     s.addRecentColour(0x123456)
-    s.seeBuff(-id.Obj.DIV_SIGN_PORTER7)
+    s.seeBuff(id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE)
     s.addGroup()
     s.setAppearance("playerHeight", 60)
     s.setNpcHidden("Goblin", true)
@@ -172,7 +216,7 @@ describe("settings", function()
       assert.is_false(s.npcHidden("Goblin"))
       assert.are.same({ 2, "Alpha" }, { s.profiles().active(), s.known().A.name })
       assert.are.same({ 0x123456 }, s.recentColours())
-      assert.is_not_nil(s.seenFamilies().porter)
+      assert.is_not_nil(s.seenFamilies().antifire)
     end
   end)
 

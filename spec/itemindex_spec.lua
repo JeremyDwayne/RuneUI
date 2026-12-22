@@ -1,4 +1,4 @@
-local itemindex = require("src/itemindex")
+local itemindex = require("src/options/itemindex")
 
 describe("itemindex", function()
   it("lists each name once, at the first id that can be worn, a batch at a time", function()

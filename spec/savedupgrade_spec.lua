@@ -1,8 +1,8 @@
 local fakeStore = require("spec/support/fake_store")
-local savedupgrade = require("src/savedupgrade")
-local settings = require("src/settings")
-local showrules = require("src/showrules")
-local templates = require("src/templates")
+local savedupgrade = require("src/settings/savedupgrade")
+local settings = require("src/settings/settings")
+local showrules = require("src/track/showrules")
+local templates = require("src/settings/templates")
 
 local BONE_SHIELD = "30099"
 

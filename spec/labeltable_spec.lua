@@ -1,7 +1,9 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local colourpicker = require("src/colourpicker")
-local labeltable = require("src/labeltable")
+local colourpicker = require("src/options/colourpicker")
+local labeltable = require("src/options/labeltable")
+local settings = require("src/settings/settings")
 
 -- A table of a Keybind and a Cooldown label on a root, saving into their settings and logging each save as
 -- { field, value, preview, id }. lands, when given, says whether a part shows.
@@ -16,17 +18,22 @@ local function table1(lands)
     moved = 0,
   }
   h.setting = h.settings.keybind
+  local saved = settings.load(fakeStore())
   local deps = {
-    popup = colourpicker.create(root, { w = 884, h = 552 }),
-    value = function(id)
+    popup = colourpicker.create(root, 884, 552, saved, function() end),
+    saved = saved,
+    get = function(id)
       return h.settings[id]
+    end,
+    changed = function()
+      h.table.show()
     end,
     set = function(id, field, value, preview)
       h.saves[#h.saves + 1] = { field, value, preview == true, id }
       if not preview then
         h.settings[id][field] = value
       end
-      h.table.show()
+      return true
     end,
     points = function()
       return 10
@@ -34,18 +41,21 @@ local function table1(lands)
     hudRgb = function()
       return 0xffffff
     end,
-    recent = function()
-      return {}
+  }
+  local function nothing() end
+  local view = {
+    wheel = nothing,
+    edge = nothing,
+    lands = lands or function()
+      return true
     end,
-    addRecent = function() end,
-    lands = lands,
     moved = function()
       h.moved = h.moved + 1
     end,
   }
   h.popup = deps.popup
   local rows = { { id = "keybind", label = "Keybind" }, { id = "cooldown", label = "Cooldown" } }
-  h.table = labeltable.create(root, 164, 154, 706, rows, deps)
+  h.table = labeltable.create(root, 164, 154, 706, rows, deps, view)
   h.table.show()
   return h
 end

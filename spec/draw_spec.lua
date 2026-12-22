@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local draw = require("src/draw")
+local draw = require("src/ui/draw")
 
 -- A component stand-in that counts property writes and SetPos calls.
 local function fakeComponent()
@@ -177,12 +177,16 @@ describe("draw", function()
     assert.is_true(empty.hidden)
     draw.set(other, "hidden", false)
     assert.is_false(other.hidden)
-    -- An element showing a layer while it is held leaves it hidden until the release.
+    -- An element showing a layer while it is held leaves it hidden until the release, as does one built since.
     draw.set(empty, "hidden", false)
     assert.is_true(empty.hidden)
+    local late = {}
+    draw.holdable(late)
+    assert.is_true(late.hidden)
     draw.hold(false)
     assert.is_false(shown.hidden)
     assert.is_false(empty.hidden)
+    assert.is_false(late.hidden)
   end)
 
   it(

@@ -1,5 +1,5 @@
 require("spec/support/fake_ui")
-local keypress = require("src/keypress")
+local keypress = require("src/hud/keypress")
 
 -- A tracker over a chat line of chat.length characters, whose down(...) also runs the moment a press waits to show.
 local function tracker()

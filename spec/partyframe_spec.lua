@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local labels = require("src/labels")
-local party = require("src/party")
-local style = require("src/style")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
+local party = require("src/track/party")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
@@ -22,11 +22,10 @@ end
 
 -- Party labels with changes to the name's and number's default settings.
 local function labelsWith(name, number)
-  local defaults = party.defaultLabels()
-  return { name = labels.read(name, defaults.name), number = labels.read(number, defaults.number) }
+  return labels.read({ name = name, number = number }, party.defaultLabels())
 end
 
--- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
+-- The grid on a root with its tooltip, and a src/track/party tracker with every listed name in view.
 local function grid()
   local root = fake.component()
   return view.partyGrid(root, view.tooltip(root)), party.tracker()
@@ -83,7 +82,7 @@ describe("partyframe", function()
       assert.are.same({ false, true }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x654321) ~= nil })
       element.setLook(samples.look({ texture = "vertical" }))
       draws(element, tracker, reads(PARTY))
-      -- The flat fill gives way to the gradient canvas src/draw's bar paints.
+      -- The flat fill gives way to the gradient canvas src/ui/draw's bar paints.
       assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
     end
   )
@@ -433,6 +432,20 @@ describe("partyframe", function()
     assert.is_truthy(label("Base tank"))
     assert.is_truthy(label("9,400 / 12,000"))
     draws(element, tracker, { open = true, rows = {} })
+    assert.is_nil(label("Base tank"))
+  end)
+
+  it("keeps the tooltip away once the grid shows again after hiding under the mouse", function()
+    local element, tracker = grid()
+    draws(element, tracker, reads(PARTY))
+    fake.hook(
+      fake.find(function(_, d)
+        return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
+      end),
+      "ONMOUSEOVER"
+    )
+    draws(element, tracker, { open = true, rows = {} })
+    draws(element, tracker, reads(PARTY))
     assert.is_nil(label("Base tank"))
   end)
 end)

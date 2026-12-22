@@ -1,19 +1,14 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
-local adapter = require("src/adapter")
+local adapter = require("src/game/adapter")
 
--- The worn inventory as the client returns it: valid reads nil and slots hold ObjType proxies.
-local function wearing(...)
-  local slots = {}
-  for i, name in ipairs({ ... }) do
-    slots[i] = { obj = { name = name }, count = 1 }
-  end
-  slots[#slots + 1] = { obj = { name = "" }, count = 0 }
+-- The worn inventory as the client returns it, holding offhand, an item's name, in the off-hand slot.
+local function wearing(offhand)
   _G.Inventory = {
     Find = function()
       return {
-        GetSlots = function()
-          return slots
+        GetSlot = function(_, index)
+          return index == 6 and { obj = { id = 1, name = offhand }, count = 1 } or { obj = { id = -1 }, count = 0 }
         end,
       }
     end,
@@ -22,10 +17,10 @@ end
 
 describe("adapter.resourceReads", function()
   it("detects a worn soulbound lantern, augmented or not, rescanning only when worn gear changes", function()
-    wearing("Crown of the First Necromancer", "Augmented Soulbound lantern")
+    wearing("Augmented Soulbound lantern")
     adapter.inventoryChanged({ inv = { id = 94 } })
     assert.is_true(adapter.resourceReads({}).lantern)
-    wearing("Crown of the First Necromancer")
+    wearing("Dragon defender")
     adapter.inventoryChanged({ inv = { id = 93 } })
     assert.is_true(adapter.resourceReads({}).lantern)
     adapter.inventoryChanged({ inv = { id = 94 } })
@@ -249,11 +244,12 @@ local function loadBars(bars)
 end
 
 describe("adapter.readItem", function()
-  it("names an item and says whether it can be worn or wielded, and reads nil for no item", function()
+  it("names an item that can be worn, or bought on the Grand Exchange, and reads nil for any other", function()
     local items = {
       [51813] = { name = "Scripture of Jas", interfaceOpNames = { "Drop" } },
       [51814] = { name = "Scripture of Jas", interfaceOpNames = { "Check charge", "Wear", "Destroy" } },
       [4151] = { name = "Abyssal whip", interfaceOpNames = { "Wield" } },
+      [2434] = { name = "Prayer potion (4)", interfaceOpNames = { "Drink" }, isStockmarket = true },
     }
     _G.config = {
       Obj = {
@@ -262,7 +258,8 @@ describe("adapter.readItem", function()
         end,
       },
     }
-    assert.are.same({ "Scripture of Jas", false }, { adapter.readItem(51813) })
+    assert.are.same({ "Prayer potion (4)", false }, { adapter.readItem(2434) })
+    assert.is_nil(adapter.readItem(51813))
     assert.are.same({ "Scripture of Jas", true }, { adapter.readItem(51814) })
     assert.are.same({ "Abyssal whip", true }, { adapter.readItem(4151) })
     assert.is_nil(adapter.readItem(1))
@@ -349,6 +346,59 @@ describe("adapter.barSlots", function()
       queued[i] = adapter.slotSprite(bar, 8)
     end
     assert.are.same({ 1430, 1670, 1671, 1672, 1673 }, queued)
+  end)
+end)
+
+describe("adapter.spell", function()
+  -- The client with the selected spell's var at number, its set var at set and Ice Barrage cast last. The game's list
+  -- of magic holds Fire Surge at 214 and an ability at 166.
+  local function magic(set, number)
+    local params = { COMBATV2_ABILITY_NAME = 1, COMBATV2_ABILITY_ICON = 2 }
+    local function struct(structID, configName, name, icon)
+      return {
+        id = structID,
+        configName = configName,
+        HasParam = function()
+          return true
+        end,
+        GetParamValue = function(_, p)
+          return p == 1 and name or icon
+        end,
+      }
+    end
+    local surge = struct(7, "MAGIC_FIRE_SURGE", "Fire Surge", 21)
+    local barrage = struct(8, "MAGIC_ICE_BARRAGE", "Ice Barrage", 22)
+    local blast = struct(9, "COMBATV2_ABILITY_MAGIC_CONCENTRATED_BLAST", "Concentrated Blast", 23)
+    _G.var = {
+      VarPlayer = {
+        AUTOCAST_SET = { value = set },
+        AUTOCAST_SPELL = { value = number },
+        COMBATV2_LAST_MAGIC_SPELL = { value = barrage },
+      },
+    }
+    _G.config = {
+      Param = params,
+      Enum = {
+        COMBATV2_ABILITIES_MAGIC = {
+          GetOutputValue = function(_, key)
+            return ({ [214] = surge, [166] = blast })[key]
+          end,
+        },
+      },
+      Struct = {
+        FromID = function(structID)
+          return ({ [7] = surge, [8] = barrage, [9] = blast })[structID]
+        end,
+      },
+    }
+    adapter.ammoChanged()
+    return adapter.spell()
+  end
+
+  it("reads the selected spell, and the last one cast with none selected or one that does not read", function()
+    assert.are.same({ icon = 21, name = "Fire Surge" }, magic(1, 214))
+    local last = { icon = 22, name = "Ice Barrage" }
+    assert.are.same({ last, last, last, last }, { magic(0, 214), magic(1, 999), magic(1, 166), magic(nil, nil) })
   end)
 end)
 
@@ -606,13 +656,12 @@ local function groupWindow(content, shown, tabs)
 end
 
 describe("adapter.groupButtons", function()
-  it("lists each shown button and label with the strip that holds it, Leave Group marked, and no list tab", function()
+  it("lists each shown button and the group size, Leave Group marked, with no list tab or Ready button", function()
     groupWindow(525, true)
     assert.are.same({
-      { static = 20, sprite = 25853, strip = 18 },
-      { static = 23, sprite = 25858, strip = 18, leave = true },
-      { text = "2/50", plain = true },
-      { static = 6, text = "Ready", strip = 0 },
+      { static = 20, sprite = 25853 },
+      { static = 23, sprite = 25858, leave = true },
+      { text = "2/50" },
     }, adapter.groupButtons())
     groupWindow(525, false)
     assert.are.same({}, adapter.groupButtons())
@@ -697,8 +746,8 @@ describe("adapter.nearbyNpcs", function()
       { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
     }, adapter.nearbyNpcs())
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
-    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
-    assert.are.same({ 3200, 3100, 1638400, 1587200, 90 }, { adapter.place(spider) })
+    spider.coordGrid = { x = 3200, z = 3100 }
+    assert.are.same({ 3200, 3100 }, { adapter.place(spider) })
     assert.is_nil(adapter.place(banker))
     local unknown = adapter.nearbyNpcs(function(uid)
       return uid == 3
@@ -746,6 +795,17 @@ describe("adapter.bossName", function()
     assert.are.equal("Kree'arra", adapter.bossName())
     _G.var.VarClient.ACTIVITY_PROGRESS_BAR_ACTIVE_NAME.value = ""
     assert.is_nil(adapter.bossName())
+  end)
+end)
+
+describe("adapter.mapOpen", function()
+  it("tells the world map open from closed or never read", function()
+    _G.var = { VarClient = { WORLDMAP_FOCUS = { value = 93454336.0 } } }
+    assert.is_true(adapter.mapOpen())
+    _G.var.VarClient.WORLDMAP_FOCUS.value = -1.0
+    assert.is_false(adapter.mapOpen())
+    _G.var = { VarClient = {} }
+    assert.is_false(adapter.mapOpen())
   end)
 end)
 
@@ -1018,9 +1078,8 @@ describe("adapter.preciseValues", function()
   end)
 end)
 
-describe("adapter.runeday and adapter.clockText", function()
-  it("read the game's day and the time on its clock, and nothing when either holds none", function()
-    _G.var = { VarClient = { WOF_TRH_SERVER_RUNEDAY = { value = 9060.0 } } }
+describe("adapter.clockText", function()
+  it("reads the time on the game's clock, and nothing when it holds none", function()
     local clock = { content = "22:43" }
     _G.ui = {
       Interfaces = {
@@ -1029,10 +1088,9 @@ describe("adapter.runeday and adapter.clockText", function()
         end,
       },
     }
-    assert.are.same({ 9060, "22:43" }, { adapter.runeday(), adapter.clockText() })
-    _G.var.VarClient.WOF_TRH_SERVER_RUNEDAY.value = -1
+    assert.are.equal("22:43", adapter.clockText())
     clock.content = ""
-    assert.are.same({}, { adapter.runeday(), adapter.clockText() })
+    assert.is_nil(adapter.clockText())
   end)
 end)
 
@@ -1151,8 +1209,8 @@ describe("adapter.amuletChange", function()
     return adapter.amuletChange()
   end
   before_each(function()
-    package.loaded["src/adapter"] = nil
-    adapter = require("src/adapter")
+    package.loaded["src/game/adapter"] = nil
+    adapter = require("src/game/adapter")
     hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 9)
     adapter.amuletChange()
   end)

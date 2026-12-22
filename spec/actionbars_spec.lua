@@ -1,5 +1,5 @@
 _G.log = function() end
-local actionbars = require("src/actionbars")
+local actionbars = require("src/game/actionbars")
 
 -- Action bars as the client builds them: every static of each bar, a child under the stat bar :9 and each
 -- window frame static, and the main bar's root in window 1477 at :72. Writes and lookups count every alpha or
@@ -81,7 +81,7 @@ local function loadActionBars(...)
           end
         end
         local interfaceID, staticID, categoryID, dynamicID = ...
-        if interfaceID == require("src/interfaces").PLUGIN_LAYER then
+        if interfaceID == require("src/game/interfaces").PLUGIN_LAYER then
           return stub.top
         end
         local static = (interfaceID == 1477 and stub.window or stub.bars[interfaceID] or {})[staticID]

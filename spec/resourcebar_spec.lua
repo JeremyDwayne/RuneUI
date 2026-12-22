@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local resourcebar = require("src/resourcebar")
-local style = require("src/style")
+local bardefs = require("src/settings/bardefs")
+local resourcebar = require("src/elements/resourcebar")
+local style = require("src/settings/style")
 
 local marks = samples.marks
 local look = samples.look

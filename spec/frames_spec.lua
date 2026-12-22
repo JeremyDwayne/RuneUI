@@ -1,4 +1,4 @@
-local frames = require("src/frames")
+local frames = require("src/track/frames")
 
 local MARKERS = { threshold = 50, ultimate = 100 }
 
@@ -17,7 +17,7 @@ describe("frames.player", function()
     name = "JeremyDwayne",
     lifepoints = 13158,
     lifepointsLabel = "13,158/16,845",
-    prayerValue = 6530436,
+    prayerValue = 9600,
     prayerLabel = "960/990",
   }
 
@@ -44,11 +44,11 @@ describe("frames.player", function()
 
   it("gives prayer as a percent, or as points until the most reads", function()
     assert.are.equal("96%", frames.player(reads, nil, "percent").prayerText)
-    local bare = { available = true, name = "J", lifepoints = 6800, prayerValue = 6530436 }
+    local bare = { available = true, name = "J", lifepoints = 6800, prayerValue = 9600 }
     assert.are.equal("960", frames.player(bare, nil, "percent").prayerText)
   end)
 
-  it("decodes prayer points from the packed var and fills against the label max", function()
+  it("gives prayer points from the tenths the client holds and fills against the label max", function()
     local model = frames.player(reads)
     assert.are.equal("960", model.prayerText)
     assert.is_near(960 / 990, model.prayerFill, 1e-9)

@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local style = require("src/style")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local look = samples.look
 local label = samples.label
@@ -33,7 +33,7 @@ describe("unitframe", function()
     local function boxHeight(frame)
       local tallest = 0
       fake.find(function(_, d)
-        if d.parent == frame.layer and d.width == frame.width then
+        if d.parent == frame.layer and d.width == frame.bounds.w then
           tallest = math.max(tallest, d.height or 0)
         end
       end)
@@ -147,7 +147,7 @@ describe("unitframe", function()
         return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.prayer
       end).width
     end
-    local inner = elements.player.width - 2
+    local inner = elements.player.bounds.w - 2
     local function at(fill)
       return math.floor(inner * fill)
     end

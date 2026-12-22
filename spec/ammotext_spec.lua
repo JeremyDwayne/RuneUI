@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local savedammo = require("src/savedammo")
-local view = require("src/view")
+local savedammo = require("src/settings/savedammo")
+local view = require("src/elements/view")
 
 local label = samples.label
 local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", bar = "ammoStacks", count = 7, max = 12 }
@@ -99,5 +99,14 @@ describe("ammotext", function()
     assert.is_not_nil(fake.find(function(_, d)
       return d.rgb == 0xf2c66d and d.x == 0 and d.height == words.height
     end))
+  end)
+
+  it("takes a new alignment while it has nothing to show", function()
+    local element, settings = text()
+    settings.align = "left"
+    element.update(nil, settings, true)
+    settings.align = "right"
+    assert.is_true(element.update(nil, settings, true))
+    assert.are.equal(element.bounds.w, element.origin.x)
   end)
 end)

@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local draw = require("src/draw")
-local globalbar = require("src/globalbar")
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local globalbar = require("src/elements/globalbar")
 
 describe("globalbar", function()
   before_each(fake.reset)

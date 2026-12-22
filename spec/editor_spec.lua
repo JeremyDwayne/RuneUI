@@ -1,4 +1,4 @@
-local editor = require("src/editor")
+local editor = require("src/lib/editor")
 
 -- Three 42px tiles 44px apart starting at x = 0: centres at 21, 65 and 109.
 local ROW = { count = 3, step = 44, size = 42, offset = 0 }

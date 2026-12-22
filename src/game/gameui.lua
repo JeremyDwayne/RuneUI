@@ -1,0 +1,79 @@
+-- Hides and restores the game's own interfaces: the target panel, buff bars and cast bar while RuneUI replaces them,
+-- the action bars faded through src/game/actionbars, every window frame tinted through src/game/windowskin, and the
+-- group window through src/game/groupwindow. The client rebuilds parts of each between server ticks, so onFrame reads
+-- a few watched components each rendered frame and writes them back, and reads nothing while no interface is held.
+-- Every change has a restore path: apply with the option off, or restore on shutdown.
+local actionbars = require("src/game/actionbars")
+local buffbars = require("src/game/buffbars")
+local groupwindow = require("src/game/groupwindow")
+local interfaces = require("src/game/interfaces")
+local transparency = require("src/game/transparency")
+local windowskin = require("src/game/windowskin")
+
+local gameui = {}
+
+-- The target panel, held transparent because hidden stops it filling its debuff slots, which src/game/adapter's
+-- targetReads falls back to. It rebuilds its frame sprites opaque between server ticks. A visible name label
+-- means the panel reloaded, and a visible background means its frame was rebuilt.
+local targetPanel = transparency.hold(
+  interfaces.TARGET_PANEL,
+  interfaces.TARGET_LAST_STATIC,
+  { { interfaces.TARGET_NAME }, { interfaces.TARGET_BACKGROUND, 0, 0 } }
+)
+
+-- The game's cast bar, held transparent so the client's own showing and hiding of it is left alone and
+-- restoring never shows a bar the client hid. A visible root or time label means the client rebuilt it. The
+-- client fades the glow of the bar's moving spark in from opaque each tick, so the glow takes hidden.
+local castBar = transparency.hold(
+  interfaces.CAST_BAR,
+  interfaces.CAST_BAR_LAST_STATIC,
+  { { 0 }, { interfaces.CAST_BAR_DURATION } },
+  { interfaces.CAST_BAR_GLOW }
+)
+
+-- The interfaces RuneUI stands in for, by the name src/data/modules gives each.
+local HELD = {
+  targetPanel = targetPanel,
+  buffs = buffbars.hold(interfaces.BUFF_BARS.buffs),
+  debuffs = buffbars.hold(interfaces.BUFF_BARS.debuffs),
+  castBar = castBar,
+}
+
+-- Runs each server tick with the appearance settings and hides, { targetPanel, castBar, buffs, debuffs } saying
+-- which game interfaces RuneUI stands in for, hiding or showing each, and each window's opacity, { [name] = percent }
+-- for the windows below 100.
+function gameui.apply(appearance, windowOpacities, hides)
+  for name, held in pairs(HELD) do
+    held.hide(hides[name])
+  end
+  actionbars.fade(appearance)
+  windowskin.apply(appearance, windowOpacities)
+end
+
+-- Runs on each var change.
+function gameui.varChanged()
+  HELD.buffs.varChanged()
+  HELD.debuffs.varChanged()
+end
+
+-- Runs on every rendered frame, putting back whatever the client rebuilt on a held interface.
+function gameui.onFrame()
+  for _, held in pairs(HELD) do
+    held.keep()
+  end
+  groupwindow.keep()
+  actionbars.keepFaded()
+  windowskin.onFrame()
+end
+
+-- Puts every game interface back as the client drew it, on shutdown.
+function gameui.restore()
+  for _, held in pairs(HELD) do
+    held.hide(false)
+  end
+  groupwindow.restore()
+  actionbars.restore()
+  windowskin.restore()
+end
+
+return gameui

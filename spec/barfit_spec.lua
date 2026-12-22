@@ -1,13 +1,13 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local savedgroups = require("src/savedgroups")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local savedgroups = require("src/settings/savedgroups")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 -- The default HUD's bars under a Rotation of 40 px icons. Returns { saved,
--- elements, icons(count), width(name), place() }: icons shows count icons in Rotation, place redraws after a change of
--- settings or bounds, and width is what name draws at, 0 with no room.
+-- elements, icons(count), width(name), place() }: icons shows count icons in Rotation, place redraws after a change
+-- of settings or bounds, and width is what name draws at, 0 with no room.
 local function hud()
   local root = fake.component()
   local h = { saved = settings.load(fakeStore()), elements = view.resourceBars(root) }

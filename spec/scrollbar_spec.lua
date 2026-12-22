@@ -1,5 +1,5 @@
 require("spec/support/fake_ui")
-local scrollbar = require("src/scrollbar")
+local scrollbar = require("src/ui/scrollbar")
 
 describe("scrollbar", function()
   it("snaps a scroll to whole rows in the way it moved, so a step smaller than a row still moves", function()

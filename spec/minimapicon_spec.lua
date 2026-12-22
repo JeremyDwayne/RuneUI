@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local minimapicon = require("src/minimapicon")
+local minimapicon = require("src/elements/minimapicon")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
 
@@ -142,6 +142,17 @@ describe("minimapicon", function()
     end
     assert.are.same({ 1, nil }, parts({}))
     assert.are.same({ 0, "ring" }, parts({ ring = "ring" }))
+  end)
+
+  it("shows a letter while there is no logo", function()
+    local function letter(deps)
+      fake.reset()
+      minimapicon.create(fake.component(), deps).layer.hidden = false
+      return fake.find(function(_, d)
+        return d.content == "R"
+      end) ~= nil
+    end
+    assert.are.same({ true, false }, { letter({}), letter({ image = "logo" }) })
   end)
 
   it("keeps a free button inside the window", function()

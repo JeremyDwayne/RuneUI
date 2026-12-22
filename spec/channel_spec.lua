@@ -1,4 +1,4 @@
-local channel = require("src/channel")
+local channel = require("src/track/channel")
 
 local CHOKE = 14731
 local function asphyxiate(structID)
