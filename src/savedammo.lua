@@ -1,5 +1,6 @@
 -- Saved ammo icon and ammo text: whether each shows, its look, when it shows and its labels, under one key. Pure:
 -- reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+local edits = require("src/edits")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
 local styling = require("src/style")
@@ -79,7 +80,7 @@ local CHECKS = {
 }
 
 local function readLabels(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local out = {}
   for _, def in ipairs(savedammo.LABELS) do
     out[def.id] = labels.read(saved[def.id], def.default)
@@ -89,7 +90,7 @@ end
 
 -- An element's settings from saved, a stored table or nil, with each missing or malformed one at its default.
 local function readElement(saved, id)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local out = { rule = showrules.read(nil), labels = readLabels(saved.labels) }
   for field, value in pairs(DEFAULTS[id]) do
     out[field] = value
@@ -106,20 +107,19 @@ end
 
 -- Loads the icon's and the text's settings from store.
 function savedammo.load(store)
-  local saved = store.get(savedammo.KEY)
-  saved = type(saved) == "table" and saved or {}
+  local saved = util.tableOr(store.get(savedammo.KEY))
   local elements = {}
   for _, def in ipairs(savedammo.ELEMENTS) do
     elements[def.id] = readElement(saved[def.id], def.id)
   end
   -- Saves both elements, each one's labels as only what differs from their defaults.
-  local function save()
+  local edit = edits.new(function()
     local saving = {}
     for id, element in pairs(elements) do
       saving[id] = labels.saving(element, LABEL_DEFAULTS)
     end
     store.set(savedammo.KEY, saving)
-  end
+  end)
 
   local s = {}
 
@@ -130,34 +130,17 @@ function savedammo.load(store)
 
   -- Saves one of an element's settings. A value its check refuses changes nothing.
   function s.setAmmo(id, field, value)
-    value = CHECKS[field](value)
-    if value == nil or value == elements[id][field] then
-      return
-    end
-    elements[id][field] = value
-    save()
+    edit.put(id, elements[id], field, CHECKS[field](value))
   end
 
-  -- Saves one field of an element's label, or with preview shows it until the next save without saving it, as a
-  -- colour drag does before its release. Returns whether it changed, or saved a previewed value.
-  local previewed = false
+  -- Saves one field of an element's label, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setAmmoLabel(id, labelID, field, value, preview)
-    local setting = elements[id].labels[labelID]
-    value = labels.check(field, value)
-    if value == nil or value == setting[field] and (preview or not previewed) then
-      return false
-    end
-    setting[field] = value
-    previewed = preview == true
-    if not preview then
-      save()
-    end
-    return true
+    return edit.put("labels", elements[id].labels[labelID], field, labels.check(field, value), preview)
   end
 
   function s.resetAmmoLabels(id)
     elements[id].labels = readLabels(nil)
-    save()
+    edit.changed(id)
   end
 
   return s

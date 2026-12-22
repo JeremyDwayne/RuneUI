@@ -5,6 +5,7 @@
 -- bar's marker percents and the recent custom colours.
 -- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
+local edits = require("src/edits")
 local frames = require("src/frames")
 local labels = require("src/labels")
 local styling = require("src/style")
@@ -261,7 +262,7 @@ end
 
 -- Each label's src/labels setting by id, from saved, a stored appearance or nil.
 local function readLabels(saved)
-  local own = type(saved.labels) == "table" and saved.labels or {}
+  local own = util.tableOr(saved.labels)
   local out = {}
   for id, def in pairs(LABELS) do
     local default = def.default
@@ -285,7 +286,7 @@ local function readField(field, value)
 end
 
 local function readAppearance(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local appearance = { labels = readLabels(saved) }
   for field in pairs(FIELDS) do
     appearance[field] = readField(field, saved[field])
@@ -294,9 +295,10 @@ local function readAppearance(saved)
 end
 
 local function readMarkers(saved)
+  saved = util.tableOr(saved)
   local markers = {}
   for name, default in pairs(DEFAULT_MARKERS) do
-    local value = type(saved) == "table" and saved[name] or nil
+    local value = saved[name]
     markers[name] = type(value) == "number" and value >= 0 and value <= 100 and whole(value) or default
   end
   return markers
@@ -318,18 +320,17 @@ function savedappearance.load(store)
   end
   local markers = readMarkers(store.get("markers"))
   local recent = {}
-  local storedRecent = store.get("recentColours")
-  for _, rgb in ipairs(type(storedRecent) == "table" and storedRecent or {}) do
+  for _, rgb in ipairs(util.tableOr(store.get("recentColours"))) do
     if wholeIn(rgb, 0, 0xFFFFFF) and #recent < savedappearance.RECENT_COLOURS then
       recent[#recent + 1] = whole(rgb)
     end
   end
-  local appearanceVersion = 0
 
   -- Saves the appearance, its labels as only what differs from their defaults.
   local function save()
     store.set("appearance", labels.saving(appearance, LABEL_DEFAULTS))
   end
+  local edit = edits.new(save)
 
   local s = {}
 
@@ -338,39 +339,25 @@ function savedappearance.load(store)
     return appearance
   end
 
-  -- Saves one appearance field, reading a value it does not accept as the field's default. Picking Fade or Hide
-  -- for outOfCombat also keeps it as outOfCombatPick, which s.setOutOfCombat turns back on.
-  function s.setAppearance(field, value)
+  -- Shows value for field until the next save, reading a value it does not accept as the field's default.
+  function s.previewAppearance(field, value)
     appearance[field] = readField(field, value)
+    edit.changed(nil, true)
+  end
+
+  -- Saves one appearance field. Picking Fade or Hide for outOfCombat also keeps it as outOfCombatPick, which
+  -- s.setOutOfCombat turns back on.
+  function s.setAppearance(field, value)
+    s.previewAppearance(field, value)
     if field == "outOfCombat" and appearance.outOfCombat ~= "show" then
       appearance.outOfCombatPick = appearance.outOfCombat
     end
-    appearanceVersion = appearanceVersion + 1
     save()
   end
 
-  -- Shows value for field until the next save without saving it, as a colour drag does before its release.
-  function s.previewAppearance(field, value)
-    appearance[field] = readField(field, value)
-    appearanceVersion = appearanceVersion + 1
-  end
-
-  -- Saves field of label id as src/labels checks it, or with preview shows it until the next save without saving it,
-  -- as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
-  local previewed = false
+  -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setElementLabel(id, field, value, preview)
-    local setting = appearance.labels[id]
-    value = labels.check(field, value)
-    if setting == nil or value == nil or value == setting[field] and (preview or not previewed) then
-      return false
-    end
-    setting[field] = value
-    previewed = preview == true
-    appearanceVersion = appearanceVersion + 1
-    if not preview then
-      save()
-    end
-    return true
+    return edit.put("labels", appearance.labels[id], field, labels.check(field, value), preview)
   end
 
   -- Puts the labels of group, a LABEL_GROUPS entry, back to their defaults.
@@ -378,8 +365,7 @@ function savedappearance.load(store)
     for _, def in ipairs(group) do
       appearance.labels[def.id] = labels.read(nil, def.default)
     end
-    appearanceVersion = appearanceVersion + 1
-    save()
+    edit.changed()
   end
 
   -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
@@ -387,10 +373,7 @@ function savedappearance.load(store)
     s.setAppearance("outOfCombat", on and appearance.outOfCombatPick or "show")
   end
 
-  -- A number that changes with every appearance change.
-  function s.appearanceVersion()
-    return appearanceVersion
-  end
+  s.appearanceVersion = edit.version
 
   -- { threshold, ultimate }: the adrenaline bar's marker percents.
   function s.markers()

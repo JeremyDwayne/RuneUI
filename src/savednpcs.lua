@@ -26,8 +26,7 @@ function savednpcs.load(store)
     return true
   end
 
-  local saved = store.get("hiddenNpcs")
-  for _, name in ipairs(type(saved) == "table" and saved or {}) do
+  for _, name in ipairs(util.tableOr(store.get("hiddenNpcs"))) do
     add(name)
   end
 

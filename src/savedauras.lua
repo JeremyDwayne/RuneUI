@@ -3,6 +3,7 @@
 -- row shows as src/timerbars, each buff's and combat style's bar colour, the custom buff groups, and the member of
 -- each family last seen, which every profile shares. Pure: reads and
 -- writes go through a store with get(key) and set(key, table), so specs use a fake.
+local edits = require("src/edits")
 local families = require("src/families")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
@@ -29,8 +30,6 @@ savedauras.GROUP_LABELS = {
   Time = { on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" },
   Stacks = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
 }
--- Counts every change to the custom groups and every load of them, so a version from another profile never matches.
-local groupsVersion = 0
 
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
@@ -81,9 +80,10 @@ end
 
 -- The style colours saved, { [style] = rgb }, keeping only the styles src/style colours.
 local function readStyleColours(saved)
+  saved = util.tableOr(saved)
   local out = {}
   for name in pairs(style.STYLE_COLOURS) do
-    if type(saved) == "table" and isRgb(saved[name]) then
+    if isRgb(saved[name]) then
       out[name] = math.tointeger(saved[name])
     end
   end
@@ -122,7 +122,7 @@ end
 -- The rules of each kind's icons, { [kind] = { [tostring(sprite)] = rule } }, leaving out those that show with any
 -- weapon.
 local function readRules(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local out = {}
   for kind in pairs(ORDER_KEYS) do
     out[kind] = readMap(saved[kind], function(rule)
@@ -138,10 +138,9 @@ end
 
 -- The families a profile keeps up, { families }: the ids of families listed, each once.
 local function readMissing(saved)
-  saved = type(saved) == "table" and saved or {}
   local out = { families = {} }
   local listed = {}
-  for _, familyID in ipairs(type(saved.families) == "table" and saved.families or {}) do
+  for _, familyID in ipairs(util.tableOr(util.tableOr(saved).families)) do
     if families.BY_ID[familyID] ~= nil and not listed[familyID] then
       listed[familyID] = true
       out.families[#out.families + 1] = familyID
@@ -153,7 +152,7 @@ end
 -- The member of each family seen, { [family] = member }, keeping only members of their family.
 local function readSeen(saved)
   local out = {}
-  for familyID, member in pairs(type(saved) == "table" and saved or {}) do
+  for familyID, member in pairs(util.tableOr(saved)) do
     for _, of in ipairs(families.of(math.tointeger(member))) do
       if of == familyID then
         out[familyID] = math.tointeger(member)
@@ -177,7 +176,7 @@ end
 -- once.
 local function readEntries(saved)
   local out = {}
-  for _, entry in ipairs(type(saved) == "table" and saved or {}) do
+  for _, entry in ipairs(util.tableOr(saved)) do
     local key = type(entry) == "string" and (entry:match("^%u[%u%d_]*$") or savedauras.debuffOf(entry) and entry)
     local value = key or math.tointeger(entry)
     if value ~= nil and util.indexOf(out, value) == nil then
@@ -196,7 +195,7 @@ local function readGroup(saved)
     return nil
   end
   local sprites = readEntries(saved.sprites)
-  local own = type(saved.labels) == "table" and saved.labels or {}
+  local own = util.tableOr(saved.labels)
   local record = {
     name = "buffs" .. number,
     title = groupTitle(saved.title) or ("Group " .. number),
@@ -216,7 +215,7 @@ end
 local function readGroups(saved)
   local out = {}
   local taken = {}
-  for _, entry in ipairs(type(saved) == "table" and saved or {}) do
+  for _, entry in ipairs(util.tableOr(saved)) do
     local record = readGroup(entry)
     if record ~= nil and not taken[record.name] then
       taken[record.name] = true
@@ -228,7 +227,7 @@ end
 
 -- Each row's src/timerbars record from saved.
 local function readTimers(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local out = {}
   for _, row in ipairs(TIMER_ROWS) do
     out[row] = timerbars.read(saved[row])
@@ -275,7 +274,6 @@ function savedauras.load(store)
   end
   local timers = readTimers(store.get("auraTimers"))
   local groups = readGroups(store.get("buffGroups"))
-  groupsVersion = groupsVersion + 1
   -- Whether a custom group reads the target, and the groups' version that was worked out for.
   local readsTarget, targetVersion = false, nil
   local anyWeapon = showrules.read(nil)
@@ -492,13 +490,13 @@ function savedauras.load(store)
   end
 
   -- Saves each row's src/timerbars record, keeping only what differs from the defaults.
-  local function saveTimers()
+  local rowEdit = edits.new(function()
     local out = {}
     for row, record in pairs(timers) do
       out[row] = timerbars.saving(record)
     end
     store.set("auraTimers", out)
-  end
+  end)
 
   local function groupOf(name)
     for i, group in ipairs(groups) do
@@ -509,8 +507,7 @@ function savedauras.load(store)
   end
 
   -- Saves the custom groups, each with only what differs from the defaults.
-  local function saveGroups()
-    groupsVersion = groupsVersion + 1
+  local groupEdit = edits.new(function()
     local out = {}
     for i, group in ipairs(groups) do
       local entry = { id = savedauras.groupNumber(group.name), title = group.title, sprites = group.sprites }
@@ -525,7 +522,7 @@ function savedauras.load(store)
       out[i] = entry
     end
     store.set("buffGroups", out)
-  end
+  end)
 
   -- The src/timerbars record of row, an aura row's or custom group's name, or nil for none. Read only.
   function s.auraTimers(row)
@@ -549,8 +546,8 @@ function savedauras.load(store)
 
   -- Whether a custom group that is on holds a debuff you inflict, which needs the target read.
   function s.buffGroupsReadTarget()
-    if targetVersion ~= groupsVersion then
-      targetVersion, readsTarget = groupsVersion, false
+    if targetVersion ~= groupEdit.version() then
+      targetVersion, readsTarget = groupEdit.version(), false
       for _, group in ipairs(groups) do
         for _, entry in ipairs(group.on and group.sprites or {}) do
           readsTarget = readsTarget or savedauras.debuffOf(entry) == "target"
@@ -560,10 +557,7 @@ function savedauras.load(store)
     return readsTarget
   end
 
-  -- A number that changes with every change to the custom groups and every load of them.
-  function s.buffGroupsVersion()
-    return groupsVersion
-  end
+  s.buffGroupsVersion = groupEdit.version
 
   -- Adds an empty custom group after the others, named Group and its number. Returns its name.
   function s.addBuffGroup()
@@ -573,7 +567,7 @@ function savedauras.load(store)
     end
     local group = readGroup({ id = number + 1 })
     groups[#groups + 1] = group
-    saveGroups()
+    groupEdit.changed()
     return group.name
   end
 
@@ -584,10 +578,7 @@ function savedauras.load(store)
     if group == nil or title == nil then
       return false
     end
-    if title ~= group.title then
-      group.title = title
-      saveGroups()
-    end
+    groupEdit.put(name, group, "title", title)
     return true
   end
 
@@ -600,7 +591,7 @@ function savedauras.load(store)
     end
     table.remove(groups, from)
     table.insert(groups, index, group)
-    saveGroups()
+    groupEdit.changed()
     return true
   end
 
@@ -611,7 +602,7 @@ function savedauras.load(store)
       return false
     end
     table.remove(groups, at)
-    saveGroups()
+    groupEdit.changed()
     return true
   end
 
@@ -628,7 +619,7 @@ function savedauras.load(store)
     else
       table.remove(group.sprites, at)
     end
-    saveGroups()
+    groupEdit.changed()
     return true
   end
 
@@ -637,47 +628,25 @@ function savedauras.load(store)
     local group = groupOf(name)
     if group ~= nil then
       group.sprites = readEntries(list)
-      saveGroups()
+      groupEdit.changed()
     end
   end
 
   -- Turns custom group name on or off the HUD, saving only a change.
   function s.setBuffGroupOn(name, on)
-    local group = groupOf(name)
-    if group ~= nil and group.on ~= on then
-      group.on = on
-      saveGroups()
-    end
+    groupEdit.put(name, groupOf(name), "on", on)
   end
 
   -- Saves custom group name's icon size, clamped to GROUP_SIZE.
   function s.setBuffGroupSize(name, size)
-    local group = groupOf(name)
-    size = groupSize(size)
-    if group ~= nil and size ~= nil and size ~= group.size then
-      group.size = size
-      saveGroups()
-    end
+    groupEdit.put(name, groupOf(name), "size", groupSize(size))
   end
 
-  -- Saves field of custom group name's label id, "Time" or "Stacks", as src/labels checks it, or with preview shows it
-  -- until the next save without saving it. Returns whether it changed, or saved a previewed value.
-  local labelPreviewed = false
+  -- Saves one field of custom group name's label id, "Time" or "Stacks", or with preview shows it, and returns whether
+  -- it changed, as edits.put.
   function s.setBuffGroupLabel(name, id, field, value, preview)
     local group = groupOf(name)
-    local setting = group and group.labels[id]
-    value = labels.check(field, value)
-    if setting == nil or value == nil or value == setting[field] and (preview or not labelPreviewed) then
-      return false
-    end
-    setting[field] = value
-    labelPreviewed = preview == true
-    if preview then
-      groupsVersion = groupsVersion + 1
-    else
-      saveGroups()
-    end
-    return true
+    return groupEdit.put("labels", group and group.labels[id], field, labels.check(field, value), preview)
   end
 
   -- Puts custom group name's labels back to their defaults.
@@ -687,32 +656,15 @@ function savedauras.load(store)
       for id, default in pairs(savedauras.GROUP_LABELS) do
         group.labels[id] = labels.read(nil, default)
       end
-      saveGroups()
+      groupEdit.changed()
     end
   end
 
-  -- Saves field of row's src/timerbars record as src/timerbars checks it, or with preview shows it until the next save
-  -- without saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed
-  -- value.
-  local previewed = false
+  -- Saves one field of row's src/timerbars record, or with preview shows it, and returns whether it changed, as
+  -- edits.put.
   function s.setAuraTimer(row, field, value, preview)
-    local group = groupOf(row)
-    local record = group and group.timers or timers[row]
-    value = timerbars.check(field, value)
-    if record == nil or value == nil or value == record[field] and (preview or not previewed) then
-      return false
-    end
-    record[field] = value
-    previewed = preview == true
-    if group ~= nil then
-      groupsVersion = groupsVersion + 1
-      if not preview then
-        saveGroups()
-      end
-    elseif not preview then
-      saveTimers()
-    end
-    return true
+    local edit = groupOf(row) and groupEdit or rowEdit
+    return edit.put("timers", s.auraTimers(row), field, timerbars.check(field, value), preview)
   end
 
   return s

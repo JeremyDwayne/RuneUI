@@ -8,8 +8,11 @@ local savedappearance = require("src/savedappearance")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
+local util = require("src/util")
 
 local barupgrade = {}
+
+local tableOr = util.tableOr
 
 -- The old element: its bar's top inside its layer, the room it kept for the global cooldown, a row's height with its
 -- gap, a familiar bar's, and the gap between two of its parts, or from the global cooldown to a row.
@@ -30,10 +33,6 @@ local ANCHORS = {
   resource = { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 },
   castbar = { target = "resource", side = "bottom", align = "center", gap = 0, offset = 0 },
 }
-
-local function tableOr(value)
-  return type(value) == "table" and value or {}
-end
 
 -- A saved height, or nil when it is not a number, which leaves the height src/savedupgrade kept.
 local function height(value)

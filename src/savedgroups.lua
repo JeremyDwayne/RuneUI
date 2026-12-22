@@ -6,6 +6,7 @@
 -- icons changed. Pure: reads and writes go through a store with get(key),
 -- set(key, table) and delete(key), so specs use a fake.
 local buffmatch = require("src/buffmatch")
+local edits = require("src/edits")
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
@@ -14,9 +15,6 @@ local timerbars = require("src/timerbars")
 local util = require("src/util")
 
 local savedgroups = {}
-
--- Counts every change to the bars and every load of them, so a version from another profile never matches.
-local version = 0
 
 local whole = util.whole
 local indexOf = util.indexOf
@@ -217,7 +215,7 @@ local COMMON = {
 
 -- Each of a bar's src/labels settings by LABELS id, from saved, a stored bar or nil.
 local function readLabels(saved)
-  local own = type(saved.labels) == "table" and saved.labels or {}
+  local own = util.tableOr(saved.labels)
   local out = {}
   for _, def in ipairs(savedgroups.LABELS) do
     local default = def.default
@@ -233,8 +231,8 @@ end
 -- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
 -- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
-  saved = type(saved) == "table" and saved or {}
-  local styles = type(saved.styles) == "table" and saved.styles or {}
+  saved = util.tableOr(saved)
+  local styles = util.tableOr(saved.styles)
   local group =
     { keys = stringsOnly(saved.keys), styles = {}, labels = readLabels(saved), timers = timerbars.read(saved.timers) }
   for field, check in pairs(SETTINGS) do
@@ -296,8 +294,7 @@ function savedgroups.saved(store, added)
   for _, default in ipairs(savedgroups.GROUPS) do
     names[#names + 1] = default.name
   end
-  local index = store.get(savedgroups.INDEX)
-  local saved = added or type(index) == "table" and type(index.names) == "table" and index.names or {}
+  local saved = added or util.tableOr(util.tableOr(store.get(savedgroups.INDEX)).names)
   for _, name in ipairs(saved) do
     if savedgroups.customNumber(name) ~= nil and indexOf(names, name) == nil then
       names[#names + 1] = name
@@ -381,19 +378,18 @@ end
 function savedgroups.load(store)
   local groups, added, stored, order = readGroups(store)
   local known = readKnown(store.get("known"))
-  local savedIndex = store.get(savedgroups.INDEX)
+  local savedIndex = util.tableOr(store.get(savedgroups.INDEX))
   local all = {}
   for _, field in ipairs(TILE_FIELDS) do
-    all[field] = colourOr("default", type(savedIndex) == "table" and savedIndex[field]) or "default"
+    all[field] = colourOr("default", savedIndex[field]) or "default"
   end
   -- The weapon specials used from an Essence of Finality.
-  local essence = stringsOnly(type(savedIndex) == "table" and savedIndex.essence)
+  local essence = stringsOnly(savedIndex.essence)
   -- How the player changed abilities' icons, src/tileicon records by key.
   local icons = {}
-  for key, art in pairs(type(savedIndex) == "table" and type(savedIndex.icons) == "table" and savedIndex.icons or {}) do
+  for key, art in pairs(util.tableOr(savedIndex.icons)) do
     icons[key] = type(key) == "string" and tileicon.read(art) or nil
   end
-  version = version + 1
 
   -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and the
   -- changed icons.
@@ -408,31 +404,33 @@ function savedgroups.load(store)
     })
   end
 
-  -- Saves the bars named, or every bar the first time anything is saved.
-  local function save(...)
-    version = version + 1
-    local names = { ... }
+  local function saveBar(name)
+    local out = labels.saving(groups[name], LABEL_DEFAULTS)
+    out.timers = timerbars.saving(groups[name].timers)
+    -- A hands list left empty shows the style's, so it is not saved.
+    out.styles = {}
+    for id, list in pairs(groups[name].styles) do
+      if #list > 0 or not id:find(".", 1, true) then
+        out.styles[id] = list
+      end
+    end
+    store.set(savedgroups.PREFIX .. name, out)
+  end
+
+  -- Saves the bar an id names, or for any other id the index, and all of them the first time anything is saved.
+  local edit = edits.new(function(id)
+    if stored and groups[id] then
+      saveBar(id)
+      return
+    end
+    saveIndex()
     if not stored then
       stored = true
-      names = {}
       for name in pairs(groups) do
-        names[#names + 1] = name
+        saveBar(name)
       end
-      saveIndex()
     end
-    for _, name in ipairs(names) do
-      local out = labels.saving(groups[name], LABEL_DEFAULTS)
-      out.timers = timerbars.saving(groups[name].timers)
-      -- A hands list left empty shows the style's, so it is not saved.
-      out.styles = {}
-      for id, list in pairs(groups[name].styles) do
-        if #list > 0 or not id:find(".", 1, true) then
-          out.styles[id] = list
-        end
-      end
-      store.set(savedgroups.PREFIX .. name, out)
-    end
-  end
+  end)
 
   -- The list of name's bar that shows with style: its shared list, or style's own.
   local function listFor(name, style)
@@ -451,14 +449,11 @@ function savedgroups.load(store)
     added[#added + 1] = name
     order[#order + 1] = name
     saveIndex()
-    save(name)
+    edit.changed(name)
     return name
   end
 
   local s = {}
-  -- The bars, "all" for the tile colours of every bar and "icons" for the icons' own, holding a previewed value not yet
-  -- saved.
-  local previewed = {}
 
   -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
   -- Read only.
@@ -467,30 +462,12 @@ function savedgroups.load(store)
   end
 
   -- Saves the tile colour field, "background" or "border", for every bar, "default" or 0xRRGGBB, or with preview
-  -- shows it until the next save without saving it. Returns whether it changed or saved a previewed value.
+  -- shows it, and returns whether it changed, as edits.put.
   function s.setTileColour(field, value, preview)
-    value = colourOr("default", value)
-    if all[field] == nil or value == nil or value == all[field] and (preview or not previewed.all) then
-      return false
-    end
-    all[field] = value
-    version = version + 1
-    previewed.all = preview or nil
-    if not preview then
-      if stored then
-        saveIndex()
-      else
-        save()
-      end
-    end
-    return true
+    return edit.put("all", all[field] and all, field, colourOr("default", value), preview)
   end
 
-  -- A number that changes with every change to a bar and with every profile loaded, so callers rebuild what
-  -- depends on the bars only after one.
-  function s.groupsVersion()
-    return version
-  end
+  s.groupsVersion = edit.version
 
   -- Names of the bars in use, in the order the player put them in, a new one last.
   function s.groupNames()
@@ -506,8 +483,7 @@ function savedgroups.load(store)
     end
     table.remove(order, from)
     table.insert(order, index, name)
-    saveIndex()
-    save()
+    edit.changed("order")
     return true
   end
 
@@ -516,9 +492,8 @@ function savedgroups.load(store)
     return groups[name]
   end
 
-  -- Saves one of name's settings as its SETTINGS check takes it, or with preview shows it until the next save without
-  -- saving it. A value the check refuses changes nothing. Returns whether the setting changed or a previewed value
-  -- saved, saving only then.
+  -- Saves one of name's settings as its SETTINGS check takes it, or with preview shows it, and returns whether it
+  -- changed, as edits.put.
   function s.setGroup(name, field, value, preview)
     local group = groups[name]
     local check = SETTINGS[field]
@@ -526,59 +501,23 @@ function savedgroups.load(store)
       return false
     end
     value = check(value)
-    local same = value == group[field] or (field == "rule" and showrules.same(value, group.rule))
-    if value == nil or same and (preview or not previewed[name]) then
-      return false
+    if field == "rule" and showrules.same(value, group.rule) then
+      value = group.rule
     end
-    group[field] = value
-    if preview then
-      previewed[name] = true
-      version = version + 1
-    else
-      previewed[name] = nil
-      save(name)
-    end
-    return true
+    return edit.put(name, group, field, value, preview)
   end
 
-  -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
-  -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
+  -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setLabel(name, id, field, value, preview)
     local group = groups[name]
-    local setting = group and group.labels[id]
-    value = labels.check(field, value)
-    if setting == nil or value == nil or value == setting[field] and (preview or not previewed[name]) then
-      return false
-    end
-    setting[field] = value
-    if preview then
-      previewed[name] = true
-      version = version + 1
-    else
-      previewed[name] = nil
-      save(name)
-    end
-    return true
+    return edit.put(name, group and group.labels[id], field, labels.check(field, value), preview)
   end
 
-  -- Saves field of name's src/timerbars record as src/timerbars checks it, or with preview shows it until the next
-  -- save without saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed
-  -- value.
+  -- Saves one field of name's src/timerbars record, or with preview shows it, and returns whether it changed, as
+  -- edits.put.
   function s.setGroupTimer(name, field, value, preview)
     local group = groups[name]
-    value = timerbars.check(field, value)
-    if group == nil or value == nil or value == group.timers[field] and (preview or not previewed[name]) then
-      return false
-    end
-    group.timers[field] = value
-    if preview then
-      previewed[name] = true
-      version = version + 1
-    else
-      previewed[name] = nil
-      save(name)
-    end
-    return true
+    return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
   end
 
   -- Gives every other bar name's label settings and buff style, saving the bars that change.
@@ -592,7 +531,7 @@ function savedgroups.load(store)
       if not same then
         group.labels = readLabels({ labels = source.labels })
         group.buffStyle = source.buffStyle
-        save(other)
+        edit.changed(other)
       end
     end
   end
@@ -602,7 +541,7 @@ function savedgroups.load(store)
     local group = groups[name]
     group.labels = readLabels({})
     group.buffStyle = COMMON.buffStyle
-    save(name)
+    edit.changed(name)
   end
 
   -- Adds an empty bar and returns its name.
@@ -627,9 +566,8 @@ function savedgroups.load(store)
     table.remove(added, at)
     table.remove(order, indexOf(order, name))
     groups[name] = nil
-    saveIndex()
     store.delete(savedgroups.PREFIX .. name)
-    save()
+    edit.changed("order")
     return true
   end
 
@@ -660,8 +598,8 @@ function savedgroups.load(store)
   -- change to the bars.
   local readsTarget, targetVersion = false, nil
   function s.groupsReadTarget()
-    if targetVersion ~= version then
-      targetVersion, readsTarget = version, false
+    if targetVersion ~= edit.version() then
+      targetVersion, readsTarget = edit.version(), false
       for _, group in pairs(groups) do
         readsTarget = readsTarget or group.targetTime and holdsDebuff(group)
       end
@@ -677,7 +615,7 @@ function savedgroups.load(store)
       return false
     end
     table.insert(list, key)
-    save(name)
+    edit.changed(name)
     return true
   end
 
@@ -687,7 +625,7 @@ function savedgroups.load(store)
     local at = indexOf(list, key)
     if at ~= nil then
       table.remove(list, at)
-      save(name)
+      edit.changed(name)
     end
   end
 
@@ -700,7 +638,7 @@ function savedgroups.load(store)
     end
     table.remove(list, from)
     table.insert(list, whole(clamp(index, 1, #list + 1)), key)
-    save(name)
+    edit.changed(name)
   end
 
   -- Swaps keys a and b within name's list for style.
@@ -712,7 +650,7 @@ function savedgroups.load(store)
       return
     end
     list[i], list[j] = b, a
-    save(name)
+    edit.changed(name)
   end
 
   -- Whether the weapon special with key is used from an Essence of Finality rather than from its weapon, on every bar.
@@ -730,8 +668,7 @@ function savedgroups.load(store)
     else
       table.remove(essence, at)
     end
-    saveIndex()
-    save()
+    edit.changed("essence")
   end
 
   -- How the player changed the icon of the ability with key on every bar, a src/tileicon record, or nil. Read only.
@@ -745,8 +682,7 @@ function savedgroups.load(store)
     local art = icons[key]
     if value ~= nil and value ~= (art and art[field]) then
       icons[key] = tileicon.with(art, field, value)
-      saveIndex()
-      save()
+      edit.changed("icons")
     end
   end
 
@@ -754,26 +690,22 @@ function savedgroups.load(store)
   function s.resetTileIcon(key)
     if icons[key] ~= nil then
       icons[key] = tileicon.read({ background = icons[key].background })
-      saveIndex()
-      save()
+      edit.changed("icons")
     end
   end
 
   -- Saves rgb, 0xRRGGBB, as the background of the ability's icon on every bar, or nil for each bar's own, or with
   -- preview shows it until the next save without saving it. Returns whether it changed or saved a previewed value.
+  local previewed = false
   function s.setTileBackground(key, rgb, preview)
     local art = icons[key]
     rgb = tileicon.check("background", rgb)
-    if rgb == (art and art.background) and (preview or not previewed.icons) then
+    if rgb == (art and art.background) and (preview or not previewed) then
       return false
     end
     icons[key] = tileicon.with(art, "background", rgb)
-    version = version + 1
-    previewed.icons = preview or nil
-    if not preview then
-      saveIndex()
-      save()
-    end
+    previewed = preview
+    edit.changed("icons", preview)
     return true
   end
 

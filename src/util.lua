@@ -15,6 +15,11 @@ function util.whole(n)
   return math.tointeger(n) or n
 end
 
+-- value when it is a table, such as one read from the store, or a new one.
+function util.tableOr(value)
+  return type(value) == "table" and value or {}
+end
+
 -- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the game
 -- reads as markup, or nil when nothing is left.
 function util.title(value, max)

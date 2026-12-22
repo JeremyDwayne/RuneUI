@@ -129,18 +129,17 @@ end
 
 -- Reads the index, keeping Default first under the name it was given and dropping malformed entries.
 local function readIndex(saved)
-  saved = type(saved) == "table" and saved or {}
-  local entries = type(saved.list) == "table" and saved.list or {}
-  local first = type(entries[1]) == "table"
-    and math.tointeger(entries[1].id) == profiles.DEFAULT
-    and cleanName(entries[1].name)
+  saved = util.tableOr(saved)
+  local entries = util.tableOr(saved.list)
+  local default = util.tableOr(entries[1])
+  local first = math.tointeger(default.id) == profiles.DEFAULT and cleanName(default.name)
   local list = { { id = profiles.DEFAULT, name = first or "Default" } }
   local known = { [profiles.DEFAULT] = true }
   local taken = { [list[1].name:lower()] = true }
   local nextId = 2
   for _, entry in ipairs(entries) do
-    local id = type(entry) == "table" and math.tointeger(entry.id)
-    local name = type(entry) == "table" and cleanName(entry.name)
+    entry = util.tableOr(entry)
+    local id, name = math.tointeger(entry.id), cleanName(entry.name)
     if id and id > profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
       list[#list + 1] = { id = id, name = name }
       known[id] = true
@@ -150,7 +149,7 @@ local function readIndex(saved)
   end
   local active = math.tointeger(saved.active)
   local characters = {}
-  for key, id in pairs(type(saved.characters) == "table" and saved.characters or {}) do
+  for key, id in pairs(util.tableOr(saved.characters)) do
     id = math.tointeger(id)
     if type(key) == "string" and known[id] then
       characters[key] = id

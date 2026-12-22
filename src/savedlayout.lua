@@ -208,10 +208,10 @@ end
 -- The saved places of the stack bars group: { perStyle, home = the anchor last chosen for it, styles = { [style] = {
 -- anchor, position, home } } }, each style's kept only while each has its own.
 local function readPlaces(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local places = { perStyle = saved.perStyle == true, home = copyAnchor(saved.home), styles = {} }
   for _, style in ipairs(showrules.STYLES) do
-    local place = type(saved.styles) == "table" and saved.styles[style]
+    local place = util.tableOr(saved.styles)[style]
     if places.perStyle and type(place) == "table" then
       local own = { anchor = copyAnchor(place.anchor), position = copyPosition(place.position) }
       own.home = copyAnchor(place.home)

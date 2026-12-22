@@ -2,6 +2,7 @@
 -- under "seenBars", shared by every profile, which untilWorn bars' items have been worn. Pure: reads and writes go
 -- through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
+local edits = require("src/edits")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
 local styling = require("src/style")
@@ -85,7 +86,7 @@ savedbars.CHECKS = CHECKS
 -- A bar's labels from saved, a stored bar, over defaults, a src/bardefs bar's labels. A bar saved before labels had
 -- settings kept whether its value showed under text and the size of every label under textSize.
 local function readLabels(saved, defaults)
-  local own = type(saved.labels) == "table" and saved.labels or {}
+  local own = util.tableOr(saved.labels)
   local out = {}
   for id, default in pairs(defaults) do
     local legacy = { size = labels.check("size", saved.textSize) }
@@ -98,7 +99,7 @@ local function readLabels(saved, defaults)
 end
 
 local function readBar(saved, def)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local bar = bardefs.defaults(def.name)
   for field in pairs(bar) do
     if field == "labels" then
@@ -115,15 +116,12 @@ end
 
 -- Loads the resource bars from store, reading an unknown or malformed setting as its default.
 function savedbars.load(store)
-  local saved = store.get(KEY)
-  saved = type(saved) == "table" and saved or {}
+  local saved = util.tableOr(store.get(KEY))
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
     bars[def.name] = readBar(saved[def.name], def)
   end
-  local version = 0
-  local seen = store.get("seenBars")
-  seen = type(seen) == "table" and seen or {}
+  local seen = util.tableOr(store.get("seenBars"))
 
   -- Saves every bar, each bar's labels as only what differs from its defaults.
   local function save()
@@ -133,16 +131,7 @@ function savedbars.load(store)
     end
     store.set(KEY, out)
   end
-
-  local function take(name, field, value)
-    local bar = bars[name]
-    value = CHECKS[field](value, bardefs.BY_NAME[name])
-    if bar[field] == nil or value == nil or value == bar[field] then
-      return
-    end
-    bar[field] = value
-    version = version + 1
-  end
+  local edit = edits.new(save)
 
   local s = {}
 
@@ -151,43 +140,31 @@ function savedbars.load(store)
     return bars
   end
 
-  -- A number that changes with every change to a resource bar.
-  function s.barsVersion()
-    return version
+  s.barsVersion = edit.version
+
+  -- Shows value for one of name's settings until the next save. A value its check refuses, or a setting the bar does
+  -- not have, changes nothing.
+  function s.previewBar(name, field, value)
+    local bar = bars[name]
+    edit.put(name, bar[field] ~= nil and bar or nil, field, CHECKS[field](value, bardefs.BY_NAME[name]), true)
   end
 
-  -- Saves one of name's settings. A value its check refuses changes nothing.
+  -- Saves one of name's settings.
   function s.setBar(name, field, value)
-    take(name, field, value)
+    s.previewBar(name, field, value)
     save()
   end
 
-  -- Shows value until the next save without saving it, as a colour drag does before its release.
-  s.previewBar = take
-
-  -- Saves field of name's label id as src/labels checks it, or with preview shows it until the next save without
-  -- saving it, as a colour drag does before its release. Returns whether it changed, or saved a previewed value.
-  local previewed = false
+  -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.
   function s.setBarLabel(name, id, field, value, preview)
-    local setting = bars[name].labels and bars[name].labels[id]
-    value = labels.check(field, value)
-    if setting == nil or value == nil or value == setting[field] and (preview or not previewed) then
-      return false
-    end
-    setting[field] = value
-    previewed = preview == true
-    version = version + 1
-    if not preview then
-      save()
-    end
-    return true
+    local own = bars[name].labels
+    return edit.put("labels", own and own[id], field, labels.check(field, value), preview)
   end
 
   -- Puts name's labels back to their defaults.
   function s.resetBarLabels(name)
     bars[name].labels = bardefs.defaults(name).labels
-    version = version + 1
-    save()
+    edit.changed()
   end
 
   -- { [name] = true } for each untilWorn bar whose item has been worn, shared by every profile. Read only.
@@ -205,8 +182,7 @@ function savedbars.load(store)
 
   function s.resetBar(name)
     bars[name] = bardefs.defaults(name)
-    version = version + 1
-    save()
+    edit.changed()
   end
 
   return s

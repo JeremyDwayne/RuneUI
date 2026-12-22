@@ -1,6 +1,8 @@
 -- When a cooldown bar, resource bar, buff or debuff shows: always, in combat or with a target, and with which
 -- combat styles and hands. A rule is { show, styles, hands }: show a SHOWS id, styles a set of combat styles or
 -- nil for every style, and hands a HANDS id. Pure.
+local util = require("src/util")
+
 local showrules = {}
 
 showrules.STYLES = { "necromancy", "magic", "ranged", "melee" }
@@ -42,7 +44,7 @@ end
 
 -- A new rule from a saved one, with anything missing or malformed showing always.
 function showrules.read(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   return {
     show = idIn(showrules.SHOWS, saved.show) or "always",
     styles = readStyles(saved.styles),

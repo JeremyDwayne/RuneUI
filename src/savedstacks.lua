@@ -29,12 +29,11 @@ end
 
 -- Loads the group from store, dropping unknown names.
 function savedstacks.load(store)
-  local saved = store.get(savedstacks.KEY)
-  saved = type(saved) == "table" and saved or {}
-  local order = savedstacks.complete(type(saved.order) == "table" and saved.order or {})
+  local saved = util.tableOr(store.get(savedstacks.KEY))
+  local order = savedstacks.complete(util.tableOr(saved.order))
   local alone = {}
   for _, name in ipairs(order) do
-    alone[name] = type(saved.alone) == "table" and saved.alone[name] == true or nil
+    alone[name] = util.tableOr(saved.alone)[name] == true or nil
   end
   local grouped
 

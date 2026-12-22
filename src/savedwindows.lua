@@ -25,8 +25,7 @@ end
 -- Loads the opacities from store, dropping unknown windows and malformed values.
 function savedwindows.load(store)
   local opacities = {}
-  local saved = store.get("windows")
-  for name, percent in pairs(type(saved) == "table" and saved or {}) do
+  for name, percent in pairs(util.tableOr(store.get("windows"))) do
     if FADES[name] then
       opacities[name] = opacity(percent)
     end

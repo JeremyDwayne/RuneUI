@@ -3,6 +3,7 @@
 -- pixels, size "hud" to follow the Style page's text size or points, and colour "hud" to follow the element's own
 -- text colour, a COLOURS id or 0xRRGGBB. Pure.
 local style = require("src/style")
+local util = require("src/util")
 
 local labels = {}
 
@@ -59,7 +60,7 @@ end
 
 -- A setting from saved, a stored table or nil, with default's value for each field missing or malformed.
 function labels.read(saved, default)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local setting = {}
   for _, field in ipairs(labels.FIELDS) do
     local value = CHECKS[field](saved[field])

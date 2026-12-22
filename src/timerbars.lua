@@ -4,6 +4,7 @@
 -- colour, each buff's own, or the colour of each buff's combat style. A record holds every field;
 -- saving keeps only those that differ from the defaults, so a profile string stays short. Pure.
 local style = require("src/style")
+local util = require("src/util")
 
 local timerbars = {}
 
@@ -80,7 +81,7 @@ end
 
 -- A record from saved, a stored table or nil, with the default for each field missing or malformed.
 function timerbars.read(saved)
-  saved = type(saved) == "table" and saved or {}
+  saved = util.tableOr(saved)
   local record = {}
   for _, field in ipairs(timerbars.FIELDS) do
     local value = CHECKS[field](saved[field])

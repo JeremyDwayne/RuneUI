@@ -36,6 +36,8 @@ local util = require("src/util")
 
 local savedupgrade = {}
 
+local tableOr = util.tableOr
+
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
 local VERSION = 17
 local KEY = "upgraded"
@@ -121,10 +123,6 @@ local function split(joined)
     keys[#keys + 1] = key
   end
   return keys
-end
-
-local function tableOr(value)
-  return type(value) == "table" and value or {}
 end
 
 -- The ability keys of list that drop does not hold, in order.
