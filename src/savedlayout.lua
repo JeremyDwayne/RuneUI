@@ -1,6 +1,5 @@
 -- Saved HUD layout: each element's position and anchor, a place for each combat style's stack bars, and whether edit
--- mode snaps. Pure: reads and writes
--- go through a store with get(key) and set(key, table), so specs use a fake.
+-- mode snaps. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
 local layout = require("src/layout")
 local savedauras = require("src/savedauras")
@@ -277,6 +276,21 @@ function savedlayout.load(store, windowHeight, windowWidth)
     store.set("stackPlaces", places)
   end
 
+  -- Takes name, a bar deleted or put in the stack bars group, out of the group's places: its home becomes the anchor it
+  -- has now, and a style's place that hung from name becomes the default.
+  local function leaveTarget(name)
+    if places.home ~= nil and places.home.target == name then
+      places.home = copyAnchor(anchors[STACKS])
+    end
+    for _, place in pairs(places.styles) do
+      if place.anchor ~= nil and place.anchor.target == name or place.home ~= nil and place.home.target == name then
+        place.anchor = copyAnchor(savedlayout.DEFAULT_ANCHORS[STACKS])
+        place.home = place.anchor
+      end
+    end
+    savePlace()
+  end
+
   -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
   -- major group's default centres a row majorWidth wide, or its default row without one.
   function s.positions(majorWidth)
@@ -409,6 +423,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     anchors[name], positions[name] = nil, nil
     store.set("layout", positions)
     store.set("anchors", anchors)
+    leaveTarget(name)
   end
 
   -- Forgets a deleted bar's place. What was anchored to it takes its anchor, or its position when it had none.
@@ -429,6 +444,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     positions[name] = nil
     store.set("layout", positions)
     store.set("anchors", anchors)
+    leaveTarget(name)
   end
 
   -- Whether edit mode snaps drags and draws its grid.

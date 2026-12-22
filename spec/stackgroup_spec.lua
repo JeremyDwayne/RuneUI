@@ -124,12 +124,45 @@ describe("the stack bars group", function()
     assert.is_nil(s.anchors().souls)
   end)
 
-  it("drops the anchor of a bar the group hangs from as that bar goes back in", function()
-    local s = settings.load(fakeStore())
-    s.setStackAlone("souls", true)
-    s.setAnchor("souls", { target = "major", side = "top", align = "center", gap = 0, offset = 0 })
-    s.setAnchor("stacks", { target = "souls", side = "top", align = "center", gap = 0, offset = 0 })
-    s.setStackAlone("souls", false)
-    assert.are.equal("resource", s.anchors().stacks.target)
+  -- An anchor under target.
+  local function under(target)
+    return { target = target, side = "bottom", align = "center", gap = 0, offset = 0 }
+  end
+
+  it("goes back under adrenaline as the bar it hangs from is put in it, with the cast bar still under it", function()
+    local h = hud()
+    local before = { h.at("stacks"), h.at("castbar") }
+    h.saved.setStackAlone("bow", true)
+    h.saved.setAnchor("bow", nil)
+    h.saved.setPosition("bow", { x = 300, y = -700, anchorX = 0.5, anchorY = 1 })
+    h.saved.setAnchor("stacks", under("bow"))
+    h.saved.setStackAlone("bow", false)
+    h.arrange()
+    assert.are.same(before, { h.at("stacks"), h.at("castbar") })
+  end)
+
+  it("keeps the cast bar under it as the added bar it hangs from is deleted", function()
+    local h = hud()
+    local name = h.saved.addGroup()
+    h.elements[name] = element(fake.component(), 40, 40)
+    h.saved.setAnchor("stacks", under(name))
+    h.arrange()
+    local drop = h.at("castbar")[2] - h.at("stacks")[2]
+    h.saved.deleteGroup(name)
+    h.elements[name] = nil
+    h.arrange()
+    assert.are.equal(drop, h.at("castbar")[2] - h.at("stacks")[2])
+  end)
+
+  it("starts under adrenaline in a style whose place hung from a bar that has gone", function()
+    local h = hud()
+    h.saved.useStackStyle("magic")
+    h.saved.setStacksPerStyle(true)
+    local name = h.saved.addGroup()
+    h.saved.setAnchor("stacks", under(name))
+    h.saved.useStackStyle("melee")
+    h.saved.deleteGroup(name)
+    h.saved.useStackStyle("magic")
+    assert.are.same({ "resource", "resource" }, { h.saved.anchors().stacks.target, h.saved.homes().stacks.target })
   end)
 end)

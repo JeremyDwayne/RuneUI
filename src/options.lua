@@ -476,8 +476,8 @@ function options.create(root, deps)
     closeConfirm()
     confirm = popupwindow.confirm(root, {
       title = "Reset positions?",
-      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot. "
-        .. "Your groups and settings stay.",
+      body = "Every frame, bar, ability group and buff and debuff row goes back to its default spot, "
+        .. "and every stack bar into the stack bars group. Your ability groups and settings stay.",
       cancelLabel = "Cancel",
       confirmLabel = "Reset positions",
       onConfirm = function()
