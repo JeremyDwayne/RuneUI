@@ -180,7 +180,8 @@ function party.tracker()
       return
     end
     local key = party.key(name)
-    inView[key] = math.max(0, (inView[key] or 0) + (isNear and 1 or -1))
+    local seen = (inView[key] or 0) + (isNear and 1 or -1)
+    inView[key] = seen > 0 and seen or nil
   end
 
   -- Whether the roster holds a member with party.key key.
