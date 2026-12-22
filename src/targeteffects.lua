@@ -169,6 +169,10 @@ length(PARASITE, { ticks = 15, cap = 50 })
 -- name arrives a tick after its debuff.
 local CAUSE_WINDOW = 2
 
+-- Ticks a timer holds at its last tick while its debuff still shows, as Bloated does after a cast from range. After
+-- them it shows no time, since the debuff was renewed unseen.
+local OVERTIME = 4
+
 -- Ticks after a target change within which a debuff the tracker remembers on that target takes its remembered
 -- timer when it shows, so a debuff var arriving after the target changes still finds it.
 local RECALL_WINDOW = 2
@@ -458,8 +462,8 @@ function targeteffects.tracker(varbit)
       for sprite, entry in pairs(shown) do
         if entry.ticks ~= nil then
           local left = entry.ticks - (tick - entry.start)
-          if left > 0 then
-            timers[sprite] = { left = left, full = entry.ticks }
+          if left > -OVERTIME then
+            timers[sprite] = { left = math.max(left, 1), full = entry.ticks }
             running = true
           else
             entry.ticks = nil

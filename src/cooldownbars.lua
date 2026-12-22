@@ -5,7 +5,6 @@
 local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
-local spirits = require("src/spirits")
 local util = require("src/util")
 
 local cooldownbars = {}
@@ -132,12 +131,11 @@ function cooldownbars.create(deps)
       if not shown then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
-        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, debuffs)
+        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, state.hasTarget and debuffs or nil)
         changed = element.update(tiles, since, global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do
-            -- The spirits' tracker stays in its row, as an icon shows no count of the spirits up.
-            bars.hidden[sprite] = sprite ~= spirits.ARMY or nil
+            bars.hidden[sprite] = true
           end
         end
       else

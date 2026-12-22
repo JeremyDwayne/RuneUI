@@ -837,7 +837,100 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("shows a debuff's time on the target dashed in place of the cooldown, until its bar says not to", function()
+  -- The rectangles the highlight on g's first tile is painted with, four for a solid border and more for a dashed one,
+  -- and its colour, or 0 with none.
+  local function borderOf(g)
+    local canvas = fake.find(function(c, d)
+      return c.parent == g.layer and d.rects ~= nil and d.width == 36 and d.height == 36
+    end)
+    return canvas and #canvas.rects or 0
+  end
+
+  -- The conjures' tile with buff running, in upkeep, a src/auras upkeep state.
+  local function army(upkeep, text, stacks)
+    local buff = text and { sprite = 30001, text = text, left = 9, full = 60, fill = 0.2, stacks = stacks }
+    if buff then
+      buff.partial = stacks ~= "4/4"
+    end
+    return { { key = "ARMY", name = "Army", initials = "A", icon = 30001, ready = true, buff = buff, upkeep = upkeep } }
+  end
+
+  it(
+    "shows an effect kept up plainly while on, in a solid border while ending and a dashed one while missing",
+    function()
+      local g = group(36)
+      g.setLook(samples.look({ runColour = BLUE }))
+      local function shows(text, rgb)
+        return fake.find(function(_, d)
+          return d.content == text and d.rgb == rgb
+        end) ~= nil
+      end
+      g.update(army("on", "52", "4/4"), 0)
+      assert.are.same(
+        { 0, 0, true, false },
+        { borderOf(g), #running(g).light, shows("52", 0xffffff), label("4/4") ~= nil }
+      )
+      fake.writes = 0
+      g.update(army("on", "52", "4/4"), 0)
+      g.step(0.1, 0.1)
+      assert.are.equal(0, fake.writes)
+      -- The count shows only while one is missing.
+      g.update(army("missing", "52", "3/4"), 0)
+      assert.are.same({ true, true, true }, { borderOf(g) > 4, shows("52", 0xffffff), label("3/4") ~= nil })
+      g.update(army("ending", "8", "4/4"), 0)
+      assert.are.same({ 4, true }, { borderOf(g), shows("8", BLUE) })
+      -- With none up the bar still stands in for the tracker in the buff rows.
+      g.update(army("missing"), 0)
+      assert.are.same({ true, true }, { borderOf(g) > 4, g.shownBuffs[30001] })
+      g.configure(savedgroups.bar({ size = 36, buffStyle = "off" }))
+      g.update(army("missing"), 0)
+      assert.are.same({ 0, nil }, { borderOf(g), g.shownBuffs[30001] })
+    end
+  )
+
+  it("flashes a tile as its effect nears its end and as it then goes, and at no other change", function()
+    local g = group(36)
+    local function flashes()
+      local flash = fake.find(function(c, d)
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 36
+      end)
+      g.step(1, 1)
+      return flash ~= nil
+    end
+    local function shown(...)
+      g.update(army(...), 0)
+      return flashes()
+    end
+    assert.is_false(shown("ending", "8", "4/4"))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_true(shown("ending", "10", "4/4"))
+    assert.is_false(shown("ending", "9", "4/4"))
+    assert.is_true(shown("missing"))
+    assert.is_false(shown("on", "60", "4/4"))
+    -- Swapping to a target without it is not a loss, nor is one that ended with its target.
+    assert.is_false(shown("missing"))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_true(shown("ending", "10", "4/4"))
+    assert.is_false(shown(nil))
+    assert.is_false(shown("missing"))
+    g.setLook(samples.look({ endFlash = false }))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_false(shown("ending", "10", "4/4"))
+  end)
+
+  it("hides an item's name while a time shows over its icon", function()
+    local g = group(30)
+    local bomb = { key = "ITEM_VULNERABILITY_BOMB", name = "Vulnerability bomb", initials = "V", icon = -48951 }
+    bomb.short, bomb.item, bomb.ready = "Vuln", true, true
+    bomb.debuff, bomb.upkeep = { sprite = 30098, text = "47", kind = "target" }, "on"
+    g.update({ bomb }, 0)
+    assert.are.same({ true, false }, { label("47") ~= nil, label("Vuln") ~= nil })
+    bomb.debuff, bomb.upkeep = nil, "missing"
+    g.update({ bomb }, 0)
+    assert.is_not_nil(label("Vuln"))
+  end)
+
+  it("shows a debuff's time on the target in place of the cooldown, until its bar says not to", function()
     local g = group(36)
     local bloat = {
       key = "NECROMANCY_BLOAT",
@@ -845,22 +938,23 @@ describe("cooldowngroup", function()
       initials = "B",
       icon = 30085,
       remaining = 17,
-      debuff = { sprite = 30098, text = "18", kind = "target" },
+      debuff = { sprite = 30098, text = "4", kind = "target" },
+      upkeep = "ending",
     }
     g.update({ bloat }, 0)
-    assert.are.same({ true, true, false }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    assert.are.same({ true, true, false }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
     fake.writes = 0
     g.update({ bloat }, 0)
     assert.are.equal(0, fake.writes)
     -- Another target without it shows the cooldown.
     local debuff = bloat.debuff
-    bloat.debuff = nil
+    bloat.debuff, bloat.upkeep = nil, nil
     g.update({ bloat }, 0)
-    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
-    bloat.debuff = debuff
+    assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
+    bloat.debuff, bloat.upkeep = debuff, "ending"
     g.configure(savedgroups.bar({ size = 36, targetTime = false }))
     g.update({ bloat }, 0)
-    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
   end)
 
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()

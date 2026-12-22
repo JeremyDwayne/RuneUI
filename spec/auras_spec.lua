@@ -189,6 +189,20 @@ describe("auras.tracker", function()
     assert.is_false(shown(tracker, "combatBuffs", AFTERSHOCK, { [tostring(AFTERSHOCK)] = "combat" }).highlight)
   end)
 
+  it("highlights a long buff in its last 30 seconds, and a debuff on the target in its last 5", function()
+    local tracker = auras.tracker()
+    tracker.onTick(buffs(ANTIFIRE, "12m"))
+    for _, case in ipairs({ { "1m", false }, { "31", false }, { "30", true } }) do
+      tracker.onTick(buffs(ANTIFIRE, case[1]))
+      assert.are.equal(case[2], shown(tracker, "upkeepBuffs", ANTIFIRE).highlight, case[1])
+    end
+    local BLOATED = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED
+    for _, case in ipairs({ { 9, false }, { 8, true } }) do
+      local timers = { [BLOATED] = { left = case[1], full = 35 } }
+      assert.are.equal(case[2], tracker.targetDebuff(BLOATED, { BLOATED }, timers).highlight, case[1])
+    end
+  end)
+
   it("highlights a short time only once it has fallen", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs(INCITE, "3"))

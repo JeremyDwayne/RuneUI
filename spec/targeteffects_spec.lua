@@ -212,9 +212,11 @@ describe("targeteffects.tracker", function()
     assert.are.same({ [BLOATED] = { left = 33, full = 35 } }, tracker.timers())
   end)
 
-  it("drops a timer once its time runs out with the icon still shown", function()
+  it("holds a timer at its last tick for a debuff that outlasts it by a few, then drops it", function()
     local tracker = timed()
-    steps(tracker, 36, { BLOATED })
+    steps(tracker, 39, { BLOATED })
+    assert.are.same({ [BLOATED] = { left = 1, full = 35 } }, tracker.timers())
+    step(tracker, { BLOATED })
     assert.are.same({}, tracker.timers())
   end)
 

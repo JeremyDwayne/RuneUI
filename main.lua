@@ -479,7 +479,7 @@ Event.Logic.Subscribe("hud", function()
   elements.familiarPoints.ease(LOGIC_SECONDS)
   bars.step(since, LOGIC_SECONDS)
   for name in pairs(view.AURA_STYLES) do
-    elements[name].step(since)
+    elements[name].step(since, LOGIC_SECONDS)
   end
   buffGroups.step(since)
 end)

@@ -120,27 +120,55 @@ describe("aurarow", function()
     assert.are_not.equal(fonts["24"], fonts["12m"])
   end)
 
-  it("outlines the spirits' tracker in the running buff's colour while one is missing or its time is short", function()
-    local row = auraRow()
-    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
-    local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
-    -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
-    local function outline()
-      return #outlineOf(row).rects
+  it(
+    "outlines the spirits' tracker dashed while one is missing, and in the running buff's colour near its end",
+    function()
+      local row = auraRow()
+      local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+      local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
+      -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
+      local function outline()
+        return #outlineOf(row).rects
+      end
+      row.update({ army }, false)
+      assert.is_true(outline() > 4)
+      assert.are.equal(0xffffff, samples.label("3/4").rgb)
+      fake.writes = 0
+      row.update({ army }, false)
+      assert.are.equal(0, fake.writes)
+      army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
+      row.update({ army }, false)
+      assert.are.equal(4, outline())
+      local time = fake.find(function(_, d)
+        return d.content == "8" and d.rgb == gold
+      end)
+      assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
     end
-    row.update({ army }, false)
-    assert.is_true(outline() > 4)
-    assert.are.equal(gold, samples.label("3/4").rgb)
-    fake.writes = 0
-    row.update({ army }, false)
-    assert.are.equal(0, fake.writes)
-    army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
-    row.update({ army }, false)
-    assert.are.equal(4, outline())
-    local time = fake.find(function(_, d)
-      return d.content == "8" and d.rgb == gold
-    end)
-    assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
+  )
+
+  it("flashes an upkeep buff as it nears its end and as it then goes, and no buff in another row", function()
+    for name, flashes in pairs({ upkeepBuffs = true, combatBuffs = false }) do
+      fake.reset()
+      local row = view.auraRow(fake.component(), view.AURA_STYLES[name], view.tooltip(fake.component()), function()
+        return {}
+      end)
+      local function flashed(model)
+        row.update({ { sprite = 1, text = "9m", highlight = false }, model }, false)
+        local flash = fake.find(function(c, d)
+          return c.parent == row.layer and d.fill and d.rgb == 0xffffff and (d.alpha or 1) < 1
+        end)
+        row.step(1, 1)
+        fake.writes = 0
+        row.step(1.02, 0.02)
+        assert.are.equal(0, fake.writes)
+        return flash ~= nil
+      end
+      assert.is_false(flashed({ sprite = 2, text = "1m", highlight = false }))
+      assert.are.equal(flashes, flashed({ sprite = 2, text = "30", highlight = true }))
+      assert.is_false(flashed({ sprite = 2, text = "29", highlight = true }))
+      assert.are.equal(flashes, flashed({ sprite = 2, missing = true, highlight = false }))
+      assert.is_false(flashed({ sprite = 2, missing = true, highlight = false }))
+    end
   end)
 
   it("draws a missing Keep up tile at full strength with a dashed outline and no time, steady after", function()

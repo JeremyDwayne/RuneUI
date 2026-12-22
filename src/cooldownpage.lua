@@ -598,7 +598,7 @@ function cooldownpage.create(page, width, height, deps)
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
   ruleform.row(showTab, 2, rightX, rowY(2), columnW, ROW_H, "Also show the buff in its buff row")
   controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
-  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show Bloat's time on your target")
+  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show debuff time on your target")
   controlsBy.targetTime = ruleform.check(showTab, rightX, rowY(3), columnW, ROW_H, setting("targetTime"))
   -- Built after the rows under it, so its list opens over them.
   controlsBy.abilities =

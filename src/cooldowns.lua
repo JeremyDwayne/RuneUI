@@ -1,5 +1,6 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
+local auras = require("src/auras")
 local buffmatch = require("src/buffmatch")
 local spirits = require("src/spirits")
 
@@ -636,6 +637,14 @@ function cooldowns.tracker(fromEssence)
       end
     end
     local buff = buffs and runningBuff(acting, icon, buffs)
+    local kept = debuffs and buffmatch.DEBUFFS[key]
+    local debuff = kept and debuffs(kept) or nil
+    local upkeep = nil
+    if buffs and icon == spirits.ARMY then
+      upkeep = auras.upkeep(buff)
+    elseif kept and (debuff or left <= 0) then
+      upkeep = auras.upkeep(debuff)
+    end
     if buff ~= nil and buff.text == nil then
       buff = nil
     end
@@ -647,7 +656,8 @@ function cooldowns.tracker(fromEssence)
       item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON or key:sub(1, #ITEM) == ITEM,
       short = SHORT[key],
       buff = buff,
-      debuff = debuffs ~= nil and buffmatch.DEBUFFS[key] ~= nil and debuffs(buffmatch.DEBUFFS[key]) or nil,
+      debuff = debuff,
+      upkeep = upkeep,
       recast = RECASTS[key] ~= nil,
       icon = icon,
       keybind = slot and slot.keybind or nil,
@@ -683,7 +693,9 @@ function cooldowns.tracker(fromEssence)
   -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
   -- buff runs with a time or a count carries that model as buff, found by src/buffmatch.
   -- debuffs(sprite): the src/auras model of a debuff on the target, or nil, which a tile whose ability leaves one
-  -- carries as debuff. recast marks an ability cast in stages.
+  -- carries as debuff; left out with no target. A tile whose ability's effect is to be kept up, the spirits or such a
+  -- debuff, carries its src/auras upkeep state as upkeep, a debuff missing only once the ability is off cooldown.
+  -- recast marks an ability cast in stages.
   function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)
     built = built or {}
     local tiles = {}

@@ -1,4 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
+local buffmatch = require("src/buffmatch")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local tileicon = require("src/tileicon")
@@ -248,7 +249,9 @@ describe("savedgroups", function()
     local s = savedgroups.load(fakeStore({}))
     for _, name in ipairs(s.groupNames()) do
       for _, style in ipairs(savedgroups.STYLES) do
-        s.remove(name, style, "NECROMANCY_BLOAT")
+        for key in pairs(buffmatch.DEBUFFS) do
+          s.remove(name, style, key)
+        end
       end
     end
     assert.is_false(s.groupsReadTarget())

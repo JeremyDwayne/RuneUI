@@ -329,7 +329,7 @@ describe("cooldownpage", function()
     fake.press("When to show")
     fake.tick(checkOn("Also show the buff in its buff row"))
     assert.are.equal(not before, h.saved.group("major").buffRow)
-    fake.tick(checkOn("Show Bloat's time on your target"))
+    fake.tick(checkOn("Show debuff time on your target"))
     assert.is_false(h.saved.group("major").targetTime)
   end)
 

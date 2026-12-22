@@ -173,6 +173,38 @@ describe("cooldowns.tracker", function()
     assert.are.same({ bloated, nil }, { tiles[1].debuff, tiles[2].debuff })
   end)
 
+  it("says whether an effect kept up is on, ending or missing, and a debuff's only with a target to have it", function()
+    local tracker = cooldowns.tracker()
+    local on = {}
+    local function found(sprite)
+      return on[sprite]
+    end
+    local function upkeep(key, buffs, debuffs)
+      return tracker.tiles({ key }, {}, nil, nil, nil, buffs, debuffs)[1].upkeep
+    end
+    for key, sprite in pairs({
+      NECROMANCY_BLOAT = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED,
+      MAGIC_COMBUST = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST,
+      ITEM_VULNERABILITY_BOMB = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63,
+    }) do
+      on[sprite] = nil
+      assert.are.same({ nil, "missing" }, { upkeep(key), upkeep(key, nil, found) }, key)
+      on[sprite] = { sprite = sprite, text = "18", highlight = false }
+      assert.are.equal("on", upkeep(key, nil, found))
+      on[sprite].highlight = true
+      assert.are.equal("ending", upkeep(key, nil, found))
+    end
+    tracker.seed(presets.INFO)
+    local ARMY, KEY = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP, "NECROMANCY_CONJURE_UNDEAD_ARMY"
+    assert.are.same({ nil, "missing" }, { upkeep(KEY), upkeep(KEY, found) })
+    on[ARMY] = { sprite = ARMY, text = "52", stacks = "3/4", partial = true, highlight = false }
+    assert.are.equal("missing", upkeep(KEY, found))
+    on[ARMY].partial = false
+    assert.are.equal("on", upkeep(KEY, found))
+    -- An ability with nothing to keep up says nothing.
+    assert.is_nil(upkeep("NECROMANCY_SOUL_SAP", found, found))
+  end)
+
   it("shows the Eldritch crossbow's Split Soul buff on its tile", function()
     local running = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL, text = "12" }
     local function buffs(sprite)

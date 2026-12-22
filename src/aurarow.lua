@@ -1,8 +1,10 @@
 -- An aura row: up to ten buff or debuff icons gathered at one end, each with its time left and stacks, and a
--- highlight in its refresh window, or shown as a src/timerlist of bars sorted by time left.
+-- highlight near its end, or shown as a src/timerlist of bars sorted by time left.
 local aurarow = {}
 
+local auras = require("src/auras")
 local draw = require("src/draw")
+local flash = require("src/flash")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
@@ -19,11 +21,12 @@ local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- Aura rows by HUD element: which end the icons gather at, and whether they are debuffs, edged in the look's
--- debuffEdge colour. name keys the row's icon size in a src/style look's auras, and its labels' settings.
+-- debuffEdge colour. name keys the row's icon size in a src/style look's auras, and its labels' settings. kept marks
+-- the row of buffs to keep up, whose icons flash near their end and as they then go.
 aurarow.STYLES = {
   targetDebuffs = { name = "targetDebuffs", align = "right", debuff = true, kind = "Debuff on target" },
   playerDebuffs = { name = "playerDebuffs", align = "left", debuff = true, kind = "Debuff on you" },
-  upkeepBuffs = { name = "upkeepBuffs", align = "left", kind = "Buff" },
+  upkeepBuffs = { name = "upkeepBuffs", align = "left", kind = "Buff", kept = true },
   combatBuffs = { name = "combatBuffs", align = "centre", kind = "Buff" },
 }
 -- What a tooltip calls a model that says its kind, as a debuff in a custom buff group does.
@@ -35,7 +38,7 @@ local AURA_MARGIN = 3
 -- With bars on, each tile has a 4px bar 1px below it.
 local AURA_BAR = 4
 local AURA_BAR_SPACE = 5
--- Bar stripes in the refresh window: white and black runs across the bar.
+-- Bar stripes near a buff's end: white and black runs across the bar.
 local STRIPE = 3
 local STRIPE_GAP = 2
 -- An icon's alpha under its time, so the time reads.
@@ -113,22 +116,23 @@ local function hideAura(parts, layer)
   set(parts.time, "hidden", true)
   set(parts.cover, "hidden", true)
   highlight.show(parts, "outline", layer, false)
+  flash.stop(parts)
 end
 
 -- Shows a src/auras model on parts, built on layer, at x, y in look. bars draws the bar and the bars-mode highlight,
 -- and text holds each label's style. The icon dims under its time, which always has an outline. A missing Keep up buff
--- draws inside a dashed outline, with no time. The tracker for the spirits, whose model says whether one is
--- missing, takes the running buff highlight's colour for its outline then, and for its time and ring in its last
--- seconds. Every outline draws just inside the tile's edge, so a row lines up with what it hangs from.
+-- draws inside a dashed outline, with no time, and so does the tracker for the spirits while one is missing. Near its
+-- end a buff's outline is solid, in the running buff highlight's colour, as is its time. Every outline draws just
+-- inside the tile's edge, so a row lines up with what it hangs from.
 local function showAura(parts, layer, model, x, y, size, bars, text, look)
   parts.group.place(x, y)
-  local mark = model.partial ~= nil and look.highlights.run.rgb or nil
+  local upkeep = auras.upkeep(model)
+  local ending = upkeep == "ending" and look.highlights.run.rgb or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
-  local striped = model.highlight and bars
-  local outlined = model.highlight or model.missing or model.partial
-  local border = model.highlight and not bars and "solid" or "dashed"
-  highlight.show(parts, "outline", layer, outlined, x, y, size, size, mark or COLOURS.highlight, border)
+  local striped = ending and bars
+  local border = ending and "solid" or "dashed"
+  highlight.show(parts, "outline", layer, upkeep ~= "on", x, y, size, size, ending or COLOURS.highlight, border)
   set(parts.edge, "hidden", false)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
@@ -136,8 +140,8 @@ local function showAura(parts, layer, model, x, y, size, bars, text, look)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
   local counted = model.stacks ~= nil and text.stacks.on
   local share = labels.timeShare(model.text or "", false)
-  styleFont(parts.time, text.time.fonts[share], look, false, model.highlight and mark or text.time.rgb, true)
-  styleFont(parts.stacks, text.stacks.font, look, false, model.partial and mark or text.stacks.rgb)
+  styleFont(parts.time, text.time.fonts[share], look, false, ending or text.time.rgb, true)
+  styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
   -- The time keeps clear of stacks shown with it.
   local at = { place = text.time.place, points = text.time.shares[share] }
   pos(parts.time, x + text.time.x, y + text.time.y + (counted and labels.clearance(at, text.stacks, size, 0) or 0))
@@ -174,12 +178,13 @@ local function auraStatus(model)
 end
 
 -- A row of up to 10 aura icons gathered at aura.align's end, sized by its look's auras entry. Each icon shows
--- its time left and stacks, and in its refresh window a highlight: a white ring, or with bars on a dashed
--- outline and a striped bar. update takes src/auras models, whether bars are on, the row's src/timerbars record and,
+-- its time left and stacks, and near its end a ring in the running buff highlight's colour, with a striped bar while
+-- bars are on. update takes src/auras models, whether bars are on, the row's src/timerbars record and,
 -- for a custom buff group, the entries it holds them by, a sprite or an ability key each, and returns whether bounds
 -- changed. bounds spans the shown tiles, at least one, so an empty row can still be dragged
 -- in edit mode. With the record showing bars, the row is a src/timerlist of the models' bars, its first at the place
--- the icons gather from, and origin is where that place sits in the layer; step(since) drains them on the Logic tick.
+-- the icons gather from, and origin is where that place sits in the layer; step(since, seconds) drains them and plays
+-- flashes on by seconds on the Logic tick.
 -- setLook refits the tiles when the icon size or a text height changes, and returns whether bounds changed.
 -- Hovering an icon shows the name and info from info(sprite), a src/icons index, over whether it is a buff or
 -- whose debuff, and its time left or stacks. A custom buff group's row, whose aura.name is no row of the look's, takes
@@ -226,6 +231,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
   local barSettings = { text = barText }
   -- The look shown.
   local shown = nil
+  -- The src/auras upkeep state each buff of a row kept up last had, by sprite, for flash.due, and whether a tile
+  -- flashes.
+  local upkeeps = {}
+  local flashing = false
 
   -- Whether model is a debuff, edged in the look's debuffEdge colour: every one in a debuff row, and in a custom buff
   -- group each that says its kind.
@@ -357,6 +366,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
       showAura(parts, layer, models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text, shown)
       set(parts.edge, "rgb", debuff and shown.debuffEdge or COLOURS.border)
       set(parts.fill, "rgb", debuff and shown.debuffEdge or COLOURS.dimText)
+      if aura.kept and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i])) and shown.endFlash then
+        flash.start(parts, layer, first + (i - 1) * step, AURA_MARGIN, size)
+        flashing = true
+      end
     end
     for i = count + 1, #tiles do
       hideAura(tiles[i], layer)
@@ -464,9 +477,19 @@ function aurarow.create(root, aura, tooltip, info, colour)
     end
     draw.destroy(layer)
   end
-  function row.step(since)
+  function row.step(since, seconds)
     if list ~= nil then
       list.step(since)
+    end
+    if not flashing then
+      return
+    end
+    flashing = false
+    for _, parts in ipairs(tiles) do
+      if parts.flashLeft ~= nil then
+        flash.step(parts, seconds)
+        flashing = flashing or parts.flashLeft ~= nil
+      end
     end
   end
   return row
