@@ -29,22 +29,20 @@ local damagemeter = require("src/damagemeter")
 local entities = require("src/entities")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
-local hidemenu = require("src/hidemenu")
 local hudparts = require("src/hudparts")
 local icons = require("src/icons")
 local keys = require("src/keys")
+local menus = require("src/menus")
 local minimapicon = require("src/minimapicon")
 local modules = require("src/modules")
 local options = require("src/options")
 local party = require("src/party")
-local platemenu = require("src/platemenu")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
 local resourcebars = require("src/resourcebars")
 local ribbon = require("src/ribbon")
 local savedammo = require("src/savedammo")
 local settings = require("src/settings")
-local rolemenu = require("src/rolemenu")
 local rolepicker = require("src/rolepicker")
 local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
@@ -737,7 +735,7 @@ local function profileChanged()
   optionsWindow.placeAll()
 end
 
--- The role picker, opened from src/rolemenu's Set role entry in a party member's right click menu. Esc closes it
+-- The role picker, opened from the Set role entry in a party member's right click menu. Esc closes it
 -- before anything under it.
 local rolePicker = rolepicker.create(top, {
   tags = partyTracker.tags,
@@ -788,19 +786,6 @@ minimapDeps.moved = function(lock, spot, x, y)
   end
   refresh()
 end
--- The right click menu over the minimap button gets Edit mode, unless it is open, and the ribbon's switches: out
--- of combat fading, action bar fading and hiding the button.
-Event.MiniMenuReady.Subscribe("runeuiMinimap", function(e)
-  if minimapIcon.hovered then
-    if not optionsWindow.editing() then
-      adapter.addMenuEntry(e, "Edit mode", optionsWindow.edit)
-    end
-    local appearance = saved.appearance()
-    for _, switch in ipairs(ribbon.SWITCHES) do
-      adapter.addMenuEntry(e, ribbon.menuText(switch, appearance), optionsWindow.flip, switch)
-    end
-  end
-end)
 Event.Draw.Subscribe("meter", damageMeter.follow)
 Event.Draw.Subscribe("minimap", minimapIcon.follow)
 
@@ -828,60 +813,57 @@ local function pickRole(name)
   end
 end
 
--- Set role over a party member. The row makes no client call while the group window is closed or lists no one, and two
--- reads for an entry that is not on an interface, and a hovered cell makes none.
-local roleMenu = rolemenu.create({
-  row = function(e)
-    if not groupReads.open or #groupReads.rows == 0 then
-      return nil
-    end
-    local row = adapter.groupRowEntry(e)
-    local member = row and groupReads.rows[row]
-    return member and member.name
-  end,
-  hovered = function()
-    return rowCells.hovered() or elements.party.hovered()
-  end,
-  pick = pickRole,
-  add = adapter.addMenuEntry,
-})
-Event.MiniMenuEntryAdded.Subscribe("runeuiRole", roleMenu.entry)
-Event.MiniMenuReady.Subscribe("runeuiRole", roleMenu.ready)
-
--- The Hide nameplate and Show nameplate entries at the bottom of an NPC's or player's right click menu. find
--- gives no name while that kind's names are off, and nothing is read while both are.
-local plateMenu = platemenu.create({
-  find = names.find,
-  toggle = {
-    npc = function(name)
-      saved.setNpcHidden(name, not saved.npcHidden(name))
+local add = adapter.addMenuEntry
+menus.subscribe({
+  menus.minimap({ icon = minimapIcon, options = optionsWindow, ribbon = ribbon, saved = saved, add = add }),
+  menus.role({
+    -- Makes no client call while the group window is closed or lists no one, and two reads for an entry that is not on
+    -- an interface.
+    row = function(e)
+      if not groupReads.open or #groupReads.rows == 0 then
+        return nil
+      end
+      local row = adapter.groupRowEntry(e)
+      local member = row and groupReads.rows[row]
+      return member and member.name
     end,
-    player = names.togglePlayer,
+    hovered = function()
+      return rowCells.hovered() or elements.party.hovered()
+    end,
+    pick = pickRole,
+    add = add,
+  }),
+  menus.plates({
+    -- Reads nothing while both kinds of names are off.
+    read = function(e)
+      local appearance = saved.appearance()
+      if appearance.nameplates or appearance.enemyNames then
+        return adapter.entityEntry(e)
+      end
+    end,
+    find = names.find,
+    toggle = {
+      npc = function(name)
+        saved.setNpcHidden(name, not saved.npcHidden(name))
+      end,
+      player = names.togglePlayer,
+    },
+    add = add,
+  }),
+  menus.hide({
+    saved = saved,
+    elements = elements,
+    groups = buffGroups,
+    info = auraNames.info,
+    changed = refresh,
+    add = add,
+  }),
+  {
+    ready = function(e)
+      optionsWindow.menuEntries(e, add)
+    end,
   },
-  add = adapter.addMenuEntry,
 })
-Event.MiniMenuEntryAdded.Subscribe("runeuiPlates", function(e)
-  local appearance = saved.appearance()
-  if appearance.nameplates or appearance.enemyNames then
-    plateMenu.entry(adapter.entityEntry(e))
-  end
-end)
-Event.MiniMenuReady.Subscribe("runeuiPlates", plateMenu.ready)
--- Hide <buff> at the bottom of the right click menu over a HUD buff or debuff while Shift shows its tooltip.
-local hideMenu = hidemenu.create({
-  saved = saved,
-  elements = elements,
-  groups = buffGroups,
-  info = auraNames.info,
-  add = adapter.addMenuEntry,
-  changed = refresh,
-})
-Event.MiniMenuReady.Subscribe("runeuiHide", hideMenu.ready)
--- Remove <name>, on the Buffs page Bar colour, and in the Cooldown manager Change icon and Background colour, at the
--- bottom of the right click menu over an icon on the options window.
-Event.MiniMenuReady.Subscribe("runeuiRemove", function(e)
-  optionsWindow.menuEntries(e, adapter.addMenuEntry)
-end)
 
 Event.GameStateChanged.Subscribe("profiles", function(e)
   if e.newState == GameState.GAME then
