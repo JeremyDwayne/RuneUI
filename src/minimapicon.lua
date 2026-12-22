@@ -1,8 +1,8 @@
 -- The minimap button: RuneUI's icon on a round gold rimmed backing, both images of the plugin's own, and a
 -- lettered gold edged tile for either the client will not draw. A click opens the options. It rides the minimap's
 -- border, at a spot the player drags it to, and follows the minimap as it moves. Dropped away from the border it
--- stays where it was put. main.lua adds the ribbon's switches to the game's right click menu over it, one of
--- which hides it.
+-- stays where it was put. src/menus adds the ribbon's switches to the game's right click menu over it, one of which
+-- hides it.
 local draw = require("src/draw")
 local grab = require("src/grab")
 
@@ -19,6 +19,8 @@ minimapicon.SNAP = 18
 minimapicon.ROUND = 1000
 -- Pixels the cursor travels before a press counts as a drag and not a click.
 local DRAG_START = 3
+-- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
+local BOX_WAIT = 5
 local SIZE = minimapicon.SIZE
 local TILE = 0x111417
 local GOLD = 0xffd24a
@@ -67,10 +69,11 @@ local function setSprite(c, image)
   c.sprite = image
 end
 
--- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round backing,
--- or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x, y, w, h },
--- or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function saying whether
--- the game's right click menu is open, since a right click presses the button too and its press is then let go }.
+-- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round
+-- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
+-- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function
+-- saying whether the game's right click menu is open, since a right click presses the button too and its press is
+-- then let go }.
 function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
@@ -184,13 +187,25 @@ function minimapicon.create(root, deps)
     lost = deps.menuOpen,
   })
 
-  -- Shows the button for the appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY: on the border
-  -- of newBox while locked, and hidden while locked without one.
+  -- Shows the button for the appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY: on the
+  -- border of newBox while locked, and hidden while locked without one.
   function icon.update(newSettings, newBox)
     settings = newSettings
     box = newBox
     if drag == nil then
       place()
+    end
+  end
+
+  local wait, version = 0, nil
+  -- Runs on every redraw of the HUD with the appearance and its version, and places the button once that moves or the
+  -- minimap may have. A free or hidden button never reads the box.
+  function icon.redraw(appearance, newVersion)
+    local locked = appearance.minimapButton and appearance.minimapLock
+    wait = wait - 1
+    if newVersion ~= version or locked and wait <= 0 then
+      wait, version = BOX_WAIT, newVersion
+      icon.update(appearance, locked and deps.box() or nil)
     end
   end
 

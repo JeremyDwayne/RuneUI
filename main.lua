@@ -260,23 +260,6 @@ local function restyle()
   return view.setLook(elements, look)
 end
 
--- Server ticks between reads of the minimap's box while the button rides its border, the ticks left, and the
--- appearance version the button was last placed from. A free or hidden button never reads the box.
-local MAP_WAIT = 5
-local mapWait = 0
-local mapVersion = nil
-local function placeMinimapIcon(appearance)
-  local version = saved.appearanceVersion()
-  local locked = appearance.minimapButton and appearance.minimapLock
-  mapWait = mapWait - 1
-  if version == mapVersion and (not locked or mapWait > 0) then
-    return
-  end
-  mapVersion = version
-  mapWait = MAP_WAIT
-  minimapIcon.update(appearance, locked and readMinimap() or nil)
-end
-
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 function refresh()
   readModules()
@@ -288,7 +271,7 @@ function refresh()
   moved = group.update(player) or moved
   moved = buffRows.update() or moved
   moved = damageMeter.update(appearance, target) or moved
-  placeMinimapIcon(appearance)
+  minimapIcon.redraw(appearance, saved.appearanceVersion())
   showHud()
   -- Anchored elements follow an element whose shown bounds changed.
   if moved or restyled then
