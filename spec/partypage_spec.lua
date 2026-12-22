@@ -100,6 +100,17 @@ describe("partypage", function()
     assert.is_nil(label(note))
   end)
 
+  it("draws the lists of its dropdowns over what sits under them", function()
+    open()
+    fake.press("Raid")
+    assert.is_false(samples.overList("Copy colour, text and labels to every size"))
+    assert.is_false(
+      samples.overList(
+        "Raid cells show no number. Its label and Lifepoints apply to the cells over the " .. "game's group window."
+      )
+    )
+  end)
+
   it("saves where the chosen size's tags sit from the Tags tab's map, naming the place and its ways to grow", function()
     local _, saved = open()
     fake.press("Tags")

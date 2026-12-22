@@ -82,7 +82,7 @@ local NO_TOOLTIP = {
   show = nothing,
   hide = nothing,
   hover = function()
-    return { add = nothing }
+    return { add = nothing, clear = nothing }
   end,
 }
 
@@ -189,6 +189,7 @@ function partypage.create(page, width, height, deps, state)
   local BUILD = {}
 
   function BUILD.settings(parent)
+    local raidNote
     local columns = form.columns(parent, box, popup, {
       { kind = "heading", label = "Cells" },
       tier("stepper", "Width", "w", { limits = limits("w") }),
@@ -230,28 +231,37 @@ function partypage.create(page, width, height, deps, state)
           return style.partyRgb(value, deps.tracker.style())
         end,
       }),
+      {
+        kind = "foot",
+        build = function(y)
+          local copy = "Copy colour, text and labels to every size"
+          controls.askButton(parent, copy, "Click to copy", DETAIL_X, y + 10, 310, BUTTON_H, function()
+            popup.close()
+            saved.copyPartyLook(state.tier)
+            changed()
+          end)
+        end,
+      },
     }, {
       { kind = "heading", label = "Text" },
       tier("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
       tier("dropdown", "Text edge", "edge", { choices = style.OWN_EDGES }),
       tier("dropdown", "Text colour", "textColour", { choices = style.OWN_TEXT_COLOURS }),
       tier("dropdown", "Lifepoints", "lifepoints", { choices = party.LIFEPOINTS }),
+      {
+        kind = "foot",
+        build = function(y)
+          local columnW = form.columnW(detailW)
+          local x = DETAIL_X + detailW - columnW
+          raidNote = text(parent, FONTS.small, ui.AlignMode.TOPLEFT, x, y + 6, columnW, 32)
+          set(
+            raidNote,
+            "content",
+            "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
+          )
+        end,
+      },
     })
-    local under = HEAD_Y + columns.left.h + 10
-    local copy = "Copy colour, text and labels to every size"
-    controls.askButton(parent, copy, "Click to copy", DETAIL_X, under, 310, BUTTON_H, function()
-      popup.close()
-      saved.copyPartyLook(state.tier)
-      changed()
-    end)
-    local columnW = form.columnW(detailW)
-    local noteX, noteY = DETAIL_X + detailW - columnW, HEAD_Y + columns.right.h + 6
-    local raidNote = text(parent, FONTS.small, ui.AlignMode.TOPLEFT, noteX, noteY, columnW, 32)
-    set(
-      raidNote,
-      "content",
-      "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
-    )
     return function()
       columns.show()
       set(raidNote, "hidden", state.tier ~= "raid")

@@ -67,6 +67,13 @@ end
 describe("barspage", function()
   before_each(fake.reset)
 
+  it("draws the lists of its dropdowns over the buttons under them", function()
+    openPage()
+    fake.press("Cast bar")
+    assert.is_false(samples.overList("Move in edit mode"))
+    assert.is_false(samples.overList("Reset this bar"))
+  end)
+
   it(
     "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
     function()

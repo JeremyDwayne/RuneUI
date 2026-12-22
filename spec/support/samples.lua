@@ -226,6 +226,22 @@ function samples.label(content)
   end)
 end
 
+-- Whether the shown label reading content was built after a dropdown above it on its layer, and so draws over the
+-- dropdown's open list.
+function samples.overList(content)
+  local under = false
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and c.content == content then
+      return under
+    end
+    local at = samples.label(content)
+    if c.entries ~= nil and fake.shown(c) and fake.parentOf(c) == fake.parentOf(at) then
+      under = under or c.y < at.y and c.x < at.x + at.width and at.x < c.x + c.width
+    end
+  end
+  error("no label reads " .. content)
+end
+
 -- The shown hit area under the canvas text reading text, such as a colour popup chip's.
 function samples.chip(text)
   for _, c in ipairs(fake.created) do

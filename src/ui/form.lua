@@ -152,7 +152,8 @@ end
 -- form.STILL when nil. A row is { kind, label, get, set, faded } and what its kind takes: kind is "heading", "skip"
 -- for the room of count rows another form fills, a KINDS name, or nil for a label alone, label its text or a function
 -- giving it, get() its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting
--- has no effect. A false row is left out and a list of rows is opened out. Returns { h, show() }.
+-- has no effect. A false row is left out and a list of rows is opened out. { kind = "foot", build(y) } builds what sits
+-- under the rows, which end at y, before their dropdowns, so an open list covers it. Returns { h, show() }.
 function form.create(parent, box, popup, rows, view)
   view = view or form.STILL
   local x, w, rowH = box.x, box.w, box.rowH
@@ -201,6 +202,8 @@ function form.create(parent, box, popup, rows, view)
       y, count = y + HEAD_H, 0
     elseif row.kind == "skip" then
       y, count = y + row.count * rowH, count + row.count
+    elseif row.kind == "foot" then
+      row.build(y)
     else
       addRow(row)
     end

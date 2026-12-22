@@ -80,6 +80,20 @@ function barsettings.create(layer, box, bar)
     }
   end
 
+  local move, reset
+  -- The buttons under the left column, placed on each redraw.
+  local function buttons()
+    move = controls.button(layer, "Move in edit mode", box.x, 0, 150, BUTTON_H, "dark", bar.edit)
+    reset = controls.askButton(layer, "Reset this bar", "Click to reset", box.x + 160, 0, 120, BUTTON_H, function()
+      bar.popup.close()
+      saved.resetBar(state.bar)
+      if state.bar == "resource" then
+        saved.resetMarkers()
+      end
+      bar.changed()
+    end)
+  end
+
   -- The bar's look, then for a stack bar whether it stacks in the group.
   local function leftRows(def)
     local kind, stacks = def.kind, def.kind == "stacks"
@@ -129,6 +143,7 @@ function barsettings.create(layer, box, bar)
           bar.changed()
         end,
       },
+      { kind = "foot", build = buttons },
     }
   end
 
@@ -167,15 +182,6 @@ function barsettings.create(layer, box, bar)
     { kind = "skip", count = 1 },
     field("check", "Keep after swapping weapon", "keep"),
   })
-  local move = controls.button(layer, "Move in edit mode", box.x, 0, 150, BUTTON_H, "dark", bar.edit)
-  local reset = controls.askButton(layer, "Reset this bar", "Click to reset", box.x + 160, 0, 120, BUTTON_H, function()
-    bar.popup.close()
-    saved.resetBar(state.bar)
-    if state.bar == "resource" then
-      saved.resetMarkers()
-    end
-    bar.changed()
-  end)
   return function()
     columns.show()
     local keeps = bar.get().keep ~= nil
