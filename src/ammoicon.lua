@@ -34,11 +34,9 @@ function ammoicon.create(root)
   local parts, blocks = nil, nil
   -- The icon size its box was last sized for.
   local boxSize = nil
-  -- What the labels on the icon draw by: its x and size and the look.
-  local at = { x = 0, size = 0, look = nil }
 
   local function build()
-    parts = { plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0) }
+    parts = { layer = layer, y = 0, plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0) }
     blocks = ammoelement.blocks(layer)
     parts.name = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     parts.stacks = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -46,14 +44,14 @@ function ammoicon.create(root)
   end
 
   -- Shows a label on the icon in its resolved style r, its box w wide, or hides it for no content or while it is off.
-  local function onIcon(label, r, content, w)
+  local function onIcon(label, r, content, w, look)
     local shown = content ~= nil and r.on
     set(label, "hidden", not shown)
     if shown then
       local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
       set(label, "content", content)
-      hudparts.placeLabel(label, r.setting, spot, at.x, 0, at.size, at.size)
-      hudparts.styleFont(label, r.font, at.look, false, r.rgb)
+      hudparts.placeLabel(label, r.setting, spot, parts.x, 0, parts.size, parts.size)
+      hudparts.styleFont(label, r.font, look, false, r.rgb)
     end
   end
 
@@ -92,7 +90,7 @@ function ammoicon.create(root)
       h = h + PAD + ammoelement.BLOCKS_H
     end
 
-    at.x, at.size, at.look = iconX, size, look
+    parts.x, parts.size = iconX, size
     pos(edge, iconX, 0)
     draw.size(edge, size, size)
     pos(background, iconX + 1, 1)
@@ -100,7 +98,7 @@ function ammoicon.create(root)
     pos(icon, iconX + 1, 1)
     draw.size(icon, size - 2, size - 2)
     draw.icon(icon, model.icon)
-    highlight.show(parts, "next", layer, earned, iconX, 0, size, size, buffed.rgb, buffed.border)
+    highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.
     local plated = earned and (mode == "under" or mode == "beside")
@@ -111,7 +109,7 @@ function ammoicon.create(root)
       draw.size(parts.plate, nameBoxW, nameH)
     end
     if mode == "on" then
-      onIcon(parts.name, text, labels.fit(name, size - 2 * PAD, text.points), size - 4)
+      onIcon(parts.name, text, labels.fit(name, size - 2 * PAD, text.points), size - 4, look)
     else
       set(parts.name, "hidden", mode == "none")
     end
@@ -125,9 +123,9 @@ function ammoicon.create(root)
     end
     local number = settings.stacks == "number" and not earned and model.cooldown == nil
     local count = number and model.count and tostring(model.count) or nil
-    onIcon(parts.stacks, hudparts.resolve(own.stacks, look, ROLES.stacks), count, size // 2)
+    onIcon(parts.stacks, hudparts.resolve(own.stacks, look, ROLES.stacks), count, size // 2, look)
     local time = earned and model.earned.text or model.cooldown
-    onIcon(parts.earned, hudparts.resolve(own.earned, look, ROLES.earned), time, size)
+    onIcon(parts.earned, hudparts.resolve(own.earned, look, ROLES.earned), time, size, look)
     boxSize = size
     return w, h
   end

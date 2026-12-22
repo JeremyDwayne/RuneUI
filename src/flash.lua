@@ -20,13 +20,13 @@ local function show(parts, left)
   set(parts.flash, "hidden", left <= 0)
 end
 
--- Flashes the size pixel tile at x, y on layer, building its rectangle on the first.
-function flash.start(parts, layer, x, y, size)
+-- Flashes a tile whose parts say its { layer, x, y, size }, building its rectangle on the first.
+function flash.start(parts)
   if parts.flash == nil then
-    parts.flash = draw.rect(layer, draw.COLOURS.highlight, 0, 0, 0, 0)
+    parts.flash = draw.rect(parts.layer, draw.COLOURS.highlight, 0, 0, 0, 0)
   end
-  draw.pos(parts.flash, x + 1, y + 1)
-  draw.size(parts.flash, size - 2, size - 2)
+  draw.pos(parts.flash, parts.x + 1, parts.y + 1)
+  draw.size(parts.flash, parts.size - 2, parts.size - 2)
   show(parts, LENGTH)
 end
 

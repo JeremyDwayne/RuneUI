@@ -1,6 +1,6 @@
 -- The borders a highlight draws round an icon: solid, double, dashed over black, corners or none, each a fixed shape
 -- that never moves, painted on one canvas. A light border is the dark band src/cooldowngroup runs a light round.
--- src/cooldowngroup marks icons with them, and the Style page lists them.
+-- Cooldown tiles, aura and ammo icons and timer bars' icons are marked with them, and the Style page lists them.
 local draw = require("src/draw")
 local style = require("src/style")
 
@@ -40,60 +40,64 @@ local function dashes(canvas, along, fixed, a, b, colour)
   end
 end
 
--- Clears canvas, w by h, and paints border, a src/style RUN_BORDERS id, round its edge in rgb.
-function highlight.paint(canvas, w, h, rgb, border)
+-- Clears canvas, side pixels square, and paints border, a src/style RUN_BORDERS id, round its edge in rgb.
+local function paint(canvas, side, rgb, border)
   canvas:Clear()
   local colour = draw.opaque(rgb)
   if border == "light" then
-    frame(canvas, 0, 0, w, h, BAND, draw.opaque(style.mix(rgb, 0x000000, BAND_DARK)))
+    frame(canvas, 0, 0, side, side, BAND, draw.opaque(style.mix(rgb, 0x000000, BAND_DARK)))
   elseif border == "solid" then
-    frame(canvas, 0, 0, w, h, BAND, colour)
+    frame(canvas, 0, 0, side, side, BAND, colour)
   elseif border == "double" then
-    frame(canvas, 0, 0, w, h, BAND, colour)
-    frame(canvas, BAND, BAND, w - 2 * BAND, h - 2 * BAND, 1, DARK)
-    frame(canvas, BAND + 1, BAND + 1, w - 2 * BAND - 2, h - 2 * BAND - 2, 1, colour)
+    frame(canvas, 0, 0, side, side, BAND, colour)
+    frame(canvas, BAND, BAND, side - 2 * BAND, side - 2 * BAND, 1, DARK)
+    frame(canvas, BAND + 1, BAND + 1, side - 2 * BAND - 2, side - 2 * BAND - 2, 1, colour)
   elseif border == "dashed" then
-    frame(canvas, 0, 0, w, h, BAND, DARK)
-    dashes(canvas, "x", 0, 0, w, colour)
-    dashes(canvas, "x", h - BAND, 0, w, colour)
-    dashes(canvas, "y", 0, BAND, h - BAND, colour)
-    dashes(canvas, "y", w - BAND, BAND, h - BAND, colour)
+    frame(canvas, 0, 0, side, side, BAND, DARK)
+    dashes(canvas, "x", 0, 0, side, colour)
+    dashes(canvas, "x", side - BAND, 0, side, colour)
+    dashes(canvas, "y", 0, BAND, side - BAND, colour)
+    dashes(canvas, "y", side - BAND, BAND, side - BAND, colour)
   elseif border == "corners" then
-    local arm = math.min(ARM, w // 2, h // 2)
-    for _, corner in ipairs({ { 0, 0 }, { w - arm, 0 }, { 0, h - arm }, { w - arm, h - arm } }) do
+    local arm = math.min(ARM, side // 2)
+    local far, edge = side - arm, side - CORNER
+    for _, corner in ipairs({ { 0, 0 }, { far, 0 }, { 0, far }, { far, far } }) do
       local x, y = corner[1], corner[2]
-      local edgeY = y == 0 and 0 or h - CORNER
-      local edgeX = x == 0 and 0 or w - CORNER
-      canvas:AddRectangle(x, edgeY, arm, CORNER, colour)
-      canvas:AddRectangle(edgeX, y, CORNER, arm, colour)
+      canvas:AddRectangle(x, y == 0 and 0 or edge, arm, CORNER, colour)
+      canvas:AddRectangle(x == 0 and 0 or edge, y, CORNER, arm, colour)
     end
   end
 end
 
--- Shows a highlight on the w by h icon at x, y on layer, just inside its 1 pixel black edge, holding its canvas and
--- what it last painted in holder under key: the canvas is built on first show, and repainted only when the size, colour
--- or border changes. Hidden with on false, or with border "none".
-function highlight.show(holder, key, layer, on, x, y, w, h, rgb, border)
-  local canvas = holder[key]
-  if not on or border == "none" then
-    if canvas ~= nil then
-      draw.set(canvas, "hidden", true)
-    end
+-- Shows a border on tile, { layer, x, y, size }, just inside its 1 pixel black edge, or hides it for border "none". The
+-- tile holds the canvas and what it last painted under key: the canvas is built on first show, and repainted only when
+-- the size, colour or border changes.
+function highlight.show(tile, key, rgb, border)
+  if border == "none" then
+    highlight.hide(tile, key)
     return
   end
+  local canvas = tile[key]
   if canvas == nil then
-    canvas = draw.new(ui.Canvas, layer)
-    holder[key] = canvas
+    canvas = draw.new(ui.Canvas, tile.layer)
+    tile[key] = canvas
   end
-  w, h = w - 2, h - 2
-  draw.pos(canvas, x + 1, y + 1)
-  local painted = w .. ":" .. h .. ":" .. rgb .. ":" .. border
-  if holder[key .. "Painted"] ~= painted then
-    holder[key .. "Painted"] = painted
-    draw.size(canvas, w, h)
-    highlight.paint(canvas, w, h, rgb, border)
+  local side = tile.size - 2
+  draw.pos(canvas, tile.x + 1, tile.y + 1)
+  local painted = side .. ":" .. rgb .. ":" .. border
+  if tile[key .. "Painted"] ~= painted then
+    tile[key .. "Painted"] = painted
+    draw.size(canvas, side, side)
+    paint(canvas, side, rgb, border)
   end
   draw.set(canvas, "hidden", false)
+end
+
+-- Hides the border tile holds under key.
+function highlight.hide(tile, key)
+  if tile[key] ~= nil then
+    draw.set(tile[key], "hidden", true)
+  end
 end
 
 return highlight

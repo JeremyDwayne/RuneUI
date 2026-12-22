@@ -81,6 +81,7 @@ end
 -- A bar's parts, with the list of all but its stacks, which hide together.
 local function slot(layer, ringed)
   local s = {
+    layer = layer,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
@@ -102,13 +103,13 @@ local function hideSlot(s)
   if s.stacks ~= nil then
     set(s.stacks, "hidden", true)
   end
-  highlight.show(s, "outline", nil, false)
+  highlight.hide(s, "outline")
   s.left = nil
 end
 
--- Shows entry e's icon zoomed on slot s in place of its own, side pixels square at x, y, or hides it. Built when first
+-- Shows entry e's icon zoomed on slot s in place of its own, inset from the tile's sides, or hides it. Built when first
 -- needed, and the stacks, which draw over it, are built again after it.
-local function showZoom(s, layer, zoomed, x, y, side, e)
+local function showZoom(s, zoomed, e, inset)
   if not zoomed then
     if s.clip ~= nil then
       set(s.clip, "hidden", true)
@@ -116,7 +117,7 @@ local function showZoom(s, layer, zoomed, x, y, side, e)
     return
   end
   if s.clip == nil then
-    s.clip, s.zoom = zoomicon.create(layer)
+    s.clip, s.zoom = zoomicon.create(s.layer)
     s.parts[#s.parts + 1] = s.clip
     if s.stacks ~= nil then
       draw.drop(s.stacks)
@@ -124,7 +125,8 @@ local function showZoom(s, layer, zoomed, x, y, side, e)
     end
   end
   set(s.clip, "hidden", false)
-  pos(s.clip, x, y)
+  local side = s.size - 2 * inset
+  pos(s.clip, s.x + inset, s.y + inset)
   draw.size(s.clip, side, side)
   draw.icon(s.zoom, e.icon)
   zoomicon.place(s.zoom, side, e.art)
@@ -179,17 +181,18 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list drawn on the layer of element, a src/view element with an origin, whose layer it sizes and whose bounds and
--- origin it sets. show(n, settings, x, y, capacity, since) shows the first n of the entries entry(i) returns, reused
--- between calls, sorted by time left, and update(entries, n, settings, x, y, capacity, since) the first n of entries
--- in the order given. Both return whether the bounds or origin changed.
+-- origin it sets. show(n, settings) shows the first n of the entries entry(i) returns, reused between calls, sorted by
+-- time left, and update(entries, n, settings) the first n of entries in the order given. Both return whether the bounds
+-- or origin changed.
 -- An entry is { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring, mark, border, rank }: art
 -- is the src/tileicon record icon zooms by, or nil, left and full are seconds at the server tick, floor the least left
 -- can be before the next one, count marks a cooling ability whose bar fills and whose seconds count down, missing a
 -- Keep up buff that is not running, rgb a fill colour of its own, ring the colour of a debuff's ring, or nil, drawn
 -- only on a list created ringed, and mark the colour of a src/highlight border round the icon, or nil, which a solid
--- one gives the time too. settings is { t, look, text, rgb, background }: t a src/timerbars record, text the { name,
--- time, stacks } labels' { font, rgb, on, points } and rgb the fill colour of a bar with none of its own. since is the
--- seconds after the server tick the entries were read at, 0 when nil.
+-- one gives the time too. settings is { t, look, text, rgb, background, x, y, capacity, since }: t a src/timerbars
+-- record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour of a bar with none of
+-- its own, x and y the first bar's place, capacity the most bars, and since the seconds after the server tick the
+-- entries were read at.
 -- step(since) moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides
 -- every bar. With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is
 -- the bar's place in the list, place(i) gives bar i's icon x, y and size in the layer, and rank(i) its entry's rank.
@@ -206,17 +209,16 @@ function timerlist.create(element, hover, ringed)
     return held[i]
   end
 
-  function list.show(n, settings, x, y, capacity, since)
+  function list.show(n, settings)
     timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
-    return list.update(sorted, n, settings, x, y, capacity, since)
+    return list.update(sorted, n, settings)
   end
 
-  function list.update(entries, n, settings, x, y, capacity, since)
-    since = since or 0
-    local t, look, text = settings.t, settings.look, settings.text
-    n = math.min(n, capacity)
+  function list.update(entries, n, settings)
+    local t, look, text, since = settings.t, settings.look, settings.text, settings.since
+    n = math.min(n, settings.capacity)
     local w, h = t.width, t.height
-    local g = timerlist.layout(n, capacity, w, h, t.grow, x, y)
+    local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y)
     local b = g.bounds
     local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h)
     moved = hudparts.setOrigin(element, g.originX, g.originY) or moved
@@ -247,7 +249,7 @@ function timerlist.create(element, hover, ringed)
         end
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
-      s.x, s.y, s.h = sx, sy, h
+      s.x, s.y, s.size = sx, sy, h
       local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
       set(s.edge, "hidden", not t.icon)
       set(s.background, "hidden", not t.icon)
@@ -261,7 +263,7 @@ function timerlist.create(element, hover, ringed)
         pos(s.ring, sx + 1, sy + 1)
         draw.size(s.ring, h - 2, h - 2)
       end
-      showZoom(s, layer, zoomed, sx + inset, sy + inset, side, e)
+      showZoom(s, zoomed, e, inset)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)
@@ -274,7 +276,7 @@ function timerlist.create(element, hover, ringed)
           draw.icon(s.icon, e.icon)
         end
       end
-      highlight.show(s, "outline", layer, t.icon and e.mark ~= nil, sx, sy, h, h, e.mark, e.border)
+      highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")
       set(s.track, "hidden", false)
       pos(s.track, sx + barX, sy + trackY)
       draw.size(s.track, w - barX, trackH)
@@ -345,7 +347,7 @@ function timerlist.create(element, hover, ringed)
 
   function list.place(i)
     local s = slots[i]
-    return s.x, s.y, s.h
+    return s.x, s.y, s.size
   end
 
   function list.rank(i)

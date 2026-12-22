@@ -73,6 +73,7 @@ end
 -- the icon over its background.
 local function auraTile(layer, ringed)
   return {
+    layer = layer,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     slot = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
@@ -112,19 +113,18 @@ local function fitTile(parts, size, text)
   parts.group = group
 end
 
--- Hides tile parts, built on layer.
-local function hideAura(parts, layer)
+local function hideAura(parts)
   parts.group.set("hidden", true)
   set(parts.slot, "hidden", true)
   set(parts.icon, "hidden", true)
   set(parts.time, "hidden", true)
   set(parts.cover, "hidden", true)
-  highlight.show(parts, "outline", layer, false)
+  highlight.hide(parts, "outline")
   flash.stop(parts)
 end
 
 -- The colour and border that mark a src/auras model's icon in look, dashed while it is missing and solid near its end,
--- or nil for neither, and with look's upkeepBorder off.
+-- or nil and "none" for neither, and with look's upkeepBorder off.
 local function markOf(model, look)
   local upkeep = look.upkeepBorder and auras.upkeep(model) or "on"
   if upkeep == "ending" then
@@ -132,15 +132,17 @@ local function markOf(model, look)
   elseif upkeep == "missing" then
     return COLOURS.highlight, "dashed"
   end
+  return nil, "none"
 end
 
--- Shows a src/auras model on parts, built on layer, at x, y in look, inside a ring of the colour ring for a debuff.
--- bars draws the bar and the bars-mode highlight, and text holds each label's style. The icon dims under its time,
--- which always has an outline. A missing Keep up buff draws inside a dashed outline, with no time, and so does the
--- tracker for the spirits while one is missing. Near its end a buff's outline is solid, in the running buff
--- highlight's colour, as is its time. Every outline draws just inside the tile's edge, so a row lines up with what it
--- hangs from. Without look's upkeepBorder there is none.
-local function showAura(parts, layer, model, x, y, size, bars, text, look, ring)
+-- Shows a src/auras model on parts with its left side at x, inside a ring of the colour ring for a debuff, in shown, {
+-- look, size, text, bars }: text holds each label's style, and bars draws a bar under the icon, striped near a buff's
+-- end. The icon dims under its time, which always has an outline. A missing Keep up buff draws inside a dashed border,
+-- with no time, and one near its end inside a solid one, in the running buff highlight's colour, as is its time.
+local function showAura(parts, model, x, ring, shown)
+  local look, size, text, bars = shown.look, shown.size, shown.text, shown.bars
+  local y = AURA_MARGIN
+  parts.x, parts.y, parts.size = x, y, size
   parts.group.place(x, y)
   if parts.ring ~= nil then
     set(parts.ring, "hidden", ring == nil)
@@ -157,7 +159,7 @@ local function showAura(parts, layer, model, x, y, size, bars, text, look, ring)
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
   local striped = ending and bars
-  highlight.show(parts, "outline", layer, mark ~= nil, x, y, size, size, mark, border)
+  highlight.show(parts, "outline", mark, border)
   set(parts.edge, "hidden", false)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
@@ -217,9 +219,11 @@ end
 -- the record colours bars per buff or by style, colour(sprite, colourBy, entry) gives each bar's rgb, or nil for the
 -- row's, entry being what a custom buff group holds the buff by.
 function aurarow.create(root, aura, tooltip, info, colour)
-  local size, step
-  -- Each label's box from a tile's top left, its font and its colour, or nil for the look's: { time, stacks }.
-  local text = nil
+  -- What the row draws by, from the last update and look: { look, size, text, bars, timers, held }, text holding each
+  -- label's resolved style, { time, stacks }, with its box from a tile's top left.
+  local shown = { bars = false }
+  -- From one tile's left side to the next one's.
+  local step
   -- The time's style on the timer bars, which keeps the HUD's text size.
   local barTime = nil
   local layer = draw.new(ui.Layer, root)
@@ -240,15 +244,11 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   local current = {}
-  local shownBars = false
-  local shownTimers = nil
-  local shownHeld = nil
 
   -- The timer bars, built on the first update that shows them, and the settings they draw with.
   local list = nil
   local barSettings = { text = {} }
-  -- The look shown.
-  local shown = nil
+
   -- The src/auras upkeep state each buff of a row kept up last had, by sprite, for flash.due, and whether a tile
   -- flashes.
   local upkeeps = {}
@@ -277,7 +277,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   local function showTooltip(i)
-    showModel(current[i], tiles[i].group.x, AURA_MARGIN, size)
+    showModel(current[i], tiles[i].x, AURA_MARGIN, shown.size)
   end
 
   local hover = tooltip.hover(tiles, showTooltip)
@@ -294,16 +294,17 @@ function aurarow.create(root, aura, tooltip, info, colour)
     if parts == nil then
       parts = auraTile(layer, ringed)
       tiles[i] = parts
-      fitTile(parts, size, text)
+      fitTile(parts, shown.size, shown.text)
       hover.add(parts)
     end
     return parts
   end
 
-  -- Shows models as timer bars by t, a src/timerbars record, lined up with where the icons gather.
-  local function updateList(models, t, held)
+  -- Shows the current models as timer bars, lined up with where the icons gather.
+  local function updateList()
+    local models, t, held, look = current, shown.timers, shown.held, shown.look
     for _, parts in ipairs(tiles) do
-      hideAura(parts, layer)
+      hideAura(parts)
     end
     hover.clear()
     if list == nil then
@@ -317,15 +318,15 @@ function aurarow.create(root, aura, tooltip, info, colour)
       e.icon, e.name, e.text, e.stacks = m.icon or m.sprite, info(m.sprite).name, m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
-      e.ring = isDebuff(m) and shown.debuffEdge or nil
+      e.ring = isDebuff(m) and look.debuffEdge or nil
       e.mark, e.border = nil, nil
       if aura.kept then
-        e.mark, e.border = markOf(m, shown)
+        e.mark, e.border = markOf(m, look)
       end
     end
     local s = barSettings
-    s.t, s.look, s.rgb = t, shown, timerbars.rgb(t.colour, "aura")
-    s.text.name, s.text.time, s.text.stacks = barTime, barTime, text.stacks
+    s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "aura")
+    s.text.name, s.text.time, s.text.stacks = barTime, barTime, shown.text.stacks
     local rowW = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
     local x = (rowW - t.width) // 2
     if aura.align == "left" then
@@ -333,7 +334,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
     elseif aura.align == "right" then
       x = rowW - AURA_MARGIN - t.width
     end
-    local moved = list.show(n, s, x, AURA_MARGIN, MAX_TILES)
+    s.x, s.y, s.capacity, s.since = x, AURA_MARGIN, MAX_TILES, 0
+    local moved = list.show(n, s)
     if barHover.index ~= nil then
       showBarTooltip(barHover.index)
     end
@@ -342,11 +344,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
 
   local function update(models, bars, timers, held)
     current = models
-    shownBars = bars
-    shownTimers = timers
-    shownHeld = held
+    shown.bars, shown.timers, shown.held = bars, timers, held
     if timers ~= nil and timers.show == "bars" then
-      return updateList(models, timers, held)
+      return updateList()
     end
     if list ~= nil then
       list.hide()
@@ -357,23 +357,23 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local shownCount = math.max(count, 1)
     local x = left(shownCount)
     local w = shownCount * step - AURA_GAP
-    local h = size + (bars and AURA_BAR_SPACE or 0)
+    local h = shown.size + (bars and AURA_BAR_SPACE or 0)
     local moved = hudparts.setBounds(row, x, AURA_MARGIN, w, h)
     moved = hudparts.setOrigin(row, 0, 0) or moved
     local first = left(count)
     for i = 1, count do
       local parts = tile(i)
-      local ring = isDebuff(models[i]) and shown.debuffEdge or nil
-      showAura(parts, layer, models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text, shown, ring)
+      local ring = isDebuff(models[i]) and shown.look.debuffEdge or nil
+      showAura(parts, models[i], first + (i - 1) * step, ring, shown)
       set(parts.fill, "rgb", ring or COLOURS.dimText)
-      if aura.kept and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i])) and shown.endFlash then
-        flash.start(parts, layer, first + (i - 1) * step, AURA_MARGIN, size)
+      if aura.kept and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i])) and shown.look.endFlash then
+        flash.start(parts)
         flashing = true
       end
     end
     flash.forget(upkeeps, models, count, "sprite")
     for i = count + 1, #tiles do
-      hideAura(tiles[i], layer)
+      hideAura(tiles[i])
     end
     if hover.index ~= nil then
       showTooltip(hover.index)
@@ -386,38 +386,37 @@ function aurarow.create(root, aura, tooltip, info, colour)
 
   -- Sizes and styles the tiles for look and the row's own settings. Returns whether bounds changed.
   local function apply(look)
-    shown = look
+    shown.look = look
     local newSize = own and own.size or look.auras[aura.name].size
     local time = own and own.labels.Time or look.labels[aura.name .. "Time"]
     local stacks = own and own.labels.Stacks or look.labels[aura.name .. "Stacks"]
     barTime = hudparts.resolve(time, look, style.AURA_TEXT[aura.name] or "small")
-    local newText =
-      { time = hudparts.resolveTime(time, look, newSize), stacks = hudparts.resolve(stacks, look, "small") }
-    for name, r in pairs(newText) do
+    local text = { time = hudparts.resolveTime(time, look, newSize), stacks = hudparts.resolve(stacks, look, "small") }
+    for name, r in pairs(text) do
       local spot = SPOTS[name](newSize, r.points)
       r.x, r.y, r.w, r.h, r.column = labels.place(r.setting, spot, 0, 0, newSize, newSize, 0, 0)
     end
-    local refit = newSize ~= size or not sameBoxes(newText, text)
-    size, text = newSize, newText
-    step = size + AURA_GAP
-    for _, parts in ipairs(tiles) do
-      if refit then
-        fitTile(parts, size, text)
+    local refit = newSize ~= shown.size or not sameBoxes(text, shown.text)
+    shown.size, shown.text = newSize, text
+    step = newSize + AURA_GAP
+    if refit then
+      for _, parts in ipairs(tiles) do
+        fitTile(parts, newSize, text)
       end
     end
     if not refit and list == nil then
       return false
     end
     row.width = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
-    row.height = 2 * AURA_MARGIN + size + AURA_BAR_SPACE
-    if shownTimers == nil or shownTimers.show ~= "bars" then
+    row.height = 2 * AURA_MARGIN + newSize + AURA_BAR_SPACE
+    if shown.timers == nil or shown.timers.show ~= "bars" then
       draw.size(layer, row.width, row.height)
     end
-    return update(current, shownBars, shownTimers, shownHeld)
+    return update(current, shown.bars, shown.timers, shown.held)
   end
 
   local function setLook(look)
-    if look == shown then
+    if look == shown.look then
       return false
     end
     return apply(look)
@@ -429,7 +428,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   -- Gives a custom buff group's row its record's icon size and labels. Returns whether bounds changed.
   function row.configure(record)
     own = record
-    return apply(shown)
+    return apply(shown.look)
   end
   -- The model under the mouse while its tooltip shows, as icons or bars, and its index in the models last shown, or
   -- nil. A HUD tooltip shows only while Shift is held.
