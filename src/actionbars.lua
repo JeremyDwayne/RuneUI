@@ -20,8 +20,7 @@ local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
 
--- The rendered frames after each server tick in which keepFaded checks keybind labels and prayer glows, covering
--- the frames the client resets labels in, the name RuneUI's hooks on game components go by, and how far an alpha
+-- The rendered frames after each server tick in which keepFaded checks every keybind label and prayer glow, the name RuneUI's hooks on game components go by, and how far an alpha
 -- may drift from the one written before it counts as the client's own change: the client holds an alpha in a
 -- byte, so a read differs from the write by under 1/255.
 local KEEP_FRAMES = 2
@@ -181,6 +180,16 @@ end
 local function rebuilt(bar, fade, root)
   local written = fade.written[bar.rootKey]
   return written ~= nil and math.abs((read(root, "alpha") or 1) - written) > EPSILON
+end
+
+-- Whether the client reset bar's keybind labels since RuneUI faded them. It resets them all on one frame, so this reads
+-- one a call, the next slot's each time, as an empty slot's may keep its fade.
+local function labelsReset(bar, fade)
+  fade.slot = (fade.slot or 0) % SLOTS_PER_BAR + 1
+  local label = bar.resets[2 * fade.slot]
+  local written = fade.written[label[2]]
+  local alpha = written and read(component(bar.id, label[1]), "alpha")
+  return alpha ~= nil and alpha ~= false and math.abs(alpha - written) > EPSILON
 end
 
 -- Whether the client set the alpha of a component the fade watches since RuneUI wrote it, as locking or
@@ -365,9 +374,9 @@ end
 
 -- Runs on every rendered frame. Reads each faded bar's watched components, and fades its window frame and the main
 -- bar's stat bars again once the client resets one, as locking or unlocking the interface does. For a few frames
--- after each server tick it reads the prayer glows and keybind labels of each bar between 5% and 95%, and fades
--- one again once the client resets its alpha. After a window resize it fades the main bar's rebuilt stat bars
--- again. No reads while no bar fades.
+-- after each server tick, and on any frame a keybind label reads reset, it reads the prayer glows and keybind labels
+-- of each bar between 5% and 95% and fades again those the client reset. After a window resize it fades the main
+-- bar's rebuilt stat bars again. No reads while no bar fades.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
     if fade.level < 100 and shellsChanged(fade) then
@@ -385,13 +394,13 @@ function actionbars.keepFaded()
       refadeShells(ACTION_BARS[1], main, root)
     end
   end
-  if fadeFrames >= KEEP_FRAMES then
-    return
+  local afterTick = fadeFrames < KEEP_FRAMES
+  if afterTick then
+    fadeFrames = fadeFrames + 1
   end
-  fadeFrames = fadeFrames + 1
   for i, fade in pairs(fades) do
-    if fade.level > 0 and fade.level < 100 then
-      local bar = ACTION_BARS[i]
+    local bar = ACTION_BARS[i]
+    if fade.level > 0 and fade.level < 100 and (afterTick or labelsReset(bar, fade)) then
       for _, part in ipairs(bar.resets) do
         local c = component(bar.id, part[1])
         if c ~= nil then

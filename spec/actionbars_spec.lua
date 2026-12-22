@@ -177,6 +177,28 @@ describe("actionbars.fade", function()
     assert.are.equal(0.608, stub.bars[1430][86].alpha)
   end)
 
+  it("fades every keybind label again on the frame after the client resets them, however late in a tick", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true }))
+    for _ = 1, 20 do
+      actionbars.keepFaded()
+    end
+    local labels = {}
+    for slot = 0, 13 do
+      labels[slot + 1] = stub.bars[1430][73 + slot * 13]
+      labels[slot + 1].alpha = 1
+    end
+    actionbars.keepFaded()
+    for _, label in ipairs(labels) do
+      assert.are.equal(0.25, label.alpha)
+    end
+    local writes = stub.writes
+    for _ = 1, 20 do
+      actionbars.keepFaded()
+    end
+    assert.are.equal(writes, stub.writes)
+  end)
+
   it("keeps the glow the client lights under an active prayer hidden at 0%, and at the bar's opacity above", function()
     local stub = loadActionBars(1430)
     local glow = stub.bars[1430][64]
@@ -366,7 +388,7 @@ describe("actionbars.fade", function()
   end)
 
   it(
-    "makes no writes on a steady tick, reads two components on frames long after it, and none while no bar fades",
+    "makes no writes on a steady tick, reads three components on frames long after it, and none while no bar fades",
     function()
       local stub = loadActionBars(1430)
       actionbars.fade(look())
@@ -380,7 +402,7 @@ describe("actionbars.fade", function()
       assert.are.equal(0, stub.writes)
       stub.lookups = 0
       actionbars.keepFaded()
-      assert.are.equal(2, stub.lookups)
+      assert.are.equal(3, stub.lookups)
     end
   )
 end)
