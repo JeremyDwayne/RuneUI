@@ -176,25 +176,25 @@ describe("framespage", function()
   end)
 
   describe("a colour that changes with health", function()
-    -- Opens Player colour's popup and turns it on. Returns what open() does, with the strip's hit area last.
+    -- Opens Player colour's popup and turns it on. Returns what open() does, with the health left's hit area and the
+    -- missing health's last.
     local function turnedOn()
       local page, saved, refreshed, store = open()
       fake.press("Default")
       fake.press("Colour by health")
       page.follow()
-      return page,
-        saved,
-        refreshed,
-        store,
-        fake.find(function(c, d)
-          return d.width == 334 and fake.hasHook(c, "ONCLICK")
-        end)
+      local strips = {}
+      fake.find(function(c, d)
+        strips[#strips + 1] = d.width == 334 and fake.hasHook(c, "ONCLICK") and c or nil
+        return false
+      end)
+      return page, saved, refreshed, store, strips[1], strips[2]
     end
 
-    -- The saved marks as "percent colour" each.
-    local function marks(saved)
+    -- The saved marks of part, the health left's when nil, as "percent colour" each.
+    local function marks(saved, part)
       local out = {}
-      for i, mark in ipairs(saved.appearance().playerHealthColour.marks) do
+      for i, mark in ipairs(saved.appearance().playerHealthColour[part or "left"]) do
         out[i] = mark.at .. " " .. mark.colour
       end
       return out
@@ -220,15 +220,17 @@ describe("framespage", function()
       assert.are.equal("blue", saved.appearance().playerColour)
     end)
 
-    it("picks the chosen mark's colour, and colours the missing health instead", function()
-      local _, saved, _, _, strip = turnedOn()
+    it("picks the chosen mark's colour, in the health left and the missing health each", function()
+      local _, saved, _, _, strip, missing = turnedOn()
       fake.hook(chip("Red"), "ONCLICK")
       fake.hook(strip, "ONCLICK", across(100), 5)
       fake.hook(strip, "ONRELEASE")
       fake.hook(chip("Black"), "ONCLICK")
-      fake.press("Missing")
+      fake.hook(missing, "ONCLICK", across(12), 5)
+      fake.hook(missing, "ONRELEASE")
+      fake.hook(chip("Red"), "ONCLICK")
       assert.are.same({ "100 black", "20 red" }, marks(saved))
-      assert.is_true(saved.appearance().playerHealthColour.missing)
+      assert.are.same({ "100 default", "12 red" }, marks(saved, "missing"))
       assert.are.equal("default", saved.appearance().playerColour)
     end)
 
@@ -246,6 +248,8 @@ describe("framespage", function()
       assert.are.same({ "100 default", "50 blue", "20 gold" }, marks(saved))
       fake.press("Remove")
       assert.are.same({ "100 default", "20 gold" }, marks(saved))
+      fake.press("Remove")
+      assert.are.same({ "100 default" }, marks(saved))
       assert.is_nil(label("Remove"))
     end)
 
@@ -290,7 +294,6 @@ describe("framespage", function()
       fake.hook(strip, "ONCLICK", across(100), 5)
       fake.hook(strip, "ONRELEASE")
       local writes, redrawn = store.writes, refreshed.count
-      fake.press("Health left")
       local plus = fake.find(function(c, d)
         return c.label == "+" and d.parent.width == 334
       end)

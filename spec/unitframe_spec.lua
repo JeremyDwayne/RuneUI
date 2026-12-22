@@ -129,8 +129,7 @@ describe("unitframe", function()
 
   it("recolours a frame once as its health changes, not as the bar eases, and never on a steady tick", function()
     local elements = frames()
-    local value =
-      { on = true, missing = false, marks = { { at = 100, colour = "black" }, { at = 20, colour = "red" } } }
+    local value = samples.byHealth({ { 100, "black" }, { 20, "red" } })
     view.setLook(elements, look({ targetHealthColour = value }))
     local function target(fill)
       elements.target.update({ hidden = false, name = "Aviansie", valueText = "", fill = fill })
@@ -156,8 +155,8 @@ describe("unitframe", function()
     function()
       local elements = frames()
       local function colour(left)
-        local marks = { { at = 100, colour = left }, { at = 60, colour = "gold" } }
-        view.setLook(elements, look({ targetHealthColour = { on = true, missing = true, marks = marks } }))
+        local value = samples.byHealth({ { 100, left } }, { { 60, "gold" } })
+        view.setLook(elements, look({ targetHealthColour = value }))
       end
       colour("black")
       local function rgbs(fill)

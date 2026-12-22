@@ -34,26 +34,29 @@ form.STILL = {
   moved = nothing,
 }
 
--- The stops a colour setting blends between while its colour changes with health, as src/settings/style healthLook
--- gives them, and a key that changes with them, or nil and "". setting.health is { get(), set(value, unsaved) } for a
--- src/lib/healthcolour value, or nil for a colour that never changes with health.
+-- A colour setting's src/settings/style healthLook while its colour changes with health, and a key that changes with
+-- it, or nil and "". setting.health is { get(), set(value, unsaved) } for a src/lib/healthcolour value, or nil for a
+-- colour that never changes with health.
 function form.blend(setting)
   local look = setting.health and styling.healthLook(setting.health.get(), setting.rgbOf)
   if not look then
     return nil, ""
   end
   local key = {}
-  for i, stop in ipairs(look.stops) do
-    key[i] = stop.at .. ":" .. stop.rgb
+  for _, stops in ipairs({ look.left, look.missing }) do
+    for _, stop in ipairs(stops) do
+      key[#key + 1] = stop.at .. ":" .. stop.rgb
+    end
+    key[#key + 1] = "/"
   end
-  return look.stops, table.concat(key, " ")
+  return look, table.concat(key, " ")
 end
 
 -- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a swatch in what its colour's name
 -- leaves, or with plain the swatch alone, form.SWATCH square. A click opens popup, the page's
 -- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
--- changes with health as "By health", with a white edge while the popup is open on it, and edge is the box that takes
--- the click.
+-- changes with health as "By health" with the health left's colours over the missing health's, with a white edge while
+-- the popup is open on it, and edge is the box that takes the click.
 form.SWATCH = 26
 function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
@@ -79,17 +82,19 @@ function form.swatch(parent, left, top, popup, setting, plain)
     local value = setting.get()
     draw.set(fill, "rgb", setting.rgbOf(value))
     draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
-    local stops, key = form.blend(setting)
+    local look, key = form.blend(setting)
     if key ~= drawn then
       drawn = key
       blend:Clear()
-      if stops ~= nil then
-        draw.addBlend(blend, 0, 0, swatchW, h - 14, stops)
+      if look ~= nil then
+        local half = (h - 14) // 2
+        draw.addBlend(blend, 0, 0, swatchW, half, look.left)
+        draw.addBlend(blend, 0, half, swatchW, half, look.missing)
       end
     end
     if name ~= nil then
       local choice = type(value) == "string" and styling.find(setting.choices, value)
-      draw.set(name, "content", stops and "By health" or choice and choice.label or styling.formatHex(value))
+      draw.set(name, "content", look and "By health" or choice and choice.label or styling.formatHex(value))
     end
   end
   draw.on(edge, "ONCLICK", function()

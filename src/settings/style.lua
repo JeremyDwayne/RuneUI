@@ -359,24 +359,30 @@ local function barLooks(bars, appearance, equippedStyle)
   return looks
 end
 
--- A src/lib/healthcolour value as a frame draws it, rgbOf giving each of its colours as rgb: { stops, left }, or nil
--- while it is off. stops are { at, rgb } each from the highest percent down. While the missing health changes colour,
--- left is the rgb the health left keeps, the first mark's, and the missing health blends from the empty bar's.
+-- What gives the missing health's colours as rgb: rgbOf, with Default the empty bar's.
+function style.missingRgb(rgbOf)
+  return function(value)
+    return value == "default" and style.EMPTY_HEALTH or rgbOf(value)
+  end
+end
+
+-- A src/lib/healthcolour value as a frame draws it, rgbOf giving each of the health left's colours as rgb: { left,
+-- missing }, each part's stops, { at, rgb } from the highest percent down, or nil while it is off.
 function style.healthLook(value, rgbOf)
   if not value or not value.on then
     return nil
   end
-  local stops, left = {}, nil
-  for i, mark in ipairs(value.marks) do
-    stops[i] = { at = mark.at, rgb = rgbOf(mark.colour) }
+  local function stops(marks, rgb)
+    local out = {}
+    for i, mark in ipairs(marks) do
+      out[i] = { at = mark.at, rgb = rgb(mark.colour) }
+    end
+    return out
   end
-  if value.missing then
-    left, stops[1].rgb = stops[1].rgb, style.EMPTY_HEALTH
-  end
-  return { stops = stops, left = left }
+  return { left = stops(value.left, rgbOf), missing = stops(value.missing, style.missingRgb(rgbOf)) }
 end
 
--- The colour of a healthLook's stops at percent, blended between the two either side of it.
+-- The colour of a part's stops in a healthLook at percent, blended between the two either side of it.
 function style.stopRgb(stops, percent)
   for i, stop in ipairs(stops) do
     if percent >= stop.at then
@@ -393,11 +399,8 @@ function style.healthRgb(rgb, health, fill)
   if health == nil then
     return rgb, style.EMPTY_HEALTH
   end
-  local now = style.stopRgb(health.stops, math.floor((fill or 1) * 100 + 0.5))
-  if health.left ~= nil then
-    return health.left, now
-  end
-  return now, style.EMPTY_HEALTH
+  local percent = math.floor((fill or 1) * 100 + 0.5)
+  return style.stopRgb(health.left, percent), style.stopRgb(health.missing, percent)
 end
 
 -- A party tier's saved colour as rgb, Combat style taking equippedStyle's colour.

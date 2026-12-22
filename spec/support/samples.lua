@@ -195,7 +195,6 @@ function samples.marks(bar, height)
   return { dark, light }
 end
 
--- The shown label reading content, or nil.
 -- Opens the src/options/labeltable row reading row, then presses the nth shown button labelled content, "+" or "-",
 -- in its settings: the first for X, the second for Y and the third for Size.
 function samples.stepLabel(row, content, nth)
@@ -221,6 +220,7 @@ function samples.stepLabel(row, content, nth)
   error("no " .. content .. " in the settings of " .. row)
 end
 
+-- The shown label reading content, or nil.
 function samples.label(content)
   return fake.find(function(_, d)
     return d.content == content
@@ -243,11 +243,24 @@ function samples.overList(content)
   error("no label reads " .. content)
 end
 
--- The top shown hit area under the canvas text reading text, such as a colour popup chip's.
+-- A src/lib/healthcolour value turned on, from each part's marks as { percent, colour } pairs. missing is the empty
+-- bar's when nil.
+function samples.byHealth(left, missing)
+  local value = { on = true }
+  for part, pairs in pairs({ left = left, missing = missing or { { 100, "default" } } }) do
+    value[part] = {}
+    for i, mark in ipairs(pairs) do
+      value[part][i] = { at = mark[1], colour = mark[2] }
+    end
+  end
+  return value
+end
+
+-- The top shown hit area under the middle of the canvas text reading text, such as a colour popup chip's.
 function samples.chip(text)
   for _, c in ipairs(fake.created) do
     for _, t in ipairs(c.texts or {}) do
-      local tx, ty = c.x + t.x, c.y + t.y
+      local tx, ty = c.x + t.x, c.y + t.y + t.h // 2
       if t.text == text and fake.shown(c) then
         local top = nil
         fake.find(function(h, d)

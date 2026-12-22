@@ -16,7 +16,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
 - Damage meter, off until turned on. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
-- Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, put a colour at each percent you want, and pick whether the health left or the missing health takes it.
+- Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
 - The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.

@@ -43,7 +43,7 @@ colourpicker.W = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP + SIDE_W + PAD
 
 -- The popup's height h for count chips and its parts' boxes, relative to its top left: chips in rows of
 -- CHIP_COLUMNS, the square, the strip, the hex field, Before and Now, and the Recent row's label and swatches, all
--- under a healthstrip healthH tall, 0 with none.
+-- under a healthstrip healthH tall, 0 with none, whose parts' strips are left and missing.
 function colourpicker.layout(count, healthH)
   local first = PAD + healthH
   local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
@@ -57,10 +57,14 @@ function colourpicker.layout(count, healthH)
   local top = first + rows * CHIP_H + (rows - 1) * GAP + PAD
   local sideX = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP
   local recentY = top + SQUARE_H + PAD
-  local hit = healthstrip.HIT
+  local function hitBox(part)
+    local hit = healthstrip.HITS[part]
+    return { x = PAD + hit.x, y = PAD + hit.y, w = hit.w, h = hit.h }
+  end
   return {
     h = recentY + SMALL + PAD,
-    health = { x = PAD + hit.x, y = PAD + hit.y, w = hit.w, h = hit.h },
+    left = hitBox("left"),
+    missing = hitBox("missing"),
     chips = chips,
     square = { x = PAD, y = top, w = SQUARE_W, h = SQUARE_H },
     hue = { x = PAD + SQUARE_W + HUE_GAP, y = top, w = HUE_W, h = SQUARE_H },
@@ -71,6 +75,37 @@ function colourpicker.layout(count, healthH)
     recentLabel = { x = PAD, y = recentY, w = 50, h = SMALL },
     recent = { x = PAD + 50, y = recentY, size = SMALL, gap = 4 },
   }
+end
+
+-- Draws a chip for each of choices on canvas in boxes, its colour from rgbOf, with a ring round the one whose id is
+-- chosen.
+local function addChips(canvas, boxes, choices, chosen, rgbOf)
+  canvas:Clear()
+  for i, choice in ipairs(choices) do
+    local b = boxes[i]
+    local on = choice.id == chosen
+    canvas:AddRectangle(b.x, b.y, b.w, b.h, draw.opaque(on and COLOURS.ring or COLOURS.border))
+    canvas:AddRectangle(b.x + 1, b.y + 1, b.w - 2, b.h - 2, draw.opaque(on and COLOURS.buttonHover or COLOURS.button))
+    local sy = b.y + (b.h - CHIP_SWATCH) // 2
+    canvas:AddRectangle(b.x + 6, sy, CHIP_SWATCH, CHIP_SWATCH, draw.opaque(COLOURS.border))
+    canvas:AddRectangle(b.x + 7, sy + 1, CHIP_SWATCH - 2, CHIP_SWATCH - 2, draw.opaque(rgbOf(choice.id)))
+    local tx = b.x + CHIP_SWATCH + 10
+    draw.addEdgedText(canvas, tx, b.y, b.w - (tx - b.x) - 2, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
+  end
+end
+
+-- Draws the Before and Now swatches and the recent colours on canvas, in the boxes of colourpicker.layout.
+local function addSwatches(canvas, box, before, now, recent)
+  canvas:Clear()
+  local function swatch(x, y, w, rgb)
+    canvas:AddRectangle(x, y, w, SMALL, draw.opaque(COLOURS.border))
+    canvas:AddRectangle(x + 1, y + 1, w - 2, SMALL - 2, draw.opaque(rgb))
+  end
+  swatch(box.before.x, box.before.y, 24, before)
+  swatch(box.now.x, box.now.y, 24, now)
+  for i, rgb in ipairs(recent) do
+    swatch(box.recent.x + (i - 1) * (SMALL + box.recent.gap), box.recent.y, SMALL, rgb)
+  end
 end
 
 -- A popup on layer, an options page pageW by pageH, closed by a click outside it. saved is src/settings/settings, for
@@ -93,9 +128,9 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   local painted = nil
   -- The colour last written to the hex field, which a redraw leaves alone while it is typed in.
   local hexShown = nil
-  -- A held press: { part, from, origin, hit, last, hue }: part names its box, "square", "hue" or "health", from is the
-  -- colour before it, origin the cursor's offset from layer, hit the hit area pressed, and last and hue the colour and
-  -- hue it last showed.
+  -- A held press: { part, onStrip, from, origin, hit, last, hue }: part names its box, onStrip says whether that is one
+  -- of the healthstrip's, from is the colour before it, origin the cursor's offset from layer, hit the hit area
+  -- pressed, and last and hue the colour and hue it last showed.
   local press = nil
   local lastX = nil
   local lastY = nil
@@ -110,16 +145,23 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     return value and value.on or false
   end
 
-  -- The value picked, the chosen mark's while the colour changes with health and else the setting's, and what sets it.
+  -- The value picked, the chosen mark's while the colour changes with health and else the setting's, what gives one as
+  -- rgb, and what sets it.
   local function picked()
     if byHealth then
-      return setting.health.get().marks[strip.chosen].colour
+      return setting.health.get()[strip.part][strip.chosen].colour
     end
     return setting.get()
   end
+  local function rgbOf(value)
+    if byHealth then
+      return strip.rgbOf(value)
+    end
+    return setting.rgbOf(value)
+  end
   local function pick(value, unsaved)
     if byHealth then
-      setting.health.set(healthcolour.paint(setting.health.get(), strip.chosen, value), unsaved)
+      setting.health.set(healthcolour.paint(setting.health.get(), strip.part, strip.chosen, value), unsaved)
     else
       setting.set(value, unsaved)
     end
@@ -157,47 +199,24 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   local function drawChips(chosen)
     local key = tostring(chosen)
     for _, choice in ipairs(setting.choices) do
-      key = key .. ":" .. setting.rgbOf(choice.id)
+      key = key .. ":" .. rgbOf(choice.id)
     end
     if key == chipsDrawn then
       return
     end
     chipsDrawn = key
-    local c = parts.chips
-    c:Clear()
-    for i, choice in ipairs(setting.choices) do
-      local b = box.chips[i]
-      local on = choice.id == chosen
-      c:AddRectangle(b.x, b.y, b.w, b.h, draw.opaque(on and COLOURS.ring or COLOURS.border))
-      c:AddRectangle(b.x + 1, b.y + 1, b.w - 2, b.h - 2, draw.opaque(on and COLOURS.buttonHover or COLOURS.button))
-      local sy = b.y + (b.h - CHIP_SWATCH) // 2
-      c:AddRectangle(b.x + 6, sy, CHIP_SWATCH, CHIP_SWATCH, draw.opaque(COLOURS.border))
-      c:AddRectangle(b.x + 7, sy + 1, CHIP_SWATCH - 2, CHIP_SWATCH - 2, draw.opaque(setting.rgbOf(choice.id)))
-      local tx = b.x + CHIP_SWATCH + 10
-      draw.addEdgedText(c, tx, b.y, b.w - (tx - b.x) - 2, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
-    end
+    addChips(parts.chips, box.chips, setting.choices, chosen, rgbOf)
   end
 
   -- Draws the Before and Now swatches and the recent colours.
   local function drawSwatches(rgb)
     local recent = saved.recentColours()
-    local key = rgb .. ":" .. setting.rgbOf(before) .. ":" .. table.concat(recent, ":")
+    local key = rgb .. ":" .. rgbOf(before) .. ":" .. table.concat(recent, ":")
     if key == swatchesDrawn then
       return
     end
     swatchesDrawn = key
-    local c = parts.swatches
-    c:Clear()
-    for _, s in ipairs({ { box.before, setting.rgbOf(before) }, { box.now, rgb } }) do
-      c:AddRectangle(s[1].x, s[1].y, 24, SMALL, draw.opaque(COLOURS.border))
-      c:AddRectangle(s[1].x + 1, s[1].y + 1, 22, SMALL - 2, draw.opaque(s[2]))
-    end
-    local r = box.recent
-    for i, colour in ipairs(recent) do
-      local x = r.x + (i - 1) * (r.size + r.gap)
-      c:AddRectangle(x, r.y, r.size, r.size, draw.opaque(COLOURS.border))
-      c:AddRectangle(x + 1, r.y + 1, r.size - 2, r.size - 2, draw.opaque(colour))
-    end
+    addSwatches(parts.swatches, box, rgbOf(before), rgb, recent)
   end
 
   -- Marks rgb on the square and the strip, repainting the square for a new hue, and shows it in the hex field.
@@ -206,7 +225,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     -- A press keeps the hue it picked, which the colour's rounding to whole channels would drift, and a hue
     -- within a degree of the one shown, 360 beside 0 among them, keeps the mark where it is.
     local apart = math.abs((h - hue + 180) % 360 - 180)
-    local held = press ~= nil and press.part ~= "health"
+    local held = press ~= nil and not press.onStrip
     if sat > 0 and v > 0 and not held and apart > 1 then
       hue = h
     end
@@ -228,7 +247,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- The colour at px, py on the square, or at py on the strip when onHue. A hue picked for a grey keeps the
   -- colour, and only the square repaints in that hue.
   local function colourAt(px, py, onHue)
-    local _, sat, v = style.hsv(setting.rgbOf(picked()))
+    local _, sat, v = style.hsv(rgbOf(picked()))
     local down = clamp(py / SQUARE_H, 0, 1)
     if onHue then
       hue = (1 - down) * 360
@@ -253,7 +272,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- unsaved, or drags the mark pressed. A cursor past the part's edge that changes neither colour nor hue shows
   -- nothing new.
   local function pickAt(px, py)
-    if press.part == "health" then
+    if press.onStrip then
       strip.drag(px)
       return
     end
@@ -315,23 +334,23 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
       strip = healthstrip.create(layer, x + PAD, y + PAD, setting, byHealth, restart)
       parts.strip = strip.layer
     end
-    -- One transparent hit area over each of the square, the hue strip and the health strip takes their presses; the
+    -- One transparent hit area over each of the square, the hue strip and the health strips takes their presses; the
     -- one pressed becomes the grab area while the press is held.
     parts.hits = {}
-    for i, part in ipairs({ "square", "hue", byHealth and "health" or nil }) do
-      local b = box[part]
+    for i, part in ipairs(byHealth and { "square", "hue", "left", "missing" } or { "square", "hue" }) do
+      local b, onStrip = box[part], i > 2
       local bx, by = at(b)
       local hit
       hit = clickArea(bx, by, b.w, b.h, function(_, px, py)
         draw.pressAt(hit, px)
         local mx, my = draw.cursor()
-        press = { part = part, from = picked(), hit = hit }
+        press = { part = part, onStrip = onStrip, from = picked(), hit = hit }
         if mx ~= nil then
           press.origin = { x = mx - (bx + px), y = my - (by + py) }
         end
         lastX, lastY = mx, my
-        if part == "health" then
-          if strip.press(px) then
+        if onStrip then
+          if strip.press(part, px) then
             restart()
           end
         else
@@ -343,7 +362,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
           return
         end
         local last = release().last
-        if part == "health" then
+        if onStrip then
           strip.drop()
         else
           commit(last)
@@ -417,7 +436,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
       return
     end
     local held = release()
-    if held.part == "health" then
+    if held.onStrip then
       strip.cancel()
       restart()
     else
@@ -453,16 +472,17 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
 
   -- Lays the popup out for the setting and builds it under its control. One too low for that has it beside it, clear of
   -- the page's preview, or over it where left is not known. A colour that can change with health always has it beside,
-  -- where it stays as that turns on and off.
+  -- where it stays as that turns on and off. Beside is to the left where that fits, since the previews draw in the
+  -- middle of their page.
   local function open()
     local count, health = #setting.choices, setting.health
     byHealth = onHealth()
     box = colourpicker.layout(count, health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0)
     local low = place.bottom + OPEN_GAP + box.h > pageH
     if health ~= nil or low and place.left ~= nil then
-      local x = place.right + OPEN_GAP
+      local x = place.left - OPEN_GAP - colourpicker.W
       local tallest = health and colourpicker.layout(count, healthstrip.ON_H).h or box.h
-      box.x = x + colourpicker.W <= pageW and x or math.max(0, place.left - OPEN_GAP - colourpicker.W)
+      box.x = x >= 0 and x or math.min(place.right + OPEN_GAP, pageW - colourpicker.W)
       box.y = math.max(0, math.min(place.top, pageH - tallest))
     else
       box.x = math.max(0, math.min(place.right, pageW) - colourpicker.W)
@@ -492,7 +512,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     end
     local value = picked()
     drawChips(type(value) == "string" and value or nil)
-    mark(setting.rgbOf(value))
+    mark(rgbOf(value))
   end
 
   -- Moves a held press with the cursor on every rendered frame. It returns before reading the mouse unless a

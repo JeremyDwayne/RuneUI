@@ -102,9 +102,7 @@ describe("partyframe", function()
   it("marks a dead and a low member dark over bright missing health, and light over dark", function()
     local element, tracker = grid()
     -- The colours the cells' marks are drawn in.
-    local function edges(missing)
-      local marks = { { at = 100, colour = "red" }, { at = 50, colour = "gold" } }
-      local value = { on = true, missing = missing, marks = marks }
+    local function edges(value)
       element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
       draws(element, tracker, reads(PARTY, { Oakhelm = 0, Brunt = 1000 }))
       local out = {}
@@ -118,16 +116,14 @@ describe("partyframe", function()
       return out
     end
     local dark = draw.opaque(style.DARK_TEXT)
-    assert.are.same({ dark, dark }, edges(true))
+    assert.are.same({ dark, dark }, edges(samples.byHealth({ { 100, "red" } }, { { 50, "gold" } })))
     local light = { draw.opaque(draw.COLOURS.dimText), draw.opaque(draw.COLOURS.highlight) }
     table.sort(light)
-    assert.are.same(light, edges(false))
+    assert.are.same(light, edges(samples.byHealth({ { 100, "red" }, { 50, "gold" } })))
   end)
 
-  it("colours each cell by its own member's health, on the part its group size picks", function()
+  it("colours each cell by its own member's health, in the part with the marks for it", function()
     local element, tracker = grid()
-    local value =
-      { on = true, missing = false, marks = { { at = 100, colour = "black" }, { at = 50, colour = "red" } } }
     -- How many shown flat parts of the cells are in rgb.
     local function count(rgb)
       local n = 0
@@ -136,15 +132,14 @@ describe("partyframe", function()
       end
       return n
     end
-    local function cells(missing)
-      value = { on = true, missing = missing, marks = value.marks }
+    local function cells(value)
       element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
       draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
       return { count(0x1a1a1a), count(0xc8281c) }
     end
-    assert.are.same({ 1, 1 }, cells(false))
+    assert.are.same({ 1, 1 }, cells(samples.byHealth({ { 100, "black" }, { 50, "red" } })))
     -- Every member's health left stays black, and Brunt's missing health is the cover and the track behind it.
-    assert.are.same({ 3, 1 }, cells(true))
+    assert.are.same({ 3, 1 }, cells(samples.byHealth({ { 100, "black" } }, { { 100, "default" }, { 50, "red" } })))
     fake.writes = 0
     draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
     assert.are.equal(0, fake.writes)

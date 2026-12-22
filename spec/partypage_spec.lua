@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
+local colourpicker = require("src/options/colourpicker")
 local cooldowns = require("src/track/cooldowns")
 local partypage = require("src/options/partypage")
 local settings = require("src/settings/settings")
@@ -169,13 +170,18 @@ describe("partypage", function()
     fake.hook(swatch, "ONCLICK", 5, 5)
     fake.press("Colour by health")
     assert.is_truthy(label("By health"))
+    -- Left of its control, the popup leaves the preview's cells in view.
+    local popup = fake.find(function(_, d)
+      return d.width == colourpicker.W
+    end)
+    assert.is_true(popup.x >= 0 and popup.x + popup.width <= fake.parentOf(swatch).x + swatch.x)
     page.closePopups()
     fake.press("Copy colour, text and labels to every size")
     fake.press("Click to copy")
     -- The default red blends to gold, which stands apart from it.
-    local marks = { { at = 100, colour = "default" }, { at = 20, colour = "gold" } }
-    assert.are.same({ on = true, missing = false, marks = marks }, saved.partyTiers().party.healthColour)
-    assert.are.same(marks, saved.partyTiers().raid.healthColour.marks)
+    local value = samples.byHealth({ { 100, "default" }, { 20, "gold" } })
+    assert.are.same(value, saved.partyTiers().party.healthColour)
+    assert.are.same(value, saved.partyTiers().raid.healthColour)
   end)
 
   it("previews the chosen size's own group with its settings", function()

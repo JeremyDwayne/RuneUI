@@ -1,4 +1,5 @@
 local bardefs = require("src/settings/bardefs")
+local samples = require("spec/support/samples")
 local style = require("src/settings/style")
 
 local DEFAULTS = {
@@ -195,25 +196,31 @@ describe("style.look", function()
     assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
   end)
 
-  it("colours the health left or the missing health by the nearest whole percent, and neither while off", function()
-    local marks = { { at = 100, colour = "black" }, { at = 20, colour = "red" } }
-    local function colours(fill, changes)
-      local own = { on = true, missing = false, marks = marks }
-      for field, v in pairs(changes or {}) do
-        own[field] = v
+  it(
+    "colours the health left and the missing health each by the nearest whole percent, and neither while off",
+    function()
+      local red, black, empty = 0xc8281c, 0x1a1a1a, style.EMPTY_HEALTH
+      local left = { { 100, "black" }, { 20, "red" } }
+      local function colours(fill, missing, off)
+        local own = samples.byHealth(left, missing)
+        own.on = not off
+        local look = style.look(appearance({ playerHealthColour = own }), nil)
+        return { style.healthRgb(look.player, look.health.player, fill) }
       end
-      local look = style.look(appearance({ playerHealthColour = own }), nil)
-      return { style.healthRgb(look.player, look.health.player, fill) }
+      assert.are.same({ black, empty }, colours(1))
+      assert.are.same({ style.mix(red, black, 0.5), empty }, colours(0.6))
+      assert.are.same(colours(0.6), colours(0.6049))
+      assert.are.same({ red, empty }, colours(0.1))
+      assert.are.same({ black, empty }, colours(nil))
+      -- Green health with the missing part turning red by 12%.
+      left = { { 100, "green" } }
+      local green, missing = style.colourRgb("green"), { { 100, "default" }, { 12, "red" } }
+      assert.are.same({ green, empty }, colours(1, missing))
+      assert.are.same({ green, style.mix(red, empty, 0.5) }, colours(0.56, missing))
+      assert.are.same({ green, red }, colours(0.12, missing))
+      assert.are.same({ style.FRAME_COLOURS.player, empty }, colours(0.1, missing, true))
     end
-    local black, red, empty = 0x1a1a1a, 0xc8281c, style.EMPTY_HEALTH
-    assert.are.same({ black, empty }, colours(1))
-    assert.are.same({ style.mix(red, black, 0.5), empty }, colours(0.6))
-    assert.are.same(colours(0.6), colours(0.6049))
-    assert.are.same({ red, empty }, colours(0.1))
-    assert.are.same({ black, empty }, colours(nil))
-    assert.are.same({ black, style.mix(red, empty, 0.5) }, colours(0.6, { missing = true }))
-    assert.are.same({ style.FRAME_COLOURS.player, empty }, colours(0.1, { on = false }))
-  end)
+  )
 
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
     assert.are.same({

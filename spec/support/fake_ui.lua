@@ -57,7 +57,7 @@ local function call(method)
     end
     if method == "AddText" then
       data.texts = data.texts or {}
-      data.texts[#data.texts + 1] = { x = a, y = b, text = select(3, ...) }
+      data.texts[#data.texts + 1] = { x = a, y = b, h = select(2, ...), text = select(3, ...) }
     end
     -- A RadialProgressOverlay's Start(from, to, flags).
     if method == "Start" then
