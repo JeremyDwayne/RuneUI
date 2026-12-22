@@ -253,6 +253,39 @@ describe("cooldownbars", function()
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
   end)
 
+  it("keeps Rotation as wide as four of its abilities while they are locked, and a shorter list as it is", function()
+    local h = setup()
+    for _, name in ipairs({ "major", "rotation" }) do
+      for i, key in ipairs(KEYS) do
+        h.saved.add(name, "magic", key)
+        h.locked[key] = i > 1 or nil
+      end
+    end
+    h.update()
+    local bounds, group = h.elements.rotation.bounds, h.saved.group("rotation")
+    local step = group.size + group.gap
+    local middle = bounds.x + bounds.w / 2
+    assert.are.same({ 1, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
+    assert.are.equal(h.saved.group("major").size, h.elements.major.bounds.w)
+    -- Hidden by its rule, it keeps the same room.
+    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "combat"))
+    assert.is_false(h.update())
+    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "always"))
+    -- A fifth ability widens it by one icon about the same middle.
+    for i = 2, 5 do
+      h.locked[KEYS[i]] = nil
+    end
+    h.lockVersion = 1
+    h.update()
+    assert.are.equal(5 * step - group.gap, bounds.w)
+    assert.is_near(middle, bounds.x + bounds.w / 2, 0.5)
+    for i = 3, #KEYS do
+      h.saved.remove("rotation", "magic", KEYS[i])
+    end
+    h.update()
+    assert.are.equal(2 * step - group.gap, bounds.w)
+  end)
+
   it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()
     local h = setup()
     local name = h.saved.addGroup()

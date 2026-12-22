@@ -9,6 +9,10 @@ local util = require("src/util")
 
 local cooldownbars = {}
 
+-- The abilities each bar stays wide enough for while they are locked. The unit frames hang from Rotation's sides and
+-- the adrenaline and cast bars take its width, so it keeps the frames apart from the first ability on.
+local LEAST = { rotation = 4 }
+
 -- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
 -- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
 -- usesCombat, holdsAmmo, hidden }: hidden holds as keys the sprites of the buffs the buff rows leave out, because an
@@ -64,8 +68,9 @@ function cooldownbars.create(deps)
       keys = {}
     end
     if keys[name] == nil then
-      local list = {}
-      for _, key in ipairs(saved.shownKeys(name, style, hands)) do
+      local list, held = {}, saved.shownKeys(name, style, hands)
+      elements[name].least = math.min(LEAST[name] or 0, #held)
+      for _, key in ipairs(held) do
         if book.available(key) and book.unlocked(key) then
           list[#list + 1] = key
         end

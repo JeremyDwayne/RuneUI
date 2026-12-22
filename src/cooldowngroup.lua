@@ -703,7 +703,8 @@ end
 -- the next update. update takes src/cooldowns tiles, the seconds since the server tick they were read at and the global
 -- cooldown running then, { start, remaining, length, still }, or nil, and returns whether bounds changed: start tells
 -- one from the next, remaining and length are seconds, and still holds the wipe in place. bounds spans the shown tiles
--- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
+-- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis. One showing
+-- fewer tiles than least, which the caller sets, takes the room of that many.
 -- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
 -- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
 -- tile's border from that tick, plays flashes and the light on running buffs' borders on by seconds, and returns at
@@ -735,7 +736,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   local shownGlobal = nil
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local origin = { x = 0, y = 0 }
-  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true, shownBuffs = {} }
+  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true, shownBuffs = {}, least = 0 }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
@@ -829,7 +830,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   end
 
   local function grid(n)
-    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES)
+    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 
   function group.conceal(room)
