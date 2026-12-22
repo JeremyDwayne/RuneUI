@@ -103,7 +103,6 @@ function profilepage.create(layer, w, h, deps)
       body = "This profile and its settings are deleted, and "
         .. list.name(profiles.DEFAULT)
         .. " is used in its place.",
-      cancelLabel = "Cancel",
       confirmLabel = "Delete",
       onConfirm = function()
         saved.deleteProfile(active)
