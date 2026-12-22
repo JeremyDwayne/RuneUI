@@ -1,26 +1,7 @@
--- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first takes
--- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the ones
--- that replaced them, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
--- leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its bars.
--- The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The sixth
--- keeps the sizes an earlier profile drew with, before the thinner defaults, and runs first, since the third places
--- bars by their sizes. A profile that has never saved anything is new and takes the new sizes. The seventh keeps
--- adrenaline's percent at the HUD text size, which it drew at before it started at 12 pt, and runs after the sixth. The
--- eighth keeps each cooldown bar showing a running buff in its buff row too, as an earlier profile did before bars
--- started without it, and runs after the rest. The ninth gives the player and target frames the one size both shared,
--- and runs before the third, which reads it. After the rest it keeps the global cooldown 4 px high between Rotation and
--- adrenaline, where an earlier profile drew it before it started 3 px high on top of adrenaline, adrenaline's percent
--- at 12 pt on the bar's middle, and the party grid beside the player frame. The tenth splits the ammo stacks bar into
--- Deathspore's and Wen's. The eleventh keeps a duo's and a party's cells the size they were, filling rows with their
--- tags inside. The twelfth gives a large group's and a raid's cells their current start where the player changed
--- neither size, fill nor tags. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives
--- a solid running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it
--- draws large. The sixteenth has a stack bar that showed with every style show with its own, and puts the stack bars
--- that hang from one another in one group. The seventeenth keeps the cooldown bars, their sizes, adrenaline's own width
--- and the places of the buff and debuff rows, as an earlier profile drew them before a new one started with nine
--- Rotation icons and its debuffs under the frames. It runs before the third, which places bars by their sizes. The
--- fifth, fourteenth and fifteenth change nothing, as the sixteenth places every stack bar. Choices a player made stay.
--- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Brings a saved profile up to the current defaults and layout of keys, running each upgrade in STEPS once. A size,
+-- place or list the profile never saved, which it drew at a default that has changed since, is saved as it drew.
+-- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use
+-- a fake.
 local bardefs = require("src/bardefs")
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
@@ -57,7 +38,7 @@ local REMOVED = {
   ATTACK_HAEMORRHAGE = true,
 }
 
--- The major and rotation keys a profile without the upgrade started with, each list joined by spaces.
+-- The Major and Rotation lists refreshLists replaces with those in STARTED_STYLES, each joined by spaces.
 local STARTED = {
   necromancy = {
     major = "NECROMANCY_LIVING_DEATH NECROMANCY_DEATH_SKULLS",
@@ -80,8 +61,8 @@ local STARTED = {
   },
 }
 
--- The cooldown bars a profile started with before the seventeenth upgrade, their Major and Rotation lists by style and
--- their shared lists each joined by spaces.
+-- The cooldown bars keepStart keeps, with their Major and Rotation lists by style and their shared lists, each list
+-- joined by spaces.
 local STARTED_BARS = {
   major = { title = "Major", size = 35, perRow = 6, gap = 2, shared = false },
   rotation = { title = "Rotation", size = 45, perRow = 6, gap = 2, shared = false },
@@ -113,7 +94,7 @@ local STARTED_KEYS = {
   custom1 = "DEFENCE_FREEDOM DEFENCE_ANTICIPATION DEFENCE_RESONANCE DEFENCE_DEVOTION DEFENCE_BARRICADE "
     .. "DEFENCE_REFLECT DEFENCE_DEBILITATE DEFENCE_HEROISM",
 }
--- How far under the Major bar's top the ammo icon and text started then, by src/savedammo ELEMENTS id.
+-- How far under the Major bar's top keepStart keeps the ammo icon and text, by src/savedammo ELEMENTS id.
 local AMMO_BELOW = { icon = 96, text = 156 }
 
 -- The keys of a list joined by spaces.
@@ -168,7 +149,8 @@ local function upgradeGroups(groups)
   end
 end
 
--- The first upgrade: abilities the game removed, the lists that replaced the first ones and Bone Shield's row.
+-- Takes abilities the game removed out of the cooldown bars, gives a style whose lists were never changed the ones that
+-- replaced them, and moves Bone Shield to the upkeep row.
 local function refreshLists(store)
   local saved = store.get("cooldownGroups")
   if type(saved) == "table" and type(saved.groups) == "table" then
@@ -182,7 +164,7 @@ local function refreshLists(store)
   end
 end
 
--- The second upgrade: each bar in "cooldownGroups" under its own key, unless bars are saved that way already.
+-- Gives each bar in "cooldownGroups" a key of its own, unless bars are saved that way already. The old value stays.
 local function splitBars(store)
   local saved = tableOr(store.get("cooldownGroups")).groups
   if type(saved) ~= "table" or type(store.get(savedgroups.INDEX)) == "table" then
@@ -204,7 +186,7 @@ local function splitBars(store)
   store.set(savedgroups.INDEX, { names = added })
 end
 
--- The fourth upgrade: the special attack tile, saved under Instability's key, takes the key of its own.
+-- The special attack tile, saved under Instability's key, takes a key of its own, as Instability has its own tile.
 local function renameSpecial(store)
   local function renamed(list)
     for i, key in ipairs(tableOr(list)) do
@@ -226,8 +208,8 @@ local function renameSpecial(store)
   end
 end
 
--- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings.
--- Both take the new default height, which their names fit, unless the player chose one.
+-- The ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings. Both take the default height,
+-- which their names fit, unless the player chose one.
 local function splitAmmo(store)
   local bars = tableOr(store.get(savedbars.KEY))
   local spore = bars.ammoStacks
@@ -244,13 +226,13 @@ local function splitAmmo(store)
   store.set(savedbars.KEY, bars)
 end
 
--- The sizes before the thinner defaults: the appearance fields', and each resource bar's height.
+-- The sizes keepSizes keeps, from before the thinner defaults: the appearance fields', and each resource bar's height.
 local OLD_LOOK = { frameHeight = 45, combatBuffsIcon = 36, upkeepBuffsIcon = 26, playerDebuffsIcon = 26 }
 OLD_LOOK.targetDebuffsIcon = 26
 local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
 OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
 
--- The sixth upgrade: each size the profile has not saved, which it drew at the old default, saved at that default.
+-- Saves each size the profile drew at an old default.
 local function keepSizes(store)
   local stored = store.get("appearance")
   -- An appearance saved without the window recolour switch reads it as on, so a new one saves it off as it read.
@@ -272,23 +254,25 @@ local function keepSizes(store)
   store.set(savedbars.KEY, bars)
 end
 
--- The seventh upgrade: adrenaline's percent, which the profile drew at the HUD text size, keeps it now that it starts
--- at 12 pt. A size the player chose, or one saved before labels, stays.
-local function keepAdrenalineText(store)
-  local bars = tableOr(store.get(savedbars.KEY))
-  local bar = tableOr(bars.resource)
-  local labelSet = tableOr(bar.labels)
-  local value = tableOr(labelSet.value)
-  if value.size ~= nil or bar.textSize ~= nil then
-    return
-  end
-  value.size = "hud"
-  labelSet.value, bar.labels, bars.resource = value, labelSet, bar
-  store.set(savedbars.KEY, bars)
+-- The label setting of adrenaline's percent in bars, the saved resource bars, making each table it lacks.
+local function percentLabel(bars)
+  bars.resource = tableOr(bars.resource)
+  bars.resource.labels = tableOr(bars.resource.labels)
+  bars.resource.labels.value = tableOr(bars.resource.labels.value)
+  return bars.resource.labels.value
 end
 
--- The eighth upgrade: each bar that never saved whether the buff rows also show its buffs, which an earlier profile
--- drew them in, saves that they do.
+-- Keeps adrenaline's percent at the HUD's text size, unless the profile saved a size for it.
+local function keepAdrenalineText(store)
+  local bars = tableOr(store.get(savedbars.KEY))
+  local value = percentLabel(bars)
+  if value.size == nil and bars.resource.textSize == nil then
+    value.size = "hud"
+    store.set(savedbars.KEY, bars)
+  end
+end
+
+-- Keeps the buffs of each cooldown bar in the buff rows too, unless the bar saved whether they show there.
 local function keepBuffRow(store)
   local bars = savedgroups.load(store)
   local unset = {}
@@ -303,7 +287,7 @@ local function keepBuffRow(store)
   end
 end
 
--- The ninth upgrade, on the look: each unit frame takes the width and height both shared, when the profile saved them.
+-- Each unit frame takes the width and height the two shared, when the profile saved them.
 local function splitFrames(store)
   local look = store.get("appearance")
   if type(look) ~= "table" or look.frameWidth == nil and look.frameHeight == nil then
@@ -318,7 +302,7 @@ local function splitFrames(store)
   store.set("appearance", look)
 end
 
--- The anchors an earlier profile drew with where the defaults have changed since, and its global cooldown's height.
+-- What keepPlaces keeps: the anchors a profile drew with, its global cooldown's height and its percent's size.
 local function oldAnchors()
   return {
     globalbar = { target = "rotation", side = "bottom", align = "center", gap = 2, offset = 0 },
@@ -340,9 +324,9 @@ local function keepAnchors(store, old)
   store.set("anchors", anchors)
 end
 
--- The seventeenth upgrade: a profile that never saved its cooldown bars keeps the ones it started with, and one that
--- did, the sizes its built-in ones left out. Adrenaline keeps its own width, and the buff and debuff rows, the bars
--- added after Defensives and an ammo icon or text turned on their places.
+-- A profile that never saved its cooldown bars keeps the ones it started with, and one that did, the sizes its built-in
+-- ones left out. Adrenaline keeps its own width, and the buff and debuff rows, the bars added after Defensives and an
+-- ammo icon or text turned on their places.
 local function keepStart(store, windowHeight, windowWidth)
   local saved = type(store.get(savedgroups.INDEX)) == "table"
   for name, old in pairs(STARTED_BARS) do
@@ -390,23 +374,20 @@ local function keepStart(store, windowHeight, windowWidth)
   end
 end
 
--- The ninth upgrade, after the rest: the elements with an old anchor keep it, and the global cooldown's height and
--- adrenaline's percent keep what the profile has not saved.
+-- Keeps the global cooldown between Rotation and adrenaline at its height, the party grid beside the player frame, and
+-- adrenaline's percent on the bar's middle at its size.
 local function keepPlaces(store)
   keepAnchors(store, oldAnchors())
   local bars = tableOr(store.get(savedbars.KEY))
-  local global, resource = tableOr(bars.globalbar), tableOr(bars.resource)
-  local labelSet = tableOr(resource.labels)
-  local value = tableOr(labelSet.value)
-  if type(global.height) ~= "number" then
-    global.height = OLD_GLOBAL_HEIGHT
+  bars.globalbar = tableOr(bars.globalbar)
+  if type(bars.globalbar.height) ~= "number" then
+    bars.globalbar.height = OLD_GLOBAL_HEIGHT
   end
-  if value.size == nil and resource.textSize == nil then
+  local value = percentLabel(bars)
+  if value.size == nil and bars.resource.textSize == nil then
     value.size = OLD_PERCENT_SIZE
   end
   value.y = value.y or 0
-  labelSet.value, resource.labels = value, labelSet
-  bars.globalbar, bars.resource = global, resource
   store.set(savedbars.KEY, bars)
 end
 
@@ -416,7 +397,7 @@ local OLD_PARTY = {
   party = { w = 84, h = 40, fill = "rows", tagPlace = "in7", tagGrow = "row" },
 }
 
--- The eleventh upgrade: a duo's and a party's cells keep each of those the profile has not saved.
+-- A duo's and a party's cells keep each of those the profile has not saved.
 local function keepParty(store)
   local saved = tableOr(store.get("party"))
   local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
@@ -433,14 +414,14 @@ local function keepParty(store)
   store.set("party", saved)
 end
 
--- How a large group's and a raid's cells started before the twelfth upgrade, a raid's with its name in the middle.
+-- How a large group's and a raid's cells drew before renewGroups, a raid's with its name in the middle.
 local OLD_GROUPS = {
   large = { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row" },
   raid = { w = 66, h = 22, columns = 5, rows = 5, fill = "rows", tagPlace = "in4", tagGrow = "row" },
 }
 
--- The twelfth upgrade, after the rest: a large group's or a raid's cells the profile changed in none of those take
--- their current start, and others keep each it has not saved. The tags in a line go with the way they grow.
+-- A large group's or a raid's cells the profile changed in none of those take their current start, and others keep each
+-- it has not saved. The tags in a line go with the way they grow.
 local function renewGroups(store)
   local saved = tableOr(store.get("party"))
   local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
@@ -467,9 +448,9 @@ local function renewGroups(store)
   store.set("party", saved)
 end
 
--- The thirteenth upgrade: one tracker for the necromancy spirits joins the upkeep row, a solid border round a running
--- buff, which was the default, takes the running light, and a bar in the Bar style, whose time sat small at the bottom
--- left, has it in the middle.
+-- One tracker for the necromancy spirits joins the upkeep row, a solid border round a running buff, which was the
+-- default, takes the running light, and a bar in the Bar style, whose time sat small at the bottom left, has it large
+-- in the middle.
 local function renewBuffLook(store)
   local look = store.get("appearance")
   if type(look) == "table" and look.runBorder == "solid" then
@@ -488,7 +469,7 @@ local function renewBuffLook(store)
   savedauras.load(store).trackArmy()
 end
 
--- The sixteenth upgrade: a stack bar saved showing with every style, which each started as, shows with its own alone.
+-- A stack bar saved showing with every style, which each started as, shows with its own alone.
 local function ownStyles(store)
   local bars = tableOr(store.get(savedbars.KEY))
   for name, bar in pairs(bars) do
@@ -510,9 +491,9 @@ end
 -- How far from the bar it hangs from, across or down, a stack bar still counts as in the same column.
 local COLUMN = 24
 
--- The sixteenth upgrade: the most stack bars that hang from one another, above or below, become the group, where the
--- first of them hung and in the order they showed. Any other stays out of it, and what hung from a bar in the group
--- hangs from the group.
+-- The most stack bars that hang from one another, above or below, become the stack bars group, where the first of them
+-- hung and in the order they showed. Any other stays out of it, and what hung from a bar in the group hangs from the
+-- group.
 local function groupStacks(store)
   local anchors, places = store.get("anchors"), tableOr(store.get("layout"))
   if type(anchors) ~= "table" then
@@ -576,6 +557,28 @@ local function groupStacks(store)
   store.set("layout", places)
 end
 
+-- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
+-- saved anything only when marked new. The sizes and lists a profile drew with are saved before src/barupgrade, which
+-- places bars by them.
+local STEPS = {
+  { to = 6, run = keepSizes },
+  { to = 7, run = keepAdrenalineText },
+  { to = 9, run = splitFrames, new = true },
+  { to = 1, run = refreshLists, new = true },
+  { to = 2, run = splitBars, new = true },
+  { to = 17, run = keepStart },
+  { to = 3, run = barupgrade.run, new = true },
+  { to = 4, run = renameSpecial, new = true },
+  { to = 8, run = keepBuffRow },
+  { to = 9, run = keepPlaces },
+  { to = 10, run = splitAmmo },
+  { to = 11, run = keepParty },
+  { to = 12, run = renewGroups },
+  { to = 13, run = renewBuffLook },
+  { to = 16, run = ownStyles },
+  { to = 16, run = groupStacks },
+}
+
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
 local function used(store)
   for _, key in ipairs(profiles.KEYS) do
@@ -600,51 +603,10 @@ function savedupgrade.run(store, windowHeight, windowWidth)
     return
   end
   local earlier = used(store)
-  if version < 6 and earlier then
-    keepSizes(store)
-  end
-  if version < 7 and earlier then
-    keepAdrenalineText(store)
-  end
-  if version < 9 then
-    splitFrames(store)
-  end
-  if version < 1 then
-    refreshLists(store)
-  end
-  if version < 2 then
-    splitBars(store)
-  end
-  if version < 17 and earlier then
-    keepStart(store, windowHeight, windowWidth)
-  end
-  if version < 3 then
-    barupgrade.run(store, windowHeight, windowWidth)
-  end
-  if version < 4 then
-    renameSpecial(store)
-  end
-  if version < 8 and earlier then
-    keepBuffRow(store)
-  end
-  if version < 9 and earlier then
-    keepPlaces(store)
-  end
-  if version < 10 and earlier then
-    splitAmmo(store)
-  end
-  if version < 11 and earlier then
-    keepParty(store)
-  end
-  if version < 12 and earlier then
-    renewGroups(store)
-  end
-  if version < 13 and earlier then
-    renewBuffLook(store)
-  end
-  if version < 16 and earlier then
-    ownStyles(store)
-    groupStacks(store)
+  for _, step in ipairs(STEPS) do
+    if version < step.to and (earlier or step.new) then
+      step.run(store, windowHeight, windowWidth)
+    end
   end
   savedupgrade.markCurrent(store)
 end
