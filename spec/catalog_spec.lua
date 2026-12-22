@@ -1,4 +1,5 @@
 local catalog = require("src/data/catalog")
+local debuffs = require("src/data/debuffs")
 
 -- The characters the Buffs page search shows of a row's line.
 local LINE = 64
@@ -22,6 +23,21 @@ describe("catalog", function()
       end
       named[key] = named[key] or {}
       table.insert(named[key], row.name)
+    end
+  end)
+
+  it("says a target debuff comes from the kinds of spells src/data/debuffs times it by", function()
+    local kinds = {}
+    for _, debuff in ipairs(debuffs) do
+      for cause in pairs(debuff.causes or {}) do
+        kinds[debuff.sprite] = (kinds[debuff.sprite] or "") .. cause .. ","
+      end
+    end
+    for _, row in ipairs(catalog.rows) do
+      local spells = row.kind == "target" and kinds[row.sprite] and row.cause:match("^%a+, (.*) spells$")
+      for kind in (spells or ""):gmatch("%u%a+") do
+        assert.is_truthy(kinds[row.sprite]:find(kind .. " %a+,"), row.name .. " from " .. kind)
+      end
     end
   end)
 end)
