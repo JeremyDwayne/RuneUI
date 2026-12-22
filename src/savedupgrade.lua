@@ -17,8 +17,9 @@
 -- gives a large group's and a raid's cells their current start where the player changed neither size, fill nor tags,
 -- and runs last. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives a solid
 -- running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it draws
--- large. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
--- specs use a fake.
+-- large. The fourteenth hangs what hung under Necrosis under Death Spark's bar, which takes no room until the Omni
+-- guard is worn. Choices a player made stay. Pure: reads and writes go through a store with get(key) and
+-- set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
 local presets = require("src/presets")
@@ -30,7 +31,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 13
+local VERSION = 14
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -464,6 +465,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 13 and earlier then
     renewBuffLook(store)
+  end
+  if version < 14 and earlier then
+    chain(store, "necrosis", "sparks", { sparks = true })
   end
   savedupgrade.markCurrent(store)
 end

@@ -131,12 +131,15 @@ describe("frames.resources", function()
     assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
   end)
 
-  it("hands Death Spark's stacks to the Omni guard's icon as pips, only while it is worn", function()
-    local var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
-    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
-    assert.is_nil(resources(0, { spenders = { [var] = 3 } }).byAbility[key])
-    local row = resources(0, { spenders = { [var] = 3 }, wearing = { sparks = true } }).byAbility[key]
-    assert.are.same({ 3, 5, true }, { row.count, row.max, row.pips })
+  it("counts Death Spark to 5 on its own bar only while the Omni guard is worn, full in the highlight", function()
+    local SPARKS = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
+    assert.is_nil(resources(0, { spenders = { [SPARKS] = 3 } }).sparks)
+    local worn = { sparks = true }
+    assert.are.same(
+      { key = "sparks", count = 3, max = 5, gold = 0 },
+      resources(0, { spenders = { [SPARKS] = 3 }, wearing = worn }).sparks
+    )
+    assert.are.equal(5, resources(0, { spenders = { [SPARKS] = 5 }, wearing = worn }).sparks.gold)
   end)
 
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()

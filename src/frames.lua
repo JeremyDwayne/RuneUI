@@ -20,8 +20,8 @@ frames.PRAYER = { { id = "points", label = "Points" }, { id = "percent", label =
 -- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
 -- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
 -- stacks reads them only while a worn weapon's name holds weapon. The Bow of the Last Guardian fills at 7, or 3 while
--- Balance by Force runs, as balanceVar says, and once full its next hit is buffed, which turns the bar gold. Death
--- Spark has no bar: pips shows it as marks on the Omni guard's own icon, and at 5 the next basic attack is buffed.
+-- Balance by Force runs, as balanceVar says, and once full its next hit is buffed, which turns the bar gold. The Omni
+-- guard's Death Spark does the same at 5.
 frames.SPENDERS = {
   {
     key = "souls",
@@ -57,9 +57,8 @@ frames.SPENDERS = {
     key = "sparks",
     var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS",
     max = 5,
-    ability = "WEAPON_NECRO_RASIAL_ARMGUARD_T95",
     weapon = "omni guard",
-    pips = true,
+    goldFull = true,
   },
 }
 
@@ -264,7 +263,6 @@ function frames.resources(reads, markers)
         gold = spender.ability and count // perCast * perCast or 0,
         notch = perCast < max and perCast or nil,
         perBlock = spender.perBlock,
-        pips = spender.pips,
       }
       if spender.goldFull and count >= max then
         row.gold = count

@@ -76,19 +76,21 @@ local COLOUR_FIELDS = {
   cooldownColour = { choices = style.BAR_COLOURS, rgb = bardefs.COOLDOWN },
 }
 
--- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 2 Bloodlust, 5 bow stacks, 7 Deathspore stacks,
--- 7 s of Icy Precision, a familiar short of full, 1.1 s of a global cooldown gone and a channel two ticks from its end.
+-- What the preview draws: adrenaline at 82%, 3 souls, 8 necrosis, 3 Death Spark, 2 Bloodlust, 5 bow stacks, 7
+-- Deathspore stacks, 7 s of Icy Precision, a familiar short of full, 1.1 s of a global cooldown gone and a channel two
+-- ticks from its end.
 local SAMPLE = {
   adrenaline = 820,
   lantern = true,
   spenders = {
     COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 3,
     COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 8,
+    COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS = 3,
     COMBATV2_BUFF_MELEE_BLOODLUST_STACKS = 2,
     COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS = 5,
   },
   familiar = { life = 73, lifeMax = 100, points = 24 },
-  wearing = { bow = true },
+  wearing = { bow = true, sparks = true },
   ammo = {
     ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
     wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },

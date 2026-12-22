@@ -185,6 +185,13 @@ describe("savedupgrade", function()
     assert.are.same({ nil, nil, nil }, { saved.familiarLife, saved.bow, saved.ammoStacks })
   end)
 
+  it("hangs what hung under Necrosis under Death Spark's bar, which hangs from it", function()
+    local under = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 }
+    local store = fakeStore({ upgraded = { version = 13 }, anchors = { bloodlust = under } })
+    local anchors = settings.load(store).anchors()
+    assert.are.same({ "sparks", "necrosis" }, { anchors.bloodlust.target, anchors.sparks.target })
+  end)
+
   it(
     "splits the ammo stacks bar into Deathspore's and Wen's, both as it was set but for an old default height",
     function()

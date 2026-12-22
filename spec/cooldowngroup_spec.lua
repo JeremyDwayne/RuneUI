@@ -834,44 +834,6 @@ describe("cooldowngroup", function()
     assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
   end)
 
-  it("marks stacks shown as pips along the icon's bottom, and borders the icon once all are held", function()
-    local g = group(36)
-    g.setLook(samples.look({ nextColour = BLUE }))
-    local function guard(count)
-      return {
-        {
-          key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95",
-          name = "Omni guard",
-          short = "OG",
-          item = true,
-          initials = "OG",
-          icon = -55480,
-          ready = true,
-          pips = { count = count, max = 5 },
-        },
-      }
-    end
-    g.update(guard(3), 0)
-    local marks = fake.find(function(c, d)
-      return c.parent == g.layer and d.width == 36 and d.height == 8
-    end)
-    assert.are.same({ 11, 1 }, { #marks.rects, marks.clears })
-    assert.are.same({ false, false }, { running(g).border, label("OG") ~= nil })
-    fake.writes = 0
-    g.update(guard(3), 0)
-    assert.are.equal(0, fake.writes)
-    g.update(guard(5), 0)
-    assert.are.same({ 2, true }, { marks.clears, running(g).border })
-    -- The marks take the bottom, so a running buff has a border there in the bar style too.
-    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
-    local timed = guard(3)
-    timed[1].buff = SUN
-    g.update(timed, 0)
-    assert.are.same({ true, nil }, { running(g).border, running(g).drain })
-    g.update({ { key = "A", name = "A", initials = "A", icon = 1, ready = true } }, 0)
-    assert.is_false(fake.shown(marks))
-  end)
-
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()
     local g = group(38)
     local function shows(sprite)

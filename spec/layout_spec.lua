@@ -16,6 +16,7 @@ local function fullBounds()
     resource = { x = 0, y = 0, w = 278, h = 20 },
     souls = none,
     necrosis = none,
+    sparks = none,
     bloodlust = none,
     bow = none,
     ammoStacks = none,
@@ -166,6 +167,7 @@ describe("layout", function()
       "globalbar",
       "necrosis",
       "souls",
+      "sparks",
       "utility",
       "wenStacks",
     }, chain)
@@ -188,6 +190,7 @@ describe("layout", function()
       "playerDebuffs",
       "resource",
       "souls",
+      "sparks",
       "target",
       "targetDebuffs",
       "upkeepBuffs",

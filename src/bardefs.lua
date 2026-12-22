@@ -32,6 +32,16 @@ bardefs.BARS = {
     max = 12,
   },
   {
+    name = "sparks",
+    label = "Death Spark",
+    kind = "stacks",
+    rgb = 0x2fb8b0,
+    role = "small",
+    max = 5,
+    needs = "Omni guard worn",
+    untilWorn = true,
+  },
+  {
     name = "bloodlust",
     label = "Bloodlust",
     kind = "stacks",
@@ -128,7 +138,7 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, bloodlust = 6, bow = 6 }
+local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, sparks = 6, bloodlust = 6, bow = 6 }
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 

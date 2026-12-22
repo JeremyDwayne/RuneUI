@@ -1,5 +1,5 @@
--- A resource bar of stacks: residual souls, necrosis, Bloodlust, the Bow of the Last Guardian or an ammo, as a
--- row of blocks or one bar.
+-- A resource bar of stacks: residual souls, necrosis, Death Spark, Bloodlust, the Bow of the Last Guardian or an ammo,
+-- as a row of blocks or one bar.
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
