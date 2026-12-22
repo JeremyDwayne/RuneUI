@@ -197,8 +197,8 @@ function frames.player(reads, format, prayerFormat)
   model.valueText = valueText(format, reads.lifepoints, percent, max)
   model.lifepoints, model.max, model.percent = reads.lifepoints, max, percent
   if reads.prayerValue ~= nil then
-    -- The low 14 bits hold prayer in tenths of a point.
-    local points = math.floor((reads.prayerValue % 16384) / 10)
+    -- The client counts prayer in tenths of a point.
+    local points = math.floor(reads.prayerValue / 10)
     local prayerMax = labelMax(reads.prayerLabel)
     model.prayerText = tostring(points)
     model.prayer, model.prayerMax = points, prayerMax

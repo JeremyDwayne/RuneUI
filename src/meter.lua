@@ -79,10 +79,6 @@ local function initials(name)
   return (name or ""):sub(1, 2)
 end
 
-local function clamp(value, limits)
-  return math.max(limits.min, math.min(limits.max, value))
-end
-
 -- A meter on root. deps, optional: { resized = function(width, rows) saving a size the grip was dragged to, after
 -- which the owner updates the meter with it, moved = function run as a drag of the grip changes the panel's
 -- bounds, fights = function run by a click on the fights button, menuOpen = function saying whether the game's
@@ -407,10 +403,10 @@ function meter.create(root, deps)
   end
 
   function element.resize.by(dx, dy)
-    local w = clamp(math.floor(drag.w + dx + 0.5), WIDTHS)
+    local w = math.floor(clamp(drag.w + dx + 0.5, WIDTHS.min, WIDTHS.max))
     local rowCount = drag.rows
     if settings.meterAbilities then
-      rowCount = clamp(drag.rows + math.floor(dy / ROW_H + 0.5), ROWS)
+      rowCount = math.floor(clamp(drag.rows + dy / ROW_H + 0.5, ROWS.min, ROWS.max))
     end
     if w == drag.toW and rowCount == drag.toRows then
       return false

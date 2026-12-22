@@ -100,7 +100,7 @@ function adapter.playerReads()
     name = entity and read(entity, "displayName"),
     lifepoints = varValue("VarPlayer", "LIFEPOINTS"),
     lifepointsLabel = label(MAIN_BAR, table.unpack(interfaces.LIFEPOINTS_LABEL)),
-    prayerValue = varValue("VarPlayer", "PRAYER_POINTS_VAR"),
+    prayerValue = varValue("VarPlayer", "PRAYER_POINTS"),
     prayerLabel = label(MAIN_BAR, table.unpack(interfaces.PRAYER_LABEL)),
   }
 end
