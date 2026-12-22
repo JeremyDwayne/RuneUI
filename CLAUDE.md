@@ -15,6 +15,7 @@ RuneUI is a combat HUD plugin for RuneScape 3, written in Lua 5.4 and loaded by 
 - A bug fix starts with a spec that fails without it.
 - Specs prove logic and write counts, not what the client draws. Anything visible is done when it has been seen in the game after `prl runeui`. Say which in-game checks are still open.
 - Agree on the look of a visible change with a mockup before building it.
+- Build what sits under a dropdown before the dropdown, in its form's `foot` row where it has one. Later components draw on top, so anything built after it covers its open list.
 - Keep the README under 600 words, and update it only when a feature in its list changes.
 - Comments say what code does and how it is used, never history. Commits are imperative with no AI attribution. No em dashes anywhere.
 
