@@ -1,8 +1,8 @@
 -- The group sidebar: the game's group window buttons as a two wide column, a HUD element that sits on the
--- screen's left edge until edit mode moves it. It draws a panel and a tile over each button, and src/gameui
+-- screen's left edge until edit mode moves it. It draws a panel and a tile over each button, and src/groupwindow
 -- moves the game's own buttons under the tiles. Every part but the tab keeps a plain component's defaults, so a
 -- click lands on the game's button. The tab on its right edge folds it to Leave Group alone and back. A clear
--- cover over the game's buttons says when the cursor is on them, which is when src/gameui needs them to take
+-- cover over the game's buttons says when the cursor is on them, which is when src/groupwindow needs them to take
 -- clicks.
 local sidebar = {}
 
@@ -110,7 +110,7 @@ end
 -- canDraw }, with on and collapsed the sidebar setting, map whether the world map is open, frame src/adapter's
 -- groupFrame, open whether the window is open, members how many it lists and canDraw the sidebar's. Returns
 -- { held, sidebar, tiles, cells }:
--- - held is whether src/gameui holds the window, only ever while it has its frame alone, with the sidebar
+-- - held is whether src/groupwindow holds the window, only ever while it has its frame alone, with the sidebar
 --   folded or not, as the folded sidebar keeps Leave Group.
 -- - sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
 --   frame, or nil for none.
@@ -152,7 +152,7 @@ end
 -- server tick with whether the group window stands open behind the HUD and src/adapter's groupButtons, nil
 -- while folded. It builds the panel once shown with the sidebar on, never while blocked so it cannot stack over
 -- the options window, and destroys it once not. It returns the column it drew at its layer's place on the
--- screen, for src/gameui to put the game's buttons under, or nil while it drew none, and whether its bounds
+-- screen, for src/groupwindow to put the game's buttons under, or nil while it drew none, and whether its bounds
 -- changed. A tick where nothing changed writes nothing.
 function sidebar.create(root, deps)
   local saved = deps.saved

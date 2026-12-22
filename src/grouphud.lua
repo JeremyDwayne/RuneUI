@@ -2,7 +2,7 @@
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/adapter")
 local frames = require("src/frames")
-local gameui = require("src/gameui")
+local groupwindow = require("src/groupwindow")
 local hudparts = require("src/hudparts")
 local rolepicker = require("src/rolepicker")
 local sidebar = require("src/sidebar")
@@ -85,7 +85,7 @@ function grouphud.create(hud, top, tooltip, deps)
     -- The window's buttons and rows are moved only while it is held and open.
     local placed = held and open
     local rows = placed and #reads.rows or 0
-    gameui.holdGroupWindow(held, rows, open, mode.tiles)
+    groupwindow.hold(held, rows, open, mode.tiles)
     local buttons = nil
     if placed then
       buttons = adapter.groupButtons()
@@ -97,11 +97,11 @@ function grouphud.create(hud, top, tooltip, deps)
       deps.placeAll()
     end
     local boxes = placed and grid.rowBoxes() or nil
-    gameui.spreadGroupWindow(boxes, rows, held and column or nil, bar.hovered)
+    groupwindow.spread(boxes, rows, held and column or nil, bar.hovered)
     if held and column ~= nil then
-      gameui.placeGroupButtons(column)
+      groupwindow.placeButtons(column)
     end
-    gameui.placeGroupRows(boxes, rows)
+    groupwindow.placeRows(boxes, rows)
     updateCells(mode)
   end
 

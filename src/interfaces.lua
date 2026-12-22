@@ -1,5 +1,5 @@
 -- Where RuneUI finds what it reads and restyles in the game's own interfaces, and guarded reads, writes and
--- dynamic child walks of a game component. src/adapter reads through this map, and src/gameui and src/actionbars
+-- dynamic child walks of a game component. src/adapter reads through this map, and src/gameui and what it holds
 -- restyle through it.
 local interfaces = {}
 
@@ -135,7 +135,7 @@ interfaces.CAST_BAR_GLOW = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_RIGHT_E
 -- :<n>:0:2 and :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff
 -- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID, past the last
 -- one the client names. watchLast is
--- the last slot a buff can fill next: src/adapter sets it from the last filled slot each tick, and src/gameui
+-- the last slot a buff can fill next: src/adapter sets it from the last filled slot each tick, and src/buffbars
 -- watches up to it after each tick while the bars are hidden.
 interfaces.BUFF_BARS = {
   buffs = {
