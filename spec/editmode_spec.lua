@@ -11,8 +11,8 @@ local style = require("src/style")
 local view = require("src/view")
 
 -- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
--- number. A custom group starts not in use.
-local function group(root, tooltip, name, count)
+-- number in rows of perRow. A custom group starts not in use.
+local function group(root, tooltip, name, count, perRow)
   local g = view.cooldownGroup(root, tooltip)
   local display = savedgroups.GROUPS[1]
   for _, default in ipairs(savedgroups.GROUPS) do
@@ -20,7 +20,9 @@ local function group(root, tooltip, name, count)
       display = default
     end
   end
-  g.configure(savedgroups.bar(display))
+  local bar = savedgroups.bar(display)
+  bar.perRow = perRow or bar.perRow
+  g.configure(bar)
   local tiles = {}
   for i = 1, count or display.perRow do
     tiles[i] = { key = "K" .. i, name = "K", initials = "K", ready = true }
@@ -569,6 +571,18 @@ describe("edit mode", function()
     assert.is_false(elements.souls.layer.hidden)
   end)
 
+  it("shows again on leaving a bar hidden with the group that has left it since", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    ctrlShiftClick(elements.stacks)
+    fake.tick(panelTicks()[1])
+    saved.setStackAlone("souls", true)
+    fake.press("Done")
+    assert.is_false(elements.souls.layer.hidden)
+  end)
+
   it("puts what is anchored under the group from its button there, wherever the group is", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true
@@ -618,8 +632,10 @@ describe("edit mode", function()
     assert.is_false(shows("Match parent"))
   end)
 
-  it("keeps a matching bar's width as its anchor is cleared", function()
-    local elements, saved, window = enterEditMode()
+  it("keeps a matching bar's width as its anchor is cleared, under a row wider than a bar is by itself", function()
+    local elements, saved, window = enterEditMode(function(root)
+      return { rotation = group(root, view.tooltip(root), "rotation", 12, 12) }
+    end)
     saved.setBar("castbar", "match", "parent")
     saved.setBar("resource", "match", "parent")
     view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
@@ -630,6 +646,20 @@ describe("edit mode", function()
       { elements.rotation.bounds.w, "parent" },
       { saved.bars().castbar.width, saved.bars().castbar.match }
     )
+  end)
+
+  it("sizes the bars that match through the group as soon as its anchor is cleared", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    saved.setBar("resource", "match", "parent")
+    saved.setAnchor("resource", { target = "stacks", side = "bottom", align = "center", gap = 0, offset = 0 })
+    saved.setAnchor("stacks", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    window.placeAll()
+    assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
+    shiftClick(elements.stacks)
+    fake.press("Rotation, bottom, center  x")
+    assert.are.equal(278, elements.resource.width())
   end)
 
   it("names the group for the style in hand where each has its own place, and says when it has no bars", function()

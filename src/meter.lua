@@ -500,8 +500,8 @@ function meter.create(root, deps)
     hold.destroy()
   end
 
-  -- Takes a src/style look's fonts, returning at once for the look it shows. The panel's size does not follow the
-  -- look, so its bounds never change here.
+  -- Takes a src/style look's fonts, returning at once for the look it shows. Returns whether its bounds changed, as
+  -- they do for a width or row count set since it last drew.
   function element.setLook(newLook)
     if newLook == look then
       return false
@@ -524,8 +524,7 @@ function meter.create(root, deps)
     }
     -- The canvases hold the old fonts, so each is drawn again.
     warnW, rowsW = nil, nil
-    render()
-    return false
+    return render()
   end
 
   element.setLook(DEFAULT_LOOK)

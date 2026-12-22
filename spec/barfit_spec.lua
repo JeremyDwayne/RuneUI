@@ -102,6 +102,17 @@ describe("barfit", function()
     assert.are.equal(278, h.width("resource"))
   end)
 
+  it("keeps an empty stack bars group as wide as its bars", function()
+    local h = hud()
+    for _, name in ipairs(h.saved.groupedStacks()) do
+      h.saved.setBar(name, "match", false)
+      h.saved.setBar(name, "width", 200)
+    end
+    h.elements.souls.conceal(false)
+    h.place()
+    assert.are.same({ 200, 0 }, { h.width("stacks"), h.elements.stacks.bounds.h })
+  end)
+
   it("reaches the row through a bar that matches adrenaline, as the global cooldown between them does", function()
     local h = hud()
     h.saved.setAnchor("globalbar", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })

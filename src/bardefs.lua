@@ -181,7 +181,7 @@ bardefs.CHANGES = {
   { id = "above", label = "At or above" },
 }
 -- The range of a bar's width, and of each kind's height.
-bardefs.WIDTH = { min = 120, max = 500 }
+bardefs.WIDTH = { min = 120, max = 1000 }
 bardefs.HEIGHTS = {
   global = { min = 3, max = 20 },
   fill = { min = 8, max = 40 },

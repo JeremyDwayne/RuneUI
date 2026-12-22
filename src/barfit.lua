@@ -118,7 +118,11 @@ function barfit.fit(elements, anchors)
     end
   end
   if group ~= nil then
-    group.fit(widths.resource)
+    local widest = 0
+    for _, name in ipairs(group.names()) do
+      widest = math.max(widest, widths[name])
+    end
+    group.fit(widest > 0 and widest or widths.resource)
   end
 end
 

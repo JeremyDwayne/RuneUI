@@ -497,11 +497,17 @@ function editmode.create(root, deps)
     end
   end
 
+  -- The stack bars hidden with their group.
+  local hiddenBars = {}
+
   -- Hides name's display, for the stack bars group its bars, or lets it show.
   local function conceal(name, hidden)
     draw.conceal(overlays[name].element.layer, hidden)
-    for _, bar in ipairs(name == bardefs.GROUP and saved.groupedStacks() or {}) do
-      draw.conceal(elements[bar].layer, hidden)
+    if name == bardefs.GROUP then
+      hiddenBars = hidden and { table.unpack(saved.groupedStacks()) } or hiddenBars
+      for _, bar in ipairs(hiddenBars) do
+        draw.conceal(elements[bar].layer, hidden)
+      end
     end
   end
 
@@ -912,6 +918,7 @@ function editmode.create(root, deps)
       saved.setPosition(o.name, resolved[o.name])
       saved.setAnchor(o.name, nil)
       deps.refresh()
+      mode.placeAll()
       refreshOverlays()
     else
       startPick(o)

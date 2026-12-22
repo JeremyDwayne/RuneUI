@@ -16,6 +16,22 @@ describe("controls", function()
     assert.are.same({ 50, 50, 40 }, savedValues)
   end)
 
+  it("chooses nothing as a stepper's field loses focus with the number it shows", function()
+    fake.reset()
+    local chosen = {}
+    local stepper = controls.stepper(fake.component(), 0, 0, 10, 50, 10, function(n)
+      chosen[#chosen + 1] = n
+    end)
+    stepper.show(80)
+    local field = fake.find(function(_, d)
+      return d.content == "80"
+    end)
+    local lost = ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS
+    fake.hook(field, "ONCONTENTCHANGED", lost, "80")
+    fake.hook(field, "ONCONTENTCHANGED", lost, "70")
+    assert.are.same({ 50 }, chosen)
+  end)
+
   it("counts each edit of a text field, with or without a handler, but not its report on losing focus", function()
     fake.reset()
     local root = fake.component()

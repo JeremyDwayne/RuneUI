@@ -120,11 +120,11 @@ function controls.dropdown(parent, x, y, w, h, onPick, visible)
   }
 end
 
--- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke
--- leaving a number in range on a step calls onChoose(n); Enter, Esc or focus loss calls it with the typed number
--- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not
--- take. Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks
--- the field's text while clipped.
+-- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
+-- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
+-- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
+-- Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks the
+-- field's text while clipped.
 local function numberField(parent, x, y, w, h, low, high, onChoose, step)
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
@@ -157,7 +157,7 @@ local function numberField(parent, x, y, w, h, low, high, onChoose, step)
       end
       return
     end
-    if n ~= nil then
+    if n ~= nil and tostring(n) ~= shown then
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     if shown == nil then

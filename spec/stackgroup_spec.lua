@@ -133,6 +133,16 @@ describe("the stack bars group", function()
     return { target = target, side = "bottom", align = "center", gap = 0, offset = 0 }
   end
 
+  it("puts a bar taken out of it at its own side, wherever it has been dragged from what it hangs from", function()
+    local h = hud()
+    for _, gap in ipairs({ 0, 80 }) do
+      h.saved.setAnchor("stacks", { target = "resource", side = "right", align = "center", gap = gap, offset = 0 })
+    end
+    h.saved.setStackAlone("necrosis", true)
+    h.arrange()
+    assert.are.equal(h.at("stacks")[1] + h.elements.stacks.bounds.w + 4, h.at("necrosis")[1])
+  end)
+
   it("goes back under adrenaline as the bar it hangs from is put in it, with the cast bar still under it", function()
     local h = hud()
     local before = { h.at("stacks"), h.at("castbar") }

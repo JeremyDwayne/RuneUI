@@ -131,7 +131,10 @@ function settings.load(store, windowHeight, windowWidth)
       end
       setStackAlone(name, out)
       if out then
-        s.setAnchor(name, { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() })
+        local at = { target = bardefs.GROUP, side = "right", align = "top", gap = 4, offset = besideGroup() }
+        -- It goes beside the group itself, not where the group first was.
+        at.follow = true
+        s.setAnchor(name, at)
       else
         s.rejoinStacks(name)
       end
