@@ -13,7 +13,7 @@ local sidelist = require("src/ui/sidelist")
 local style = require("src/settings/style")
 local tabs = require("src/ui/tabs")
 local tagmap = require("src/options/tagmap")
-local tagplaces = require("src/data/tagplaces")
+local tagplaces = require("src/lib/tagplaces")
 
 local partypage = {}
 

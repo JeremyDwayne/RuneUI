@@ -146,7 +146,7 @@ local function tagParts(p, layer, i)
   return tag
 end
 
--- Draws tags, a src/data/tagplaces set, round the cell at p, its text in font, and hides the cell's other tags. The
+-- Draws tags, a src/lib/tagplaces set, round the cell at p, its text in font, and hides the cell's other tags. The
 -- base tank's is gold with dark text.
 local function fitTags(p, layer, tags, font)
   for i, model in ipairs(tags or NO_CELLS) do

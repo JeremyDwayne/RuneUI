@@ -5,7 +5,7 @@ local fields = require("src/settings/fields")
 local labels = require("src/settings/labels")
 local party = require("src/track/party")
 local styling = require("src/settings/style")
-local tagplaces = require("src/data/tagplaces")
+local tagplaces = require("src/lib/tagplaces")
 local util = require("src/lib/util")
 
 local savedparty = {}

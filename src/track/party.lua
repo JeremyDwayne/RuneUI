@@ -3,7 +3,7 @@
 -- src/game/adapter's shape.
 local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
-local tagplaces = require("src/data/tagplaces")
+local tagplaces = require("src/lib/tagplaces")
 
 local party = {}
 
@@ -35,7 +35,7 @@ party.LOOK_DEFAULTS = {
   textColour = "hud",
   lifepoints = "amount",
 }
--- Where each tier's tags sit until the player changes them, as src/data/tagplaces arrange takes them: the place's id,
+-- Where each tier's tags sit until the player changes them, as src/lib/tagplaces arrange takes them: the place's id,
 -- "row" or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
 -- A cell's labels in the order the Party page's Labels tab lists them. In a Raid cell's one line the name keeps the

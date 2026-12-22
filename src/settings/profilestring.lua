@@ -1,8 +1,8 @@
--- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved
--- tables, packed so each run of text seen shortly before is a short reference back to it. Version 1 strings hold
--- the literal unpacked. src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is
--- RuneUI's own, so a pasted string is only ever data: tables, strings, numbers and booleans, with its length, nesting
--- and numbers capped.
+-- The text a profile is shared as: "RuneUI:2:" then a compact table literal of the profile's name and saved tables.
+-- A full profile's literal passes 10,000 characters and the game's text field takes 9,999, so it is packed: each run
+-- of text seen shortly before is a short reference back to it. Version 1 strings hold the literal unpacked.
+-- src/settings/profiles writes it on Export and reads it on Import. Pure. The reader is RuneUI's own, so a pasted
+-- string is only ever data: tables, strings, numbers and booleans, with its length, nesting and numbers capped.
 local util = require("src/lib/util")
 
 local profilestring = {}

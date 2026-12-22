@@ -2,7 +2,7 @@
 -- from, beside the chosen place's name.
 local draw = require("src/ui/draw")
 local style = require("src/settings/style")
-local tagplaces = require("src/data/tagplaces")
+local tagplaces = require("src/lib/tagplaces")
 
 local tagmap = {}
 
@@ -27,7 +27,7 @@ local function spot(place)
 end
 
 -- The map on parent at x, y, w wide with the chosen place's name. get() gives the id of the place, a
--- src/data/tagplaces one, and set(id) saves another. Returns its redraw.
+-- src/lib/tagplaces one, and set(id) saves another. Returns its redraw.
 function tagmap.create(parent, x, y, w, get, set)
   local head = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x, y, w, HEAD_H)
   draw.set(head, "content", "Place")
