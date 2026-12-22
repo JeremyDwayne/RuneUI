@@ -106,6 +106,16 @@ describe("dragdrop", function()
     assert.are.equal(0, shownAccent())
   end)
 
+  it("puts back an icon whose release never came as the next one is pressed", function()
+    local drag, item, seen = setup()
+    fake.mouse.x = 145
+    drag.follow()
+    local other = { edge = fake.component(), x = 0, y = 0, size = 30 }
+    drag.attach(other)
+    fake.hook(other.edge, "ONCLICK", 5, 5)
+    assert.are.same({ 100, 30, 1, 1 }, { item.edge.x, item.edge.width, item.edge.alpha, seen.finished })
+  end)
+
   it("cancels without dropping and makes no writes while idle or held still", function()
     local drag, item, seen = setup()
     fake.mouse.x = 145

@@ -265,6 +265,43 @@ describe("cooldownpage", function()
     assert.are_not.equal(moved, h.saved.keys("utility", nil)[last])
   end)
 
+  it("keeps the shown rows while a tile is dragged, so the wheel moves no other ability", function()
+    local h = openPage()
+    for i = 1, 40 do
+      h.saved.add("utility", nil, "MAGIC_K" .. i)
+    end
+    fake.press("Utility")
+    local keys = { table.unpack(h.saved.keys("utility", nil)) }
+    local tile = tiles()[1]
+    drag(h, tile, 39 + 13, 13)
+    fake.hook(tile, "ONSCROLLWHEEL", 1)
+    fake.hook(tile, "ONRELEASE")
+    assert.are.same({ keys[2], keys[1], keys[3] }, { table.unpack(h.saved.keys("utility", nil), 1, 3) })
+  end)
+
+  it("keeps a held grip in place as the wheel scrolls its row past the last bar", function()
+    local h = openPage()
+    while #h.saved.groupNames() < 11 do
+      h.saved.addGroup()
+    end
+    h.page.rebuild()
+    local grips = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4 then
+        grips[#grips + 1] = c
+      end
+    end
+    local grip = grips[#grips]
+    fake.mouse.x, fake.mouse.y = 10, 400
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 380
+    h.page.follow()
+    fake.hook(grip, "ONSCROLLWHEEL", 40)
+    assert.is_true(fake.shown(grip))
+    fake.hook(grip, "ONRELEASE")
+    assert.is_false(fake.shown(grip))
+  end)
+
   it("saves each look and show setting of the chosen bar alone", function()
     local h = openPage()
     fake.press("Look")

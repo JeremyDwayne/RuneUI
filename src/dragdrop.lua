@@ -96,6 +96,8 @@ function dragdrop.create(layer, ghostSize, handlers)
 
   function d.attach(item)
     draw.on(item.edge, "ONCLICK", function(_, x, y)
+      -- The client sends no release for a press whose component hid.
+      d.cancel()
       if not handlers.press(item) then
         return
       end

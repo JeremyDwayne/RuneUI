@@ -395,6 +395,9 @@ function cooldownpage.create(page, width, height, deps)
     return #saved.keys(selected, editList()) // TILES_ACROSS + 1
   end
   local function scrollGrid(to)
+    if editorDrag.dragging() then
+      return
+    end
     local max = math.max(0, gridRows() - TILE_ROWS)
     firstRow = clamp(to > firstRow * STEP and math.ceil(to / STEP) or to // STEP, 0, max) // 1
     manager.rebuild()

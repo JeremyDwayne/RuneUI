@@ -34,11 +34,21 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   end
 
   -- The list index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another
-  -- entry in its row.
-  local held = nil
+  -- entry in its row, and that row.
+  local held, heldRow = nil, nil
+
+  -- Shows item's grip while its row holds a movable entry. A held one stays, as hiding it would end the press.
+  local function showGrip(item)
+    local index = deps.first() + item.row
+    item.index = index <= deps.count() and index or nil
+    if item.row ~= heldRow then
+      draw.hideAll({ item.edge, item.dots }, item.index == nil)
+    end
+  end
+
   local drag = dragdrop.create(layer, 24, {
     press = function(item)
-      held = item.index
+      held, heldRow = item.index, item.row
       return held ~= nil
     end,
     ghost = function()
@@ -63,7 +73,8 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
       end
     end,
     finish = function(item)
-      target, held = nil, nil
+      target, held, heldRow = nil, nil, nil
+      showGrip(item)
       draw.set(line, "hidden", true)
       deps.dim(item.row, false)
       if deps.finish ~= nil then
@@ -93,11 +104,8 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   return {
     grips = grips,
     show = function()
-      for row, item in ipairs(items) do
-        local index = deps.first() + row
-        local movable = index <= deps.count()
-        item.index = movable and index or nil
-        draw.hideAll({ item.edge, item.dots }, not movable)
+      for _, item in ipairs(items) do
+        showGrip(item)
       end
     end,
     follow = drag.follow,
