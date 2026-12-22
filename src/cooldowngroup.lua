@@ -49,6 +49,7 @@ local DISPLAY = {
   "readyFlash",
   "buffStyle",
   "targetTime",
+  "warn",
 }
 -- A tile whose ability can't be cast takes the native action bar's look: a dark icon tint and a faded grey
 -- keybind.
@@ -689,7 +690,11 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
   local counted = count ~= nil and styles.count.on and styles.count or nil
-  showRunning(parts, layer, buff, debuff, barred, upkeepOf(model, display), styles.buff, counted, lift, look, clock)
+  local upkeep = upkeepOf(model, display)
+  if upkeep ~= nil and not (display.warn and look.upkeepBorder) then
+    upkeep = "on"
+  end
+  showRunning(parts, layer, buff, debuff, barred, upkeep, styles.buff, counted, lift, look, clock)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -918,9 +923,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look does.
+  -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look and the group do.
   local function flashTile(parts, model, upkeep)
-    local due = flash.due(upkeeps, model.key, upkeep) and look.endFlash
+    local due = flash.due(upkeeps, model.key, upkeep) and look.endFlash and display.warn
     if due or display.readyFlash and model.ready and parts.cooling == model.key then
       flash.start(parts, layer, parts.x, parts.y, parts.size)
     elseif not model.ready and upkeep ~= "ending" then

@@ -600,6 +600,8 @@ function cooldownpage.create(page, width, height, deps)
   controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
   ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show debuff time on your target")
   controlsBy.targetTime = ruleform.check(showTab, rightX, rowY(3), columnW, ROW_H, setting("targetTime"))
+  ruleform.row(showTab, 4, rightX, rowY(4), columnW, ROW_H, "Warn when missing or running out")
+  controlsBy.warn = ruleform.check(showTab, rightX, rowY(4), columnW, ROW_H, setting("warn"))
   -- Built after the rows under it, so its list opens over them.
   controlsBy.abilities =
     ruleform.dropdown(showTab, rightX, rowY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))

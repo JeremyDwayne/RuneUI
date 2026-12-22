@@ -888,6 +888,25 @@ describe("cooldowngroup", function()
     end
   )
 
+  it("marks no effect kept up once its bar or the whole HUD turns that off, and still shows its time", function()
+    for _, off in ipairs({ { bar = { size = 36, warn = false } }, { look = { upkeepBorder = false } } }) do
+      fake.reset()
+      local g = group(36)
+      g.configure(savedgroups.bar(off.bar or { size = 36 }))
+      g.setLook(samples.look(off.look or {}))
+      for _, case in ipairs({ { "ending", "8", "4/4" }, { "missing", "52", "3/4" }, { "missing" } }) do
+        g.update(army(table.unpack(case)), 0)
+        assert.are.equal(0, borderOf(g))
+        local time = fake.find(function(_, d)
+          return case[2] ~= nil and d.content == case[2] and d.rgb == 0xffffff
+        end)
+        assert.are.equal(case[2] ~= nil, time ~= nil)
+        -- The spirits' tracker stays out of its row, whose own mark would take this one's place.
+        assert.is_true(g.shownBuffs[30001])
+      end
+    end
+  end)
+
   it("flashes a tile as its effect nears its end and as it then goes, and at no other change", function()
     local g = group(36)
     local function flashes()
@@ -914,6 +933,10 @@ describe("cooldowngroup", function()
     assert.is_false(shown(nil))
     assert.is_false(shown("missing"))
     g.setLook(samples.look({ endFlash = false }))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_false(shown("ending", "10", "4/4"))
+    g.setLook(samples.look())
+    g.configure(savedgroups.bar({ size = 36, warn = false }))
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))
   end)

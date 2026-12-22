@@ -157,8 +157,9 @@ end
 -- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
 -- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
 -- abilities an ABILITIES id, grow one of GROWS, buffStyle a BUFF_STYLES id, and the rest booleans. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an
--- icon shows the time its ability's debuff has left on the target.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon shows
+-- the time its ability's debuff has left on the target, and warn whether an icon marks an effect kept up that is
+-- missing or running out.
 local SETTINGS = {
   title = title,
   size = function(value)
@@ -198,6 +199,7 @@ local SETTINGS = {
   end,
   buffRow = isBoolean,
   targetTime = isBoolean,
+  warn = isBoolean,
   background = function(value)
     return colourOr("all", value)
   end,
@@ -215,6 +217,7 @@ local COMMON = {
   buffStyle = "large",
   buffRow = false,
   targetTime = true,
+  warn = true,
   background = "all",
   border = "all",
 }

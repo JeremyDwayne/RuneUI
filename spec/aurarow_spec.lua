@@ -146,6 +146,19 @@ describe("aurarow", function()
     end
   )
 
+  it("draws no outline round any icon with the borders turned off", function()
+    local row = auraRow()
+    row.setLook(samples.look({ upkeepBorder = false }))
+    for _, model in ipairs({
+      { sprite = 1, missing = true, highlight = false },
+      { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false },
+      incite(2)[1],
+    }) do
+      row.update({ model }, false)
+      assert.is_nil(outlineOf(row))
+    end
+  end)
+
   it("flashes an upkeep buff as it nears its end and as it then goes, and no buff in another row", function()
     for name, flashes in pairs({ upkeepBuffs = true, combatBuffs = false }) do
       fake.reset()

@@ -123,10 +123,10 @@ end
 -- and text holds each label's style. The icon dims under its time, which always has an outline. A missing Keep up buff
 -- draws inside a dashed outline, with no time, and so does the tracker for the spirits while one is missing. Near its
 -- end a buff's outline is solid, in the running buff highlight's colour, as is its time. Every outline draws just
--- inside the tile's edge, so a row lines up with what it hangs from.
+-- inside the tile's edge, so a row lines up with what it hangs from. Without look's upkeepBorder there is none.
 local function showAura(parts, layer, model, x, y, size, bars, text, look)
   parts.group.place(x, y)
-  local upkeep = auras.upkeep(model)
+  local upkeep = look.upkeepBorder and auras.upkeep(model) or "on"
   local ending = upkeep == "ending" and look.highlights.run.rgb or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
