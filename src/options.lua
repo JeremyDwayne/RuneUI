@@ -625,19 +625,19 @@ function options.create(root, deps)
 
   -- Opens the window on the page whose id is pageID, or on the page it last showed, Style at first.
   function openWindow(pageID)
+    -- An open window is built again, so its popups and tooltip stay over it as it comes to the front.
     if window ~= nil then
-      window.raise()
-    else
-      draw.refused()
-      local ok, err = pcall(build)
-      if not ok or draw.refused() then
-        log("cannot open the options window:", ok and "the plugin layer has no ids left" or err)
-        if window ~= nil then
-          window.destroy()
-        end
-        forgetWindow()
-        return
+      window.close()
+    end
+    draw.refused()
+    local ok, err = pcall(build)
+    if not ok or draw.refused() then
+      log("cannot open the options window:", ok and "the plugin layer has no ids left" or err)
+      if window ~= nil then
+        window.destroy()
       end
+      forgetWindow()
+      return
     end
     windowOpen = true
     if items == nil and deps.readItem ~= nil then
