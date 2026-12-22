@@ -12,6 +12,12 @@
 -- that shows an item, minus the item id, RuneUI's own name and line where the game's item name is blank. Sprites
 -- are named through id.Sprite, items through id.Obj and structs by their config name, and an entry whose sprite or
 -- item the client lacks is dropped.
+
+-- The buff bar icon of item obj, minus its id, or nil when the client lacks it.
+local function item(obj)
+  return obj and -obj
+end
+
 local rows = {
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE, name = "Adaptive Strike", struct = "COMBATV2_ABILITY_ATTACK_SEVER", source = "Abilities", kind = "buff" },
   { sprite = id.Sprite.ABILITY_ICON_AGGRESSION, name = "Aggression", struct = "COMBATV2_ABILITY_DEFENCE_AGGRESSION", source = "Abilities", kind = "buff" },
@@ -533,6 +539,7 @@ local rows = {
   { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, name = "Haunted", struct = "COMBATV2_DEBUFF_HAUNTED", source = "Necromancy", kind = "target", cause = "Command Vengeful Ghost" },
   { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES, name = "Shattering bones", struct = "COMBATV2_DEBUFF_SHATTERING_BONES", source = "Necromancy", kind = "target", cause = "Invoke Lord of Bones" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, name = "Corruption Shot", struct = "COMBATV2_ABILITY_RANGED_CORRUPTION", source = "Ranged", kind = "target", cause = "Corruption Shot" },
+  { sprite = item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW), name = "Abyssal Parasite", struct = "COMBATV2_ABYSSAL_PARASITE_BLEED", source = "Weapons and items", kind = "target", cause = "Abyssal scourge, abyssal armour spikes", info = "A bleed that deals more with each stack" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_21, name = "Base hit chance increased", struct = "COMBATV2_AFFINITY_DEBUFF_DUMMY", source = "Weapons and items", kind = "target", cause = "Bone dagger, Statius's warhammer" },
   { sprite = id.Sprite.COMBAT_ICON_BUFF_21, name = "Black stone arrows", struct = "COMBATV2_DUNGEON_ULTHVEN_ARROW_DUMMY_ABILITY", source = "Weapons and items", kind = "target", cause = "Black stone arrows", info = "Cuts this monster's armour by 0.75% per hit" },
   { sprite = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN, name = "Evolving Toxin", struct = "COMBATV2_DINARROW_BIK_DUMMY_ABILITY", source = "Weapons and items", kind = "target", cause = "Bik arrows" },
@@ -543,12 +550,8 @@ local rows = {
   { sprite = id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, name = "Soulfire", struct = "COMBATV2_ABILITY_WEAPON_SOULFIRE_DOT_HIT", source = "Weapons and items", kind = "target", cause = "Roar of Awakening" },
 }
 
--- The buff bar icon of item obj, minus its id, or nil when the client lacks it.
-local function item(obj)
-  return obj and -obj
-end
-
 local names = {
+  { sprite = item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW), name = "Abyssal Parasite", info = "A bleed that deals more with each stack" },
   { sprite = item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), name = "Death Essence", info = "The Omni guard's special: Touch of Death, Finger of Death and Death Skulls also ready Death Spark" },
   { sprite = item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), name = "Deathspore", info = "Its stacks and free ability, or on the debuff bar its cooldown" },
   { sprite = id.Sprite.REXKINGS_BUFF_ICONS_0, name = "Pyroclastic Shock", struct = "COMBATV2_BUFF_REXKINGS_MELEE_THAWED" },

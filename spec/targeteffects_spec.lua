@@ -11,6 +11,7 @@ local PUNCTURED, BLACK_STONE = id.Sprite.COMBAT_ICON_BUFF_26, id.Sprite.COMBAT_I
 local STORM_SHARDS = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS
 local TOXIN = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN
 local SHATTERING_BONES = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES
+local PARASITE = -52931
 local DISMEMBER = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER
 
 local function nameOf(struct)
@@ -42,7 +43,8 @@ end
 
 describe("targeteffects.tracker", function()
   it("shows no debuffs before any var arrives", function()
-    assert.are.same({ sprites = {}, stacks = {}, complete = true }, targeteffects.tracker(varbit).debuffs())
+    local debuffs = targeteffects.tracker(varbit).debuffs()
+    assert.are.same({ {}, {}, true }, { debuffs.sprites, debuffs.stacks, debuffs.complete })
   end)
 
   it("lists known bits from several vars in the order the game's target panel shows them", function()
@@ -64,7 +66,7 @@ describe("targeteffects.tracker", function()
 
   it("reports an unknown set bit as incomplete and keeps the known debuffs", function()
     local tracker = targeteffects.tracker(varbit)
-    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x1000)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x20 | 0x2000)
     local debuffs = tracker.debuffs()
     assert.are.same({ BLOATED }, debuffs.sprites)
     assert.is_false(debuffs.complete)
@@ -93,6 +95,28 @@ describe("targeteffects.tracker", function()
     tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, 150 << 20)
     tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 12)
     assert.are.same({ [STORM_SHARDS] = 7, [TOXIN] = 150, [SHATTERING_BONES] = 12 }, tracker.debuffs().stacks)
+  end)
+
+  it("shows Storm Shards and Shattering bones for as long as the game's own bits are set", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 0x2 | 7 << 2)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0, 0x1000)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 15)
+    assert.are.same({ STORM_SHARDS, SHATTERING_BONES }, tracker.debuffs().sprites)
+    assert.is_true(tracker.debuffs().complete)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_11", 0x1000, 0)
+    assert.are.same({ STORM_SHARDS }, tracker.debuffs().sprites)
+  end)
+
+  it("shows Abyssal Parasite under the scourge's icon, counted, and restarted by each stack", function()
+    local tracker = timed()
+    for count = 1, 3 do
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, 0x800 | count << 12)
+      steps(tracker, 2, tracker.debuffs().sprites)
+    end
+    local debuffs = tracker.debuffs()
+    assert.are.same({ { PARASITE }, { [PARASITE] = 3 }, true }, { debuffs.sprites, debuffs.stacks, debuffs.complete })
+    assert.are.same({ [PARASITE] = { left = 14, full = 15 } }, tracker.timers())
   end)
 
   it("counts neither of two debuffs that share an icon while both are on", function()

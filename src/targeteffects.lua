@@ -9,6 +9,10 @@ for n = 2, 12 do
   targeteffects.VARS[n] = "COMBATV2_TARGET_EFFECTS_" .. n
 end
 
+-- Abyssal Parasite's icon, the abyssal scourge, as minus its item id, or nil when the client lacks it.
+local SCOURGE = id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW
+local PARASITE = SCOURGE and -SCOURGE
+
 -- The target panel varbits whose debuff sprite is known, each { varbit, sprite }, by base var then bit ascending.
 targeteffects.BITS = {
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_CURSE", sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_59 },
@@ -19,6 +23,10 @@ targeteffects.BITS = {
   {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_RANGED_CORRUPTION",
     sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT,
+  },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_STORM_SHARDS",
+    sprite = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS,
   },
   -- Sap Magic Attack.
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_MAGIC_CURSE", sprite = id.Sprite.PRAYER_ICON_CURSES_7 },
@@ -31,12 +39,17 @@ targeteffects.BITS = {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_SMOKE_CLOUD",
     sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD,
   },
+  { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_ABYSSAL_PARASITE", sprite = PARASITE },
   {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_NECROMANCY_BLOATED",
     sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED,
   },
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_HAUNTED", sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED },
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DEATH_MARK", sprite = id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH },
+  {
+    varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES",
+    sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES,
+  },
 }
 
 -- Debuffs the game counts stacks of, each { varbit or var, sprite }: the varbit, or the whole var, holds the count,
@@ -49,6 +62,7 @@ targeteffects.COUNTS = {
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DUNGEON_ULTHVEN_ARROW_DEBUFF",
     sprite = id.Sprite.COMBAT_ICON_BUFF_21,
   },
+  { varbit = "COMBATV2_ABYSSAL_PARASITE_STACKS_TARGET", sprite = PARASITE },
   -- Evolving Toxin, from Bik arrows.
   { varbit = "COMBATV2_TARGET_SIDE_PANEL_DINARROW_BIK_DEBUFF", sprite = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN },
   -- Punctured, from splintering arrows.
@@ -149,6 +163,7 @@ length(id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, { ticks = 24, causes = { Ma
 length(id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7, { ticks = 13, causes = { Debilitate = 13 }, most = 25 })
 length(id.Sprite.COMBAT_ICON_BUFF_26, { ticks = 50, cap = 250 }) -- Punctured
 length(id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN, { ticks = 50, cap = 150 })
+length(PARASITE, { ticks = 15, cap = 50 })
 
 -- Ticks after a debuff shows within which the ability named as just used is the one that applied it. A spell's
 -- name arrives a tick after its debuff.
@@ -182,6 +197,11 @@ end
 function targeteffects.tracker(varbit)
   local bits = known(targeteffects.BITS, varbit)
   local counts = known(targeteffects.COUNTS, varbit)
+  -- Whether a sprite's debuff has a bit of its own in BITS, by sprite.
+  local hasBit = {}
+  for _, bit in ipairs(bits) do
+    hasBit[bit.sprite] = true
+  end
   -- The value of each var the debuffs are read from, by name.
   local values = {}
   for _, name in ipairs(targeteffects.VARS) do
@@ -457,13 +477,13 @@ function targeteffects.tracker(varbit)
     return (stale == nil or not stale[name]) and values[name] or 0
   end
 
-  -- { sprites, stacks, complete }: the sprites of the known set bits in target panel order, the count of each debuff
-  -- in COUNTS on the target as { [sprite] = count }, and whether every set bit is known, the same table until a target
-  -- effect var changes or a tick passes after a target change. Two debuffs that share an icon cannot be told apart, so
-  -- neither has a count while both are on.
+  -- { sprites, stacks, known, complete }: the sprites of the known set bits in target panel order, the count of each
+  -- debuff in COUNTS on the target as { [sprite] = count }, every sprite with a known bit as { [sprite] = true }, and
+  -- whether every set bit is known, the same table until a target effect var changes or a tick passes after a target
+  -- change. Two debuffs that share an icon cannot be told apart, so neither has a count while both are on.
   function tracker.debuffs()
     if result == nil then
-      result = { sprites = {}, stacks = {}, complete = true }
+      result = { sprites = {}, stacks = {}, known = hasBit, complete = true }
       local rest = {}
       for _, name in ipairs(targeteffects.VARS) do
         rest[name] = current(name)
@@ -474,9 +494,6 @@ function targeteffects.tracker(varbit)
           rest[bit.base] = rest[bit.base] & ~bit.mask
         end
       end
-      for _, name in ipairs(targeteffects.VARS) do
-        result.complete = result.complete and rest[name] == 0
-      end
       local stacks = result.stacks
       for _, stack in ipairs(counts) do
         -- A mask's lowest bit is where its count starts.
@@ -484,6 +501,12 @@ function targeteffects.tracker(varbit)
         if held > 0 then
           stacks[stack.sprite] = stacks[stack.sprite] == nil and held or nil
         end
+        if hasBit[stack.sprite] and rest[stack.base] ~= nil then
+          rest[stack.base] = rest[stack.base] & ~stack.mask
+        end
+      end
+      for _, name in ipairs(targeteffects.VARS) do
+        result.complete = result.complete and rest[name] == 0
       end
     end
     return result

@@ -112,7 +112,7 @@ local function npcList(npcs)
 end
 
 describe("adapter.targetReads", function()
-  local INCOMPLETE = { sprites = {}, complete = false }
+  local INCOMPLETE = { sprites = {}, known = {}, complete = false }
 
   it("lists only the debuff slots the panel shows, since expired slots keep their icon while invisible", function()
     npcList({})
@@ -123,6 +123,26 @@ describe("adapter.targetReads", function()
       [47] = { spriteID = -1, visibleGlobal = false },
     })
     assert.are.same({ 30097, 30098 }, adapter.targetReads(INCOMPLETE).debuffs)
+  end)
+
+  it("reads a slot that shows an item, as Abyssal Parasite's does, as minus the item id", function()
+    npcList({})
+    targetPanel(25126, {
+      [38] = { spriteID = -1, associatedObjectID = 52931, visibleGlobal = true },
+      [41] = { spriteID = -1, associatedObjectID = -1, visibleGlobal = true },
+    })
+    assert.are.same({ -52931 }, adapter.targetReads(INCOMPLETE).debuffs)
+  end)
+
+  it("takes a known debuff from its bit, and only unknown ones from the panel's slots", function()
+    npcList({})
+    targetPanel(25126, {
+      [38] = { spriteID = 33146, visibleGlobal = true },
+      [41] = { spriteID = 30097, visibleGlobal = true },
+    })
+    local effects = { sprites = { 30098 }, known = { [30098] = true, [33146] = true }, complete = false }
+    assert.are.same({ 30098, 30097 }, adapter.targetReads(effects).debuffs)
+    assert.are.same({ 30098 }, effects.sprites)
   end)
 
   it("takes debuffs from complete target effects without reading the panel's debuff slots", function()
