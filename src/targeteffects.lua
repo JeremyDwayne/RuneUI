@@ -218,13 +218,15 @@ function targeteffects.tracker(varbit)
   -- untimed, and whether start is when it was applied rather than first seen.
   local shown = {}
   local count = 0
-  -- The length each debuff with a most in LENGTHS last ran, by sprite, and the counts last observed.
+  -- The length learned for each debuff with a most in LENGTHS, by sprite, how long each last ran, and the counts last
+  -- observed.
   local learned = {}
+  local ran = {}
   local counted = nil
   -- Whether the next observe sees newly applied debuffs, rather than ones already on.
   local primed = false
-  -- The struct of a just-used ability not yet named, and the last name read with its tick.
-  local pending = nil
+  -- The struct of a just-used ability not yet named with the tick it was used on, and the last name read with its tick.
+  local pending, pendingTick = nil, 0
   local lastName, lastTick = nil, nil
   local timers = nil
   local running = false
@@ -245,7 +247,7 @@ function targeteffects.tracker(varbit)
   -- Takes every var change.
   function tracker.onVar(name, old, new)
     if name == "COMBATV2_JUST_USED_ABILITY" then
-      pending = new
+      pending, pendingTick = new, tick
     elseif name == "NPCTARGET" then
       if old ~= new then
         retargeted = true
@@ -280,7 +282,7 @@ function targeteffects.tracker(varbit)
         if tick - entry.start <= CAUSE_WINDOW then
           entry.ticks = ticks
         elseif not (def.keep and def.keep[name]) then
-          entry.start = tick
+          entry.start = pendingTick
           entry.ticks = ticks
         end
         timers = nil
@@ -380,12 +382,16 @@ function targeteffects.tracker(varbit)
   end
 
   -- Learns the length of a debuff that just cleared from how long it was on, when that is one gear can give it: less is
-  -- a debuff cut short, and more a renewal that went unseen.
+  -- a debuff cut short, and more a renewal that went unseen. A shorter length than the one known counts once two in a
+  -- row ran for it, since the target dying ends a debuff early.
   local function cleared(sprite, entry)
     local def = targeteffects.LENGTHS[sprite]
-    local ran = tick - entry.start
-    if entry.timed and def.most ~= nil and ran >= def.ticks and ran <= def.most then
-      learned[sprite] = ran
+    local lasted = tick - entry.start
+    if entry.timed and def.most ~= nil and lasted >= def.ticks and lasted <= def.most then
+      if lasted >= (learned[sprite] or 0) or lasted == ran[sprite] then
+        learned[sprite] = lasted
+      end
+      ran[sprite] = lasted
     end
   end
 
