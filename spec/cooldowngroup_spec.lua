@@ -700,6 +700,39 @@ describe("cooldowngroup", function()
     assert.is_nil(samples.label("Blast"))
   end)
 
+  it("drops a hovered tile's tooltip as a zoomed icon has the tiles built again", function()
+    local art = {}
+    local root = fake.component()
+    local g = view.cooldownGroup(root, view.tooltip(root), nil, function(key)
+      return art[key]
+    end)
+    g.configure(savedgroups.bar({ size = 42, perRow = 7 }))
+    g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
+    fake.hook(
+      fake.find(function(c, d)
+        return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+      end),
+      "ONMOUSEOVER"
+    )
+    art.Z = { zoom = 200, x = 0, y = 0 }
+    g.update({ { key = "Z", name = "Other", initials = "Z", ready = true } })
+    assert.is_nil(samples.label("Blast"))
+  end)
+
+  it("keeps a cooling tile's countdown going once its flash for a lost effect ends", function()
+    local g = group(36)
+    local function army(upkeep)
+      return {
+        { key = "ARMY", name = "Army", initials = "A", icon = 30001, remaining = 20.1, cooldown = 60, upkeep = upkeep },
+      }
+    end
+    g.update(army("ending"), 0)
+    g.update(army("missing"), 0)
+    g.step(0.41, 0.41)
+    g.step(1.2, 0.79)
+    assert.is_not_nil(samples.label("19"))
+  end)
+
   it("shows no tooltip on Shift for a tile under the mouse while the HUD is held hidden", function()
     local tooltip = view.tooltip(fake.component(), true)
     local g = group(36, 7, "down", fake.component(), tooltip)

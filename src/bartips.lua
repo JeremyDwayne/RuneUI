@@ -287,8 +287,7 @@ function bartips.create(deps)
     local layer, bounds = item.element.layer, item.element.bounds
     local content = not layer.hidden and bartips.content(item.name, deps.model(item.name), deps.look())
     if not content then
-      hover.index = nil
-      deps.tooltip.hide()
+      hover.clear()
       return
     end
     local x, y = hudparts.screenPos(layer, item.x, item.y)

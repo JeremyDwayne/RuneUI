@@ -323,10 +323,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     for _, parts in ipairs(tiles) do
       hideAura(parts, layer)
     end
-    if hover.index ~= nil then
-      hover.index = nil
-      tooltip.hide()
-    end
+    hover.clear()
     if list == nil then
       barHover = tooltip.hover({}, showBarTooltip)
       list = timerlist.create(layer, barHover, ringed)
@@ -375,10 +372,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     if list ~= nil then
       list.hide()
       draw.size(layer, row.width, row.height)
-      if barHover.index ~= nil then
-        barHover.index = nil
-        tooltip.hide()
-      end
+      barHover.clear()
     end
     local count = math.min(#models, MAX_TILES)
     local shownCount = math.max(count, 1)
@@ -501,12 +495,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
   -- Frees the row's components, as a custom buff group's goes.
   function row.destroy()
-    if hover.index ~= nil or barHover ~= nil and barHover.index ~= nil then
-      hover.index = nil
-      if barHover ~= nil then
-        barHover.index = nil
-      end
-      tooltip.hide()
+    hover.clear()
+    if barHover ~= nil then
+      barHover.clear()
     end
     draw.destroy(layer)
   end

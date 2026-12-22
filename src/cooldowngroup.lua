@@ -855,10 +855,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     for sprite in pairs(group.shownBuffs) do
       group.shownBuffs[sprite] = nil
     end
-    if hover.index ~= nil then
-      hover.index = nil
-      tooltip.hide()
-    end
+    hover.clear()
     showPressed()
     if display ~= nil and display.timers.show == "bars" and room ~= nil then
       return updateList(NO_MODELS, display.timers)
@@ -905,6 +902,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       end
     end
     tiles = {}
+    hover.clear()
     hover = tooltip.hover({}, showTooltip)
     refusedFor = nil
   end
@@ -940,10 +938,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         hideTile(parts, layer)
       end
     end
-    if hover.index ~= nil then
-      hover.index = nil
-      tooltip.hide()
-    end
+    hover.clear()
     count, moving, queued = 0, 0, nil
     list = list or timerlist.create(layer)
     local n = 0
@@ -1099,7 +1094,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       end
       if parts.flashLeft ~= nil then
         flash.step(parts, seconds)
-        if parts.flashLeft == nil and parts.recharge == nil and i ~= queued and not parts.lightOn then
+        local counting = parts.remaining ~= nil or parts.recharge ~= nil
+        if parts.flashLeft == nil and not counting and i ~= queued and not parts.lightOn then
           moving = moving - 1
         end
       end
@@ -1110,10 +1106,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   end
 
   function group.destroy()
-    if hover.index ~= nil then
-      hover.index = nil
-      tooltip.hide()
-    end
+    hover.clear()
     draw.destroy(layer)
   end
 

@@ -369,9 +369,7 @@ function partyframe.create(root, tooltip)
       hover.over = nil
     end
     if model.hidden then
-      if hover.index ~= nil then
-        tooltip.hide()
-      end
+      hover.clear()
       return false
     end
     for i, c in ipairs(current) do

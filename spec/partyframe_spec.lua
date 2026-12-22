@@ -435,4 +435,18 @@ describe("partyframe", function()
     draws(element, tracker, { open = true, rows = {} })
     assert.is_nil(label("Base tank"))
   end)
+
+  it("keeps the tooltip away once the grid shows again after hiding under the mouse", function()
+    local element, tracker = grid()
+    draws(element, tracker, reads(PARTY))
+    fake.hook(
+      fake.find(function(_, d)
+        return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
+      end),
+      "ONMOUSEOVER"
+    )
+    draws(element, tracker, { open = true, rows = {} })
+    draws(element, tracker, reads(PARTY))
+    assert.is_nil(label("Base tank"))
+  end)
 end)

@@ -247,7 +247,8 @@ function tooltip.create(root, shiftOnly)
 
   -- Entering item i's edge calls show(i) and leaving the hovered edge hides the tooltip. Returns a table
   -- whose index is the item's whose tooltip shows, or nil, so an update can redraw it, whose over is the item's the
-  -- mouse is over, with or without a tooltip, and whose add(item) wires one more item as the next index.
+  -- mouse is over, with or without a tooltip, whose add(item) wires one more item as the next index and whose clear()
+  -- hides its tooltip.
   function tip.hover(items, show)
     local hover = {}
     local count = 0
@@ -279,6 +280,14 @@ function tooltip.create(root, shiftOnly)
           tip.hide()
         end
       end)
+    end
+
+    -- Hides the tooltip of the item it shows for, one that went away under the mouse, which sends no leave.
+    function hover.clear()
+      if hover.index ~= nil then
+        hover.index = nil
+        tip.hide()
+      end
     end
 
     for _, item in ipairs(items) do
