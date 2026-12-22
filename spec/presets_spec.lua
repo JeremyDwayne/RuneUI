@@ -35,6 +35,17 @@ describe("presets", function()
     assert.are.same({ magic = true, ranged = true }, first)
   end)
 
+  it("holds Flurry and Hurricane as one tile on melee's Rotation, each still named for a bar of its own", function()
+    local held = {}
+    for _, key in ipairs(presets.STYLES.melee.rotation) do
+      held[key] = true
+    end
+    assert.are.same({ true }, { held.MELEE_FLURRY_OR_HURRICANE, held.ATTACK_FLURRY, held.ATTACK_WHIRLWIND })
+    for _, key in pairs(presets.BY_HANDS.MELEE_FLURRY_OR_HURRICANE) do
+      assert.is_not_nil(presets.INFO[key], key)
+    end
+  end)
+
   it("gives every ability and form a name and an icon", function()
     for key, info in pairs(presets.INFO) do
       for _, form in ipairs(info.forms or { info }) do

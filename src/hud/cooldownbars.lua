@@ -3,6 +3,7 @@
 -- special attacks and items only while an action bar holds them. The elements sit in the HUD's element table under
 -- the bars' names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/track/ammo")
+local cooldowns = require("src/track/cooldowns")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 local view = require("src/elements/view")
@@ -23,8 +24,8 @@ function cooldownbars.create(deps)
   local names = {}
   local matched = nil
   local pressed = nil
-  -- Each bar's keys the game still has and the player has unlocked, kept until a bar, the ability books, what is
-  -- unlocked or the combat style changes.
+  -- Each bar's keys the game still has and the player has unlocked, each once, kept until a bar, the ability books,
+  -- what is unlocked, the combat style or the hands wielded change.
   local keys = {}
   local keysVersion, keysBook, keysLocks, keysStyle, keysHands = nil, nil, nil, nil, nil
   -- The keys of the bar being drawn that show with the action bars' slots, refilled for each bar.
@@ -65,8 +66,9 @@ function cooldownbars.create(deps)
     if keys[name] == nil then
       local list, held = {}, saved.shownKeys(name, style, hands)
       elements[name].least = math.min(LEAST[name] or 0, #held)
-      for _, key in ipairs(held) do
-        if book.available(key) and book.unlocked(key) then
+      for _, tileKey in ipairs(held) do
+        local key = cooldowns.forHands(tileKey, hands)
+        if book.available(key) and book.unlocked(key) and util.indexOf(list, key) == nil then
           list[#list + 1] = key
         end
       end

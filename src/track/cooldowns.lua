@@ -3,6 +3,7 @@
 local auras = require("src/track/auras")
 local buffmatch = require("src/track/buffmatch")
 local ids = require("src/data/ids")
+local presets = require("src/data/presets")
 local specials = require("src/track/specials")
 local spirits = require("src/data/spirits")
 
@@ -97,6 +98,13 @@ end
 -- "MAGIC_SUNSHINE" -> "magic": the combat style a cooldown key belongs to, or nil for a style-free one.
 function cooldowns.styleOf(key)
   return cooldowns.STYLES[key:match("^(%u+)_")]
+end
+
+-- The key of the ability a tile with key shows with hands, "two", "dual", "one" or nil while unknown: its own, or for a
+-- src/data/presets BY_HANDS tile its two-handed one unless dual wielding.
+function cooldowns.forHands(key, hands)
+  local pair = presets.BY_HANDS[key]
+  return pair and (pair[hands] or pair.two) or key
 end
 
 -- "MAGIC_SURGE_CHARGE2" -> "MAGIC_SURGE", "MELEE_DISMEMBER_RECAST_1" -> "MELEE_DISMEMBER": the ability a second

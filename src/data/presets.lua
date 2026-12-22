@@ -143,17 +143,10 @@ presets.STYLES = {
       { "RANGED_BOMBARDMENT", "Bombardment", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_8 },
     }),
   },
-  -- Hurricane needs a two-handed weapon and Flurry one in each hand, so the bar holds both.
   melee = {
     major = list({
       { "ATTACK_METEOR_STRIKE", "Meteor Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_METEOR_STRIKE },
       { "STRENGTH_BERSERK", "Berserk", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_9 },
-      {
-        "ATTACK_CHARGE",
-        "Barge",
-        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
-        { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE } },
-      },
       { "ATTACK_OVERPOWER", "Overpower", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_9 },
       { "STRENGTH_CHAOS_ROAR", "Chaos Roar", id.Sprite.COMBAT_ABILITY_ICON_MELEE_CHAOS_ROAR },
     }),
@@ -169,11 +162,12 @@ presets.STYLES = {
         { { "Greater Fury", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FURY } },
       },
       {
-        "ATTACK_FLURRY",
-        "Flurry",
-        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7,
-        { { "Greater Flurry", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FLURRY } },
+        "ATTACK_CHARGE",
+        "Barge",
+        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
+        { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE } },
       },
+      { ids.FLURRY_HURRICANE_KEY, "Flurry or Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
       { "STRENGTH_ASSAULT", "Assault", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_6 },
       {
         "MELEE_DISMEMBER",
@@ -184,7 +178,6 @@ presets.STYLES = {
           { "Massacre", id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE },
         },
       },
-      { "ATTACK_WHIRLWIND", "Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
     }),
   },
 }
@@ -255,8 +248,19 @@ presets.DAMAGE_REDUCTION = {
   "MAGIC_DISRUPTION_SHIELD",
 }
 
+-- The tiles that show one of two abilities by the hands wielded, as only one can be cast: { two, dual }, the keys with
+-- a two-handed weapon and dual wielding, by tile key.
+presets.BY_HANDS = { [ids.FLURRY_HURRICANE_KEY] = { two = "ATTACK_WHIRLWIND", dual = "ATTACK_FLURRY" } }
+
 -- Abilities no bar starts with, listed so the ability picker offers them before they are first used.
 list({
+  {
+    "ATTACK_FLURRY",
+    "Flurry",
+    id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7,
+    { { "Greater Flurry", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FLURRY } },
+  },
+  { "ATTACK_WHIRLWIND", "Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
   {
     "NECROMANCY_COMMAND_VENGEFUL_GHOST",
     "Command Vengeful Ghost",

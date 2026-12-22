@@ -215,6 +215,40 @@ describe("cooldownbars", function()
     assert.are.equal(1, shownTiles(h, name))
   end)
 
+  it("shows Flurry or Hurricane on one tile by the hands wielded, once, and only once it is unlocked", function()
+    local h = setup()
+    h.tracker.seed(presets.INFO)
+    local name = h.saved.addGroup()
+    h.saved.add(name, nil, "MELEE_FLURRY_OR_HURRICANE")
+    local FLURRY, HURRICANE = presets.INFO.ATTACK_FLURRY.icon, presets.INFO.ATTACK_WHIRLWIND.icon
+    h.slots = { [FLURRY] = { keybind = "Q", usable = true }, [HURRICANE] = { keybind = "W", usable = true } }
+    h.tracker.onVar("COMBATV2_COOLDOWN_ATTACK_FLURRY_START", 0, 100)
+    h.tracker.onVar("COMBATV2_COOLDOWN_ATTACK_FLURRY_END", 0, 130)
+    h.tracker.onTick(100)
+    -- The bar's icons, keybinds and seconds left with hands, in the order they were built.
+    local function drawn(hands)
+      h.state.hands = hands
+      h.update()
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.parent == h.elements[name].layer and fake.shown(c) then
+          out[#out + 1] = c.sprite or c.content
+        end
+      end
+      return out
+    end
+    assert.are.same({ HURRICANE, "W" }, drawn("two"))
+    assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
+    -- Neither can be cast with one weapon and no other.
+    assert.are.same({ HURRICANE, "W" }, drawn("one"))
+    h.saved.add(name, nil, "ATTACK_FLURRY")
+    assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
+    h.saved.remove(name, nil, "ATTACK_FLURRY")
+    h.locked.ATTACK_FLURRY, h.lockVersion = true, 1
+    assert.are.same({}, drawn("dual"))
+    assert.are.same({ HURRICANE, "W" }, drawn("two"))
+  end)
+
   it("makes a bar's element as it is added and frees it as it is deleted", function()
     local h = setup()
     h.update()

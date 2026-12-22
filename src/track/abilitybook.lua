@@ -288,6 +288,11 @@ function abilitybook.create(client)
       end
     end
     add(list, keys, ammo.KEY, "Weapons", AMMO_ENTRY)
+    for key in pairs(presets.BY_HANDS) do
+      local preset = presets.INFO[key]
+      local entry = { name = preset.name, subtitle = "The one your weapon can use", icon = preset.icon, untimed = true }
+      add(list, keys, key, "Melee", entry)
+    end
     for _, key in ipairs(ITEMS) do
       local preset = presets.INFO[key]
       if preset.icon ~= nil then
