@@ -94,12 +94,16 @@ local DEFAULT = { id = "default", label = "Default" }
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
 -- Nameplate colours have no Combat style.
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
--- Game leaves a window's sprites untinted, and Combat style takes the worn weapon's WINDOW_STYLES tint.
+-- Game leaves that part of a window as the game draws it, and Combat style takes the worn weapon's WINDOW_STYLES.
 style.WINDOW_COLOURS =
   { DEFAULT, { id = "game", label = "Game" }, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
--- The tint each combat style gives a window. A tint darkens the game's brown sprite, which leaves STYLE_COLOURS too
--- close to tell apart with red-green colour blindness, so these differ in lightness as well as hue.
-local WINDOW_STYLES = { magic = 0x73d0ff, ranged = 0xcbffa6, melee = 0xb30909, necromancy = 0x8833ff }
+-- The colour each combat style gives a window. STYLE_COLOURS are too close to tell apart with red-green colour
+-- blindness, so these differ in lightness as well as hue.
+local WINDOW_STYLES = { magic = 0x4db8ff, ranged = 0x8ee65a, melee = 0xd8261f, necromancy = 0x8f3dff }
+-- The line round a window at no brightness, a shade off the frame under it, and the alpha of the colour over its
+-- background at full brightness, which leaves the items on it easy to read.
+local WINDOW_DARK = 0x1c1814
+local WINDOW_WASH = 0.5
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do
@@ -142,20 +146,14 @@ style.METER_RATES = {
   { id = "dpm", label = "DPM" },
 }
 
--- The tint that leaves a game sprite as drawn.
-style.NO_TINT = 0xffffff
-
--- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, Game as NO_TINT, a fixed colour's
--- id as its colour and Default or anything else as default.
+-- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, a fixed colour's id as its colour and
+-- Default or anything else as default.
 function style.colourRgb(saved, default, styleRgb)
   if type(saved) == "number" then
     return saved
   end
   if saved == "style" then
     return styleRgb
-  end
-  if saved == "game" then
-    return style.NO_TINT
   end
   local fixed = style.find(style.COLOURS, saved)
   return fixed and fixed.rgb or default
@@ -215,10 +213,24 @@ local OUTLINE_FONTS = {
   NOTOSANS_BOLD_21 = "NOTO_SANS_21PT_BOLD_OUTLINE",
 }
 
--- A window colour field's saved value as the tint its sprites take, Combat style taking equippedStyle's.
+-- A window colour field's saved value as rgb, Combat style taking equippedStyle's, or nil for Game.
 function style.windowRgb(field, saved, equippedStyle)
+  if saved == "game" then
+    return nil
+  end
   local default = style.DEFAULT_COLOURS[field]
   return style.colourRgb(saved, default, WINDOW_STYLES[equippedStyle] or default)
+end
+
+-- What appearance draws over the game's windows with a weapon of equippedStyle worn: the rgb of the lines round them,
+-- and the rgb over their background with its alpha. Each rgb is nil where the game's own look stays.
+function style.windowLook(appearance, equippedStyle)
+  local line = style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle)
+  local wash = style.windowRgb("windowBackgroundColour", appearance.windowBackgroundColour, equippedStyle)
+  if line ~= nil then
+    line = style.mix(WINDOW_DARK, line, appearance.windowFrameBrightness / 100)
+  end
+  return line, wash, wash and WINDOW_WASH * appearance.windowBackgroundBrightness / 100
 end
 
 -- The client's outlined copy of a font name, or nil when it has none.

@@ -137,6 +137,11 @@ function groupwindow.hold(held, rows, open, tiles)
   passGroupClicks(held, rows)
 end
 
+-- Whether the window is held transparent.
+function groupwindow.isHeld()
+  return partsWere ~= nil
+end
+
 -- Puts game component c at x, y in its parent, sized w by h, unless it is there already.
 local function setBox(c, x, y, w, h)
   if read(c, "x") ~= x or read(c, "y") ~= y or read(c, "width") ~= w or read(c, "height") ~= h then
@@ -156,37 +161,8 @@ local function setScreenBox(c, x, y, w, h)
   end
 end
 
--- The fields of a game component's position and size: offsets, and shares of its parent's size and of its own.
-local LAYOUT_FIELDS = {
-  position = { "x", "y", "xParentPc", "yParentPc", "xSelfPc", "ySelfPc" },
-  size = { "width", "height", "widthParentPc", "heightParentPc" },
-}
-
--- How the client lays c out, as its position's and size's fields by name, or nil when one does not read. A
--- part laid out by a share of its parent follows the parent, which the box it resolves to does not say.
-local function layoutOf(c)
-  local layout = {}
-  for property, fields in pairs(LAYOUT_FIELDS) do
-    local value = read(c, property)
-    for _, field in ipairs(fields) do
-      local n = value ~= nil and read(value, field)
-      if type(n) ~= "number" then
-        return nil
-      end
-      layout[field] = n
-    end
-  end
-  return layout
-end
-
--- Lays c out as layoutOf read it.
-local function setLayout(c, layout)
-  c:SetPos(layout.x, layout.y, layout.xParentPc, layout.yParentPc, layout.xSelfPc, layout.ySelfPc)
-  c:SetSize(layout.width, layout.height, layout.widthParentPc, layout.heightParentPc)
-end
-
--- How the client laid out each part before spread sized the first: layers holds each GROUP_SPREAD
--- layer's layoutOf by its place in that list, and buttons each strip's and button's by static id. nil while the
+-- How the client laid out each part before spread sized the first, as interfaces.layoutOf reads it: layers holds each
+-- GROUP_SPREAD layer's by its place in that list, and buttons each strip's and button's by static id. nil while the
 -- window is not spread.
 local groupHomes = nil
 -- The last spread and placeButtons calls' arguments, for keepPlaces and point to repeat.
@@ -210,7 +186,7 @@ local placePass = false
 local function readGroupHomes()
   local homes = { layers = {}, buttons = {} }
   local function home(into, key, c)
-    into[key] = c ~= nil and layoutOf(c)
+    into[key] = c ~= nil and interfaces.layoutOf(c)
     return c == nil or into[key] ~= nil
   end
   for i, ids in ipairs(interfaces.GROUP_SPREAD) do
@@ -277,14 +253,14 @@ function groupwindow.spread(boxes, rows, column, hovered)
       local frame = i == 1
       pcall(setBox, c, frame and x - margin or 0, frame and y - margin or 0, width + 2 * margin, height + 2 * margin)
     elseif c ~= nil and home then
-      pcall(setLayout, c, home)
+      pcall(interfaces.setLayout, c, home)
     end
   end
   if width == nil then
     for staticID, home in pairs(groupHomes.buttons) do
       local c = component(interfaces.GROUP_WINDOW, staticID)
       if c ~= nil and home then
-        pcall(setLayout, c, home)
+        pcall(interfaces.setLayout, c, home)
       end
       tiled[staticID] = nil
     end
@@ -365,7 +341,7 @@ function groupwindow.placeButtons(column)
       local c = component(interfaces.GROUP_WINDOW, staticID)
       local home = groupHomes.buttons[staticID]
       if c ~= nil and home then
-        pcall(setLayout, c, home)
+        pcall(interfaces.setLayout, c, home)
       end
       tiled[staticID] = nil
     end

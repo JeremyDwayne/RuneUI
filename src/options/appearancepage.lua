@@ -265,25 +265,23 @@ function appearancepage.meter(page, width, height, deps, state)
   }
 end
 
--- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
--- background, every window's background opacity, and the windows given their own, added from a
+-- The Windows page: whether RuneUI restyles the game's windows, the colour and brightness of every game window's frame
+-- and background, every window's background opacity, and the windows given their own, added from a
 -- src/options/windowpicker popup. deps.windows() is src/game/windowskin's windows(), read as the popup opens.
 function appearancepage.windows(page, width, height, deps, state)
   local saved = deps.saved
   return settingspage.create(page, width, height, deps, state, function(b)
     b.heading("Window frames")
     b.checkSetting("Recolour and fade game windows", "restyleWindows")
-    for _, row in ipairs({
-      { "Frame colour", "windowFrameColour" },
-      { "Background colour", "windowBackgroundColour" },
-    }) do
-      local label, field = row[1], row[2]
-      b.colour(label, field, style.WINDOW_COLOURS, function(value)
-        if value == "game" then
-          return GAME_SWATCHES[field]
-        end
-        return style.windowRgb(field, value, deps.tracker.style())
+    -- What dims each brightness while its colour is Game, by the colour's field.
+    local dims = {}
+    for _, part in ipairs({ "Frame", "Background" }) do
+      local field = "window" .. part .. "Colour"
+      b.colour(part .. " colour", field, style.WINDOW_COLOURS, function(value)
+        return style.windowRgb(field, value, deps.tracker.style()) or GAME_SWATCHES[field]
       end)
+      local brightness = "window" .. part .. "Brightness"
+      dims[field] = b.stepperSetting(part .. " brightness %", brightness, 0, 100, savedappearance.OPACITY_STEP)
     end
 
     b.heading("Background opacity")
@@ -342,7 +340,11 @@ function appearancepage.windows(page, width, height, deps, state)
       end,
     })
     b.popup(picker)
-    return function() end
+    return function(_, appearance)
+      for field, dim in pairs(dims) do
+        dim(appearance[field] == "game")
+      end
+    end
   end, true)
 end
 

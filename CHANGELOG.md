@@ -18,6 +18,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
+- Window colours show as you picked them. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own. The colour and opacity reach behind the Metrics window's rows too, and windows shown without a frame, such as Metrics in light mode, stay plain. The minimap keeps the game's look.
 - The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
@@ -26,6 +27,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Fixed
 
 - The game's Metrics window and its graph take your window colours and opacity like every other window.
+- An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 
 ## What moderators may want to know
@@ -35,6 +37,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - It reads worn gear, the backpack, action bar icons and keybinds, the group window, the friends, ignore and chat lists, and the names and places of players and NPCs in view. The README lists all of it.
 - It saves nothing about other players. A character's own name is saved only as a hash. Names you hide with the right click menu are saved for NPCs only.
 - As in 1.0.0, the party cells sit over the group window's own member rows, which RuneUI moves under them so every click is the player's own on the game's own row. It moves no part of the action bars, inventory, worn equipment, familiar or powers, and puts the rows back when the party frames are off or RuneUI stops.
+- With window colours on, RuneUI draws thin lines and one flat colour on the frames of the game's own windows, under what each window holds. They take no clicks and go when the option is turned off, on a reload and on shutdown.
 - The group sidebar no longer has the group window's wide Ready button. The thumb button, which does the same, stays on it with the window's other buttons.
 - A saved boss fight holds the time on the game's own clock label, and no date.
 - Player names hide in the Wilderness while you are opted in to PvP.

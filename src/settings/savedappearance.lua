@@ -31,8 +31,9 @@ savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = st
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 local ACTION_BARS = 5
--- The percent an opacity moves by, and the range of an action bar's or a game window's, of the HUD's out of combat,
--- which stays above 0 since a transparent component still takes clicks, and of the global cooldown swipe's.
+-- The percent an opacity moves by, and the range of an action bar's, a game window's or a window colour's brightness,
+-- of the HUD's out of combat, which stays above 0 since a transparent component still takes clicks, and of the global
+-- cooldown swipe's.
 savedappearance.OPACITY_STEP = 5
 savedappearance.OPACITY = { min = 0, max = 100, step = savedappearance.OPACITY_STEP }
 savedappearance.HUD_OPACITY = { min = 10, max = 90, step = savedappearance.OPACITY_STEP }
@@ -113,10 +114,13 @@ local FIELDS = {
   prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
   prayerText = fields.option(frames.PRAYER, "points"),
   debuffEdge = fields.option(styling.DEBUFF_EDGES, "orange"),
-  -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
+  -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and how
+  -- bright each draws in percent.
   restyleWindows = fields.bool(false),
   windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  windowFrameBrightness = fields.strict(savedappearance.OPACITY, 100),
   windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 30),
   -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
   windowOpacity = fields.strict(savedappearance.OPACITY, 100),
   hoverAllBars = fields.bool(false),

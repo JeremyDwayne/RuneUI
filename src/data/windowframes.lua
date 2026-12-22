@@ -2,7 +2,8 @@
 -- without the TOPLEVEL_V2__ prefix and resolved to static ids at load. name is the frame's component, which keys
 -- saved settings, and label what the options call it. window is its layer, visible while it is open, and background,
 -- border and tabs the components whose dynamic children draw the frame. held marks one whose alpha RuneUI holds
--- elsewhere, as the action bars' fade does.
+-- elsewhere, as the action bars' fade does. The minimap is left out: its frame is square and shows no edges round the
+-- circular map.
 -- stylua: ignore
 local frames = {
   { name = "BUTTONS_WINDOW", label = "Ribbon", window = "BUTTONS_WINDOW", background = "BUTTONS_WINDOW_BACKGROUND", border = "BUTTONS_WINDOW_BORDER" },
@@ -11,7 +12,6 @@ local frames = {
   { name = "ACTION_WINDOW_3", label = "Action bar 3", window = "ACTION_WINDOW_3", background = "ACTION_WINDOW_BACKGROUND_3", border = "ACTION_WINDOW_BORDER_3", held = true },
   { name = "ACTION_WINDOW_4", label = "Action bar 4", window = "ACTION_WINDOW_4", background = "ACTION_WINDOW_BACKGROUND_4", border = "ACTION_WINDOW_BORDER_4", held = true },
   { name = "ACTION_WINDOW_5", label = "Action bar 5", window = "ACTION_WINDOW_5", background = "ACTION_WINDOW_BACKGROUND_5", border = "ACTION_WINDOW_BORDER_5", held = true },
-  { name = "MINIMAP_WINDOW", label = "Minimap", window = "MINIMAP_WINDOW", background = "MINIMAP_WINDOW_BACKGROUND", border = "MINIMAP_WINDOW_BORDER" },
   { name = "INVENTORY_WINDOW", label = "Backpack", window = "INVENTORY_WINDOW", background = "INVENTORY_WINDOW_BACKGROUND", border = "INVENTORY_WINDOW_BORDER", tabs = "INVENTORY_WINDOW_TAB_BACKGROUND" },
   { name = "WORN_WINDOW", label = "Worn equipment", window = "WORN_WINDOW", background = "WORN_WINDOW_BACKGROUND", border = "WORN_WINDOW_BORDER", tabs = "WORN_WINDOW_TAB_BACKGROUND" },
   { name = "LORE_WINDOW", label = "Familiar", window = "LORE_WINDOW", background = "LORE_WINDOW_BACKGROUND", border = "LORE_WINDOW_BORDER", tabs = "LORE_WINDOW_TAB_BACKGROUND" },

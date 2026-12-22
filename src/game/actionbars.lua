@@ -50,7 +50,8 @@ end
 
 -- Each action bar RuneUI fades, by its number, with components keyed "interface:static" or
 -- "interface:static:category:dynamic":
--- - level is its opacity, and away whether its interface could not be read on the last tick.
+-- - level is its opacity, away whether its interface could not be read on the last tick, and window its window's
+--   statics, which stay while the bar is closed.
 -- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
 --   each one RuneUI hid was hidden before.
 -- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
@@ -206,7 +207,8 @@ local function fadeBar(bar, fade, root, check)
       end
     end
   end
-  for i, staticID in ipairs(windowStatics(root) or {}) do
+  fade.window = windowStatics(root) or fade.window
+  for i, staticID in ipairs(fade.window or {}) do
     local c = component(WINDOWS, staticID)
     if c ~= nil then
       fadeComponent(fade, WINDOWS .. ":" .. staticID, c, "other", check)
@@ -405,6 +407,20 @@ function actionbars.fade(appearance)
   resizeHook()
 end
 
+-- Fades what src/game/windowskin has just drawn on the bars' windows. drew lists the keys of those components, each at
+-- its own alpha now, whatever the bar it is on gave the last one drawn there.
+function actionbars.refadeWindows(drew)
+  for i, fade in pairs(fades) do
+    for _, key in ipairs(drew) do
+      fade.base[key], fade.written[key] = nil, nil
+    end
+    local root = fade.level < 100 and component(ACTION_BARS[i].id, 0)
+    if root then
+      refadeShells(ACTION_BARS[i], fade, root)
+    end
+  end
+end
+
 -- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
 -- server ticks, so this reads the few watched and fades them again: the window frame and stat bars, the count on each
 -- item, and for a few frames after each server tick the glow of an active prayer.
@@ -448,12 +464,9 @@ end
 -- Puts every action bar back as the client drew it and drops RuneUI's hooks, on shutdown.
 function actionbars.restore()
   for i, fade in pairs(fades) do
-    local root = component(ACTION_BARS[i].id, 0)
-    if root ~= nil then
-      fade.level = 100
-      fadeBar(ACTION_BARS[i], fade, root)
-      hoverHooks(i, false)
-    end
+    fade.level = 100
+    fadeBar(ACTION_BARS[i], fade, component(ACTION_BARS[i].id, 0))
+    hoverHooks(i, false)
   end
   fades = {}
   hovered = {}

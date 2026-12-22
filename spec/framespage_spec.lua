@@ -279,7 +279,7 @@ describe("framespage", function()
     end
 
     it("takes a typed percent only once it is between the marks either side", function()
-      local _, saved, _, _, strip = turnedOn()
+      local page, saved, _, store, strip = turnedOn()
       fake.hook(strip, "ONCLICK", across(100), 5)
       fake.hook(strip, "ONRELEASE")
       local field = percentField("100")
@@ -287,6 +287,13 @@ describe("framespage", function()
       assert.are.same({ "100 default", "20 gold" }, marks(saved))
       fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "90")
       assert.are.same({ "90 default", "20 gold" }, marks(saved))
+      -- One out of range as a press on the strip takes the focus is dropped, saved nowhere.
+      local writes = store.writes
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "9")
+      fake.hook(strip, "ONCLICK", across(90), 5)
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "9")
+      page.closePopups()
+      assert.are.same({ { "90 default", "20 gold" }, writes }, { marks(saved), store.writes })
     end)
 
     it("saves nothing for a press that changes nothing", function()

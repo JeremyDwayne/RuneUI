@@ -1,12 +1,14 @@
 -- Hides and restores the game's own interfaces: the target panel, buff bars and cast bar while RuneUI replaces them,
--- the action bars faded through src/game/actionbars, every window frame tinted through src/game/windowskin, and the
--- group window through src/game/groupwindow. The client rebuilds parts of each between server ticks, so onFrame reads
--- a few watched components each rendered frame and writes them back, and reads nothing while no interface is held.
+-- the action bars faded through src/game/actionbars, every window frame coloured through src/game/windowskin, the
+-- Metrics window's rows through src/game/metricsrows, and the group window through src/game/groupwindow. The client
+-- rebuilds parts of each between server ticks, so onFrame reads a few watched components each rendered frame and writes
+-- them back, and reads nothing while no interface is held.
 -- Every change has a restore path: apply with the option off, or restore on shutdown.
 local actionbars = require("src/game/actionbars")
 local buffbars = require("src/game/buffbars")
 local groupwindow = require("src/game/groupwindow")
 local interfaces = require("src/game/interfaces")
+local metricsrows = require("src/game/metricsrows")
 local transparency = require("src/game/transparency")
 local windowskin = require("src/game/windowskin")
 
@@ -47,7 +49,11 @@ function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
     held.hide(hides[name])
   end
   actionbars.fade(appearance)
-  windowskin.apply(appearance, windowOpacities, equippedStyle)
+  local drew = windowskin.apply(appearance, windowOpacities, equippedStyle, groupwindow.isHeld())
+  if drew then
+    actionbars.refadeWindows(drew)
+  end
+  metricsrows.apply(windowskin.metricsRowsAlpha())
 end
 
 -- Runs on each var change.
@@ -63,7 +69,10 @@ function gameui.onFrame()
   end
   groupwindow.keep()
   actionbars.keepFaded()
-  windowskin.onFrame()
+  local drew = windowskin.onFrame()
+  if drew then
+    actionbars.refadeWindows(drew)
+  end
 end
 
 -- Puts every game interface back as the client drew it, on shutdown.
@@ -74,6 +83,7 @@ function gameui.restore()
   groupwindow.restore()
   actionbars.restore()
   windowskin.restore()
+  metricsrows.apply(windowskin.metricsRowsAlpha())
 end
 
 return gameui

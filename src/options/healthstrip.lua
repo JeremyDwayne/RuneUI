@@ -121,7 +121,10 @@ function healthstrip.create(parent, x, y, setting, open, rechoose)
   end
   text("At %", REACH, STEPPER_Y, 40, 28)
   local stepper = controls.stepper(layer, REACH + 44, STEPPER_Y, 0, 100, 1, function(n)
-    change(healthcolour.move(health.get(), strip.part, strip.chosen, n))
+    -- A press on a strip takes the field's focus, which reports what was typed for the mark chosen before it.
+    if held == nil then
+      change(healthcolour.move(health.get(), strip.part, strip.chosen, n))
+    end
   end)
   strip.close = stepper.close
   local remove = controls.button(layer, "Remove", REACH + W - REMOVE_W, STEPPER_Y, REMOVE_W, 28, "dark", function()

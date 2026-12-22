@@ -168,6 +168,43 @@ describe("actionbars.fade", function()
     end
   )
 
+  it("fades what RuneUI draws on a faded bar's window, and gives it its own alpha back", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true }))
+    local wash = { categoryID = 0, dynamicID = 9, alpha = 0.2 }
+    table.insert(stub.window[71].children, wash)
+    actionbars.refadeWindows({ "1477:71:0:9" })
+    actionbars.refadeWindows({})
+    assert.are.same({ 0.05, 0.25 }, { wash.alpha, stub.window[71].children[1].alpha })
+    -- Drawn anew at the very alpha it had faded to.
+    wash.alpha = 0.05
+    actionbars.refadeWindows({ "1477:71:0:9" })
+    assert.are.equal(0.0125, wash.alpha)
+    actionbars.fade(look())
+    assert.are.equal(0.05, wash.alpha)
+  end)
+
+  it("fades what was drawn while the bar showed at full once it fades again", function()
+    local stub = loadActionBars(1430)
+    local on = look({ fadeBar1 = true })
+    local wash = { categoryID = 0, dynamicID = 9, alpha = 0.2 }
+    table.insert(stub.window[71].children, wash)
+    actionbars.fade(on)
+    stub.hook(1430, "ONMOUSEOVER")
+    stub.window[71].children[2] = { categoryID = 0, dynamicID = 9, alpha = 0.4 }
+    actionbars.refadeWindows({ "1477:71:0:9" })
+    stub.hook(1430, "ONMOUSELEAVE")
+    assert.are.equal(0.1, stub.window[71].children[2].alpha)
+  end)
+
+  it("puts a closed bar's window frame back on shutdown", function()
+    local stub = loadActionBars(1430)
+    actionbars.fade(look({ fadeBar1 = true }))
+    stub.bars[1430] = nil
+    actionbars.restore()
+    assert.are.same({ 1, 1 }, { stub.window[71].alpha, stub.window[71].children[1].alpha })
+  end)
+
   it("hides each item's stack count, again on the frame after the client shows it, and restores it", function()
     local stub = loadActionBars(1430)
     -- A vulnerability bomb in slot 2, whose icon is :79, beside an ability in slot 1.
