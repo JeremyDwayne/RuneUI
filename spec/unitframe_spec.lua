@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local style = require("src/style")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local look = samples.look
 local label = samples.label

@@ -1,5 +1,5 @@
-local targeteffects = require("src/targeteffects")
-local varbit = require("src/adapter").varbit
+local targeteffects = require("src/track/targeteffects")
+local varbit = require("src/game/adapter").varbit
 
 local VULNERABILITY, ENFEEBLE, BLOATED, DEATH_MARK, SMOKE_CLOUD = 14395, 14371, 30098, 30100, 14771
 

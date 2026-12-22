@@ -1,7 +1,7 @@
-local abilitybook = require("src/abilitybook")
-local presets = require("src/presets")
+local abilitybook = require("src/track/abilitybook")
+local presets = require("src/data/presets")
 
--- The names of the books src/abilitybook asks for, in order.
+-- The names of the books src/track/abilitybook asks for, in order.
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
 local BOOKS = 6 + 3 -- and a call for each spellbook

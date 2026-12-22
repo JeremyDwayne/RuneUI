@@ -1,7 +1,7 @@
-local bardefs = require("src/bardefs")
+local bardefs = require("src/settings/bardefs")
 local fakeStore = require("spec/support/fake_store")
-local layout = require("src/layout")
-local savedlayout = require("src/savedlayout")
+local layout = require("src/lib/layout")
+local savedlayout = require("src/settings/savedlayout")
 
 describe("savedlayout", function()
   it("resets positions to the defaults", function()

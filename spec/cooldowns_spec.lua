@@ -1,7 +1,7 @@
-local auras = require("src/auras")
-local cooldowns = require("src/cooldowns")
-local frames = require("src/frames")
-local presets = require("src/presets")
+local auras = require("src/track/auras")
+local cooldowns = require("src/track/cooldowns")
+local frames = require("src/track/frames")
+local presets = require("src/data/presets")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"

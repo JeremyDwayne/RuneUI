@@ -1,5 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
-local savedappearance = require("src/savedappearance")
+local savedappearance = require("src/settings/savedappearance")
 
 describe("savedappearance", function()
   it("clamps marker percents to 0 through 100", function()

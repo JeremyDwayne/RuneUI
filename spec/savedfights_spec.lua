@@ -1,7 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
-local savedfights = require("src/savedfights")
+local savedfights = require("src/settings/savedfights")
 
--- A finished src/fights fight on boss: Galeshot, then Greater Ricochet twice.
+-- A finished src/track/fights fight on boss: Galeshot, then Greater Ricochet twice.
 local function fight(boss, damage)
   return {
     name = boss,

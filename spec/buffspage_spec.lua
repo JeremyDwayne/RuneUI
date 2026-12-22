@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local auralists = require("src/auralists")
-local buffspage = require("src/buffspage")
-local settings = require("src/settings")
-local templates = require("src/templates")
-local view = require("src/view")
+local auralists = require("src/track/auralists")
+local buffspage = require("src/options/buffspage")
+local settings = require("src/settings/settings")
+local templates = require("src/settings/templates")
+local view = require("src/elements/view")
 
 local BONE_SHIELD = 30099
 local ANTIFIRE = 30093
@@ -393,7 +393,7 @@ describe("buffspage", function()
       fake.hook(chips[i], "ONCLICK", 5, 5)
     end
     chip(2)
-    assert.are.equal(require("src/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
+    assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
     chip(1)
     assert.is_nil(saved.auraColour(BONE_SHIELD))
   end)
@@ -476,7 +476,7 @@ describe("buffspage", function()
       end
     end
     fake.hook(chips[2], "ONCLICK", 5, 5)
-    assert.are.equal(require("src/style").COLOURS[1].rgb, saved.auraColour(ANTIFIRE))
+    assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(ANTIFIRE))
   end)
 
   it("sizes only the tracked row on a debuff tab", function()

@@ -1,4 +1,4 @@
-local fields = require("src/fields")
+local fields = require("src/settings/fields")
 
 local LIMITS = { min = 10, max = 90, step = 5 }
 

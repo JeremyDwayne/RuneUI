@@ -1,6 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local nameplates = require("src/nameplates")
+local nameplates = require("src/hud/nameplates")
 
 local label = samples.label
 

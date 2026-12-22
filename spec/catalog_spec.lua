@@ -1,4 +1,4 @@
-local catalog = require("src/catalog")
+local catalog = require("src/data/catalog")
 
 -- The characters the Buffs page search shows of a row's line.
 local LINE = 64

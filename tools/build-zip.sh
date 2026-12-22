@@ -24,7 +24,7 @@ trap 'rm -f "$zip"' ERR
 git archive --format=zip -o "$zip" "$ref" main.lua plugin.json src resources
 
 listing=$(unzip -Z1 "$zip")
-stray=$(grep -Ev '^(main\.lua|plugin\.json|src/.*\.lua|src/|resources/.*\.png|resources/)$' <<<"$listing" || true)
+stray=$(grep -Ev '^(main\.lua|plugin\.json|src/.*(\.lua|/)|src/|resources/.*\.png|resources/)$' <<<"$listing" || true)
 if [[ -n "$stray" ]]; then
   fail "The zip holds files the client does not load:
 $stray"

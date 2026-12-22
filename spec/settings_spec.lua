@@ -1,9 +1,9 @@
 local fakeStore = require("spec/support/fake_store")
-local profiles = require("src/profiles")
-local profilestring = require("src/profilestring")
-local savedlayout = require("src/savedlayout")
-local settings = require("src/settings")
-local templates = require("src/templates")
+local profiles = require("src/settings/profiles")
+local profilestring = require("src/settings/profilestring")
+local savedlayout = require("src/settings/savedlayout")
+local settings = require("src/settings/settings")
+local templates = require("src/settings/templates")
 
 -- A store whose saved cooldown groups are groups, { [name] = saved group }.
 local function groupsStore(groups)

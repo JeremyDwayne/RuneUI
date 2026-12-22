@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local popupwindow = require("src/popupwindow")
+local popupwindow = require("src/ui/popupwindow")
 
 -- A 400 by 300 window on a 1000 by 800 root, centred at 300, 250. Returns the window, the root and its title
 -- grab, the one component a release ends a press on.

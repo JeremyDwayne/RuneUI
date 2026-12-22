@@ -2,15 +2,15 @@
 -- combat buffs row, the Asphyxiate channel, a combat buff with time left, a look from the default appearance
 -- with changes, and ways to find a bar's marks and a label among the fake's components.
 local fake = require("spec/support/fake_ui")
-local bardefs = require("src/bardefs")
-local draw = require("src/draw")
-local savedappearance = require("src/savedappearance")
-local style = require("src/style")
-local abilitybook = require("src/abilitybook")
-local party = require("src/party")
-local presets = require("src/presets")
-local savedgroups = require("src/savedgroups")
-local view = require("src/view")
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local savedappearance = require("src/settings/savedappearance")
+local style = require("src/settings/style")
+local abilitybook = require("src/track/abilitybook")
+local party = require("src/track/party")
+local presets = require("src/data/presets")
+local savedgroups = require("src/settings/savedgroups")
+local view = require("src/elements/view")
 
 local samples = {}
 
@@ -30,8 +30,8 @@ function samples.withSelf(tiers, changes)
   return out
 end
 
--- The default party tiers with their cells in rows, from a duo's 112 by 46 to a raid's 66 by 22 of one line, and their
--- tags inside them on the left.
+-- The default party tiers with their cells in rows, from a duo's 112 by 46 to a raid's 66 by 22 of one line, and
+-- their tags inside them on the left.
 function samples.rowTiers()
   local out = samples.withSelf(party.TIER_DEFAULTS)
   local sizes = {
@@ -72,8 +72,8 @@ function samples.readyTiles(n)
   return out
 end
 
--- A src/abilitybook whose books never read, so it lists its stand-in, each ability src/presets lacks named by its key,
--- such as "Impact" for MAGIC_IMPACT.
+-- A src/track/abilitybook whose books never read, so it lists its stand-in, each ability src/data/presets lacks named
+-- by its key, such as "Impact" for MAGIC_IMPACT.
 function samples.book()
   return abilitybook.create({
     book = function() end,
@@ -105,7 +105,7 @@ function samples.auraRow()
   end)
 end
 
--- The src/channel model of Asphyxiate, 7 ticks long, with ticksLeft of them left.
+-- The src/track/channel model of Asphyxiate, 7 ticks long, with ticksLeft of them left.
 function samples.asphyxiate(start, ticksLeft)
   return {
     start = start or 227269,
@@ -117,7 +117,7 @@ function samples.asphyxiate(start, ticksLeft)
   }
 end
 
--- The src/auras models of one 20 s combat buff with 5 stacks and left seconds left.
+-- The src/track/auras models of one 20 s combat buff with 5 stacks and left seconds left.
 function samples.incite(left)
   return {
     {
@@ -132,8 +132,8 @@ function samples.incite(left)
   }
 end
 
--- A src/style look from the default appearance with changes, and resource bars with bars, { [name] = { [field] = value
--- } }, over their defaults. tiers are src/party tiers, its defaults when nil.
+-- A src/settings/style look from the default appearance with changes, and resource bars with bars, { [name] = {
+-- [field] = value } }, over their defaults. tiers are src/track/party tiers, its defaults when nil.
 function samples.look(changes, bars, tiers)
   local appearance = {}
   for k, v in pairs(savedappearance.defaults()) do
@@ -152,7 +152,8 @@ function samples.look(changes, bars, tiers)
   return style.look(appearance, nil, looks, tiers)
 end
 
--- The appearance's labels at their defaults, with changes, { [id] = fields }, made to them; for samples.look's labels.
+-- The appearance's labels at their defaults, with changes, { [id] = fields }, made to them; for samples.look's
+-- labels.
 function samples.labels(changes)
   local out = savedappearance.defaults().labels
   for id, fields in pairs(changes) do
@@ -163,8 +164,8 @@ function samples.labels(changes)
   return out
 end
 
--- A src/bardefs bar's labels at their defaults with changes, { [id] = fields }, made to them; for a bar's labels in
--- samples.look.
+-- A src/settings/bardefs bar's labels at their defaults with changes, { [id] = fields }, made to them; for a bar's
+-- labels in samples.look.
 function samples.barLabels(name, changes)
   local out = bardefs.defaults(name).labels
   for labelID, fields in pairs(changes) do
@@ -194,8 +195,8 @@ function samples.marks(bar, height)
 end
 
 -- The shown label reading content, or nil.
--- Opens the src/labeltable row reading row, then presses the nth shown button labelled content, "+" or "-", in its
--- settings: the first for X, the second for Y and the third for Size.
+-- Opens the src/options/labeltable row reading row, then presses the nth shown button labelled content, "+" or "-",
+-- in its settings: the first for X, the second for Y and the third for Size.
 function samples.stepLabel(row, content, nth)
   fake.press(row)
   local name = samples.label(row)

@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local draw = require("src/draw")
+local draw = require("src/ui/draw")
 
 -- A component stand-in that counts property writes and SetPos calls.
 local function fakeComponent()

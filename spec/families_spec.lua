@@ -1,4 +1,4 @@
-local families = require("src/families")
+local families = require("src/data/families")
 
 local SALVE = -49039
 local ANTIFIRE = 30093

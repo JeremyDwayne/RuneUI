@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 -- An element w by h whose bounds start at x, y inside its layer.
 local function element(root, w, h, x, y)

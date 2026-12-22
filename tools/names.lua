@@ -7,22 +7,22 @@ local dumps = assert(arg[1], "usage: lua5.4 tools/names.lua <name dump folder>")
 
 -- The modules whose names resolve to numbers in specs. Other modules' names stay names in spec/support/fake_ui.
 local DATA = {
-  "auralists",
-  "auras",
-  "catalog",
-  "presets",
-  "interfaces",
-  "windowframes",
-  "debuffs",
-  "frames",
-  "partypage",
-  "buffmatch",
-  "templates",
-  "ammo",
-  "abilitybook",
-  "families",
-  "spirits",
-  "unitframe",
+  "track/auralists",
+  "track/auras",
+  "data/catalog",
+  "data/presets",
+  "game/interfaces",
+  "data/windowframes",
+  "data/debuffs",
+  "track/frames",
+  "options/partypage",
+  "track/buffmatch",
+  "settings/templates",
+  "track/ammo",
+  "track/abilitybook",
+  "data/families",
+  "data/spirits",
+  "elements/unitframe",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }
@@ -34,7 +34,7 @@ for _, module in ipairs(DATA) do
       wanted[kind][name] = true
     end
   end
-  -- src/debuffs names varbits, and src/windowframes each part's component without its TOPLEVEL_V2__ prefix.
+  -- src/data/debuffs names varbits, and src/data/windowframes each part's component without its TOPLEVEL_V2__ prefix.
   for part, name in source:gmatch('(%a+) = "([%u%d_]+)"') do
     if part == "varbit" or part == "count" then
       varbits[name] = true

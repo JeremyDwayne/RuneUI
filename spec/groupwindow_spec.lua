@@ -1,6 +1,6 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
-local groupwindow = require("src/groupwindow")
+local groupwindow = require("src/game/groupwindow")
 
 -- The group window 1519 with its base :11 and its member list :3 holding the title and two rows' lifepoints
 -- labels, in the window frame 1477 from :523 to :532 with a background :524 holding a sprite.

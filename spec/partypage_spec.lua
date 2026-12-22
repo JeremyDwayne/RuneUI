@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local cooldowns = require("src/cooldowns")
-local partypage = require("src/partypage")
-local settings = require("src/settings")
-local view = require("src/view")
+local cooldowns = require("src/track/cooldowns")
+local partypage = require("src/options/partypage")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 local label = samples.label
 -- A Party page, which opens on the Party size. Returns the page, the settings and a count of HUD refreshes.

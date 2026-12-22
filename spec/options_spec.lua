@@ -1,13 +1,13 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local cooldowns = require("src/cooldowns")
-local options = require("src/options")
-local ribbon = require("src/ribbon")
+local cooldowns = require("src/track/cooldowns")
+local options = require("src/options/options")
+local ribbon = require("src/options/ribbon")
 local samples = require("spec/support/samples")
-local settings = require("src/settings")
-local view = require("src/view")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
--- The options window over a player frame and a major group, with groups filled from src/presets, after
+-- The options window over a player frame and a major group, with groups filled from src/data/presets, after
 -- Sunshine, Soul Sap and then Wild Magic fired, so magic is the current style unless mainhand gives the worn
 -- weapon's style. Opened from the ribbon, then on the Cooldown manager's Major group unless page names another
 -- page tab to stay on. Returns the settings.

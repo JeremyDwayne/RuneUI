@@ -1,4 +1,4 @@
-local edits = require("src/edits")
+local edits = require("src/settings/edits")
 
 describe("edits", function()
   it("saves and counts a change, and leaves a refused or unchanged value", function()

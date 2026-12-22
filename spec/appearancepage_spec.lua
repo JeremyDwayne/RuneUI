@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local appearancepage = require("src/appearancepage")
-local cooldowns = require("src/cooldowns")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local appearancepage = require("src/options/appearancepage")
+local cooldowns = require("src/track/cooldowns")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 -- A store counting its writes in writes.
 local function fakeStore()

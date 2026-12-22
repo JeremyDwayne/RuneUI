@@ -1,10 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local labels = require("src/labels")
-local party = require("src/party")
-local style = require("src/style")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
+local party = require("src/track/party")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local label = samples.label
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
@@ -25,7 +25,7 @@ local function labelsWith(name, number)
   return labels.read({ name = name, number = number }, party.defaultLabels())
 end
 
--- The grid on a root with its tooltip, and a src/party tracker with every listed name in view.
+-- The grid on a root with its tooltip, and a src/track/party tracker with every listed name in view.
 local function grid()
   local root = fake.component()
   return view.partyGrid(root, view.tooltip(root)), party.tracker()
@@ -82,7 +82,7 @@ describe("partyframe", function()
       assert.are.same({ false, true }, { shownRgb(style.FRAME_COLOURS.player) ~= nil, shownRgb(0x654321) ~= nil })
       element.setLook(samples.look({ texture = "vertical" }))
       draws(element, tracker, reads(PARTY))
-      -- The flat fill gives way to the gradient canvas src/draw's bar paints.
+      -- The flat fill gives way to the gradient canvas src/ui/draw's bar paints.
       assert.is_nil(shownRgb(style.FRAME_COLOURS.player))
     end
   )

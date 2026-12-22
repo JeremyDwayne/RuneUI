@@ -1,17 +1,17 @@
--- Client stand-ins for specs that drive src/view, src/options and src/editmode. require() sets the ui, Event,
--- Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set, Add, Align, Clear
--- and MoveToFront calls, and each component's clears counts its Clear calls; component() builds a root;
--- fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
--- component's hook; find(predicate) returns the first created component that is shown and matches;
--- press(label) clicks the hit area under a shown label, presses a game Button or ticks a game Check reading
--- label, picks a game RadioGroup's or List's entry reading it, or ticks the Check on a label's row;
--- pressText(text) clicks the hit area under a canvas's text, which textHit(text) returns;
--- reset() forgets every component and handler, for a before_each. MoveToFront marks a shown component fronted
--- and a hidden one undrawn, along with each hidden direct child, as the client stops drawing those for good.
--- Destroy marks a component destroyed, and with it everything under it; live(root) counts the components under
--- root not destroyed. Setting limit makes a create raise, as the client's does, once that many live components
--- sit under the create's top root. While global is true a component reads xyGlobal, its place on the screen. A
--- component whose data a spec marks dead raises on a property write, as one the client destroyed does.
+-- Client stand-ins for specs that drive src/elements/view, src/options/options and src/editmode/editmode. require()
+-- sets the ui, Event, Mouse, GameKey, id and log globals and returns the fake: writes counts property writes and Set,
+-- Add, Align, Clear and MoveToFront calls, and each component's clears counts its Clear calls; component() builds a
+-- root; fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
+-- component's hook; find(predicate) returns the first created component that is shown and matches; press(label)
+-- clicks the hit area under a shown label, presses a game Button or ticks a game Check reading label, picks a game
+-- RadioGroup's or List's entry reading it, or ticks the Check on a label's row; pressText(text) clicks the hit area
+-- under a canvas's text, which textHit(text) returns; reset() forgets every component and handler, for a before_each.
+-- MoveToFront marks a shown component fronted and a hidden one undrawn, along with each hidden direct child, as the
+-- client stops drawing those for good. Destroy marks a component destroyed, and with it everything under it;
+-- live(root) counts the components under root not destroyed. Setting limit makes a create raise, as the client's
+-- does, once that many live components sit under the create's top root. While global is true a component reads
+-- xyGlobal, its place on the screen. A component whose data a spec marks dead raises on a property write, as one the
+-- client destroyed does.
 local fake = { writes = 0, mouse = { x = 0, y = 0 }, created = {}, handlers = {}, limit = nil }
 
 local dataOf = setmetatable({}, { __mode = "k" })

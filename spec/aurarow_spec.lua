@@ -1,11 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local savedappearance = require("src/savedappearance")
-local style = require("src/style")
-local tileicon = require("src/tileicon")
-local timerbars = require("src/timerbars")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local savedappearance = require("src/settings/savedappearance")
+local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
+local view = require("src/elements/view")
 
 local auraRow = samples.auraRow
 local incite = samples.incite

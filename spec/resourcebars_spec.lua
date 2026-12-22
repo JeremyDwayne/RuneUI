@@ -1,11 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local bardefs = require("src/bardefs")
-local frames = require("src/frames")
-local resourcebars = require("src/resourcebars")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local bardefs = require("src/settings/bardefs")
+local frames = require("src/track/frames")
+local resourcebars = require("src/hud/resourcebars")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local NECROSIS = "COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS"
 local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"

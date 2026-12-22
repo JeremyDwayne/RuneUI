@@ -1,4 +1,4 @@
-local icons = require("src/icons")
+local icons = require("src/data/icons")
 
 local NAMES = {
   [30098] = { name = "Bloated", struct = "COMBATV2_NECROMANCY_BLOAT" },

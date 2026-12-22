@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local profilepage = require("src/profilepage")
-local profiles = require("src/profiles")
-local settings = require("src/settings")
+local profilepage = require("src/options/profilepage")
+local profiles = require("src/settings/profiles")
+local settings = require("src/settings/settings")
 
 -- Builds the page over saved. Returns what its deps saw: the profile picked, switches counted, and the last
 -- confirm's options.

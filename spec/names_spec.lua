@@ -10,8 +10,8 @@ describe("the client's names", function()
       end,
     })
     local kept, errors = {}, {}
-    for file in io.popen("ls src"):lines() do
-      local module = "src/" .. file:match("^(.*)%.lua$")
+    for file in io.popen("ls src/*/*.lua"):lines() do
+      local module = file:match("^(.*)%.lua$")
       kept[module], package.loaded[module] = package.loaded[module] or false, nil
     end
     for module in pairs(kept) do

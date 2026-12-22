@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local party = require("src/party")
-local rolepicker = require("src/rolepicker")
+local draw = require("src/ui/draw")
+local party = require("src/track/party")
+local rolepicker = require("src/hud/rolepicker")
 
 local label = samples.label
 
@@ -11,7 +11,7 @@ local BOSSES = {
   { name = "Raids", tags = { "NT", "CPR" } },
 }
 
--- A picker on a 1000 by 800 root for a group holding Oakhelm. Returns it, the root, the src/party tracker it
+-- A picker on a 1000 by 800 root for a group holding Oakhelm. Returns it, the root, the src/track/party tracker it
 -- tags through and a table counting HUD redraws.
 local function create()
   local root = fake.component()
@@ -70,7 +70,7 @@ end)
 
 describe("bossroles", function()
   it("holds only tags short enough for a picker tile", function()
-    for _, boss in ipairs(require("src/bossroles")) do
+    for _, boss in ipairs(require("src/data/bossroles")) do
       for _, tag in ipairs(boss.tags) do
         assert.is_true(#tag >= 1 and #tag <= 4, boss.name .. " " .. tag)
         assert.is_nil(tag:find("%s"))

@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local colourpicker = require("src/colourpicker")
-local labeltable = require("src/labeltable")
-local settings = require("src/settings")
+local colourpicker = require("src/options/colourpicker")
+local labeltable = require("src/options/labeltable")
+local settings = require("src/settings/settings")
 
 -- A table of a Keybind and a Cooldown label on a root, saving into their settings and logging each save as
 -- { field, value, preview, id }. lands, when given, says whether a part shows.

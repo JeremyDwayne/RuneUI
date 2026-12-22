@@ -1,5 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
-local savedwindows = require("src/savedwindows")
+local savedwindows = require("src/settings/savedwindows")
 
 describe("savedwindows", function()
   it("reads each window's own opacity, dropping unknown windows, held frames and malformed values", function()

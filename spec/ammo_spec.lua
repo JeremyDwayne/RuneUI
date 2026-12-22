@@ -1,11 +1,11 @@
-local ammo = require("src/ammo")
-local auras = require("src/auras")
+local ammo = require("src/track/ammo")
+local auras = require("src/track/auras")
 
 local DEATHSPORE = id.Obj.EGWD_BIK_CRITICAL_ARROW
 local CHILL = id.Sprite.BUFF_ICON_WEN_ICY_CHILL
 local SPORE_BUFF = -id.Obj.EGWD_BIK_CRITICAL_ARROW_5
 
--- A buff lookup over the src/auras models given by sprite.
+-- A buff lookup over the src/track/auras models given by sprite.
 local function bar(models)
   return function(sprite)
     return models[sprite]

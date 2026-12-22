@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local fakeStore = require("spec/support/fake_store")
-local barspage = require("src/barspage")
-local settings = require("src/settings")
-local view = require("src/view")
+local barspage = require("src/options/barspage")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 -- The page open over store's settings, a new install's when nil, with a weapon of style in hand, necromancy's when
 -- nil. Returns { page, saved, root, style, widths, edits, refreshed }, widths

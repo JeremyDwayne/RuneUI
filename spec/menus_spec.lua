@@ -1,4 +1,4 @@
-local menus = require("src/menus")
+local menus = require("src/game/menus")
 
 describe("menus.role", function()
   -- A menu over a member's row, cell, both or neither, and the entries one build of it gets.

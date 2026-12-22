@@ -1,14 +1,14 @@
 -- A record of what the HUD draws for a saved profile: every element's place and bounds, and every shown label's
 -- box, alignment, font, colour, alpha and shadow, edge copies included. take(data, members) loads data, { [store key]
--- = saved table }, through src/settings, builds every element as main.lua does, draws sample models with a group of
--- members, 3 when nil, and returns the record. FIXTURES are saves from before label settings, which
+-- = saved table }, through src/settings/settings, builds every element as main.lua does, draws sample models with a
+-- group of members, 3 when nil, and returns the record. FIXTURES are saves from before label settings, which
 -- spec/support/hudrecord.lua holds the record of, and MEMBERS the group size each draws when not 3.
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local party = require("src/party")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local party = require("src/track/party")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local hudshot = {}
 
@@ -44,8 +44,8 @@ hudshot.FIXTURES = {
     resourceBars = { castbar = { font = "cinzel" } },
     party = { tiers = { duo = { font = "noto", edge = "outline", nameSize = 15 } } },
   },
-  -- A large group with its own text sizes and colour, a cast bar with its own font and size, counts on the stack bars,
-  -- smaller frames, and a debuff row's own size above the HUD's.
+  -- A large group with its own text sizes and colour, a cast bar with its own font and size, counts on the stack
+  -- bars, smaller frames, and a debuff row's own size above the HUD's.
   large = {
     upgraded = { version = 4 },
     appearance = { frameWidth = 200, frameHeight = 32, playerDebuffsText = 12, upkeepBuffsText = 16 },

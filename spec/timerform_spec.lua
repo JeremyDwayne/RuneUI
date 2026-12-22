@@ -1,7 +1,7 @@
 local fake = require("spec/support/fake_ui")
-local settingsform = require("src/form")
-local timerbars = require("src/timerbars")
-local timerform = require("src/timerform")
+local settingsform = require("src/ui/form")
+local timerbars = require("src/settings/timerbars")
+local timerform = require("src/options/timerform")
 
 local BOX = { x = 0, y = 0, w = 580, rowH = 32 }
 

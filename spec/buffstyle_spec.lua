@@ -1,5 +1,5 @@
-local buffstyle = require("src/buffstyle")
-local showrules = require("src/showrules")
+local buffstyle = require("src/track/buffstyle")
+local showrules = require("src/track/showrules")
 
 describe("buffstyle", function()
   it(

@@ -1,0 +1,77 @@
+-- What every resource bar has round what it draws: a layer it hides and shows, the room it keeps while hidden, its
+-- look and its width, which src/elements/barfit may set in place of its look's.
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
+
+local barshell = {}
+
+-- The src/settings/bardefs bar called name on layer, hidden, in the default look. restyle(own, look, w) runs for each
+-- new look or width, own being the bar's part of the look, and returns inset, how far down the layer the bar sits, or
+-- nil for 0. reveal(blank) shows the bar, its layer still hidden with blank as it has nothing to draw, conceal(room)
+-- hides it, keeping its place when room is true, and fit(width) sets its width. These and setLook(look) return
+-- whether the bounds changed, or for a look that sizes it another way, so the caller places the HUD again, which fits
+-- it.
+function barshell.create(layer, name, restyle)
+  local def = bardefs.BY_NAME[name]
+  local bar = { layer = layer, bounds = { x = 0, y = 0, w = 0, h = 0 }, hidden = true, inset = 0 }
+  local look, width = hudparts.DEFAULT_LOOK, nil
+  -- A stack bar that waits for an item or starts off begins with no room.
+  local room = def.kind ~= "stacks" or def.needs == nil and not def.off
+  draw.set(layer, "hidden", true)
+
+  local function resize()
+    local w, h = bar.width(), look.bars[name].height
+    if bar.hidden and not room then
+      w, h = 0, 0
+    end
+    return hudparts.setBounds(bar, 0, bar.inset, w, h)
+  end
+
+  local function redraw()
+    bar.inset = restyle(look.bars[name], look, bar.width()) or 0
+    return resize()
+  end
+
+  function bar.width()
+    return width or look.bars[name].width
+  end
+
+  function bar.look()
+    return look
+  end
+
+  function bar.setLook(new)
+    if new == look then
+      return false
+    end
+    local old, own = look.bars[name], new.bars[name]
+    look = new
+    return redraw() or old.width ~= own.width or old.match ~= own.match
+  end
+
+  function bar.fit(to)
+    if to == bar.width() then
+      return false
+    end
+    width = to
+    return redraw()
+  end
+
+  function bar.reveal(blank)
+    bar.hidden = false
+    draw.set(layer, "hidden", blank == true)
+    return resize()
+  end
+
+  function bar.conceal(keep)
+    bar.hidden, room = true, keep
+    draw.set(layer, "hidden", true)
+    return resize()
+  end
+
+  redraw()
+  return bar
+end
+
+return barshell

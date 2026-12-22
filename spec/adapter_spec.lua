@@ -1,6 +1,6 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
-local adapter = require("src/adapter")
+local adapter = require("src/game/adapter")
 
 -- The worn inventory as the client returns it, holding offhand, an item's name, in the off-hand slot.
 local function wearing(offhand)
@@ -1159,8 +1159,8 @@ describe("adapter.amuletChange", function()
     return adapter.amuletChange()
   end
   before_each(function()
-    package.loaded["src/adapter"] = nil
-    adapter = require("src/adapter")
+    package.loaded["src/game/adapter"] = nil
+    adapter = require("src/game/adapter")
     hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 9)
     adapter.amuletChange()
   end)

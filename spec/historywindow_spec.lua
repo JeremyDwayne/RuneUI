@@ -1,10 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local fightlist = require("src/fightlist")
-local historywindow = require("src/historywindow")
-local savedfights = require("src/savedfights")
+local fightlist = require("src/hud/fightlist")
+local historywindow = require("src/hud/historywindow")
+local savedfights = require("src/settings/savedfights")
 
--- A finished src/fights fight on boss of ticks and damage: Galeshot once, then Greater Ricochet ricochets times.
+-- A finished src/track/fights fight on boss of ticks and damage: Galeshot once, then Greater Ricochet ricochets
+-- times.
 local function fight(boss, ticks, damage, ricochets)
   local casts = { { 0, "GALESHOT" } }
   for i = 1, ricochets do

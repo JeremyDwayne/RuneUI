@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local minimapicon = require("src/minimapicon")
+local minimapicon = require("src/elements/minimapicon")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
 

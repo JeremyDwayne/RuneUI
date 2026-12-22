@@ -1,17 +1,17 @@
 local fake = require("spec/support/fake_ui")
-local draw = require("src/draw")
-local hudparts = require("src/hudparts")
+local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
 local samples = require("spec/support/samples")
-local tileicon = require("src/tileicon")
-local timerbars = require("src/timerbars")
-local timerlist = require("src/timerlist")
-local util = require("src/util")
+local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
+local timerlist = require("src/elements/timerlist")
+local util = require("src/lib/util")
 
 local look = hudparts.DEFAULT_LOOK
 local FONT = { font = look.fonts.small, points = 10, on = true }
 local TEXT = { name = FONT, time = FONT, stacks = FONT }
 
--- Settings for a src/timerbars record with changes.
+-- Settings for a src/settings/timerbars record with changes.
 local function settings(changes)
   local t = timerbars.read(changes)
   return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, x = 0, y = 0, capacity = 10, since = 0 }

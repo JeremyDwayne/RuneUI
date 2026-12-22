@@ -1,5 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
-local savednpcs = require("src/savednpcs")
+local savednpcs = require("src/settings/savednpcs")
 
 describe("savednpcs", function()
   it("reads the hidden names, dropping malformed and repeated ones", function()

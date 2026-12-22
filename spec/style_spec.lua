@@ -1,5 +1,5 @@
-local bardefs = require("src/bardefs")
-local style = require("src/style")
+local bardefs = require("src/settings/bardefs")
+local style = require("src/settings/style")
 
 local DEFAULTS = {
   font = "museo",
@@ -124,7 +124,7 @@ describe("style.look", function()
   end)
 
   it("draws every highlight in gold until it has a colour, and a stack bar's whole casts in the next hit's", function()
-    local changed = require("src/savedappearance").defaults()
+    local changed = require("src/settings/savedappearance").defaults()
     local look = style.look(changed, nil)
     assert.are.same({ rgb = 0xf2c66d, border = "light" }, look.highlights.run)
     assert.are.same({ rgb = 0xf2c66d, border = "double" }, look.highlights.next)

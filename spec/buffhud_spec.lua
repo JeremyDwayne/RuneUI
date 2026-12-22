@@ -1,12 +1,12 @@
 -- Loaded before the fake, whose id table holds fewer kinds of names than the game interfaces need.
-require("src/interfaces")
+require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local auras = require("src/auras")
-local buffhud = require("src/buffhud")
-local modules = require("src/modules")
-local settings = require("src/settings")
-local view = require("src/view")
+local auras = require("src/track/auras")
+local buffhud = require("src/hud/buffhud")
+local modules = require("src/data/modules")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 local function none()
   return {}

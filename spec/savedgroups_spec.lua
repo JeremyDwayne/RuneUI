@@ -1,8 +1,8 @@
 local fakeStore = require("spec/support/fake_store")
-local buffmatch = require("src/buffmatch")
-local presets = require("src/presets")
-local savedgroups = require("src/savedgroups")
-local tileicon = require("src/tileicon")
+local buffmatch = require("src/track/buffmatch")
+local presets = require("src/data/presets")
+local savedgroups = require("src/settings/savedgroups")
+local tileicon = require("src/settings/tileicon")
 
 -- A store whose saved bars are bars, { [name] = saved bar }.
 local function barsStore(bars)
@@ -140,7 +140,7 @@ describe("savedgroups", function()
     local reloaded = savedgroups.load(store)
     assert.are.same(s.groupNames(), reloaded.groupNames())
     assert.is_true(reloaded.deleteGroup(added))
-    assert.is_nil(require("src/util").indexOf(savedgroups.load(store).groupNames(), added))
+    assert.is_nil(require("src/lib/util").indexOf(savedgroups.load(store).groupNames(), added))
   end)
 
   it("moves and swaps abilities within a group's list", function()

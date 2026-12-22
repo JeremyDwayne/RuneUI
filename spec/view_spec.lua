@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/savedgroups")
-local settings = require("src/settings")
-local view = require("src/view")
+local savedgroups = require("src/settings/savedgroups")
+local settings = require("src/settings/settings")
+local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
 local group = samples.group
@@ -131,7 +131,7 @@ describe("view", function()
   end)
 end)
 
--- A src/fights model of a fight on Vorago, 130 s in with 1.6M dealt and count abilities cast, 2 unless given.
+-- A src/track/fights model of a fight on Vorago, 130 s in with 1.6M dealt and count abilities cast, 2 unless given.
 local function fightModel(count, changes)
   local model = {
     name = "Vorago",

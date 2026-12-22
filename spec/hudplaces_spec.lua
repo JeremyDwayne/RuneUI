@@ -1,15 +1,15 @@
 -- Where the HUD draws each resource bar and what is anchored around them, for settings saved by version 1.0 and
 -- before: the places an update must keep. With the stacks under the player frame, the frame itself now stays still as
--- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it draws
--- at the current default sizes.
+-- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it
+-- draws at the current default sizes.
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local frames = require("src/frames")
-local resourcebars = require("src/resourcebars")
+local frames = require("src/track/frames")
+local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
-local settings = require("src/settings")
-local style = require("src/style")
-local view = require("src/view")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local READS = {
   adrenaline = 800,

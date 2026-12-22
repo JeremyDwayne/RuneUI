@@ -1,5 +1,5 @@
-local cooldowns = require("src/cooldowns")
-local presets = require("src/presets")
+local cooldowns = require("src/track/cooldowns")
+local presets = require("src/data/presets")
 
 describe("presets", function()
   it("fills each style's Rotation with nine of its abilities and Major with seven tiles, once each", function()

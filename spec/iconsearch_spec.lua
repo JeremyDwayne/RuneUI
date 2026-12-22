@@ -1,4 +1,4 @@
-local iconsearch = require("src/iconsearch")
+local iconsearch = require("src/options/iconsearch")
 
 local ABILITIES = {
   { sprite = 1, name = "Sunshine" },

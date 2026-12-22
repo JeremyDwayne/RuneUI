@@ -1,4 +1,4 @@
-local fights = require("src/fights")
+local fights = require("src/track/fights")
 
 local RICOCHET = { key = "RANGED_GREATER_RICOCHET", name = "Greater Ricochet", icon = 1 }
 local GALESHOT = { key = "RANGED_GALESHOT", name = "Galeshot", icon = 2 }

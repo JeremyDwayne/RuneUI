@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local settings = require("src/settings")
-local sidebar = require("src/sidebar")
+local settings = require("src/settings/settings")
+local sidebar = require("src/elements/sidebar")
 
 local label = samples.label
 
@@ -19,7 +19,7 @@ local function buttons()
   }
 end
 
--- A sidebar on a root, its layer placed at 0, 300 as src/view places an element. Returns it, the root, the
+-- A sidebar on a root, its layer placed at 0, 300 as src/elements/view places an element. Returns it, the root, the
 -- settings and a table whose blocked field stops a build.
 local function create()
   local root = fake.component()

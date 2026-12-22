@@ -1,0 +1,332 @@
+-- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
+-- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
+-- go through a store with get(key) and set(key, table), so specs use a fake.
+local aurarows = require("src/data/aurarows")
+local autohide = require("src/settings/autohide")
+local edits = require("src/settings/edits")
+local fields = require("src/settings/fields")
+local frames = require("src/track/frames")
+local labeldefs = require("src/lib/labeldefs")
+local labels = require("src/settings/labels")
+local styling = require("src/settings/style")
+local util = require("src/lib/util")
+
+local savedappearance = {}
+
+local whole = util.whole
+
+-- Bar fills: one flat colour, or a gradient from top to bottom or across the bar.
+savedappearance.TEXTURES = { "flat", "vertical", "horizontal" }
+-- Points every HUD text role moves from its size.
+local TEXT_STEP = { min = -3, max = 6 }
+savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
+-- The damage meter's width, and how many ability rows it is tall.
+savedappearance.METER_WIDTH = { min = 240, max = 480 }
+savedappearance.METER_ROWS = { min = 1, max = 12 }
+savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
+savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
+-- An own text size in points, as the nameplates and earlier aura rows take one.
+savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
+-- The range of an aura row's icon size.
+savedappearance.AURA_ICON = { min = 18, max = 56 }
+-- The game's action bars, numbered 1 for the main bar to 5.
+local ACTION_BARS = 5
+-- The percent an opacity moves by, and the range of an action bar's or a game window's, of the HUD's out of combat,
+-- which stays above 0 since a transparent component still takes clicks, and of the global cooldown swipe's.
+savedappearance.OPACITY_STEP = 5
+savedappearance.OPACITY = { min = 0, max = 100, step = savedappearance.OPACITY_STEP }
+savedappearance.HUD_OPACITY = { min = 10, max = 90, step = savedappearance.OPACITY_STEP }
+savedappearance.SWIPE_OPACITY = { min = 10, max = 100, step = savedappearance.OPACITY_STEP }
+local DEFAULT_MARKERS = { threshold = 25, ultimate = 60 }
+-- How many custom colours the colour popup's Recent row keeps.
+savedappearance.RECENT_COLOURS = 5
+
+-- Each appearance field, with its default.
+local FIELDS = {
+  texture = fields.option(savedappearance.TEXTURES, "vertical"),
+  -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
+  hideTargetPanel = fields.bool(true),
+  hideBuffBars = fields.bool(true),
+  hideCastBar = fields.bool(true),
+  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
+  globalSwipe = fields.bool(true),
+  swipeOpacity = fields.strict(savedappearance.SWIPE_OPACITY, 45),
+  -- Draws a draining bar under each aura icon.
+  auraBars = fields.bool(false),
+  -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in
+  -- thousandths, clockwise from the top left corner, and where on the screen it sits when it does not.
+  minimapButton = fields.bool(true),
+  minimapLock = fields.bool(true),
+  minimapSpot = fields.strict({ min = 0, max = 999 }, 875),
+  minimapX = fields.strict({ min = -20000, max = 20000 }, 0),
+  minimapY = fields.strict({ min = -20000, max = 20000 }, 0),
+  -- Draws the player frame, and the target frame while the player has a target.
+  playerFrame = fields.bool(true),
+  targetFrame = fields.bool(true),
+  -- The src/data/modules switches with no setting of their own elsewhere: the cooldown bars, the resource bars but
+  -- the cast bar, the combat and upkeep buff rows, each debuff row, and the missing buff tiles.
+  cooldownBars = fields.bool(true),
+  resourceBars = fields.bool(true),
+  buffRows = fields.bool(true),
+  playerDebuffs = fields.bool(true),
+  targetDebuffs = fields.bool(true),
+  missingBuffs = fields.bool(true),
+  -- Draws each player's name over their head, and each attackable NPC's near the player.
+  nameplates = fields.bool(true),
+  enemyNames = fields.bool(true),
+  -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
+  shortBossNames = fields.bool(true),
+  -- Shows the damage meter, which reads the game's Metrics window during a fight.
+  meter = fields.bool(false),
+  -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.
+  meterOutOfCombat = fields.option(autohide.MODES, "show"),
+  meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
+  -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
+  meterRate = fields.option(styling.METER_RATES, "dps"),
+  meterAbilities = fields.bool(true),
+  meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
+  meterRows = fields.strict(savedappearance.METER_ROWS, 5),
+  plateFont = fields.option(styling.FAMILIES, "noto"),
+  plateTextSize = fields.strict(savedappearance.TEXT_SIZE, 12),
+  plateEdge = fields.option(styling.EDGES, "shadow"),
+  plateNameColour = fields.colour(styling.PLATE_COLOURS, "default"),
+  plateBossColour = fields.colour(styling.PLATE_COLOURS, "default"),
+  plateEnemyColour = fields.colour(styling.PLATE_COLOURS, "default"),
+  font = fields.option(styling.FAMILIES, "museo"),
+  textStep = fields.strict(TEXT_STEP, 0),
+  edge = fields.option(styling.EDGES, "shadow"),
+  textColour = fields.option(styling.TEXT_COLOURS, "auto"),
+  playerColour = fields.colour(styling.BAR_COLOURS, "default"),
+  targetColour = fields.colour(styling.BAR_COLOURS, "default"),
+  border = fields.option(styling.BORDERS, "runeui"),
+  lifepoints = fields.option(frames.LIFEPOINTS, "short"),
+  -- Each unit frame's width and height.
+  playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
+  playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+  targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
+  targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+  -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
+  prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
+  prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
+  prayerText = fields.option(frames.PRAYER, "points"),
+  debuffEdge = fields.option(styling.DEBUFF_EDGES, "orange"),
+  -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
+  restyleWindows = fields.bool(false),
+  windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
+  windowOpacity = fields.strict(savedappearance.OPACITY, 100),
+  hoverAllBars = fields.bool(false),
+  fadeBars = fields.bool(true),
+  outOfCombat = fields.option(autohide.MODES, "show"),
+  outOfCombatOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),
+  -- Keeps the HUD at full while the player has a target.
+  showWithTarget = fields.bool(true),
+  -- The last Fade or Hide picked for outOfCombat.
+  outOfCombatPick = fields.option({ "fade", "hide" }, "fade"),
+  -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
+  -- ability or pressed key, which keeps its own shapes.
+  runColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+  runBorder = fields.option(styling.RUN_BORDERS, "light"),
+  nextColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+  nextBorder = fields.option(styling.HIGHLIGHT_BORDERS, "double"),
+  readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+  readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
+  queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
+  -- Draws a border round the icon of a buff or debuff that is missing or near its end, on the cooldown bars and in
+  -- the buff rows.
+  upkeepBorder = fields.bool(true),
+  -- Flashes the icon of a buff or debuff kept up as it nears its end and as it then goes.
+  endFlash = fields.bool(true),
+}
+-- The highlight fields, which the Style page's Reset highlights puts back.
+savedappearance.HIGHLIGHTS = {
+  "runColour",
+  "runBorder",
+  "nextColour",
+  "nextBorder",
+  "readyColour",
+  "readyBorder",
+  "queuedColour",
+  "upkeepBorder",
+  "endFlash",
+}
+-- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
+-- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
+for bar = 1, ACTION_BARS do
+  FIELDS["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
+  FIELDS["fadeBar" .. bar] = fields.bool(false)
+  FIELDS["hoverBar" .. bar] = fields.bool(true)
+end
+-- Each aura row's icon size, such as combatBuffsIcon.
+for _, row in ipairs(aurarows) do
+  FIELDS[row.name .. "Icon"] = fields.strict(savedappearance.AURA_ICON, row.icon)
+end
+
+-- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
+-- frames, meter for the damage meter's header, and each aura row's by its name.
+savedappearance.LABEL_GROUPS = {
+  frames = {
+    labeldefs.new("playerName", "Player name", 4),
+    labeldefs.new("playerValue", "Player value", 6),
+    labeldefs.new("playerPrayer", "Player prayer", 5, false),
+    labeldefs.new("targetName", "Target name", 4),
+    labeldefs.new("targetValue", "Target value", 6),
+  },
+  meter = {
+    labeldefs.new("meterName", "Fight", 1),
+    labeldefs.new("meterTime", "Time", 3),
+    labeldefs.new("meterRate", "Rate", 7),
+    labeldefs.new("meterTotal", "Total", 9),
+  },
+}
+for _, row in ipairs(aurarows) do
+  savedappearance.LABEL_GROUPS[row.name] = {
+    labeldefs.new(row.name .. "Time", "Time left", 5),
+    labeldefs.new(row.name .. "Stacks", "Stacks", 3),
+  }
+end
+local LABEL_DEFAULTS = {}
+for _, group in pairs(savedappearance.LABEL_GROUPS) do
+  for _, def in ipairs(group) do
+    LABEL_DEFAULTS[def.id] = def.default
+  end
+end
+
+-- Each label's src/settings/labels setting by id, from saved, a stored appearance. One saved before labels had
+-- settings kept the text size of each aura row's two under the row's name and Text.
+local function readLabels(saved)
+  local older = {}
+  for _, row in ipairs(aurarows) do
+    local text = { size = FIELDS.plateTextSize.check(saved[row.name .. "Text"]) }
+    older[row.name .. "Time"], older[row.name .. "Stacks"] = text, text
+  end
+  return labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
+end
+
+local function readAppearance(saved)
+  saved = util.tableOr(saved)
+  local appearance = fields.read(FIELDS, saved)
+  appearance.labels = readLabels(saved)
+  return appearance
+end
+
+local function readMarkers(saved)
+  saved = util.tableOr(saved)
+  local markers = {}
+  for name, default in pairs(DEFAULT_MARKERS) do
+    local value = saved[name]
+    markers[name] = type(value) == "number" and value >= 0 and value <= 100 and whole(value) or default
+  end
+  return markers
+end
+
+-- Every appearance field at its default, the look of a HUD element before main.lua gives it one.
+function savedappearance.defaults()
+  return readAppearance(nil)
+end
+
+-- Loads the appearance, markers and recent colours from store, reading an unknown or malformed value as its
+-- default and dropping a malformed recent colour.
+function savedappearance.load(store)
+  local stored = store.get("appearance")
+  local appearance = readAppearance(stored)
+  -- A look saved before the window recolour had a switch keeps it on.
+  if type(stored) == "table" and stored.restyleWindows == nil then
+    appearance.restyleWindows = true
+  end
+  local markers = readMarkers(store.get("markers"))
+  local recent = {}
+  for _, rgb in ipairs(util.tableOr(store.get("recentColours"))) do
+    if #recent < savedappearance.RECENT_COLOURS then
+      recent[#recent + 1] = fields.rgb(rgb)
+    end
+  end
+
+  -- Saves the appearance, its labels as only what differs from their defaults.
+  local function save()
+    store.set("appearance", labels.saving(appearance, LABEL_DEFAULTS))
+  end
+  local edit = edits.new(save)
+
+  local s = {}
+
+  -- Every field in FIELDS by name with its value, and labels, each label's setting by id. Read-only.
+  function s.appearance()
+    return appearance
+  end
+
+  -- Saves one appearance field, or with preview shows it until the next save. A value it does not accept, such as
+  -- nil, reads as the field's default. Picking Fade or Hide for outOfCombat also keeps it as outOfCombatPick, which
+  -- s.setOutOfCombat turns back on.
+  function s.setAppearance(field, value, preview)
+    value = FIELDS[field].check(value)
+    if value == nil then
+      value = FIELDS[field].default
+    end
+    appearance[field] = value
+    if field == "outOfCombat" and value ~= "show" then
+      appearance.outOfCombatPick = value
+    end
+    edit.changed(nil, preview)
+  end
+
+  -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.
+  function s.setElementLabel(id, field, value, preview)
+    return edit.put("labels", appearance.labels[id], field, labels.check(field, value), preview)
+  end
+
+  -- Puts the labels of group, a LABEL_GROUPS entry, back to their defaults.
+  function s.resetElementLabels(group)
+    for id, setting in pairs(labeldefs.defaults(group)) do
+      appearance.labels[id] = setting
+    end
+    edit.changed()
+  end
+
+  -- Turns out of combat fading on, to the last Fade or Hide picked, or off, to Show, as the ribbon's switch does.
+  function s.setOutOfCombat(on)
+    s.setAppearance("outOfCombat", on and appearance.outOfCombatPick or "show")
+  end
+
+  s.appearanceVersion = edit.version
+
+  -- { threshold, ultimate }: the adrenaline bar's marker percents.
+  function s.markers()
+    return { threshold = markers.threshold, ultimate = markers.ultimate }
+  end
+
+  function s.setMarker(name, percent)
+    markers[name] = util.whole(clamp(percent, 0, 100))
+    store.set("markers", markers)
+  end
+
+  -- Puts both markers back to their defaults.
+  function s.resetMarkers()
+    markers = readMarkers(nil)
+    store.set("markers", markers)
+  end
+
+  -- The custom colours set last, newest first. Read-only.
+  function s.recentColours()
+    return recent
+  end
+
+  -- Puts rgb first among the recent colours, once, keeping RECENT_COLOURS.
+  function s.addRecentColour(rgb)
+    if recent[1] == rgb then
+      return
+    end
+    local at = util.indexOf(recent, rgb)
+    if at ~= nil then
+      table.remove(recent, at)
+    end
+    table.insert(recent, 1, rgb)
+    recent[savedappearance.RECENT_COLOURS + 1] = nil
+    store.set("recentColours", recent)
+  end
+
+  return s
+end
+
+return savedappearance

@@ -1,4 +1,4 @@
-local showrules = require("src/showrules")
+local showrules = require("src/track/showrules")
 
 local function state(changes)
   local s = { style = "melee", hands = "dual", inCombat = false, hasTarget = false, configuring = false }

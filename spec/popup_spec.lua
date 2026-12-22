@@ -1,5 +1,5 @@
 require("spec/support/fake_ui")
-local popup = require("src/popup")
+local popup = require("src/ui/popup")
 
 describe("popup", function()
   it("opens at a point, under a box, or over it with no room below, and stays on the screen", function()

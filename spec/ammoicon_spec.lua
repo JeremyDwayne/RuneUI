@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
-local savedammo = require("src/savedammo")
-local view = require("src/view")
+local draw = require("src/ui/draw")
+local savedammo = require("src/settings/savedammo")
+local view = require("src/elements/view")
 
 local label = samples.label
 local SPORE = { icon = -52299, name = "Deathspore arrows", short = "Spore", bar = "ammoStacks", count = 7, max = 12 }

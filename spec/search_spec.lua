@@ -1,4 +1,4 @@
-local search = require("src/search")
+local search = require("src/options/search")
 
 -- Catalog rows: Stunned is a General debuff on you that Telos also applies and a debuff you inflict with any
 -- style, and 14235 is the sprite of Flames of Zamorak and Shadow Tear.

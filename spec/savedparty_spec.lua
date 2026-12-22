@@ -1,6 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
-local party = require("src/party")
-local savedparty = require("src/savedparty")
+local party = require("src/track/party")
+local savedparty = require("src/settings/savedparty")
 
 -- The default settings of tier id with changes.
 local function tier(id, changes)

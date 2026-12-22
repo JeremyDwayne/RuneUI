@@ -1,7 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
-local savedauras = require("src/savedauras")
-local showrules = require("src/showrules")
-local style = require("src/style")
+local savedauras = require("src/settings/savedauras")
+local showrules = require("src/track/showrules")
+local style = require("src/settings/style")
 
 describe("savedauras", function()
   it("keeps the first category learned for each buff icon across loads, dropping malformed entries", function()

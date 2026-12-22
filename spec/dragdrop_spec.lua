@@ -1,6 +1,6 @@
 local fake = require("spec/support/fake_ui")
-local dragdrop = require("src/dragdrop")
-local draw = require("src/draw")
+local dragdrop = require("src/ui/dragdrop")
+local draw = require("src/ui/draw")
 
 -- A drag helper over one 30px icon at 100, 50, recording what it reports.
 local function setup()

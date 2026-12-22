@@ -1,11 +1,11 @@
 describe("interfaces", function()
   local function load()
-    package.loaded["src/interfaces"] = nil
-    return require("src/interfaces")
+    package.loaded["src/game/interfaces"] = nil
+    return require("src/game/interfaces")
   end
 
   after_each(function()
-    package.loaded["src/interfaces"] = nil
+    package.loaded["src/game/interfaces"] = nil
   end)
 
   it("finds every name it needs in the client's id tables", function()

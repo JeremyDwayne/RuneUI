@@ -1,6 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local view = require("src/view")
+local view = require("src/elements/view")
 
 local label = samples.label
 

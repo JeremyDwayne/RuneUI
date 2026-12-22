@@ -1,0 +1,47 @@
+-- Small helpers on plain Lua values, shared by the pure modules and the pages.
+local util = {}
+
+-- The index of value in list, or nil.
+function util.indexOf(list, value)
+  for i, v in ipairs(list) do
+    if v == value then
+      return i
+    end
+  end
+end
+
+-- n as an integer when it is a whole number, since PersistentDB hands every number back as a float.
+function util.whole(n)
+  return math.tointeger(n) or n
+end
+
+-- value when it is a table, such as one read from the store, or a new one.
+function util.tableOr(value)
+  return type(value) == "table" and value or {}
+end
+
+-- A name the player typed, cut to max characters without surrounding spaces, control characters or the < and > the
+-- game reads as markup, or nil when nothing is left.
+function util.title(value, max)
+  if type(value) ~= "string" then
+    return nil
+  end
+  local name = value:gsub("[%c<>]", ""):match("^%s*(.*)$"):sub(1, max):match("^(.-)%s*$")
+  return name ~= "" and name or nil
+end
+
+-- line cut at a word to fit chars, ending "..." when cut.
+function util.cut(line, chars)
+  if #line <= chars then
+    return line
+  end
+  return line:sub(1, chars - 3):gsub("[%s,]+%S*$", "") .. "..."
+end
+
+-- The first paragraph of a description, without tags or surrounding quotes.
+function util.firstLine(info)
+  local line = (info:match("^(.-)<br>") or info):gsub("<[^>]*>", "")
+  return line:match('^[%s"]*(.-)[%s";]*$')
+end
+
+return util

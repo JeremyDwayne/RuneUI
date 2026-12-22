@@ -1,5 +1,5 @@
 -- RuneUI, a combat HUD. This file builds the parts of the HUD, gives each what it needs, and passes them the game's
--- events. src/adapter reads the game client for all of them.
+-- events. src/game/adapter reads the game client for all of them.
 --
 -- - A var change marks what it touches, and the next Logic tick, one of 50 a second, redraws that. Logic ticks also
 --   run the countdowns.
@@ -7,40 +7,52 @@
 -- - The first Draw frame after it reads the game's buff bars and redraws the whole HUD. Other frames only follow a
 --   drag, move the names over heads and keep hidden game interfaces hidden.
 -- - PluginShutdown puts every game interface back.
+--
+-- src holds one folder per layer, each requiring only itself and those before it:
+--   lib       helpers on plain values
+--   data      game facts, such as the combat buffs
+--   track     turns var changes and tick reads into what the HUD shows
+--   settings  everything saved, with its defaults and checks
+--   game      the only code that reads the game or writes to its interfaces
+--   ui        drawing and controls
+--   elements  what the HUD is made of
+--   hud       joins the elements to what they show
+--   editmode  moving, resizing and anchoring the elements
+--   options   the options window and its pages
 
 -- Checked before any other module loads, since several read the interface map as they load.
-local interfaces = require("src/interfaces")
+local interfaces = require("src/game/interfaces")
 if #interfaces.missing > 0 then
   log("not started, the game lacks:", table.concat(interfaces.missing, ", "))
   return
 end
 
-local abilities = require("src/abilities")
-local adapter = require("src/adapter")
-local autohide = require("src/autohide")
-local auras = require("src/auras")
-local buffhud = require("src/buffhud")
-local catalog = require("src/catalog")
-local combathud = require("src/combathud")
-local damagemeter = require("src/damagemeter")
-local entities = require("src/entities")
-local gameui = require("src/gameui")
-local grouphud = require("src/grouphud")
-local icons = require("src/icons")
-local keys = require("src/keys")
-local menus = require("src/menus")
-local minimapicon = require("src/minimapicon")
-local modules = require("src/modules")
-local options = require("src/options")
-local party = require("src/party")
-local profiles = require("src/profiles")
-local ribbon = require("src/ribbon")
-local settings = require("src/settings")
-local styling = require("src/style")
-local targeteffects = require("src/targeteffects")
-local templates = require("src/templates")
-local view = require("src/view")
-local windowskin = require("src/windowskin")
+local abilities = require("src/hud/abilities")
+local adapter = require("src/game/adapter")
+local autohide = require("src/settings/autohide")
+local auras = require("src/track/auras")
+local buffhud = require("src/hud/buffhud")
+local catalog = require("src/data/catalog")
+local combathud = require("src/hud/combathud")
+local damagemeter = require("src/hud/damagemeter")
+local entities = require("src/hud/entities")
+local gameui = require("src/game/gameui")
+local grouphud = require("src/hud/grouphud")
+local icons = require("src/data/icons")
+local keys = require("src/hud/keys")
+local menus = require("src/game/menus")
+local minimapicon = require("src/elements/minimapicon")
+local modules = require("src/data/modules")
+local options = require("src/options/options")
+local party = require("src/track/party")
+local profiles = require("src/settings/profiles")
+local ribbon = require("src/options/ribbon")
+local settings = require("src/settings/settings")
+local styling = require("src/settings/style")
+local targeteffects = require("src/track/targeteffects")
+local templates = require("src/settings/templates")
+local view = require("src/elements/view")
+local windowskin = require("src/game/windowskin")
 
 -- Layers ----------------------------------------------------------------------------------------------------
 
@@ -60,7 +72,8 @@ end
 local store = adapter.store()
 templates.install(store)
 local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
--- The character playing as src/profiles knows it, nil until its name reads: at load, and again after each login.
+-- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
+-- login.
 local character = nil
 
 -- Reads the character playing and puts the profile it last used in use. Returns whether that changed the profile.
@@ -74,8 +87,8 @@ local function readCharacter()
 end
 readCharacter()
 
--- Which src/modules are on in the profile in use, what the client is read for and which game interfaces are held,
--- refilled at the start of each server tick and each redraw.
+-- Which src/data/modules are on in the profile in use, what the client is read for and which game interfaces are
+-- held, refilled at the start of each server tick and each redraw.
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
@@ -190,7 +203,7 @@ local function rules()
   return ruleState
 end
 
--- The src/style look every element shows.
+-- The src/settings/style look every element shows.
 local look = nil
 -- Readies an element made after load as the rest are: hidden with the HUD and in the current look.
 local function adopt(element)

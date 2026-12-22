@@ -1,0 +1,332 @@
+-- Edit mode: moves, anchors and resizes each HUD element from an outline over it. This module lists the elements,
+-- locks onto one and places them all, and wires its parts: src/editmode/editoverlays the outlines,
+-- src/editmode/editdrag their drags, src/editmode/anchorpick the anchor buttons, src/editmode/overlappanel the list
+-- of overlapping displays, src/editmode/stackpanel the stack bars and src/editmode/edittoolbar the toolbar.
+local anchormenu = require("src/editmode/anchormenu")
+local anchorpick = require("src/editmode/anchorpick")
+local aurarows = require("src/data/aurarows")
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local editdrag = require("src/editmode/editdrag")
+local editoverlays = require("src/editmode/editoverlays")
+local edittoolbar = require("src/editmode/edittoolbar")
+local layout = require("src/lib/layout")
+local overlappanel = require("src/editmode/overlappanel")
+local showrules = require("src/track/showrules")
+local stackpanel = require("src/editmode/stackpanel")
+local util = require("src/lib/util")
+
+local editmode = {}
+
+local set = draw.set
+local COLOURS = draw.COLOURS
+
+-- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
+-- custom buff groups last. A cooldown bar or buff group takes its label from deps.label.
+local BELOW = {
+  { name = "player", label = "Player" },
+  { name = "target", label = "Target" },
+}
+for _, def in ipairs(bardefs.BARS) do
+  if def.name == bardefs.STACKS[1] then
+    BELOW[#BELOW + 1] = { name = bardefs.GROUP, label = "Stack bars" }
+  end
+  BELOW[#BELOW + 1] = { name = def.name, label = def.label }
+end
+local ABOVE = { table.unpack(aurarows) }
+for _, entry in ipairs({
+  { name = "party", label = "Party" },
+  { name = "meter", label = "Damage meter" },
+  { name = "ammoIcon", label = "Ammo icon" },
+  { name = "ammoText", label = "Ammo text" },
+  { name = "sidebar", label = "Group sidebar" },
+}) do
+  ABOVE[#ABOVE + 1] = entry
+end
+local LABELS = {}
+for _, list in ipairs({ BELOW, ABOVE }) do
+  for _, entry in ipairs(list) do
+    LABELS[entry.name] = entry.label
+  end
+end
+
+-- The grid that src/editmode/editdrag snaps to, with brighter lines every GRID_MAJOR px and a teal line up the
+-- window's center. Canvas colours are 0xRRGGBBAA.
+local GRID = editdrag.GRID
+local GRID_MAJOR = 64
+local GRID_RGBA = 0xFFFFFF12
+local GRID_MAJOR_RGBA = 0xFFFFFF24
+local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
+
+local function drawGrid(grid, w, h)
+  grid:SetPos(0, 0)
+  grid:SetSize(w, h)
+  grid:Clear()
+  local cx = w // 2
+  for dx = GRID, cx, GRID do
+    local rgba = dx % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA
+    grid:AddRectangle(cx - dx, 0, 1, h, rgba)
+    grid:AddRectangle(cx + dx, 0, 1, h, rgba)
+  end
+  for dy = GRID, h, GRID do
+    grid:AddRectangle(0, h - dy, w, 1, dy % GRID_MAJOR == 0 and GRID_MAJOR_RGBA or GRID_RGBA)
+  end
+  grid:AddRectangle(cx, 0, 1, h, GRID_CENTER_RGBA)
+end
+
+-- The names of the elements edit mode may outline, in stacking order.
+local function elementNames(saved)
+  local names = {}
+  local function add(name)
+    names[#names + 1] = name
+  end
+  for _, entry in ipairs(BELOW) do
+    add(entry.name)
+  end
+  for _, name in ipairs(saved.groupNames()) do
+    add(name)
+  end
+  for _, entry in ipairs(ABOVE) do
+    add(entry.name)
+  end
+  for _, name in ipairs(saved.buffGroupNames()) do
+    add(name)
+  end
+  return names
+end
+
+-- Whether name is the stack bars group or one of its bars out of it.
+local function isStack(name)
+  return name == bardefs.GROUP or util.indexOf(bardefs.STACKS, name) ~= nil
+end
+
+-- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
+-- label = function returning a cooldown group's title by element name, reset = function asking to reset positions,
+-- done = function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = as
+-- src/editmode/editdrag takes it, style = the combat style in hand, stackAway = src/hud/resourcebars' away, refresh =
+-- function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares the
+-- plugin layer's dynamic ids, and leaving destroys it.
+function editmode.create(root, deps)
+  local saved = deps.saved
+  local elements = deps.elements
+  local mode = {}
+  local stackPanel = nil
+
+  -- What the parts share. Each part joins it as it is built below, which is how one calls another: the window's size,
+  -- w by h, every element's position resolved through its anchor, the rect each anchored one was placed against, by
+  -- name, and the overlay a Shift click locked onto.
+  local edit = {
+    root = root,
+    saved = saved,
+    elements = elements,
+    view = deps.view,
+    refreshHud = deps.refresh,
+    w = 0,
+    h = 0,
+    resolved = saved.positions(),
+    against = {},
+    locked = nil,
+  }
+
+  -- What an element is called.
+  function edit.label(name)
+    if name == bardefs.GROUP then
+      local style = saved.stacksPerStyle() and showrules.STYLE_LABELS[saved.stackStyle()]
+      return (style and style .. " bars" or LABELS[name]) .. (elements[name].empty and ", empty" or "")
+    end
+    return LABELS[name] or deps.label(name) or name
+  end
+
+  -- The box name's element shows in, from the window's bottom center.
+  function edit.rectOf(name)
+    return layout.rect(edit.resolved[name], elements[name].bounds)
+  end
+
+  -- Reads the window's size, drawing the grid again when it changed.
+  function edit.fitWindow()
+    local w, h = tonumber(root.width) or 0, tonumber(root.height) or 0
+    if w ~= edit.w or h ~= edit.h then
+      edit.w, edit.h = w, h
+      drawGrid(edit.grid, w, h)
+    end
+  end
+
+  -- Opens the stack bars panel, built the first time and docked where the overlap panel is, which closes for it.
+  local function openStackPanel()
+    edit.panel.close()
+    stackPanel = stackPanel
+      or stackpanel.create(root, edittoolbar.RIGHT - stackpanel.WIDTH, edittoolbar.BELOW, {
+        saved = saved,
+        style = deps.style,
+        away = deps.stackAway,
+        changed = function()
+          deps.refresh()
+          mode.placeAll()
+        end,
+      })
+    stackPanel.open()
+  end
+
+  -- Locks onto overlay o, or unlocks with nil. Its header stays over it until it is unlocked, and a click on empty
+  -- space unlocks it. The stack bars group, or a bar out of it, opens the stack bars panel.
+  function edit.lock(o)
+    edit.locked = o
+    set(edit.blank, "hidden", o == nil)
+    if o ~= nil then
+      edit.overlays.raise(o)
+      draw.size(edit.blank, edit.w, edit.h)
+    end
+    if o ~= nil and isStack(o.name) then
+      openStackPanel()
+    elseif stackPanel ~= nil then
+      stackPanel.close()
+    end
+    edit.overlays.refresh()
+  end
+
+  -- Opens the overlap panel for name, in place of the stack bars panel.
+  function edit.listOverlaps(name)
+    if stackPanel ~= nil and stackPanel.isOpen() then
+      edit.lock(nil)
+    end
+    edit.panel.open(name)
+  end
+
+  -- Shows the overlay of each element in use that the overlap panel does not hide, and lets go of one gone out of
+  -- use, such as a stack bar after a weapon swap, whose lock passes to its group.
+  local function showOverlays()
+    for name, o in pairs(edit.overlays.byName) do
+      local gone = o.element.inUse == false
+      edit.overlays.show(o, not gone and not edit.panel.hidden[name])
+      if gone then
+        edit.drag.cancel(o)
+      end
+      if gone and edit.locked == o then
+        local group = edit.overlays.byName[bardefs.GROUP]
+        edit.lock(isStack(name) and o ~= group and group.element.inUse ~= false and group or nil)
+      end
+    end
+  end
+
+  -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
+  -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
+  function mode.placeAll()
+    edit.fitWindow()
+    showOverlays()
+    edit.resolved, edit.against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+    edit.overlays.refresh()
+    edit.drag.refollow()
+    edit.pick.place()
+    edit.panel.outline()
+    if stackPanel ~= nil then
+      stackPanel.show()
+    end
+  end
+  edit.placeAll = mode.placeAll
+
+  -- Leaves edit mode, which puts back a drag under way and destroys everything built here.
+  local function leave()
+    edit.pick.cancel()
+    if edit.drag.cancel() then
+      mode.placeAll()
+    end
+    mode.destroy()
+    deps.changed()
+  end
+
+  -- What sits under the overlays, then the parts from the bottom up, as what is built later draws on top: the grid,
+  -- the outlines of hidden displays, a clear hit area over the window that takes a click on empty space while an
+  -- element is locked, and the shade over the HUD while picking.
+  edit.grid = draw.new(ui.Canvas, root)
+  edit.panel = overlappanel.create(edit)
+  edit.blank = draw.hitArea(draw.rect(root, COLOURS.accent, 0, 0, 0, 0))
+  set(edit.blank, "alpha", 0)
+  set(edit.blank, "hidden", true)
+  draw.on(edit.blank, "ONCLICK", function()
+    edit.lock(nil)
+  end)
+  edit.dim = draw.hitArea(draw.rect(root, COLOURS.border, 0, 0, 0, 0))
+  set(edit.dim, "alpha", 0.5)
+  set(edit.dim, "hidden", true)
+  edit.overlays = editoverlays.create(edit, elementNames(saved))
+  edit.pick = anchorpick.create(edit)
+  edit.drag = editdrag.create(edit, deps.typed)
+  edit.toolbar = edittoolbar.create(edit, deps.reset, function()
+    leave()
+    deps.done()
+  end)
+  edit.menu = anchormenu.create(root, { hover = edit.pick.preview, choose = edit.pick.anchor })
+
+  -- Shows edit mode, once built.
+  function mode.open()
+    mode.placeAll()
+    edit.toolbar.show()
+    deps.changed()
+  end
+
+  local editing = true
+  function mode.editing()
+    return editing
+  end
+
+  -- The combat style whose stack bars show, while the stack bars panel is open.
+  function mode.stackStyle()
+    return stackPanel ~= nil and stackPanel.style() or nil
+  end
+
+  -- Whether the bars and buff groups in use are no longer the ones outlined, so edit mode has to be built again.
+  function mode.stale()
+    local built = edit.overlays.byName
+    for name, o in pairs(built) do
+      if elements[name] ~= o.element then
+        return true
+      end
+    end
+    for _, name in ipairs(elementNames(saved)) do
+      if elements[name] ~= nil and built[name] == nil then
+        return true
+      end
+    end
+    return false
+  end
+
+  -- Esc puts back a row held in the stack bars panel, or cancels a pick, or closes the overlap panel, or unlocks a
+  -- locked element with no drag under way, or else leaves edit mode.
+  function mode.escape()
+    if (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
+      return
+    elseif edit.locked ~= nil and not edit.drag.isHeld() then
+      edit.lock(nil)
+    else
+      leave()
+    end
+  end
+
+  -- Moves a drag with the cursor on every rendered frame. Each returns before reading the mouse unless one is held.
+  Event.Draw.Subscribe("runeuiEditMode", function()
+    if stackPanel ~= nil then
+      stackPanel.follow()
+    end
+    edit.drag.follow()
+  end)
+
+  -- Destroys every component edit mode built and drops its handlers, once. Leaving edit mode runs it.
+  function mode.destroy()
+    if not editing then
+      return
+    end
+    editing = false
+    for _, part in ipairs({ edit.drag, edit.panel, edit.overlays, edit.pick, edit.toolbar, edit.menu, stackPanel }) do
+      part.destroy()
+    end
+    for _, c in ipairs({ edit.grid, edit.blank, edit.dim }) do
+      c:Destroy()
+    end
+    stackPanel = nil
+    Event.Draw.Unsubscribe("runeuiEditMode")
+  end
+
+  return mode
+end
+
+return editmode

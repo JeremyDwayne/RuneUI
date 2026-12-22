@@ -1,6 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
-local bardefs = require("src/bardefs")
-local savedbars = require("src/savedbars")
+local bardefs = require("src/settings/bardefs")
+local savedbars = require("src/settings/savedbars")
 
 describe("savedbars", function()
   it("starts every bar on but the ammo ones, at its defaults, and keeps what is set", function()

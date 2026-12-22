@@ -1,4 +1,4 @@
-local party = require("src/party")
+local party = require("src/track/party")
 local samples = require("spec/support/samples")
 
 local TIERS = samples.rowTiers()

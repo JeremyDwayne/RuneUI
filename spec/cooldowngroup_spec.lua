@@ -1,12 +1,12 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local draw = require("src/draw")
-local savedgroups = require("src/savedgroups")
-local tileicon = require("src/tileicon")
-local savedappearance = require("src/savedappearance")
-local style = require("src/style")
-local view = require("src/view")
+local bardefs = require("src/settings/bardefs")
+local draw = require("src/ui/draw")
+local savedgroups = require("src/settings/savedgroups")
+local tileicon = require("src/settings/tileicon")
+local savedappearance = require("src/settings/savedappearance")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
 local group = samples.group
@@ -768,7 +768,8 @@ describe("cooldowngroup", function()
         frames[#frames + 1] = c
       end
     end
-    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box, all inside the black edge.
+    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box, all inside the black
+    -- edge.
     assert.are.equal(3, #frames)
     for _, frame in ipairs(frames) do
       assert.are.same({ 1, 34, 34 }, { frame.y, frame.width, frame.height })
@@ -891,8 +892,8 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  -- The rectangles the highlight on g's first tile is painted with, four for a solid border and more for a dashed one,
-  -- and its colour, or 0 with none.
+  -- The rectangles the highlight on g's first tile is painted with, four for a solid border and more for a dashed
+  -- one, and its colour, or 0 with none.
   local function borderOf(g)
     local canvas = fake.find(function(c, d)
       return c.parent == g.layer and d.rects ~= nil and d.width == 34 and d.height == 34
@@ -900,7 +901,7 @@ describe("cooldowngroup", function()
     return canvas and #canvas.rects or 0
   end
 
-  -- The conjures' tile with buff running, in upkeep, a src/auras upkeep state.
+  -- The conjures' tile with buff running, in upkeep, a src/track/auras upkeep state.
   local function army(upkeep, text, stacks)
     local buff = text and { sprite = 30001, text = text, left = 9, full = 60, fill = 0.2, stacks = stacks }
     if buff then

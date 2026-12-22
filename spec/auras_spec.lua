@@ -1,4 +1,4 @@
-local auras = require("src/auras")
+local auras = require("src/track/auras")
 
 local ANTIFIRE = 30093
 local INCITE = 14766

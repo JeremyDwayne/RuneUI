@@ -1,4 +1,4 @@
-local autohide = require("src/autohide")
+local autohide = require("src/settings/autohide")
 
 -- An appearance with the Out of combat settings at mode, 30 percent, showing with a target unless withTarget
 -- is false.

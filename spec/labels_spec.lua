@@ -1,4 +1,4 @@
-local labels = require("src/labels")
+local labels = require("src/settings/labels")
 local samples = require("spec/support/samples")
 
 local DEFAULT = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" }

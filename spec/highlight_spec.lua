@@ -1,5 +1,5 @@
 local fake = require("spec/support/fake_ui")
-local highlight = require("src/highlight")
+local highlight = require("src/elements/highlight")
 
 -- A size pixel tile at x, y to mark.
 local function icon(x, y, size)

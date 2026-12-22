@@ -1,4 +1,4 @@
-local profilestring = require("src/profilestring")
+local profilestring = require("src/settings/profilestring")
 
 describe("profilestring", function()
   it("round-trips a profile's name and nested tables of strings, numbers and booleans", function()

@@ -1,4 +1,4 @@
-local ids = require("src/ids")
+local ids = require("src/data/ids")
 
 describe("ids", function()
   it("gives an item's icon as minus its id, and leaves out what the client has no name for", function()

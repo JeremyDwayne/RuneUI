@@ -1,4 +1,4 @@
-local frames = require("src/frames")
+local frames = require("src/track/frames")
 
 local MARKERS = { threshold = 50, ultimate = 100 }
 

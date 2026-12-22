@@ -1,5 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
-local savedammo = require("src/savedammo")
+local savedammo = require("src/settings/savedammo")
 
 describe("savedammo", function()
   it("starts the icon and the text off, reading malformed settings as their defaults", function()

@@ -1,11 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local bardefs = require("src/bardefs")
-local bartips = require("src/bartips")
-local frames = require("src/frames")
-local savedappearance = require("src/savedappearance")
-local style = require("src/style")
-local view = require("src/view")
+local bardefs = require("src/settings/bardefs")
+local bartips = require("src/hud/bartips")
+local frames = require("src/track/frames")
+local savedappearance = require("src/settings/savedappearance")
+local style = require("src/settings/style")
+local view = require("src/elements/view")
 
 local LOOK = style.look(savedappearance.defaults(), nil)
 local GOLD, EMPTY = LOOK.bars.necrosis.gold, 0x22262b

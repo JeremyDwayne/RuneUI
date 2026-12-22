@@ -1,7 +1,7 @@
 _G.log = function() end
 _G.var = { VarPlayer = {} }
-local adapter = require("src/adapter")
-local gameui = require("src/gameui")
+local adapter = require("src/game/adapter")
+local gameui = require("src/game/gameui")
 
 -- Interface 1490 as the client builds it: static components, :26 holding a dynamic border sprite and :25 a
 -- dynamic background sprite. rebuild() replaces both sprites with new opaque ones, as the client does.

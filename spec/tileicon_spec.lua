@@ -1,4 +1,4 @@
-local tileicon = require("src/tileicon")
+local tileicon = require("src/settings/tileicon")
 
 describe("tileicon", function()
   it("reads a saved record, dropping what is malformed, and none that changes nothing", function()
