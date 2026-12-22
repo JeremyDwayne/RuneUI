@@ -1,8 +1,8 @@
 -- Reads the game client for the rest of RuneUI: vars, the labels and slots of the game's interfaces, ability
 -- and effect structs, worn gear and PersistentDB. Every read goes through pcall and comes back as a plain
 -- table or value that the pure modules take, and any read can be nil: interfaces unload, and vars are nil
--- before login. src/gameui restyles the game's interfaces; this module only reads them, and adds RuneUI's own
--- Set role entry to a group member's right click menu.
+-- before login. src/gameui restyles the game's interfaces; this module only reads them, and adds the right click
+-- menu entries src/menus lists.
 local icons = require("src/icons")
 local interfaces = require("src/interfaces")
 
