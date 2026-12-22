@@ -365,6 +365,8 @@ function cooldownpage.create(page, width, height, deps, state)
     bar.popup.redraw()
   end
 
+  manager.restyle = manager.open
+
   function manager.closePopups()
     bar.popup.close()
     controls.forgetAsk()

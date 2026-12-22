@@ -15,6 +15,8 @@ local BACKDROPS = {
   { id = "dark", label = "Dark", rgb = 0x15120f },
   { id = "light", label = "Light", rgb = 0xd8c6da },
 }
+-- A global cooldown partway through, held still, for the swipe over a preview's icons.
+previewstrip.GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
 -- The backdrop's two buttons at the strip's top right.
 local PICK = { w = 78, h = 52, edge = 8 }
 -- How far in from the strip's right end they start, and the lowest they reach down it.
@@ -92,6 +94,7 @@ function previewstrip.page(page, width, height, h, deps, define)
       strip.show()
       b.redraw()
     end,
+    restyle = b.redraw,
     closePopups = b.popup.close,
     popupOpen = b.popup.isOpen,
     follow = b.popup.follow,

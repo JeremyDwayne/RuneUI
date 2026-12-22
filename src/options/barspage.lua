@@ -115,6 +115,7 @@ function barspage.create(page, width, height, deps, state)
       end
       bar.redraw()
     end,
+    restyle = bar.redraw,
     closePopups = popup.close,
     popupOpen = popup.isOpen,
     follow = popup.follow,

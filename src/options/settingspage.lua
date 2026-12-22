@@ -53,13 +53,11 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     deps.refresh()
   end
 
-  -- Saves value to the appearance field and redraws, unless the field already holds it.
-  local function choose(field, value)
-    if value == saved.appearance()[field] then
-      return
+  -- Saves value to the appearance field, or with unsaved only shows it, and redraws, unless the field already holds it.
+  local function choose(field, value, unsaved)
+    if saved.setAppearance(field, value, unsaved) then
+      changed()
     end
-    saved.setAppearance(field, value)
-    changed()
   end
 
   -- Where the settings start: under the strip and its edge, or at the top of a plain page.
@@ -200,8 +198,8 @@ function settingspage.create(page, width, height, deps, state, define, plain)
   end
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
-  -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
-  -- while open. rgbOf(value) is the colour of a choice's id or a saved value.
+  -- name, or its hex, that opens the colour popup under it, or beside it near the page's foot, with a white
+  -- ring while open. rgbOf(value) is the colour of a choice's id or a saved value.
   local function colourRow(label, field, choices, rgbOf)
     local row = settingRow(label)
     local barX = rowRight - COLOUR_BAR_W
@@ -219,8 +217,7 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         return saved.appearance()[field]
       end,
       set = function(value, unsaved)
-        saved.setAppearance(field, value, unsaved)
-        changed()
+        choose(field, value, unsaved)
       end,
     }
     on(hit, "ONCLICK", function(_, _, y)
@@ -311,6 +308,7 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         p.follow()
       end
     end,
+    restyle = redraw,
     close = rows.cancel,
     destroy = function()
       rows.destroy()

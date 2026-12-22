@@ -259,19 +259,18 @@ function savedappearance.load(store)
     return appearance
   end
 
-  -- Saves one appearance field, or with preview shows it until the next save. A value it does not accept, such as
-  -- nil, reads as the field's default. Picking Fade or Hide for outOfCombat also keeps it as outOfCombatPick, which
-  -- s.setOutOfCombat turns back on.
+  -- Saves one appearance field, or with preview shows it until the next save, and returns whether it changed, as
+  -- edits.put. A value it does not accept, such as nil, reads as the field's default. Picking Fade or Hide for
+  -- outOfCombat also keeps it as outOfCombatPick, which s.setOutOfCombat turns back on.
   function s.setAppearance(field, value, preview)
     value = FIELDS[field].check(value)
     if value == nil then
       value = FIELDS[field].default
     end
-    appearance[field] = value
     if field == "outOfCombat" and value ~= "show" then
       appearance.outOfCombatPick = value
     end
-    edit.changed(nil, preview)
+    return edit.put("appearance", appearance, field, value, preview)
   end
 
   -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.

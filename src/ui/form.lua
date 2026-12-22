@@ -13,6 +13,8 @@ form.PAD = 14
 local PAD = form.PAD
 -- The width of a dropdown and of a colour's box.
 local BOX_W = 150
+-- The room the longest colour name takes in a colour's box.
+local NAME_W = 84
 form.HEAD_H = 24
 local HEAD_H = form.HEAD_H
 -- The gap over a heading under rows.
@@ -47,28 +49,30 @@ function form.blend(setting)
   return look.stops, table.concat(key, " ")
 end
 
--- A colour setting's box at left, top on parent: a swatch and the colour's name, setting.boxW or BOX_W wide, or with
--- plain the swatch alone, form.SWATCH square. A click opens popup, the page's src/options/colourpicker, on setting.
--- Returns { show(), edge }: show draws the setting's value, a colour that changes with health as "By health", with a
--- white edge while the popup is open on it, and edge is the box that takes the click.
+-- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a swatch in what its colour's name
+-- leaves, or with plain the swatch alone, form.SWATCH square. A click opens popup, the page's
+-- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
+-- changes with health as "By health", with a white edge while the popup is open on it, and edge is the box that takes
+-- the click.
 form.SWATCH = 26
 function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
   local w, h = plain and form.SWATCH or setting.boxW or BOX_W, plain and form.SWATCH or CONTROL_H
+  local swatchW = w - NAME_W - 22
   local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
   local fill, name, blend
   if plain then
     fill = draw.rect(parent, W.border, left + 2, top + 2, w - 4, h - 4)
   else
     draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, left + 8, top + 6, 46, h - 12)
-    fill = draw.rect(parent, W.border, left + 9, top + 7, 44, h - 14)
-    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, w - 66, h)
+    draw.rect(parent, W.text, left + 8, top + 6, swatchW + 2, h - 12)
+    fill = draw.rect(parent, W.border, left + 9, top + 7, swatchW, h - 14)
+    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + swatchW + 18, top, NAME_W, h)
   end
   if setting.health ~= nil then
     blend = draw.new(ui.Canvas, parent)
     draw.pos(blend, left + 9, top + 7)
-    draw.size(blend, 44, h - 14)
+    draw.size(blend, swatchW, h - 14)
   end
   local drawn = ""
   local function show()
@@ -80,7 +84,7 @@ function form.swatch(parent, left, top, popup, setting, plain)
       drawn = key
       blend:Clear()
       if stops ~= nil then
-        draw.addBlend(blend, 0, 0, 44, h - 14, stops)
+        draw.addBlend(blend, 0, 0, swatchW, h - 14, stops)
       end
     end
     if name ~= nil then
@@ -292,13 +296,14 @@ function form.fields(get, set)
   end
 end
 
--- form.fields over the appearance of saved, src/settings/settings, which runs changed() after each edit.
+-- form.fields over the appearance of saved, src/settings/settings, which runs changed() after each change.
 function form.appearance(saved, changed)
   return form.fields(function(name)
     return saved.appearance()[name]
   end, function(name, value, unsaved)
-    saved.setAppearance(name, value, unsaved)
-    changed()
+    if saved.setAppearance(name, value, unsaved) then
+      changed()
+    end
   end)
 end
 

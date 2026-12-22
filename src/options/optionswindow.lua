@@ -98,9 +98,11 @@ function optionswindow.create(root, deps)
   local windowAt = nil
   local states = {}
   local w = {}
+  -- The worn weapon's combat style as the page shown was last drawn.
+  local drawnStyle = nil
 
   local function showPage(pageID)
-    currentPage = pageID
+    currentPage, drawnStyle = pageID, deps.tracker.style()
     showNav(pageID)
     pages.show(pageID)
   end
@@ -230,9 +232,15 @@ function optionswindow.create(root, deps)
 
   -- Runs each server tick.
   function w.tick()
-    if isOpen then
-      pages.tick()
+    if not isOpen then
+      return
     end
+    local worn = deps.tracker.style()
+    if worn ~= drawnStyle then
+      drawnStyle = worn
+      pages.restyle()
+    end
+    pages.tick()
   end
 
   function w.menuEntries(e, add)

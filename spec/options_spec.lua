@@ -58,15 +58,16 @@ local function openWindow(mainhand, page)
 end
 
 -- Options over a player frame on a new root, with the ribbon built and the window not yet opened. Returns the
--- root, the window and the number of HUD components on the root.
+-- root, the window, the number of HUD components on the root, the settings and the tracker of the worn weapon.
 local function optionsOnRoot()
   local root = fake.component()
   local elements = view.resourceBars(root)
   elements.player = view.playerFrame(root)
   local hud = fake.live(root)
+  local saved, tracker = settings.load(fakeStore()), cooldowns.tracker()
   local window = options.create(root, {
-    saved = settings.load(fakeStore()),
-    tracker = cooldowns.tracker(),
+    saved = saved,
+    tracker = tracker,
     elements = elements,
     view = view,
     book = samples.book(),
@@ -77,7 +78,7 @@ local function optionsOnRoot()
     configured = function() end,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
-  return root, window, hud
+  return root, window, hud, saved, tracker
 end
 
 -- Opens the ability picker from the "+" tile, the one "+" that is not a stepper's.
@@ -586,6 +587,29 @@ describe("options", function()
       fake.fire("Draw", {})
       frame()
       assert.are.equal(0, fake.writes)
+    end
+  end)
+
+  it("redraws the page shown as the worn weapon changes style, once", function()
+    local _, window, _, saved, tracker = optionsOnRoot()
+    for _, field in ipairs({ "playerColour", "windowFrameColour" }) do
+      saved.setAppearance(field, "style")
+    end
+    saved.setPartyTier("party", "colour", "style")
+    saved.setBar("resource", "colour", "style")
+    for _, page in ipairs({ "appearance", "frames", "party", "bars", "windows" }) do
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 3)
+      window.open(page)
+      window.redrawPage()
+      fake.writes = 0
+      window.redrawPage()
+      assert.are.same({ page, 0 }, { page, fake.writes })
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 1)
+      window.redrawPage()
+      assert.is_true(fake.writes > 0, page)
+      fake.writes = 0
+      window.redrawPage()
+      assert.are.same({ page, 0 }, { page, fake.writes })
     end
   end)
 

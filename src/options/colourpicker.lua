@@ -263,6 +263,8 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     end
     press.last, press.hue = rgb, hue
     pick(rgb, true)
+    -- The page redraws the popup only for a new colour, and a hue picked for a grey keeps the one it had.
+    mark(rgb)
   end
 
   -- Ends a held press: the grab area shrinks back over the part pressed.
@@ -449,23 +451,22 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     setting = nil
   end
 
-  -- Lays the popup out for the setting and builds it: under its control or over one too low for that, or for a colour
-  -- that can change with health beside the control, clear of the page's preview, where it stays as that turns on and
-  -- off.
+  -- Lays the popup out for the setting and builds it under its control. One too low for that has it beside it, clear of
+  -- the page's preview, or over it where left is not known. A colour that can change with health always has it beside,
+  -- where it stays as that turns on and off.
   local function open()
     local count, health = #setting.choices, setting.health
     byHealth = onHealth()
     box = colourpicker.layout(count, health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0)
-    if health ~= nil then
+    local low = place.bottom + OPEN_GAP + box.h > pageH
+    if health ~= nil or low and place.left ~= nil then
       local x = place.right + OPEN_GAP
+      local tallest = health and colourpicker.layout(count, healthstrip.ON_H).h or box.h
       box.x = x + colourpicker.W <= pageW and x or math.max(0, place.left - OPEN_GAP - colourpicker.W)
-      box.y = math.max(0, math.min(place.top, pageH - colourpicker.layout(count, healthstrip.ON_H).h))
+      box.y = math.max(0, math.min(place.top, pageH - tallest))
     else
       box.x = math.max(0, math.min(place.right, pageW) - colourpicker.W)
-      box.y = place.bottom + OPEN_GAP
-      if box.y + box.h > pageH then
-        box.y = math.max(0, place.top - OPEN_GAP - box.h)
-      end
+      box.y = low and math.max(0, place.top - OPEN_GAP - box.h) or place.bottom + OPEN_GAP
     end
     hexShown = nil
     build()
@@ -473,7 +474,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   end
 
   -- Opens the popup for setting s, whose control ends at right from top to bottom. left is where the control starts,
-  -- for a setting with health.
+  -- which a setting with health needs.
   function p.openBeside(right, top, bottom, s, left)
     p.close()
     setting = s

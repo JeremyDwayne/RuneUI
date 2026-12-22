@@ -2,6 +2,7 @@ _G.log = function() end
 _G.var = { VarPlayer = {} }
 local adapter = require("src/game/adapter")
 local gameui = require("src/game/gameui")
+local windowskin = require("src/game/windowskin")
 
 -- Interface 1490 as the client builds it: static components, :26 holding a dynamic border sprite and :25 a
 -- dynamic background sprite. rebuild() replaces both sprites with new opaque ones, as the client does.
@@ -91,6 +92,20 @@ describe("gameui.apply holding the target panel", function()
     assert.are.equal(0, border.alpha)
     gameui.apply({}, nil, { targetPanel = false })
     assert.are.equal(1, panel[0].alpha)
+  end)
+end)
+
+describe("gameui.apply over the game's windows", function()
+  it("hands them the look, their opacities and the worn weapon's style", function()
+    loadTargetPanel()
+    local apply, given = windowskin.apply, nil
+    windowskin.apply = function(...)
+      given = { ... }
+    end
+    local appearance, opacities = {}, {}
+    gameui.apply(appearance, opacities, {}, "magic")
+    windowskin.apply = apply
+    assert.are.same({ appearance, opacities, "magic" }, given)
   end)
 end)
 

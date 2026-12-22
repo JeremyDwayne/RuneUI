@@ -215,13 +215,13 @@ local OUTLINE_FONTS = {
   NOTOSANS_BOLD_21 = "NOTO_SANS_21PT_BOLD_OUTLINE",
 }
 
--- The client's outlined copy of a font name, or nil when it has none.
 -- A window colour field's saved value as the tint its sprites take, Combat style taking equippedStyle's.
 function style.windowRgb(field, saved, equippedStyle)
   local default = style.DEFAULT_COLOURS[field]
   return style.colourRgb(saved, default, WINDOW_STYLES[equippedStyle] or default)
 end
 
+-- The client's outlined copy of a font name, or nil when it has none.
 function style.outlineFont(name)
   return OUTLINE_FONTS[name]
 end

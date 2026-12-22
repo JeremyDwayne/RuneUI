@@ -342,6 +342,7 @@ function partypage.create(page, width, height, deps, state)
 
   return {
     open = redraw,
+    restyle = redraw,
     closePopups = popup.close,
     popupOpen = popup.isOpen,
     follow = popup.follow,

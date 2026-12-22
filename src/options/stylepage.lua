@@ -71,7 +71,6 @@ local SAMPLE_TILES = {
     passive = true,
   },
 }
-local SAMPLE_GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
 local SAMPLE_AURAS =
   { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
 local TILE_SIZE = 36
@@ -90,7 +89,7 @@ local function preview(layer, deps)
   local tilesW = #SAMPLE_TILES * (TILE_SIZE + 2) - 2
   return function(look, appearance)
     view.setLook(icons, look)
-    tiles.update(SAMPLE_TILES, 0, SAMPLE_GLOBAL)
+    tiles.update(SAMPLE_TILES, 0, previewstrip.GLOBAL)
     aura.update(SAMPLE_AURAS, false)
     draw.pos(tiles.layer, PREVIEW_X, PREVIEW_Y)
     draw.pos(aura.layer, PREVIEW_X + tilesW + 2 * PREVIEW_GAP - aura.bounds.x, PREVIEW_Y - aura.bounds.y)

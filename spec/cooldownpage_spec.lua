@@ -475,7 +475,16 @@ describe("cooldownpage", function()
       end)
     end
     assert.are.equal(1, opacity().alpha or 1)
+    -- The swipe over one of the preview's icons.
+    local function swipe()
+      return fake.find(function(_, d)
+        return d.runs ~= nil
+      end)
+    end
+    fake.hook(opacity(), "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "70")
+    assert.are.equal(0.7, swipe().alpha)
     fake.tick(checkOn("Global cooldown swipe"))
+    assert.is_nil(swipe())
     assert.is_false(h.saved.appearance().globalSwipe)
     assert.is_true(opacity().alpha < 1)
     fake.press("Bars")
