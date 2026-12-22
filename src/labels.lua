@@ -200,11 +200,9 @@ function labels.fit(text, w, points)
 end
 
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
--- right. A label in the middle column spans the box's width and one in the middle row its height. Elsewhere spot,
--- the label's { w, h, padX, padY }, gives its box at the Style page's size and how far it sits in from the
--- element's sides. lift raises the bottom row further, as over a bar along the element's bottom. grow is how many
--- points the label is above the Style page's size, which widens its box to the element's and makes it that much
--- taller, never shorter. The text is centred down its box.
+-- right. spot, the label's { w, h, padX, padY }, is its box at the Style page's text size and how far it sits in from
+-- the sides, though one in the middle column spans the width and one in the middle row the height. lift raises the
+-- bottom row. grow, the points the label is above that text size, widens it to the element and makes it as much taller.
 function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
   local column = (setting.place - 1) % 3
   local row = (setting.place - 1) // 3

@@ -5,14 +5,11 @@ local showrules = require("src/showrules")
 
 local bardefs = {}
 
--- kind is "global" for the global cooldown strip, "fill" for a bar with a percent, "stacks" for a row of blocks and
--- "cast" for the cast bar. rgb is what Default means for its colour and role the HUD text role of its text. style is
--- the combat style that builds a stack bar's stacks, whose weapons alone it starts out showing with, max the most it
--- holds, needs what a bar waits for before it shows at all, keep, set on a bar for a weapon or an ammo, whether it
--- starts out staying after a swap to another while it has stacks, untilWorn that its bar stays off the Bars page and
--- out of edit mode until its item has been worn once, shape the one of SHAPES it starts in, blocks when nil, and off
--- says it starts turned off. ammo marks an ammo's stacks, whose bar also times the buff they earn and, with cooldown,
--- the wait before they build again.
+-- kind is "global" for the global cooldown strip, "fill" for a percent, "stacks" for blocks or "cast". rgb is its
+-- Default colour, role its text's HUD role, max the most it holds and shape its first of SHAPES, blocks when nil. style
+-- is whose weapons a stack bar starts out showing with, keep whether it starts out staying through a swap of weapon or
+-- ammo, needs what it waits for, untilWorn that it is offered once its item is worn, and off that it starts turned off.
+-- An ammo's bar also times the buff its stacks earn and, with cooldown, the wait to build again.
 bardefs.BARS = {
   { name = "globalbar", label = "Global cooldown", kind = "global", rgb = 0xf2c66d },
   { name = "resource", label = "Adrenaline", kind = "fill", rgb = 0xffb000, role = "body" },

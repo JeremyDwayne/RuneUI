@@ -124,13 +124,11 @@ local function record(fight, day, time)
   }
 end
 
--- Loads character's fights from store, dropping any that does not read. character is a src/profiles character
--- key, or nil before the character is known, when nothing is listed or saved. Returns { list, add, delete, clear }:
--- list() gives the fights newest first, each { id, boss, day, time, ticks, damage, abilities, casts } with
--- abilities a list of { key, name, icon } and casts the packed log savedfights.log reads; add(fight, day, time)
--- saves a finished src/fights fight with the RuneDay and clock text it ended on, either nil when unread, drops
--- the oldest past MAX and returns the fight as listed, or nil for one that would not read back; delete(id) and
--- clear() remove one fight or all of them.
+-- Loads the fights of character, a src/profiles character key, dropping any that does not read. With nil, before the
+-- character is known, nothing is listed or saved. list() gives them newest first, each { id, boss, day, time, ticks,
+-- damage, abilities, casts }, abilities a list of { key, name, icon } and casts the log savedfights.log reads.
+-- add(fight, day, time) saves a finished src/fights fight with the RuneDay and clock text it ended on, either nil when
+-- unread, and returns it as listed, or nil when it would not read back. delete(id) and clear() remove one or all.
 function savedfights.load(store, character)
   local indexKey = character and "fights." .. character
   local ids = {}

@@ -1,10 +1,6 @@
--- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and learned
--- abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the resource bars
--- from src/savedbars, their group's bars from src/savedstacks, buff and debuff rows, tracking and order from
--- src/savedauras, party tiers and grid from src/savedparty, window opacities from src/savedwindows, hidden NPC names
--- from src/savednpcs and the ammo icon and text from src/savedammo, each read from the src/profiles profile in use.
--- Switching profile reloads every part into the same table, so its holders see the new profile at once. Pure: reads and
--- writes go through a store with get(key), set(key, table) and delete(key), so specs use a fake.
+-- Everything RuneUI saves, loaded as one table with every saved part's functions, each part read from the src/profiles
+-- profile in use. Switching profile reloads them into the same table, so its holders see the new profile at once. Pure:
+-- reads and writes go through a store with get(key), set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/bardefs")
 local profiles = require("src/profiles")
 local savedammo = require("src/savedammo")

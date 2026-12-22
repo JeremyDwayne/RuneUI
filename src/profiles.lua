@@ -1,9 +1,7 @@
--- Saved profiles: named sets of settings, the one in use, and the profile each character last used, kept in one
--- "profiles" key of the store. Each profile's settings sit under keys of its own, which store(id) maps the saved
--- parts' keys onto, so src/settings loads every part from the profile in use. Default is profile 1, which keeps
--- the bare keys and cannot be deleted, though it can be renamed. A character is known by a hash of its display
--- name, so no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys,
--- delete(key).
+-- Saved profiles: named sets of settings, the one in use, and the profile each character last used, all in the
+-- "profiles" key. store(id) maps the saved parts' keys onto a profile's own, and profile 1, Default, keeps the bare
+-- keys and cannot be deleted. A character is known by a hash of its display name, so no name is saved. Pure: the store
+-- has get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
 local bardefs = require("src/bardefs")
 local profilestring = require("src/profilestring")
 local savedappearance = require("src/savedappearance")

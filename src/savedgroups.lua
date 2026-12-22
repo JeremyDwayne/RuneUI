@@ -1,10 +1,7 @@
--- Saved cooldown bars: each bar's title, look, labels, how its icons show a running buff, whether it shows as
--- src/timerbars bars and its show rule, its
--- ability list per combat style or shared, the tile colours every bar follows until it has its own, and the name and
--- icon learned for each ability. Each bar is saved under a key of its own, "bar/" and its name, and the "bars" key
--- lists the added ones with the tile colours for every bar, the specials used from an Essence of Finality and the
--- icons changed. Pure: reads and writes go through a store with get(key),
--- set(key, table) and delete(key), so specs use a fake.
+-- Saved cooldown bars: each one's settings and ability lists under a key of its own, "bar/" and its name, and what they
+-- share, the added bars, the tile colours and the icons changed, under "bars". The name and icon learned for each
+-- ability are kept too. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
+-- specs use a fake.
 local buffmatch = require("src/buffmatch")
 local edits = require("src/edits")
 local fields = require("src/fields")
@@ -24,7 +21,7 @@ local indexOf = util.indexOf
 -- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
 savedgroups.STYLES = showrules.STYLES
 -- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
-savedgroups.HANDS = { "two", "dual" }
+local HANDS = { "two", "dual" }
 
 -- The id of style's list for hands: its own for "two" or "dual", else the style's.
 function savedgroups.listId(style, hands)
@@ -132,7 +129,7 @@ local SETTINGS = {
 
 -- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
 -- malformed: every SETTINGS field, labels, timers, its src/timerbars record, keys and styles = { [list] = { key } },
--- a list for each style and one for each style and savedgroups.HANDS, by savedgroups.listId. keys is the shared list.
+-- a list for each style and one for each style and HANDS, by savedgroups.listId. keys is the shared list.
 local function readGroup(saved, default)
   saved = util.tableOr(saved)
   local styles = util.tableOr(saved.styles)
@@ -143,7 +140,7 @@ local function readGroup(saved, default)
   group.labels = labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
   for _, style in ipairs(savedgroups.STYLES) do
     group.styles[style] = stringsOnly(styles[style])
-    for _, hands in ipairs(savedgroups.HANDS) do
+    for _, hands in ipairs(HANDS) do
       local id = savedgroups.listId(style, hands)
       group.styles[id] = stringsOnly(styles[id])
     end

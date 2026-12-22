@@ -6,8 +6,8 @@ local util = require("src/util")
 local savednpcs = {}
 
 -- The most names kept, and the longest one read.
-savednpcs.MAX = 200
-savednpcs.NAME_MAX = 60
+local MAX = 200
+local NAME_MAX = 60
 
 -- Loads the hidden names from store, dropping malformed and repeated ones.
 function savednpcs.load(store)
@@ -15,10 +15,10 @@ function savednpcs.load(store)
   local hidden = {}
 
   local function add(name)
-    if type(name) ~= "string" or name == "" or #name > savednpcs.NAME_MAX then
+    if type(name) ~= "string" or name == "" or #name > NAME_MAX then
       return false
     end
-    if hidden[name] or #list >= savednpcs.MAX then
+    if hidden[name] or #list >= MAX then
       return false
     end
     list[#list + 1] = name

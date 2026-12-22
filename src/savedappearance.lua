@@ -1,9 +1,6 @@
--- Saved appearance: HUD text, unit frame colours, border and size, bar texture, aura bars and their sizes, highlights,
--- the labels of the unit frames, aura rows and damage meter,
--- action bar fading, game window colours and opacity, the nameplates' look, whether the game's target panel, buff
--- bars and cast bar are hidden, the src/modules switches kept here, how the HUD shows out of combat, the adrenaline
--- bar's marker percents and the recent custom colours.
--- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
+-- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes go
+-- through a store with get(key) and set(key, table), so specs use a fake.
 local autohide = require("src/autohide")
 local edits = require("src/edits")
 local fields = require("src/fields")
@@ -30,10 +27,10 @@ savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
 -- Each aura row's default icon size, and the range of one.
-savedappearance.AURA_ICONS = { combatBuffs = 40, upkeepBuffs = 30, playerDebuffs = 30, targetDebuffs = 30 }
+local AURA_ICONS = { combatBuffs = 40, upkeepBuffs = 30, playerDebuffs = 30, targetDebuffs = 30 }
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
-savedappearance.ACTION_BARS = 5
+local ACTION_BARS = 5
 -- The percent an opacity moves by, and the range of an action bar's or a game window's, of the HUD's out of combat,
 -- which stays above 0 since a transparent component still takes clicks, and of the global cooldown swipe's.
 savedappearance.OPACITY_STEP = 5
@@ -156,13 +153,13 @@ savedappearance.HIGHLIGHTS = {
 }
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
-for bar = 1, savedappearance.ACTION_BARS do
+for bar = 1, ACTION_BARS do
   FIELDS["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
   FIELDS["fadeBar" .. bar] = fields.bool(false)
   FIELDS["hoverBar" .. bar] = fields.bool(true)
 end
 -- Each aura row's icon size, such as combatBuffsIcon.
-for row, size in pairs(savedappearance.AURA_ICONS) do
+for row, size in pairs(AURA_ICONS) do
   FIELDS[row .. "Icon"] = fields.strict(savedappearance.AURA_ICON, size)
 end
 
@@ -183,7 +180,7 @@ savedappearance.LABEL_GROUPS = {
     labeldefs.new("meterTotal", "Total", 9),
   },
 }
-for row in pairs(savedappearance.AURA_ICONS) do
+for row in pairs(AURA_ICONS) do
   savedappearance.LABEL_GROUPS[row] = {
     labeldefs.new(row .. "Time", "Time left", 5),
     labeldefs.new(row .. "Stacks", "Stacks", 3),
@@ -200,7 +197,7 @@ end
 -- text size of each aura row's two under the row's name and Text.
 local function readLabels(saved)
   local older = {}
-  for row in pairs(savedappearance.AURA_ICONS) do
+  for row in pairs(AURA_ICONS) do
     local text = { size = FIELDS.plateTextSize.check(saved[row .. "Text"]) }
     older[row .. "Time"], older[row .. "Stacks"] = text, text
   end

@@ -1,6 +1,5 @@
--- Saved party choices: each tier's cell size, cells per row and column, fill, growth, Show my frame, look and where
--- its tags sit, and the sidebar's state. Pure: reads and writes go through a store with get(key) and set(key,
--- table), so specs use a fake. Nothing here names another player.
+-- Saved party choices: each size of group's src/party settings and the sidebar's state. Pure: reads and writes go
+-- through a store with get(key) and set(key, table), so specs use a fake. Nothing here names another player.
 local edits = require("src/edits")
 local fields = require("src/fields")
 local labels = require("src/labels")
@@ -21,11 +20,10 @@ savedparty.TIER_RANGES = {
   tagMost = { 1, 10 },
   tagSize = { 10, 20 },
 }
--- Keys whose saved data may hold other players' names. The store has no delete, so load empties each one
--- that still holds anything.
-savedparty.NAME_KEYS = { "partyRoles" }
+-- Keys whose saved data may hold other players' names, which load empties.
+local NAME_KEYS = { "partyRoles" }
 for slot = 1, 8 do
-  savedparty.NAME_KEYS[#savedparty.NAME_KEYS + 1] = "partyPreset" .. slot
+  NAME_KEYS[#NAME_KEYS + 1] = "partyPreset" .. slot
 end
 
 -- Every tier setting. A number outside its range is refused.
@@ -67,7 +65,7 @@ function savedparty.load(store)
     tiers[id] = readTier(util.tableOr(saved.tiers)[id], grid, id)
   end
   local sidebar = { on = saved.sidebar ~= false, collapsed = saved.collapsed == true }
-  for _, key in ipairs(savedparty.NAME_KEYS) do
+  for _, key in ipairs(NAME_KEYS) do
     local old = store.get(key)
     if next(util.tableOr(old)) ~= nil then
       store.set(key, {})

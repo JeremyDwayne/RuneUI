@@ -1,8 +1,6 @@
--- Saved aura choices: the row each buff icon belongs to, which debuffs each debuff row tracks, the upkeep buffs and
--- src/families families kept up, the order of each kind of aura icon and the weapons each icon shows with, how each
--- row shows as src/timerbars, each buff's and combat style's bar colour, the custom buff groups, and the member of
--- each family last seen, which every profile shares. Pure: reads and
--- writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Saved aura choices: which row, order and bars each buff and debuff icon shows with, what is tracked and kept up, and
+-- the custom buff groups. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a
+-- fake.
 local edits = require("src/edits")
 local families = require("src/families")
 local fields = require("src/fields")
@@ -27,9 +25,8 @@ local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuf
 -- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
 -- table with its default src/labels setting, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
-savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
-savedauras.GROUP_LABELS =
-  labeldefs.defaults({ labeldefs.new("Time", "Time left", 5), labeldefs.new("Stacks", "Stacks", 3) })
+local GROUP_SIZE = { default = 30, min = 18, max = 56 }
+local GROUP_LABELS = labeldefs.defaults({ labeldefs.new("Time", "Time left", 5), labeldefs.new("Stacks", "Stacks", 3) })
 
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
@@ -156,7 +153,7 @@ end
 -- An icon size within GROUP_SIZE, or nil when value is not a whole number.
 local function groupSize(value)
   local size = math.tointeger(value)
-  return size and util.whole(clamp(size, savedauras.GROUP_SIZE.min, savedauras.GROUP_SIZE.max))
+  return size and util.whole(clamp(size, GROUP_SIZE.min, GROUP_SIZE.max))
 end
 
 -- A custom group's entries: whole numbers, ability keys such as "DEFENCE_RESONANCE" and debuffEntry strings, each
@@ -186,8 +183,8 @@ local function readGroup(saved)
     name = "buffs" .. number,
     title = groupTitle(saved.title) or ("Group " .. number),
     sprites = sprites,
-    size = groupSize(saved.size) or savedauras.GROUP_SIZE.default,
-    labels = labels.read(saved.labels, savedauras.GROUP_LABELS),
+    size = groupSize(saved.size) or GROUP_SIZE.default,
+    labels = labels.read(saved.labels, GROUP_LABELS),
     timers = timerbars.read(saved.timers),
     on = saved.on ~= false,
   }
@@ -494,14 +491,14 @@ function savedauras.load(store)
     local out = {}
     for i, group in ipairs(groups) do
       local entry = { id = savedauras.groupNumber(group.name), title = group.title, sprites = group.sprites }
-      if group.size ~= savedauras.GROUP_SIZE.default then
+      if group.size ~= GROUP_SIZE.default then
         entry.size = group.size
       end
       entry.timers = timerbars.saving(group.timers)
       if not group.on then
         entry.on = false
       end
-      entry.labels = labels.saving({ labels = group.labels }, savedauras.GROUP_LABELS).labels
+      entry.labels = labels.saving({ labels = group.labels }, GROUP_LABELS).labels
       out[i] = entry
     end
     store.set("buffGroups", out)
@@ -636,7 +633,7 @@ function savedauras.load(store)
   function s.resetBuffGroupLabels(name)
     local group = groupOf(name)
     if group ~= nil then
-      group.labels = labels.read(nil, savedauras.GROUP_LABELS)
+      group.labels = labels.read(nil, GROUP_LABELS)
       groupEdit.changed()
     end
   end

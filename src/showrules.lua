@@ -88,7 +88,7 @@ local function labelOf(list, value)
 end
 
 -- The styles rule ticks by name, such as "Magic, Melee", or nil with every style ticked.
-function showrules.styleNames(rule)
+local function styleNames(rule)
   if rule.styles == nil then
     return nil
   end
@@ -106,7 +106,7 @@ function showrules.summary(rule)
   if rule.show ~= "always" then
     return labelOf(showrules.SHOWS, rule.show)
   end
-  return showrules.styleNames(rule) or rule.hands ~= "any" and labelOf(showrules.HANDS, rule.hands) or nil
+  return styleNames(rule) or rule.hands ~= "any" and labelOf(showrules.HANDS, rule.hands) or nil
 end
 
 -- Whether two rules show at the same times.
