@@ -51,16 +51,17 @@ function samples.rowTiers()
   return out
 end
 
--- Opens the colour popup of Player colour, the open Style page's first, turning the wheel until its row is in view.
-function samples.pressPlayerColour()
-  local viewport = samples.label("Font").parent.parent.parent
-  local bg = fake.find(function(c, d)
-    return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
-  end)
-  for _ = 1, 12 do
-    fake.hook(bg, "ONSCROLLWHEEL", 1 / 6)
+-- Picks name from the first shown dropdown that lists it.
+function samples.pick(name)
+  for _, c in ipairs(fake.created) do
+    for _, entry in ipairs(fake.shown(c) and c.entries or {}) do
+      if entry.label == name then
+        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
+        return
+      end
+    end
   end
-  fake.pressText("Default")
+  error("no dropdown lists " .. name)
 end
 
 -- n ready tiles for a cooldown group.
@@ -242,24 +243,22 @@ function samples.overList(content)
   error("no label reads " .. content)
 end
 
--- The shown hit area under the canvas text reading text, such as a colour popup chip's.
+-- The top shown hit area under the canvas text reading text, such as a colour popup chip's.
 function samples.chip(text)
   for _, c in ipairs(fake.created) do
     for _, t in ipairs(c.texts or {}) do
       local tx, ty = c.x + t.x, c.y + t.y
       if t.text == text and fake.shown(c) then
-        local hit = fake.find(function(h, d)
-          return d.parent == c.parent
-            and fake.hasHook(h, "ONCLICK")
-            and fake.shown(h)
-            and d.x <= tx
-            and tx < d.x + d.width
-            and d.y <= ty
-            and ty < d.y + d.height
-            and d.width < 200
+        local top = nil
+        fake.find(function(h, d)
+          local over = d.parent == c.parent and fake.hasHook(h, "ONCLICK") and fake.shown(h) and d.width < 200
+          if over and d.x <= tx and tx < d.x + d.width and d.y <= ty and ty < d.y + d.height then
+            top = h
+          end
+          return false
         end)
-        if hit then
-          return hit
+        if top ~= nil then
+          return top
         end
       end
     end

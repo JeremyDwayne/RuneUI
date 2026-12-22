@@ -236,7 +236,7 @@ function fake.hook(c, name, x, y)
 end
 
 -- The last shown ONCLICK component under shown text t, as the client passes a click through a label to the hit
--- area below it, or failing that the shown Check nearest t on its row.
+-- area below it, or failing that the shown Check on its row nearest t, one inside t's own box first.
 local function under_(text)
   local t = dataOf[text]
   local hit = nil
@@ -261,13 +261,15 @@ local function under_(text)
       fake.hook(hit, "ONCLICK")
     end
   end
-  local check = nil
+  local check, nearest = nil, math.huge
   for _, c in ipairs(fake.created) do
     local d = dataOf[c]
-    local onRow = d.parent == t.parent and d.check and fake.shown(c) and t.y + (t.height or 0) > d.y
-    local nearer = check == nil or math.abs(d.x - t.x) < math.abs(dataOf[check].x - t.x)
-    if onRow and t.y < d.y + d.height and nearer then
-      check = c
+    if d.parent == t.parent and d.check and fake.shown(c) and t.y + (t.height or 0) > d.y and t.y < d.y + d.height then
+      local inside = d.x >= t.x and d.x < t.x + (t.width or 0)
+      local away = math.abs(d.x - t.x) + (inside and 0 or 10000)
+      if away < nearest then
+        check, nearest = c, away
+      end
     end
   end
   if check ~= nil then

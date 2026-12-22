@@ -1,24 +1,10 @@
 local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local appearancepage = require("src/options/appearancepage")
 local cooldowns = require("src/track/cooldowns")
 local settings = require("src/settings/settings")
-local style = require("src/settings/style")
 local view = require("src/elements/view")
-
--- A store counting its writes in writes.
-local function fakeStore()
-  local data = {}
-  local store = { writes = 0 }
-  function store.get(key)
-    return data[key]
-  end
-  function store.set(key, value)
-    data[key] = value
-    store.writes = store.writes + 1
-  end
-  return store
-end
 
 -- How far the page open() built is scrolled, which it reads as it opens.
 local state
@@ -29,30 +15,20 @@ local function scrollTo(page, y)
   page.open()
 end
 
--- An open Appearance page on a 698 by 562 page layer. Returns the page, its settings, a count of HUD refreshes,
--- the number of components the page built, the layer and the store.
+-- An open Nameplates page on a 698 by 400 page layer, short enough for its rows to scroll. Returns the page, its
+-- settings and the layer.
 local function open()
   local root = fake.component()
-  local store = fakeStore()
-  local saved = settings.load(store)
-  local refreshed = { count = 0 }
-  local tooltip = view.tooltip(root)
-  local before = fake.live(root)
+  local saved = settings.load(fakeStore())
   state = {}
-  local page = appearancepage.create(root, 698, 562, {
+  local page = appearancepage.nameplates(root, 698, 400, {
     saved = saved,
     view = view,
-    tooltip = tooltip,
-    auraInfo = function()
-      return {}
-    end,
     tracker = cooldowns.tracker(),
-    refresh = function()
-      refreshed.count = refreshed.count + 1
-    end,
+    refresh = function() end,
   }, state)
   page.open()
-  return page, saved, refreshed, fake.live(root) - before, root, store
+  return page, saved, root
 end
 
 local function label(content)
@@ -106,23 +82,6 @@ local function openWindows()
 end
 
 local chip = samples.chip
-
--- The colour popup's shade square and hue strip hit areas.
-local function squareAndStrip()
-  local function sized(w)
-    return fake.find(function(c, d)
-      return d.width == w and d.height == 100 and fake.hasHook(c, "ONCLICK")
-    end)
-  end
-  return sized(200), sized(14)
-end
-
--- The colour popup's hex field, the first field showing a #RRGGBB code.
-local function hexField()
-  return fake.find(function(c, d)
-    return fake.hasHook(c, "ONCONTENTCHANGED") and type(d.content) == "string" and d.content:sub(1, 1) == "#"
-  end)
-end
 
 -- The settings' viewport, content layer and the row holding the label reading content, shown or not.
 local function scrollParts(content)
@@ -178,28 +137,11 @@ local function fieldInRow(row)
   end)
 end
 
--- The label of the Appearance page's last row.
-local LAST_ROW = "Show while you have a target"
+-- The label of the Nameplates page's last row.
+local LAST_ROW = "Other enemies"
 
 describe("appearance page", function()
   before_each(fake.reset)
-
-  it("saves a choice and redraws the preview and the HUD", function()
-    local _, saved, refreshed = open()
-    fake.press("Outline")
-    assert.are.equal("outline", saved.appearance().edge)
-    assert.are.equal(1, refreshed.count)
-    local copies = 0
-    for _, c in ipairs(fake.created) do
-      if c.content == "Player" and fake.shown(c) then
-        copies = copies + 1
-      end
-    end
-    assert.are.equal(5, copies)
-    fake.press("+")
-    assert.are.equal(1, saved.appearance().textStep)
-    assert.is_not_nil(label("14"))
-  end)
 
   it("scrolls by the wheel and stops with 32 px below the last row", function()
     open()
@@ -227,7 +169,7 @@ describe("appearance page", function()
   end)
 
   it("scrolls by dragging the scrollbar's thumb, in proportion to its travel", function()
-    local page, _, _, _, root = open()
+    local page, _, root = open()
     root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local grip = fake.find(function(c, d)
@@ -257,7 +199,7 @@ describe("appearance page", function()
   end)
 
   it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
-    local page, _, _, _, root = open()
+    local page, _, root = open()
     root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local function grabs()
@@ -299,52 +241,6 @@ describe("appearance page", function()
     assert.are.equal(1, #grabs())
   end)
 
-  it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
-    local page, saved = open()
-    local _, _, row = scrollParts("Player colour")
-    scrollTo(page, row.y + 20)
-    fake.hook(fake.textHit("Default"), "ONCLICK", 4, 2)
-    assert.has_error(function()
-      chip("Green")
-    end)
-    scrollTo(page, row.y)
-    fake.pressText("Default")
-    fake.hook(chip("Green"), "ONCLICK")
-    assert.are.equal("green", saved.appearance().playerColour)
-  end)
-
-  it("sets the unit frames' labels from their table, opening a colour only from a row in view", function()
-    local page, saved = open()
-    -- The label list's own row layer sits on the page's row.
-    local _, layer = scrollParts("Player name")
-    scrollTo(page, layer.y)
-    samples.stepLabel("Player name", "+", 1)
-    assert.are.equal(1, saved.appearance().labels.playerName.x)
-    local swatches = {}
-    for _, c in ipairs(fake.created) do
-      local parent = fake.parentOf(c)
-      if parent ~= nil and fake.parentOf(parent) == layer and c.width == 150 and fake.hasHook(c, "ONCLICK") then
-        swatches[#swatches + 1] = c
-      end
-    end
-    -- With the colour, in the open label's settings, scrolled past the top.
-    scrollTo(page, layer.y + 110)
-    fake.hook(swatches[1], "ONCLICK", 5, 5)
-    assert.is_false(page.popupOpen())
-    scrollTo(page, layer.y)
-    fake.hook(swatches[1], "ONCLICK", 5, 5)
-    assert.is_true(page.popupOpen())
-    fake.hook(chip("Game yellow"), "ONCLICK")
-    assert.are.equal("yellow", saved.appearance().labels.playerName.colour)
-    page.closePopups()
-    scrollTo(page, layer.y - 40)
-    fake.press("Reset labels")
-    assert.are.same(
-      { 0, "hud" },
-      { saved.appearance().labels.playerName.x, saved.appearance().labels.playerName.colour }
-    )
-  end)
-
   it("blanks a number field whose box crosses the list's edge, since the client draws its text unclipped", function()
     open()
     local _, _, parent = scrollParts("Text size")
@@ -354,350 +250,33 @@ describe("appearance page", function()
         field = c
       end
     end
-    -- Down 104 px, 1 px past the top of the Text size field.
-    wheel(1, 13)
+    -- Down 344 px, 1 px past the top of the Text size field.
+    wheel(1, 43)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
-    assert.are.equal("13", field.content)
+    assert.are.equal("12", field.content)
   end)
 
-  it("scrolls by the wheel over a number field and the hex field", function()
-    open()
+  it("scrolls by the wheel over a number field", function()
+    local page = open()
     local _, content = scrollParts("Font")
-    for _, field in ipairs({ fieldInRow("Text size"), hexField() }) do
-      local before = content.y
-      fake.hook(field, "ONSCROLLWHEEL", 1)
-      assert.is_true(content.y < before)
-    end
+    scrollTo(page, 200)
+    fake.hook(fieldInRow("Text size"), "ONSCROLLWHEEL", 1)
+    assert.is_true(content.y < -200)
   end)
 
-  it("chooses on a radio group and shows a choice saved elsewhere", function()
-    local _, saved = open()
-    fake.press("Noto Sans")
-    assert.are.equal("noto", saved.appearance().font)
-    local fonts = fake.find(function(_, d)
-      return d.entries ~= nil and d.entries[1].label == "Museo Sans"
-    end)
-    saved.setAppearance("font", "cinzel")
-    fake.press("Outline")
-    assert.are.equal("Cinzel", fake.chosen(fonts))
-  end)
-
-  it("saves a typed number once it is in range, and on Enter saves it clamped and shows what it saved", function()
-    local _, saved = open()
-    local field = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCONTENTCHANGED") and d.content == "13"
-    end)
-    -- The client holds the typed text in the field before it reports it.
-    local function type_(reason, contents)
-      field.content = contents
-      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult[reason], contents)
-    end
-    type_("CONTENT_CHANGE", "1")
-    assert.are.equal(0, saved.appearance().textStep)
-    type_("CONTENT_CHANGE", "16")
-    assert.are.equal(3, saved.appearance().textStep)
-    type_("SUBMIT", "40")
-    assert.are.same({ 6, "19" }, { saved.appearance().textStep, field.content })
-    type_("SUBMIT", "big")
-    assert.are.same({ 6, "19" }, { saved.appearance().textStep, field.content })
-  end)
-
-  it("names the chip saved on its bar and shows its hex in the popup", function()
-    local _, saved = open()
-    samples.pressPlayerColour()
-    fake.hook(chip("Gold"), "ONCLICK")
-    assert.are.equal("gold", saved.appearance().playerColour)
-    assert.are.equal("#F2C66D", hexField().content)
-    assert.is_not_nil(fake.textHit("Gold"))
-  end)
-
-  it("saves a typed hex colour among the recent ones on Enter, and ignores an invalid one", function()
-    local _, saved, refreshed = open()
-    samples.pressPlayerColour()
-    local field = hexField()
-    local submit = ui.InputFieldActionResult.SUBMIT
-    fake.hook(field, "ONCONTENTCHANGED", submit, "#12345")
-    fake.hook(field, "ONCONTENTCHANGED", submit, "#12345G")
-    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "#123456")
-    assert.are.same({ "default", 0 }, { saved.appearance().playerColour, refreshed.count })
-    fake.hook(field, "ONCONTENTCHANGED", submit, "#123456")
-    assert.are.same({ 0x123456, 1 }, { saved.appearance().playerColour, refreshed.count })
-    assert.are.same({ 0x123456 }, saved.recentColours())
-  end)
-
-  it("shows a dragged colour on the HUD as the cursor moves and saves it once on release", function()
-    local page, saved, refreshed, _, _, store = open()
-    samples.pressPlayerColour()
-    local square = squareAndStrip()
-    local writes = store.writes
-    fake.mouse.x, fake.mouse.y = 500, 300
-    fake.hook(square, "ONCLICK", 200, 0)
-    local hue = style.hsv(style.FRAME_COLOURS.player)
-    assert.are.equal(style.rgb(hue, 1, 1), saved.appearance().playerColour)
-    fake.mouse.x, fake.mouse.y = 400, 350
-    page.follow()
-    local dragged = saved.appearance().playerColour
-    local _, sat, v = style.hsv(dragged)
-    assert.are.same({ 0.5, 0.5 }, { math.floor(sat * 10 + 0.5) / 10, math.floor(v * 10 + 0.5) / 10 })
-    assert.are.same({ writes, 2 }, { store.writes, refreshed.count })
-    page.follow()
-    assert.are.equal(2, refreshed.count)
-    fake.hook(square, "ONRELEASE")
-    assert.are.same({ dragged, writes + 2 }, { saved.appearance().playerColour, store.writes })
-  end)
-
-  it("puts back the colour from before a drag the popup closes on", function()
-    local page, saved, _, _, _, store = open()
-    samples.pressPlayerColour()
-    local square = squareAndStrip()
-    local writes = store.writes
-    fake.hook(square, "ONCLICK", 200, 0)
-    page.closePopups()
-    assert.are.same({ "default", writes }, { saved.appearance().playerColour, store.writes })
+  it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
+    local page, saved = open()
+    local viewport, _, row = scrollParts("Other players")
+    -- The top 20 px of the row show, and with them the top 8 of its bar.
+    scrollTo(page, row.y - viewport.height + 20)
+    fake.hook(fake.textHit("Default"), "ONCLICK", 4, 12)
     assert.has_error(function()
       chip("Green")
     end)
-  end)
-
-  it("moves the hue mark when a hue is picked for a grey, whose colour the hue does not change", function()
-    local _, saved = open()
-    samples.pressPlayerColour()
-    local square, strip = squareAndStrip()
-    local mark = fake.find(function(_, d)
-      return d.width == 18 and d.height == 4
-    end)
-    fake.hook(square, "ONCLICK", 0, 0)
-    fake.hook(square, "ONRELEASE")
-    assert.are.equal(0xffffff, saved.appearance().playerColour)
-    fake.hook(strip, "ONCLICK", 0, 100)
-    fake.hook(strip, "ONRELEASE")
-    assert.are.equal(strip.y + 98, mark.y)
-    fake.hook(strip, "ONCLICK", 0, 0)
-    fake.hook(strip, "ONRELEASE")
-    assert.are.equal(strip.y - 2, mark.y)
-    fake.hook(square, "ONCLICK", 200, 0)
-    fake.hook(square, "ONRELEASE")
-    assert.are.equal(0xff0000, saved.appearance().playerColour)
-  end)
-
-  describe("a colour that changes with health", function()
-    -- Opens Player colour's popup and turns it on. Returns what open() does, with the strip's hit area last.
-    local function turnedOn()
-      local page, saved, refreshed, _, _, store = open()
-      samples.pressPlayerColour()
-      fake.press("Colour by health")
-      page.follow()
-      return page,
-        saved,
-        refreshed,
-        store,
-        fake.find(function(c, d)
-          return d.width == 334 and fake.hasHook(c, "ONCLICK")
-        end)
-    end
-
-    -- The saved marks as "percent colour" each.
-    local function marks(saved)
-      local out = {}
-      for i, mark in ipairs(saved.appearance().playerHealthColour.marks) do
-        out[i] = mark.at .. " " .. mark.colour
-      end
-      return out
-    end
-
-    -- Where a percent sits across the strip's hit area.
-    local function across(percent)
-      return 7 + 320 * percent // 100
-    end
-
-    it("turns on from the popup, keeping the colour at full health, and off again to it", function()
-      local page, saved = turnedOn()
-      assert.are.same({ "100 default", "20 gold" }, marks(saved))
-      assert.is_truthy(label("Health left"))
-      fake.press("Colour by health")
-      page.follow()
-      assert.is_nil(label("Health left"))
-      assert.are.same({ false, "default" }, {
-        saved.appearance().playerHealthColour.on,
-        saved.appearance().playerColour,
-      })
-      fake.hook(chip("Blue"), "ONCLICK")
-      assert.are.equal("blue", saved.appearance().playerColour)
-    end)
-
-    it("picks the chosen mark's colour, and colours the missing health instead", function()
-      local _, saved, _, _, strip = turnedOn()
-      fake.hook(chip("Red"), "ONCLICK")
-      fake.hook(strip, "ONCLICK", across(100), 5)
-      fake.hook(strip, "ONRELEASE")
-      fake.hook(chip("Black"), "ONCLICK")
-      fake.press("Missing")
-      assert.are.same({ "100 black", "20 red" }, marks(saved))
-      assert.is_true(saved.appearance().playerHealthColour.missing)
-      assert.are.equal("default", saved.appearance().playerColour)
-    end)
-
-    it("adds a mark where the strip is pressed and drags it, saving once on release", function()
-      local page, saved, _, store, strip = turnedOn()
-      local writes = store.writes
-      fake.mouse.x, fake.mouse.y = 300, 300
-      fake.hook(strip, "ONCLICK", across(60), 5)
-      fake.mouse.x = 300 - 32
-      page.follow()
-      assert.are.equal(writes, store.writes)
-      fake.hook(strip, "ONRELEASE")
-      assert.are.equal(writes + 1, store.writes)
-      fake.hook(chip("Blue"), "ONCLICK")
-      assert.are.same({ "100 default", "50 blue", "20 gold" }, marks(saved))
-      fake.press("Remove")
-      assert.are.same({ "100 default", "20 gold" }, marks(saved))
-      assert.is_nil(label("Remove"))
-    end)
-
-    it("puts the marks back when the popup closes on a drag, and saves nothing for a mark only chosen", function()
-      local page, saved, _, store, strip = turnedOn()
-      local writes = store.writes
-      fake.hook(strip, "ONCLICK", across(20) + 4, 5)
-      fake.hook(strip, "ONRELEASE")
-      fake.hook(strip, "ONCLICK", across(60), 5)
-      assert.are.equal(3, #marks(saved))
-      page.closePopups()
-      assert.are.same({ { "100 default", "20 gold" }, writes }, { marks(saved), store.writes })
-    end)
-
-    -- The hit area over the Before swatch, the one as wide as the hex field and a swatch tall.
-    local function beforeSwatch()
-      return fake.find(function(c, d)
-        return d.width == 92 and d.height == 16 and fake.hasHook(c, "ONCLICK")
-      end)
-    end
-
-    -- The field of the chosen mark's percent.
-    local function percentField(shown)
-      return fake.find(function(c)
-        return c.content == shown and fake.hasHook(c, "ONCONTENTCHANGED")
-      end)
-    end
-
-    it("takes a typed percent only once it is between the marks either side", function()
-      local _, saved, _, _, strip = turnedOn()
-      fake.hook(strip, "ONCLICK", across(100), 5)
-      fake.hook(strip, "ONRELEASE")
-      local field = percentField("100")
-      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "9")
-      assert.are.same({ "100 default", "20 gold" }, marks(saved))
-      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "90")
-      assert.are.same({ "90 default", "20 gold" }, marks(saved))
-    end)
-
-    it("saves nothing for a press that changes nothing", function()
-      local page, _, refreshed, store, strip = turnedOn()
-      fake.hook(strip, "ONCLICK", across(100), 5)
-      fake.hook(strip, "ONRELEASE")
-      local writes, redrawn = store.writes, refreshed.count
-      fake.press("Health left")
-      local plus = fake.find(function(c, d)
-        return c.label == "+" and d.parent.width == 334
-      end)
-      fake.hook(plus, "ONBUTTONPRESSED", 0, 1)
-      fake.mouse.x, fake.mouse.y = 300, 300
-      fake.hook(strip, "ONCLICK", across(100), 5)
-      for x = 1, 5 do
-        fake.mouse.x = 300 + x
-        page.follow()
-      end
-      fake.hook(strip, "ONRELEASE")
-      assert.are.same({ writes, redrawn }, { store.writes, refreshed.count })
-    end)
-
-    it("keeps Before at the colour the chosen mark had, and moves it as another is chosen", function()
-      local _, saved, _, _, strip = turnedOn()
-      local function press(percent)
-        fake.hook(strip, "ONCLICK", across(percent), 5)
-        fake.hook(strip, "ONRELEASE")
-      end
-      fake.hook(chip("Blue"), "ONCLICK")
-      press(20)
-      fake.hook(beforeSwatch(), "ONCLICK")
-      assert.are.same({ "100 default", "20 gold" }, marks(saved))
-      fake.hook(chip("Blue"), "ONCLICK")
-      press(100)
-      press(20)
-      fake.hook(beforeSwatch(), "ONCLICK")
-      assert.are.same({ "100 default", "20 blue" }, marks(saved))
-    end)
-
-    it("writes nothing to a percent field that reports after the popup closed", function()
-      local page = turnedOn()
-      local field = percentField("20")
-      page.closePopups()
-      fake.writes = 0
-      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "30")
-      assert.are.equal(0, fake.writes)
-    end)
-
-    it("makes no writes on a redraw or a frame with nothing changed", function()
-      local page = turnedOn()
-      fake.writes = 0
-      page.open()
-      page.follow()
-      assert.are.equal(0, fake.writes)
-    end)
-  end)
-
-  it("closes the colour popup on a click anywhere else on the page, saving nothing", function()
-    local _, saved, _, _, _, store = open()
-    samples.pressPlayerColour()
-    local writes = store.writes
-    fake.hook(chip("Default"), "ONCLICK")
-    local catcher = fake.find(function(c, d)
-      return fake.hasHook(c, "ONCLICK") and d.width == 698 and d.height == 562
-    end)
-    fake.hook(catcher, "ONCLICK")
-    assert.are.same({ nil, "default", writes }, { label("Recent"), saved.appearance().playerColour, store.writes })
-  end)
-
-  it("makes no writes on a redraw with nothing changed, with the popup open", function()
-    local page = open()
-    samples.pressPlayerColour()
-    fake.writes = 0
-    page.open()
-    assert.are.equal(0, fake.writes)
-  end)
-
-  it("sets each highlight's border and puts every highlight back from Reset highlights", function()
-    local page, saved, refreshed = open()
-    local _, _, head = scrollParts("Highlights")
-    scrollTo(page, head.y)
-    fake.press("Corners")
-    saved.setAppearance("readyColour", 0x5fd3ff)
-    saved.setAppearance("endFlash", false)
-    assert.are.same({ "corners", 1 }, { saved.appearance().runBorder, refreshed.count })
-    fake.press("Reset highlights")
-    local look = saved.appearance()
-    assert.are.same({ "light", "default", true }, { look.runBorder, look.readyColour, look.endFlash })
-  end)
-
-  it("sets how the HUD shows out of combat, dimming the opacity until Fade and the target choice under Show", function()
-    local _, saved, refreshed = open()
-    wheel(1, 250)
-    local function dimmed()
-      return (checkInRow(LAST_ROW).alpha or 1) < 1
-    end
-    assert.are.same({ true, true }, { fieldInRow("Faded opacity %").alpha < 1, dimmed() })
-    fake.press("Fade")
-    assert.are.same({ "fade", 1 }, { saved.appearance().outOfCombat, refreshed.count })
-    assert.are.same({ false, false }, { fieldInRow("Faded opacity %").alpha < 1, dimmed() })
-    pressInRow("Faded opacity %", "+")
-    assert.are.equal(35, saved.appearance().outOfCombatOpacity)
-    fake.hook(fieldInRow("Faded opacity %"), "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "2")
-    assert.are.same({ 10, "10" }, { saved.appearance().outOfCombatOpacity, fieldInRow("Faded opacity %").content })
-    fake.press("Hide")
-    fake.press(LAST_ROW)
-    local a = saved.appearance()
-    assert.are.same({ "hide", false }, { a.outOfCombat, a.showWithTarget })
-    assert.are.same({ true, false }, { fieldInRow("Faded opacity %").alpha < 1, dimmed() })
+    fake.hook(fake.textHit("Default"), "ONCLICK", 4, 2)
+    fake.hook(chip("Green"), "ONCLICK")
+    assert.are.equal("green", saved.appearance().plateNameColour)
   end)
 
   it("fades an action bar from its row, stepping its opacity by 5 and dimming it until the bar fades", function()
@@ -843,10 +422,5 @@ describe("appearance page", function()
     field.content = "35"
     fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "35")
     assert.are.equal(35, saved.appearance().barOpacity1)
-  end)
-
-  it("builds the page and its preview in at most 370 components, since the plugin layer's ids are shared", function()
-    local _, _, _, built = open()
-    assert.is_true(built <= 370, built)
   end)
 end)

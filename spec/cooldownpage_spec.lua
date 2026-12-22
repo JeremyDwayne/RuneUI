@@ -60,18 +60,7 @@ local function shows(content)
   end) ~= nil
 end
 
--- Picks name from the shown dropdown that lists it.
-local function pick(name)
-  for _, c in ipairs(fake.created) do
-    for _, entry in ipairs(c.entries or {}) do
-      if entry.label == name and fake.shown(c) then
-        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
-        return
-      end
-    end
-  end
-  error("no dropdown lists " .. name)
-end
+local pick = samples.pick
 
 -- The shown ability tiles' hit areas.
 local function tiles()
@@ -474,6 +463,23 @@ describe("cooldownpage", function()
     assert.are.equal(0x445566, h.saved.tileColours().background)
     assert.are.equal("all", h.saved.group("major").background)
     assert.is_true(h.page.popupOpen())
+  end)
+
+  it("sets every bar's global cooldown swipe from the Look tab, under its own heading, dimming its opacity", function()
+    local h = openPage()
+    fake.press("Look")
+    assert.is_true(shows("This bar") and shows("Every bar"))
+    local function opacity()
+      return fake.find(function(_, d)
+        return d.hooks.ONCONTENTCHANGED ~= nil and d.content == tostring(h.saved.appearance().swipeOpacity)
+      end)
+    end
+    assert.are.equal(1, opacity().alpha or 1)
+    fake.tick(checkOn("Global cooldown swipe"))
+    assert.is_false(h.saved.appearance().globalSwipe)
+    assert.is_true(opacity().alpha < 1)
+    fake.press("Bars")
+    assert.is_false(shows("Every bar"))
   end)
 
   it("switches a bar to every style and back, keeping its abilities for the style", function()

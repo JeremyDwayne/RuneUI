@@ -308,4 +308,27 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
   return { h = h, show = show }
 end
 
+-- labeltable.create for group, a src/settings/savedappearance LABEL_GROUPS list, whose labels are saved with the
+-- appearance. deps: { popup, saved, changed, hudRgb } as create takes them, and roles, the text role of each label by
+-- id, "body" when nil. Returns its redraw.
+function labeltable.element(parent, x, y, w, group, deps)
+  local saved = deps.saved
+  return labeltable.create(parent, x, y, w, group, {
+    popup = deps.popup,
+    saved = saved,
+    changed = deps.changed,
+    hudRgb = deps.hudRgb,
+    get = function(id)
+      return saved.appearance().labels[id]
+    end,
+    set = saved.setElementLabel,
+    points = function(id, step)
+      return style.ROLES[deps.roles[id] or "body"] + step
+    end,
+    reset = function()
+      saved.resetElementLabels(group)
+    end,
+  }).show
+end
+
 return labeltable

@@ -246,10 +246,15 @@ describe("options", function()
     assert.is_true(order[samples.label("No window matches")] > order[list])
   end)
 
-  it("closes the Style page's colour popup on Esc, then the window on the next", function()
+  it("closes a page's colour popup on Esc, then the window on the next", function()
     local _, window = optionsOnRoot()
-    window.open("appearance")
-    samples.pressPlayerColour()
+    window.open("frames")
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK")
+      end),
+      "ONCLICK"
+    )
     assert.is_true(shows("Recent"))
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.are.same({ false, true }, { shows("Recent"), window.configuring() })
@@ -405,16 +410,18 @@ describe("options", function()
     assert.is_true(shows("RuneUI"))
   end)
 
-  it("lists the pages down the side in their two groups and opens on Style", function()
+  it("lists the pages down the side in their three groups and opens on Style", function()
     openWindow(nil, "Style")
     for _, label in ipairs({
-      "RuneUI HUD",
+      "Whole HUD",
       "Style",
-      "Bars",
-      "Nameplates",
-      "Cooldown manager",
-      "Buffs",
+      "Parts of the HUD",
+      "Player and target",
       "Party",
+      "Cooldown manager",
+      "Bars",
+      "Buffs",
+      "Nameplates",
       "Damage meter",
       "Game interfaces",
       "Windows",
@@ -572,7 +579,7 @@ describe("options", function()
   end)
 
   it("makes no writes on a steady tick with a settings page open", function()
-    for _, page in ipairs({ "Style", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
+    for _, page in ipairs({ "Style", "Player and target", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
       fake.reset()
       openWindow(nil, page)
       fake.writes = 0
@@ -694,6 +701,7 @@ describe("options", function()
     local root = optionsOnRoot()
     root:SetSize(2000, 1200)
     fake.press("Options")
+    fake.press("Nameplates")
     -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
     local function grab()
       return fake.find(function(c, d)

@@ -18,6 +18,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, put a colour at each percent you want, and pick whether the health left or the missing health takes it.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
+- The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
 - Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.

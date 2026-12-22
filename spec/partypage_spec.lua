@@ -23,18 +23,7 @@ local function open()
   return page, saved, refreshed
 end
 
--- Picks name from the shown dropdown that lists it.
-local function pick(name)
-  for _, c in ipairs(fake.created) do
-    for _, entry in ipairs(fake.shown(c) and c.entries or {}) do
-      if entry.label == name then
-        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
-        return
-      end
-    end
-  end
-  error("no dropdown lists " .. name)
-end
+local pick = samples.pick
 
 describe("partypage", function()
   before_each(fake.reset)

@@ -4,8 +4,7 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local form = require("src/ui/form")
-local labeltable = require("src/options/labeltable")
+local previewstrip = require("src/options/previewstrip")
 local settingsrows = require("src/options/settingsrows")
 local style = require("src/settings/style")
 
@@ -24,11 +23,6 @@ settingspage.MARGIN = 16
 settingspage.HEADING_H = 40
 settingspage.BUTTON_H = 28
 local STRIP_H = 168
--- Preview backdrops: black or light lilac.
-local BACKDROPS = {
-  { id = "dark", label = "Dark", rgb = 0x15120f },
-  { id = "light", label = "Light", rgb = 0xd8c6da },
-}
 local ROW_H = 50
 local OPTION_H = 28
 -- A check box's side.
@@ -68,30 +62,9 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     changed()
   end
 
-  -- Preview strip -----------------------------------------------------------------------------------------
-
   -- Where the settings start: under the strip and its edge, or at the top of a plain page.
   local viewY = plain and 0 or STRIP_H + 1
-  local preview = nil
-  local function showBackdrop() end
-  if not plain then
-    local backdrop = hitArea(rect(page, COLOURS.panel, 0, 0, width, STRIP_H))
-    preview = draw.new(ui.Layer, page)
-    preview:SetSize(width, STRIP_H)
-    rect(page, COLOURS.border, 0, STRIP_H, width, 1)
-    local backdropChoice = "dark"
-    local backdropRadio
-
-    function showBackdrop()
-      set(backdrop, "rgb", style.find(BACKDROPS, backdropChoice).rgb)
-      backdropRadio.show(backdropChoice)
-    end
-
-    backdropRadio = controls.radio(page, width - 86, 8, 78, 52, BACKDROPS, 1, function(value)
-      backdropChoice = value
-      showBackdrop()
-    end)
-  end
+  local strip = not plain and previewstrip.create(page, width, STRIP_H)
 
   -- Rows ------------------------------------------------------------------------------------------------
 
@@ -159,14 +132,6 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     return s.fade
   end
 
-  -- A settings row with a stepper at its right, as stepperOn takes, in steps of step or 1. Returns the row, whose
-  -- fade(faded) dims the stepper.
-  local function stepperRow(label, low, high, value, save, step)
-    local row = settingRow(label)
-    row.fade = stepperOn(row, rowRight - controls.STEPPER_W, low, high, step or 1, value, save)
-    return row
-  end
-
   -- A check box centred in w at x on row, ticked while the boolean appearance field is true. Returns its
   -- fade(faded).
   local function checkSettingOn(row, x, w, field)
@@ -209,13 +174,15 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     end
   end
 
-  -- A stepper row for the appearance field, from low to high in steps of step or 1.
+  -- A settings row with a stepper at its right for the appearance field, from low to high in steps of step or 1.
+  -- Returns its fade(faded).
   local function stepperSetting(label, field, low, high, step)
-    return stepperRow(label, low, high, function(appearance)
+    local function value(appearance)
       return appearance[field]
-    end, function(n)
+    end
+    return stepperOn(settingRow(label), rowRight - controls.STEPPER_W, low, high, step or 1, value, function(n)
       choose(field, n)
-    end, step)
+    end)
   end
 
   -- The field whose colour popup is open.
@@ -234,9 +201,8 @@ function settingspage.create(page, width, height, deps, state, define, plain)
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
   -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
-  -- while open. rgbOf(value) is the colour of a choice's id or a saved value, and healthField the field that holds the
-  -- colour's src/lib/healthcolour value, or nil.
-  local function colourRow(label, field, choices, rgbOf, healthField)
+  -- while open. rgbOf(value) is the colour of a choice's id or a saved value.
+  local function colourRow(label, field, choices, rgbOf)
     local row = settingRow(label)
     local barX = rowRight - COLOUR_BAR_W
     local barY = (ROW_H - COLOUR_BAR_H) // 2
@@ -256,15 +222,6 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         saved.setAppearance(field, value, unsaved)
         changed()
       end,
-      health = healthField and {
-        get = function()
-          return saved.appearance()[healthField]
-        end,
-        set = function(value, unsaved)
-          saved.setAppearance(healthField, value, unsaved)
-          changed()
-        end,
-      },
     }
     on(hit, "ONCLICK", function(_, _, y)
       if not shows(row, barY + y) then
@@ -281,87 +238,39 @@ function settingspage.create(page, width, height, deps, state, define, plain)
       local value = appearance[field]
       local rgb = rgbOf(value)
       local ring = openField == field
-      local stops, blendKey = form.blend(setting)
-      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring) .. blendKey
+      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
       if key == drawn then
         return
       end
       drawn = key
       local choice = type(value) == "string" and style.find(choices, value)
-      local name = stops and form.BY_HEALTH or choice and choice.label or style.formatHex(rgb)
+      local name = choice and choice.label or style.formatHex(rgb)
       canvas:Clear()
       canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
       local edge = ring and COLOURS.ring or COLOURS.mutedText
       canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
       local inset = ring and 3 or 2
       local w, h = COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset
-      if stops ~= nil then
-        draw.addBlend(canvas, inset, inset, w, h, stops)
-      else
-        canvas:AddRectangle(inset, inset, w, h, draw.opaque(rgb))
-      end
+      canvas:AddRectangle(inset, inset, w, h, draw.opaque(rgb))
       draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
     end
     buildColourPopup()
   end
 
-  -- Each label table's redraw.
-  local labelTables = {}
-
-  -- A row holding the src/options/labeltable of list, each { id, label }, for labels saved with the appearance, whose
-  -- text roles role(id) gives. Clicks on a row scrolled out of view do nothing, and its colour opens the page's
-  -- colour popup.
-  local function labelRows(list, role)
-    local row = rows.add(labeltable.height(#list))
-    buildColourPopup()
-    labelTables[#labelTables + 1] = labeltable.create(row.layer, settingspage.MARGIN, 0, rowW, list, {
-      popup = {
-        shows = colourPopup.shows,
-        openBeside = function(right, top, bottom, setting)
-          local offset = rows.top(row)
-          colourPopup.openBeside(right, offset + top, offset + bottom, setting)
-        end,
-        close = colourPopup.close,
-      },
-      saved = saved,
-      changed = changed,
-      get = function(labelID)
-        return saved.appearance().labels[labelID]
-      end,
-      set = saved.setElementLabel,
-      points = function(labelID, step)
-        return style.ROLES[role(labelID)] + step
-      end,
-    }, {
-      wheel = wheel,
-      lands = function(top, h)
-        return shows(row, top) and shows(row, top + h - 1)
-      end,
-      edge = function(field)
-        row.fields[#row.fields + 1] = field
-      end,
-      moved = function()
-        rows.scrollTo(state.scroll)
-      end,
-    }).show
-  end
-
   local drawPreview = define({
     layer = page,
-    preview = preview,
+    preview = strip and strip.layer,
     rowRight = rowRight,
     heading = heading,
     settingRow = settingRow,
     choiceSetting = choiceSetting,
     checkSetting = checkSetting,
     stepperSetting = stepperSetting,
-    stepperRow = stepperRow,
     checkSettingOn = checkSettingOn,
     stepperOn = stepperOn,
     columns = columns,
     colour = colourRow,
     button = rowButton,
-    labels = labelRows,
     choose = choose,
     top = rows.top,
     hideRow = function(row, hidden)
@@ -383,9 +292,6 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     for _, show in ipairs(shown) do
       show(appearance)
     end
-    for _, show in ipairs(labelTables) do
-      show()
-    end
     if colourPopup ~= nil then
       colourPopup.redraw()
     end
@@ -394,7 +300,9 @@ function settingspage.create(page, width, height, deps, state, define, plain)
   return {
     open = function()
       redraw()
-      showBackdrop()
+      if strip then
+        strip.show()
+      end
       rows.scrollTo(state.scroll)
     end,
     follow = function()
