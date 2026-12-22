@@ -27,15 +27,13 @@ local function styleOf(row)
   return found or row.source and SKILLS[row.source:upper()]
 end
 
--- Each catalog sprite's style, where a row names one.
+-- Each catalog sprite's style, from its first row that names one, else from its tooltip's name.
 local BY_SPRITE = {}
-for _, list in ipairs({ catalog.rows, catalog.names }) do
-  for _, row in ipairs(list) do
-    local found = styleOf(row)
-    if found ~= nil and BY_SPRITE[row.sprite] == nil then
-      BY_SPRITE[row.sprite] = found
-    end
-  end
+for _, row in ipairs(catalog.rows) do
+  BY_SPRITE[row.sprite] = BY_SPRITE[row.sprite] or styleOf(row)
+end
+for sprite, named in pairs(catalog.names) do
+  BY_SPRITE[sprite] = BY_SPRITE[sprite] or styleOf(named)
 end
 
 -- The style of the buff under sprite, "magic", "ranged", "melee", "necromancy" or "defensive", or nil. rule, its

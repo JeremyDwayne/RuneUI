@@ -1,7 +1,7 @@
--- Names buff and debuff icons for tooltips and the Buffs page. An icon takes the name and struct the catalog gives
--- it, an item icon, minus its item id, the item's name, and a sprite the catalog lacks a label made from its sprite
--- config name; a blank name is none. A named icon's description is the catalog's line for it, or read from its
--- struct the first time it is asked for. Pure: src/adapter supplies the client lookups.
+-- Names buff and debuff icons for tooltips and the Buffs page. An icon takes its src/catalog name, an item icon, minus
+-- its item id, the item's name, and any other sprite a label made from its sprite config name. A blank name is none.
+-- The description is the game's own, read from the catalog's struct on the first ask, or the catalog's line for an icon
+-- with no struct. Pure: src/adapter supplies the client lookups.
 local icons = {}
 
 -- Combat style words that spriteLabel drops from the start of a label.
@@ -57,16 +57,12 @@ function icons.split(name)
   return short, (rest:gsub("^%l", string.upper))
 end
 
--- names: the catalog's names, a list of { sprite, name, struct, info }. client: { spriteName(sprite),
--- itemName(objID), describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives
--- { name, info }, each nil when nothing supplies it, and the same table on every ask.
+-- names: the catalog's names, { [sprite] = { name, struct, info } }. client: { spriteName(sprite), itemName(objID),
+-- describe(struct name) }, each returning a string or nil. Returns { info }: info(sprite) gives { name, info }, each
+-- nil when nothing supplies it, and the same table on every ask.
 function icons.index(names, client)
   local cache = {}
   local index = {}
-  local bySprite = {}
-  for _, entry in ipairs(names) do
-    bySprite[entry.sprite] = entry
-  end
 
   function index.info(sprite)
     local entry = cache[sprite]
@@ -74,10 +70,14 @@ function icons.index(names, client)
       return entry
     end
     entry = {}
-    local known = bySprite[sprite]
+    local known = names[sprite]
     if known ~= nil then
       entry.name = known.name
-      entry.info = known.info or known.struct and client.describe(known.struct)
+      if known.struct ~= nil then
+        entry.info = client.describe(known.struct)
+      else
+        entry.info = known.info
+      end
     elseif sprite < 0 then
       local item = client.itemName(-sprite)
       entry.name = item and (item:gsub(" %(%d+%)$", "")) or nil
