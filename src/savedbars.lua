@@ -95,17 +95,11 @@ function savedbars.load(store)
 
   s.barsVersion = edit.version
 
-  -- Shows value for one of name's settings until the next save. A value its check refuses, or a setting the bar does
-  -- not have, changes nothing.
-  function s.previewBar(name, field, value)
+  -- Saves one of name's settings, or with preview shows it, as edits.put. A value its check refuses, or a setting the
+  -- bar does not have, changes nothing.
+  function s.setBar(name, field, value, preview)
     local def = SCHEMAS[name][field]
-    edit.put(name, bars[name], field, def and def.check(value), true)
-  end
-
-  -- Saves one of name's settings.
-  function s.setBar(name, field, value)
-    s.previewBar(name, field, value)
-    save()
+    edit.put(name, bars[name], field, def and def.check(value), preview)
   end
 
   -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.

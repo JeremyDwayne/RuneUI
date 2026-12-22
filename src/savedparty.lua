@@ -95,15 +95,9 @@ function savedparty.load(store)
 
   s.partyVersion = edit.version
 
-  -- Shows value for one of a tier's settings until the next save. A value its check refuses changes nothing.
-  function s.previewPartyTier(id, field, value)
-    edit.put(id, tiers[id], field, SCHEMA[field].check(value), true)
-  end
-
-  -- Saves one of a tier's settings.
-  function s.setPartyTier(id, field, value)
-    s.previewPartyTier(id, field, value)
-    saveParty()
+  -- Saves one of a tier's settings, or with preview shows it, as edits.put. A value its check refuses changes nothing.
+  function s.setPartyTier(id, field, value, preview)
+    edit.put(id, tiers[id], field, SCHEMA[field].check(value), preview)
   end
 
   -- Saves one field of tier's label id, or with preview shows it, and returns whether it changed, as edits.put.

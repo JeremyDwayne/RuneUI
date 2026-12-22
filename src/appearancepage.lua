@@ -464,8 +464,7 @@ local function settingsPage(page, width, height, deps, state, define, plain)
         return saved.appearance()[field]
       end,
       set = function(value, unsaved)
-        local save = unsaved and saved.previewAppearance or saved.setAppearance
-        save(field, value)
+        saved.setAppearance(field, value, unsaved)
         changed()
       end,
     }

@@ -169,8 +169,7 @@ function partypage.create(page, width, height, deps, state)
   local tier = form.fields(function(name)
     return chosen()[name]
   end, function(name, value, unsaved)
-    local save = unsaved and saved.previewPartyTier or saved.setPartyTier
-    save(state.tier, name, value)
+    saved.setPartyTier(state.tier, name, value, unsaved)
     changed()
   end)
 

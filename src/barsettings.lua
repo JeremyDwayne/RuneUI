@@ -47,8 +47,7 @@ function barsettings.create(layer, box, bar)
   local field = form.fields(function(name)
     return bar.get()[name]
   end, function(name, value, unsaved)
-    local save = unsaved and saved.previewBar or saved.setBar
-    save(state.bar, name, value)
+    saved.setBar(state.bar, name, value, unsaved)
     bar.changed()
   end)
 
