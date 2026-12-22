@@ -203,7 +203,7 @@ describe("windowskin", function()
     assert.are.same({}, stub.drawn(615))
     stub.windows[343].visibleGlobal = true
     windowskin.apply(SKIN)
-    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(344))
+    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(348))
   end)
 
   it("draws the colour along the edges the game draws, and over the background behind the content", function()
@@ -327,26 +327,21 @@ describe("windowskin", function()
     assert.are.equal(2 * 11 + 9 + 6, stub.writes)
   end)
 
-  it(
-    "lets the background through the Metrics window's rows while it is coloured or faded, and not in light mode",
-    function()
-      local stub, windowskin = loadWindows()
-      windowskin.apply(SKIN)
-      assert.are.equal(1, windowskin.metricsRowsAlpha())
-      stub.windows[343].visibleGlobal = true
-      windowskin.apply(SKIN)
-      assert.are.equal(0.4, windowskin.metricsRowsAlpha())
-      windowskin.apply(SKIN, { TELEMETRY_WINDOW = 50 })
-      assert.are.equal(0.2, windowskin.metricsRowsAlpha())
-      windowskin.restore()
-      assert.are.equal(1, windowskin.metricsRowsAlpha())
-      for _, child in ipairs(stub.statics[344].children) do
-        child.alpha = 0
-      end
-      windowskin.apply(SKIN)
-      assert.are.equal(1, windowskin.metricsRowsAlpha())
-    end
-  )
+  it("colours the border of the Metrics window alone, whose rows cover its background", function()
+    local stub, windowskin = loadWindows()
+    stub.windows[343].visibleGlobal = true
+    windowskin.apply(SKIN)
+    assert.are.same({ WHITE, WHITE, WHITE }, stub.rgbs(344))
+    assert.are.same({ {}, 10 }, { stub.drawn(344), #stub.drawn(348) })
+    stub.lock()
+    windowskin.apply(SKIN)
+    assert.are.equal(8, #stub.drawn(348))
+    local washed = look({ windowFrameColour = "game", windowBackgroundColour = GREY })
+    windowskin.apply(washed)
+    stub.writes = 0
+    windowskin.apply(washed)
+    assert.are.same({ 0, {}, {} }, { stub.writes, stub.drawn(344), stub.drawn(348) })
+  end)
 
   it("puts the game's look back on every window once restyling is turned off", function()
     local stub, windowskin = loadWindows()

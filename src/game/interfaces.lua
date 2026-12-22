@@ -276,19 +276,11 @@ interfaces.IGNORE_LIST = {
   counters = { static(id.Component.FRIENDS2__IGNORE_INFO), static(id.Component.FRIENDS2__IGNORE_TITLE) },
 }
 
--- The game's Metrics window, the component that shows while it is open, its combat row's layer, whose dynamic labels
--- are the row's column headers and then their values, and every layer that can hold the strips behind its rows.
+-- The game's Metrics window, the component that shows while it is open, and its combat row's layer, whose dynamic
+-- labels are the row's column headers and then their values.
 interfaces.METRICS = id.Interface.TELEMETRY
 interfaces.METRICS_CONTENT = static(id.Component.TELEMETRY__TELEMETRY_WINDOW_CONTENT)
 interfaces.METRICS_COMBAT = static(id.Component.TELEMETRY__COMBAT_DRAW_LAYER)
-interfaces.METRICS_ROWS = {
-  static(id.Component.TELEMETRY__SKILL_LAYER),
-  static(id.Component.TELEMETRY__SKILL_DRAW_LAYER),
-  static(id.Component.TELEMETRY__COMBAT_LAYER),
-  interfaces.METRICS_COMBAT,
-  static(id.Component.TELEMETRY__WEALTH_LAYER),
-  static(id.Component.TELEMETRY__WEALTH_DRAW_LAYER),
-}
 
 -- The game's minimap, whose root spans it, and the clock by it, whose label reads the time of day in hours and
 -- minutes.

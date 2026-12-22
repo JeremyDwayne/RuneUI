@@ -35,10 +35,6 @@ local DARK_BACKGROUND = 0x808080
 -- How far an alpha may read from the one written: the client holds an alpha in a byte.
 local EPSILON = 0.005
 
--- The Metrics window's frame, and the share of their alpha its rows' strips keep over a coloured background.
-local METRICS_FRAME = "TELEMETRY_WINDOW"
-local ROWS_SHARE = 0.4
-
 -- Settings that leave every window in the game's look, and no window with an opacity of its own.
 local GAME_LOOK = { windowFrameColour = "game", windowBackgroundColour = "game" }
 local NO_OPACITIES = {}
@@ -219,7 +215,7 @@ end
 -- Draws the colours on every part of frame, its background's at its opacity. anew is as drawPart takes it.
 local function drawFrame(frame, anew)
   local bare = groupHeld and frame.window == interfaces.GROUP_FRAME.window
-  local line, wash = not bare and lineRgb or nil, not bare and washRgb or nil
+  local line, wash = not bare and lineRgb or nil, not bare and not frame.covered and washRgb or nil
   drawn[frame.name] = drawn[frame.name] or {}
   drawPart(frame, "border", line, 1, anew)
   if frame.tabs ~= nil then
@@ -235,7 +231,8 @@ local function paint(frame)
   local percent = opacityOf(frame)
   local alpha = percent and percent / 100
   local frameTint = lineRgb and DARK_FRAME or NO_TINT
-  local backgroundTint = washRgb and DARK_BACKGROUND or alpha and FADED or NO_TINT
+  local coloured = washRgb ~= nil and not frame.covered
+  local backgroundTint = coloured and DARK_BACKGROUND or alpha and FADED or NO_TINT
   paintStatic(frame.background, backgroundTint, true, nil, alpha)
   paintStatic(frame.border, frameTint, false)
   if frame.tabs ~= nil then
@@ -245,7 +242,7 @@ local function paint(frame)
   end
   drawFrame(frame, true)
   painted[frame.name] = frame
-  if washRgb ~= nil or alpha ~= nil then
+  if coloured or alpha ~= nil then
     return probeOf(frame.background, backgroundTint, alpha ~= nil)
   end
   return lineRgb ~= nil and probeOf(frame.border, frameTint)
@@ -371,16 +368,6 @@ function windowskin.onFrame()
     paintOpen()
   end
   return takeDrewOnBars()
-end
-
--- The alpha for the opaque strips of the Metrics window, which cover its background: its opacity, and a share of it
--- while the background's colour is drawn.
-function windowskin.metricsRowsAlpha()
-  local frame = painted[METRICS_FRAME]
-  if frame == nil then
-    return 1
-  end
-  return (drawn[METRICS_FRAME].background and ROWS_SHARE or 1) * (opacityOf(frame) or 100) / 100
 end
 
 -- The frames the Windows page lists, every one whose alpha RuneUI does not hold elsewhere, in src/data/windowframes
