@@ -100,4 +100,13 @@ describe("ammotext", function()
       return d.rgb == 0xf2c66d and d.x == 0 and d.height == words.height
     end))
   end)
+
+  it("takes a new alignment while it has nothing to show", function()
+    local element, settings = text()
+    settings.align = "left"
+    element.update(nil, settings, true)
+    settings.align = "right"
+    assert.is_true(element.update(nil, settings, true))
+    assert.are.equal(element.bounds.w, element.origin.x)
+  end)
 end)

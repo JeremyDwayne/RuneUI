@@ -105,10 +105,11 @@ function ammotext.create(root)
     if not room then
       return setBounds(0, 0, lastSettings.align)
     end
-    if bounds.w == 0 then
-      return setBounds(ROOM_W, ROOM_H, lastSettings.align)
+    local w, h = bounds.w, bounds.h
+    if w == 0 then
+      w, h = ROOM_W, ROOM_H
     end
-    return false
+    return setBounds(w, h, lastSettings.align)
   end
 
   function element.update(model, settings, shows)

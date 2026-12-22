@@ -43,6 +43,8 @@ function ammoicon.create(root)
   -- The model and settings last drawn, for a new look, and what the blocks were last painted with.
   local lastModel, lastSettings = nil, nil
   local painted = {}
+  -- The icon size its box was last sized for.
+  local boxSize = nil
 
   local function build()
     parts = {
@@ -157,18 +159,20 @@ function ammoicon.create(root)
     onIcon(parts.stacks, own.stacks, ROLES.stacks, number, tostring(model.count), iconX, size, size // 2)
     local time = earned and model.earned.text or model.cooldown
     onIcon(parts.earned, own.earned, ROLES.earned, time ~= nil, time or "", iconX, size, size)
+    boxSize = size
     return setBounds(w, h)
   end
 
-  -- Hides the icon, keeping its room when room is true, as big as it last showed or its own size before that.
+  -- Hides the icon, keeping its room when room is true, as big as it last showed at this size, or else the size.
   local function conceal(room, settings)
     set(layer, "hidden", true)
     lastModel = nil
     if not room then
       return setBounds(0, 0)
     end
-    if bounds.w == 0 then
-      return setBounds(settings.size, settings.size)
+    if bounds.w == 0 or boxSize ~= settings.size then
+      boxSize = settings.size
+      return setBounds(boxSize, boxSize)
     end
     return false
   end
