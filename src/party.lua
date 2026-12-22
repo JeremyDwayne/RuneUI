@@ -205,7 +205,7 @@ function party.tracker()
         if inRoster(key) then
           missing[key] = nil
         elseif misses >= party.LEFT_READS then
-          tags[key], missing[key] = nil, nil
+          tags[key], missing[key], gridTags[key], rowTags[key] = nil, nil, nil, nil
         else
           missing[key] = misses
         end

@@ -103,6 +103,8 @@ end
 -- Places a label as its resolved style r says in the box bx, by, bw, bh, a cell's at x, its spot as tall as spotH and
 -- padY in from the box's top and bottom, and returns its box from the cell's left edge, { x, w, column }.
 local function placeLabel(label, r, x, bx, by, bw, bh, spotH, padY)
+  -- The smallest cell with the largest tags leaves its labels no room.
+  bw, bh, spotH = math.max(0, bw), math.max(0, bh), math.max(0, spotH)
   local lx, _, lw, _, column =
     hudparts.placeLabel(label, r.setting, { w = bw, h = spotH, padX = 0, padY = padY }, bx, by, bw, bh)
   return { x = lx - x, w = lw, column = column }

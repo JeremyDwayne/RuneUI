@@ -360,6 +360,32 @@ describe("partyframe", function()
     assert.is_nil(element.hovered())
   end)
 
+  it("gives no label a negative size in the smallest cell with the largest tags", function()
+    for _, id in ipairs({ "party", "raid" }) do
+      for _, place in ipairs({ "in4", "in5", "in6" }) do
+        local element, tracker = grid()
+        local names = { "Oakhelm", "Mirelle", "Brunt", "Tamsin" }
+        if id == "raid" then
+          names = { "Oakhelm", "Mirelle", "Brunt", "Tamsin", "Corvale", "Ysolde", "Hask", "Corwin" }
+        end
+        local rows = {}
+        for i, name in ipairs(names) do
+          rows[i] = { name = name, lifepoints = "9400/12000" }
+        end
+        local group = { open = true, rows = rows }
+        tracker.read(group)
+        tracker.toggleTag("Oakhelm", "NT")
+        local tiers = samples.withSelf(party.TIER_DEFAULTS)
+        local tier = tiers[id]
+        tier.w, tier.h, tier.tagPlace, tier.tagSize = 40, 16, place, 20
+        element.update(tracker.model(ME, tiers))
+        for _, c in ipairs(fake.created) do
+          assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0)
+        end
+      end
+    end
+  end)
+
   it("names the member whose cell the mouse is over, with no Shift held and the group window closed", function()
     local root = fake.component()
     local element, tracker = view.partyGrid(root, view.tooltip(root, true)), party.tracker()
