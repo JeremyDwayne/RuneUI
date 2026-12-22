@@ -289,6 +289,20 @@ describe("windowskin", function()
     end
   end)
 
+  it("draws round the ribbon and the action bars whatever sprites the game shows their frame with", function()
+    for _, change in ipairs({ { "spriteID", 14000 }, { "visible", false } }) do
+      local stub, windowskin = loadWindows()
+      for _, staticID in ipairs({ 70, 71 }) do
+        for _, child in ipairs(stub.statics[staticID].children) do
+          child[change[1]] = change[2]
+        end
+      end
+      windowskin.apply(SKIN)
+      assert.are.same({ 1, 8 }, { #stub.drawn(70), #stub.drawn(71) }, change[1])
+      assert.are.same({ 0, 0, 1, 1 }, stub.drawn(70, "box")[1][1], change[1])
+    end
+  end)
+
   it("draws each colour at its own brightness, the background's at its window's opacity too", function()
     local stub, windowskin = loadWindows()
     windowskin.apply(

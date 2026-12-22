@@ -162,12 +162,12 @@ local function spriteOf(frame, staticID, sprite)
 end
 
 -- What draws the colour on each part of a frame, along the edges the game's own sprites show there, and nothing on a
--- part without them.
+-- part without them. The ribbon and the action bars show others, and are drawn round as they are.
 local BUILD = {
   border = function(c, frame)
     local line = spriteOf(frame, frame.border, interfaces.FRAME_LINE)
       or spriteOf(frame, frame.border, interfaces.FRAME_LINE_TABS)
-    if line ~= nil or spriteOf(frame, frame.border, interfaces.FRAME_SIDE) ~= nil then
+    if line ~= nil or frame.bar or spriteOf(frame, frame.border, interfaces.FRAME_SIDE) ~= nil then
       return trim.border(c, read(line, "y") or 0)
     end
   end,
@@ -177,7 +177,9 @@ local BUILD = {
   end,
   background = function(c, frame)
     local content = spriteOf(frame, frame.background, interfaces.FRAME_CONTENT)
-    return content and trim.background(c, interfaces.layoutOf(content))
+    if content ~= nil or frame.bar then
+      return trim.background(c, content and interfaces.layoutOf(content))
+    end
   end,
 }
 
