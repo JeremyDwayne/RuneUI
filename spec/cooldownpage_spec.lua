@@ -89,14 +89,14 @@ local function drag(h, c, dx, dy)
   h.page.follow()
 end
 
--- The shown check box on the row reading label.
+-- The shown check box right of label on its row.
 local function checkOn(label)
   local row = fake.find(function(_, d)
     return d.content == label
   end)
   local y = row.y
   return fake.find(function(c, d)
-    return d.check and c.parent == row.parent and d.y >= y and d.y < y + 38
+    return d.check and c.parent == row.parent and d.x > row.x and d.y >= y and d.y < y + 38
   end)
 end
 

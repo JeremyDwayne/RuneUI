@@ -12,6 +12,7 @@ local cooldowntile = require("src/cooldowntile")
 local dragdrop = require("src/dragdrop")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local form = require("src/form")
 local iconeditor = require("src/iconeditor")
 local labeltable = require("src/labeltable")
 local presets = require("src/presets")
@@ -66,7 +67,6 @@ local TILE_ROWS = 2
 local TILES_ACROSS = 12
 local GRID_H = TILE_ROWS * STEP - GAP
 local LIST_CHOICE_W = 104
-local ROWS_Y = CONTENT_Y
 local ROW_H = 38
 local TABS = {
   { id = "abilities", label = "Abilities" },
@@ -74,7 +74,6 @@ local TABS = {
   { id = "labels", label = "Labels" },
   { id = "show", label = "When to show" },
 }
-local COLUMN_GAP = 14
 -- The search popup's place on the page.
 local FIND = { x = 14, y = 12 }
 -- The preview's cooling tiles, every third from the first, by the seconds each has left, its keybinds, and the
@@ -170,15 +169,6 @@ function cooldownpage.create(page, width, height, deps)
     firstRow = 0
     say(nil)
     manager.closePopups()
-  end
-
-  -- Saves one of the chosen bar's settings.
-  local function setting(field)
-    return function(value)
-      if saved.setGroup(selected, field, value) then
-        changed()
-      end
-    end
   end
 
   -- The tile models of keys with no action bar slots, the Ammo in use tile showing the sample ammo.
@@ -444,7 +434,9 @@ function cooldownpage.create(page, width, height, deps)
   for i, choice in ipairs({ { false, "Per style" }, { true, "Every style" } }) do
     local x = detailRight - (3 - i) * LIST_CHOICE_W + 4
     listChoices[i] = controls.option(abilitiesTab, choice[2], x, GRID_Y, LIST_CHOICE_W - 4, BUTTON_H, function()
-      setting("shared")(choice[1])
+      if saved.setGroup(selected, "shared", choice[1]) then
+        changed()
+      end
     end)
     listChoices[i].shared = choice[1]
   end
@@ -499,107 +491,93 @@ function cooldownpage.create(page, width, height, deps)
     manager.rebuild()
   end)
 
-  local columnW = (detailW - COLUMN_GAP) // 2
-  local rightX = DETAIL_X + columnW + COLUMN_GAP
   local noticeX = DETAIL_X + #TABS * (TAB_W + TAB_GAP)
   notice = text(detail, FONTS.body, ui.AlignMode.BOTTOMRIGHT, noticeX, TABS_Y, detailRight - noticeX, BUTTON_H)
   set(notice, "rgb", COLOURS.accent)
 
-  local function rowY(i)
-    return ROWS_Y + (i - 1) * ROW_H
+  -- Makes form rows for the chosen bar's settings.
+  local field = form.fields(function(name)
+    return saved.group(selected)[name]
+  end, function(name, value, unsaved)
+    if saved.setGroup(selected, name, value, unsaved) then
+      changed()
+    end
+  end)
+  -- Makes rows for the tile colours every bar shares.
+  local shared = form.fields(function(name)
+    return saved.tileColours()[name]
+  end, function(name, value, unsaved)
+    if saved.setTileColour(name, value, unsaved) then
+      changed()
+    end
+  end)
+  -- The rows for a tile colour, "background" or "border": the chosen bar's, which follows every bar's on All bars, and
+  -- every bar's, Default until set.
+  local function ownColour(label, name)
+    return field("colour", label, name, {
+      choices = { { id = "all", label = "All bars" } },
+      rgbOf = function(colour)
+        return savedgroups.tileRgb({ [name] = colour }, saved.tileColours(), name)
+      end,
+    })
   end
-  local lookTab, showTab = tabLayers.look, tabLayers.show
-  -- The icons' settings, shown while the bar shows as icons, with the left column under Show as.
-  local iconsLook = draw.new(ui.Layer, lookTab)
-  draw.size(iconsLook, width, height)
-  local function lookY(i, x)
-    return rowY(x == DETAIL_X and i + 1 or i)
+  local function sharedColour(label, name)
+    return shared("colour", label, name, {
+      choices = { { id = "default", label = "Default" } },
+      rgbOf = function(colour)
+        return savedgroups.tileRgb({}, { [name] = colour }, name)
+      end,
+    })
   end
-  local function stepperRow(i, x, field, low, high, step)
-    local left = x + columnW - 14 - controls.STEPPER_W
-    return controls.stepper(iconsLook, left, lookY(i, x) + (ROW_H - 28) // 2, low, high, step, setting(field))
-  end
-  local controlsBy = {}
-  local lookLabels = {}
-  for i, label in ipairs({ "Icon size", "Icons per row", "Spacing", "Grow" }) do
-    lookLabels[i] = ruleform.row(iconsLook, i + 1, DETAIL_X, lookY(i, DETAIL_X), columnW, ROW_H, label)
-  end
-  local perRowLabel = lookLabels[2]
-  controlsBy.size = stepperRow(1, DETAIL_X, "size", savedgroups.SIZE_MIN, savedgroups.SIZE_MAX, 1)
-  controlsBy.perRow = stepperRow(2, DETAIL_X, "perRow", 1, savedgroups.PER_ROW_MAX, 1)
-  controlsBy.gap = stepperRow(3, DETAIL_X, "gap", 0, savedgroups.GAP_MAX, 1)
-  for i, label in ipairs({ "Cooling opacity %", "Border when ready", "Flash when ready" }) do
-    ruleform.row(iconsLook, i, rightX, rowY(i), columnW, ROW_H, label)
-  end
-  controlsBy.cooling = stepperRow(1, rightX, "cooling", 0, 100, 2)
-  controlsBy.readyBorder = ruleform.check(iconsLook, rightX, rowY(2), columnW, ROW_H, setting("readyBorder"))
-  controlsBy.readyFlash = ruleform.check(iconsLook, rightX, rowY(3), columnW, ROW_H, setting("readyFlash"))
 
-  -- Tile colours: the chosen bar's, which follow every bar's on All bars, and every bar's, Default until set.
-  local swatches = {}
-  local function swatch(x, i, label, choice, value, rgbOf, save)
-    local n = x == DETAIL_X and i + 1 or i
-    ruleform.row(iconsLook, n, x, lookY(i, x), columnW, ROW_H, label)
-    swatches[#swatches + 1] = ruleform.swatch(iconsLook, x, lookY(i, x), columnW, ROW_H, popup, {
-      choices = { choice },
-      get = value,
-      rgbOf = rgbOf,
-      set = save,
-    }).show
-  end
-  for i, field in ipairs({ "background", "border" }) do
-    local title = field == "background" and "Background" or "Border"
-    swatch(DETAIL_X, 4 + i, title, { id = "all", label = "All bars" }, function()
-      return saved.group(selected)[field]
-    end, function(colour)
-      return savedgroups.tileRgb({ [field] = colour }, saved.tileColours(), field)
-    end, function(colour, unsaved)
-      if saved.setGroup(selected, field, colour, unsaved) then
-        changed()
-      end
-    end)
-    swatch(rightX, 3 + i, title .. ", all bars", { id = "default", label = "Default" }, function()
-      return saved.tileColours()[field]
-    end, function(colour)
-      return savedgroups.tileRgb({}, { [field] = colour }, field)
-    end, function(colour, unsaved)
-      if saved.setTileColour(field, colour, unsaved) then
-        changed()
-      end
-    end)
-  end
-  -- Built after the rows under it, so it opens over them.
-  controlsBy.grow = ruleform.dropdown(iconsLook, DETAIL_X, lookY(4, DETAIL_X), columnW, ROW_H, GROWS, setting("grow"))
+  local box = { x = DETAIL_X, y = CONTENT_Y, w = detailW, rowH = ROW_H }
+  -- The icons' settings, shown while the bar shows as icons, with the left column under Show as.
+  local iconsLook = draw.new(ui.Layer, tabLayers.look)
+  draw.size(iconsLook, width, height)
+  local iconRows = form.columns(iconsLook, box, popup, {
+    { kind = "skip", count = 1 },
+    field("stepper", "Icon size", "size", { limits = { min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX } }),
+    field("stepper", function()
+      local grow = saved.group(selected).grow
+      return (grow == "left" or grow == "right") and "Icons per column" or "Icons per row"
+    end, "perRow", { limits = { min = 1, max = savedgroups.PER_ROW_MAX } }),
+    field("stepper", "Spacing", "gap", { limits = { min = 0, max = savedgroups.GAP_MAX } }),
+    field("dropdown", "Grow", "grow", { choices = GROWS }),
+    ownColour("Background", "background"),
+    ownColour("Border", "border"),
+  }, {
+    field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
+    field("check", "Border when ready", "readyBorder"),
+    field("check", "Flash when ready", "readyFlash"),
+    sharedColour("Background, all bars", "background"),
+    sharedColour("Border, all bars", "border"),
+  })
   -- Show as, and the bars' settings while the bar shows as bars.
-  local timers = timerform.create(lookTab, DETAIL_X, rightX, ROWS_Y, columnW, ROW_H, popup, {
+  local timers = timerform.create(tabLayers.look, box, popup, {
     kind = "cooldown",
-    value = function()
+    get = function()
       return saved.group(selected).timers
     end,
-    set = function(field, value, unsaved)
-      if saved.setGroupTimer(selected, field, value, unsaved) then
+    set = function(name, value, unsaved)
+      if saved.setGroupTimer(selected, name, value, unsaved) then
         changed()
       end
     end,
   })
 
-  ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
-  ruleform.row(showTab, 2, rightX, rowY(2), columnW, ROW_H, "Also show the buff in its buff row")
-  controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
-  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show debuff time on your target")
-  controlsBy.targetTime = ruleform.check(showTab, rightX, rowY(3), columnW, ROW_H, setting("targetTime"))
-  ruleform.row(showTab, 4, rightX, rowY(4), columnW, ROW_H, "Warn when missing or running out")
-  controlsBy.warn = ruleform.check(showTab, rightX, rowY(4), columnW, ROW_H, setting("warn"))
-  -- Built after the rows under it, so its list opens over them.
-  controlsBy.abilities =
-    ruleform.dropdown(showTab, rightX, rowY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))
-  controlsBy.rule =
-    ruleform.create(showTab, DETAIL_X, ROWS_Y, columnW, ROW_H, "Show bar", showrules.SHOWS, setting("rule"))
+  local rule = field(nil, nil, "rule")
+  local showRows =
+    form.columns(tabLayers.show, box, popup, ruleform.rows("Show bar", showrules.SHOWS, rule.get, rule.set), {
+      field("dropdown", "Show abilities", "abilities", { choices = savedgroups.ABILITIES }),
+      field("check", "Also show the buff in its buff row", "buffRow"),
+      field("check", "Show debuff time on your target", "targetTime"),
+      field("check", "Warn when missing or running out", "warn"),
+    })
 
   -- Labels ----------------------------------------------------------------------------------------------
 
   local labelTable = nil
-  local buffControls = {}
+  local buffRow = nil
 
   -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff, and a button that
   -- copies them to every bar beside the table's Reset labels.
@@ -626,15 +604,14 @@ function cooldownpage.create(page, width, height, deps)
       end,
       resetAt = { x = 180, y = buttonsY - CONTENT_Y - tableH, w = 130 },
     })
-    ruleform.row(layer, 1, DETAIL_X, buffY, columnW, ROW_H, "While a buff runs")
     button(layer, "Copy to every bar", DETAIL_X, buttonsY, 170, BUTTON_H, "dark", function()
       popup.close()
       saved.copyLabels(selected)
       changed()
     end)
-
-    local styles = savedgroups.BUFF_STYLES
-    buffControls.buffStyle = ruleform.dropdown(layer, DETAIL_X, buffY, columnW, ROW_H, styles, setting("buffStyle"))
+    buffRow = form.create(layer, { x = DETAIL_X, y = buffY, w = form.columnW(detailW), rowH = ROW_H }, popup, {
+      field("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
+    })
   end
 
   -- The style whose list a bar with one for each shows here.
@@ -834,11 +811,6 @@ function cooldownpage.create(page, width, height, deps)
     local models = sampleTiles(keys)
     showTiles(keys, models)
     showPreview(group, models)
-    for field, control in pairs(controlsBy) do
-      control.show(group[field])
-    end
-    local columns = group.grow == "left" or group.grow == "right"
-    set(perRowLabel, "content", columns and "Icons per column" or "Icons per row")
     if tab == "labels" and labelTable == nil then
       buildLabels()
     end
@@ -848,15 +820,12 @@ function cooldownpage.create(page, width, height, deps)
     end
     if labelTable ~= nil then
       labelTable.show()
-    end
-    for field, control in pairs(buffControls) do
-      control.show(group[field])
-    end
-    for _, show in ipairs(swatches) do
-      show()
+      buffRow.show()
     end
     set(iconsLook, "hidden", group.timers.show == "bars")
+    iconRows.show()
     timers.show()
+    showRows.show()
     popup.redraw()
     iconEditor.redraw()
   end
@@ -1038,8 +1007,8 @@ function cooldownpage.create(page, width, height, deps)
 
   iconEditor = iconeditor.create(page, DETAIL_X + (detailW - iconeditor.W) // 2, GRID_Y + GRID_H + 8, {
     art = tileIcon,
-    set = function(key, field, value)
-      saved.setTileIcon(key, field, value)
+    set = function(...)
+      saved.setTileIcon(...)
       changed()
     end,
     reset = function(key)

@@ -21,11 +21,11 @@ local dragdrop = require("src/dragdrop")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local form = require("src/form")
 local labels = require("src/labels")
 local labeltable = require("src/labeltable")
 local modules = require("src/modules")
 local presets = require("src/presets")
-local ruleform = require("src/ruleform")
 local scrollbar = require("src/scrollbar")
 local search = require("src/search")
 local savedappearance = require("src/savedappearance")
@@ -101,7 +101,6 @@ local ICON_X = 76
 local PICK_X = 90
 local ROW_PICK_W = 140
 local DISPLAY_ROW_H = 38
-local COLUMN_GAP = 14
 -- A tab's icon style: an appearance field and its choices, each with the value it saves.
 local AURA_ICONS =
   { { id = "plain", label = "Plain", value = false }, { id = "bars", label = "With bars", value = true } }
@@ -439,7 +438,7 @@ function buffspage.create(window, windowWidth, height, deps)
   local content = draw.new(ui.Layer, viewport)
   local contentH = 0
   -- The parts under the icons in page order, each { layer, y, h }, which relayout places and which hide once scrolled
-  -- wholly out of view; and the parts that show only while wholly in view, each { y, h, fit(inside), section }, y on
+  -- wholly out of view; and the parts that show only while wholly in view, each { y, h, clip(clipped), section }, y on
   -- section's layer, or on the content without one.
   local sections = {}
   local edged = {}
@@ -465,7 +464,7 @@ function buffspage.create(window, windowWidth, height, deps)
     end
     for _, part in ipairs(edged) do
       local top = (part.section and part.section.y or 0) + part.y - scroll
-      part.fit(top >= 0 and top + part.h <= height)
+      part.clip(top < 0 or top + part.h > height)
     end
     if moved then
       deps.tooltip.hide()
@@ -508,8 +507,8 @@ function buffspage.create(window, windowWidth, height, deps)
   edged[#edged + 1] = {
     y = GROUPS_Y,
     h = TAB_H,
-    fit = function(inside)
-      set(nameField, "hidden", not inside or not (tabDef ~= nil and tabDef.custom))
+    clip = function(clipped)
+      set(nameField, "hidden", clipped or not (tabDef ~= nil and tabDef.custom))
     end,
   }
   -- The group whose name the field shows; a change arriving after another tab was chosen is ignored.
@@ -574,14 +573,7 @@ function buffspage.create(window, windowWidth, height, deps)
     for _, c in ipairs({ icon.field, icon.buttons[1], icon.buttons[2] }) do
       wheel(c)
     end
-    local field = {
-      y = 0,
-      h = icon.fieldH,
-      fieldY = icon.fieldY,
-      fit = function(inside)
-        icon.clip(not inside)
-      end,
-    }
+    local field = { y = 0, h = icon.fieldH, fieldY = icon.fieldY, clip = icon.clip }
     edged[#edged + 1] = field
     return {
       layer = layer,
@@ -915,22 +907,22 @@ function buffspage.create(window, windowWidth, height, deps)
   local hint = text(panel, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, 14, innerW, 60)
 
   -- Everything the panel shows for an icon.
-  local form = draw.new(ui.Layer, panel)
-  rect(form, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
-  rect(form, tileicon.BACKGROUND, PANEL_PAD + 1, 13, PANEL_ICON - 2, PANEL_ICON - 2)
-  local formIcon = draw.new(ui.Sprite, form)
+  local iconPane = draw.new(ui.Layer, panel)
+  rect(iconPane, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
+  rect(iconPane, tileicon.BACKGROUND, PANEL_PAD + 1, 13, PANEL_ICON - 2, PANEL_ICON - 2)
+  local formIcon = draw.new(ui.Sprite, iconPane)
   draw.pos(formIcon, PANEL_PAD + 1, 13)
   draw.size(formIcon, PANEL_ICON - 2, PANEL_ICON - 2)
   local nameX = PANEL_PAD + PANEL_ICON + 12
-  local formName = text(form, FONTS.body, ui.AlignMode.TOPLEFT, nameX, 12, PANEL_W - nameX - 8, PANEL_ICON)
+  local formName = text(iconPane, FONTS.body, ui.AlignMode.TOPLEFT, nameX, 12, PANEL_W - nameX - 8, PANEL_ICON)
   set(formName, "rgb", COLOURS.accent)
-  local formInfo = text(form, FONTS.small, ui.AlignMode.TOPLEFT, PANEL_PAD, 64, innerW, 42)
+  local formInfo = text(iconPane, FONTS.small, ui.AlignMode.TOPLEFT, PANEL_PAD, 64, innerW, 42)
   set(formInfo, "rgb", COLOURS.mutedText)
   local function heading(parent, y, label)
     set(text(parent, FONTS.body, ui.AlignMode.TOPLEFT, PANEL_PAD, y, innerW, 22), "content", label)
   end
   -- The rows a buff row's or a debuff tab's icon sets: its row, Keep up, its weapons and its bar colour.
-  local rules = draw.new(ui.Layer, form)
+  local rules = draw.new(ui.Layer, iconPane)
 
   -- The tile of the icon shown and its src/showrules rule.
   local shownTile, shownRule = nil, nil
@@ -1053,13 +1045,10 @@ function buffspage.create(window, windowWidth, height, deps)
       end
     end,
   }
-  -- Under its heading at the panel's left edge, as a swatch sits at the right end of the row it is given.
-  local barColour = ruleform.swatch(
+  local barColour = form.swatch(
     rules,
-    0,
-    BAR_Y,
-    PANEL_PAD + ruleform.PAD + ruleform.DROPDOWN_W,
-    OPTION_H + 4,
+    PANEL_PAD,
+    BAR_Y + 2,
     panelPopup,
     barColourSetting(function()
       return chosen
@@ -1067,18 +1056,16 @@ function buffspage.create(window, windowWidth, height, deps)
   )
   wheel(barColour.edge)
   local FORM_H = BAR_Y + OPTION_H + 4 + PANEL_PAD
-  draw.size(form, PANEL_W, FORM_H)
+  draw.size(iconPane, PANEL_W, FORM_H)
   draw.size(rules, PANEL_W, FORM_H)
   -- A custom group's icon sets only its bar colour, which its other rows share.
-  local ownForm = draw.new(ui.Layer, form)
+  local ownForm = draw.new(ui.Layer, iconPane)
   draw.size(ownForm, PANEL_W, FORM_H)
   heading(ownForm, ROW_Y - 26, "Bar colour")
-  local ownColour = ruleform.swatch(
+  local ownColour = form.swatch(
     ownForm,
-    0,
-    ROW_Y,
-    PANEL_PAD + ruleform.PAD + ruleform.DROPDOWN_W,
-    OPTION_H + 4,
+    PANEL_PAD,
+    ROW_Y + 2,
     panelPopup,
     barColourSetting(function()
       return chosen
@@ -1092,7 +1079,7 @@ function buffspage.create(window, windowWidth, height, deps)
   -- shows only its bar colour.
   function showPanel(t, bottom)
     local custom = tabDef.custom == true
-    set(form, "hidden", t == nil)
+    set(iconPane, "hidden", t == nil)
     set(hint, "hidden", t ~= nil)
     set(hint, "content", custom and CUSTOM_HINT or HINT)
     local panelH = t == nil and HINT_H or custom and OWN_H or FORM_H
@@ -1168,16 +1155,21 @@ function buffspage.create(window, windowWidth, height, deps)
     }
   end
 
-  -- Adds fields, each { y, h, clip(clipped) } with y on section's layer, to the parts that show only while wholly
-  -- in view.
-  local function clipFields(s, fields)
-    for _, f in ipairs(fields) do
-      f.section = s
-      f.fit = function(inside)
-        f.clip(not inside)
-      end
-      edged[#edged + 1] = f
-    end
+  -- The scrolled view of section, as src/form and src/labeltable take one.
+  local function viewOf(s)
+    return {
+      wheel = wheel,
+      lands = function(y, h)
+        return inView(s.y + y) and inView(s.y + y + h - 1)
+      end,
+      edge = function(part)
+        part.section = s
+        edged[#edged + 1] = part
+      end,
+      moved = function()
+        scrollTo(scroll)
+      end,
+    }
   end
 
   -- A heading reading label at y on parent.
@@ -1230,18 +1222,7 @@ function buffspage.create(window, windowWidth, height, deps)
         saved.resetElementLabels(savedappearance.LABEL_GROUPS[labelsRow])
       end
     end,
-  }, {
-    wheel = wheel,
-    lands = function(top, h)
-      return inView(labelsSection.y + top) and inView(labelsSection.y + top + h - 1)
-    end,
-    edge = function(field)
-      clipFields(labelsSection, { field })
-    end,
-    moved = function()
-      scrollTo(scroll)
-    end,
-  })
+  }, viewOf(labelsSection))
   labelsSection.h = tableY + labelTable.h
 
   -- Display: a button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar
@@ -1264,62 +1245,55 @@ function buffspage.create(window, windowWidth, height, deps)
     wheel(picks[i].bg)
   end
   local formY = TAB_H + 10
-  local columnW = (sectionW - COLUMN_GAP) // 2
-  local rightX = MARGIN + columnW + COLUMN_GAP
-  local timers = timerform.create(display, MARGIN, rightX, formY, columnW, DISPLAY_ROW_H, popupIn(displaySection), {
+  local displayPopup, displayView = popupIn(displaySection), viewOf(displaySection)
+  local box = { x = MARGIN, y = formY, w = sectionW, rowH = DISPLAY_ROW_H }
+  local timers = timerform.create(display, box, displayPopup, {
     kind = "aura",
-    value = function()
+    get = function()
       return saved.auraTimers(labelsRow)
     end,
-    set = function(field, value, preview)
-      if saved.setAuraTimer(labelsRow, field, value, preview) then
+    set = function(field, value, unsaved)
+      if saved.setAuraTimer(labelsRow, field, value, unsaved) then
         changed()
       end
     end,
     styleColour = {
-      value = saved.styleColour,
-      set = function(name, rgb, preview)
-        if saved.setStyleColour(name, rgb, preview) then
+      get = saved.styleColour,
+      set = function(name, rgb, unsaved)
+        if saved.setStyleColour(name, rgb, unsaved) then
           changed()
         end
       end,
     },
-    wheel = wheel,
-    lands = function(y)
-      return inView(displaySection.y + y)
-    end,
-  })
-  clipFields(displaySection, timers.fields)
-  -- Hides a dropdown's list unless its row is wholly in view, since a click on a list cannot tell where it landed.
-  local function edgeDropdown(d)
-    edged[#edged + 1] = {
-      section = displaySection,
-      y = d.y,
-      h = d.h,
-      fit = function(inside)
-        set(d.list, "hidden", not inside)
-      end,
-    }
-  end
-  for _, d in ipairs(timers.dropdowns) do
-    edgeDropdown(d)
-  end
-  -- Each icon style's row on a layer of its own, by field, beside Show as. Built last, so its list opens over the
-  -- rows under it.
+  }, displayView)
+  -- Each icon style's row on a layer of its own beside Show as. Built last, so its list opens over the rows under it.
   local styleRows = {}
-  for _, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
-    local row = draw.new(ui.Layer, display)
-    row:SetSize(contentW, formY + DISPLAY_ROW_H)
-    ruleform.row(row, 1, rightX, formY, columnW, DISPLAY_ROW_H, iconStyle.label)
-    local dropdown = ruleform.dropdown(row, rightX, formY, columnW, DISPLAY_ROW_H, iconStyle.choices, function(id)
-      local value = style.find(iconStyle.choices, id).value
-      if value ~= saved.appearance()[iconStyle.field] then
-        saved.setAppearance(iconStyle.field, value)
-        changed()
-      end
-    end)
-    edgeDropdown({ y = formY, h = DISPLAY_ROW_H, list = dropdown.list })
-    styleRows[iconStyle.field] = { layer = row, dropdown = dropdown, style = iconStyle }
+  for i, iconStyle in ipairs({ AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }) do
+    local layer = draw.new(ui.Layer, display)
+    draw.size(layer, contentW, formY + DISPLAY_ROW_H)
+    local row = form.columns(layer, box, displayPopup, {}, {
+      {
+        kind = "dropdown",
+        label = iconStyle.label,
+        choices = iconStyle.choices,
+        get = function()
+          local value = saved.appearance()[iconStyle.field]
+          for _, choice in ipairs(iconStyle.choices) do
+            if choice.value == value then
+              return choice.id
+            end
+          end
+        end,
+        set = function(id)
+          local value = style.find(iconStyle.choices, id).value
+          if value ~= saved.appearance()[iconStyle.field] then
+            saved.setAppearance(iconStyle.field, value)
+            changed()
+          end
+        end,
+      },
+    }, displayView)
+    styleRows[i] = { layer = layer, style = iconStyle, show = row.show }
   end
   sections = { displaySection, labelsSection }
 
@@ -1333,17 +1307,11 @@ function buffspage.create(window, windowWidth, height, deps)
     if not listed then
       labelsRow = tabDef.labelRows[1].row
     end
-    local appearance = saved.appearance()
     local asBars = saved.auraTimers(labelsRow).show == "bars"
-    displaySection.h = formY + timers.rows() * DISPLAY_ROW_H
-    for field, row in pairs(styleRows) do
-      local shared = tabDef.iconStyle ~= nil and field == tabDef.iconStyle.field
-      set(row.layer, "hidden", not shared or asBars and row.style.iconsOnly == true)
-      for _, choice in ipairs(row.style.choices) do
-        if choice.value == appearance[field] then
-          row.dropdown.show(choice.id)
-        end
-      end
+    displaySection.h = formY + timers.h()
+    for _, row in ipairs(styleRows) do
+      set(row.layer, "hidden", row.style ~= tabDef.iconStyle or asBars and row.style.iconsOnly == true)
+      row.show()
     end
     timers.show()
     local picking = tabDef == TABS[1]
