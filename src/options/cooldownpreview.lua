@@ -2,6 +2,7 @@
 -- of every label on the icon chosen.
 local ammo = require("src/track/ammo")
 local controls = require("src/ui/controls")
+local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local savedgroups = require("src/settings/savedgroups")
@@ -18,8 +19,6 @@ local SAMPLE_COUNT = "2"
 -- 22 s of 30 left.
 local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 / 30 }
 
--- The space between the strip's edge and icons moved toward it.
-local EDGE = 2
 local NONE = {}
 
 -- The tile model of the ith ability shown, on cooldown for a sample time or ready. chosen has a count of charges and a
@@ -72,19 +71,22 @@ local function sampled(models, chosen)
   end
 end
 
--- Whether a label of the icons in tiles sits outside above them, and whether one does below. shared holds their bar's
--- settings by label id, and ownOf(key) those an icon has of its own, which go first.
-local function outsideRows(tiles, shared, ownOf)
-  local above, below = false, false
+-- The labels of the icons in tiles on group in look, as labels.strip takes them. ownOf(key) gives the settings an icon
+-- has of its own, which go before the bar's.
+local function drawnLabels(tiles, group, look, ownOf)
+  local drawn = {}
   for _, tile in ipairs(tiles) do
     local own = ownOf(tile.key)
-    for id, setting in pairs(shared) do
-      setting = own[id] or setting
-      local place = setting.on and setting.outside and labels.shownPlace(setting)
-      above, below = above or place == 2, below or place == 8
+    for id, setting in pairs(group.labels) do
+      -- An item shows its item name, and an ability its own.
+      if id ~= (tile.item and "name" or "itemName") then
+        setting = own[id] or setting
+        local points = setting.size == "hud" and cooldowntile.points(id, group.size, look) or setting.size
+        drawn[#drawn + 1] = { setting = setting, points = points }
+      end
     end
   end
-  return above, below
+  return drawn
 end
 
 -- A strip w by h at x, y on parent, for the page's deps. Returns show(group, models, styleName, chosen, label), which
@@ -113,27 +115,24 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     for i = 1, count do
       tiles[i] = sample(models[skipped + i], i, skipped + i == at, label)
     end
-    local shown = savedgroups.bar(group)
+    local shown, look = savedgroups.bar(group), style.look(saved.appearance(), styleName)
+    local above, below = 0, 0
     shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
     if shown.timers.show == "bars" then
       tiles = firstCooling(tiles, math.max(1, h // (shown.timers.height + 2)))
       shown.timers.grow = "down"
+    else
+      local drawn = drawnLabels(tiles, group, look, function(key)
+        local art = saved.tileIcon(key)
+        return art and art.labels or NONE
+      end)
+      shown.size, above, below = labels.strip(drawn, group.size, h - 2)
     end
-    preview.setLook(style.look(saved.appearance(), styleName))
+    preview.setLook(look)
     preview.configure(shown, saved.tileColours())
     preview.update(tiles)
     local b, o = preview.bounds, preview.origin
-    -- Icons with labels only above or only below them move to give those the room.
-    local room = h - 2 - b.h
-    local above, below = outsideRows(tiles, group.labels, function(key)
-      local art = saved.tileIcon(key)
-      return art and art.labels or NONE
-    end)
-    local top = room // 2
-    if above ~= below then
-      top = above and room - EDGE or EDGE
-    end
-    draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, top - b.y - o.y)
+    draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, above + (h - 2 - above - below - b.h) // 2 - b.y - o.y)
   end
 end
 

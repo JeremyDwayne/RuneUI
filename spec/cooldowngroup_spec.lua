@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local savedgroups = require("src/settings/savedgroups")
@@ -799,6 +800,24 @@ describe("cooldowngroup", function()
     g.step(0.52, 0.02)
     g.update({ ready })
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("does not flash Ammo in use for other ammo picked while the last one's cooldown runs", function()
+    local g = group()
+    g.configure(savedgroups.bar({ readyFlash = true }))
+    local function flashes()
+      return fake.find(function(c, d)
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+      end) ~= nil
+    end
+    local function show(name, cooldown)
+      g.update({ ammo.tile({ name = name, short = name, icon = 1, cooldown = cooldown, cooldownSeconds = 30 }) })
+      return flashes()
+    end
+    show("Deathspore arrows", "20")
+    assert.is_false(show("Ful arrows"))
+    show("Deathspore arrows", "1")
+    assert.is_true(show("Deathspore arrows"))
   end)
 
   it("keeps a recharge bar moving past the flash on its tile", function()

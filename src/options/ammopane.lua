@@ -14,7 +14,6 @@ local tabs = require("src/ui/tabs")
 
 local ammopane = {}
 
-local PREVIEW_GAP = 60
 local TAB_W = 116
 local ROW_H = 38
 local TABS = {
@@ -55,21 +54,33 @@ function ammopane.create(layer, width, height, box, deps, state)
   local stageW, stageH = box.w - 2, box.previewH - 2
   local preview = { icon = deps.view.ammoIcon(stage), text = deps.view.ammoText(stage) }
 
-  -- Draws both elements side by side in the middle of the preview, each as its settings make it even while off.
+  -- The labels the icon draws on it or outside it in look, as labels.strip takes them.
+  local function drawnLabels(look)
+    local settings, drawn = saved.ammo().icon, {}
+    for id, shown in pairs({ name = settings.name == "on", stacks = settings.stacks == "number" }) do
+      if shown then
+        local setting = settings.labels[id]
+        drawn[#drawn + 1] = { setting = setting, points = labels.points(setting, look, ammoicon.ROLES[id]) }
+      end
+    end
+    return drawn
+  end
+
+  -- Draws the icon in the middle of the preview's left half and the text in its right, each as its settings make it
+  -- even while off.
   local function showPreview()
     local look = style.look(saved.appearance(), deps.tracker.style(), saved.bars())
-    local total = -PREVIEW_GAP
-    for _, def in ipairs(savedammo.ELEMENTS) do
+    local size, above, below = labels.strip(drawnLabels(look), saved.ammo().icon.size, stageH)
+    for i, def in ipairs(savedammo.ELEMENTS) do
       local element = preview[def.id]
+      local top, bottom = 0, 0
+      if def.id == "icon" then
+        top, bottom = above, below
+      end
       element.setLook(look)
-      element.update(ammo.SAMPLE, setmetatable({ on = true }, { __index = saved.ammo()[def.id] }), true)
-      total = total + PREVIEW_GAP + element.bounds.w
-    end
-    local left = (stageW - total) // 2
-    for _, def in ipairs(savedammo.ELEMENTS) do
-      local element = preview[def.id]
-      draw.pos(element.layer, left, (stageH - element.bounds.h) // 2)
-      left = left + element.bounds.w + PREVIEW_GAP
+      element.update(ammo.SAMPLE, setmetatable({ on = true, size = size }, { __index = saved.ammo()[def.id] }), true)
+      local b = element.bounds
+      draw.pos(element.layer, (2 * i - 1) * stageW // 4 - b.w // 2, top + (stageH - top - bottom - b.h) // 2)
     end
   end
 

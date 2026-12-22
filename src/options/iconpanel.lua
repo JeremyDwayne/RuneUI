@@ -237,32 +237,48 @@ local function lookColumn(layer, x, y, bar, e, popup, choose)
   end
 end
 
--- A button at x, y on layer showing how a label lines up with its icon as three lines of text. onPick(align) takes the
--- next align as it is clicked. Returns show(align, applies), which leaves only faint lines while align moves nothing.
+-- Three lines of text in the middle of an align button's box at x, y on layer, lined up as a label is with its icon.
+-- Returns { canvas, show(at, rgb) }: at is the align's index in labels.ALIGNS.
+local function alignLines(layer, x, y)
+  local canvas = draw.new(ui.Canvas, layer)
+  draw.pos(canvas, x + (ALIGN_W - LINES_W) // 2, y + (SMALL_H - 10) // 2)
+  draw.size(canvas, LINES_W, 10)
+  local shownAt, shownRgb = nil, nil
+  return {
+    canvas = canvas,
+    show = function(at, rgb)
+      if at == shownAt and rgb == shownRgb then
+        return
+      end
+      shownAt, shownRgb = at, rgb
+      canvas:Clear()
+      for i, w in ipairs(LINES) do
+        canvas:AddRectangle((LINES_W - w) * (at - 1) // 2, (i - 1) * 4, w, 2, draw.opaque(rgb))
+      end
+    end,
+  }
+end
+
+local function alignIndex(align)
+  for i, choice in ipairs(labels.ALIGNS) do
+    if choice.id == align then
+      return i
+    end
+  end
+end
+
+-- A button at x, y on layer showing how a label lines up with its icon. onPick(align) takes the next align as it is
+-- clicked. Returns show(align, applies), which leaves only faint lines while align moves nothing.
 local function alignButton(layer, x, y, onPick)
   local at = 1
   local button = controls.option(layer, "", x, y, ALIGN_W, SMALL_H, function()
     onPick(labels.ALIGNS[at % #labels.ALIGNS + 1].id)
   end)
-  local glyph = draw.new(ui.Canvas, layer)
-  draw.pos(glyph, x + (ALIGN_W - LINES_W) // 2, y + (SMALL_H - 10) // 2)
-  draw.size(glyph, LINES_W, 10)
-  local shown = nil
+  local lines = alignLines(layer, x, y)
   return function(align, applies)
+    at = alignIndex(align)
     draw.hideAll({ button.canvas, button.bg }, not applies)
-    local key = align .. tostring(applies)
-    if key == shown then
-      return
-    end
-    shown = key
-    glyph:Clear()
-    for i, choice in ipairs(labels.ALIGNS) do
-      at = choice.id == align and i or at
-    end
-    for i, w in ipairs(LINES) do
-      local rgb = applies and COLOURS.text or COLOURS.bronze
-      glyph:AddRectangle((LINES_W - w) * (at - 1) // 2, (i - 1) * 4, w, 2, draw.opaque(rgb))
-    end
+    lines.show(at, applies and COLOURS.text or COLOURS.bronze)
   end
 end
 
@@ -299,6 +315,7 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
   local showAlign = alignButton(own, inRow(ALIGN_X), buttonY, save("align"))
   local barredSide = text(barred, FONTS.small, CENTRE, inRow(SIDE_X), 0, SIDE_W, ROW_H)
   set(barredSide, "rgb", COLOURS.mutedText)
+  local barredLines = alignLines(barred, inRow(ALIGN_X), buttonY)
   local fieldY, limits = (ROW_H - FIELD_H) // 2, labels.NUDGE
   local columns = {
     { field = "x", x = inRow(X_X), w = NUDGE_W, limits = limits },
@@ -342,6 +359,8 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
       showAlign(setting.align, labels.aligns(setting))
     else
       set(barredSide, "content", sideName)
+      set(barredLines.canvas, "hidden", not labels.aligns(setting))
+      barredLines.show(alignIndex(setting.align), COLOURS.mutedText)
     end
     local step = { step = bar.saved.appearance().textStep }
     for _, c in ipairs(columns) do
