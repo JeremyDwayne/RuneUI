@@ -29,7 +29,7 @@ local damagemeter = require("src/damagemeter")
 local entities = require("src/entities")
 local frames = require("src/frames")
 local gameui = require("src/gameui")
-local hudparts = require("src/hudparts")
+local grouphud = require("src/grouphud")
 local icons = require("src/icons")
 local keys = require("src/keys")
 local menus = require("src/menus")
@@ -43,9 +43,7 @@ local resourcebars = require("src/resourcebars")
 local ribbon = require("src/ribbon")
 local savedammo = require("src/savedammo")
 local settings = require("src/settings")
-local rolepicker = require("src/rolepicker")
 local showrules = require("src/showrules")
-local sidebar = require("src/sidebar")
 local spirits = require("src/spirits")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
@@ -92,34 +90,43 @@ local auraNames = icons.index(catalog.names, {
   itemName = adapter.itemName,
   describe = adapter.structInfo,
 })
--- The group's roster, which the party grid draws.
+-- The group's roster, which src/grouphud reads and draws, and which players of it are in view.
 local partyTracker = party.tracker()
 -- Built first, so the names draw under the rest of the HUD.
 local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = partyTracker.near })
 local names = nearby.names
 Event.Draw.Subscribe("nameplates", names.frame)
 local tooltip = view.tooltip(hud, true)
--- Cells over the game's group window rows while it shows, on the plugin layer so they draw over the window, with
--- a tooltip of their own there. Not a HUD element: the rows place them.
-local rowTooltip = view.tooltip(top, true)
-local rowCells = view.partyGrid(top, rowTooltip)
-local NO_ROW_CELLS = { hidden = true }
 local optionsWindow, refresh
-local elements = {
-  player = view.playerFrame(hud),
-  target = view.targetFrame(hud),
-  party = view.partyGrid(hud, tooltip),
-}
+-- What the parts of the HUD call back, given before the options window exists.
+local function placeAll()
+  optionsWindow.placeAll()
+end
+local function redraw()
+  refresh()
+end
+local function configuring()
+  return optionsWindow.configuring()
+end
+-- Every element edit mode places, by name.
+local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
+local group = grouphud.create(hud, top, tooltip, {
+  saved = saved,
+  on = on,
+  wants = wants,
+  tracker = partyTracker,
+  configuring = configuring,
+  placeAll = placeAll,
+  refresh = redraw,
+})
+elements.party = group.party
+elements.sidebar = group.sidebar
 local damageMeter = damagemeter.create(hud, top, {
   saved = saved,
   store = store,
   character = character,
-  placeAll = function()
-    optionsWindow.placeAll()
-  end,
-  refresh = function()
-    refresh()
-  end,
+  placeAll = placeAll,
+  refresh = redraw,
 })
 elements.meter = damageMeter.element
 elements.ammoIcon = view.ammoIcon(hud)
@@ -151,7 +158,7 @@ end
 -- page's setting fades or hides it, but for the party grid, the group sidebar, the minimap button and the damage
 -- meter, which has an out of combat setting of its own.
 view.holdable(elements)
-view.holdable({ elements.party, elements.meter, minimapIcon }, true)
+view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker(function(key)
   return saved.fromEssence(key)
 end)
@@ -394,7 +401,7 @@ Event.Logic.Subscribe("hud", function()
 end)
 local pressed = keys.follow(function(held)
   tooltip.shift(held)
-  rowTooltip.shift(held)
+  group.shift(held)
 end)
 Event.Logic.Subscribe("press", function()
   bars.press(pressed(LOGIC_SECONDS))
@@ -426,81 +433,9 @@ local function restyle()
   look = styling.look(saved.appearance(), equipped, saved.bars(), saved.partyTiers())
   lookVersion, lookBars, lookParty = version, barsVersion, partyVersion
   lookStyle = equipped
-  rowCells.setLook(look)
+  group.cells.setLook(look)
   names.setLook(look.plates)
   return view.setLook(elements, look)
-end
-
--- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, the group
--- window as last read.
-local own = {}
-local groupReads = { open = false }
-local groupSidebar
-
--- Redraws the party grid from the game's group window and the player's own lifepoints, reading neither and hiding
--- the grid while the Party frames module is off. Returns whether its bounds changed.
-local GROUP_CLOSED = { open = false }
-local NO_PARTY = { hidden = true }
-local function updateParty(playerReads)
-  groupReads = wants.group and adapter.groupReads() or GROUP_CLOSED
-  partyTracker.read(groupReads)
-  own.name = playerReads.name
-  names.setSelf(own.name)
-  own.lifepoints = playerReads.lifepoints
-  own.max = frames.labelMax(playerReads.lifepointsLabel)
-  elements.party.inUse = on.party
-  return elements.party.update(on.party and partyTracker.model(own, saved.partyTiers()) or NO_PARTY)
-end
-
--- Stands the party grid and the sidebar in for the game's group window while the setting is on, by
--- src/sidebar's mode, each server tick. With the setting off or the world map open, everything goes back.
--- - Alone in a window frame of its own, the window is held transparent, so no window tabbed beside it is
---   touched. The hold outlasts a closed window, so the window is never seen on opening. While it is open, each
---   of its buttons sits under a tile of the sidebar, or Leave Group alone under the folded sidebar's one tile,
---   and the layers above its rows are sized round the party cells, so each member row's click area sits under
---   that member's cell. The layers take the sidebar in only while the cursor is on it.
--- - Sharing its frame, the window shows as the game draws it, the sidebar shows only the group's size and Ready
---   text, and a party cell covers each member row's name, number and bar.
-local function updateSidebar()
-  local state = saved.sidebar()
-  local open = groupReads.open
-  local mode = sidebar.mode({
-    on = state.on,
-    collapsed = state.collapsed,
-    map = mapOpen,
-    frame = state.on and not mapOpen and adapter.groupFrame() or nil,
-    open = open,
-    members = open and #groupReads.rows or 0,
-    canDraw = groupSidebar.canDraw(),
-  })
-  local held = mode.held
-  -- The window's buttons and rows are moved only while it is held and open.
-  local placed = held and open
-  local rows = placed and #groupReads.rows or 0
-  gameui.holdGroupWindow(held, rows, open, mode.tiles)
-  local buttons = nil
-  if placed then
-    buttons = adapter.groupButtons()
-  elseif mode.sidebar == "status" and not state.collapsed then
-    buttons = sidebar.status(adapter.groupButtons())
-  end
-  local column, moved = groupSidebar.update(mode.sidebar ~= nil, buttons)
-  if moved then
-    optionsWindow.placeAll()
-  end
-  local boxes = placed and elements.party.rowBoxes() or nil
-  gameui.spreadGroupWindow(boxes, rows, held and column or nil, groupSidebar.hovered)
-  if held and column ~= nil then
-    gameui.placeGroupButtons(column)
-  end
-  gameui.placeGroupRows(boxes, rows)
-  local cellBoxes = mode.cells and adapter.groupRowBoxes(#groupReads.rows) or nil
-  local model = NO_ROW_CELLS
-  if cellBoxes ~= nil then
-    local left, up = hudparts.screenPos(rowCells.layer, 0, 0)
-    model = partyTracker.rowModel(own, saved.partyTiers(), cellBoxes, left, up)
-  end
-  rowCells.update(model)
 end
 
 -- The src/ammo model of the ammo or spell in use for the worn weapon's style, or nil with none or while
@@ -566,7 +501,8 @@ local function updateFrames(appearance)
   if wants.effects then
     effectsTracker.observe(targetReads.target, target.debuffs or NONE)
   end
-  if updateParty(playerReads) then
+  names.setSelf(playerReads.name)
+  if group.update(playerReads) then
     moved = true
   end
   return target, moved
@@ -721,7 +657,7 @@ function refresh()
     optionsWindow.placeAll()
   end
   barTips.update()
-  updateSidebar()
+  group.updateSidebar(mapOpen)
   optionsWindow.redrawPage()
 end
 
@@ -734,16 +670,6 @@ local function profileChanged()
   refresh()
   optionsWindow.placeAll()
 end
-
--- The role picker, opened from the Set role entry in a party member's right click menu. Esc closes it
--- before anything under it.
-local rolePicker = rolepicker.create(top, {
-  tags = partyTracker.tags,
-  toggleTag = partyTracker.toggleTag,
-  clearTags = partyTracker.clearTags,
-  bosses = require("src/bossroles"),
-  refresh = refresh,
-})
 
 optionsWindow = options.create(top, {
   saved = saved,
@@ -766,9 +692,7 @@ optionsWindow = options.create(top, {
   configured = showHud,
   profileChanged = profileChanged,
   escape = function()
-    local open = rolePicker.isOpen()
-    rolePicker.close()
-    return minimapIcon.cancel() or open or damageMeter.escape()
+    return group.closePicker() or minimapIcon.cancel() or damageMeter.escape()
   end,
 })
 -- A click on the minimap button opens the options, and a drag saves where it was left.
@@ -789,50 +713,10 @@ end
 Event.Draw.Subscribe("meter", damageMeter.follow)
 Event.Draw.Subscribe("minimap", minimapIcon.follow)
 
--- The sidebar draws over the game's own buttons, so it sits on the plugin layer, and is one of the elements so
--- edit mode places it.
-groupSidebar = sidebar.create(top, {
-  saved = saved,
-  blocked = optionsWindow.configuring,
-  changed = refresh,
-})
-elements.sidebar = groupSidebar
-view.holdable({ groupSidebar }, true)
-
--- Opens the picker for the member called name beside their cell over the game's group window, else their party cell,
--- or mid screen when they have left the group while the menu was open.
-local function pickRole(name)
-  local x, y = rowCells.cornerOf(name)
-  if x == nil then
-    x, y = elements.party.cornerOf(name)
-  end
-  if x ~= nil then
-    rolePicker.open(name, x + 4, y)
-  else
-    rolePicker.open(name, (tonumber(top.width) or 0) // 2, (tonumber(top.height) or 0) // 3)
-  end
-end
-
 local add = adapter.addMenuEntry
 menus.subscribe({
   menus.minimap({ icon = minimapIcon, options = optionsWindow, ribbon = ribbon, saved = saved, add = add }),
-  menus.role({
-    -- Makes no client call while the group window is closed or lists no one, and two reads for an entry that is not on
-    -- an interface.
-    row = function(e)
-      if not groupReads.open or #groupReads.rows == 0 then
-        return nil
-      end
-      local row = adapter.groupRowEntry(e)
-      local member = row and groupReads.rows[row]
-      return member and member.name
-    end,
-    hovered = function()
-      return rowCells.hovered() or elements.party.hovered()
-    end,
-    pick = pickRole,
-    add = add,
-  }),
+  menus.role({ row = group.menuMember, hovered = group.hoveredMember, pick = group.pickRole, add = add }),
   menus.plates({
     -- Reads nothing while both kinds of names are off.
     read = function(e)
@@ -914,7 +798,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     damageMeter.tick(combat == 1)
   end
   nearby.tick()
-  rolePicker.tick()
+  group.tick()
   if character ~= nil and book.step() then
     tracker.seed(book.info())
     tracker.seed(saved.known())
@@ -963,8 +847,7 @@ end)
 refresh()
 
 function PluginShutdown()
-  rolePicker.close()
-  rolePicker.tick()
+  group.destroy()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
@@ -973,9 +856,7 @@ function PluginShutdown()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end
-  rowCells.layer:Destroy()
   tooltip.destroy()
-  rowTooltip.destroy()
 end
 
 log("loaded")
