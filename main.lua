@@ -53,6 +53,7 @@ local targeteffects = require("src/track/targeteffects")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 local windowskin = require("src/game/windowskin")
+local windowtrim = require("src/ui/windowtrim")
 
 -- Layers ----------------------------------------------------------------------------------------------------
 
@@ -66,6 +67,8 @@ local bottom = ui.Interfaces:GetComponent(interfaces.BOTTOM_LAYER)
 if bottom == nil or bottom.width ~= hud.width or bottom.height ~= hud.height then
   bottom = hud
 end
+
+windowskin.drawWith(windowtrim)
 
 -- Settings --------------------------------------------------------------------------------------------------
 
@@ -285,7 +288,7 @@ end
 function refresh()
   readModules()
   local appearance = saved.appearance()
-  gameui.apply(appearance, saved.windowOpacities(), hides)
+  gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
   local restyled = restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)

@@ -66,7 +66,7 @@ describe("savedappearance", function()
       minimapY = 0,
       meterOutOfCombat = "show",
       meterOpacity = 50,
-      meterRate = "dps",
+      meterRate = "dpm",
       meterAbilities = true,
       meterWidth = 272,
       runColour = "default",
@@ -91,6 +91,8 @@ describe("savedappearance", function()
       textColour = "auto",
       playerColour = "default",
       targetColour = "default",
+      playerHealthColour = false,
+      targetHealthColour = false,
       border = "runeui",
       lifepoints = "short",
       playerWidth = 250,
@@ -115,7 +117,7 @@ describe("savedappearance", function()
       hoverBar3 = true,
       hoverBar4 = true,
       hoverBar5 = true,
-      hoverAllBars = false,
+      hoverAllBars = true,
       combatBuffsIcon = 40,
       upkeepBuffsIcon = 30,
       playerDebuffsIcon = 30,
@@ -124,7 +126,9 @@ describe("savedappearance", function()
       debuffEdge = "orange",
       restyleWindows = true,
       windowFrameColour = "default",
+      windowFrameBrightness = 30,
       windowBackgroundColour = "default",
+      windowBackgroundBrightness = 15,
       windowOpacity = 100,
       outOfCombat = "show",
       outOfCombatOpacity = 30,
@@ -184,7 +188,7 @@ describe("savedappearance", function()
         lifepoints = "all",
         playerWidth = 175,
         targetHeight = 100,
-        windowFrameColour = "style",
+        windowFrameColour = "none",
         windowBackgroundColour = -1,
         windowOpacity = 42,
         plateFont = "papyrus",
@@ -304,6 +308,18 @@ describe("savedappearance", function()
     s.setAppearance("edge", "outline")
     s.setAppearance("texture", "horizontal")
     assert.are.equal(start + 2, s.appearanceVersion())
+  end)
+
+  it("saves nothing for a value already saved, and says whether one changed", function()
+    local store = fakeStore()
+    local s = savedappearance.load(store)
+    assert.is_true(s.setAppearance("playerWidth", 300))
+    local writes, version = store.writes, s.appearanceVersion()
+    assert.is_false(s.setAppearance("playerWidth", 300))
+    assert.are.same({ writes, version }, { store.writes, s.appearanceVersion() })
+    s.setAppearance("playerWidth", 310, true)
+    assert.is_true(s.setAppearance("playerWidth", 310))
+    assert.are.equal(writes + 1, store.writes)
   end)
 
   it("hides the default target panel until showing it is chosen, keeping the texture beside it", function()

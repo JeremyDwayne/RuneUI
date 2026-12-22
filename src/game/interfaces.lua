@@ -110,6 +110,15 @@ interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
 interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
 interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
+-- The sprites that say where a window frame's edges are: the line over what the window holds, one sprite with tabs
+-- and another without, the sides, the line under its tabs, and the background behind its content. The first line is
+-- under the title bar, or at the top of a frame without one: any frame while the interface is locked, and an action
+-- bar's.
+interfaces.FRAME_LINE = id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE
+interfaces.FRAME_LINE_TABS = id.Sprite.RS3_CHILD_TAB_BUFFER_TOP
+interfaces.FRAME_SIDE = id.Sprite.RS3_CHILD_FRAME_SIDE
+interfaces.FRAME_TAB_BAR = id.Sprite.RS3_CHILD_TAB_BAR_TILE
+interfaces.FRAME_CONTENT = id.Sprite.RS3_CHILD_CONTENT_TILE
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
@@ -306,6 +315,35 @@ end
 -- building a closure per write.
 function interfaces.write(obj, field, value)
   pcall(assign, obj, field, value)
+end
+
+-- The fields of a game component's position and size: offsets, and shares of its parent's size and of its own.
+local LAYOUT_FIELDS = {
+  position = { "x", "y", "xParentPc", "yParentPc", "xSelfPc", "ySelfPc" },
+  size = { "width", "height", "widthParentPc", "heightParentPc" },
+}
+
+-- How the client lays c out, as its position's and size's fields by name, or nil when one does not read. A
+-- part laid out by a share of its parent follows the parent, which the box it resolves to does not say.
+function interfaces.layoutOf(c)
+  local layout = {}
+  for property, fields in pairs(LAYOUT_FIELDS) do
+    local value = interfaces.read(c, property)
+    for _, field in ipairs(fields) do
+      local n = value ~= nil and interfaces.read(value, field)
+      if type(n) ~= "number" then
+        return nil
+      end
+      layout[field] = n
+    end
+  end
+  return layout
+end
+
+-- Lays c out as interfaces.layoutOf read it.
+function interfaces.setLayout(c, layout)
+  c:SetPos(layout.x, layout.y, layout.xParentPc, layout.yParentPc, layout.xSelfPc, layout.ySelfPc)
+  c:SetSize(layout.width, layout.height, layout.widthParentPc, layout.heightParentPc)
 end
 
 local function results(ok, ...)

@@ -183,10 +183,11 @@ bardefs.HEIGHTS = {
   cast = { min = 14, max = 40 },
 }
 
-local HEIGHT = { globalbar = 3, resource = 14, souls = 6, necrosis = 6, sparks = 6, reave = 6, bloodlust = 6 }
-HEIGHT.ice, HEIGHT.bow, HEIGHT.corruption = 6, 6, 6
+-- The height each bar starts at, a stack bar left out at STACK_HEIGHT. The ammo stacks bars are taller for the count
+-- and times they write.
+local HEIGHT = { globalbar = 4, resource = 14, castbar = 18, familiarLife = 12, familiarPoints = 12 }
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
-HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
+local STACK_HEIGHT = 10
 
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match is true
 -- for the adrenaline bar's width, "parent" for that of what the bar is anchored above or below, as
@@ -197,8 +198,8 @@ HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
-  local bar = { on = not def.off, rule = rule, width = 278, height = HEIGHT[name], colour = "default", keep = def.keep }
-  bar.match = name ~= "resource" or "parent"
+  local bar = { on = not def.off, rule = rule, width = 278, match = "parent", colour = "default", keep = def.keep }
+  bar.height = HEIGHT[name] or STACK_HEIGHT
   if def.kind == "global" then
     return bar
   end

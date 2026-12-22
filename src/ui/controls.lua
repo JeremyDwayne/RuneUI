@@ -190,15 +190,15 @@ end
 
 -- A typed whole number from low to high in steps of step in a w by h field at x, y. A keystroke leaving a number in
 -- range on a step calls onChoose(n); Enter, Esc or focus loss calls it with a typed number other than the one shown,
--- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take. A
--- number left half typed goes when another control redraws the page, which may show another bar's or icon's setting.
--- Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks the
--- field's text while clipped.
+-- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
+-- Half typed text goes as another control redraws the page.
+-- Returns { field, show(n, text), clip(clipped), limit(low, high), close() }: show reads text in place of n, clip
+-- blanks the field while clipped, limit gives another range, and close, for a field about to go, drops late reports.
 function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
   local shown
-  local clipped = false
+  local clipped, closed = false, false
   -- Whether the field holds typing not yet entered, a number it reported is being saved, and its next report is of
   -- typing it has dropped, as the client reports the focus loss after the click that caused it.
   local typing, choosing, dropped = false, false, false
@@ -225,7 +225,18 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     end
   end
 
+  function number.limit(from, to)
+    low, high = from, to
+  end
+
+  function number.close()
+    closed = true
+  end
+
   controls.onEdit(field, function(_, reason, contents)
+    if closed then
+      return
+    end
     local n = math.tointeger(tonumber((contents or ""):match("^%s*(%-?%d+)%s*$")))
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       typing, dropped = true, false
@@ -346,9 +357,9 @@ controls.FADED = 0.45
 
 -- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
 -- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n, text),
--- fade(faded), clip(clipped), field, fieldY, fieldH, buttons }: show puts n, or text when given, in the field, fade
--- dims it all while its setting has no effect, clip blanks the field while clipped, and fieldY is the field's top on
--- parent.
+-- fade(faded), clip(clipped), limit(low, high), close(), field, fieldY, fieldH, buttons }: show puts n, or text when
+-- given, in the field, fade dims it all while its setting has no effect, clip, limit and close are the numberField's,
+-- and fieldY is the field's top on parent.
 function controls.stepper(parent, x, y, low, high, step, save, w)
   w = w or controls.STEPPER_W
   local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
@@ -363,6 +374,11 @@ function controls.stepper(parent, x, y, low, high, step, save, w)
   return {
     field = field.field,
     clip = field.clip,
+    close = field.close,
+    limit = function(from, to)
+      low, high = from, to
+      field.limit(from, to)
+    end,
     fieldY = y + 2,
     fieldH = STEPPER_FIELD_H,
     buttons = { minus, plus },

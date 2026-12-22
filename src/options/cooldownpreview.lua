@@ -5,6 +5,7 @@ local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
+local previewstrip = require("src/options/previewstrip")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 
@@ -21,9 +22,9 @@ local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 /
 
 local NONE = {}
 
--- The tile model of the ith ability shown, on cooldown for a sample time or ready. chosen has a count of charges and a
--- running buff, or its cooldown for the label "seconds". A time hides an item's name, so an item shows none until its
--- "buff" label is changed.
+-- The tile model of the ith ability shown, on cooldown for a sample time or ready, every third ready one under the
+-- global cooldown's swipe. chosen has a count of charges and a running buff, or its cooldown for the label "seconds". A
+-- time hides an item's name, so an item shows none until its "buff" label is changed.
 local function sample(model, i, chosen, label)
   if model.key == ammo.KEY then
     return model
@@ -44,6 +45,7 @@ local function sample(model, i, chosen, label)
     keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
     count = chosen and SAMPLE_COUNT or nil,
     ready = cooling == nil,
+    passive = i % 3 ~= 2,
     remaining = cooling,
     cooldown = cooling and cooling + SAMPLE_BACK,
     buff = running and SAMPLE_BUFF or nil,
@@ -130,7 +132,7 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     end
     preview.setLook(look)
     preview.configure(shown, saved.tileColours())
-    preview.update(tiles)
+    preview.update(tiles, 0, previewstrip.GLOBAL)
     local b, o = preview.bounds, preview.origin
     draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, above + (h - 2 - above - below - b.h) // 2 - b.y - o.y)
   end

@@ -10,8 +10,9 @@ local view = require("src/elements/view")
 
 local cooldownbars = {}
 
--- The abilities each bar stays wide enough for while they are locked. The unit frames hang from Rotation's sides and
--- the adrenaline and cast bars take its width, so it keeps the frames apart from the first ability on.
+-- The icons each bar stays wide enough for when it shows fewer. The unit frames hang from Rotation's sides and the
+-- resource bars take its width, so it keeps the frames apart and the bars readable from the first ability on. One that
+-- grows left or right stands its icons in columns, and keeps that height for no more than its list.
 local LEAST = { rotation = 4 }
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings/settings, tracker = src/track/cooldowns
@@ -65,7 +66,8 @@ function cooldownbars.create(deps)
     end
     if keys[name] == nil then
       local list, held = {}, saved.shownKeys(name, style, hands)
-      elements[name].least = math.min(LEAST[name] or 0, #held)
+      local least, grow = LEAST[name] or 0, saved.group(name).grow
+      elements[name].least = (grow == "up" or grow == "down") and least or math.min(least, #held)
       for _, tileKey in ipairs(held) do
         local key = cooldowns.forHands(tileKey, hands)
         if book.available(key) and book.unlocked(key) and util.indexOf(list, key) == nil then

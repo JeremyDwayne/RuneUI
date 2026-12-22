@@ -9,20 +9,26 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Settings for each icon. Click one in the Cooldown manager to change its picture, zoom, background, border and name, and to give each of its labels its own place, size and colour or turn it off, whatever the rest of the bar shows.
 - Labels outside an icon. A keybind, count, time or name on a cooldown bar, a buff row or the ammo icon can sit above, below or beside its icon, and one above or below lines up with the icon's left, middle or right. Nothing moves to make room, so a long name can cover what is next to it.
 - Running buffs on cooldown icons, with their time and stacks, and a flash and a moving border when a reset brings an ability back while its buff still runs.
-- Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group.
+- Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group. In a new profile every bar is as wide as the Rotation bar and follows its icon size. In any profile, a Rotation bar of fewer than four icons keeps room for four, so the unit frames beside it sit a little further apart.
 - Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing. Icons on your own bars have the same options as on the built in ones: the weapons they show with, Keep up and their bar colour.
 - Reminders. A gold border and a flash as a kept up buff, a conjure, Bloat, Combust or Vulnerability runs out. The Style page turns both off.
 - Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
-- Damage meter, off until turned on. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
+- Damage meter, off until turned on, per minute or per second. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
+- Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
+- Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
+- Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap.
+- The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
+- In a new profile, hovering one faded action bar shows them all. The switch is at the top of the Action bars page, and earlier profiles keep theirs.
 - Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
 
 ## Fixed
 
-- The game's Metrics window and its graph take your window colours and opacity like every other window.
+- The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
+- An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 
 ## What moderators may want to know
@@ -32,6 +38,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - It reads worn gear, the backpack, action bar icons and keybinds, the group window, the friends, ignore and chat lists, and the names and places of players and NPCs in view. The README lists all of it.
 - It saves nothing about other players. A character's own name is saved only as a hash. Names you hide with the right click menu are saved for NPCs only.
 - As in 1.0.0, the party cells sit over the group window's own member rows, which RuneUI moves under them so every click is the player's own on the game's own row. It moves no part of the action bars, inventory, worn equipment, familiar or powers, and puts the rows back when the party frames are off or RuneUI stops.
+- With window colours on, RuneUI draws thin lines and one flat colour on the frames of the game's own windows, under what each window holds. They take no clicks and go when the option is turned off, on a reload and on shutdown.
 - The group sidebar no longer has the group window's wide Ready button. The thumb button, which does the same, stays on it with the window's other buttons.
 - A saved boss fight holds the time on the game's own clock label, and no date.
 - Player names hide in the Wilderness while you are opted in to PvP.

@@ -58,15 +58,16 @@ local function openWindow(mainhand, page)
 end
 
 -- Options over a player frame on a new root, with the ribbon built and the window not yet opened. Returns the
--- root, the window and the number of HUD components on the root.
+-- root, the window, the number of HUD components on the root, the settings and the tracker of the worn weapon.
 local function optionsOnRoot()
   local root = fake.component()
   local elements = view.resourceBars(root)
   elements.player = view.playerFrame(root)
   local hud = fake.live(root)
+  local saved, tracker = settings.load(fakeStore()), cooldowns.tracker()
   local window = options.create(root, {
-    saved = settings.load(fakeStore()),
-    tracker = cooldowns.tracker(),
+    saved = saved,
+    tracker = tracker,
     elements = elements,
     view = view,
     book = samples.book(),
@@ -77,7 +78,7 @@ local function optionsOnRoot()
     configured = function() end,
   })
   fake.fire("ContentLayerReady", { component = fake.component() })
-  return root, window, hud
+  return root, window, hud, saved, tracker
 end
 
 -- Opens the ability picker from the "+" tile, the one "+" that is not a stepper's.
@@ -246,10 +247,15 @@ describe("options", function()
     assert.is_true(order[samples.label("No window matches")] > order[list])
   end)
 
-  it("closes the Style page's colour popup on Esc, then the window on the next", function()
+  it("closes a page's colour popup on Esc, then the window on the next", function()
     local _, window = optionsOnRoot()
-    window.open("appearance")
-    samples.pressPlayerColour()
+    window.open("frames")
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK")
+      end),
+      "ONCLICK"
+    )
     assert.is_true(shows("Recent"))
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.are.same({ false, true }, { shows("Recent"), window.configuring() })
@@ -405,16 +411,18 @@ describe("options", function()
     assert.is_true(shows("RuneUI"))
   end)
 
-  it("lists the pages down the side in their two groups and opens on Style", function()
+  it("lists the pages down the side in their three groups and opens on Style", function()
     openWindow(nil, "Style")
     for _, label in ipairs({
-      "RuneUI HUD",
+      "Whole HUD",
       "Style",
-      "Bars",
-      "Nameplates",
-      "Cooldown manager",
-      "Buffs",
+      "Parts of the HUD",
+      "Player and target",
       "Party",
+      "Cooldown manager",
+      "Bars",
+      "Buffs",
+      "Nameplates",
       "Damage meter",
       "Game interfaces",
       "Windows",
@@ -572,13 +580,36 @@ describe("options", function()
   end)
 
   it("makes no writes on a steady tick with a settings page open", function()
-    for _, page in ipairs({ "Style", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
+    for _, page in ipairs({ "Style", "Player and target", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
       fake.reset()
       openWindow(nil, page)
       fake.writes = 0
       fake.fire("Draw", {})
       frame()
       assert.are.equal(0, fake.writes)
+    end
+  end)
+
+  it("redraws the page shown as the worn weapon changes style, once", function()
+    local _, window, _, saved, tracker = optionsOnRoot()
+    for _, field in ipairs({ "playerColour", "windowFrameColour" }) do
+      saved.setAppearance(field, "style")
+    end
+    saved.setPartyTier("party", "colour", "style")
+    saved.setBar("resource", "colour", "style")
+    for _, page in ipairs({ "appearance", "frames", "party", "bars", "windows" }) do
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 3)
+      window.open(page)
+      window.redrawPage()
+      fake.writes = 0
+      window.redrawPage()
+      assert.are.same({ page, 0 }, { page, fake.writes })
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 1)
+      window.redrawPage()
+      assert.is_true(fake.writes > 0, page)
+      fake.writes = 0
+      window.redrawPage()
+      assert.are.same({ page, 0 }, { page, fake.writes })
     end
   end)
 
@@ -694,6 +725,7 @@ describe("options", function()
     local root = optionsOnRoot()
     root:SetSize(2000, 1200)
     fake.press("Options")
+    fake.press("Nameplates")
     -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
     local function grab()
       return fake.find(function(c, d)

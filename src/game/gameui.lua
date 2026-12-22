@@ -1,7 +1,8 @@
 -- Hides and restores the game's own interfaces: the target panel, buff bars and cast bar while RuneUI replaces them,
--- the action bars faded through src/game/actionbars, every window frame tinted through src/game/windowskin, and the
--- group window through src/game/groupwindow. The client rebuilds parts of each between server ticks, so onFrame reads
--- a few watched components each rendered frame and writes them back, and reads nothing while no interface is held.
+-- the action bars faded through src/game/actionbars, every window frame coloured through src/game/windowskin, and
+-- the group window through src/game/groupwindow. The client rebuilds parts of each between server ticks, so onFrame
+-- reads a few watched components each rendered frame and writes them back, and reads nothing while no interface is
+-- held.
 -- Every change has a restore path: apply with the option off, or restore on shutdown.
 local actionbars = require("src/game/actionbars")
 local buffbars = require("src/game/buffbars")
@@ -40,14 +41,17 @@ local HELD = {
 }
 
 -- Runs each server tick with the appearance settings and hides, { targetPanel, castBar, buffs, debuffs } saying
--- which game interfaces RuneUI stands in for, hiding or showing each, and each window's opacity, { [name] = percent }
--- for the windows below 100.
-function gameui.apply(appearance, windowOpacities, hides)
+-- which game interfaces RuneUI stands in for, hiding or showing each, each window's opacity, { [name] = percent }
+-- for the windows below 100, and the worn weapon's combat style, which can colour the windows.
+function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
   for name, held in pairs(HELD) do
     held.hide(hides[name])
   end
   actionbars.fade(appearance)
-  windowskin.apply(appearance, windowOpacities)
+  local drew = windowskin.apply(appearance, windowOpacities, equippedStyle, groupwindow.isHeld())
+  if drew then
+    actionbars.refadeWindows(drew)
+  end
 end
 
 -- Runs on each var change.
@@ -63,7 +67,10 @@ function gameui.onFrame()
   end
   groupwindow.keep()
   actionbars.keepFaded()
-  windowskin.onFrame()
+  local drew = windowskin.onFrame()
+  if drew then
+    actionbars.refadeWindows(drew)
+  end
 end
 
 -- Puts every game interface back as the client drew it, on shutdown.

@@ -7,7 +7,7 @@ local stackgroup = {}
 
 -- The space between two bars, and the height of the box edit mode shows for a group with no bars in it.
 local GAP = 2
-local EMPTY_H = 6
+local EMPTY_H = 10
 
 -- The group as a src/elements/view element on root. names() lists the bars in it, top to bottom. pack(elements) sizes
 -- it to those that take room, keeping its width with none, and settle(elements, resolved, align) writes where each of

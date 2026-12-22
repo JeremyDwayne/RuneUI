@@ -127,6 +127,50 @@ describe("unitframe", function()
     assert.are.same({ style.DARK_TEXT, 0xffffff }, { label("Aviansie").rgb, label("6,800 | 76%").rgb })
   end)
 
+  it("recolours a frame once as its health changes, not as the bar eases, and never on a steady tick", function()
+    local elements = frames()
+    local value = samples.byHealth({ { 100, "black" }, { 20, "red" } })
+    view.setLook(elements, look({ targetHealthColour = value }))
+    local function target(fill)
+      elements.target.update({ hidden = false, name = "Aviansie", valueText = "", fill = fill })
+    end
+    target(0.58)
+    local canvas = fake.find(function(_, d)
+      return d.parent == elements.target.layer and (d.clears or 0) > 0
+    end)
+    local clears = canvas.clears
+    target(0.4)
+    elements.target.ease(0.1)
+    elements.target.ease(0.1)
+    assert.are.equal(clears + 1, canvas.clears)
+    elements.target.ease(1)
+    fake.writes = 0
+    target(0.4)
+    elements.target.ease(0.1)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it(
+    "draws Auto text dark over bright missing health, and by the lower contrast where it crosses both parts",
+    function()
+      local elements = frames()
+      local function colour(left)
+        local value = samples.byHealth({ { 100, left } }, { { 60, "gold" } })
+        view.setLook(elements, look({ targetHealthColour = value }))
+      end
+      colour("black")
+      local function rgbs(fill)
+        elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800", fill = fill })
+        elements.target.ease(1)
+        return { label("Aviansie").rgb, label("6,800").rgb }
+      end
+      assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(0.3))
+      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0))
+      colour("red")
+      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0.05))
+    end
+  )
+
   it("hides a label turned off", function()
     local elements = frames()
     view.setLook(elements, look({ labels = samples.labels({ playerValue = { on = false } }) }))

@@ -23,6 +23,8 @@ local PAGE = {
   menuEntries = nothing,
   -- Runs each server tick while the page shows.
   tick = nothing,
+  -- Redraws the page as the worn weapon changes style, for the colours on it that follow the style.
+  restyle = nothing,
 }
 
 -- The most pages kept built, as the biggest hold about 1,000 of the plugin layer's 4,096 ids each.

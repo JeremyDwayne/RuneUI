@@ -46,7 +46,7 @@ describe("globalbar", function()
     bar.setGlobal(0.6, 0.6, 1.8)
     assert.are.same({ inner, tracks[2].width - 2, tracks[3].width - 2 }, widths(fills))
     bar.setGlobal(0, nil)
-    assert.are.same({ false, 278, 3 }, { fake.shown(fills[1]), bar.bounds.w, bar.bounds.h })
+    assert.are.same({ false, 278, 4 }, { fake.shown(fills[1]), bar.bounds.w, bar.bounds.h })
   end)
 
   it("splits the strip into three segments with a gap between each, spanning its width", function()

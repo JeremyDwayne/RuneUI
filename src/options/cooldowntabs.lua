@@ -6,6 +6,7 @@ local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local labeltable = require("src/options/labeltable")
 local ruleform = require("src/options/ruleform")
+local savedappearance = require("src/settings/savedappearance")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
 local tileicon = require("src/settings/tileicon")
@@ -62,11 +63,23 @@ function cooldowntabs.look(layer, box, bar)
     })
   end
 
+  -- The heading of the column at x, over its rows.
+  local columnW = form.columnW(box.w)
+  local function heading(parent, x, label)
+    form.create(parent, { x = x, y = box.y, w = columnW, rowH = box.rowH }, bar.popup, {
+      { kind = "heading", label = label },
+    })
+  end
+  heading(layer, box.x, "This bar")
+  local under = { x = box.x, y = box.y + form.HEAD_H, w = box.w, rowH = box.rowH }
+
   -- The icons' settings, shown while the bar shows as icons, with the left column under Show as.
   local icons = draw.new(ui.Layer, layer)
   -- Tall enough for a dropdown's list to open below the last row.
-  draw.size(icons, box.x + box.w, box.y + 11 * box.rowH)
-  local iconRows = form.columns(icons, box, bar.popup, {
+  draw.size(icons, under.x + under.w, under.y + 11 * under.rowH)
+  heading(icons, box.x + box.w - columnW, "Every bar")
+  local appearance = form.appearance(saved, bar.changed)
+  local iconRows = form.columns(icons, under, bar.popup, {
     { kind = "skip", count = 1 },
     field("stepper", "Icon size", "size", { limits = { min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX } }),
     field("stepper", function()
@@ -77,15 +90,23 @@ function cooldowntabs.look(layer, box, bar)
     field("dropdown", "Grow", "grow", { choices = GROWS }),
     ownColour("Background", "background"),
     ownColour("Border", "border"),
-  }, {
     field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
     field("check", "Border when ready", "readyBorder"),
     field("check", "Flash when ready", "readyFlash"),
-    sharedColour("Background, all bars", "background"),
-    sharedColour("Border, all bars", "border"),
+  }, {
+    sharedColour("Background", "background"),
+    sharedColour("Border", "border"),
+    appearance("check", "Global cooldown swipe", "globalSwipe"),
+    appearance("stepper", "Swipe opacity %", "swipeOpacity", {
+      limits = savedappearance.SWIPE_OPACITY,
+      step = savedappearance.OPACITY_STEP,
+      faded = function()
+        return not saved.appearance().globalSwipe
+      end,
+    }),
   })
   -- Show as, and the bars' settings while the bar shows as bars.
-  local timers = timerform.create(layer, box, bar.popup, {
+  local timers = timerform.create(layer, under, bar.popup, {
     kind = "cooldown",
     get = function()
       return bar.group().timers

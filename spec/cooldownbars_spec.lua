@@ -366,7 +366,7 @@ describe("cooldownbars", function()
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
   end)
 
-  it("keeps Rotation as wide as four of its abilities while they are locked, and a shorter list as it is", function()
+  it("keeps Rotation as wide as four icons while its abilities are locked, or with a shorter list", function()
     local h = setup()
     for _, name in ipairs({ "major", "rotation" }) do
       for i, key in ipairs(KEYS) do
@@ -396,7 +396,11 @@ describe("cooldownbars", function()
       h.saved.remove("rotation", "magic", KEYS[i])
     end
     h.update()
-    assert.are.equal(2 * step - group.gap, bounds.w)
+    assert.are.same({ 2, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
+    -- In columns those four are its height, which moves what is under it, so it is as tall as its list.
+    h.saved.setGroup("rotation", "grow", "right")
+    h.update()
+    assert.are.same({ group.size, 2 * step - group.gap }, { bounds.w, bounds.h })
   end)
 
   it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()

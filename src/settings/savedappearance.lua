@@ -31,8 +31,9 @@ savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = st
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 local ACTION_BARS = 5
--- The percent an opacity moves by, and the range of an action bar's or a game window's, of the HUD's out of combat,
--- which stays above 0 since a transparent component still takes clicks, and of the global cooldown swipe's.
+-- The percent an opacity moves by, and the range of an action bar's, a game window's or a window colour's brightness,
+-- of the HUD's out of combat, which stays above 0 since a transparent component still takes clicks, and of the global
+-- cooldown swipe's.
 savedappearance.OPACITY_STEP = 5
 savedappearance.OPACITY = { min = 0, max = 100, step = savedappearance.OPACITY_STEP }
 savedappearance.HUD_OPACITY = { min = 10, max = 90, step = savedappearance.OPACITY_STEP }
@@ -82,7 +83,7 @@ local FIELDS = {
   meterOutOfCombat = fields.option(autohide.MODES, "show"),
   meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
   -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
-  meterRate = fields.option(styling.METER_RATES, "dps"),
+  meterRate = fields.option(styling.METER_RATES, "dpm"),
   meterAbilities = fields.bool(true),
   meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
   meterRows = fields.strict(savedappearance.METER_ROWS, 5),
@@ -98,6 +99,9 @@ local FIELDS = {
   textColour = fields.option(styling.TEXT_COLOURS, "auto"),
   playerColour = fields.colour(styling.BAR_COLOURS, "default"),
   targetColour = fields.colour(styling.BAR_COLOURS, "default"),
+  -- What each unit frame takes in place of its colour while that changes with health.
+  playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
+  targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
   border = fields.option(styling.BORDERS, "runeui"),
   lifepoints = fields.option(frames.LIFEPOINTS, "short"),
   -- Each unit frame's width and height.
@@ -110,13 +114,16 @@ local FIELDS = {
   prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
   prayerText = fields.option(frames.PRAYER, "points"),
   debuffEdge = fields.option(styling.DEBUFF_EDGES, "orange"),
-  -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
+  -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and how
+  -- bright each draws in percent.
   restyleWindows = fields.bool(false),
   windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  windowFrameBrightness = fields.strict(savedappearance.OPACITY, 30),
   windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
+  windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 15),
   -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
   windowOpacity = fields.strict(savedappearance.OPACITY, 100),
-  hoverAllBars = fields.bool(false),
+  hoverAllBars = fields.bool(true),
   fadeBars = fields.bool(true),
   outOfCombat = fields.option(autohide.MODES, "show"),
   outOfCombatOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),
@@ -256,19 +263,18 @@ function savedappearance.load(store)
     return appearance
   end
 
-  -- Saves one appearance field, or with preview shows it until the next save. A value it does not accept, such as
-  -- nil, reads as the field's default. Picking Fade or Hide for outOfCombat also keeps it as outOfCombatPick, which
-  -- s.setOutOfCombat turns back on.
+  -- Saves one appearance field, or with preview shows it until the next save, and returns whether it changed, as
+  -- edits.put. A value it does not accept, such as nil, reads as the field's default. Picking Fade or Hide for
+  -- outOfCombat also keeps it as outOfCombatPick, which s.setOutOfCombat turns back on.
   function s.setAppearance(field, value, preview)
     value = FIELDS[field].check(value)
     if value == nil then
       value = FIELDS[field].default
     end
-    appearance[field] = value
     if field == "outOfCombat" and value ~= "show" then
       appearance.outOfCombatPick = value
     end
-    edit.changed(nil, preview)
+    return edit.put("appearance", appearance, field, value, preview)
   end
 
   -- Saves one field of label id, or with preview shows it, and returns whether it changed, as edits.put.

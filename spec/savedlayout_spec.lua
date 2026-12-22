@@ -99,7 +99,7 @@ describe("savedlayout", function()
       return layout.rect(at[name], bounds[name])
     end
     local rotation, globalbar, resource = rect("rotation"), rect("globalbar"), rect("resource")
-    assert.are.same({ 3, rotation.y + rotation.h + 2, resource.y }, { globalbar.h, globalbar.y, globalbar.y + 3 })
+    assert.are.same({ 4, rotation.y + rotation.h + 2, resource.y }, { globalbar.h, globalbar.y, globalbar.y + 4 })
     local anchor = s.anchors().globalbar
     assert.are.same({ "resource", "top", 0 }, { anchor.target, anchor.side, anchor.gap })
     -- With nothing anchored, each sits where its anchor puts it.

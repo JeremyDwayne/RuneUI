@@ -21,11 +21,12 @@ local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
 -- The track of a cell whose lifepoints are unknown, the base tank tag's gold, a dead cell's dashes and a low cell's
--- border.
+-- border, and either over bright missing health.
 local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
 local LOW_EDGE = draw.opaque(COLOURS.highlight)
+local DARK_EDGE = draw.opaque(style.DARK_TEXT)
 -- The width kept each side of a number for a tag and the leader's icon, so it sits in the middle beside a narrow tag,
 -- the space between a cell's tags and its labels, and the leader icon's size.
 local SLOT_W = 20
@@ -49,17 +50,12 @@ local function styleLabel(label, font, look, dark, rgb)
   set(label, "isShadowed", look.shadow and not dark)
 end
 
--- Whether a fill of a w wide cell reaches past content in text of points size in a label's box, { x, w, column }
--- from the cell's left edge, aligned to its column.
-local function covers(fill, w, box, content, points)
+-- Whether Auto draws content dark over the cell at p, w wide and filled to fill, in text of points size in a label's
+-- box, { x, w, column } from the cell's left edge, aligned to its column.
+local function darkOver(p, fill, w, box, content, points)
   local textW = #content * points * CHAR_W
-  local right = box.x + box.w
-  if box.column == 0 then
-    right = box.x + textW
-  elseif box.column == 1 then
-    right = box.x + (box.w + textW) / 2
-  end
-  return fill ~= nil and fill >= math.min(1, right / w)
+  local left = box.x + (box.w - textW) * box.column / 2
+  return hudparts.darkText(p, fill, math.max(0, left / w), math.min(1, (left + textW) / w))
 end
 
 -- Each of tier id's labels' hudparts.resolve style by id in look, a src/settings/style look, as cells over the rows
@@ -100,18 +96,23 @@ local function buildCell(layer)
 end
 
 -- Draws state's mark just inside the black edge of the cell at p, w by h within it: dashes for "dead", a border for
--- "low", or none for nil. Painted only for another state or size.
+-- "low", or none for nil, dark over missing health too bright for a light one. Painted only for another state, size or
+-- edge.
 local function showMark(p, state, w, h)
   set(p.mark, "hidden", state == nil)
-  if state == nil or p.marked == state and p.markW == w and p.markH == h then
+  if state == nil then
     return
   end
-  p.marked, p.markW, p.markH = state, w, h
+  local edge = style.dark(p.missingRgb) and DARK_EDGE or state == "dead" and DEAD_EDGE or LOW_EDGE
+  if p.marked == state and p.markW == w and p.markH == h and p.markEdge == edge then
+    return
+  end
+  p.marked, p.markW, p.markH, p.markEdge = state, w, h, edge
   if state == "dead" then
-    draw.dashedBox(p.mark, w, h, 1, DEAD_EDGE)
+    draw.dashedBox(p.mark, w, h, 1, edge)
   else
     p.mark:Clear()
-    highlight.frame(p.mark, 0, 0, w, h, 1, LOW_EDGE)
+    highlight.frame(p.mark, 0, 0, w, h, 1, edge)
   end
 end
 
@@ -312,18 +313,17 @@ function partyframe.create(root, tooltip)
         c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
       fit(p, name, number)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
-      p.fill.setColour(own.rgb)
       p.fill.setTexture(look.texture)
     end
     if refit or p.named ~= c.name then
       p.named, p.shownName = c.name, labels.cut(c.name, p.nameBox.w, name.points)
     end
-    local nameDark = own.bright and name.rgb == nil and covers(c.fill, w, p.nameBox, p.shownName, name.points)
-    local numberDark = own.bright
-      and number.rgb == nil
+    hudparts.colourHealth(p, p.fill, p.track, own.rgb, own.health, c.fill, own.auto)
+    local nameDark = name.rgb == nil and darkOver(p, c.fill, w, p.nameBox, p.shownName, name.points)
+    local numberDark = number.rgb == nil
       and c.text ~= nil
       and p.numberBox ~= nil
-      and covers(c.fill, w, p.numberBox, c.text, number.points)
+      and darkOver(p, c.fill, w, p.numberBox, c.text, number.points)
     if refit or p.nameDark ~= nameDark or p.numberDark ~= numberDark then
       p.nameDark, p.numberDark = nameDark, numberDark
       styleLabel(p.name, name.font, own, nameDark, name.rgb)
@@ -335,7 +335,7 @@ function partyframe.create(root, tooltip)
     end
     set(p.border, "hidden", false)
     set(p.track, "hidden", false)
-    set(p.track, "rgb", c.fill == nil and IDLE or COLOURS.healthTrack)
+    set(p.track, "rgb", c.fill == nil and IDLE or p.missingRgb)
     p.fill.setFill(c.fill)
     showMark(p, c.state, w - 2, h - 2)
     set(p.name, "hidden", not name.setting.on)

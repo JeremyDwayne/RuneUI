@@ -99,6 +99,52 @@ describe("partyframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("marks a dead and a low member dark over bright missing health, and light over dark", function()
+    local element, tracker = grid()
+    -- The colours the cells' marks are drawn in.
+    local function edges(value)
+      element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
+      draws(element, tracker, reads(PARTY, { Oakhelm = 0, Brunt = 1000 }))
+      local out = {}
+      fake.find(function(c, d)
+        if within(element, d) and fake.shown(c) and d.rects ~= nil then
+          out[#out + 1] = d.rects[1].rgba
+        end
+        return false
+      end)
+      table.sort(out)
+      return out
+    end
+    local dark = draw.opaque(style.DARK_TEXT)
+    assert.are.same({ dark, dark }, edges(samples.byHealth({ { 100, "red" } }, { { 50, "gold" } })))
+    local light = { draw.opaque(draw.COLOURS.dimText), draw.opaque(draw.COLOURS.highlight) }
+    table.sort(light)
+    assert.are.same(light, edges(samples.byHealth({ { 100, "red" }, { 50, "gold" } })))
+  end)
+
+  it("colours each cell by its own member's health, in the part with the marks for it", function()
+    local element, tracker = grid()
+    -- How many shown flat parts of the cells are in rgb.
+    local function count(rgb)
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + (c.rgb == rgb and c.height == 38 and fake.shown(c) and 1 or 0)
+      end
+      return n
+    end
+    local function cells(value)
+      element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
+      draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
+      return { count(0x1a1a1a), count(0xc8281c) }
+    end
+    assert.are.same({ 1, 1 }, cells(samples.byHealth({ { 100, "black" }, { 50, "red" } })))
+    -- Every member's health left stays black, and Brunt's missing health is the cover and the track behind it.
+    assert.are.same({ 3, 1 }, cells(samples.byHealth({ { 100, "black" } }, { { 100, "default" }, { 50, "red" } })))
+    fake.writes = 0
+    draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("draws a group size's own font, label sizes, edge and text colour, and the HUD's until it has them", function()
     local element, tracker = grid()
     local group = reads(PARTY)

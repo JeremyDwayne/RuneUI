@@ -1,4 +1,5 @@
 local bardefs = require("src/settings/bardefs")
+local samples = require("spec/support/samples")
 local style = require("src/settings/style")
 
 local DEFAULTS = {
@@ -138,28 +139,32 @@ describe("style.look", function()
     assert.are.same({ 0x5fd3ff, 0xc8281c }, { look.bars.souls.gold, look.bars.necrosis.gold })
   end)
 
-  it("gives each resource bar the HUD's font family and the adrenaline bar's width until it has its own", function()
-    local bars = {}
-    for _, def in ipairs(bardefs.BARS) do
-      bars[def.name] = bardefs.defaults(def.name)
+  it(
+    "gives each resource bar the HUD's font family until it has its own, and one that matches it adrenaline's width",
+    function()
+      local bars = {}
+      for _, def in ipairs(bardefs.BARS) do
+        bars[def.name] = bardefs.defaults(def.name)
+        bars[def.name].match = true
+      end
+      bars.resource.width = 333
+      local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
+      assert.are.same(
+        { "noto", 333, 18, bardefs.BY_NAME.castbar.rgb },
+        { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
+      )
+      assert.are.same({ "noto", 333, "flat", bars.familiarLife.labels }, {
+        follows.familiarLife.family,
+        follows.familiarLife.width,
+        follows.familiarLife.texture,
+        follows.familiarLife.labels,
+      })
+      local cast = bars.castbar
+      cast.font, cast.colour, cast.match, cast.width = "cinzel", "purple", false, 200
+      local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
+      assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
     end
-    bars.resource.width = 333
-    local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
-    assert.are.same(
-      { "noto", 333, 18, bardefs.BY_NAME.castbar.rgb },
-      { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
-    )
-    assert.are.same({ "noto", 333, "flat", bars.familiarLife.labels }, {
-      follows.familiarLife.family,
-      follows.familiarLife.width,
-      follows.familiarLife.texture,
-      follows.familiarLife.labels,
-    })
-    local cast = bars.castbar
-    cast.font, cast.colour, cast.match, cast.width = "cinzel", "purple", false, 200
-    local own = style.look(appearance({ font = "noto", textStep = 2 }), nil, bars).bars.castbar
-    assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
-  end)
+  )
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
     local bars = { resource = bardefs.defaults("resource"), castbar = bardefs.defaults("castbar") }
@@ -190,6 +195,32 @@ describe("style.look", function()
     local unarmed = style.look(appearance({ playerColour = "style", targetColour = "default" }), nil)
     assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
   end)
+
+  it(
+    "colours the health left and the missing health each by the nearest whole percent, and neither while off",
+    function()
+      local red, black, empty = 0xc8281c, 0x1a1a1a, style.EMPTY_HEALTH
+      local left = { { 100, "black" }, { 20, "red" } }
+      local function colours(fill, missing, off)
+        local own = samples.byHealth(left, missing)
+        own.on = not off
+        local look = style.look(appearance({ playerHealthColour = own }), nil)
+        return { style.healthRgb(look.player, look.health.player, fill) }
+      end
+      assert.are.same({ black, empty }, colours(1))
+      assert.are.same({ style.mix(red, black, 0.5), empty }, colours(0.6))
+      assert.are.same(colours(0.6), colours(0.6049))
+      assert.are.same({ red, empty }, colours(0.1))
+      assert.are.same({ black, empty }, colours(nil))
+      -- Green health with the missing part turning red by 12%.
+      left = { { 100, "green" } }
+      local green, missing = style.colourRgb("green"), { { 100, "default" }, { 12, "red" } }
+      assert.are.same({ green, empty }, colours(1, missing))
+      assert.are.same({ green, style.mix(red, empty, 0.5) }, colours(0.56, missing))
+      assert.are.same({ green, red }, colours(0.12, missing))
+      assert.are.same({ style.FRAME_COLOURS.player, empty }, colours(0.1, missing, true))
+    end
+  )
 
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
     assert.are.same({

@@ -7,6 +7,7 @@ local catalog = require("src/data/catalog")
 local controls = require("src/ui/controls")
 local cooldownpage = require("src/options/cooldownpage")
 local draw = require("src/ui/draw")
+local framespage = require("src/options/framespage")
 local iconsearch = require("src/options/iconsearch")
 local itemindex = require("src/options/itemindex")
 local pagenav = require("src/options/pagenav")
@@ -14,6 +15,7 @@ local pageset = require("src/options/pageset")
 local partypage = require("src/options/partypage")
 local popupwindow = require("src/ui/popupwindow")
 local profilepage = require("src/options/profilepage")
+local stylepage = require("src/options/stylepage")
 
 local optionswindow = {}
 
@@ -48,16 +50,17 @@ local ITEM_LAST = 100000
 local ITEM_BATCH = 300
 -- The pages in the order the sidebar lists them, a heading over the first of each group, each as src/options/pageset
 -- takes it.
-local HUD, GAME = "RuneUI HUD", "Game interfaces"
+local WHOLE, PARTS, GAME = "Whole HUD", "Parts of the HUD", "Game interfaces"
 local PAGES = {
   { id = "profiles", label = "Manage profiles", create = profilepage.create },
-  { id = "appearance", label = "Style", group = HUD, create = appearancepage.create, settings = true },
-  { id = "bars", label = "Bars", group = HUD, create = barspage.create },
-  { id = "nameplates", label = "Nameplates", group = HUD, create = appearancepage.nameplates, settings = true },
-  { id = "cooldowns", label = "Cooldown manager", group = HUD, create = cooldownpage.create },
-  { id = "buffs", label = "Buffs", group = HUD, create = buffspage.create },
-  { id = "party", label = "Party", group = HUD, create = partypage.create },
-  { id = "meter", label = "Damage meter", group = HUD, create = appearancepage.meter, settings = true },
+  { id = "appearance", label = "Style", group = WHOLE, create = stylepage.create },
+  { id = "frames", label = "Player and target", group = PARTS, create = framespage.create },
+  { id = "party", label = "Party", group = PARTS, create = partypage.create },
+  { id = "cooldowns", label = "Cooldown manager", group = PARTS, create = cooldownpage.create },
+  { id = "bars", label = "Bars", group = PARTS, create = barspage.create },
+  { id = "buffs", label = "Buffs", group = PARTS, create = buffspage.create },
+  { id = "nameplates", label = "Nameplates", group = PARTS, create = appearancepage.nameplates, settings = true },
+  { id = "meter", label = "Damage meter", group = PARTS, create = appearancepage.meter, settings = true },
   { id = "windows", label = "Windows", group = GAME, create = appearancepage.windows, settings = true },
   { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
   { id = "hidden", label = "Hidden interfaces", group = GAME, create = appearancepage.hidden, settings = true },
@@ -95,9 +98,11 @@ function optionswindow.create(root, deps)
   local windowAt = nil
   local states = {}
   local w = {}
+  -- The worn weapon's combat style as the page shown was last drawn.
+  local drawnStyle = nil
 
   local function showPage(pageID)
-    currentPage = pageID
+    currentPage, drawnStyle = pageID, deps.tracker.style()
     showNav(pageID)
     pages.show(pageID)
   end
@@ -227,9 +232,15 @@ function optionswindow.create(root, deps)
 
   -- Runs each server tick.
   function w.tick()
-    if isOpen then
-      pages.tick()
+    if not isOpen then
+      return
     end
+    local worn = deps.tracker.style()
+    if worn ~= drawnStyle then
+      drawnStyle = worn
+      pages.restyle()
+    end
+    pages.tick()
   end
 
   function w.menuEntries(e, add)

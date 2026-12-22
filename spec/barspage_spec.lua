@@ -51,18 +51,7 @@ local function checks()
   return out
 end
 
--- Picks name from the shown dropdown that lists it.
-local function pick(name)
-  for _, c in ipairs(fake.created) do
-    for _, entry in ipairs(c.entries or {}) do
-      if entry.label == name and fake.shown(c) then
-        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
-        return
-      end
-    end
-  end
-  error("no dropdown lists " .. name)
-end
+local pick = samples.pick
 
 describe("barspage", function()
   before_each(fake.reset)
@@ -137,7 +126,7 @@ describe("barspage", function()
       local tops = {}
       for _, c in ipairs(fake.created) do
         local stage = fake.parentOf(c)
-        if stage ~= nil and stage.height == 138 and c.height == 6 and fake.shown(c) and c.y > 0 then
+        if stage ~= nil and stage.height == 138 and c.height == 10 and fake.shown(c) and c.y > 0 then
           tops[#tops + 1] = c.y
         end
       end

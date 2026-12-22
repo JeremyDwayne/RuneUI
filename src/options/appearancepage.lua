@@ -1,15 +1,13 @@
--- The options window's settings pages, each a src/options/settingspage: Style and Nameplates, with a preview drawn
--- from sample models; Damage meter; and Windows, Action bars and Hidden interfaces, the game interfaces RuneUI changes.
+-- The options window's pages built as a src/options/settingspage: Nameplates, with a preview drawn from sample names;
+-- Damage meter; and Windows, Action bars and Hidden interfaces, the game interfaces RuneUI changes.
 local autohide = require("src/settings/autohide")
 local bossnames = require("src/track/bossnames")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local frames = require("src/track/frames")
 local labeltable = require("src/options/labeltable")
 local plateView = require("src/elements/plate")
 local savedappearance = require("src/settings/savedappearance")
-local savedgroups = require("src/settings/savedgroups")
 local settingspage = require("src/options/settingspage")
 local style = require("src/settings/style")
 local tabs = require("src/ui/tabs")
@@ -33,82 +31,11 @@ local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action b
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
--- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running,
--- one in the global cooldown and one queued, an aura with its timer, and the two unit frames.
-local SAMPLE_TILES = {
-  {
-    key = "A",
-    name = "Living Death",
-    initials = "LD",
-    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH,
-    keybind = "T",
-    ready = true,
-    passive = true,
-  },
-  {
-    key = "B",
-    name = "Death Skulls",
-    initials = "DS",
-    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS,
-    keybind = "R",
-    ready = true,
-    passive = true,
-  },
-  {
-    key = "C",
-    name = "Split Soul",
-    initials = "SS",
-    icon = id.Sprite.SPELL_ICON_NECROMANCY_SPLIT_SOUL,
-    keybind = "V",
-    remaining = 12,
-    ready = false,
-    buff = { sprite = 0, text = "9", left = 9, full = 12, fill = 0.75 },
-  },
-  {
-    key = "D",
-    name = "Touch of Death",
-    initials = "TD",
-    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_TOUCH,
-    keybind = "2",
-    ready = true,
-  },
-  {
-    key = "E",
-    name = "Soul Sap",
-    initials = "SS",
-    icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP,
-    keybind = "Q",
-    ready = true,
-    queued = true,
-    passive = true,
-  },
-}
-local SAMPLE_GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
-local SAMPLE_AURAS =
-  { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
-local SAMPLE_PLAYER = {
-  available = true,
-  name = "Player",
-  lifepoints = 12242,
-  lifepointsLabel = "12,242/15,695",
-  prayerValue = 640,
-  prayerLabel = "64/99",
-}
-local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
 -- The Nameplates preview's names, each with the plates colour it takes and the bottom centre it stands at.
 local SAMPLE_PLATES = {
   { name = "Mirelle", tier = "name", x = 140, y = 70 },
   { name = "Rasial, the First Necromancer", tier = "boss", x = 380, y = 70 },
   { name = "Aviansie", tier = "enemy", x = 260, y = 130 },
-}
-local TILE_SIZE = 36
-local PREVIEW_X = 20
-local PREVIEW_Y = 14
-local PREVIEW_GAP = 6
-local TEXTURES = {
-  { id = "flat", label = "Flat" },
-  { id = "vertical", label = "Vertical" },
-  { id = "horizontal", label = "Horizontal" },
 }
 -- The Windows page's Add window and Remove buttons, and its popup's size; the popup opens under the Overrides
 -- heading.
@@ -117,124 +44,12 @@ local SHOW_ALL_W = 120
 local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
-local RESET_W = 160
 -- How far down a heading's row its button sits.
 local HEAD_BUTTON_Y = settingspage.HEADING_H - settingspage.BUTTON_H - 4
--- The Style page's highlight rows: each highlight's name, and the borders it can take, if any.
-local HIGHLIGHT_ROWS = {
-  { kind = "run", label = "Running buff", borders = style.RUN_BORDERS },
-  { kind = "next", label = "Next hit buffed", borders = style.HIGHLIGHT_BORDERS },
-  { kind = "ready", label = "Ready", borders = style.HIGHLIGHT_BORDERS },
-  { kind = "queued", label = "Queued or key pressed" },
-}
 -- Every window frame by name.
 local FRAMES = {}
 for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
-end
-
--- The Style page.
-function appearancepage.create(page, width, height, deps, state)
-  local view = deps.view
-  return settingspage.create(page, width, height, deps, state, function(b)
-    local tiles = view.cooldownGroup(b.preview, deps.tooltip)
-    tiles.configure(savedgroups.bar({ size = TILE_SIZE, perRow = #SAMPLE_TILES, readyBorder = true }))
-    local aura = view.auraRow(b.preview, view.AURA_STYLES.combatBuffs, deps.tooltip, deps.auraInfo)
-    local player = view.playerFrame(b.preview)
-    local target = view.targetFrame(b.preview)
-    local elements = { tiles, aura, player, target }
-
-    b.heading("Text")
-    b.choiceSetting("Font", style.FAMILIES, "font", FONT_W)
-    b.stepperRow("Text size", savedappearance.TEXT_SIZE.min, savedappearance.TEXT_SIZE.max, function(appearance)
-      return style.ROLES.body + appearance.textStep
-    end, function(n)
-      b.choose("textStep", n - style.ROLES.body)
-    end)
-    b.choiceSetting("Text edge", style.EDGES, "edge", 150)
-    b.choiceSetting("Text colour", style.TEXT_COLOURS, "textColour", 130)
-
-    b.heading("Cooldown icons")
-    b.checkSetting("Global cooldown swipe", "globalSwipe")
-    local swipe = savedappearance.SWIPE_OPACITY
-    local swipeOpacity =
-      b.stepperSetting("Swipe opacity %", "swipeOpacity", swipe.min, swipe.max, savedappearance.OPACITY_STEP)
-
-    b.heading("Unit frames")
-    for _, row in ipairs({
-      { "Player colour", "playerColour" },
-      { "Target colour", "targetColour" },
-      { "Prayer colour", "prayerColour" },
-    }) do
-      b.colour(row[1], row[2], style.BAR_COLOURS, function(value)
-        return style.barRgb(row[2], value, deps.tracker.style())
-      end)
-    end
-    b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
-    b.choiceSetting("Frame border", style.BORDERS, "border", 120)
-    b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
-    b.choiceSetting("Prayer text", frames.PRAYER, "prayerText", 140)
-    local frameW, frameH = savedappearance.FRAME_WIDTH, savedappearance.FRAME_HEIGHT
-    for _, frame in ipairs({ { "player", "Player" }, { "target", "Target" } }) do
-      b.stepperSetting(frame[2] .. " frame width", frame[1] .. "Width", frameW.min, frameW.max)
-      b.stepperSetting(frame[2] .. " frame height", frame[1] .. "Height", frameH.min, frameH.max)
-    end
-    local prayerH = savedappearance.PRAYER_HEIGHT
-    b.stepperSetting("Prayer bar height", "prayerHeight", prayerH.min, prayerH.max)
-
-    -- The unit frames' labels, with a button that puts them back.
-    local frameLabels = savedappearance.LABEL_GROUPS.frames
-    b.button(b.heading("Labels"), "Reset labels", RESET_W, function()
-      deps.saved.resetElementLabels(frameLabels)
-      b.changed()
-    end, HEAD_BUTTON_Y)
-    b.labels(frameLabels, function(labelID)
-      return labelID == "playerPrayer" and "small" or "body"
-    end)
-
-    -- Every highlight's colour and border, set once for the whole HUD.
-    b.button(b.heading("Highlights"), "Reset highlights", RESET_W, function()
-      for _, field in ipairs(savedappearance.HIGHLIGHTS) do
-        deps.saved.setAppearance(field, nil)
-      end
-      b.changed()
-    end, HEAD_BUTTON_Y)
-    for _, row in ipairs(HIGHLIGHT_ROWS) do
-      local field = row.kind .. "Colour"
-      b.colour(row.label, field, style.HIGHLIGHT_COLOURS, function(value)
-        return style.colourRgb(value, style.HIGHLIGHT_GOLD, nil)
-      end)
-      if row.borders ~= nil then
-        b.choiceSetting(row.label .. " border", row.borders, row.kind .. "Border", 92)
-      end
-    end
-    b.checkSetting("Border when missing or running out", "upkeepBorder")
-    b.checkSetting("Flash when running out", "endFlash")
-
-    b.heading("Out of combat")
-    b.choiceSetting("HUD out of combat", autohide.MODES, "outOfCombat", 90)
-    local opacity = savedappearance.HUD_OPACITY
-    local fadeOpacity =
-      b.stepperSetting("Faded opacity %", "outOfCombatOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
-    local fadeWithTarget = b.checkSetting("Show while you have a target", "showWithTarget")
-
-    return function(look, appearance)
-      swipeOpacity.fade(not appearance.globalSwipe)
-      fadeOpacity.fade(appearance.outOfCombat ~= "fade")
-      fadeWithTarget(appearance.outOfCombat == "show")
-      view.setLook(elements, look)
-      tiles.update(SAMPLE_TILES, 0, SAMPLE_GLOBAL)
-      aura.update(SAMPLE_AURAS, false)
-      player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints, appearance.prayerText))
-      target.update(frames.target(SAMPLE_TARGET, appearance.lifepoints))
-      local tilesW = #SAMPLE_TILES * (TILE_SIZE + 2) - 2
-      draw.pos(tiles.layer, PREVIEW_X, PREVIEW_Y)
-      draw.pos(aura.layer, PREVIEW_X + tilesW + 2 * PREVIEW_GAP - aura.bounds.x, PREVIEW_Y - aura.bounds.y)
-      local framesY = PREVIEW_Y + TILE_SIZE + 2 * PREVIEW_GAP
-      draw.pos(player.layer, PREVIEW_X, framesY)
-      draw.pos(target.layer, PREVIEW_X + player.bounds.w + PREVIEW_GAP, framesY)
-    end
-  end)
 end
 
 -- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
@@ -285,11 +100,12 @@ function appearancepage.nameplates(page, width, height, deps, state)
   end)
 end
 
--- The Action bars page: a switch over every action bar's fading, and whether each game action bar fades, to
--- what opacity, and shows at full on hover.
+-- The Action bars page: a switch over every action bar's fading and one for a hover showing them all, then whether each
+-- game action bar fades, to what opacity, and shows at full on hover.
 function appearancepage.actionBars(page, width, height, deps, state)
   return settingspage.create(page, width, height, deps, state, function(b)
     b.checkSetting("Fade action bars", "fadeBars")
+    local hoverAll = b.checkSetting("Hover shows all bars", "hoverAllBars")
     local right = b.rowRight
     local hoverX = right - HOVER_COL
     local opacityX = hoverX - OPACITY_COL
@@ -320,12 +136,6 @@ function appearancepage.actionBars(page, width, height, deps, state)
         fadeHover(faded)
       end
     end
-    local hoverAll = b.checkSettingOn(
-      b.settingRow("Hover shows all bars"),
-      hoverX + (HOVER_COL - TOGGLE_W) // 2,
-      TOGGLE_W,
-      "hoverAllBars"
-    )
 
     return function(_, appearance)
       local barsOff = not appearance.fadeBars
@@ -389,37 +199,27 @@ function appearancepage.meter(page, width, height, deps, state)
         b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
       b.button(b.settingRow("Saved boss fights"), "Fight history", SHOW_ALL_W, deps.history)
       return function(_, appearance)
-        fadeOpacity.fade(appearance.meterOutOfCombat ~= "fade")
+        fadeOpacity(appearance.meterOutOfCombat ~= "fade")
       end
     end, true)
     return settings.open
   end
 
   function BUILD.labels(parent)
-    local group = savedappearance.LABEL_GROUPS.meter
-    local roles = { meterName = "body", meterTime = "body", meterRate = "seconds", meterTotal = "smallSeconds" }
     rect(parent, COLOURS.panel, 0, METER_TABS_H, width, height - METER_TABS_H)
-    return labeltable.create(parent, settingspage.MARGIN, METER_TABS_H, width - 2 * settingspage.MARGIN, group, {
+    local w = width - 2 * settingspage.MARGIN
+    return labeltable.element(parent, settingspage.MARGIN, METER_TABS_H, w, savedappearance.LABEL_GROUPS.meter, {
       popup = popup,
       saved = saved,
       changed = function()
         redraw()
         deps.refresh()
       end,
-      get = function(labelID)
-        return saved.appearance().labels[labelID]
-      end,
-      set = saved.setElementLabel,
-      points = function(labelID, step)
-        return style.ROLES[roles[labelID]] + step
-      end,
+      roles = { meterRate = "seconds", meterTotal = "smallSeconds" },
       hudRgb = function()
         return draw.COLOURS.text
       end,
-      reset = function()
-        saved.resetElementLabels(group)
-      end,
-    }).show
+    })
   end
 
   local showLayer = tabs.stack(page, width, height)
@@ -460,25 +260,23 @@ function appearancepage.meter(page, width, height, deps, state)
   }
 end
 
--- The Windows page: whether RuneUI restyles the game's windows, the tint of every game window's frame and
--- background, every window's background opacity, and the windows given their own, added from a
+-- The Windows page: whether RuneUI restyles the game's windows, the colour and brightness of every game window's frame
+-- and background, every window's background opacity, and the windows given their own, added from a
 -- src/options/windowpicker popup. deps.windows() is src/game/windowskin's windows(), read as the popup opens.
 function appearancepage.windows(page, width, height, deps, state)
   local saved = deps.saved
   return settingspage.create(page, width, height, deps, state, function(b)
     b.heading("Window frames")
     b.checkSetting("Recolour and fade game windows", "restyleWindows")
-    for _, row in ipairs({
-      { "Frame colour", "windowFrameColour" },
-      { "Background colour", "windowBackgroundColour" },
-    }) do
-      local label, field = row[1], row[2]
-      b.colour(label, field, style.WINDOW_COLOURS, function(value)
-        if value == "game" then
-          return GAME_SWATCHES[field]
-        end
-        return style.colourRgb(value, style.DEFAULT_COLOURS[field])
+    -- What dims each brightness while its colour is Game, by the colour's field.
+    local dims = {}
+    for _, part in ipairs({ "Frame", "Background" }) do
+      local field = "window" .. part .. "Colour"
+      b.colour(part .. " colour", field, style.WINDOW_COLOURS, function(value)
+        return style.windowRgb(field, value, deps.tracker.style()) or GAME_SWATCHES[field]
       end)
+      local brightness = "window" .. part .. "Brightness"
+      dims[field] = b.stepperSetting(part .. " brightness %", brightness, 0, 100, savedappearance.OPACITY_STEP)
     end
 
     b.heading("Background opacity")
@@ -537,7 +335,11 @@ function appearancepage.windows(page, width, height, deps, state)
       end,
     })
     b.popup(picker)
-    return function() end
+    return function(_, appearance)
+      for field, dim in pairs(dims) do
+        dim(appearance[field] == "game")
+      end
+    end
   end, true)
 end
 

@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
+local colourpicker = require("src/options/colourpicker")
 local cooldowns = require("src/track/cooldowns")
 local partypage = require("src/options/partypage")
 local settings = require("src/settings/settings")
@@ -23,18 +24,7 @@ local function open()
   return page, saved, refreshed
 end
 
--- Picks name from the shown dropdown that lists it.
-local function pick(name)
-  for _, c in ipairs(fake.created) do
-    for _, entry in ipairs(fake.shown(c) and c.entries or {}) do
-      if entry.label == name then
-        fake.hook(c, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
-        return
-      end
-    end
-  end
-  error("no dropdown lists " .. name)
-end
+local pick = samples.pick
 
 describe("partypage", function()
   before_each(fake.reset)
@@ -170,6 +160,28 @@ describe("partypage", function()
     fake.press("Copy colour, text and labels to every size")
     fake.press("Click to copy")
     assert.are.equal("gold", saved.partyTiers().raid.colour)
+  end)
+
+  it("saves a colour that changes with health to the chosen size, and copies it to the rest", function()
+    local page, saved = open()
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK")
+    end)
+    fake.hook(swatch, "ONCLICK", 5, 5)
+    fake.press("Colour by health")
+    assert.is_truthy(label("By health"))
+    -- Left of its control, the popup leaves the preview's cells in view.
+    local popup = fake.find(function(_, d)
+      return d.width == colourpicker.W
+    end)
+    assert.is_true(popup.x >= 0 and popup.x + popup.width <= fake.parentOf(swatch).x + swatch.x)
+    page.closePopups()
+    fake.press("Copy colour, text and labels to every size")
+    fake.press("Click to copy")
+    -- The default red blends to gold, which stands apart from it.
+    local value = samples.byHealth({ { 100, "default" }, { 20, "gold" } })
+    assert.are.same(value, saved.partyTiers().party.healthColour)
+    assert.are.same(value, saved.partyTiers().raid.healthColour)
   end)
 
   it("previews the chosen size's own group with its settings", function()

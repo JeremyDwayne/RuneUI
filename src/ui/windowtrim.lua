@@ -1,0 +1,100 @@
+-- The colour RuneUI lays over the frame of a game window. The game draws each edge of a frame 4 pixels wide: a dark
+-- line, a light one, a middle one and a dark one. RuneUI's lines go over the light and the middle one, so the edge
+-- keeps its shape, and a wash goes over the background. Each is built on the frame's own component, so the game draws
+-- it under what the window holds and hides it with the frame. src/game/windowskin places and colours them.
+local draw = require("src/ui/draw")
+local interfaces = require("src/game/interfaces")
+local style = require("src/settings/style")
+
+local windowtrim = {}
+
+-- The lines on an edge: the pixels between each and the edge's outside, and its share of the colour.
+local LINES = { { at = 1, share = 1 }, { at = 2, share = 0.8 } }
+
+-- Adds a filled rectangle on parent to shapes, in share of their colour. Returns it. Every line is one of these.
+local function add(shapes, parent, share)
+  local c = draw.new(ui.Rectangle, parent)
+  draw.set(c, "fill", true)
+  shapes[#shapes + 1] = { c = c, share = share }
+  return c
+end
+
+-- Bars down both sides of parent for l, one of LINES, from top, short pixels less than parent's height.
+local function sides(shapes, parent, l, top, short)
+  local left = add(shapes, parent, l.share)
+  left:SetPos(l.at, top)
+  left:SetSize(1, -short, 0, 1)
+  local right = add(shapes, parent, l.share)
+  right:SetPos(-l.at, top, 1, 0, 1, 0)
+  right:SetSize(1, -short, 0, 1)
+end
+
+-- A bar across parent for l, one of LINES, on the edge that starts at y.
+local function across(shapes, parent, l, y)
+  local bar = add(shapes, parent, l.share)
+  bar:SetPos(l.at, y + l.at)
+  bar:SetSize(-2 * l.at, 1, 1, 0)
+end
+
+-- Lines round parent, a frame's border, and across it under its title bar at line, which is 0 without one.
+function windowtrim.border(parent, line)
+  local shapes = {}
+  for _, l in ipairs(LINES) do
+    sides(shapes, parent, l, l.at, 2 * l.at)
+    across(shapes, parent, l, 0)
+    if line > 0 then
+      across(shapes, parent, l, line)
+    end
+    local bottom = add(shapes, parent, l.share)
+    bottom:SetPos(l.at, -l.at, 0, 1, 0, 1)
+    bottom:SetSize(-2 * l.at, 1, 1, 0)
+  end
+  return shapes
+end
+
+-- Lines down both sides of parent, a frame's tab strip, and across it at line.
+function windowtrim.tabs(parent, line)
+  local shapes = {}
+  for _, l in ipairs(LINES) do
+    sides(shapes, parent, l, 0, 0)
+    across(shapes, parent, l, line)
+  end
+  return shapes
+end
+
+-- A wash over parent, a frame's background, laid out as layout, an interfaces.layoutOf, or over all of it when nil.
+function windowtrim.background(parent, layout)
+  local shapes = {}
+  local wash = add(shapes, parent, 1)
+  if layout ~= nil then
+    interfaces.setLayout(wash, layout)
+  else
+    wash:SetSize(0, 0, 1, 1)
+  end
+  return shapes
+end
+
+-- Draws shapes in rgb at alpha, writing only what changed. Any the game has destroyed refuses the write.
+function windowtrim.paint(shapes, rgb, alpha)
+  if rgb ~= shapes.rgb then
+    shapes.rgb = rgb
+    for _, shape in ipairs(shapes) do
+      interfaces.write(shape.c, "rgb", style.mix(0x000000, rgb, shape.share))
+    end
+  end
+  if alpha ~= shapes.alpha then
+    shapes.alpha = alpha
+    for _, shape in ipairs(shapes) do
+      interfaces.write(shape.c, "alpha", alpha)
+    end
+  end
+end
+
+-- Destroys shapes, but for any the game has destroyed, which refuse it.
+function windowtrim.drop(shapes)
+  for _, shape in ipairs(shapes) do
+    pcall(draw.drop, shape.c)
+  end
+end
+
+return windowtrim

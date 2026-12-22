@@ -1,5 +1,5 @@
 -- The widths of the resource bars that match another: adrenaline's, or that of the anchored parent, which is what a
--- bar is anchored above or below.
+-- bar is anchored above or below. One with no parent matches adrenaline, and adrenaline itself has its own width.
 local bardefs = require("src/settings/bardefs")
 
 local barfit = {}
@@ -7,11 +7,12 @@ local barfit = {}
 local GROUP = bardefs.GROUP
 
 -- Every bar's width by name. bars holds each one's { width, match }: match is true for adrenaline's width, "parent"
--- for the anchored parent's and false for its own. anchors are src/lib/layout's by name, grouped lists the bars in
--- the stack bars group, which are anchored where the group is, and roomOf(name) gives the width an element takes up,
--- 0 with none. A parent that takes no room passes on its own parent's width, as src/lib/layout closes up past it. A
--- bar with no parent keeps its own width.
-function barfit.widths(bars, anchors, grouped, roomOf)
+-- for the anchored parent's and false for its own. anchors and homes are src/lib/layout's by name, grouped lists the
+-- bars in the stack bars group, which are anchored where the group is, and roomOf(name) gives the width an element
+-- takes up, 0 with none. A parent that takes no room passes on its own parent's width, as src/lib/layout closes up
+-- past it. What hangs from the group takes the width of what the group's home hangs from, so it stays put as the
+-- group moves away or its bars go, unless its anchor follows the group.
+function barfit.widths(bars, anchors, homes, grouped, roomOf)
   local inGroup, visiting = {}, {}
   for _, name in ipairs(grouped) do
     inGroup[name] = true
@@ -20,6 +21,9 @@ function barfit.widths(bars, anchors, grouped, roomOf)
 
   local function parentWidth(name)
     local anchor = anchors[inGroup[name] and GROUP or name]
+    if anchor ~= nil and anchor.target == GROUP and not anchor.follow then
+      anchor = homes ~= nil and homes[GROUP] or anchor
+    end
     if anchor == nil or anchor.side == "left" or anchor.side == "right" or visiting[name] then
       return nil
     end
@@ -39,15 +43,18 @@ function barfit.widths(bars, anchors, grouped, roomOf)
 
   function widthOf(name)
     local bar = bars[name]
-    if bar.match == true then
+    if bar.match == true and visiting.resource then
       -- One that adrenaline is anchored to passes its own parent's on, or nil with none.
-      if visiting.resource then
-        return parentWidth(name)
-      end
-      return widthOf("resource")
+      return parentWidth(name)
     end
     local parent = bar.match == "parent" and parentWidth(name)
-    return parent and math.max(bardefs.WIDTH.min, parent) or bar.width
+    if parent then
+      return math.max(bardefs.WIDTH.min, parent)
+    end
+    if bar.match and name ~= "resource" and not visiting.resource then
+      return widthOf("resource")
+    end
+    return bar.width
   end
 
   local out = {}
@@ -57,14 +64,14 @@ function barfit.widths(bars, anchors, grouped, roomOf)
   return out
 end
 
--- Fits every resource bar among elements, by name, to its width for anchors.
-function barfit.fit(elements, anchors)
+-- Fits every resource bar among elements, by name, to its width for anchors and homes.
+function barfit.fit(elements, anchors, homes)
   local look = elements.resource ~= nil and elements.resource.look()
   if not look then
     return
   end
   local group = elements[GROUP]
-  local widths = barfit.widths(look.bars, anchors, group ~= nil and group.names() or {}, function(name)
+  local widths = barfit.widths(look.bars, anchors, homes, group ~= nil and group.names() or {}, function(name)
     return elements[name] ~= nil and elements[name].bounds.w or 0
   end)
   for name, width in pairs(widths) do

@@ -9,10 +9,14 @@ local form = {}
 local CONTROL_H = 28
 local CHECK = 20
 -- The space between a row's edge and its label or control.
-local PAD = 14
+form.PAD = 14
+local PAD = form.PAD
 -- The width of a dropdown and of a colour's box.
 local BOX_W = 150
-local HEAD_H = 24
+-- The room the longest colour name takes in a colour's box.
+local NAME_W = 84
+form.HEAD_H = 24
+local HEAD_H = form.HEAD_H
 -- The gap over a heading under rows.
 local HEAD_GAP = 4
 local COLUMN_GAP = 14
@@ -30,35 +34,71 @@ form.STILL = {
   moved = nothing,
 }
 
--- A colour setting's box at left, top on parent: a swatch and the colour's name, or with plain the swatch alone,
--- form.SWATCH square. A click opens popup, the page's src/options/colourpicker, on setting. Returns { show(), edge }:
--- show draws the setting's value, with a white edge while the popup is open on it, and edge is the box that takes the
--- click.
+-- A colour setting's src/settings/style healthLook while its colour changes with health, and a key that changes with
+-- it, or nil and "". setting.health is { get(), set(value, unsaved) } for a src/lib/healthcolour value, or nil for a
+-- colour that never changes with health.
+function form.blend(setting)
+  local look = setting.health and styling.healthLook(setting.health.get(), setting.rgbOf)
+  if not look then
+    return nil, ""
+  end
+  local key = {}
+  for _, stops in ipairs({ look.left, look.missing }) do
+    for _, stop in ipairs(stops) do
+      key[#key + 1] = stop.at .. ":" .. stop.rgb
+    end
+    key[#key + 1] = "/"
+  end
+  return look, table.concat(key, " ")
+end
+
+-- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a swatch in what its colour's name
+-- leaves, or with plain the swatch alone, form.SWATCH square. A click opens popup, the page's
+-- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
+-- changes with health as "By health" with the health left's colours over the missing health's, with a white edge while
+-- the popup is open on it, and edge is the box that takes the click.
 form.SWATCH = 26
 function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
-  local w, h = plain and form.SWATCH or BOX_W, plain and form.SWATCH or CONTROL_H
+  local w, h = plain and form.SWATCH or setting.boxW or BOX_W, plain and form.SWATCH or CONTROL_H
+  local swatchW = w - NAME_W - 22
   local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
-  local fill, name
+  local fill, name, blend
   if plain then
     fill = draw.rect(parent, W.border, left + 2, top + 2, w - 4, h - 4)
   else
     draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, left + 8, top + 6, 46, h - 12)
-    fill = draw.rect(parent, W.border, left + 9, top + 7, 44, h - 14)
-    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, w - 66, h)
+    draw.rect(parent, W.text, left + 8, top + 6, swatchW + 2, h - 12)
+    fill = draw.rect(parent, W.border, left + 9, top + 7, swatchW, h - 14)
+    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + swatchW + 18, top, NAME_W, h)
   end
+  if setting.health ~= nil then
+    blend = draw.new(ui.Canvas, parent)
+    draw.pos(blend, left + 9, top + 7)
+    draw.size(blend, swatchW, h - 14)
+  end
+  local drawn = ""
   local function show()
     local value = setting.get()
     draw.set(fill, "rgb", setting.rgbOf(value))
     draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
+    local look, key = form.blend(setting)
+    if key ~= drawn then
+      drawn = key
+      blend:Clear()
+      if look ~= nil then
+        local half = (h - 14) // 2
+        draw.addBlend(blend, 0, 0, swatchW, half, look.left)
+        draw.addBlend(blend, 0, half, swatchW, half, look.missing)
+      end
+    end
     if name ~= nil then
       local choice = type(value) == "string" and styling.find(setting.choices, value)
-      draw.set(name, "content", choice and choice.label or styling.formatHex(value))
+      draw.set(name, "content", look and "By health" or choice and choice.label or styling.formatHex(value))
     end
   end
   draw.on(edge, "ONCLICK", function()
-    popup.openBeside(left + w, top, top + h, setting)
+    popup.openBeside(left + w, top, top + h, setting, left)
     show()
   end)
   return { show = show, edge = edge }
@@ -128,9 +168,10 @@ function KINDS.options(parent, at, row, view)
   end
 end
 
--- The row is the popup's setting: choices, get, rgbOf and set.
+-- The row is the popup's setting: choices, get, rgbOf and set, and health for one that can change with health. boxW is
+-- its box's width, BOX_W when nil.
 function KINDS.colour(parent, at, row, view, popup)
-  local swatch = form.swatch(parent, at.right - BOX_W, at.top, popup, row)
+  local swatch = form.swatch(parent, at.right - (row.boxW or BOX_W), at.top, popup, row)
   view.wheel(swatch.edge)
   return swatch.show
 end
@@ -152,7 +193,8 @@ end
 -- form.STILL when nil. Returns { h, show() }. A false row is left out and a list of rows is opened out.
 --
 -- A row is { kind, label, get, set, faded } and what its kind takes. label is its text or a function giving it, get()
--- its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting has no effect. kind
+-- its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting has no effect. Its
+-- control sits inset px in from the row's right end, 0 when nil, and beside is another row's control on its line. kind
 -- is a KINDS name, nil for a label alone, "heading", "skip" for the room of count rows another form fills, or "foot",
 -- whose build(y) builds what sits under the rows, which end at y, before their dropdowns, so an open list covers it.
 function form.create(parent, box, popup, rows, view)
@@ -187,11 +229,15 @@ function form.create(parent, box, popup, rows, view)
         draw.set(label, "content", row.label())
       end
     end
-    local at = { y = y, h = rowH, right = x + w - PAD, top = y + (rowH - CONTROL_H) // 2 }
-    if row.kind == "dropdown" then
-      dropdowns[#dropdowns + 1] = { row, at }
-    elseif row.kind ~= nil then
-      build(row, at)
+    local control = row.kind ~= nil and row
+    while control do
+      local at = { y = y, h = rowH, right = x + w - PAD - (control.inset or 0), top = y + (rowH - CONTROL_H) // 2 }
+      if control.kind == "dropdown" then
+        dropdowns[#dropdowns + 1] = { control, at }
+      else
+        build(control, at)
+      end
+      control = control.beside
     end
     y = y + rowH
   end
@@ -199,7 +245,7 @@ function form.create(parent, box, popup, rows, view)
   for _, row in ipairs(flat(rows)) do
     if row.kind == "heading" then
       y = y > box.y and y + HEAD_GAP or y
-      text(row.label, x, y, w, HEAD_H)
+      draw.set(text(row.label, x, y, w, HEAD_H), "rgb", draw.WINDOW.accent)
       y, count = y + HEAD_H, 0
     elseif row.kind == "skip" then
       y, count = y + row.count * rowH, count + row.count
@@ -253,6 +299,17 @@ function form.fields(get, set)
     end
     return row
   end
+end
+
+-- form.fields over the appearance of saved, src/settings/settings, which runs changed() after each change.
+function form.appearance(saved, changed)
+  return form.fields(function(name)
+    return saved.appearance()[name]
+  end, function(name, value, unsaved)
+    if saved.setAppearance(name, value, unsaved) then
+      changed()
+    end
+  end)
 end
 
 return form

@@ -33,6 +33,7 @@ local SCHEMA = {
   growX = fields.option({ "right", "left" }),
   growY = fields.option({ "down", "up" }),
   colour = fields.colour(styling.BAR_COLOURS),
+  healthColour = fields.healthColour(styling.BAR_COLOURS),
   font = fields.option(styling.OWN_FONTS),
   edge = fields.option(styling.OWN_EDGES),
   textColour = fields.option(styling.OWN_TEXT_COLOURS),

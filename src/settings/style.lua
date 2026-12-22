@@ -94,8 +94,16 @@ local DEFAULT = { id = "default", label = "Default" }
 style.BAR_COLOURS = { DEFAULT, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
 -- Nameplate colours have no Combat style.
 style.PLATE_COLOURS = { DEFAULT, table.unpack(style.COLOURS) }
--- Game leaves a window's sprites untinted.
-style.WINDOW_COLOURS = { DEFAULT, { id = "game", label = "Game" }, table.unpack(style.COLOURS) }
+-- Game leaves that part of a window as the game draws it, and Combat style takes the worn weapon's WINDOW_STYLES.
+style.WINDOW_COLOURS =
+  { DEFAULT, { id = "game", label = "Game" }, { id = "style", label = "Combat style" }, table.unpack(style.COLOURS) }
+-- The colour each combat style gives a window. STYLE_COLOURS are too close to tell apart with red-green colour
+-- blindness, so these differ in lightness as well as hue.
+local WINDOW_STYLES = { magic = 0x4db8ff, ranged = 0x8ee65a, melee = 0xd8261f, necromancy = 0x8f3dff }
+-- The line round a window at no brightness, a shade off the frame under it, and the alpha of the colour over its
+-- background at full brightness, which leaves the items on it easy to read.
+local WINDOW_DARK = 0x1c1814
+local WINDOW_WASH = 0.5
 -- A highlight's colours, Default reading as Gold.
 style.HIGHLIGHT_COLOURS = { { id = "default", label = "Gold" } }
 for _, choice in ipairs(style.COLOURS) do
@@ -116,6 +124,9 @@ style.RUN_BORDERS = { { id = "light", label = "Running light" }, table.unpack(st
 -- What every highlight's Default colour is.
 style.HIGHLIGHT_GOLD = bardefs.GOLD
 
+-- The empty part of a health bar.
+style.EMPTY_HEALTH = 0x111111
+
 -- What Default means for each colour field of the appearance.
 style.DEFAULT_COLOURS = {
   playerColour = style.FRAME_COLOURS.player,
@@ -135,20 +146,14 @@ style.METER_RATES = {
   { id = "dpm", label = "DPM" },
 }
 
--- The tint that leaves a game sprite as drawn.
-style.NO_TINT = 0xffffff
-
--- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, Game as NO_TINT, a fixed colour's
--- id as its colour and Default or anything else as default.
+-- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, a fixed colour's id as its colour and
+-- Default or anything else as default.
 function style.colourRgb(saved, default, styleRgb)
   if type(saved) == "number" then
     return saved
   end
   if saved == "style" then
     return styleRgb
-  end
-  if saved == "game" then
-    return style.NO_TINT
   end
   local fixed = style.find(style.COLOURS, saved)
   return fixed and fixed.rgb or default
@@ -207,6 +212,26 @@ local OUTLINE_FONTS = {
   NOTOSANS_BOLD_13 = "NOTO_SANS_13PT_BOLD_OUTLINE",
   NOTOSANS_BOLD_21 = "NOTO_SANS_21PT_BOLD_OUTLINE",
 }
+
+-- A window colour field's saved value as rgb, Combat style taking equippedStyle's, or nil for Game.
+function style.windowRgb(field, saved, equippedStyle)
+  if saved == "game" then
+    return nil
+  end
+  local default = style.DEFAULT_COLOURS[field]
+  return style.colourRgb(saved, default, WINDOW_STYLES[equippedStyle] or default)
+end
+
+-- What appearance draws over the game's windows with a weapon of equippedStyle worn: the rgb of the lines round them,
+-- and the rgb over their background with its alpha. Each rgb is nil where the game's own look stays.
+function style.windowLook(appearance, equippedStyle)
+  local line = style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle)
+  local wash = style.windowRgb("windowBackgroundColour", appearance.windowBackgroundColour, equippedStyle)
+  if line ~= nil then
+    line = style.mix(WINDOW_DARK, line, appearance.windowFrameBrightness / 100)
+  end
+  return line, wash, wash and WINDOW_WASH * appearance.windowBackgroundBrightness / 100
+end
 
 -- The client's outlined copy of a font name, or nil when it has none.
 function style.outlineFont(name)
@@ -272,10 +297,21 @@ local function linear(c)
   return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
 end
 
+-- rgb's sRGB relative luminance.
+local function luminance(rgb)
+  local r, g, b = channels(rgb)
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
 -- Whether Auto draws dark text over a fill of rgb.
 function style.dark(rgb)
-  local r, g, b = channels(rgb)
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > DARK_TEXT_LUMINANCE
+  return luminance(rgb) > DARK_TEXT_LUMINANCE
+end
+
+-- Whether Auto draws text that runs over both a and b dark: when dark text's lower contrast of the two beats white's.
+-- 0.05 is the light a contrast ratio adds to each side, and white's is 1.05.
+function style.darkAcross(a, b)
+  return (luminance(a) + 0.05) * (luminance(b) + 0.05) > 1.05 * (luminance(style.DARK_TEXT) + 0.05)
 end
 
 -- The rgb of the appearance's highlight colour field, such as "nextColour".
@@ -335,6 +371,50 @@ local function barLooks(bars, appearance, equippedStyle)
   return looks
 end
 
+-- What gives the missing health's colours as rgb: rgbOf, with Default the empty bar's.
+function style.missingRgb(rgbOf)
+  return function(value)
+    return value == "default" and style.EMPTY_HEALTH or rgbOf(value)
+  end
+end
+
+-- A src/lib/healthcolour value as a frame draws it, rgbOf giving each of the health left's colours as rgb: { left,
+-- missing }, each part's stops, { at, rgb } from the highest percent down, or nil while it is off.
+function style.healthLook(value, rgbOf)
+  if not value or not value.on then
+    return nil
+  end
+  local function stops(marks, rgb)
+    local out = {}
+    for i, mark in ipairs(marks) do
+      out[i] = { at = mark.at, rgb = rgb(mark.colour) }
+    end
+    return out
+  end
+  return { left = stops(value.left, rgbOf), missing = stops(value.missing, style.missingRgb(rgbOf)) }
+end
+
+-- The colour of a part's stops in a healthLook at percent, blended between the two either side of it.
+function style.stopRgb(stops, percent)
+  for i, stop in ipairs(stops) do
+    if percent >= stop.at then
+      local over = stops[i - 1]
+      return over and style.mix(stop.rgb, over.rgb, (percent - stop.at) / (over.at - stop.at)) or stop.rgb
+    end
+  end
+  return stops[#stops].rgb
+end
+
+-- The colours of the health left and the health missing in a frame of rgb filled to fill, 0 to 1, nil counting as
+-- full: health's, a healthLook at the nearest whole percent, or rgb over the empty bar with none.
+function style.healthRgb(rgb, health, fill)
+  if health == nil then
+    return rgb, style.EMPTY_HEALTH
+  end
+  local percent = math.floor((fill or 1) * 100 + 0.5)
+  return style.stopRgb(health.left, percent), style.stopRgb(health.missing, percent)
+end
+
 -- A party tier's saved colour as rgb, Combat style taking equippedStyle's colour.
 function style.partyRgb(saved, equippedStyle)
   local default = style.FRAME_COLOURS.party
@@ -354,16 +434,18 @@ local function partyLooks(tiers, appearance, equippedStyle)
     local edge = style.find(style.EDGES, tier.edge == "hud" and appearance.edge or tier.edge)
     local textColour =
       style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
-    local rgb = style.partyRgb(tier.colour, equippedStyle)
     looks[id] = {
-      rgb = rgb,
+      rgb = style.partyRgb(tier.colour, equippedStyle),
+      health = style.healthLook(tier.healthColour, function(colour)
+        return style.partyRgb(colour, equippedStyle)
+      end),
       labels = tier.labels,
       family = family,
       tagFont = noto[tier.tagSize],
       outline = edge.outline,
       shadow = edge.shadow,
       text = textColour.rgb,
-      bright = textColour.id == "auto" and style.dark(rgb),
+      auto = textColour.id == "auto",
     }
   end
   return looks
@@ -397,6 +479,11 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local function plateRgb(field)
     return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
   end
+  local function healthLook(frame)
+    return style.healthLook(appearance[frame .. "HealthColour"], function(colour)
+      return style.barRgb(frame .. "Colour", colour, equippedStyle)
+    end)
+  end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     -- By text role.
@@ -412,6 +499,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
     target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
     prayer = style.barRgb("prayerColour", appearance.prayerColour, equippedStyle),
+    -- Each unit frame's healthLook.
+    health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
     border = appearance.border,
     frames = {

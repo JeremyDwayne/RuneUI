@@ -427,7 +427,9 @@ end)
 describe("groupwindow.hold", function()
   it("makes the window, its rows and its frame transparent, and restores each one's alpha", function()
     local window, frame, labels, fill = loadGroupWindow()
+    assert.is_false(groupwindow.isHeld())
     groupwindow.hold(true, 2, true, true)
+    assert.is_true(groupwindow.isHeld())
     assert.is_false(window[18].hidden)
     -- The list tabs, which the client places inside strip 10 wherever that is, are hidden throughout, and so
     -- are the frame's border and the parts beside its content.
@@ -445,6 +447,7 @@ describe("groupwindow.hold", function()
     assert.is_false(window[30].hidden)
     assert.is_false(frame[528].hidden)
     assert.are.same({ 1, 0.5, 1, 1 }, { window[11].alpha, window[20].alpha, labels[46].alpha, fill.alpha })
+    assert.is_false(groupwindow.isHeld())
   end)
 
   it("leaves a closed window's frame parts shown, transparent only, as the client insets by them on opening", function()

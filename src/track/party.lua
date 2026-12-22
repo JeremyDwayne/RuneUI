@@ -27,9 +27,10 @@ party.TIER_DEFAULTS = {
 -- "up": the grid starts at the opposite corner, which stays put as the group grows.
 local GRID_DEFAULTS = { growX = "right", growY = "down" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
--- colour, and lifepoints is one of party.LIFEPOINTS.
+-- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
   colour = "default",
+  healthColour = false,
   font = "hud",
   edge = "hud",
   textColour = "hud",
