@@ -63,9 +63,9 @@ local function showMark(content, t, name, letters)
     return
   end
   if m == nil then
-    m = { bg = draw.rect(content, COLOURS.highlight, 0, 0, MARK, MARK) }
+    m = { bg = draw.rect(content, COLOURS.ring, 0, 0, MARK, MARK) }
     m.label = draw.windowText(content, FONTS.small, ui.AlignMode.CENTRE, 0, 0, MARK, MARK)
-    set(m.label, "rgb", COLOURS.darkText)
+    set(m.label, "rgb", COLOURS.accentText)
     set(m.label, "isShadowed", false)
     t[name] = m
   end
@@ -248,7 +248,7 @@ function bufficons.create(tab, w)
     dashes:Clear()
     for k = 1, shown do
       local x, y = spot(slot, k)
-      draw.dashedBoxAt(dashes, x - 1, y - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.dimText))
+      draw.dashedBoxAt(dashes, x - 1, y - 1, SIZE + 2, SIZE + 2, 1, draw.opaque(COLOURS.mutedText))
     end
   end
 
