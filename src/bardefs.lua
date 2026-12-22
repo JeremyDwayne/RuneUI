@@ -194,17 +194,16 @@ HEIGHT.ice, HEIGHT.bow, HEIGHT.corruption = 6, 6, 6
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 HEIGHT.familiarLife, HEIGHT.familiarPoints, HEIGHT.castbar = 12, 12, 18
 
--- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match takes
--- the adrenaline bar's width. texture is "hud" to follow the Style page, and labels holds each of the kind's LABELS
+-- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match is true
+-- for the adrenaline bar's width, "parent" for that of what the bar is anchored above or below, as src/barfit works it
+-- out, and false for its own. texture is "hud" to follow the Style page, and labels holds each of the kind's LABELS
 -- settings by id. changeWhen, changeAt and changeColour turn the bar another colour below, or at or above, a percent or
 -- number of stacks. timerColour and cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
   local bar = { on = not def.off, rule = rule, width = 278, height = HEIGHT[name], colour = "default", keep = def.keep }
-  if name ~= "resource" then
-    bar.match = true
-  end
+  bar.match = name ~= "resource"
   if def.kind == "global" then
     return bar
   end

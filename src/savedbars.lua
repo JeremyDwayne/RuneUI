@@ -47,7 +47,11 @@ end
 -- src/savedparty reads its colours and fonts with them too.
 local CHECKS = {
   on = isBoolean,
-  match = isBoolean,
+  match = function(value, def)
+    if value == "parent" or value == false or value == true and def.name ~= "resource" then
+      return value
+    end
+  end,
   hideEmpty = isBoolean,
   keep = isBoolean,
   rule = function(value)

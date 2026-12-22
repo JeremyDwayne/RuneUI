@@ -584,6 +584,54 @@ describe("edit mode", function()
     assert.are.same(under, { elements.player.layer.x, elements.player.layer.y })
   end)
 
+  -- Hovers element, which shows the shared header over it.
+  local function hover(element)
+    fake.hook(overlayOf(element), "ONMOUSEOVER")
+  end
+
+  it("has a bar match its anchored parent's width from its button, and go back to what it starts with", function()
+    local elements, saved = enterEditMode()
+    hover(elements.major)
+    assert.is_false(shows("Match parent"))
+    hover(elements.castbar)
+    fake.press("Match parent")
+    assert.are.equal("parent", saved.bars().castbar.match)
+    fake.press("Match parent")
+    assert.is_true(saved.bars().castbar.match)
+    hover(elements.resource)
+    fake.press("Match parent")
+    fake.press("Match parent")
+    assert.is_false(saved.bars().resource.match)
+  end)
+
+  it("sets every bar of the stack bars group from the group's button, and offers it to no bar at a side", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.souls.show({ count = 1, max = 3, gold = 0 })
+    window.placeAll()
+    hover(elements.stacks)
+    fake.press("Match parent")
+    assert.are.same({ "parent", "parent" }, { saved.bars().souls.match, saved.bars().corruption.match })
+    saved.setAnchor("castbar", { target = "major", side = "right", align = "top", gap = 0, offset = 0 })
+    window.placeAll()
+    hover(elements.castbar)
+    assert.is_false(shows("Match parent"))
+  end)
+
+  it("keeps a matching bar's width as its anchor is cleared", function()
+    local elements, saved, window = enterEditMode()
+    saved.setBar("castbar", "match", "parent")
+    saved.setBar("resource", "match", "parent")
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    window.placeAll()
+    hover(elements.castbar)
+    fake.press("Familiar special, bottom, center  x")
+    assert.are.same(
+      { elements.rotation.bounds.w, "parent" },
+      { saved.bars().castbar.width, saved.bars().castbar.match }
+    )
+  end)
+
   it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true

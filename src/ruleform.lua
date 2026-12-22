@@ -25,16 +25,18 @@ function ruleform.row(parent, i, x, y, w, h, label)
   return t
 end
 
--- A dropdown at the right end of the row w by h at x, y, over choices, { id, label }. Returns { show(id), list }: show
+-- A dropdown at the right end of the row w by h at x, y, boxW wide, ruleform.DROPDOWN_W when nil, over choices, { id,
+-- label }. Returns { show(id), list }: show
 -- marks id chosen, and list is the game List. A dropdown opens over the parts built before it, so build the one lowest
 -- on the page first.
-function ruleform.dropdown(parent, x, y, w, h, choices, onPick)
+function ruleform.dropdown(parent, x, y, w, h, choices, onPick, boxW)
   local entries = {}
   for i, choice in ipairs(choices) do
     entries[i] = { id = choice.id, name = choice.label }
   end
-  local left, top = x + w - PAD - ruleform.DROPDOWN_W, y + (h - DROPDOWN_H) // 2
-  local dropdown = controls.dropdown(parent, left, top, ruleform.DROPDOWN_W, DROPDOWN_H, onPick)
+  boxW = boxW or ruleform.DROPDOWN_W
+  local left, top = x + w - PAD - boxW, y + (h - DROPDOWN_H) // 2
+  local dropdown = controls.dropdown(parent, left, top, boxW, DROPDOWN_H, onPick)
   local shown = nil
   return {
     list = dropdown.list,

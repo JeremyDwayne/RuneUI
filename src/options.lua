@@ -222,6 +222,9 @@ function options.create(root, deps)
           tracker = tracker,
           view = deps.view,
           refresh = refresh,
+          widthOf = function(name)
+            return elements[name].width()
+          end,
           edit = editFromWindow,
         })
       end,

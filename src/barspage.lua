@@ -50,6 +50,14 @@ local ROW_H = 34
 local COLUMN_GAP = 14
 local PAD = 14
 
+-- What a bar's width can come from, by its match setting. Adrenaline has no Match adrenaline.
+local MATCHES = {
+  { id = false, label = "Own width" },
+  { id = true, label = "Match adrenaline" },
+  { id = "parent", label = "Match anchored parent" },
+}
+local MATCH_W = 190
+
 -- The shows a resource bar offers: its tick box stands for Never.
 local SHOWS = {}
 for _, show in ipairs(showrules.SHOWS) do
@@ -125,10 +133,11 @@ local function note(def, bar, own)
 end
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
--- tracker, view = src/view, refresh() redrawing the HUD, edit() entering edit mode }. Returns { open, closePopups,
--- popupOpen, follow, cancel, destroy }: open redraws the page from settings with the style in hand unfolded, follow
--- runs every frame to move a held press on the colour popup, cancel ends one, and destroy frees what the popup holds
--- outside the page. The chosen bar's settings build the first time a bar of its kind is chosen.
+-- tracker, view = src/view, widthOf(name) = the width a bar draws at on the HUD, refresh() redrawing the HUD, edit()
+-- entering edit mode }. Returns { open, closePopups, popupOpen, follow, cancel, destroy }: open redraws the page from
+-- settings with the style in hand unfolded, follow runs every frame to move a held press on the colour popup, cancel
+-- ends one, and destroy frees what the popup holds outside the page. The chosen bar's settings build the first time a
+-- bar of its kind is chosen.
 function barspage.create(page, width, height, deps)
   local saved = deps.saved
   local detailW = width - DETAIL_X - 14
@@ -141,9 +150,10 @@ function barspage.create(page, width, height, deps)
     return saved.bars()[selected]
   end
 
+  -- Redraws the HUD, which works out each bar's width, then the page.
   local function changed()
-    redraw()
     deps.refresh()
+    redraw()
   end
 
   -- Saves one of the chosen bar's settings.
@@ -311,6 +321,9 @@ function barspage.create(page, width, height, deps)
     local combat = bardefs.BY_NAME[selected].style or hand
     local models = frames.resources(SAMPLE, saved.markers())
     deps.view.setLook(preview, style.look(saved.appearance(), deps.tracker.style(), bars))
+    for name, element in pairs(preview) do
+      element.fit(deps.widthOf(name))
+    end
     local tall = -PREVIEW_GAP
     local chosenY = 0
     for _, def in ipairs(order) do
@@ -414,17 +427,10 @@ function barspage.create(page, width, height, deps)
       end
     end
 
-    local function checkRow(label, ticked, save)
-      local check = ruleform.check(layer, DETAIL_X, leftRow(label), columnW, ROW_H, save)
-      shows[#shows + 1] = function(bar)
-        check.show(ticked(bar))
-      end
-    end
-
-    local function dropdownRow(label, choices, value, save)
+    local function dropdownRow(label, choices, value, save, boxW)
       local y = leftRow(label)
       dropdowns[#dropdowns + 1] = function()
-        local dropdown = ruleform.dropdown(layer, DETAIL_X, y, columnW, ROW_H, choices, save)
+        local dropdown = ruleform.dropdown(layer, DETAIL_X, y, columnW, ROW_H, choices, save, boxW)
         shows[#shows + 1] = function(bar)
           dropdown.show(value(bar))
         end
@@ -446,20 +452,16 @@ function barspage.create(page, width, height, deps)
     end
 
     heading("Look", DETAIL_X, HEAD_Y)
-    local matches = def.name ~= "resource"
-    if matches then
-      checkRow("Match adrenaline width", function(bar)
-        return bar.match
-      end, setting("match"))
-    end
+    local matches = def.name == "resource" and { MATCHES[1], MATCHES[3] } or MATCHES
+    dropdownRow("Width from", matches, function(bar)
+      return bar.match
+    end, setting("match"), MATCH_W)
     followingStepper("Width", "width", bardefs.WIDTH, function(bar)
-      return bar.match == true
-    end, function(bar)
-      return bar.match and saved.bars().resource.width or bar.width
+      return bar.match ~= false
     end, function()
-      if matches then
-        saved.setBar(selected, "match", false)
-      end
+      return deps.widthOf(selected)
+    end, function()
+      saved.setBar(selected, "match", false)
     end)
     followingStepper("Height", "height", bardefs.HEIGHTS[kind], never, function(bar)
       return bar.height

@@ -6,6 +6,7 @@ local ammoicon = require("src/ammoicon")
 local ammotext = require("src/ammotext")
 local aurarow = require("src/aurarow")
 local bardefs = require("src/bardefs")
+local barfit = require("src/barfit")
 local castbar = require("src/castbar")
 local cooldowngroup = require("src/cooldowngroup")
 local draw = require("src/draw")
@@ -41,11 +42,12 @@ local RESOURCE_BARS = {
 }
 
 -- Every src/bardefs resource bar on root, by name. Each adds show(model) and conceal(room) to what an element has: one
--- draws it, the other hides it, keeping its place when room is true, and both return whether its bounds changed.
+-- draws it, the other hides it, keeping its place when room is true, and both return whether its bounds changed. See
+-- src/barfit for the width each draws at.
 function view.resourceBars(root)
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
-    bars[def.name] = RESOURCE_BARS[def.kind](root, def.name)
+    bars[def.name] = barfit.wrap(RESOURCE_BARS[def.kind](root, def.name), def.name)
   end
   return bars
 end
@@ -87,10 +89,11 @@ function view.resolve(elements, positions, anchors, homes, bounds)
   return resolved, against
 end
 
--- Places elements, by name, at positions resolved from src/layout anchors against their bounds. Called at load and on
--- a tick where an element's bounds changed. Returns the resolved positions and, by name, the rect each anchored
--- element was placed against.
+-- Fits the resource bars to their widths and places elements, by name, at positions resolved from src/layout anchors
+-- against their bounds. Called at load and on a tick where an element's bounds changed. Returns the resolved positions
+-- and, by name, the rect each anchored element was placed against.
 function view.arrange(elements, positions, anchors, homes)
+  barfit.fit(elements, anchors)
   local group = elements[bardefs.GROUP]
   if group ~= nil then
     group.pack(elements)

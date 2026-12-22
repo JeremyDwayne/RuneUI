@@ -6,7 +6,7 @@ local view = require("src/view")
 
 -- An element w by h whose bounds start at x, y inside its layer.
 local function element(root, w, h, x, y)
-  return { layer = ui.Layer.new(root), bounds = { x = x or 0, y = y or 0, w = w, h = h } }
+  return { layer = ui.Layer.new(root), bounds = { x = x or 0, y = y or 0, w = w, h = h }, fit = function() end }
 end
 
 -- The HUD's bars as boxes: an adrenaline bar, two stack bars showing, one with room for a label over it, and the cast
@@ -20,7 +20,9 @@ local function hud(store)
   end
   h.elements.souls, h.elements.necrosis = element(root, 278, 6), element(root, 200, 8, 0, 3)
   h.elements.stacks = view.stackGroup(root, h.saved.groupedStacks)
-  h.elements.stacks.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
+  function h.elements.resource.look()
+    return style.look(h.saved.appearance(), nil, h.saved.bars())
+  end
   function h.arrange()
     view.arrange(h.elements, h.saved.positions(), h.saved.anchors(), h.saved.homes())
   end

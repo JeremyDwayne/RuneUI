@@ -6,10 +6,12 @@ local settings = require("src/settings")
 local view = require("src/view")
 
 -- The page open over store's settings, a new install's when nil, with a weapon of style in hand, necromancy's when
--- nil. Returns { page, saved, root, style, edits, refreshed }.
+-- nil. Returns { page, saved, root, style, widths, edits, refreshed }, widths
+-- holding what the HUD draws a bar at where it is not its own width.
 local function openPage(store, style)
   local h = { root = fake.component(), saved = settings.load(store or fakeStore()), edits = 0, refreshed = 0 }
   h.style = style or "necromancy"
+  h.widths = {}
   h.page = barspage.create(h.root, 896, 596, {
     saved = h.saved,
     tracker = {
@@ -18,6 +20,9 @@ local function openPage(store, style)
       end,
     },
     view = view,
+    widthOf = function(name)
+      return h.widths[name] or h.saved.bars()[name].width
+    end,
     refresh = function()
       h.refreshed = h.refreshed + 1
     end,
@@ -188,9 +193,32 @@ describe("barspage", function()
     assert.are.same({ "blocks", "off", "always" }, { souls.shape, souls.changeWhen, souls.rule.show })
   end)
 
+  it(
+    "matches a bar's anchored parent from Width from, showing the width that gives, and adrenaline never itself",
+    function()
+      local h = openPage()
+      local function offers(label)
+        return fake.find(function(_, d)
+          for _, entry in ipairs(d.entries or {}) do
+            if entry.label == label then
+              return true
+            end
+          end
+        end) ~= nil
+      end
+      assert.are.same({ true, false }, { offers("Match anchored parent"), offers("Match adrenaline") })
+      h.widths.resource = 327
+      pick("Match anchored parent")
+      assert.are.equal("parent", h.saved.bars().resource.match)
+      assert.is_true(shows("327"))
+      fake.press("Necrosis")
+      assert.is_true(offers("Match adrenaline"))
+    end
+  )
+
   it("stops matching the adrenaline bar's width once its own is stepped", function()
     local h = openPage()
-    h.saved.setBar("resource", "width", 300)
+    h.widths.souls = 300
     fake.press("Residual souls")
     fake.press("+")
     local souls = h.saved.bars().souls

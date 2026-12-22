@@ -27,6 +27,9 @@ local function openWindow(mainhand, page)
     player = view.playerFrame(root),
     major = view.cooldownGroup(root, view.tooltip(root)),
   }
+  for name, bar in pairs(view.resourceBars(root)) do
+    elements[name] = bar
+  end
   local saved = settings.load(fakeStore())
   options.create(root, {
     saved = saved,
@@ -58,7 +61,8 @@ end
 -- root, the window and the number of HUD components on the root.
 local function optionsOnRoot()
   local root = fake.component()
-  local elements = { player = view.playerFrame(root) }
+  local elements = view.resourceBars(root)
+  elements.player = view.playerFrame(root)
   local hud = fake.live(root)
   local window = options.create(root, {
     saved = settings.load(fakeStore()),

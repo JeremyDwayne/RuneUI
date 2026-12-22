@@ -20,9 +20,15 @@ function stackgroup.create(root, names)
   local group = { layer = layer, bounds = bounds, inUse = false, empty = false }
   local width = 0
 
-  function group.setLook(look)
-    width = look.bars.resource.width
+  group.names = names
+
+  function group.setLook()
     return false
+  end
+
+  -- Sets the width it keeps with no bars.
+  function group.fit(to)
+    width = to
   end
 
   function group.reserve(on)

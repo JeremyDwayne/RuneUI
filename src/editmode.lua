@@ -144,6 +144,26 @@ function editmode.create(root, deps)
     return name == bardefs.GROUP or util.indexOf(bardefs.STACKS, name) ~= nil
   end
 
+  -- The resource bars name stands for: itself, those in the stack bars group, or nil for any other element.
+  local function barsOf(name)
+    return name == bardefs.GROUP and saved.groupedStacks() or bardefs.BY_NAME[name] and { name } or nil
+  end
+
+  -- Whether every bar name stands for matches its anchored parent's width, or nil with no bar or no parent above or
+  -- below it.
+  local function matching(name)
+    local bars, anchor = barsOf(name), saved.anchors()[name]
+    if bars == nil or #bars == 0 or anchor == nil or anchor.side == "left" or anchor.side == "right" then
+      return nil
+    end
+    for _, bar in ipairs(bars) do
+      if saved.bars()[bar].match ~= "parent" then
+        return false
+      end
+    end
+    return true
+  end
+
   -- The text on an anchored element's button, such as "Rotation, right, bottom  x", the x saying a click clears it.
   local function anchorText(anchor)
     return labelOf(anchor.target) .. ", " .. anchor.side .. ", " .. anchor.align .. "  x"
@@ -174,7 +194,7 @@ function editmode.create(root, deps)
   local shiftHeld = false
   local ctrlHeld = false
   local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
-  local lock, openPanel, placeHidden, openStackPanel, closeStackPanel
+  local lock, openPanel, placeHidden, openStackPanel, closeStackPanel, pressFit
   local stackPanel = nil
   -- The window's size in UI units, read on entering edit mode.
   local screenW = 0
@@ -335,10 +355,20 @@ function editmode.create(root, deps)
   on(floatButton, "ONCLICK", function()
     pressButton(floatOwner)
   end)
+  -- A resource bar's Match parent button, teal with a tick while on.
+  local fitButton = hitArea(rect(float, COLOURS.panel, 0, 0, 0, TAG_H))
+  local fitText = text(float, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 200, TAG_H)
+  set(fitText, "content", "Match parent")
+  local fitTick = draw.new(ui.Canvas, float)
+  draw.size(fitTick, 12, 10)
+  draw.tick(fitTick, COLOURS.accentText)
+  on(fitButton, "ONCLICK", function()
+    pressFit(floatOwner)
+  end)
   set(float, "hidden", true)
 
   -- Whether o's tag and button show in the shared header, built over every overlay, in place of its own: when it
-  -- is too small for its own, or locked, so no overlapping element covers its button.
+  -- is too small for its own, a resource bar, or locked, so no overlapping element covers its button.
   local function floats(o)
     return o.small or o == locked
   end
@@ -358,7 +388,10 @@ function editmode.create(root, deps)
     draw.size(front, b.w, b.h)
     draw.placeOutline(frontEdge, 2, 2, math.max(0, b.w - 4), math.max(0, b.h - 4))
     draw.place(float, o.at.x + b.x, o.at.y + b.y - TAG_H - 2, o.at.anchorX, o.at.anchorY)
-    draw.size(float, o.tagW + o.buttonW, TAG_H)
+    local match = matching(o.name)
+    local fits = match ~= nil and pick == nil
+    local fitW = #"Match parent" * CHAR_W + (match and 28 or 12)
+    draw.size(float, o.tagW + o.buttonW + (fits and fitW or 0), TAG_H)
     draw.size(floatTagBg, o.tagW, TAG_H)
     set(floatTag, "content", o.label)
     draw.pos(floatButton, o.tagW, 0)
@@ -366,6 +399,16 @@ function editmode.create(root, deps)
     paintButton(floatButton, floatButtonText, o.buttonFill or COLOURS.panel)
     draw.pos(floatButtonText, o.tagW + 6, 0)
     set(floatButtonText, "content", o.buttonContent or "Anchor")
+    hideAll({ fitButton, fitText }, not fits)
+    set(fitTick, "hidden", not (fits and match))
+    if fits then
+      local x = o.tagW + o.buttonW
+      draw.pos(fitButton, x, 0)
+      draw.size(fitButton, fitW, TAG_H)
+      paintButton(fitButton, fitText, match and COLOURS.accent or COLOURS.panel)
+      draw.pos(fitTick, x + 6, (TAG_H - 10) // 2)
+      draw.pos(fitText, x + (match and 22 or 6), 0)
+    end
   end
 
   -- Dashed outlines over the picking element and where the chosen spot would put it, and a guide line across
@@ -395,7 +438,7 @@ function editmode.create(root, deps)
   local function placeOverlay(o, pos)
     local b = o.element.bounds
     o.at = pos
-    o.small = b.h < HEADER_INSIDE_H or b.w < o.tagW + o.buttonW + 4
+    o.small = b.h < HEADER_INSIDE_H or b.w < o.tagW + o.buttonW + 4 or barsOf(o.name) ~= nil
     draw.place(o.layer, pos.x + b.x, pos.y + b.y, pos.anchorX, pos.anchorY)
     draw.size(o.layer, b.w, b.h)
     draw.size(o.tint, b.w, b.h)
@@ -844,6 +887,16 @@ function editmode.create(root, deps)
     openMenu(o.name)
   end
 
+  -- Has the bars o stands for match their anchored parent's width, or go back to what each starts with.
+  function pressFit(o)
+    local match = matching(o.name)
+    for _, bar in ipairs(barsOf(o.name)) do
+      saved.setBar(bar, "match", not match and "parent" or bardefs.defaults(bar).match)
+    end
+    deps.refresh()
+    mode.placeAll()
+  end
+
   function pressButton(o)
     if pick ~= nil then
       if pick.name == o.name then
@@ -852,8 +905,13 @@ function editmode.create(root, deps)
         choose(o)
       end
     elseif saved.anchors()[o.name] ~= nil then
+      -- A bar that matched the parent it had keeps the width it has.
+      for _, bar in ipairs(matching(o.name) and barsOf(o.name) or {}) do
+        saved.setBar(bar, "width", elements[bar].width())
+      end
       saved.setPosition(o.name, resolved[o.name])
       saved.setAnchor(o.name, nil)
+      deps.refresh()
       refreshOverlays()
     else
       startPick(o)

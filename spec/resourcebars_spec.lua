@@ -95,6 +95,7 @@ describe("resourcebars", function()
       assert.are.same({ false, false, false }, boxes())
       assert.is_true(h.update({ style = "magic", configuring = true }))
       assert.are.same({ true, false, false }, boxes())
+      h.elements.stacks.fit(278)
       h.elements.stacks.pack(h.elements)
       assert.are.same({ 278, 6 }, { h.elements.stacks.bounds.w, h.elements.stacks.bounds.h })
     end
