@@ -217,7 +217,8 @@ describe("appearance page", function()
   end)
 
   it("scrolls by dragging the scrollbar's thumb, in proportion to its travel", function()
-    local page = open()
+    local page, _, _, _, root = open()
+    root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local grip = fake.find(function(c, d)
       return d.parent ~= viewport and d.alpha == 0 and fake.hasHook(c, "ONRELEASE")
@@ -226,7 +227,7 @@ describe("appearance page", function()
     fake.mouse.y = 200
     fake.hook(grip, "ONCLICK", 2, 2)
     -- The held grab covers its whole layer, so the cursor cannot leave it.
-    assert.is_true(grip.x < 0 and grip.width > 4000)
+    assert.are.same({ 0, 0, 1000, 800 }, { grip.x, grip.y, grip.width, grip.height })
     fake.mouse.y = 260
     page.follow()
     local moved = -content.y

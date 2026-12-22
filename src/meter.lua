@@ -450,7 +450,7 @@ function meter.create(root, deps)
       deps.moved()
     end
   end
-  local hold = grab.create(corner, GRIP, GRIP, {
+  local hold = grab.over(corner, draw.rect(draw.screen(corner), 0, 0, 0, GRIP, GRIP), GRIP, GRIP, {
     hover = function(over)
       onCorner = over
       showGrip()

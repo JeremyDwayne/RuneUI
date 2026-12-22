@@ -2,6 +2,7 @@
 -- layer. The options window is one, and so are the dialogs popupwindow.confirm and popupwindow.choose build.
 local controls = require("src/controls")
 local draw = require("src/draw")
+local grab = require("src/grab")
 
 local popupwindow = {}
 
@@ -77,71 +78,48 @@ function popupwindow.create(parent, title, w, h, onClose, at)
   draw.pos(content, BORDER, TITLE_H)
   draw.size(content, w - 2 * BORDER, h - TITLE_H - BORDER)
 
-  -- The title's grab area sits on parent, over the title bar left of the X. While held it covers parent, since the
-  -- client releases a press as soon as the cursor leaves the pressed component. held is { dx, dy, x, y }: the
-  -- cursor's offset from the window, and where the drag began.
-  local grab = draw.hitArea(draw.rect(parent, 0, 0, 0, 0, 0))
-  draw.set(grab, "alpha", 0)
-  local held = nil
+  -- The title's grab area sits on parent, over the title bar left of the X, and from is where the window sat as a drag
+  -- began.
+  local area = draw.hitArea(draw.rect(parent, 0, 0, 0, 0, 0))
+  draw.set(area, "alpha", 0)
+  local from, hold
 
-  local function release()
-    held = nil
-    draw.pos(grab, x, y)
-    draw.size(grab, w - CLOSE_RIGHT - 4, TITLE_H)
-  end
-  release()
-
-  draw.on(grab, "ONCLICK", function(_, cx)
-    draw.pressAt(grab, cx)
-    local mx, my = draw.cursor()
-    if mx == nil then
-      return
-    end
-    held = { dx = mx - x, dy = my - y, x = x, y = y }
-    pw, ph = bounds()
-    draw.pos(grab, 0, 0)
-    draw.size(grab, pw, ph)
-  end)
-  draw.on(grab, "ONRELEASE", release)
-
-  local win = { root = root, content = content }
-
-  function win.follow()
-    if held == nil then
-      return
-    end
-    local mx, my = draw.cursor()
-    if mx == nil then
-      return
-    end
-    x = math.max(0, math.min(math.floor(mx - held.dx), pw - w))
-    y = math.max(0, math.min(math.floor(my - held.dy), ph - h))
+  local function moveTo(toX, toY)
+    x = math.max(0, math.min(toX, pw - w))
+    y = math.max(0, math.min(toY, ph - h))
     draw.pos(root, x, y)
+    hold.rest(x, y, w - CLOSE_RIGHT - 4, TITLE_H)
   end
+
+  hold = grab.hold(area, {
+    press = function()
+      from = { x = x, y = y }
+      pw, ph = bounds()
+    end,
+    move = function(dx, dy)
+      moveTo(math.floor(from.x + dx), math.floor(from.y + dy))
+    end,
+    release = function() end,
+    cancel = function()
+      moveTo(from.x, from.y)
+    end,
+  })
+  moveTo(x, y)
+
+  local win = { root = root, content = content, follow = hold.follow, cancel = hold.cancel }
 
   function win.at()
     return { x = x, y = y }
   end
 
-  function win.cancel()
-    if held == nil then
-      return false
-    end
-    x, y = held.x, held.y
-    draw.pos(root, x, y)
-    release()
-    return true
-  end
-
   function win.raise()
     root:MoveToFront()
-    grab:MoveToFront()
+    area:MoveToFront()
   end
 
   function win.destroy()
-    held = nil
     root:Destroy()
-    grab:Destroy()
+    area:Destroy()
   end
 
   function win.close()

@@ -148,7 +148,7 @@ function minimapicon.create(root, deps)
     draw.pos(layer, x, y)
   end
 
-  hold = grab.create(handle, SIZE, SIZE, {
+  hold = grab.over(handle, draw.rect(root, 0, 0, 0, SIZE, SIZE), SIZE, SIZE, {
     hover = function(over)
       icon.hovered = over
     end,

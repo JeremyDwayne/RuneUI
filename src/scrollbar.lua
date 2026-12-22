@@ -2,6 +2,7 @@
 -- arrow at each end, a track and a thumb. The wheel, the arrows, a click on the track above or below the thumb
 -- and a drag of the thumb move it.
 local draw = require("src/draw")
+local grab = require("src/grab")
 
 local scrollbar = {}
 
@@ -26,9 +27,6 @@ local ARROW_STEP = 32
 -- the game's own lists.
 local WHEEL_STEP = 48
 local MIN_THUMB = 24
--- Side of a grab area while the thumb is held: it covers its whole layer, since the client releases a press as
--- soon as the cursor leaves the pressed component.
-local GRAB = 8192
 
 -- A sprite of the game's named name, w by h at x, y on parent, tiled when tiling is true.
 local function sprite(parent, name, x, y, w, h, tiling)
@@ -51,12 +49,11 @@ function scrollbar.snap(to, from, step)
   return to // step * step
 end
 
--- A scrollbar h tall at x, y on parent, for a view h tall. onScroll(y) asks the owner to scroll to y, which the
--- owner does by calling set. Returns { set, wheel, grip, follow, cancel, destroy }: set(scroll, contentH) shows scroll
--- within content contentH tall and returns scroll clamped to it; wheel(c) scrolls by the wheel over c;
--- grip(layer, gx, gy) builds the thumb's grab area on layer, where the scrollbar sits at gx, gy, after
--- everything it must sit above; follow runs every frame to move a held thumb; cancel ends a drag, as when the
--- window closes; destroy frees what grip built on the screen layer, which the owner calls as its window goes.
+-- A scrollbar h tall at x, y on parent, for a view h tall. onScroll(y) asks the owner to scroll to y, which it does by
+-- calling set. Returns { set(scroll, contentH), which shows scroll within content contentH tall and returns it kept in
+-- it, wheel(c), scrolling by the wheel over c, grip(layer, gx, gy), which builds the thumb's grab areas on layer, where
+-- the scrollbar sits at gx, gy, after everything they must sit above, follow(), run every frame, cancel(), and
+-- destroy(), which frees what grip built on the screen layer, as destroying the owner's window does not }.
 function scrollbar.create(parent, x, y, h, onScroll)
   local trackY = y + ARROW
   local trackH = h - 2 * ARROW
@@ -70,13 +67,11 @@ function scrollbar.create(parent, x, y, h, onScroll)
   }
   local scroll = 0
   local contentH = 0
-  -- The grab area and where the scrollbar sits on its layer, and the drag it holds: { y, scroll, on }, the
-  -- cursor's y and the scroll as the press began and the grab area pressed, or nil. far is a second grab area
-  -- over the thumb on the screen layer, which no layer clips, so a drag it holds goes on with the cursor outside
-  -- the window. It is built with the grab area and stays hidden but while the cursor is on the thumb, so it
-  -- never sits where the thumb is not, and destroy frees it, since destroying the window does not reach the
-  -- screen layer.
-  local grip, gx, gy, held, far
+  -- The thumb's grab area and where the scrollbar sits on its layer.
+  local grip, gx, gy
+  -- The src/grab holds of a press on the grab area, and of one over it on the screen layer, which goes on with the
+  -- cursor outside the window, and the scroll as a press began.
+  local near, far, from
 
   local function maxScroll()
     return math.max(0, contentH - h)
@@ -92,12 +87,10 @@ function scrollbar.create(parent, x, y, h, onScroll)
   -- Puts the grab area over the thumb.
   local function placeGrip()
     local ty, th = thumbBox()
-    draw.pos(grip, gx, gy + ARROW + ty)
-    draw.size(grip, scrollbar.WIDTH, th)
+    near.rest(gx, gy + ARROW + ty, scrollbar.WIDTH, th)
     set(grip, "hidden", maxScroll() == 0)
-    if far ~= nil then
-      set(far, "hidden", true)
-    end
+    far.size(scrollbar.WIDTH, th)
+    far.drop()
   end
 
   local function wheel(c)
@@ -125,7 +118,7 @@ function scrollbar.create(parent, x, y, h, onScroll)
 
   local function setScroll(to, height)
     contentH = height
-    scroll = math.max(0, math.min(maxScroll(), to))
+    scroll = clamp(to, 0, maxScroll())
     local ty, th = thumbBox()
     local top = trackY + ty
     draw.pos(thumb[1], x, top)
@@ -133,102 +126,57 @@ function scrollbar.create(parent, x, y, h, onScroll)
     draw.size(thumb[2], scrollbar.WIDTH, th - 2 * END)
     draw.pos(thumb[3], x, top + th - END)
     draw.hideAll(thumb, maxScroll() == 0)
-    if grip ~= nil and held == nil then
+    if grip ~= nil and not near.held() and not far.held() then
       placeGrip()
     end
     return scroll
   end
 
-  local function buildGrip(layer, barX, barY)
-    gx = barX
-    gy = barY
-    -- Makes c a grab area on home, its layer: a press on it holds the thumb and grows it over the layer, and the
-    -- wheel scrolls. The screen layer reports its size, and a grab there takes exactly that.
-    local function grabArea(c, home)
-      set(c, "alpha", 0)
-      wheel(c)
-      on(c, "ONCLICK", function(_, cx)
-        draw.pressAt(c, cx)
-        local mx, my = draw.cursor()
-        if mx == nil then
-          return
-        end
-        held = { y = my, scroll = scroll, on = c }
-        local screenW, screenH = tonumber(home.width), tonumber(home.height)
-        if c == far and screenW ~= nil and screenH ~= nil then
-          draw.pos(c, 0, 0)
-          draw.size(c, screenW, screenH)
-        else
-          draw.pos(c, -GRAB // 2, -GRAB // 2)
-          draw.size(c, GRAB, GRAB)
-        end
-      end)
-      -- The client also releases a component under the pressed one as the cursor leaves it, though it took
-      -- no press, so only the pressed one's release ends the drag.
-      on(c, "ONRELEASE", function()
-        if held ~= nil and held.on == c then
-          held = nil
-          placeGrip()
-        end
-      end)
-      return c
-    end
-    grip = grabArea(draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0)), layer)
-    local screen = draw.screen(layer)
-    far = draw.hitArea(draw.rect(screen, COLOURS.panel, 0, 0, 0, 0))
-    set(far, "hidden", true)
-    grabArea(far, screen)
-    on(far, "ONMOUSELEAVE", function()
-      if held == nil then
-        set(far, "hidden", true)
+  local drag = {
+    -- Under a press of its own the grab area grows and meets the mouse again, which must not put the other over it.
+    hover = function()
+      if near.held() then
+        far.drop()
       end
-    end)
-    on(grip, "ONMOUSEOVER", function()
-      local at = grip.xyGlobal
-      if held ~= nil or at == nil or far == nil then
-        return
-      end
+    end,
+    press = function()
+      from = scroll
+    end,
+    move = function(_, dy)
       local _, th = thumbBox()
-      draw.pos(far, at.x, at.y)
-      draw.size(far, scrollbar.WIDTH, th)
-      set(far, "hidden", false)
-      -- A window raised since far was built sits over it, so each show raises it again.
-      far:MoveToFront()
-    end)
-    placeGrip()
-  end
-
-  -- Moves a held thumb with the cursor. Returns before reading the mouse unless it is held.
-  local function follow()
-    if held == nil then
-      return
-    end
-    local mx, my = draw.cursor()
-    if mx == nil or (mx == held.lastX and my == held.lastY) then
-      return
-    end
-    held.lastX = mx
-    held.lastY = my
-    local _, th = thumbBox()
-    if trackH > th then
-      onScroll(held.scroll + (my - held.y) * maxScroll() / (trackH - th))
-    end
-  end
+      if trackH > th then
+        onScroll(from + dy * maxScroll() / (trackH - th))
+      end
+    end,
+    release = placeGrip,
+    cancel = placeGrip,
+  }
 
   return {
     set = setScroll,
     wheel = wheel,
-    grip = buildGrip,
-    follow = follow,
-    cancel = function()
-      held = nil
+    grip = function(layer, barX, barY)
+      gx, gy = barX, barY
+      grip = draw.hitArea(draw.rect(layer, COLOURS.panel, 0, 0, 0, 0))
+      set(grip, "alpha", 0)
+      wheel(grip)
+      near = grab.hold(grip, drag)
+      local clear = draw.rect(draw.screen(layer), COLOURS.panel, 0, 0, 0, 0)
+      wheel(clear)
+      far = grab.over(grip, clear, 0, 0, drag)
       placeGrip()
     end,
+    follow = function()
+      near.follow()
+      far.follow()
+    end,
+    cancel = function()
+      near.cancel()
+      far.cancel()
+      far.drop()
+    end,
     destroy = function()
-      if far ~= nil then
-        far:Destroy()
-        far = nil
-      end
+      far.destroy()
     end,
   }
 end

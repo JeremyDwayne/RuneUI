@@ -6,6 +6,7 @@ local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
 local controls = require("src/controls")
 local draw = require("src/draw")
+local grab = require("src/grab")
 local layout = require("src/layout")
 local showrules = require("src/showrules")
 local stackpanel = require("src/stackpanel")
@@ -19,7 +20,6 @@ local text = draw.text
 local hitArea = draw.hitArea
 local on = draw.on
 local button = controls.button
-local cursor = draw.cursor
 local hideAll = draw.hideAll
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
@@ -179,23 +179,24 @@ function editmode.create(root, deps)
   local hiddenNames = {}
   -- The name of the overlap panel row under the cursor, whose display outlines white.
   local panelHover = nil
-  -- move: the element being dragged, with whether Shift was held at the press and the cursor has strayed past
+  -- move: the element being moved, with whether Shift was held at the press and the cursor has strayed past
   -- CLICK_SLOP; pick: { name, hover, target } while choosing what name anchors to.
   local move = nil
   local pick = nil
   -- The element whose tag and button the shared header shows while it floats: the locked one, or else the last
   -- one hovered.
   local floatOwner = nil
-  -- sizing: { name, startX, startY } while name's resize handle is dragged, with the cursor as the press began.
-  local sizing = nil
+  -- The src/grab hold of the overlay being moved or the handle being dragged, or nil.
+  local held = nil
   -- The overlay a Shift click locked onto, or nil. Its header shows over it until it is unlocked.
   local locked = nil
   -- Shift and Ctrl as their key events report them; Keyboard.IsShiftDown reads false inside Event.Logic.
   local shiftHeld = false
   local ctrlHeld = false
-  local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
+  local refreshOverlays, startMove, dragTo, endMove, stopMove, startSize, pressButton, hoverOverlay
   local lock, openPanel, placeHidden, openStackPanel, closeStackPanel, pressFit
   local stackPanel = nil
+  local mode = {}
   -- The window's size in UI units, and the snapping grid drawn to it.
   local screenW = 0
   local screenH = 0
@@ -255,8 +256,7 @@ function editmode.create(root, deps)
 
   local function overlay(name, element)
     local o = { name = name, element = element }
-    -- The clear hit area under the overlay, which takes its hover and its press. While pressed it covers the
-    -- window, since the client releases a press as soon as the cursor leaves the pressed component.
+    -- The clear hit area under the overlay, which takes its hover and its press.
     o.grab = hitArea(rect(root, COLOURS.accent, 0, 0, 0, 0))
     set(o.grab, "alpha", 0)
     set(o.grab, "hidden", true)
@@ -273,13 +273,20 @@ function editmode.create(root, deps)
     o.header = { o.tagBg, o.tag, o.button, o.buttonText }
     o.buttonW = #"Anchor" * CHAR_W + 12
     showLabel(o)
-    on(o.grab, "ONCLICK", function(_, x)
-      draw.pressAt(o.grab, x)
-      pressOverlay(o)
-    end)
-    on(o.grab, "ONRELEASE", function()
-      releaseOverlay(o)
-    end)
+    o.hold = grab.hold(o.grab, {
+      press = function()
+        return startMove(o)
+      end,
+      move = function(dx, dy)
+        dragTo(dx, dy)
+      end,
+      release = function()
+        endMove(o)
+      end,
+      cancel = function()
+        stopMove()
+      end,
+    })
     on(o.grab, "ONMOUSEOVER", function()
       hoverOverlay(o, true)
     end)
@@ -297,13 +304,25 @@ function editmode.create(root, deps)
       o.handle = hitArea(rect(root, COLOURS.accent, 0, 0, HANDLE, HANDLE))
       set(o.handle, "alpha", 0)
       set(o.handle, "hidden", true)
-      on(o.handle, "ONCLICK", function(_, x)
-        draw.pressAt(o.handle, x)
-        pressHandle(o)
-      end)
-      on(o.handle, "ONRELEASE", function()
-        releaseHandle(o)
-      end)
+      o.sizer = grab.hold(o.handle, {
+        press = function()
+          return startSize(o)
+        end,
+        move = function(dx, dy)
+          if element.resize.by(dx, dy) then
+            mode.placeAll()
+          end
+        end,
+        release = function()
+          held = nil
+          element.resize.finish()
+          mode.placeAll()
+        end,
+        cancel = function()
+          held = nil
+          element.resize.cancel()
+        end,
+      })
     end
     set(o.layer, "hidden", true)
     return o
@@ -442,18 +461,12 @@ function editmode.create(root, deps)
     draw.place(o.layer, pos.x + b.x, pos.y + b.y, pos.anchorX, pos.anchorY)
     draw.size(o.layer, b.w, b.h)
     draw.size(o.tint, b.w, b.h)
-    if move == nil or move.name ~= o.name then
-      draw.place(o.grab, pos.x + b.x, pos.y + b.y, pos.anchorX, pos.anchorY)
-      draw.size(o.grab, b.w, b.h)
-    end
+    o.hold.rest(pos.x + b.x, pos.y + b.y, b.w, b.h, pos.anchorX, pos.anchorY)
     draw.placeOutline(o.edge, 2, 2, math.max(0, b.w - 4), math.max(0, b.h - 4))
     if o.handle ~= nil then
       local hx, hy = b.w - HANDLE - 2, b.h - HANDLE - 2
       draw.pos(o.handleMark, hx, hy)
-      if sizing == nil or sizing.name ~= o.name then
-        draw.place(o.handle, pos.x + b.x + hx, pos.y + b.y + hy, pos.anchorX, pos.anchorY)
-        draw.size(o.handle, HANDLE, HANDLE)
-      end
+      o.sizer.rest(pos.x + b.x + hx, pos.y + b.y + hy, HANDLE, HANDLE, pos.anchorX, pos.anchorY)
     end
     hideAll(o.header, floats(o))
     if o == floatOwner then
@@ -651,9 +664,8 @@ function editmode.create(root, deps)
       if o.handle ~= nil then
         set(o.handle, "hidden", gone or hiddenNames[name] ~= nil)
       end
-      if gone and move ~= nil and move.name == name then
-        move = nil
-        showGuides(nil, nil)
+      if gone and held ~= nil and (held == o.hold or held == o.sizer) then
+        held.cancel()
       end
       if gone and locked == o then
         local group = overlays[bardefs.GROUP]
@@ -665,8 +677,6 @@ function editmode.create(root, deps)
       end
     end
   end
-
-  local mode = {}
 
   -- Opens the stack bars panel, built the first time the group or a bar out of it is locked and docked where the
   -- overlap panel is, which closes for it.
@@ -700,7 +710,7 @@ function editmode.create(root, deps)
     resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     refreshOverlays()
     if move ~= nil and move.to ~= nil then
-      dragTo(move.cursorX, move.cursorY)
+      dragTo(move.dx, move.dy)
     end
     if pick ~= nil then
       local r = rectOf(pick.name)
@@ -952,16 +962,12 @@ function editmode.create(root, deps)
 
   -- A press starts dragging o's element with everything anchored to it; the drag re-resolves anchors with o's
   -- own anchor set aside, so o follows the cursor.
-  function pressOverlay(o)
+  function startMove(o)
     if pick ~= nil then
       choose(o)
-      return
+      return false
     end
     readScreen()
-    local mx, my = cursor()
-    if mx == nil then
-      return
-    end
     local positions = {}
     local free = {}
     local bounds = {}
@@ -987,64 +993,29 @@ function editmode.create(root, deps)
       name = o.name,
       shift = shiftHeld,
       ctrl = ctrlHeld,
-      startX = mx,
-      startY = my,
       from = resolved[o.name],
       positions = positions,
       free = free,
       bounds = bounds,
       targets = targets,
     }
-    draw.place(o.grab, 0, 0, 0, 0)
-    draw.size(o.grab, screenW, screenH)
+    held = o.hold
   end
 
-  -- A press on o's handle starts resizing its element, which a release saves. While pressed the handle covers
-  -- the window, as a dragged overlay's hit area does.
-  function pressHandle(o)
+  -- A press on o's handle starts resizing its element, which a release saves.
+  function startSize(o)
     if pick ~= nil then
       choose(o)
-      return
+      return false
     end
-    readScreen()
-    local mx, my = cursor()
-    if mx == nil then
-      return
-    end
-    sizing = { name = o.name, startX = mx, startY = my }
     o.element.resize.start()
-    draw.place(o.handle, 0, 0, 0, 0)
-    draw.size(o.handle, screenW, screenH)
+    held = o.sizer
   end
 
-  function releaseHandle(o)
-    if sizing == nil or sizing.name ~= o.name then
-      return
-    end
-    sizing = nil
-    o.element.resize.finish()
-    mode.placeAll()
-  end
-
-  -- Ends a resize without saving, putting the element's size back.
-  local function cancelSize()
-    if sizing == nil then
-      return
-    end
-    local o = overlays[sizing.name]
-    sizing = nil
-    o.element.resize.cancel()
-    mode.placeAll()
-  end
-
-  -- Ends a move without saving, putting everything back where it was.
-  local function cancelMove()
-    if move == nil then
-      return
-    end
-    move = nil
+  -- Ends a move without saving.
+  function stopMove()
+    move, held = nil, nil
     showGuides(nil, nil)
-    mode.placeAll()
   end
 
   -- Saves o's element at position to, or its new gap and offset when it is anchored, captured against the rect it
@@ -1069,22 +1040,16 @@ function editmode.create(root, deps)
 
   -- Dropping saves the dragged element as drop does. A Shift press whose cursor never strayed past CLICK_SLOP is a
   -- click instead: it puts the element back and locks onto it, or unlocks it when it is locked.
-  function releaseOverlay(o)
-    if move == nil or move.name ~= o.name then
-      return
-    end
+  function endMove(o)
     local m = move
-    move = nil
-    showGuides(nil, nil)
+    stopMove()
     if m.shift and not m.strayed and m.ctrl then
       mode.placeAll()
       openPanel(o.name)
     elseif m.shift and not m.strayed then
       mode.placeAll()
       lock(locked ~= o and o or nil)
-    elseif m.to == nil then
-      placeOverlay(o, o.at)
-    else
+    elseif m.to ~= nil then
       drop(o, m.to)
     end
   end
@@ -1093,8 +1058,10 @@ function editmode.create(root, deps)
   function setEditing(enabled)
     if not enabled then
       cancelPick()
-      cancelMove()
-      cancelSize()
+      if held ~= nil then
+        held.cancel()
+        mode.placeAll()
+      end
       mode.destroy()
       deps.changed()
       return
@@ -1142,7 +1109,7 @@ function editmode.create(root, deps)
       cancelPick()
     elseif panel ~= nil and not panel.closed then
       panel.close()
-    elseif locked ~= nil and move == nil and sizing == nil then
+    elseif locked ~= nil and held == nil then
       lock(nil)
     else
       setEditing(false)
@@ -1151,7 +1118,7 @@ function editmode.create(root, deps)
 
   -- Moves the locked element by dx, dy and saves it as a drop does, unless a move, resize or pick is under way.
   local function nudge(dx, dy)
-    if locked == nil or move ~= nil or sizing ~= nil or pick ~= nil then
+    if locked == nil or held ~= nil or pick ~= nil then
       return
     end
     local from = resolved[locked.name]
@@ -1194,15 +1161,14 @@ function editmode.create(root, deps)
     end
   end)
 
-  -- Places the dragged element for the cursor at mx, my in whole UI units with its chain, snapping unless
+  -- Places the dragged element with its chain for a cursor dx, dy from the press, in whole UI units, snapping unless
   -- snapping is off or Shift is held.
-  function dragTo(mx, my)
-    move.cursorX = mx
-    move.cursorY = my
-    move.strayed = move.strayed or math.abs(mx - move.startX) > CLICK_SLOP or math.abs(my - move.startY) > CLICK_SLOP
+  function dragTo(dx, dy)
+    move.dx, move.dy = dx, dy
+    move.strayed = move.strayed or math.abs(dx) > CLICK_SLOP or math.abs(dy) > CLICK_SLOP
     local from = move.from
-    local x = math.floor(from.x + mx - move.startX + 0.5)
-    local y = math.floor(from.y + my - move.startY + 0.5)
+    local x = math.floor(from.x + dx + 0.5)
+    local y = math.floor(from.y + dy + 0.5)
     local lineX = nil
     local lineY = nil
     if saved.snap() and not shiftHeld then
@@ -1219,27 +1185,13 @@ function editmode.create(root, deps)
     placeAt(deps.view.resolve(elements, move.positions, move.free, saved.homes(), move.bounds))
   end
 
-  -- Moves the drag with the cursor on every rendered frame. It returns before reading the mouse unless a move
-  -- or a resize is under way, and before drawing unless the cursor moved.
-  local lastX = nil
-  local lastY = nil
+  -- Moves a drag with the cursor on every rendered frame.
   Event.Draw.Subscribe("runeuiEditMode", function()
     if stackPanel ~= nil then
       stackPanel.follow()
     end
-    if move == nil and sizing == nil then
-      return
-    end
-    local mx, my = cursor()
-    if mx == nil or (mx == lastX and my == lastY) then
-      return
-    end
-    lastX = mx
-    lastY = my
-    if move ~= nil then
-      dragTo(mx, my)
-    elseif overlays[sizing.name].element.resize.by(mx - sizing.startX, my - sizing.startY) then
-      mode.placeAll()
+    if held ~= nil then
+      held.follow()
     end
   end)
 
@@ -1251,9 +1203,8 @@ function editmode.create(root, deps)
     end
     destroyed = true
     editing = false
-    if sizing ~= nil then
-      overlays[sizing.name].element.resize.cancel()
-      sizing = nil
+    if held ~= nil then
+      held.cancel()
     end
     for name in pairs(hiddenNames) do
       conceal(name, false)
