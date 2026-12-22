@@ -231,23 +231,16 @@ local function settingsPage(page, width, height, deps, state, define, plain)
     return radio
   end
 
-  -- A check box at x in a row at y on parent, ticked while ticked(appearance) holds; onToggle(ticked) takes the
-  -- player's tick. Returns the controls.check.
-  local function checkAt(parent, x, y, ticked, onToggle)
-    local box = controls.check(parent, x, y + (ROW_H - CHECK) // 2, CHECK, onToggle)
-    steppers[#steppers + 1] = function(appearance)
-      box.show(ticked(appearance))
-    end
-    return box
-  end
-
-  -- A check box centred in w from x, ticked while the boolean appearance field is true.
+  -- A check box centred in w from x in a row at y on parent, ticked while the boolean appearance field is true. Returns
+  -- the controls.check.
   local function checkBox(parent, x, y, w, field)
-    return checkAt(parent, x + (w - CHECK) // 2, y, function(appearance)
-      return appearance[field] == true
-    end, function(ticked)
+    local box = controls.check(parent, x + (w - CHECK) // 2, y + (ROW_H - CHECK) // 2, CHECK, function(ticked)
       choose(field, ticked)
     end)
+    steppers[#steppers + 1] = function(appearance)
+      box.show(appearance[field] == true)
+    end
+    return box
   end
 
   -- Preview strip -----------------------------------------------------------------------------------------
@@ -396,11 +389,6 @@ local function settingsPage(page, width, height, deps, state, define, plain)
     local box = checkBox(row.layer, x, 0, w, field)
     wheel(box.check)
     return box.fade
-  end
-
-  -- A check box at x on row, as checkAt takes.
-  local function checkOn(row, x, ticked, onToggle)
-    wheel(checkAt(row.layer, x, 0, ticked, onToggle).check)
   end
 
   -- A settings row with a check box at its right for the boolean appearance field. Returns its fade(faded).
@@ -566,7 +554,6 @@ local function settingsPage(page, width, height, deps, state, define, plain)
     stepperSetting = stepperSetting,
     stepperRow = stepperRow,
     checkSettingOn = checkSettingOn,
-    checkOn = checkOn,
     stepperOn = stepperOn,
     columns = columns,
     colour = colourRow,
