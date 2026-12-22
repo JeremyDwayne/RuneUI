@@ -8,6 +8,9 @@ local BIND, SNARE, CAST_ENFEEBLE = 1, 2, 3
 local NAMES = { [BIND] = "Bind", [SNARE] = "Snare", [CAST_ENFEEBLE] = "Enfeeble" }
 local BOUND = 14392
 local PUNCTURED, BLACK_STONE = id.Sprite.COMBAT_ICON_BUFF_26, id.Sprite.COMBAT_ICON_BUFF_21
+local STORM_SHARDS = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_STORM_SHARDS
+local TOXIN = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN
+local SHATTERING_BONES = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES
 local DISMEMBER = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER
 
 local function nameOf(struct)
@@ -82,6 +85,40 @@ describe("targeteffects.tracker", function()
     assert.are.same({ [PUNCTURED] = 212, [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
     tracker.onVar("COMBATV2_TARGET_EFFECTS_12", 212 << 13, 0)
     assert.are.same({ [BLACK_STONE] = 20 }, tracker.debuffs().stacks)
+  end)
+
+  it("counts Storm Shards, Evolving Toxin and Shattering bones, the last from a var of its own", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 0x2 | 7 << 2)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, 150 << 20)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 12)
+    assert.are.same({ [STORM_SHARDS] = 7, [TOXIN] = 150, [SHATTERING_BONES] = 12 }, tracker.debuffs().stacks)
+  end)
+
+  it("counts neither of two debuffs that share an icon while both are on", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_6", 0, 5 << 23)
+    assert.are.same({ [BLACK_STONE] = 5 }, tracker.debuffs().stacks)
+    tracker.onVar("COMBATV2_TARGET_EFFECTS_7", 0, 20 << 23)
+    assert.are.same({}, tracker.debuffs().stacks)
+  end)
+
+  it("hides the old target's counts on the tick its target changes", function()
+    local tracker = targeteffects.tracker(varbit)
+    tracker.onVar("COMBATV2_TARGET_SIDE_PANEL_TARGET_SHATTERING_BONES_ARMOUR_REDUCTION", 0, 12)
+    tracker.onTick(nameOf)
+    tracker.onVar("NPCTARGET", TARGET, OTHER)
+    tracker.onTick(nameOf)
+    assert.are.same({}, tracker.debuffs().stacks)
+  end)
+
+  it("restarts Evolving Toxin's 30 seconds with each new stack", function()
+    local tracker = timed()
+    for count = 1, 2 do
+      tracker.onVar("COMBATV2_TARGET_EFFECTS_9", 0, count << 20)
+      steps(tracker, 5, { TOXIN })
+    end
+    assert.are.same({ [TOXIN] = { left = 46, full = 50 } }, tracker.timers())
   end)
 
   it("restarts Punctured as its count rises, until a full count hides any renewal", function()
