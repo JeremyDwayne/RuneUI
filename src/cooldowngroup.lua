@@ -759,7 +759,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   local entries = {}
   local sorted = {}
   local barText = {}
-  local barSettings = { text = barText, edge = COLOURS.border }
+  local barSettings = { text = barText }
 
   local function showTooltip(i)
     local model = current[i]

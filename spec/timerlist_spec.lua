@@ -67,6 +67,41 @@ describe("timerlist", function()
     assert.are.same({ false, true, true }, { filled(tileicon.BACKGROUND), filled(0x445566), filled(0xffffff) })
   end)
 
+  it("draws a debuff's ring inside the black edge round its icon, so its bar keeps one outline", function()
+    local list = timerlist.create(fake.component(), nil, true)
+    local shown = entries()
+    shown[2].ring = 0xf08a24
+    -- The second bar's part that match picks, as its box, or false.
+    local function box(match)
+      local c = fake.find(function(c, d)
+        return match(d) and c.y >= 22 and c.y < 26 and fake.shown(c)
+      end)
+      return c ~= nil and { c.x, c.y, c.width, c.height }
+    end
+    local function boxes()
+      return {
+        box(function(d)
+          return d.rgb == draw.COLOURS.border and d.x == 0
+        end),
+        box(function(d)
+          return d.rgb == 0xf08a24
+        end),
+        box(function(d)
+          return d.rgb == tileicon.BACKGROUND
+        end),
+        box(function(d)
+          return d.sprite == 2
+        end),
+      }
+    end
+    list.update(shown, 3, settings({ height = 20 }), 0, 0, 3, 0)
+    assert.are.same({ { 0, 22, 20, 20 }, { 1, 23, 18, 18 }, { 2, 24, 16, 16 }, { 2, 24, 16, 16 } }, boxes())
+    -- The same bar holding a buff next has no ring.
+    shown[2].ring = nil
+    list.update(shown, 3, settings({ height = 20 }), 0, 0, 3, 0)
+    assert.are.same({ { 0, 22, 20, 20 }, false, { 1, 23, 18, 18 }, { 1, 23, 18, 18 } }, boxes())
+  end)
+
   it("sorts by time left, longest at the bottom or the top in either grow, untimed as the longest", function()
     local list = entries()
     list[4] = { icon = 4, text = "", rank = 4 }

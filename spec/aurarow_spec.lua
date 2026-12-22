@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local tileicon = require("src/tileicon")
@@ -257,7 +258,7 @@ describe("aurarow", function()
     end))
   end)
 
-  it("draws aura icons over the light icon background, edging debuffs in the look's colour", function()
+  it("draws aura icons over the light icon background, ringing debuffs in the look's colour inside the edge", function()
     local row = view.auraRow(
       fake.component(),
       view.AURA_STYLES.targetDebuffs,
@@ -268,12 +269,15 @@ describe("aurarow", function()
     appearance.debuffEdge = "white"
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == tileicon.BACKGROUND and d.width == 28 and d.height == 28
-    end))
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30
-    end))
+    local function box(rgb, size)
+      local c = fake.find(function(c, d)
+        return d.parent == row.layer and d.rgb == rgb and d.width == size and d.height == size and fake.shown(c)
+      end)
+      return c and { c.x - row.bounds.x, c.y - row.bounds.y }
+    end
+    assert.are.same({ 0, 0 }, box(draw.COLOURS.border, 30))
+    assert.are.same({ 1, 1 }, box(0xffffff, 28))
+    assert.are.same({ 2, 2 }, box(tileicon.BACKGROUND, 26))
   end)
 
   it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()

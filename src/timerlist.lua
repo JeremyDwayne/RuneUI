@@ -2,7 +2,8 @@
 -- shows them as bars: one bar per buff, debuff or cooling ability, each with its icon, name, stacks and time, and a
 -- fill that drains as a buff runs out or fills as an ability comes back. The list grows down or up from its place,
 -- keeping that edge still. Each bar is built on its first use and reused: an edge round the icon, the icon, the bar's
--- track and fill, and labels for the name and time, with one for stacks built when a bar first shows some.
+-- track and fill, and labels for the name and time, with one for stacks built when a bar first shows some. A debuff's
+-- icon has a coloured ring just inside its edge, so the edge and the track outline the whole bar alike.
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
@@ -77,9 +78,10 @@ function timerlist.layout(count, capacity, w, h, grow, x, y)
 end
 
 -- A bar's parts, with the list of all but its stacks, which hide together.
-local function slot(layer)
+local function slot(layer, ringed)
   local s = {
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
+    ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
     track = rect(layer, COLOURS.border, 0, 0, 0, 0),
@@ -88,6 +90,9 @@ local function slot(layer)
     time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
   }
   s.parts = { s.edge, s.background, s.icon, s.track, s.fill, s.name, s.time }
+  if ringed then
+    s.parts[#s.parts + 1] = s.ring
+  end
   return s
 end
 
@@ -172,17 +177,17 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, edge }: art is the src/tileicon record
--- icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be before the next one,
--- count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up buff that is not
--- running, rgb a fill colour of its own and edge its icon edge's. settings is { t, look, text, rgb, edge }: t a
--- src/timerbars record, text the { name, time, stacks } labels' { font, rgb, on, points }, rgb the fill colour of a bar
--- with none of its own and edge the icon edge's of one with none. since is the seconds after the server tick the
--- entries were read at, 0 when nil. It returns whether the origin or bounds moved, and the layer's size. step(since)
--- moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides every bar.
--- With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is the bar's
--- place in the list, and place(i) gives bar i's icon x, y and size in the layer.
-function timerlist.create(layer, hover)
+-- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring }: art is the src/tileicon record
+-- icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be before the next
+-- one, count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up buff that is not
+-- running, rgb a fill colour of its own and ring the colour of a debuff's ring, or nil, drawn only on a list created
+-- ringed. settings is { t, look, text, rgb }: t a src/timerbars record, text the { name, time, stacks } labels' {
+-- font, rgb, on, points } and rgb the fill colour of a bar with none of its own. since is the seconds after the server
+-- tick the entries were read at, 0 when nil. It returns whether the origin or bounds moved, and the layer's size.
+-- step(since) moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides
+-- every bar. With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is
+-- the bar's place in the list, and place(i) gives bar i's icon x, y and size in the layer.
+function timerlist.create(layer, hover, ringed)
   local slots = {}
   local count = 0
   local moving = 0
@@ -223,7 +228,7 @@ function timerlist.create(layer, hover)
       local e = entries[i]
       local s = slots[i]
       if s == nil then
-        s = slot(layer)
+        s = slot(layer, ringed)
         slots[i] = s
         if hover ~= nil then
           hover.add(s)
@@ -235,16 +240,24 @@ function timerlist.create(layer, hover)
       set(s.edge, "hidden", not t.icon)
       set(s.background, "hidden", not t.icon)
       set(s.icon, "hidden", not t.icon or zoomed)
-      showZoom(s, layer, zoomed, sx + 1, sy + 1, h - 2, e)
+      local ring = ringed and t.icon and e.ring or nil
+      local inset = ring and 2 or 1
+      local side = h - 2 * inset
+      if s.ring ~= nil then
+        set(s.ring, "hidden", ring == nil)
+        set(s.ring, "rgb", ring or COLOURS.border)
+        pos(s.ring, sx + 1, sy + 1)
+        draw.size(s.ring, h - 2, h - 2)
+      end
+      showZoom(s, layer, zoomed, sx + inset, sy + inset, side, e)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)
-        set(s.edge, "rgb", e.edge or settings.edge)
-        pos(s.background, sx + 1, sy + 1)
-        draw.size(s.background, h - 2, h - 2)
+        pos(s.background, sx + inset, sy + inset)
+        draw.size(s.background, side, side)
         set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
-        pos(s.icon, sx + 1, sy + 1)
-        draw.size(s.icon, h - 2, h - 2)
+        pos(s.icon, sx + inset, sy + inset)
+        draw.size(s.icon, side, side)
         draw.icon(s.icon, e.icon)
       end
       set(s.track, "hidden", false)
