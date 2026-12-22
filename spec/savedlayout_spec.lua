@@ -109,8 +109,8 @@ describe("savedlayout", function()
     end
   end)
 
-  it("starts the party grid free, a quarter of the window in from its left edge and centred down it", function()
-    for _, size in ipairs({ { 1710, 1041, -428, -624 }, { 2560, 1440, -640, -824 } }) do
+  it("starts the party grid free, a quarter of the window in and centred down it, or clear of Conjures", function()
+    for _, size in ipairs({ { 1710, 1041, -428, -663 }, { 2560, 1440, -640, -824 } }) do
       local s = savedlayout.load(fakeStore(), size[2], size[1])
       assert.are.same({ x = size[3], y = size[4], anchorX = 0.5, anchorY = 1 }, s.positions().party)
       assert.is_nil(s.anchors().party)

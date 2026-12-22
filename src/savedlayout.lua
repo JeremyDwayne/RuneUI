@@ -46,7 +46,7 @@ savedlayout.DEFAULT_POSITIONS = {
   playerDebuffs = { x = -411, y = -318, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -411, y = -394, anchorX = 0.5, anchorY = 1 },
   combatBuffs = { x = -172, y = -441, anchorX = 0.5, anchorY = 1 },
-  -- The party grid, free: a quarter of the window in from its left edge, and centred down it with a full party.
+  -- The party grid, free: a quarter of the window in from its left edge, and centred down it or a little higher.
   party = { x = -428, y = -624, anchorX = 0.5, anchorY = 1 },
   meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
   -- Off until turned on, side by side above the target frame.
@@ -93,6 +93,8 @@ local MAJOR_HEIGHT = 0.315
 local SIDEBAR_TOP = 0.3
 -- How far the default party grid's top sits above the window's middle, about half a column of five party cells.
 local PARTY_HALF = 104
+-- How far its top sits above the Conjures bar's at least: a column of seven party cells and a gap.
+local PARTY_COLUMN = 296
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
 -- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
@@ -233,8 +235,8 @@ local function readPositions(saved)
 end
 
 -- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
--- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in. With
--- no window size they are DEFAULT_POSITIONS as written.
+-- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in, centred
+-- down it or higher to clear the Conjures bar. With no window size they are DEFAULT_POSITIONS as written.
 function savedlayout.start(windowHeight, windowWidth)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
@@ -248,7 +250,7 @@ function savedlayout.start(windowHeight, windowWidth)
     out.sidebar.x = -(windowWidth // 2)
     out.sidebar.y = -math.floor(windowHeight * (1 - SIDEBAR_TOP))
     out.party.x = windowWidth // 4 - windowWidth // 2
-    out.party.y = -(windowHeight // 2) - PARTY_HALF
+    out.party.y = math.min(-(windowHeight // 2) - PARTY_HALF, out.custom2.y - PARTY_COLUMN)
   end
   return out
 end
