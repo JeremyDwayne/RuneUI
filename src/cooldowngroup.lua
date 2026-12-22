@@ -37,20 +37,6 @@ local STACK_COLOURS = hudparts.STACK_COLOURS
 
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
--- The settings of a group that redraw its tiles when they change.
-local DISPLAY = {
-  "size",
-  "perRow",
-  "grow",
-  "gap",
-  "cooling",
-  "abilities",
-  "readyBorder",
-  "readyFlash",
-  "buffStyle",
-  "targetTime",
-  "warn",
-}
 -- A tile whose ability can't be cast takes the native action bar's look: a dark icon tint and a faded grey
 -- keybind.
 local UNTINTED = 0xffffff
@@ -114,17 +100,16 @@ end
 -- The models of a group concealed while it shows bars, which keeps one bar's room.
 local NO_MODELS = {}
 
--- The labels of a group not yet configured.
-local DEFAULT_LABELS = {}
-for _, def in ipairs(savedgroups.LABELS) do
-  DEFAULT_LABELS[def.id] = def.default
-end
-
--- Each label's { on, setting, spot, font, rgb, points, grow } for a group's labels, a src/savedgroups record's, on
--- size pixel tiles in look, and whether one of them, or the initials, takes a font the client has no outlined copy of
--- while look outlines text, which takes four more labels under each. A buff's time always has an outline.
-local function resolve(settings, size, look)
-  local out = {}
+-- Each label's { on, setting, spot, font, rgb, points, grow } for the tiles of a group showing display, a
+-- src/savedgroups record, in look, with the tiles' background and border colours from it or all, the tile colours of
+-- every bar. Also returns whether a label, or the initials, takes a font the client has no outlined copy of while look
+-- outlines text, which takes four more labels under each. A buff's time always has an outline.
+local function resolve(display, all, look)
+  local settings, size = display.labels, display.size
+  local out = {
+    background = savedgroups.tileRgb(display, all, "background"),
+    border = savedgroups.tileRgb(display, all, "border"),
+  }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for _, id in ipairs({ "seconds", "keybind", "count", "name", "itemName" }) do
     local setting, textRole = settings[id], role(id, size)
@@ -604,9 +589,9 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
   set(parts.edge, "hidden", false)
-  set(parts.edge, "rgb", display.border)
+  set(parts.edge, "rgb", styles.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", art and art.background or display.background)
+  set(parts.background, "rgb", art and art.background or styles.background)
   -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
   -- one the player chose.
   local chosen = art and art.icon
@@ -699,9 +684,10 @@ local function wanted(abilities, model)
   return abilities == "all" or (abilities == "ready") == (model.ready == true)
 end
 
--- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes a src/savedgroups record and
--- the tile colours of every bar, or nil for the defaults, returns whether its display settings changed, and redraws on
--- the next update. update takes src/cooldowns tiles, the seconds since the server tick they were read at and the global
+-- A cooldown group of any number of ability tiles laid out by layout.grid. configure takes the src/savedgroups record
+-- it shows, which it reads from then on, and the tile colours of every bar, or nil for the defaults. Call it again
+-- after a change to either, which the next update draws. It returns whether bounds changed. update takes src/cooldowns
+-- tiles, the seconds since the server tick they were read at and the global
 -- cooldown running then, { start, remaining, length, still }, or nil, and returns whether bounds changed: start tells
 -- one from the next, remaining and length are seconds, and still holds the wipe in place. bounds spans the shown tiles
 -- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis. One showing
@@ -723,7 +709,7 @@ end
 function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
-  local display = nil
+  local display, all = savedgroups.bar(), nil
   local current = {}
   -- Shown tiles, how many of them are cooling, recharging, queued, flashing or lit round their border, and the queued
   -- tile's index or nil.
@@ -741,7 +727,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
-  local styles, edged = resolve(DEFAULT_LABELS, 0, look)
+  local styles, edged = resolve(display, all, look)
   -- Seconds the light on running buffs' borders has run, and the step it was last drawn at.
   local clock = 0
   local lightAt = 0
@@ -790,32 +776,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
   end
 
-  function group.configure(d, all)
-    local background = savedgroups.tileRgb(d, all, "background")
-    local edge = savedgroups.tileRgb(d, all, "border")
-    local changed = display == nil or display.background ~= background or display.border ~= edge
-    for _, field in ipairs(DISPLAY) do
-      changed = changed or display[field] ~= d[field]
-    end
-    if not changed then
-      for id, setting in pairs(display.labels) do
-        changed = changed or not labels.same(setting, d.labels[id])
-      end
-      changed = changed or not timerbars.same(display.timers, d.timers)
-    end
-    if changed then
-      display = {
-        labels = labels.read(d.labels, d.labels),
-        background = background,
-        border = edge,
-        timers = timerbars.read(d.timers),
-      }
-      for _, field in ipairs(DISPLAY) do
-        display[field] = d[field]
-      end
-      restyle()
-    end
-    return changed
+  function group.configure(record, colours)
+    display, all = record, colours
+    return restyle()
   end
 
   -- Takes shown, the bounds layout.grid gives, or none at all for nil. Returns whether they changed.
@@ -854,7 +817,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     hover.clear()
     showPressed()
-    if display ~= nil and display.timers.show == "bars" and room ~= nil then
+    if display.timers.show == "bars" and room ~= nil then
       return updateList(NO_MODELS, display.timers)
     end
     return setBounds(room and grid(room).bounds)
@@ -906,13 +869,14 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   -- Resolves the labels' styles for the display and look shown, building every tile again when their labels
   -- cannot take the edge the look needs, or hold copies they no longer need, and when the wipe was turned on or off.
+  -- Returns whether bounds changed.
   function restyle()
-    local d = display or { labels = DEFAULT_LABELS, size = 0 }
-    styles, edged = resolve(d.labels, d.size, look)
+    styles, edged = resolve(display, all, look)
     if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe == nil) == (look.globalSwipe ~= false)) then
       dropTiles()
-      group.update(current, shownSince, shownGlobal)
+      return group.update(current, shownSince, shownGlobal)
     end
+    return false
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
@@ -953,7 +917,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     barText.name, barText.time, barText.stacks = styles.name, styles.seconds, styles.count
     barSettings.t, barSettings.look = t, look
     barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
-    barSettings.background = display.background
+    barSettings.background = styles.background
     local x = (grid(0).w - t.width) // 2
     local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models), shownSince)
     draw.size(layer, w, h)
@@ -1052,7 +1016,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     look = newLook
     restyle()
-    if display ~= nil and display.timers.show == "bars" then
+    if display.timers.show == "bars" then
       updateList(current, display.timers)
       return false
     end

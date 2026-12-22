@@ -35,7 +35,7 @@ function cooldownbars.create(deps)
   -- The combat style of the last update.
   local shownStyle = nil
 
-  -- Makes the elements match the saved bars. Returns whether one went.
+  -- Makes the elements match the saved bars and their settings. Returns whether one went or changed its bounds.
   local function match()
     if matched == saved.groupsVersion() then
       return false
@@ -57,6 +57,7 @@ function cooldownbars.create(deps)
         elements[name] = deps.create()
         elements[name].press(pressed)
       end
+      went = elements[name].configure(saved.group(name), saved.tileColours()) or went
       elements[name].retry()
     end
     return went
@@ -122,9 +123,6 @@ function cooldownbars.create(deps)
       local group, element = saved.group(name), elements[name]
       if swapped then
         element.settle()
-      end
-      if element.configure(group, saved.tileColours()) then
-        moved = true
       end
       local list = withSlots(keysOf(name, state.style, state.hands), slots)
       local changed
