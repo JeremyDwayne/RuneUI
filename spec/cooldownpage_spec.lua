@@ -122,7 +122,7 @@ describe("cooldownpage", function()
 
   it("adds an ability other bars hold, naming the bars it is on, and takes it off this bar alone", function()
     local h = openPage()
-    h.page.openPicker()
+    fake.press("+")
     local search = fake.find(function(_, d)
       return d.emptyText == "Find an ability"
     end)
@@ -142,7 +142,7 @@ describe("cooldownpage", function()
 
   it("lists every ability of every source, and scrolls to the last", function()
     local h = openPage()
-    h.page.openPicker()
+    fake.press("+")
     for _, source in ipairs({ "All", "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution" }) do
       assert.is_true(shows(source), source)
     end
@@ -163,7 +163,7 @@ describe("cooldownpage", function()
     local h = openPage()
     fake.press("Dual wield")
     assert.are.same({ 0, true }, { #tiles(), shows("Empty, so Any's list shows") })
-    h.page.openPicker()
+    fake.press("+")
     fake.press("Add")
     h.page.closePopups()
     local dual = h.saved.keys("major", require("src/savedgroups").listId("magic", "dual"))
@@ -195,7 +195,7 @@ describe("cooldownpage", function()
   it("refuses an ability and a copy of a bar while the game has no room, and says so", function()
     local h = openPage()
     h.room = false
-    h.page.openPicker()
+    fake.press("+")
     fake.press("Add")
     assert.are.same(MAJOR, h.saved.keys("major", "magic"))
     assert.is_true(shows("The game has no room for more icons"))
@@ -208,7 +208,7 @@ describe("cooldownpage", function()
 
   it("keeps the name and icon of an ability RuneUI does not name itself", function()
     local h = openPage()
-    h.page.openPicker()
+    fake.press("+")
     fake.hook(
       fake.find(function(_, d)
         return d.emptyText == "Find an ability"
@@ -659,7 +659,7 @@ describe("cooldownpage", function()
 
   it("adds Ammo in use to a bar from the search, showing the sample ammo's icon", function()
     local h = openPage()
-    h.page.openPicker()
+    fake.press("+")
     fake.hook(
       fake.find(function(_, d)
         return d.emptyText == "Find an ability"

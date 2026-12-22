@@ -1,40 +1,24 @@
 -- The options window's Cooldown manager page: the list of cooldown bars, and the chosen bar's name, a preview, and
--- tabs for its abilities with a "+" that opens the ability picker, how it looks, its labels and when it shows. Both
--- lists scroll over a fixed set of parts, so any number of bars and abilities costs the page the same. The list ends
--- with an Ammo entry, the src/ammopane settings of the free-placed ammo icon and ammo text.
-local abilitybook = require("src/abilitybook")
+-- tabs for its abilities, how it looks, its labels and when it shows. The lists scroll over a fixed set of parts, so
+-- any number of bars and abilities costs the page the same. The list ends with Ammo, whose settings src/ammopane draws.
+local abilitiestab = require("src/abilitiestab")
 local ammo = require("src/ammo")
 local ammopane = require("src/ammopane")
-local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
-local cooldowntile = require("src/cooldowntile")
-local dragdrop = require("src/dragdrop")
+local cooldownpreview = require("src/cooldownpreview")
+local cooldowntabs = require("src/cooldowntabs")
 local draw = require("src/draw")
-local editor = require("src/editor")
-local form = require("src/form")
-local iconeditor = require("src/iconeditor")
-local labeltable = require("src/labeltable")
-local presets = require("src/presets")
 local listdrag = require("src/listdrag")
-local ruleform = require("src/ruleform")
 local savedgroups = require("src/savedgroups")
-local scrollbar = require("src/scrollbar")
 local showrules = require("src/showrules")
 local sidelist = require("src/sidelist")
-local style = require("src/style")
-local timerform = require("src/timerform")
-local util = require("src/util")
-local zoomicon = require("src/zoomicon")
+local tabs = require("src/tabs")
 
 local cooldownpage = {}
 
 local set = draw.set
-local rect = draw.rect
 local text = draw.windowText
-local hideAll = draw.hideAll
-local hitArea = draw.hitArea
-local on = draw.on
 local button = controls.button
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
@@ -45,8 +29,7 @@ local LIST_Y = 8
 local LIST_ROWS = 11
 -- The list's last entry, which is no bar.
 local AMMO = "ammo"
--- The chosen bar's pane: a name row, the preview, then the tabs, whose settings sit in two columns, and its abilities
--- in TILE_ROWS rows of TILES_ACROSS.
+-- The chosen bar's pane: a name row, the preview, then the tabs over their settings.
 local DETAIL_X = LIST_W + 14
 local NAME_Y = 10
 local NAME_W = 210
@@ -58,14 +41,6 @@ local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
 local TAB_W = 116
 local TAB_GAP = 6
 local CONTENT_Y = TABS_Y + BUTTON_H + 10
-local GAP = 3
-local TILE = 36
-local STEP = TILE + GAP
-local GRID_Y = CONTENT_Y
-local TILE_ROWS = 2
-local TILES_ACROSS = 12
-local GRID_H = TILE_ROWS * STEP - GAP
-local LIST_CHOICE_W = 104
 local ROW_H = 38
 local TABS = {
   { id = "abilities", label = "Abilities" },
@@ -73,115 +48,21 @@ local TABS = {
   { id = "labels", label = "Labels" },
   { id = "show", label = "When to show" },
 }
--- The search popup's place on the page.
-local FIND = { x = 14, y = 12 }
--- The preview's cooling tiles, every third from the first, by the seconds each has left, its keybinds, and the
--- tile showing a count of charges.
-local SAMPLE_SECONDS = { 24, 8, 71 }
--- How many seconds each cooling sample has come back, which its bar shows filled as bars.
-local SAMPLE_BACK = 20
-local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
-local SAMPLE_COUNT = 3
--- The running buff the preview's first icon shows, 22 s of 30 left.
-local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 / 30 }
--- The Ammo in use tile the editor and preview show: the sample ammo.
+-- The Ammo in use tile the tiles and preview show: the sample ammo.
 local AMMO_TILE = ammo.tile(ammo.SAMPLE)
--- The opacity of an ability the game no longer has.
-local GONE = 0.3
--- The longest list of bars an ability's row names before it counts them.
-local WHERE_CHARS = 24
--- What an icon's background can be: its bar's, a named colour or a picked one.
-local BACKGROUNDS = {
-  { id = "bar", label = "Bar default" },
-  { id = "white", label = "White", rgb = 0xffffff },
-  table.unpack(style.COLOURS),
-}
-local GROWS = {
-  { id = "up", label = "Up" },
-  { id = "down", label = "Down" },
-  { id = "left", label = "Left" },
-  { id = "right", label = "Right" },
-}
 
--- "Major", "Major and Utility", "Major, Utility and Boss", or how many there are when that is too long.
-local function listed(titles)
-  if #titles == 0 then
-    return nil
-  end
-  local line = table.concat(titles, ", ", 1, math.max(1, #titles - 1))
-  if #titles > 1 then
-    line = line .. " and " .. titles[#titles]
-  end
-  return #line <= WHERE_CHARS and "In " .. line or "On " .. #titles .. " bars"
-end
-
--- A src/pageset page. deps: { saved = src/settings, tracker = src/cooldowns tracker, book = src/abilitybook, view =
--- src/view, tooltip, toScreen(x, y) giving a page position's place on the screen, describe(struct) and cooldown(struct)
--- reading an ability's description and its cooldown in seconds, findIcons(query) returning src/iconsearch rows,
--- readingItems() saying whether the game's items are still being read for it, room(tiles) saying whether the game has
--- room for that many more tiles, refresh() redrawing the HUD }. It starts on the wielded style.
-function cooldownpage.create(page, width, height, deps, state)
-  local saved = deps.saved
-  local tracker = deps.tracker
-  local book = deps.book
-  local manager = {}
-  local detailW = width - DETAIL_X - 14
-  local detailRight = DETAIL_X + detailW
-  local picker, iconEditor, editorDrag, deleteButton
-  -- Looked up on each call, as a profile switch replaces it.
-  local function tileIcon(key)
-    return saved.tileIcon(key)
-  end
-
-  local function changed()
-    manager.open()
-    deps.refresh()
-  end
-
-  -- The style whose lists the page edits, and of a per-style bar the hands whose list of it, "any" for the style's
-  -- own; the bar chosen and the tab shown.
-  local editStyle = tracker.style() or "magic"
-  local editHands = "any"
-  local function editList()
-    return savedgroups.listId(editStyle, editHands)
-  end
-  local selected = "major"
-  state.ammo = state.ammo or {}
-  local tab = "abilities"
-  -- The first row of abilities shown.
-  local firstRow = 0
-
-  local notice
-  local function say(line)
-    set(notice, "content", line or "")
-  end
-
-  local function select(name)
-    selected = name
-    deleteButton.reset()
-    firstRow = 0
-    say(nil)
-    manager.closePopups()
-  end
-
-  -- The tile models of keys with no action bar slots, the Ammo in use tile showing the sample ammo.
-  local function sampleTiles(keys)
-    return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = AMMO_TILE })
-  end
-
-  -- Bars ------------------------------------------------------------------------------------------------
-
-  -- The list's entries: every bar's name, then the Ammo entry.
-  local function listEntries()
-    local names = saved.groupNames()
-    names[#names + 1] = AMMO
-    return names
-  end
-
-  rect(page, COLOURS.line, LIST_W, 0, 1, height)
-  -- Ammo, after the bars, has no grip.
-  local barList = sidelist.create(page, LIST_Y, LIST_W, LIST_ROWS, state, {
-    names = listEntries,
+-- The list of bars and the New bar button under it. bar is the page's chosen bar, and pick(name) chooses another.
+-- Returns the src/sidelist, whose show places the button too.
+local function barList(page, height, bar, pick, add)
+  local saved, state = bar.saved, bar.state
+  draw.rect(page, COLOURS.line, LIST_W, 0, 1, height)
+  local list = sidelist.create(page, LIST_Y, LIST_W, LIST_ROWS, state, {
+    names = function()
+      local names = saved.groupNames()
+      names[#names + 1] = AMMO
+      return names
+    end,
+    -- Ammo, after the bars, has no grip.
     movable = function()
       return #saved.groupNames()
     end,
@@ -190,43 +71,102 @@ function cooldownpage.create(page, width, height, deps, state)
     end,
     move = function(name, to)
       if saved.moveGroup(name, to) then
-        changed()
+        bar.changed()
       end
     end,
-    pick = function(name)
-      select(name)
-      manager.open()
-    end,
+    pick = pick,
     fill = function(entry, name, scrolls)
       local group = saved.group(name)
       if group == nil then
-        entry.show("Ammo", ammopane.note(saved.ammo()), name == selected)
+        entry.show("Ammo", ammopane.note(saved.ammo()), name == state.bar)
         set(entry.count, "content", "")
       else
-        entry.show(group.title, showrules.summary(group.rule) or (group.shared and "" or "Per style"), name == selected)
-        set(entry.count, "content", tostring(#saved.keys(name, editStyle)))
+        local note = showrules.summary(group.rule) or (group.shared and "" or "Per style")
+        entry.show(group.title, note, name == state.bar)
+        set(entry.count, "content", tostring(#saved.keys(name, state.style)))
       end
       draw.pos(entry.count, LIST_W - (scrolls and 60 or 50), entry.group.y)
     end,
-    redraw = function()
-      manager.open()
-    end,
+    redraw = bar.redraw,
   })
   -- Each entry ends in how many abilities its bar has.
-  for _, entry in ipairs(barList.entries) do
+  for _, entry in ipairs(list.entries) do
     draw.size(entry.note, LIST_W - 28 - listdrag.TEXT_X, 14)
-    entry.count =
-      entry.group.add(text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 40, sidelist.ROW_H), LIST_W - 60, 0)
+    local count = text(page, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 40, sidelist.ROW_H)
+    entry.count = entry.group.add(count, LIST_W - 60, 0)
     entry.labels[3] = entry.count
   end
+  local newBar = button(page, "New bar", 12, 0, LIST_W - 24, 30, "dark", add)
+  local show = list.show
+  function list.show()
+    newBar.group.place(12, show() + 10)
+  end
+  return list
+end
 
+-- A src/pageset page. It starts on the wielded style. state keeps the bar and tab chosen, the style and hands whose
+-- list of a per-style bar it edits, "any" for the style's own, and how far its lists are scrolled.
+function cooldownpage.create(page, width, height, deps, state)
+  local saved = deps.saved
+  local tracker = deps.tracker
+  local manager = {}
+  local detailW = width - DETAIL_X - 14
+  state.bar = state.bar or "major"
+  state.style = state.style or tracker.style() or "magic"
+  state.hands = state.hands or "any"
+  state.firstRow = state.firstRow or 0
+  state.ammo = state.ammo or {}
+
+  -- The bar chosen, for the parts of the page: deps with its record, its list of abilities edited and their tiles, and
+  -- what a part runs after a change.
+  local bar = setmetatable({ state = state }, { __index = deps })
+  function bar.group()
+    return saved.group(state.bar)
+  end
+  function bar.listId()
+    return savedgroups.listId(state.style, state.hands)
+  end
+  function bar.keys()
+    return saved.keys(state.bar, bar.listId())
+  end
+  -- The tile models of keys with no action bar slots, the Ammo in use tile showing the sample ammo.
+  function bar.tiles(keys)
+    return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = AMMO_TILE })
+  end
+  function bar.redraw()
+    manager.open()
+  end
+  function bar.changed()
+    manager.open()
+    deps.refresh()
+  end
+  function bar.closePopups()
+    manager.closePopups()
+  end
+
+  local notice, deleteButton
+  local function say(line)
+    set(notice, "content", line or "")
+  end
+
+  local function select(name)
+    state.bar, state.firstRow = name, 0
+    deleteButton.reset()
+    say(nil)
+    manager.closePopups()
+  end
+
+  local list
   -- Shows a bar just added, at the end of the list.
   local function chooseNew(name)
     select(name)
-    barList.last()
-    changed()
+    list.last()
+    bar.changed()
   end
-  local newBar = button(page, "New bar", 12, 0, LIST_W - 24, 30, "dark", function()
+  list = barList(page, height, bar, function(name)
+    select(name)
+    manager.open()
+  end, function()
     chooseNew(saved.addGroup())
   end)
 
@@ -237,467 +177,94 @@ function cooldownpage.create(page, width, height, deps, state)
   local ammoLayer = draw.new(ui.Layer, page)
   draw.size(ammoLayer, width, height)
   local ammoPane = nil
-
-  -- Name row --------------------------------------------------------------------------------------------
+  bar.popup = colourpicker.create(page, width, height, saved, bar.redraw)
 
   local nameField = controls.inputField(detail, DETAIL_X, NAME_Y, NAME_W, BUTTON_H, 20)
   -- The bar whose title the field shows; a change arriving after another bar was chosen is ignored.
   local nameFor = nil
   controls.onEdit(nameField, function(_, _, contents)
-    if nameFor == selected and saved.setGroup(nameFor, "title", contents or "") then
-      changed()
+    if nameFor == state.bar and saved.setGroup(nameFor, "title", contents or "") then
+      bar.changed()
     end
   end)
   button(detail, "Duplicate", DETAIL_X + NAME_W + 10, NAME_Y, 96, BUTTON_H, "dark", function()
-    if not deps.room(#saved.keys(selected, editList())) then
+    if not deps.room(#bar.keys()) then
       say("The game has no room for more icons")
       return
     end
-    chooseNew(saved.duplicateGroup(selected))
+    chooseNew(saved.duplicateGroup(state.bar))
   end)
-  deleteButton = controls.askButton(
-    detail,
-    "Delete",
-    "Click to delete",
-    DETAIL_X + NAME_W + 116,
-    NAME_Y,
-    110,
-    BUTTON_H,
-    function()
-      local name = selected
-      select("major")
-      saved.deleteGroup(name)
-      changed()
-    end
-  )
-
-  -- Preview: the bar's first abilities in one row, as its settings draw them --------------------------------
-
-  local stage = controls.stage(detail, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
-  -- The page's tooltip for the preview's icons, which know only their place on the stage.
-  local stageTooltip = setmetatable({
-    show = function(content, x, y, size)
-      local px, py = deps.toScreen(DETAIL_X + 1 + x, PREVIEW_Y + 1 + y)
-      deps.tooltip.show(content, px, py, size)
-    end,
-  }, { __index = deps.tooltip })
-  local preview = deps.view.cooldownGroup(stage, stageTooltip, nil, tileIcon)
-
-  local function showPreview(group, models)
-    local count = math.min(#models, (detailW - 20) // (group.size + group.gap))
-    local tiles = {}
-    for i = 1, count do
-      local cooling = i % 3 == 1 and SAMPLE_SECONDS[i // 3 % #SAMPLE_SECONDS + 1] or nil
-      tiles[i] = models[i].key == ammo.KEY and models[i]
-        or {
-          key = models[i].key,
-          name = models[i].name,
-          initials = models[i].initials,
-          icon = models[i].icon,
-          keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
-          count = i == SAMPLE_COUNT and "2" or nil,
-          ready = cooling == nil,
-          remaining = cooling,
-          cooldown = cooling and cooling + SAMPLE_BACK,
-          buff = i == 1 and SAMPLE_BUFF or nil,
-        }
-    end
-    local shown = savedgroups.bar(group)
-    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
-    -- As bars, the cooling samples that fit the stage, growing down.
-    if shown.timers.show == "bars" then
-      local fit = math.max(1, PREVIEW_H // (shown.timers.height + 2))
-      local cooling = {}
-      for _, tile in ipairs(tiles) do
-        if tile.remaining ~= nil and #cooling < fit then
-          cooling[#cooling + 1] = tile
-        end
-      end
-      tiles = cooling
-      shown.timers.grow = "down"
-    end
-    preview.setLook(style.look(saved.appearance(), editStyle))
-    preview.configure(shown, saved.tileColours())
-    preview.update(tiles)
-    local b, o = preview.bounds, preview.origin
-    draw.pos(preview.layer, (detailW - 2 - b.w) // 2 - b.x - o.x, (PREVIEW_H - 2 - b.h) // 2 - b.y - o.y)
-  end
-
-  -- Tabs ------------------------------------------------------------------------------------------------
-
-  -- Each tab's settings on a layer of their own, all built under the style dropdown so it opens over them.
-  local tabLayers = {}
-  for _, t in ipairs(TABS) do
-    tabLayers[t.id] = draw.new(ui.Layer, detail)
-    draw.size(tabLayers[t.id], width, height)
-  end
-  local tabGroup = controls.optionGroup(detail)
-  local tabButtons = {}
-  for i, t in ipairs(TABS) do
-    local x = DETAIL_X + (i - 1) * (TAB_W + TAB_GAP)
-    tabButtons[i] = controls.option(detail, t.label, x, TABS_Y, TAB_W, BUTTON_H, function()
-      manager.closePopups()
-      tab = t.id
-      manager.open()
-    end, tabGroup)
-    tabButtons[i].id = t.id
-  end
-  local abilitiesTab = tabLayers.abilities
-
-  -- Abilities -------------------------------------------------------------------------------------------
-
-  -- Page position of the ith tile shown.
-  local function slotPos(i)
-    return DETAIL_X + (i - 1) % TILES_ACROSS * STEP, GRID_Y + (i - 1) // TILES_ACROSS * STEP
-  end
-
-  -- The area the tiles scroll over, which takes the wheel between them.
-  local gridBack = hitArea(rect(abilitiesTab, COLOURS.panel, DETAIL_X, GRID_Y, TILES_ACROSS * STEP, GRID_H))
-  local gridBar
-  local function gridRows()
-    return #saved.keys(selected, editList()) // TILES_ACROSS + 1
-  end
-  local function scrollGrid(to)
-    if editorDrag.dragging() then
-      return
-    end
-    local max = math.max(0, gridRows() - TILE_ROWS)
-    firstRow = clamp(to > firstRow * STEP and math.ceil(to / STEP) or to // STEP, 0, max) // 1
-    manager.open()
-  end
-  -- In a layer of its own, hidden while there is nothing to scroll.
-  local gridBarLayer = draw.new(ui.Layer, abilitiesTab)
-  draw.pos(gridBarLayer, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
-  draw.size(gridBarLayer, scrollbar.WIDTH, GRID_H)
-  gridBar = scrollbar.create(gridBarLayer, 0, 0, GRID_H, scrollGrid)
-  gridBar.wheel(gridBack)
-
-  -- An editor tile as a draw.group. Its edge is the hit area, which src/dragdrop drags.
-  local function tile()
-    local group = draw.group()
-    local t = {
-      group = group,
-      size = TILE,
-      edge = group.add(hitArea(rect(abilitiesTab, COLOURS.border, 0, 0, TILE, TILE)), 0, 0),
-      bg = group.add(rect(abilitiesTab, savedgroups.TILE_COLOURS.background, 0, 0, TILE - 2, TILE - 2), 1, 1),
-    }
-    t.clip, t.icon = zoomicon.create(abilitiesTab)
-    group.add(t.clip, 1, 1)
-    draw.size(t.clip, TILE - 2, TILE - 2)
-    t.initials = group.add(text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, TILE - 6, 12), 4, TILE - 15)
-    gridBar.wheel(t.edge)
-    return t
-  end
-  local editorTiles = {}
-  for i = 1, TILE_ROWS * TILES_ACROSS do
-    editorTiles[i] = tile()
-  end
-  -- The number of abilities shown and the number scrolled past.
-  local count = 0
-  local skipped = 0
-
-  local plus = draw.group()
-  local plusEdge = plus.add(hitArea(rect(abilitiesTab, COLOURS.bronze, 0, 0, TILE, TILE)), 0, 0)
-  plus.add(rect(abilitiesTab, COLOURS.sidebar, 0, 0, TILE - 2, TILE - 2), 1, 1)
-  local glyph = plus.add(text(abilitiesTab, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, TILE, TILE), 0, 0)
-  set(glyph, "content", "+")
-  set(glyph, "rgb", COLOURS.accent)
-  on(plusEdge, "ONCLICK", function()
-    manager.openPicker()
+  local deleteX = DETAIL_X + NAME_W + 116
+  deleteButton = controls.askButton(detail, "Delete", "Click to delete", deleteX, NAME_Y, 110, BUTTON_H, function()
+    local name = state.bar
+    select("major")
+    saved.deleteGroup(name)
+    bar.changed()
   end)
 
-  -- Whether the bar holds a list for each style or one for all of them.
-  local listChoices = {}
-  for i, choice in ipairs({ { false, "Per style" }, { true, "Every style" } }) do
-    local x = detailRight - (3 - i) * LIST_CHOICE_W + 4
-    listChoices[i] = controls.option(abilitiesTab, choice[2], x, GRID_Y, LIST_CHOICE_W - 4, BUTTON_H, function()
-      if saved.setGroup(selected, "shared", choice[1]) then
-        changed()
-      end
-    end)
-    listChoices[i].shared = choice[1]
-  end
-
-  -- Under them on a per-style bar, which hands' list of the style the grid edits: Any's shows unless the list for the
-  -- hands wielded holds an ability.
-  local handsParts = {}
-  local handsX = detailRight - 2 * LIST_CHOICE_W + 4
-  local handsW = 2 * LIST_CHOICE_W - 4
-  local handsY = GRID_Y + BUTTON_H + 12
-  local handsHeading = text(abilitiesTab, FONTS.body, ui.AlignMode.TOPLEFT, handsX, handsY, handsW, 22)
-  set(handsHeading, "content", "Hands")
-  handsParts[1] = handsHeading
-  local handsChoices = {}
-  for i, choice in ipairs(showrules.HANDS) do
-    local y = handsY + 26 + (i - 1) * (BUTTON_H + 4)
-    handsChoices[i] = controls.option(abilitiesTab, choice.label, handsX, y, handsW, BUTTON_H, function()
-      editHands = choice.id
-      firstRow = 0
-      manager.closePopups()
-      manager.open()
-    end)
-    handsChoices[i].id = choice.id
-    for _, part in ipairs({ handsChoices[i].bg, handsChoices[i].label, handsChoices[i].canvas }) do
-      handsParts[#handsParts + 1] = part
-    end
-  end
-  local handsNoteY = handsY + 26 + #showrules.HANDS * (BUTTON_H + 4) + 2
-  local handsNote = text(abilitiesTab, FONTS.small, ui.AlignMode.TOPLEFT, handsX, handsNoteY, handsW, 36)
-  set(handsNote, "rgb", COLOURS.mutedText)
-  handsParts[#handsParts + 1] = handsNote
-  local clearHands = button(
-    abilitiesTab,
-    "Clear this list",
-    handsX,
-    handsNoteY + 40,
-    handsW,
-    BUTTON_H,
-    "dark",
-    function()
-      local list = editList()
-      for _, key in ipairs({ table.unpack(saved.keys(selected, list)) }) do
-        saved.remove(selected, list, key)
-      end
-      changed()
-    end
-  )
-
-  -- Look and When to show -----------------------------------------------------------------------------
-
-  local popup = colourpicker.create(page, width, height, saved, function()
-    manager.open()
-  end)
+  local showPreview = cooldownpreview.create(detail, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H, deps)
 
   local noticeX = DETAIL_X + #TABS * (TAB_W + TAB_GAP)
-  notice = text(detail, FONTS.body, ui.AlignMode.BOTTOMRIGHT, noticeX, TABS_Y, detailRight - noticeX, BUTTON_H)
+  local noticeW = DETAIL_X + detailW - noticeX
+  notice = text(detail, FONTS.body, ui.AlignMode.BOTTOMRIGHT, noticeX, TABS_Y, noticeW, BUTTON_H)
   set(notice, "rgb", COLOURS.accent)
 
-  -- Makes form rows for the chosen bar's settings.
-  local field = form.fields(function(name)
-    return saved.group(selected)[name]
-  end, function(name, value, unsaved)
-    if saved.setGroup(selected, name, value, unsaved) then
-      changed()
-    end
-  end)
-  -- Makes rows for the tile colours every bar shares.
-  local shared = form.fields(function(name)
-    return saved.tileColours()[name]
-  end, function(name, value, unsaved)
-    if saved.setTileColour(name, value, unsaved) then
-      changed()
-    end
-  end)
-  -- The rows for a tile colour, "background" or "border": the chosen bar's, which follows every bar's on All bars, and
-  -- every bar's, Default until set.
-  local function ownColour(label, name)
-    return field("colour", label, name, {
-      choices = { { id = "all", label = "All bars" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({ [name] = colour }, saved.tileColours(), name)
-      end,
-    })
-  end
-  local function sharedColour(label, name)
-    return shared("colour", label, name, {
-      choices = { { id = "default", label = "Default" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({}, { [name] = colour }, name)
-      end,
-    })
-  end
-
   local box = { x = DETAIL_X, y = CONTENT_Y, w = detailW, rowH = ROW_H }
-  -- The icons' settings, shown while the bar shows as icons, with the left column under Show as.
-  local iconsLook = draw.new(ui.Layer, tabLayers.look)
-  draw.size(iconsLook, width, height)
-  local iconRows = form.columns(iconsLook, box, popup, {
-    { kind = "skip", count = 1 },
-    field("stepper", "Icon size", "size", { limits = { min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX } }),
-    field("stepper", function()
-      local grow = saved.group(selected).grow
-      return (grow == "left" or grow == "right") and "Icons per column" or "Icons per row"
-    end, "perRow", { limits = { min = 1, max = savedgroups.PER_ROW_MAX } }),
-    field("stepper", "Spacing", "gap", { limits = { min = 0, max = savedgroups.GAP_MAX } }),
-    field("dropdown", "Grow", "grow", { choices = GROWS }),
-    ownColour("Background", "background"),
-    ownColour("Border", "border"),
-  }, {
-    field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
-    field("check", "Border when ready", "readyBorder"),
-    field("check", "Flash when ready", "readyFlash"),
-    sharedColour("Background, all bars", "background"),
-    sharedColour("Border, all bars", "border"),
-  })
-  -- Show as, and the bars' settings while the bar shows as bars.
-  local timers = timerform.create(tabLayers.look, box, popup, {
-    kind = "cooldown",
-    get = function()
-      return saved.group(selected).timers
-    end,
-    set = function(name, value, unsaved)
-      if saved.setGroupTimer(selected, name, value, unsaved) then
-        changed()
-      end
-    end,
-  })
-
-  local rule = field(nil, nil, "rule")
-  local showRows =
-    form.columns(tabLayers.show, box, popup, ruleform.rows("Show bar", showrules.SHOWS, rule.get, rule.set), {
-      field("dropdown", "Show abilities", "abilities", { choices = savedgroups.ABILITIES }),
-      field("check", "Also show the buff in its buff row", "buffRow"),
-      field("check", "Show debuff time on your target", "targetTime"),
-      field("check", "Warn when missing or running out", "warn"),
-    })
-
-  -- Labels ----------------------------------------------------------------------------------------------
-
-  local labelTable = nil
-  local buffRow = nil
-
-  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff, and a button that
-  -- copies them to every bar beside the table's Reset labels.
-  local function buildLabels()
-    local layer = tabLayers.labels
-    local tableH = labeltable.height(#savedgroups.LABELS)
-    local buffY = CONTENT_Y + tableH + 8
-    local buttonsY = buffY + ROW_H + 12
-    labelTable = labeltable.create(layer, DETAIL_X, CONTENT_Y, detailW, savedgroups.LABELS, {
-      popup = popup,
-      saved = saved,
-      changed = changed,
-      get = function(id)
-        return saved.group(selected).labels[id]
-      end,
-      set = function(...)
-        return saved.setLabel(selected, ...)
-      end,
-      points = function(id, step)
-        return cooldowngroup.points(id, saved.group(selected).size, { step = step })
-      end,
-      reset = function()
-        saved.resetLabels(selected)
-      end,
-      resetAt = { x = 180, y = buttonsY - CONTENT_Y - tableH, w = 130 },
-    })
-    button(layer, "Copy to every bar", DETAIL_X, buttonsY, 170, BUTTON_H, "dark", function()
-      popup.close()
-      saved.copyLabels(selected)
-      changed()
-    end)
-    buffRow = form.create(layer, { x = DETAIL_X, y = buffY, w = form.columnW(detailW), rowH = ROW_H }, popup, {
-      field("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
-    })
+  -- The Abilities tab, once it is built.
+  local abilities = nil
+  local function onAbilities(name, ...)
+    if abilities ~= nil then
+      return abilities[name](...)
+    end
   end
+  local builds = {
+    abilities = function(layer)
+      abilities = abilitiestab.create(layer, page, width, height, box, bar)
+      return abilities.show
+    end,
+  }
+  for id, build in pairs({ look = cooldowntabs.look, labels = cooldowntabs.labels, show = cooldowntabs.rules }) do
+    builds[id] = function(layer)
+      return build(layer, box, bar)
+    end
+  end
+  local showTab = tabs.create(
+    detail,
+    { x = DETAIL_X, y = TABS_Y, w = TAB_W },
+    width,
+    height,
+    TABS,
+    state,
+    builds,
+    function()
+      manager.closePopups()
+      manager.open()
+    end
+  )
 
-  -- The style whose list a bar with one for each shows here.
-  local styleList = controls.dropdown(detail, detailRight - STYLE_W, NAME_Y, STYLE_W, BUTTON_H, function(id)
-    editStyle = id
-    firstRow = 0
+  -- The style whose list a bar with one for each shows here, over the tabs its list opens on.
+  local styleX = DETAIL_X + detailW - STYLE_W
+  local styleList = controls.dropdown(detail, styleX, NAME_Y, STYLE_W, BUTTON_H, function(id)
+    state.style, state.firstRow = id, 0
     manager.closePopups()
     manager.open()
   end)
-
-  -- Redraw ----------------------------------------------------------------------------------------------
-
-  -- What the dropdown of styles was last drawn for.
+  -- What it was last drawn for.
   local stylesFor = {}
   local function showStyles(group)
     set(styleList.list, "hidden", group.shared)
     local wielded = tracker.style()
-    if stylesFor.wielded == wielded and stylesFor.edited == editStyle then
+    if stylesFor.wielded == wielded and stylesFor.edited == state.style then
       return
     end
-    stylesFor.wielded, stylesFor.edited = wielded, editStyle
+    stylesFor.wielded, stylesFor.edited = wielded, state.style
     local entries = {}
     for i, name in ipairs(showrules.STYLES) do
       entries[i] = { id = name, name = showrules.STYLE_LABELS[name] .. (name == wielded and ", wielded" or "") }
     end
-    styleList.show(entries, editStyle)
+    styleList.show(entries, state.style)
   end
 
-  -- The background the chosen bar gives its icons.
-  local function barBackground()
-    return savedgroups.tileRgb(saved.group(selected), saved.tileColours(), "background")
-  end
-
-  -- The background a tile model's icon shows on: its own, or else the chosen bar's.
-  local function shownBackground(model)
-    local art = saved.tileIcon(model.key)
-    return art and art.background or barBackground()
-  end
-
-  -- The colour popup's setting for the background of one icon, the ability with key colouredKey.
-  local colouredKey = nil
-  local iconBackground = {
-    choices = BACKGROUNDS,
-    get = function()
-      local art = saved.tileIcon(colouredKey)
-      local rgb = art and art.background
-      for _, choice in ipairs(BACKGROUNDS) do
-        if choice.rgb == rgb then
-          return choice.id
-        end
-      end
-      return rgb
-    end,
-    rgbOf = function(value)
-      local choice = style.find(BACKGROUNDS, value)
-      return choice == nil and value or choice.rgb or barBackground()
-    end,
-    set = function(value, unsaved)
-      local choice = style.find(BACKGROUNDS, value)
-      if saved.setTileBackground(colouredKey, choice == nil and value or choice.rgb, unsaved) then
-        changed()
-      end
-    end,
-  }
-
-  -- Rings the tile whose icon the icon editor or the colour popup is changing.
-  local function markEdited()
-    local coloured = popup.shows(iconBackground) and colouredKey or nil
-    for _, t in ipairs(editorTiles) do
-      local edited = t.key ~= nil and (t.key == coloured or iconEditor.shows(t.key))
-      set(t.edge, "rgb", edited and COLOURS.ring or COLOURS.border)
-    end
-  end
-
-  -- A tile model's icon as the player changed it, or its initials, for draw.iconOrInitials.
-  local function shownTile(model)
-    local art = saved.tileIcon(model.key)
-    return { icon = art and art.icon or model.icon, initials = model.initials }
-  end
-
-  -- Shows the chosen bar's tiles, each on its own background or the bar's.
-  local function showTiles(keys, models)
-    firstRow = math.min(firstRow, math.max(0, gridRows() - TILE_ROWS))
-    set(gridBarLayer, "hidden", gridRows() <= TILE_ROWS)
-    gridBar.set(firstRow * STEP, gridRows() * STEP - GAP)
-    skipped = firstRow * TILES_ACROSS
-    count = math.min(#keys - skipped, #editorTiles)
-    for i, t in ipairs(editorTiles) do
-      local model = models[skipped + i]
-      t.key = model and model.key
-      if model == nil then
-        t.group.set("hidden", true)
-      else
-        t.x, t.y = slotPos(i)
-        t.group.place(t.x, t.y)
-        hideAll({ t.edge, t.bg, t.clip }, false)
-        set(t.bg, "rgb", shownBackground(model))
-        draw.iconOrInitials(t.icon, t.initials, shownTile(model))
-        zoomicon.place(t.icon, TILE - 2, saved.tileIcon(t.key))
-        -- An ability the game no longer has stays on the bar, dim, so it can be removed.
-        set(t.icon, "alpha", book.available(t.key) and 1 or GONE)
-      end
-    end
-    plus.place(slotPos(count + 1))
-    plus.set("hidden", count >= #editorTiles)
-    markEdited()
-  end
-
-  -- Shows the Ammo entry's pane in place of the chosen bar's settings, building it on its first visit.
   local function showAmmo()
     if ammoPane == nil then
       ammoPane = ammopane.create(ammoLayer, width, height, {
@@ -707,319 +274,72 @@ function cooldownpage.create(page, width, height, deps, state)
         previewH = PREVIEW_Y + PREVIEW_H - NAME_Y,
         tabsY = TABS_Y,
         contentY = CONTENT_Y,
-      }, {
-        saved = saved,
-        tracker = tracker,
-        view = deps.view,
-        popup = popup,
-        changed = changed,
-      }, state.ammo)
+      }, bar, state.ammo)
     end
     ammoPane.show()
-    popup.redraw()
   end
 
-  function manager.open()
-    if selected ~= AMMO and saved.group(selected) == nil then
-      selected = "major"
-    end
-    newBar.group.place(12, barList.show() + 10)
-    set(detail, "hidden", selected == AMMO)
-    set(ammoLayer, "hidden", selected ~= AMMO)
-    if selected == AMMO then
-      showAmmo()
-      return
-    end
-    local group = saved.group(selected)
-    if nameFor ~= selected then
-      nameFor = selected
+  local function showBar()
+    local group = bar.group()
+    if nameFor ~= state.bar then
+      nameFor = state.bar
       draw.forget(nameField, "content")
       set(nameField, "content", group.title)
     end
-    deleteButton.group.set("hidden", savedgroups.customNumber(selected) == nil)
+    deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)
     showStyles(group)
-    for _, choice in ipairs(listChoices) do
-      controls.showOption(choice, choice.shared == group.shared)
+    showPreview(group, bar.tiles(bar.keys()), state.style)
+    showTab()
+  end
+
+  function manager.open()
+    if state.bar ~= AMMO and bar.group() == nil then
+      state.bar = "major"
     end
-    local keys = saved.keys(selected, editList())
-    draw.hideAll(handsParts, group.shared)
-    for _, choice in ipairs(handsChoices) do
-      controls.showOption(choice, choice.id == editHands)
-    end
-    local own = editHands ~= "any"
-    set(handsNote, "content", own and (#keys == 0 and "Empty, so Any's list shows" or "Own list of " .. #keys) or "")
-    clearHands.group.set("hidden", group.shared or not own or #keys == 0)
-    local models = sampleTiles(keys)
-    showTiles(keys, models)
-    showPreview(group, models)
-    if tab == "labels" and labelTable == nil then
-      buildLabels()
-    end
-    for _, t in ipairs(tabButtons) do
-      controls.showOption(t, t.id == tab)
-      set(tabLayers[t.id], "hidden", t.id ~= tab)
-    end
-    if labelTable ~= nil then
-      labelTable.show()
-      buffRow.show()
-    end
-    set(iconsLook, "hidden", group.timers.show == "bars")
-    iconRows.show()
-    timers.show()
-    showRows.show()
-    popup.redraw()
-    iconEditor.redraw()
-  end
-
-  -- Dragging --------------------------------------------------------------------------------------------
-
-  -- The drop target under page position (px, py), or nil off the tile grid. Its slot counts from the first shown.
-  local function targetAt(px, py)
-    local gx, gy = px - DETAIL_X, py - GRID_Y
-    if gx < -10 or gx > TILES_ACROSS * STEP or gy < -10 or gy > GRID_H + 10 then
-      return nil
-    end
-    return editor.gridDropTarget({ count = count, step = STEP, size = TILE, perRow = TILES_ACROSS }, gx, gy)
-  end
-  local dropTarget = nil
-  local feedback = dragdrop.feedback(page, TILE, GAP)
-
-  -- Opens the icon editor on the ability with key, centred under the tiles.
-  local function openIcon(key)
-    manager.closePopups()
-    local model = sampleTiles({ key })[1]
-    iconEditor.open({
-      key = key,
-      name = model.name or key,
-      icon = model.icon,
-      size = saved.group(selected).size,
-      rgb = shownBackground(model),
-    })
-    markEdited()
-  end
-
-  -- Opens the colour popup under tile t on its icon's background.
-  local function openBackground(t)
-    manager.closePopups()
-    colouredKey = t.key
-    popup.openBeside(t.x + colourpicker.W, t.y, t.y + TILE, iconBackground)
-    markEdited()
-  end
-
-  editorDrag = dragdrop.create(page, TILE // 2, {
-    press = function(t)
-      if t.key == nil then
-        return false
-      end
-      manager.closePopups()
-      return true
-    end,
-    ghost = function(t)
-      return shownTile(sampleTiles({ t.key })[1])
-    end,
-    click = function(t)
-      openIcon(t.key)
-    end,
-    start = function(t)
-      t.group.set("alpha", 0.3)
-      set(t.icon, "alpha", 0.3)
-    end,
-    move = function(_, px, py)
-      dropTarget = targetAt(px, py)
-      local x, y
-      if dropTarget ~= nil then
-        x, y = slotPos(dropTarget.index)
-      end
-      feedback.show(dropTarget, x, y)
-    end,
-    drop = function(t)
-      if dropTarget == nil then
-        return
-      end
-      local target = { kind = dropTarget.kind, index = dropTarget.index + skipped }
-      local action = editor.dropAction(saved.keys(selected, editList()), t.key, target)
-      if action == nil then
-        return
-      end
-      if action.op == "swap" then
-        saved.swap(t.key, action.other, selected, editList())
-      else
-        saved.move(t.key, selected, editList(), action.index)
-      end
-      changed()
-    end,
-    finish = function(t)
-      t.group.set("alpha", 1)
-      set(t.icon, "alpha", (t.key == nil or book.available(t.key)) and 1 or GONE)
-      dropTarget = nil
-      feedback.hide()
-    end,
-  })
-  for _, t in ipairs(editorTiles) do
-    editorDrag.attach(t)
-  end
-  -- The tile under the mouse, for the game's right click menu, which gets Change icon, Background colour and Remove
-  -- with its name, kept by key as the client builds the menu every frame.
-  local tileHover = deps.tooltip.hover(editorTiles, function() end)
-  local removeLabels = {}
-  local function removeKey(key)
-    saved.remove(selected, editList(), key)
-    manager.closePopups()
-    changed()
-  end
-  local function switchEssence(key)
-    saved.setFromEssence(key, not saved.fromEssence(key))
-    changed()
-  end
-  barList.grip()
-  gridBar.grip(abilitiesTab, DETAIL_X + TILES_ACROSS * STEP, GRID_Y)
-
-  -- Picker ----------------------------------------------------------------------------------------------
-
-  local function holds(name, key)
-    return util.indexOf(saved.keys(name, savedgroups.listId(editStyle, editHands)), key) ~= nil
-  end
-
-  -- Puts row's ability on the chosen bar or takes it off. Returns why not when the game has no room for its icon.
-  local function choose(row, add)
-    if not add then
-      saved.remove(selected, editList(), row.key)
+    list.show()
+    set(detail, "hidden", state.bar == AMMO)
+    set(ammoLayer, "hidden", state.bar ~= AMMO)
+    if state.bar == AMMO then
+      showAmmo()
     else
-      if not deps.room(1) then
-        return "The game has no room for more icons"
-      end
-      -- The name and icon are kept for when the game's books cannot be read. Ammo in use has no book.
-      if row.struct ~= nil and saved.known()[row.key] == nil and presets.INFO[row.key] == nil then
-        saved.learn(row.key, row.name, row.sprite)
-        tracker.seed({ [row.key] = { name = row.name, icon = row.sprite, forms = row.forms } })
-      end
-      saved.add(selected, editList(), row.key)
+      showBar()
     end
-    changed()
+    bar.popup.redraw()
   end
-
-  -- Cooldowns read by struct name, false for none.
-  local lengths = {}
-
-  picker = aurasearch.create(page, FIND.x, FIND.y, width - 2 * FIND.x, height - 2 * FIND.y, {
-    describe = deps.describe,
-    choose = choose,
-    words = { pick = "Add", picked = "Added", none = "No ability matches" },
-    sources = abilitybook.SOURCES,
-    where = function(row)
-      local titles = {}
-      for _, name in ipairs(saved.groupNames()) do
-        if holds(name, row.key) then
-          titles[#titles + 1] = saved.group(name).title
-        end
-      end
-      return listed(titles)
-    end,
-    length = function(row)
-      if row.struct == nil then
-        return nil
-      end
-      if lengths[row.struct] == nil then
-        lengths[row.struct] = deps.cooldown(row.struct) or false
-      end
-      return lengths[row.struct] and string.format("%gs", lengths[row.struct])
-    end,
-  })
-
-  -- Opens the picker on the style being edited, or on every ability for a bar that shows with every style.
-  function manager.openPicker()
-    manager.closePopups()
-    book.retry()
-    local group = saved.group(selected)
-    picker.open({
-      title = "Add to " .. group.title,
-      empty = "Find an ability",
-      kind = "ability",
-      rows = book.rows(),
-      source = not group.shared and showrules.STYLE_LABELS[editStyle] or nil,
-      tracked = function(row)
-        return holds(selected, row.key)
-      end,
-      count = function(added, all)
-        return added .. " of " .. all .. " in " .. saved.group(selected).title
-      end,
-    })
-  end
-
-  iconEditor = iconeditor.create(page, DETAIL_X + (detailW - iconeditor.W) // 2, GRID_Y + GRID_H + 8, {
-    art = tileIcon,
-    set = function(...)
-      saved.setTileIcon(...)
-      changed()
-    end,
-    reset = function(key)
-      saved.resetTileIcon(key)
-      changed()
-    end,
-    find = function(query)
-      return deps.findIcons(query), deps.readingItems()
-    end,
-    reading = deps.readingItems,
-    closed = markEdited,
-  })
 
   function manager.closePopups()
-    picker.close()
-    popup.close()
-    iconEditor.close()
+    bar.popup.close()
+    onAbilities("closePopups")
   end
 
   function manager.close()
-    editorDrag.cancel()
-    barList.cancel()
-    gridBar.cancel()
+    onAbilities("cancel")
+    list.cancel()
     manager.closePopups()
     deleteButton.reset()
   end
 
-  -- Adds the right click menu's Change icon, Background colour and Remove entries over the hovered tile to e through
-  -- add(e, text, action, arg), unless over none or during a drag.
   function manager.menuEntries(e, add)
-    local t = tileHover.index and editorTiles[tileHover.index]
-    if t == nil or t.key == nil or editorDrag.dragging() then
-      return
-    end
-    local entry = removeLabels[t.key]
-    if entry == nil then
-      entry = "Remove " .. (sampleTiles({ t.key })[1].name or t.key)
-      removeLabels[t.key] = entry
-    end
-    add(e, "Change icon", openIcon, t.key)
-    add(e, "Background colour", openBackground, t)
-    add(e, entry, removeKey, t.key)
-    if t.key:sub(1, 7) == "WEAPON_" then
-      local use = saved.fromEssence(t.key) and "Use from equipped weapon" or "Use from Essence of Finality"
-      add(e, use, switchEssence, t.key)
-    end
+    onAbilities("menuEntries", e, add)
   end
 
   function manager.popupOpen()
-    return picker.isOpen() or popup.isOpen() or iconEditor.isOpen()
+    return bar.popup.isOpen() or onAbilities("popupOpen") == true
   end
 
   function manager.follow()
-    editorDrag.follow()
-    barList.follow()
-    gridBar.follow()
-    picker.follow()
-    popup.follow()
-    iconEditor.follow()
+    list.follow()
+    bar.popup.follow()
+    onAbilities("follow")
   end
 
   function manager.destroy()
-    barList.destroy()
-    gridBar.destroy()
-    picker.destroy()
-    popup.destroy()
-    iconEditor.destroy()
+    list.destroy()
+    bar.popup.destroy()
+    onAbilities("destroy")
   end
 
-  manager.closePopups()
+  list.grip()
   return manager
 end
 
