@@ -15,7 +15,7 @@ party.TIERS = {
   { id = "raid", label = "Raid" },
 }
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
--- cell shows, with party.GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
+-- cell shows, with GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
 party.TIER_DEFAULTS = {
   duo = { w = 112, h = 45, columns = 2, rows = 2, showSelf = false },
   party = { w = 112, h = 45, columns = 5, rows = 5, showSelf = false },
@@ -25,7 +25,7 @@ party.TIER_DEFAULTS = {
 -- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before
 -- starting the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or
 -- "up": the grid starts at the opposite corner, which stays put as the group grows.
-party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
+local GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
 -- colour, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
@@ -53,7 +53,7 @@ function party.defaultLabels(id)
 end
 
 for id, tier in pairs(party.TIER_DEFAULTS) do
-  for _, defaults in ipairs({ party.GRID_DEFAULTS, party.LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
+  for _, defaults in ipairs({ GRID_DEFAULTS, party.LOOK_DEFAULTS, party.TAG_DEFAULTS }) do
     for field, value in pairs(defaults) do
       tier[field] = value
     end
@@ -73,7 +73,7 @@ party.LIFEPOINTS = {
   { id = "none", label = "None" },
 }
 -- The most cells the grid shows, and the space between two.
-party.MAX_CELLS = 30
+local MAX_CELLS = 30
 party.GAP = 2
 -- The tag that marks the base tank and the most characters a tag holds.
 party.BASE_TANK = "BT"
@@ -337,7 +337,7 @@ function party.tracker()
     local cells = {}
     for index, row in ipairs(rows) do
       local c, isSelf = cell(row, own, not raid and tier.lifepoints or nil)
-      if (tier.showSelf or not isSelf) and #cells < party.MAX_CELLS then
+      if (tier.showSelf or not isSelf) and #cells < MAX_CELLS then
         c.row = index
         c.tags = arrange(gridTags, c.key, tier, tier.w, tier.h, cellLabels)
         cells[#cells + 1] = c
@@ -348,7 +348,7 @@ function party.tracker()
     end
     local boxW, boxH = 0, 0
     for _, each in ipairs(party.TIERS) do
-      local w, h = extent(tiers[each.id], each.upTo or party.MAX_CELLS)
+      local w, h = extent(tiers[each.id], each.upTo or MAX_CELLS)
       boxW, boxH = math.max(boxW, w), math.max(boxH, h)
     end
     local overL, overT, overR, overB = overhang(cells, tier.w, tier.h)

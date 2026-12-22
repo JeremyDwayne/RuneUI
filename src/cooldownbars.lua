@@ -1,7 +1,7 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
--- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked, with the special
--- attacks and items only while an action bar holds them. The elements sit in the HUD's element table under the bars'
--- names, so view.arrange and edit mode place them like any other.
+-- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked, with the
+-- special attacks and items only while an action bar holds them. The elements sit in the HUD's element table under
+-- the bars' names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/ammo")
 local showrules = require("src/showrules")
 local util = require("src/util")
@@ -92,12 +92,12 @@ function cooldownbars.create(deps)
 
   local bars = { hidden = {} }
 
-  -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
-  -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them, inUse is the src/ammo model
-  -- the Ammo in use tile shows, or nil, global the global cooldown as src/cooldowngroup takes it, and debuffs(sprite)
-  -- the target's debuffs as src/cooldowns tiles takes them. A bar its rule hides keeps its room, unless the rule is
-  -- never. Every bar hides with no room while the Cooldown bars module is off. Returns whether a bar's bounds changed.
-  function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse, global, debuffs)
+  -- Redraws every bar for state, a src/showrules state whose style picks each bar's list. reads holds since, the
+  -- seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/cooldowns tiles takes them, ammo,
+  -- the src/ammo model the Ammo in use tile shows, and global as src/cooldowngroup takes it. A bar its rule hides
+  -- keeps its room, unless the rule is never, and all hide with no room while the module is off. Returns whether
+  -- bounds changed.
+  function bars.update(state, reads)
     local moved = match()
     local shown = saved.appearance().cooldownBars
     local swapped = state.style ~= shownStyle
@@ -106,7 +106,7 @@ function cooldownbars.create(deps)
       models[key] = nil
     end
     if bars.holdsAmmo(state.style, state.hands) then
-      models[ammo.KEY] = ammo.tile(inUse)
+      models[ammo.KEY] = ammo.tile(reads.ammo)
     end
     for sprite in pairs(bars.hidden) do
       bars.hidden[sprite] = nil
@@ -116,13 +116,14 @@ function cooldownbars.create(deps)
       if swapped then
         element.settle()
       end
-      local list = withSlots(keysOf(name, state.style, state.hands), slots)
+      local list = withSlots(keysOf(name, state.style, state.hands), reads.slots)
       local changed
       if not shown then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
-        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, state.hasTarget and debuffs or nil)
-        changed = element.update(tiles, since, global)
+        local debuffs = state.hasTarget and reads.debuffs or nil
+        local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
+        changed = element.update(tiles, reads.since, reads.global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do
             bars.hidden[sprite] = true

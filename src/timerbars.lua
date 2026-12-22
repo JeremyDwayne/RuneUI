@@ -49,11 +49,6 @@ function timerbars.saving(record)
   return fields.saving(SCHEMA, record)
 end
 
--- Whether two records hold the same values.
-function timerbars.same(a, b)
-  return fields.same(SCHEMA, a, b)
-end
-
 -- The rgb of a record's bar colour, Default reading as kind's, "aura" or "cooldown".
 function timerbars.rgb(colour, kind)
   if type(colour) == "number" then

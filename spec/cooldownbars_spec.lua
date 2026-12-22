@@ -66,7 +66,7 @@ local function setup()
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
   function h.update(buffs, inUse, debuffs)
-    return h.bars.update(h.state, h.slots or {}, nil, nil, 0, buffs, inUse, nil, debuffs)
+    return h.bars.update(h.state, { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs })
   end
   return h
 end

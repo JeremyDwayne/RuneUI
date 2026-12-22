@@ -1,6 +1,8 @@
 -- How the player changed an ability's icon: { icon, zoom, x, y, background }, icon the sprite id, or minus the item id,
 -- shown in place of its own or nil, zoom a percent of the tile, x and y a nudge in percent of the tile, and background
 -- the 0xRRGGBB behind it in place of its bar's or nil. Pure.
+local fields = require("src/fields")
+
 local tileicon = {}
 
 tileicon.ZOOM = { min = 100, max = 300, step = 10 }
@@ -11,22 +13,22 @@ tileicon.NUDGE = { min = -50, max = 50, step = 5 }
 tileicon.BACKGROUND = 0x8f8674
 
 local DEFAULT = { zoom = 100, x = 0, y = 0 }
-
-local function within(value, limits)
-  return type(value) == "number" and math.floor(clamp(value, limits.min, limits.max) + 0.5) or nil
-end
+local FIELDS = {
+  icon = {
+    check = function(value)
+      value = type(value) == "number" and math.tointeger(value) or nil
+      return value ~= 0 and value or nil
+    end,
+  },
+  zoom = fields.rounded(tileicon.ZOOM, DEFAULT.zoom),
+  x = fields.rounded(tileicon.NUDGE, DEFAULT.x),
+  y = fields.rounded(tileicon.NUDGE, DEFAULT.y),
+  background = { check = fields.rgb },
+}
 
 -- value as field holds it, or nil when it is not one.
 function tileicon.check(field, value)
-  if field == "icon" then
-    value = type(value) == "number" and math.tointeger(value) or nil
-    return value ~= 0 and value or nil
-  end
-  if field == "background" then
-    value = type(value) == "number" and math.tointeger(value) or nil
-    return value and value >= 0 and value <= 0xFFFFFF and value or nil
-  end
-  return within(value, field == "zoom" and tileicon.ZOOM or tileicon.NUDGE)
+  return FIELDS[field].check(value)
 end
 
 -- A record from saved, a stored table, dropping malformed fields, or nil when it changes nothing.

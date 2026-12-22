@@ -132,14 +132,16 @@ function combathud.create(hud, deps)
   -- buff's time and the ammo in use as last read, and the global cooldown over each ready tile and on its bar.
   -- Returns whether a bar's bounds changed.
   local global = {}
+  local barReads = { buffs = buffs.buff }
   function s.updateCooldowns()
-    local queuedIcon = adapter.slotSprite(tracker.queued())
-    local since = logicTicks * combathud.LOGIC_SECONDS
     global.remaining, global.length, global.start = tracker.globalCooldown()
-    elements.globalbar.setGlobal(since, global.remaining, global.length)
-    local running = global.remaining ~= nil and global or nil
-    local debuffs = settled and s.targetDebuff or nil
-    return bars.update(deps.rules(), slots, stacks, queuedIcon, since, buffs.buff, ammoInUse, running, debuffs)
+    barReads.since = logicTicks * combathud.LOGIC_SECONDS
+    barReads.slots, barReads.stacks, barReads.ammo = slots, stacks, ammoInUse
+    barReads.queued = adapter.slotSprite(tracker.queued())
+    barReads.global = global.remaining ~= nil and global or nil
+    barReads.debuffs = settled and s.targetDebuff or nil
+    elements.globalbar.setGlobal(barReads.since, global.remaining, global.length)
+    return bars.update(deps.rules(), barReads)
   end
 
   -- Redraws the player frame, target frame, resource bars and ammo from the client, the target with a
