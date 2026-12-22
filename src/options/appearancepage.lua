@@ -100,11 +100,12 @@ function appearancepage.nameplates(page, width, height, deps, state)
   end)
 end
 
--- The Action bars page: a switch over every action bar's fading, and whether each game action bar fades, to
--- what opacity, and shows at full on hover.
+-- The Action bars page: a switch over every action bar's fading and one for a hover showing them all, then whether each
+-- game action bar fades, to what opacity, and shows at full on hover.
 function appearancepage.actionBars(page, width, height, deps, state)
   return settingspage.create(page, width, height, deps, state, function(b)
     b.checkSetting("Fade action bars", "fadeBars")
+    local hoverAll = b.checkSetting("Hover shows all bars", "hoverAllBars")
     local right = b.rowRight
     local hoverX = right - HOVER_COL
     local opacityX = hoverX - OPACITY_COL
@@ -135,12 +136,6 @@ function appearancepage.actionBars(page, width, height, deps, state)
         fadeHover(faded)
       end
     end
-    local hoverAll = b.checkSettingOn(
-      b.settingRow("Hover shows all bars"),
-      hoverX + (HOVER_COL - TOGGLE_W) // 2,
-      TOGGLE_W,
-      "hoverAllBars"
-    )
 
     return function(_, appearance)
       local barsOff = not appearance.fadeBars

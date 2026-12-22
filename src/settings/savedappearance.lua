@@ -83,7 +83,7 @@ local FIELDS = {
   meterOutOfCombat = fields.option(autohide.MODES, "show"),
   meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
   -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
-  meterRate = fields.option(styling.METER_RATES, "dps"),
+  meterRate = fields.option(styling.METER_RATES, "dpm"),
   meterAbilities = fields.bool(true),
   meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),
   meterRows = fields.strict(savedappearance.METER_ROWS, 5),
@@ -118,12 +118,12 @@ local FIELDS = {
   -- bright each draws in percent.
   restyleWindows = fields.bool(false),
   windowFrameColour = fields.colour(styling.WINDOW_COLOURS, "default"),
-  windowFrameBrightness = fields.strict(savedappearance.OPACITY, 100),
+  windowFrameBrightness = fields.strict(savedappearance.OPACITY, 30),
   windowBackgroundColour = fields.colour(styling.WINDOW_COLOURS, "default"),
-  windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 30),
+  windowBackgroundBrightness = fields.strict(savedappearance.OPACITY, 15),
   -- Every game window's background opacity in percent, unless src/settings/savedwindows gives the window its own.
   windowOpacity = fields.strict(savedappearance.OPACITY, 100),
-  hoverAllBars = fields.bool(false),
+  hoverAllBars = fields.bool(true),
   fadeBars = fields.bool(true),
   outOfCombat = fields.option(autohide.MODES, "show"),
   outOfCombatOpacity = fields.strict(savedappearance.HUD_OPACITY, 30),

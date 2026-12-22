@@ -174,6 +174,7 @@ end
 local function look(changes)
   local appearance = savedappearance.defaults()
   appearance.restyleWindows = true
+  appearance.windowFrameBrightness, appearance.windowBackgroundBrightness = 100, 30
   for field, value in pairs(changes or {}) do
     appearance[field] = value
   end

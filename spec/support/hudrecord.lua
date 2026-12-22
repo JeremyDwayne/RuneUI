@@ -62,8 +62,8 @@ return {
     } },
     ["meter"] = { at = { 414, -362, 0, 0, 272, 171 }, labels = {
       { content = "1.6M total", x = 164, y = 28, w = 100, h = 28, alignH = 2, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "12.2K dps", x = 8, y = 28, w = 156, h = 28, alignH = 0, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16765514, alpha = 1, shadow = true },
       { content = "2:10", x = 124, y = 8, w = 110, h = 18, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "737K dpm", x = 8, y = 28, w = 156, h = 28, alignH = 0, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16765514, alpha = 1, shadow = true },
       { content = "Vorago", x = 8, y = 8, w = 116, h = 18, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["necrosis"] = { at = { -125, -283, 0, 0, 250, 10 }, labels = {

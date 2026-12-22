@@ -417,6 +417,19 @@ describe("savedupgrade", function()
     )
   end)
 
+  it("keeps an earlier profile's meter per second and its action bars hovered one by one, unless it chose", function()
+    local function read(data)
+      local a = settings.load(fakeStore(data)).appearance()
+      return { a.meterRate, a.hoverAllBars, a.restyleWindows }
+    end
+    assert.are.same({ "dpm", true, false }, read({}))
+    assert.are.same({ "dps", false, false }, read({ upgraded = { version = 17 } }))
+    local saved = { restyleWindows = true }
+    assert.are.same({ "dps", false, true }, read({ upgraded = { version = 17 }, appearance = saved }))
+    saved = { restyleWindows = true, meterRate = "dpm", hoverAllBars = true }
+    assert.are.same({ "dpm", true, true }, read({ upgraded = { version = 17 }, appearance = saved }))
+  end)
+
   it("keeps an earlier profile's global cooldown between Rotation and adrenaline, and its party grid", function()
     local s = settings.load(fakeStore({ upgraded = { version = 8 } }))
     local anchors = s.anchors()

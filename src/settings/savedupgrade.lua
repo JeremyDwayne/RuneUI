@@ -233,11 +233,16 @@ OLD_LOOK.targetDebuffsIcon = 26
 local OLD_BARS = { globalbar = 5, resource = 20, souls = 8, necrosis = 8, bloodlust = 8, bow = 8, ammoStacks = 8 }
 OLD_BARS.familiarLife, OLD_BARS.familiarPoints, OLD_BARS.castbar = 14, 14, 22
 
+-- The saved appearance, or a new one to save. One saved without the window recolour switch reads it as on, so a new one
+-- has it off, as it read.
+local function lookOf(store)
+  local stored = store.get("appearance")
+  return type(stored) == "table" and stored or { restyleWindows = false }
+end
+
 -- Saves each size the profile drew at an old default.
 local function keepSizes(store)
-  local stored = store.get("appearance")
-  -- An appearance saved without the window recolour switch reads it as on, so a new one saves it off as it read.
-  local look = type(stored) == "table" and stored or { restyleWindows = false }
+  local look = lookOf(store)
   for field, size in pairs(OLD_LOOK) do
     if type(look[field]) ~= "number" then
       look[field] = size
@@ -587,6 +592,14 @@ local function keepBars(store)
   })
 end
 
+-- Keeps the damage meter's rate per second, and each action bar showing on its own hover alone.
+local function keepLook(store)
+  local look = lookOf(store)
+  look.meterRate = look.meterRate or "dps"
+  look.hoverAllBars = look.hoverAllBars == true
+  store.set("appearance", look)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -608,6 +621,7 @@ local STEPS = {
   { to = 16, run = ownStyles },
   { to = 16, run = groupStacks },
   { to = 18, run = keepBars },
+  { to = 18, run = keepLook },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
