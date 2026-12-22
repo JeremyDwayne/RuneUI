@@ -1,6 +1,7 @@
--- The options window's Bars page: the list of resource bars, each with a tick box that turns it on or off, beside a
--- preview of them all and two tabs for the chosen bar: Settings, with its look, when it shows and when its colour
--- changes, and Labels, with the table of its labels, for a bar that has any.
+-- The options window's Bars page: the list of resource bars under a heading for each combat style that folds, each
+-- with a tick box that turns it on or off, beside a preview of those that show with the chosen bar and two tabs for
+-- it: Settings, with its look, its place in the stack bars group, when it shows and when its colour changes, and
+-- Labels, with the table of its labels, for a bar that has any.
 local bardefs = require("src/bardefs")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
@@ -27,6 +28,7 @@ local LIST_W = 190
 local LIST_Y = 8
 local LIST_ROW = 44
 local LIST_CHECK = 20
+local LIST_HEAD = 28
 -- The most characters of a bar's name its list row shows, the most that fit before the row's tick box.
 local TITLE_CHARS = 19
 local DETAIL_X = LIST_W + 14
@@ -110,19 +112,23 @@ local SAMPLE_CAST = {
   hits = { 0, 1.2, 2.4 },
 }
 
--- The line under a bar's name in the list.
-local function note(def, bar)
+-- The line under a bar's name in the list, own being the rule it starts with, which its heading already says.
+local function note(def, bar, own)
   if not bar.on then
     return "Off"
   end
-  return showrules.summary(bar.rule) or def.needs or def.kind == "stacks" and "Any style" or "Always"
+  local stacks = def.kind == "stacks"
+  if stacks and showrules.same(bar.rule, own) then
+    return def.needs or "Always"
+  end
+  return showrules.summary(bar.rule) or stacks and "Any style" or def.needs or "Always"
 end
 
 -- page: the options window's page layer, width by height. deps: { saved = src/settings, tracker = src/cooldowns
 -- tracker, view = src/view, refresh() redrawing the HUD, edit() entering edit mode }. Returns { open, closePopups,
--- popupOpen, follow, cancel, destroy }: open redraws the page from settings, follow runs every frame to move a held
--- press on the colour popup, cancel ends one, and destroy frees what the popup holds outside the page. The chosen
--- bar's settings build the first time a bar of its kind is chosen.
+-- popupOpen, follow, cancel, destroy }: open redraws the page from settings with the style in hand unfolded, follow
+-- runs every frame to move a held press on the colour popup, cancel ends one, and destroy frees what the popup holds
+-- outside the page. The chosen bar's settings build the first time a bar of its kind is chosen.
 function barspage.create(page, width, height, deps)
   local saved = deps.saved
   local detailW = width - DETAIL_X - 14
@@ -151,22 +157,49 @@ function barspage.create(page, width, height, deps)
   -- Bars ------------------------------------------------------------------------------------------------
 
   rect(page, COLOURS.line, LIST_W, 0, 1, height)
-  -- The bars listed: every bar but an untilWorn one whose item has not been worn.
-  local listed, isListed = {}, {}
-  for _, def in ipairs(bardefs.BARS) do
-    if not def.untilWorn or saved.seenBars()[def.name] then
-      listed[#listed + 1] = def
-      isListed[def.name] = true
+  -- The style in hand as the page last opened, whose bars it lists first, the style whose bars are unfolded, one at a
+  -- time so the list always fits, and whether the bars of every style are.
+  local hand, unfolded, everyOpen = nil, nil, true
+  -- The bars listed: every bar but an untilWorn one whose item has not been worn. sections holds their rows by combat
+  -- style, those that build no style's stacks under "every", each { rows, group, arrow, title }.
+  local isListed, listRows, sections = {}, {}, {}
+
+  local function fold(key)
+    popup.close()
+    if key == "every" then
+      everyOpen = not everyOpen
+    elseif unfolded == key then
+      unfolded = nil
+    else
+      unfolded = key
+      selected = sections[key].rows[1].def.name
     end
+    redraw()
   end
-  local listRows = {}
-  for i, def in ipairs(listed) do
-    local y = LIST_Y + (i - 1) * LIST_ROW
+
+  local function addSection(key)
+    local group = draw.group()
+    local hit = group.add(hitArea(rect(page, COLOURS.rowAlt, 0, 0, LIST_W, LIST_HEAD - 2)), 0, 0)
+    on(hit, "ONCLICK", function()
+      fold(key)
+    end)
+    sections[key] = {
+      rows = {},
+      group = group,
+      arrow = group.add(text(page, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 16, LIST_HEAD - 2), 8, 0),
+      title = group.add(text(page, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, LIST_W - 40, LIST_HEAD - 2), 28, 0),
+    }
+  end
+
+  local function addRow(def)
+    local group = draw.group()
     local r = {
       def = def,
-      hit = hitArea(rect(page, COLOURS.panel, 0, y, LIST_W, LIST_ROW)),
-      title = text(page, FONTS.body, ui.AlignMode.TOPLEFT, 12, y + 5, LIST_W - 52, 20),
-      note = text(page, FONTS.small, ui.AlignMode.TOPLEFT, 12, y + 24, LIST_W - 52, 14),
+      own = bardefs.defaults(def.name).rule,
+      group = group,
+      hit = group.add(hitArea(rect(page, COLOURS.panel, 0, 0, LIST_W, LIST_ROW)), 0, 0),
+      title = group.add(text(page, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, LIST_W - 52, 20), 12, 5),
+      note = group.add(text(page, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, LIST_W - 52, 14), 12, 24),
     }
     set(r.title, "content", util.cut(def.label, TITLE_CHARS))
     on(r.hit, "ONCLICK", function()
@@ -174,17 +207,58 @@ function barspage.create(page, width, height, deps)
       selected = def.name
       redraw()
     end)
-    r.check = controls.check(
-      page,
-      LIST_W - 12 - LIST_CHECK,
-      y + (LIST_ROW - LIST_CHECK) // 2,
-      LIST_CHECK,
-      function(ticked)
-        saved.setBar(def.name, "on", ticked)
-        changed()
+    r.check = controls.check(page, 0, 0, LIST_CHECK, function(ticked)
+      saved.setBar(def.name, "on", ticked)
+      changed()
+    end)
+    group.add(r.check.check, LIST_W - 12 - LIST_CHECK, (LIST_ROW - LIST_CHECK) // 2)
+    return r
+  end
+
+  for _, def in ipairs(bardefs.BARS) do
+    if not def.untilWorn or saved.seenBars()[def.name] then
+      local key = def.style or "every"
+      if sections[key] == nil then
+        addSection(key)
       end
-    )
-    listRows[i] = r
+      local r = addRow(def)
+      listRows[#listRows + 1] = r
+      table.insert(sections[key].rows, r)
+      isListed[def.name] = true
+    end
+  end
+
+  -- Lays the list out: the bars of every style, the style in hand's, then the others', folded ones as their heading.
+  local function showList()
+    local y = LIST_Y
+    local function showSection(key, label, open)
+      local section = sections[key]
+      if section == nil then
+        return
+      end
+      set(section.arrow, "content", open and "v" or ">")
+      set(section.title, "content", label)
+      section.group.place(0, y)
+      y = y + LIST_HEAD
+      for _, r in ipairs(section.rows) do
+        r.group.set("hidden", not open)
+        if open then
+          r.group.place(0, y)
+          y = y + LIST_ROW
+        end
+      end
+    end
+    showSection("every", "Every style", everyOpen)
+    if hand ~= nil then
+      showSection(hand, showrules.STYLE_LABELS[hand] .. ", in hand", unfolded == hand)
+    end
+    for _, combat in ipairs(showrules.STYLES) do
+      if combat ~= hand and sections[combat] ~= nil then
+        local count = #sections[combat].rows
+        local label = ("%s, %d %s"):format(showrules.STYLE_LABELS[combat], count, count == 1 and "bar" or "bars")
+        showSection(combat, label, unfolded == combat)
+      end
+    end
   end
 
   -- Preview ---------------------------------------------------------------------------------------------
@@ -217,17 +291,32 @@ function barspage.create(page, width, height, deps)
     end
   end
 
-  -- Stacks the listed bars that are on, and the chosen one, in the middle of the preview. A stack too tall for it
-  -- scrolls to the chosen bar.
+  -- Every bar as the HUD stacks them, the stack bars in their group's order.
+  local function inOrder()
+    local out, stacks = {}, 0
+    for i, def in ipairs(bardefs.BARS) do
+      if def.kind == "stacks" then
+        stacks = stacks + 1
+        def = bardefs.BY_NAME[saved.stackOrder()[stacks]]
+      end
+      out[i] = def
+    end
+    return out
+  end
+
+  -- Stacks the chosen bar and the listed bars that are on with it, those that show with its combat style or, for a bar
+  -- of every style, the one in hand, in the middle of the preview. A stack too tall for it scrolls to the chosen bar.
   local function showPreview()
-    local bars = saved.bars()
+    local bars, order = saved.bars(), inOrder()
+    local combat = bardefs.BY_NAME[selected].style or hand
     local models = frames.resources(SAMPLE, saved.markers())
     deps.view.setLook(preview, style.look(saved.appearance(), deps.tracker.style(), bars))
     local tall = -PREVIEW_GAP
     local chosenY = 0
-    for _, def in ipairs(bardefs.BARS) do
-      local element = preview[def.name]
-      if isListed[def.name] and (bars[def.name].on or def.name == selected) then
+    for _, def in ipairs(order) do
+      local element, bar = preview[def.name], bars[def.name]
+      local with = bar.on and (combat == nil and def.style == nil or showrules.hasStyle(bar.rule, combat))
+      if isListed[def.name] and (with or def.name == selected) then
         element.show(models[def.name])
         if def.name == selected then
           chosenY = tall + PREVIEW_GAP
@@ -242,7 +331,7 @@ function barspage.create(page, width, height, deps)
     if tall > stageH - 12 then
       y = math.max(stageH - 6 - tall, math.min(6, stageH // 2 - chosenY))
     end
-    for _, def in ipairs(bardefs.BARS) do
+    for _, def in ipairs(order) do
       local element = preview[def.name]
       local b = element.bounds
       if b.h > 0 then
@@ -404,12 +493,38 @@ function barspage.create(page, width, height, deps)
         end
       end
     end
+    local bottom = ROWS_Y + count * ROW_H
+    -- The rows for the group, and on a layer of its own for a bar that has it, for keeping the bar.
+    local keepRow = nil
+    if kind == "stacks" then
+      -- The longest list of colours leaves no room for a heading.
+      if not def.cooldown then
+        heading("Group and weapon", DETAIL_X, bottom + 4)
+        bottom = bottom + 4 + HEAD_H
+      end
+      ruleform.row(layer, 1, DETAIL_X, bottom, columnW, ROW_H, "In the stack bars group")
+      local grouped = ruleform.check(layer, DETAIL_X, bottom, columnW, ROW_H, function(ticked)
+        saved.setStackAlone(selected, not ticked)
+        changed()
+      end)
+      shows[#shows + 1] = function()
+        grouped.show(not saved.stackAlone(selected))
+      end
+      bottom = bottom + ROW_H
+      keepRow = draw.new(ui.Layer, layer)
+      draw.pos(keepRow, DETAIL_X, bottom)
+      draw.size(keepRow, columnW, ROW_H)
+      ruleform.row(keepRow, 2, 0, 0, columnW, ROW_H, "Keep after swapping weapon")
+      local keep = ruleform.check(keepRow, 0, 0, columnW, ROW_H, setting("keep"))
+      shows[#shows + 1] = function(bar)
+        keep.show(bar.keep == true)
+      end
+    end
     for i = #dropdowns, 1, -1 do
       dropdowns[i]()
     end
-    local buttonsY = ROWS_Y + count * ROW_H + 10
-    controls.button(layer, "Move in edit mode", DETAIL_X, buttonsY, 150, BUTTON_H, "dark", deps.edit)
-    controls.button(layer, "Reset this bar", DETAIL_X + 160, buttonsY, 120, BUTTON_H, "dark", function()
+    local move = controls.button(layer, "Move in edit mode", DETAIL_X, 0, 150, BUTTON_H, "dark", deps.edit)
+    local reset = controls.button(layer, "Reset this bar", DETAIL_X + 160, 0, 120, BUTTON_H, "dark", function()
       popup.close()
       saved.resetBar(selected)
       if selected == "resource" then
@@ -417,6 +532,16 @@ function barspage.create(page, width, height, deps)
       end
       changed()
     end)
+    shows[#shows + 1] = function(bar)
+      local under = bottom
+      if keepRow ~= nil then
+        set(keepRow, "hidden", bar.keep == nil)
+        under = bar.keep ~= nil and bottom + ROW_H or bottom
+      end
+      local y = math.min(under + 10, height - BUTTON_H - 4)
+      move.group.place(DETAIL_X, y)
+      reset.group.place(DETAIL_X + 160, y)
+    end
 
     heading("When to show", rightX, HEAD_Y)
     local y = ROWS_Y + ruleform.ROWS * ROW_H
@@ -525,11 +650,12 @@ function barspage.create(page, width, height, deps)
   })
 
   function redraw()
+    showList()
     for _, r in ipairs(listRows) do
       local bar = saved.bars()[r.def.name]
       local picked = r.def.name == selected
       set(r.hit, "rgb", picked and COLOURS.accent or COLOURS.panel)
-      set(r.note, "content", note(r.def, bar))
+      set(r.note, "content", note(r.def, bar, r.own))
       r.check.show(bar.on)
       for _, label in ipairs({ r.title, r.note }) do
         set(label, "rgb", picked and COLOURS.accentText or COLOURS.text)
@@ -567,7 +693,13 @@ function barspage.create(page, width, height, deps)
   end
 
   return {
-    open = redraw,
+    open = function()
+      local combat = deps.tracker.style()
+      if combat ~= hand then
+        hand, unfolded = combat, combat
+      end
+      redraw()
+    end,
     closePopups = popup.close,
     popupOpen = popup.isOpen,
     follow = popup.follow,

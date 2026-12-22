@@ -118,6 +118,23 @@ describe("resourcebars", function()
     end
   )
 
+  it("reports a move as a bar leaves the group or changes its place in it, and not after", function()
+    local h = hud()
+    local state = { style = "necromancy" }
+    h.update(state)
+    for _, change in ipairs({
+      function()
+        h.saved.setStackAlone("souls", true)
+      end,
+      function()
+        h.saved.setStackOrder({ "necrosis", "souls" })
+      end,
+    }) do
+      change()
+      assert.are.same({ true, false }, { h.update(state), h.update(state) })
+    end
+  end)
+
   it("gives a weapon's bar room only while the weapon is worn, and lists it for every profile from then on", function()
     local store = fakeStore()
     local h = hud(store)
