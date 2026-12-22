@@ -927,8 +927,9 @@ function adapter.preciseValues()
   return varValue("VarPlayer", "TELEMETRY_SHOW_PRECISE_VALUES") == 1
 end
 
--- Today's RuneDay, the game's count of days in UTC since 27 February 2002, or nil when it does not read. The
--- client has no clock of its own, and this var holds the day for one of the game's own features.
+-- Today's RuneDay, the game's count of days in UTC since 27 February 2002, or nil when it does not read. It dates a
+-- saved fight. The client gives plugins no date, and this one of Treasure Hunter's vars is the only one found that
+-- holds the day. Nothing else of that feature is read.
 function adapter.runeday()
   local day = varValue("VarClient", "WOF_TRH_SERVER_RUNEDAY")
   if type(day) == "number" and day > 0 then
