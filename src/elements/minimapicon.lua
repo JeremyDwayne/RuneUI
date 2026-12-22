@@ -4,6 +4,7 @@
 -- stays where it was put. src/game/menus adds the ribbon's switches to the game's right click menu over it, one of
 -- which hides it.
 local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
 local grab = require("src/ui/grab")
 
 local minimapicon = {}
@@ -63,10 +64,6 @@ function minimapicon.nearest(box, x, y)
   return d / (2 * (box.w + box.h)), math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
 end
 
-local function setSprite(c, image)
-  c.sprite = image
-end
-
 -- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round
 -- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
 -- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function
@@ -81,28 +78,14 @@ function minimapicon.create(root, deps)
   if deps.ring ~= nil then
     local backing = draw.new(ui.Sprite, layer)
     draw.size(backing, SIZE, SIZE)
-    if pcall(setSprite, backing, deps.ring) then
+    if hudparts.showImage(backing, deps.ring) then
       set(handle, "alpha", 0)
       set(face, "hidden", true)
     else
       set(backing, "hidden", true)
     end
   end
-  local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, SIZE, SIZE)
-  set(letter, "content", "R")
-  set(letter, "rgb", draw.COLOURS.gold)
-  if deps.image ~= nil then
-    local inset = (SIZE - ICON) // 2
-    local sprite = draw.new(ui.Sprite, layer)
-    draw.pos(sprite, inset, inset)
-    draw.size(sprite, ICON, ICON)
-    -- The client may refuse a resource as a sprite, which leaves the letter showing.
-    if pcall(setSprite, sprite, deps.image) then
-      set(letter, "hidden", true)
-    else
-      set(sprite, "hidden", true)
-    end
-  end
+  hudparts.logo(layer, deps.image, SIZE, ICON)
   set(layer, "hidden", true)
 
   -- hovered is whether the mouse is on the button.

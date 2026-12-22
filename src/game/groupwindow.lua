@@ -19,9 +19,8 @@ local opaque = transparency.opaque
 -- keeps in step with the group.
 local groupWatched = { { interfaces.GROUP_BASE } }
 local groupWindow = transparency.hold(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
--- Whether the window's Ready strip and its icon strips were hidden before hold hid them, and each of
--- its other parts and of its frame's, by static id. nil while they are as the client has them.
-local readyStripWas = nil
+-- Whether each of the window's icon strips, of its other parts and of its frame's was hidden before hold hid it, by
+-- static id. nil while they are as the client has them.
 local iconStripsWere = nil
 local partsWere = nil
 local chromeWere = nil
@@ -61,8 +60,8 @@ local groupFrame = transparency.hold(
   GROUP_FRAME.window
 )
 
--- The parts whose clickthrough the click pass wrote, as true by key: "frame", a strip's static id, or minus a
--- member row. nil while clicks do not pass the window. passedRows is the most rows it has covered.
+-- The parts whose clickthrough the click pass wrote, as true by key: "frame", "icons" for the icon strip, or a member
+-- row. nil while clicks do not pass the window. passedRows is the most rows it has covered.
 local passed = nil
 local passedRows = 0
 
@@ -81,10 +80,10 @@ local function passPart(pass, key, c, want)
   end
 end
 
--- Lets clicks pass the transparent group window to the world. The window's frame is all that stops them, so it
--- alone turns clickthrough on. Each member row's click area and each strip around buttons turns it off, so a
--- click on a party cell or a button stops there. Runs each server tick, as the client makes click areas as the group
--- grows, and writes only a part that is out of place. false puts every part back.
+-- Lets clicks pass the transparent group window to the world. The window's frame is all that stops them, so it alone
+-- turns clickthrough on. Each member row's click area and the strip around the buttons turns it off, so a click on a
+-- party cell or a button stops there. Runs each server tick, as the client makes click areas as the group grows, and
+-- writes only a part that is out of place. false puts every part back.
 local function passGroupClicks(pass, rows)
   if not pass and passed == nil then
     return
@@ -94,11 +93,9 @@ local function passGroupClicks(pass, rows)
     passedRows = math.max(passedRows, rows)
   end
   passPart(pass, "frame", component(interfaces.WINDOWS, GROUP_FRAME.window), true)
-  for _, staticID in ipairs(interfaces.GROUP_CLICK_STRIPS) do
-    passPart(pass, staticID, component(interfaces.GROUP_WINDOW, staticID), false)
-  end
+  passPart(pass, "icons", component(interfaces.GROUP_WINDOW, interfaces.GROUP_ICON_STRIP.strip), false)
   for row = 1, passedRows do
-    passPart(pass, -row, component(interfaces.GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1), false)
+    passPart(pass, row, component(interfaces.GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1), false)
   end
   if not pass then
     passed, passedRows = nil, 0
@@ -113,10 +110,9 @@ local function fadeChild(_, child)
 end
 
 -- Runs each server tick. held is whether the window and its frame are held transparent, with clicks passing the frame
--- to the world; false restores everything. rows is the member rows it lists, open whether it is open, and tiles which
--- of its buttons the sidebar has tiles over: "all", "leave" or nil. A strip with no tile over it is hidden. The
--- frame's parts beside the content are held only while it is open, as the client insets the content by those it shows
--- on opening.
+-- to the world; false restores everything. rows is the member rows it lists, open whether it is open, and tiles
+-- whether the sidebar has tiles over its icon buttons, whose strips are hidden while it has none. The frame's parts
+-- beside the content are held only while it is open, as the client insets the content by those it shows on opening.
 function groupwindow.hold(held, rows, open, tiles)
   if held then
     for i = 1, rows do
@@ -139,8 +135,7 @@ function groupwindow.hold(held, rows, open, tiles)
   -- icon buttons wherever strip 10 is put, and the scrollbar and the frame's border, close button and edit block
   -- over the edge of whatever the frame is sized round.
   local window = interfaces.GROUP_WINDOW
-  readyStripWas = hideStatics(window, interfaces.GROUP_READY_STRIP, readyStripWas, held and tiles ~= "all")
-  iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and tiles == nil)
+  iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and not tiles)
   partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
   chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
   passGroupClicks(held, rows)
@@ -227,10 +222,7 @@ local function readGroupHomes()
       return nil
     end
   end
-  local buttons = { interfaces.GROUP_READY.layer, interfaces.GROUP_ICON_STRIP.holder }
-  for _, staticID in ipairs(interfaces.GROUP_CLICK_STRIPS) do
-    buttons[#buttons + 1] = staticID
-  end
+  local buttons = { interfaces.GROUP_ICON_STRIP.holder, interfaces.GROUP_ICON_STRIP.strip }
   for _, ids in ipairs(interfaces.GROUP_ICON_BUTTONS) do
     buttons[#buttons + 1] = ids[1]
   end
@@ -311,19 +303,12 @@ local function placeable(staticID)
   return c ~= nil and groupHomes.buttons[staticID] and read(c, "visibleGlobal") ~= false and c or nil
 end
 
--- Puts the group window's static staticID on the screen box at.
-local function placeButton(staticID, at)
-  local c = placeable(staticID)
-  if c ~= nil then
-    pcall(setScreenBox, c, at.x, at.y, at.w, at.h)
-  end
-end
-
--- The icon strip's x and height in its holder, which has the box band. The client puts every icon button back in a
--- row along the strip's bottom as it lays the window out, and shows its tooltip there for a frame. So the strip sits
--- where that row has the button under the cursor on its own tile, and the layout leaves it be. With no such button
--- the row lies outside the band.
-local function iconStripBox(column, band)
+-- The icon strip's x and height in its holder, which has the box of column's band. The client puts every icon button
+-- back in a row along the strip's bottom as it lays the window out, and shows its tooltip there for a frame. So the
+-- strip sits where that row has the button under the cursor on its own tile, and the layout leaves it be. With no such
+-- button the row lies outside the band.
+local function iconStripBox(column)
+  local band = column.band
   local row = pointed ~= nil and rowPlaces[pointed]
   if row then
     for _, tile in ipairs(column.tiles) do
@@ -335,18 +320,20 @@ local function iconStripBox(column, band)
   return band.w - interfaces.GROUP_ICON_STRIP.width, band.h
 end
 
--- Puts the icon strip in its holder, which has the box band, and each icon button on its tile.
-local function placeIcons(column, band)
-  local icons = interfaces.GROUP_ICON_STRIP
-  placeButton(icons.holder, band)
-  local strip = placeable(icons.strip)
+-- Puts the icon strip's holder on column's band, the strip in it and each icon button on its tile.
+local function placeIcons(column)
+  local icons, band = interfaces.GROUP_ICON_STRIP, column.band
+  local holder, strip = placeable(icons.holder), placeable(icons.strip)
+  if holder ~= nil then
+    pcall(setScreenBox, holder, band.x, band.y, band.w, band.h)
+  end
   if strip == nil then
     return
   end
-  local left, height = iconStripBox(column, band)
+  local left, height = iconStripBox(column)
   pcall(setBox, strip, left, 0, icons.width, height)
   for _, tile in ipairs(column.tiles) do
-    local c = tile.static ~= nil and tile.text == nil and placeable(tile.static)
+    local c = tile.static ~= nil and placeable(tile.static)
     if c then
       local x = tile.x - band.x - left
       pcall(setBox, c, x, tile.y - band.y, tile.w, tile.h)
@@ -358,7 +345,7 @@ local function placeIcons(column, band)
   end
 end
 
--- Moves the group window's button strips and buttons onto a src/elements/sidebar column while the window is spread,
+-- Moves the group window's icon strip and buttons onto a src/elements/sidebar column while the window is spread,
 -- so a click on a tile lands on the game's own button. A button whose tile has gone returns to the row the client puts
 -- them in, as it would otherwise move with its strip under another button's tile. Runs each server tick and as the
 -- cursor moves to another button. spread puts them back.
@@ -369,18 +356,11 @@ function groupwindow.placeButtons(column)
   end
   placePass = not placePass
   watchedButton = nil
-  for _, band in ipairs(column.bands) do
-    if band.strip == interfaces.GROUP_ICON_STRIP.strip then
-      placeIcons(column, band)
-    else
-      placeButton(band.strip, band)
-    end
+  if column.band ~= nil then
+    placeIcons(column)
   end
   for _, tile in ipairs(column.tiles) do
     if tile.static ~= nil then
-      if tile.text ~= nil then
-        placeButton(tile.static, tile)
-      end
       tiled[tile.static] = placePass
     end
   end
@@ -411,7 +391,7 @@ local function readRowPlaces(column)
   local strip = component(interfaces.GROUP_WINDOW, interfaces.GROUP_ICON_STRIP.strip)
   local height = strip and read(strip, "height")
   for _, tile in ipairs(column.tiles) do
-    local c = tile.static ~= nil and tile.text == nil and component(interfaces.GROUP_WINDOW, tile.static)
+    local c = tile.static ~= nil and component(interfaces.GROUP_WINDOW, tile.static)
     local x, y = c and read(c, "x"), c and read(c, "y")
     if height and x and y then
       rowPlaces[tile.static] = { x = x, up = height - y }

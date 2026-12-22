@@ -14,13 +14,13 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
 - Damage meter, off until turned on. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
-- A minimap button for the options and edit mode.
+- A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
 - Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel.
 
 ## Fixed
 
-- The group sidebar keeps its Ready button and its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
+- The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 - With the cooldown bars off, the rest of the HUD starts in the middle of the screen. With the player frame off too, so do the upkeep buffs, such as Skilling's familiar reminder.
 
 ## What moderators may want to know
@@ -30,6 +30,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - It reads worn gear, the backpack, action bar icons and keybinds, the group window, the friends, ignore and chat lists, and the names and places of players and NPCs in view. The README lists all of it.
 - It saves nothing about other players. A character's own name is saved only as a hash. Names you hide with the right click menu are saved for NPCs only.
 - As in 1.0.0, the party cells sit over the group window's own member rows, which RuneUI moves under them so every click is the player's own on the game's own row. It moves no part of the action bars, inventory, worn equipment, familiar or powers, and puts the rows back when the party frames are off or RuneUI stops.
+- The group sidebar no longer has the group window's wide Ready button. The thumb button, which does the same, stays on it with the window's other buttons.
 - A saved boss fight holds the time on the game's own clock label, and no date.
 - Player names hide in the Wilderness while you are opted in to PvP.
 - One new image, resources/ring.png, the minimap button's rim, made for RuneUI.

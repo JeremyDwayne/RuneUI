@@ -1,5 +1,6 @@
 -- The group sidebar: a panel two buttons wide with a tile over each of the game's group window buttons, which
--- src/game/groupwindow moves under the tiles, so a click lands on the game's own button. The tab on its right edge
+-- src/game/groupwindow moves under the tiles, so a click lands on the game's own button. One more of RuneUI's own, its
+-- logo, opens the options. The tab on its right edge
 -- folds it to Leave Group alone and back. A clear cover says when the cursor is on the buttons, the only time they
 -- take clicks.
 local sidebar = {}
@@ -23,7 +24,8 @@ local INNER = 2 * SLOT + GAP
 local COLUMN_W = INNER + 2 * PAD
 local FOLDED_W = SLOT + 2 * PAD
 local LABEL_H = 16
-local TEXT_H = 22
+-- The logo in its tile, as big as the game's icons in theirs.
+local LOGO = 20
 -- The bar shown with no column, its height, and the tab that folds and unfolds.
 local BAR_W = 8
 local BAR_H = 88
@@ -39,78 +41,48 @@ local function fit(c, x, y, w, h)
   size(c, w, h)
 end
 
--- Lays src/game/adapter's groupButtons out as a column whose corner is at left, top on the screen, or, folded, only
--- Leave Group in a column one tile wide. Returns { x, y, w, h, tiles, bands }: tiles holds each button's { x, y,
--- w, h, sprite, text, plain, static, leave }: the labels first, then each strip's buttons in the order the strips
--- come, icons two to a row above that strip's text buttons. bands holds a { strip, x, y, w, h } per
--- click-stopping strip, around its buttons and never over another strip's.
+-- Lays src/game/adapter's groupButtons out as a column whose corner is at left, top on the screen: the group size, then
+-- the buttons two to a row with RuneUI's own after the last, or, folded, only Leave Group in a column one tile wide.
+-- Returns { x, y, w, h, tiles, band, logo }: tiles holds the group size's { x, y, w, h, text } and each button's { x,
+-- y, w, h, sprite, static }, band is the { x, y, w, h } across the column that the buttons' rows take, nil with no
+-- button of the game's, and logo the box of RuneUI's own, nil while folded.
 function sidebar.column(buttons, left, top, folded)
-  if folded then
-    local kept = {}
-    for _, b in ipairs(buttons) do
-      if b.leave then
-        kept[#kept + 1] = b
-      end
-    end
-    buttons = kept
-  end
+  local across = folded and 1 or 2
   local width = folded and FOLDED_W or COLUMN_W
-  local tiles, bands = {}, {}
+  local tiles = {}
   local y = top + PAD
   for _, b in ipairs(buttons) do
-    if b.plain then
-      tiles[#tiles + 1] = { x = left + PAD, y = y, w = INNER, h = LABEL_H, text = b.text, plain = true }
+    if b.text ~= nil and not folded then
+      tiles[#tiles + 1] = { x = left + PAD, y = y, w = INNER, h = LABEL_H, text = b.text }
       y = y + LABEL_H + GAP
     end
   end
-  -- Each strip's buttons, by the strip or false for none, and the strips in the order they first come.
-  local groups, order = {}, {}
+  local labels, count = #tiles, 0
+  -- The next button's box.
+  local function slot()
+    local column, row = count % across, count // across
+    count = count + 1
+    return { x = left + PAD + column * (SLOT + GAP), y = y + row * (SLOT + GAP), w = SLOT, h = SLOT }
+  end
   for _, b in ipairs(buttons) do
-    if not b.plain then
-      local key = b.strip or false
-      if groups[key] == nil then
-        groups[key] = {}
-        order[#order + 1] = key
-      end
-      table.insert(groups[key], b)
+    if b.text == nil and (b.leave or not folded) then
+      local tile = slot()
+      tile.sprite, tile.static = b.sprite, b.static
+      tiles[#tiles + 1] = tile
     end
   end
-  for _, key in ipairs(order) do
-    local bandTop, side = y, 0
-    for _, b in ipairs(groups[key]) do
-      if b.text == nil then
-        local x = left + PAD + side * (SLOT + GAP)
-        tiles[#tiles + 1] = { x = x, y = y, w = SLOT, h = SLOT, sprite = b.sprite, static = b.static, leave = b.leave }
-        -- A folded column is one tile wide, so every icon starts a row.
-        side = folded and 0 or 1 - side
-        if side == 0 then
-          y = y + SLOT + GAP
-        end
-      end
-    end
-    if side == 1 then
-      y = y + SLOT + GAP
-    end
-    for _, b in ipairs(groups[key]) do
-      if b.text ~= nil then
-        tiles[#tiles + 1] = { x = left + PAD, y = y, w = INNER, h = TEXT_H, text = b.text, static = b.static }
-        y = y + TEXT_H + GAP
-      end
-    end
-    if key then
-      bands[#bands + 1] = { strip = key, x = left, y = bandTop, w = width, h = y - bandTop }
-    end
-  end
-  return { x = left, y = top, w = width, h = y + PAD - top, tiles = tiles, bands = bands }
+  local logo = not folded and slot() or nil
+  local h = (count + across - 1) // across * (SLOT + GAP)
+  local band = #tiles > labels and { x = left, y = y, w = width, h = h } or nil
+  return { x = left, y = top, w = width, h = y + h + PAD - top, tiles = tiles, band = band, logo = logo }
 end
 
 -- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, members,
 -- canDraw }: the sidebar's settings, whether the world map is open, src/game/adapter's groupFrame, whether the window
 -- is open, how many members it lists and whether the sidebar can draw. Returns:
 -- - held, whether src/game/groupwindow holds the window, only while the window has its frame to itself
--- - sidebar, "full" for the buttons, "status" for the group size and Ready text of a window that shares its frame, or
---   nil
--- - tiles, which held buttons get tiles: "all", "leave" for Leave Group alone on a folded sidebar, or nil
+-- - sidebar, "full" for the buttons, "status" for the group size of a window that shares its frame, or nil
+-- - tiles, whether held buttons get tiles, which on a folded sidebar is Leave Group alone
 -- - cells, whether member cells cover the window's rows
 function sidebar.mode(state)
   if not state.on or state.map then
@@ -118,22 +90,19 @@ function sidebar.mode(state)
   end
   if state.frame == "alone" then
     local held = state.canDraw
-    local tiles = nil
-    if held and state.open then
-      tiles = not state.collapsed and "all" or state.members > 0 and "leave" or nil
-    end
+    local tiles = held and state.open and (not state.collapsed or state.members > 0)
     return { held = held, sidebar = state.open and "full" or nil, tiles = tiles, cells = state.open and not held }
   end
   return { held = false, sidebar = state.frame == "shared" and state.open and "status" or nil, cells = state.open }
 end
 
--- The group size and Ready text of src/game/adapter's groupButtons as plain labels, for the sidebar while the
--- window shares its frame and the game's buttons cannot sit under its tiles.
+-- The group size alone of src/game/adapter's groupButtons, for the sidebar while the window shares its frame and the
+-- game's buttons cannot sit under its tiles.
 function sidebar.status(buttons)
   local labels = {}
   for _, b in ipairs(buttons) do
     if b.text ~= nil then
-      labels[#labels + 1] = { text = b.text, plain = true }
+      labels[#labels + 1] = b
     end
   end
   return labels
@@ -142,7 +111,8 @@ end
 -- The sidebar as a src/elements/view element on root, the plugin layer over game windows. Its hovered field is
 -- whether the cursor is on the game's buttons. deps: { saved = src/settings/settings, blocked() = whether the options
 -- window or edit mode is open, changed = runs after a fold and as hovered changes, pointed(static) = runs as the
--- cursor comes onto a tile, with the static id of the game's button under it }.
+-- cursor comes onto a tile, with the static id of the game's button under it, image = the plugin's icon resource, or
+-- nil for a letter, open = runs by a click on it }.
 function sidebar.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
@@ -176,6 +146,11 @@ function sidebar.create(root, deps)
       saved.setSidebar("collapsed", not saved.sidebar().collapsed)
       deps.changed()
     end)
+    parts.logo = controls.button(panel, "", 0, 0, SLOT, SLOT, "plain", function()
+      deps.open()
+    end)
+    local mark, inset = hudparts.logo(panel, deps.image, SLOT, LOGO)
+    parts.logo.group.add(mark, inset, inset)
     parts.arrow = parts.tab.group.add(draw.new(ui.Canvas, panel), 0, 0)
     size(parts.arrow, TAB_W, TAB_H)
     return parts
@@ -213,9 +188,8 @@ function sidebar.create(root, deps)
   -- Draws model, a column tile, on t. left and top are the layer's place on the screen.
   local function showTile(t, model, left, top)
     local x, y = model.x - left, model.y - top
-    local inset = model.plain and 0 or 2
     t.static = model.static
-    set(t.face, "hidden", model.plain == true)
+    set(t.face, "hidden", model.text ~= nil)
     fit(t.face, x, y, model.w, model.h)
     local sprite = model.text == nil and model.sprite or nil
     if sprite ~= nil and t.icon == nil then
@@ -227,7 +201,7 @@ function sidebar.create(root, deps)
     if t.icon ~= nil then
       set(t.icon, "hidden", sprite == nil)
       if sprite ~= nil then
-        fit(t.icon, x + inset, y + inset, model.w - 2 * inset, model.h - 2 * inset)
+        fit(t.icon, x + 2, y + 2, model.w - 4, model.h - 4)
         draw.icon(t.icon, sprite)
       end
     end
@@ -302,6 +276,11 @@ function sidebar.create(root, deps)
       fit(p.cover, 0, 0, column.w, column.h - PAD)
     else
       s.hovered = false
+    end
+    local logo = column and column.logo
+    p.logo.group.set("hidden", logo == nil)
+    if logo then
+      p.logo.group.place(logo.x - left, logo.y - top)
     end
     local tiles = column and column.tiles or NO_TILES
     for i, model in ipairs(tiles) do

@@ -251,9 +251,9 @@ describe("groupwindow.spread", function()
       y = 300,
       w = 64,
       h = 68,
-      bands = { { strip = 18, x = 0, y = 316, w = 64, h = 52 } },
+      band = { x = 0, y = 316, w = 64, h = 52 },
       tiles = {
-        { text = "2/50", plain = true, x = 6, y = 300, w = 52, h = 16 },
+        { text = "2/50", x = 6, y = 300, w = 52, h = 16 },
         { static = 20, x = 6, y = 316, w = 24, h = 24 },
         { static = 23, x = 34, y = 316, w = 24, h = 24 },
       },
@@ -295,7 +295,7 @@ describe("groupwindow.spread", function()
       y = 300,
       w = 64,
       h = 72,
-      bands = { { strip = 18, x = 0, y = 316, w = 64, h = 56 } },
+      band = { x = 0, y = 316, w = 64, h = 56 },
       tiles = { { static = 20, x = 34, y = 316, w = 24, h = 24 }, { static = 23, x = 6, y = 344, w = 24, h = 24 } },
     }
     -- The folded column: Leave Group's tile alone, where the other button would land as its strip moves.
@@ -304,7 +304,7 @@ describe("groupwindow.spread", function()
       y = 300,
       w = 36,
       h = 40,
-      bands = { { strip = 18, x = 0, y = 306, w = 36, h = 28 } },
+      band = { x = 0, y = 306, w = 36, h = 28 },
       tiles = { { static = 23, x = 6, y = 306, w = 24, h = 24 } },
     }
     groupwindow.spread(nil, 0, unfolded)
@@ -330,7 +330,7 @@ describe("groupwindow.spread", function()
       y = 316,
       w = 64,
       h = 52,
-      bands = { { strip = 18, x = 300, y = 316, w = 64, h = 52 } },
+      band = { x = 300, y = 316, w = 64, h = 52 },
       tiles = {
         { static = 20, x = 306, y = 316, w = 24, h = 24 },
         { static = 23, x = 334, y = 316, w = 24, h = 24 },
@@ -362,7 +362,7 @@ describe("groupwindow.spread", function()
       y = 316,
       w = 64,
       h = 56,
-      bands = { { strip = 18, x = 300, y = 316, w = 64, h = 56 } },
+      band = { x = 300, y = 316, w = 64, h = 56 },
       tiles = {
         { static = 20, x = 306, y = 316, w = 24, h = 24 },
         { static = 23, x = 306, y = 344, w = 24, h = 24 },
@@ -427,7 +427,7 @@ end)
 describe("groupwindow.hold", function()
   it("makes the window, its rows and its frame transparent, and restores each one's alpha", function()
     local window, frame, labels, fill = loadGroupWindow()
-    groupwindow.hold(true, 2, true, "all")
+    groupwindow.hold(true, 2, true, true)
     assert.is_false(window[18].hidden)
     -- The list tabs, which the client places inside strip 10 wherever that is, are hidden throughout, and so
     -- are the frame's border and the parts beside its content.
@@ -451,24 +451,22 @@ describe("groupwindow.hold", function()
     local _, frame = loadGroupWindow()
     groupwindow.hold(true, 0, false)
     assert.are.same({ false, 0 }, { frame[528].hidden == true, frame[528].alpha })
-    groupwindow.hold(true, 2, true, "all")
+    groupwindow.hold(true, 2, true, true)
     assert.is_true(frame[528].hidden)
     groupwindow.hold(true, 0, false)
     assert.are.same({ false, 0 }, { frame[528].hidden, frame[528].alpha })
     groupwindow.hold(false)
   end)
 
-  it("hides each button strip the sidebar has no tile over: the Ready strip with Leave Group's tile alone", function()
+  it("hides the Ready button's strip, and the icon buttons' strips while the sidebar has no tile over them", function()
     local window = loadGroupWindow()
     window[0], window[10] = { hidden = false }, { hidden = false }
     local function hidden()
       return { window[0].hidden, window[10].hidden, window[18].hidden }
     end
-    groupwindow.hold(true, 2, true, "leave")
+    groupwindow.hold(true, 2, true, true)
     assert.are.same({ true, false, false }, hidden())
-    groupwindow.hold(true, 2, true, "all")
-    assert.are.same({ false, false, false }, hidden())
-    groupwindow.hold(true, 0, false)
+    groupwindow.hold(true, 0, false, false)
     assert.are.same({ true, true, true }, hidden())
     groupwindow.hold(false)
     assert.are.same({ false, false, false }, hidden())
@@ -476,20 +474,20 @@ describe("groupwindow.hold", function()
 
   it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
     local _, _, labels = loadGroupWindow()
-    groupwindow.hold(true, 0, true, "all")
+    groupwindow.hold(true, 0, true, true)
     -- The client builds its text for a player in no group.
     labels[0].alpha = 1
-    groupwindow.hold(true, 0, true, "all")
+    groupwindow.hold(true, 0, true, true)
     assert.are.equal(0, labels[0].alpha)
     groupwindow.hold(false)
     assert.are.equal(1, labels[0].alpha)
   end)
 
-  it("lets clicks pass the window's frame but not its rows or button strips, and puts each back", function()
+  it("lets clicks pass the window's frame but not its rows or buttons, and puts each back", function()
     local window, frame, _, _, areas = loadGroupWindow()
     local function writes()
       local n = 0
-      for _, c in ipairs({ frame[523], window[0], window[18], areas[0], areas[1] }) do
+      for _, c in ipairs({ frame[523], window[18], areas[0], areas[1] }) do
         n = n + c.writes
       end
       return n
@@ -513,31 +511,28 @@ describe("groupwindow.hold", function()
     counted(frame[523], false)
     -- The strip that holds strip 18 is sized over the screen, so it has to go on passing clicks.
     window[10] = counted({}, true)
-    window[0] = counted({}, true)
     counted(window[18], false)
     areas[0].clickthrough, areas[1].clickthrough = nil, nil
     counted(areas[0], true)
     counted(areas[1], true)
-    groupwindow.hold(true, 2, true, "all")
-    assert.are.same({ true, false, false, false, false }, {
+    groupwindow.hold(true, 2, true, true)
+    assert.are.same({ true, false, false, false }, {
       frame[523].clickthrough,
-      window[0].clickthrough,
       window[18].clickthrough,
       areas[0].clickthrough,
       areas[1].clickthrough,
     })
-    assert.are.equal(4, writes())
+    assert.are.equal(3, writes())
     assert.are.same({ true, 0 }, { window[10].clickthrough, window[10].writes })
-    groupwindow.hold(true, 2, true, "all")
-    assert.are.equal(4, writes())
+    groupwindow.hold(true, 2, true, true)
+    assert.are.equal(3, writes())
     -- The client puts the frame back, as on a rebuild.
     frame[523].clickthrough = false
-    groupwindow.hold(true, 2, true, "all")
+    groupwindow.hold(true, 2, true, true)
     assert.is_true(frame[523].clickthrough)
     groupwindow.hold(false)
-    assert.are.same({ false, true, false, true, true }, {
+    assert.are.same({ false, false, true, true }, {
       frame[523].clickthrough,
-      window[0].clickthrough,
       window[18].clickthrough,
       areas[0].clickthrough,
       areas[1].clickthrough,

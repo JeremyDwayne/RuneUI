@@ -561,63 +561,23 @@ function adapter.groupFrame()
   return nil
 end
 
--- The strip that holds each group window button, by the button's static id, false for one in neither strip. A
--- button never changes strips, so each is found once.
-local buttonStrips = {}
-
--- The click-stopping strip above the group window's static staticID, c, or nil for none.
-local function stripOf(staticID, c)
-  local strip = buttonStrips[staticID]
-  if strip == nil then
-    local parent = read(c, "parent")
-    if parent == nil then
-      return nil
-    end
-    strip = false
-    for _ = 1, 3 do
-      local above = parent and read(parent, "interfaceID") == GROUP_WINDOW and read(parent, "staticID")
-      for _, candidate in ipairs(interfaces.GROUP_CLICK_STRIPS) do
-        if above == candidate then
-          strip = candidate
-        end
-      end
-      parent = parent and read(parent, "parent")
-    end
-    buttonStrips[staticID] = strip
-  end
-  return strip or nil
-end
-
--- Adds the group window's static staticID to buttons when the game shows it, or when kept is true.
-local function addButton(buttons, staticID, sprite, text, kept)
-  local c = component(GROUP_WINDOW, staticID)
-  if c ~= nil and (kept or box(c) ~= nil) then
-    local leave = staticID == interfaces.GROUP_LEAVE or nil
-    buttons[#buttons + 1] =
-      { static = staticID, sprite = sprite, text = text, strip = stripOf(staticID, c), leave = leave }
-  end
-end
-
--- Whether the game has shown the Ready button since the player joined their group.
-local readyShown = false
-
--- The buttons and labels the group window shows, for src/elements/sidebar's column, in the game's order. A button is
--- { static, sprite, text, strip, leave }: its static id, its icon or its text, the click-stopping strip that
--- holds it, nil for none, and leave true for Leave Group. The group size is { text, plain = true }, a label with
--- no button under it. The tabs that swap the member list for the banned list are left out, as the party grid
--- shows members only. The game takes the Ready button away while the cursor is off the window, so with grouped,
--- whether the player is in a group, it stays once shown.
-function adapter.groupButtons(grouped)
+-- The buttons and the group size the group window shows, for src/elements/sidebar's column, in the game's order. A
+-- button is { static, sprite, leave }: its static id, its icon, and leave true for Leave Group. The group size is {
+-- text }. Two are left out: the tabs that swap the member list for the banned list, as the party grid shows members
+-- only, and the wide Ready button, as set status, the thumb, does the same.
+function adapter.groupButtons()
   local buttons = {}
   for _, button in ipairs(interfaces.GROUP_ICON_BUTTONS) do
-    addButton(buttons, button[1], spriteOf(component(GROUP_WINDOW, button[2])))
+    local staticID = button[1]
+    if box(component(GROUP_WINDOW, staticID)) ~= nil then
+      local leave = staticID == interfaces.GROUP_LEAVE or nil
+      buttons[#buttons + 1] =
+        { static = staticID, sprite = spriteOf(component(GROUP_WINDOW, button[2])), leave = leave }
+    end
   end
   if box(component(GROUP_WINDOW, interfaces.GROUP_SIZE)) ~= nil then
-    buttons[#buttons + 1] = { text = label(GROUP_WINDOW, interfaces.GROUP_SIZE), plain = true }
+    buttons[#buttons + 1] = { text = label(GROUP_WINDOW, interfaces.GROUP_SIZE) }
   end
-  local ready = interfaces.GROUP_READY
-  readyShown = grouped == true and (readyShown or box(component(GROUP_WINDOW, ready.layer)) ~= nil)
-  addButton(buttons, ready.layer, nil, label(GROUP_WINDOW, ready.text), readyShown)
   return buttons
 end
 

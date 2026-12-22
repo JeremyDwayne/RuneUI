@@ -17,6 +17,34 @@ function hudparts.screenPos(layer, x, y)
   return layer.x + x, layer.y + y
 end
 
+local function setSprite(c, image)
+  c.sprite = image
+end
+
+-- Shows image, a resource of the plugin's, on the ui.Sprite c. Returns whether the client took it as a sprite.
+function hudparts.showImage(c, image)
+  return (pcall(setSprite, c, image))
+end
+
+-- Draws RuneUI's logo on layer, size wide in the middle of a tile box wide at 0, 0: image, the plugin's icon resource,
+-- or a gold R where there is none or the client refuses it as a sprite. Returns the part and its x and y.
+function hudparts.logo(layer, image, box, size)
+  if image ~= nil then
+    local inset = (box - size) // 2
+    local sprite = draw.new(ui.Sprite, layer)
+    draw.pos(sprite, inset, inset)
+    draw.size(sprite, size, size)
+    if hudparts.showImage(sprite, image) then
+      return sprite, inset
+    end
+    sprite:Destroy()
+  end
+  local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, box, box)
+  set(letter, "content", "R")
+  set(letter, "rgb", COLOURS.gold)
+  return letter, 0
+end
+
 -- Sets element's bounds, the box its shown parts take up from its place, or its origin, the point in its layer that
 -- place is. Both return whether that changed, which has what is anchored to the element placed again.
 function hudparts.setBounds(element, x, y, w, h)

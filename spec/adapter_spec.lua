@@ -603,29 +603,15 @@ local function groupWindow(content, shown, tabs)
 end
 
 describe("adapter.groupButtons", function()
-  it("lists each shown button and label with the strip that holds it, Leave Group marked, and no list tab", function()
+  it("lists each shown button and the group size, Leave Group marked, with no list tab or Ready button", function()
     groupWindow(525, true)
     assert.are.same({
-      { static = 20, sprite = 25853, strip = 18 },
-      { static = 23, sprite = 25858, strip = 18, leave = true },
-      { text = "2/50", plain = true },
-      { static = 6, text = "Ready", strip = 0 },
+      { static = 20, sprite = 25853 },
+      { static = 23, sprite = 25858, leave = true },
+      { text = "2/50" },
     }, adapter.groupButtons())
     groupWindow(525, false)
     assert.are.same({}, adapter.groupButtons())
-  end)
-
-  it("keeps the Ready button once the game has shown it, until the player is in no group", function()
-    local function ready(grouped, shown)
-      groupWindow(525, shown)
-      local buttons = adapter.groupButtons(grouped)
-      return buttons[#buttons] ~= nil and buttons[#buttons].text == "Ready"
-    end
-    assert.is_false(ready(true, false))
-    assert.is_true(ready(true, true))
-    assert.is_true(ready(true, false))
-    assert.is_false(ready(false, false))
-    assert.is_false(ready(true, false))
   end)
 
   it("says whether the window has its window frame alone or shares it with other windows' tabs", function()

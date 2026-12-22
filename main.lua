@@ -132,6 +132,9 @@ local group = grouphud.create(hud, top, tooltip, {
   configuring = configuring,
   placeAll = placeAll,
   refresh = redraw,
+  openParty = function()
+    optionsWindow.open("party")
+  end,
 })
 elements.party = group.party
 elements.sidebar = group.sidebar

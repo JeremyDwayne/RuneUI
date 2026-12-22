@@ -16,7 +16,8 @@ local HIDDEN = { hidden = true }
 -- hud is the layer the party grid draws on and top the one over the game's windows, where the rest goes. tooltip is
 -- the party grid's. deps: { saved = src/settings/settings, on and wants = the src/data/modules tables main.lua
 -- refills, tracker = a src/track/party tracker, configuring() = whether the options window or edit mode is open,
--- placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD }. Returns the functions below,
+-- placeAll() placing what is anchored to the sidebar, refresh() redrawing the HUD, openParty() opening the options on
+-- the Party page }. Returns the functions below,
 -- party and sidebar = the HUD's elements, and cells = the grid over the group window's rows, which the rows place and
 -- edit mode does not.
 function grouphud.create(hud, top, tooltip, deps)
@@ -29,6 +30,8 @@ function grouphud.create(hud, top, tooltip, deps)
     blocked = deps.configuring,
     changed = deps.refresh,
     pointed = groupwindow.point,
+    image = adapter.image("ribbon"),
+    open = deps.openParty,
   })
   local picker = rolepicker.create(top, {
     tags = tracker.tags,
@@ -70,8 +73,8 @@ function grouphud.create(hud, top, tooltip, deps)
   -- tick. With the setting off or the world map open, everything goes back.
   -- - A window alone in its frame is held transparent, so no window tabbed beside it is touched. While it is open,
   --   each of its buttons sits under a sidebar tile and each member row's click area under that member's cell.
-  -- - A window that shares its frame shows as the game draws it. The sidebar then shows only the group's size and
-  --   Ready text, and a party cell covers each member row.
+  -- - A window that shares its frame shows as the game draws it. The sidebar then shows only the group's size, and a
+  --   party cell covers each member row.
   function s.updateSidebar(mapOpen)
     local state = saved.sidebar()
     local open = reads.open
@@ -89,12 +92,11 @@ function grouphud.create(hud, top, tooltip, deps)
     local placed = held and open
     local rows = placed and #reads.rows or 0
     groupwindow.hold(held, rows, open, mode.tiles)
-    local grouped = open and #reads.rows > 0
     local buttons = nil
     if placed then
-      buttons = adapter.groupButtons(grouped)
+      buttons = adapter.groupButtons()
     elseif mode.sidebar == "status" and not state.collapsed then
-      buttons = sidebar.status(adapter.groupButtons(grouped))
+      buttons = sidebar.status(adapter.groupButtons())
     end
     local column, moved = bar.update(mode.sidebar ~= nil, buttons)
     if moved then

@@ -144,6 +144,17 @@ describe("minimapicon", function()
     assert.are.same({ 0, "ring" }, parts({ ring = "ring" }))
   end)
 
+  it("shows a letter while there is no logo", function()
+    local function letter(deps)
+      fake.reset()
+      minimapicon.create(fake.component(), deps).layer.hidden = false
+      return fake.find(function(_, d)
+        return d.content == "R"
+      end) ~= nil
+    end
+    assert.are.same({ true, false }, { letter({}), letter({ image = "logo" }) })
+  end)
+
   it("keeps a free button inside the window", function()
     local icon = shown({ minimapLock = false, minimapX = 5000, minimapY = -40 })
     assert.are.same({ 1710 - 32, 0 }, { icon.layer.x, icon.layer.y })

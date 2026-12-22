@@ -172,10 +172,10 @@ interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
 interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
 -- The op of a member row's Set team entry, seen on the leader's own row.
 interfaces.GROUP_ROW_TEAM_OP = 7
--- The group window's buttons. Icon buttons are a 24px layer static holding an icon sprite static: set status,
--- invite by name, loot share, leave group, invitation setting, start game, create group, want members and find
--- content. The group size label and the Ready button's layer and text complete the set. The game shows only
--- those that apply. The group and banned list tabs, statics 30 to 33, sit at the right end of strip 10.
+-- The group window's buttons. Icon buttons are a 24px layer static holding an icon sprite static: set status, invite
+-- by name, loot share, leave group, invitation setting, start game, create group, want members and find content. The
+-- game shows only those that apply. The group and banned list tabs, statics 30 to 33, sit at the right end of strip
+-- 10.
 interfaces.GROUP_ICON_BUTTONS = {
   { static(id.Component.GROUP_CHILD__SET_STATUS_BUTTON_LAYER), static(id.Component.GROUP_CHILD__SET_STATUS_BUTTON) },
   { static(id.Component.GROUP_CHILD__INVITE_BY_NAME_LAYER), static(id.Component.GROUP_CHILD__INVITE_BY_NAME_BUTTON) },
@@ -192,22 +192,18 @@ interfaces.GROUP_ICON_BUTTONS = {
 }
 -- Leave Group's layer, which the folded sidebar keeps on screen while the window is held.
 interfaces.GROUP_LEAVE = static(id.Component.GROUP_CHILD__LEAVE_GROUP_LAYER)
--- The three strips that hold those buttons, above and below the member list: strip 0 with the Ready button, and
--- strip 10 holding strip 18 with the icon buttons.
-interfaces.GROUP_BUTTON_AREA = static(id.Component.GROUP_CHILD__BUTTON_AREA)
-interfaces.GROUP_FIXED_AREA = static(id.Component.GROUP_CHILD__FIXED_AREA)
-interfaces.GROUP_BUTTON_LAYER = static(id.Component.GROUP_CHILD__GROUP_BUTTON_LAYER)
-interfaces.GROUP_READY_STRIP = { interfaces.GROUP_BUTTON_AREA }
-interfaces.GROUP_ICON_STRIPS = { interfaces.GROUP_FIXED_AREA, interfaces.GROUP_BUTTON_LAYER }
--- The two of them that stop a click, each around its own buttons. Strip 10 only holds strip 18.
-interfaces.GROUP_CLICK_STRIPS = { interfaces.GROUP_BUTTON_AREA, interfaces.GROUP_BUTTON_LAYER }
 -- The icon buttons' strip, and the strip that holds it and takes clicks only inside its own box. The client
 -- stops showing the icon strip when it is narrower than its row of buttons: at width it stays shown.
-interfaces.GROUP_ICON_STRIP =
-  { strip = interfaces.GROUP_BUTTON_LAYER, holder = interfaces.GROUP_FIXED_AREA, width = 254 }
+interfaces.GROUP_ICON_STRIP = {
+  strip = static(id.Component.GROUP_CHILD__GROUP_BUTTON_LAYER),
+  holder = static(id.Component.GROUP_CHILD__FIXED_AREA),
+  width = 254,
+}
+interfaces.GROUP_ICON_STRIPS = { interfaces.GROUP_ICON_STRIP.holder, interfaces.GROUP_ICON_STRIP.strip }
 -- The list's scrollbar on its right edge, and the tabs that swap the member list for the banned list, which the
--- client places inside strip 10.
+-- client places inside strip 10, and the strip of the wide Ready button, which does what set status does.
 interfaces.GROUP_HIDDEN = {
+  static(id.Component.GROUP_CHILD__BUTTON_AREA),
   static(id.Component.GROUP_CHILD__SCROLLBAR),
   static(id.Component.GROUP_CHILD__GROUP_BUTTON),
   static(id.Component.GROUP_CHILD__GROUP_BUTTON_SELECTED),
@@ -215,10 +211,6 @@ interfaces.GROUP_HIDDEN = {
   static(id.Component.GROUP_CHILD__IGNORE_BUTTON_SELECTED),
 }
 interfaces.GROUP_SIZE = static(id.Component.GROUP_CHILD__GROUP_SIZE)
-interfaces.GROUP_READY = {
-  layer = static(id.Component.GROUP_CHILD__READY_BUTTON_LAYER),
-  text = static(id.Component.GROUP_CHILD__READY_BUTTON_TEXT),
-}
 -- The window frame in WINDOWS that holds the group window while it has a window to itself: the frame's own
 -- static, the content static the group window's base sits in, its background, border, the tab strip that
 -- lists every window tabbed into the frame, and its last static.
