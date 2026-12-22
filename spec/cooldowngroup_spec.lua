@@ -94,6 +94,100 @@ describe("cooldowngroup", function()
     assert.are.same({ 0x445566, 0x445566 }, backgrounds())
   end)
 
+  -- A bar of two ready tiles bound to Q and W, art giving each key's record. Returns the bar, its tiles and art.
+  local function owned(changes)
+    local art = {}
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
+      return art[key]
+    end)
+    changes.size = 36
+    g.configure(savedgroups.bar(changes))
+    local tiles = readyTiles(2)
+    tiles[1].keybind, tiles[2].keybind = "Q", "W"
+    return g, tiles, art
+  end
+
+  local function setting(changes)
+    local out = { on = true, place = 1, x = 0, y = 0, size = "hud", colour = "hud" }
+    for field, value in pairs(changes) do
+      out[field] = value
+    end
+    return out
+  end
+
+  it("draws an icon's own labels, name and border in place of its bar's, and the bar's on every other icon", function()
+    local g, tiles, art = owned({ border = 0x445566, labels = { name = { on = false } } })
+    art[tiles[1].key] = tileicon.read({
+      border = 0xffffff,
+      text = "Staff",
+      labels = { keybind = setting({ size = 15, colour = 0x9fd3ee }), name = setting({ place = 8 }) },
+    })
+    g.update(tiles)
+    local first, second = label("Q"), label("W")
+    assert.are.same({ ui.AlignMode.TOPLEFT, 0x9fd3ee, "MUSEO_SANS_15PT_BOLD" }, {
+      first.alignHorizontal,
+      first.rgb,
+      first.font,
+    })
+    assert.are.equal(ui.AlignMode.BOTTOMRIGHT, second.alignHorizontal)
+    assert.is_not_nil(label("Staff"))
+    assert.is_nil(label("Tile 2"))
+    local edges = {}
+    for _, c in ipairs(fake.created) do
+      edges[#edges + 1] = c.width == 36 and c.height == 36 and fake.shown(c) and c.rgb or nil
+    end
+    assert.are.same({ 0xffffff, 0x445566 }, edges)
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+    art[tiles[1].key] = nil
+    g.update(tiles)
+    assert.are.same({ ui.AlignMode.BOTTOMRIGHT, nil }, { label("Q").alignHorizontal, label("Staff") })
+  end)
+
+  it("hides a label on the one icon it is off for, which leaves its buff to the buff rows", function()
+    local g, tiles, art = owned({})
+    tiles[1].buff, tiles[2].buff = { sprite = 11, text = "9" }, { sprite = 12, text = "8" }
+    art[tiles[1].key] =
+      tileicon.read({ labels = { buff = setting({ on = false }), keybind = setting({ on = false }) } })
+    g.update(tiles)
+    assert.are.same({}, { label("9"), label("Q") })
+    assert.is_not_nil(label("8") and label("W"))
+    assert.are.same({ [12] = true }, g.shownBuffs)
+  end)
+
+  it("follows a change to its bar in the labels an icon has not set, and outlines a size only it uses", function()
+    -- Noto Sans at these sizes has outlined copies, and none at 26.
+    local g, tiles, art = owned({})
+    local bar = savedgroups.bar({ size = 36 })
+    for _, shown in pairs(bar.labels) do
+      shown.size = 11
+    end
+    g.configure(bar)
+    g.setLook(samples.look({ font = "noto", textStep = 1, edge = "outline" }))
+    g.update(tiles)
+    -- Whether a shown label reading content has copies of its text round it.
+    local function copied(content)
+      return fake.find(function(c, d)
+        return d.content == content and draw.takesEdge(c)
+      end) ~= nil
+    end
+    assert.is_false(copied("Q"))
+    art[tiles[1].key] = tileicon.read({ labels = { count = setting({ size = 26 }) } })
+    tiles[1].count = "3"
+    g.update(tiles)
+    local built = #fake.created
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.same({ built, 0 }, { #fake.created, fake.writes })
+    assert.is_true(copied("3"))
+    bar.labels.keybind.place = 7
+    g.configure(bar)
+    g.update(tiles)
+    assert.are.equal(label("W").y, label("Q").y)
+    assert.are.equal(ui.AlignMode.TOPLEFT, label("Q").alignHorizontal)
+  end)
+
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
@@ -489,7 +583,7 @@ describe("cooldowngroup", function()
   it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
     local g = group(36)
     local settings = savedgroups.bar({ size = 36, perRow = 7 })
-    for _, def in ipairs(savedgroups.LABELS) do
+    for _, def in ipairs(tileicon.LABELS) do
       settings.labels[def.id] = { on = true, place = 1, x = 1, y = 1, size = 15, colour = "yellow" }
     end
     g.configure(settings)

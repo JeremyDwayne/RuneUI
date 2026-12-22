@@ -54,16 +54,7 @@ savedgroups.GROUPS = {
 -- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
 local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
 local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
--- The labels a bar's tiles draw, in the order its Labels tab lists them.
-savedgroups.LABELS = {
-  labeldefs.new("buff", "Buff time", 5),
-  labeldefs.new("seconds", "Cooldown", 5),
-  labeldefs.new("keybind", "Keybind", 3),
-  labeldefs.new("count", "Charges and stacks", 7),
-  labeldefs.new("name", "Ability name", 8, false),
-  labeldefs.new("itemName", "Item name", 8),
-}
-local LABEL_DEFAULTS = labeldefs.defaults(savedgroups.LABELS)
+local LABEL_DEFAULTS = labeldefs.defaults(tileicon.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
 savedgroups.BUFF_STYLES = {
@@ -566,37 +557,42 @@ function savedgroups.load(store)
     return icons[key]
   end
 
-  -- Saves one field of the ability's src/settings/tileicon record. A value its check refuses changes nothing.
-  function s.setTileIcon(key, field, value)
-    value = tileicon.check(field, value)
-    local art = icons[key]
-    if value ~= nil and value ~= (art and art[field]) then
-      icons[key] = tileicon.with(art, field, value)
-      edit.changed("icons")
-    end
-  end
-
-  -- Puts the ability's own icon back, whole and in place, on the background it has.
-  function s.resetTileIcon(key)
-    if icons[key] ~= nil then
-      icons[key] = tileicon.read({ background = icons[key].background })
-      edit.changed("icons")
-    end
-  end
-
-  -- Saves rgb, 0xRRGGBB, as the background of the ability's icon on every bar, or nil for each bar's own, or with
-  -- preview shows it until the next save without saving it. Returns whether it changed or saved a previewed value.
+  -- Puts art, a src/settings/tileicon record or nil, on the ability with key and saves it, or with preview shows it
+  -- until the next save. same says whether it is what the ability has. Returns whether it changed, or saved a
+  -- previewed one.
   local previewed = false
-  function s.setTileBackground(key, rgb, preview)
-    local art = icons[key]
-    rgb = tileicon.check("background", rgb)
-    if rgb == (art and art.background) and (preview or not previewed) then
+  local function putIcon(key, art, same, preview)
+    if same and (preview or not previewed) then
       return false
     end
-    icons[key] = tileicon.with(art, "background", rgb)
-    previewed = preview
+    icons[key], previewed = art, preview
     edit.changed("icons", preview)
     return true
+  end
+
+  -- Saves one field of the ability's record, nil for its own or its bar's, or with preview shows it. A value its check
+  -- refuses changes nothing. Returns whether it changed, as edits.put.
+  function s.setTileIcon(key, field, value, preview)
+    local art = icons[key]
+    local checked = tileicon.check(field, value)
+    if value ~= nil and checked == nil then
+      return false
+    end
+    return putIcon(key, tileicon.with(art, field, checked), checked == (art and art[field]), preview)
+  end
+
+  -- Saves setting, a src/settings/labels setting, as the ability's own for label id, nil for its bar's, or with
+  -- preview shows it. Returns whether it changed, as edits.put.
+  function s.setTileLabel(key, id, setting, preview)
+    local art = icons[key]
+    local own = art and art.labels and art.labels[id]
+    local same = own == setting or own ~= nil and setting ~= nil and labels.same(own, setting)
+    return putIcon(key, tileicon.withLabel(art, id, setting), same, preview)
+  end
+
+  -- Puts the ability's own icon back, whole and in place, drawn as its bars' others are.
+  function s.resetTileIcon(key)
+    putIcon(key, nil, icons[key] == nil)
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.

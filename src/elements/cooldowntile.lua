@@ -88,30 +88,52 @@ function cooldowntile.points(id, size, look)
   return id == "buff" and labels.timePoints(MATCH_HUD, look, size) or style.ROLES[role(id, size)] + look.step
 end
 
--- Each label's hudparts.resolve style, with its spot and grow as labels.place takes them, for the tiles of a group
--- showing display, a src/settings/savedgroups record, in look, with the tiles' background and border colours from it
--- or all, the tile colours of every bar. Also returns whether a label, or the initials, takes a font the client has
--- no outlined copy of while look outlines text, which takes four more labels under each. A buff's time always has an
--- outline.
+-- The hudparts.resolve style of label id by setting on a size pixel tile in look, with its spot and grow as
+-- labels.place takes them, and whether it takes a font the client has no outlined copy of while look outlines text. A
+-- buff's time always has an outline.
+local function labelStyle(id, setting, size, look)
+  local text
+  if id == "buff" then
+    text = hudparts.resolveTime(setting, look, size)
+    text.grow = 0
+  else
+    text = hudparts.resolve(setting, look, role(id, size))
+    text.grow = text.points - cooldowntile.points(id, size, look)
+  end
+  text.spot = SPOTS[id](size, text.points)
+  return text, id ~= "buff" and look.outline and style.outlineFont(text.font) == nil
+end
+
+-- What the tiles of a group showing display, a src/settings/savedgroups record, draw by in look: each label's
+-- labelStyle by id, and the background and border colours from display or all, the tile colours of every bar. Also
+-- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(display, all, look)
-  local size = display.size
   local out = {
     background = savedgroups.tileRgb(display, all, "background"),
     border = savedgroups.tileRgb(display, all, "border"),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
-    local text
-    if id == "buff" then
-      text = hudparts.resolveTime(setting, look, size)
-      text.grow = 0
-    else
-      text = hudparts.resolve(setting, look, role(id, size))
-      text.grow = text.points - cooldowntile.points(id, size, look)
-      edged = edged or look.outline and style.outlineFont(text.font) == nil
-    end
-    text.spot = SPOTS[id](size, text.points)
-    out[id] = text
+    local copied
+    out[id], copied = labelStyle(id, setting, display.size, look)
+    edged = edged or copied
+  end
+  return out, edged
+end
+
+-- styles, a group's cooldowntile.styles, with the colours and labels art, a src/settings/tileicon record, has of its
+-- own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
+function cooldowntile.ownStyles(styles, art, size, look)
+  local out, edged = {}, false
+  for id, held in pairs(styles) do
+    out[id] = held
+  end
+  out.background = art.background or out.background
+  out.border = art.border or out.border
+  for id, setting in pairs(art.labels or NONE) do
+    local copied
+    out[id], copied = labelStyle(id, setting, size, look)
+    edged = edged or copied
   end
   return out, edged
 end
@@ -523,9 +545,9 @@ local function showRunning(parts, shown, running, barred, upkeep)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
 end
 
--- Shows text, what is left of the effect on a tile or nil, large in the icon in rgb. Its label is built on the tile's
--- first, with the bar showDrain shows.
-local function showTime(parts, shown, text, rgb)
+-- Shows text, what is left of the effect on a tile or nil, large in the icon in rgb, by r as showLabel takes it. Its
+-- label is built on the tile's first, with the bar showDrain shows.
+local function showTime(parts, r, text, look, rgb)
   if parts.buffTime == nil and text ~= nil then
     local layer = parts.layer
     parts.drainTrack = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
@@ -533,7 +555,7 @@ local function showTime(parts, shown, text, rgb)
     parts.buffTime = addPart(parts, draw.edgedText(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0))
   end
   if parts.buffTime ~= nil then
-    showLabel(parts, parts.buffTime, shown.styles.buff, text, shown.look, rgb)
+    showLabel(parts, parts.buffTime, r, text, look, rgb)
   end
 end
 
@@ -556,16 +578,16 @@ local function showDrain(parts, share, rgb)
 end
 
 -- Shows a tile's icon, or its initials while it has none. A running buff, or nil, shows its own icon, such as Balance
--- by Force's, whole and lit in place of its ability's, but not of one the player chose in art, a
--- src/settings/tileicon record.
-local function showIcon(parts, model, shown, art, buff)
+-- by Force's, whole and lit in place of its ability's, but not of one the player chose in art. styles and art are as
+-- cooldowntile.show takes them.
+local function showIcon(parts, model, shown, styles, art, buff)
   local chosen = art and art.icon
   local buffIcon = chosen == nil and buff and buff.sprite or nil
   local icon = chosen or buffIcon or model.icon
   set(parts.edge, "hidden", false)
-  set(parts.edge, "rgb", shown.styles.border)
+  set(parts.edge, "rgb", styles.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", art and art.background or shown.styles.background)
+  set(parts.background, "rgb", styles.background)
   if icon == nil and parts.initials == nil then
     parts.initials = labelOf(parts, FONTS.small, ui.AlignMode.TOPLEFT, 12)
     placeInitials(parts)
@@ -588,16 +610,16 @@ local function showIcon(parts, model, shown, art, buff)
 end
 
 -- Shows a src/track/cooldowns tile model on a tile's parts. shown is what every tile of its group draws by: {
--- display, look, styles, since, global, clock }, the group's src/settings/savedgroups record, a src/settings/style
--- look, its labels' styles as resolve gives them, the seconds since the server tick the models were read at, the
--- global cooldown running or nil, and how far the light on running buffs' borders is. art is a src/settings/tileicon
+-- display, look, since, global, clock }, the group's src/settings/savedgroups record, a src/settings/style look, the
+-- seconds since the server tick the models were read at, the global cooldown running or nil, and how far the light on
+-- running buffs' borders is. styles are the tile's cooldowntile.styles or ownStyles, and art a src/settings/tileicon
 -- record of how the player changed the icon, or nil.
-function cooldowntile.show(parts, model, shown, art)
-  local display, look, styles = shown.display, shown.look, shown.styles
+function cooldowntile.show(parts, model, shown, styles, art)
+  local display, look = shown.display, shown.look
   local buff = display.buffStyle ~= "off" and model.buff or nil
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
-  showIcon(parts, model, shown, art, buff)
+  showIcon(parts, model, shown, styles, art, buff)
   showSwipe(parts, model, shown)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
@@ -640,18 +662,20 @@ function cooldowntile.show(parts, model, shown, art)
   end
   parts.counted = count ~= nil and styles.count.on and styles.count or nil
   -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings, until
-  -- a time needs its room.
+  -- a time needs its room. A name the player gave the icon shows as typed, as far as it fits.
   local nameStyle = model.item and styles.itemName or styles.name
   if parts.name == nil and nameStyle.on then
     parts.name = labelOf(parts, FONTS.small, ui.AlignMode.CENTRE, 12)
   end
   if parts.name ~= nil then
-    local name = model.item and model.short or model.name
+    local typed = art and art.text
+    local name = typed or model.item and model.short or model.name
     if model.item and timed and styles.buff.on then
       name = nil
     elseif name ~= nil then
       -- A short item name may reach the tile's edges.
-      name = labels.fit(name, model.item and parts.size or parts.size - 4, nameStyle.points)
+      local shorten = typed and labels.cut or labels.fit
+      name = shorten(name, model.item and parts.size or parts.size - 4, nameStyle.points)
     end
     showLabel(parts, parts.name, nameStyle, name, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
@@ -667,7 +691,7 @@ function cooldowntile.show(parts, model, shown, art)
   -- A running buff's time takes the highlight's colour, and one kept up only near its end.
   local run = look.highlights.run.rgb
   local lit = upkeep == "ending" or (upkeep == nil and buff ~= nil)
-  showTime(parts, shown, buff and buff.text or debuff and debuff.text, lit and run or look.text)
+  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit and run or look.text)
   showDrain(parts, drain, run)
 end
 

@@ -16,6 +16,8 @@ local STEP = TILE + GAP
 local ROWS = 2
 local ACROSS = 12
 abilitygrid.H = ROWS * STEP - GAP
+-- How far the ring round the chosen icon reaches past its tile.
+local RING = 2
 -- How far off the tiles a drop still counts.
 local REACH = 10
 -- The opacity of an ability the game no longer has, which stays on the bar so it can be removed.
@@ -51,10 +53,9 @@ local function newPlus(layer, onClick)
 end
 
 -- The tiles at x, y on layer, which lies at the top left of page, where a dragged tile's ghost draws. bar is
--- src/options/cooldownpage's chosen bar, and icons src/options/abilityicon's changes to its icons. onAdd() runs on
--- the "+". Returns { show(keys, models), mark(), hovered() returning the tile under the mouse, follow, cancel,
--- destroy }: mark rings the tile whose icon is being changed.
-function abilitygrid.create(layer, page, x, y, bar, icons, onAdd)
+-- src/options/cooldownpage's chosen bar, whose chosen icon has a ring and changes on a click. onAdd() runs on the "+".
+-- Returns { show(keys, models), hovered() returning the tile under the mouse, follow, cancel, destroy }.
+function abilitygrid.create(layer, page, x, y, bar, onAdd)
   local saved, state = bar.saved, bar.state
   local grid = {}
   local drag
@@ -83,6 +84,8 @@ function abilitygrid.create(layer, page, x, y, bar, icons, onAdd)
   end)
   scroll.wheel(back)
 
+  -- Round the chosen icon, built first so the tiles cover all but its edge.
+  local ring = draw.rect(layer, COLOURS.accent, x, y, TILE + 2 * RING, TILE + 2 * RING)
   local tiles = {}
   for i = 1, ROWS * ACROSS do
     tiles[i] = newTile(layer)
@@ -93,7 +96,7 @@ function abilitygrid.create(layer, page, x, y, bar, icons, onAdd)
   local count, skipped = 0, 0
 
   local function fade(t)
-    draw.set(t.icon, "alpha", (t.key == nil or bar.book.available(t.key)) and 1 or GONE)
+    draw.set(t.icon, "alpha", (t.key == nil or bar.book.available(bar.shown(t.key))) and 1 or GONE)
   end
 
   function grid.show(keys, models)
@@ -102,30 +105,34 @@ function abilitygrid.create(layer, page, x, y, bar, icons, onAdd)
     scroll.set(state.firstRow * STEP, rows() * STEP - GAP)
     skipped = state.firstRow * ACROSS
     count = math.min(#keys - skipped, #tiles)
+    -- The slot of the chosen icon, nil while it is scrolled out of view.
+    local at = nil
     for i, t in ipairs(tiles) do
       local model = models[skipped + i]
-      t.key = model and model.key
+      t.key = model and keys[skipped + i]
       if model == nil then
         t.group.set("hidden", true)
       else
         t.x, t.y = slotPos(i)
         t.group.place(t.x, t.y)
         draw.hideAll({ t.edge, t.bg, t.clip }, false)
-        draw.set(t.bg, "rgb", icons.background(model))
-        draw.iconOrInitials(t.icon, t.initials, icons.shown(model))
-        zoomicon.place(t.icon, TILE - 2, saved.tileIcon(t.key))
+        local picture, art = bar.picture(model)
+        draw.set(t.bg, "rgb", picture.background)
+        draw.iconOrInitials(t.icon, t.initials, picture)
+        zoomicon.place(t.icon, TILE - 2, art)
         fade(t)
+        if t.key == bar.chosen() then
+          at = i
+        end
       end
+    end
+    draw.set(ring, "hidden", at == nil)
+    if at ~= nil then
+      local ringX, ringY = slotPos(at)
+      draw.pos(ring, ringX - RING, ringY - RING)
     end
     plus.place(slotPos(count + 1))
     plus.set("hidden", count >= #tiles)
-    grid.mark()
-  end
-
-  function grid.mark()
-    for _, t in ipairs(tiles) do
-      draw.set(t.edge, "rgb", t.key ~= nil and icons.editing(t.key) and COLOURS.ring or COLOURS.border)
-    end
   end
 
   -- The drop target under px, py, its slot counted from the first shown, or nil off the tiles.
@@ -163,10 +170,10 @@ function abilitygrid.create(layer, page, x, y, bar, icons, onAdd)
       return true
     end,
     ghost = function(t)
-      return icons.shown(bar.tiles({ t.key })[1])
+      return (bar.picture(bar.tiles({ t.key })[1]))
     end,
     click = function(t)
-      icons.open(t.key)
+      bar.choose(t.key)
     end,
     start = function(t)
       t.group.set("alpha", 0.3)

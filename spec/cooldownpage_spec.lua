@@ -2,8 +2,10 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldownpage = require("src/options/cooldownpage")
 local cooldowns = require("src/track/cooldowns")
+local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local samples = require("spec/support/samples")
+local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
 local view = require("src/elements/view")
 
@@ -100,6 +102,75 @@ local function checkOn(label)
   end)
 end
 
+-- Clicks the nth ability tile, which shows its settings.
+local function choose(n)
+  fake.hook(tiles()[n], "ONCLICK", 5, 5)
+  fake.hook(tiles()[n], "ONRELEASE")
+end
+
+-- c's place on the page.
+local function place(c)
+  local x, y = 0, 0
+  while c ~= nil do
+    x, y = x + (c.x or 0), y + (c.y or 0)
+    c = c.parent
+  end
+  return { x = x, y = y }
+end
+
+-- Every shown component right of label on its row for which matches(c) holds, by x.
+local function onRow(label, matches)
+  local at = place(fake.find(function(_, d)
+    return d.content == label
+  end))
+  local out = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and matches(c) then
+      local p = place(c)
+      if p.x > at.x and p.y >= at.y - 4 and p.y < at.y + 24 then
+        out[#out + 1] = c
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return place(a).x < place(b).x
+  end)
+  return out
+end
+
+-- The first field on label's row, or nil.
+local function rowField(label)
+  return onRow(label, function(c)
+    return fake.hasHook(c, "ONCONTENTCHANGED")
+  end)[1]
+end
+
+-- The colour box on label's row.
+local function swatch(label)
+  return onRow(label, function(c)
+    return c.width == 26 and fake.hasHook(c, "ONCLICK")
+  end)[1]
+end
+
+-- Types contents in field, and leaves it.
+local function type_(field, contents)
+  field.content = contents
+  fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, contents)
+  fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, contents)
+end
+
+-- Picks name from the select list on label's row.
+local function labelShows(label, name)
+  local list = onRow(label, function(c)
+    return c.entries ~= nil
+  end)[1]
+  for _, entry in ipairs(list.entries) do
+    if entry.label == name then
+      fake.hook(list, "ONSELECTIONCHANGED", entry.id, ui.SelectionChangeEvent.SELECTED)
+    end
+  end
+end
+
 local function with(list, key)
   local out = { table.unpack(list) }
   out[#out + 1] = key
@@ -166,7 +237,7 @@ describe("cooldownpage", function()
     fake.press("+")
     fake.press("Add")
     h.page.closePopups()
-    local dual = h.saved.keys("major", require("src/settings/savedgroups").listId("magic", "dual"))
+    local dual = h.saved.keys("major", savedgroups.listId("magic", "dual"))
     assert.are.same({ 1, MAJOR, true }, { #dual, h.saved.keys("major", "magic"), shows("Own list of 1") })
     fake.press("Clear this list")
     fake.press("Click to clear")
@@ -434,72 +505,153 @@ describe("cooldownpage", function()
     assert.is_true(shows("Major"))
   end)
 
-  it("opens the icon editor on a click that does not drag a tile, and changes the tile on every bar", function()
+  it("shows the settings of the icon clicked, and changes its picture on every bar from them", function()
     local h = openPage()
-    local function click()
-      fake.hook(tiles()[1], "ONCLICK", 5, 5)
-      fake.hook(tiles()[1], "ONRELEASE")
-    end
-    click()
+    assert.is_true(shows("Ammo in use"))
+    choose(2)
     assert.are.same(MAJOR, h.saved.keys("major", "magic"))
+    assert.is_false(shows("Ammo in use"))
+    assert.is_false(shows("Reset this icon"))
+    fake.press("Choose icon")
     assert.is_true(h.page.popupOpen())
-    fake.hook(
-      fake.find(function(c)
-        return c.rgb ~= nil and fake.hasHook(c, "ONCLICK") and c.height == 34
-      end),
-      "ONCLICK",
-      5,
-      5
-    )
-    -- The first + adds an ability to the bar.
-    fake.press("+", 2)
-    fake.press("-", 2)
-    local art = { icon = 501, zoom = 110, x = -5, y = 0 }
-    assert.are.same(art, h.saved.tileIcon(MAJOR[1]))
+    fake.press("Fractured stabilisation gem")
+    type_(rowField("Zoom %"), "110")
+    type_(rowField("Move %"), "-5")
+    assert.are.same({ icon = 501, zoom = 110, x = -5, y = 0 }, h.saved.tileIcon(MAJOR[2]))
     local shown = 0
     for _, c in ipairs(fake.created) do
       shown = shown + (fake.shown(c) and c.sprite == 501 and 1 or 0)
     end
-    -- The bar's preview, the tile, the editor's two previews and the row in its search.
-    assert.are.equal(5, shown)
+    -- The bar's preview, the tile, the panel's picture and the row in its search.
+    assert.are.equal(4, shown)
     fake.press("Use its own icon")
-    assert.is_nil(h.saved.tileIcon(MAJOR[1]))
+    assert.are.same({ zoom = 110, x = -5, y = 0 }, h.saved.tileIcon(MAJOR[2]))
     h.page.closePopups()
     assert.is_false(h.page.popupOpen())
-    -- A closed editor holds no components.
+    fake.press("Reset this icon")
+    assert.is_not_nil(h.saved.tileIcon(MAJOR[2]))
+    fake.press("Click to reset")
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+    -- A closed search holds no components.
     local held = fake.live(h.root)
-    click()
+    fake.press("Choose icon")
     h.page.closePopups()
     assert.are.equal(held, fake.live(h.root))
   end)
 
-  it("gives one icon its own background from its right click menu, and puts the bar's back", function()
+  it("gives one icon its own background, and puts the bar's back", function()
     local h = openPage()
     h.saved.setGroup("major", "background", 0x445566)
     h.page.open()
-    fake.hook(tiles()[1], "ONMOUSEOVER")
-    h.page.menuEntries(nil, function(_, text, action, arg)
-      if text == "Background colour" then
-        action(arg)
-      end
-    end)
+    choose(2)
+    fake.hook(swatch("Background"), "ONCLICK")
     assert.is_true(h.page.popupOpen())
     -- The hex field starts at the bar's colour.
     local hex = fake.find(function(_, d)
       return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "#445566"
     end)
     fake.hook(hex, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "#FFFFFE")
-    assert.are.equal(0xFFFFFE, h.saved.tileIcon(MAJOR[1]).background)
-    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+    assert.are.equal(0xFFFFFE, h.saved.tileIcon(MAJOR[2]).background)
+    assert.is_nil(h.saved.tileIcon(MAJOR[3]))
     assert.are.equal(0x445566, h.saved.group("major").background)
     local shown = 0
     for _, c in ipairs(fake.created) do
       shown = shown + (fake.shown(c) and c.rgb == 0xFFFFFE and 1 or 0)
     end
-    -- The bar's preview and the tile.
-    assert.are.equal(2, shown)
-    fake.hook(samples.chip("Bar default"), "ONCLICK")
-    assert.is_nil(h.saved.tileIcon(MAJOR[1]))
+    -- The bar's preview, the tile, the panel's picture and the swatch.
+    assert.are.equal(4, shown)
+    fake.hook(samples.chip("Same as bar"), "ONCLICK")
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+  end)
+
+  it("shows an icon's label as its bar's do, by settings of its own, or not at all", function()
+    local h = openPage()
+    choose(2)
+    local function keybind()
+      local art = h.saved.tileIcon(MAJOR[2])
+      return art and art.labels.keybind
+    end
+    local bar = {}
+    for field, value in pairs(h.saved.group("major").labels.keybind) do
+      bar[field] = value
+    end
+    -- The bar's own values show, with nothing to type them in.
+    assert.is_nil(rowField("Keybind"))
+    assert.is_true(shows("Off on the bar"))
+    labelShows("Name", "Off")
+    assert.is_false(shows("Off on the bar"))
+    labelShows("Name", "Same as bar")
+    labelShows("Keybind", "Own")
+    assert.are.same(bar, keybind())
+    type_(rowField("Keybind"), "3")
+    assert.are.same({ 3, bar.place }, { keybind().x, keybind().place })
+    -- A change to the bar no longer reaches it.
+    h.saved.setLabel("major", "keybind", "y", 7)
+    assert.are.equal(bar.y, keybind().y)
+    labelShows("Keybind", "Off")
+    assert.are.same({ false, 3 }, { keybind().on, keybind().x })
+    assert.is_nil(rowField("Keybind"))
+    labelShows("Keybind", "Same as bar")
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+  end)
+
+  it("samples a running buff and a count on the icon chosen, or the cooldown whose label is changed", function()
+    local h = openPage()
+    -- More than the preview has room for.
+    h.saved.setGroup("major", "size", savedgroups.SIZE_MAX)
+    for _, key in ipairs(presets.STYLES.magic.rotation) do
+      h.saved.add("major", "magic", key)
+    end
+    h.page.open()
+    assert.is_true(shows("22"))
+    choose(#tiles())
+    assert.is_true(shows("22"))
+    labelShows("Cooldown", "Own")
+    assert.is_false(shows("22"))
+    assert.is_true(shows("2"))
+  end)
+
+  it("names an icon as typed, turning its name on, and leaves the other icons' names off", function()
+    local h = openPage()
+    choose(2)
+    local function field()
+      return rowField("Name text")
+    end
+    type_(field(), "S")
+    type_(field(), "Staff")
+    local art = h.saved.tileIcon(MAJOR[2])
+    assert.are.same({ "Staff", true }, { art.text, art.labels.name.on })
+    assert.is_false(h.saved.group("major").labels.name.on)
+    -- On the icon in the preview, over the field that holds what was typed.
+    assert.is_true(shows("Staff"))
+    assert.are.equal("Staff", field().content)
+    choose(3)
+    assert.are.equal("", field().content)
+    choose(2)
+    assert.are.equal("Staff", field().content)
+    type_(field(), "")
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]).text)
+  end)
+
+  it("gives each ability of an icon that shows either by the hands wielded settings of its own", function()
+    local h = openPage()
+    h.saved.add("major", "magic", ids.FLURRY_HURRICANE_KEY)
+    h.page.open()
+    choose(#MAJOR + 1)
+    assert.is_true(shows("Flurry or Hurricane"))
+    local by = presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY]
+    type_(rowField("Zoom %"), "150")
+    fake.press("Dual wield")
+    assert.are.equal("100", tostring(rowField("Zoom %").content))
+    type_(rowField("Zoom %"), "120")
+    assert.are.same({ 150, 120 }, { h.saved.tileIcon(by.two).zoom, h.saved.tileIcon(by.dual).zoom })
+    assert.is_nil(h.saved.tileIcon(ids.FLURRY_HURRICANE_KEY))
+    -- The list for one pair of hands shows that pair's ability alone.
+    pick("Two-handed")
+    h.saved.add("major", savedgroups.listId("magic", "two"), ids.FLURRY_HURRICANE_KEY)
+    h.page.open()
+    assert.is_false(shows("Flurry or Hurricane"))
+    assert.are.equal("150", tostring(rowField("Zoom %").content))
   end)
 
   it("shows the icons of the profile in use after a switch", function()
@@ -525,8 +677,7 @@ describe("cooldownpage", function()
       return {}
     end
     h.reading = true
-    fake.hook(tiles()[1], "ONCLICK", 5, 5)
-    fake.hook(tiles()[1], "ONRELEASE")
+    fake.press("Choose icon")
     assert.is_true(shows("Still reading the game's items"))
     local field = fake.find(function(_, d)
       return d.emptyText == "Find an icon"
@@ -548,17 +699,17 @@ describe("cooldownpage", function()
     h.saved.add("major", "magic", "WEAPON_INSTABILITY")
     h.page.open()
     fake.hook(tiles()[1], "ONMOUSEOVER")
-    local function choose()
+    local function switch()
       local found = {}
       h.page.menuEntries(nil, function(_, text, action, arg)
         found[#found + 1] = { text = text, action = action, arg = arg }
       end)
-      found[4].action(found[4].arg)
-      return found[4].text
+      found[#found].action(found[#found].arg)
+      return found[#found].text
     end
-    assert.are.equal("Use from Essence of Finality", choose())
+    assert.are.equal("Use from Essence of Finality", switch())
     assert.is_true(h.saved.fromEssence("WEAPON_INSTABILITY"))
-    assert.are.equal("Use from equipped weapon", choose())
+    assert.are.equal("Use from equipped weapon", switch())
     assert.is_false(h.saved.fromEssence("WEAPON_INSTABILITY"))
   end)
 

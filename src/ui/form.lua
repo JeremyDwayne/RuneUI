@@ -30,25 +30,35 @@ form.STILL = {
   moved = nothing,
 }
 
--- A colour setting's box at left, top on parent: a swatch and the colour's name. A click opens popup, the page's
--- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, with a white edge
--- while the popup is open on it, and edge is the box that takes the click.
-function form.swatch(parent, left, top, popup, setting)
+-- A colour setting's box at left, top on parent: a swatch and the colour's name, or with plain the swatch alone,
+-- form.SWATCH square. A click opens popup, the page's src/options/colourpicker, on setting. Returns { show(), edge }:
+-- show draws the setting's value, with a white edge while the popup is open on it, and edge is the box that takes the
+-- click.
+form.SWATCH = 26
+function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
-  local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, BOX_W, CONTROL_H))
-  draw.rect(parent, W.border, left + 1, top + 1, BOX_W - 2, CONTROL_H - 2)
-  draw.rect(parent, W.text, left + 8, top + 6, 46, CONTROL_H - 12)
-  local fill = draw.rect(parent, W.border, left + 9, top + 7, 44, CONTROL_H - 14)
-  local name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, BOX_W - 66, CONTROL_H)
+  local w, h = plain and form.SWATCH or BOX_W, plain and form.SWATCH or CONTROL_H
+  local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
+  local fill, name
+  if plain then
+    fill = draw.rect(parent, W.border, left + 2, top + 2, w - 4, h - 4)
+  else
+    draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
+    draw.rect(parent, W.text, left + 8, top + 6, 46, h - 12)
+    fill = draw.rect(parent, W.border, left + 9, top + 7, 44, h - 14)
+    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + 62, top, w - 66, h)
+  end
   local function show()
     local value = setting.get()
-    local choice = type(value) == "string" and styling.find(setting.choices, value)
     draw.set(fill, "rgb", setting.rgbOf(value))
-    draw.set(name, "content", choice and choice.label or styling.formatHex(value))
     draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
+    if name ~= nil then
+      local choice = type(value) == "string" and styling.find(setting.choices, value)
+      draw.set(name, "content", choice and choice.label or styling.formatHex(value))
+    end
   end
   draw.on(edge, "ONCLICK", function()
-    popup.openBeside(left + BOX_W, top, top + CONTROL_H, setting)
+    popup.openBeside(left + w, top, top + h, setting)
     show()
   end)
   return { show = show, edge = edge }
@@ -85,7 +95,7 @@ end
 -- unless its whole row is in view.
 function KINDS.dropdown(parent, at, row, view)
   local boxW = row.boxW or BOX_W
-  local dropdown = controls.dropdown(parent, at.right - boxW, at.top, boxW, CONTROL_H, row.set)
+  local dropdown = controls.choices(parent, at.right - boxW, at.top, boxW, CONTROL_H, row.choices, row.set)
   view.edge({
     y = at.y,
     h = at.h,
@@ -93,17 +103,7 @@ function KINDS.dropdown(parent, at, row, view)
       draw.set(dropdown.list, "hidden", clipped)
     end,
   })
-  local entries = {}
-  for i, choice in ipairs(row.choices) do
-    entries[i] = { id = choice.id, name = choice.label }
-  end
-  local shown = nil
-  return function(id)
-    if id ~= shown then
-      shown = id
-      dropdown.show(entries, id)
-    end
-  end
+  return dropdown.show
 end
 
 -- choices: { id, label } each, a button side by side, optionW and gap, a button's width and the space between two,

@@ -10,6 +10,27 @@ describe("tileicon", function()
     assert.is_nil(tileicon.read("icon"))
   end)
 
+  it("reads a border, a name and each label with settings of its own, and drops labels no tile has", function()
+    local keybind = { on = true, place = 1, x = 0, y = 0, size = 11, colour = "hud" }
+    local art = tileicon.read({
+      border = 0xffffff,
+      text = " <b>Staff ",
+      labels = { keybind = keybind, seconds = 4, other = keybind },
+    })
+    assert.are.same({ 0xffffff, "bStaff", { keybind = keybind } }, { art.border, art.text, art.labels })
+    -- A field left out takes the label's own default.
+    assert.are.equal(3, tileicon.read({ labels = { keybind = { on = false } } }).labels.keybind.place)
+    assert.is_nil(tileicon.read({ text = " ", labels = {} }))
+  end)
+
+  it("gives an icon a label's own settings and takes them back, leaving the record it had", function()
+    local own = { on = false, place = 5, x = 0, y = 0, size = "hud", colour = "hud" }
+    local first = tileicon.withLabel(nil, "seconds", own)
+    local second = tileicon.withLabel(first, "buff", own)
+    assert.are.same({ { seconds = own }, { seconds = own, buff = own } }, { first.labels, second.labels })
+    assert.is_nil(tileicon.withLabel(tileicon.withLabel(second, "buff", nil), "seconds", nil))
+  end)
+
   it("centres a zoomed icon in its tile and nudges it by a share of the tile", function()
     assert.are.same({ 0, 0, 40 }, { tileicon.box(40) })
     assert.are.same({ -20, -20, 80 }, { tileicon.box(40, { zoom = 200, x = 0, y = 0 }) })

@@ -319,23 +319,43 @@ describe("savedgroups", function()
     s = savedgroups.load(store)
     assert.are.same({ icon = -5, zoom = 140, x = 0, y = 0 }, s.tileIcon("WEAPON_INSTABILITY"))
     assert.is_nil(s.tileIcon("MAGIC_IMPACT"))
+    s.setTileIcon("WEAPON_INSTABILITY", "icon", nil)
+    assert.are.same({ zoom = 140, x = 0, y = 0 }, s.tileIcon("WEAPON_INSTABILITY"))
     s.resetTileIcon("WEAPON_INSTABILITY")
     assert.is_nil(savedgroups.load(store).tileIcon("WEAPON_INSTABILITY"))
   end)
 
-  it("keeps an icon's own background through its icon's reset, until it goes back to its bar's", function()
+  it("shows an icon's previewed colour unsaved, saves it once, and gives the bar's back", function()
     local store = fakeStore()
     local s = savedgroups.load(store)
     s.setTileIcon("MAGIC_IMPACT", "zoom", 140)
-    local writes = store.writes
-    assert.is_true(s.setTileBackground("MAGIC_IMPACT", 0x112233, true))
-    assert.are.equal(writes, store.writes)
-    assert.is_true(s.setTileBackground("MAGIC_IMPACT", 0x112233))
-    assert.is_false(s.setTileBackground("MAGIC_IMPACT", 0x112233))
-    s.resetTileIcon("MAGIC_IMPACT")
+    for _, field in ipairs({ "background", "border" }) do
+      local writes = store.writes
+      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, 0x112233, true))
+      assert.are.equal(writes, store.writes)
+      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, 0x112233))
+      assert.is_false(s.setTileIcon("MAGIC_IMPACT", field, 0x112233))
+      assert.is_false(s.setTileIcon("MAGIC_IMPACT", field, "pink"))
+      assert.are.equal(0x112233, savedgroups.load(store).tileIcon("MAGIC_IMPACT")[field])
+      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, nil))
+      assert.is_nil(savedgroups.load(store).tileIcon("MAGIC_IMPACT")[field])
+    end
+  end)
+
+  it("keeps a label's settings and a name of an icon's own across loads, until each goes back to its bar's", function()
+    local store = fakeStore()
+    local s = savedgroups.load(store)
+    local own = { on = true, place = 7, x = 1, y = -2, size = 12, colour = 0xffffff }
+    assert.is_true(s.setTileLabel("MAGIC_IMPACT", "keybind", own))
+    assert.is_false(s.setTileLabel("MAGIC_IMPACT", "keybind", own))
+    s.setTileIcon("MAGIC_IMPACT", "text", "Zap")
     s = savedgroups.load(store)
-    assert.are.same({ background = 0x112233, zoom = 100, x = 0, y = 0 }, s.tileIcon("MAGIC_IMPACT"))
-    s.setTileBackground("MAGIC_IMPACT", nil)
+    assert.are.same(
+      { { keybind = own }, "Zap" },
+      { s.tileIcon("MAGIC_IMPACT").labels, s.tileIcon("MAGIC_IMPACT").text }
+    )
+    s.setTileLabel("MAGIC_IMPACT", "keybind", nil)
+    s.setTileIcon("MAGIC_IMPACT", "text", nil)
     assert.is_nil(savedgroups.load(store).tileIcon("MAGIC_IMPACT"))
   end)
 
@@ -350,7 +370,7 @@ describe("savedgroups", function()
 
   it("starts the ability and item name labels at the bottom middle, clear of the keybind's corner", function()
     local places = {}
-    for _, def in ipairs(savedgroups.LABELS) do
+    for _, def in ipairs(tileicon.LABELS) do
       places[def.id] = def.default.place
     end
     assert.are.same({ 8, 8, 3 }, { places.name, places.itemName, places.keybind })

@@ -127,6 +127,26 @@ local function solidEntries(list)
   list.entrySprite.sprite = id.Sprite.DROPDOWN_DEFAULT_LIST_BACKGROUND_LEGACY
 end
 
+-- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
+-- Returns { list, show(id) }: show picks id, writing only when it is another.
+function controls.choices(parent, x, y, w, h, choices, onPick)
+  local dropdown = controls.dropdown(parent, x, y, w, h, onPick)
+  local entries = {}
+  for i, choice in ipairs(choices) do
+    entries[i] = { id = choice.id, name = choice.label }
+  end
+  local shown = nil
+  return {
+    list = dropdown.list,
+    show = function(id)
+      if id ~= shown then
+        shown = id
+        dropdown.show(entries, id)
+      end
+    end,
+  }
+end
+
 -- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
 -- up to visible entries under it, which scrolls past that, or with visible 0 a list that always shows, scrolling
 -- past its height. Visible defaults to 8. onPick(id) runs when the player picks another entry. Returns { list,
@@ -172,7 +192,7 @@ end
 -- rounded to a step and clamped, then shows the chosen value again, so the field never keeps text it did not take.
 -- Returns { field, show(n, text), clip(clipped) }: show reads text in place of n when given, and clip blanks the
 -- field's text while clipped.
-local function numberField(parent, x, y, w, h, low, high, onChoose, step)
+function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
   local shown
@@ -317,7 +337,7 @@ controls.FADED = 0.45
 -- parent.
 function controls.stepper(parent, x, y, low, high, step, save, w)
   w = w or controls.STEPPER_W
-  local field = numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
+  local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
   local shown = low
   local function move(delta)
     return function()
@@ -345,41 +365,47 @@ function controls.stepper(parent, x, y, low, high, step, save, w)
   }
 end
 
--- The side of a controls.places picker, and each of its cells and the gap between them.
-controls.PLACES_W = 34
+-- The side of a controls.places picker's cell, the gap between two, and the side of the whole picker.
 local PLACE_CELL = 10
-local PLACE_STEP = 12
+local PLACE_GAP = 2
+controls.PLACES_W = 3 * PLACE_CELL + 2 * PLACE_GAP
 
--- A picker of nine places on an element at x, y on parent, controls.PLACES_W square: three rows of three cells
--- drawn on one canvas, the chosen one filled gold and the rest hollow. onPick(place) takes the place clicked, 1 to 9
--- across then down from the top left. Returns { show(place), hit }: show redraws the canvas only for another place,
--- and hit is the area that takes the click.
-function controls.places(parent, x, y, onPick)
-  local W = draw.WINDOW
+-- A picker of nine places on an element at x, y on parent, controls.PLACES_W square, or smaller with cells cell
+-- pixels wide: three rows of three cells drawn on one canvas, the chosen one filled gold and the rest hollow.
+-- onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still), hit
+-- }: show redraws the canvas only for another place, hides the picker for nil, and still shows a place that cannot be
+-- picked, filled plain. hit is the area that takes the click.
+function controls.places(parent, x, y, onPick, cell)
+  cell = cell or PLACE_CELL
+  local W, step = draw.WINDOW, cell + PLACE_GAP
+  local side = 3 * step - PLACE_GAP
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, x, y)
-  draw.size(canvas, controls.PLACES_W, controls.PLACES_W)
-  local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, controls.PLACES_W, controls.PLACES_W))
+  draw.size(canvas, side, side)
+  local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, side, side))
   draw.set(hit, "alpha", 0)
   draw.on(hit, "ONCLICK", function(_, cx, cy)
-    local column = math.floor(clamp(cx // PLACE_STEP, 0, 2))
-    local row = math.floor(clamp(cy // PLACE_STEP, 0, 2))
+    local column = math.floor(clamp(cx // step, 0, 2))
+    local row = math.floor(clamp(cy // step, 0, 2))
     onPick(row * 3 + column + 1)
   end)
-  local shown = nil
+  local shown, stillShown = nil, nil
   return {
     hit = hit,
-    show = function(place)
-      if place == shown then
+    show = function(place, still)
+      draw.set(canvas, "hidden", place == nil)
+      draw.set(hit, "hidden", place == nil or still == true)
+      if place == nil or place == shown and still == stillShown then
         return
       end
-      shown = place
+      shown, stillShown = place, still
+      local fill = still and W.mutedText or W.accent
       canvas:Clear()
       for i = 1, 9 do
-        local cx, cy = (i - 1) % 3 * PLACE_STEP, (i - 1) // 3 * PLACE_STEP
-        canvas:AddRectangle(cx, cy, PLACE_CELL, PLACE_CELL, draw.opaque(i == place and W.accent or W.bronze))
+        local cx, cy = (i - 1) % 3 * step, (i - 1) // 3 * step
+        canvas:AddRectangle(cx, cy, cell, cell, draw.opaque(i == place and fill or W.bronze))
         if i ~= place then
-          canvas:AddRectangle(cx + 1, cy + 1, PLACE_CELL - 2, PLACE_CELL - 2, draw.opaque(W.border))
+          canvas:AddRectangle(cx + 1, cy + 1, cell - 2, cell - 2, draw.opaque(W.border))
         end
       end
     end,

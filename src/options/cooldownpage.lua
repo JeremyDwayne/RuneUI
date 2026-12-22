@@ -8,6 +8,7 @@ local ammopane = require("src/options/ammopane")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local cooldownpreview = require("src/options/cooldownpreview")
+local cooldowns = require("src/track/cooldowns")
 local cooldowntabs = require("src/options/cooldowntabs")
 local draw = require("src/ui/draw")
 local listdrag = require("src/ui/listdrag")
@@ -15,6 +16,7 @@ local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
 local sidelist = require("src/ui/sidelist")
 local tabs = require("src/ui/tabs")
+local util = require("src/lib/util")
 
 local cooldownpage = {}
 
@@ -104,7 +106,8 @@ local function barList(page, height, bar, pick, add)
 end
 
 -- A src/options/pageset page. It starts on the wielded style. state keeps the bar and tab chosen, the style and hands
--- whose list of a per-style bar it edits, "any" for the style's own, and how far its lists are scrolled.
+-- whose list of a per-style bar it edits, "any" for the style's own, how far its lists are scrolled, and the icon whose
+-- settings show, with the hands for one that shows either of two abilities and the label the preview samples on it.
 function cooldownpage.create(page, width, height, deps, state)
   local saved = deps.saved
   local tracker = deps.tracker
@@ -112,7 +115,7 @@ function cooldownpage.create(page, width, height, deps, state)
   local detailW = width - DETAIL_X - 14
   state.bar = state.bar or "major"
   state.style = state.style or tracker.style() or "magic"
-  state.hands = state.hands or "any"
+  state.hands, state.wield = state.hands or "any", state.wield or "two"
   state.firstRow = state.firstRow or 0
   state.ammo = state.ammo or {}
 
@@ -128,9 +131,50 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.keys()
     return saved.keys(state.bar, bar.listId())
   end
-  -- The tile models of keys with no action bar slots, the Ammo in use tile showing a sample for the style.
-  function bar.tiles(keys)
+  -- The hands whose ability an icon that shows either shows here: those of the list edited, or with any hands those
+  -- whose settings the Abilities tab shows.
+  function bar.hands()
+    return state.hands ~= "any" and state.hands or state.wield
+  end
+  function bar.shown(key)
+    return cooldowns.forHands(key, bar.hands())
+  end
+  local function models(keys)
     return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(state.style)) })
+  end
+  -- The tile models of the abilities keys show with no action bar slots, the Ammo in use tile showing a sample for the
+  -- style.
+  function bar.tiles(keys)
+    local shown = {}
+    for i, key in ipairs(keys) do
+      shown[i] = bar.shown(key)
+    end
+    return models(shown)
+  end
+  function bar.name(key)
+    return key == ammo.KEY and ammo.NAME or models({ key })[1].name
+  end
+  -- What a tile of model draws, for draw.iconOrInitials, with the background and border behind it, and the ability's
+  -- src/settings/tileicon record or nil.
+  function bar.picture(model)
+    local art, colours = saved.tileIcon(model.key), saved.tileColours()
+    return {
+      icon = art and art.icon or model.icon,
+      initials = model.initials,
+      background = art and art.background or savedgroups.tileRgb(bar.group(), colours, "background"),
+      border = art and art.border or savedgroups.tileRgb(bar.group(), colours, "border"),
+    },
+      art
+  end
+  -- The key of the icon whose settings show, the one last picked or else the first, or nil on an empty bar.
+  function bar.chosen()
+    local keys = bar.keys()
+    return util.indexOf(keys, state.icon) ~= nil and state.icon or keys[1]
+  end
+  function bar.choose(key)
+    bar.closePopups()
+    state.icon, state.sampled = key, nil
+    bar.redraw()
   end
   function bar.redraw()
     manager.open()
@@ -295,7 +339,8 @@ function cooldownpage.create(page, width, height, deps, state)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)
     showStyles(group)
-    showPreview(group, bar.tiles(bar.keys()), state.style)
+    local chosen = bar.chosen()
+    showPreview(group, bar.tiles(bar.keys()), state.style, chosen and bar.shown(chosen), state.sampled)
     showTab()
   end
 

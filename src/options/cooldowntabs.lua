@@ -8,6 +8,7 @@ local labeltable = require("src/options/labeltable")
 local ruleform = require("src/options/ruleform")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
+local tileicon = require("src/settings/tileicon")
 local timerform = require("src/options/timerform")
 
 local cooldowntabs = {}
@@ -118,10 +119,10 @@ end
 -- beside the table's Reset labels.
 function cooldowntabs.labels(layer, box, bar)
   local saved, popup = bar.saved, bar.popup
-  local tableH = labeltable.height(#savedgroups.LABELS)
+  local tableH = labeltable.height(#tileicon.LABELS)
   local buffY = box.y + tableH + 8
   local buttonsY = buffY + box.rowH + 12
-  local labels = labeltable.create(layer, box.x, box.y, box.w, savedgroups.LABELS, {
+  local labels = labeltable.create(layer, box.x, box.y, box.w, tileicon.LABELS, {
     popup = popup,
     saved = saved,
     changed = bar.changed,

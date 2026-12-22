@@ -1,16 +1,43 @@
--- How the player changed an ability's icon: { icon, zoom, x, y, background }, icon the sprite id, or minus the item
--- id, shown in place of its own or nil, zoom a percent of the tile, x and y a nudge in percent of the tile, and
--- background the 0xRRGGBB behind it in place of its bar's or nil. Pure.
+-- How the player changed an ability's icon: { icon, zoom, x, y, background, border, text, labels }, icon the sprite id,
+-- or minus the item id, shown in place of its own, zoom a percent of the tile, x and y a nudge in percent of the tile,
+-- background and border 0xRRGGBB in place of its bar's, text the name its tile shows, and labels = { [id] = setting
+-- }, a src/settings/labels setting for each label that no longer follows its bar's. All but zoom, x and y are nil
+-- until set. Pure.
 local fields = require("src/settings/fields")
+local labeldefs = require("src/lib/labeldefs")
+local labels = require("src/settings/labels")
+local util = require("src/lib/util")
 
 local tileicon = {}
 
 tileicon.ZOOM = { min = 100, max = 300, step = 10 }
-tileicon.NUDGE = { min = -50, max = 50, step = 5 }
+tileicon.NUDGE = { min = -50, max = 50 }
+-- The longest name an icon can be given.
+tileicon.TEXT_MAX = 12
 
 -- The background behind every icon until the player picks another: a light stone, so the dark icons of potions,
 -- weapons and ammo show on it.
 tileicon.BACKGROUND = 0x8f8674
+
+-- The labels a cooldown bar's tiles draw, in the order its Labels tab lists them.
+tileicon.LABELS = {
+  labeldefs.new("buff", "Buff time", 5),
+  labeldefs.new("seconds", "Cooldown", 5),
+  labeldefs.new("keybind", "Keybind", 3),
+  labeldefs.new("count", "Charges and stacks", 7),
+  labeldefs.new("name", "Ability name", 8, false),
+  labeldefs.new("itemName", "Item name", 8),
+}
+
+-- The settings of the labels in saved, a stored table, or nil with none.
+local function ownLabels(saved)
+  local own = {}
+  for _, def in ipairs(tileicon.LABELS) do
+    local setting = util.tableOr(saved)[def.id]
+    own[def.id] = type(setting) == "table" and labels.setting(setting, def.default) or nil
+  end
+  return next(own) ~= nil and own or nil
+end
 
 local DEFAULT = { zoom = 100, x = 0, y = 0 }
 local FIELDS = {
@@ -24,6 +51,13 @@ local FIELDS = {
   x = fields.rounded(tileicon.NUDGE, DEFAULT.x),
   y = fields.rounded(tileicon.NUDGE, DEFAULT.y),
   background = { check = fields.rgb },
+  border = { check = fields.rgb },
+  text = {
+    check = function(value)
+      return util.title(value, tileicon.TEXT_MAX)
+    end,
+  },
+  labels = { check = ownLabels },
 }
 
 -- value as field holds it, or nil when it is not one.
@@ -33,26 +67,29 @@ end
 
 -- A record from saved, a stored table, dropping malformed fields, or nil when it changes nothing.
 function tileicon.read(saved)
-  if type(saved) ~= "table" then
-    return nil
+  local art = fields.read(FIELDS, saved)
+  return fields.saving(FIELDS, art) ~= nil and art or nil
+end
+
+-- A copy of map, a table or nil, with value under key.
+local function set(map, key, value)
+  local copy = {}
+  for name, held in pairs(util.tableOr(map)) do
+    copy[name] = held
   end
-  local art = { icon = tileicon.check("icon", saved.icon), background = tileicon.check("background", saved.background) }
-  local changed = art.icon ~= nil or art.background ~= nil
-  for field, default in pairs(DEFAULT) do
-    art[field] = tileicon.check(field, saved[field]) or default
-    changed = changed or art[field] ~= default
-  end
-  return changed and art or nil
+  copy[key] = value
+  return copy
 end
 
 -- art, a record or nil, with field set to value, or nil when that leaves nothing changed.
 function tileicon.with(art, field, value)
-  local copy = {}
-  for name, held in pairs(art or copy) do
-    copy[name] = held
-  end
-  copy[field] = value
-  return tileicon.read(copy)
+  return tileicon.read(set(art, field, value))
+end
+
+-- art, a record or nil, with setting as label id's own, nil to follow its bar's, or nil when that leaves nothing
+-- changed.
+function tileicon.withLabel(art, id, setting)
+  return tileicon.with(art, "labels", set(art and art.labels, id, setting))
 end
 
 -- Whether art, a record or nil, draws its icon at another size or place than the whole tile, which needs a clip.

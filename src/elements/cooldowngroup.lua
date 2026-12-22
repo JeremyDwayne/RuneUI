@@ -50,8 +50,12 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
-  -- Whether the tiles' labels need edge copies in the look shown.
-  local edged = false
+  -- Whether the tiles' labels are built with edge copies, which the bar's own settings need in the look shown, or an
+  -- icon's.
+  local edged, barEdged = false, false
+  -- What each icon the player changed draws by, { art, styles, own, edged } by key: its cooldowntile.ownStyles for the
+  -- record and the bar's styles they were worked out from.
+  local ownStyles = {}
   -- The step the light on running buffs' borders was last drawn at.
   local lightAt = 0
   -- The src/track/auras upkeep state each ability's effect kept up last had, by its key; see flash.due.
@@ -161,6 +165,35 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return artOf and artOf(model.key) or nil
   end
 
+  -- What the tile of model draws by, the bar's styles or the icon's own, and whether those need edge copies.
+  local function stylesOf(model)
+    local changed, styles = art(model), shown.styles
+    if changed == nil then
+      return styles, false
+    end
+    local held = ownStyles[model.key]
+    if held == nil or held.art ~= changed or held.styles ~= styles then
+      held = { art = changed, styles = styles }
+      held.own, held.edged = cooldowntile.ownStyles(styles, changed, shown.display.size, shown.look)
+      ownStyles[model.key] = held
+    end
+    return held.own, held.edged
+  end
+
+  -- Whether the tiles of models need edge copies, and whether an icon among them can zoom.
+  local function needs(models)
+    local edges, clips = barEdged, false
+    for _, model in ipairs(models) do
+      edges = edges or select(2, stylesOf(model))
+      clips = clips or tileicon.clips(art(model))
+    end
+    return edges, clips
+  end
+
+  local function showTile(parts, model)
+    cooldowntile.show(parts, model, shown, stylesOf(model), art(model))
+  end
+
   -- Destroys every tile, for the next update to build again with what a new text edge or a zoomed icon needs.
   local function dropTiles()
     for _, parts in ipairs(tiles) do
@@ -176,7 +209,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- cannot take the edge the look needs, or hold copies they no longer need, and when the wipe was turned on or off.
   -- Returns whether bounds changed.
   function restyle()
-    shown.styles, edged = cooldowntile.styles(shown.display, all, shown.look)
+    shown.styles, barEdged = cooldowntile.styles(shown.display, all, shown.look)
+    edged = needs(current)
     if #tiles > 0 and (tiles[1].edged ~= edged or (tiles[1].swipe == nil) == (shown.look.globalSwipe ~= false)) then
       dropTiles()
       return group.update(current, shown.since, shown.global)
@@ -213,7 +247,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         n = n + 1
         local e = list.entry(n)
         e.art = art(model)
-        e.icon, e.name, e.stacks, e.rank = e.art and e.art.icon or model.icon, model.name, model.count, i
+        e.icon, e.name = e.art and e.art.icon or model.icon, e.art and e.art.text or model.name
+        e.stacks, e.rank = model.count, i
         e.left, e.full, e.count = model.remaining, model.cooldown, true
       end
     end
@@ -233,7 +268,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     set(layer, "hidden", false)
     current = models
     shown.since, shown.global = since or 0, global
-    local display, styles = shown.display, shown.styles
+    local display = shown.display
     local shownBuffs = group.shownBuffs
     for sprite in pairs(shownBuffs) do
       shownBuffs[sprite] = nil
@@ -244,12 +279,10 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     if list ~= nil then
       list.hide()
     end
-    for _, model in ipairs(clipped and NO_MODELS or models) do
-      if tileicon.clips(art(model)) then
-        clipped = true
-        dropTiles()
-        break
-      end
+    local edges, clips = needs(models)
+    if edges and not edged or clips and not clipped then
+      edged, clipped = edged or edges, clipped or clips
+      dropTiles()
     end
     count, moving = build(#models), false
     -- The ability last marked queued.
@@ -268,12 +301,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       else
         parts.visible = true
         cooldowntile.place(parts, g.tiles[i].x, g.tiles[i].y, display.size)
-        cooldowntile.show(parts, model, shown, art(model))
+        showTile(parts, model)
+        local timeOn = stylesOf(model).buff.on
         local upkeep = cooldowntile.upkeep(model, display)
         flashTile(parts, model, upkeep)
-        if model.buff ~= nil and display.buffStyle ~= "off" and styles.buff.on then
+        if model.buff ~= nil and display.buffStyle ~= "off" and timeOn then
           shownBuffs[model.buff.sprite] = true
-        elseif upkeep == "missing" and buffmatch.DEBUFFS[model.key] == nil and styles.buff.on then
+        elseif upkeep == "missing" and buffmatch.DEBUFFS[model.key] == nil and timeOn then
           -- Marked missing here, the spirits' tracker is not needed in its row.
           shownBuffs[model.icon] = true
         end
@@ -319,7 +353,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     for i = 1, count do
       if tiles[i].visible then
-        cooldowntile.show(tiles[i], current[i], shown, art(current[i]))
+        showTile(tiles[i], current[i])
         cooldowntile.showQueued(tiles[i], tiles[i].queued and shown or nil)
       end
     end

@@ -38,13 +38,17 @@ function labels.check(field, value)
   return SCHEMA[field] and SCHEMA[field].check(value)
 end
 
--- An element's settings by label id, one for each of defaults, from saved, a stored table or nil, with the default's
--- value for each field missing or malformed.
+-- One setting from saved, a stored table or nil, with the default's value for each field missing or malformed.
+function labels.setting(saved, default)
+  return fields.read(SCHEMA, saved, default)
+end
+
+-- An element's settings by label id, one for each of defaults, from saved, a stored table or nil.
 function labels.read(saved, defaults)
   saved = util.tableOr(saved)
   local settings = {}
   for id, default in pairs(defaults) do
-    settings[id] = fields.read(SCHEMA, saved[id], default)
+    settings[id] = labels.setting(saved[id], default)
   end
   return settings
 end
@@ -196,7 +200,8 @@ function labels.fit(text, w, points)
   if #text <= fits then
     return text
   end
-  return (initials(text) or text):sub(1, fits)
+  local short = initials(text)
+  return short and short:sub(1, fits) or labels.cut(text, w, points)
 end
 
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
