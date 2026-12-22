@@ -5,6 +5,7 @@
 -- track and fill, and labels for the name and time, with one for stacks built when a bar first shows some. A debuff's
 -- icon has a coloured ring just inside its edge, so the edge and the track outline the whole bar alike.
 local draw = require("src/draw")
+local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local tileicon = require("src/tileicon")
@@ -101,6 +102,7 @@ local function hideSlot(s)
   if s.stacks ~= nil then
     set(s.stacks, "hidden", true)
   end
+  highlight.show(s, "outline", nil, false)
   s.left = nil
 end
 
@@ -177,11 +179,12 @@ local function nameText(s, name, stacks, w, points)
 end
 
 -- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring }: art is the src/tileicon record
--- icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be before the next
--- one, count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up buff that is not
--- running, rgb a fill colour of its own and ring the colour of a debuff's ring, or nil, drawn only on a list created
--- ringed. settings is { t, look, text, rgb }: t a src/timerbars record, text the { name, time, stacks } labels' {
+-- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring, mark, border }: art is the
+-- src/tileicon record icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be
+-- before the next one, count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up
+-- buff that is not running, rgb a fill colour of its own, ring the colour of a debuff's ring, or nil, drawn only on a
+-- list created ringed, and mark the colour of a src/highlight border round the icon, or nil, which a solid one gives
+-- the time too. settings is { t, look, text, rgb }: t a src/timerbars record, text the { name, time, stacks } labels' {
 -- font, rgb, on, points } and rgb the fill colour of a bar with none of its own. since is the seconds after the server
 -- tick the entries were read at, 0 when nil. It returns whether the origin or bounds moved, and the layer's size.
 -- step(since) moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides
@@ -260,6 +263,7 @@ function timerlist.create(layer, hover, ringed)
         draw.size(s.icon, side, side)
         draw.icon(s.icon, e.icon)
       end
+      highlight.show(s, "outline", layer, t.icon and e.mark ~= nil, sx, sy, h, h, e.mark, e.border)
       set(s.track, "hidden", false)
       pos(s.track, sx + barX, sy + trackY)
       draw.size(s.track, w - barX, trackH)
@@ -290,7 +294,7 @@ function timerlist.create(layer, hover, ringed)
       end
       pos(s.time, sx + timeX, sy)
       draw.size(s.time, TIME_W, textH)
-      styleFont(s.time, text.time.font, look, false, text.time.rgb)
+      styleFont(s.time, text.time.font, look, false, e.border == "solid" and e.mark or text.time.rgb)
 
       local onIcon = stacksOnIcon and stacks ~= nil
       if onIcon and s.stacks == nil then

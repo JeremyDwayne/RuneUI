@@ -52,8 +52,34 @@ describe("aurarow", function()
     row.update({}, false)
     assert.is_nil(outlineOf(row))
     row.update(missing, false)
-    row.update(missing, false, timerbars.read({ show = "bars" }))
+    row.update(missing, false, timerbars.read({ show = "bars", icon = false }))
     assert.is_nil(outlineOf(row))
+  end)
+
+  it("marks a buff missing or near its end on its timer bar's icon as on its own, in the upkeep row only", function()
+    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+    local bars = timerbars.read({ show = "bars", height = 22 })
+    local missing = { { sprite = 1, missing = true, highlight = false } }
+    local ending = { { sprite = 1, text = "8", left = 8, full = 600, highlight = true } }
+    local row = view.auraRow(fake.component(), view.AURA_STYLES.upkeepBuffs, view.tooltip(fake.component()), function()
+      return {}
+    end)
+    row.update(missing, false, bars)
+    local mark = outlineOf(row)
+    assert.are.same({ 20, 20, true }, { mark.width, mark.height, #mark.rects > 4 })
+    row.update(ending, false, bars)
+    assert.are.same({ 4, gold }, { #outlineOf(row).rects, samples.label("8").rgb })
+    fake.writes = 0
+    row.update(ending, false, bars)
+    assert.are.equal(0, fake.writes)
+    row.update({}, false, bars)
+    assert.is_nil(outlineOf(row))
+    row.setLook(samples.look({ upkeepBorder = false }))
+    row.update(ending, false, bars)
+    assert.is_nil(outlineOf(row))
+    local combat = auraRow()
+    combat.update(ending, false, bars)
+    assert.is_nil(outlineOf(combat))
   end)
 
   it("hides a debuff's tooltip when the target debuffs row empties under it", function()

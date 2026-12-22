@@ -123,6 +123,17 @@ local function hideAura(parts, layer)
   flash.stop(parts)
 end
 
+-- The colour and border that mark a src/auras model's icon in look, dashed while it is missing and solid near its end,
+-- or nil for neither, and with look's upkeepBorder off.
+local function markOf(model, look)
+  local upkeep = look.upkeepBorder and auras.upkeep(model) or "on"
+  if upkeep == "ending" then
+    return look.highlights.run.rgb, "solid"
+  elseif upkeep == "missing" then
+    return COLOURS.highlight, "dashed"
+  end
+end
+
 -- Shows a src/auras model on parts, built on layer, at x, y in look, inside a ring of the colour ring for a debuff.
 -- bars draws the bar and the bars-mode highlight, and text holds each label's style. The icon dims under its time,
 -- which always has an outline. A missing Keep up buff draws inside a dashed outline, with no time, and so does the
@@ -141,13 +152,12 @@ local function showAura(parts, layer, model, x, y, size, bars, text, look, ring)
   draw.size(parts.slot, side, side)
   pos(parts.icon, x + inset, y + inset)
   draw.size(parts.icon, side, side)
-  local upkeep = look.upkeepBorder and auras.upkeep(model) or "on"
-  local ending = upkeep == "ending" and look.highlights.run.rgb or nil
+  local mark, border = markOf(model, look)
+  local ending = border == "solid" and mark or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
   local striped = ending and bars
-  local border = ending and "solid" or "dashed"
-  highlight.show(parts, "outline", layer, upkeep ~= "on", x, y, size, size, ending or COLOURS.highlight, border)
+  highlight.show(parts, "outline", layer, mark ~= nil, x, y, size, size, mark, border)
   set(parts.edge, "hidden", false)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
@@ -330,6 +340,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
       e.ring = isDebuff(m) and shown.debuffEdge or nil
+      e.mark, e.border = nil, nil
+      if aura.kept then
+        e.mark, e.border = markOf(m, shown)
+      end
     end
     timerlist.order(entries, n, t.longest, t.grow, sorted)
     barText.name, barText.time, barText.stacks = barTime, barTime, text.stacks

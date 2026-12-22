@@ -936,9 +936,10 @@ describe("cooldowngroup", function()
     assert.is_true(shown("ending", "10", "4/4"))
     assert.is_false(shown(nil))
     assert.is_false(shown("missing"))
-    -- A bar its show rule hid, or a tile that left it, comes back as if first seen.
+    -- A bar its show rule hid, one settled by a weapon swap or a tile that left comes back as if first seen.
     for _, away in ipairs({
       g.conceal,
+      g.settle,
       function()
         g.update({}, 0)
       end,
