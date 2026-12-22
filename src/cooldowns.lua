@@ -144,7 +144,6 @@ end
 -- Essence of Finality rather than from its weapon.
 function cooldowns.tracker(fromEssence)
   local abilities = {}
-  local order = {}
   local now = nil
   local startedThisTick = {}
   local justUsedSent = false
@@ -174,14 +173,9 @@ function cooldowns.tracker(fromEssence)
   local wornSpecials = nil
   local specialOf = {}
 
-  local fired = {}
-
+  -- What is known of the ability with key, made on the first ask.
   local function ability(key)
     abilities[key] = abilities[key] or {}
-    if not fired[key] then
-      fired[key] = true
-      order[#order + 1] = key
-    end
     return abilities[key]
   end
 
@@ -268,13 +262,7 @@ function cooldowns.tracker(fromEssence)
     changed = true
     local base = cooldowns.baseKey(key)
     local recast = key:match("_RECAST_%d+$") ~= nil
-    local a
-    if seeding then
-      a = abilities[base] or {}
-      abilities[base] = a
-    else
-      a = ability(base)
-    end
+    local a = ability(base)
     if edge == "START" then
       if key == base then
         a.start = new
@@ -434,24 +422,18 @@ function cooldowns.tracker(fromEssence)
     return weaponStyle or abilityStyle
   end
 
-  -- Restores names and icons, { [key] = { name, icon, forms, weapon } }, without adding to known(). A missing field
+  -- Restores names and icons, { [key] = { name, icon, forms, weapon } }. A missing field
   -- keeps the one seeded before, so learned names can follow src/presets. forms lists { name, icon } for
   -- every form the ability's bar slot can show, such as Greater Sunshine, and weapon names a weapon special's weapon.
   function tracker.seed(saved)
     wornSpecials = nil
     for key, info in pairs(saved) do
-      local a = abilities[key] or {}
-      abilities[key] = a
+      local a = ability(key)
       a.name = info.name or a.name
       a.icon = info.icon or a.icon
       a.forms = info.forms or a.forms
       a.weapon = info.weapon and info.weapon:lower() or a.weapon
     end
-  end
-
-  -- Ability keys such as "MAGIC_DRAGON_BREATH" in the order they first fired.
-  function tracker.known()
-    return { table.unpack(order) }
   end
 
   -- Ticks from now until tick, 0 before the clock starts or with no tick.

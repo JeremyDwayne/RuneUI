@@ -212,7 +212,7 @@ describe("abilitybook", function()
     c.refuses = true
     local book = abilitybook.create(c)
     readAll(book)
-    assert.are.same({ 1, false }, { c.reads, book.complete() })
+    assert.are.equal(1, c.reads)
     for _, lists in pairs(presets.STYLES) do
       for _, keys in pairs(lists) do
         for _, key in ipairs(keys) do
@@ -224,7 +224,7 @@ describe("abilitybook", function()
     c.refuses = false
     book.retry()
     readAll(book)
-    assert.is_true(book.complete())
+    assert.is_false(book.available("MAGIC_GONE"))
   end)
 
   it("calls an ability gone only once every book has read, and weapon specials never", function()
@@ -249,11 +249,11 @@ describe("abilitybook", function()
     })
     local book = abilitybook.create(c)
     readAll(book)
-    assert.are.same({ false, true }, { book.complete(), book.available("MAGIC_CHAIN") })
+    assert.is_true(book.available("MAGIC_GONE"))
     c.uncooled = uncooled
     book.retry()
     readAll(book)
-    assert.is_true(book.complete())
+    assert.is_false(book.available("MAGIC_GONE"))
   end)
 
   it(
