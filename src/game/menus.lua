@@ -5,9 +5,10 @@
 --   Hide, over a buff or debuff on the HUD while Shift shows its tooltip
 --   Edit mode and the ribbon's switches, over the minimap button
 --   what the options window's page gives an icon on it
--- The client builds the menu again on every rendered frame the mouse rests on something, so an entry seen before
--- allocates nothing. Each part below returns { entry, ready } or one of them: entry takes each of the game's entries
--- as it is added, and ready adds to the menu once they are all in.
+--
+-- The client builds the menu again on every frame the mouse rests on something, so an entry seen before allocates
+-- nothing. Each part below returns entry, which takes each of the game's entries as it is added, ready, which adds to
+-- the menu once they are all in, or both.
 local aurarows = require("src/data/aurarows")
 
 local menus = {}

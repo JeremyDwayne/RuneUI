@@ -149,11 +149,12 @@ local function flat(rows, out)
 end
 
 -- Draws rows down a column on parent. box: { x, y, w, rowH }, popup: the page's src/options/colourpicker, view:
--- form.STILL when nil. A row is { kind, label, get, set, faded } and what its kind takes: kind is "heading", "skip"
--- for the room of count rows another form fills, a KINDS name, or nil for a label alone, label its text or a function
--- giving it, get() its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting
--- has no effect. A false row is left out and a list of rows is opened out. { kind = "foot", build(y) } builds what sits
--- under the rows, which end at y, before their dropdowns, so an open list covers it. Returns { h, show() }.
+-- form.STILL when nil. Returns { h, show() }. A false row is left out and a list of rows is opened out.
+--
+-- A row is { kind, label, get, set, faded } and what its kind takes. label is its text or a function giving it, get()
+-- its value, set(value, unsaved) saves one or only shows it, and faded() says whether its setting has no effect. kind
+-- is a KINDS name, nil for a label alone, "heading", "skip" for the room of count rows another form fills, or "foot",
+-- whose build(y) builds what sits under the rows, which end at y, before their dropdowns, so an open list covers it.
 function form.create(parent, box, popup, rows, view)
   view = view or form.STILL
   local x, w, rowH = box.x, box.w, box.rowH

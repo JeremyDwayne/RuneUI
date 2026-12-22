@@ -4,7 +4,7 @@ std = "lua54"
 read_globals = {
   "Camera", "Event", "GameKey", "GameState", "Inventory", "MiniMenu", "Mouse", "NPCList", "PersistentDB", "Player", "PlayerList",
   "Plugin", "ScreenConvert", "SkillType",
-  "Vector3", "clamp", "config", "id", "lerp", "log",
+  "Vector3", "clamp", "config", "id", "lerp", "log", "random",
   "ui", "var",
 }
 
