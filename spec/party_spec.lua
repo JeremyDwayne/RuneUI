@@ -1,7 +1,7 @@
 local party = require("src/party")
 local samples = require("spec/support/samples")
 
-local TIERS = party.TIER_DEFAULTS
+local TIERS = samples.rowTiers()
 local ME = { name = "Mirelle", lifepoints = 9372, max = 13200 }
 
 -- A group window read listing names, the first as leader, each at 9400 of 12000 lifepoints with rank sprite 25847.
@@ -133,11 +133,18 @@ describe("party model", function()
     assert.is_false(cells[4].far)
   end)
 
-  it("gives Raid cells no number", function()
-    local model = shown(reads("A", "B", "C", "D", "E", "F", "G", "Mirelle"))
-    assert.is_true(model.raid)
+  it("gives Raid cells no number, and one line for their name and tags while under 28 px tall", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
+    local group = reads("A", "B", "C", "D", "E", "F", "G", "Mirelle")
+    local model = shown(group, tiers)
     assert.is_nil(model.cells[1].text)
     assert.is_near(9400 / 12000, model.cells[1].fill, 1e-9)
+    local lines = {}
+    for i, h in ipairs({ 32, 28, 27 }) do
+      tiers.raid.h = h
+      lines[i] = shown(group, tiers).oneLine
+    end
+    assert.are.same({ false, false, true }, lines)
   end)
 
   it("marks the member the title names as leader with their row's rank sprite", function()
@@ -183,7 +190,7 @@ describe("party row model", function()
     local other, own = model.cells[1], model.cells[2]
     assert.are.same({ 60, 100, 1, "Far" }, { other.x, other.y, other.row, other.text })
     assert.are.same({ 60, 140, 2, "9,372" }, { own.x, own.y, own.row, own.text })
-    assert.are.same({ false, false, 185, 34 }, { model.hidden, model.raid, model.w, model.h })
+    assert.are.same({ false, false, 185, 34 }, { model.hidden, model.oneLine, model.w, model.h })
     assert.is_true(tracker.rowModel(ME, TIERS, { false, false }, 0, 0).hidden)
   end)
 end)
@@ -191,46 +198,154 @@ end)
 describe("party tags", function()
   local BOXES = { { x = 0, y = 0, w = 185, h = 34 }, { x = 0, y = 40, w = 185, h = 34 } }
 
-  it("tags a member on both models, naming Base tank on its hover, and clears on blank text", function()
+  -- The texts of a cell's tags in order.
+  local function texts(cell)
+    local out = {}
+    for i, tag in ipairs(cell.tags or {}) do
+      out[i] = tag.text
+    end
+    return out
+  end
+
+  it("gives a member several tags on both models, naming each on the hover, and takes one off again", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Brunt"))
-    tracker.setTag("oakhelm", party.BASE_TANK)
-    tracker.setTag("Brunt", "  NT ")
+    tracker.toggleTag("oakhelm", party.BASE_TANK)
+    tracker.toggleTag("Oakhelm", "  NT ")
     local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
-    assert.are.same({ "BT", "Base tank" }, { cells[1].tag, cells[1].role })
-    assert.are.same({ "NT", "NT" }, { cells[2].tag, cells[2].role })
-    assert.are.same({ "BT", "NT" }, {
-      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[1].tag,
-      tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[2].tag,
-    })
-    tracker.setTag("Brunt", " ")
-    tracker.setTag("Oakhelm", nil)
-    assert.are.same({ nil, nil }, { tracker.tag("Brunt"), tracker.tag("Oakhelm") })
+    assert.are.same({ { "BT", "NT" }, "Base tank, NT" }, { texts(cells[1]), cells[1].role })
+    assert.are.same({ {}, nil }, { texts(cells[2]), cells[2].role })
+    assert.are.same({ "BT", "NT" }, texts(tracker.rowModel(ME, TIERS, BOXES, 0, 0).cells[1]))
+    tracker.toggleTag("Oakhelm", party.BASE_TANK)
+    assert.are.same({ "NT" }, tracker.tags("Oakhelm"))
+    tracker.clearTags("Oakhelm")
+    assert.are.same({}, tracker.tags("Oakhelm"))
+    assert.is_nil(tracker.model(ME, samples.withSelf(TIERS)).cells[1].tags)
+  end)
+
+  it("holds as many tags as a member is given and refuses blank or long ones", function()
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm"))
+    for _, tag in ipairs({ "A", " ", "B", "ElevenChars", "C", "D", "E", "F" }) do
+      tracker.toggleTag("Oakhelm", tag)
+    end
+    assert.are.same({ "A", "B", "C", "D", "E", "F" }, tracker.tags("Oakhelm"))
+  end)
+
+  it("starts a duo and a party in one column of 112 by 45 cells, three tags stacked left of each", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Mirelle", "Brunt"))
+    for _, tag in ipairs({ "BT", "Bomb", "TL5", "NT" }) do
+      tracker.toggleTag("Oakhelm", tag)
+    end
+    local model = tracker.model(ME, tiers)
+    assert.are.same({ 112, 139 }, { model.width, model.height })
+    local set = model.cells[1].tags
+    local shownTags = {}
+    for i, tag in ipairs(set) do
+      shownTags[i] = tag.text
+      assert.is_true(tag.x + tag.w <= -2)
+    end
+    assert.are.same({ "BT", "Bomb", "TL5", "+1" }, shownTags)
+    assert.are.same({ 2, 16, 30 }, { set[1].y, set[2].y, set[3].y })
+  end)
+
+  it("keeps a member's arranged tags the same table until a tag or a setting changes", function()
+    local tiers = samples.withSelf(TIERS)
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.toggleTag("Oakhelm", "BT")
+    local set = tracker.model(ME, tiers).cells[1].tags
+    assert.are.equal(set, tracker.model(ME, tiers).cells[1].tags)
+    tiers.duo.tagPlace = "in3"
+    assert.are_not.equal(set, tracker.model(ME, tiers).cells[1].tags)
+  end)
+
+  it("never moves a cell for tags outside it, whichever side they are on and way the grid grows", function()
+    -- Each cell's place from the point the grid is placed at, then the cells' box from there.
+    local function places(model)
+      local out = { model.x - model.originX, model.y - model.originY, model.width, model.height }
+      for _, c in ipairs(model.cells) do
+        out[#out + 1] = c.x - model.originX
+        out[#out + 1] = c.y - model.originY
+      end
+      return out
+    end
+    for _, place in ipairs({ "left2", "right1", "top3", "bottom2" }) do
+      for _, grow in ipairs({ { "right", "down" }, { "left", "up" } }) do
+        local tiers = samples.withSelf(TIERS)
+        local tier = tiers.party
+        tier.tagPlace, tier.growX, tier.growY = place, grow[1], grow[2]
+        local tracker = party.tracker()
+        tracker.read(reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Corwin"))
+        local plain = places(tracker.model(ME, tiers))
+        for _, tag in ipairs({ "BT", "Bomb", "TL5", "NT", "CPR" }) do
+          tracker.toggleTag("Oakhelm", tag)
+          tracker.toggleTag("Corwin", tag)
+          local model = tracker.model(ME, tiers)
+          assert.are.same(plain, places(model), place)
+          -- The box holds every tag, which the layer drawn to it would cut off.
+          for _, i in ipairs({ 1, 5 }) do
+            local c = model.cells[i]
+            assert.is_true(c.x + c.tags.x >= 0 and c.y + c.tags.y >= 0)
+            assert.is_true(c.x + c.tags.x + c.tags.w <= model.boxW and c.y + c.tags.y + c.tags.h <= model.boxH)
+          end
+        end
+      end
+    end
+  end)
+
+  it("fits a preview by leaving out the cells there is no room for with their tags, but never the first", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde"))
+    tracker.toggleTag("Oakhelm", "BT")
+    local model = tracker.model(ME, tiers)
+    local box = party.fitCells(model, tiers.party, 300, 150)
+    assert.are.same({ 3, 0, 0, 134, 139 }, { #model.cells, box.x, box.y, box.w, box.h })
+    party.fitCells(model, tiers.party, 10, 10)
+    assert.are.equal(1, #model.cells)
+    -- A raid's two columns of five, cut to the four rows there is room for.
+    tracker.read(reads("A", "B", "C", "D", "E", "F", "G", "H"))
+    model = tracker.model(ME, tiers)
+    party.fitCells(model, tiers.raid, 300, 146)
+    assert.are.same({ "A", "B", "C", "D", "F", "G", "H" }, names(model))
+  end)
+
+  it("keeps outside tags inside the cells over the group window's rows", function()
+    local tiers = samples.withSelf(TIERS)
+    tiers.duo.tagPlace = "right1"
+    local tracker = party.tracker()
+    tracker.read(reads("Oakhelm", "Brunt"))
+    tracker.toggleTag("Oakhelm", "BT")
+    local tag = tracker.rowModel(ME, tiers, BOXES, 0, 0).cells[1].tags[1]
+    assert.are.same({ 164, 1 }, { tag.x, tag.y })
   end)
 
   it("tags only a member of the roster", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm"))
-    tracker.setTag("Brunt", "NT")
-    assert.is_nil(tracker.tag("Brunt"))
+    tracker.toggleTag("Brunt", "NT")
+    assert.are.same({}, tracker.tags("Brunt"))
   end)
 
   it("keeps tags over a closed window and a short read, and drops a member's tag once they leave", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Brunt"))
-    tracker.setTag("Oakhelm", "BT")
-    tracker.setTag("Brunt", "NT")
+    tracker.toggleTag("Oakhelm", "BT")
+    tracker.toggleTag("Brunt", "NT")
     tracker.read({ open = false })
     for _ = 1, party.LEFT_READS - 1 do
       tracker.read(reads("Oakhelm"))
     end
     tracker.read(reads("Oakhelm", "Brunt"))
-    assert.are.same({ "BT", "NT" }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    assert.are.same({ { "BT" }, { "NT" } }, { tracker.tags("Oakhelm"), tracker.tags("Brunt") })
     for _ = 1, party.LEFT_READS do
       tracker.read(reads("Oakhelm"))
     end
     tracker.read(reads("Oakhelm", "Brunt"))
-    assert.are.same({ "BT", nil }, { tracker.tag("Oakhelm"), tracker.tag("Brunt") })
+    assert.are.same({ { "BT" }, {} }, { tracker.tags("Oakhelm"), tracker.tags("Brunt") })
   end)
 end)
 

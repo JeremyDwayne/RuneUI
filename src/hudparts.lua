@@ -22,8 +22,9 @@ hudparts.DEFAULT_LOOK = style.look(savedappearance.defaults(), nil)
 -- Writes the font name font, a text colour and look's edge to a draw.edgedText label. dark draws Auto's dark
 -- text with a light edge and no shadow; rgb overrides the look's text colour. Every write skips an unchanged
 -- value.
-function hudparts.styleFont(label, font, look, dark, rgb)
-  local native = look.outline and not dark and style.outlineFont(font)
+function hudparts.styleFont(label, font, look, dark, rgb, outlined)
+  outlined = outlined or look.outline
+  local native = outlined and not dark and style.outlineFont(font)
   set(label, "font", id.Font[native or font])
   local colour = rgb or look.text
   if dark then
@@ -32,7 +33,7 @@ function hudparts.styleFont(label, font, look, dark, rgb)
   set(label, "rgb", colour)
   set(label, "isShadowed", look.shadow and not dark)
   local edge = nil
-  if look.outline and not native then
+  if outlined and not native then
     edge = dark and style.LIGHT_EDGE or style.DARK_EDGE
   end
   draw.setEdge(label, edge)

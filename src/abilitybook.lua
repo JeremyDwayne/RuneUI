@@ -5,6 +5,7 @@
 -- client reads the books, levels and vars.
 local ammo = require("src/ammo")
 local presets = require("src/presets")
+local spells = require("src/spells")
 
 local abilitybook = {}
 
@@ -17,8 +18,13 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_DEFENCE_ABILITY_DISPLAY_LIST", source = "Defence" },
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
--- The sources in the order the picker lists them.
-abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Weapons" }
+-- The sources in the order the picker lists them, ending with each spellbook, which is read like a book.
+abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Weapons", "Items" }
+for _, spellbook in ipairs(spells) do
+  BOOKS[#BOOKS + 1] = spellbook
+  abilitybook.SOURCES[#abilitybook.SOURCES + 1] = spellbook.source
+end
+local SPELL = "MAGIC_"
 
 -- Book entries whose cooldown has another name than their struct. Dive and Bladed Dive share one.
 local COOLDOWN_KEYS = {
@@ -40,9 +46,6 @@ local NAMED = {
   { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", STRUCT .. "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
   { "NECROMANCY_COMMAND_VENGEFUL_GHOST", STRUCT .. "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
   { "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", STRUCT .. "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", "Necromancy" },
-  { "MAGIC_VENGEANCE", "MAGIC_VENGEANCE", "Magic" },
-  { "MAGIC_DISRUPTION_SHIELD", "MAGIC_DISRUPTION_SHIELD", "Magic" },
-  { "MAGIC_TEMPORAL_ANOMALY", "MAGIC_TEMPORAL_ANOMALY", "Magic" },
   { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
   { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
 }
@@ -141,7 +144,10 @@ local AMMO_ENTRY = {
   name = ammo.NAME,
   subtitle = "The ammo or spell in use",
   icon = id.Sprite.COMBAT_ABILITY_ICON_RANGED_AMMO_SLOT_1_2,
+  untimed = true,
 }
+-- The items a bar can hold for their action bar slot's keybind, by key. src/presets names each.
+local ITEMS = { "ITEM_VULNERABILITY_BOMB" }
 -- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
 local WEAPON = "WEAPON_"
 local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
@@ -239,6 +245,7 @@ function abilitybook.create(client)
       weapon = entry.weapon,
       subtitle = entry.subtitle,
       level = entry.level,
+      untimed = entry.untimed,
     }
     keys[key] = row
     list[#list + 1] = row
@@ -287,6 +294,12 @@ function abilitybook.create(client)
       end
     end
     add(list, keys, ammo.KEY, "Weapons", AMMO_ENTRY)
+    for _, key in ipairs(ITEMS) do
+      local preset = presets.INFO[key]
+      if preset.icon ~= nil then
+        add(list, keys, key, "Items", { name = preset.name, icon = preset.icon, untimed = true })
+      end
+    end
   end
 
   local function byName(a, b)
@@ -296,10 +309,41 @@ function abilitybook.create(client)
     return a.key < b.key
   end
 
+  -- Adds the abilities with a cooldown of one of the game's own books. Returns whether it read and held any.
+  local function readAbilities(source)
+    local found = false
+    for _, entry in ipairs(client.book(source.enum) or {}) do
+      local struct = entry.struct:gsub("^" .. STRUCT, "")
+      local key = COOLDOWN_KEYS[struct] or struct
+      if client.hasCooldown(key) then
+        found = true
+        local new = byKey[key] == nil
+        add(read, byKey, key, source.source, entry)
+        if new then
+          findUnlock(byKey[key], struct)
+        end
+      end
+    end
+    return found
+  end
+
   -- Drops what was read and waits for retry.
   local function stop()
     read, byKey, nextBook = {}, {}, nil
     return false
+  end
+
+  -- Adds the spells of spellbook, an entry of src/spells, that the client has, marking each with no cooldown untimed.
+  local function readSpells(spellbook)
+    for word in spellbook.names:gmatch("%S+") do
+      local key = SPELL .. word
+      local entry = client.struct(key)
+      if entry ~= nil and byKey[key] == nil then
+        entry.level = nil
+        entry.untimed = not client.hasCooldown(key) or nil
+        add(read, byKey, key, spellbook.source, entry)
+      end
+    end
   end
 
   -- Reads the next book, if any is left. One that does not read, or holds no ability with a cooldown, as before the
@@ -309,24 +353,9 @@ function abilitybook.create(client)
     if nextBook == nil then
       return false
     end
-    local entries = client.book(BOOKS[nextBook].enum)
-    if entries == nil then
-      return stop()
-    end
-    local found = false
-    for _, entry in ipairs(entries) do
-      local struct = entry.struct:gsub("^" .. STRUCT, "")
-      local key = COOLDOWN_KEYS[struct] or struct
-      if client.hasCooldown(key) then
-        found = true
-        local new = byKey[key] == nil
-        add(read, byKey, key, BOOKS[nextBook].source, entry)
-        if new then
-          findUnlock(byKey[key], struct)
-        end
-      end
-    end
-    if not found then
+    if BOOKS[nextBook].names ~= nil then
+      readSpells(BOOKS[nextBook])
+    elseif not readAbilities(BOOKS[nextBook]) then
       return stop()
     end
     nextBook = nextBook + 1
@@ -358,8 +387,9 @@ function abilitybook.create(client)
     return version
   end
 
-  -- Every ability as a src/search row { key, struct, name, sprite, source, kind, forms }, by name: the books', or
-  -- the stand-in's while they have not been read. A stand-in the client has no struct for is left out, unless
+  -- Every ability as a src/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name: the
+  -- books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
+  -- cooldown var. A stand-in the client has no struct for is left out, unless
   -- src/presets names it. Read only.
   function book.rows()
     if complete then

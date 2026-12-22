@@ -19,7 +19,7 @@ local dataOf = setmetatable({}, { __mode = "k" })
 local function call(method)
   return function(c, a, b, ...)
     local counted = method:match("^Set") or method:match("^Add") or method:match("^Align")
-    if counted or method == "Clear" or method == "MoveToFront" then
+    if counted or method == "Clear" or method == "MoveToFront" or method == "Start" then
       fake.writes = fake.writes + 1
     end
     local data = dataOf[c]
@@ -58,6 +58,11 @@ local function call(method)
     if method == "AddText" then
       data.texts = data.texts or {}
       data.texts[#data.texts + 1] = { x = a, y = b, text = select(3, ...) }
+    end
+    -- A RadialProgressOverlay's Start(from, to, flags).
+    if method == "Start" then
+      data.runs = (data.runs or 0) + 1
+      data.length, data.flags = b, ...
     end
     if method == "Destroy" then
       data.destroyed = true
@@ -407,6 +412,8 @@ _G.ui = {
   Text = constructor,
   Sprite = constructor,
   Canvas = constructor,
+  RadialProgressOverlay = constructor,
+  RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2, FLIP_HORIZONTAL = 4 },
   InputField = constructor,
   Button = constructor,
   Check = check,

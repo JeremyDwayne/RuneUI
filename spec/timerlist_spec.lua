@@ -3,6 +3,7 @@ local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
+local util = require("src/util")
 
 local look = hudparts.DEFAULT_LOOK
 local FONT = { font = look.fonts.small, points = 10, on = true }
@@ -30,6 +31,23 @@ end
 
 describe("timerlist", function()
   before_each(fake.reset)
+
+  it("zooms a changed icon on its bar, with the stacks still over it, and writes nothing when steady", function()
+    local layer = fake.component()
+    local list = timerlist.create(layer)
+    local shown = entries()
+    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    shown[2].art = { zoom = 200, x = 0, y = 0 }
+    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    local icon = fake.find(function(c)
+      return c.sprite == 2
+    end)
+    assert.are.same({ 40, 20 }, { icon.width, icon.parent.width })
+    assert.is_true(util.indexOf(fake.created, label("3")) > util.indexOf(fake.created, icon))
+    fake.writes = 0
+    list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
+    assert.are.equal(0, fake.writes)
+  end)
 
   it("sorts by time left, longest at the bottom or the top in either grow, untimed as the longest", function()
     local list = entries()

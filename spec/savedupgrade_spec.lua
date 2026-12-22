@@ -2,6 +2,7 @@ local fakeStore = require("spec/support/fake_store")
 local presets = require("src/presets")
 local savedupgrade = require("src/savedupgrade")
 local settings = require("src/settings")
+local showrules = require("src/showrules")
 local templates = require("src/templates")
 
 local BONE_SHIELD = "30099"
@@ -65,7 +66,7 @@ describe("savedupgrade", function()
   it("moves Bone Shield from combat to upkeep once, so moving it back holds", function()
     local store = fakeStore({ auras = { [BONE_SHIELD] = "combat", ["30078"] = "combat" } })
     local s = settings.load(store)
-    assert.are.same({ [BONE_SHIELD] = "upkeep", ["30078"] = "combat" }, s.auras())
+    assert.are.same({ "upkeep", "combat" }, { s.auras()[BONE_SHIELD], s.auras()["30078"] })
     s.setAuraCategory(BONE_SHIELD, "combat")
     assert.are.equal("combat", settings.load(store).auras()[BONE_SHIELD])
   end)
@@ -324,6 +325,71 @@ describe("savedupgrade", function()
       new.anchors().globalbar.target,
       new.anchors().resource.target,
     })
+  end)
+
+  it("keeps an earlier profile's duo and party cells as they drew, but for what it saved", function()
+    local function cells(data)
+      local tiers = settings.load(fakeStore(data)).partyTiers()
+      local out = {}
+      for _, id in ipairs({ "duo", "party" }) do
+        local t = tiers[id]
+        out[id] = table.concat({ t.w, t.h, t.fill, t.tagPlace, t.tagGrow }, " ")
+      end
+      return out
+    end
+    local old = { duo = "112 46 rows in7 row", party = "84 40 rows in7 row" }
+    assert.are.same(old, cells({ upgraded = { version = 10 } }))
+    local saved = { tiers = { party = { w = 90, fill = "columns", tagPlace = "top1" } }, grid = { fill = "columns" } }
+    assert.are.same(
+      { duo = "112 46 columns in7 row", party = "90 40 columns top1 row" },
+      cells({ upgraded = { version = 10 }, party = saved })
+    )
+    local new = { duo = "112 45 columns left2 column", party = "112 45 columns left2 column" }
+    assert.are.same(new, cells({}))
+  end)
+
+  it("starts an earlier profile's large and raid cells afresh, but for one it changed", function()
+    local function cells(tiers)
+      local data = { upgraded = { version = 11 }, party = { tiers = tiers } }
+      local out = {}
+      for _, id in ipairs({ "large", "raid" }) do
+        local t = settings.load(fakeStore(data)).partyTiers()[id]
+        out[id] = table.concat({ t.w, t.h, t.rows, t.fill, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
+      end
+      return out
+    end
+    local new = { large = "112 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
+    -- Saved whole at the old start, as a save of any size leaves them.
+    local large =
+      { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row", tagLine = 2 }
+    assert.are.same(new, cells({ large = large, raid = { w = 66, h = 22, fill = "rows", colour = "gold" } }))
+    assert.are.same(
+      { large = "80 30 4 rows in7 3 2 default", raid = "66 22 5 rows right2 3 2 default" },
+      cells({ large = { h = 30 }, raid = { tagPlace = "right2" } })
+    )
+  end)
+
+  it("tracks the spirits in one upkeep icon and gives a running buff its light and its time in the middle", function()
+    local army = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP
+    local function load(version)
+      return settings.load(fakeStore({
+        upgraded = { version = version },
+        auras = { [tostring(army)] = "combat" },
+        appearance = { runBorder = "solid" },
+        bars = { names = {} },
+        ["bar/major"] = { title = "Major", buffStyle = "bar", labels = { buff = { place = 7 } } },
+        ["bar/rotation"] = { title = "Rotation", buffStyle = "plate", labels = { buff = { place = 9 } } },
+      }))
+    end
+    local s = load(12)
+    assert.are.same({ "upkeep", true }, { s.auras()[tostring(army)], s.keepsUp(army) })
+    assert.is_true(showrules.weaponPasses(s.auraRule("buffs", army), { style = "necromancy" }))
+    assert.is_false(showrules.weaponPasses(s.auraRule("buffs", army), { style = "magic" }))
+    assert.are.equal("light", s.appearance().runBorder)
+    local major, rotation = s.group("major"), s.group("rotation")
+    assert.are.same({ "bar", 5 }, { major.buffStyle, major.labels.buff.place })
+    assert.are.same({ "large", 9 }, { rotation.buffStyle, rotation.labels.buff.place })
+    assert.are.same({ "combat", "solid" }, { load(13).auras()[tostring(army)], load(13).appearance().runBorder })
   end)
 
   it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()

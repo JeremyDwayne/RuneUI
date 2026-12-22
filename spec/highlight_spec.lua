@@ -6,12 +6,12 @@ describe("highlight", function()
 
   it("paints each border as a fixed shape, and none as nothing", function()
     local counts = {}
-    for _, border in ipairs({ "solid", "double", "dashed", "corners" }) do
+    for _, border in ipairs({ "light", "solid", "double", "dashed", "corners" }) do
       local holder = {}
       highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, border)
       counts[border] = #holder.frame.rects
     end
-    assert.are.same({ solid = 4, double = 12, dashed = 22, corners = 8 }, counts)
+    assert.are.same({ light = 4, solid = 4, double = 12, dashed = 22, corners = 8 }, counts)
     local holder = {}
     highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, "none")
     assert.is_nil(holder.frame)

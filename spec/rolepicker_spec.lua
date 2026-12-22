@@ -20,8 +20,9 @@ local function create()
   tracker.read({ open = true, rows = { { name = "Oakhelm" } } })
   local state = { refreshes = 0 }
   local picker = rolepicker.create(root, {
-    tag = tracker.tag,
-    setTag = tracker.setTag,
+    tags = tracker.tags,
+    toggleTag = tracker.toggleTag,
+    clearTags = tracker.clearTags,
     bosses = BOSSES,
     refresh = function()
       state.refreshes = state.refreshes + 1
@@ -38,19 +39,32 @@ local function field()
 end
 
 describe("rolepicker.layout", function()
-  it("puts the tag field first, then Base tank and None, then each boss's tags four to a row under its name", function()
+  it("puts the chosen tags' line and the field first, then Base tank and None, then each boss's tags", function()
     local layout = rolepicker.layout(BOSSES)
-    assert.are.same({ 196, 192 }, { layout.w, layout.h })
-    assert.are.same({ x = 8, y = 32, w = 180, h = 24 }, layout.field)
-    assert.are.same({ x = 8, y = 60, w = 42, h = 20, label = "BT", tag = "BT" }, layout.tiles[1])
-    assert.are.same({ x = 54, y = 60, w = 42, h = 20, label = "None", tag = false }, layout.tiles[2])
+    assert.are.same({ 196, 212, 32 }, { layout.w, layout.h, layout.chips })
+    assert.are.same({ x = 8, y = 52, w = 180, h = 24 }, layout.field)
+    assert.are.same({ x = 8, y = 80, w = 42, h = 20, label = "BT", tag = "BT" }, layout.tiles[1])
+    assert.are.same({ x = 54, y = 80, w = 42, h = 20, label = "None", tag = false }, layout.tiles[2])
     assert.are.same(
-      { { text = "Vorago", x = 8, y = 84, w = 180, h = 16 }, { text = "Raids", x = 8, y = 148, w = 180, h = 16 } },
+      { { text = "Vorago", x = 8, y = 104, w = 180, h = 16 }, { text = "Raids", x = 8, y = 168, w = 180, h = 16 } },
       layout.heads
     )
-    assert.are.same({ 146, 100, "Vit" }, { layout.tiles[6].x, layout.tiles[6].y, layout.tiles[6].tag })
-    assert.are.same({ 8, 124, "PT" }, { layout.tiles[7].x, layout.tiles[7].y, layout.tiles[7].tag })
-    assert.are.same({ 54, 164, "CPR" }, { layout.tiles[9].x, layout.tiles[9].y, layout.tiles[9].tag })
+    assert.are.same({ 146, 120, "Vit" }, { layout.tiles[6].x, layout.tiles[6].y, layout.tiles[6].tag })
+    assert.are.same({ 8, 144, "PT" }, { layout.tiles[7].x, layout.tiles[7].y, layout.tiles[7].tag })
+    assert.are.same({ 54, 184, "CPR" }, { layout.tiles[9].x, layout.tiles[9].y, layout.tiles[9].tag })
+  end)
+
+  it("lists the chosen tags whole, starting a line when one is full", function()
+    local chips, extra = rolepicker.chips({ "BT", "Bomb" })
+    assert.are.same({ { text = "BT", x = 8, y = 0, w = 32 }, { text = "Bomb", x = 44, y = 0, w = 46 } }, chips)
+    assert.are.equal(0, extra)
+    local lines = {}
+    chips, extra = rolepicker.chips({ "Chinner", "Bomb", "BT", "Protector" })
+    for i, chip in ipairs(chips) do
+      lines[i] = chip.y // 20
+      assert.is_true(chip.x + chip.w <= 188)
+    end
+    assert.are.same({ { 0, 0, 0, 1 }, 20 }, { lines, extra })
   end)
 end)
 
@@ -68,61 +82,96 @@ end)
 describe("rolepicker", function()
   before_each(fake.reset)
 
-  it("opens at the place given, kept on the screen, names the member and marks their tag", function()
+  -- Whether the tile reading tag is marked as chosen.
+  local function marked(tag)
+    return fake.find(function(c, d)
+      return d.content == tag and d.rgb == draw.WINDOW.accentText and d.font == draw.FONTS.body and fake.shown(c)
+    end) ~= nil
+  end
+
+  it("opens at the place given, kept on the screen, names the member and marks each of their tags", function()
     local picker, _, tracker = create()
-    tracker.setTag("Oakhelm", "TL5")
+    tracker.toggleTag("Oakhelm", "TL5")
+    tracker.toggleTag("Oakhelm", "NT")
     picker.open("Oakhelm", 990, 100)
     assert.is_true(picker.isOpen())
     assert.is_truthy(label("Oakhelm"))
     assert.are.equal(1000 - 196, label("Oakhelm").parent.x)
-    assert.are.equal(draw.WINDOW.accentText, label("TL5").rgb)
-    assert.are.equal(draw.WINDOW.text, label("Bomb").rgb)
+    assert.are.same({ true, true, false, false }, { marked("TL5"), marked("NT"), marked("Bomb"), marked("None") })
   end)
 
-  it("sets a pressed tag as the member's, redraws the HUD and hides, holding nothing after the next tick", function()
-    local picker, root, tracker, state = create()
+  it("gives each pressed tag and takes off one pressed again, staying open, and None takes them all off", function()
+    local picker, _, tracker, state = create()
     picker.open("Oakhelm", 100, 100)
+    assert.is_true(marked("None"))
     fake.press("Bomb")
-    assert.are.equal("Bomb", tracker.tag("Oakhelm"))
-    assert.are.equal(1, state.refreshes)
-    assert.is_false(picker.isOpen())
-    -- The press runs inside the tile's own hook, so the picker is only hidden until a tick.
-    assert.is_nil(label("Oakhelm"))
-    assert.is_true(fake.live(root) > 0)
-    picker.tick()
-    assert.are.equal(0, fake.live(root))
-    picker.open("Oakhelm", 100, 100)
+    fake.press("TL5")
+    assert.are.same({ "Bomb", "TL5" }, tracker.tags("Oakhelm"))
+    assert.are.same({ 2, true, false }, { state.refreshes, picker.isOpen(), marked("None") })
+    fake.press("Vit")
+    fake.press("Vit")
+    assert.are.same({ "Bomb", "TL5" }, tracker.tags("Oakhelm"))
+    fake.press("x")
+    assert.are.same({ "TL5" }, tracker.tags("Oakhelm"))
     fake.press("None")
-    assert.is_nil(tracker.tag("Oakhelm"))
+    assert.are.same({}, tracker.tags("Oakhelm"))
   end)
 
-  it("sets a tag as it is typed, marking a tile it matches, and closes on Enter", function()
+  it("does nothing on the x of a tag whose member has just left the group", function()
+    local picker, _, tracker, state = create()
+    tracker.toggleTag("Oakhelm", "Bomb")
+    picker.open("Oakhelm", 100, 100)
+    for _ = 1, party.LEFT_READS do
+      tracker.read({ open = true, rows = { { name = "Mirelle" } } })
+    end
+    fake.press("x")
+    assert.are.equal(0, state.refreshes)
+  end)
+
+  it("takes any number of tags, growing upward for each line of them so the tiles stay under the mouse", function()
+    local picker, _, tracker = create()
+    picker.open("Oakhelm", 100, 100)
+    local layer, body = label("Oakhelm").parent, label("Vorago").parent
+    local tiles = layer.y + body.y
+    for _, tag in ipairs({ "BT", "TL5", "Vit", "NT", "CPR", "PT" }) do
+      fake.press(tag)
+      assert.are.equal(tiles, layer.y + body.y)
+    end
+    assert.are.same({ "BT", "TL5", "Vit", "NT", "CPR", "PT" }, tracker.tags("Oakhelm"))
+    assert.are.same({ 80, 232 }, { layer.y, layer.height })
+    -- With no room over it, it grows down instead.
+    picker.open("Oakhelm", 100, 0)
+    assert.are.equal(0, label("Oakhelm").parent.y)
+  end)
+
+  it("gives a typed tag on Enter, once, and clears the field, leaving it alone as it is typed", function()
     local picker, _, tracker, state = create()
     picker.open("Oakhelm", 100, 100)
     local results = ui.InputFieldActionResult
-    fake.hook(field(), "ONCONTENTCHANGED", results.CONTENT_CHANGE, "CPR")
-    assert.are.equal("CPR", tracker.tag("Oakhelm"))
-    assert.are.equal(1, state.refreshes)
-    assert.are.equal(draw.WINDOW.accentText, label("CPR").rgb)
-    assert.is_true(picker.isOpen())
-    -- Losing focus with nothing typed leaves the tag alone.
-    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT_ON_FOCUS_LOSS, "")
-    assert.are.equal("CPR", tracker.tag("Oakhelm"))
-    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT, "CPR")
-    assert.is_false(picker.isOpen())
+    fake.hook(field(), "ONCONTENTCHANGED", results.CONTENT_CHANGE, "Kite")
+    assert.are.same({ {}, 0 }, { tracker.tags("Oakhelm"), state.refreshes })
+    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT, "Kite")
+    assert.are.same({ { "Kite" }, "", true }, { tracker.tags("Oakhelm"), field().content, picker.isOpen() })
+    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT, "Kite")
+    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT, " ")
+    fake.hook(field(), "ONCONTENTCHANGED", results.SUBMIT_ON_FOCUS_LOSS, "Other")
+    assert.are.same({ "Kite" }, tracker.tags("Oakhelm"))
   end)
 
-  it("closes on a click elsewhere on the screen, leaving the tag alone", function()
+  it("closes on a click elsewhere on the screen, holding nothing after the next tick and leaving the tags", function()
     local picker, root, tracker = create()
-    tracker.setTag("Oakhelm", "NT")
+    tracker.toggleTag("Oakhelm", "NT")
     picker.open("Oakhelm", 100, 100)
     local catcher = fake.find(function(c, d)
       return d.hooks.ONCLICK ~= nil and c.width == 1000 and c.height == 800
     end)
     fake.hook(catcher, "ONCLICK")
     assert.is_false(picker.isOpen())
+    -- The click runs inside the picker's own hook, so it is only hidden until a tick.
+    assert.is_nil(label("Oakhelm"))
+    assert.is_true(fake.live(root) > 0)
     picker.tick()
     assert.are.equal(0, fake.live(root))
-    assert.are.equal("NT", tracker.tag("Oakhelm"))
+    assert.are.same({ "NT" }, tracker.tags("Oakhelm"))
   end)
 end)

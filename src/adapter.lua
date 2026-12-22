@@ -144,12 +144,20 @@ local weapons = nil
 local handsRead = false
 local hands = nil
 
+-- Whether the worn gear and the backpack have had an update since adapter.amuletChange last ran, and each one's
+-- { ids, marks } as it last read them, by GetSlot's index: see readItems.
+local updated = { worn = true, pack = true }
+local held = { worn = { ids = {}, marks = {} }, pack = { ids = {}, marks = {} } }
+
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
 function adapter.inventoryChanged(e)
   local id = read(e.inv, "id")
   if id == nil or id == interfaces.WORN_INV then
+    updated.worn = true
     adapter.gearChanged()
+  elseif id == interfaces.BACKPACK_INV then
+    updated.pack = true
   end
 end
 
@@ -225,22 +233,86 @@ local function offhandWorn()
   return obj ~= nil and obj.id ~= -1
 end
 
--- The worn main-hand and off-hand slots by the client's 1-based index.
+-- The worn main-hand and neck slots by the client's 1-based index, and what every Essence of Finality's name holds, in
+-- lower case. Each dye colour of the amulet is an item of its own, and two of one colour are the same item.
 local MAINHAND_SLOT = 4
+local NECK_SLOT = 3
+local ESSENCE_NAME = "essence of finality"
+
+-- The item in the slot at index of inv as { id, name, lower }, or nil when it is empty.
+local function readSlot(inv, index)
+  local slot = inv:GetSlot(index)
+  local obj = slot and slot.obj
+  local objID = obj and read(obj, "id")
+  if objID ~= nil and objID ~= -1 then
+    local name = read(obj, "name") or ""
+    return { id = objID, name = name, lower = name:lower() }
+  end
+end
 
 local function readWeapons()
   local inv = Inventory.Find(interfaces.WORN_INV)
   local out = {}
   for _, index in ipairs({ MAINHAND_SLOT, OFFHAND_SLOT }) do
-    local slot = inv:GetSlot(index)
-    local obj = slot and slot.obj
-    local objID = obj and read(obj, "id")
-    if objID ~= nil and objID ~= -1 then
-      local name = read(obj, "name") or ""
-      out[#out + 1] = { id = objID, name = name, lower = name:lower() }
-    end
+    out[#out + 1] = readSlot(inv, index)
   end
   return out
+end
+
+-- Whether each item id seen is an Essence of Finality's.
+local isEssence = {}
+
+-- Every slot of the inventory with invID: ids, each one's item id when it is an Essence of Finality or false, and
+-- marks, a number each that changes with its item or count.
+local function readItems(invID)
+  local ids, marks = {}, {}
+  for i, slot in ipairs(Inventory.Find(invID):GetSlots()) do
+    local objID = read(slot.obj, "id") or -1
+    if isEssence[objID] == nil then
+      isEssence[objID] = (read(slot.obj, "name") or ""):lower():find(ESSENCE_NAME, 1, true) ~= nil
+    end
+    ids[i] = isEssence[objID] and objID
+    marks[i] = objID * 0x100000000 + (read(slot, "count") or 0)
+  end
+  return { ids = ids, marks = marks }
+end
+
+-- Whether every slot of now holds the item and count it did in was, both lists of marks.
+local function sameItems(was, now)
+  for i, mark in ipairs(now) do
+    if was[i] ~= mark then
+      return false
+    end
+  end
+  return #was == #now
+end
+
+local function readAmulets()
+  local alike = updated.worn and updated.pack
+  for kind, invID in pairs({ worn = interfaces.WORN_INV, pack = interfaces.BACKPACK_INV }) do
+    if updated[kind] then
+      local now = readItems(invID)
+      alike = alike and (kind == "worn" or sameItems(held.pack.marks, now.marks))
+      held[kind] = now
+    end
+  end
+  return { worn = held.worn.ids[NECK_SLOT] or nil, pack = held.pack.ids, alike = alike }
+end
+
+-- Where each Essence of Finality is after the worn gear or the backpack changed, as src/amulets takes it: { worn, pack,
+-- alike }, by GetSlot's index. The client updates both at once when two amulets with one item id swap, and no item or
+-- count in the backpack changes, which is what alike says. nil when nothing changed since the last call or the client
+-- does not read.
+function adapter.amuletChange()
+  if not (updated.worn or updated.pack) then
+    return nil
+  end
+  local ok, change = pcall(readAmulets)
+  if not ok then
+    return nil
+  end
+  updated.worn, updated.pack = false, false
+  return change
 end
 
 -- The worn weapons as src/cooldowns wear takes them: a list of { id, name, lower }, main hand first, with lower the
@@ -1033,15 +1105,21 @@ end
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, keybind } } }, and ticks since every
--- keybind label was read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus the
+-- id of the item a slot holds, and ticks since every keybind label was read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
--- { [iconSpriteID] = { keybind, usable } } for every filled action bar slot. keybind is nil on a slot with none,
--- and usable is false while the client dims the slot's icon. An ability on several bars reads from the first
--- bar, main bar first, whose slot has a keybind. Reads each slot's icon every tick, and its keybind label only
--- when the icon changed or every KEYBIND_TICKS ticks.
+-- The icon of a slot whose icon component c shows sprite: minus the item id for a slot holding an item.
+local function slotIcon(c, sprite)
+  local objID = sprite == interfaces.SLOT_ITEM and read(c, "associatedObjectID")
+  return objID and objID >= 0 and -objID or sprite
+end
+
+-- { [icon] = { keybind, usable } } for every filled action bar slot, by its icon's sprite id, or minus the item id
+-- for a slot holding an item. keybind is nil on a slot with none, and usable is false while the client dims the slot's
+-- icon. An ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads each
+-- slot's icon every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS
@@ -1064,11 +1142,18 @@ function adapter.barSlots()
       else
         local entry = cache[slot]
         if entry == nil or entry.sprite ~= sprite or rereadKeybinds then
-          entry = { sprite = sprite, keybind = label(bar.id, base + interfaces.SLOT_KEYBIND) }
+          entry = {
+            sprite = sprite,
+            icon = slotIcon(icon, sprite),
+            keybind = label(bar.id, base + interfaces.SLOT_KEYBIND),
+          }
           cache[slot] = entry
         end
-        if slots[sprite] == nil or slots[sprite].keybind == nil then
-          slots[sprite] = { keybind = entry.keybind, usable = read(icon, "rgb") ~= interfaces.SLOT_DIM }
+        if slots[entry.icon] == nil or slots[entry.icon].keybind == nil then
+          slots[entry.icon] = {
+            keybind = entry.keybind,
+            usable = read(icon, "rgb") ~= interfaces.SLOT_DIM,
+          }
         end
       end
     end
@@ -1081,7 +1166,7 @@ end
 function adapter.slotSprite(bar, slot)
   local cache = slotCache[interfaces.QUEUED_BARS[bar]]
   local entry = cache and slot and cache[slot + interfaces.QUEUED_SLOT_OFFSET]
-  return entry and entry.sprite
+  return entry and entry.icon
 end
 
 -- Structs ---------------------------------------------------------------------------------------------------
@@ -1253,11 +1338,11 @@ end
 -- Ability descriptions by cooldown key, read once; false when the struct is missing or has none.
 local abilityInfo = {}
 
--- The description of the ability struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
+-- The description of the ability or spell struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
 -- tooltips, or nil. Each key reads the client once, on its first hover.
 function adapter.abilityInfo(key)
   if abilityInfo[key] == nil then
-    abilityInfo[key] = text(readAbilityInfo, key) or false
+    abilityInfo[key] = text(readAbilityInfo, key) or text(readStructInfo, key) or false
   end
   return abilityInfo[key] or nil
 end

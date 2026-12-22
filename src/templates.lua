@@ -46,6 +46,7 @@ end
 -- Gear and ability effects no cooldown icon shows.
 entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat", true)
 entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat", true) -- Death Spark
+item(id.Obj.NECRO_RASIAL_ARMGUARD_T95, "combat", true) -- Death Essence
 item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW, "combat", true)
 item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5, "combat", true) -- Deathspore's free cast
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
@@ -133,14 +134,12 @@ end
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
 local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 45, 220, 45
--- The src/party tiers every template fills by columns, a duo's and a party's cells in one column.
-local COLUMNS = { "duo", "party" }
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- What every template starts from before its own changes: LOOK, every party size showing the player's own cell with a
--- duo's and a party's in one column, and the Defensives buff group, the first, which src/savedlayout places over the
+-- What every template starts from before its own changes: LOOK, every party size showing the player's own cell, and the
+-- Defensives buff group, the first, which src/savedlayout places over the
 -- combat buffs, holding the defensive abilities' buffs by ability key. The global cooldown on adrenaline and the party
 -- grid's place are the src/bardefs and src/savedlayout defaults, which a template keeps as it is marked current.
 local function base(s)
@@ -149,9 +148,6 @@ local function base(s)
   end
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
-  end
-  for _, id in ipairs(COLUMNS) do
-    s.setPartyTier(id, "fill", "columns")
   end
   local name = s.addBuffGroup()
   s.renameBuffGroup(name, "Defensives")
@@ -168,6 +164,18 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(ENDGAME)
       fillAuras(s, true)
+      s.trackArmy()
+      -- Magic's Major bar holds seven with the special attacks.
+      s.setGroup("major", "perRow", 7)
+      for _, key in ipairs(presets.SPECIALS) do
+        s.remove("utility", nil, key)
+        for style in pairs(presets.STYLES) do
+          s.add("major", style, key)
+        end
+      end
+      for _, key in ipairs(presets.ENDGAME_UTILITY) do
+        s.add("utility", nil, key)
+      end
     end,
   },
   {
@@ -175,6 +183,7 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(LEVELING)
       fillAuras(s, false)
+      s.trackArmy()
     end,
   },
   { name = "Skilling", build = skilling },

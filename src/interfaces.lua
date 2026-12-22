@@ -91,6 +91,8 @@ interfaces.SLOT_BUTTON = 1
 interfaces.SLOT_ICON = 2
 interfaces.SLOT_KEYBIND = 9
 interfaces.SLOT_DIM = 0x333333
+-- The sprite a slot holding an item shows, the item being its icon's associatedObjectID.
+interfaces.SLOT_ITEM = id.Sprite.COMBATV2_BLANK_ABILITY
 -- The native bar each COMBATV2_QUEUED_BAR value names, and the offset from COMBATV2_QUEUED_SLOT, counted from 1,
 -- to the bar's slot counted from 0. A queue from a bar not listed draws no border.
 interfaces.QUEUED_BARS = {
@@ -168,7 +170,7 @@ interfaces.GROUP_BASE = static(id.Component.GROUP_CHILD__BASE)
 interfaces.GROUP_LIST_AREA = static(id.Component.GROUP_CHILD__SCROLLING_AREA)
 -- The layer whose dynamic children are the member rows' click areas, the first row's being child 0.
 interfaces.GROUP_CLICK_AREA = static(id.Component.GROUP_CHILD__CLICK_AREA)
--- The op of a member row's Set team entry, which every row's right click menu holds.
+-- The op of a member row's Set team entry, seen on the leader's own row.
 interfaces.GROUP_ROW_TEAM_OP = 7
 -- The group window's buttons. Icon buttons are a 24px layer static holding an icon sprite static: set status,
 -- invite by name, loot share, leave group, invitation setting, start game, create group, want members and find
@@ -285,8 +287,9 @@ interfaces.MINIMAP = id.Interface.TOPLEVEL_V2_MINIMAP
 interfaces.MINIMAP_ROOT = static(id.Component.TOPLEVEL_V2_MINIMAP__MINIMAP)
 interfaces.CLOCK_TEXT = static(id.Component.TOPLEVEL_V2_MINIMAP__CLOCK_TEXT)
 
--- The worn-equipment inventory.
+-- The worn-equipment inventory and the backpack.
 interfaces.WORN_INV = id.Inv.WORN
+interfaces.BACKPACK_INV = id.Inv.INV
 
 local function index(obj, field)
   return obj[field]

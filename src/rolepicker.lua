@@ -1,10 +1,12 @@
--- The role picker: a popup that sets one group member's tag. A field for a typed tag sits at the top, then Base
--- tank and None, then each boss's tags as tiles under its name. It sits on the plugin layer that draws over
--- game windows, builds as it opens and is destroyed on the tick after it closes, so it holds none of that
--- layer's ids while closed.
+-- The role picker: a popup that sets one group member's tags, as many as they need. The tags they have sit at the top,
+-- each with an x that takes it off, on as many lines as they fill, over a field for a typed one, then Base tank and
+-- None, then each boss's tags as tiles under its name. It stays open as tags are picked. It sits on the plugin layer
+-- that draws over game windows, builds as it opens and is destroyed on the tick after it closes, so it holds none of
+-- that layer's ids while closed.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local party = require("src/party")
+local util = require("src/util")
 
 local rolepicker = {}
 
@@ -17,13 +19,19 @@ local INNER = COLUMNS * TILE_W + (COLUMNS - 1) * GAP
 local TITLE_H = 20
 local FIELD_H = 24
 local HEAD_H = 16
+-- A chosen tag's height and one character's width, the padding round its text, and its x's width.
+local CHIP_H = 16
+local CHAR_W = 7
+local CHIP_PAD = 6
+local X_W = 12
 
--- Lays the picker out for bosses, a list of { name, tags }. Returns { w, h, field, tiles, heads }: field is the
--- tag field's box, tiles each { x, y, w, h, label, tag } with tag false for None, and heads each boss name's
--- { text, x, y, w, h }.
+-- Lays the picker out for bosses, a list of { name, tags }, with one line of chosen tags. Returns { w, h, chips, field,
+-- tiles, heads }: chips is the top of that line, field the tag field's box, tiles each { x, y, w, h, label, tag } with
+-- tag false for None, and heads each boss name's { text, x, y, w, h }.
 function rolepicker.layout(bosses)
   local tiles, heads = {}, {}
-  local y = PAD + TITLE_H + GAP
+  local chips = PAD + TITLE_H + GAP
+  local y = chips + CHIP_H + GAP
   local field = { x = PAD, y = y, w = INNER, h = FIELD_H }
   y = y + FIELD_H + GAP
   -- Adds a tile per tag, COLUMNS to a row, and moves y below them.
@@ -44,15 +52,31 @@ function rolepicker.layout(bosses)
     y = y + HEAD_H
     rows(boss.tags)
   end
-  return { w = INNER + 2 * PAD, h = y - GAP + PAD, field = field, tiles = tiles, heads = heads }
+  return { w = INNER + 2 * PAD, h = y - GAP + PAD, chips = chips, field = field, tiles = tiles, heads = heads }
 end
 
--- root is the plugin layer that draws over game windows. deps: { tag(name) and setTag(name, tag) = a src/party
--- tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. Returns
--- { open(name, x, y), close(), isOpen(), tick() }: open shows the picker for the member called name with its
--- corner at x, y on the screen, moved to stay on it. A click on a tile sets that tag and closes it. A typed tag
--- is set as it is typed, and Enter closes it, as does its X or a click anywhere else. close hides it, since it
--- runs inside the picker's own hooks, and tick, run each server tick, destroys what close hid.
+-- The chosen tags as { text, x, y, w } each, y from the first line's top and w taking in its x, starting a line when
+-- the last is full, and how much taller than one line they are.
+function rolepicker.chips(tags)
+  local out, x, y = {}, PAD, 0
+  for i, tag in ipairs(tags) do
+    local w = CHAR_W * math.max(2, #tag) + CHIP_PAD + X_W
+    if x > PAD and x + w > PAD + INNER then
+      x, y = PAD, y + CHIP_H + GAP
+    end
+    out[i] = { text = tag, x = x, y = y, w = w }
+    x = x + w + GAP
+  end
+  return out, y
+end
+
+-- root is the plugin layer that draws over game windows. deps: { tags(name), toggleTag(name, tag) and clearTags(name) =
+-- a src/party tracker's, bosses = the list rolepicker.layout takes, refresh = function redrawing the HUD }. Returns
+-- { open(name, x, y), close(), isOpen(), tick() }: open shows the picker for the member called name with its corner at
+-- x, y on the screen, moved to stay on it. A second line of chosen tags grows it upward, so the tiles stay under the
+-- mouse while there is room over it. A click on a tile gives that tag or takes it off, and one on None takes
+-- them all off. Enter gives the typed tag and clears the field. Its X or a click anywhere else closes it. close hides
+-- it, since it runs inside the picker's own hooks, and tick, run each server tick, destroys what close hid.
 function rolepicker.create(root, deps)
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
@@ -90,48 +114,110 @@ function rolepicker.create(root, deps)
     draw.set(catcher, "alpha", 0)
     draw.on(catcher, "ONCLICK", picker.close)
     local layer = draw.new(ui.Layer, root)
-    draw.pos(layer, clamp(x, 0, math.max(0, rootW - layout.w)), clamp(y, 0, math.max(0, rootH - layout.h)))
-    draw.size(layer, layout.w, layout.h)
+    x, y = clamp(x, 0, math.max(0, rootW - layout.w)), clamp(y, 0, math.max(0, rootH - layout.h))
     shown = { layer = layer, catcher = catcher }
     -- The edge takes the clicks between tiles, so they do not close the picker.
-    draw.hitArea(draw.rect(layer, W.bronze, 0, 0, layout.w, layout.h))
-    draw.rect(layer, W.popup, 1, 1, layout.w - 2, layout.h - 2)
+    local edge = draw.hitArea(draw.rect(layer, W.bronze, 0, 0, 0, 0))
+    local face = draw.rect(layer, W.popup, 1, 1, 0, 0)
+    -- Everything under the chosen tags, moved down as one by their lines past the first.
+    local body = draw.new(ui.Layer, layer)
+    draw.size(body, layout.w, layout.h)
     local title = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, PAD, PAD, INNER, TITLE_H)
     draw.set(title, "content", name)
     controls.closeButton(layer, layout.w - PAD - controls.CLOSE_SIZE, PAD, picker.close)
     for _, head in ipairs(layout.heads) do
-      local text = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, head.x, head.y, head.w, head.h)
+      local text = draw.windowText(body, draw.FONTS.small, ui.AlignMode.TOPLEFT, head.x, head.y, head.w, head.h)
       draw.set(text, "content", head.text)
     end
 
-    local group = controls.optionGroup(layer)
-    local options = {}
-    -- Marks the tiles reading the member's tag, or None when they have none.
+    local group = controls.optionGroup(body)
+    local options, chips = {}, {}
+    local addChip
+    -- Shows the member's tags on their lines, sizes the picker to them and marks each one's tile, or None with none.
     local function mark()
-      local tag = deps.tag(name) or false
+      local tags = deps.tags(name)
+      local models, extra = rolepicker.chips(tags)
+      local h = layout.h + extra
+      draw.pos(layer, x, clamp(y - extra, 0, math.max(0, rootH - h)))
+      draw.size(layer, layout.w, h)
+      draw.size(edge, layout.w, h)
+      draw.size(face, layout.w - 2, h - 2)
+      draw.pos(body, 0, extra)
+      for i = #chips + 1, #models do
+        addChip(i)
+      end
+      for i, chip in ipairs(chips) do
+        local model = models[i]
+        draw.hideAll(chip.parts, model == nil)
+        if model ~= nil then
+          local gold, top = tags[i] == party.BASE_TANK, layout.chips + model.y
+          draw.pos(chip.edge, model.x, top)
+          draw.size(chip.edge, model.w - X_W, CHIP_H)
+          draw.pos(chip.face, model.x + 1, top + 1)
+          draw.size(chip.face, model.w - X_W - 2, CHIP_H - 2)
+          draw.pos(chip.text, model.x, top)
+          draw.size(chip.text, model.w - X_W, CHIP_H)
+          draw.pos(chip.x, model.x + model.w - X_W, top)
+          draw.pos(chip.hit, model.x, top)
+          draw.size(chip.hit, model.w, CHIP_H)
+          draw.set(chip.edge, "rgb", gold and W.accent or W.text)
+          draw.set(chip.face, "rgb", gold and W.accent or W.border)
+          draw.set(chip.text, "rgb", gold and W.accentText or W.text)
+          draw.set(chip.text, "content", model.text)
+        end
+      end
       for i, tile in ipairs(layout.tiles) do
-        controls.showOption(options[i], tile.tag == tag)
+        controls.showOption(options[i], tile.tag == false and #tags == 0 or util.indexOf(tags, tile.tag) ~= nil)
       end
     end
+    local function toggle(tag)
+      deps.toggleTag(name, tag)
+      deps.refresh()
+      mark()
+    end
+    -- Builds the i-th chosen tag's parts, the first time the member has that many.
+    function addChip(i)
+      local chip = {
+        edge = draw.rect(layer, W.text, 0, 0, 0, 0),
+        face = draw.rect(layer, W.border, 0, 0, 0, 0),
+        text = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
+        x = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, X_W, CHIP_H),
+        hit = draw.hitArea(draw.rect(layer, W.border, 0, 0, 0, 0)),
+      }
+      draw.set(chip.text, "isShadowed", false)
+      draw.set(chip.x, "content", "x")
+      draw.set(chip.hit, "alpha", 0)
+      draw.on(chip.hit, "ONCLICK", function()
+        -- The tags go with a member who leaves while the picker is open.
+        local tag = deps.tags(name)[i]
+        if tag ~= nil then
+          toggle(tag)
+        end
+      end)
+      chip.parts = { chip.edge, chip.face, chip.text, chip.x, chip.hit }
+      chips[i] = chip
+    end
     for i, tile in ipairs(layout.tiles) do
-      options[i] = controls.option(layer, tile.label, tile.x, tile.y, tile.w, tile.h, function()
-        deps.setTag(name, tile.tag or nil)
-        deps.refresh()
-        picker.close()
+      options[i] = controls.option(body, tile.label, tile.x, tile.y, tile.w, tile.h, function()
+        if tile.tag then
+          toggle(tile.tag)
+        else
+          deps.clearTags(name)
+          deps.refresh()
+          mark()
+        end
       end, group)
     end
     mark()
 
     local f = layout.field
-    local field = controls.inputField(layer, f.x, f.y, f.w, f.h, party.MAX_TAG)
+    local field = controls.inputField(body, f.x, f.y, f.w, f.h, party.MAX_TAG)
+    draw.set(field, "emptyText", "Type a tag, then Enter")
     controls.onEdit(field, function(_, reason, contents)
-      local results = ui.InputFieldActionResult
-      if reason == results.CONTENT_CHANGE then
-        deps.setTag(name, contents)
-        deps.refresh()
-        mark()
-      elseif reason == results.SUBMIT then
-        picker.close()
+      local tag = reason == ui.InputFieldActionResult.SUBMIT and (contents or ""):match("^%s*(.-)%s*$") or ""
+      if tag ~= "" and util.indexOf(deps.tags(name), tag) == nil then
+        toggle(tag)
+        field.content = ""
       end
     end)
   end

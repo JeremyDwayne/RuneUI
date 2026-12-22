@@ -4,7 +4,7 @@ local presets = require("src/presets")
 -- The names of the books src/abilitybook asks for, in order.
 local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
 local MAGIC = "COMBATV2_ABILITIES_MAGIC_ABILITY_DISPLAY_LIST"
-local BOOKS = 6
+local BOOKS = 6 + 4 -- and a call for each spellbook
 
 local function entry(struct, name, icon, level)
   return { struct = "COMBATV2_ABILITY_" .. struct, name = name, icon = icon, level = level }
@@ -60,12 +60,50 @@ describe("abilitybook", function()
     local book = abilitybook.create(c)
     for i = 1, BOOKS do
       assert.are.equal(i == BOOKS, book.step())
-      assert.are.equal(i, c.reads)
+      assert.are.equal(math.min(i, 6), c.reads)
     end
     assert.is_false(book.step())
     book.retry()
     book.step()
-    assert.are.equal(BOOKS, c.reads)
+    assert.are.equal(6, c.reads)
+  end)
+
+  it("lists every spellbook's spells by book, with or without a cooldown, leaving out one the client lacks", function()
+    local c = client({})
+    c.uncooled.MAGIC_SMOKE_CLOUD = true
+    local struct = c.struct
+    function c.struct(name)
+      if name ~= "MAGIC_ICE_BARRAGE" then
+        return struct(name)
+      end
+    end
+    local book = abilitybook.create(c)
+    readAll(book)
+    local sources = {}
+    for _, key in ipairs({ "VULNERABILITY", "SMOKE_CLOUD", "VENGEANCE", "DUNG_CREATE_GATESTONE" }) do
+      sources[#sources + 1] = rowFor(book, "MAGIC_" .. key).source
+    end
+    assert.are.same({ "Standard spells", "Ancient spells", "Lunar spells", "Dungeoneering spells" }, sources)
+    assert.are.same({ true, nil }, {
+      rowFor(book, "MAGIC_SMOKE_CLOUD").untimed,
+      rowFor(book, "MAGIC_VENGEANCE").untimed,
+    })
+    assert.are.same({ "MAGIC_SMOKE_CLOUD", 2 }, {
+      rowFor(book, "MAGIC_SMOKE_CLOUD").struct,
+      book.info().MAGIC_SMOKE_CLOUD.icon,
+    })
+    assert.is_nil(rowFor(book, "MAGIC_ICE_BARRAGE"))
+  end)
+
+  it("lists the vulnerability bomb under Items", function()
+    local book = abilitybook.create(client({}))
+    readAll(book)
+    local bomb = rowFor(book, "ITEM_VULNERABILITY_BOMB")
+    assert.are.same({ "Vulnerability bomb", "Items", -id.Obj.HERB_VULNERABILITY_BOMB }, {
+      bomb.name,
+      bomb.source,
+      bomb.sprite,
+    })
   end)
 
   it("lists the books' abilities that have a cooldown under their cooldown's key and their book's source", function()

@@ -6,6 +6,7 @@
 local families = require("src/families")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
+local spirits = require("src/spirits")
 local style = require("src/style")
 local timerbars = require("src/timerbars")
 local util = require("src/util")
@@ -25,7 +26,7 @@ local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuf
 local GROUP_TITLE_MAX = 20
 savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
 savedauras.GROUP_LABELS = {
-  Time = { on = true, place = 8, x = 0, y = 0, size = "hud", colour = "hud" },
+  Time = { on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" },
   Stacks = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
 }
 -- Counts every change to the custom groups and every load of them, so a version from another profile never matches.
@@ -34,6 +35,26 @@ local groupsVersion = 0
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
   return type(name) == "string" and math.tointeger(tonumber(name:match("^buffs(%d+)$"))) or nil
+end
+
+-- What a custom buff group holds a debuff by: its kind, "player" for one on you or "target" for one you inflict, and
+-- its icon, a sprite id or minus an item id, such as "target:14310".
+function savedauras.debuffEntry(kind, sprite)
+  return kind .. ":" .. sprite
+end
+
+-- The kind and icon a debuff's entry names, each worked out once, or nil for a buff's or an ability's.
+local debuffs = {}
+function savedauras.debuffOf(entry)
+  local found = debuffs[entry]
+  if found == nil then
+    local kind, sprite = tostring(entry):match("^(%a+):(%-?%d+)$")
+    found = TRACKED_KEYS[kind] ~= nil and { kind = kind, sprite = math.tointeger(tonumber(sprite)) } or false
+    debuffs[entry] = found
+  end
+  if found and found.sprite then
+    return found.kind, found.sprite
+  end
 end
 
 -- An icon map, { [tostring(sprite)] = value }, keeping entries whose key is a whole number, a sprite id or minus an
@@ -151,11 +172,12 @@ local function groupTitle(value)
   return cut ~= "" and cut or nil
 end
 
--- A custom group's entries: whole numbers and ability keys such as "DEFENCE_RESONANCE", each once.
+-- A custom group's entries: whole numbers, ability keys such as "DEFENCE_RESONANCE" and debuffEntry strings, each
+-- once.
 local function readEntries(saved)
   local out = {}
   for _, entry in ipairs(type(saved) == "table" and saved or {}) do
-    local key = type(entry) == "string" and entry:match("^%u[%u%d_]*$")
+    local key = type(entry) == "string" and (entry:match("^%u[%u%d_]*$") or savedauras.debuffOf(entry) and entry)
     local value = key or math.tointeger(entry)
     if value ~= nil and util.indexOf(out, value) == nil then
       out[#out + 1] = value
@@ -166,7 +188,7 @@ end
 
 -- A custom group's record from saved: { name, title, sprites, size, labels, timers, on }, or nil when saved has no
 -- number. sprites lists its buffs as sprite ids, minus item ids, or the cooldown keys of abilities whose buff it shows,
--- and on whether it shows on the HUD.
+-- and its debuffs as debuffEntry strings, and on is whether it shows on the HUD.
 local function readGroup(saved)
   local number = type(saved) == "table" and math.tointeger(saved.id)
   if not number or number < 1 then
@@ -255,6 +277,8 @@ function savedauras.load(store)
   local timers = readTimers(store.get("auraTimers"))
   local groups = readGroups(store.get("buffGroups"))
   groupsVersion = groupsVersion + 1
+  -- Whether a custom group reads the target, and the groups' version that was worked out for.
+  local readsTarget, targetVersion = false, nil
   local anyWeapon = showrules.read(nil)
   -- Counts changes to aura rows, tracking and order, so callers rebuild what depends on them only after one.
   local auraVersion = 0
@@ -279,6 +303,13 @@ function savedauras.load(store)
     auras[tostring(sprite)] = category
     auraVersion = auraVersion + 1
     store.set("auras", auras)
+  end
+
+  -- Files the one tracker for the necromancy spirits in the upkeep row, kept up while a necromancy weapon is worn.
+  function s.trackArmy()
+    s.setAuraCategory(spirits.ARMY, "upkeep")
+    s.setKeepUp(spirits.ARMY, true)
+    s.setAuraRule("buffs", spirits.ARMY, showrules.read({ styles = { necromancy = true } }))
   end
 
   -- { [tostring(sprite)] = true | false | "seen" }: the debuffs of kind, "target" or "player", seen or chosen.
@@ -397,9 +428,16 @@ function savedauras.load(store)
   -- Bar colours shown while a colour drag previews them, by buff key and by style, until the next save.
   local previewColours, previewStyles = {}, {}
 
+  -- The key the bar colour of a sprite, an ability key or a debuffEntry is saved under: a debuff's is its icon's, so a
+  -- custom group shares it with the debuff's own row.
+  local function colourKey(entry)
+    local _, sprite = savedauras.debuffOf(entry)
+    return tostring(sprite or entry)
+  end
+
   -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
   function s.auraColour(sprite)
-    local key = tostring(sprite)
+    local key = colourKey(sprite)
     return previewColours[key] or colours[key]
   end
 
@@ -407,7 +445,7 @@ function savedauras.load(store)
   -- without saving it, as a colour drag does before its release, a nil preview showing the saved one again. Returns
   -- whether it changed.
   function s.setAuraColour(sprite, rgb, preview)
-    local key = tostring(sprite)
+    local key = colourKey(sprite)
     if rgb == nil and preview then
       if previewColours[key] == nil then
         return false
@@ -510,6 +548,19 @@ function savedauras.load(store)
     return (groupOf(name))
   end
 
+  -- Whether a custom group that is on holds a debuff you inflict, which needs the target read.
+  function s.buffGroupsReadTarget()
+    if targetVersion ~= groupsVersion then
+      targetVersion, readsTarget = groupsVersion, false
+      for _, group in ipairs(groups) do
+        for _, entry in ipairs(group.on and group.sprites or {}) do
+          readsTarget = readsTarget or savedauras.debuffOf(entry) == "target"
+        end
+      end
+    end
+    return readsTarget
+  end
+
   -- A number that changes with every change to the custom groups and every load of them.
   function s.buffGroupsVersion()
     return groupsVersion
@@ -565,8 +616,8 @@ function savedauras.load(store)
     return true
   end
 
-  -- Puts sprite, a sprite id, minus an item id or an ability key, in custom group name, after its others, or takes it
-  -- out. Returns whether that changed the group.
+  -- Puts sprite, a sprite id, minus an item id, an ability key or a debuffEntry, in custom group name, after its
+  -- others, or takes it out. Returns whether that changed the group.
   function s.setInBuffGroup(name, sprite, on)
     local group = groupOf(name)
     local at = group and util.indexOf(group.sprites, sprite)

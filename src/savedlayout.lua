@@ -86,7 +86,7 @@ local WINDOW_H = 1041
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
 local SIDEBAR_TOP = 0.3
--- Half a column of five party cells, which the default party grid's top sits above the window's middle.
+-- How far the default party grid's top sits above the window's middle, about half a column of five party cells.
 local PARTY_HALF = 104
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
@@ -243,11 +243,16 @@ function savedlayout.load(store, windowHeight, windowWidth)
 
   local s = {}
 
-  -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed.
-  function s.positions()
+  -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
+  -- major group's default centres a row majorWidth wide, or its default row without one.
+  function s.positions(majorWidth)
     local out = {}
     for name, default in pairs(defaults) do
       out[name] = default
+    end
+    if majorWidth ~= nil then
+      out.major = copyPosition(defaults.major)
+      out.major.x = -(majorWidth // 2)
     end
     for name, pos in pairs(positions) do
       out[name] = pos

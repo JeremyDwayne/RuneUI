@@ -21,6 +21,7 @@ local DATA = {
   "ammo",
   "abilitybook",
   "families",
+  "spirits",
 }
 
 local wanted = { Sprite = {}, Interface = {}, Component = {}, Inv = {}, Obj = {} }

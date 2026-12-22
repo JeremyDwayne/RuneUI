@@ -60,8 +60,8 @@ local COLOUR_BAR_H = 26
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
--- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running and
--- one queued, an aura with its timer, and the two unit frames.
+-- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running, one
+-- in the global cooldown and one queued, an aura with its timer, and the two unit frames.
 local SAMPLE_TILES = {
   {
     key = "A",
@@ -70,6 +70,7 @@ local SAMPLE_TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH,
     keybind = "T",
     ready = true,
+    passive = true,
   },
   {
     key = "B",
@@ -78,6 +79,7 @@ local SAMPLE_TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS,
     keybind = "R",
     ready = true,
+    passive = true,
   },
   {
     key = "C",
@@ -105,8 +107,10 @@ local SAMPLE_TILES = {
     keybind = "Q",
     ready = true,
     queued = true,
+    passive = true,
   },
 }
+local SAMPLE_GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
 local SAMPLE_AURAS =
   { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
 local SAMPLE_PLAYER = {
@@ -143,12 +147,12 @@ local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
 local RESET_W = 160
--- The Style page's highlight rows: each highlight's name, and whether it has a border of its own.
+-- The Style page's highlight rows: each highlight's name, and the borders it can take, if any.
 local HIGHLIGHT_ROWS = {
-  { kind = "run", label = "Running buff", border = true },
-  { kind = "next", label = "Next hit buffed", border = true },
-  { kind = "ready", label = "Ready", border = true },
-  { kind = "queued", label = "Queued or key pressed", border = false },
+  { kind = "run", label = "Running buff", borders = style.RUN_BORDERS },
+  { kind = "next", label = "Next hit buffed", borders = style.HIGHLIGHT_BORDERS },
+  { kind = "ready", label = "Ready", borders = style.HIGHLIGHT_BORDERS },
+  { kind = "queued", label = "Queued or key pressed" },
 }
 -- Every window frame by name.
 local FRAMES = {}
@@ -691,21 +695,33 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Text edge", style.EDGES, "edge", 150)
     b.choiceSetting("Text colour", style.TEXT_COLOURS, "textColour", 130)
 
+    b.heading("Cooldown icons")
+    b.checkSetting("Global cooldown swipe", "globalSwipe")
+    local swipe = savedappearance.SWIPE_OPACITY
+    local swipeOpacity =
+      b.stepperSetting("Swipe opacity %", "swipeOpacity", swipe.min, swipe.max, savedappearance.OPACITY_STEP)
+
     b.heading("Unit frames")
-    for _, frame in ipairs({ "player", "target" }) do
-      local field = frame .. "Colour"
-      b.colour(frame == "player" and "Player colour" or "Target colour", field, style.BAR_COLOURS, function(value)
-        return style.barRgb(field, value, deps.tracker.style())
+    for _, row in ipairs({
+      { "Player colour", "playerColour" },
+      { "Target colour", "targetColour" },
+      { "Prayer colour", "prayerColour" },
+    }) do
+      b.colour(row[1], row[2], style.BAR_COLOURS, function(value)
+        return style.barRgb(row[2], value, deps.tracker.style())
       end)
     end
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)
     b.choiceSetting("Lifepoints text", frames.LIFEPOINTS, "lifepoints", 140)
+    b.choiceSetting("Prayer text", frames.PRAYER, "prayerText", 140)
     local frameW, frameH = savedappearance.FRAME_WIDTH, savedappearance.FRAME_HEIGHT
     for _, frame in ipairs({ { "player", "Player" }, { "target", "Target" } }) do
       b.stepperSetting(frame[2] .. " frame width", frame[1] .. "Width", frameW.min, frameW.max)
       b.stepperSetting(frame[2] .. " frame height", frame[1] .. "Height", frameH.min, frameH.max)
     end
+    local prayerH = savedappearance.PRAYER_HEIGHT
+    b.stepperSetting("Prayer bar height", "prayerHeight", prayerH.min, prayerH.max)
 
     -- The unit frames' labels, with a button that puts them back.
     local frameLabels = savedappearance.LABEL_GROUPS.frames
@@ -728,8 +744,8 @@ function appearancepage.create(page, width, height, deps)
         end
       ).bg
     )
-    b.labels(frameLabels, function()
-      return "body"
+    b.labels(frameLabels, function(labelID)
+      return labelID == "playerPrayer" and "small" or "body"
     end)
 
     -- Every highlight's colour and border, set once for the whole HUD.
@@ -750,8 +766,8 @@ function appearancepage.create(page, width, height, deps)
       b.colour(row.label, field, style.HIGHLIGHT_COLOURS, function(value)
         return style.colourRgb(value, style.HIGHLIGHT_GOLD, nil)
       end)
-      if row.border then
-        b.choiceSetting(row.label .. " border", style.HIGHLIGHT_BORDERS, row.kind .. "Border", 92)
+      if row.borders ~= nil then
+        b.choiceSetting(row.label .. " border", row.borders, row.kind .. "Border", 92)
       end
     end
 
@@ -763,12 +779,13 @@ function appearancepage.create(page, width, height, deps)
     local fadeWithTarget = b.checkSetting("Show while you have a target", "showWithTarget")
 
     return function(look, appearance)
+      swipeOpacity.fade(not appearance.globalSwipe)
       fadeOpacity.fade(appearance.outOfCombat ~= "fade")
       fadeWithTarget(appearance.outOfCombat == "show")
       view.setLook(elements, look)
-      tiles.update(SAMPLE_TILES, 0)
+      tiles.update(SAMPLE_TILES, 0, SAMPLE_GLOBAL)
       aura.update(SAMPLE_AURAS, false)
-      player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints))
+      player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints, appearance.prayerText))
       target.update(frames.target(SAMPLE_TARGET, appearance.lifepoints))
       local tilesW = #SAMPLE_TILES * (TILE_SIZE + 2) - 2
       draw.pos(tiles.layer, PREVIEW_X, PREVIEW_Y)

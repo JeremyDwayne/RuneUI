@@ -306,7 +306,7 @@ describe("edit mode", function()
 
   it("anchors an element to the side and alignment chosen in the pick, flush against it", function()
     local elements, saved = enterEditMode()
-    fake.press("Rotation, left, center")
+    fake.press("Rotation, left, center  x")
     fake.press("Anchor")
     assert.is_true(shows("Click the element to anchor Player to"))
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
@@ -316,7 +316,7 @@ describe("edit mode", function()
     assert.are.same({ target = "rotation", side = "left", align = "top", gap = 0, offset = 0 }, saved.anchors().player)
     local rotation = elements.rotation.layer
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
-    assert.is_true(shows("Rotation, left, top"))
+    assert.is_true(shows("Rotation, left, top  x"))
     assert.is_false(shows("Anchor Player to Rotation"))
   end)
 
@@ -378,7 +378,7 @@ describe("edit mode", function()
     end)
     assert.is_not_nil(tag)
     assert.are.equal(tag.parent.y + 18, combat.y)
-    fake.press("Major, top, center")
+    fake.press("Major, top, center  x")
     assert.is_nil(saved.anchors().combatBuffs)
 
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
@@ -390,10 +390,10 @@ describe("edit mode", function()
     local elements, saved = enterEditMode(nil, {})
     assert.are.equal(38, elements.player.bounds.h)
     assert.has_error(function()
-      fake.press("Rotation, left, center")
+      fake.press("Rotation, left, center  x")
     end)
     fake.hook(overlayOf(elements.player), "ONMOUSEOVER")
-    fake.press("Rotation, left, center")
+    fake.press("Rotation, left, center  x")
     assert.is_nil(saved.anchors().player)
   end)
 
@@ -401,11 +401,11 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     local x = elements.player.layer.x
     local y = elements.player.layer.y
-    fake.press("Rotation, left, center")
+    fake.press("Rotation, left, center  x")
     assert.is_nil(saved.anchors().player)
     assert.are.same({ x = x, y = y, anchorX = 0.5, anchorY = 1 }, saved.positions().player)
     assert.are.same({ x, y }, { elements.player.layer.x, elements.player.layer.y })
-    assert.is_false(shows("Rotation, left, center"))
+    assert.is_false(shows("Rotation, left, center  x"))
   end)
 
   it("drags an element's whole chain and saves only the dragged position", function()
@@ -445,7 +445,7 @@ describe("edit mode", function()
     for _, held in ipairs({ false, true }) do
       fake.reset()
       local elements, saved = enterEditMode()
-      fake.press("Rotation, left, center")
+      fake.press("Rotation, left, center  x")
       local tint = grab(elements.player)
       shift(held)
       -- Out past a Shift click's slop and back, so a Shift press makes a drag.
@@ -472,7 +472,7 @@ describe("edit mode", function()
 
   it("saves whole-unit positions when the cursor scale is fractional", function()
     local elements, saved = enterEditMode()
-    fake.press("Rotation, left, center")
+    fake.press("Rotation, left, center  x")
     local tint = overlayOf(elements.player)
     tint.xyGlobal = { x = 149, y = 150 }
     fake.mouse.x = 300
@@ -813,7 +813,8 @@ describe("edit mode", function()
 
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
-    local hint = "Drag to move. Shift click locks on for H J K L to nudge. Ctrl Shift click lists overlaps."
+    local hint =
+      "Drag to move. An anchor's x clears it. Shift click to nudge with H J K L. Ctrl Shift click lists overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

@@ -77,6 +77,22 @@ describe("savedparty", function()
     assert.are.same({ 15, 11, "hud" }, { saved.name.size, saved.number.size, s.partyTiers().duo.labels.name.size })
   end)
 
+  it("keeps where a tier's tags sit, starting a save from before them at the size's own place", function()
+    local store = fakeStore({ party = { tiers = { party = { w = 90 }, duo = { tagPlace = "right9", tagMost = 11 } } } })
+    local s = savedparty.load(store)
+    s.setPartyTier("large", "tagPlace", "top2")
+    s.setPartyTier("large", "tagSize", 12)
+    local tiers = savedparty.load(store).partyTiers()
+    assert.are.same({ "left2", "left2", 3, "top2", 12, "in7" }, {
+      tiers.party.tagPlace,
+      tiers.duo.tagPlace,
+      tiers.duo.tagMost,
+      tiers.large.tagPlace,
+      tiers.large.tagSize,
+      tiers.raid.tagPlace,
+    })
+  end)
+
   it("saves a tier's label, copies the labels to every size and puts them back", function()
     local store = fakeStore()
     local s = savedparty.load(store)
@@ -108,6 +124,6 @@ describe("savedparty", function()
     s.setPartyTier("duo", "colour", "gold")
     s.setPartyTier("duo", "w", 150)
     s.copyPartyLook("duo")
-    assert.are.same(tier("raid", { colour = "gold" }), savedparty.load(store).partyTiers().raid)
+    assert.are.same(tier("large", { colour = "gold" }), savedparty.load(store).partyTiers().large)
   end)
 end)

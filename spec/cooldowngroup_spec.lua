@@ -34,6 +34,37 @@ describe("cooldowngroup", function()
     end
   end)
 
+  it(
+    "shows the icon the player chose, zoomed under its labels, while its buff runs, with no writes when steady",
+    function()
+      local art = {}
+      local root = fake.component()
+      local g = view.cooldownGroup(root, view.tooltip(fake.component()), nil, function(key)
+        return art[key]
+      end)
+      g.configure(savedgroups.bar({ size = 42, perRow = 7 }))
+      local tiles = readyTiles(2)
+      tiles[1].buff = { sprite = 77, text = "9", left = 9, full = 10, fill = 0.9 }
+      tiles[2].buff = tiles[1].buff
+      g.update(tiles)
+      local before = fake.live(root)
+      art[tiles[1].key] = { icon = 555, zoom = 200, x = 0, y = 0 }
+      art[tiles[2].key] = { zoom = 200, x = 0, y = 0 }
+      g.update(tiles)
+      assert.are.equal(before + 2, fake.live(root))
+      local function icon(sprite)
+        return fake.find(function(c)
+          return c.sprite == sprite
+        end)
+      end
+      local chosen, whole = icon(555), icon(77)
+      assert.are.same({ 80, -20, 40, 40 }, { chosen.width, chosen.x, chosen.parent.width, whole.width })
+      fake.writes = 0
+      g.update(tiles)
+      assert.are.equal(0, fake.writes)
+    end
+  )
+
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
@@ -205,6 +236,55 @@ describe("cooldowngroup", function()
     fake.writes = 0
     g.step(0.3)
     assert.are.equal(0, fake.writes)
+  end)
+
+  -- The shown wipes on g's tiles, left to right.
+  local function wipes(g)
+    local out = {}
+    for _, c in ipairs(fake.created) do
+      if fake.parentOf(c) == g.layer and c.runs ~= nil and fake.shown(c) then
+        out[#out + 1] = c
+      end
+    end
+    return out
+  end
+
+  it("runs the global cooldown once over each ready tile, left lit, and writes nothing as it runs", function()
+    local g = group()
+    local tiles = readyTiles(4)
+    tiles[2].ready, tiles[2].remaining = false, 7.2
+    tiles[3].passive = true
+    g.update(tiles, 0)
+    assert.are.equal(0, #wipes(g))
+    g.update(tiles, 0.1, { start = 1000, remaining = 1.8, length = 1.8 })
+    local shown = wipes(g)
+    assert.are.equal(2, #shown)
+    assert.are.same({ 1.8, 0.1, 7 }, { shown[1].length, math.floor(shown[1].curValue * 10 + 0.5) / 10, shown[1].flags })
+    -- Only the cooling tile is dimmed.
+    local dims = 0
+    for _, c in ipairs(fake.created) do
+      dims = dims + (fake.shown(c) and c.fill and c.rgb == 0 and c.width == 34 and 1 or 0)
+    end
+    assert.are.equal(1, dims)
+    fake.writes = 0
+    g.update(tiles, 0, { start = 1000, remaining = 1.2, length = 1.8 })
+    assert.are.equal(0, fake.writes)
+    g.update(tiles, 0, { start = 1003, remaining = 1.8, length = 1.8 })
+    assert.are.equal(2, shown[1].runs)
+    g.update(tiles, 0)
+    assert.are.equal(0, #wipes(g))
+  end)
+
+  it("draws no wipe once the look turns it off, and one again at the look's opacity as it turns on", function()
+    local g = group()
+    local global = { start = 1000, remaining = 1.8, length = 1.8 }
+    g.update(readyTiles(2), 0, global)
+    g.setLook(samples.look({ globalSwipe = false }))
+    assert.are.equal(0, #wipes(g))
+    g.setLook(samples.look())
+    assert.are.same({ 2, 0.45 }, { #wipes(g), wipes(g)[1].alpha })
+    g.setLook(samples.look({ swipeOpacity = 70 }))
+    assert.are.same({ 0.7, 1 }, { wipes(g)[1].alpha, wipes(g)[1].runs })
   end)
 
   it("tints a tile's icon and keybind as the native bar does while its ability can't be cast", function()
@@ -639,60 +719,158 @@ describe("cooldowngroup", function()
     end))
   end)
 
-  it(
-    "shows a running buff's time in each style with the running highlight, and its cooldown again once it ends",
-    function()
-      local buff = { sprite = 20184, text = "22", left = 22, full = 30, fill = 22 / 30 }
-      local function cooling(withBuff)
-        return {
-          { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, remaining = 52, buff = withBuff },
-        }
-      end
-      local look = samples.look({ runColour = 0x5fd3ff })
-      local function shownRect(test)
-        return fake.find(function(_, d)
-          return d.fill and test(d)
-        end)
-      end
-      -- The shown dimming rect over a cooling icon.
-      local function dimmed()
-        return shownRect(function(d)
-          return d.rgb == 0 and d.alpha ~= nil and d.alpha < 1 and d.width == 34
-        end)
-      end
-      for _, buffStyle in ipairs({ "plate", "large", "bar" }) do
-        fake.reset()
-        local g = group(36)
-        g.setLook(look)
-        g.configure(savedgroups.bar({ size = 36, buffStyle = buffStyle }))
-        g.update(cooling(buff), 0)
-        local time = label("22")
-        assert.is_not_nil(time, buffStyle)
-        assert.is_true(g.shownBuffs[20184], buffStyle)
-        local plate = shownRect(function(d)
-          return d.rgb == 0x5fd3ff and d.width == 36
-        end)
-        local drain = shownRect(function(d)
-          return d.rgb == 0x5fd3ff and d.height == 3
-        end)
-        assert.are.same({ buffStyle == "plate", buffStyle == "bar" }, { plate ~= nil, drain ~= nil })
-        if buffStyle == "large" then
-          assert.are.equal("MUSEO_SANS_15PT_BOLD", time.font)
+  -- What runs on the tiles of group g in a highlight colour that is not gold, as { border, light, drain }: whether a
+  -- border's canvas shows, the light's shown pieces, and the drain's width.
+  local BLUE = 0x5fd3ff
+  local function running(g)
+    local out = { border = false, light = {}, drain = nil }
+    for _, c in ipairs(fake.created) do
+      if c.parent == g.layer and fake.shown(c) then
+        if c.rects ~= nil and c.width == 36 and c.height == 36 then
+          out.border = true
+        elseif c.rgb == style.mix(BLUE, 0xffffff, 0.75) then
+          out.light[#out.light + 1] = c.x .. "," .. c.y
+        elseif c.rgb == BLUE and c.height == 3 then
+          out.drain = c.width
         end
-        -- The icon stays lit with no cooldown while the buff runs, and dims with its cooldown once the buff ends.
-        assert.is_nil(label("52"), buffStyle)
-        assert.is_nil(dimmed(), buffStyle)
-        fake.writes = 0
-        g.update(cooling(buff), 0)
-        assert.are.equal(0, fake.writes, buffStyle)
-        g.update(cooling(nil), 0)
-        assert.is_nil(label("22"))
-        assert.is_not_nil(label("52"), buffStyle)
-        assert.is_not_nil(dimmed(), buffStyle)
-        assert.is_nil(g.shownBuffs[20184])
       end
     end
-  )
+    return out
+  end
+
+  -- Sunshine cooling, with its buff running for withBuff.
+  local function sunshine(withBuff, recast)
+    return {
+      {
+        key = "MAGIC_SUNSHINE",
+        name = "Sunshine",
+        initials = "S",
+        icon = 20183,
+        remaining = 52,
+        count = recast and "2/3" or nil,
+        recast = recast,
+        buff = withBuff,
+      },
+    }
+  end
+  local SUN = { sprite = 20184, text = "22", left = 22, full = 30, fill = 0.5 }
+
+  it("shows a running buff's time large in place of the cooldown, in a border with a light round it", function()
+    local g = group(36)
+    g.setLook(samples.look({ runColour = BLUE }))
+    g.update(sunshine(SUN), 0)
+    local time = fake.find(function(_, d)
+      return d.content == "22" and d.rgb == BLUE
+    end)
+    assert.are.equal(id.Font.MUSEO_SANS_19PT_BOLD, time.font)
+    assert.is_true(g.shownBuffs[20184])
+    assert.is_nil(label("52"))
+    local first = running(g)
+    assert.is_true(first.border and #first.light > 0 and first.drain == nil)
+    -- The light moves with the seconds passed, and a tick with none writes nothing.
+    g.step(0.02, 0.5)
+    assert.are_not.same(first.light, running(g).light)
+    fake.writes = 0
+    g.update(sunshine(SUN), 0)
+    g.step(0, 0)
+    assert.are.equal(0, fake.writes)
+    g.update(sunshine(nil), 0)
+    assert.are.same({ border = false, light = {} }, running(g))
+    assert.is_not_nil(label("52"))
+    assert.is_nil(g.shownBuffs[20184])
+  end)
+
+  it("draws a running buff over a draining bar with no border in the bar style, and for a staged ability", function()
+    for _, case in ipairs({ { "bar", false }, { "large", true } }) do
+      fake.reset()
+      local g = group(36)
+      g.setLook(samples.look({ runColour = BLUE }))
+      g.configure(savedgroups.bar({ size = 36, buffStyle = case[1] }))
+      g.update(sunshine(SUN, case[2]), 0)
+      assert.are.same({ border = false, light = {}, drain = 16 }, running(g))
+      assert.is_not_nil(label("22"))
+      -- The time moves up over the stages, which stay in sight.
+      assert.are.equal(case[2], label("2/3") ~= nil)
+      fake.writes = 0
+      g.update(sunshine(SUN, case[2]), 0)
+      g.step(0.3, 0.3)
+      assert.are.equal(0, fake.writes)
+    end
+  end)
+
+  it("keeps a running buff's border still with another border picked", function()
+    local g = group(36)
+    g.setLook(samples.look({ runColour = BLUE, runBorder = "solid" }))
+    g.update({ { key = "A", name = "A", initials = "A", icon = 1, ready = true, buff = SUN } }, 0)
+    assert.are.same({ true, 0 }, { running(g).border, #running(g).light })
+    fake.writes = 0
+    g.step(0.3, 0.3)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("shows a debuff's time on the target dashed in place of the cooldown, until its bar says not to", function()
+    local g = group(36)
+    local bloat = {
+      key = "NECROMANCY_BLOAT",
+      name = "Bloat",
+      initials = "B",
+      icon = 30085,
+      remaining = 17,
+      debuff = { sprite = 30098, text = "18", kind = "target" },
+    }
+    g.update({ bloat }, 0)
+    assert.are.same({ true, true, false }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    fake.writes = 0
+    g.update({ bloat }, 0)
+    assert.are.equal(0, fake.writes)
+    -- Another target without it shows the cooldown.
+    local debuff = bloat.debuff
+    bloat.debuff = nil
+    g.update({ bloat }, 0)
+    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    bloat.debuff = debuff
+    g.configure(savedgroups.bar({ size = 36, targetTime = false }))
+    g.update({ bloat }, 0)
+    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+  end)
+
+  it("marks stacks shown as pips along the icon's bottom, and borders the icon once all are held", function()
+    local g = group(36)
+    g.setLook(samples.look({ nextColour = BLUE }))
+    local function guard(count)
+      return {
+        {
+          key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95",
+          name = "Omni guard",
+          short = "OG",
+          item = true,
+          initials = "OG",
+          icon = -55480,
+          ready = true,
+          pips = { count = count, max = 5 },
+        },
+      }
+    end
+    g.update(guard(3), 0)
+    local marks = fake.find(function(c, d)
+      return c.parent == g.layer and d.width == 36 and d.height == 8
+    end)
+    assert.are.same({ 11, 1 }, { #marks.rects, marks.clears })
+    assert.are.same({ false, false }, { running(g).border, label("OG") ~= nil })
+    fake.writes = 0
+    g.update(guard(3), 0)
+    assert.are.equal(0, fake.writes)
+    g.update(guard(5), 0)
+    assert.are.same({ 2, true }, { marks.clears, running(g).border })
+    -- The marks take the bottom, so a running buff has a border there in the bar style too.
+    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    local timed = guard(3)
+    timed[1].buff = SUN
+    g.update(timed, 0)
+    assert.are.same({ true, nil }, { running(g).border, running(g).drain })
+    g.update({ { key = "A", name = "A", initials = "A", icon = 1, ready = true } }, 0)
+    assert.is_false(fake.shown(marks))
+  end)
 
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()
     local g = group(38)
@@ -741,7 +919,7 @@ describe("cooldowngroup", function()
 
   it("leaves a running buff to the buff rows while its time label is off", function()
     local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, buffStyle = "plate", labels = { buff = { on = false } } }))
+    g.configure(savedgroups.bar({ size = 36, labels = { buff = { on = false } } }))
     g.update(galeshot(), 0)
     assert.is_nil(label("5"))
     assert.is_nil(g.shownBuffs[23877])

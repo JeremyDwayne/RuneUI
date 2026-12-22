@@ -89,6 +89,68 @@ describe("auras.tracker", function()
     assert.are.same({ sprite = AFTERSHOCK, highlight = false }, model)
   end)
 
+  it("keeps Death Spark in its row under its ready icon, which the game swaps in at 5 stacks", function()
+    local STACKING = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE
+    local READY = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95
+    local tracker = auras.tracker()
+    local filed = { [tostring(STACKING)] = "combat" }
+    tracker.onTick(buffs(STACKING, "4"))
+    assert.is_nil(shown(tracker, "combatBuffs", STACKING, filed).icon)
+    tracker.onTick(buffs(READY, ""))
+    assert.are.same(
+      { sprite = STACKING, icon = READY, highlight = false },
+      shown(tracker, "combatBuffs", STACKING, filed)
+    )
+    assert.are.equal(READY, tracker.buff(STACKING).icon)
+    tracker.onTick(buffs(STACKING, "1"))
+    assert.is_nil(tracker.buff(STACKING).icon)
+  end)
+
+  describe("the spirits' tracker", function()
+    local ARMY = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP
+    local SKELETON = id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_SKELETON_WARRIOR
+    local ZOMBIE = id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE
+    local filed = { [tostring(ARMY)] = "upkeep" }
+
+    it("shows the spirits up as one icon with the shortest time and how many are up, in place of theirs", function()
+      local tracker = auras.tracker()
+      tracker.setConjures(2)
+      tracker.onTick(buffs(SKELETON, "48", ZOMBIE, "31"))
+      local rows = tracker.rows(filed, {}, ALL)
+      assert.are.same({ 1, 0 }, { #rows.upkeepBuffs, #rows.combatBuffs })
+      local army = rows.upkeepBuffs[1]
+      assert.are.same({ ARMY, "31", "2/2", false, false }, {
+        army.sprite,
+        army.text,
+        army.stacks,
+        army.partial,
+        army.highlight,
+      })
+      tracker.onTick(buffs(SKELETON, "10"))
+      army = tracker.buff(ARMY)
+      assert.are.same({ "10", "1/2", true, true }, { army.text, army.stacks, army.partial, army.highlight })
+      -- Left out of the rows, each spirit shows for itself.
+      assert.is_nil(shown(tracker, "upkeepBuffs", ARMY, { [tostring(ARMY)] = "hidden" }))
+      assert.is_not_nil(shown(tracker, "combatBuffs", SKELETON, { [tostring(ARMY)] = "hidden" }))
+    end)
+
+    it("keeps its tile while no spirit is up, for a player with one to conjure", function()
+      local tracker = auras.tracker()
+      local filters = setmetatable({ keepUp = { [tostring(ARMY)] = true } }, { __index = ALL })
+      local function missing()
+        local army = tracker.rows(filed, {}, filters).upkeepBuffs[1]
+        return army and army.missing
+      end
+      tracker.onTick(buffs())
+      assert.is_true(missing())
+      tracker.setConjures(0)
+      assert.is_nil(missing())
+      tracker.setConjures(4)
+      tracker.onTick(buffs(ZOMBIE, "60"))
+      assert.is_nil(missing())
+    end)
+  end)
+
   it("shows the label's time and stacks, and drops a buff the bar no longer shows", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs(INCITE, "20<br>(5)"))
@@ -175,6 +237,17 @@ describe("auras.tracker", function()
     assert.are.same({ STUN, 26402 }, { rows.playerDebuffs[1].sprite, rows.playerDebuffs[2].sprite })
     assert.are.same({ "4", nil }, { rows.playerDebuffs[1].text, rows.playerDebuffs[2].text })
     assert.are.same({ { sprite = 30098 }, { sprite = 30212 } }, rows.targetDebuffs)
+  end)
+
+  it("gives a custom group the debuffs on you and on your target one at a time, each saying which", function()
+    local tracker = auras.tracker()
+    tracker.onTick({ buffs = {}, debuffs = { { sprite = STUN, label = "4" } } })
+    assert.are.same({ "player", "4" }, { tracker.debuff(STUN).kind, tracker.debuff(STUN).text })
+    local timers = { [30098] = { left = 33, full = 33 } }
+    local bloated = tracker.targetDebuff(30098, { 30098, 30212 }, timers)
+    assert.are.same({ "target", "20" }, { bloated.kind, bloated.text })
+    assert.are.same({ sprite = 30212, kind = "target" }, tracker.targetDebuff(30212, { 30098, 30212 }, timers))
+    assert.is_nil(tracker.targetDebuff(STUN, { 30098 }, timers))
   end)
 
   it("times a target debuff from its timer in ticks, as the game's bars show a time", function()

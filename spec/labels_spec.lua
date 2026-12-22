@@ -87,6 +87,27 @@ describe("labels", function()
     assert.is_nil(labels.saving({ labels = { seconds = setting() } }, defaults).labels)
   end)
 
+  it("moves a time in the middle row clear of a count in the top or bottom row, and leaves any other", function()
+    local function shift(timePlace, countPlace, lift)
+      return labels.clearance({ place = timePlace, points = 16 }, { place = countPlace, points = 12 }, 40, lift)
+    end
+    assert.are.equal(1, shift(5, 3, 0))
+    assert.are.equal(-1, shift(5, 7, 0))
+    assert.are.equal(-7, shift(5, 7, 6))
+    -- It stops at the icon's edge.
+    assert.are.equal(-13, shift(5, 7, 40))
+    assert.are.same({ 0, 0 }, { shift(8, 7, 6), shift(5, 4, 6) })
+  end)
+
+  it("draws an icon's time smaller over a count, and smaller still at three characters", function()
+    local hud = setting()
+    local function points(text, counted)
+      return labels.timePoints(hud, { step = 0 }, 40, labels.timeShare(text, counted))
+    end
+    assert.are.same({ 20, 16, 14 }, { points("24", false), points("24", true), points("12m", true) })
+    assert.are.equal(11, labels.timePoints(setting({ size = 11 }), { step = 0 }, 40, "long"))
+  end)
+
   it("gives a label's own colour, and none while it follows its element's", function()
     assert.is_nil(labels.rgb("hud"))
     assert.are.equal(0xffea00, labels.rgb("yellow"))

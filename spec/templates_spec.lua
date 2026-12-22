@@ -1,6 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/labels")
 local modules = require("src/modules")
+local presets = require("src/presets")
 local profiles = require("src/profiles")
 local profilestring = require("src/profilestring")
 local settings = require("src/settings")
@@ -34,6 +35,27 @@ describe("templates", function()
     assert.are.equal("combat", leveling.families[#leveling.families])
     assert.are.equal(#ENDGAME + 7, #leveling.families)
   end)
+
+  it(
+    "puts both special attacks on Endgame's Major bar in every style, and the vulnerability bomb on Utility",
+    function()
+      local s = loaded("Endgame")
+      for _, combat in ipairs({ "magic", "ranged", "melee", "necromancy" }) do
+        local keys = s.keys("major", combat)
+        assert.are.same(
+          { "CONSTITUTION_SPECIAL_ATTACK", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" },
+          { keys[#keys - 1], keys[#keys] },
+          combat
+        )
+        assert.is_true(#keys <= s.group("major").perRow, combat)
+      end
+      assert.are.same(
+        { "ATTACK_BLADED_DIVE", "MAGIC_SURGE", "RANGED_ESCAPE", "ITEM_VULNERABILITY_BOMB" },
+        s.keys("utility", nil)
+      )
+      assert.are.same(presets.UTILITY, loaded("Leveling").keys("utility", nil))
+    end
+  )
 
   it("writes every template in Verdana, its bars, party sizes, labels and nameplates too", function()
     for _, template in ipairs(templates.LIST) do

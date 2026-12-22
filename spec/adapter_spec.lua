@@ -290,6 +290,19 @@ describe("adapter.barSlots", function()
     assert.are.equal(2, stub.labelReads)
   end)
 
+  it("reads a slot holding an item as minus its item id", function()
+    -- Main bar 1430: slots 0 and 1 hold a vulnerability bomb and a shark.
+    loadBars({
+      [1430] = {
+        [66] = { spriteID = 14520, associatedObjectID = 48951, rgb = 0xffffff },
+        [73] = { content = "V" },
+        [79] = { spriteID = 14520, associatedObjectID = 385, rgb = 0xffffff },
+      },
+    })
+    assert.are.same({ [-48951] = { keybind = "V", usable = true }, [-385] = { usable = true } }, adapter.barSlots())
+    assert.are.equal(-385, adapter.slotSprite(1003, 2))
+  end)
+
   it("names the icon in the queued bar and slot from the last read, without reading the client", function()
     -- Main bar 1430: slot 0 Concentrated Blast, slot 1 Wild Magic.
     loadBars({
@@ -1085,5 +1098,60 @@ describe("adapter.hands", function()
       wield(7, -1, -1),
     })
     assert.is_nil(wield(nil, nil, -1))
+  end)
+end)
+
+describe("adapter.amuletChange", function()
+  local PLAIN, BOW, SOULS, BOMB = 50467, 1, 2, 3
+  local names = { [PLAIN] = "Essence of Finality amulet", [SOULS] = "Amulet of souls" }
+  local BACKPACK, WORN = 93, 94
+  -- Holds the items at the given slots of the backpack and the worn gear, with bombs of the bombs in the backpack.
+  local function hold(pack, worn, bombs)
+    _G.Inventory = {
+      Find = function(invID)
+        local items = invID == WORN and worn or pack
+        return {
+          GetSlots = function()
+            local out = {}
+            for i = 1, 28 do
+              local item = items[i] or -1
+              out[i] = { obj = { id = item, name = names[item] or "" }, count = item == BOMB and bombs or 1 }
+            end
+            return out
+          end,
+        }
+      end,
+    }
+  end
+  -- Reads the change after updates of the inventories with the ids given.
+  local function change(...)
+    for _, invID in ipairs({ ... }) do
+      adapter.inventoryChanged({ inv = { id = invID } })
+    end
+    return adapter.amuletChange()
+  end
+  before_each(function()
+    package.loaded["src/adapter"] = nil
+    adapter = require("src/adapter")
+    hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 9)
+    adapter.amuletChange()
+  end)
+
+  it("gives the amulet worn and those in the backpack once a change", function()
+    assert.is_nil(adapter.amuletChange())
+    hold({ [5] = PLAIN, [7] = PLAIN }, { [3] = SOULS })
+    local got = change(WORN, BACKPACK)
+    assert.are.same({ nil, PLAIN, false, PLAIN }, { got.worn, got.pack[5], got.pack[6], got.pack[7] })
+    assert.is_nil(adapter.amuletChange())
+  end)
+
+  it("says two of one colour may have swapped when both change and nothing in the backpack looks different", function()
+    assert.is_true(change(BACKPACK, WORN).alike)
+    -- Using an ability updates the worn gear alone.
+    assert.is_false(change(WORN).alike)
+    assert.is_false(change(BACKPACK).alike)
+    -- A bomb thrown changes a count.
+    hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 8)
+    assert.is_false(change(BACKPACK, WORN).alike)
   end)
 end)

@@ -42,6 +42,12 @@ describe("frames.player", function()
     assert.is_nil(model.fill)
   end)
 
+  it("gives prayer as a percent, or as points until the most reads", function()
+    assert.are.equal("96%", frames.player(reads, nil, "percent").prayerText)
+    local bare = { available = true, name = "J", lifepoints = 6800, prayerValue = 6530436 }
+    assert.are.equal("960", frames.player(bare, nil, "percent").prayerText)
+  end)
+
   it("decodes prayer points from the packed var and fills against the label max", function()
     local model = frames.player(reads)
     assert.are.equal("960", model.prayerText)
@@ -123,6 +129,14 @@ describe("frames.resources", function()
     assert.are.same({ key = "bloodlust", count = 6, max = 8, gold = 0 }, berserk.bloodlust)
     local full = resources(0, { spenders = { [BLOODLUST] = 4 } })
     assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
+  end)
+
+  it("hands Death Spark's stacks to the Omni guard's icon as pips, only while it is worn", function()
+    local var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
+    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
+    assert.is_nil(resources(0, { spenders = { [var] = 3 } }).byAbility[key])
+    local row = resources(0, { spenders = { [var] = 3 }, wearing = { sparks = true } }).byAbility[key]
+    assert.are.same({ 3, 5, true }, { row.count, row.max, row.pips })
   end)
 
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()

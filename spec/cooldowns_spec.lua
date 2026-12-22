@@ -27,7 +27,7 @@ end
 describe("cooldowns.loadVars", function()
   it("lists each ability's vars, a second charge's, a weapon special's under its prefix, none for ammo", function()
     local rows = { { key = "MAGIC_SURGE" }, { key = "WEAPON_INSTABILITY" } }
-    rows[3], rows[4] = { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, { key = "AMMO_IN_USE" }
+    rows[3], rows[4] = { key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, { key = "AMMO_IN_USE", untimed = true }
     assert.are.same({
       "COMBATV2_COOLDOWN_MAGIC_SURGE_START",
       "COMBATV2_COOLDOWN_MAGIC_SURGE_END",
@@ -154,6 +154,46 @@ describe("cooldowns.tracker", function()
     assert.are.same({ true, "25" }, { tile.ready, tile.buff and tile.buff.text })
   end)
 
+  it("shows the Omni guard's Death Essence, which the buff bar shows as the guard, on its tile", function()
+    local running = { sprite = -id.Obj.NECRO_RASIAL_ARMGUARD_T95, text = "30" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    local tile = cooldowns.tracker().tiles({ "WEAPON_NECRO_RASIAL_ARMGUARD_T95" }, {}, nil, nil, nil, buffs)[1]
+    assert.are.equal(running, tile.buff)
+  end)
+
+  it("carries Death Spark as pips on the Omni guard's tile, and on the special attack's while it is worn", function()
+    local tracker = cooldowns.tracker()
+    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
+    tracker.seed({ [key] = { name = "Omni guard", weapon = "Omni guard" } })
+    local row = { key = "sparks", count = 3, max = 5, gold = 0, pips = true }
+    local keys = { key, "CONSTITUTION_SPECIAL_ATTACK" }
+    local tiles = tracker.tiles(keys, {}, { [key] = row })
+    assert.are.same({ row, nil, nil }, { tiles[1].pips, tiles[1].stacks, tiles[1].count })
+    assert.is_nil(tiles[2].pips)
+    tracker.wear({ { id = 1, name = "Augmented Omni guard" } })
+    assert.are.equal(row, tracker.tiles(keys, {}, { [key] = row })[2].pips)
+  end)
+
+  it("carries the time Bloat has left on the target on its tile", function()
+    local bloated = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "18" }
+    local function debuffs(sprite)
+      return sprite == bloated.sprite and bloated or nil
+    end
+    local keys = { "NECROMANCY_BLOAT", "NECROMANCY_SOUL_SAP" }
+    local tiles = cooldowns.tracker().tiles(keys, {}, nil, nil, nil, nil, debuffs)
+    assert.are.same({ bloated, nil }, { tiles[1].debuff, tiles[2].debuff })
+  end)
+
+  it("shows the Eldritch crossbow's Split Soul buff on its tile", function()
+    local running = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL, text = "12" }
+    local function buffs(sprite)
+      return sprite == running.sprite and running or nil
+    end
+    assert.are.equal(running, cooldowns.tracker().tiles({ "WEAPON_SPLIT_SOUL" }, {}, nil, nil, nil, buffs)[1].buff)
+  end)
+
   describe("the special attack tile", function()
     local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
     local EZK = { id = 1, name = "Augmented Ek-ZekKil" }
@@ -191,6 +231,28 @@ describe("cooldowns.tracker", function()
       tracker.wear({ BOW })
       use(tracker, nil)
       assert.is_true(tile(tracker).ready)
+    end)
+
+    it("shows the running buff of the worn weapon's special, and no other weapon's", function()
+      local tracker = cooldowns.tracker()
+      tracker.seed({
+        WEAPON_BALANCE_BY_FORCE = { name = "Balance by Force", weapon = "Bow of the Last Guardian" },
+        WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" },
+      })
+      local running = { sprite = id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, text = "25" }
+      local function buffs(sprite)
+        return sprite == running.sprite and running or nil
+      end
+      local function shown()
+        return tracker.tiles({ SPECIAL }, {}, nil, nil, nil, buffs)[1].buff
+      end
+      assert.is_nil(shown())
+      tracker.wear({ BOW })
+      use(tracker, nil)
+      assert.are.equal(running, shown())
+      assert.are.equal(running, tracker.buff(SPECIAL, buffs))
+      tracker.wear({ STAFF })
+      assert.is_nil(shown())
     end)
 
     it("redraws only when the worn weapons change", function()
@@ -278,6 +340,106 @@ describe("cooldowns.tracker", function()
     end)
     tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 37)
     assert.is_false(tracker.tiles({ essence }, {})[1].ready)
+  end)
+
+  describe("the Essence of Finality tile", function()
+    local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+    local RAIN = "COMBATV2_ABILITY_WEAPON_COOLDOWN_CRYSTAL_RAIN"
+    local RED, BLUE = { item = 51051 }, { item = 51053 }
+    -- Uses the worn amulet's special at tick start, which starts the cooldown var stem, or none for nil.
+    local function use(tracker, stem, start)
+      if stem ~= nil then
+        fire(tracker, stem, start, 50)
+      end
+      tracker.onVar("COMBATV2_JUST_USED_ABILITY", 11748, 11748)
+      tracker.onTick(function()
+        return { key = ESSENCE, name = "Essence of Finality", icon = 10231 }
+      end)
+    end
+    local function ready(tracker)
+      return tracker.tiles({ ESSENCE }, {})[1].ready
+    end
+
+    it("takes a second use in a row, which the client sends with the same value, as a new special", function()
+      local tracker = cooldowns.tracker()
+      tracker.wear(nil, RED)
+      use(tracker, RAIN, 1000)
+      assert.is_false(ready(tracker))
+      use(tracker, nil)
+      assert.is_true(ready(tracker))
+    end)
+
+    it("keeps each amulet's cooldown to itself", function()
+      local tracker = cooldowns.tracker()
+      tracker.onVar("COMBATV2_MAINHAND_STYLE", 7, 8)
+      tracker.wear(nil, RED)
+      use(tracker, RAIN, 1000)
+      tracker.wear(nil, BLUE)
+      assert.is_true(ready(tracker))
+      tracker.wear(nil, RED)
+      assert.is_false(ready(tracker))
+    end)
+
+    it(
+      "files a special used on the tick of a swap under the amulet known to hold it, or else the one put on",
+      function()
+        local STORM = "COMBATV2_ABILITY_WEAPON_COOLDOWN_BALANCED_STRIKE"
+        local tracker = cooldowns.tracker()
+        tracker.wear(nil, RED)
+        tracker.onTick(function() end)
+        tracker.wear(nil, BLUE)
+        use(tracker, RAIN, 1000)
+        assert.is_false(ready(tracker))
+        tracker.wear(nil, RED)
+        use(tracker, STORM, 1010)
+        assert.is_false(ready(tracker))
+        -- Red's special again, with Blue put on before the tick ends.
+        tracker.wear(nil, BLUE)
+        use(tracker, STORM, 1100)
+        assert.is_true(ready(tracker))
+        tracker.wear(nil, RED)
+        assert.is_false(ready(tracker))
+      end
+    )
+
+    it("takes two amulets of one colour as swapped once one uses the other's special", function()
+      local first, second = { item = 50467 }, { item = 50467 }
+      local tracker = cooldowns.tracker()
+      tracker.wear(nil, first)
+      use(tracker, RAIN, 1000)
+      tracker.wear(nil, second)
+      use(tracker, nil)
+      -- The first is on again, though the second was still followed.
+      use(tracker, RAIN, 1060)
+      assert.is_false(ready(tracker))
+      tracker.wear(nil, first)
+      assert.is_true(ready(tracker))
+    end)
+
+    it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()
+      local SURGE = "COMBATV2_COOLDOWN_MAGIC_SURGE"
+      local tracker = cooldowns.tracker()
+      fire(tracker, SURGE, 1000, 17)
+      use(tracker, nil)
+      assert.is_true(ready(tracker))
+      fire(tracker, SURGE, 1020, 17)
+      use(tracker, RAIN, 1020)
+      assert.are.equal(29.4, tracker.tiles({ ESSENCE }, {})[1].remaining)
+    end)
+  end)
+
+  it("shows the action bar slot an item sits in, as an item tile with a short name", function()
+    local BOMB = -id.Obj.HERB_VULNERABILITY_BOMB
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    local tile = tracker.tiles({ "ITEM_VULNERABILITY_BOMB" }, { [BOMB] = { keybind = "c-V", usable = true } })[1]
+    assert.are.same({ BOMB, "c-V", true, "Vuln", true }, {
+      tile.icon,
+      tile.keybind,
+      tile.item,
+      tile.short,
+      tile.ready,
+    })
   end)
 
   it("ignores unchanged values and the global cooldown", function()
@@ -468,6 +630,44 @@ describe("cooldowns.tracker", function()
     assert.are.same({ "Sunshine", 20183 }, { tile.name, tile.icon })
   end)
 
+  it("shows a conjure and its command as the one the action bar's slot holds, with its key and cooldown", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({
+      NECROMANCY_CONJURE_PUTRID_ZOMBIE = { name = "Conjure Putrid Zombie", icon = 34173 },
+      NECROMANCY_COMMAND_PUTRID_ZOMBIE = { name = "Command Putrid Zombie", icon = 34167 },
+    })
+    fire(tracker, "COMBATV2_COOLDOWN_NECROMANCY_CONJURE_PUTRID_ZOMBIE", 1000, 50)
+    fire(tracker, "COMBATV2_COOLDOWN_NECROMANCY_COMMAND_PUTRID_ZOMBIE", 1000, 6)
+    tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", nil, 1000)
+    local running = nil
+    local function shown(slots)
+      local out = {}
+      for i, key in ipairs({ "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "NECROMANCY_CONJURE_PUTRID_ZOMBIE" }) do
+        local tile = tracker.tiles({ key }, slots, nil, nil, nil, function(sprite)
+          return sprite == id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE and running or nil
+        end)[1]
+        assert.are.equal(key, tile.key)
+        out[i] = { tile.name, tile.icon, tile.keybind, tile.cooldown }
+      end
+      assert.are.same(out[1], out[2])
+      return out[1]
+    end
+    local conjure = { "Conjure Putrid Zombie", 34173, "R", 30 }
+    local command = { "Command Putrid Zombie", 34167, "R", 4 }
+    assert.are.same(conjure, shown({ [34173] = { keybind = "R", usable = true } }))
+    assert.are.same(command, shown({ [34167] = { keybind = "R", usable = true } }))
+    -- The command keeps its own cooldown in sight while the spirit is up, whose time the spirits' tracker shows.
+    local spirit = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE, text = "50" }
+    local up = tracker.tiles({ "NECROMANCY_CONJURE_PUTRID_ZOMBIE" }, { [34167] = {} }, nil, nil, nil, function(sprite)
+      return sprite == spirit.sprite and spirit or nil
+    end)
+    assert.is_nil(up[1].buff)
+    -- With neither on a bar, the spirit's buff says which.
+    assert.are.equal(conjure[1], shown({})[1])
+    running = { sprite = 1, text = "50" }
+    assert.are.equal(command[1], shown({})[1])
+  end)
+
   it("keeps a seeded name when a later seed gives only an icon", function()
     local tracker = cooldowns.tracker()
     tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = 20183 } })
@@ -634,9 +834,9 @@ describe("cooldowns.tracker spender tiles", function()
     assert.is_nil(tracker.globalCooldown())
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
     assert.is_true(tracker.changed())
-    assert.are.same({ 1.8, 1.8 }, { tracker.globalCooldown() })
+    assert.are.same({ 1.8, 1.8, 1000 }, { tracker.globalCooldown() })
     tracker.onTick(noAbility)
-    assert.are.same({ 1.2, 1.8 }, { tracker.globalCooldown() })
+    assert.are.same({ 1.2, 1.8, 1000 }, { tracker.globalCooldown() })
     tracker.onTick(noAbility)
     tracker.onTick(noAbility)
     assert.is_nil(tracker.globalCooldown())
@@ -646,7 +846,7 @@ describe("cooldowns.tracker spender tiles", function()
     local tracker = cooldowns.tracker()
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_START", 990, 1000)
     tracker.onVar("COMBATV2_GLOBAL_COOLDOWN_END", 993, 1004)
-    assert.are.same({ 2.4, 2.4 }, { tracker.globalCooldown() })
+    assert.are.same({ 2.4, 2.4, 1000 }, { tracker.globalCooldown() })
   end)
 
   it("reports the queued ability's bar and slot until the queue clears, as a change each time", function()
@@ -723,7 +923,7 @@ describe("cooldowns.tracker spender tiles", function()
       [sprites.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS] = { sprite = 20185, text = "37", left = 37 },
       [sprites.BUFF_ICON_RANGED_IMBUED_SHADOWS] = { sprite = 31925, text = "20", left = 20 },
       [sprites.BUFF_ICON_NECROMANCY_SPLIT_SOUL] = { sprite = 30126, text = "15", left = 15 },
-      [sprites.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE] = { sprite = 34179, text = "50", left = 50 },
+      [sprites.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP] = { sprite = 30085, text = "50", left = 50 },
     }
     local keys = {
       "RANGED_DEATHS_SWIFTNESS",

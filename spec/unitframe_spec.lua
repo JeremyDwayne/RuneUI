@@ -55,6 +55,42 @@ describe("unitframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("draws the prayer bar in its height and colour, leaving the health bar at least 12 px", function()
+    local elements = frames()
+    local function heights(changes)
+      changes.texture = "flat"
+      view.setLook(elements, look(changes))
+      local prayer = fake.find(function(c, d)
+        return c.parent == elements.player.layer and d.rgb == (changes.prayerColour or style.FRAME_COLOURS.prayer)
+      end)
+      local health = fake.find(function(c, d)
+        return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.player
+      end)
+      return { health.height, prayer.y, prayer.height, elements.player.bounds.h }
+    end
+    assert.are.same({ 29, 31, 6, 38 }, heights({}))
+    assert.are.same({ 21, 23, 14, 38 }, heights({ prayerHeight = 14, prayerColour = 0x3a8dde }))
+    assert.are.same({ 12, 14, 15, 30 }, heights({ prayerHeight = 24, playerHeight = 30 }))
+  end)
+
+  it("shows the prayer label over its bar once turned on, dark over a bright fill", function()
+    local elements = frames()
+    local function shown()
+      return fake.find(function(c, d)
+        return d.content == "960" and fake.shown(c)
+      end)
+    end
+    assert.is_nil(shown())
+    local on = samples.labels({ playerPrayer = { on = true } })
+    view.setLook(elements, look({ labels = on, prayerHeight = 14, prayerColour = 0xffea00 }))
+    local text = shown()
+    assert.are.same({ 23, 14, style.DARK_TEXT }, { text.y, text.height, text.rgb })
+    -- Text taller than its bar stays inside the frame.
+    view.setLook(elements, look({ labels = on }))
+    text = shown()
+    assert.are.same({ 23, 14, 0xffffff }, { text.y, text.height, text.rgb })
+  end)
+
   it("draws Auto text dark over a bright fill only", function()
     local elements = frames()
     view.setLook(elements, look({ targetColour = 0xffea00 }))
@@ -108,7 +144,7 @@ describe("unitframe", function()
     end
     local function prayerWidth()
       return fake.find(function(c, d)
-        return c.parent == elements.player.layer and d.rgb == draw.COLOURS.prayer
+        return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.prayer
       end).width
     end
     local inner = elements.player.width - 2

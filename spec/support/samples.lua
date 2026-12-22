@@ -7,6 +7,7 @@ local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local abilitybook = require("src/abilitybook")
+local party = require("src/party")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
 local view = require("src/view")
@@ -27,6 +28,39 @@ function samples.withSelf(tiers, changes)
     end
   end
   return out
+end
+
+-- The default party tiers with their cells in rows, from a duo's 112 by 46 to a raid's 66 by 22 of one line, and their
+-- tags inside them on the left.
+function samples.rowTiers()
+  local out = samples.withSelf(party.TIER_DEFAULTS)
+  local sizes = {
+    duo = { w = 112, h = 46 },
+    party = { w = 84, h = 40 },
+    large = { w = 80, h = 38, rows = 4 },
+    raid = { w = 66, h = 22, place = "in4" },
+  }
+  for id, size in pairs(sizes) do
+    local tier = out[id]
+    tier.w, tier.h, tier.rows, tier.fill = size.w, size.h, size.rows or tier.rows, "rows"
+    tier.tagPlace, tier.tagGrow, tier.labels = size.place or "in7", "row", party.defaultLabels()
+  end
+  for _, tier in pairs(out) do
+    tier.showSelf = tier == out.raid
+  end
+  return out
+end
+
+-- Opens the colour popup of Player colour, the open Style page's first, turning the wheel until its row is in view.
+function samples.pressPlayerColour()
+  local viewport = samples.label("Font").parent.parent.parent
+  local bg = fake.find(function(c, d)
+    return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
+  end)
+  for _ = 1, 12 do
+    fake.hook(bg, "ONSCROLLWHEEL", 1 / 6)
+  end
+  fake.pressText("Default")
 end
 
 -- n ready tiles for a cooldown group.

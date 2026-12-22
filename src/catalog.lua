@@ -47,7 +47,7 @@ local rows = {
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_PHANTOM_GUARDIAN, name = "Conjure Phantom Guardian", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_PHANTOM_GUARDIAN", source = "Abilities", kind = "buff", info = "Its buff shows as Phantom Guardian" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_PUTRID_ZOMBIE, name = "Conjure Putrid Zombie", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_PUTRID_ZOMBIE", source = "Abilities", kind = "buff", info = "Its buff shows as Putrid Zombie" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_SKELETON_WARRIOR, name = "Conjure Skeleton Warrior", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_SKELETON_WARRIOR", source = "Abilities", kind = "buff", info = "Its buff shows as Skeleton Warrior" },
-  { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP, name = "Conjure Undead Army", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_UNDEAD_ARMY", source = "Abilities", kind = "buff", info = "Its buffs show as each spirit's icon" },
+  { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP, name = "Conjure Undead Army", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_UNDEAD_ARMY", source = "Abilities", kind = "buff", info = "The shortest time left and how many spirits are up" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_VENGEFUL_GHOST, name = "Conjure Vengeful Ghost", struct = "COMBATV2_ABILITY_NECROMANCY_CONJURE_VENGEFUL_GHOST", source = "Abilities", kind = "buff", info = "Its buff shows as Vengeful Ghost" },
   { sprite = id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS, name = "Darkness", struct = "COMBATV2_ABILITY_NECROMANCY_DARKNESS_MULTIPLE", source = "Abilities", kind = "buff", info = "Its buff shows under the other Darkness icon" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_RANGED_DEADSHOT, name = "Deadshot", struct = "COMBATV2_ABILITY_RANGED_HEADSHOT", source = "Abilities", kind = "buff", info = "An enchanted shot that strikes the target many times" },
@@ -549,6 +549,7 @@ local function item(obj)
 end
 
 local names = {
+  { sprite = item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), name = "Death Essence", info = "The Omni guard's special: Touch of Death, Finger of Death and Death Skulls also ready Death Spark" },
   { sprite = item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), name = "Deathspore", info = "Its stacks and free ability, or on the debuff bar its cooldown" },
   { sprite = id.Sprite.REXKINGS_BUFF_ICONS_0, name = "Pyroclastic Shock", struct = "COMBATV2_BUFF_REXKINGS_MELEE_THAWED" },
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_REPRISAL, name = "Reprisal", struct = "COMBATV2_ABILITY_CONSTITUTION_REPRISAL" },

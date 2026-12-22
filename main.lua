@@ -14,6 +14,7 @@ end
 local abilitybook = require("src/abilitybook")
 local adapter = require("src/adapter")
 local ammo = require("src/ammo")
+local amulets = require("src/amulets")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
@@ -46,9 +47,11 @@ local ribbon = require("src/ribbon")
 local savedammo = require("src/savedammo")
 local savedfights = require("src/savedfights")
 local settings = require("src/settings")
+local rolemenu = require("src/rolemenu")
 local rolepicker = require("src/rolepicker")
 local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
+local spirits = require("src/spirits")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
 local templates = require("src/templates")
@@ -89,7 +92,7 @@ readCharacter()
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
-  modules.reads(on, wants)
+  modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
   modules.hides(on, saved.appearance(), hides)
 end
 readModules()
@@ -152,6 +155,7 @@ view.holdable({ elements.party, elements.meter, minimapIcon }, true)
 local tracker = cooldowns.tracker(function(key)
   return saved.fromEssence(key)
 end)
+local essences = amulets.follower()
 -- The game's ability books, read one a server tick after login. look is the src/style look every element shows.
 local book = abilitybook.create({
   book = adapter.abilityBook,
@@ -166,13 +170,17 @@ local book = abilitybook.create({
 -- changed or an unlock var that changed.
 local unlocksStale = false
 local look = nil
+-- Looked up on each call, as a profile switch replaces it.
+local function tileIcon(key)
+  return saved.tileIcon(key)
+end
 local bars = cooldownbars.create({
   elements = elements,
   saved = saved,
   tracker = tracker,
   book = book,
   create = function()
-    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo)
+    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo, tileIcon)
     view.holdable({ bar })
     if look ~= nil then
       bar.setLook(look)
@@ -348,6 +356,8 @@ local auraFilters = {
 -- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
 -- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
+-- Whether stacks a cooldown icon shows have changed since the icons were last drawn.
+local iconsChanged = false
 -- Whether an ammo's stacks bar is on, which reads the game's buff and debuff bars whatever ammo is in use.
 local function ammoBarOn()
   return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
@@ -373,6 +383,7 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   gameui.varChanged()
   if frames.VARS[name] and old ~= new then
     barsChanged = true
+    iconsChanged = iconsChanged or frames.ICON_VARS[name] == true
   end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
   if name == "WORLDMAP_FOCUS" then
@@ -422,12 +433,23 @@ local function rules()
 end
 
 -- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running buff's
--- time and the ammo in use as last read, and runs the global cooldown bar. Returns whether a bar's bounds changed.
+-- time and the ammo in use as last read, and runs the global cooldown bar and the swipe over each ready tile. Returns
+-- whether a bar's bounds changed.
+local globalCooldown = {}
+-- The debuffs on the target from the last redraw, and the src/auras model of one, which a cooldown icon and a custom
+-- buff group show.
+local onTarget = NONE
+local function targetDebuff(sprite)
+  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
+end
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
-  elements.globalbar.setGlobal(since, tracker.globalCooldown())
-  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse)
+  local g = globalCooldown
+  g.remaining, g.length, g.start = tracker.globalCooldown()
+  elements.globalbar.setGlobal(since, g.remaining, g.length)
+  local running = g.remaining ~= nil and g or nil
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running, targetDebuff)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
@@ -533,10 +555,9 @@ local function restyle()
 end
 
 -- The player's own name and lifepoints as the party grid's model takes them, refilled each tick, the group
--- window as last read, and whether src/gameui holds it under the party grid.
+-- window as last read.
 local own = {}
 local groupReads = { open = false }
-local groupHeld = false
 -- Server ticks between reads of the game's friends, clan and chat lists, 30 s, and the ticks since the last.
 local RELATION_TICKS = 50
 local relationTicks = RELATION_TICKS
@@ -582,7 +603,6 @@ local function updateSidebar()
     canDraw = groupSidebar.canDraw(),
   })
   local held = mode.held
-  groupHeld = held
   -- The window's buttons and rows are moved only while it is held and open.
   local placed = held and open
   local rows = placed and #groupReads.rows or 0
@@ -637,7 +657,9 @@ local NO_RESOURCES = { byAbility = {} }
 local function updateBars(appearance, debuffs)
   local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
   elements.player.inUse = on.playerFrame
-  elements.player.update(on.playerFrame and frames.player(playerReads, appearance.lifepoints) or NO_FRAME)
+  elements.player.update(
+    on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
+  )
   local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.inUse = on.targetFrame
@@ -686,7 +708,9 @@ Event.Logic.Subscribe("bars", function()
   local had = hasTarget
   local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
   -- A cooldown bar can show only with a target.
-  if hasTarget ~= had and updateGroups() then
+  local stale = iconsChanged or hasTarget ~= had
+  iconsChanged = false
+  if stale and updateGroups() then
     moved = true
   end
   if moved then
@@ -716,32 +740,41 @@ local ROW_MODULES = {
   targetDebuffs = "targetDebuffs",
 }
 
--- The running buff of the ability with key, which a custom buff group shows.
-local function abilityBuff(key)
-  return tracker.buff(key, auraTracker.buff)
-end
+-- Where the custom buff groups find what they hold.
+local groupModels = {
+  buff = auraTracker.buff,
+  ability = function(key)
+    return tracker.buff(key, auraTracker.buff)
+  end,
+  player = auraTracker.debuff,
+  target = targetDebuff,
+}
 
--- Redraws each aura row for the target shown and each custom buff group, and empties each row whose module is off.
+-- Redraws each aura row for the debuffs onTarget and each custom buff group, and empties each row whose module is off.
 -- Returns whether a row's bounds changed.
-local function updateAuras(target, asBars)
-  local targetDebuffs = on.targetDebuffs and target.debuffs or NONE
+local function updateAuras(asBars)
+  local conjures = 0
+  for _, spirit in ipairs(spirits.LIST) do
+    conjures = conjures + (book.unlocked(spirit.conjure) and 1 or 0)
+  end
+  auraTracker.setConjures(conjures)
   auraFilters.buffs = on.buffRows
   auraFilters.keepUp = on.missingBuffs and saved.keepUp() or NONE
   auraFilters.missing = on.missingBuffs and saved.missingBuffs() or nil
   rules()
   -- Listing each debuff seen puts it on the Buffs page; seeDebuff saves only a new one.
-  for _, sprite in ipairs(targetDebuffs) do
+  for _, sprite in ipairs(onTarget) do
     saved.seeDebuff("target", sprite)
   end
   local moved = false
-  for name, models in pairs(auraTracker.rows(saved.auras(), targetDebuffs, auraFilters, effectsTracker.timers())) do
+  for name, models in pairs(auraTracker.rows(saved.auras(), onTarget, auraFilters, effectsTracker.timers())) do
     local shown = on[ROW_MODULES[name]] or name == "upkeepBuffs" and on.missingBuffs
     elements[name].inUse = shown
     if elements[name].update(shown and models or NONE, asBars, saved.auraTimers(name)) then
       moved = true
     end
   end
-  return buffGroups.update(auraTracker.buff, asBars, on.buffRows, abilityBuff) or moved
+  return buffGroups.update(groupModels, asBars, on.buffRows) or moved
 end
 
 -- Whether the meter was on, and the appearance version and precise values setting it was last drawn from.
@@ -827,8 +860,9 @@ local function refresh()
   local moved = restyle()
   local target, framesMoved = updateFrames(appearance)
   moved = moved or framesMoved
+  onTarget = wants.effects and target.debuffs or NONE
   moved = updateCooldowns() or moved
-  moved = updateAuras(target, appearance.auraBars) or moved
+  moved = updateAuras(appearance.auraBars) or moved
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
   moved = updateMeter(appearance) or moved
   updateMinimap(appearance)
@@ -851,11 +885,12 @@ local function profileChanged()
   optionsWindow.placeAll()
 end
 
--- The role picker, opened from a Set role entry under Set team in a member row's right click menu. Esc closes
--- it before anything under it.
+-- The role picker, opened from src/rolemenu's Set role entry in a party member's right click menu. Esc closes it
+-- before anything under it.
 local rolePicker = rolepicker.create(top, {
-  tag = partyTracker.tag,
-  setTag = partyTracker.setTag,
+  tags = partyTracker.tags,
+  toggleTag = partyTracker.toggleTag,
+  clearTags = partyTracker.clearTags,
   bosses = require("src/bossroles"),
   refresh = refresh,
 })
@@ -975,48 +1010,40 @@ groupSidebar = sidebar.create(top, {
 })
 elements.sidebar = groupSidebar
 view.holdable({ groupSidebar }, true)
--- Each member's entry text, by name, kept so the menu's rebuilds allocate nothing.
-local roleLabels = {}
 
--- Opens the picker for the member called name, found by name as the group can change while the menu is open:
--- beside their row cell while the group window shows, beside their grid cell while the window is held, and mid
--- screen otherwise.
+-- Opens the picker for the member called name beside their cell over the game's group window, else their party cell,
+-- or mid screen when they have left the group while the menu was open.
 local function pickRole(name)
-  local boxes = groupReads.open and (rowCells.rowBoxes() or groupHeld and elements.party.rowBoxes()) or nil
-  local box = nil
-  if boxes then
-    for row, member in ipairs(groupReads.rows) do
-      if member.name == name then
-        box = boxes[row]
-      end
-    end
+  local x, y = rowCells.cornerOf(name)
+  if x == nil then
+    x, y = elements.party.cornerOf(name)
   end
-  if box then
-    rolePicker.open(name, box.x + box.w + 4, box.y)
+  if x ~= nil then
+    rolePicker.open(name, x + 4, y)
   else
     rolePicker.open(name, (tonumber(top.width) or 0) // 2, (tonumber(top.height) or 0) // 3)
   end
 end
 
--- The client builds the right click menu again on every rendered frame the mouse rests on something, so this
--- runs for each entry each frame. It makes no client call while the group window is closed or lists no one,
--- and two reads for an entry that is not on an interface.
-Event.MiniMenuEntryAdded.Subscribe("runeuiRole", function(e)
-  if not groupReads.open or #groupReads.rows == 0 then
-    return
-  end
-  local row = adapter.groupRowEntry(e)
-  local member = row and groupReads.rows[row]
-  if member == nil then
-    return
-  end
-  local label = roleLabels[member.name]
-  if label == nil then
-    label = "Set role " .. member.name
-    roleLabels[member.name] = label
-  end
-  adapter.addMenuEntry(e, label, pickRole, member.name)
-end)
+-- Set role over a party member. The row makes no client call while the group window is closed or lists no one, and two
+-- reads for an entry that is not on an interface, and a hovered cell makes none.
+local roleMenu = rolemenu.create({
+  row = function(e)
+    if not groupReads.open or #groupReads.rows == 0 then
+      return nil
+    end
+    local row = adapter.groupRowEntry(e)
+    local member = row and groupReads.rows[row]
+    return member and member.name
+  end,
+  hovered = function()
+    return rowCells.hovered() or elements.party.hovered()
+  end,
+  pick = pickRole,
+  add = adapter.addMenuEntry,
+})
+Event.MiniMenuEntryAdded.Subscribe("runeuiRole", roleMenu.entry)
+Event.MiniMenuReady.Subscribe("runeuiRole", roleMenu.ready)
 
 -- The Hide nameplate and Show nameplate entries at the bottom of an NPC's or player's right click menu. find
 -- gives no name while that kind's names are off, and nothing is read while both are.
@@ -1135,7 +1162,7 @@ Event.ServerLogic.Subscribe("refresh", function()
     unlocksStale = false
     book.relock()
   end
-  tracker.wear(adapter.weapons())
+  tracker.wear(adapter.weapons(), essences.update(adapter.amuletChange()))
   local learned = tracker.onTick(adapter.justUsed)
   if learned ~= nil then
     saved.learn(learned.key, learned.name, learned.icon)

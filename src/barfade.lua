@@ -11,13 +11,13 @@ barfade.SLOT_PARTS = {
   [8] = "highlight",
   [9] = "keybind",
 }
--- Parts whose alpha the client sets while a bar is faded: the glow behind an active prayer's icon and the keybind
--- label. They are hidden at 0 and faded again after each reset above it.
-barfade.RESET = { prayer = true, keybind = true }
+-- Parts whose alpha the client sets while a bar is faded and that show above 0: the glow behind an active prayer's
+-- icon. It is faded again after each reset.
+barfade.RESET = { prayer = true }
 
 -- Parts hidden at any opacity below 100. The client animates the flash, queue circle and highlight, and sets a
--- slot's frame opaque on any frame of a tick, so a fade cannot hold on them.
-local HIDDEN = { frame = true, flash = true, queue = true, highlight = true }
+-- slot's frame and keybind label opaque on any frame of a tick, so a fade cannot hold on them.
+local HIDDEN = { frame = true, flash = true, queue = true, highlight = true, keybind = true }
 
 -- Percent opacity bar, 1 for the main bar to 5, draws at: its barOpacity while faded, or 100 while unfaded, while
 -- fadeBars, the switch over every bar, is off, or while hovered with Show on hover on. hovered is whether the

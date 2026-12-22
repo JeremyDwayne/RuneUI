@@ -1,11 +1,10 @@
 -- The search popup the Buffs page finds effects in and the Cooldown manager abilities: a header with a title, a
 -- search field and a close button over a column of sources and the chosen source's rows, each with a button that
--- picks it or puts it back. Both columns scroll by the wheel and a src/scrollbar, reusing a fixed set of rows; a
--- click lands only where its row shows. It draws on open and on a query, scroll, source or choice, never on a page
--- redraw.
+-- picks it or puts it back. Both columns are src/rowlist lists; a click lands only where its row shows. It draws on
+-- open and on a query, scroll, source or choice, never on a page redraw.
 local controls = require("src/controls")
 local draw = require("src/draw")
-local scrollbar = require("src/scrollbar")
+local rowlist = require("src/rowlist")
 local search = require("src/search")
 local util = require("src/util")
 
@@ -29,7 +28,7 @@ local EFFECT_ROW = 45
 local ICON = 28
 local BUTTON_W = 92
 local BUTTON_H = 24
-local BAR_SPACE = scrollbar.WIDTH + 4
+local BAR_SPACE = rowlist.BAR_SPACE
 -- Widths of the columns deps.where and deps.length add before the button.
 local WHERE_W = 160
 local LENGTH_W = 58
@@ -83,64 +82,6 @@ function aurasearch.create(parent, x, y, w, h, deps)
   set(count, "rgb", COLOURS.mutedText)
   rect(layer, COLOURS.line, listX, top + LIST_HEAD, listW, 1)
 
-  -- A clipping viewport at vx, vy, vw by vh with a background that takes the wheel, rows of rowH reused as it
-  -- scrolls, and a scrollbar on its right. build(row) adds a row's parts on row.layer and fill(row, item) shows
-  -- an item on it. Returns { rows, items, scroll, show(items), shows(row, y) }: show lists items from the top,
-  -- and shows says whether a click at y inside row lands where the viewport shows it.
-  local function column(vx, vy, vw, vh, rowH, bg, build, fill)
-    local col = { rows = {}, items = {}, scroll = 0 }
-    local viewport = draw.new(ui.Layer, layer)
-    draw.pos(viewport, vx, vy)
-    draw.size(viewport, vw, vh)
-    local back = hitArea(rect(viewport, bg, 0, 0, vw, vh))
-    local bar
-
-    local function scrollTo(to)
-      col.scroll = bar.set(to, #col.items * rowH)
-      local first = col.scroll // rowH
-      for i, row in ipairs(col.rows) do
-        local item = col.items[first + i]
-        row.y = (i - 1) * rowH - col.scroll % rowH
-        draw.pos(row.layer, 0, row.y)
-        set(row.layer, "hidden", item == nil)
-        row.item = item
-        if item ~= nil then
-          fill(row, item)
-        end
-      end
-    end
-
-    local barX = vw - scrollbar.WIDTH - 2
-    bar = scrollbar.create(viewport, barX, 0, vh, scrollTo)
-    bar.wheel(back)
-    for i = 1, vh // rowH + 2 do
-      local row = { layer = draw.new(ui.Layer, viewport) }
-      draw.size(row.layer, vw - BAR_SPACE, rowH)
-      build(row)
-      bar.wheel(row.bg)
-      col.rows[i] = row
-    end
-    col.bar = bar
-    col.barX = vx + barX
-    col.barY = vy
-
-    function col.show(items)
-      col.items = items
-      scrollTo(0)
-    end
-
-    function col.refill()
-      scrollTo(col.scroll)
-    end
-
-    function col.shows(row, cy)
-      local at = row.y + cy
-      return at >= 0 and at < vh
-    end
-
-    return col
-  end
-
   local fillEffects
   -- Why the last row picked was refused, shown until the next choice or source.
   local refusal = nil
@@ -148,7 +89,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
   -- Source column ---------------------------------------------------------------------------------------
 
   local sourceCol
-  sourceCol = column(2, top, SOURCE_W, bodyH, SOURCE_ROW, COLOURS.panel, function(row)
+  sourceCol = rowlist.create(layer, 2, top, SOURCE_W, bodyH, SOURCE_ROW, COLOURS.panel, function(row)
     row.bg = hitArea(rect(row.layer, COLOURS.panel, 0, 0, SOURCE_W - BAR_SPACE, SOURCE_ROW))
     row.name = text(row.layer, FONTS.body, ui.AlignMode.TOPLEFT, 12, 0, SOURCE_W - BAR_SPACE - 52, SOURCE_ROW)
     row.count = text(row.layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, SOURCE_W - BAR_SPACE - 8, SOURCE_ROW)
@@ -176,8 +117,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
 
   -- The most characters of a row's second line, set with the columns below.
   local infoChars
-  -- A row's second line: its subtitle, what causes it, its own line or its struct's description, read once.
-  local function infoOf(item)
+  -- A row's second line after its tag: its subtitle, what causes it, its own line or its struct's description, read
+  -- once.
+  local function lineOf(item)
     if item.subtitle ~= nil then
       return util.cut(item.subtitle, infoChars)
     end
@@ -195,6 +137,15 @@ function aurasearch.create(parent, x, y, w, h, deps)
       infos[item.struct] = info and util.cut(util.firstLine(info), infoChars) or false
     end
     return infos[item.struct] or ""
+  end
+
+  -- The whole second line, as "Debuff on you. From Flames of Zamorak".
+  local function infoOf(item)
+    local line = lineOf(item)
+    if item.tag == nil then
+      return line
+    end
+    return util.cut(line == "" and item.tag or item.tag .. ". " .. line, infoChars)
   end
 
   local effectCol
@@ -219,7 +170,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
     end
   end
   infoChars = (textRight - 50) // INFO_CHAR_W
-  effectCol = column(listX, listY, listW, listH, EFFECT_ROW, COLOURS.popup, function(row)
+  effectCol = rowlist.create(layer, listX, listY, listW, listH, EFFECT_ROW, COLOURS.popup, function(row)
     row.bg = hitArea(rect(row.layer, COLOURS.popup, 0, 0, rowW, EFFECT_ROW))
     rect(row.layer, COLOURS.rowAlt, 0, EFFECT_ROW - 1, rowW, 1)
     rect(row.layer, COLOURS.border, 12, (EFFECT_ROW - ICON) // 2, ICON, ICON)

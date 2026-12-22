@@ -15,7 +15,6 @@ draw.COLOURS = {
   border = 0x000000,
   track = 0x1a1d21,
   healthTrack = 0x111111,
-  prayer = 0x7b4fc0,
   adrenaline = 0xffb000,
   text = 0xffffff,
   emptyBlock = 0x22262b,
@@ -445,6 +444,15 @@ function draw.size(obj, width, height)
       draw.size(copy, width, height)
     end
   end
+end
+
+-- Gives c the game stylesheet named sheet, when the client has it, and returns c.
+function draw.styled(c, sheet)
+  local sheetID = id.StyleSheet[sheet]
+  if sheetID ~= nil then
+    draw.set(c, "stylesheetID", sheetID)
+  end
+  return c
 end
 
 function draw.rect(parent, rgb, x, y, width, height)

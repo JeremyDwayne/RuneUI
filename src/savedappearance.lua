@@ -24,6 +24,7 @@ savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
 savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
+savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = {
   min = styling.ROLES.body + savedappearance.TEXT_STEP_MIN,
@@ -37,6 +38,8 @@ savedappearance.ACTION_BARS = 5
 savedappearance.OPACITY_STEP = 5
 -- The HUD's faded opacity out of combat, in percent. Above 0, since a transparent component still takes clicks.
 savedappearance.HUD_OPACITY = { min = 10, max = 90 }
+-- The global cooldown swipe's opacity, in percent.
+savedappearance.SWIPE_OPACITY = { min = 10, max = 100 }
 local DEFAULT_MARKERS = { threshold = 25, ultimate = 60 }
 -- How many custom colours the colour popup's Recent row keeps.
 savedappearance.RECENT_COLOURS = 5
@@ -88,6 +91,10 @@ local function isHudOpacity(value)
   return isOpacity(value) and value >= limits.min and value <= limits.max
 end
 
+local function isSwipeOpacity(value)
+  return isOpacity(value) and value >= savedappearance.SWIPE_OPACITY.min
+end
+
 -- Each appearance field's default and the check a saved value must pass.
 local FIELDS = {
   texture = { "vertical", oneOf(savedappearance.TEXTURES) },
@@ -95,6 +102,9 @@ local FIELDS = {
   hideTargetPanel = { true, isBoolean },
   hideBuffBars = { true, isBoolean },
   hideCastBar = { true, isBoolean },
+  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
+  globalSwipe = { true, isBoolean },
+  swipeOpacity = { 45, isSwipeOpacity },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
   -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in
@@ -150,6 +160,10 @@ local FIELDS = {
   playerHeight = { 38, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
   targetWidth = { 250, range(savedappearance.FRAME_WIDTH.min, savedappearance.FRAME_WIDTH.max) },
   targetHeight = { 38, range(savedappearance.FRAME_HEIGHT.min, savedappearance.FRAME_HEIGHT.max) },
+  -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
+  prayerHeight = { 6, range(savedappearance.PRAYER_HEIGHT.min, savedappearance.PRAYER_HEIGHT.max) },
+  prayerColour = { "default", colour(styling.BAR_COLOURS) },
+  prayerText = { "points", option(frames.PRAYER) },
   debuffEdge = { "orange", option(styling.DEBUFF_EDGES) },
   -- Whether RuneUI restyles the game's windows at all, then the tints of every window's frame and background.
   restyleWindows = { false, isBoolean },
@@ -168,7 +182,7 @@ local FIELDS = {
   -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
   -- ability or pressed key, which keeps its own shapes.
   runColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
-  runBorder = { "solid", option(styling.HIGHLIGHT_BORDERS) },
+  runBorder = { "light", option(styling.RUN_BORDERS) },
   nextColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
   nextBorder = { "double", option(styling.HIGHLIGHT_BORDERS) },
   readyColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
@@ -190,14 +204,14 @@ for row, size in pairs(savedappearance.AURA_ICONS) do
   FIELDS[row .. "Icon"] = { size, range(savedappearance.AURA_ICON.min, savedappearance.AURA_ICON.max) }
 end
 
--- A label's id, its name on its Labels table and its default src/labels setting. A look saved before labels had
--- settings kept the text size of some under legacy, which they start at.
-local function label(id, title, place, legacy)
+-- A label's id, its name on its Labels table and its default src/labels setting, which shows it unless off. A look
+-- saved before labels had settings kept the text size of some under legacy, which they start at.
+local function label(id, title, place, legacy, off)
   return {
     id = id,
     label = title,
     legacy = legacy,
-    default = { on = true, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
+    default = { on = not off, place = place, x = 0, y = 0, size = "hud", colour = "hud" },
   }
 end
 -- The labels saved with the appearance by the element whose Labels table lists them, in order: frames for the unit
@@ -206,6 +220,7 @@ savedappearance.LABEL_GROUPS = {
   frames = {
     label("playerName", "Player name", 4),
     label("playerValue", "Player value", 6),
+    label("playerPrayer", "Player prayer", 5, nil, true),
     label("targetName", "Target name", 4),
     label("targetValue", "Target value", 6),
   },
@@ -218,7 +233,7 @@ savedappearance.LABEL_GROUPS = {
 }
 for row in pairs(savedappearance.AURA_ICONS) do
   savedappearance.LABEL_GROUPS[row] = {
-    label(row .. "Time", "Time left", 8, row .. "Text"),
+    label(row .. "Time", "Time left", 5, row .. "Text"),
     label(row .. "Stacks", "Stacks", 3, row .. "Text"),
   }
 end
