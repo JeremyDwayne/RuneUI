@@ -9,8 +9,49 @@ local view = require("src/view")
 local auraRow = samples.auraRow
 local incite = samples.incite
 
+-- The shown canvas an outline round one of row's icons is painted on, or nil.
+local function outlineOf(row)
+  return fake.find(function(_, d)
+    return d.parent == row.layer and d.rects ~= nil and d.height > 2
+  end)
+end
+
 describe("aurarow", function()
   before_each(fake.reset)
+
+  it("draws every outline inside its icon, so a row lines up with the frame it hangs from", function()
+    local ended = incite(2)[1]
+    local marked = {
+      { model = { sprite = 1, missing = true, highlight = false } },
+      { model = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false } },
+      { model = ended },
+      { model = ended, bars = true },
+    }
+    for _, case in ipairs(marked) do
+      fake.reset()
+      local row = auraRow()
+      row.update({ case.model }, case.bars == true)
+      local b = row.bounds
+      assert.is_not_nil(outlineOf(row))
+      assert.is_nil(fake.find(function(_, d)
+        return d.parent == row.layer
+          and d.content == nil
+          and (d.width or 0) > 0
+          and (d.x < b.x or d.y < b.y or d.x + d.width > b.x + b.w or d.y + d.height > b.y + b.h)
+      end))
+    end
+  end)
+
+  it("hides an icon's outline as the row empties or shows as bars", function()
+    local row = auraRow()
+    local missing = { { sprite = 1, missing = true, highlight = false } }
+    row.update(missing, false)
+    row.update({}, false)
+    assert.is_nil(outlineOf(row))
+    row.update(missing, false)
+    row.update(missing, false, timerbars.read({ show = "bars" }))
+    assert.is_nil(outlineOf(row))
+  end)
 
   it("hides a debuff's tooltip when the target debuffs row empties under it", function()
     local tooltip = view.tooltip(fake.component())
@@ -83,26 +124,19 @@ describe("aurarow", function()
     local row = auraRow()
     local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
     local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
-    local function ringed()
-      return fake.find(function(_, d)
-        return d.rgb == gold and d.width == 44 and d.height == 2
-      end) ~= nil
-    end
-    local function dashes()
-      local canvas = fake.find(function(_, d)
-        return d.width == 46 and d.height == 46
-      end)
-      return canvas
+    -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
+    local function outline()
+      return #outlineOf(row).rects
     end
     row.update({ army }, false)
-    assert.are.same({ false, true }, { ringed(), dashes() ~= nil })
+    assert.is_true(outline() > 4)
     assert.are.equal(gold, samples.label("3/4").rgb)
     fake.writes = 0
     row.update({ army }, false)
     assert.are.equal(0, fake.writes)
     army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
     row.update({ army }, false)
-    assert.are.same({ true, false }, { ringed(), dashes() ~= nil })
+    assert.are.equal(4, outline())
     local time = fake.find(function(_, d)
       return d.content == "8" and d.rgb == gold
     end)
@@ -117,9 +151,7 @@ describe("aurarow", function()
       return d.sprite == 30093
     end)
     assert.are.equal(0.35, icon.alpha)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.width == 46 and d.height == 46
-    end))
+    assert.is_not_nil(outlineOf(row))
     assert.is_nil(fake.find(function(_, d)
       return d.parent == row.layer and (d.content or "") ~= ""
     end))

@@ -3,6 +3,7 @@
 local aurarow = {}
 
 local draw = require("src/draw")
+local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local style = require("src/style")
@@ -28,7 +29,7 @@ aurarow.STYLES = {
 local KINDS = { player = aurarow.STYLES.playerDebuffs.kind, target = aurarow.STYLES.targetDebuffs.kind }
 local MAX_TILES = 10
 local AURA_GAP = 2
--- Room around the tiles for the highlight, which draws up to 3px outside a tile.
+-- Room around the tiles in the row's layer. Saved positions are the layer's, so another margin moves every placed row.
 local AURA_MARGIN = 3
 -- With bars on, each tile has a 4px bar 1px below it.
 local AURA_BAR = 4
@@ -68,14 +69,7 @@ end
 -- Builds one aura tile's components, sized by fitTile: an edge, black or a debuff's look colour, round the
 -- game's dark slot, with the icon over it.
 local function auraTile(layer)
-  local white = COLOURS.highlight
   return {
-    ring = {
-      rect(layer, white, 0, 0, 0, 0),
-      rect(layer, white, 0, 0, 0, 0),
-      rect(layer, white, 0, 0, 0, 0),
-      rect(layer, white, 0, 0, 0, 0),
-    },
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     slot = rect(layer, COLOURS.slot, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
@@ -85,7 +79,6 @@ local function auraTile(layer)
     fill = rect(layer, COLOURS.dimText, 0, 0, 0, AURA_BAR - 2),
     stripes = draw.new(ui.Canvas, layer),
     cover = rect(layer, COLOURS.border, 0, 0, 0, AURA_BAR - 2),
-    dashed = draw.new(ui.Canvas, layer),
   }
 end
 
@@ -96,11 +89,6 @@ local function fitTile(parts, size, text)
   local inner = size - 2
   local white = draw.opaque(COLOURS.highlight)
   local group = draw.group()
-  local ring = parts.ring
-  draw.size(group.add(ring[1], -2, -2), size + 4, 2)
-  draw.size(group.add(ring[2], -2, size), size + 4, 2)
-  draw.size(group.add(ring[3], -2, 0), 2, size)
-  draw.size(group.add(ring[4], size, 0), 2, size)
   draw.size(group.add(parts.edge, 0, 0), size, size)
   draw.size(group.add(parts.slot, 1, 1), inner, inner)
   draw.size(group.add(parts.icon, 1, 1), inner, inner)
@@ -116,37 +104,31 @@ local function fitTile(parts, size, text)
   for x = 0, inner - 1, STRIPE + STRIPE_GAP do
     parts.stripes:AddRectangle(x, 0, math.min(STRIPE, inner - x), AURA_BAR - 2, white)
   end
-  draw.size(group.add(parts.dashed, -3, -3), size + 6, size + 6)
-  parts.dashedRgb = nil
   parts.group = group
 end
 
--- Shows or hides a tile's dashed outline, painted again only for another size or rgb.
-local function showDashed(parts, size, on, rgb)
-  if on and parts.dashedRgb ~= rgb then
-    parts.dashedRgb = rgb
-    parts.dashed:Clear()
-    draw.dashedBox(parts.dashed, size + 6, size + 6, 2, draw.opaque(rgb))
-  end
-  set(parts.dashed, "hidden", not on)
+-- Hides tile parts, built on layer.
+local function hideAura(parts, layer)
+  parts.group.set("hidden", true)
+  set(parts.time, "hidden", true)
+  set(parts.cover, "hidden", true)
+  highlight.show(parts, "outline", layer, false)
 end
 
--- Shows a src/auras model on parts at x, y in look. bars draws the bar and the bars-mode highlight, and text holds each
--- label's style. The icon dims under its time, which always has an outline. A missing Keep up buff draws dimmer inside
--- the dashed outline, with no time. The tracker for the spirits, whose model says whether one is missing, takes the
--- running buff highlight's colour for its outline then, and for its time and ring in its last seconds.
-local function showAura(parts, model, x, y, size, bars, text, look)
+-- Shows a src/auras model on parts, built on layer, at x, y in look. bars draws the bar and the bars-mode highlight,
+-- and text holds each label's style. The icon dims under its time, which always has an outline. A missing Keep up buff
+-- draws dimmer inside a dashed outline, with no time. The tracker for the spirits, whose model says whether one is
+-- missing, takes the running buff highlight's colour for its outline then, and for its time and ring in its last
+-- seconds. Every outline draws just inside the tile's edge, so a row lines up with what it hangs from.
+local function showAura(parts, layer, model, x, y, size, bars, text, look)
   parts.group.place(x, y)
   local mark = model.partial ~= nil and look.highlights.run.rgb or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
-  local ring = model.highlight and not bars
-  local dashed = model.highlight and bars or model.missing == true
-  draw.hideAll(parts.ring, not ring)
-  for _, side in ipairs(parts.ring) do
-    set(side, "rgb", mark or COLOURS.highlight)
-  end
-  showDashed(parts, size, dashed or model.partial and not ring, mark or COLOURS.highlight)
+  local striped = model.highlight and bars
+  local outlined = model.highlight or model.missing or model.partial
+  local border = model.highlight and not bars and "solid" or "dashed"
+  highlight.show(parts, "outline", layer, outlined, x, y, size, size, mark or COLOURS.highlight, border)
   set(parts.edge, "hidden", false)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
@@ -168,9 +150,9 @@ local function showAura(parts, model, x, y, size, bars, text, look)
   local inner = size - 2
   local filled = barShown and math.floor(inner * model.fill) or 0
   set(parts.track, "hidden", not barShown)
-  set(parts.fill, "hidden", not barShown or dashed or filled == 0)
-  set(parts.stripes, "hidden", not barShown or not dashed)
-  set(parts.cover, "hidden", not barShown or not dashed or filled == inner)
+  set(parts.fill, "hidden", not barShown or striped or filled == 0)
+  set(parts.stripes, "hidden", not barShown or not striped)
+  set(parts.cover, "hidden", not barShown or not striped or filled == inner)
   if barShown then
     draw.width(parts.fill, math.max(filled, 1))
     pos(parts.cover, x + 1 + filled, y + size + 2)
@@ -302,9 +284,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   -- Shows models as timer bars by t, a src/timerbars record, lined up with where the icons gather.
   local function updateList(models, t, held)
     for _, parts in ipairs(tiles) do
-      parts.group.set("hidden", true)
-      set(parts.time, "hidden", true)
-      set(parts.cover, "hidden", true)
+      hideAura(parts, layer)
     end
     if hover.index ~= nil then
       hover.index = nil
@@ -374,14 +354,12 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local first = left(count)
     for i = 1, count do
       local parts, debuff = tile(i), isDebuff(models[i])
-      showAura(parts, models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text, shown)
+      showAura(parts, layer, models[i], first + (i - 1) * step, AURA_MARGIN, size, bars, text, shown)
       set(parts.edge, "rgb", debuff and shown.debuffEdge or COLOURS.border)
       set(parts.fill, "rgb", debuff and shown.debuffEdge or COLOURS.dimText)
     end
     for i = count + 1, #tiles do
-      tiles[i].group.set("hidden", true)
-      set(tiles[i].time, "hidden", true)
-      set(tiles[i].cover, "hidden", true)
+      hideAura(tiles[i], layer)
     end
     if hover.index ~= nil then
       showTooltip(hover.index)
