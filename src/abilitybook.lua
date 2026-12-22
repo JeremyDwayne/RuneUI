@@ -18,7 +18,7 @@ local BOOKS = {
   { enum = "COMBATV2_ABILITIES_DEFENCE_ABILITY_DISPLAY_LIST", source = "Defence" },
   { enum = "COMBATV2_ABILITIES_CONSTITUTION_ABILITY_DISPLAY_LIST", source = "Constitution" },
 }
--- The sources in the order the picker lists them, ending with each spellbook, which is read like a book.
+-- The sources in the order the picker lists them, ending with the spellbooks, which are read like books.
 abilitybook.SOURCES = { "Necromancy", "Magic", "Ranged", "Melee", "Defence", "Constitution", "Weapons", "Items" }
 for _, spellbook in ipairs(spells) do
   BOOKS[#BOOKS + 1] = spellbook
