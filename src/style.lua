@@ -130,7 +130,6 @@ style.DEFAULT_COLOURS = {
   plateNameColour = 0xffffff,
   plateBossColour = 0xffff00,
   plateEnemyColour = 0xffffff,
-  plateIdleColour = 0xa8a8a8,
 }
 
 -- What the damage meter's rate counts damage over.
@@ -450,7 +449,6 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       name = plateRgb("plateNameColour"),
       boss = plateRgb("plateBossColour"),
       enemy = plateRgb("plateEnemyColour"),
-      idle = plateRgb("plateIdleColour"),
       outline = plateEdge == "outline" or plateEdge == "outlineShadow",
       shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
       shortNames = appearance.shortBossNames,

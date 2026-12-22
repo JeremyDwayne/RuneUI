@@ -697,8 +697,8 @@ describe("adapter.nearbyNpcs", function()
       { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
     }, adapter.nearbyNpcs())
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
-    spider.coordGrid, spider.position, spider.facing = { x = 3200, z = 3100 }, { x = 1638400, z = 1587200 }, 90
-    assert.are.same({ 3200, 3100, 1638400, 1587200, 90 }, { adapter.place(spider) })
+    spider.coordGrid = { x = 3200, z = 3100 }
+    assert.are.same({ 3200, 3100 }, { adapter.place(spider) })
     assert.is_nil(adapter.place(banker))
     local unknown = adapter.nearbyNpcs(function(uid)
       return uid == 3

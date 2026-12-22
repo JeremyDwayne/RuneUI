@@ -124,7 +124,7 @@ The client API is thinly documented. These facts came from testing in the game. 
 - A roster kept from the player entity events alone can lose everyone in view after a teleport out of a boss instance, so it is checked against `PlayerList.All()` every few ticks. Which event goes wrong is unconfirmed.
 - A `PlayerEntity` exposes only its documented fields. It holds no lifepoints, prayer or effects, and `pairs` on it raises.
 - An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. Its `coordGrid` is the tile it stands on.
-- An `NPCEntity` does not say who it fights. One attacking the player faces them: its `facing` is the bearing from it to the player plus 180, the bearing being `math.deg(math.atan(dx, dz))` on `position`. NPCs fighting each other also face the player on some ticks.
+- An `NPCEntity` does not say who it fights.
 - The boss bar's name is in `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME`, a VarClient by the client's var names, and empty while no bar shows.
 - The game's overhead health bars have no plugin handle: a `HeadbarType` is read only and holds only its id, names and draw order, and no interface loads while the bars show, so no way to restyle or hide them has been found.
 - `B12_FULL` is the game's bold overhead text font, in one size. `P11_FULL` is the plain one below it.

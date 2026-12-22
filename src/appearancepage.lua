@@ -126,8 +126,7 @@ local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000",
 local SAMPLE_PLATES = {
   { name = "Mirelle", tier = "name", x = 140, y = 70 },
   { name = "Rasial, the First Necromancer", tier = "boss", x = 380, y = 70 },
-  { name = "Aviansie", tier = "enemy", x = 140, y = 130 },
-  { name = "Werewolf", tier = "idle", x = 380, y = 130 },
+  { name = "Aviansie", tier = "enemy", x = 260, y = 130 },
 }
 local TILE_SIZE = 36
 local PREVIEW_X = 20
@@ -846,8 +845,7 @@ function appearancepage.nameplates(page, width, height, deps)
     b.heading("Colours")
     plateColour("Other players", "plateNameColour")
     plateColour("Bosses", "plateBossColour")
-    plateColour("Fighting you", "plateEnemyColour")
-    plateColour("Not fighting you", "plateIdleColour")
+    plateColour("Other enemies", "plateEnemyColour")
 
     return function(look)
       local count = deps.saved.hiddenNpcCount()

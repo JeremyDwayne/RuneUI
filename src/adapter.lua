@@ -759,16 +759,15 @@ end
 
 local function placeOf(entity)
   local tile = entity.coordGrid
-  local at = entity.position
-  return tile.x, tile.z, at.x, at.z, entity.facing
+  return tile.x, tile.z
 end
 
--- Where a player or NPC entity stands: its tile's x and z, its world x and z in fine units and the degrees it
--- faces, or nil once it is gone. Runs for every tracked NPC each server tick while NPC names are shown.
+-- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC each
+-- server tick while NPC names are shown.
 function adapter.place(entity)
-  local ok, tileX, tileZ, x, z, facing = pcall(placeOf, entity)
+  local ok, x, z = pcall(placeOf, entity)
   if ok then
-    return tileX, tileZ, x, z, facing
+    return x, z
   end
 end
 

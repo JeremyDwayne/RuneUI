@@ -146,7 +146,6 @@ local FIELDS = {
   plateNameColour = { "default", colour(styling.PLATE_COLOURS) },
   plateBossColour = { "default", colour(styling.PLATE_COLOURS) },
   plateEnemyColour = { "default", colour(styling.PLATE_COLOURS) },
-  plateIdleColour = { "default", colour(styling.PLATE_COLOURS) },
   font = { "museo", option(styling.FAMILIES) },
   textStep = { 0, range(savedappearance.TEXT_STEP_MIN, savedappearance.TEXT_STEP_MAX) },
   edge = { "shadow", option(styling.EDGES) },

@@ -85,7 +85,6 @@ describe("savedappearance", function()
       plateNameColour = "default",
       plateBossColour = "default",
       plateEnemyColour = "default",
-      plateIdleColour = "default",
       font = "museo",
       textStep = 0,
       edge = "shadow",
@@ -162,7 +161,6 @@ describe("savedappearance", function()
       plateNameColour = 0xabcdef,
       plateBossColour = "gold",
       plateEnemyColour = "blue",
-      plateIdleColour = "charcoal",
     }
     for field, value in pairs(chosen) do
       s.setAppearance(field, value)

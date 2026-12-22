@@ -1,9 +1,9 @@
 -- Nameplates: one src/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on each
 -- rendered frame to the point over its head. An NPC's name takes the look's boss colour while the boss bar shows
--- its name, its enemy colour while it fights the player and its idle colour otherwise, and a boss shows its
--- src/bossnames short name while the look's shortNames is on. Another player's name takes the colour the player
--- gave a chat in the game's settings when the game's own lists show them as a friend, in the player's clan chat, in
--- their friends chat or a guest in their clan chat, and the look's name colour otherwise. Plates take no clicks.
+-- its name and its enemy colour otherwise, and a boss shows its src/bossnames short name while the look's shortNames is
+-- on. Another player's name takes the colour the player gave a chat in the game's settings when the game's own lists
+-- show them as a friend, in the player's clan chat, in their friends chat or a guest in their clan chat, and the look's
+-- name colour otherwise. Plates take no clicks.
 local nameplates = {}
 
 local bossnames = require("src/bossnames")
@@ -26,10 +26,6 @@ nameplates.ENEMY_RANGE = 14
 -- UI units between a name and the point the game anchors health bars at, so a name clears the game's bar: the
 -- bar's own 8 over that point, its 7 height and 2 more.
 nameplates.CLEARANCE = 17
--- An NPC fights the player once it has faced them within FACING_SLACK degrees for FACING_TICKS server ticks in a
--- row, since NPCs fighting each other turn past the player now and then.
-nameplates.FACING_SLACK = 20
-nameplates.FACING_TICKS = 3
 -- Names draw at the look's text size while a tile is TILE_WIDTH UI units wide, and grow and shrink with it
 -- between the ZOOM scales. A change under ZOOM_STEP of the scale in use is left, so a still camera restyles
 -- nothing.
@@ -39,14 +35,6 @@ nameplates.ZOOM_STEP = 0.04
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
-
--- Degrees between the way an NPC at x, z faces and the way to the player at selfX, selfZ. An NPC faces the
--- bearing to the player plus 180.
-local function facingOff(x, z, facing, selfX, selfZ)
-  local bearing = math.deg(math.atan(selfX - x, selfZ - z))
-  local off = (facing - bearing - 180) % 360
-  return math.min(off, 360 - off)
-end
 
 -- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }, and an NPC's label,
 -- the name its plate shows.
@@ -98,8 +86,8 @@ end
 --   players who entered and of those who left.
 -- - setIgnored takes the names on the game's ignore list, who get no plate.
 -- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the window's
---   size and the camera's zoom, and marks the NPCs within ENEMY_RANGE of the player and the ones fighting them.
---   setBoss takes the boss bar's name or nil.
+--   size and the camera's zoom, and marks the NPCs within ENEMY_RANGE of the player. setBoss takes the boss bar's
+--   name or nil.
 -- - find gives the name of the "npc" or "player" with that uid and whether its plate is hidden, or nil for one
 --   that has none to hide: untracked, its names off, the player's own or on their ignore list.
 -- - togglePlayer hides a player's plate or shows it again, until RuneUI reloads, as it saves no player's name.
@@ -179,7 +167,7 @@ function nameplates.create(root, deps)
     local entry = addTo(npcs, npc.uid, nameplates.MAX_NPCS)
     if entry ~= nil then
       entry.entity, entry.name, entry.overlay, entry.label = npc.entity, npc.name, npc.overlay, npcLabel(npc.name)
-      entry.styled, entry.near, entry.facingTicks = false, false, 0
+      entry.styled, entry.near = false, false
     end
   end
 
@@ -231,12 +219,7 @@ function nameplates.create(root, deps)
   -- Sets an NPC's colour tier, and its size as the boss or an add while the boss bar shows, restyling it on a
   -- change.
   local function setTier(entry)
-    local tier = "idle"
-    if entry.name == bossName then
-      tier = "boss"
-    elseif entry.facingTicks >= nameplates.FACING_TICKS then
-      tier = "enemy"
-    end
+    local tier = entry.name == bossName and "boss" or "enemy"
     local scale = 1
     if bossName ~= nil then
       scale = tier == "boss" and nameplates.BOSS_SCALE or nameplates.ADD_SCALE
@@ -260,20 +243,17 @@ function nameplates.create(root, deps)
     end
   end
 
-  function n.tick(selfTileX, selfTileZ, selfX, selfZ)
+  function n.tick(selfX, selfZ)
     if showPlayers or showNpcs then
       fit()
       readZoom()
     end
     for _, entry in ipairs(npcs.list) do
-      local tileX, tileZ, x, z, facing
-      if selfTileX ~= nil and showNpcs and not deps.npcHidden(entry.name) then
-        tileX, tileZ, x, z, facing = deps.place(entry.entity)
+      local x, z
+      if selfX ~= nil and showNpcs and not deps.npcHidden(entry.name) then
+        x, z = deps.place(entry.entity)
       end
-      entry.near = tileX ~= nil
-        and math.max(math.abs(tileX - selfTileX), math.abs(tileZ - selfTileZ)) <= nameplates.ENEMY_RANGE
-      local facingMe = entry.near and facingOff(x, z, facing, selfX, selfZ) <= nameplates.FACING_SLACK
-      entry.facingTicks = facingMe and entry.facingTicks + 1 or 0
+      entry.near = x ~= nil and math.max(math.abs(x - selfX), math.abs(z - selfZ)) <= nameplates.ENEMY_RANGE
       setTier(entry)
     end
   end
