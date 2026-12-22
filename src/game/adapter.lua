@@ -871,16 +871,6 @@ function adapter.preciseValues()
   return varValue("VarPlayer", "TELEMETRY_SHOW_PRECISE_VALUES") == 1
 end
 
--- Today's RuneDay, the game's count of days in UTC since 27 February 2002, or nil when it does not read. It dates a
--- saved fight. The client gives plugins no date, and this one of Treasure Hunter's vars is the only one found that
--- holds the day. Nothing else of that feature is read.
-function adapter.runeday()
-  local day = varValue("VarClient", "WOF_TRH_SERVER_RUNEDAY")
-  if type(day) == "number" and day > 0 then
-    return math.tointeger(day)
-  end
-end
-
 -- Where the game's minimap sits on the screen as x, y, width and height, or nil while it does not show.
 function adapter.minimapBox()
   return box(component(interfaces.MINIMAP, interfaces.MINIMAP_ROOT))

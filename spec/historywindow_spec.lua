@@ -24,9 +24,9 @@ end
 -- Saved fights, oldest first: the best Vorago kill, a Raksha kill, then a slower Vorago kill.
 local function savedKills()
   local saved = savedfights.load(fakeStore(), "c0000aaaa")
-  saved.add(fight("Vorago", 500, 4300000, 2), 9060, "20:58")
-  saved.add(fight("Raksha", 380, 3400000, 1), 9060, "21:03")
-  saved.add(fight("Vorago", 570, 4100000, 4), 9060, "21:14")
+  saved.add(fight("Vorago", 500, 4300000, 2), "20:58")
+  saved.add(fight("Raksha", 380, 3400000, 1), "21:03")
+  saved.add(fight("Vorago", 570, 4100000, 4), "21:14")
   return saved
 end
 
@@ -78,11 +78,11 @@ describe("history window", function()
     return window, saved, clickText, root, before
   end
 
-  it("lists every fight newest first with its date, length, damage and rate, and marks each boss's best", function()
+  it("lists every fight newest first with its time, length, damage and rate, and marks each boss's best", function()
     opened()
     local texts = canvasTexts()
-    assert.are.same({ "14.3K best", "4.3M", "5:00", ">", "Vorago", "18 Dec 20:58" }, { table.unpack(texts, 13, 18) })
-    assert.are.same({ "11.9K", "4.1M", "5:42", ">", "Vorago", "18 Dec 21:14" }, { table.unpack(texts, 1, 6) })
+    assert.are.same({ "14.3K best", "4.3M", "5:00", ">", "Vorago", "20:58" }, { table.unpack(texts, 13, 18) })
+    assert.are.same({ "11.9K", "4.1M", "5:42", ">", "Vorago", "21:14" }, { table.unpack(texts, 1, 6) })
     assert.is_true(has("14.9K best"))
     assert.is_truthy(fake.find(function(_, d)
       return d.content == "3 of 50 fights"
@@ -93,7 +93,7 @@ describe("history window", function()
     opened(3)
     for _, text in ipairs({
       "Against your best",
-      "Best, 18 Dec 20:58",
+      "Best, 20:58",
       "0:42 slower",
       "200K less",
       "2.3K lower",
@@ -119,9 +119,9 @@ describe("history window", function()
   it("opens and closes a fight from its row", function()
     local _, _, clickText = opened()
     assert.is_false(has("Against your best"))
-    clickText("18 Dec 21:14")
+    clickText("21:14")
     assert.is_true(has("Against your best"))
-    clickText("18 Dec 21:14")
+    clickText("21:14")
     assert.is_false(has("Against your best"))
   end)
 
@@ -174,7 +174,7 @@ describe("fight list", function()
   it("lists the newest fights under the meter and picks the one clicked", function()
     local list, picked, states, edge = openedList(savedKills())
     local texts = canvasTexts()
-    assert.are.same({ "11.9K", "4.1M", "18 Dec", "Vorago" }, { table.unpack(texts, 1, 4) })
+    assert.are.same({ "11.9K", "4.1M", "Vorago" }, { table.unpack(texts, 1, 3) })
     assert.are.equal("All 3 fights", texts[#texts])
     assert.are.same({ 100, 371 }, { edge.parent.x, edge.parent.y })
     fake.hook(edge, "ONCLICK", 10, 30)

@@ -17,26 +17,6 @@ local NAME_MAX = 60
 local CASTS_MAX = 8000
 local ABILITIES_MAX = 100
 
--- RuneDay 0 is 27 February 2002, this many days after 1 January 1970.
-local RUNEDAY_EPOCH = 11745
-local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
-
--- A RuneDay, the game's count of days in UTC, as its day and month, such as "18 Dec". nil for no day.
-function savedfights.dateText(runeday)
-  if type(runeday) ~= "number" then
-    return nil
-  end
-  local z = runeday + RUNEDAY_EPOCH + 719468
-  local era = z // 146097
-  local dayOfEra = z - era * 146097
-  local yearOfEra = (dayOfEra - dayOfEra // 1460 + dayOfEra // 36524 - dayOfEra // 146096) // 365
-  local dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra // 4 - yearOfEra // 100)
-  local shifted = (5 * dayOfYear + 2) // 153
-  local day = dayOfYear - (153 * shifted + 2) // 5 + 1
-  local month = shifted < 10 and shifted + 3 or shifted - 9
-  return string.format("%d %s", day, MONTHS[month])
-end
-
 -- A saved fight's cast log as src/track/fights gives it: a list of { ticks since the fight started, ability key }.
 function savedfights.log(fight)
   local log = {}
@@ -65,9 +45,6 @@ local function read(id, record)
   if not isCount(record.ticks) or record.ticks < 1 or not isCount(record.damage) then
     return nil
   end
-  if record.day ~= nil and not isCount(record.day) then
-    return nil
-  end
   if time ~= nil and (type(time) ~= "string" or not time:match("^%d%d?:%d%d$")) then
     return nil
   end
@@ -88,7 +65,6 @@ local function read(id, record)
   return {
     id = id,
     boss = boss,
-    day = record.day and whole(record.day),
     time = time,
     ticks = whole(record.ticks),
     damage = whole(record.damage),
@@ -99,7 +75,7 @@ end
 
 -- A finished src/track/fights fight as a record: its abilities in the order first cast, and its casts packed as
 -- "ticks.ability" pairs, the ability by its place in that list.
-local function record(fight, day, time)
+local function record(fight, time)
   local abilities = {}
   local places = {}
   local casts = {}
@@ -115,7 +91,6 @@ local function record(fight, day, time)
   return {
     v = VERSION,
     boss = fight.name,
-    day = day,
     time = time,
     ticks = fight.ticks,
     damage = fight.damage,
@@ -125,11 +100,10 @@ local function record(fight, day, time)
 end
 
 -- Loads the fights of character, a src/settings/profiles character key, dropping any that does not read. With nil,
--- before the character is known, nothing is listed or saved. list() gives them newest first, each { id, boss, day,
--- time, ticks, damage, abilities, casts }, abilities a list of { key, name, icon } and casts the log savedfights.log
--- reads. add(fight, day, time) saves a finished src/track/fights fight with the RuneDay and clock text it ended on,
--- either nil when unread, and returns it as listed, or nil when it would not read back. delete(id) and clear() remove
--- one or all.
+-- before the character is known, nothing is listed or saved. list() gives them newest first, each { id, boss, time,
+-- ticks, damage, abilities, casts }, abilities a list of { key, name, icon } and casts the log savedfights.log reads.
+-- add(fight, time) saves a finished src/track/fights fight with the clock text it ended on, nil when unread, and
+-- returns it as listed, or nil when it would not read back. delete(id) and clear() remove one or all.
 function savedfights.load(store, character)
   local indexKey = character and "fights." .. character
   local ids = {}
@@ -168,12 +142,12 @@ function savedfights.load(store, character)
     return list
   end
 
-  function s.add(fight, day, time)
+  function s.add(fight, time)
     if character == nil then
       return nil
     end
     local id = nextId
-    local stored = record(fight, day, time)
+    local stored = record(fight, time)
     local added = read(id, stored)
     if added == nil then
       return nil

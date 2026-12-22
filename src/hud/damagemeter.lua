@@ -96,7 +96,7 @@ function damagemeter.create(hud, top, deps)
     local finished = tracker.onTick(reads, adapter.justUsed)
     -- A fight is saved when a boss bar showed in it and its damage was read.
     if finished ~= nil and finished.boss and finished.damage ~= nil then
-      log.add(finished, adapter.runeday(), adapter.clockText())
+      log.add(finished, adapter.clockText())
     end
   end
 

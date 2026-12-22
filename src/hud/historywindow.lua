@@ -1,4 +1,4 @@
--- The fight history window: every saved boss fight, newest first, with its date, length, damage and rate, and
+-- The fight history window: every saved boss fight, newest first, with the time it ended, length, damage and rate, and
 -- "best" on the best kill of each boss. A click on a fight opens it under its row: its time, damage, rate and
 -- casts against the best kill of its boss, its casts by ability, or every cast in order, and a button that
 -- deletes it. The list is one canvas in a clipping layer that the wheel and a src/ui/scrollbar move, redrawn on a
@@ -64,11 +64,6 @@ local function difference(now, best, format, over, under)
   return format(math.abs(now - best)) .. " " .. (now > best and over or under), now > best and 1 or -1
 end
 
-local function dateTime(fight)
-  local date = savedfights.dateText(fight.day) or ""
-  return fight.time and (date .. " " .. fight.time) or date
-end
-
 -- deps: { fights = function returning the character's src/settings/savedfights, rate = function returning "dps" or
 -- "dpm" }. Returns { open(id), close(), isOpen(), follow(), cancel(), destroy() }: open shows the window with fight
 -- id open, or as it was left for nil; follow runs every frame to move a held window or scrollbar thumb and returns
@@ -103,7 +98,7 @@ function historywindow.create(parent, deps)
     local alone = best.id == fight.id
     local log = savedfights.log(fight)
     local compared = fights.compare(fight, log, best, alone and log or savedfights.log(best))
-    local bestHead = "Best, " .. dateTime(best)
+    local bestHead = best.time and "Best, " .. best.time or "Best"
 
     local function line(label, now, bestText, diffText, way, config)
       canvas:AddText(TABLE_X, y, LABEL_W, LINE, label, config or configs.left)
@@ -259,7 +254,7 @@ function historywindow.create(parent, deps)
       canvas:AddText(x, y, TIME_W, ROW, fights.clock(fight.ticks), configs.right)
       canvas:AddText(BAR + 8, y, 14, ROW, open and "v" or ">", configs.left)
       canvas:AddText(BOSS_X, y, BOSS_W, ROW, fight.boss, configs.left)
-      canvas:AddText(BOSS_X + BOSS_W + 4, y, x - BOSS_X - BOSS_W - 8, ROW, dateTime(fight), configs.left)
+      canvas:AddText(BOSS_X + BOSS_W + 4, y, x - BOSS_X - BOSS_W - 8, ROW, fight.time or "", configs.left)
       regions[#regions + 1] = {
         x = 0,
         y = y,

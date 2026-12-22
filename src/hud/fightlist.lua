@@ -1,9 +1,8 @@
--- The damage meter's quick list: a src/ui/popup of the newest saved boss fights under the meter, each with its date,
+-- The damage meter's quick list: a src/ui/popup of the newest saved boss fights under the meter, each with its
 -- damage and rate, and a last row that opens them all. A click on a fight picks it.
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
 local popup = require("src/ui/popup")
-local savedfights = require("src/settings/savedfights")
 
 local fightlist = {}
 
@@ -13,7 +12,6 @@ local opaque = draw.opaque
 fightlist.SHOWN = 6
 local ROW = 22
 local PAD = 8
-local DATE_W = 48
 local DAMAGE_W = 44
 local RATE_W = 48
 local LINE = 0x3a4047
@@ -50,8 +48,6 @@ function fightlist.create(parent, deps)
       canvas:AddText(x, rowY, RATE_W, ROW, fights.short(fights[per](fight.damage, fight.ticks)), right)
       x = x - DAMAGE_W
       canvas:AddText(x, rowY, DAMAGE_W, ROW, fights.short(fight.damage), right)
-      x = x - DATE_W
-      canvas:AddText(x, rowY, DATE_W, ROW, savedfights.dateText(fight.day) or "", right)
       canvas:AddText(PAD, rowY, x - PAD, ROW, fight.boss, left)
       canvas:AddRectangle(1, rowY + ROW - 1, at.w - 2, 1, opaque(LINE))
     end
