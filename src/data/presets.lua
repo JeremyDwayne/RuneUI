@@ -193,8 +193,10 @@ for _, lists in pairs(presets.STYLES) do
     lists.major[#lists.major + 1] = key
   end
 end
--- The tile for the ammo worn, which src/track/ammo names, as ranged swaps it for a burst.
-table.insert(presets.STYLES.ranged.major, 1, ids.AMMO_KEY)
+-- The tile for the ammo or spell in use, which src/track/ammo names, as either is changed for a burst.
+for _, style in ipairs({ "magic", "ranged" }) do
+  table.insert(presets.STYLES[style].major, 1, ids.AMMO_KEY)
+end
 
 -- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind.
 presets.UTILITY = list({

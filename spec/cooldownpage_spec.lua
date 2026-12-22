@@ -616,7 +616,7 @@ describe("cooldownpage", function()
     end)
     fake.hook(icon, "ONMOUSEOVER")
     local title = fake.find(function(_, d)
-      return d.content == presets.INFO[MAJOR[1]].name and d.parent ~= h.root
+      return d.content == "Incite Fear" and d.parent ~= h.root
     end)
     assert.is_true(title.parent.x > 200, title.parent.x)
   end)
@@ -679,6 +679,8 @@ describe("cooldownpage", function()
 
   it("adds Ammo in use to a bar from the search, showing a spell for magic and arrows for ranged", function()
     local h = openPage()
+    h.saved.remove("major", "magic", "AMMO_IN_USE")
+    h.page.open()
     fake.press("+")
     fake.hook(
       fake.find(function(_, d)
@@ -689,7 +691,7 @@ describe("cooldownpage", function()
       "ammo in use"
     )
     fake.press("Add")
-    assert.are.same(with(MAJOR, "AMMO_IN_USE"), h.saved.keys("major", "magic"))
+    assert.are.same(with({ table.unpack(MAJOR, 2) }, "AMMO_IN_USE"), h.saved.keys("major", "magic"))
     assert.is_nil(h.saved.known().AMMO_IN_USE)
     h.page.closePopups()
     local function sample(field, icon)

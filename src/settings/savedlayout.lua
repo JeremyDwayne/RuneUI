@@ -12,13 +12,13 @@ local savedlayout = {}
 local whole = util.whole
 local STACKS = bardefs.GROUP
 
--- Offsets from the bottom center of the game window with full first rows: 7 major, 9 rotation, 4 utility and 10
+-- Offsets from the bottom center of the game window with full first rows: 9 major, 9 rotation, 4 utility and 10
 -- Defensives tiles, 220 by 40 frames, and no stacks or familiar. The major group sits on top, the rotation row under
 -- it with a frame either side, then the global cooldown on the adrenaline bar, the other resource bars, utility and
 -- the defensives stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the
 -- player's.
 savedlayout.DEFAULT_POSITIONS = {
-  major = { x = -128, y = -396, anchorX = 0.5, anchorY = 1 },
+  major = { x = -165, y = -396, anchorX = 0.5, anchorY = 1 },
   rotation = { x = -188, y = -357, anchorX = 0.5, anchorY = 1 },
   player = { x = -408, y = -357, anchorX = 0.5, anchorY = 1 },
   target = { x = 188, y = -357, anchorX = 0.5, anchorY = 1 },

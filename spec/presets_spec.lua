@@ -1,16 +1,22 @@
 local cooldowns = require("src/track/cooldowns")
 local presets = require("src/data/presets")
+local savedgroups = require("src/settings/savedgroups")
 
 describe("presets", function()
-  it("fills each style's Rotation with nine of its abilities and Major with seven tiles, once each", function()
+  it("fills each style's Rotation with nine of its abilities and Major with no more than a row, once each", function()
     local shared = {
       AMMO_IN_USE = true,
       CONSTITUTION_SPECIAL_ATTACK = true,
       CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = true,
     }
+    local rows = {}
+    for _, bar in ipairs(savedgroups.GROUPS) do
+      rows[bar.name] = bar.perRow
+    end
     for style, lists in pairs(presets.STYLES) do
       local seen = {}
-      assert.are.same({ 9, 7 }, { #lists.rotation, #lists.major }, style)
+      assert.are.equal(9, #lists.rotation, style)
+      assert.is_true(#lists.rotation <= rows.rotation and #lists.major <= rows.major, style)
       for _, keys in pairs(lists) do
         for _, key in ipairs(keys) do
           assert.are.equal(not shared[key] and style or nil, cooldowns.styleOf(key), key)
@@ -19,6 +25,14 @@ describe("presets", function()
         end
       end
     end
+  end)
+
+  it("starts Major with the ammo or spell in use for the two styles that have one", function()
+    local first = {}
+    for style, lists in pairs(presets.STYLES) do
+      first[style] = lists.major[1] == "AMMO_IN_USE" or nil
+    end
+    assert.are.same({ magic = true, ranged = true }, first)
   end)
 
   it("gives every ability and form a name and an icon", function()

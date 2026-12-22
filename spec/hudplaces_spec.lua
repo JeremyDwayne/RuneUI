@@ -7,6 +7,7 @@ local fakeStore = require("spec/support/fake_store")
 local frames = require("src/track/frames")
 local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
+local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
@@ -174,6 +175,19 @@ describe("the HUD's places", function()
       assert.are.same(PLACES[name], places(name))
     end)
   end
+
+  it("keeps the rest of the HUD where it is as a weapon swap changes how many icons Major and Rotation hold", function()
+    local s = settings.load(fakeStore())
+    local elements = build(s)
+    local before = bounds(elements.target)
+    for _, combat in ipairs(savedgroups.STYLES) do
+      for _, name in ipairs({ "major", "rotation" }) do
+        elements[name].update(samples.readyTiles(#s.keys(name, combat)), 0)
+      end
+      view.arrange(elements, s.positions(), s.anchors(), s.homes())
+      assert.are.same(before, bounds(elements.target), combat)
+    end
+  end)
 
   it("moves nothing sideways as the bars it hangs from go off, wherever they were dragged", function()
     for _, dragged in ipairs({ "none", "major", "resource" }) do

@@ -96,7 +96,9 @@ describe("combathud", function()
     saved.setGroup(name, "shared", false)
     saved.add(name, "ranged", "AMMO_IN_USE")
     saved.add(name, "magic", "AMMO_IN_USE")
-    saved.remove("major", "ranged", "AMMO_IN_USE")
+    for _, style in ipairs({ "ranged", "magic" }) do
+      saved.remove("major", style, "AMMO_IN_USE")
+    end
     local combat, tracker = hud(saved, { cooldownBars = true })
     -- How many icons show the item or sprite after a var changes and one logic tick runs.
     local function after(var, old, new, field, shown)

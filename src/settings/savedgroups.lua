@@ -47,7 +47,7 @@ savedgroups.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
-  { name = "major", title = "Major", size = 35, perRow = 7, grow = "down", shared = false },
+  { name = "major", title = "Major", size = 35, perRow = 9, grow = "down", shared = false },
   { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "down", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
 }
