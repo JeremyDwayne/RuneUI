@@ -3,6 +3,7 @@ local samples = require("spec/support/samples")
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedgroups = require("src/savedgroups")
+local tileicon = require("src/tileicon")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local view = require("src/view")
@@ -65,32 +66,32 @@ describe("cooldowngroup", function()
     end
   )
 
-  it("draws an icon's own background solid in place of its bar's, and the bar's again once it has none", function()
+  it("draws an icon's own background in place of its bar's, and the bar's again once it has none", function()
     local art = {}
     local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
       return art[key]
     end)
     g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
     local tiles = readyTiles(2)
-    -- The two tiles' backgrounds as { rgb, alpha }.
+    -- The two tiles' backgrounds, both solid.
     local function backgrounds()
       local out = {}
       for _, c in ipairs(fake.created) do
-        if c.width == 34 and c.alpha ~= nil and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
-          out[#out + 1] = { c.rgb, c.alpha }
+        if c.width == 34 and fake.shown(c) and (c.alpha or 1) == 1 and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
+          out[#out + 1] = c.rgb
         end
       end
       return out
     end
     art[tiles[1].key] = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
     g.update(tiles)
-    assert.are.same({ { 0xffffff, 1 }, { 0x445566, 0.6 } }, backgrounds())
+    assert.are.same({ 0xffffff, 0x445566 }, backgrounds())
     fake.writes = 0
     g.update(tiles)
     assert.are.equal(0, fake.writes)
     art[tiles[1].key] = nil
     g.update(tiles)
-    assert.are.same({ { 0x445566, 0.6 }, { 0x445566, 0.6 } }, backgrounds())
+    assert.are.same({ 0x445566, 0x445566 }, backgrounds())
   end)
 
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
@@ -428,7 +429,7 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("fills an item tile, such as a weapon special's, in the lighter item colour until the bar has its own", function()
+  it("fills every tile, a weapon special's too, in the one default background until the bar has its own", function()
     local g = group(36)
     local tiles = readyTiles(2)
     tiles[2].item = true
@@ -441,7 +442,7 @@ describe("cooldowngroup", function()
       end)
       return n
     end
-    assert.are.same({ 1, 1 }, { filled(savedgroups.TILE_COLOURS.background), filled(savedgroups.ITEM_BACKGROUND) })
+    assert.are.equal(2, filled(tileicon.BACKGROUND))
     g.configure(savedgroups.bar({ size = 36, perRow = 7 }), { background = 0x445566, border = "default" })
     g.update(tiles)
     assert.are.equal(2, filled(0x445566))

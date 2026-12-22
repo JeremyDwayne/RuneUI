@@ -7,6 +7,7 @@ local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local style = require("src/style")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
 local set = draw.set
@@ -37,8 +38,7 @@ local AURA_BAR_SPACE = 5
 -- Bar stripes in the refresh window: white and black runs across the bar.
 local STRIPE = 3
 local STRIPE_GAP = 2
--- A missing Keep up buff's icon alpha, and one's under its time, whose dark slot shows through so the time reads.
-local MISSING_ALPHA = 0.35
+-- An icon's alpha under its time, so the time reads.
 local TIMED_ALPHA = 0.65
 
 -- Each label's box at points on a size pixel tile, and how far in it sits; see labels.place. The time sits in the
@@ -67,11 +67,11 @@ local function sameBoxes(a, b)
 end
 
 -- Builds one aura tile's components, sized by fitTile: an edge, black or a debuff's look colour, round the
--- game's dark slot, with the icon over it.
+-- icon's background, with the icon over it.
 local function auraTile(layer)
   return {
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    slot = rect(layer, COLOURS.slot, 0, 0, 0, 0),
+    slot = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
     time = draw.edgedText(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0),
     stacks = draw.edgedText(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
@@ -117,7 +117,7 @@ end
 
 -- Shows a src/auras model on parts, built on layer, at x, y in look. bars draws the bar and the bars-mode highlight,
 -- and text holds each label's style. The icon dims under its time, which always has an outline. A missing Keep up buff
--- draws dimmer inside a dashed outline, with no time. The tracker for the spirits, whose model says whether one is
+-- draws inside a dashed outline, with no time. The tracker for the spirits, whose model says whether one is
 -- missing, takes the running buff highlight's colour for its outline then, and for its time and ring in its last
 -- seconds. Every outline draws just inside the tile's edge, so a row lines up with what it hangs from.
 local function showAura(parts, layer, model, x, y, size, bars, text, look)
@@ -133,7 +133,7 @@ local function showAura(parts, layer, model, x, y, size, bars, text, look)
   set(parts.slot, "hidden", false)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)
-  set(parts.icon, "alpha", model.missing and MISSING_ALPHA or time and TIMED_ALPHA or 1)
+  set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
   local counted = model.stacks ~= nil and text.stacks.on
   local share = labels.timeShare(model.text or "", false)
   styleFont(parts.time, text.time.fonts[share], look, false, model.highlight and mark or text.time.rgb, true)

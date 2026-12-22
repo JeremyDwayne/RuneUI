@@ -6,6 +6,10 @@ local tileicon = {}
 tileicon.ZOOM = { min = 100, max = 300, step = 10 }
 tileicon.NUDGE = { min = -50, max = 50, step = 5 }
 
+-- The background behind every icon until the player picks another: a light stone, so the dark icons of potions, weapons
+-- and ammo show on it.
+tileicon.BACKGROUND = 0x8f8674
+
 local DEFAULT = { zoom = 100, x = 0, y = 0 }
 
 local function within(value, limits)

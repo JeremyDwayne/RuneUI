@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local timerlist = require("src/timerlist")
 local util = require("src/util")
@@ -47,6 +48,23 @@ describe("timerlist", function()
     fake.writes = 0
     list.update(shown, 3, settings({ height = 22 }), 0, 0, 3, 0)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
+    local list = timerlist.create(fake.component())
+    local shown = entries()
+    shown[2].art = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
+    local function filled(rgb)
+      return fake.find(function(_, d)
+        return d.rgb == rgb and d.width == 20 and d.height == 20
+      end) ~= nil
+    end
+    local own = settings({ height = 22 })
+    list.update(shown, 3, own, 0, 0, 3, 0)
+    assert.are.same({ true, true }, { filled(tileicon.BACKGROUND), filled(0xffffff) })
+    own.background = 0x445566
+    list.update(shown, 3, own, 0, 0, 3, 0)
+    assert.are.same({ false, true, true }, { filled(tileicon.BACKGROUND), filled(0x445566), filled(0xffffff) })
   end)
 
   it("sorts by time left, longest at the bottom or the top in either grow, untimed as the longest", function()

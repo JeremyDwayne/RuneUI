@@ -1,8 +1,8 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
-local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local view = require("src/view")
 
@@ -143,14 +143,14 @@ describe("aurarow", function()
     assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
   end)
 
-  it("draws a missing Keep up tile dim with a dashed outline and no time, steady after", function()
+  it("draws a missing Keep up tile at full strength with a dashed outline and no time, steady after", function()
     local row = auraRow()
     local missing = { { sprite = 30093, missing = true, highlight = false } }
     row.update(missing, false)
     local icon = fake.find(function(_, d)
       return d.sprite == 30093
     end)
-    assert.are.equal(0.35, icon.alpha)
+    assert.are.equal(1, icon.alpha)
     assert.is_not_nil(outlineOf(row))
     assert.is_nil(fake.find(function(_, d)
       return d.parent == row.layer and (d.content or "") ~= ""
@@ -216,7 +216,7 @@ describe("aurarow", function()
     end))
   end)
 
-  it("draws aura icons over the game's dark slot, edging debuffs in the look's colour", function()
+  it("draws aura icons over the light icon background, edging debuffs in the look's colour", function()
     local row = view.auraRow(
       fake.component(),
       view.AURA_STYLES.targetDebuffs,
@@ -228,7 +228,7 @@ describe("aurarow", function()
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)
     assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 28 and d.height == 28
+      return d.parent == row.layer and d.rgb == tileicon.BACKGROUND and d.width == 28 and d.height == 28
     end))
     assert.is_not_nil(fake.find(function(_, d)
       return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30

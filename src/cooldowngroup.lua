@@ -32,8 +32,6 @@ local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local STACK_COLOURS = hudparts.STACK_COLOURS
--- A bar's tile background is translucent. One the player picked for an icon draws solid, as the colour they picked.
-local TILE_ALPHA = 0.6
 
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
@@ -176,7 +174,7 @@ local function tile(layer, edged, clipped, swiped)
   local parts = {
     edged = edged,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    background = rect(layer, COLOURS.tile, 0, 0, 0, 0),
+    background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
   }
   if clipped then
     parts.clip, parts.icon = zoomicon.create(layer)
@@ -615,9 +613,7 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  local own = art and art.background
-  set(parts.background, "rgb", own or model.item and display.itemBackground or display.background)
-  set(parts.background, "alpha", own and 1 or TILE_ALPHA)
+  set(parts.background, "rgb", art and art.background or display.background)
   -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
   -- one the player chose.
   local chosen = art and art.icon
@@ -792,12 +788,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   function group.configure(d, all)
     local background = savedgroups.tileRgb(d, all, "background")
-    local itemBackground = savedgroups.tileRgb(d, all, "background", savedgroups.ITEM_BACKGROUND)
     local edge = savedgroups.tileRgb(d, all, "border")
-    local changed = display == nil
-      or display.background ~= background
-      or display.itemBackground ~= itemBackground
-      or display.border ~= edge
+    local changed = display == nil or display.background ~= background or display.border ~= edge
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
@@ -811,7 +803,6 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       display = {
         labels = {},
         background = background,
-        itemBackground = itemBackground,
         border = edge,
         timers = timerbars.read(d.timers),
       }
@@ -967,6 +958,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     barText.name, barText.time, barText.stacks = styles.name, styles.seconds, styles.count
     barSettings.t, barSettings.look = t, look
     barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
+    barSettings.background = display.background
     local x = (grid(0).w - t.width) // 2
     local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models), shownSince)
     draw.size(layer, w, h)

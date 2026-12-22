@@ -1,6 +1,7 @@
 local fakeStore = require("spec/support/fake_store")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
+local tileicon = require("src/tileicon")
 
 -- A store whose saved bars are bars, { [name] = saved bar }.
 local function barsStore(bars)
@@ -255,13 +256,13 @@ describe("savedgroups", function()
     assert.is_false(s.groupsReadTarget())
   end)
 
-  it("colours a bar's tiles as every bar until it has its own, a lighter grey on an earlier save", function()
+  it("colours a bar's tiles as every bar until it has its own, the light icon background on an earlier save", function()
     local store = barsStore({ major = {}, rotation = {} })
     local s = savedgroups.load(store)
     local function rgb(name, field)
       return savedgroups.tileRgb(s.group(name), s.tileColours(), field)
     end
-    assert.are.same({ 0x3a342c, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
+    assert.are.same({ tileicon.BACKGROUND, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
     assert.is_true(s.setTileColour("background", 0x445566))
     assert.is_true(s.setGroup("major", "border", 0x112233))
     assert.is_false(s.setGroup("major", "border", "pink"))

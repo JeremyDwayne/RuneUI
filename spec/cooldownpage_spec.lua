@@ -338,7 +338,7 @@ describe("cooldownpage", function()
     fake.press("Look")
     fake.press("Default")
     local hex = fake.find(function(_, d)
-      return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "#3A342C"
+      return d.hooks.ONCONTENTCHANGED ~= nil and d.content == "#8F8674"
     end)
     fake.hook(hex, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "#445566")
     assert.are.equal(0x445566, h.saved.tileColours().background)

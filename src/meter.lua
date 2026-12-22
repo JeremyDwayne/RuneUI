@@ -13,6 +13,7 @@ local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local savedappearance = require("src/savedappearance")
 local scrollbar = require("src/scrollbar")
+local tileicon = require("src/tileicon")
 local set = draw.set
 local pos = draw.pos
 local size = draw.size
@@ -221,7 +222,7 @@ function meter.create(root, deps)
       if ability ~= nil then
         local rowY = y + (i - 1) * ROW_H
         rows:AddRectangle(PAD, rowY + 1, ICON, ICON, opaque(TILE_EDGE))
-        rows:AddRectangle(PAD + 1, rowY + 2, ICON - 2, ICON - 2, opaque(TRACK))
+        rows:AddRectangle(PAD + 1, rowY + 2, ICON - 2, ICON - 2, opaque(ability.icon and tileicon.BACKGROUND or TRACK))
         if ability.icon ~= nil then
           draw.icon(icons[i], ability.icon)
           pos(icons[i], PAD + 1, rowY + 2)

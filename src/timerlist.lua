@@ -21,8 +21,6 @@ timerlist.GAP = 2
 -- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
 local TIME_W = 34
 local PAD = 4
--- A missing Keep up buff's icon alpha, as on its icon tile.
-local MISSING_ALPHA = 0.35
 -- A server tick, past which a draining bar waits for the next tick's time.
 local TICK = 0.6
 
@@ -82,13 +80,14 @@ end
 local function slot(layer)
   local s = {
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
+    background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
     icon = draw.new(ui.Sprite, layer),
     track = rect(layer, COLOURS.border, 0, 0, 0, 0),
     fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0),
     name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0),
     time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0),
   }
-  s.parts = { s.edge, s.icon, s.track, s.fill, s.name, s.time }
+  s.parts = { s.edge, s.background, s.icon, s.track, s.fill, s.name, s.time }
   return s
 end
 
@@ -234,16 +233,19 @@ function timerlist.create(layer, hover)
       s.x, s.y, s.h = sx, sy, h
       local zoomed = t.icon and tileicon.clips(e.art)
       set(s.edge, "hidden", not t.icon)
+      set(s.background, "hidden", not t.icon)
       set(s.icon, "hidden", not t.icon or zoomed)
       showZoom(s, layer, zoomed, sx + 1, sy + 1, h - 2, e)
       if t.icon then
         pos(s.edge, sx, sy)
         draw.size(s.edge, h, h)
         set(s.edge, "rgb", e.edge or settings.edge)
+        pos(s.background, sx + 1, sy + 1)
+        draw.size(s.background, h - 2, h - 2)
+        set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
         pos(s.icon, sx + 1, sy + 1)
         draw.size(s.icon, h - 2, h - 2)
         draw.icon(s.icon, e.icon)
-        set(s.icon, "alpha", e.missing and MISSING_ALPHA or 1)
       end
       set(s.track, "hidden", false)
       pos(s.track, sx + barX, sy + trackY)

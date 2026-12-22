@@ -11,7 +11,7 @@ describe("highlight", function()
       highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, border)
       counts[border] = #holder.frame.rects
     end
-    assert.are.same({ light = 4, solid = 4, double = 12, dashed = 22, corners = 8 }, counts)
+    assert.are.same({ light = 4, solid = 4, double = 12, dashed = 26, corners = 8 }, counts)
     local holder = {}
     highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, "none")
     assert.is_nil(holder.frame)

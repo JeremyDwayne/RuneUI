@@ -7,6 +7,7 @@ local draw = require("src/draw")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
 local style = require("src/style")
+local tileicon = require("src/tileicon")
 local set = draw.set
 local pos = draw.pos
 local rect = draw.rect
@@ -87,7 +88,7 @@ function castbar.create(root)
   -- The glow level shown, and seconds left in a flash.
   local glowLevel = nil
   local flashLeft = 0
-  local iconBack = rect(layer, COLOURS.tile, 1, 1, 0, 0)
+  local iconBack = rect(layer, tileicon.BACKGROUND, 1, 1, 0, 0)
   local icon = draw.new(ui.Sprite, layer)
   icon:SetPos(1, 1)
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)

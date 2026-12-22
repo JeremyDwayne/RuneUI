@@ -1,5 +1,5 @@
--- The borders a highlight draws round an icon: solid, double, dashed, corners or none, each a fixed shape that never
--- moves, painted on one canvas. A light border is the dark band src/cooldowngroup runs a light round.
+-- The borders a highlight draws round an icon: solid, double, dashed over black, corners or none, each a fixed shape
+-- that never moves, painted on one canvas. A light border is the dark band src/cooldowngroup runs a light round.
 -- src/cooldowngroup marks icons with them, and the Style page lists them.
 local draw = require("src/draw")
 local style = require("src/style")
@@ -52,6 +52,7 @@ function highlight.paint(canvas, w, h, rgb, border)
     frame(canvas, BAND, BAND, w - 2 * BAND, h - 2 * BAND, 1, DARK)
     frame(canvas, BAND + 1, BAND + 1, w - 2 * BAND - 2, h - 2 * BAND - 2, 1, colour)
   elseif border == "dashed" then
+    frame(canvas, 0, 0, w, h, BAND, DARK)
     dashes(canvas, "x", 0, 0, w, colour)
     dashes(canvas, "x", h - BAND, 0, w, colour)
     dashes(canvas, "y", 0, BAND, h - BAND, colour)
