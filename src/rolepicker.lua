@@ -1,11 +1,10 @@
--- The role picker: a popup that sets one group member's tags, as many as they need. The tags they have sit at the top,
--- each with an x that takes it off, on as many lines as they fill, over a field for a typed one, then Base tank and
--- None, then each boss's tags as tiles under its name. It stays open as tags are picked. It sits on the plugin layer
--- that draws over game windows, built as it opens and destroyed as it closes, so it holds none of that layer's ids
--- while closed.
+-- The role picker: a src/popup that sets one group member's tags, as many as they need. The tags they have sit at the
+-- top, each with an x that takes it off, on as many lines as they fill, over a field for a typed one, then Base tank
+-- and None, then each boss's tags as tiles under its name. It stays open as tags are picked.
 local controls = require("src/controls")
 local draw = require("src/draw")
 local party = require("src/party")
+local popup = require("src/popup")
 local util = require("src/util")
 
 local rolepicker = {}
@@ -79,34 +78,11 @@ end
 function rolepicker.create(root, deps)
   local layout = rolepicker.layout(deps.bosses)
   local W = draw.WINDOW
-  -- The open picker's layer and the screen-wide hit area under it, or nil.
-  local shown = nil
-  local picker = {}
-
-  function picker.isOpen()
-    return shown ~= nil
-  end
-
-  function picker.close()
-    if shown ~= nil then
-      shown.layer:Destroy()
-      shown.catcher:Destroy()
-      shown = nil
-    end
-  end
+  local box = popup.create(root, W.popup, W.bronze)
+  local picker = { isOpen = box.isOpen, close = box.close }
 
   function picker.open(name, x, y)
-    picker.close()
-    local rootW, rootH = tonumber(root.width) or 0, tonumber(root.height) or 0
-    local catcher = draw.hitArea(draw.rect(root, W.border, 0, 0, rootW, rootH))
-    draw.set(catcher, "alpha", 0)
-    draw.on(catcher, "ONCLICK", picker.close)
-    local layer = draw.new(ui.Layer, root)
-    x, y = clamp(x, 0, math.max(0, rootW - layout.w)), clamp(y, 0, math.max(0, rootH - layout.h))
-    shown = { layer = layer, catcher = catcher }
-    -- The edge takes the clicks between tiles, so they do not close the picker.
-    local edge = draw.hitArea(draw.rect(layer, W.bronze, 0, 0, 0, 0))
-    local face = draw.rect(layer, W.popup, 1, 1, 0, 0)
+    local layer = box.open()
     -- Everything under the chosen tags, moved down as one by their lines past the first.
     local body = draw.new(ui.Layer, layer)
     draw.size(body, layout.w, layout.h)
@@ -125,11 +101,7 @@ function rolepicker.create(root, deps)
     local function mark()
       local tags = deps.tags(name)
       local models, extra = rolepicker.chips(tags)
-      local h = layout.h + extra
-      draw.pos(layer, x, clamp(y - extra, 0, math.max(0, rootH - h)))
-      draw.size(layer, layout.w, h)
-      draw.size(edge, layout.w, h)
-      draw.size(face, layout.w - 2, h - 2)
+      box.place({ x = x, y = y - extra }, layout.w, layout.h + extra)
       draw.pos(body, 0, extra)
       for i = #chips + 1, #models do
         addChip(i)
