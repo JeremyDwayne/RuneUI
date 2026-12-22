@@ -9,13 +9,14 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Settings for each icon. Click one in the Cooldown manager to change its picture, zoom, background, border and name, and to give each of its labels its own place, size and colour or turn it off, whatever the rest of the bar shows.
 - Labels outside an icon. A keybind, count, time or name on a cooldown bar, a buff row or the ammo icon can sit above, below or beside its icon, and one above or below lines up with the icon's left, middle or right. Nothing moves to make room, so a long name can cover what is next to it.
 - Running buffs on cooldown icons, with their time and stacks, and a flash and a moving border when a reset brings an ability back while its buff still runs.
-- Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group.
+- Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group. In a new profile every bar is as wide as the Rotation bar and follows its icon size, down to four icons wide.
 - Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing. Icons on your own bars have the same options as on the built in ones: the weapons they show with, Keep up and their bar colour.
 - Reminders. A gold border and a flash as a kept up buff, a conjure, Bloat, Combust or Vulnerability runs out. The Style page turns both off.
 - Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
 - Damage meter, off until turned on. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
+- Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, put a colour at each percent you want, and pick whether the health left or the missing health takes it.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
 - Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
