@@ -70,14 +70,14 @@ function savedstacks.load(store)
     return alone[name] == true
   end
 
-  -- Moves name next to beside in the order, before it or else after.
-  function s.moveStack(name, beside, before)
-    if name == beside then
-      return
+  -- Puts the bars in order, a list of every name, saving it unless preview, which shows it until the next change.
+  function s.setStackOrder(names, preview)
+    order = savedstacks.complete(names)
+    if preview then
+      regroup()
+    else
+      save()
     end
-    table.remove(order, util.indexOf(order, name))
-    table.insert(order, util.indexOf(order, beside) + (before and 0 or 1), name)
-    save()
   end
 
   -- Takes name out of the group, or puts it back where the order has it.

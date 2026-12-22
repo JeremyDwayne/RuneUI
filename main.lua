@@ -433,6 +433,7 @@ local function rules()
   end
   ruleState.hasTarget = hasTarget
   ruleState.configuring = optionsWindow ~= nil and optionsWindow.configuring()
+  ruleState.stackStyle = optionsWindow ~= nil and optionsWindow.stackStyle() or nil
   return ruleState
 end
 
@@ -952,6 +953,7 @@ optionsWindow = options.create(top, {
   tracker = tracker,
   elements = elements,
   view = view,
+  stackAway = resources.away,
   auraInfo = auraNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,

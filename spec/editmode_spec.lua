@@ -521,19 +521,52 @@ describe("edit mode", function()
     assert.are.same({ 40, -300 }, { layer.x, layer.y })
   end)
 
-  it("drops the box and the lock of a bar that goes out of use, and shows a box for one that comes into use", function()
-    local elements, _, window = enterEditMode()
-    local souls, resource = elements.souls, elements.resource
-    souls.inUse = true
-    souls.show({ count = 1, max = 3, gold = 0 })
+  -- Shows bar on the HUD with a stack, in use on its own.
+  local function use(bar)
+    bar.inUse = true
+    bar.show({ count = 1, max = 3, gold = 0 })
+  end
+
+  it(
+    "opens the stack bars panel as the group or a bar out of it is locked, and closes it as either is let go",
+    function()
+      local elements, saved, window = enterEditMode()
+      elements.stacks.inUse = true
+      elements.souls.show({ count = 1, max = 3, gold = 0 })
+      window.placeAll()
+      assert.is_nil(window.stackStyle())
+      shiftClick(elements.stacks)
+      assert.are.same({ true, true }, { shows("Stack bars locked"), shows("Per style") })
+      assert.are.equal("necromancy", window.stackStyle())
+      fake.press("Magic")
+      assert.are.equal("magic", window.stackStyle())
+      fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+      assert.is_nil(window.stackStyle())
+      saved.setStackAlone("souls", true)
+      use(elements.souls)
+      window.placeAll()
+      ctrlShiftClick(elements.major)
+      shiftClick(elements.souls)
+      assert.are.same({ true, false }, { shows("Residual souls locked"), shows("Displays at the click") })
+      saved.setStackAlone("souls", false)
+      elements.souls.inUse = false
+      window.placeAll()
+      assert.are.same({ false, true }, { shows("Residual souls locked"), shows("Stack bars locked") })
+      ctrlShiftClick(elements.major)
+      assert.are.same({ true, false }, { shows("Displays at the click"), shows("Per style") })
+    end
+  )
+
+  it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
+    local elements, saved, window = enterEditMode()
+    elements.stacks.inUse = true
+    elements.stacks.reserve(true)
+    saved.useStackStyle("magic")
     window.placeAll()
-    shiftClick(souls)
-    assert.is_true(shows("Residual souls locked"))
-    souls.inUse = false
-    souls.conceal(false)
-    window.placeAll()
-    assert.is_false(shows("Residual souls locked"))
-    assert.is_not_nil(overlayOf(resource))
+    shiftClick(elements.stacks)
+    assert.is_true(shows("Stack bars, empty locked"))
+    fake.press("Per style")
+    assert.is_true(shows("Magic bars, empty locked"))
   end)
 
   it("puts each overlay over its element on entering, where an anchor places it over a saved position", function()
@@ -830,7 +863,7 @@ describe("edit mode", function()
   it("shows a one line hint under the toolbar, hidden while picking", function()
     local elements = enterEditMode()
     local hint =
-      "Drag to move. An anchor's x clears it. Shift click to nudge with H J K L. Ctrl Shift click lists overlaps."
+      "Drag to move. Shift click to nudge with H J K L or edit the stack bars. Ctrl Shift click lists overlaps."
     assert.is_true(shows(hint))
     pickSmall(elements.major)
     assert.is_false(shows(hint))

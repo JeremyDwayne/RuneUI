@@ -100,6 +100,24 @@ describe("resourcebars", function()
     end
   )
 
+  it(
+    "shows the bars of a style edit mode edits, empty and in its place, with those whose weapon has been worn",
+    function()
+      local h = hud()
+      h.saved.setStacksPerStyle(true)
+      h.saved.seeBar("sparks")
+      local reads = { spenders = { [CORRUPTION] = 40 }, wearing = { corruption = true } }
+      h.update({ style = "magic", configuring = true }, reads)
+      assert.are.same({ false, true }, { h.bars.away("corruption"), h.bars.away("sparks") })
+      h.update({ style = "magic", stackStyle = "necromancy", configuring = true }, reads)
+      assert.are.same({ "globalbar", "resource", "souls", "necrosis", "sparks", "castbar" }, (shown(h)))
+      assert.are.equal("necromancy", h.saved.stackStyle())
+      h.update({ style = "magic" }, reads)
+      assert.are.same({ "globalbar", "resource", "corruption", "castbar" }, (shown(h)))
+      assert.are.equal("magic", h.saved.stackStyle())
+    end
+  )
+
   it("gives a weapon's bar room only while the weapon is worn, and lists it for every profile from then on", function()
     local store = fakeStore()
     local h = hud(store)

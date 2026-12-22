@@ -7,6 +7,8 @@ local bardefs = require("src/bardefs")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local layout = require("src/layout")
+local showrules = require("src/showrules")
+local stackpanel = require("src/stackpanel")
 local util = require("src/util")
 
 local editmode = {}
@@ -63,8 +65,7 @@ local HANDLE = 10
 local TOOLBAR_W = 660
 local TOOLBAR_H = 44
 local HINT_H = 22
-local HINT =
-  "Drag to move. An anchor's x clears it. Shift click to nudge with H J K L. Ctrl Shift click lists overlaps."
+local HINT = "Drag to move. Shift click to nudge with H J K L or edit the stack bars. Ctrl Shift click lists overlaps."
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -116,21 +117,31 @@ local GRID_RGBA = 0xFFFFFF12
 local GRID_MAJOR_RGBA = 0xFFFFFF24
 local GRID_CENTER_RGBA = (COLOURS.accent << 8) | 0x73
 
--- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function
--- returning a cooldown group's title by element name, reset = function asking to reset positions, done =
--- function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = optional
--- function above 0 while typed keys may be going into a text field, when the nudge keys do nothing }. Returns
--- { open, editing, stale, escape, placeAll, destroy }; escape handles Esc while editing. An element whose inUse is
--- false, such as a bar whose rule is never, gets no overlay while editing. An element with a resize, { start,
--- by(dx, dy), finish, cancel } as src/meter gives, gets a handle in its overlay's corner that drags its size, saved
--- on release and put back by leaving edit mode mid drag. src/options builds edit mode as it
--- opens, since the plugin layer's dynamic ids are shared by every plugin, and leaving destroys it.
+-- deps: { saved = src/settings, elements = src/view elements by name, view = src/view, label = function returning a
+-- cooldown group's title by element name, reset = function asking to reset positions, done = function run by the
+-- toolbar's Done, changed = function run as edit mode opens or closes, typed = optional function above 0 while typed
+-- keys may be going into a text field, when the nudge keys do nothing, style = the combat style in hand, stackAway =
+-- src/resourcebars' away, refresh = function redrawing the HUD }. Returns { open, editing, stale, escape, placeAll,
+-- stackStyle, destroy }; escape handles Esc while editing. An element whose inUse is false, such as a bar whose rule is
+-- never, gets no overlay while editing. An element with a resize, { start, by(dx, dy), finish, cancel } as src/meter
+-- gives, gets a handle in its overlay's corner that drags its size, saved on release and put back by leaving edit mode
+-- mid drag. src/options builds edit mode as it opens, since the plugin layer's dynamic ids are shared by every plugin,
+-- and leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
   local elements = deps.elements
 
   local function labelOf(name)
+    if name == bardefs.GROUP then
+      local style = saved.stacksPerStyle() and showrules.STYLE_LABELS[saved.stackStyle()]
+      return (style and style .. " bars" or LABELS[name]) .. (elements[name].empty and ", empty" or "")
+    end
     return LABELS[name] or deps.label(name) or name
+  end
+
+  -- Whether name is the stack bars group or one of its bars out of it.
+  local function isStack(name)
+    return name == bardefs.GROUP or util.indexOf(bardefs.STACKS, name) ~= nil
   end
 
   -- The text on an anchored element's button, such as "Rotation, right, bottom  x", the x saying a click clears it.
@@ -163,7 +174,8 @@ function editmode.create(root, deps)
   local shiftHeld = false
   local ctrlHeld = false
   local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
-  local lock, openPanel, placeHidden
+  local lock, openPanel, placeHidden, openStackPanel, closeStackPanel
+  local stackPanel = nil
   -- The window's size in UI units, read on entering edit mode.
   local screenW = 0
   local screenH = 0
@@ -215,7 +227,8 @@ function editmode.create(root, deps)
 
   -- Sizes o's tag to its element's current label, which says when it is locked, and moves its button beside it.
   local function showLabel(o)
-    o.label = labelOf(o.name) .. (o == locked and " locked" or "")
+    o.title = labelOf(o.name)
+    o.label = o.title .. (o == locked and " locked" or "")
     o.tagW = #o.label * CHAR_W + 10
     set(o.tag, "content", o.label)
     draw.size(o.tagBg, o.tagW, TAG_H)
@@ -560,6 +573,9 @@ function editmode.create(root, deps)
         rects[#rects + 1] = { name = n, x = r.x, y = r.y, w = r.w, h = r.h }
       end
     end
+    if stackPanel ~= nil and stackPanel.isOpen() then
+      lock(nil)
+    end
     panel = panel or buildPanel()
     local names = editmode.cluster(rects, name, NEAR)
     table.remove(names, util.indexOf(names, name))
@@ -583,7 +599,8 @@ function editmode.create(root, deps)
         showGuides(nil, nil)
       end
       if gone and locked == o then
-        lock(nil)
+        local group = overlays[bardefs.GROUP]
+        lock(isStack(name) and o ~= group and group.element.inUse ~= false and group or nil)
       end
       if gone and floatOwner == o then
         floatOwner = nil
@@ -593,6 +610,30 @@ function editmode.create(root, deps)
   end
 
   local mode = {}
+
+  -- Opens the stack bars panel, built the first time the group or a bar out of it is locked and docked where the
+  -- overlap panel is, which closes for it.
+  function openStackPanel()
+    if panel ~= nil and not panel.closed then
+      panel.close()
+    end
+    stackPanel = stackPanel
+      or stackpanel.create(root, TOOLBAR_W // 2 - stackpanel.WIDTH, 14 + TOOLBAR_H + HINT_H + 6, {
+        saved = saved,
+        style = deps.style,
+        away = deps.stackAway,
+        changed = function()
+          deps.refresh()
+          mode.placeAll()
+        end,
+      })
+    stackPanel.open()
+  end
+  function closeStackPanel()
+    if stackPanel ~= nil then
+      stackPanel.close()
+    end
+  end
 
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
@@ -610,6 +651,18 @@ function editmode.create(root, deps)
       dashedAt(pickOutline, r.x, r.y, r.w, r.h)
     end
     placeHidden()
+    local group = overlays[bardefs.GROUP]
+    if group ~= nil and group.title ~= labelOf(bardefs.GROUP) then
+      refreshOverlays()
+    end
+    if stackPanel ~= nil then
+      stackPanel.show()
+    end
+  end
+
+  -- The combat style whose stack bars show, while the stack bars panel is open.
+  function mode.stackStyle()
+    return stackPanel ~= nil and stackPanel.style() or nil
   end
 
   -- Toolbar: Edit mode with Reset positions and Done over a strip with the hint, or the pick prompt with Cancel.
@@ -804,6 +857,11 @@ function editmode.create(root, deps)
     if o ~= nil then
       floatOwner = o
       draw.size(blank, screenW, screenH)
+    end
+    if o ~= nil and isStack(o.name) then
+      openStackPanel()
+    else
+      closeStackPanel()
     end
     refreshOverlays()
   end
@@ -1010,10 +1068,12 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc cancels a pick, then closes the overlap panel and shows what it hid, then unlocks a locked element, or
-  -- leaves edit mode, which puts back a move under way.
+  -- Esc puts back a row held in the stack bars panel, then cancels a pick, then closes the overlap panel and shows what
+  -- it hid, then unlocks a locked element, or leaves edit mode, which puts back a move under way.
   function mode.escape()
-    if pick ~= nil then
+    if stackPanel ~= nil and stackPanel.cancel() then
+      return
+    elseif pick ~= nil then
       cancelPick()
     elseif panel ~= nil and not panel.closed then
       panel.close()
@@ -1099,6 +1159,9 @@ function editmode.create(root, deps)
   local lastX = nil
   local lastY = nil
   Event.Draw.Subscribe("runeuiEditMode", function()
+    if stackPanel ~= nil then
+      stackPanel.follow()
+    end
     if move == nil and sizing == nil then
       return
     end
@@ -1147,6 +1210,10 @@ function editmode.create(root, deps)
     end
     if panel ~= nil then
       panel.layer:Destroy()
+    end
+    if stackPanel ~= nil then
+      stackPanel.destroy()
+      stackPanel = nil
     end
     menu.destroy()
     for _, o in pairs(overlays) do

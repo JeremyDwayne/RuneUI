@@ -349,6 +349,11 @@ function savedlayout.load(store, windowHeight, windowWidth)
     return { [STACKS] = places.home }
   end
 
+  -- The combat style whose place the stack bars group has, nil until one is used.
+  function s.stackStyle()
+    return placedFor
+  end
+
   -- Whether the stack bars group has a place for each combat style, in place of one for them all.
   function s.stacksPerStyle()
     return places.perStyle
