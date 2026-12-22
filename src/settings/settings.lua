@@ -97,12 +97,9 @@ function settings.load(store, windowHeight, windowWidth)
     end
     local positions = s.positions
     -- Every element's position, with the Major bar's rows, which the rest of the HUD hangs from, centred at their own
-    -- width until the bar is placed. Columns keep the default place, and a bar that takes no room starts at the middle.
+    -- width until the bar is placed. Columns keep the default place.
     function s.positions()
       local major = s.group("major")
-      if not s.appearance().cooldownBars or major.rule.show == "never" then
-        return positions(0)
-      end
       local rows = major.grow == "down" or major.grow == "up"
       return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
     end

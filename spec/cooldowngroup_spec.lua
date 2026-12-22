@@ -1176,7 +1176,7 @@ describe("cooldowngroup", function()
       g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
       assert.is_true(g.conceal(nil))
       assert.is_nil(label("Sunshine"))
-      assert.are.same({ x = 0, y = 0, w = 0, h = 0 }, g.bounds)
+      assert.are.same({ x = 151, y = 0, w = 0, h = 0 }, g.bounds)
       assert.is_false(g.conceal(nil))
       fake.writes = 0
       g.step(1, 0.02)

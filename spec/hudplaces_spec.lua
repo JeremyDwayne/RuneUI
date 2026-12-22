@@ -128,10 +128,9 @@ local function bounds(element)
   return { element.layer.x + b.x, element.layer.y + b.y, b.w, b.h }
 end
 
--- The HUD a store's settings give a necromancer with a familiar out, 2 souls and 4 necrosis, as window boxes.
-local function places(save)
+-- The HUD the settings s give a necromancer with a familiar out, 2 souls and 4 necrosis. Returns its elements.
+local function build(s)
   fake.reset()
-  local s = settings.load(fakeStore(SAVES[save]))
   local root = fake.component()
   local tooltip = view.tooltip(root)
   local elements = {
@@ -156,6 +155,12 @@ local function places(save)
     .create({ elements = elements, saved = s })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
   view.arrange(elements, s.positions(), s.anchors(), s.homes())
+  return elements
+end
+
+-- The window boxes of the save's HUD.
+local function places(save)
+  local elements = build(settings.load(fakeStore(SAVES[save])))
   local boxes = {}
   for name in pairs(PLACES[save]) do
     boxes[name] = bounds(elements[name])
@@ -169,4 +174,32 @@ describe("the HUD's places", function()
       assert.are.same(PLACES[name], places(name))
     end)
   end
+
+  it("moves nothing sideways as the bars it hangs from go off, wherever they were dragged", function()
+    for _, dragged in ipairs({ "none", "major", "resource" }) do
+      local s = settings.load(fakeStore())
+      if dragged ~= "none" then
+        s.setPosition(dragged, { x = 90, y = -600, anchorX = 0.5, anchorY = 1 })
+        s.setAnchor(dragged, nil)
+      end
+      local elements = build(s)
+      local function castbar()
+        view.arrange(elements, s.positions(), s.anchors(), s.homes())
+        local box = bounds(elements.castbar)
+        return box[1] + box[3] // 2
+      end
+      local middle = castbar()
+      local out = {}
+      s.setAppearance("cooldownBars", false)
+      for _, name in ipairs(s.groupNames()) do
+        elements[name].conceal(nil)
+      end
+      out[1] = castbar()
+      s.setAppearance("resourceBars", false)
+      resourcebars.create({ elements = elements, saved = s }).update({}, { style = "necromancy" })
+      out[2] = castbar()
+      assert.are.same({ middle, middle }, out, dragged)
+      assert.are.equal(dragged == "none", middle == 0)
+    end
+  end)
 end)

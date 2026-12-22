@@ -3,7 +3,6 @@ local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
-local showrules = require("src/track/showrules")
 local templates = require("src/settings/templates")
 
 -- A store whose saved cooldown groups are groups, { [name] = saved group }.
@@ -19,18 +18,6 @@ describe("settings", function()
     assert.are.same({ -128, savedlayout.DEFAULT_POSITIONS.major.y }, { s.positions().major.x, s.positions().major.y })
     s.setPosition("major", { x = -50, y = -400, anchorX = 0.5, anchorY = 1 })
     assert.are.equal(-50, s.positions().major.x)
-  end)
-
-  it("starts what hangs from the Major bar on the middle of the screen while the bar takes no room", function()
-    local s = settings.load(fakeStore())
-    local skilling = templates.LIST[#templates.LIST]
-    assert.are.equal("Skilling", skilling.name)
-    s.resetDefaults(skilling)
-    assert.are.equal(0, s.positions().major.x)
-    s.setAppearance("cooldownBars", true)
-    assert.is_true(s.positions().major.x < 0)
-    s.setGroup("major", "rule", showrules.with(s.group("major").rule, "show", "never"))
-    assert.are.equal(0, s.positions().major.x)
   end)
 
   it("hangs the upkeep buffs under the middle bars while there is no player frame or cooldown bar", function()

@@ -18,10 +18,8 @@ local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- How often, in seconds, the light on running buffs' borders moves.
 local LIGHT_STEP = 0.04
--- The models of a group concealed while it shows bars, which keeps one bar's room, and the bounds of one with no
--- room.
+-- The models of a group concealed while it shows bars, which keeps one bar's room.
 local NO_MODELS = {}
-local NO_ROOM = { x = 0, y = 0, w = 0, h = 0 }
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
 local function wanted(abilities, model)
@@ -110,8 +108,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 
-  -- Hides the bar in place of an update, keeping the room of room tiles, or none for nil. Returns whether bounds
-  -- changed.
+  -- Hides the bar in place of an update, keeping the room of room tiles, or for nil none, which leaves a point in the
+  -- middle of its place, so what hangs from it moves up and not sideways. Returns whether bounds changed.
   function group.conceal(room)
     group.inUse = room ~= nil
     set(layer, "hidden", true)
@@ -135,7 +133,10 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     if timers.show == "bars" and room ~= nil then
       return updateList(NO_MODELS, timers)
     end
-    local b = room and grid(room).bounds or NO_ROOM
+    local b = grid(room or 0).bounds
+    if room == nil then
+      return hudparts.setBounds(group, b.x + b.w // 2, b.y, 0, 0)
+    end
     return hudparts.setBounds(group, b.x, b.y, b.w, b.h)
   end
 

@@ -20,12 +20,13 @@ function barshell.create(layer, name, restyle)
   local room = def.kind ~= "stacks" or def.needs == nil and not def.off
   draw.set(layer, "hidden", true)
 
+  -- With no room it is a point in its middle, so what hangs from it moves up and not sideways.
   local function resize()
-    local w, h = bar.width(), look.bars[name].height
+    local w = bar.width()
     if bar.hidden and not room then
-      w, h = 0, 0
+      return hudparts.setBounds(bar, w // 2, bar.inset, 0, 0)
     end
-    return hudparts.setBounds(bar, 0, bar.inset, w, h)
+    return hudparts.setBounds(bar, 0, bar.inset, w, look.bars[name].height)
   end
 
   local function redraw()
