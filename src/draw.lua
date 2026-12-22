@@ -272,11 +272,12 @@ end
 
 -- Lets draw.hold hide layer, an element's root layer, whose hidden state the element sets through draw.set,
 -- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and is
--- hidden only when draw.hold holds every layer.
+-- hidden only when draw.hold holds every layer. A layer added during a hold hides at once.
 function draw.holdable(layer, isSteady)
   holdable[layer] = writtenFor(layer).hidden == true
   steady[layer] = isSteady or nil
   roots = setmetatable({}, { __mode = "k" })
+  draw.set(layer, "hidden", holdable[layer])
 end
 
 -- Whether c is layer or sits under it.

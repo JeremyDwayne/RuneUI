@@ -760,7 +760,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   local function showTooltip(i)
     local model = current[i]
-    if model == nil or not tiles[i].visible then
+    if model == nil or not tiles[i].visible or layer.hidden then
       tooltip.hide()
       return
     end

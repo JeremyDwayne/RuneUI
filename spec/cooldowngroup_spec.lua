@@ -700,6 +700,23 @@ describe("cooldowngroup", function()
     assert.is_nil(samples.label("Blast"))
   end)
 
+  it("shows no tooltip on Shift for a tile under the mouse while the HUD is held hidden", function()
+    local tooltip = view.tooltip(fake.component(), true)
+    local g = group(36, 7, "down", fake.component(), tooltip)
+    view.holdable({ g })
+    g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
+    fake.hook(
+      fake.find(function(c, d)
+        return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+      end),
+      "ONMOUSEOVER"
+    )
+    view.hold(true)
+    tooltip.shift(true)
+    assert.is_nil(samples.label("Blast"))
+    view.hold(false)
+  end)
+
   it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()
     local g = group(36)
     g.configure(savedgroups.bar({ size = 36, readyBorder = true }))

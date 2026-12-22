@@ -270,9 +270,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
     return aura.debuff or model.kind ~= nil
   end
 
-  -- Shows model's tooltip over its icon, at x, y in the layer and h tall, or hides it for no model.
+  -- Shows model's tooltip over its icon, at x, y in the layer and h tall, or hides it for no model or a hidden row.
   local function showModel(model, x, y, h)
-    if model == nil then
+    if model == nil or layer.hidden then
       tooltip.hide()
       return
     end
