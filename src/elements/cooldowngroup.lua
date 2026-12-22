@@ -232,16 +232,22 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return false
   end
 
+  -- What model shows, for telling whether a tile still shows it. Ammo in use keeps one key whatever the ammo, so its
+  -- name counts.
+  local function shownBy(model)
+    return model.name or model.key
+  end
+
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
   -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look and the group do.
   local function flashTile(parts, model, upkeep)
     local due = flash.due(upkeeps, model.key, upkeep) and shown.look.endFlash and shown.display.warn
-    if due or shown.display.readyFlash and model.ready and parts.cooling == model.key then
+    if due or shown.display.readyFlash and model.ready and parts.cooling == shownBy(model) then
       flash.start(parts)
     elseif not model.ready and upkeep ~= "ending" then
       flash.stop(parts)
     end
-    parts.cooling = not model.ready and model.key or nil
+    parts.cooling = not model.ready and shownBy(model) or nil
   end
 
   -- Shows the cooling abilities among models as timer bars by t, a src/settings/timerbars record, centred on the
@@ -316,7 +322,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       if model == nil or not wanted(display.abilities, model) then
         cooldowntile.hide(parts)
         -- A group that shows only ready tiles still flashes one as it appears.
-        parts.cooling = model ~= nil and not model.ready and model.key or nil
+        parts.cooling = model ~= nil and not model.ready and shownBy(model) or nil
       else
         parts.visible = true
         cooldowntile.place(parts, g.tiles[i].x, g.tiles[i].y, display.size)

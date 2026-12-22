@@ -1,7 +1,8 @@
 -- Edit mode: moves, anchors and resizes each HUD element from an outline over it. This module lists the elements,
 -- locks onto one and places them all, and wires its parts: src/editmode/editoverlays the outlines,
--- src/editmode/editdrag their drags, src/editmode/anchorpick the anchor buttons, src/editmode/overlappanel the list
--- of overlapping displays, src/editmode/stackpanel the stack bars and src/editmode/edittoolbar the toolbar.
+-- src/editmode/editdrag their drags, src/editmode/anchorpick their anchors, src/editmode/overlappanel the list of
+-- overlapping displays, src/editmode/stackpanel the stack bars, src/editmode/popups where those three open, and
+-- src/editmode/edittoolbar the toolbar.
 local anchormenu = require("src/editmode/anchormenu")
 local anchorpick = require("src/editmode/anchorpick")
 local aurarows = require("src/data/aurarows")
@@ -12,6 +13,7 @@ local editoverlays = require("src/editmode/editoverlays")
 local edittoolbar = require("src/editmode/edittoolbar")
 local layout = require("src/lib/layout")
 local overlappanel = require("src/editmode/overlappanel")
+local popups = require("src/editmode/popups")
 local showrules = require("src/track/showrules")
 local stackpanel = require("src/editmode/stackpanel")
 local util = require("src/lib/util")
@@ -151,11 +153,11 @@ function editmode.create(root, deps)
     end
   end
 
-  -- Opens the stack bars panel, built the first time and docked where the overlap panel is, which closes for it.
-  local function openStackPanel()
+  -- Opens the stack bars panel for overlay o, built the first time. The overlap panel closes for it.
+  local function openStackPanel(o)
     edit.panel.close()
     stackPanel = stackPanel
-      or stackpanel.create(root, edittoolbar.RIGHT - stackpanel.WIDTH, edittoolbar.BELOW, {
+      or stackpanel.create(root, {
         saved = saved,
         style = deps.style,
         away = deps.stackAway,
@@ -165,20 +167,31 @@ function editmode.create(root, deps)
         end,
       })
     stackPanel.open()
+    edit.popups.open(stackPanel, o.name)
   end
 
-  -- Locks onto overlay o, or unlocks with nil. Its header stays over it until it is unlocked, and a click on empty
-  -- space unlocks it. The stack bars group, or a bar out of it, opens the stack bars panel.
-  function edit.lock(o)
-    edit.locked = o
-    set(edit.blank, "hidden", o == nil)
-    if o ~= nil then
-      edit.overlays.raise(o)
+  -- Has a click on empty space unlock the locked element and close the anchor popup, while there is either.
+  function edit.catchClicks()
+    local wanted = edit.locked ~= nil or edit.pick.editing ~= nil
+    if wanted then
       draw.size(edit.blank, edit.w, edit.h)
     end
+    set(edit.blank, "hidden", not wanted)
+  end
+
+  -- Locks onto overlay o, or unlocks with nil. Its header stays over it until it is unlocked. The stack bars group, or
+  -- a bar out of it, opens the stack bars panel.
+  function edit.lock(o)
+    edit.locked = o
+    edit.catchClicks()
+    if o ~= nil then
+      edit.overlays.raise(o)
+      edit.overlays.refresh()
+    end
     if o ~= nil and isStack(o.name) then
-      openStackPanel()
+      openStackPanel(o)
     elseif stackPanel ~= nil then
+      edit.popups.close(stackPanel)
       stackPanel.close()
     end
     edit.overlays.refresh()
@@ -221,6 +234,7 @@ function editmode.create(root, deps)
     if stackPanel ~= nil then
       stackPanel.show()
     end
+    edit.popups.settle()
   end
   edit.placeAll = mode.placeAll
 
@@ -235,14 +249,16 @@ function editmode.create(root, deps)
   end
 
   -- What sits under the overlays, then the parts from the bottom up, as what is built later draws on top: the grid,
-  -- the outlines of hidden displays, a clear hit area over the window that takes a click on empty space while an
-  -- element is locked, and the shade over the HUD while picking.
+  -- the outlines of hidden displays, a clear hit area over the window for edit.catchClicks, and the shade over the HUD
+  -- while picking.
+  edit.popups = popups.create(edit)
   edit.grid = draw.new(ui.Canvas, root)
   edit.panel = overlappanel.create(edit)
   edit.blank = draw.hitArea(draw.rect(root, COLOURS.accent, 0, 0, 0, 0))
   set(edit.blank, "alpha", 0)
   set(edit.blank, "hidden", true)
   draw.on(edit.blank, "ONCLICK", function()
+    edit.pick.cancel()
     edit.lock(nil)
   end)
   edit.dim = draw.hitArea(draw.rect(root, COLOURS.border, 0, 0, 0, 0))
@@ -255,7 +271,14 @@ function editmode.create(root, deps)
     leave()
     deps.done()
   end)
-  edit.menu = anchormenu.create(root, { hover = edit.pick.preview, choose = edit.pick.anchor })
+  edit.menu = anchormenu.create(root, {
+    hover = edit.pick.preview,
+    choose = edit.pick.anchor,
+    change = edit.pick.change,
+    retarget = edit.pick.retarget,
+    remove = edit.pick.remove,
+    close = edit.pick.cancel,
+  })
 
   -- Shows edit mode, once built.
   function mode.open()
@@ -290,12 +313,14 @@ function editmode.create(root, deps)
     return false
   end
 
-  -- Esc puts back a row held in the stack bars panel, or cancels a pick, or closes the overlap panel, or unlocks a
-  -- locked element with no drag under way, or else leaves edit mode.
+  -- Esc puts back a dragged element, or a row held in the stack bars panel, or cancels a pick or closes the anchor
+  -- popup, or closes the overlap panel, or unlocks a locked element, or else leaves edit mode.
   function mode.escape()
-    if (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
+    if edit.drag.cancel() then
+      mode.placeAll()
+    elseif (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
       return
-    elseif edit.locked ~= nil and not edit.drag.isHeld() then
+    elseif edit.locked ~= nil then
       edit.lock(nil)
     else
       leave()

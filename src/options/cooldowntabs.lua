@@ -123,6 +123,7 @@ function cooldowntabs.labels(layer, box, bar)
   local buffY = box.y + tableH + 8
   local buttonsY = buffY + box.rowH + 12
   local labels = labeltable.create(layer, box.x, box.y, box.w, tileicon.LABELS, {
+    icon = true,
     popup = popup,
     saved = saved,
     changed = bar.changed,

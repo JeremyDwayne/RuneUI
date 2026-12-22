@@ -180,9 +180,10 @@ function cooldowntile.create(layer, edged, clipped, swiped)
   return parts
 end
 
-local function labelOf(parts, font, horizontal, height)
-  local label = parts.edged and draw.edgedText or draw.text
-  return addPart(parts, label(parts.layer, font, horizontal, 0, 0, 0, height))
+-- Builds a label of the tile's on layer, as hudparts.iconLabel asks. A buff's time always takes an outline.
+local function buildLabel(parts, layer, key)
+  local label = (parts.edged or key == "buffTime") and draw.edgedText or draw.text
+  return addPart(parts, label(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0))
 end
 
 local function placeInitials(parts)
@@ -497,27 +498,31 @@ local function showBar(parts, model, shown)
   return h
 end
 
--- Shows one of a tile's labels with content, or hides it for nil content or while it is off. r is the label's
--- resolved style, whose colour is rgb unless it has its own. A time drawn large, whose style has fonts, takes the one
--- its text fits the tile in, always outlined, and moves down clear of the tile's count. The bottom row clears
--- parts.lift.
-local function showLabel(parts, label, r, content, look, rgb)
-  local hidden = content == nil or not r.on
-  set(label, "hidden", hidden)
-  if hidden then
+-- Shows a tile's label key with content, built when first needed, or hides it for nil content or while it is off. r is
+-- the label's resolved style, whose colour is rgb unless it has its own. A time drawn large on the icon, whose style
+-- has fonts, takes the one its text fits the tile in, always outlined, and moves down clear of the tile's count. The
+-- bottom row clears parts.lift.
+local function showLabel(parts, key, r, content, look, rgb)
+  if content == nil or not r.on then
+    if parts[key] ~= nil then
+      set(parts[key], "hidden", true)
+    end
     return
   end
+  local label = hudparts.iconLabel(parts, key, r.outside, buildLabel)
+  set(label, "hidden", false)
   set(label, "content", content)
   local size, font, shift = parts.size, r.font, 0
   if r.fonts ~= nil then
-    local share = labels.timeShare(content, parts.counted ~= nil)
+    local counted = not r.outside and parts.counted or nil
+    local share = labels.timeShare(content, counted ~= nil)
     font = r.fonts[share]
-    if parts.counted ~= nil then
+    if counted ~= nil then
       local at = { place = r.place, points = r.shares[share] }
-      shift = labels.clearance(at, parts.counted, size, parts.lift)
+      shift = labels.clearance(at, counted, size, parts.lift)
     end
   end
-  local x, y, w, h, column = labels.place(r.setting, r.spot, parts.x, parts.y, size, size, parts.lift, r.grow)
+  local x, y, w, h, column = hudparts.iconBox(r, r.spot, parts.x, parts.y, size, parts.lift, r.grow)
   pos(label, x, y + shift)
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])
@@ -545,18 +550,14 @@ local function showRunning(parts, shown, running, barred, upkeep)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
 end
 
--- Shows text, what is left of the effect on a tile or nil, large in the icon in rgb, by r as showLabel takes it. Its
--- label is built on the tile's first, with the bar showDrain shows.
+-- Shows text, what is left of the effect on a tile or nil, large in the icon in rgb, by r as showLabel takes it. The
+-- bar showDrain shows is built on the tile's first, under it.
 local function showTime(parts, r, text, look, rgb)
-  if parts.buffTime == nil and text ~= nil then
-    local layer = parts.layer
-    parts.drainTrack = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
-    parts.drainFill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
-    parts.buffTime = addPart(parts, draw.edgedText(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0))
+  if parts.drainFill == nil and text ~= nil then
+    parts.drainTrack = addPart(parts, rect(parts.layer, COLOURS.border, 0, 0, 0, 0))
+    parts.drainFill = addPart(parts, rect(parts.layer, COLOURS.highlight, 0, 0, 0, 0))
   end
-  if parts.buffTime ~= nil then
-    showLabel(parts, parts.buffTime, r, text, look, rgb)
-  end
+  showLabel(parts, "buffTime", r, text, look, rgb)
 end
 
 -- Shows the bar along a tile's bottom edge that empties as its buff runs, share of it full in rgb, or hides it for
@@ -589,7 +590,8 @@ local function showIcon(parts, model, shown, styles, art, buff)
   set(parts.background, "hidden", false)
   set(parts.background, "rgb", styles.background)
   if icon == nil and parts.initials == nil then
-    parts.initials = labelOf(parts, FONTS.small, ui.AlignMode.TOPLEFT, 12)
+    parts.initials = buildLabel(parts, parts.layer)
+    draw.align(parts.initials, ui.AlignMode.TOPLEFT)
     placeInitials(parts)
   end
   if parts.initials ~= nil then
@@ -607,6 +609,24 @@ local function showIcon(parts, model, shown, styles, art, buff)
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
   set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
   set(parts.dim, "alpha", 1 - shown.display.cooling / 100)
+end
+
+-- Shows a tile's name in rgb: typed, the one the player gave the icon, as far as it fits, or else its ability's or its
+-- item's short one. On the icon it shortens to fit, and an item's, whose icon is a dark item sprite, gives way to a
+-- time drawn there while timed.
+local function showName(parts, model, styles, typed, timed, look, rgb)
+  local r = model.item and styles.itemName or styles.name
+  local name = r.on and (typed or model.item and model.short or model.name) or nil
+  if name ~= nil and not r.outside then
+    if model.item and timed and styles.buff.on and not styles.buff.outside then
+      name = nil
+    else
+      -- A short item name may reach the tile's edges.
+      local shorten = typed and labels.cut or labels.fit
+      name = shorten(name, model.item and parts.size or parts.size - 4, r.points)
+    end
+  end
+  showLabel(parts, "name", r, name, look, rgb)
 end
 
 -- Shows a src/track/cooldowns tile model on a tile's parts. shown is what every tile of its group draws by: {
@@ -646,38 +666,18 @@ function cooldowntile.show(parts, model, shown, styles, art)
     styleFont(parts.initials, look.fonts.small, look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
   end
-  showLabel(parts, parts.keybind, styles.keybind, model.keybind, look, labelColour)
+  showLabel(parts, "keybind", styles.keybind, model.keybind, look, labelColour)
   set(parts.keybind, "alpha", labelAlpha)
   -- The time of a buff, or of a debuff on the target, takes the cooldown's place.
   local timed = buff ~= nil or debuff ~= nil and debuff.text ~= nil and styles.buff.on
   local seconds = not model.ready and not timed and parts.shown and tostring(parts.shown) or nil
-  showLabel(parts, parts.seconds, styles.seconds, seconds, look)
+  showLabel(parts, "seconds", styles.seconds, seconds, look)
   -- The spirits' tile counts those up while one is missing.
   local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
-  if parts.count == nil and count ~= nil and styles.count.on then
-    parts.count = labelOf(parts, FONTS.body, ui.AlignMode.TOPLEFT, COUNT_HEIGHT)
-  end
-  if parts.count ~= nil then
-    showLabel(parts, parts.count, styles.count, count, look)
-  end
-  parts.counted = count ~= nil and styles.count.on and styles.count or nil
-  -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings, until
-  -- a time needs its room. A name the player gave the icon shows as typed, as far as it fits.
-  local nameStyle = model.item and styles.itemName or styles.name
-  if parts.name == nil and nameStyle.on then
-    parts.name = labelOf(parts, FONTS.small, ui.AlignMode.CENTRE, 12)
-  end
+  showLabel(parts, "count", styles.count, count, look)
+  parts.counted = count ~= nil and styles.count.on and not styles.count.outside and styles.count or nil
+  showName(parts, model, styles, art and art.text, timed, look, labelColour)
   if parts.name ~= nil then
-    local typed = art and art.text
-    local name = typed or model.item and model.short or model.name
-    if model.item and timed and styles.buff.on then
-      name = nil
-    elseif name ~= nil then
-      -- A short item name may reach the tile's edges.
-      local shorten = typed and labels.cut or labels.fit
-      name = shorten(name, model.item and parts.size or parts.size - 4, nameStyle.points)
-    end
-    showLabel(parts, parts.name, nameStyle, name, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   local readied = display.readyBorder and model.ready == true and not model.empty

@@ -3,6 +3,7 @@ local fakeStore = require("spec/support/fake_store")
 local cooldownpage = require("src/options/cooldownpage")
 local cooldowns = require("src/track/cooldowns")
 local ids = require("src/data/ids")
+local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local samples = require("spec/support/samples")
 local savedgroups = require("src/settings/savedgroups")
@@ -595,6 +596,133 @@ describe("cooldownpage", function()
     assert.is_nil(rowField("Keybind"))
     labelShows("Keybind", "Same as bar")
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+  end)
+
+  it("puts an icon's own label outside it, and lines one above or below up with each edge in turn", function()
+    local h = openPage()
+    choose(2)
+    local function keybind()
+      return h.saved.tileIcon(MAJOR[2]).labels.keybind
+    end
+    -- The buttons on the row: whether it is outside, then how it aligns.
+    local function buttons()
+      return onRow("Keybind", function(c)
+        return (c.width == 56 or c.width == 28) and c.height == 26 and fake.hasHook(c, "ONCLICK")
+      end)
+    end
+    assert.are.equal(0, #buttons())
+    labelShows("Keybind", "Own")
+    assert.are.equal(1, #buttons())
+    fake.hook(buttons()[1], "ONCLICK", 5, 5)
+    assert.are.same({ true, 1 }, { keybind().outside, #buttons() })
+    local places = onRow("Keybind", function(c)
+      return c.width == 28 and c.height == 28 and fake.hasHook(c, "ONCLICK")
+    end)[1]
+    fake.hook(places, "ONCLICK", 13, 25)
+    assert.are.equal(8, keybind().place)
+    -- The bar's own align shows on a row that follows it, as lines with no button.
+    local function lines()
+      return #onRow("Keybind", function(c)
+        return c.width == 14 and c.height == 10
+      end)
+    end
+    h.saved.setLabel("major", "keybind", "outside", true)
+    h.saved.setLabel("major", "keybind", "place", 2)
+    labelShows("Keybind", "Same as bar")
+    assert.are.same({ 1, 0 }, { lines(), #buttons() })
+    h.saved.setLabel("major", "keybind", "outside", false)
+    h.page.open()
+    assert.are.equal(0, lines())
+    labelShows("Keybind", "Own")
+    fake.hook(buttons()[1], "ONCLICK", 5, 5)
+    local aligned = {}
+    for i = 1, 3 do
+      fake.hook(buttons()[2], "ONCLICK", 5, 5)
+      aligned[i] = keybind().align
+    end
+    assert.are.same({ "right", "left", "center" }, aligned)
+    fake.hook(buttons()[1], "ONCLICK", 5, 5)
+    assert.are.same({ false, 1 }, { keybind().outside, #buttons() })
+  end)
+
+  -- The shown component reading content, and how far down the page it starts and ends.
+  local function span(content)
+    local c = fake.find(function(_, d)
+      return d.content == content
+    end)
+    local y = place(c).y
+    return { y, y + c.height }
+  end
+
+  it("keeps the labels outside a big icon in the preview's strip, above it, below it or both", function()
+    local h = openPage()
+    h.saved.setGroup("major", "size", savedgroups.SIZE_MAX)
+    h.saved.setLabel("major", "keybind", "place", 2)
+    local strip
+    local function inside(content)
+      local at = span(content)
+      return at[1] >= strip[1] and at[2] <= strip[2]
+    end
+    h.page.open()
+    local stage = fake.find(function(_, d)
+      return d.width == 716 and d.height == 60
+    end)
+    strip = { place(stage).y, place(stage).y + 60 }
+    h.saved.setLabel("major", "keybind", "outside", true)
+    h.page.open()
+    assert.is_true(inside("Q"))
+    h.saved.setLabel("major", "count", "place", 8)
+    h.saved.setLabel("major", "count", "outside", true)
+    h.page.open()
+    assert.are.same({ true, true }, { inside("Q"), inside("2") })
+  end)
+
+  it(
+    "makes no room in the preview for the item names of a bar that holds none, or for labels while bars show",
+    function()
+      local h = openPage()
+      fake.press("Rotation")
+      local before = span("Q")
+      h.saved.setLabel("rotation", "itemName", "outside", true)
+      h.page.open()
+      assert.are.same(before, span("Q"))
+      fake.press("Major")
+      h.saved.setGroupTimer("major", "show", "bars")
+      h.page.open()
+      local function barTop()
+        return place(fake.find(function(_, d)
+          return d.rgb == 0x8a96a3 and d.height == 18
+        end)).y
+      end
+      local top = barTop()
+      h.saved.setLabel("major", "itemName", "outside", true)
+      h.page.open()
+      assert.are.equal(top, barTop())
+    end
+  )
+
+  it("keeps an outside ammo name clear of the ammo text beside it, and in the strip on a big icon", function()
+    local h = openPage()
+    h.saved.setAmmo("icon", "short", false)
+    h.saved.setAmmo("icon", "size", 80)
+    h.saved.setAmmoLabel("icon", "name", "outside", true)
+    h.saved.setAmmoLabel("icon", "name", "place", 6)
+    fake.press("Ammo")
+    local name = fake.find(function(_, d)
+      return d.content == "Deathspore arrows"
+    end)
+    local text = fake.find(function(_, d)
+      return d.content == "Deathspore arrows 7"
+    end)
+    assert.is_true(place(name).x + labels.width(name.content, 10) < place(text).x)
+    local stage = fake.find(function(_, d)
+      return d.width == 716 and d.height == 98
+    end)
+    h.saved.setAmmoLabel("icon", "name", "place", 8)
+    fake.press("Look")
+    h.page.open()
+    fake.press("Ammo")
+    assert.is_true(span("Deathspore arrows")[2] <= place(stage).y + 98)
   end)
 
   it("samples a running buff and a count on the icon chosen, or the cooldown whose label is changed", function()

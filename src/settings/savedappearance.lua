@@ -168,10 +168,10 @@ end
 savedappearance.LABEL_GROUPS = {
   frames = {
     labeldefs.new("playerName", "Player name", 4),
-    labeldefs.new("playerValue", "Player value", 6),
+    labeldefs.new("playerValue", "Player health", 6),
     labeldefs.new("playerPrayer", "Player prayer", 5, false),
     labeldefs.new("targetName", "Target name", 4),
-    labeldefs.new("targetValue", "Target value", 6),
+    labeldefs.new("targetValue", "Target health", 6),
   },
   meter = {
     labeldefs.new("meterName", "Fight", 1),

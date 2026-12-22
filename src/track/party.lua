@@ -40,7 +40,7 @@ party.LOOK_DEFAULTS = {
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
 -- A cell's labels in the order the Party page's Labels tab lists them. In a Raid cell's one line the name keeps the
 -- line's height wherever it is placed.
-party.LABELS = { labeldefs.new("name", "Name", 2), labeldefs.new("number", "Number", 8) }
+party.LABELS = { labeldefs.new("name", "Name", 2), labeldefs.new("number", "Health", 8) }
 
 -- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its
 -- tags.

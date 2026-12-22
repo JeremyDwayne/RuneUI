@@ -9,9 +9,10 @@ local styled = draw.styled
 local controls = {}
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
--- plain and accent suit edit mode; dark and gold suit the options window.
+-- plain, edged and accent suit edit mode; dark and gold suit the options window.
 local FILLS = {
   plain = { draw.COLOURS.button, draw.COLOURS.buttonHover },
+  edged = { draw.COLOURS.button, draw.COLOURS.buttonHover, edge = draw.COLOURS.spotEdge },
   accent = { draw.COLOURS.accent, draw.COLOURS.accentHover, dark = draw.COLOURS.accentText },
   dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
   gold = { draw.WINDOW.accent, draw.WINDOW.accentHover, dark = draw.WINDOW.accentText },
@@ -382,12 +383,15 @@ end
 local PLACE_CELL = 10
 local PLACE_GAP = 2
 controls.PLACES_W = 3 * PLACE_CELL + 2 * PLACE_GAP
+-- The cell that stands for the icon while the places round it are picked.
+local ICON_FACE = 0x8f8674
 
 -- A picker of nine places on an element at x, y on parent, controls.PLACES_W square, or smaller with cells cell
 -- pixels wide: three rows of three cells drawn on one canvas, the chosen one filled gold and the rest hollow.
--- onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still), hit
--- }: show redraws the canvas only for another place, hides the picker for nil, and still shows a place that cannot be
--- picked, filled plain. hit is the area that takes the click.
+-- onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
+-- outside), hit }: show redraws the canvas only for another place, hides the picker for nil, and still shows a place
+-- that cannot be picked, filled plain. With outside the middle stands for the icon, stone and never picked, and the
+-- rest for the places round it. hit is the area that takes the click.
 function controls.places(parent, x, y, onPick, cell)
   cell = cell or PLACE_CELL
   local W, step = draw.WINDOW, cell + PLACE_GAP
@@ -397,27 +401,31 @@ function controls.places(parent, x, y, onPick, cell)
   draw.size(canvas, side, side)
   local hit = draw.hitArea(draw.rect(parent, W.bronze, x, y, side, side))
   draw.set(hit, "alpha", 0)
+  local shown, stillShown, outsideShown = nil, nil, nil
   draw.on(hit, "ONCLICK", function(_, cx, cy)
     local column = math.floor(clamp(cx // step, 0, 2))
     local row = math.floor(clamp(cy // step, 0, 2))
-    onPick(row * 3 + column + 1)
+    local place = row * 3 + column + 1
+    if place ~= 5 or not outsideShown then
+      onPick(place)
+    end
   end)
-  local shown, stillShown = nil, nil
   return {
     hit = hit,
-    show = function(place, still)
+    show = function(place, still, outside)
       draw.set(canvas, "hidden", place == nil)
       draw.set(hit, "hidden", place == nil or still == true)
-      if place == nil or place == shown and still == stillShown then
+      if place == nil or place == shown and still == stillShown and outside == outsideShown then
         return
       end
-      shown, stillShown = place, still
+      shown, stillShown, outsideShown = place, still, outside
       local fill = still and W.mutedText or W.accent
       canvas:Clear()
       for i = 1, 9 do
         local cx, cy = (i - 1) % 3 * step, (i - 1) // 3 * step
-        canvas:AddRectangle(cx, cy, cell, cell, draw.opaque(i == place and fill or W.bronze))
-        if i ~= place then
+        local icon = outside and i == 5
+        canvas:AddRectangle(cx, cy, cell, cell, draw.opaque(i == place and fill or icon and ICON_FACE or W.bronze))
+        if i ~= place and not icon then
           canvas:AddRectangle(cx + 1, cy + 1, cell - 2, cell - 2, draw.opaque(W.border))
         end
       end

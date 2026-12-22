@@ -234,9 +234,14 @@ local fight = {
     return look
   end,
 }
-local combat = combathud.create(hud, fight)
+-- The cooldown bars and buff rows go on a layer of their own, as the player adds more in play. Over it is one for the
+-- labels that icons show outside themselves, which no part of the HUD covers.
+local barLayer = view.span(hud)
+local outside = view.span(hud)
+view.setFront(hud, outside)
+local combat = combathud.create(barLayer, fight)
 fight.combat = combat
-local buffRows = buffhud.create(hud, fight)
+local buffRows = buffhud.create(barLayer, fight)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
 -- hides it too, but for these: only the world map hides the party grid, the group sidebar and the minimap button, and
@@ -475,6 +480,8 @@ function PluginShutdown()
   for _, element in pairs(elements) do
     element.layer:Destroy()
   end
+  outside:Destroy()
+  barLayer:Destroy()
   tooltip.destroy()
 end
 

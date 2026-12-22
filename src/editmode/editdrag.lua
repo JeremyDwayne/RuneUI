@@ -11,7 +11,7 @@ local set = draw.set
 -- Pixels within which a drag snaps to another element, and the spacing of the grid it falls back to.
 local SNAP_RANGE = 6
 editdrag.GRID = 16
--- UI units a Shift press may wander on each axis and still count as a click.
+-- UI units a press may wander on each axis and still count as a click.
 local CLICK_SLOP = 3
 -- How far a press or key repeat of each nudge key moves the locked element: left, down, up and right.
 local NUDGES = {
@@ -132,20 +132,22 @@ function editdrag.create(edit, typed)
     showGuides(nil, nil)
   end
 
-  -- Drops the moved element. A Shift press whose cursor never strayed is a click instead: it puts the element back
-  -- and locks onto it or unlocks it, or with Ctrl held lists what overlaps it.
+  -- Drops the moved element. A press whose cursor never strayed is a click instead, which puts the element back and
+  -- opens its anchor, with Shift held locks onto it or unlocks it, or with Ctrl too lists what overlaps it.
   local function endMove(o)
     local m = move
     stopMove()
-    if m.shift and not m.strayed then
-      edit.placeAll()
-      if m.ctrl then
-        edit.listOverlaps(o.name)
-      else
-        edit.lock(edit.locked ~= o and o or nil)
-      end
-    elseif m.to ~= nil then
+    if m.strayed then
       drop(o, m.to)
+      return
+    end
+    edit.placeAll()
+    if not m.shift then
+      edit.pick.press(o)
+    elseif m.ctrl then
+      edit.listOverlaps(o.name)
+    else
+      edit.lock(edit.locked ~= o and o or nil)
     end
   end
 
@@ -160,6 +162,7 @@ function editdrag.create(edit, typed)
         if edit.pick.choose(o) then
           return false
         end
+        edit.pick.pressed(o.name)
         start(o)
         held = hold
       end,
@@ -196,10 +199,6 @@ function editdrag.create(edit, typed)
     if held ~= nil then
       held.follow()
     end
-  end
-
-  function drag.isHeld()
-    return held ~= nil
   end
 
   -- Ends a drag without saving, only one of overlay o when it is given. Returns whether it did.

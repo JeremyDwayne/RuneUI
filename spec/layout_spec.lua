@@ -239,6 +239,26 @@ describe("layout", function()
     assert.are.same({ x = 107, y = 500 }, snapped)
   end)
 
+  it("puts a box as near a point as it goes clear of every rect, or nowhere without the room", function()
+    local area = { x = 0, y = 0, w = 300, h = 200 }
+    local wall = { x = 0, y = 80, w = 300, h = 40 }
+    local cases = {
+      { { x = 150, y = 90 }, {}, 100, 40 },
+      { { x = 150, y = 90 }, { wall }, 100, 12 },
+      { { x = 150, y = 110 }, { wall }, 100, 128 },
+      { { x = 290, y = 110 }, { wall }, 200, 128 },
+      { { x = 150, y = 90 }, { wall, { x = 100, y = 0, w = 100, h = 70 } }, 100, 128 },
+      { { x = 150, y = 90 }, { { x = 100, y = 80, w = 0, h = 40 } }, 100, 40 },
+      { { x = 150, y = 90 }, { { x = 0, y = 50, w = 300, h = 100 } } },
+    }
+    for i, case in ipairs(cases) do
+      local point, avoid, x, y = table.unpack(case, 1, 4)
+      local h = (i == 1 or i == 6) and 100 or 60
+      local gotX, gotY = layout.beside(point, 100, h, avoid, area)
+      assert.are.same({ x = x, y = y }, { x = gotX, y = gotY }, "case " .. i)
+    end
+  end)
+
   it("offers every element outside the dragged one's chain as a snap target", function()
     local rects = fullBounds()
     for _, name in ipairs(bardefs.STACKS) do

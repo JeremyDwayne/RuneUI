@@ -35,6 +35,7 @@ local function labelsSection(tab, x, w)
     return saved.buffGroup(state.row)
   end
   local rows = labeltable.create(section.layer, x, 26, w, LABELS, {
+    icon = true,
     popup = section.popup,
     saved = saved,
     changed = tab.changed,

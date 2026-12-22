@@ -6,6 +6,7 @@ local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
 local editmode = require("src/editmode/editmode")
 local presets = require("src/data/presets")
+local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
@@ -198,6 +199,31 @@ describe("cooldownbars", function()
     assert.is_not_nil(count)
     h.update(nil, nil)
     assert.is_false(fake.shown(count))
+  end)
+
+  it("dims the ammo in use while its stacks wait, with no running buff's border or lit time", function()
+    local h = setup()
+    local name = h.saved.addGroup()
+    h.saved.add(name, nil, "AMMO_IN_USE")
+    local waiting = { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 0, max = 12 }
+    waiting.cooldown, waiting.cooldownSeconds = "21", 30
+    h.update(nil, waiting)
+    h.elements[name].setLook(samples.look({ runColour = 0x5fd3ff }))
+    local function drawn(match)
+      return fake.find(function(c, d)
+        return c.parent == h.elements[name].layer and fake.shown(c) and match(d)
+      end)
+    end
+    assert.is_not_nil(drawn(function(d)
+      return d.content == "21"
+    end))
+    assert.is_nil(drawn(function(d)
+      return d.rgb == 0x5fd3ff
+    end))
+    assert.is_not_nil(drawn(function(d)
+      return d.fill and d.alpha == 1 - h.saved.group(name).cooling / 100
+    end))
+    assert.is_nil(h.elements[name].shownBuffs[-52299])
   end)
 
   it("shows a style's list for the hands wielded while it holds any, else the style's own", function()

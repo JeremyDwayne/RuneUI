@@ -53,6 +53,25 @@ describe("ammoicon", function()
     assert.is_nil(label("Deathspore arrows"))
   end)
 
+  it("draws outside stacks left of the icon and an outside name whole, and back on it", function()
+    local element, settings = icon({ short = false, name = "on" })
+    settings.labels.stacks.outside, settings.labels.stacks.place = true, 1
+    settings.labels.name.outside = true
+    element.update(SPORE, settings, true)
+    local float, reach = draw.float(element.layer), draw.FLOAT
+    local stacks, name = label("7"), label("Deathspore arrows")
+    assert.are.same({ float, float }, { fake.parentOf(stacks), fake.parentOf(name) })
+    assert.are.same({ -2, 0 }, { stacks.x + stacks.width - reach.x, stacks.y - reach.y })
+    assert.are.same({ 45, 45 }, { element.bounds.w, element.bounds.h })
+    settings.labels.stacks.outside = false
+    settings.name = "under"
+    element.update(SPORE, settings, true)
+    assert.are.same(
+      { element.layer, element.layer },
+      { fake.parentOf(label("7")), fake.parentOf(label("Deathspore arrows")) }
+    )
+  end)
+
   it("counts its stacks as a number at the top right or as blocks under the icon", function()
     local element, settings = icon()
     element.update(SPORE, settings, true)
@@ -112,33 +131,29 @@ describe("ammoicon", function()
     )
   end)
 
-  it("shows the ammo's cooldown time where the earned time goes, with no stacks or highlight", function()
+  it("dims under its cooldown's time, which shows where the earned time goes, with no stacks or highlight", function()
     local element, settings = icon()
-    element.update({
-      icon = -52299,
-      name = "Deathspore arrows",
-      short = "Spore",
-      bar = "ammoStacks",
-      count = 0,
-      max = 12,
-      cooldown = "28",
-    }, settings, true)
+    local waiting = setmetatable({ count = 0, cooldown = "28" }, { __index = SPORE })
+    -- Whether a shade shows over the icon.
+    local function dimmed()
+      return fake.find(function(c, d)
+        return d.fill and d.alpha ~= nil and d.alpha < 1 and fake.shown(c)
+      end) ~= nil
+    end
+    element.update(SPORE, settings, true)
+    assert.is_false(dimmed())
+    element.update(waiting, settings, true)
+    assert.is_true(dimmed())
     assert.is_not_nil(label("28"))
     assert.is_nil(label("0"))
     assert.is_nil(fake.find(function(_, d)
       return d.rgb == 0xf2c66d
     end))
     fake.writes = 0
-    element.update({
-      icon = -52299,
-      name = "Deathspore arrows",
-      short = "Spore",
-      bar = "ammoStacks",
-      count = 0,
-      max = 12,
-      cooldown = "28",
-    }, settings, true)
+    element.update(waiting, settings, true)
     assert.are.equal(0, fake.writes)
+    element.update(FREE, settings, true)
+    assert.is_false(dimmed())
   end)
 
   it("takes no room while off and keeps its room while it has nothing to show", function()

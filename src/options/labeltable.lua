@@ -1,6 +1,7 @@
 -- The options window's list of an element's labels: a row for each, with a check box that shows it, its name, where
--- it sits and an arrow, and under the open row its settings: a picker of its nine places, steppers for its nudge
--- across and down and its size, its colour, and a check box that has its size and colour follow the Style page's.
+-- it sits and an arrow, and under the open row its settings: a picker of its nine places, for an icon's label whether
+-- they are inside or outside the icon and how it aligns to it, steppers for its nudge across and down and its size, its
+-- colour, and a check box that has its size and colour follow the Style page's.
 -- One row is open at a time, the first to start, and a click on another row's name opens it, so the list keeps one
 -- height. Built once per page; show redraws it from the settings.
 local controls = require("src/ui/controls")
@@ -19,12 +20,17 @@ local PAD = 14
 local CHECK = 20
 local NUDGE_W = 100
 local SIZE_W = 92
-local SUMMARY_W = 120
+local SUMMARY_W = 140
 -- The settings' second column, and the gap between a setting's name and its control.
 local COLUMN_X = NAME_X + 76
 local NAME_W = 52
 local LINE_H = 34
 local BUTTON_H = 28
+-- The Inside and Outside buttons' width, where Align sits and its buttons' widths, and where Colour sits beside Size.
+local SIDE_W = 84
+local ALIGN_X = COLUMN_X + 188
+local ALIGN_W = { left = 64, center = 72, right = 64 }
+local OPTION_GAP = 2
 -- Where Reset labels sits from the list's bottom left.
 local RESET_AT = { x = 0, y = 12, w = 130 }
 
@@ -41,6 +47,53 @@ local PLACE_NAMES = {
   "Bottom right",
 }
 
+-- Where setting puts its label, for a closed row's summary. icon is whether it can be outside.
+local function placeName(setting, icon)
+  if icon and setting.outside then
+    return "Outside, " .. PLACE_NAMES[labels.shownPlace(setting)]:lower()
+  end
+  return PLACE_NAMES[setting.place]
+end
+
+-- The buttons at y on body that put the open label inside or outside its icon, and align one above or below it.
+-- set(id, field, value) saves for openId(), and lands(h) is whether the click's row shows. Returns their click areas,
+-- hits, and show(setting).
+local function sideButtons(body, y, set, openId, lands)
+  local row = { hits = {} }
+  local sides, aligns, group = {}, {}, controls.optionGroup(body)
+  local function option(label, x, w, field, value, frames)
+    local o = controls.option(body, label, x, y, w, BUTTON_H, function()
+      if lands(BUTTON_H) then
+        set(openId(), field, value)
+      end
+    end, frames)
+    row.hits[#row.hits + 1] = o.bg
+    return o
+  end
+  sides[false] = option("Inside", COLUMN_X, SIDE_W, "outside", false)
+  sides[true] = option("Outside", COLUMN_X + SIDE_W + OPTION_GAP, SIDE_W, "outside", true)
+  local name = draw.windowText(body, draw.FONTS.body, ui.AlignMode.TOPLEFT, ALIGN_X, y, 44, BUTTON_H)
+  draw.set(name, "content", "Align")
+  local alignParts, x = { name, group.canvas }, ALIGN_X + 44
+  for i, align in ipairs(labels.ALIGNS) do
+    aligns[i] = option(align.label, x, ALIGN_W[align.id], "align", align.id, group)
+    alignParts[#alignParts + 1], alignParts[#alignParts + 2] = aligns[i].bg, aligns[i].label
+    x = x + ALIGN_W[align.id] + OPTION_GAP
+  end
+
+  function row.show(setting)
+    for outside, o in pairs(sides) do
+      controls.showOption(o, outside == setting.outside)
+    end
+    draw.hideAll(alignParts, not labels.aligns(setting))
+    for i, align in ipairs(labels.ALIGNS) do
+      controls.showOption(aligns[i], align.id == setting.align)
+    end
+  end
+
+  return row
+end
+
 -- The list's height for n labels.
 function labeltable.height(n)
   return n * labeltable.ROW_H + labeltable.OPEN_H
@@ -54,8 +107,9 @@ end
 -- The list w wide at x, y on parent, a row for each of rows, { id, label }. deps: { popup, the page's
 -- src/options/colourpicker; saved = src/settings/settings; get(id), a label's setting; set(id, field, value,
 -- unsaved), saving a field or only showing it, and saying whether it changed; changed(), run after that; points(id,
--- step), a label's points at the Style page's size, step up from its role's; reset(), putting every label back; and
--- what differs of hudRgb() and resetAt }. Returns { h, show() }: its height, and its redraw from the settings.
+-- step), a label's points at the Style page's size, step up from its role's; reset(), putting every label back; icon,
+-- true where the labels are an icon's and can sit outside it; and what differs of hudRgb() and resetAt }. Returns { h,
+-- show() }: its height, and its redraw from the settings.
 function labeltable.create(parent, x, y, w, rows, deps, view)
   view = view or form.STILL
   local W = draw.WINDOW
@@ -127,16 +181,22 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
       set(openId(), "place", place)
     end
   end)
+  -- An icon's labels have a line more, so their colour goes beside their size.
+  local sidesRow = deps.icon and sideButtons(body, 6, set, openId, function(h)
+    return lands(bodyTop + 6, h)
+  end) or nil
+  local nudgeY = deps.icon and 6 + LINE_H or 6
   local nudge = labels.NUDGE
-  nameAt("X", COLUMN_X, 6, 16)
-  local across = controls.stepper(body, COLUMN_X + 18, 6, nudge.min, nudge.max, 1, save("x"), NUDGE_W)
+  nameAt("X", COLUMN_X, nudgeY, 16)
+  local across = controls.stepper(body, COLUMN_X + 18, nudgeY, nudge.min, nudge.max, 1, save("x"), NUDGE_W)
   local downX = COLUMN_X + 18 + NUDGE_W + 14
-  nameAt("Y", downX, 6, 16)
-  local down = controls.stepper(body, downX + 18, 6, nudge.min, nudge.max, 1, save("y"), NUDGE_W)
-  nameAt("Size", COLUMN_X, 6 + LINE_H, NAME_W)
-  local sizeX = COLUMN_X + NAME_W
-  local size = controls.stepper(body, sizeX, 6 + LINE_H, labels.SIZE.min, labels.SIZE.max, 1, save("size"), SIZE_W)
-  nameAt("Colour", COLUMN_X, 6 + 2 * LINE_H, NAME_W)
+  nameAt("Y", downX, nudgeY, 16)
+  local down = controls.stepper(body, downX + 18, nudgeY, nudge.min, nudge.max, 1, save("y"), NUDGE_W)
+  local sizeX, sizeY = COLUMN_X + NAME_W, nudgeY + LINE_H
+  nameAt("Size", COLUMN_X, sizeY, NAME_W)
+  local size = controls.stepper(body, sizeX, sizeY, labels.SIZE.min, labels.SIZE.max, 1, save("size"), SIZE_W)
+  local colourX, colourY = deps.icon and ALIGN_X or COLUMN_X, 6 + 2 * LINE_H
+  nameAt("Colour", colourX, colourY, NAME_W)
   -- The page's popup, opened only while the open row's settings show.
   local popup = {
     shows = deps.popup.shows,
@@ -146,7 +206,7 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
       end
     end,
   }
-  local colour = form.swatch(body, sizeX, 6 + 2 * LINE_H, popup, {
+  local colour = form.swatch(body, colourX + NAME_W, colourY, popup, {
     choices = labels.COLOURS,
     get = function()
       return deps.get(openId()).colour
@@ -165,7 +225,7 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
     set(id, "colour", ticked and "hud" or hudRgb())
   end)
   nameAt("Match style page (size and colour)", COLUMN_X + CHECK + 10, 6 + 3 * LINE_H, w - COLUMN_X - CHECK - 10 - PAD)
-  for _, c in ipairs({ places.hit, colour.edge, match.check }) do
+  for _, c in ipairs({ places.hit, colour.edge, match.check, table.unpack(sidesRow and sidesRow.hits or {}) }) do
     wheel(c)
   end
 
@@ -204,11 +264,15 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
       local r = rowParts[i]
       local setting = deps.get(row.id)
       r.check.show(setting.on)
-      draw.set(r.summary, "content", setting.on and PLACE_NAMES[setting.place] or "Off")
+      draw.set(r.summary, "content", setting.on and placeName(setting, deps.icon) or "Off")
       draw.set(r.arrow, "content", i == open and "v" or ">")
     end
     local setting = deps.get(openId())
-    places.show(setting.place)
+    local outside = deps.icon and setting.outside
+    places.show(outside and labels.shownPlace(setting) or setting.place, false, outside)
+    if sidesRow ~= nil then
+      sidesRow.show(setting)
+    end
     across.show(setting.x)
     down.show(setting.y)
     local own = setting.size ~= "hud"

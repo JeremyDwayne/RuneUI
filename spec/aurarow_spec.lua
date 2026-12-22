@@ -45,6 +45,30 @@ describe("aurarow", function()
     end
   end)
 
+  it("draws outside stacks beside the icon and an outside time under it, clear of a bar there", function()
+    local row = auraRow()
+    local look = samples.look()
+    look.labels.combatBuffsTime.outside = true
+    look.labels.combatBuffsStacks.outside, look.labels.combatBuffsStacks.place = true, 1
+    row.setLook(look)
+    local models = { { sprite = 1, text = "31", left = 31, fill = 0.5, stacks = "3" } }
+    row.update(models, false)
+    local time, stacks = samples.label("31"), samples.label("3")
+    local float, b, reach = draw.float(row.layer), row.bounds, draw.FLOAT
+    assert.are.same({ float, float }, { fake.parentOf(time), fake.parentOf(stacks) })
+    assert.are.same({ b.x - 2, b.y }, { stacks.x + stacks.width - reach.x, stacks.y - reach.y })
+    -- The time found is a copy its outline draws, 1 px up.
+    local below = b.y + b.h + 2 - 1
+    assert.are.equal(below, time.y - reach.y)
+    row.update(models, true)
+    assert.are.equal(below + 5, time.y - reach.y)
+    fake.writes = 0
+    row.update(models, true)
+    assert.are.equal(0, fake.writes)
+    row.update({}, true)
+    assert.is_nil(samples.label("3"))
+  end)
+
   it("hides an icon's outline as the row empties or shows as bars", function()
     local row = auraRow()
     local missing = { { sprite = 1, missing = true, highlight = false } }

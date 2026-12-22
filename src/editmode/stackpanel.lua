@@ -16,8 +16,7 @@ local text = draw.text
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 
-stackpanel.WIDTH = 264
-local WIDTH = stackpanel.WIDTH
+local WIDTH = 264
 local PAD = 8
 local PLACES_Y, PLACES_H = 30, 24
 local TABS_Y, TABS_H = 60, 22
@@ -75,15 +74,15 @@ local function choices(layer, y, h, entries, onPick)
   end
 end
 
--- The panel at x, y from root's top middle, hidden until open. deps: { saved = src/settings/settings, style() = the
+-- The panel on root, hidden until open. deps: { saved = src/settings/settings, style() = the
 -- combat style in hand or nil, away(name) = whether a bar's weapon or ammo is not in use, changed() redrawing and
--- placing the HUD }. Returns { open, close, isOpen, style, show, follow, cancel, destroy }: style is the one whose
--- bars the HUD shows, that in hand until a tab is picked, and nil while closed; show redraws the panel from settings;
--- follow runs every frame to move a held row, and cancel ends one, returning whether it did.
-function stackpanel.create(root, x, y, deps)
+-- placing the HUD }. Returns { layer, w, h, open, close, isOpen, style, show, follow, cancel, destroy }, a
+-- src/editmode/popups popup: style is the one whose bars the HUD shows, that in hand until a tab is picked, and nil
+-- while closed; show redraws the panel from settings; follow runs every frame to move a held row, and cancel ends one,
+-- returning whether it did.
+function stackpanel.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
-  draw.place(layer, x, y, 0.5, 0)
   set(layer, "hidden", true)
   local edge = rect(layer, COLOURS.border, 0, 0, WIDTH, 0)
   local bg = draw.hitArea(rect(layer, COLOURS.panel, 1, 1, WIDTH - 2, 0))
@@ -91,7 +90,7 @@ function stackpanel.create(root, x, y, deps)
   local shown, picked = false, nil
   -- The names listed, top to bottom.
   local names = {}
-  local panel = {}
+  local panel = { layer = layer, w = WIDTH, h = 0 }
 
   function panel.style()
     return shown and (picked or deps.style() or TABS[1].id) or nil
@@ -230,6 +229,7 @@ function stackpanel.create(root, x, y, deps)
       allBack.group.place(PAD, bottom)
       bottom = bottom + BUTTON_H + PAD
     end
+    panel.h = bottom
     draw.size(layer, WIDTH, bottom)
     draw.size(edge, WIDTH, bottom)
     draw.size(bg, WIDTH - 2, bottom - 2)

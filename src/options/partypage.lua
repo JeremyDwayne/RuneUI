@@ -257,7 +257,7 @@ function partypage.create(page, width, height, deps, state)
           set(
             raidNote,
             "content",
-            "Raid cells show no number. Its label and Lifepoints apply to the cells over the game's group window."
+            "Raid cells show no health. Its label and Lifepoints apply to the cells over the game's group window."
           )
         end,
       },

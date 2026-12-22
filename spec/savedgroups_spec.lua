@@ -212,7 +212,10 @@ describe("savedgroups", function()
     )
     local keybind, seconds = rotation.keybind, rotation.seconds
     assert.are.same({ true, true, 3, 5 }, { keybind.on, seconds.on, keybind.place, seconds.place })
-    assert.are.same({ on = true, place = 7, x = 0, y = 0, size = "hud", colour = "hud" }, rotation.count)
+    assert.are.same(
+      { on = true, place = 7, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" },
+      rotation.count
+    )
   end)
 
   it("saves a label's setting, shows a previewed one unsaved, and copies and resets a bar's labels", function()
@@ -346,7 +349,7 @@ describe("savedgroups", function()
   it("keeps a label's settings and a name of an icon's own across loads, until each goes back to its bar's", function()
     local store = fakeStore()
     local s = savedgroups.load(store)
-    local own = { on = true, place = 7, x = 1, y = -2, size = 12, colour = 0xffffff }
+    local own = { on = true, place = 7, outside = true, align = "left", x = 1, y = -2, size = 12, colour = 0xffffff }
     assert.is_true(s.setTileLabel("MAGIC_IMPACT", "keybind", own))
     assert.is_false(s.setTileLabel("MAGIC_IMPACT", "keybind", own))
     s.setTileIcon("MAGIC_IMPACT", "text", "Zap")

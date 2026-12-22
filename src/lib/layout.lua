@@ -196,6 +196,60 @@ function layout.grid(count, size, gap, perRow, grow, max, least)
   return { w = w, h = h, originX = originX, originY = originY, tiles = tiles, bounds = bounds }
 end
 
+-- The space layout.beside keeps between a box and the rects it avoids.
+local CLEAR = 8
+
+-- Whether a w by h box at x, y comes within space of r, a rect with a size.
+function layout.touches(x, y, w, h, r, space)
+  return r.w > 0
+    and r.h > 0
+    and x < r.x + r.w + space
+    and r.x < x + w + space
+    and y < r.y + r.h + space
+    and r.y < y + h + space
+end
+
+-- The top left of a w by h box as near as it goes to at, a point, inside area, a rect, and clear of each rect in
+-- avoid, or nil when there is no such place. Of two as near, the one whose middle is nearer.
+function layout.beside(at, w, h, avoid, area)
+  -- The box sits centred on the point, against a side of area or against one of a rect it avoids.
+  local function starts(pos, size, length)
+    local low, high = area[pos], area[pos] + area[size] - length
+    local out = { low, high, math.floor(at[pos] - length / 2 + 0.5) }
+    for _, r in ipairs(avoid) do
+      out[#out + 1] = r[pos] - length - CLEAR
+      out[#out + 1] = r[pos] + r[size] + CLEAR
+    end
+    local inside = {}
+    for _, start in ipairs(out) do
+      if start >= low and start <= high then
+        inside[#inside + 1] = start
+      end
+    end
+    return inside
+  end
+  local function clear(x, y)
+    for _, r in ipairs(avoid) do
+      if layout.touches(x, y, w, h, r, CLEAR) then
+        return false
+      end
+    end
+    return true
+  end
+  local bestX, bestY, best, bestMiddle = nil, nil, math.huge, math.huge
+  local downs = starts("y", "h", h)
+  for _, x in ipairs(starts("x", "w", w)) do
+    for _, y in ipairs(downs) do
+      local dx, dy = math.max(x - at.x, at.x - x - w, 0), math.max(y - at.y, at.y - y - h, 0)
+      local far, middle = dx * dx + dy * dy, (x + w / 2 - at.x) ^ 2 + (y + h / 2 - at.y) ^ 2
+      if (far < best or far == best and middle < bestMiddle) and clear(x, y) then
+        bestX, bestY, best, bestMiddle = x, y, far, middle
+      end
+    end
+  end
+  return bestX, bestY
+end
+
 -- Every element anchored to name, directly or through a chain.
 function layout.chain(anchors, name)
   local found = {}
