@@ -57,51 +57,6 @@ function barfit.widths(bars, anchors, grouped, roomOf)
   return out
 end
 
--- Gives bar, a src/view resource bar called name, fit(width), which draws it at that width in place of its look's and
--- returns whether its bounds changed, and width(), the width it draws at. Its setLook also returns true where the look
--- sizes it another way, so the caller places the HUD again, which fits it. look() is the look it was last given.
-function barfit.wrap(bar, name)
-  local setLook = bar.setLook
-  local look, width = nil, nil
-
-  local function apply()
-    local own = look.bars[name]
-    if width == nil or width == own.width then
-      return setLook(look)
-    end
-    local sized = setmetatable({ width = width }, { __index = own })
-    return setLook(setmetatable({ bars = { [name] = sized } }, { __index = look }))
-  end
-
-  function bar.setLook(new)
-    if new == look then
-      return false
-    end
-    local old, own = look and look.bars[name], new.bars[name]
-    look = new
-    local moved = apply()
-    return moved or old ~= nil and (old.width ~= own.width or old.match ~= own.match)
-  end
-
-  function bar.fit(to)
-    if look == nil or to == bar.width() then
-      return false
-    end
-    width = to
-    return apply()
-  end
-
-  function bar.width()
-    return width or look and look.bars[name].width
-  end
-
-  function bar.look()
-    return look
-  end
-
-  return bar
-end
-
 -- Fits every resource bar among elements, by name, to its width for anchors.
 function barfit.fit(elements, anchors)
   local look = elements.resource ~= nil and elements.resource.look()

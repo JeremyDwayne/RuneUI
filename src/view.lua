@@ -41,13 +41,11 @@ local RESOURCE_BARS = {
   cast = castbar.create,
 }
 
--- Every src/bardefs resource bar on root, by name. Each adds show(model) and conceal(room) to what an element has: one
--- draws it, the other hides it, keeping its place when room is true, and both return whether its bounds changed. See
--- src/barfit for the width each draws at.
+-- Every src/bardefs resource bar on root, by name: a src/barshell each, with show(model) to draw it.
 function view.resourceBars(root)
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
-    bars[def.name] = barfit.wrap(RESOURCE_BARS[def.kind](root, def.name), def.name)
+    bars[def.name] = RESOURCE_BARS[def.kind](root, def.name)
   end
   return bars
 end
