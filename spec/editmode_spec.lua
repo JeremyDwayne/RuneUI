@@ -227,6 +227,13 @@ describe("edit mode", function()
     assert.are.same({ b.w, b.h }, { tint.width, tint.height })
   end)
 
+  it("covers the window with a held press after the window was resized", function()
+    local elements, _, _, root = enterEditMode()
+    root:SetSize(2400, 1300)
+    local tint = grab(elements.player)
+    assert.are.same({ 2400, 1300 }, { tint.width, tint.height })
+  end)
+
   it("puts a moved element back on Esc", function()
     local elements = enterEditMode()
     local layer = elements.player.layer

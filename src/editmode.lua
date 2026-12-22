@@ -196,22 +196,19 @@ function editmode.create(root, deps)
   local refreshOverlays, pressOverlay, releaseOverlay, pressButton, hoverOverlay, dragTo, pressHandle, releaseHandle
   local lock, openPanel, placeHidden, openStackPanel, closeStackPanel, pressFit
   local stackPanel = nil
-  -- The window's size in UI units, read on entering edit mode.
+  -- The window's size in UI units, and the snapping grid drawn to it.
   local screenW = 0
   local screenH = 0
-
-  -- The grid, drawn on entering edit mode with snapping on, and redrawn only when the window size changed.
   local grid = draw.new(ui.Canvas, root)
   set(grid, "hidden", true)
-  local gridW = nil
-  local gridH = nil
 
-  local function drawGrid()
-    if gridW == screenW and gridH == screenH then
+  -- Reads the window's size, redrawing the grid when it changed.
+  local function readScreen()
+    local w, h = tonumber(root.width) or 0, tonumber(root.height) or 0
+    if w == screenW and h == screenH then
       return
     end
-    gridW = screenW
-    gridH = screenH
+    screenW, screenH = w, h
     grid:SetPos(0, 0)
     grid:SetSize(screenW, screenH)
     grid:Clear()
@@ -698,6 +695,7 @@ function editmode.create(root, deps)
   -- Places every element and its overlay from the saved positions and anchors, keeping a drag under way at the
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
+    readScreen()
     showOverlays()
     resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     refreshOverlays()
@@ -771,9 +769,6 @@ function editmode.create(root, deps)
     set(snapLabel, "content", snap and "Snap on" or "Snap off")
     set(snapLabel, "rgb", snap and COLOURS.accentText or COLOURS.text)
     set(snapLabel, "isShadowed", not snap)
-    if snap and editing then
-      drawGrid()
-    end
     set(grid, "hidden", not (snap and editing))
   end
 
@@ -859,7 +854,7 @@ function editmode.create(root, deps)
   local function startPick(o)
     pick = { name = o.name }
     set(prompt, "content", "Click the element to anchor " .. labelOf(o.name) .. " to")
-    draw.size(dim, tonumber(root.width) or 0, tonumber(root.height) or 0)
+    draw.size(dim, screenW, screenH)
     set(dim, "hidden", false)
     local r = rectOf(o.name)
     dashedAt(pickOutline, r.x, r.y, r.w, r.h)
@@ -962,6 +957,7 @@ function editmode.create(root, deps)
       choose(o)
       return
     end
+    readScreen()
     local mx, my = cursor()
     if mx == nil then
       return
@@ -1010,6 +1006,7 @@ function editmode.create(root, deps)
       choose(o)
       return
     end
+    readScreen()
     local mx, my = cursor()
     if mx == nil then
       return
@@ -1106,8 +1103,6 @@ function editmode.create(root, deps)
     floatOwner = nil
     placeFloat()
     set(toolbar, "hidden", false)
-    screenW = tonumber(root.width) or 0
-    screenH = tonumber(root.height) or 0
     mode.placeAll()
     showToolbar()
     showSnap()
