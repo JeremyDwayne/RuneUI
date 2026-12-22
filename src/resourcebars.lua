@@ -70,7 +70,8 @@ function resourcebars.create(deps)
       local shows = state
       if def.kind == "stacks" then
         away[def.name] = model == nil or model.kept == true
-        if def.untilWorn and not away[def.name] then
+        -- Stacks held say the weapon was worn, as much as wearing it does.
+        if def.untilWorn and model ~= nil then
           saved.seeBar(def.name)
         end
         if other then

@@ -135,6 +135,13 @@ describe("resourcebars", function()
     end
   end)
 
+  it("lists a weapon's bar from its stacks too, which show after a swap made before RuneUI loaded", function()
+    local h = hud()
+    h.update({ style = "magic" }, { spenders = { [CORRUPTION] = 40 } })
+    assert.are.same({ "globalbar", "resource", "corruption", "castbar" }, (shown(h)))
+    assert.are.same({ corruption = true }, h.saved.seenBars())
+  end)
+
   it("gives a weapon's bar room only while the weapon is worn, and lists it for every profile from then on", function()
     local store = fakeStore()
     local h = hud(store)
@@ -155,7 +162,6 @@ describe("resourcebars", function()
       return h.elements.corruption.bounds.h
     end
     assert.are.same({ 6, 0, 0 }, { height("magic", 40), height("magic", 0), height("melee", 40) })
-    assert.is_nil(h.saved.seenBars().corruption)
     h.saved.setBar("corruption", "keep", false)
     assert.are.equal(0, height("magic", 40))
   end)

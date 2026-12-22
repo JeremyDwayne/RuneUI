@@ -180,8 +180,8 @@ local function renameSpecial(store)
   end
 end
 
--- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings and hangs under
--- it. Both take the new default height, which their names fit, unless the player chose one.
+-- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings.
+-- Both take the new default height, which their names fit, unless the player chose one.
 local function splitAmmo(store)
   local bars = tableOr(store.get(savedbars.KEY))
   local spore = bars.ammoStacks
