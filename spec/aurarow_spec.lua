@@ -59,6 +59,56 @@ describe("aurarow", function()
     end
   end)
 
+  it("dims an icon under its time, which is outlined, follows the icon's size and shrinks for a long one", function()
+    local row = auraRow()
+    row.update({ { sprite = 1, text = "24" }, { sprite = 2, text = "12m" }, { sprite = 3 } }, false)
+    local function icon(sprite)
+      return fake.find(function(_, d)
+        return d.sprite == sprite
+      end).alpha
+    end
+    assert.are.same({ 0.65, 0.65, 1 }, { icon(1), icon(2), icon(3) })
+    local copies, fonts = 0, {}
+    for _, c in ipairs(fake.created) do
+      if (c.content == "24" or c.content == "12m") and fake.shown(c) then
+        copies = copies + 1
+        fonts[c.content] = c.font
+      end
+    end
+    assert.are.equal(10, copies)
+    assert.are_not.equal(fonts["24"], fonts["12m"])
+  end)
+
+  it("outlines the spirits' tracker in the running buff's colour while one is missing or its time is short", function()
+    local row = auraRow()
+    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+    local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
+    local function ringed()
+      return fake.find(function(_, d)
+        return d.rgb == gold and d.width == 44 and d.height == 2
+      end) ~= nil
+    end
+    local function dashes()
+      local canvas = fake.find(function(_, d)
+        return d.width == 46 and d.height == 46
+      end)
+      return canvas
+    end
+    row.update({ army }, false)
+    assert.are.same({ false, true }, { ringed(), dashes() ~= nil })
+    assert.are.equal(gold, samples.label("3/4").rgb)
+    fake.writes = 0
+    row.update({ army }, false)
+    assert.are.equal(0, fake.writes)
+    army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
+    row.update({ army }, false)
+    assert.are.same({ true, false }, { ringed(), dashes() ~= nil })
+    local time = fake.find(function(_, d)
+      return d.content == "8" and d.rgb == gold
+    end)
+    assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
+  end)
+
   it("draws a missing Keep up tile dim with a dashed outline and no time, steady after", function()
     local row = auraRow()
     local missing = { { sprite = 30093, missing = true, highlight = false } }
@@ -103,7 +153,7 @@ describe("aurarow", function()
       return d.sprite == 14766 and d.width == 46 and d.height == 46
     end))
     assert.is_not_nil(fake.find(function(_, d)
-      return d.content == "12" and d.width == 48 and d.height == 18 and d.font == id.Font.MUSEO_SANS_17PT_BOLD
+      return d.content == "12" and d.width == 48 and d.height == 48 and d.font == id.Font.MUSEO_SANS_17PT_BOLD
     end))
     fake.writes = 0
     assert.is_false(row.setLook(look))

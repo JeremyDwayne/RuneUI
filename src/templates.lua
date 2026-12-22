@@ -164,6 +164,7 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(ENDGAME)
       fillAuras(s, true)
+      s.trackArmy()
       -- Magic's Major bar holds seven with the special attacks.
       s.setGroup("major", "perRow", 7)
       for _, key in ipairs(presets.SPECIALS) do
@@ -182,6 +183,7 @@ templates.LIST = {
     build = function(s)
       s.setMissingBuffs(LEVELING)
       fillAuras(s, false)
+      s.trackArmy()
     end,
   },
   { name = "Skilling", build = skilling },

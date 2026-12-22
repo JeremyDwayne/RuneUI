@@ -51,6 +51,7 @@ local rolemenu = require("src/rolemenu")
 local rolepicker = require("src/rolepicker")
 local showrules = require("src/showrules")
 local sidebar = require("src/sidebar")
+local spirits = require("src/spirits")
 local styling = require("src/style")
 local targeteffects = require("src/targeteffects")
 local templates = require("src/templates")
@@ -91,7 +92,7 @@ readCharacter()
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
-  modules.reads(on, wants, saved.buffGroupsReadTarget())
+  modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
   modules.hides(on, saved.appearance(), hides)
 end
 readModules()
@@ -355,6 +356,8 @@ local auraFilters = {
 -- Whether a var the bars show has changed since they were last drawn. A varbit's change arrives under its base var's
 -- name, so a bar's varbits are watched by theirs.
 local barsChanged = false
+-- Whether stacks a cooldown icon shows have changed since the icons were last drawn.
+local iconsChanged = false
 -- Whether an ammo's stacks bar is on, which reads the game's buff and debuff bars whatever ammo is in use.
 local function ammoBarOn()
   return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
@@ -380,6 +383,7 @@ Event.VarTransmit.Subscribe("cooldowns", function(e)
   gameui.varChanged()
   if frames.VARS[name] and old ~= new then
     barsChanged = true
+    iconsChanged = iconsChanged or frames.ICON_VARS[name] == true
   end
   -- WORLDMAP_FOCUS holds -1 while the world map is closed and a component id while it is open.
   if name == "WORLDMAP_FOCUS" then
@@ -432,6 +436,12 @@ end
 -- time and the ammo in use as last read, and runs the global cooldown bar and the swipe over each ready tile. Returns
 -- whether a bar's bounds changed.
 local globalCooldown = {}
+-- The debuffs on the target from the last redraw, and the src/auras model of one, which a cooldown icon and a custom
+-- buff group show.
+local onTarget = NONE
+local function targetDebuff(sprite)
+  return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
+end
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
@@ -439,7 +449,7 @@ local function updateGroups()
   g.remaining, g.length, g.start = tracker.globalCooldown()
   elements.globalbar.setGlobal(since, g.remaining, g.length)
   local running = g.remaining ~= nil and g or nil
-  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running)
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running, targetDebuff)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
@@ -698,7 +708,9 @@ Event.Logic.Subscribe("bars", function()
   local had = hasTarget
   local _, _, _, moved = updateBars(saved.appearance(), NO_DEBUFFS)
   -- A cooldown bar can show only with a target.
-  if hasTarget ~= had and updateGroups() then
+  local stale = iconsChanged or hasTarget ~= had
+  iconsChanged = false
+  if stale and updateGroups() then
     moved = true
   end
   if moved then
@@ -728,23 +740,24 @@ local ROW_MODULES = {
   targetDebuffs = "targetDebuffs",
 }
 
--- The debuffs on the target from the last redraw, and where the custom buff groups find what they hold.
-local onTarget = NONE
+-- Where the custom buff groups find what they hold.
 local groupModels = {
   buff = auraTracker.buff,
   ability = function(key)
     return tracker.buff(key, auraTracker.buff)
   end,
   player = auraTracker.debuff,
-  target = function(sprite)
-    return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers())
-  end,
+  target = targetDebuff,
 }
 
--- Redraws each aura row for the target shown and each custom buff group, and empties each row whose module is off.
+-- Redraws each aura row for the debuffs onTarget and each custom buff group, and empties each row whose module is off.
 -- Returns whether a row's bounds changed.
-local function updateAuras(target, asBars)
-  onTarget = wants.effects and target.debuffs or NONE
+local function updateAuras(asBars)
+  local conjures = 0
+  for _, spirit in ipairs(spirits.LIST) do
+    conjures = conjures + (book.unlocked(spirit.conjure) and 1 or 0)
+  end
+  auraTracker.setConjures(conjures)
   auraFilters.buffs = on.buffRows
   auraFilters.keepUp = on.missingBuffs and saved.keepUp() or NONE
   auraFilters.missing = on.missingBuffs and saved.missingBuffs() or nil
@@ -847,8 +860,9 @@ local function refresh()
   local moved = restyle()
   local target, framesMoved = updateFrames(appearance)
   moved = moved or framesMoved
+  onTarget = wants.effects and target.debuffs or NONE
   moved = updateCooldowns() or moved
-  moved = updateAuras(target, appearance.auraBars) or moved
+  moved = updateAuras(appearance.auraBars) or moved
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil
   moved = updateMeter(appearance) or moved
   updateMinimap(appearance)

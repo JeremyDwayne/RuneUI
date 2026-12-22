@@ -18,7 +18,8 @@ style.DEBUFF_EDGES = {
   { id = "blue", label = "Blue", rgb = 0x3a8dde },
 }
 
--- Each aura row's time's text role while its size follows the HUD's. Its stacks use the small role.
+-- Each aura row's time's text role on its timer bars. On its icons the time follows the icon's size, as
+-- labels.timePoints says. Its stacks use the small role.
 style.AURA_TEXT = { combatBuffs = "body", upkeepBuffs = "small", playerDebuffs = "small", targetDebuffs = "small" }
 
 -- Bold font names by point size.
@@ -113,6 +114,8 @@ style.HIGHLIGHT_BORDERS = {
   { id = "corners", label = "Corners" },
   { id = "none", label = "None" },
 }
+-- The running buff's borders, which can also be a thin band with a light running round it.
+style.RUN_BORDERS = { { id = "light", label = "Running light" }, table.unpack(style.HIGHLIGHT_BORDERS) }
 -- What every highlight's Default colour is.
 style.HIGHLIGHT_GOLD = bardefs.GOLD
 
@@ -253,6 +256,16 @@ function style.rgb(h, s, v)
     return math.floor((v - v * s * math.max(0, math.min(k, 4 - k, 1))) * 255 + 0.5)
   end
   return (channel(5) << 16) | (channel(3) << 8) | channel(1)
+end
+
+-- rgb with share, 0 to 1, of into mixed in.
+function style.mix(rgb, into, share)
+  local r, g, b = channels(rgb)
+  local r2, g2, b2 = channels(into)
+  local function channel(from, to)
+    return math.floor(from + (to - from) * share + 0.5)
+  end
+  return (channel(r, r2) << 16) | (channel(g, g2) << 8) | channel(b, b2)
 end
 
 -- sRGB relative luminance above which a fill needs dark text.

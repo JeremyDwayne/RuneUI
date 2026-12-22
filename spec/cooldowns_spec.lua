@@ -163,6 +163,29 @@ describe("cooldowns.tracker", function()
     assert.are.equal(running, tile.buff)
   end)
 
+  it("carries Death Spark as pips on the Omni guard's tile, and on the special attack's while it is worn", function()
+    local tracker = cooldowns.tracker()
+    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
+    tracker.seed({ [key] = { name = "Omni guard", weapon = "Omni guard" } })
+    local row = { key = "sparks", count = 3, max = 5, gold = 0, pips = true }
+    local keys = { key, "CONSTITUTION_SPECIAL_ATTACK" }
+    local tiles = tracker.tiles(keys, {}, { [key] = row })
+    assert.are.same({ row, nil, nil }, { tiles[1].pips, tiles[1].stacks, tiles[1].count })
+    assert.is_nil(tiles[2].pips)
+    tracker.wear({ { id = 1, name = "Augmented Omni guard" } })
+    assert.are.equal(row, tracker.tiles(keys, {}, { [key] = row })[2].pips)
+  end)
+
+  it("carries the time Bloat has left on the target on its tile", function()
+    local bloated = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "18" }
+    local function debuffs(sprite)
+      return sprite == bloated.sprite and bloated or nil
+    end
+    local keys = { "NECROMANCY_BLOAT", "NECROMANCY_SOUL_SAP" }
+    local tiles = cooldowns.tracker().tiles(keys, {}, nil, nil, nil, nil, debuffs)
+    assert.are.same({ bloated, nil }, { tiles[1].debuff, tiles[2].debuff })
+  end)
+
   it("shows the Eldritch crossbow's Split Soul buff on its tile", function()
     local running = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPLIT_SOUL, text = "12" }
     local function buffs(sprite)
@@ -633,6 +656,12 @@ describe("cooldowns.tracker", function()
     local command = { "Command Putrid Zombie", 34167, "R", 4 }
     assert.are.same(conjure, shown({ [34173] = { keybind = "R", usable = true } }))
     assert.are.same(command, shown({ [34167] = { keybind = "R", usable = true } }))
+    -- The command keeps its own cooldown in sight while the spirit is up, whose time the spirits' tracker shows.
+    local spirit = { sprite = id.Sprite.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE, text = "50" }
+    local up = tracker.tiles({ "NECROMANCY_CONJURE_PUTRID_ZOMBIE" }, { [34167] = {} }, nil, nil, nil, function(sprite)
+      return sprite == spirit.sprite and spirit or nil
+    end)
+    assert.is_nil(up[1].buff)
     -- With neither on a bar, the spirit's buff says which.
     assert.are.equal(conjure[1], shown({})[1])
     running = { sprite = 1, text = "50" }
@@ -894,7 +923,7 @@ describe("cooldowns.tracker spender tiles", function()
       [sprites.COMBAT_ABILITY_ICON_RANGED_DEATHS_SWIFTNESS] = { sprite = 20185, text = "37", left = 37 },
       [sprites.BUFF_ICON_RANGED_IMBUED_SHADOWS] = { sprite = 31925, text = "20", left = 20 },
       [sprites.BUFF_ICON_NECROMANCY_SPLIT_SOUL] = { sprite = 30126, text = "15", left = 15 },
-      [sprites.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE] = { sprite = 34179, text = "50", left = 50 },
+      [sprites.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP] = { sprite = 30085, text = "50", left = 50 },
     }
     local keys = {
       "RANGED_DEATHS_SWIFTNESS",

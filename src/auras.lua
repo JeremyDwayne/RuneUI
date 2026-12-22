@@ -1,6 +1,7 @@
 -- Tracks buffs and debuffs from the native bars' slot labels and builds the four aura rows.
 -- Pure: main.lua feeds it src/adapter's slot reads once per server tick.
 local families = require("src/families")
+local spirits = require("src/spirits")
 local util = require("src/util")
 
 local auras = {}
@@ -33,6 +34,9 @@ local TICK = 6
 local UNITS = { m = 60, h = 3600 }
 -- An icon is highlighted in the last 10% of its full length, and never later than its last 3 seconds.
 local HIGHLIGHT_SECONDS = 3
+-- The tracker for the four spirits is highlighted sooner, with time left to conjure them again.
+local ARMY = spirits.ARMY
+local ARMY_SECONDS = 10
 -- A seconds label unchanged for this many ticks after it first shows is a count, such as stacks, not a timer.
 local COUNT_REPEATS = 3
 
@@ -163,8 +167,41 @@ function auras.tracker()
     return m
   end
 
-  -- The model of the buff on the game's buff bar under sprite, as rows gives it, or nil while none shows.
+  -- How many spirits the player can conjure.
+  local conjures = #spirits.LIST
+  function tracker.setConjures(n)
+    conjures = n
+  end
+
+  -- One model for the spirits up, or nil with none: the shortest time left among them, how many of the player's are up
+  -- as stacks, such as "3/4", and partial while one is not.
+  local function armyModel()
+    local up, soonest = 0, nil
+    for _, spirit in ipairs(spirits.LIST) do
+      local state = bars.buffs.states[spirit.buff]
+      if state ~= nil then
+        up = up + 1
+        if soonest == nil or state.left ~= nil and (soonest.left == nil or state.left < soonest.left) then
+          soonest = state
+        end
+      end
+    end
+    if soonest == nil then
+      return nil
+    end
+    local m = model(soonest)
+    local all = math.max(up, conjures)
+    m.sprite, m.icon, m.stacks, m.partial = ARMY, nil, up .. "/" .. all, up < all
+    m.highlight = m.left ~= nil and m.left <= ARMY_SECONDS
+    return m
+  end
+
+  -- The model of the buff on the game's buff bar under sprite, as rows gives it, or nil while none shows. The icon of
+  -- the ability that conjures every spirit gives the one model for those up.
   function tracker.buff(sprite)
+    if sprite == ARMY then
+      return armyModel()
+    end
     local state = bars.buffs.states[sprite]
     return state and model(state)
   end
@@ -249,7 +286,8 @@ function auras.tracker()
   -- { [family] = member }: each family listed that has been seen and has no member on the bar joins the upkeep row
   -- the same way under a member seen, whichever row the member shows in while running, since a buff with no timer
   -- such as a charge count starts hidden. filters.buffs false leaves the running buffs out of both buff rows,
-  -- keeping the missing tiles.
+  -- keeping the missing tiles. While categories files the army icon in a row, one model for the spirits joins it in
+  -- place of theirs.
   function tracker.rows(categories, targetDebuffs, filters, timers)
     local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
     for _, sprite in ipairs(targetDebuffs) do
@@ -262,10 +300,15 @@ function auras.tracker()
         rows.playerDebuffs[#rows.playerDebuffs + 1] = model(bars.debuffs.states[sprite])
       end
     end
+    local armyRow = rows[ROWS[categories[tostring(ARMY)]]]
+    local army = armyRow and armyModel()
+    if army and filters.buffs ~= false and filters.shows("buffs", ARMY) then
+      armyRow[1] = army
+    end
     for _, sprite in ipairs(filters.buffs ~= false and bars.buffs.order or NO_ORDER) do
       local state = bars.buffs.states[sprite]
       local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
-      if row ~= nil and filters.shows("buffs", sprite) then
+      if row ~= nil and not (armyRow and spirits.IS_BUFF[sprite]) and filters.shows("buffs", sprite) then
         row[#row + 1] = model(state)
       end
     end
@@ -274,6 +317,9 @@ function auras.tracker()
     for key in pairs(filters.keepUp) do
       local sprite = tonumber(key)
       local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
+      if sprite == ARMY then
+        wanted = wanted and army == nil and conjures > 0
+      end
       if wanted and states[sprite] == nil then
         missing[#missing + 1] = sprite
       end

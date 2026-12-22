@@ -6,6 +6,7 @@
 local families = require("src/families")
 local labels = require("src/labels")
 local showrules = require("src/showrules")
+local spirits = require("src/spirits")
 local style = require("src/style")
 local timerbars = require("src/timerbars")
 local util = require("src/util")
@@ -25,7 +26,7 @@ local TIMER_ROWS = { "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuf
 local GROUP_TITLE_MAX = 20
 savedauras.GROUP_SIZE = { default = 30, min = 18, max = 56 }
 savedauras.GROUP_LABELS = {
-  Time = { on = true, place = 8, x = 0, y = 0, size = "hud", colour = "hud" },
+  Time = { on = true, place = 5, x = 0, y = 0, size = "hud", colour = "hud" },
   Stacks = { on = true, place = 3, x = 0, y = 0, size = "hud", colour = "hud" },
 }
 -- Counts every change to the custom groups and every load of them, so a version from another profile never matches.
@@ -302,6 +303,13 @@ function savedauras.load(store)
     auras[tostring(sprite)] = category
     auraVersion = auraVersion + 1
     store.set("auras", auras)
+  end
+
+  -- Files the one tracker for the necromancy spirits in the upkeep row, kept up while a necromancy weapon is worn.
+  function s.trackArmy()
+    s.setAuraCategory(spirits.ARMY, "upkeep")
+    s.setKeepUp(spirits.ARMY, true)
+    s.setAuraRule("buffs", spirits.ARMY, showrules.read({ styles = { necromancy = true } }))
   end
 
   -- { [tostring(sprite)] = true | false | "seen" }: the debuffs of kind, "target" or "player", seen or chosen.

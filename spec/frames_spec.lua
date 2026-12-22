@@ -131,6 +131,14 @@ describe("frames.resources", function()
     assert.are.same({ key = "bloodlust", count = 4, max = 4, gold = 0 }, full.bloodlust)
   end)
 
+  it("hands Death Spark's stacks to the Omni guard's icon as pips, only while it is worn", function()
+    local var = "COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS"
+    local key = "WEAPON_NECRO_RASIAL_ARMGUARD_T95"
+    assert.is_nil(resources(0, { spenders = { [var] = 3 } }).byAbility[key])
+    local row = resources(0, { spenders = { [var] = 3 }, wearing = { sparks = true } }).byAbility[key]
+    assert.are.same({ 3, 5, true }, { row.count, row.max, row.pips })
+  end)
+
   it("counts the bow's stacks only while it is worn, to 7 or 3 with Balance by Force, full in the highlight", function()
     local BOW = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS"
     assert.is_nil(resources(0, { spenders = { [BOW] = 3 } }).bow)

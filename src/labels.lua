@@ -122,6 +122,49 @@ function labels.font(setting, look, role, family)
   return style.font(family, "body", setting.size - style.ROLES.body)
 end
 
+-- The share of an icon's size a time drawn large on it takes: alone, over a count along the bottom, and at three
+-- characters or more, such as "12m".
+local TIME_SHARES = { alone = 0.5, counted = 0.41, long = 0.36 }
+
+-- The points a time drawn large on a size pixel icon takes in look, by its TIME_SHARES id, "alone" when nil. They
+-- follow the icon until the time's setting gives a size.
+function labels.timePoints(setting, look, size, share)
+  return setting.size == "hud" and math.floor(size * TIME_SHARES[share or "alone"]) + look.step or setting.size
+end
+
+-- The font name, then the points, of a time on a size pixel icon under each TIME_SHARES id.
+function labels.timeFonts(setting, look, size)
+  local fonts, points = {}, {}
+  for share in pairs(TIME_SHARES) do
+    local own = labels.timePoints(setting, look, size, share)
+    points[share] = own
+    fonts[share] = own <= SMALLEST.size and SMALLEST.font or style.font(look.family, "body", own - style.ROLES.body)
+  end
+  return fonts, points
+end
+
+-- The TIME_SHARES id of a time reading text, over a count when counted.
+function labels.timeShare(text, counted)
+  return #text > 2 and "long" or counted and "counted" or "alone"
+end
+
+-- A capital's height as a share of its text size, and the pixels an icon's edge and two outlines take between texts.
+local CAP_H = 0.75
+local TEXT_GAP = 6
+
+-- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in the
+-- top or bottom row, which clears lift pixels of the bottom. time and other are each { place, points }.
+function labels.clearance(time, other, size, lift)
+  local row = (other.place - 1) // 3
+  if (time.place - 1) // 3 ~= 1 or row == 1 then
+    return 0
+  end
+  local half = time.points * CAP_H / 2
+  local band = other.points * CAP_H + TEXT_GAP + (row == 2 and lift or 0)
+  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), math.floor(size / 2 - half - 1)))
+  return row == 0 and shift or -shift
+end
+
 -- The rgb of a label's colour setting, or nil for "hud", which follows its element's text colour.
 function labels.rgb(colour)
   if type(colour) == "number" then

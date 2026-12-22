@@ -5,6 +5,7 @@
 -- lists the added ones with the tile colours for every bar, the specials used from an Essence of Finality and the
 -- icons changed. Pure: reads and writes go through a store with get(key),
 -- set(key, table) and delete(key), so specs use a fake.
+local buffmatch = require("src/buffmatch")
 local labels = require("src/labels")
 local presets = require("src/presets")
 local showrules = require("src/showrules")
@@ -65,7 +66,7 @@ local function label(id, title, place, on, legacy)
   }
 end
 savedgroups.LABELS = {
-  label("buff", "Buff time", 8, true),
+  label("buff", "Buff time", 5, true),
   label("seconds", "Cooldown", 5, true, "seconds"),
   label("keybind", "Keybind", 3, true, "keybinds"),
   label("count", "Charges and stacks", 7, true),
@@ -77,13 +78,11 @@ local LABEL_DEFAULTS = {}
 for _, def in ipairs(savedgroups.LABELS) do
   LABEL_DEFAULTS[def.id] = def.default
 end
--- How an icon shows its ability's running buff: the time on a strip in the running buff highlight's colour, large,
--- or small over a bar that empties as it runs, each with the highlight's border, or not at all. place is where each
--- puts the buff's time when picked.
+-- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
+-- highlight's border or over a bar that empties as it runs, or not at all.
 savedgroups.BUFF_STYLES = {
-  { id = "plate", label = "Plate", place = 8 },
-  { id = "large", label = "Large time", place = 5 },
-  { id = "bar", label = "Bar", place = 7 },
+  { id = "large", label = "Time and border" },
+  { id = "bar", label = "Time and bar" },
   { id = "off", label = "Off" },
 }
 -- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
@@ -162,7 +161,8 @@ end
 -- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
 -- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
 -- abilities an ABILITIES id, grow one of GROWS, buffStyle a BUFF_STYLES id, and the rest booleans. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an
+-- icon shows the time its ability's debuff has left on the target.
 local SETTINGS = {
   title = title,
   size = function(value)
@@ -201,6 +201,7 @@ local SETTINGS = {
     end
   end,
   buffRow = isBoolean,
+  targetTime = isBoolean,
   background = function(value)
     return colourOr("all", value)
   end,
@@ -215,8 +216,9 @@ local COMMON = {
   abilities = "all",
   readyBorder = false,
   readyFlash = false,
-  buffStyle = "plate",
+  buffStyle = "large",
   buffRow = false,
+  targetTime = true,
   background = "all",
   border = "all",
 }
@@ -261,6 +263,22 @@ local function readGroup(saved, default)
     end
   end
   return group
+end
+
+-- Whether one of a bar's lists holds an ability with a debuff in src/buffmatch.
+local function holdsDebuff(group)
+  local lists = { group.keys }
+  for _, list in pairs(group.styles) do
+    lists[#lists + 1] = list
+  end
+  for _, list in ipairs(lists) do
+    for _, key in ipairs(list) do
+      if buffmatch.DEBUFFS[key] ~= nil then
+        return true
+      end
+    end
+  end
+  return false
 end
 
 -- The number in an added bar's name, such as 7 for "custom7", or nil for any other name.
@@ -641,6 +659,19 @@ function savedgroups.load(store)
       return own
     end
     return s.keys(name, style)
+  end
+
+  -- Whether a bar holds an ability whose debuff's time it shows, which needs the target read, worked out once for each
+  -- change to the bars.
+  local readsTarget, targetVersion = false, nil
+  function s.groupsReadTarget()
+    if targetVersion ~= version then
+      targetVersion, readsTarget = version, false
+      for _, group in pairs(groups) do
+        readsTarget = readsTarget or group.targetTime and holdsDebuff(group)
+      end
+    end
+    return readsTarget
   end
 
   -- Adds key to the end of name's list for style, leaving every other bar as it is. Returns false, changing nothing,

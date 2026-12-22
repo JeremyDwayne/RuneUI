@@ -1,5 +1,8 @@
 -- Finds an ability's running buff on the game's buff bar for its cooldown tile: under the sprites listed here for its
--- cooldown key, else under the tile's icon or one of the ability's forms' icons. Pure data and lookup.
+-- cooldown key, else under the tile's icon or one of the ability's forms' icons. Also names the debuff an ability
+-- leaves on the target. Pure data and lookup.
+local spirits = require("src/spirits")
+
 local buffmatch = {}
 
 local S = id.Sprite
@@ -33,17 +36,13 @@ local BY_KEY = {
   NECROMANCY_DARKNESS = { S.BUFF_ICON_NECROMANCY_DARKNESS },
   NECROMANCY_THREADS_OF_FATE = { S.BUFF_ICON_NECROMANCY_THREADS_OF_FATE },
   NECROMANCY_INVOKE_LORD_OF_BONES = { S.BUFF_ICON_NECROMANCY_LORD_OF_BONES },
-  NECROMANCY_CONJURE_SKELETON_WARRIOR = { S.BUFF_ICON_NECROMANCY_SPIRIT_SKELETON_WARRIOR },
-  NECROMANCY_CONJURE_PUTRID_ZOMBIE = { S.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE },
-  NECROMANCY_CONJURE_VENGEFUL_GHOST = { S.BUFF_ICON_NECROMANCY_SPIRIT_VENGEFUL_GHOST },
-  NECROMANCY_CONJURE_PHANTOM_GUARDIAN = { S.BUFF_ICON_NECROMANCY_SPIRIT_PHANTOM_GUARDIAN },
-  NECROMANCY_CONJURE_UNDEAD_ARMY = {
-    S.BUFF_ICON_NECROMANCY_SPIRIT_SKELETON_WARRIOR,
-    S.BUFF_ICON_NECROMANCY_SPIRIT_PUTRID_ZOMBIE,
-    S.BUFF_ICON_NECROMANCY_SPIRIT_VENGEFUL_GHOST,
-    S.BUFF_ICON_NECROMANCY_SPIRIT_PHANTOM_GUARDIAN,
-  },
 }
+for _, spirit in ipairs(spirits.LIST) do
+  BY_KEY[spirit.conjure] = { spirit.buff }
+end
+
+-- The target debuff an ability leaves, whose time left its tile shows, by cooldown key.
+buffmatch.DEBUFFS = { NECROMANCY_BLOAT = S.BUFF_ICON_NECROMANCY_BLOATED }
 
 -- The first running buff buffs(sprite) gives for the ability with cooldown key: under its listed sprites, then icon,
 -- then each of forms' icons, a list of { name, icon }. Returns nil when none runs.

@@ -2,6 +2,7 @@ local fakeStore = require("spec/support/fake_store")
 local presets = require("src/presets")
 local savedupgrade = require("src/savedupgrade")
 local settings = require("src/settings")
+local showrules = require("src/showrules")
 local templates = require("src/templates")
 
 local BONE_SHIELD = "30099"
@@ -65,7 +66,7 @@ describe("savedupgrade", function()
   it("moves Bone Shield from combat to upkeep once, so moving it back holds", function()
     local store = fakeStore({ auras = { [BONE_SHIELD] = "combat", ["30078"] = "combat" } })
     local s = settings.load(store)
-    assert.are.same({ [BONE_SHIELD] = "upkeep", ["30078"] = "combat" }, s.auras())
+    assert.are.same({ "upkeep", "combat" }, { s.auras()[BONE_SHIELD], s.auras()["30078"] })
     s.setAuraCategory(BONE_SHIELD, "combat")
     assert.are.equal("combat", settings.load(store).auras()[BONE_SHIELD])
   end)
@@ -366,6 +367,29 @@ describe("savedupgrade", function()
       { large = "80 30 4 rows in7 3 2 default", raid = "66 22 5 rows right2 3 2 default" },
       cells({ large = { h = 30 }, raid = { tagPlace = "right2" } })
     )
+  end)
+
+  it("tracks the spirits in one upkeep icon and gives a running buff its light and its time in the middle", function()
+    local army = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP
+    local function load(version)
+      return settings.load(fakeStore({
+        upgraded = { version = version },
+        auras = { [tostring(army)] = "combat" },
+        appearance = { runBorder = "solid" },
+        bars = { names = {} },
+        ["bar/major"] = { title = "Major", buffStyle = "bar", labels = { buff = { place = 7 } } },
+        ["bar/rotation"] = { title = "Rotation", buffStyle = "plate", labels = { buff = { place = 9 } } },
+      }))
+    end
+    local s = load(12)
+    assert.are.same({ "upkeep", true }, { s.auras()[tostring(army)], s.keepsUp(army) })
+    assert.is_true(showrules.weaponPasses(s.auraRule("buffs", army), { style = "necromancy" }))
+    assert.is_false(showrules.weaponPasses(s.auraRule("buffs", army), { style = "magic" }))
+    assert.are.equal("light", s.appearance().runBorder)
+    local major, rotation = s.group("major"), s.group("rotation")
+    assert.are.same({ "bar", 5 }, { major.buffStyle, major.labels.buff.place })
+    assert.are.same({ "large", 9 }, { rotation.buffStyle, rotation.labels.buff.place })
+    assert.are.same({ "combat", "solid" }, { load(13).auras()[tostring(army)], load(13).appearance().runBorder })
   end)
 
   it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()

@@ -592,6 +592,8 @@ function cooldownpage.create(page, width, height, deps)
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
   ruleform.row(showTab, 2, rightX, rowY(2), columnW, ROW_H, "Also show the buff in its buff row")
   controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
+  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show Bloat's time on your target")
+  controlsBy.targetTime = ruleform.check(showTab, rightX, rowY(3), columnW, ROW_H, setting("targetTime"))
   -- Built after the rows under it, so its list opens over them.
   controlsBy.abilities =
     ruleform.dropdown(showTab, rightX, rowY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))
@@ -618,9 +620,7 @@ function cooldownpage.create(page, width, height, deps)
         end
       end,
       points = function(id)
-        local group = saved.group(selected)
-        local role = cooldowngroup.role(id, group.size, group.buffStyle)
-        return style.ROLES[role] + saved.appearance().textStep
+        return cooldowngroup.points(id, saved.group(selected).size, { step = saved.appearance().textStep })
       end,
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
@@ -641,22 +641,8 @@ function cooldownpage.create(page, width, height, deps)
       saved.resetLabels(selected)
       changed()
     end)
-    -- Picking a style also moves the buff's time to where that style puts it.
-    buffControls.buffStyle = ruleform.dropdown(
-      layer,
-      DETAIL_X,
-      buffY,
-      columnW,
-      ROW_H,
-      savedgroups.BUFF_STYLES,
-      function(id)
-        local choice = style.find(savedgroups.BUFF_STYLES, id)
-        local moved = choice.place ~= nil and saved.setLabel(selected, "buff", "place", choice.place)
-        if saved.setGroup(selected, "buffStyle", id) or moved then
-          changed()
-        end
-      end
-    )
+    local styles = savedgroups.BUFF_STYLES
+    buffControls.buffStyle = ruleform.dropdown(layer, DETAIL_X, buffY, columnW, ROW_H, styles, setting("buffStyle"))
   end
 
   -- The style whose list a bar with one for each shows here.

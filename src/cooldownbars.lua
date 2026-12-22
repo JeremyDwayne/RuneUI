@@ -78,10 +78,11 @@ function cooldownbars.create(deps)
 
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
   -- server tick. slots, stacks, queuedIcon and buffs are as src/cooldowns tiles takes them, inUse is the src/ammo model
-  -- the Ammo in use tile shows, or nil, and global the global cooldown as src/cooldowngroup takes it. A bar its rule
+  -- the Ammo in use tile shows, or nil, global the global cooldown as src/cooldowngroup takes it, and debuffs(sprite)
+  -- the target's debuffs as src/cooldowns tiles takes them. A bar its rule
   -- hides keeps its room, unless the rule is never. Every bar hides with no room while the Cooldown bars module is off.
   -- Returns whether a bar's bounds changed.
-  function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse, global)
+  function bars.update(state, slots, stacks, queuedIcon, since, buffs, inUse, global, debuffs)
     local moved = match()
     local shown = saved.appearance().cooldownBars
     local swapped = state.style ~= shownStyle
@@ -108,7 +109,8 @@ function cooldownbars.create(deps)
       if not shown then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
-        changed = element.update(tracker.tiles(list, slots, stacks, queuedIcon, models, buffs), since, global)
+        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, debuffs)
+        changed = element.update(tiles, since, global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do
             bars.hidden[sprite] = true

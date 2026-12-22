@@ -1,6 +1,7 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
 -- Pure: main.lua feeds it var changes and server ticks, and src/adapter supplies the just-used ability.
 local buffmatch = require("src/buffmatch")
+local spirits = require("src/spirits")
 
 local cooldowns = {}
 
@@ -40,9 +41,8 @@ local WEAPON = "WEAPON_"
 -- Each spirit's conjure and command keys, by either: the action bar's slot holds the conjure until the spirit is up,
 -- and the command while it is.
 local SPIRITS = {}
-for _, spirit in ipairs({ "SKELETON_WARRIOR", "PUTRID_ZOMBIE", "VENGEFUL_GHOST", "PHANTOM_GUARDIAN" }) do
-  local keys = { conjure = "NECROMANCY_CONJURE_" .. spirit, command = "NECROMANCY_COMMAND_" .. spirit }
-  SPIRITS[keys.conjure], SPIRITS[keys.command] = keys, keys
+for _, spirit in ipairs(spirits.LIST) do
+  SPIRITS[spirit.conjure], SPIRITS[spirit.command] = spirit, spirit
 end
 -- The start of the key of an item's tile, which shows the action bar slot the item sits in.
 local ITEM = "ITEM_"
@@ -564,7 +564,7 @@ function cooldowns.tracker(fromEssence)
   end
 
   -- The tile model of the ability with key, as tracker.tiles describes it.
-  local function tile(key, slots, stacks, queuedIcon, buffs)
+  local function tile(key, slots, stacks, queuedIcon, buffs, debuffs)
     local acting = standsFor(key, slots, buffs)
     local a = abilities[acting] or {}
     local name = a.name or nameFromKey(key)
@@ -592,7 +592,11 @@ function cooldowns.tracker(fromEssence)
     local count = nil
     local charges = nil
     local recharge = nil
-    local spender = stacks[key]
+    local spender = stacks[key] or key == SPECIAL and stacks[specialsWorn()[1]] or nil
+    local pips = nil
+    if spender ~= nil and spender.pips then
+      pips, spender = spender, nil
+    end
     if spender ~= nil then
       count = tostring(spender.count)
     elseif CHARGES[key] then
@@ -625,7 +629,7 @@ function cooldowns.tracker(fromEssence)
         break
       end
     end
-    local buff = buffs and runningBuff(key, icon, buffs)
+    local buff = buffs and runningBuff(acting, icon, buffs)
     if buff ~= nil and buff.text == nil then
       buff = nil
     end
@@ -637,6 +641,9 @@ function cooldowns.tracker(fromEssence)
       item = key == SPECIAL or key:sub(1, #WEAPON) == WEAPON or key:sub(1, #ITEM) == ITEM,
       short = SHORT[key],
       buff = buff,
+      debuff = debuffs ~= nil and buffmatch.DEBUFFS[key] ~= nil and debuffs(buffmatch.DEBUFFS[key]) or nil,
+      recast = RECASTS[key] ~= nil,
+      pips = pips,
       icon = icon,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
@@ -670,12 +677,15 @@ function cooldowns.tracker(fromEssence)
   -- built: the models already built for this update by key, so bars that share an ability share its model.
   -- buffs(sprite): the src/auras buff model of a running buff on the game's buff bar, or nil. A tile whose ability's
   -- buff runs with a time or a count carries that model as buff, found by src/buffmatch.
-  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs)
+  -- debuffs(sprite): the src/auras model of a debuff on the target, or nil, which a tile whose ability leaves one
+  -- carries as debuff. recast marks an ability cast in stages, and pips holds the row of stacks shown as marks, Death
+  -- Spark's on the Omni guard's tile and on the special attack's while it is worn.
+  function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)
     built = built or {}
     local tiles = {}
     for i, key in ipairs(keys) do
       if built[key] == nil then
-        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon, buffs)
+        built[key] = tile(key, slots, stacks or NO_STACKS, queuedIcon, buffs, debuffs)
       end
       tiles[i] = built[key]
     end

@@ -70,7 +70,7 @@ describe("savedappearance", function()
       meterAbilities = true,
       meterWidth = 272,
       runColour = "default",
-      runBorder = "solid",
+      runBorder = "light",
       nextColour = "default",
       nextBorder = "double",
       readyColour = "default",

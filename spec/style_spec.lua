@@ -127,7 +127,7 @@ describe("style.look", function()
   it("draws every highlight in gold until it has a colour, and a stack bar's whole casts in the next hit's", function()
     local changed = require("src/savedappearance").defaults()
     local look = style.look(changed, nil)
-    assert.are.same({ rgb = 0xf2c66d, border = "solid" }, look.highlights.run)
+    assert.are.same({ rgb = 0xf2c66d, border = "light" }, look.highlights.run)
     assert.are.same({ rgb = 0xf2c66d, border = "double" }, look.highlights.next)
     assert.are.equal(0xf2c66d, look.bars.necrosis.gold)
     changed.nextColour = 0x5fd3ff

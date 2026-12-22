@@ -1,32 +1,36 @@
--- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first takes
--- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the current
--- src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
--- leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its bars.
--- The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The fifth
--- hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so the two
--- new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew with,
--- before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has never
--- saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size, which it
--- drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a running
--- buff in its buff row too, as an earlier profile did before bars started without it, and runs after the rest. The
--- ninth gives the player and target frames the one size both shared, and runs before the third, which reads it. After
--- the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew it
--- before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the party
--- grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's. The eleventh keeps a
--- duo's and a party's cells the size they were, filling rows with their tags inside. The twelfth gives a large group's
--- and a raid's cells their current start where the player changed neither size, fill nor tags, and runs last. Choices a
--- player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first
+-- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
+-- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its
+-- own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its
+-- bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
+-- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
+-- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
+-- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
+-- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
+-- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
+-- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the
+-- rest. The ninth gives the player and target frames the one size both shared, and runs before the third, which reads
+-- it. After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile
+-- drew it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and
+-- the party grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's. The
+-- eleventh keeps a duo's and a party's cells the size they were, filling rows with their tags inside. The twelfth
+-- gives a large group's and a raid's cells their current start where the player changed neither size, fill nor tags,
+-- and runs last. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives a solid
+-- running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it draws
+-- large. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so
+-- specs use a fake.
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
+local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
 
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 12
+local VERSION = 13
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -384,6 +388,27 @@ local function renewGroups(store)
   store.set("party", saved)
 end
 
+-- The thirteenth upgrade: one tracker for the necromancy spirits joins the upkeep row, a solid border round a running
+-- buff, which was the default, takes the running light, and a bar in the Bar style, whose time sat small at the bottom
+-- left, has it in the middle.
+local function renewBuffLook(store)
+  local look = store.get("appearance")
+  if type(look) == "table" and look.runBorder == "solid" then
+    look.runBorder = nil
+    store.set("appearance", look)
+  end
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = tableOr(store.get(key))
+    local time = tableOr(tableOr(bar.labels).buff)
+    if bar.buffStyle == "bar" and time.place == 7 then
+      time.place = nil
+      store.set(key, bar)
+    end
+  end
+  savedauras.load(store).trackArmy()
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -436,6 +461,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 12 and earlier then
     renewGroups(store)
+  end
+  if version < 13 and earlier then
+    renewBuffLook(store)
   end
   savedupgrade.markCurrent(store)
 end

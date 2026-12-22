@@ -21,6 +21,7 @@ local dragdrop = require("src/dragdrop")
 local controls = require("src/controls")
 local draw = require("src/draw")
 local editor = require("src/editor")
+local labels = require("src/labels")
 local labeltable = require("src/labeltable")
 local modules = require("src/modules")
 local presets = require("src/presets")
@@ -941,13 +942,13 @@ function buffspage.create(window, windowWidth, height, deps)
   local ROW_Y = 136
   heading(rules, ROW_Y - 26, "Row")
   local rowChoices = {}
-  for id, labels in pairs({ buff = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
+  for id, rows in pairs({ buff = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
     local layer = draw.new(ui.Layer, rules)
     draw.pos(layer, 0, ROW_Y - 4)
     draw.size(layer, PANEL_W, OPTION_H + 8)
     local options = {}
     local x = PANEL_PAD
-    for i, label in ipairs(labels) do
+    for i, label in ipairs(rows) do
       local w = #label * 8 + 18
       options[i] = controls.option(
         layer,
@@ -1215,8 +1216,13 @@ function buffspage.create(window, windowWidth, height, deps)
       end
     end,
     points = function(labelID)
-      local role = labelID == "Time" and style.AURA_TEXT[labelsRow] or "small"
-      return style.ROLES[role] + saved.appearance().textStep
+      local step = saved.appearance().textStep
+      if labelID == "Time" then
+        local group = customGroup()
+        local size = group and group.size or saved.appearance()[labelsRow .. "Icon"]
+        return labels.timePoints({ size = "hud" }, { step = step }, size)
+      end
+      return style.ROLES.small + step
     end,
     hudRgb = function()
       return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb

@@ -232,13 +232,27 @@ describe("savedgroups", function()
     -- Whether the buff rows also show a buff is When to show's, which the labels leave alone.
     assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
     s.resetLabels("major")
-    assert.are.same({ false, 0, "hud", "plate", true }, {
+    assert.are.same({ false, 0, "hud", "large", true }, {
       s.group("major").labels.name.on,
       s.group("major").labels.keybind.x,
       s.group("major").labels.keybind.colour,
       s.group("major").buffStyle,
       s.group("major").buffRow,
     })
+  end)
+
+  it("reads the target while a bar shows the time of a debuff one of its abilities leaves", function()
+    local s = savedgroups.load(fakeStore({}))
+    for _, name in ipairs(s.groupNames()) do
+      for _, style in ipairs(savedgroups.STYLES) do
+        s.remove(name, style, "NECROMANCY_BLOAT")
+      end
+    end
+    assert.is_false(s.groupsReadTarget())
+    s.add("major", "necromancy", "NECROMANCY_BLOAT")
+    assert.is_true(s.groupsReadTarget())
+    s.setGroup("major", "targetTime", false)
+    assert.is_false(s.groupsReadTarget())
   end)
 
   it("colours a bar's tiles as every bar until it has its own, a lighter grey on an earlier save", function()

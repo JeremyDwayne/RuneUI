@@ -182,7 +182,7 @@ local FIELDS = {
   -- The colour and border of each highlight: a running buff, a buffed next hit or cast, a ready ability, and a queued
   -- ability or pressed key, which keeps its own shapes.
   runColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
-  runBorder = { "solid", option(styling.HIGHLIGHT_BORDERS) },
+  runBorder = { "light", option(styling.RUN_BORDERS) },
   nextColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
   nextBorder = { "double", option(styling.HIGHLIGHT_BORDERS) },
   readyColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
@@ -233,7 +233,7 @@ savedappearance.LABEL_GROUPS = {
 }
 for row in pairs(savedappearance.AURA_ICONS) do
   savedappearance.LABEL_GROUPS[row] = {
-    label(row .. "Time", "Time left", 8, row .. "Text"),
+    label(row .. "Time", "Time left", 5, row .. "Text"),
     label(row .. "Stacks", "Stacks", 3, row .. "Text"),
   }
 end

@@ -147,12 +147,12 @@ local REMOVE_W = 90
 local PICKER_W = 360
 local PICKER_H = 330
 local RESET_W = 160
--- The Style page's highlight rows: each highlight's name, and whether it has a border of its own.
+-- The Style page's highlight rows: each highlight's name, and the borders it can take, if any.
 local HIGHLIGHT_ROWS = {
-  { kind = "run", label = "Running buff", border = true },
-  { kind = "next", label = "Next hit buffed", border = true },
-  { kind = "ready", label = "Ready", border = true },
-  { kind = "queued", label = "Queued or key pressed", border = false },
+  { kind = "run", label = "Running buff", borders = style.RUN_BORDERS },
+  { kind = "next", label = "Next hit buffed", borders = style.HIGHLIGHT_BORDERS },
+  { kind = "ready", label = "Ready", borders = style.HIGHLIGHT_BORDERS },
+  { kind = "queued", label = "Queued or key pressed" },
 }
 -- Every window frame by name.
 local FRAMES = {}
@@ -766,8 +766,8 @@ function appearancepage.create(page, width, height, deps)
       b.colour(row.label, field, style.HIGHLIGHT_COLOURS, function(value)
         return style.colourRgb(value, style.HIGHLIGHT_GOLD, nil)
       end)
-      if row.border then
-        b.choiceSetting(row.label .. " border", style.HIGHLIGHT_BORDERS, row.kind .. "Border", 92)
+      if row.borders ~= nil then
+        b.choiceSetting(row.label .. " border", row.borders, row.kind .. "Border", 92)
       end
     end
 

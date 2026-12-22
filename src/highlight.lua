@@ -1,6 +1,8 @@
 -- The borders a highlight draws round an icon: solid, double, dashed, corners or none, each a fixed shape that never
--- moves, painted on one canvas. src/cooldowngroup marks ready icons with them, and the Style page lists them.
+-- moves, painted on one canvas. A light border is the dark band src/cooldowngroup runs a light round.
+-- src/cooldowngroup marks icons with them, and the Style page lists them.
 local draw = require("src/draw")
+local style = require("src/style")
 
 local highlight = {}
 
@@ -12,6 +14,8 @@ local DASH_GAP = 3
 local ARM = 13
 local CORNER = 3
 local DARK = draw.opaque(0x000000)
+-- How much black a light border's band takes, so the light stands out on it.
+local BAND_DARK = 0.55
 
 -- Draws a band of width t just inside the edge of the w by h box at x, y.
 local function frame(canvas, x, y, w, h, t, colour)
@@ -35,11 +39,13 @@ local function dashes(canvas, along, fixed, a, b, colour)
   end
 end
 
--- Clears canvas, w by h, and paints border, a src/style HIGHLIGHT_BORDERS id, round its edge in rgb.
+-- Clears canvas, w by h, and paints border, a src/style RUN_BORDERS id, round its edge in rgb.
 function highlight.paint(canvas, w, h, rgb, border)
   canvas:Clear()
   local colour = draw.opaque(rgb)
-  if border == "solid" then
+  if border == "light" then
+    frame(canvas, 0, 0, w, h, BAND, draw.opaque(style.mix(rgb, 0x000000, BAND_DARK)))
+  elseif border == "solid" then
     frame(canvas, 0, 0, w, h, BAND, colour)
   elseif border == "double" then
     frame(canvas, 0, 0, w, h, BAND, colour)
