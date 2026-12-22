@@ -11,7 +11,8 @@ local style = require("src/style")
 local set = draw.set
 local rect = draw.rect
 local COLOURS = draw.COLOURS
--- Screen position of a point inside a layer parented to the plugin layer.
+
+-- Screen position of a point inside a layer of the HUD's.
 function hudparts.screenPos(layer, x, y)
   return layer.x + x, layer.y + y
 end
@@ -19,9 +20,9 @@ end
 -- The look an element shows until it is given one.
 hudparts.DEFAULT_LOOK = style.look(savedappearance.defaults(), nil)
 
--- Writes the font name font, a text colour and look's edge to a draw.edgedText label. dark draws Auto's dark
--- text with a light edge and no shadow; rgb overrides the look's text colour. Every write skips an unchanged
--- value.
+-- Writes the font name font, a text colour and look's edge to a draw.edgedText label, or to a draw.text one, which
+-- takes a shadow for an outline its font does not have. dark draws Auto's dark text with a light edge and no shadow;
+-- rgb overrides the look's text colour. Every write skips an unchanged value.
 function hudparts.styleFont(label, font, look, dark, rgb, outlined)
   outlined = outlined or look.outline
   local native = outlined and not dark and style.outlineFont(font)
@@ -31,7 +32,8 @@ function hudparts.styleFont(label, font, look, dark, rgb, outlined)
     colour = style.DARK_TEXT
   end
   set(label, "rgb", colour)
-  set(label, "isShadowed", look.shadow and not dark)
+  local edgeless = outlined and not native and not draw.takesEdge(label)
+  set(label, "isShadowed", (look.shadow or edgeless) and not dark)
   local edge = nil
   if outlined and not native then
     edge = dark and style.LIGHT_EDGE or style.DARK_EDGE

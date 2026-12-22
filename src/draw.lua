@@ -532,6 +532,11 @@ function draw.edgedText(parent, font, horizontal, x, y, width, height)
   return t
 end
 
+-- Whether label came from draw.edgedText, and so can show an outline in any font.
+function draw.takesEdge(label)
+  return edges[label] ~= nil
+end
+
 -- Shows a draw.edgedText label's outline in rgb, or hides it when rgb is nil. Once on, the copies take every
 -- change to the label's content, font, visibility, alpha, shadow, position and size. A draw.text label takes none.
 function draw.setEdge(label, rgb)

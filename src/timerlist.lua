@@ -239,10 +239,10 @@ function timerlist.create(layer, hover, ringed)
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
       s.x, s.y, s.h = sx, sy, h
-      local zoomed = t.icon and tileicon.clips(e.art)
+      local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
       set(s.edge, "hidden", not t.icon)
       set(s.background, "hidden", not t.icon)
-      set(s.icon, "hidden", not t.icon or zoomed)
+      set(s.icon, "hidden", not t.icon or zoomed or e.icon == nil)
       local ring = ringed and t.icon and e.ring or nil
       local inset = ring and 2 or 1
       local side = h - 2 * inset
@@ -261,7 +261,9 @@ function timerlist.create(layer, hover, ringed)
         set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
         pos(s.icon, sx + inset, sy + inset)
         draw.size(s.icon, side, side)
-        draw.icon(s.icon, e.icon)
+        if e.icon ~= nil then
+          draw.icon(s.icon, e.icon)
+        end
       end
       highlight.show(s, "outline", layer, t.icon and e.mark ~= nil, sx, sy, h, h, e.mark, e.border)
       set(s.track, "hidden", false)
