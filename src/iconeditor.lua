@@ -44,7 +44,7 @@ local STEPPERS = {
 -- value) and reset(key) changing it, find(query) returning src/iconsearch rows and whether the game's items are still
 -- being read, reading() saying whether they still are, closed() running after it closes }. Returns { open(view), close,
 -- isOpen, shows(key), redraw, follow, destroy }: view is { key, name, icon, size, rgb }, the ability's own icon or nil,
--- the bar's icon size and its tile colour. redraw shows the ability's record as it is now.
+-- the bar's icon size and the icon's background. redraw shows the ability's record as it is now.
 function iconeditor.create(parent, x, y, deps)
   local p = {}
   local layer, view, list, none, reset = nil, nil, nil, nil, nil
@@ -219,7 +219,7 @@ function iconeditor.create(parent, x, y, deps)
     for i, def in ipairs(STEPPERS) do
       steppers[i].show(art and art[def.field] or def.field == "zoom" and 100 or 0)
     end
-    reset.group.set("hidden", art == nil)
+    reset.group.set("hidden", art == nil or art.icon == nil and not tileicon.clips(art))
     list.refill()
   end
 

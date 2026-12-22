@@ -65,6 +65,34 @@ describe("cooldowngroup", function()
     end
   )
 
+  it("draws an icon's own background solid in place of its bar's, and the bar's again once it has none", function()
+    local art = {}
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
+      return art[key]
+    end)
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
+    local tiles = readyTiles(2)
+    -- The two tiles' backgrounds as { rgb, alpha }.
+    local function backgrounds()
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.width == 34 and c.alpha ~= nil and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
+          out[#out + 1] = { c.rgb, c.alpha }
+        end
+      end
+      return out
+    end
+    art[tiles[1].key] = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
+    g.update(tiles)
+    assert.are.same({ { 0xffffff, 1 }, { 0x445566, 0.6 } }, backgrounds())
+    fake.writes = 0
+    g.update(tiles)
+    assert.are.equal(0, fake.writes)
+    art[tiles[1].key] = nil
+    g.update(tiles)
+    assert.are.same({ { 0x445566, 0.6 }, { 0x445566, 0.6 } }, backgrounds())
+  end)
+
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }

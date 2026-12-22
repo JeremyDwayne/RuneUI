@@ -32,7 +32,7 @@ local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local STACK_COLOURS = hudparts.STACK_COLOURS
--- Tile backgrounds are translucent so the game shows through empty tiles.
+-- A bar's tile background is translucent. One the player picked for an icon draws solid, as the colour they picked.
 local TILE_ALPHA = 0.6
 
 -- Tiles at least this big show their seconds in the larger font.
@@ -199,7 +199,6 @@ local function tile(layer, edged, clipped, swiped)
     return nil
   end
   parts.inner = { parts.background, parts.clip or parts.icon, parts.dim, parts.swipe }
-  set(parts.background, "alpha", TILE_ALPHA)
   return parts
 end
 
@@ -616,7 +615,9 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  set(parts.background, "rgb", model.item and display.itemBackground or display.background)
+  local own = art and art.background
+  set(parts.background, "rgb", own or model.item and display.itemBackground or display.background)
+  set(parts.background, "alpha", own and 1 or TILE_ALPHA)
   -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
   -- one the player chose.
   local chosen = art and art.icon

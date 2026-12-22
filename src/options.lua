@@ -725,8 +725,8 @@ function options.create(root, deps)
       showRibbon()
     end,
     -- Adds the right click menu's entries over the shown page's icon under the mouse to e through
-    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, and Bar colour on the Buffs
-    -- page.
+    -- add(e, text, action, arg): Remove on the Buffs page and in the Cooldown manager, Bar colour on the Buffs page,
+    -- and Change icon and Background colour in the Cooldown manager.
     menuEntries = function(e, add)
       local page = windowOpen and pages[currentPage] or nil
       if page ~= nil and page.menuEntries ~= nil then

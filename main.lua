@@ -1074,8 +1074,8 @@ local hideMenu = hidemenu.create({
   changed = refresh,
 })
 Event.MiniMenuReady.Subscribe("runeuiHide", hideMenu.ready)
--- Remove <name>, and on the Buffs page Bar colour, at the bottom of the right click menu over an icon on the options
--- window's Buffs page or in its Cooldown manager.
+-- Remove <name>, on the Buffs page Bar colour, and in the Cooldown manager Change icon and Background colour, at the
+-- bottom of the right click menu over an icon on the options window.
 Event.MiniMenuReady.Subscribe("runeuiRemove", function(e)
   optionsWindow.menuEntries(e, adapter.addMenuEntry)
 end)
