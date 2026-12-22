@@ -1129,41 +1129,62 @@ describe("adapter.amuletChange", function()
       end,
     }
   end
-  -- Reads the change after the backpack slots with ids changed, and the neck too when geared.
-  local function change(ids, geared)
-    if geared then
-      adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = { 2 } })
+  -- Reads the change after updates naming the slot ids of the backpack in pack and of the worn gear in worn, either nil
+  -- for no update. Returns the change, with the slots holding an amulet in place of its pack.
+  local function change(pack, worn)
+    if worn ~= nil then
+      adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = worn })
     end
-    adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = ids })
-    return adapter.amuletChange()
+    if pack ~= nil then
+      adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = pack })
+    end
+    local got = adapter.amuletChange()
+    local slots = {}
+    for i, objID in ipairs(got.pack) do
+      slots[#slots + 1] = objID and i or nil
+    end
+    got.pack = slots
+    return got
   end
-
+  -- A fresh adapter, which knows neither count of the slot ids, with the items read once.
   before_each(function()
-    hold({}, {})
-    change({ 4, 5, 6 }, true)
-  end)
-
-  it("gives the worn amulet and which changed backpack slots hold one, once a change", function()
-    hold({ [5] = PLAIN, [6] = BOW }, { [3] = PLAIN })
-    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN, [6] = false } }, change({ 4, 5 }, true))
-    assert.is_nil(adapter.amuletChange())
-    assert.are.same({ geared = false, worn = PLAIN, slots = { [7] = false } }, change({ 6 }))
-    hold({}, { [3] = SOULS })
-    assert.are.same({ geared = true, slots = { [5] = false, [6] = false } }, change({ 4, 5 }, true))
-  end)
-
-  it("reads the slot two amulets of one colour swapped through, whose item looks the same", function()
+    package.loaded["src/adapter"] = nil
+    adapter = require("src/adapter")
     hold({ [5] = PLAIN, [6] = PLAIN }, { [3] = PLAIN })
-    change({ 4, 5 }, true)
-    assert.are.same({ geared = true, worn = PLAIN, slots = { [6] = PLAIN } }, change({ 5 }, true))
+    adapter.amuletChange()
   end)
 
-  it("takes the ids as counted from 1 once the items that moved show it", function()
-    hold({ [5] = PLAIN, [6] = BOW }, { [3] = PLAIN })
-    change({ 5, 6 }, true)
-    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN } }, change({ 5 }, true))
-    hold({ [5] = PLAIN }, { [3] = PLAIN })
-    change({ 5 })
-    assert.are.same({ geared = true, worn = PLAIN, slots = { [5] = PLAIN } }, change({ 4 }, true))
+  it("gives where the amulets are once a change, naming slots by either count until one is known", function()
+    assert.is_nil(adapter.amuletChange())
+    assert.are.same({
+      worn = PLAIN,
+      neck = true,
+      pack = { 5, 6 },
+      named = { [5] = true },
+      maybe = { [4] = true },
+    }, change({ 4 }, { 2 }))
+    assert.is_nil(adapter.amuletChange())
+    hold({ [5] = PLAIN }, { [3] = SOULS })
+    assert.is_nil(change({ 5 }, { 2 }).worn)
+  end)
+
+  it("learns which count the ids use from the slot whose item changed", function()
+    for _, from in ipairs({ 0, 1 }) do
+      package.loaded["src/adapter"] = nil
+      adapter = require("src/adapter")
+      hold({ [5] = PLAIN, [6] = PLAIN, [9] = BOW }, { [3] = PLAIN })
+      adapter.amuletChange()
+      hold({ [5] = PLAIN, [6] = PLAIN }, { [3] = PLAIN })
+      change({ 8 + from })
+      local got = change({ 4 + from }, { 2 + from })
+      assert.are.same({ { [5] = true }, {}, true }, { got.named, got.maybe, got.neck })
+      -- Another worn slot, such as ammo firing, is not the neck.
+      assert.is_false(change(nil, { 13 + from }).neck)
+    end
+  end)
+
+  it("learns the count from an id only one of them has", function()
+    change({ 0 })
+    assert.are.same({ { [6] = true }, {} }, { change({ 5 }).named, change({ 5 }).maybe })
   end)
 end)

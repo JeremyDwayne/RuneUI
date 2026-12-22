@@ -157,6 +157,8 @@ function cooldowns.tracker(fromEssence)
   local essenceStored = {}
   -- The Essence of Finality worn, or last worn under another necklace, or NO_AMULET before one reads.
   local amulet = NO_AMULET
+  -- The one worn before it, when it was put on this tick, or nil.
+  local takenOff = nil
   -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
   -- the cooldown key its last special started, or false for a special that started none.
   local worn = {}
@@ -316,6 +318,19 @@ function cooldowns.tracker(fromEssence)
     return false
   end
 
+  -- The Essence of Finality whose special, which started the cooldown special or false for none, was used this tick in
+  -- style. On the tick one amulet replaces another, that is the one taken off when either's last special says so.
+  local function essenceUser(special, style)
+    if takenOff ~= nil then
+      local before = (essenceStored[takenOff] or NO_COOLDOWN)[style]
+      local after = (essenceStored[amulet] or NO_COOLDOWN)[style]
+      if after ~= special and (before == special or before == nil and after ~= nil) then
+        return takenOff
+      end
+    end
+    return amulet
+  end
+
   -- Names a cooldown that started this tick from the just-used ability, read here because it can be sent after the
   -- _START change. A just-used var not sent this tick is stale, so the cooldown keeps its earlier name. An Essence of
   -- Finality special takes the name on its own key, and the cooldown it started, if any, becomes its tile's for the
@@ -326,8 +341,10 @@ function cooldowns.tracker(fromEssence)
     local info = justUsedSent and readJustUsed() or nil
     local key = nil
     if info ~= nil and info.key == ESSENCE then
-      essenceStored[amulet] = essenceStored[amulet] or {}
-      essenceStored[amulet][tracker.style() or ESSENCE] = specialStarted()
+      local special, style = specialStarted(), tracker.style() or ESSENCE
+      local user = essenceUser(special, style)
+      essenceStored[user] = essenceStored[user] or {}
+      essenceStored[user][style] = special
       key = ESSENCE
       ability(ESSENCE)
       changed = true
@@ -348,6 +365,7 @@ function cooldowns.tracker(fromEssence)
     end
     startedThisTick = {}
     justUsedSent = false
+    takenOff = nil
     if now ~= nil then
       now = now + 1
     end
@@ -373,7 +391,7 @@ function cooldowns.tracker(fromEssence)
   -- until the gear changes, change nothing.
   function tracker.wear(weapons, essence)
     if essence ~= nil and essence ~= amulet then
-      amulet = essence
+      takenOff, amulet = amulet, essence
       changed = true
     end
     if weapons == wornFrom then

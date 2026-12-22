@@ -144,27 +144,35 @@ local weapons = nil
 local handsRead = false
 local hands = nil
 
--- Whether the worn gear changed since adapter.amuletChange last ran, and the backpack slot ids an update named since.
-local geared = true
-local packSlots = {}
--- The backpack's item ids by GetSlot's index as amuletChange last read them, and what turns a slot id an update names
--- into that index: 1 while its ids count from 0, or 0. readPack checks it against the items it sees move.
-local packItems = {}
+-- The slot ids updates of the worn gear and the backpack named since adapter.amuletChange last ran, nil for one with no
+-- update, and each one's { ids, marks } as it last read them, by GetSlot's index: see readItems.
+local named = { worn = {}, pack = {} }
+local held = { worn = { ids = {}, marks = {} }, pack = { ids = {}, marks = {} } }
+-- What turns a slot id an update names into GetSlot's index, which counts from 1: 1 when the ids count from 0, else 0,
+-- and whether an update has shown which.
 local slotOffset = 1
+local offsetKnown = false
+
+-- Notes the slot ids payload e names for "worn" or "pack".
+local function nameSlots(kind, e)
+  local ids = named[kind] or {}
+  named[kind] = ids
+  pcall(function()
+    for _, slot in pairs(e.slotsUpdated) do
+      ids[slot] = true
+    end
+  end)
+end
 
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
 function adapter.inventoryChanged(e)
   local id = read(e.inv, "id")
   if id == nil or id == interfaces.WORN_INV then
-    geared = true
+    nameSlots("worn", e)
     adapter.gearChanged()
   elseif id == interfaces.BACKPACK_INV then
-    pcall(function()
-      for _, slot in pairs(e.slotsUpdated) do
-        packSlots[slot] = true
-      end
-    end)
+    nameSlots("pack", e)
   end
 end
 
@@ -266,59 +274,79 @@ local function readWeapons()
   return out
 end
 
--- The item id of the Essence of Finality in the slot at index of inv, or nil when it holds none.
-local function amuletIn(inv, index)
-  local item = readSlot(inv, index)
-  return item ~= nil and item.lower:find(ESSENCE_NAME, 1, true) and item.id or nil
+-- Whether each item id seen is an Essence of Finality's.
+local isEssence = {}
+
+-- Every slot of the inventory with invID: ids, each one's item id when it is an Essence of Finality or false, and
+-- marks, a number each that changes with its item or count.
+local function readItems(invID)
+  local ids, marks = {}, {}
+  for i, slot in ipairs(Inventory.Find(invID):GetSlots()) do
+    local objID = read(slot.obj, "id") or -1
+    if isEssence[objID] == nil then
+      isEssence[objID] = (read(slot.obj, "name") or ""):lower():find(ESSENCE_NAME, 1, true) ~= nil
+    end
+    ids[i] = isEssence[objID] and objID
+    marks[i] = objID * 0x100000000 + (read(slot, "count") or 0)
+  end
+  return { ids = ids, marks = marks }
 end
 
--- Whether every backpack slot whose item differs between was and now, lists of item ids, is in packSlots when its ids
--- are offset below GetSlot's index.
-local function offsetFits(was, now, offset)
-  for i, item in ipairs(now) do
-    if was[i] ~= nil and was[i] ~= item and not packSlots[i - offset] then
-      return false
+-- Learns slotOffset from slots, the ids an update named, when only one of the two counts explains which slots changed
+-- between was and now, lists of marks.
+local function learnOffset(slots, was, now)
+  if offsetKnown or #was ~= #now then
+    return
+  end
+  local fromZero, fromOne = not slots[#now], not slots[0]
+  for i, mark in ipairs(now) do
+    if was[i] ~= mark then
+      fromZero = fromZero and slots[i - 1] == true
+      fromOne = fromOne and slots[i] == true
     end
   end
-  return true
-end
-
--- Reads the backpack's items again, and moves slotOffset to the other count when only that one explains what moved.
-local function readPack(pack)
-  local items = {}
-  for i, slot in ipairs(pack:GetSlots()) do
-    items[i] = read(slot.obj, "id") or -1
+  if fromZero ~= fromOne then
+    slotOffset, offsetKnown = fromZero and 1 or 0, true
   end
-  if not offsetFits(packItems, items, slotOffset) and offsetFits(packItems, items, 1 - slotOffset) then
-    slotOffset = 1 - slotOffset
-  end
-  packItems = items
 end
 
 local function readAmulets()
-  local change = { geared = geared, worn = amuletIn(Inventory.Find(interfaces.WORN_INV), NECK_SLOT), slots = {} }
-  if next(packSlots) ~= nil or #packItems == 0 then
-    local pack = Inventory.Find(interfaces.BACKPACK_INV)
-    readPack(pack)
-    for slot in pairs(packSlots) do
-      change.slots[slot + slotOffset] = amuletIn(pack, slot + slotOffset) or false
+  for kind, invID in pairs({ worn = interfaces.WORN_INV, pack = interfaces.BACKPACK_INV }) do
+    if named[kind] ~= nil then
+      local now = readItems(invID)
+      learnOffset(named[kind], held[kind].marks, now.marks)
+      held[kind] = now
+    end
+  end
+  local worn = named.worn or {}
+  local change = {
+    worn = held.worn.ids[NECK_SLOT] or nil,
+    neck = worn[NECK_SLOT - slotOffset] or not offsetKnown and worn[NECK_SLOT - 1 + slotOffset] or false,
+    pack = held.pack.ids,
+    named = {},
+    maybe = {},
+  }
+  for slot in pairs(named.pack or {}) do
+    change.named[slot + slotOffset] = true
+    if not offsetKnown then
+      change.maybe[slot + 1 - slotOffset] = true
     end
   end
   return change
 end
 
--- What changed in the worn gear and the backpack since the last call, as src/amulets takes it: { geared, worn, slots },
--- worn being the worn Essence of Finality's item id and slots, by GetSlot's index, that of the one now in each changed
--- backpack slot, or false. nil when nothing changed or the client does not read.
+-- Where each Essence of Finality is after the worn gear or the backpack changed, as src/amulets takes it: { worn, neck,
+-- pack, named, maybe }, by GetSlot's index. maybe holds the slots the update names under the other count until it is
+-- known which one the ids use. nil when nothing changed since the last call or the client does not read.
 function adapter.amuletChange()
-  if not geared and next(packSlots) == nil then
+  if named.worn == nil and named.pack == nil then
     return nil
   end
   local ok, change = pcall(readAmulets)
   if not ok then
     return nil
   end
-  geared, packSlots = false, {}
+  named.worn, named.pack = nil, nil
   return change
 end
 

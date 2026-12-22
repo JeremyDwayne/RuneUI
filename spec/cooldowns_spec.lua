@@ -348,6 +348,28 @@ describe("cooldowns.tracker", function()
       assert.is_false(ready(tracker))
     end)
 
+    it(
+      "files a special used on the tick of a swap under the amulet known to hold it, or else the one put on",
+      function()
+        local STORM = "COMBATV2_ABILITY_WEAPON_COOLDOWN_BALANCED_STRIKE"
+        local tracker = cooldowns.tracker()
+        tracker.wear(nil, RED)
+        tracker.onTick(function() end)
+        tracker.wear(nil, BLUE)
+        use(tracker, RAIN, 1000)
+        assert.is_false(ready(tracker))
+        tracker.wear(nil, RED)
+        use(tracker, STORM, 1010)
+        assert.is_false(ready(tracker))
+        -- Red's special again, with Blue put on before the tick ends.
+        tracker.wear(nil, BLUE)
+        use(tracker, STORM, 1100)
+        assert.is_true(ready(tracker))
+        tracker.wear(nil, RED)
+        assert.is_false(ready(tracker))
+      end
+    )
+
     it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()
       local SURGE = "COMBATV2_COOLDOWN_MAGIC_SURGE"
       local tracker = cooldowns.tracker()
