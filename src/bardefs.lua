@@ -203,7 +203,7 @@ function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
   local bar = { on = not def.off, rule = rule, width = 278, height = HEIGHT[name], colour = "default", keep = def.keep }
-  bar.match = name ~= "resource"
+  bar.match = name ~= "resource" or "parent"
   if def.kind == "global" then
     return bar
   end

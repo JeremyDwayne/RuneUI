@@ -1,5 +1,5 @@
--- Preset cooldown group lists: what each style's Major and Rotation groups, the shared Utility group and a new
--- install's Defensives group start with, and each preset ability's name and icon so its tile draws before the
+-- Preset cooldown bar lists: what each style's Major and Rotation bars, the shared Utility bar and a new install's
+-- Defensives and Conjures bars start with, and each preset ability's name and icon so its tile draws before the
 -- ability first fires. Pure data.
 local presets = {}
 
@@ -27,31 +27,53 @@ local function list(entries)
   return keys
 end
 
--- Major and Rotation keys by combat style, in display order. Major holds each style's ultimates and long
--- cooldowns and Rotation its short ones, both ordered as a single-target priority: the first that is ready is the
--- one to cast. Weapon specials depend on the weapon, so none.
+-- The special attacks, which end every style's Major list. Weapon specials depend on the weapon, so one tile stands for
+-- them all.
+local SPECIALS = list({
+  { "CONSTITUTION_SPECIAL_ATTACK", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
+  { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
+})
+
+-- Major and Rotation keys by combat style, in display order. Every Rotation list gives each place the same job, so a
+-- player's keys do the same thing in every style: two builders, the basic attack, a long cooldown, the set-up, two
+-- spenders, another hard hit or damage over time, and an ability that hits an area. Major holds what opens a burst, the
+-- ultimate, what is cast inside it, and the special attacks.
 presets.STYLES = {
   necromancy = {
     major = list({
-      { "NECROMANCY_DEATH_SKULLS", "Death Skulls", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS },
+      { "NECROMANCY_INVOKE_DEATH", "Invoke Death", id.Sprite.SPELL_ICON_NECROMANCY_INVOKE_DEATH },
       { "NECROMANCY_LIVING_DEATH", "Living Death", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH },
       { "NECROMANCY_SPLIT_SOUL", "Split Soul", id.Sprite.SPELL_ICON_NECROMANCY_SPLIT_SOUL },
+      { "NECROMANCY_DEATH_SKULLS", "Death Skulls", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS },
+      { "NECROMANCY_THREADS_OF_FATE", "Threads of Fate", id.Sprite.SPELL_ICON_NECROMANCY_THREADS_OF_FATE },
     }),
     rotation = list({
-      { "NECROMANCY_SOUL_SAP", "Soul Sap", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP },
       { "NECROMANCY_DEATH_TOUCH", "Touch of Death", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_TOUCH },
-      { "NECROMANCY_VOLLEY_OF_SOULS", "Volley of Souls", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_VOLLEY },
-      { "NECROMANCY_FINGER_OF_DEATH", "Finger of Death", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_FINGER_OF_DEATH },
+      { "NECROMANCY_SOUL_SAP", "Soul Sap", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP },
+      { "NECROMANCY_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BASIC_ATTACK },
       { "NECROMANCY_BLOAT", "Bloat", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BLOAT },
       {
         "NECROMANCY_COMMAND_SKELETON_WARRIOR",
         "Command Skeleton Warrior",
         id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_COMMAND_SKELETON_WARRIOR,
       },
+      { "NECROMANCY_VOLLEY_OF_SOULS", "Volley of Souls", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_VOLLEY },
+      { "NECROMANCY_FINGER_OF_DEATH", "Finger of Death", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_FINGER_OF_DEATH },
+      { "NECROMANCY_SOUL_STRIKE", "Soul Strike", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_STRIKE },
+      {
+        "NECROMANCY_SPECTRAL_SCYTHE",
+        "Spectral Scythe",
+        id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SCYTHE,
+        {
+          { "Spectral Scythe", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SPIN },
+          { "Spectral Scythe", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SMASH },
+        },
+      },
     }),
   },
   magic = {
     major = list({
+      { "MAGIC_CHASTISE", "Runic Charge", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_RUNIC_CHARGE },
       {
         "MAGIC_SUNSHINE",
         "Sunshine",
@@ -61,7 +83,6 @@ presets.STYLES = {
       { "MAGIC_TSUNAMI", "Tsunami", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_9 },
       { "MAGIC_OVERLOAD", "Omnipower", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_11 },
       { "MAGIC_SMOKE_TENDRILS", "Smoke Tendrils", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_15 },
-      { "MAGIC_CHASTISE", "Runic Charge", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_RUNIC_CHARGE },
     }),
     rotation = list({
       {
@@ -70,6 +91,8 @@ presets.STYLES = {
         id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED,
         { { "Greater Concentrated Blast", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CONCENTRATED_GREATER } },
       },
+      { "MAGIC_DRAGON_BREATH", "Dragon Breath", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_5 },
+      { "MAGIC_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_BASIC_ATTACK },
       { "MAGIC_COMBUST", "Combust", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST },
       {
         "MAGIC_SONIC_BOOM",
@@ -79,6 +102,12 @@ presets.STYLES = {
       },
       { "MAGIC_WILD_MAGIC", "Wild Magic", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_8 },
       { "MAGIC_CHOKE", "Asphyxiate", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_6 },
+      {
+        "MAGIC_MAGMA_TEMPEST",
+        "Magma Tempest",
+        id.Sprite.COMBAT_ABILITY_ICON_MAGIC_MAGMA_TEMPEST,
+        { { "Magma Tempest", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_MAGMA_TEMPEST_REVOLUTION } },
+      },
       {
         "MAGIC_CHAIN",
         "Chain",
@@ -96,33 +125,58 @@ presets.STYLES = {
         { { "Greater Death's Swiftness", id.Sprite.COMBAT_ABILITY_ICON_RANGED_DEATHS_SHROUD } },
       },
       { "RANGED_IMBUE_SHADOWS", "Imbue: Shadows", id.Sprite.COMBAT_ABILITY_ICON_RANGED_IMBUE_SHADOWS },
-      { "RANGED_SHADOW_TENDRILS", "Shadow Tendrils", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_15 },
       { "RANGED_HEADSHOT", "Deadshot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_DEADSHOT },
+      { "RANGED_SHADOW_TENDRILS", "Shadow Tendrils", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_15 },
     }),
     rotation = list({
+      { "RANGED_PIERCING_SHOT", "Piercing Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_HONING_SHOTS },
       {
         "RANGED_RICOCHET",
         "Ricochet",
         id.Sprite.COMBAT_ABILITY_ICON_RANGED_RICOCHET,
         { { "Greater Ricochet", id.Sprite.COMBAT_ABILITY_ICON_RANGED_RICOCHET_GREATER } },
       },
+      { "RANGED_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_RANGED_BASIC_ATTACK },
+      { "RANGED_SNIPE", "Snipe", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNIPE },
       { "RANGED_GALESHOT", "Galeshot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_GALESHOT },
       { "RANGED_RAPID_FIRE", "Rapid Fire", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_7 },
-      { "RANGED_SNIPE", "Snipe", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNIPE },
       { "RANGED_SNAP_SHOT", "Snap Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNAP_SHOT },
-      { "RANGED_PIERCING_SHOT", "Piercing Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_HONING_SHOTS },
+      { "RANGED_CORRUPTION", "Corruption Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT },
+      { "RANGED_BOMBARDMENT", "Bombardment", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_8 },
     }),
   },
-  -- Hurricane needs a two-handed weapon and Flurry one in each hand, so the group holds both.
+  -- Hurricane needs a two-handed weapon and Flurry one in each hand, so the bar holds both.
   melee = {
     major = list({
-      { "STRENGTH_BERSERK", "Berserk", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_9 },
       { "ATTACK_METEOR_STRIKE", "Meteor Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_METEOR_STRIKE },
-      { "STRENGTH_CHAOS_ROAR", "Chaos Roar", id.Sprite.COMBAT_ABILITY_ICON_MELEE_CHAOS_ROAR },
+      { "STRENGTH_BERSERK", "Berserk", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_9 },
+      {
+        "ATTACK_CHARGE",
+        "Barge",
+        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
+        { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE } },
+      },
       { "ATTACK_OVERPOWER", "Overpower", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_9 },
+      { "STRENGTH_CHAOS_ROAR", "Chaos Roar", id.Sprite.COMBAT_ABILITY_ICON_MELEE_CHAOS_ROAR },
     }),
     rotation = list({
+      { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
       { "ATTACK_ADAPTIVE_SWEEP", "Rend", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_4 },
+      { "MELEE_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_MELEE_BASIC_ATTACK },
+      { "STRENGTH_PUNISH", "Punish", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_2 },
+      {
+        "STRENGTH_FURY",
+        "Fury",
+        id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_3,
+        { { "Greater Fury", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FURY } },
+      },
+      {
+        "ATTACK_FLURRY",
+        "Flurry",
+        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7,
+        { { "Greater Flurry", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FLURRY } },
+      },
+      { "STRENGTH_ASSAULT", "Assault", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_6 },
       {
         "MELEE_DISMEMBER",
         "Dismember",
@@ -133,51 +187,58 @@ presets.STYLES = {
         },
       },
       { "ATTACK_WHIRLWIND", "Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
-      {
-        "ATTACK_FLURRY",
-        "Flurry",
-        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_7,
-        { { "Greater Flurry", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FLURRY } },
-      },
-      {
-        "STRENGTH_FURY",
-        "Fury",
-        id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_3,
-        { { "Greater Fury", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FURY } },
-      },
-      { "STRENGTH_ASSAULT", "Assault", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_6 },
     }),
   },
 }
+for _, lists in pairs(presets.STYLES) do
+  for _, key in ipairs(SPECIALS) do
+    lists.major[#lists.major + 1] = key
+  end
+end
+-- The tile for the ammo worn, which src/ammo names, as ranged swaps it for a burst.
+table.insert(presets.STYLES.ranged.major, 1, "AMMO_IN_USE")
 
--- The shared Utility group's keys: movement, the weapon special and the Essence of Finality, the same for
--- every style.
+-- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind. A client
+-- without the item leaves the bomb's icon out.
+local BOMB = id.Obj.HERB_VULNERABILITY_BOMB
 presets.UTILITY = list({
   { "ATTACK_BLADED_DIVE", "Dive", id.Sprite.COMBAT_ABILITY_ICON_ATTACK_DIVE },
   { "MAGIC_SURGE", "Surge", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_2 },
   { "RANGED_ESCAPE", "Escape", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_2 },
-  { "CONSTITUTION_SPECIAL_ATTACK", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
-  { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
-})
-
--- The Endgame profile's Utility keys, whose special attacks sit on its Major bars, with the vulnerability bomb for its
--- action bar slot's keybind. A client without the item leaves the bomb's icon out.
-local BOMB = id.Obj.HERB_VULNERABILITY_BOMB
-presets.ENDGAME_UTILITY = list({
   { "ITEM_VULNERABILITY_BOMB", "Vulnerability bomb", BOMB and -BOMB },
 })
-presets.SPECIALS = { "CONSTITUTION_SPECIAL_ATTACK", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" }
 
--- The Defensives group's keys, which a new install's first custom group starts with.
+-- The Defensives bar's keys: what is used often, shortest cooldown first, then what answers one big hit.
 presets.DEFENSIVES = list({
-  { "DEFENCE_FREEDOM", "Freedom", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1 },
   { "DEFENCE_ANTICIPATION", "Anticipation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0 },
-  { "DEFENCE_RESONANCE", "Resonance", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_3 },
-  { "DEFENCE_DEVOTION", "Devotion", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14 },
-  { "DEFENCE_BARRICADE", "Barricade", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_9 },
-  { "DEFENCE_REFLECT", "Reflect", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_6 },
+  { "DEFENCE_FREEDOM", "Freedom", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1 },
   { "DEFENCE_DEBILITATE", "Debilitate", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7 },
+  { "DEFENCE_DEVOTION", "Devotion", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14 },
+  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
+  { "DEFENCE_RESONANCE", "Resonance", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_3 },
+  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
+  { "DEFENCE_REFLECT", "Reflect", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_6 },
+  { "DEFENCE_BARRICADE", "Barricade", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_9 },
   { "DEFENCE_HEROISM", "Immortality", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11 },
+})
+
+-- The Conjures bar's keys, for necromancy: the army first, then each spirit on its own.
+presets.CONJURES = list({
+  {
+    "NECROMANCY_CONJURE_UNDEAD_ARMY",
+    "Conjure Undead Army",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP,
+  },
+  {
+    "NECROMANCY_CONJURE_VENGEFUL_GHOST",
+    "Conjure Vengeful Ghost",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_VENGEFUL_GHOST,
+  },
+  {
+    "NECROMANCY_CONJURE_SKELETON_WARRIOR",
+    "Conjure Skeleton Warrior",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_SKELETON_WARRIOR,
+  },
 })
 
 -- The defensive abilities, from every style, by cooldown key: what a template's Defensives buff group shows while
@@ -196,51 +257,18 @@ presets.DAMAGE_REDUCTION = {
   "MAGIC_DISRUPTION_SHIELD",
 }
 
--- Abilities no group starts with, listed so the ability picker offers them before they are first used.
+-- Abilities no bar starts with, listed so the ability picker offers them before they are first used.
 list({
-  {
-    "NECROMANCY_CONJURE_UNDEAD_ARMY",
-    "Conjure Undead Army",
-    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP,
-  },
-  { "NECROMANCY_INVOKE_DEATH", "Invoke Death", id.Sprite.SPELL_ICON_NECROMANCY_INVOKE_DEATH },
-  { "NECROMANCY_THREADS_OF_FATE", "Threads of Fate", id.Sprite.SPELL_ICON_NECROMANCY_THREADS_OF_FATE },
   {
     "NECROMANCY_COMMAND_VENGEFUL_GHOST",
     "Command Vengeful Ghost",
     id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_COMMAND_VENGEFUL_GHOST,
   },
-  {
-    "NECROMANCY_SPECTRAL_SCYTHE",
-    "Spectral Scythe",
-    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SCYTHE,
-    {
-      { "Spectral Scythe", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SPIN },
-      { "Spectral Scythe", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SMASH },
-    },
-  },
   { "NECROMANCY_BLOOD_SIPHON", "Blood Siphon", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BLOOD_SIPHON },
-  {
-    "MAGIC_MAGMA_TEMPEST",
-    "Magma Tempest",
-    id.Sprite.COMBAT_ABILITY_ICON_MAGIC_MAGMA_TEMPEST,
-    { { "Magma Tempest", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_MAGMA_TEMPEST_REVOLUTION } },
-  },
   { "MAGIC_CORRUPTION", "Corruption Blast", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST },
-  { "RANGED_BOMBARDMENT", "Bombardment", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_8 },
-  { "RANGED_CORRUPTION", "Corruption Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT },
   { "RANGED_BINDING_SHOT", "Binding Shot", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_1 },
-  {
-    "ATTACK_CHARGE",
-    "Barge",
-    id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
-    { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE } },
-  },
-  { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
   { "STRENGTH_PULVERISE", "Pulverise", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11 },
-  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
   { "DEFENCE_PREPARATION", "Preparation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_4 },
-  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
   { "MAGIC_DISRUPTION_SHIELD", "Disruption Shield", id.Sprite.AIF_MAGIC_LUNAR_ICONS_48 },
   { "NECROMANCY_DARKNESS", "Darkness", id.Sprite.SPELL_ICON_NECROMANCY_DARKNESS },
 })

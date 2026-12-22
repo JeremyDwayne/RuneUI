@@ -1,6 +1,6 @@
 -- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first takes
--- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the current
--- src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
+-- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the ones
+-- that replaced them, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
 -- leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its bars.
 -- The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The sixth
 -- keeps the sizes an earlier profile drew with, before the thinner defaults, and runs first, since the third places
@@ -16,17 +16,20 @@
 -- neither size, fill nor tags. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives
 -- a solid running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it
 -- draws large. The sixteenth has a stack bar that showed with every style show with its own, and puts the stack bars
--- that hang from one another in one group. The fifth, fourteenth and fifteenth change nothing, as the sixteenth places
--- every stack bar. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key,
--- table), so specs use a fake.
+-- that hang from one another in one group. The seventeenth keeps the cooldown bars, their sizes, adrenaline's own width
+-- and the places of the buff and debuff rows, as an earlier profile drew them before a new one started with nine
+-- Rotation icons and its debuffs under the frames. It runs before the third, which places bars by their sizes. The
+-- fifth, fourteenth and fifteenth change nothing, as the sixteenth places every stack bar. Choices a player made stay.
+-- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/bardefs")
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
-local presets = require("src/presets")
 local profiles = require("src/profiles")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
+local savedammo = require("src/savedammo")
 local savedgroups = require("src/savedgroups")
+local savedlayout = require("src/savedlayout")
 local savedstacks = require("src/savedstacks")
 local showrules = require("src/showrules")
 local util = require("src/util")
@@ -34,7 +37,7 @@ local util = require("src/util")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 16
+local VERSION = 17
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -74,6 +77,51 @@ local STARTED = {
     rotation = "STRENGTH_ASSAULT ATTACK_WHIRLWIND STRENGTH_DESTROY MELEE_DISMEMBER ATTACK_CHARGE ATTACK_FLURRY",
   },
 }
+
+-- The cooldown bars a profile started with before the seventeenth upgrade, their Major and Rotation lists by style and
+-- their shared lists each joined by spaces.
+local STARTED_BARS = {
+  major = { title = "Major", size = 35, perRow = 6, gap = 2, shared = false },
+  rotation = { title = "Rotation", size = 45, perRow = 6, gap = 2, shared = false },
+  utility = { title = "Utility", size = 30, perRow = 8, gap = 2, shared = true },
+  custom1 = { title = "Defensives", size = 30, perRow = 8, gap = 2, shared = true },
+}
+local STARTED_STYLES = {
+  necromancy = {
+    major = "NECROMANCY_DEATH_SKULLS NECROMANCY_LIVING_DEATH NECROMANCY_SPLIT_SOUL",
+    rotation = "NECROMANCY_SOUL_SAP NECROMANCY_DEATH_TOUCH NECROMANCY_VOLLEY_OF_SOULS NECROMANCY_FINGER_OF_DEATH "
+      .. "NECROMANCY_BLOAT NECROMANCY_COMMAND_SKELETON_WARRIOR",
+  },
+  magic = {
+    major = "MAGIC_SUNSHINE MAGIC_TSUNAMI MAGIC_OVERLOAD MAGIC_SMOKE_TENDRILS MAGIC_CHASTISE",
+    rotation = "MAGIC_CONCENTRATED_BLAST MAGIC_COMBUST MAGIC_SONIC_BOOM MAGIC_WILD_MAGIC MAGIC_CHOKE MAGIC_CHAIN",
+  },
+  ranged = {
+    major = "RANGED_DEATHS_SWIFTNESS RANGED_IMBUE_SHADOWS RANGED_SHADOW_TENDRILS RANGED_HEADSHOT",
+    rotation = "RANGED_RICOCHET RANGED_GALESHOT RANGED_RAPID_FIRE RANGED_SNIPE RANGED_SNAP_SHOT RANGED_PIERCING_SHOT",
+  },
+  melee = {
+    major = "STRENGTH_BERSERK ATTACK_METEOR_STRIKE STRENGTH_CHAOS_ROAR ATTACK_OVERPOWER",
+    rotation = "ATTACK_ADAPTIVE_SWEEP MELEE_DISMEMBER ATTACK_WHIRLWIND ATTACK_FLURRY STRENGTH_FURY STRENGTH_ASSAULT",
+  },
+}
+local STARTED_KEYS = {
+  utility = "ATTACK_BLADED_DIVE MAGIC_SURGE RANGED_ESCAPE CONSTITUTION_SPECIAL_ATTACK "
+    .. "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET",
+  custom1 = "DEFENCE_FREEDOM DEFENCE_ANTICIPATION DEFENCE_RESONANCE DEFENCE_DEVOTION DEFENCE_BARRICADE "
+    .. "DEFENCE_REFLECT DEFENCE_DEBILITATE DEFENCE_HEROISM",
+}
+-- How far under the Major bar's top the ammo icon and text started then, by src/savedammo ELEMENTS id.
+local AMMO_BELOW = { icon = 96, text = 156 }
+
+-- The keys of a list joined by spaces.
+local function split(joined)
+  local keys = {}
+  for key in joined:gmatch("%S+") do
+    keys[#keys + 1] = key
+  end
+  return keys
+end
 
 local function tableOr(value)
   return type(value) == "table" and value or {}
@@ -116,13 +164,13 @@ local function upgradeGroups(groups)
   end
   for style in pairs(STARTED) do
     if untouched[style] then
-      major.styles[style] = without(presets.STYLES[style].major, elsewhere[style])
-      rotation.styles[style] = without(presets.STYLES[style].rotation, elsewhere[style])
+      major.styles[style] = without(split(STARTED_STYLES[style].major), elsewhere[style])
+      rotation.styles[style] = without(split(STARTED_STYLES[style].rotation), elsewhere[style])
     end
   end
 end
 
--- The first upgrade: abilities the game removed, the current starting lists and Bone Shield's row.
+-- The first upgrade: abilities the game removed, the lists that replaced the first ones and Bone Shield's row.
 local function refreshLists(store)
   local saved = store.get("cooldownGroups")
   if type(saved) == "table" and type(saved.groups) == "table" then
@@ -283,16 +331,71 @@ end
 local OLD_GLOBAL_HEIGHT = 4
 local OLD_PERCENT_SIZE = 12
 
--- The ninth upgrade, after the rest: each element with an old anchor that the profile neither anchored nor placed
--- keeps it, and the global cooldown's height and adrenaline's percent keep what the profile has not saved.
-local function keepPlaces(store)
+-- Gives each element of old, { [name] = anchor }, that the profile neither anchored nor placed that anchor.
+local function keepAnchors(store, old)
   local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
-  for name, anchor in pairs(oldAnchors()) do
+  for name, anchor in pairs(old) do
     if anchors[name] == nil and places[name] == nil then
       anchors[name] = anchor
     end
   end
   store.set("anchors", anchors)
+end
+
+-- The seventeenth upgrade: a profile that never saved its cooldown bars keeps the ones it started with, and one that
+-- did, the sizes its built-in ones left out. Adrenaline keeps its own width, and the buff and debuff rows, the bars
+-- added after Defensives and an ammo icon or text turned on their places.
+local function keepStart(store, windowHeight, windowWidth)
+  local saved = type(store.get(savedgroups.INDEX)) == "table"
+  for name, old in pairs(STARTED_BARS) do
+    if not saved or savedgroups.customNumber(name) == nil then
+      local key = savedgroups.PREFIX .. name
+      local bar = tableOr(store.get(key))
+      if not saved then
+        bar = { keys = split(STARTED_KEYS[name] or ""), styles = {} }
+        for style, lists in pairs(STARTED_STYLES) do
+          bar.styles[style] = split(lists[name] or "")
+        end
+      end
+      for field, value in pairs(old) do
+        if type(bar[field]) ~= type(value) then
+          bar[field] = value
+        end
+      end
+      store.set(key, bar)
+    end
+  end
+  if not saved then
+    store.set(savedgroups.INDEX, { names = { "custom1" } })
+  end
+  local bars = tableOr(store.get(savedbars.KEY))
+  bars.resource = tableOr(bars.resource)
+  if bars.resource.match == nil then
+    bars.resource.match = false
+  end
+  store.set(savedbars.KEY, bars)
+  keepAnchors(store, {
+    upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
+    playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
+    targetDebuffs = { target = "target", side = "top", align = "right", gap = 4, offset = 0 },
+    custom2 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
+    custom3 = { target = "custom2", side = "bottom", align = "center", gap = 6, offset = 0 },
+  })
+  local anchors, places = tableOr(store.get("anchors")), tableOr(store.get("layout"))
+  local ammo, major = tableOr(store.get(savedammo.KEY)), savedlayout.start(windowHeight, windowWidth).major
+  for _, def in ipairs(savedammo.ELEMENTS) do
+    local name = def.element
+    if tableOr(ammo[def.id]).on == true and anchors[name] == nil and places[name] == nil then
+      places[name] = { x = 145, y = major.y + AMMO_BELOW[def.id], anchorX = 0.5, anchorY = 1 }
+      store.set("layout", places)
+    end
+  end
+end
+
+-- The ninth upgrade, after the rest: the elements with an old anchor keep it, and the global cooldown's height and
+-- adrenaline's percent keep what the profile has not saved.
+local function keepPlaces(store)
+  keepAnchors(store, oldAnchors())
   local bars = tableOr(store.get(savedbars.KEY))
   local global, resource = tableOr(bars.globalbar), tableOr(bars.resource)
   local labelSet = tableOr(resource.labels)
@@ -475,8 +578,6 @@ local function groupStacks(store)
   store.set("layout", places)
 end
 
-local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial }
-
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
 local function used(store)
   for _, key in ipairs(profiles.KEYS) do
@@ -510,8 +611,20 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version < 9 then
     splitFrames(store)
   end
-  for i = math.max(0, version) + 1, #UPGRADES do
-    UPGRADES[i](store, windowHeight, windowWidth)
+  if version < 1 then
+    refreshLists(store)
+  end
+  if version < 2 then
+    splitBars(store)
+  end
+  if earlier then
+    keepStart(store, windowHeight, windowWidth)
+  end
+  if version < 3 then
+    barupgrade.run(store, windowHeight, windowWidth)
+  end
+  if version < 4 then
+    renameSpecial(store)
   end
   if version < 8 and earlier then
     keepBuffRow(store)

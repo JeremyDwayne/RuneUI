@@ -221,7 +221,7 @@ describe("settings", function()
     local store = fakeStore()
     local s = settings.load(store, 1000, 1600)
     local bar, group = s.addGroup(), s.addBuffGroup()
-    assert.are.same({ "custom2", "buffs1" }, { bar, group })
+    assert.are.same({ "custom3", "buffs1" }, { bar, group })
     local reloaded = settings.load(store, 1000, 1600)
     for _, name in ipairs({ bar, group }) do
       local at = reloaded.positions()[name]

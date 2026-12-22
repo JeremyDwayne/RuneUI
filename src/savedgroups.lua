@@ -49,12 +49,13 @@ savedgroups.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
-  { name = "major", title = "Major", size = 35, perRow = 6, grow = "down", shared = false },
-  { name = "rotation", title = "Rotation", size = 45, perRow = 6, grow = "down", shared = false },
+  { name = "major", title = "Major", size = 35, perRow = 7, grow = "down", shared = false },
+  { name = "rotation", title = "Rotation", size = 40, perRow = 9, gap = 0, grow = "down", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
 }
--- The added bar a new install starts with, holding the defensive abilities.
-local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 8, grow = "down", shared = true }
+-- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
+local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
+local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
 -- The labels a bar's tiles draw, in the order its Labels tab lists them, each with its default setting. A bar saved
 -- before labels had settings kept whether it showed some of them under legacy.
 local function label(id, title, place, on, legacy)
@@ -309,7 +310,7 @@ function savedgroups.saved(store, added)
   return names
 end
 
--- The bars a new install starts with: the built-in ones holding their src/presets lists, and Defensives.
+-- The bars a new install starts with: the built-in ones holding their src/presets lists, Defensives and Conjures.
 local function presetGroups()
   local groups = {}
   for _, default in ipairs(savedgroups.GROUPS) do
@@ -322,7 +323,9 @@ local function presetGroups()
   end
   groups.utility.keys = { table.unpack(presets.UTILITY) }
   groups[DEFENSIVES.name] = readGroup({ keys = presets.DEFENSIVES }, DEFENSIVES)
-  return groups, { DEFENSIVES.name }
+  local necromancy = { styles = { necromancy = true } }
+  groups[CONJURES.name] = readGroup({ keys = presets.CONJURES, rule = necromancy }, CONJURES)
+  return groups, { DEFENSIVES.name, CONJURES.name }
 end
 
 -- The list order of the bars names holds: a saved order of those same names, or names as they are.

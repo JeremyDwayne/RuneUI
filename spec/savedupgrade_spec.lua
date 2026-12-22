@@ -1,5 +1,4 @@
 local fakeStore = require("spec/support/fake_store")
-local presets = require("src/presets")
 local savedupgrade = require("src/savedupgrade")
 local settings = require("src/settings")
 local showrules = require("src/showrules")
@@ -36,11 +35,14 @@ local function rangedStore(lists, shared)
 end
 
 describe("savedupgrade", function()
-  it("gives a style whose lists were never changed the current ones, keeping the group's settings", function()
+  it("gives a style whose lists were never changed the ones that replaced them, keeping the bar's settings", function()
     local s = settings.load(rangedStore(oldRanged()))
-    assert.are.same(presets.STYLES.ranged.major, s.keys("major", "ranged"))
-    assert.are.same(presets.STYLES.ranged.rotation, s.keys("rotation", "ranged"))
-    assert.are.equal(50, s.group("major").size)
+    assert.are.same(
+      { "RANGED_DEATHS_SWIFTNESS", "RANGED_IMBUE_SHADOWS", "RANGED_SHADOW_TENDRILS", "RANGED_HEADSHOT" },
+      s.keys("major", "ranged")
+    )
+    assert.are.equal("RANGED_RICOCHET", s.keys("rotation", "ranged")[1])
+    assert.are.same({ 50, 6, 6 }, { s.group("major").size, s.group("rotation").perRow, #s.keys("rotation", "ranged") })
   end)
 
   it("keeps a changed style's order and only drops the abilities the game removed", function()
@@ -298,9 +300,9 @@ describe("savedupgrade", function()
       bars.castbar.height,
     })
     s.resetDefaults(templates.LIST[1])
-    assert.are.same({ 45, 14 }, { s.appearance().playerHeight, s.bars().resource.height })
+    assert.are.same({ 40, 14 }, { s.appearance().playerHeight, s.bars().resource.height })
     assert.are.same(
-      { 45, 14 },
+      { 40, 14 },
       { settings.load(store).appearance().playerHeight, settings.load(store).bars().resource.height }
     )
   end)
@@ -350,6 +352,44 @@ describe("savedupgrade", function()
       { 45, 22, false },
       { s.appearance().playerHeight, s.bars().castbar.height, s.appearance().restyleWindows }
     )
+  end)
+
+  it("keeps an earlier profile's bars, adrenaline's width and its buff and debuff rows' places", function()
+    local s = settings.load(fakeStore({ upgraded = { version = 16 } }))
+    assert.are.same({ "major", "rotation", "utility", "custom1" }, s.groupNames())
+    local rotation, major, defensives = s.group("rotation"), s.group("major"), s.group("custom1")
+    assert.are.same({ 45, 6, 2, 6 }, { rotation.size, rotation.perRow, rotation.gap, #s.keys("rotation", "magic") })
+    assert.are.same({ 6, "MAGIC_SUNSHINE" }, { major.perRow, s.keys("major", "magic")[1] })
+    assert.are.same({ 8, 8, 5 }, { defensives.perRow, #defensives.keys, #s.keys("utility", nil) })
+    assert.is_false(s.bars().resource.match)
+    local anchors = s.anchors()
+    assert.are.same({ "bottom", "top", "top", "custom1", "custom2" }, {
+      anchors.upkeepBuffs.side,
+      anchors.playerDebuffs.side,
+      anchors.targetDebuffs.side,
+      anchors.custom2.target,
+      anchors.custom3.target,
+    })
+    -- What it saved stays, with only the spacing it left out filled in, and an ammo icon it turned on stays put.
+    local own = settings.load(
+      fakeStore({
+        upgraded = { version = 16 },
+        bars = { names = {} },
+        ["bar/rotation"] = { size = 40, perRow = 9, styles = { magic = { "A" } } },
+        resourceBars = { resource = { match = "parent" } },
+        anchors = { upkeepBuffs = { target = "major", side = "left", align = "top", gap = 0, offset = 0 } },
+        ammo = { icon = { on = true } },
+      }),
+      1041,
+      1710
+    )
+    rotation = own.group("rotation")
+    assert.are.same(
+      { 40, 9, 2, { "A" } },
+      { rotation.size, rotation.perRow, rotation.gap, own.keys("rotation", "magic") }
+    )
+    assert.are.same({ "parent", "major" }, { own.bars().resource.match, own.anchors().upkeepBuffs.target })
+    assert.are.same({ x = 145, y = -232, anchorX = 0.5, anchorY = 1 }, own.positions().ammoIcon)
   end)
 
   it("keeps an earlier profile's global cooldown between Rotation and adrenaline, and its party grid", function()

@@ -50,16 +50,16 @@ local SAVES = {
 -- The window boxes of each save in SAVES, as { x, y, w, h }.
 local PLACES = {
   default = {
-    resource = { -140, -307, 278, 14 },
-    castbar = { -140, -249, 278, 18 },
-    globalbar = { -140, -310, 278, 3 },
-    familiarLife = { -140, -275, 278, 12 },
-    necrosis = { -140, -283, 278, 6 },
-    player = { -391, -354, 250, 38 },
-    rotation = { -141, -357, 280, 45 },
-    souls = { -140, -291, 278, 6 },
-    upkeepBuffs = { -391, -314, 30, 30 },
-    utility = { -80, -215, 158, 30 },
+    resource = { -180, -312, 360, 14 },
+    castbar = { -180, -254, 360, 18 },
+    globalbar = { -180, -315, 360, 3 },
+    familiarLife = { -180, -280, 360, 12 },
+    necrosis = { -180, -288, 360, 6 },
+    player = { -430, -356, 250, 38 },
+    rotation = { -180, -357, 360, 40 },
+    souls = { -180, -296, 360, 6 },
+    upkeepBuffs = { -430, -390, 30, 30 },
+    utility = { -63, -220, 126, 30 },
   },
   above = {
     resource = { -140, -260, 278, 20 },

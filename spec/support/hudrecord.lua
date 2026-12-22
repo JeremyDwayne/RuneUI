@@ -4,45 +4,61 @@
 -- stylua: ignore start
 return {
   defaults = {
-    ["bloodlust"] = { at = { -139, -275, 0, 0, 278, 6 }, labels = {
+    ["bloodlust"] = { at = { -120, -280, 0, 0, 240, 6 }, labels = {
     } },
-    ["castbar"] = { at = { -139, -241, 0, 0, 278, 18 }, labels = {
-      { content = "4.2s", x = 200, y = 1, w = 72, h = 16, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Asphyxiate", x = 23, y = 1, w = 183, h = 16, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+    ["castbar"] = { at = { -120, -246, 0, 0, 240, 18 }, labels = {
+      { content = "4.2s", x = 162, y = 1, w = 72, h = 16, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Asphyxiate", x = 23, y = 1, w = 145, h = 16, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["combatBuffs"] = { at = { -212, -449, 192, 3, 40, 40 }, labels = {
-      { content = "10", x = 192, y = 27, w = 40, h = 15, alignH = 1, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "10", x = 191, y = 3, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 191, y = 5, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 192, y = 4, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "10", x = 193, y = 3, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 193, y = 5, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 193, y = 4, w = 37, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["custom1"] = { at = { -127, -177, 32, 0, 190, 30 }, labels = {
-      { content = "1", x = 164, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "4", x = 132, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "8", x = 64, y = 0, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "E", x = 102, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
-      { content = "NI", x = 196, y = 15, w = 22, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Q", x = 38, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "R", x = 134, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "T", x = 166, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "W", x = 70, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
-      { content = "Y", x = 198, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["custom1"] = { at = { -159, -182, 64, 0, 190, 30 }, labels = {
+      { content = "1", x = 196, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "4", x = 164, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "8", x = 96, y = 0, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "E", x = 134, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
+      { content = "NI", x = 228, y = 15, w = 22, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Q", x = 70, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "R", x = 166, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "T", x = 198, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "W", x = 102, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
+      { content = "Y", x = 230, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["familiarLife"] = { at = { -139, -267, 0, 0, 278, 12 }, labels = {
+    ["custom2"] = { at = { -412, -434, 42, 0, 250, 40 }, labels = {
+      { content = "1", x = 214, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "4", x = 172, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "8", x = 84, y = 0, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "E", x = 142, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
+      { content = "NI", x = 256, y = 25, w = 32, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Q", x = 58, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "R", x = 184, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "T", x = 226, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "W", x = 100, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
+      { content = "Y", x = 268, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["familiarPoints"] = { at = { -139, -253, 0, 0, 278, 12 }, labels = {
+    ["familiarLife"] = { at = { -120, -272, 0, 0, 240, 12 }, labels = {
     } },
-    ["globalbar"] = { at = { -139, -310, 0, 0, 278, 3 }, labels = {
+    ["familiarPoints"] = { at = { -120, -258, 0, 0, 240, 12 }, labels = {
     } },
-    ["major"] = { at = { -110, -396, 0, 0, 220, 35 }, labels = {
-      { content = "1", x = 152, y = 14, w = 27, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "4", x = 115, y = 14, w = 27, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "8", x = 37, y = 0, w = 35, h = 35, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "E", x = 85, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
-      { content = "NI", x = 189, y = 20, w = 27, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Q", x = 11, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "R", x = 122, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "T", x = 159, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "W", x = 48, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
-      { content = "Y", x = 196, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["globalbar"] = { at = { -120, -315, 0, 0, 240, 3 }, labels = {
+    } },
+    ["major"] = { at = { -128, -396, 18, 0, 220, 35 }, labels = {
+      { content = "1", x = 170, y = 14, w = 27, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "4", x = 133, y = 14, w = 27, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "8", x = 55, y = 0, w = 35, h = 35, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "E", x = 103, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
+      { content = "NI", x = 207, y = 20, w = 27, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Q", x = 29, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "R", x = 140, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "T", x = 177, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "W", x = 66, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
+      { content = "Y", x = 214, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["meter"] = { at = { 414, -362, 0, 0, 272, 171 }, labels = {
       { content = "1.6M total", x = 164, y = 28, w = 100, h = 28, alignH = 2, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -50,7 +66,7 @@ return {
       { content = "2:10", x = 124, y = 8, w = 110, h = 18, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Vorago", x = 8, y = 8, w = 116, h = 18, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["necrosis"] = { at = { -139, -283, 0, 0, 278, 6 }, labels = {
+    ["necrosis"] = { at = { -120, -288, 0, 0, 240, 6 }, labels = {
     } },
     ["party"] = { at = { -428, -624, 0, 0, 112, 139 }, labels = {
       { content = "9,372", x = 22, y = 69, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
@@ -60,44 +76,56 @@ return {
       { content = "Mirelle", x = 2, y = 49, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Oakhelm", x = 2, y = 2, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["player"] = { at = { -390, -354, 0, 0, 250, 38 }, labels = {
+    ["player"] = { at = { -370, -356, 0, 0, 250, 38 }, labels = {
       { content = "13.1K | 78%", x = 149, y = 1, w = 95, h = 29, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Jeremy", x = 6, y = 1, w = 140, h = 29, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["playerDebuffs"] = { at = { -393, -391, 3, 3, 30, 30 }, labels = {
-      { content = "10", x = 3, y = 19, w = 30, h = 13, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["playerDebuffs"] = { at = { -373, -319, 3, 3, 30, 30 }, labels = {
+      { content = "10", x = 2, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 2, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 3, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "10", x = 4, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 4, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 4, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["resource"] = { at = { -139, -307, 0, 0, 278, 14 }, labels = {
-      { content = "80%", x = 0, y = 1, w = 278, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_11", rgb = 1118998, alpha = 1, shadow = false },
+    ["resource"] = { at = { -120, -312, 0, 0, 240, 14 }, labels = {
+      { content = "80%", x = 0, y = 1, w = 240, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_11", rgb = 1118998, alpha = 1, shadow = false },
     } },
-    ["rotation"] = { at = { -140, -357, 0, 0, 280, 45 }, labels = {
-      { content = "1", x = 192, y = 24, w = 37, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "4", x = 145, y = 24, w = 37, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "8", x = 47, y = 0, w = 45, h = 45, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "E", x = 115, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
-      { content = "NI", x = 239, y = 30, w = 37, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Q", x = 21, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "R", x = 162, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "T", x = 209, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "W", x = 68, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
-      { content = "Y", x = 256, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["rotation"] = { at = { -180, -357, 60, 0, 240, 40 }, labels = {
+      { content = "1", x = 224, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "4", x = 184, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "8", x = 100, y = 0, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "E", x = 156, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
+      { content = "NI", x = 264, y = 25, w = 32, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Q", x = 76, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "R", x = 196, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "T", x = 236, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "W", x = 116, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
+      { content = "Y", x = 276, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["souls"] = { at = { -139, -291, 0, 0, 278, 6 }, labels = {
+    ["souls"] = { at = { -120, -296, 0, 0, 240, 6 }, labels = {
     } },
-    ["target"] = { at = { 140, -354, 0, 0, 250, 38 }, labels = {
+    ["target"] = { at = { 120, -356, 0, 0, 250, 38 }, labels = {
       { content = "6,800 | 58%", x = 149, y = 1, w = 95, h = 36, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Aviansie", x = 6, y = 1, w = 140, h = 36, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["targetDebuffs"] = { at = { 69, -391, 291, 3, 30, 30 }, labels = {
-      { content = "10", x = 291, y = 19, w = 30, h = 13, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["targetDebuffs"] = { at = { 49, -319, 291, 3, 30, 30 }, labels = {
+      { content = "10", x = 290, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 290, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 291, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "10", x = 292, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 292, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 292, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["upkeepBuffs"] = { at = { -393, -317, 3, 3, 30, 30 }, labels = {
-      { content = "10", x = 3, y = 19, w = 30, h = 13, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["upkeepBuffs"] = { at = { -373, -393, 3, 3, 30, 30 }, labels = {
+      { content = "10", x = 2, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 2, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 3, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "10", x = 4, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
+      { content = "10", x = 4, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 4, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["utility"] = { at = { -127, -207, 32, 0, 190, 30 }, labels = {
+    ["utility"] = { at = { -127, -212, 32, 0, 190, 30 }, labels = {
       { content = "1", x = 164, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "4", x = 132, y = 9, w = 22, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "8", x = 64, y = 0, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },

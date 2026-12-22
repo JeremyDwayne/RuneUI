@@ -2,19 +2,19 @@ local bardefs = require("src/bardefs")
 local layout = require("src/layout")
 local savedlayout = require("src/savedlayout")
 
--- Shown bounds inside each element's layer with full first rows: 6 major, 6 rotation and 8 utility and custom
--- tiles, Defensives at 30 px, no stacks or familiar, 10 aura tiles, the party grid's row of five and the damage meter
--- before a fight.
+-- Shown bounds inside each element's layer in a template with full first rows: 7 major, 9 rotation, 4 utility, 10
+-- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 aura tiles, the party
+-- grid's row of five and the damage meter before a fight.
 local function fullBounds()
-  local function row(size, count)
-    return layout.grid(count, size, 2, count, "down", 20).bounds
+  local function row(size, count, gap)
+    return layout.grid(count, size, gap or 2, count, "down", 20).bounds
   end
   local none = { x = 0, y = 0, w = 0, h = 0 }
   return {
-    player = { x = 0, y = 0, w = 250, h = 55 },
-    target = { x = 0, y = 0, w = 250, h = 55 },
-    globalbar = { x = 0, y = 0, w = 278, h = 3 },
-    resource = { x = 0, y = 0, w = 278, h = 20 },
+    player = { x = 0, y = 0, w = 220, h = 40 },
+    target = { x = 0, y = 0, w = 220, h = 40 },
+    globalbar = { x = 0, y = 0, w = 360, h = 3 },
+    resource = { x = 0, y = 0, w = 360, h = 14 },
     stacks = none,
     souls = none,
     necrosis = none,
@@ -28,18 +28,18 @@ local function fullBounds()
     wenStacks = none,
     familiarLife = none,
     familiarPoints = none,
-    castbar = { x = 0, y = 0, w = 278, h = 22 },
-    major = row(35, 6),
-    rotation = row(45, 6),
-    utility = row(30, 8),
-    custom1 = row(30, 8),
-    custom2 = row(36, 8),
+    castbar = { x = 0, y = 0, w = 360, h = 18 },
+    major = row(35, 7),
+    rotation = row(40, 9, 0),
+    utility = row(30, 4),
+    custom1 = row(30, 10),
+    custom2 = row(40, 3),
     custom3 = row(36, 8),
     custom4 = row(36, 8),
-    targetDebuffs = { x = 3, y = 3, w = 278, h = 26 },
-    playerDebuffs = { x = 3, y = 3, w = 278, h = 26 },
-    upkeepBuffs = { x = 3, y = 3, w = 278, h = 26 },
-    combatBuffs = { x = 3, y = 3, w = 378, h = 36 },
+    targetDebuffs = { x = 3, y = 3, w = 318, h = 30 },
+    playerDebuffs = { x = 3, y = 3, w = 318, h = 30 },
+    upkeepBuffs = { x = 3, y = 3, w = 318, h = 30 },
+    combatBuffs = { x = 3, y = 3, w = 338, h = 32 },
     party = { x = 0, y = 0, w = 428, h = 40 },
     meter = { x = 0, y = 0, w = 272, h = 64 },
     sidebar = { x = 0, y = 0, w = 64, h = 88 },
@@ -60,16 +60,14 @@ describe("layout", function()
 
   it("moves the frames in to stay beside 4 shown rotation tiles", function()
     local bounds = fullBounds()
-    bounds.rotation = layout.grid(4, 45, 2, 6, "down", 20).bounds
+    bounds.rotation = layout.grid(4, 40, 0, 9, "down", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
-    assert.are.equal(-140 + 47 - 250, positions.player.x)
-    assert.are.equal(-140 + 47 + 186, positions.target.x)
-    assert.are.equal(-362, positions.player.y)
+    assert.are.same({ -80 - 220, 80, -357 }, { positions.player.x, positions.target.x, positions.player.y })
   end)
 
   it("pushes everything below a major group that wraps to a second row", function()
     local bounds = fullBounds()
-    bounds.major = layout.grid(8, 35, 2, 6, "down", 20).bounds
+    bounds.major = layout.grid(8, 35, 2, 7, "down", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     local defaults = savedlayout.DEFAULT_POSITIONS
     assert.are.same(
@@ -180,7 +178,6 @@ describe("layout", function()
     assert.are.same({
       "castbar",
       "custom1",
-      "custom2",
       "custom3",
       "custom4",
       "familiarLife",
@@ -247,7 +244,7 @@ describe("layout", function()
     for _, name in ipairs(bardefs.STACKS) do
       rects[name] = nil
     end
-    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true }
+    local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true, custom2 = true }
     local targets = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "player")
     local count = 0
     for name in pairs(rects) do

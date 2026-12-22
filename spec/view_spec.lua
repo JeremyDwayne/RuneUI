@@ -85,7 +85,7 @@ describe("view", function()
     tick(4)
     local x = elements.player.layer.x
     tick(5)
-    assert.are.equal(x - 24, elements.player.layer.x)
+    assert.are.equal(x - 21, elements.player.layer.x)
     fake.writes = 0
     tick(5)
     assert.are.equal(0, fake.writes)

@@ -12,45 +12,46 @@ local savedlayout = {}
 local whole = util.whole
 local STACKS = bardefs.GROUP
 
--- Offsets from the bottom center of the game window with full first rows: 6 major, 6 rotation, 8 utility and 8
--- Defensives tiles, and no stacks or familiar. The major group sits on top, the rotation row under it with a frame
--- either side, then the global cooldown on the adrenaline bar, the other resource bars, utility and the custom groups
--- stack centred below.
+-- Offsets from the bottom center of the game window with full first rows: 7 major, 9 rotation, 4 utility and 10
+-- Defensives tiles, 220 by 40 frames, and no stacks or familiar. The major group sits on top, the rotation row under it
+-- with a frame either side, then the global cooldown on the adrenaline bar, the other resource bars, utility and the
+-- defensives stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the player's.
 savedlayout.DEFAULT_POSITIONS = {
-  major = { x = -110, y = -396, anchorX = 0.5, anchorY = 1 },
-  rotation = { x = -140, y = -357, anchorX = 0.5, anchorY = 1 },
-  player = { x = -390, y = -362, anchorX = 0.5, anchorY = 1 },
-  target = { x = 140, y = -362, anchorX = 0.5, anchorY = 1 },
-  globalbar = { x = -139, y = -310, anchorX = 0.5, anchorY = 1 },
-  resource = { x = -139, y = -307, anchorX = 0.5, anchorY = 1 },
-  stacks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  souls = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  necrosis = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  sparks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  reave = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  bloodlust = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  ice = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  bow = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  corruption = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  ammoStacks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  wenStacks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  familiarLife = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  familiarPoints = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -127, y = -249, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -127, y = -219, anchorX = 0.5, anchorY = 1 },
-  custom2 = { x = -151, y = -183, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -141, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -99, anchorX = 0.5, anchorY = 1 },
-  targetDebuffs = { x = 109, y = -395, anchorX = 0.5, anchorY = 1 },
-  playerDebuffs = { x = -393, y = -395, anchorX = 0.5, anchorY = 1 },
-  upkeepBuffs = { x = -393, y = -308, anchorX = 0.5, anchorY = 1 },
-  combatBuffs = { x = -192, y = -445, anchorX = 0.5, anchorY = 1 },
+  major = { x = -128, y = -396, anchorX = 0.5, anchorY = 1 },
+  rotation = { x = -180, y = -357, anchorX = 0.5, anchorY = 1 },
+  player = { x = -400, y = -357, anchorX = 0.5, anchorY = 1 },
+  target = { x = 180, y = -357, anchorX = 0.5, anchorY = 1 },
+  globalbar = { x = -180, y = -315, anchorX = 0.5, anchorY = 1 },
+  resource = { x = -180, y = -312, anchorX = 0.5, anchorY = 1 },
+  stacks = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  souls = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  necrosis = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  sparks = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  reave = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  bloodlust = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  ice = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  bow = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  corruption = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  ammoStacks = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  wenStacks = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  familiarLife = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  familiarPoints = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  castbar = { x = -180, y = -298, anchorX = 0.5, anchorY = 1 },
+  utility = { x = -63, y = -264, anchorX = 0.5, anchorY = 1 },
+  custom1 = { x = -159, y = -234, anchorX = 0.5, anchorY = 1 },
+  custom2 = { x = -400, y = -435, anchorX = 0.5, anchorY = 1 },
+  custom3 = { x = -151, y = -198, anchorX = 0.5, anchorY = 1 },
+  custom4 = { x = -151, y = -156, anchorX = 0.5, anchorY = 1 },
+  targetDebuffs = { x = 79, y = -318, anchorX = 0.5, anchorY = 1 },
+  playerDebuffs = { x = -403, y = -318, anchorX = 0.5, anchorY = 1 },
+  upkeepBuffs = { x = -403, y = -394, anchorX = 0.5, anchorY = 1 },
+  combatBuffs = { x = -172, y = -441, anchorX = 0.5, anchorY = 1 },
   -- The party grid, free: a quarter of the window in from its left edge, and centred down it with a full party.
   party = { x = -428, y = -624, anchorX = 0.5, anchorY = 1 },
   meter = { x = 414, y = -362, anchorX = 0.5, anchorY = 1 },
-  ammoIcon = { x = 145, y = -300, anchorX = 0.5, anchorY = 1 },
-  ammoText = { x = 145, y = -240, anchorX = 0.5, anchorY = 1 },
+  -- Off until turned on, side by side above the target frame.
+  ammoIcon = { x = 180, y = -406, anchorX = 0.5, anchorY = 1 },
+  ammoText = { x = 231, y = -380, anchorX = 0.5, anchorY = 1 },
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
@@ -70,12 +71,12 @@ savedlayout.DEFAULT_ANCHORS = {
   castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
   custom1 = { target = "utility", side = "bottom", align = "center", gap = 0, offset = 0 },
-  custom2 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
-  custom3 = { target = "custom2", side = "bottom", align = "center", gap = 6, offset = 0 },
+  custom2 = { target = "upkeepBuffs", side = "top", align = "left", gap = 4, offset = 0 },
+  custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
   custom4 = { target = "custom3", side = "bottom", align = "center", gap = 6, offset = 0 },
-  targetDebuffs = { target = "target", side = "top", align = "right", gap = 4, offset = 0 },
-  playerDebuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
-  upkeepBuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
+  targetDebuffs = { target = "target", side = "bottom", align = "right", gap = 2, offset = 0 },
+  playerDebuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
+  upkeepBuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
   -- The first custom buff group, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
@@ -234,7 +235,7 @@ end
 -- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
 -- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in. With
 -- no window size they are DEFAULT_POSITIONS as written.
-local function defaultPositions(windowHeight, windowWidth)
+function savedlayout.start(windowHeight, windowWidth)
   if windowHeight == nil then
     return savedlayout.DEFAULT_POSITIONS
   end
@@ -255,7 +256,7 @@ end
 -- Loads the layout from store, dropping malformed values. windowHeight and windowWidth, the game window's size
 -- in UI units, place the default HUD; specs leave them out.
 function savedlayout.load(store, windowHeight, windowWidth)
-  local defaults = defaultPositions(windowHeight, windowWidth)
+  local defaults = savedlayout.start(windowHeight, windowWidth)
   local middle = windowHeight or WINDOW_H
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)

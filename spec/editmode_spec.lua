@@ -10,16 +10,17 @@ local settings = require("src/settings")
 local style = require("src/style")
 local view = require("src/view")
 
--- A cooldown group at its default display settings showing a full first row of ready tiles, or the given
+-- An earlier profile, whose unit frames are tall enough for their own header, and the bars it holds.
+local function earlier()
+  return fakeStore({ appearance = { frameWidth = 250 } })
+end
+local BARS = settings.load(earlier())
+
+-- A cooldown group at an earlier profile's display settings showing a full first row of ready tiles, or the given
 -- number in rows of perRow. A custom group starts not in use.
 local function group(root, tooltip, name, count, perRow)
   local g = view.cooldownGroup(root, tooltip)
-  local display = savedgroups.GROUPS[1]
-  for _, default in ipairs(savedgroups.GROUPS) do
-    if default.name == name then
-      display = default
-    end
-  end
+  local display = BARS.group(name)
   local bar = savedgroups.bar(display)
   bar.perRow = perRow or bar.perRow
   g.configure(bar)
@@ -32,8 +33,8 @@ local function group(root, tooltip, name, count, perRow)
 end
 
 -- The options window over every HUD element, opened, with the elements extra(root) returns among them when it is
--- given. The HUD draws from data, a store's saved tables, or else at an earlier profile's sizes, whose unit frames
--- are tall enough for their own header. Returns the elements by name, the settings, the options window and the root.
+-- given. The HUD draws from data, a store's saved tables, or else an earlier profile's. Returns the elements by name,
+-- the settings, the options window and the root.
 local function openOptions(extra, data, typed)
   local root = fake.component()
   root:SetSize(1710, 1041)
@@ -58,7 +59,7 @@ local function openOptions(extra, data, typed)
   for name, element in pairs(extra and extra(root) or {}) do
     elements[name] = element
   end
-  local saved = settings.load(fakeStore(data or { appearance = { frameWidth = 250 } }))
+  local saved = settings.load(data and fakeStore(data) or earlier())
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
   view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
@@ -417,6 +418,7 @@ describe("edit mode", function()
     for name, element in pairs(elements) do
       before[name] = element.layer.x
     end
+    local start = saved.positions().major.x
     local tint = grab(elements.major)
     fake.mouse.x = 350
     frame()
@@ -425,9 +427,9 @@ describe("edit mode", function()
     end
     fake.hook(tint, "ONRELEASE")
 
-    assert.are.equal(savedlayout.DEFAULT_POSITIONS.major.x + 50, saved.positions().major.x)
+    assert.are.equal(start + 50, saved.positions().major.x)
     assert.are.same(savedlayout.DEFAULT_POSITIONS.player, saved.positions().player)
-    assert.are.same(settings.load(fakeStore({ appearance = { frameWidth = 250 } })).anchors(), saved.anchors())
+    assert.are.same(BARS.anchors(), saved.anchors())
     assert.is_false(shows("Major locked"))
   end)
 
@@ -614,6 +616,7 @@ describe("edit mode", function()
     assert.is_true(saved.bars().castbar.match)
     hover(elements.resource)
     fake.press("Match parent")
+    assert.are.equal("parent", saved.bars().resource.match)
     fake.press("Match parent")
     assert.is_false(saved.bars().resource.match)
   end)
@@ -829,7 +832,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode()
     local x = elements.major.layer.x
     shiftClick(elements.major)
-    assert.are.same(savedlayout.DEFAULT_POSITIONS, saved.positions())
+    assert.are.same(BARS.positions(), saved.positions())
     assert.are.equal(x, elements.major.layer.x)
     assert.is_true(shows("Major locked"))
 
@@ -863,7 +866,7 @@ describe("edit mode", function()
     "nudges the locked element 1 px per H, J, K or L press and repeat, saving it and moving what hangs from it",
     function()
       local elements, saved = enterEditMode()
-      local major = savedlayout.DEFAULT_POSITIONS.major
+      local major = saved.positions().major
       local rotationX = elements.rotation.layer.x
       fake.fire("KeyDown", { gameKey = GameKey.L })
       assert.are.same(major, saved.positions().major)
@@ -883,7 +886,7 @@ describe("edit mode", function()
     local elements, saved = enterEditMode(nil, nil, function()
       return typed
     end)
-    local major = savedlayout.DEFAULT_POSITIONS.major
+    local major = saved.positions().major
     shiftClick(elements.major)
     typed = 3
     fake.fire("KeyDown", { gameKey = GameKey.L })
@@ -915,7 +918,7 @@ describe("edit mode", function()
 
   it("nudges nothing while the options window is open over edit mode, where the keys may be typed", function()
     local elements, saved = enterEditMode()
-    local major = savedlayout.DEFAULT_POSITIONS.major
+    local major = saved.positions().major
     shiftClick(elements.major)
     fake.press("Options")
     fake.fire("KeyDown", { gameKey = GameKey.L })
