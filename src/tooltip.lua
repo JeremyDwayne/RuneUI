@@ -85,6 +85,9 @@ function tooltip.create(root, shiftOnly)
   local shiftDown = false
 
   local function showItem(item)
+    if shown ~= nil then
+      shown.hover.index = nil
+    end
     item.hover.index = item.i
     shown = item
     item.show(item.i)
