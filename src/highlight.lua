@@ -1,5 +1,5 @@
 -- The borders a highlight draws round an icon: solid, double, dashed over black, corners or none, each a fixed shape
--- that never moves, painted on one canvas. A light border is the dark band src/cooldowngroup runs a light round.
+-- that never moves, painted on one canvas. A light border is the dark band src/cooldowntile runs a light round.
 -- Cooldown tiles, aura and ammo icons and timer bars' icons are marked with them, and the Style page lists them.
 local draw = require("src/draw")
 local style = require("src/style")

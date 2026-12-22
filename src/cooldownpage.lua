@@ -8,7 +8,7 @@ local ammopane = require("src/ammopane")
 local aurasearch = require("src/aurasearch")
 local colourpicker = require("src/colourpicker")
 local controls = require("src/controls")
-local cooldowngroup = require("src/cooldowngroup")
+local cooldowntile = require("src/cooldowntile")
 local dragdrop = require("src/dragdrop")
 local draw = require("src/draw")
 local editor = require("src/editor")
@@ -631,7 +631,7 @@ function cooldownpage.create(page, width, height, deps)
         end
       end,
       points = function(id)
-        return cooldowngroup.points(id, saved.group(selected).size, { step = saved.appearance().textStep })
+        return cooldowntile.points(id, saved.group(selected).size, { step = saved.appearance().textStep })
       end,
       hudRgb = function()
         return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb

@@ -1,6 +1,6 @@
 -- A flash over an icon: white over all of it inside its 1 pixel black edge, stepping down to nothing.
--- src/cooldowngroup and src/aurarow start one on a tile's parts, which hold its rectangle and the seconds it has left,
--- and step it on the Logic tick.
+-- Cooldown bars and src/aurarow start one on a tile's parts, which hold its rectangle and the seconds it has left, and
+-- step it on the Logic tick.
 local draw = require("src/draw")
 
 local flash = {}
