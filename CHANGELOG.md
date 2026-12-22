@@ -18,7 +18,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
-- Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap.
+- Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap while it is a circle.
 - The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
@@ -28,6 +28,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Fixed
 
 - The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
+- The Slayer counter, the escape menu, the instance and boss timers, the gravestone timer and group invites take your window colours and opacity, like every other window.
 - An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 

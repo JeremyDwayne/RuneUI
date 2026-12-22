@@ -1,6 +1,8 @@
 -- Where RuneUI finds what it reads and restyles in the game's own interfaces, and guarded reads, writes and
 -- dynamic child walks of a game component. src/game/adapter reads through this map, and src/game/gameui and what it
 -- holds restyle through it.
+local ids = require("src/data/ids")
+
 local interfaces = {}
 
 -- Each name below the client lacks, such as after a game update renames one. main.lua starts nothing while any is
@@ -110,15 +112,37 @@ interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
 interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
 interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
--- The sprites that say where a window frame's edges are: the line over what the window holds, one sprite with tabs
--- and another without, the sides, the line under its tabs, and the background behind its content. The first line is
--- under the title bar, or at the top of a frame without one: any frame while the interface is locked, and an action
--- bar's.
-interfaces.FRAME_LINE = id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE
-interfaces.FRAME_LINE_TABS = id.Sprite.RS3_CHILD_TAB_BUFFER_TOP
-interfaces.FRAME_SIDE = id.Sprite.RS3_CHILD_FRAME_SIDE
-interfaces.FRAME_TAB_BAR = id.Sprite.RS3_CHILD_TAB_BAR_TILE
-interfaces.FRAME_CONTENT = id.Sprite.RS3_CHILD_CONTENT_TILE
+-- The sprites given, as { [sprite] = true }.
+local function pieces(...)
+  local set = {}
+  for _, sprite in ipairs(ids.list(...)) do
+    set[sprite] = true
+  end
+  return set
+end
+
+-- The sprites that say where a window frame's edges are, in each skin the game gives a frame: most windows', the
+-- ribbon's and small windows', the action bars' and those of the legacy interface. A line runs over what the window
+-- holds, under its title bar, or at the top of a frame without one, as any is while the interface is locked.
+interfaces.FRAME_LINES = pieces(
+  id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE,
+  id.Sprite.RS3_CHILD_TAB_BUFFER_TOP,
+  id.Sprite.RS3_LEGACY_CHILD_CONTENT_HEADER_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_TAB_BUFFER_TOP
+)
+interfaces.FRAME_SIDES = pieces(
+  id.Sprite.RS3_CHILD_FRAME_SIDE,
+  id.Sprite.RS3_HUD_WINDOW_SIDE_TILE,
+  id.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE,
+  id.Sprite.RS3_LEGACY_CHILD_FRAME_COMPACT_SIDE
+)
+interfaces.FRAME_TAB_BARS = pieces(id.Sprite.RS3_CHILD_TAB_BAR_TILE, id.Sprite.RS3_LEGACY_CHILD_TAB_BAR_TILE)
+interfaces.FRAME_CONTENTS = pieces(
+  id.Sprite.RS3_CHILD_CONTENT_TILE,
+  id.Sprite.RS3_HUD_WINDOW_CONTENT_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
+)
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
