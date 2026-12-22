@@ -136,7 +136,7 @@ local function fillWidth(s, since)
   else
     share = math.max(s.left - math.min(since, util.TICK), s.floor) / s.full
   end
-  return math.floor(s.inner * math.max(0, math.min(1, share)))
+  return math.floor(s.inner * clamp(share, 0, 1))
 end
 
 local function showFill(s, since)

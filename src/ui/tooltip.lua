@@ -198,7 +198,7 @@ function tooltip.create(root, shiftOnly)
     local screenWidth = tonumber(root.width)
     local panelX = x
     if screenWidth ~= nil and screenWidth > TOOLTIP_WIDTH then
-      panelX = math.max(0, math.min(x, screenWidth - TOOLTIP_WIDTH))
+      panelX = clamp(x, 0, screenWidth - TOOLTIP_WIDTH)
     end
     draw.pos(layer, panelX, top)
     local inset = content.around and 0 or highlight.thickness

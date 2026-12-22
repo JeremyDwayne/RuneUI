@@ -45,9 +45,9 @@ function globalbar.create(root)
 
   function bar.step(since)
     if left ~= nil and not bar.hidden then
-      local done = math.max(0, math.min(1, (length - left + since) / length)) * TICKS
+      local done = clamp((length - left + since) / length, 0, 1) * TICKS
       for i = 1, TICKS do
-        draw.width(fills[i], math.floor(inner[i] * math.max(0, math.min(1, done - i + 1)) + 0.5))
+        draw.width(fills[i], math.floor(inner[i] * clamp(done - i + 1, 0, 1) + 0.5))
       end
     end
   end

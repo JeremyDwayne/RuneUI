@@ -264,7 +264,7 @@ function meter.create(root, deps)
         set(barLayer, "hidden", true)
       end
       barShown = false
-      return math.max(0, math.min(limit, scroll))
+      return clamp(scroll, 0, limit)
     end
     if barRows ~= fit then
       dropBar()

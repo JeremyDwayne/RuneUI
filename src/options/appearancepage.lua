@@ -981,7 +981,7 @@ function appearancepage.windows(page, width, height, deps, state)
       if picker.isOpen() then
         picker.close()
       else
-        picker.open(math.max(0, math.min(b.top(head) + HEADING_H, height - PICKER_H)))
+        picker.open(clamp(b.top(head) + HEADING_H, 0, height - PICKER_H))
       end
     end, HEAD_BUTTON_Y)
 

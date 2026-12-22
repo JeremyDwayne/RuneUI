@@ -317,7 +317,7 @@ function bufficons.create(tab, w)
       if slot.def ~= nil and py >= slot.top - PAD and py <= slot.bottom + PAD then
         local y = py - slot.top - PAD
         local grid = { count = #slot.list, step = STEP, size = SIZE, perRow = cols }
-        return slot, editor.gridDropTarget(grid, px - MARGIN - PAD, y), math.max(0, math.min(slot.lines - 1, y // STEP))
+        return slot, editor.gridDropTarget(grid, px - MARGIN - PAD, y), math.floor(clamp(y // STEP, 0, slot.lines - 1))
       end
     end
   end

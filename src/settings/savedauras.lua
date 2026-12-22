@@ -565,7 +565,7 @@ function savedauras.load(store)
   -- Moves custom group name to index in the list. Returns whether it moved.
   function s.moveBuffGroup(name, index)
     local group, from = groupOf(name)
-    index = from and math.max(1, math.min(#groups, index))
+    index = from and util.whole(clamp(index, 1, #groups))
     if from == nil or index == from then
       return false
     end

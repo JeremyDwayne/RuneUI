@@ -259,7 +259,7 @@ function style.mix(rgb, into, share)
   local r, g, b = channels(rgb)
   local r2, g2, b2 = channels(into)
   local function channel(from, to)
-    return math.floor(from + (to - from) * share + 0.5)
+    return math.floor(lerp(from, to, share) + 0.5)
   end
   return (channel(r, r2) << 16) | (channel(g, g2) << 8) | channel(b, b2)
 end

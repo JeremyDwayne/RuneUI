@@ -423,7 +423,7 @@ end
 local function rechargeWidth(parts, since)
   local recharge = parts.recharge
   local done = 1 - (recharge.remaining - since) / recharge.length
-  return math.floor((parts.size - 2) * math.max(0, math.min(1, done)))
+  return math.floor((parts.size - 2) * clamp(done, 0, 1))
 end
 
 -- Draws a tile's bar along its bottom edge: a spender's stacks in its row colour with whole casts in the next hit
@@ -551,7 +551,7 @@ local function showDrain(parts, share, rgb)
     draw.size(parts.drainTrack, w, DRAIN_H)
     set(parts.drainFill, "rgb", rgb)
     pos(parts.drainFill, parts.x + 2, top + 1)
-    draw.size(parts.drainFill, math.floor((w - 2) * math.max(0, math.min(1, share))), DRAIN_H - 2)
+    draw.size(parts.drainFill, math.floor((w - 2) * clamp(share, 0, 1)), DRAIN_H - 2)
   end
 end
 

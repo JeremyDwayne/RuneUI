@@ -27,9 +27,9 @@ end
 -- counted across rows.
 function editor.gridDropTarget(grid, x, y)
   local rows = math.max(1, math.ceil(grid.count / grid.perRow))
-  local row = math.max(0, math.min(rows - 1, y // grid.step))
+  local row = util.whole(clamp(y // grid.step, 0, rows - 1))
   local first = row * grid.perRow
-  local inRow = math.max(0, math.min(grid.perRow, grid.count - first))
+  local inRow = util.whole(clamp(grid.count - first, 0, grid.perRow))
   local target = editor.dropTarget({ count = inRow, step = grid.step, size = grid.size, offset = 0 }, x)
   return { kind = target.kind, index = first + target.index }
 end
