@@ -260,6 +260,21 @@ describe("cooldowngroup", function()
     assert.are.same({ built, 4 }, { #fake.created, #shownOf(draw.WINDOW.accent) })
   end)
 
+  it("borders every ability its queued slot stands for, and one that has two tiles once", function()
+    local g = group(38)
+    local tiles = readyTiles(3)
+    for i, acting in ipairs({ "CONSTITUTION_SPECIAL_ATTACK", "WEAPON_INSTABILITY", "WEAPON_INSTABILITY" }) do
+      tiles[i].acting, tiles[i].queued = acting, true
+    end
+    g.update(tiles, 0)
+    local sides = 0
+    for _, c in ipairs(fake.created) do
+      sides = sides + (fake.shown(c) and c.rgb == draw.WINDOW.accent and 1 or 0)
+    end
+    -- Four sides on each of two tiles.
+    assert.are.equal(8, sides)
+  end)
+
   it("makes no writes stepping a group with no cooling tile", function()
     local g = group()
     g.update(readyTiles(3))

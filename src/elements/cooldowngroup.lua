@@ -252,6 +252,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       end
     end
     count, moving = build(#models), false
+    -- The ability last marked queued.
     local queued = false
     local g = grid(count)
     draw.size(layer, g.w, g.h)
@@ -276,9 +277,10 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
           -- Marked missing here, the spirits' tracker is not needed in its row.
           shownBuffs[model.icon] = true
         end
-        -- An ability on the bar twice is marked queued once.
-        cooldowntile.showQueued(parts, model.queued and not queued and shown or nil)
-        queued = queued or parts.queued
+        -- An ability with two tiles, as a conjure and its command are, is marked queued once.
+        local marked = model.queued and model.acting ~= queued
+        cooldowntile.showQueued(parts, marked and shown or nil)
+        queued = marked and model.acting or queued
         moving = moving or cooldowntile.moves(parts)
       end
     end

@@ -533,7 +533,7 @@ describe("cooldowns.tracker", function()
   end)
 
   it(
-    "shows the special attack keybind on a worn weapon's special, the Essence of Finality's on one set to it",
+    "shows the special attack's key and queue on a worn weapon's special, an Essence of Finality's on one set to it",
     function()
       local stored = {}
       local tracker = cooldowns.tracker(function(key)
@@ -561,14 +561,25 @@ describe("cooldowns.tracker", function()
         end
         return out
       end
+      -- Whether each is marked as queued while the slot showing icon is.
+      local function queued(icon)
+        local out = {}
+        for i, tile in ipairs(tracker.tiles(keys, slots, nil, icon)) do
+          out[i] = tile.queued
+        end
+        return out
+      end
       -- A special whose weapon is not worn has no key until the weapon is equipped.
       assert.are.same({ "3", "3", "none", "4" }, keybinds())
+      assert.are.same({ true, true, false, false }, queued(id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7))
+      assert.are.same({ false, false, false, true }, queued(id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX))
       local function usable(key)
         return tracker.tiles({ key }, slots)[1].usable
       end
       assert.are.same({ true, false }, { usable("WEAPON_INSTABILITY"), usable("WEAPON_POWER_OF_DARKNESS") })
       stored.WEAPON_INSTABILITY, stored.WEAPON_POWER_OF_DARKNESS = true, true
       assert.are.same({ "3", "4", "4", "4" }, keybinds())
+      assert.are.same({ false, true, true, true }, queued(id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX))
       -- With no Essence of Finality on the bars, one set to it has no key that uses it.
       slots[id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = nil
       assert.are.same({ "3", "none", "none", "none" }, keybinds())

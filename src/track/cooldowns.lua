@@ -503,6 +503,8 @@ function cooldowns.tracker(fromEssence)
         break
       end
     end
+    -- The queued ability's slot, which a weapon special's tile shares with the special attack's.
+    local waiting = slots[queuedIcon]
     local buff = buffs and runningBuff(acting, icon, buffs)
     local kept = debuffs and buffmatch.DEBUFFS[key]
     local debuff = kept and debuffs(kept) or nil
@@ -541,7 +543,7 @@ function cooldowns.tracker(fromEssence)
       charges = charges,
       recharge = recharge,
       stacks = spender,
-      queued = queuedIcon ~= nil and icon == queuedIcon,
+      queued = waiting ~= nil and slot == waiting,
     }
   end
 
