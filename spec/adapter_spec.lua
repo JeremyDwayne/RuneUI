@@ -422,7 +422,7 @@ describe("adapter.iconStruct", function()
       }
     end
     local structs = {
-      [1] = struct("MAGIC_VULNERABILITY", { 14395, "Vulnerability" }),
+      [1] = struct("MAGIC_VULNERABILITY", { 14395, "Vulnerability<nbsp>Bolt" }),
       [2] = struct("COMBATV2_STUNNED_DUMMY_ABILITY", { 26103, "Stunned" }),
       [3] = struct("QUEST_REWARD", { 99, "Lamp" }),
       [4] = struct("COMBATV2_ABILITY_RANGED_SNIPE", { 14700, "Snipe", nil, true }),
@@ -436,7 +436,7 @@ describe("adapter.iconStruct", function()
       },
     }
     assert.are.same(
-      { configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability", isCast = false },
+      { configName = "MAGIC_VULNERABILITY", icon = 14395, name = "Vulnerability Bolt", isCast = false },
       adapter.iconStruct(1)
     )
     assert.is_true(adapter.iconStruct(4).isCast)
@@ -1137,13 +1137,13 @@ describe("adapter.abilityBook", function()
         end,
       }
     end
-    local surge = struct("COMBATV2_ABILITY_MAGIC_SURGE", { [name] = "Surge", [icon] = 14233.0, [level] = 7.0 })
+    local surge = struct("COMBATV2_ABILITY_MAGIC_SURGE", { [name] = "Surge<nbsp>On", [icon] = 14233.0, [level] = 7.0 })
     _G.config = {
       Param = { COMBATV2_ABILITY_NAME = name, COMBATV2_ABILITY_ICON = icon, COMBATV2_ABILITY_LEVEL_REQ = level },
       Enum = { BOOK = { values = { { 0, surge }, { 1, struct("COMBATV2_ABILITY_BARE", {}) } } } },
       Struct = { COMBATV2_ABILITY_MAGIC_SURGE = surge },
     }
-    local entry = { struct = "COMBATV2_ABILITY_MAGIC_SURGE", name = "Surge", icon = 14233, level = 7 }
+    local entry = { struct = "COMBATV2_ABILITY_MAGIC_SURGE", name = "Surge On", icon = 14233, level = 7 }
     assert.are.same({ entry }, adapter.abilityBook("BOOK"))
     assert.is_nil(adapter.abilityBook("MISSING"))
     assert.are.same(entry, adapter.abilityStruct("COMBATV2_ABILITY_MAGIC_SURGE"))

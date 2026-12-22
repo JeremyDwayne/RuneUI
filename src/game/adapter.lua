@@ -6,6 +6,7 @@
 local icons = require("src/data/icons")
 local ids = require("src/data/ids")
 local interfaces = require("src/game/interfaces")
+local util = require("src/lib/util")
 
 local adapter = {}
 
@@ -918,7 +919,7 @@ local function addNames(c, names)
   c:IterateDynamicComponents(function(child)
     local text = read(child, "content")
     if type(text) == "string" then
-      text = text:gsub("<[^>]*>", "")
+      text = util.plain(text)
       if text ~= "" then
         names[#names + 1] = text
       end
@@ -1071,14 +1072,14 @@ end
 
 -- Structs ---------------------------------------------------------------------------------------------------
 
--- struct's name and icon, each nil when it has none. Reads only these two params: reading some other params logs
--- a conversion error to the console.
+-- struct's name, without markup, and icon, each nil when it has none. Reads only these two params: reading some other
+-- params logs a conversion error to the console.
 local function nameAndIcon(struct)
   local nameParam, iconParam = config.Param.COMBATV2_ABILITY_NAME, config.Param.COMBATV2_ABILITY_ICON
   local name = nil
   local icon = nil
   if struct:HasParam(nameParam) then
-    name = struct:GetParamValue(nameParam)
+    name = util.plain(struct:GetParamValue(nameParam))
   end
   if struct:HasParam(iconParam) then
     icon = struct:GetParamValue(iconParam)

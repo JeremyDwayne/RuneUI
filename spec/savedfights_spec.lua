@@ -37,6 +37,14 @@ describe("savedfights", function()
     assert.are.equal(0, #savedfights.load(store, "c0000bbbb").list())
   end)
 
+  it("reads an ability's name saved with the game's markup without it", function()
+    local store = fakeStore()
+    local marked = fight("Vorago")
+    marked.abilities.RANGED_GALESHOT.name = "Basic<nbsp>Attack"
+    savedfights.load(store, "c0000aaaa").add(marked, "22:43")
+    assert.are.equal("Basic Attack", savedfights.load(store, "c0000aaaa").list()[1].abilities[1].name)
+  end)
+
   it("lists fights newest first and drops the oldest past the most it keeps", function()
     local store = fakeStore()
     local s = savedfights.load(store, "c0000aaaa")

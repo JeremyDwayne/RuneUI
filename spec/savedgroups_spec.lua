@@ -375,4 +375,10 @@ describe("savedgroups", function()
     end
     assert.are.same({ 8, 8, 3 }, { places.name, places.itemName, places.keybind })
   end)
+
+  it("reads a learned ability's name saved with the game's markup without it", function()
+    local s =
+      savedgroups.load(fakeStore({ known = { MELEE_BASIC_ATTACK = { name = "Basic<nbsp>Attack", icon = 21235 } } }))
+    assert.are.same({ name = "Basic Attack", icon = 21235 }, s.known().MELEE_BASIC_ATTACK)
+  end)
 end)

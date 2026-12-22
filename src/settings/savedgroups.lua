@@ -250,7 +250,7 @@ local function readKnown(saved)
       or type(key) == "string" and ids.isWeapon(key)
     if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
-      known[key] = { name = type(info.name) == "string" and info.name or nil, icon = icon }
+      known[key] = { name = type(info.name) == "string" and util.plain(info.name) or nil, icon = icon }
     end
   end
   return known

@@ -58,7 +58,7 @@ local function read(id, record)
     end
     abilities[i] = {
       key = ability.key,
-      name = type(ability.name) == "string" and ability.name or nil,
+      name = type(ability.name) == "string" and util.plain(ability.name) or nil,
       icon = type(ability.icon) == "number" and whole(ability.icon) or nil,
     }
   end

@@ -3,6 +3,7 @@
 local tooltip = {}
 
 local draw = require("src/ui/draw")
+local util = require("src/lib/util")
 
 local set = draw.set
 local rect = draw.rect
@@ -33,7 +34,7 @@ local function paragraphs(info)
     if part ~= "" then
       local lines = 1
       local width = 0
-      for word in part:gsub("<[^>]*>", ""):gmatch("%S+") do
+      for word in util.plain(part):gmatch("%S+") do
         if width == 0 then
           width = #word
         elseif width + 1 + #word > TOOLTIP_LINE_CHARS then

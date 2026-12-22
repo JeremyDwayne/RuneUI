@@ -109,7 +109,7 @@ describe("abilitybook", function()
   it("lists the books' abilities that have a cooldown under their cooldown's key and their book's source", function()
     local c = client({
       [MAGIC] = {
-        entry("MAGIC_DRAGONBREATH", "Dragon<nbsp>Breath", 10),
+        entry("MAGIC_DRAGONBREATH", "Dragon Breath", 10),
         entry("MAGIC_NO_COOLDOWN", "No Cooldown", 11),
         entry("MAGIC_NEW_ONE", "New One", 12),
       },

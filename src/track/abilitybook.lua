@@ -183,11 +183,6 @@ local STAND_IN = {
     ICE_ASYLUM INGENUITY_OF_THE_HUMANS DEMON_SLAYER DRAGON_SLAYER UNDEAD_SLAYER LIMITLESS SLAYING FEROCIOUS]],
 }
 
--- An ability's name as the game's books show it, without markup or the casting mode in brackets.
-local function plainName(name)
-  return (name:gsub("<nbsp>", " "):gsub("<[^>]*>", ""):gsub(" %(Targeted%)$", ""))
-end
-
 -- client is the src/game/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a
 -- book's { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's,
 -- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var. level(skill), varbit(name) and
@@ -222,7 +217,8 @@ function abilitybook.create(client)
   -- Adds an ability to list, or its name and icon to the forms of the one already there with its key, which the
   -- lowest level among its forms unlocks.
   local function add(list, keys, key, source, entry)
-    local name = plainName(entry.name)
+    -- Without the casting mode the game's books put in brackets.
+    local name = entry.name:gsub(" %(Targeted%)$", "")
     local known = keys[key]
     if known ~= nil then
       known.forms = known.forms or { { name = known.name, icon = known.sprite } }

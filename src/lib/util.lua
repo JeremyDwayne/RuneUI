@@ -46,9 +46,15 @@ function util.cut(line, chars)
   return line:sub(1, chars - 3):gsub("[%s,]+%S*$", "") .. "..."
 end
 
+-- The game's text without its markup: "Basic<nbsp>Attack" as "Basic Attack". An input field draws a tag as typed, and
+-- a tag's letters would count toward a name's width.
+function util.plain(text)
+  return (text:gsub("<nbsp>", " "):gsub("<[^>]*>", ""))
+end
+
 -- The first paragraph of a description, without tags or surrounding quotes.
 function util.firstLine(info)
-  local line = (info:match("^(.-)<br>") or info):gsub("<[^>]*>", "")
+  local line = util.plain(info:match("^(.-)<br>") or info)
   return line:match('^[%s"]*(.-)[%s";]*$')
 end
 
