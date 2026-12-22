@@ -2,29 +2,20 @@
 -- names, or the combat style a row gives as its source, else from a weapons rule that shows it with one style only.
 -- Pure.
 local catalog = require("src/catalog")
+local cooldowns = require("src/cooldowns")
 local showrules = require("src/showrules")
 
 local buffstyle = {}
 
--- The style of a struct's skill, by the word after COMBATV2_ABILITY_, _BUFF_, _DEBUFF_ or _PASSIVE_, and of a row's
--- source.
-local SKILLS = {
-  MAGIC = "magic",
-  RANGED = "ranged",
-  MELEE = "melee",
-  ATTACK = "melee",
-  STRENGTH = "melee",
-  NECROMANCY = "necromancy",
-  NECRO = "necromancy",
-  DEFENCE = "defensive",
-}
+-- The structs named by skill, as in COMBATV2_BUFF_MAGIC_, and the skill words of theirs no cooldown key starts with.
 local KINDS = { ABILITY = true, BUFF = true, DEBUFF = true, PASSIVE = true }
+local SKILLS = { NECRO = "necromancy", DEFENCE = "defensive" }
 
 -- The style a catalog row names through its struct or source, or nil.
 local function styleOf(row)
   local kind, skill = (row.struct or ""):match("^COMBATV2_(%u+)_(%u+)_")
-  local found = KINDS[kind] and SKILLS[skill]
-  return found or row.source and SKILLS[row.source:upper()]
+  local found = KINDS[kind] and (cooldowns.STYLES[skill] or SKILLS[skill])
+  return found or row.source and cooldowns.STYLES[row.source:upper()]
 end
 
 -- Each catalog sprite's style, from its first row that names one, else from its tooltip's name.

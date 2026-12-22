@@ -6,10 +6,9 @@ local spirits = require("src/spirits")
 
 local cooldowns = {}
 
--- Cooldown key prefixes that name a combat style. Melee abilities are split by skill, such as
--- STRENGTH_ASSAULT, and Dismember's cooldown is MELEE_DISMEMBER; DEFENCE and CONSTITUTION abilities belong to
--- no style.
-local STYLES = {
+-- The combat style of the word a cooldown key starts with. Melee abilities go by skill, such as STRENGTH_ASSAULT, but
+-- Dismember's cooldown is MELEE_DISMEMBER. DEFENCE and CONSTITUTION abilities belong to no style.
+cooldowns.STYLES = {
   MAGIC = "magic",
   NECROMANCY = "necromancy",
   RANGED = "ranged",
@@ -97,7 +96,7 @@ end
 
 -- "MAGIC_SUNSHINE" -> "magic": the combat style a cooldown key belongs to, or nil for a style-free one.
 function cooldowns.styleOf(key)
-  return STYLES[key:match("^(%u+)_")]
+  return cooldowns.STYLES[key:match("^(%u+)_")]
 end
 
 -- "MAGIC_SURGE_CHARGE2" -> "MAGIC_SURGE", "MELEE_DISMEMBER_RECAST_1" -> "MELEE_DISMEMBER": the ability a second
