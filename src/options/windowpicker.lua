@@ -49,9 +49,6 @@ function windowpicker.create(parent, x, y, w, h, deps)
   local listY = HEAD + 1
   local listW = w - 4
   local listH = h - listY - 2
-  local empty = text(layer, FONTS.body, ui.AlignMode.CENTRE, 2, listY, listW, 60)
-  set(empty, "rgb", COLOURS.mutedText)
-  set(empty, "content", "No window matches")
 
   local list
   -- Gives row's window its own opacity or takes it away, for a click cy down the row that lands where the list shows
@@ -92,6 +89,10 @@ function windowpicker.create(parent, x, y, w, h, deps)
     list.bar.wheel(row.check.check)
   end
   list.bar.grip(layer, list.barX, list.barY)
+  -- Built after the list, whose background would cover it.
+  local empty = text(layer, FONTS.body, ui.AlignMode.CENTRE, 2, listY, listW, 60)
+  set(empty, "rgb", COLOURS.mutedText)
+  set(empty, "content", "No window matches")
 
   -- Lists the windows whose label holds the query, under a heading for each group that has any.
   local function fill()

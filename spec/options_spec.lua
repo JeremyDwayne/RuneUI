@@ -228,6 +228,24 @@ describe("options", function()
     assert.is_false(window.configuring())
   end)
 
+  it("says over the Windows page's list that no window matches a search", function()
+    local _, window = optionsOnRoot()
+    window.open("windows")
+    fake.press("Add window")
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Search windows"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "zzz")
+    local list = fake.find(function(c)
+      return fake.hasHook(c, "ONSCROLLWHEEL") and fake.parentOf(fake.parentOf(c)) == fake.parentOf(field)
+    end)
+    local order = {}
+    for i, c in ipairs(fake.created) do
+      order[c] = i
+    end
+    assert.is_true(order[samples.label("No window matches")] > order[list])
+  end)
+
   it("closes the Style page's colour popup on Esc, then the window on the next", function()
     local _, window = optionsOnRoot()
     window.open("appearance")
