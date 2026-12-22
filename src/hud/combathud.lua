@@ -147,10 +147,12 @@ function combathud.create(hud, deps)
 
   -- Redraws the player frame, target frame, resource bars and ammo from the client, the target with a
   -- src/track/targeteffects debuffs() result, reading only what the modules on want. Returns the player and target
-  -- reads, the target model and whether an element's bounds changed.
+  -- reads, the target model and whether an element's bounds changed or the player frame went off or on, which moves
+  -- the upkeep buffs.
   local function updateBars(debuffs)
     local appearance = saved.appearance()
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
+    local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
     drawn.player = on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText)
       or NO_FRAME
@@ -171,7 +173,7 @@ function combathud.create(hud, deps)
     stacks = models.byAbility
     drawn.bars = models
     local rules = deps.rules()
-    local moved = resources.update(models, rules)
+    moved = resources.update(models, rules) or moved
     for _, def in ipairs(savedammo.ELEMENTS) do
       local element = saved.ammo()[def.id]
       local shows = rules.configuring or showrules.passes(element.rule, rules)

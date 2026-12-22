@@ -355,7 +355,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
   end
 
   -- { [name] = src/lib/layout anchor } for every anchored element, for reading alone. With upkeepAlone, the upkeep
-  -- buffs hang by UPKEEP_ALONE until they are placed.
+  -- buffs hang by UPKEEP_ALONE until they are placed, unless what it hangs them from hangs from them.
   function s.anchors(upkeepAlone)
     if not upkeepAlone or not isDefault("upkeepBuffs", anchors.upkeepBuffs) then
       return anchors
@@ -365,13 +365,17 @@ function savedlayout.load(store, windowHeight, windowWidth)
       out[name] = anchor
     end
     out.upkeepBuffs = UPKEEP_ALONE
-    return out
+    return cyclic(out, "upkeepBuffs") and anchors or out
   end
 
   -- Anchors name by a src/lib/layout anchor, or unanchors it when anchor is nil. The caller checks
-  -- layout.canAnchor first.
+  -- layout.canAnchor on s.anchors() first, so only the upkeep buffs' own anchor can close a loop, and they keep
+  -- UPKEEP_ALONE instead.
   function s.setAnchor(name, anchor)
     anchors[name] = copyAnchor(anchor)
+    if cyclic(anchors, name) then
+      anchors.upkeepBuffs = copyAnchor(UPKEEP_ALONE)
+    end
     store.set("anchors", anchors)
     if name == STACKS then
       local home = places.home

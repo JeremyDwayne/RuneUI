@@ -53,6 +53,30 @@ describe("settings", function()
     assert.is_nil(s.anchors().upkeepBuffs)
   end)
 
+  it("never hangs the upkeep buffs in a loop as the player frame and cooldown bars go off or on", function()
+    local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
+    local function under(target)
+      return { target = target, side = "bottom", align = "left", gap = 0, offset = 0 }
+    end
+    local function show(s, on)
+      s.setAppearance("playerFrame", on)
+      s.setAppearance("cooldownBars", on)
+    end
+    -- The cast bar hangs from them, so they cannot hang from it.
+    local s = settings.load(fakeStore())
+    s.setAnchor("castbar", under("upkeepBuffs"))
+    show(s, false)
+    assert.are.same(default, s.anchors().upkeepBuffs)
+    -- The target frame is hung from them while they are off the player frame, which hangs from the target frame.
+    s = settings.load(fakeStore())
+    s.setAnchor("player", under("target"))
+    show(s, false)
+    local alone = s.anchors().upkeepBuffs
+    s.setAnchor("target", under("upkeepBuffs"))
+    show(s, true)
+    assert.are.same(alone, s.anchors().upkeepBuffs)
+  end)
+
   it("round-trips positions, groups, markers and known abilities through the store", function()
     local store = groupsStore()
     local s = settings.load(store)
