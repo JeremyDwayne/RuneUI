@@ -31,6 +31,10 @@ function itemindex.create(read, last)
       end
     end
     nextID = to + 1
+    if nextID > last then
+      -- Only needed while reading, and as large as the lists themselves.
+      named, known = nil, nil
+    end
     return nextID > last
   end
 
