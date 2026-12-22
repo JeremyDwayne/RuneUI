@@ -446,7 +446,7 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
       draw.hideAll({ choice.button.bg, choice.button.label, choice.button.canvas }, not either)
       controls.showOption(choice.button, choice.id == bar.hands())
     end
-    reset.group.set("hidden", e.art() == nil)
+    reset.group.set("hidden", e.art() == tileicon.START[e.key()])
     for _, show in ipairs(shows) do
       show()
     end

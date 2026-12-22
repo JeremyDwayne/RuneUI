@@ -266,16 +266,24 @@ function savedgroups.load(store)
   local essence = stringsOnly(savedIndex.essence)
   -- How the player changed abilities' icons, src/settings/tileicon records by key.
   local icons = {}
+  for key, art in pairs(tileicon.START) do
+    icons[key] = art
+  end
   for key, art in pairs(util.tableOr(savedIndex.icons)) do
-    icons[key] = type(key) == "string" and tileicon.read(art) or nil
+    if type(key) == "string" then
+      icons[key] = tileicon.read(art)
+    end
   end
 
   -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and
   -- the changed icons.
   local function saveIndex()
     local art = {}
+    for key in pairs(tileicon.START) do
+      art[key] = tileicon.UNCHANGED
+    end
     for key, record in pairs(icons) do
-      art[key] = tileicon.saving(record)
+      art[key] = record ~= tileicon.START[key] and tileicon.saving(record) or nil
     end
     store.set(savedgroups.INDEX, {
       names = added,
@@ -594,9 +602,9 @@ function savedgroups.load(store)
     return putIcon(key, tileicon.withLabel(art, id, setting), same, preview)
   end
 
-  -- Puts the ability's own icon back, whole and in place, drawn as its bars' others are.
+  -- Puts the ability's icon back as it started, for most their own, whole and in place, drawn as its bars' others are.
   function s.resetTileIcon(key)
-    putIcon(key, nil, icons[key] == nil)
+    putIcon(key, tileicon.START[key], icons[key] == tileicon.START[key])
   end
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.

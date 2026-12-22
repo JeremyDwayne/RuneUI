@@ -1,5 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local buffmatch = require("src/track/buffmatch")
+local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local savedgroups = require("src/settings/savedgroups")
 local tileicon = require("src/settings/tileicon")
@@ -381,4 +382,26 @@ describe("savedgroups", function()
       savedgroups.load(fakeStore({ known = { MELEE_BASIC_ATTACK = { name = "Basic<nbsp>Attack", icon = 21235 } } }))
     assert.are.same({ name = "Basic Attack", icon = 21235 }, s.known().MELEE_BASIC_ATTACK)
   end)
+
+  it(
+    "starts the ammo icon's name along the top, clear of its count, until the player changes it or puts it back",
+    function()
+      local store = fakeStore()
+      local function name()
+        local art = savedgroups.load(store).tileIcon(ids.AMMO_KEY)
+        return art and art.labels and art.labels.itemName.place
+      end
+      assert.are.equal(2, name())
+      -- A profile whose bars were saved without it starts with it too.
+      local s = savedgroups.load(store)
+      s.setGroup("major", "size", 40)
+      assert.are.equal(2, name())
+      s.setTileLabel(ids.AMMO_KEY, "itemName", nil)
+      assert.is_nil(name())
+      s.resetTileIcon(ids.AMMO_KEY)
+      assert.are.equal(2, name())
+      s.setTileIcon(ids.AMMO_KEY, "zoom", 150)
+      assert.are.same({ 2, 150 }, { name(), savedgroups.load(store).tileIcon(ids.AMMO_KEY).zoom })
+    end
+  )
 end)

@@ -508,6 +508,8 @@ describe("cooldownpage", function()
   it("shows the settings of the icon clicked, and changes its picture on every bar from them", function()
     local h = openPage()
     assert.is_true(shows("Ammo in use"))
+    -- The ammo icon's name has a place of its own from the start, so there is nothing to reset.
+    assert.is_false(shows("Reset this icon"))
     choose(2)
     assert.are.same(MAJOR, h.saved.keys("major", "magic"))
     assert.is_false(shows("Ammo in use"))

@@ -4,6 +4,7 @@
 -- }, a src/settings/labels setting for each label that no longer follows its bar's. All but zoom, x and y are nil
 -- until set. Pure.
 local fields = require("src/settings/fields")
+local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local util = require("src/lib/util")
@@ -70,6 +71,13 @@ function tileicon.read(saved)
   local art = fields.read(FIELDS, saved)
   return fields.saving(FIELDS, art) ~= nil and art or nil
 end
+
+-- What an icon starts with until the player changes it, by key: the ammo's name along the top, as its count takes the
+-- bottom where other items' names go.
+tileicon.START = { [ids.AMMO_KEY] = tileicon.read({ labels = { itemName = { place = 2 } } }) }
+
+-- An icon that starts with changes and has none left, as it is saved, so it does not start with them again.
+tileicon.UNCHANGED = { zoom = DEFAULT.zoom }
 
 -- art as it is saved, only what it changes. A label's setting always says whether it shows, so one that matches the
 -- label's default is still the icon's own.
