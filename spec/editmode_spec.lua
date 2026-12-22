@@ -209,6 +209,15 @@ describe("edit mode", function()
     assert.is_false(shows("Cancel"))
   end)
 
+  it("names each element's anchor on its button again once a reset brings it back", function()
+    enterEditMode()
+    fake.press("Rotation, left, center  x")
+    assert.is_false(shows("Rotation, left, center  x"))
+    fake.press("Reset positions")
+    fake.press("Reset positions", 2)
+    assert.is_true(shows("Rotation, left, center  x"))
+  end)
+
   it("holds a press with a grab over the whole window, then puts it back over the element", function()
     local elements = enterEditMode()
     local tint = grab(elements.player)
@@ -322,6 +331,21 @@ describe("edit mode", function()
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
     assert.is_true(shows("Rotation, left, top  x"))
     assert.is_false(shows("Anchor Player to Rotation"))
+  end)
+
+  it("opens the anchor menu at the cursor when the mouse reports physical pixels", function()
+    local elements = enterEditMode()
+    fake.press("Rotation, left, center  x")
+    fake.press("Anchor")
+    local tint = overlayOf(elements.rotation)
+    tint.xyGlobal = { x = 150, y = 150 }
+    fake.mouse.x = 300
+    fake.mouse.y = 300
+    fake.hook(tint, "ONCLICK")
+    local menu = fake.parentOf(fake.find(function(_, d)
+      return d.content == "Anchor Player to Rotation"
+    end))
+    assert.are.same({ 150, 150 }, { menu.x, menu.y })
   end)
 
   it("cancels a pick on Esc and saves nothing", function()

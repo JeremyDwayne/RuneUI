@@ -247,8 +247,7 @@ function editmode.create(root, deps)
 
   -- Sizes o's tag to its element's current label, which says when it is locked, and moves its button beside it.
   local function showLabel(o)
-    o.title = labelOf(o.name)
-    o.label = o.title .. (o == locked and " locked" or "")
+    o.label = labelOf(o.name) .. (o == locked and " locked" or "")
     o.tagW = #o.label * CHAR_W + 10
     set(o.tag, "content", o.label)
     draw.size(o.tagBg, o.tagW, TAG_H)
@@ -278,7 +277,8 @@ function editmode.create(root, deps)
     o.buttonW = #"Anchor" * CHAR_W + 12
     showLabel(o)
     on(o.grab, "ONCLICK", function(_, x)
-      pressOverlay(o, x)
+      draw.pressAt(o.grab, x)
+      pressOverlay(o)
     end)
     on(o.grab, "ONRELEASE", function()
       releaseOverlay(o)
@@ -289,7 +289,8 @@ function editmode.create(root, deps)
     on(o.grab, "ONMOUSELEAVE", function()
       hoverOverlay(o, false)
     end)
-    on(o.button, "ONCLICK", function()
+    on(o.button, "ONCLICK", function(_, x)
+      draw.pressAt(o.button, x)
       pressButton(o)
     end)
     -- An element with a resize gets a handle in its bottom right corner: a mark on the overlay, and a clear hit
@@ -300,7 +301,8 @@ function editmode.create(root, deps)
       set(o.handle, "alpha", 0)
       set(o.handle, "hidden", true)
       on(o.handle, "ONCLICK", function(_, x)
-        pressHandle(o, x)
+        draw.pressAt(o.handle, x)
+        pressHandle(o)
       end)
       on(o.handle, "ONRELEASE", function()
         releaseHandle(o)
@@ -352,7 +354,8 @@ function editmode.create(root, deps)
   set(floatTag, "isShadowed", false)
   local floatButton = hitArea(rect(float, COLOURS.panel, 0, 0, 0, TAG_H))
   local floatButtonText = text(float, FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 200, TAG_H)
-  on(floatButton, "ONCLICK", function()
+  on(floatButton, "ONCLICK", function(_, x)
+    draw.pressAt(floatButton, x)
     pressButton(floatOwner)
   end)
   -- A resource bar's Match parent button, teal with a tick while on.
@@ -697,9 +700,7 @@ function editmode.create(root, deps)
   function mode.placeAll()
     showOverlays()
     resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
-    for name, o in pairs(overlays) do
-      placeOverlay(o, resolved[name])
-    end
+    refreshOverlays()
     if move ~= nil and move.to ~= nil then
       dragTo(move.cursorX, move.cursorY)
     end
@@ -708,10 +709,6 @@ function editmode.create(root, deps)
       dashedAt(pickOutline, r.x, r.y, r.w, r.h)
     end
     placeHidden()
-    local group = overlays[bardefs.GROUP]
-    if group ~= nil and group.title ~= labelOf(bardefs.GROUP) then
-      refreshOverlays()
-    end
     if stackPanel ~= nil then
       stackPanel.show()
     end
@@ -921,7 +918,6 @@ function editmode.create(root, deps)
       saved.setAnchor(o.name, nil)
       deps.refresh()
       mode.placeAll()
-      refreshOverlays()
     else
       startPick(o)
     end
@@ -961,12 +957,11 @@ function editmode.create(root, deps)
 
   -- A press starts dragging o's element with everything anchored to it; the drag re-resolves anchors with o's
   -- own anchor set aside, so o follows the cursor.
-  function pressOverlay(o, x)
+  function pressOverlay(o)
     if pick ~= nil then
       choose(o)
       return
     end
-    draw.pressAt(o.grab, x)
     local mx, my = cursor()
     if mx == nil then
       return
@@ -1010,12 +1005,11 @@ function editmode.create(root, deps)
 
   -- A press on o's handle starts resizing its element, which a release saves. While pressed the handle covers
   -- the window, as a dragged overlay's hit area does.
-  function pressHandle(o, x)
+  function pressHandle(o)
     if pick ~= nil then
       choose(o)
       return
     end
-    draw.pressAt(o.handle, x)
     local mx, my = cursor()
     if mx == nil then
       return
@@ -1116,7 +1110,6 @@ function editmode.create(root, deps)
     screenH = tonumber(root.height) or 0
     mode.placeAll()
     showToolbar()
-    refreshOverlays()
     showSnap()
     deps.changed()
   end
