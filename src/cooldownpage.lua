@@ -129,6 +129,10 @@ function cooldownpage.create(page, width, height, deps)
   local detailW = width - DETAIL_X - 14
   local detailRight = DETAIL_X + detailW
   local picker, iconEditor, editorDrag
+  -- Looked up on each call, as a profile switch replaces it.
+  local function tileIcon(key)
+    return saved.tileIcon(key)
+  end
 
   local function changed()
     manager.rebuild()
@@ -308,7 +312,7 @@ function cooldownpage.create(page, width, height, deps)
       deps.tooltip.show(content, px, py, size)
     end,
   }, { __index = deps.tooltip })
-  local preview = deps.view.cooldownGroup(stage, stageTooltip, nil, saved.tileIcon)
+  local preview = deps.view.cooldownGroup(stage, stageTooltip, nil, tileIcon)
 
   local function showPreview(group, models)
     local count = math.min(#models, (detailW - 20) // (group.size + group.gap))
@@ -1020,7 +1024,7 @@ function cooldownpage.create(page, width, height, deps)
   end
 
   iconEditor = iconeditor.create(page, DETAIL_X + (detailW - iconeditor.W) // 2, GRID_Y + GRID_H + 8, {
-    art = saved.tileIcon,
+    art = tileIcon,
     set = function(key, field, value)
       saved.setTileIcon(key, field, value)
       changed()

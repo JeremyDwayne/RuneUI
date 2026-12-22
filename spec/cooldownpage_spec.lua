@@ -414,6 +414,21 @@ describe("cooldownpage", function()
     assert.are.equal(held, fake.live(h.root))
   end)
 
+  it("shows the icons of the profile in use after a switch", function()
+    local h = openPage()
+    local function shown()
+      return fake.find(function(_, d)
+        return d.sprite == 501
+      end) ~= nil
+    end
+    h.saved.setTileIcon(MAJOR[1], "icon", 501)
+    h.page.rebuild()
+    assert.is_true(shown())
+    h.saved.newProfile(require("src/templates").LIST[1])
+    h.page.rebuild()
+    assert.is_false(shown())
+  end)
+
   it("searches icons as the player types, and again once every item is read", function()
     local h = openPage()
     local asked = {}

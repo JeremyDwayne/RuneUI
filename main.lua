@@ -169,13 +169,17 @@ local book = abilitybook.create({
 -- changed or an unlock var that changed.
 local unlocksStale = false
 local look = nil
+-- Looked up on each call, as a profile switch replaces it.
+local function tileIcon(key)
+  return saved.tileIcon(key)
+end
 local bars = cooldownbars.create({
   elements = elements,
   saved = saved,
   tracker = tracker,
   book = book,
   create = function()
-    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo, saved.tileIcon)
+    local bar = view.cooldownGroup(hud, tooltip, adapter.abilityInfo, tileIcon)
     view.holdable({ bar })
     if look ~= nil then
       bar.setLook(look)
