@@ -97,7 +97,7 @@ end
 -- anchors against their bounds. Called at load and on a tick where an element's bounds changed. Returns the resolved
 -- positions and, by name, the rect each anchored element was placed against.
 function view.arrange(elements, positions, anchors, homes)
-  barfit.fit(elements, anchors)
+  barfit.fit(elements, anchors, homes)
   local group = elements[bardefs.GROUP]
   if group ~= nil then
     group.pack(elements)

@@ -397,6 +397,10 @@ describe("cooldownbars", function()
     end
     h.update()
     assert.are.same({ 2, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
+    -- In columns those four are its height, which moves what is under it, so it is as tall as its list.
+    h.saved.setGroup("rotation", "grow", "right")
+    h.update()
+    assert.are.same({ group.size, 2 * step - group.gap }, { bounds.w, bounds.h })
   end)
 
   it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()

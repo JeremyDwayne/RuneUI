@@ -221,6 +221,8 @@ function anchorpick.create(edit)
   -- Anchors the popup's element at spot, keeping its spacing.
   function pick.anchor(spot)
     local name = subject()
+    matchparent.keepWidth(saved, name, edit.elements)
+    edit.refreshHud()
     save(name, { target = pick.target, side = spot.side, align = spot.align, offset = 0 })
     open(name)
   end

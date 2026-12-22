@@ -23,21 +23,20 @@ function matchparent.on(saved, name)
   return true
 end
 
--- Has the bars match their parent, or each take its own width.
-function matchparent.flip(saved, name)
-  local match = not matchparent.on(saved, name) and "parent"
-  for _, bar in ipairs(matchparent.bars(saved, name)) do
-    saved.setBar(bar, "match", match)
+-- Saves the width each of the bars draws at, if name stands for any, as its own, which it takes once it no longer
+-- matches or, for adrenaline, has no parent. elements are src/elements/view's by name.
+function matchparent.keepWidth(saved, name, elements)
+  for _, bar in ipairs(matchparent.bars(saved, name) or {}) do
+    saved.setBar(bar, "width", elements[bar].width())
   end
 end
 
--- Keeps the width that bars which match their parent have, for clearing name's anchor. elements are
--- src/elements/view's by name.
-function matchparent.keepWidth(saved, name, elements)
-  if matchparent.on(saved, name) then
-    for _, bar in ipairs(matchparent.bars(saved, name)) do
-      saved.setBar(bar, "width", elements[bar].width())
-    end
+-- Has the bars match their parent, or each keep the width it has.
+function matchparent.flip(saved, name, elements)
+  local match = not matchparent.on(saved, name) and "parent"
+  matchparent.keepWidth(saved, name, elements)
+  for _, bar in ipairs(matchparent.bars(saved, name)) do
+    saved.setBar(bar, "match", match)
   end
 end
 
