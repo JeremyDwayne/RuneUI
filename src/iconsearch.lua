@@ -1,5 +1,5 @@
 -- The search in src/iconeditor over every icon a tile can take: the abilities' and spells', the buffs' and debuffs',
--- and every named item's. Pure.
+-- and the named items src/adapter reads. Pure.
 local search = require("src/search")
 
 local iconsearch = {}

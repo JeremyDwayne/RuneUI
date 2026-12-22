@@ -1378,10 +1378,13 @@ local function readWearable(objID)
       return name, true
     end
   end
-  return name, false
+  if obj.isStockmarket then
+    return name, false
+  end
 end
 
--- An item id's name and whether it can be worn or wielded, for src/itemindex, or nil for no item.
+-- An item id's name and whether it can be worn or wielded, for src/itemindex, or nil for no item and for one that is
+-- neither worn nor sold on the Grand Exchange, which leaves out items the game holds and players cannot get.
 function adapter.readItem(objID)
   local ok, name, wearable = pcall(readWearable, objID)
   if ok then

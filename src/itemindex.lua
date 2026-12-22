@@ -1,6 +1,6 @@
--- The game's items by name, read a batch at a time so no frame reads them all: those a player can wear or wield as
+-- The items src/adapter names, read a batch at a time so no frame reads them all: those a player can wear or wield as
 -- Buffs search rows, since a pocket item such as a grimoire, scripture or scrimshaw shows on the buff bar as itself
--- while it is active, and every one for the icon search. Pure: the client is read through the reader it is given.
+-- while it is active, and all of them for the icon search. Pure: the client is read through the reader it is given.
 local itemindex = {}
 
 -- An index over item ids 0 to last. read(objID) returns an item's name and whether it can be worn or wielded, or nil

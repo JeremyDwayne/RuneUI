@@ -249,11 +249,12 @@ local function loadBars(bars)
 end
 
 describe("adapter.readItem", function()
-  it("names an item and says whether it can be worn or wielded, and reads nil for no item", function()
+  it("names an item that can be worn, or bought on the Grand Exchange, and reads nil for any other", function()
     local items = {
       [51813] = { name = "Scripture of Jas", interfaceOpNames = { "Drop" } },
       [51814] = { name = "Scripture of Jas", interfaceOpNames = { "Check charge", "Wear", "Destroy" } },
       [4151] = { name = "Abyssal whip", interfaceOpNames = { "Wield" } },
+      [2434] = { name = "Prayer potion (4)", interfaceOpNames = { "Drink" }, isStockmarket = true },
     }
     _G.config = {
       Obj = {
@@ -262,7 +263,8 @@ describe("adapter.readItem", function()
         end,
       },
     }
-    assert.are.same({ "Scripture of Jas", false }, { adapter.readItem(51813) })
+    assert.are.same({ "Prayer potion (4)", false }, { adapter.readItem(2434) })
+    assert.is_nil(adapter.readItem(51813))
     assert.are.same({ "Scripture of Jas", true }, { adapter.readItem(51814) })
     assert.are.same({ "Abyssal whip", true }, { adapter.readItem(4151) })
     assert.is_nil(adapter.readItem(1))
