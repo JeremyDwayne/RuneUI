@@ -297,6 +297,18 @@ describe("partyframe", function()
     assert.is_truthy(label("9,372"))
   end)
 
+  it("names no member once the cell under the mouse hides, as the client sends no leave for one", function()
+    local element, tracker = view.partyGrid(fake.component(), view.tooltip(fake.component())), party.tracker()
+    draws(element, tracker, reads(PARTY))
+    local cell = fake.find(function(_, d)
+      return d.parent == element.layer and d.hooks.ONMOUSEOVER ~= nil
+    end)
+    fake.hook(cell, "ONMOUSEOVER")
+    element.update({ hidden = true })
+    draws(element, tracker, reads(PARTY))
+    assert.is_nil(element.hovered())
+  end)
+
   it("names the member whose cell the mouse is over, with no Shift held and the group window closed", function()
     local root = fake.component()
     local element, tracker = view.partyGrid(root, view.tooltip(root, true)), party.tracker()

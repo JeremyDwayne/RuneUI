@@ -329,14 +329,17 @@ function partyframe.create(root, tooltip)
 
   function grid.update(model)
     set(layer, "hidden", model.hidden)
+    current = model.cells or NO_CELLS
+    -- The client sends no leave for a cell that hides under the mouse.
+    if hover.over ~= nil and current[hover.over] == nil then
+      hover.over = nil
+    end
     if model.hidden then
-      current = NO_CELLS
       if hover.index ~= nil then
         tooltip.hide()
       end
       return false
     end
-    current = model.cells
     for i, c in ipairs(current) do
       if cells[i] == nil then
         cells[i] = buildCell(layer)
