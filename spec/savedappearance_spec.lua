@@ -91,6 +91,8 @@ describe("savedappearance", function()
       textColour = "auto",
       playerColour = "default",
       targetColour = "default",
+      playerHealthColour = false,
+      targetHealthColour = false,
       border = "runeui",
       lifepoints = "short",
       playerWidth = 250,

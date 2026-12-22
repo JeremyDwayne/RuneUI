@@ -230,6 +230,7 @@ function partypage.create(page, width, height, deps, state)
         rgbOf = function(value)
           return style.partyRgb(value, deps.tracker.style())
         end,
+        health = tier(nil, nil, "healthColour"),
       }),
       {
         kind = "foot",

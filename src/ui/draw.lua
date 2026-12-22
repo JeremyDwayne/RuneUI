@@ -16,7 +16,7 @@ draw.FONTS = {
 draw.COLOURS = {
   border = 0x000000,
   track = 0x1a1d21,
-  healthTrack = 0x111111,
+  healthTrack = style.EMPTY_HEALTH,
   adrenaline = 0xffb000,
   text = 0xffffff,
   emptyBlock = 0x22262b,
@@ -789,6 +789,22 @@ function draw.opaque(rgb)
   return (rgb << 8) | 0xFF
 end
 
+-- Adds stops, as src/settings/style healthLook gives them, to canvas as a strip w by h at x, y that runs from no health
+-- at its left to full at its right.
+function draw.addBlend(canvas, x, y, w, h, stops)
+  local right, rgb = w, stops[1].rgb
+  for _, stop in ipairs(stops) do
+    local left = w * stop.at // 100
+    if left < right then
+      canvas:AddGradientH(x + left, y, right - left, h, draw.opaque(stop.rgb), draw.opaque(rgb))
+    end
+    right, rgb = left, stop.rgb
+  end
+  if right > 0 then
+    canvas:AddRectangle(x, y, right, h, draw.opaque(rgb))
+  end
+end
+
 -- A text config for a canvas's AddText: font, a ui.AlignMode across, centred down, in rgb with a shadow.
 function draw.textConfig(font, horizontal, rgb)
   local config = ui.TextDataConfig.new()
@@ -895,6 +911,11 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     rgb = value
     draw.set(solid, "rgb", rgb)
     paint()
+  end
+
+  -- Colours the empty part, where the track behind the bar shows it in the same colour.
+  function bar.setTrack(value)
+    draw.set(cover, "rgb", value)
   end
 
   -- Moves and resizes the bar, repainting the gradient at a new size.

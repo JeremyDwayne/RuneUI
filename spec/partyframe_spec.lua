@@ -99,6 +99,32 @@ describe("partyframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("colours each cell by its own member's health, on the part its group size picks", function()
+    local element, tracker = grid()
+    local value =
+      { on = true, missing = false, marks = { { at = 100, colour = "black" }, { at = 50, colour = "red" } } }
+    -- How many shown flat parts of the cells are in rgb.
+    local function count(rgb)
+      local n = 0
+      for _, c in ipairs(fake.created) do
+        n = n + (c.rgb == rgb and c.height == 38 and fake.shown(c) and 1 or 0)
+      end
+      return n
+    end
+    local function cells(missing)
+      value = { on = true, missing = missing, marks = value.marks }
+      element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
+      draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
+      return { count(0x1a1a1a), count(0xc8281c) }
+    end
+    assert.are.same({ 1, 1 }, cells(false))
+    -- Every member's health left stays black, and Brunt's missing health is the cover and the track behind it.
+    assert.are.same({ 3, 1 }, cells(true))
+    fake.writes = 0
+    draws(element, tracker, reads(PARTY, { Oakhelm = 12000, Brunt = 3000 }))
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("draws a group size's own font, label sizes, edge and text colour, and the HUD's until it has them", function()
     local element, tracker = grid()
     local group = reads(PARTY)

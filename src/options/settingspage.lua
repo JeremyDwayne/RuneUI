@@ -4,6 +4,7 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local form = require("src/ui/form")
 local labeltable = require("src/options/labeltable")
 local settingsrows = require("src/options/settingsrows")
 local style = require("src/settings/style")
@@ -233,8 +234,9 @@ function settingspage.create(page, width, height, deps, state, define, plain)
 
   -- A colour row choosing field from choices, each { id, label }, or a hex number: a bar in the colour with its
   -- name, or its hex, that opens the colour popup under it, or over it near the page's foot, with a white ring
-  -- while open. rgbOf(value) is the colour of a choice's id or a saved value.
-  local function colourRow(label, field, choices, rgbOf)
+  -- while open. rgbOf(value) is the colour of a choice's id or a saved value, and healthField the field that holds the
+  -- colour's src/lib/healthcolour value, or nil.
+  local function colourRow(label, field, choices, rgbOf, healthField)
     local row = settingRow(label)
     local barX = rowRight - COLOUR_BAR_W
     local barY = (ROW_H - COLOUR_BAR_H) // 2
@@ -254,13 +256,22 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         saved.setAppearance(field, value, unsaved)
         changed()
       end,
+      health = healthField and {
+        get = function()
+          return saved.appearance()[healthField]
+        end,
+        set = function(value, unsaved)
+          saved.setAppearance(healthField, value, unsaved)
+          changed()
+        end,
+      },
     }
     on(hit, "ONCLICK", function(_, _, y)
       if not shows(row, barY + y) then
         return
       end
       local top = rows.top(row) + barY
-      colourPopup.openBeside(rowRight, top, top + COLOUR_BAR_H, setting)
+      colourPopup.openBeside(rowRight, top, top + COLOUR_BAR_H, setting, barX)
       openField = field
       redraw()
     end)
@@ -270,19 +281,25 @@ function settingspage.create(page, width, height, deps, state, define, plain)
       local value = appearance[field]
       local rgb = rgbOf(value)
       local ring = openField == field
-      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring)
+      local stops, blendKey = form.blend(setting)
+      local key = tostring(value) .. ":" .. rgb .. ":" .. tostring(ring) .. blendKey
       if key == drawn then
         return
       end
       drawn = key
       local choice = type(value) == "string" and style.find(choices, value)
-      local name = choice and choice.label or style.formatHex(rgb)
+      local name = stops and form.BY_HEALTH or choice and choice.label or style.formatHex(rgb)
       canvas:Clear()
       canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
       local edge = ring and COLOURS.ring or COLOURS.mutedText
       canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
       local inset = ring and 3 or 2
-      canvas:AddRectangle(inset, inset, COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset, draw.opaque(rgb))
+      local w, h = COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset
+      if stops ~= nil then
+        draw.addBlend(canvas, inset, inset, w, h, stops)
+      else
+        canvas:AddRectangle(inset, inset, w, h, draw.opaque(rgb))
+      end
       draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
     end
     buildColourPopup()

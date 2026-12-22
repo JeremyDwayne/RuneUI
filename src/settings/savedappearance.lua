@@ -98,6 +98,9 @@ local FIELDS = {
   textColour = fields.option(styling.TEXT_COLOURS, "auto"),
   playerColour = fields.colour(styling.BAR_COLOURS, "default"),
   targetColour = fields.colour(styling.BAR_COLOURS, "default"),
+  -- What each unit frame takes in place of its colour while that changes with health.
+  playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
+  targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
   border = fields.option(styling.BORDERS, "runeui"),
   lifepoints = fields.option(frames.LIFEPOINTS, "short"),
   -- Each unit frame's width and height.

@@ -49,17 +49,12 @@ local function styleLabel(label, font, look, dark, rgb)
   set(label, "isShadowed", look.shadow and not dark)
 end
 
--- Whether a fill of a w wide cell reaches past content in text of points size in a label's box, { x, w, column }
--- from the cell's left edge, aligned to its column.
-local function covers(fill, w, box, content, points)
+-- Whether Auto draws content dark over the cell at p, w wide and filled to fill, in text of points size in a label's
+-- box, { x, w, column } from the cell's left edge, aligned to its column.
+local function darkOver(p, fill, w, box, content, points)
   local textW = #content * points * CHAR_W
-  local right = box.x + box.w
-  if box.column == 0 then
-    right = box.x + textW
-  elseif box.column == 1 then
-    right = box.x + (box.w + textW) / 2
-  end
-  return fill ~= nil and fill >= math.min(1, right / w)
+  local left = box.x + (box.w - textW) * box.column / 2
+  return hudparts.darkText(p, fill, math.max(0, left / w), math.min(1, (left + textW) / w))
 end
 
 -- Each of tier id's labels' hudparts.resolve style by id in look, a src/settings/style look, as cells over the rows
@@ -312,18 +307,17 @@ function partyframe.create(root, tooltip)
         c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
       fit(p, name, number)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
-      p.fill.setColour(own.rgb)
       p.fill.setTexture(look.texture)
     end
     if refit or p.named ~= c.name then
       p.named, p.shownName = c.name, labels.cut(c.name, p.nameBox.w, name.points)
     end
-    local nameDark = own.bright and name.rgb == nil and covers(c.fill, w, p.nameBox, p.shownName, name.points)
-    local numberDark = own.bright
-      and number.rgb == nil
+    hudparts.colourHealth(p, p.fill, p.track, own.rgb, own.health, c.fill, own.auto)
+    local nameDark = name.rgb == nil and darkOver(p, c.fill, w, p.nameBox, p.shownName, name.points)
+    local numberDark = number.rgb == nil
       and c.text ~= nil
       and p.numberBox ~= nil
-      and covers(c.fill, w, p.numberBox, c.text, number.points)
+      and darkOver(p, c.fill, w, p.numberBox, c.text, number.points)
     if refit or p.nameDark ~= nameDark or p.numberDark ~= numberDark then
       p.nameDark, p.numberDark = nameDark, numberDark
       styleLabel(p.name, name.font, own, nameDark, name.rgb)
@@ -335,7 +329,7 @@ function partyframe.create(root, tooltip)
     end
     set(p.border, "hidden", false)
     set(p.track, "hidden", false)
-    set(p.track, "rgb", c.fill == nil and IDLE or COLOURS.healthTrack)
+    set(p.track, "rgb", c.fill == nil and IDLE or p.missingRgb)
     p.fill.setFill(c.fill)
     showMark(p, c.state, w - 2, h - 2)
     set(p.name, "hidden", not name.setting.on)

@@ -84,7 +84,8 @@ local function unitFrame(root, kind, power)
   local game = gameFrame(layer)
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local value = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
-  -- The bars labels sit on, each with its top, height, the fill shown and whether that wants Auto's dark text.
+  -- The bars labels sit on, each with its top, height, the fill shown and whether that wants Auto's dark text. The
+  -- health bar's last two are hudparts.colourHealth's, for the last model's fill, goal.
   local healthBar = { y = 1, h = 0, bright = false }
   local prayerBar = { y = 0, h = 0, bright = false }
   -- Each label with its saved setting's id, its bar, its text role and its box at the HUD's size; see labels.place.
@@ -135,8 +136,9 @@ local function unitFrame(root, kind, power)
     end
   end
 
-  -- Places each label where its setting says on its bar, in its font, and notes where it ends, or its middle when its
-  -- text is centred. A bar shorter than its text gives it a box as tall as the text, up from the frame's foot.
+  -- Places each label where its setting says on its bar, in its font, and notes where it ends, its middle when its text
+  -- is centred and its start when its text is at the left. A bar shorter than its text gives it a box as tall as the
+  -- text, up from the frame's foot.
   local function placeLabels()
     for _, part in ipairs(parts) do
       local text = hudparts.resolve(shown.labels[part.id], shown, part.role)
@@ -147,21 +149,29 @@ local function unitFrame(root, kind, power)
       local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
       part.right = x + w
       part.centre = column == 1 and x + w / 2 or nil
+      part.left = column == 0 and x or nil
       set(part.label, "hidden", not text.on)
     end
   end
 
-  -- Styles the labels, one with no colour of its own dark once a bright fill reaches its right end.
+  -- Styles the labels, one with no colour of its own dark over a bright part of its bar.
   local function styleLabels()
     for _, part in ipairs(parts) do
       local on, text = part.bar, part.style
       local dark = false
-      if text.rgb == nil and on.bright and on.fill ~= nil then
-        local right = part.centre and part.centre + labels.width(part.text or "", text.points) / 2 or part.right
-        dark = on.fill >= (right - 1) / (bounds.w - 2)
+      if text.rgb == nil and (on.bright or on.open) then
+        local w = labels.width(part.text or "", text.points)
+        local right = part.centre and part.centre + w / 2 or part.right
+        local left = part.left or right - w
+        dark = hudparts.darkText(on, on.fill, (left - 1) / (bounds.w - 2), (right - 1) / (bounds.w - 2))
       end
       hudparts.styleFont(part.label, text.font, shown, dark, text.rgb)
     end
+  end
+
+  -- Colours the health bar for the last model's fill, once as it changes and not as the bar eases to it.
+  local function colourHealth()
+    hudparts.colourHealth(healthBar, health, track, shown[kind], shown.health[kind], healthBar.goal, shown.auto)
   end
 
   local function showText(part, content)
@@ -184,6 +194,8 @@ local function unitFrame(root, kind, power)
     else
       health.easeTo(model.fill)
     end
+    healthBar.goal = model.fill
+    colourHealth()
     showText(parts[1], model.name)
     showText(parts[2], model.valueText)
     if power then
@@ -223,9 +235,7 @@ local function unitFrame(root, kind, power)
     local size = look.frames[kind]
     local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
     resize(size.width, size.height, size.prayer)
-    local rgb = look[kind]
-    healthBar.bright = look.auto and style.dark(rgb)
-    health.setColour(rgb)
+    colourHealth()
     health.setTexture(look.texture)
     if power then
       prayerBar.bright = look.auto and style.dark(look.prayer)

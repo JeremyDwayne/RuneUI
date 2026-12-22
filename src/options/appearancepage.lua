@@ -162,13 +162,13 @@ function appearancepage.create(page, width, height, deps, state)
 
     b.heading("Unit frames")
     for _, row in ipairs({
-      { "Player colour", "playerColour" },
-      { "Target colour", "targetColour" },
+      { "Player colour", "playerColour", "playerHealthColour" },
+      { "Target colour", "targetColour", "targetHealthColour" },
       { "Prayer colour", "prayerColour" },
     }) do
       b.colour(row[1], row[2], style.BAR_COLOURS, function(value)
         return style.barRgb(row[2], value, deps.tracker.style())
-      end)
+      end, row[3])
     end
     b.choiceSetting("Bar texture", TEXTURES, "texture", 120)
     b.choiceSetting("Frame border", style.BORDERS, "border", 120)

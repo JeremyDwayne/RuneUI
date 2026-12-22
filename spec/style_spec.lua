@@ -191,6 +191,26 @@ describe("style.look", function()
     assert.are.same({ 0xb3160c, 0x38a02e }, { unarmed.player, unarmed.target })
   end)
 
+  it("colours the health left or the missing health by the nearest whole percent, and neither while off", function()
+    local marks = { { at = 100, colour = "black" }, { at = 20, colour = "red" } }
+    local function colours(fill, changes)
+      local own = { on = true, missing = false, marks = marks }
+      for field, v in pairs(changes or {}) do
+        own[field] = v
+      end
+      local look = style.look(appearance({ playerHealthColour = own }), nil)
+      return { style.healthRgb(look.player, look.health.player, fill) }
+    end
+    local black, red, empty = 0x1a1a1a, 0xc8281c, style.EMPTY_HEALTH
+    assert.are.same({ black, empty }, colours(1))
+    assert.are.same({ style.mix(red, black, 0.5), empty }, colours(0.6))
+    assert.are.same(colours(0.6), colours(0.6049))
+    assert.are.same({ red, empty }, colours(0.1))
+    assert.are.same({ black, empty }, colours(nil))
+    assert.are.same({ black, style.mix(red, empty, 0.5) }, colours(0.6, { missing = true }))
+    assert.are.same({ style.FRAME_COLOURS.player, empty }, colours(0.1, { on = false }))
+  end)
+
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
     assert.are.same({
       family = "noto",

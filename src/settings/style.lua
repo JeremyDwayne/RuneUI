@@ -116,6 +116,9 @@ style.RUN_BORDERS = { { id = "light", label = "Running light" }, table.unpack(st
 -- What every highlight's Default colour is.
 style.HIGHLIGHT_GOLD = bardefs.GOLD
 
+-- The empty part of a health bar.
+style.EMPTY_HEALTH = 0x111111
+
 -- What Default means for each colour field of the appearance.
 style.DEFAULT_COLOURS = {
   playerColour = style.FRAME_COLOURS.player,
@@ -335,6 +338,47 @@ local function barLooks(bars, appearance, equippedStyle)
   return looks
 end
 
+-- A src/lib/healthcolour value as a frame draws it, rgbOf giving each of its colours as rgb: { stops, left }, or nil
+-- while it is off. stops are { at, rgb } each from the highest percent down. While the missing health changes colour,
+-- left is the rgb the health left keeps, the first mark's, and the missing health blends from the empty bar's.
+function style.healthLook(value, rgbOf)
+  if not value or not value.on then
+    return nil
+  end
+  local stops, left = {}, nil
+  for i, mark in ipairs(value.marks) do
+    stops[i] = { at = mark.at, rgb = rgbOf(mark.colour) }
+  end
+  if value.missing then
+    left, stops[1].rgb = stops[1].rgb, style.EMPTY_HEALTH
+  end
+  return { stops = stops, left = left }
+end
+
+-- The colour of a healthLook's stops at percent, blended between the two either side of it.
+function style.stopRgb(stops, percent)
+  for i, stop in ipairs(stops) do
+    if percent >= stop.at then
+      local over = stops[i - 1]
+      return over and style.mix(stop.rgb, over.rgb, (percent - stop.at) / (over.at - stop.at)) or stop.rgb
+    end
+  end
+  return stops[#stops].rgb
+end
+
+-- The colours of the health left and the health missing in a frame of rgb filled to fill, 0 to 1, nil counting as
+-- full: health's, a healthLook at the nearest whole percent, or rgb over the empty bar with none.
+function style.healthRgb(rgb, health, fill)
+  if health == nil then
+    return rgb, style.EMPTY_HEALTH
+  end
+  local now = style.stopRgb(health.stops, math.floor((fill or 1) * 100 + 0.5))
+  if health.left ~= nil then
+    return health.left, now
+  end
+  return now, style.EMPTY_HEALTH
+end
+
 -- A party tier's saved colour as rgb, Combat style taking equippedStyle's colour.
 function style.partyRgb(saved, equippedStyle)
   local default = style.FRAME_COLOURS.party
@@ -354,16 +398,18 @@ local function partyLooks(tiers, appearance, equippedStyle)
     local edge = style.find(style.EDGES, tier.edge == "hud" and appearance.edge or tier.edge)
     local textColour =
       style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
-    local rgb = style.partyRgb(tier.colour, equippedStyle)
     looks[id] = {
-      rgb = rgb,
+      rgb = style.partyRgb(tier.colour, equippedStyle),
+      health = style.healthLook(tier.healthColour, function(colour)
+        return style.partyRgb(colour, equippedStyle)
+      end),
       labels = tier.labels,
       family = family,
       tagFont = noto[tier.tagSize],
       outline = edge.outline,
       shadow = edge.shadow,
       text = textColour.rgb,
-      bright = textColour.id == "auto" and style.dark(rgb),
+      auto = textColour.id == "auto",
     }
   end
   return looks
@@ -397,6 +443,11 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local function plateRgb(field)
     return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
   end
+  local function healthLook(frame)
+    return style.healthLook(appearance[frame .. "HealthColour"], function(colour)
+      return style.barRgb(frame .. "Colour", colour, equippedStyle)
+    end)
+  end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
     -- By text role.
@@ -412,6 +463,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
     target = style.barRgb("targetColour", appearance.targetColour, equippedStyle),
     prayer = style.barRgb("prayerColour", appearance.prayerColour, equippedStyle),
+    -- Each unit frame's healthLook.
+    health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
     border = appearance.border,
     frames = {

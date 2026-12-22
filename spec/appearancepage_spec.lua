@@ -481,6 +481,100 @@ describe("appearance page", function()
     assert.are.equal(0xff0000, saved.appearance().playerColour)
   end)
 
+  describe("a colour that changes with health", function()
+    -- Opens Player colour's popup and turns it on. Returns what open() does, with the strip's hit area last.
+    local function turnedOn()
+      local page, saved, refreshed, _, _, store = open()
+      samples.pressPlayerColour()
+      fake.press("Colour by health")
+      page.follow()
+      return page,
+        saved,
+        refreshed,
+        store,
+        fake.find(function(c, d)
+          return d.width == 334 and fake.hasHook(c, "ONCLICK")
+        end)
+    end
+
+    -- The saved marks as "percent colour" each.
+    local function marks(saved)
+      local out = {}
+      for i, mark in ipairs(saved.appearance().playerHealthColour.marks) do
+        out[i] = mark.at .. " " .. mark.colour
+      end
+      return out
+    end
+
+    -- Where a percent sits across the strip's hit area.
+    local function across(percent)
+      return 7 + 320 * percent // 100
+    end
+
+    it("turns on from the popup, keeping the colour at full health, and off again to it", function()
+      local page, saved = turnedOn()
+      assert.are.same({ "100 default", "20 gold" }, marks(saved))
+      assert.is_truthy(label("Health left"))
+      fake.press("Colour by health")
+      page.follow()
+      assert.is_nil(label("Health left"))
+      assert.are.same({ false, "default" }, {
+        saved.appearance().playerHealthColour.on,
+        saved.appearance().playerColour,
+      })
+      fake.hook(chip("Blue"), "ONCLICK")
+      assert.are.equal("blue", saved.appearance().playerColour)
+    end)
+
+    it("picks the chosen mark's colour, and colours the missing health instead", function()
+      local _, saved, _, _, strip = turnedOn()
+      fake.hook(chip("Red"), "ONCLICK")
+      fake.hook(strip, "ONCLICK", across(100), 5)
+      fake.hook(strip, "ONRELEASE")
+      fake.hook(chip("Black"), "ONCLICK")
+      fake.press("Missing")
+      assert.are.same({ "100 black", "20 red" }, marks(saved))
+      assert.is_true(saved.appearance().playerHealthColour.missing)
+      assert.are.equal("default", saved.appearance().playerColour)
+    end)
+
+    it("adds a mark where the strip is pressed and drags it, saving once on release", function()
+      local page, saved, _, store, strip = turnedOn()
+      local writes = store.writes
+      fake.mouse.x, fake.mouse.y = 300, 300
+      fake.hook(strip, "ONCLICK", across(60), 5)
+      fake.mouse.x = 300 - 32
+      page.follow()
+      assert.are.equal(writes, store.writes)
+      fake.hook(strip, "ONRELEASE")
+      assert.are.equal(writes + 1, store.writes)
+      fake.hook(chip("Blue"), "ONCLICK")
+      assert.are.same({ "100 default", "50 blue", "20 gold" }, marks(saved))
+      fake.press("Remove")
+      assert.are.same({ "100 default", "20 gold" }, marks(saved))
+      assert.is_nil(label("Remove"))
+    end)
+
+    it("puts the marks back when the popup closes on a drag, and saves nothing for a mark only chosen", function()
+      local page, saved, _, store, strip = turnedOn()
+      local writes = store.writes
+      fake.hook(strip, "ONCLICK", across(20) + 4, 5)
+      fake.hook(strip, "ONRELEASE")
+      fake.hook(strip, "ONCLICK", across(60), 5)
+      assert.are.equal(3, #marks(saved))
+      page.closePopups()
+      assert.are.same({ { "100 default", "20 gold" }, writes }, { marks(saved), store.writes })
+    end)
+
+    it("makes no writes on a redraw or a frame with nothing changed", function()
+      local page = turnedOn()
+      fake.writes = 0
+      page.open()
+      page.follow()
+      assert.are.equal(0, fake.writes)
+    end)
+  end)
+
   it("closes the colour popup on a click anywhere else on the page, saving nothing", function()
     local _, saved, _, _, _, store = open()
     samples.pressPlayerColour()

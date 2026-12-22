@@ -172,6 +172,23 @@ describe("partypage", function()
     assert.are.equal("gold", saved.partyTiers().raid.colour)
   end)
 
+  it("saves a colour that changes with health to the chosen size, and copies it to the rest", function()
+    local page, saved = open()
+    local swatch = fake.find(function(c, d)
+      return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK")
+    end)
+    fake.hook(swatch, "ONCLICK", 5, 5)
+    fake.press("Colour by health")
+    assert.is_truthy(label("By health"))
+    page.closePopups()
+    fake.press("Copy colour, text and labels to every size")
+    fake.press("Click to copy")
+    -- The default red blends to gold, which stands apart from it.
+    local marks = { { at = 100, colour = "default" }, { at = 20, colour = "gold" } }
+    assert.are.same({ on = true, missing = false, marks = marks }, saved.partyTiers().party.healthColour)
+    assert.are.same(marks, saved.partyTiers().raid.healthColour.marks)
+  end)
+
   it("previews the chosen size's own group with its settings", function()
     local _, saved = open()
     assert.is_truthy(label("2,890"))

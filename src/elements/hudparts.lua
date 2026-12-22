@@ -158,6 +158,30 @@ for _, def in ipairs(bardefs.BARS) do
   hudparts.STACK_COLOURS[def.name] = def.kind == "stacks" and def.rgb or nil
 end
 
+-- Colours bar, a draw.bar of health over track, as src/settings/style healthRgb does at fill, and keeps on parts
+-- whether Auto wants dark text over the health left, bright, and over the missing health, open. auto says whether the
+-- text is Auto's. Nothing is written for the colours it shows.
+function hudparts.colourHealth(parts, bar, track, rgb, health, fill, auto)
+  local left, missing = style.healthRgb(rgb, health, fill)
+  if left == parts.leftRgb and missing == parts.missingRgb and auto == parts.auto then
+    return
+  end
+  parts.leftRgb, parts.missingRgb, parts.auto = left, missing, auto
+  parts.bright, parts.open = auto and style.dark(left), auto and style.dark(missing)
+  bar.setColour(left)
+  bar.setTrack(missing)
+  set(track, "rgb", missing)
+end
+
+-- Whether Auto draws dark text that runs from left to right, shares of a bar filled to fill: when every part of the
+-- bar under it is one parts, as colourHealth keeps them, calls bright.
+function hudparts.darkText(parts, fill, left, right)
+  if fill == nil or not (parts.bright or parts.open) then
+    return false
+  end
+  return (fill <= left or parts.bright == true) and (fill >= right or parts.open == true)
+end
+
 -- Left edges and widths of count blocks spread evenly across width with 2px gaps, using every pixel.
 function hudparts.blockSpans(count, width)
   local spans = {}
