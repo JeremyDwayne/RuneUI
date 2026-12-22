@@ -99,6 +99,31 @@ describe("partyframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("marks a dead and a low member dark over bright missing health, and light over dark", function()
+    local element, tracker = grid()
+    -- The colours the cells' marks are drawn in.
+    local function edges(missing)
+      local marks = { { at = 100, colour = "red" }, { at = 50, colour = "gold" } }
+      local value = { on = true, missing = missing, marks = marks }
+      element.setLook(samples.look({ texture = "flat" }, nil, partyTiers({ healthColour = value })))
+      draws(element, tracker, reads(PARTY, { Oakhelm = 0, Brunt = 1000 }))
+      local out = {}
+      fake.find(function(c, d)
+        if within(element, d) and fake.shown(c) and d.rects ~= nil then
+          out[#out + 1] = d.rects[1].rgba
+        end
+        return false
+      end)
+      table.sort(out)
+      return out
+    end
+    local dark = draw.opaque(style.DARK_TEXT)
+    assert.are.same({ dark, dark }, edges(true))
+    local light = { draw.opaque(draw.COLOURS.dimText), draw.opaque(draw.COLOURS.highlight) }
+    table.sort(light)
+    assert.are.same(light, edges(false))
+  end)
+
   it("colours each cell by its own member's health, on the part its group size picks", function()
     local element, tracker = grid()
     local value =

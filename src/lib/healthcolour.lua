@@ -1,7 +1,7 @@
 -- A frame colour that changes with health, as it is saved: { on, missing, marks }, or false for a frame never given
 -- one. marks are { at, colour } each, a colour setting's value at a percent of health, from the highest percent down,
 -- and the colours between two blend. missing colours the health lost in place of the health left. Pure: an edit
--- returns a new value and leaves the one it took as it was.
+-- returns a new value and leaves the one it took as it was, and one that changes nothing returns the one it took.
 local util = require("src/lib/util")
 
 local healthcolour = {}
@@ -46,6 +46,9 @@ end
 
 -- value with field, "on" or "missing", set to choice.
 function healthcolour.set(value, field, choice)
+  if value[field] == choice then
+    return value
+  end
   local out = with(value, value.marks)
   out[field] = choice
   return out
@@ -58,12 +61,21 @@ function healthcolour.paint(value, i, colour)
   return with(value, marks)
 end
 
--- value with mark i at a percent, kept between the marks either side of it.
+-- The lowest and highest percent mark i can move to, between the marks either side of it.
+function healthcolour.range(value, i)
+  local over, under = value.marks[i - 1], value.marks[i + 1]
+  return under and under.at + 1 or 0, over and over.at - 1 or 100
+end
+
+-- value with mark i at a percent, kept within its range.
 function healthcolour.move(value, i, at)
+  local low, high = healthcolour.range(value, i)
+  at = math.max(low, math.min(at, high))
+  if at == value.marks[i].at then
+    return value
+  end
   local marks = { table.unpack(value.marks) }
-  local low = marks[i + 1] and marks[i + 1].at + 1 or 0
-  local high = marks[i - 1] and marks[i - 1].at - 1 or 100
-  marks[i] = { at = math.max(low, math.min(at, high)), colour = marks[i].colour }
+  marks[i] = { at = at, colour = marks[i].colour }
   return with(value, marks)
 end
 

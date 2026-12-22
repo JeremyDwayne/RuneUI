@@ -21,11 +21,12 @@ local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
 -- The track of a cell whose lifepoints are unknown, the base tank tag's gold, a dead cell's dashes and a low cell's
--- border.
+-- border, and either over bright missing health.
 local IDLE = 0x2c3138
 local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
 local LOW_EDGE = draw.opaque(COLOURS.highlight)
+local DARK_EDGE = draw.opaque(style.DARK_TEXT)
 -- The width kept each side of a number for a tag and the leader's icon, so it sits in the middle beside a narrow tag,
 -- the space between a cell's tags and its labels, and the leader icon's size.
 local SLOT_W = 20
@@ -95,18 +96,23 @@ local function buildCell(layer)
 end
 
 -- Draws state's mark just inside the black edge of the cell at p, w by h within it: dashes for "dead", a border for
--- "low", or none for nil. Painted only for another state or size.
+-- "low", or none for nil, dark over missing health too bright for a light one. Painted only for another state, size or
+-- edge.
 local function showMark(p, state, w, h)
   set(p.mark, "hidden", state == nil)
-  if state == nil or p.marked == state and p.markW == w and p.markH == h then
+  if state == nil then
     return
   end
-  p.marked, p.markW, p.markH = state, w, h
+  local edge = style.dark(p.missingRgb) and DARK_EDGE or state == "dead" and DEAD_EDGE or LOW_EDGE
+  if p.marked == state and p.markW == w and p.markH == h and p.markEdge == edge then
+    return
+  end
+  p.marked, p.markW, p.markH, p.markEdge = state, w, h, edge
   if state == "dead" then
-    draw.dashedBox(p.mark, w, h, 1, DEAD_EDGE)
+    draw.dashedBox(p.mark, w, h, 1, edge)
   else
     p.mark:Clear()
-    highlight.frame(p.mark, 0, 0, w, h, 1, LOW_EDGE)
+    highlight.frame(p.mark, 0, 0, w, h, 1, edge)
   end
 end
 

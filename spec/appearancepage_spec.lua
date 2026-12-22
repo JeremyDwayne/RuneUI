@@ -566,6 +566,77 @@ describe("appearance page", function()
       assert.are.same({ { "100 default", "20 gold" }, writes }, { marks(saved), store.writes })
     end)
 
+    -- The hit area over the Before swatch, the one as wide as the hex field and a swatch tall.
+    local function beforeSwatch()
+      return fake.find(function(c, d)
+        return d.width == 92 and d.height == 16 and fake.hasHook(c, "ONCLICK")
+      end)
+    end
+
+    -- The field of the chosen mark's percent.
+    local function percentField(shown)
+      return fake.find(function(c)
+        return c.content == shown and fake.hasHook(c, "ONCONTENTCHANGED")
+      end)
+    end
+
+    it("takes a typed percent only once it is between the marks either side", function()
+      local _, saved, _, _, strip = turnedOn()
+      fake.hook(strip, "ONCLICK", across(100), 5)
+      fake.hook(strip, "ONRELEASE")
+      local field = percentField("100")
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "9")
+      assert.are.same({ "100 default", "20 gold" }, marks(saved))
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "90")
+      assert.are.same({ "90 default", "20 gold" }, marks(saved))
+    end)
+
+    it("saves nothing for a press that changes nothing", function()
+      local page, _, refreshed, store, strip = turnedOn()
+      fake.hook(strip, "ONCLICK", across(100), 5)
+      fake.hook(strip, "ONRELEASE")
+      local writes, redrawn = store.writes, refreshed.count
+      fake.press("Health left")
+      local plus = fake.find(function(c, d)
+        return c.label == "+" and d.parent.width == 334
+      end)
+      fake.hook(plus, "ONBUTTONPRESSED", 0, 1)
+      fake.mouse.x, fake.mouse.y = 300, 300
+      fake.hook(strip, "ONCLICK", across(100), 5)
+      for x = 1, 5 do
+        fake.mouse.x = 300 + x
+        page.follow()
+      end
+      fake.hook(strip, "ONRELEASE")
+      assert.are.same({ writes, redrawn }, { store.writes, refreshed.count })
+    end)
+
+    it("keeps Before at the colour the chosen mark had, and moves it as another is chosen", function()
+      local _, saved, _, _, strip = turnedOn()
+      local function press(percent)
+        fake.hook(strip, "ONCLICK", across(percent), 5)
+        fake.hook(strip, "ONRELEASE")
+      end
+      fake.hook(chip("Blue"), "ONCLICK")
+      press(20)
+      fake.hook(beforeSwatch(), "ONCLICK")
+      assert.are.same({ "100 default", "20 gold" }, marks(saved))
+      fake.hook(chip("Blue"), "ONCLICK")
+      press(100)
+      press(20)
+      fake.hook(beforeSwatch(), "ONCLICK")
+      assert.are.same({ "100 default", "20 blue" }, marks(saved))
+    end)
+
+    it("writes nothing to a percent field that reports after the popup closed", function()
+      local page = turnedOn()
+      local field = percentField("20")
+      page.closePopups()
+      fake.writes = 0
+      fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT, "30")
+      assert.are.equal(0, fake.writes)
+    end)
+
     it("makes no writes on a redraw or a frame with nothing changed", function()
       local page = turnedOn()
       fake.writes = 0

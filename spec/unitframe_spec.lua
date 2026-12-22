@@ -151,18 +151,26 @@ describe("unitframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("draws Auto text dark over bright missing health, and light where a dark part is under it too", function()
-    local elements = frames()
-    local marks = { { at = 100, colour = "black" }, { at = 60, colour = "gold" } }
-    view.setLook(elements, look({ targetHealthColour = { on = true, missing = true, marks = marks } }))
-    local function rgbs(fill)
-      elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800", fill = fill })
-      elements.target.ease(1)
-      return { label("Aviansie").rgb, label("6,800").rgb }
+  it(
+    "draws Auto text dark over bright missing health, and by the lower contrast where it crosses both parts",
+    function()
+      local elements = frames()
+      local function colour(left)
+        local marks = { { at = 100, colour = left }, { at = 60, colour = "gold" } }
+        view.setLook(elements, look({ targetHealthColour = { on = true, missing = true, marks = marks } }))
+      end
+      colour("black")
+      local function rgbs(fill)
+        elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800", fill = fill })
+        elements.target.ease(1)
+        return { label("Aviansie").rgb, label("6,800").rgb }
+      end
+      assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(0.3))
+      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0))
+      colour("red")
+      assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0.05))
     end
-    assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(0.3))
-    assert.are.same({ style.DARK_TEXT, style.DARK_TEXT }, rgbs(0))
-  end)
+  )
 
   it("hides a label turned off", function()
     local elements = frames()

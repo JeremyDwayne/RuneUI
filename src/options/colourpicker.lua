@@ -181,7 +181,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- Draws the Before and Now swatches and the recent colours.
   local function drawSwatches(rgb)
     local recent = saved.recentColours()
-    local key = rgb .. ":" .. table.concat(recent, ":")
+    local key = rgb .. ":" .. setting.rgbOf(before) .. ":" .. table.concat(recent, ":")
     if key == swatchesDrawn then
       return
     end
@@ -329,8 +329,9 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
         end
         lastX, lastY = mx, my
         if part == "health" then
-          strip.press(px)
-          restart()
+          if strip.press(px) then
+            restart()
+          end
         else
           pickAt(px, py)
         end
@@ -393,7 +394,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
       return
     end
     if strip ~= nil then
-      strip.closed = true
+      strip.close()
     end
     for _, c in pairs(parts) do
       if type(c) == "table" and c.Destroy == nil then

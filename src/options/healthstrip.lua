@@ -59,16 +59,22 @@ local function addMark(canvas, x, y, rgb, edge)
 end
 
 -- The strip at x, y on parent for setting, a src/options/colourpicker setting with health, open says whether it is
--- turned on. rechoose() runs once Remove has chosen another mark. Returns { layer, chosen, show(), press(px),
--- drag(px), drop(), cancel() }: chosen is the mark whose colour the popup picks, and a press at px across HIT is held
--- until drop saves it or cancel puts back what was there before it. Set closed as the layer goes, since the percent's
--- field may report after it.
+-- turned on. rechoose() runs once Remove has chosen another mark. Returns { layer, chosen, show(), close(), press(px),
+-- drag(px), drop(), cancel() }: chosen is the mark whose colour the popup picks, close comes before the layer is
+-- destroyed, and press returns whether the mark at px across HIT is another than the one chosen, and holds it until
+-- drop saves it or cancel puts back what was there before.
 function healthstrip.create(parent, x, y, setting, open, rechoose)
   local health = setting.health
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, x - REACH, y)
   draw.size(layer, W + 2 * REACH, open and healthstrip.ON_H or healthstrip.OFF_H)
   local strip = { layer = layer, chosen = open and #health.get().marks or nil }
+  -- Saves value, or with unsaved shows it, unless it is the one there.
+  local function change(value, unsaved)
+    if value ~= health.get() then
+      health.set(value, unsaved)
+    end
+  end
   -- A held press: { from, chosen, grab }, the value and the mark chosen before it, and the cursor's offset from the
   -- mark it moves.
   local held = nil
@@ -92,13 +98,14 @@ function healthstrip.create(parent, x, y, setting, open, rechoose)
     function strip.show()
       check.show(false)
     end
+    function strip.close() end
     return strip
   end
 
   local options, group = {}, controls.optionGroup(layer)
   for i, part in ipairs(PARTS) do
     options[i] = controls.option(layer, part.label, REACH + part.x, 2, part.w, PART_H - 2, function()
-      health.set(healthcolour.set(health.get(), "missing", part.missing))
+      change(healthcolour.set(health.get(), "missing", part.missing))
     end, group)
   end
   local canvas = draw.new(ui.Canvas, layer)
@@ -106,10 +113,9 @@ function healthstrip.create(parent, x, y, setting, open, rechoose)
   draw.size(canvas, W + 2 * REACH, STRIP_H + POINTER_H + PERCENT_H)
   text("At %", REACH, STEPPER_Y, 40, 28)
   local stepper = controls.stepper(layer, REACH + 44, STEPPER_Y, 0, 100, 1, function(n)
-    if not strip.closed then
-      health.set(healthcolour.move(health.get(), strip.chosen, n))
-    end
+    change(healthcolour.move(health.get(), strip.chosen, n))
   end)
+  strip.close = stepper.close
   local remove = controls.button(layer, "Remove", REACH + W - REMOVE_W, STEPPER_Y, REMOVE_W, 28, "dark", function()
     local value = healthcolour.remove(health.get(), strip.chosen)
     strip.chosen = math.min(strip.chosen, #value.marks)
@@ -163,6 +169,7 @@ function healthstrip.create(parent, x, y, setting, open, rechoose)
     for i, part in ipairs(PARTS) do
       controls.showOption(options[i], part.missing == value.missing)
     end
+    stepper.limit(healthcolour.range(value, strip.chosen))
     stepper.show(value.marks[strip.chosen].at)
     remove.group.set("hidden", #value.marks <= healthcolour.FEWEST)
     key = key .. " " .. strip.chosen .. " " .. setting.rgbOf(value.marks[1].colour)
@@ -186,26 +193,27 @@ function healthstrip.create(parent, x, y, setting, open, rechoose)
 
   function strip.press(px)
     local value = health.get()
-    held = { from = value, chosen = strip.chosen, grab = 0 }
+    local was = strip.chosen
+    held = { from = value, chosen = was, grab = 0 }
     local i = markAt(value, px)
     if i ~= nil then
       strip.chosen, held.grab = i, px - xOf(value.marks[i].at)
-      strip.show()
+      return i ~= was
     elseif #value.marks < healthcolour.MOST then
       -- A mark past the first takes that one's colour, which is not the strip's while the missing health changes.
       local at, first = percentAt(px), value.marks[1]
       local colour = at > first.at and first.colour or style.stopRgb(form.blend(setting), at)
       value, strip.chosen = healthcolour.add(value, at, colour)
       health.set(value, true)
-    else
-      held.still = true
+      return true
     end
+    held.still = true
+    return false
   end
 
   function strip.drag(px)
-    local value, at = health.get(), percentAt(px - held.grab)
-    if not held.still and at ~= value.marks[strip.chosen].at then
-      health.set(healthcolour.move(value, strip.chosen, at), true)
+    if not held.still then
+      change(healthcolour.move(health.get(), strip.chosen, percentAt(px - held.grab)), true)
     end
   end
 

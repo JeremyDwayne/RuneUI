@@ -275,10 +275,21 @@ local function linear(c)
   return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
 end
 
+-- rgb's sRGB relative luminance.
+local function luminance(rgb)
+  local r, g, b = channels(rgb)
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
 -- Whether Auto draws dark text over a fill of rgb.
 function style.dark(rgb)
-  local r, g, b = channels(rgb)
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > DARK_TEXT_LUMINANCE
+  return luminance(rgb) > DARK_TEXT_LUMINANCE
+end
+
+-- Whether Auto draws text that runs over both a and b dark: when dark text's lower contrast of the two beats white's.
+-- 0.05 is the light a contrast ratio adds to each side, and white's is 1.05.
+function style.darkAcross(a, b)
+  return (luminance(a) + 0.05) * (luminance(b) + 0.05) > 1.05 * (luminance(style.DARK_TEXT) + 0.05)
 end
 
 -- The rgb of the appearance's highlight colour field, such as "nextColour".
