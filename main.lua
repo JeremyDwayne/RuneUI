@@ -131,6 +131,9 @@ local elements = {
 for name, bar in pairs(view.resourceBars(hud)) do
   elements[name] = bar
 end
+elements.stacks = view.stackGroup(hud, function()
+  return saved.groupedStacks()
+end)
 -- The minimap button, which no edit mode places: the player drags it. Its other deps are set once the functions
 -- they need exist.
 local minimapDeps = { image = adapter.image("ribbon"), ring = adapter.image("ring"), menuOpen = adapter.menuOpen }

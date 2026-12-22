@@ -16,6 +16,7 @@ local FAMILIAR = { life = 50, lifeMax = 100, points = 30 }
 -- update returns whether bounds changed.
 local function hud(store)
   local h = { saved = settings.load(store or fakeStore()), elements = view.resourceBars(fake.component()) }
+  h.elements.stacks = view.stackGroup(fake.component(), h.saved.groupedStacks)
   h.bars = resourcebars.create({ elements = h.elements, saved = h.saved })
   local look, version
   function h.update(state, reads)
@@ -59,7 +60,6 @@ describe("resourcebars", function()
     for _, configuring in ipairs({ false, true }) do
       assert.is_true(h.update({ style = "melee", configuring = configuring }))
       assert.are.same({ "globalbar", "resource", "bloodlust", "castbar" }, (shown(h)))
-      assert.are.same({ false, true }, { h.elements.souls.inUse, h.elements.bloodlust.inUse })
       h.update({ style = "necromancy" })
     end
     h.saved.setBar("bloodlust", "rule", { styles = { melee = true, necromancy = true } })
@@ -78,6 +78,27 @@ describe("resourcebars", function()
     h.update({ style = "necromancy" })
     assert.are.same({ "globalbar", "resource", "souls", "necrosis", "castbar" }, (shown(h)))
   end)
+
+  it(
+    "boxes the group alone for its bars, a bar out of it on its own, and an empty group only while configuring",
+    function()
+      local h = hud()
+      local function boxes()
+        return { h.elements.stacks.inUse, h.elements.souls.inUse, h.elements.necrosis.inUse }
+      end
+      h.update({ style = "necromancy" })
+      assert.are.same({ true, false, false }, boxes())
+      h.saved.setStackAlone("souls", true)
+      h.update({ style = "necromancy" })
+      assert.are.same({ true, true, false }, boxes())
+      h.update({ style = "magic" })
+      assert.are.same({ false, false, false }, boxes())
+      assert.is_true(h.update({ style = "magic", configuring = true }))
+      assert.are.same({ true, false, false }, boxes())
+      h.elements.stacks.pack(h.elements)
+      assert.are.same({ 278, 6 }, { h.elements.stacks.bounds.w, h.elements.stacks.bounds.h })
+    end
+  )
 
   it("gives a weapon's bar room only while the weapon is worn, and lists it for every profile from then on", function()
     local store = fakeStore()

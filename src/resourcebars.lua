@@ -1,5 +1,5 @@
 -- The resource bars on the HUD: each src/bardefs bar shown, hidden in place or given no room, as its settings, the
--- weapon in hand and what the player has say.
+-- weapon in hand and what the player has say, and the box and place of the stack bars group.
 local bardefs = require("src/bardefs")
 local showrules = require("src/showrules")
 
@@ -36,17 +36,22 @@ function resourcebars.create(deps)
 
   -- Redraws every bar from models, a src/frames resources result, for state, a src/showrules state. A bar that is off
   -- or not present takes no room and is not in use. One hidden until combat or a target keeps its room. Returns whether
-  -- a bar's bounds changed.
+  -- a bar's bounds changed or the group moved, as it does where each style has a place of its own. A bar in the group
+  -- is not in use on its own; the group is while one of its bars is, or, with no bars, while configuring.
   function bars.update(models, state)
-    local moved = false
+    local moved = saved.useStackStyle(state.style)
+    local grouped = false
     for _, def in ipairs(bardefs.BARS) do
       local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
       if def.untilWorn and model ~= nil and not model.kept then
         saved.seeBar(def.name)
       end
-      element.inUse = on(def, bar) and present(def, bar, model, state)
+      local here = on(def, bar) and present(def, bar, model, state)
+      local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
+      element.inUse = here and alone
+      grouped = grouped or here and not alone
       local changed
-      if not element.inUse then
+      if not here then
         changed = element.conceal(false)
       elseif model == nil and def.kind == "fill" or not showrules.passes(bar.rule, state) then
         changed = element.conceal(true)
@@ -55,7 +60,10 @@ function resourcebars.create(deps)
       end
       moved = changed or moved
     end
-    return moved
+    local group = elements[bardefs.GROUP]
+    local reserve = not grouped and state.configuring == true and saved.appearance().resourceBars
+    group.inUse = grouped or reserve
+    return group.reserve(reserve) or moved
   end
 
   -- Whether a bar shows only in combat, so the caller reads whether the player is.

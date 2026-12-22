@@ -1,13 +1,17 @@
--- Saved HUD layout: each element's position and anchor, and whether edit mode snaps. Pure: reads and writes
+-- Saved HUD layout: each element's position and anchor, a place for each combat style's stack bars, and whether edit
+-- mode snaps. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
+local bardefs = require("src/bardefs")
 local layout = require("src/layout")
 local savedauras = require("src/savedauras")
 local savedgroups = require("src/savedgroups")
+local showrules = require("src/showrules")
 local util = require("src/util")
 
 local savedlayout = {}
 
 local whole = util.whole
+local STACKS = bardefs.GROUP
 
 -- Offsets from the bottom center of the game window with full first rows: 6 major, 6 rotation, 8 utility and 8
 -- Defensives tiles, and no stacks or familiar. The major group sits on top, the rotation row under it with a frame
@@ -20,6 +24,7 @@ savedlayout.DEFAULT_POSITIONS = {
   target = { x = 140, y = -362, anchorX = 0.5, anchorY = 1 },
   globalbar = { x = -139, y = -310, anchorX = 0.5, anchorY = 1 },
   resource = { x = -139, y = -307, anchorX = 0.5, anchorY = 1 },
+  stacks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
   souls = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
   necrosis = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
   sparks = { x = -139, y = -287, anchorX = 0.5, anchorY = 1 },
@@ -50,26 +55,18 @@ savedlayout.DEFAULT_POSITIONS = {
   -- The group sidebar, on the left edge of a 1710 by 1041 window and SIDEBAR_TOP of the way down it.
   sidebar = { x = -855, y = -728, anchorX = 0.5, anchorY = 1 },
 }
--- src/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so
--- dragging it moves them all. The resource bars hang from one another, so stacks and a familiar push the cast bar,
--- utility and the custom groups down as they show. Adrenaline's gap leaves room for the global cooldown on top of it.
+-- src/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so dragging it
+-- moves them all. The resource bars hang from one another, with the stack bars together as src/stackgroup's "stacks",
+-- so stacks and a familiar push the cast bar, utility and the custom groups down as they show. Adrenaline's gap leaves
+-- room for the global cooldown on top of it.
 savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
   target = { target = "rotation", side = "right", align = "center", gap = 0, offset = 0 },
   resource = { target = "rotation", side = "bottom", align = "center", gap = 5, offset = 0 },
   globalbar = { target = "resource", side = "top", align = "center", gap = 0, offset = 0 },
-  souls = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
-  necrosis = { target = "souls", side = "bottom", align = "center", gap = 2, offset = 0 },
-  sparks = { target = "necrosis", side = "bottom", align = "center", gap = 2, offset = 0 },
-  reave = { target = "sparks", side = "bottom", align = "center", gap = 2, offset = 0 },
-  bloodlust = { target = "reave", side = "bottom", align = "center", gap = 2, offset = 0 },
-  ice = { target = "bloodlust", side = "bottom", align = "center", gap = 2, offset = 0 },
-  bow = { target = "ice", side = "bottom", align = "center", gap = 2, offset = 0 },
-  corruption = { target = "bow", side = "bottom", align = "center", gap = 2, offset = 0 },
-  ammoStacks = { target = "corruption", side = "bottom", align = "center", gap = 2, offset = 0 },
-  wenStacks = { target = "ammoStacks", side = "bottom", align = "center", gap = 2, offset = 0 },
-  familiarLife = { target = "wenStacks", side = "bottom", align = "center", gap = 2, offset = 0 },
+  stacks = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
   familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
   castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
@@ -205,6 +202,22 @@ local function readAnchors(saved, positions)
   return anchors
 end
 
+-- The saved places of the stack bars group: { perStyle, home = the anchor last chosen for it, styles = { [style] = {
+-- anchor, position, home } } }, each style's kept only while each has its own.
+local function readPlaces(saved)
+  saved = type(saved) == "table" and saved or {}
+  local places = { perStyle = saved.perStyle == true, home = copyAnchor(saved.home), styles = {} }
+  for _, style in ipairs(showrules.STYLES) do
+    local place = type(saved.styles) == "table" and saved.styles[style]
+    if places.perStyle and type(place) == "table" then
+      local own = { anchor = copyAnchor(place.anchor), position = copyPosition(place.position) }
+      own.home = copyAnchor(place.home)
+      places.styles[style] = own
+    end
+  end
+  return places
+end
+
 local function readPositions(saved)
   local positions = {}
   if type(saved) ~= "table" then
@@ -246,10 +259,23 @@ function savedlayout.load(store, windowHeight, windowWidth)
   local middle = windowHeight or WINDOW_H
   local positions = readPositions(store.get("layout"))
   local anchors = readAnchors(store.get("anchors"), positions)
+  local places = readPlaces(store.get("stackPlaces"))
+  places.home = places.home or copyAnchor(anchors[STACKS])
+  -- The combat style whose place the group has, nil until one is used.
+  local placedFor = nil
   local savedEditMode = store.get("editMode")
   local editMode = { snap = type(savedEditMode) ~= "table" or savedEditMode.snap ~= false }
 
   local s = {}
+
+  -- Saves the stack bars group's places, the style in hand's as the group now has it.
+  local function savePlace()
+    if places.perStyle and placedFor ~= nil then
+      places.styles[placedFor] =
+        { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
+    end
+    store.set("stackPlaces", places)
+  end
 
   -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
   -- major group's default centres a row majorWidth wide, or its default row without one.
@@ -275,6 +301,9 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.setPosition(name, pos)
     positions[name] = copyPosition(pos)
     store.set("layout", positions)
+    if name == STACKS then
+      savePlace()
+    end
   end
 
   -- Places a bar or buff group just added at its starting position, free of the default anchor its name may have.
@@ -284,12 +313,14 @@ function savedlayout.load(store, windowHeight, windowWidth)
     store.set("anchors", anchors)
   end
 
-  -- Restores the default positions and anchors.
+  -- Restores the default positions and anchors, with one place for the stack bars group.
   function s.resetPositions()
     positions = {}
     anchors = copyAnchors(savedlayout.DEFAULT_ANCHORS)
+    places = { perStyle = false, styles = {}, home = copyAnchor(anchors[STACKS]) }
     store.set("layout", positions)
     store.set("anchors", anchors)
+    savePlace()
   end
 
   -- { [name] = src/layout anchor } for every anchored element.
@@ -301,6 +332,77 @@ function savedlayout.load(store, windowHeight, windowWidth)
   -- layout.canAnchor first.
   function s.setAnchor(name, anchor)
     anchors[name] = copyAnchor(anchor)
+    store.set("anchors", anchors)
+    if name == STACKS then
+      local home = places.home
+      local same = anchor == nil or home ~= nil and home.target == anchor.target and home.side == anchor.side
+      if not (same and (anchor == nil or home.align == anchor.align)) then
+        places.home = copyAnchor(anchor)
+      end
+      savePlace()
+    end
+  end
+
+  -- The anchor last chosen for each element that closes up what hangs from it once it is dragged away, for
+  -- src/layout's resolve: the stack bars group's.
+  function s.homes()
+    return { [STACKS] = places.home }
+  end
+
+  -- Whether the stack bars group has a place for each combat style, in place of one for them all.
+  function s.stacksPerStyle()
+    return places.perStyle
+  end
+
+  -- Gives the group a place for each style, each starting where it is now, or one for all, where it is now.
+  function s.setStacksPerStyle(on)
+    places.perStyle, places.styles = on, {}
+    if on then
+      for _, style in ipairs(showrules.STYLES) do
+        places.styles[style] =
+          { anchor = copyAnchor(anchors[STACKS]), position = copyPosition(positions[STACKS]), home = places.home }
+      end
+    end
+    savePlace()
+  end
+
+  -- Puts the group in style's place when each style has its own, and returns whether that moved it. A place anchored
+  -- to something that now hangs from the group is left out, and the group stays where it is.
+  function s.useStackStyle(style)
+    if style == nil or style == placedFor then
+      return false
+    end
+    placedFor = style
+    local place = places.perStyle and places.styles[style]
+    if not place then
+      return false
+    end
+    local before = anchors[STACKS]
+    anchors[STACKS] = copyAnchor(place.anchor)
+    if cyclic(anchors, STACKS) then
+      anchors[STACKS] = before
+      return false
+    end
+    positions[STACKS], places.home = copyPosition(place.position), place.home
+    return true
+  end
+
+  -- Forgets the place of name, a stack bar put back in the group. What was anchored to it is anchored to the group, or
+  -- goes to its own position where the group hangs from it.
+  function s.rejoinStacks(name)
+    if anchors[STACKS] ~= nil and anchors[STACKS].target == name then
+      anchors[STACKS] = copyAnchor(savedlayout.DEFAULT_ANCHORS[STACKS])
+    end
+    for child, anchor in pairs(anchors) do
+      if anchor.target == name then
+        anchor.target = STACKS
+        if cyclic(anchors, child) then
+          anchors[child] = nil
+        end
+      end
+    end
+    anchors[name], positions[name] = nil, nil
+    store.set("layout", positions)
     store.set("anchors", anchors)
   end
 

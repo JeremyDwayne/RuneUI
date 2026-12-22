@@ -22,6 +22,8 @@ profiles.KEYS = {
   "appearance",
   "markers",
   "resourceBars",
+  "stackGroup",
+  "stackPlaces",
   "auras",
   "trackedTarget",
   "trackedPlayer",

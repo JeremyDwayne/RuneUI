@@ -15,6 +15,7 @@ local meter = require("src/meter")
 local partyframe = require("src/partyframe")
 local resourcebar = require("src/resourcebar")
 local stackbar = require("src/stackbar")
+local stackgroup = require("src/stackgroup")
 local tooltip = require("src/tooltip")
 local unitframe = require("src/unitframe")
 
@@ -29,6 +30,7 @@ view.partyGrid = partyframe.create
 view.meter = meter.create
 view.ammoIcon = ammoicon.create
 view.ammoText = ammotext.create
+view.stackGroup = stackgroup.create
 view.AURA_STYLES = aurarow.STYLES
 
 local RESOURCE_BARS = {
@@ -67,15 +69,32 @@ function view.place(element, at)
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
 end
 
+-- src/layout's resolve for elements, by name, with each bar in the stack bars group where the group puts it. bounds
+-- are the elements' own when nil.
+function view.resolve(elements, positions, anchors, homes, bounds)
+  if bounds == nil then
+    bounds = {}
+    for name, element in pairs(elements) do
+      bounds[name] = element.bounds
+    end
+  end
+  local resolved, against = layout.resolve(positions, anchors, bounds, homes)
+  local group = elements[bardefs.GROUP]
+  if group ~= nil then
+    group.settle(elements, resolved)
+  end
+  return resolved, against
+end
+
 -- Places elements, by name, at positions resolved from src/layout anchors against their bounds. Called at load and on
 -- a tick where an element's bounds changed. Returns the resolved positions and, by name, the rect each anchored
 -- element was placed against.
-function view.arrange(elements, positions, anchors)
-  local bounds = {}
-  for name, element in pairs(elements) do
-    bounds[name] = element.bounds
+function view.arrange(elements, positions, anchors, homes)
+  local group = elements[bardefs.GROUP]
+  if group ~= nil then
+    group.pack(elements)
   end
-  local resolved, against = layout.resolve(positions, anchors, bounds)
+  local resolved, against = view.resolve(elements, positions, anchors, homes)
   for name, element in pairs(elements) do
     view.place(element, resolved[name])
   end

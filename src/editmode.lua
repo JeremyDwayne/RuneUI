@@ -29,6 +29,9 @@ local BELOW = {
   { name = "target", label = "Target" },
 }
 for _, def in ipairs(bardefs.BARS) do
+  if def.name == bardefs.STACKS[1] then
+    BELOW[#BELOW + 1] = { name = bardefs.GROUP, label = "Stack bars" }
+  end
   BELOW[#BELOW + 1] = { name = def.name, label = def.label }
 end
 local ABOVE = {
@@ -595,7 +598,7 @@ function editmode.create(root, deps)
   -- cursor. main.lua calls it on a tick where a cooldown row's bounds changed.
   function mode.placeAll()
     showOverlays()
-    resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors())
+    resolved, against = deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     for name, o in pairs(overlays) do
       placeOverlay(o, resolved[name])
     end
@@ -1088,7 +1091,7 @@ function editmode.create(root, deps)
     showGuides(lineX, lineY)
     move.to = { x = x, y = y, anchorX = from.anchorX, anchorY = from.anchorY }
     move.positions[move.name] = move.to
-    placeAt(layout.resolve(move.positions, move.free, move.bounds))
+    placeAt(deps.view.resolve(elements, move.positions, move.free, saved.homes(), move.bounds))
   end
 
   -- Moves the drag with the cursor on every rendered frame. It returns before reading the mouse unless a move

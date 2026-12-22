@@ -1,10 +1,11 @@
--- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and
--- learned abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the
--- resource bars from src/savedbars, buff and debuff rows, tracking and order from src/savedauras, party tiers and grid
--- from src/savedparty, window opacities from src/savedwindows, hidden NPC names from src/savednpcs and the ammo icon
--- and text from src/savedammo, each read from the src/profiles profile in use. Switching profile reloads every part
--- into the same table, so its holders see the new profile at once. Pure: reads and writes go through a store with
--- get(key), set(key, table) and delete(key), so specs use a fake.
+-- Everything RuneUI saves, loaded as one table: the HUD layout from src/savedlayout, cooldown groups and learned
+-- abilities from src/savedgroups, the appearance and adrenaline markers from src/savedappearance, the resource bars
+-- from src/savedbars, their group's bars from src/savedstacks, buff and debuff rows, tracking and order from
+-- src/savedauras, party tiers and grid from src/savedparty, window opacities from src/savedwindows, hidden NPC names
+-- from src/savednpcs and the ammo icon and text from src/savedammo, each read from the src/profiles profile in use.
+-- Switching profile reloads every part into the same table, so its holders see the new profile at once. Pure: reads and
+-- writes go through a store with get(key), set(key, table) and delete(key), so specs use a fake.
+local bardefs = require("src/bardefs")
 local profiles = require("src/profiles")
 local savedammo = require("src/savedammo")
 local savedappearance = require("src/savedappearance")
@@ -14,6 +15,7 @@ local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local savednpcs = require("src/savednpcs")
 local savedparty = require("src/savedparty")
+local savedstacks = require("src/savedstacks")
 local savedupgrade = require("src/savedupgrade")
 local savedwindows = require("src/savedwindows")
 local templates = require("src/templates")
@@ -40,6 +42,7 @@ function settings.load(store, windowHeight, windowWidth)
       savedgroups.load(scoped),
       savedappearance.load(scoped),
       savedbars.load(scoped),
+      savedstacks.load(scoped),
       savedauras.load(scoped),
       savedparty.load(scoped),
       savedwindows.load(scoped),
@@ -104,10 +107,32 @@ function settings.load(store, windowHeight, windowWidth)
       return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
     end
     local resetPositions = s.resetPositions
-    -- Restores the default positions and anchors, around the bars in use.
+    -- Restores the default positions and anchors, around the bars in use, and the stack bars group.
     function s.resetPositions()
       resetPositions()
+      s.resetStacks()
       pruneAnchors()
+    end
+    local setStackAlone = s.setStackAlone
+    -- Takes stack bar name out of the group, starting at its right clear of any other, or puts it back, forgetting the
+    -- place it had.
+    function s.setStackAlone(name, out)
+      if out == s.stackAlone(name) then
+        return
+      end
+      local outside = #s.stackOrder() - #s.groupedStacks()
+      setStackAlone(name, out)
+      if out then
+        s.setAnchor(name, { target = bardefs.GROUP, side = "right", align = "center", gap = 4, offset = 10 * outside })
+      else
+        s.rejoinStacks(name)
+      end
+    end
+    -- Puts every stack bar back in the group.
+    function s.regroupStacks()
+      for _, name in ipairs(s.stackOrder()) do
+        s.setStackAlone(name, false)
+      end
     end
     -- A bar or buff group added starts free in the middle of the window, where it is easy to find and move.
     for _, add in ipairs({ "addGroup", "duplicateGroup", "addBuffGroup" }) do

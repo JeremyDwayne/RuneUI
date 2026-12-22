@@ -1,26 +1,24 @@
--- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first
--- takes abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the
--- current src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its
--- own, leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its
--- bars. The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The
--- fifth hangs what hung under Bloodlust under the ammo stacks bar, which hangs from the bow's bar under Bloodlust, so
--- the two new bars join the chain and take no room until they show. The sixth keeps the sizes an earlier profile drew
--- with, before the thinner defaults, and runs first, since the third places bars by their sizes. A profile that has
--- never saved anything is new and takes the new sizes. The seventh keeps adrenaline's percent at the HUD text size,
--- which it drew at before it started at 12 pt, and runs after the sixth. The eighth keeps each cooldown bar showing a
--- running buff in its buff row too, as an earlier profile did before bars started without it, and runs after the
--- rest. The ninth gives the player and target frames the one size both shared, and runs before the third, which reads
--- it. After the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile
--- drew it before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and
--- the party grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's. The
--- eleventh keeps a duo's and a party's cells the size they were, filling rows with their tags inside. The twelfth
--- gives a large group's and a raid's cells their current start where the player changed neither size, fill nor tags,
--- and runs last. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives a solid
--- running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it draws
--- large. The fourteenth hangs what hung under Necrosis under Death Spark's bar, which takes no room until the Omni
--- guard is worn, and the fifteenth does the same with the bars of three more weapons. The sixteenth has a
--- stack bar that showed with every style show with its own. Choices a player made stay.
--- Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- Brings a saved profile up to the current defaults and layout of keys, each upgrade once per profile. The first takes
+-- abilities the game removed out of the cooldown groups, gives a style whose lists were never changed the current
+-- src/presets lists, and moves Bone Shield to the upkeep row. The second gives each cooldown bar a key of its own,
+-- leaving the old "cooldownGroups" value as it was. The third, src/barupgrade, splits the resource bar into its bars.
+-- The fourth gives the special attack tile its own key, as Instability's became that special's own tile. The sixth
+-- keeps the sizes an earlier profile drew with, before the thinner defaults, and runs first, since the third places
+-- bars by their sizes. A profile that has never saved anything is new and takes the new sizes. The seventh keeps
+-- adrenaline's percent at the HUD text size, which it drew at before it started at 12 pt, and runs after the sixth. The
+-- eighth keeps each cooldown bar showing a running buff in its buff row too, as an earlier profile did before bars
+-- started without it, and runs after the rest. The ninth gives the player and target frames the one size both shared,
+-- and runs before the third, which reads it. After the rest it keeps the global cooldown 4 px high between Rotation and
+-- adrenaline, where an earlier profile drew it before it started 3 px high on top of adrenaline, adrenaline's percent
+-- at 12 pt on the bar's middle, and the party grid beside the player frame. The tenth splits the ammo stacks bar into
+-- Deathspore's and Wen's. The eleventh keeps a duo's and a party's cells the size they were, filling rows with their
+-- tags inside. The twelfth gives a large group's and a raid's cells their current start where the player changed
+-- neither size, fill nor tags. The thirteenth files the one tracker for the necromancy spirits in the upkeep row, gives
+-- a solid running buff border its running light and moves the time of a bar's Bar style to the icon's middle, where it
+-- draws large. The sixteenth has a stack bar that showed with every style show with its own, and puts the stack bars
+-- that hang from one another in one group. The fifth, fourteenth and fifteenth change nothing, as the sixteenth places
+-- every stack bar. Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key,
+-- table), so specs use a fake.
 local bardefs = require("src/bardefs")
 local barupgrade = require("src/barupgrade")
 local party = require("src/party")
@@ -29,7 +27,9 @@ local profiles = require("src/profiles")
 local savedauras = require("src/savedauras")
 local savedbars = require("src/savedbars")
 local savedgroups = require("src/savedgroups")
+local savedstacks = require("src/savedstacks")
 local showrules = require("src/showrules")
+local util = require("src/util")
 
 local savedupgrade = {}
 
@@ -180,35 +180,9 @@ local function renameSpecial(store)
   end
 end
 
--- Puts what a profile anchored under the bar called over, but for the bars in except, under the bar called last, which
--- now follows it. Saved anchors only, since a profile with none takes the new defaults.
-local function chain(store, over, last, except)
-  local anchors = store.get("anchors")
-  if type(anchors) ~= "table" then
-    return
-  end
-  local moved = false
-  for name, anchor in pairs(anchors) do
-    local under = type(anchor) == "table" and anchor.target == over and anchor.side == "bottom"
-    if under and not except[name] then
-      anchor.target = last
-      moved = true
-    end
-  end
-  if moved then
-    store.set("anchors", anchors)
-  end
-end
-
--- The fifth upgrade: what hung under Bloodlust goes under the ammo stacks bar, the last of the bars that follow it.
-local function chainNewBars(store)
-  chain(store, "bloodlust", "ammoStacks", { ice = true, bow = true, ammoStacks = true })
-end
-
 -- The tenth upgrade: the ammo stacks bar becomes Deathspore's and Wen's, which starts with its settings and hangs under
 -- it. Both take the new default height, which their names fit, unless the player chose one.
 local function splitAmmo(store)
-  chain(store, "ammoStacks", "wenStacks", { wenStacks = true })
   local bars = tableOr(store.get(savedbars.KEY))
   local spore = bars.ammoStacks
   if type(spore) ~= "table" then
@@ -427,7 +401,81 @@ local function ownStyles(store)
   store.set(savedbars.KEY, bars)
 end
 
-local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
+-- The bar each stack bar hung under by default before they were a group.
+local HUNG_UNDER = { souls = "resource" }
+for i = 2, #bardefs.STACKS do
+  HUNG_UNDER[bardefs.STACKS[i]] = bardefs.STACKS[i - 1]
+end
+-- How far from the bar it hangs from, across or down, a stack bar still counts as in the same column.
+local COLUMN = 24
+
+-- The sixteenth upgrade: the most stack bars that hang from one another, above or below, become the group, where the
+-- first of them hung and in the order they showed. Any other stays out of it, and what hung from a bar in the group
+-- hangs from the group.
+local function groupStacks(store)
+  local anchors, places = store.get("anchors"), tableOr(store.get("layout"))
+  if type(anchors) ~= "table" then
+    return
+  end
+  local held = {}
+  for _, name in ipairs(bardefs.STACKS) do
+    held[name] = anchors[name]
+    if held[name] == nil and places[name] == nil then
+      held[name] = { target = HUNG_UNDER[name], side = "bottom", align = "center", gap = 2, offset = 0 }
+    end
+  end
+  -- The stack bar name hangs from in its column, or nil.
+  local function over(name)
+    local anchor = held[name]
+    if type(anchor) ~= "table" or util.indexOf(bardefs.STACKS, anchor.target) == nil then
+      return nil
+    end
+    local near = math.abs(tonumber(anchor.gap) or 0) <= COLUMN and math.abs(tonumber(anchor.offset) or 0) <= COLUMN
+    return near and (anchor.side == "top" or anchor.side == "bottom") and anchor.target or nil
+  end
+  -- The bars that hang from first, itself among them, top to bottom, leaving out any already seen.
+  local function column(first, seen)
+    local names = { first }
+    seen[first] = true
+    for _, name in ipairs(bardefs.STACKS) do
+      if over(name) == first and not seen[name] then
+        local at = held[name].side == "top" and 0 or #names
+        for i, each in ipairs(column(name, seen)) do
+          table.insert(names, at + i, each)
+        end
+      end
+    end
+    return names
+  end
+  local group, root = {}, nil
+  for _, name in ipairs(bardefs.STACKS) do
+    local names = over(name) == nil and column(name, {}) or {}
+    if #names > #group then
+      group, root = names, name
+    end
+  end
+  if root == nil then
+    return
+  end
+  local alone = {}
+  for _, name in ipairs(bardefs.STACKS) do
+    alone[name] = util.indexOf(group, name) == nil or nil
+  end
+  store.set(savedstacks.KEY, { order = savedstacks.complete(group), alone = alone })
+  anchors[bardefs.GROUP], places[bardefs.GROUP] = held[root], places[root]
+  for _, name in ipairs(group) do
+    anchors[name], places[name] = nil, nil
+  end
+  for _, anchor in pairs(anchors) do
+    if type(anchor) == "table" and util.indexOf(group, anchor.target) ~= nil then
+      anchor.target = bardefs.GROUP
+    end
+  end
+  store.set("anchors", anchors)
+  store.set("layout", places)
+end
+
+local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
 local function used(store)
@@ -483,16 +531,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   if version < 13 and earlier then
     renewBuffLook(store)
   end
-  if version < 14 and earlier then
-    chain(store, "necrosis", "sparks", { sparks = true })
-  end
-  if version < 15 and earlier then
-    chain(store, "sparks", "reave", { reave = true })
-    chain(store, "bloodlust", "ice", { ice = true })
-    chain(store, "bow", "corruption", { corruption = true })
-  end
   if version < 16 and earlier then
     ownStyles(store)
+    groupStacks(store)
   end
   savedupgrade.markCurrent(store)
 end

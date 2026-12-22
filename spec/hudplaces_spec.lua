@@ -144,6 +144,7 @@ local function places(save)
   for name, bar in pairs(view.resourceBars(root)) do
     elements[name] = bar
   end
+  elements.stacks = view.stackGroup(root, s.groupedStacks)
   for _, name in ipairs(s.groupNames()) do
     local group = view.cooldownGroup(root, tooltip)
     group.configure(s.group(name))
@@ -154,7 +155,7 @@ local function places(save)
   resourcebars
     .create({ elements = elements, saved = s })
     .update(frames.resources(READS, s.markers()), { style = "necromancy" })
-  view.arrange(elements, s.positions(), s.anchors())
+  view.arrange(elements, s.positions(), s.anchors(), s.homes())
   local boxes = {}
   for name in pairs(PLACES[save]) do
     boxes[name] = bounds(elements[name])

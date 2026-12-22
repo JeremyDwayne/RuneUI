@@ -1,0 +1,62 @@
+-- The stack bars group: the src/bardefs stack bars in it, one under another with no gaps for those hidden, placed and
+-- moved as one element called bardefs.GROUP.
+local bardefs = require("src/bardefs")
+local draw = require("src/draw")
+
+local stackgroup = {}
+
+-- The space between two bars, and the height of the box edit mode shows for a group with no bars in it.
+local GAP = 2
+local EMPTY_H = 6
+
+-- The group as a src/view element on root. names() lists the bars in it, top to bottom. pack(elements) sizes it to
+-- those that take room, and settle(elements, resolved) writes where each of them goes into resolved, src/layout
+-- positions by name, from the group's own. reserve(on) gives it a box while it has no bars, and returns whether that
+-- changed.
+function stackgroup.create(root, names)
+  local layer = draw.new(ui.Layer, root)
+  local bounds = { x = 0, y = 0, w = 0, h = 0 }
+  local group = { layer = layer, bounds = bounds, inUse = false }
+  local reserved, width = false, 0
+
+  function group.setLook(look)
+    width = look.bars.resource.width
+    return false
+  end
+
+  function group.reserve(on)
+    local changed = on ~= reserved
+    reserved = on
+    return changed
+  end
+
+  function group.pack(elements)
+    local w, h = 0, 0
+    for _, name in ipairs(names()) do
+      local b = elements[name].bounds
+      if b.h > 0 then
+        w, h = math.max(w, b.w), h + (h > 0 and GAP or 0) + b.h
+      end
+    end
+    if h == 0 and reserved then
+      w, h = width, EMPTY_H
+    end
+    bounds.w, bounds.h = w, h
+    draw.size(layer, w, h)
+  end
+
+  function group.settle(elements, resolved)
+    local at = resolved[bardefs.GROUP]
+    local y = at.y
+    for _, name in ipairs(names()) do
+      local b = elements[name].bounds
+      local x = at.x + (bounds.w - b.w) // 2
+      resolved[name] = { x = x - b.x, y = y - b.y, anchorX = at.anchorX, anchorY = at.anchorY }
+      y = b.h > 0 and y + b.h + GAP or y
+    end
+  end
+
+  return group
+end
+
+return stackgroup

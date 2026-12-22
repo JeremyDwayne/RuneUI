@@ -57,6 +57,7 @@ local function openOptions(extra, data, typed)
     elements[name] = element
   end
   local saved = settings.load(fakeStore(data or { appearance = { frameWidth = 250 } }))
+  elements.stacks = view.stackGroup(root, saved.groupedStacks)
   view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
   local window = options.create(root, {
     saved = saved,

@@ -1,3 +1,4 @@
+local bardefs = require("src/bardefs")
 local layout = require("src/layout")
 local savedlayout = require("src/savedlayout")
 
@@ -14,6 +15,7 @@ local function fullBounds()
     target = { x = 0, y = 0, w = 250, h = 55 },
     globalbar = { x = 0, y = 0, w = 278, h = 3 },
     resource = { x = 0, y = 0, w = 278, h = 20 },
+    stacks = none,
     souls = none,
     necrosis = none,
     sparks = none,
@@ -76,14 +78,33 @@ describe("layout", function()
     )
   end)
 
-  it("pushes utility down by a stack bar that shows", function()
+  it("pushes utility down by the stack bars that show", function()
     local bounds = fullBounds()
-    bounds.necrosis = { x = 0, y = 0, w = 278, h = 8 }
+    bounds.stacks = { x = 0, y = 0, w = 278, h = 8 }
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     assert.are.same(
       { savedlayout.DEFAULT_POSITIONS.castbar.y + 10, savedlayout.DEFAULT_POSITIONS.utility.y + 10 },
       { positions.castbar.y, positions.utility.y }
     )
+  end)
+
+  it("closes up what hangs under an element dragged away from its home, and follows it near", function()
+    local bounds = { bar = { x = 0, y = 0, w = 200, h = 20 }, group = { x = 0, y = 0, w = 200, h = 30 } }
+    bounds.cast = bounds.bar
+    local function under(target, gap, offset)
+      return { target = target, side = "bottom", align = "center", gap = gap, offset = offset or 0 }
+    end
+    local function castAt(gap, offset)
+      local anchors = { group = under("bar", gap, offset), cast = under("group", 2) }
+      local resolved = layout.resolve({ bar = at(0, -300) }, anchors, bounds, { group = under("bar", 2) })
+      return { resolved.cast.x, resolved.cast.y }
+    end
+    assert.are.same({ 0, -300 + 20 + 2 + 30 + 2 }, castAt(2))
+    assert.are.same({ 24, -300 + 20 + 26 + 30 + 2 }, castAt(26, 24))
+    assert.are.same({ 0, -300 + 20 + 2 }, castAt(27))
+    assert.are.same({ 0, -300 + 20 + 2 }, castAt(-90, 300))
+    bounds.group = { x = 0, y = 0, w = 0, h = 0 }
+    assert.are.same({ 0, -300 + 20 + 2 }, castAt(2, 300))
   end)
 
   it("places a child flush on each side and alignment of its target", function()
@@ -157,11 +178,7 @@ describe("layout", function()
     local chain = layout.chain(anchors, "resource")
     table.sort(chain)
     assert.are.same({
-      "ammoStacks",
-      "bloodlust",
-      "bow",
       "castbar",
-      "corruption",
       "custom1",
       "custom2",
       "custom3",
@@ -169,22 +186,13 @@ describe("layout", function()
       "familiarLife",
       "familiarPoints",
       "globalbar",
-      "ice",
-      "necrosis",
-      "reave",
-      "souls",
-      "sparks",
+      "stacks",
       "utility",
-      "wenStacks",
     }, chain)
     local rotationChain = layout.chain(anchors, "rotation")
     table.sort(rotationChain)
     assert.are.same({
-      "ammoStacks",
-      "bloodlust",
-      "bow",
       "castbar",
-      "corruption",
       "custom1",
       "custom2",
       "custom3",
@@ -192,19 +200,14 @@ describe("layout", function()
       "familiarLife",
       "familiarPoints",
       "globalbar",
-      "ice",
-      "necrosis",
       "player",
       "playerDebuffs",
-      "reave",
       "resource",
-      "souls",
-      "sparks",
+      "stacks",
       "target",
       "targetDebuffs",
       "upkeepBuffs",
       "utility",
-      "wenStacks",
     }, rotationChain)
     assert.is_false(layout.canAnchor(anchors, "major", "major"))
     assert.is_false(layout.canAnchor(anchors, "major", "utility"))
@@ -241,6 +244,9 @@ describe("layout", function()
 
   it("offers every element outside the dragged one's chain as a snap target", function()
     local rects = fullBounds()
+    for _, name in ipairs(bardefs.STACKS) do
+      rects[name] = nil
+    end
     local skipped = { player = true, playerDebuffs = true, upkeepBuffs = true }
     local targets = layout.snapTargets(rects, savedlayout.DEFAULT_ANCHORS, "player")
     local count = 0

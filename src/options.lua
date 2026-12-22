@@ -418,7 +418,7 @@ function options.create(root, deps)
     elseif editing() then
       editMode.placeAll()
     else
-      deps.view.arrange(elements, saved.positions(), saved.anchors())
+      deps.view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
     end
   end
 

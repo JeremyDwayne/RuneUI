@@ -147,8 +147,14 @@ bardefs.BARS = {
   { name = "castbar", label = "Cast bar", kind = "cast", rgb = 0x2f6fb0, role = "body", needs = "While casting" },
 }
 bardefs.BY_NAME = {}
+-- The stack bars' names, in the order their group first holds them, and the group's own name as an element.
+bardefs.STACKS = {}
+bardefs.GROUP = "stacks"
 for _, def in ipairs(bardefs.BARS) do
   bardefs.BY_NAME[def.name] = def
+  if def.kind == "stacks" then
+    bardefs.STACKS[#bardefs.STACKS + 1] = def.name
+  end
 end
 
 -- The labels each kind of bar draws, in the order its Labels tab lists them, each with its id, name and default

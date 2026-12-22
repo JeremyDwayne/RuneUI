@@ -46,6 +46,8 @@ function layout.place(anchor, target, w, h)
 end
 
 local NO_BOUNDS = { x = 0, y = 0, w = 0, h = 0 }
+-- How far an element with a home sits from it, across or down, before what hangs from it closes up.
+local REACH = 24
 
 -- The edge of target, a rect, that anchor's side faces, moved along by its offset, as a rect with no depth.
 local function edgeOf(target, anchor)
@@ -56,11 +58,13 @@ local function edgeOf(target, anchor)
   return { x = target.x + offset, y = side == "top" and target.y or target.y + target.h, w = target.w, h = 0 }
 end
 
--- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the
--- rest at their entry in positions. bounds holds each element's shown rect inside its layer. An anchored element
--- with no size, or not built, takes no gap either: what is anchored to it meets its target's edge. Also returns
--- the rect each anchored element was placed against, by name, for capturing its gap and offset back.
-function layout.resolve(positions, anchors, bounds)
+-- Positions for every element in bounds: anchored ones placed against their targets' resolved rects, the rest at their
+-- entry in positions. bounds holds each element's shown rect inside its layer. An anchored element with no size, or not
+-- built, takes no gap either: what is anchored to it meets its target's edge. homes, by name, are anchors of elements
+-- that leave a place behind: once one sits more than REACH from where its home puts it, what is anchored to the same
+-- side of it meets its home target's edge instead. Also returns the rect each anchored element was placed against, by
+-- name, for capturing its gap and offset back.
+function layout.resolve(positions, anchors, bounds, homes)
   local out = {}
   local rects = {}
   local against = {}
@@ -71,7 +75,32 @@ function layout.resolve(positions, anchors, bounds)
     return bounds[name] or (positions[name] ~= nil or anchors[name] ~= nil) and NO_BOUNDS or nil
   end
 
-  local function resolveOne(name)
+  local resolveOne
+
+  -- The rect of name, resolved to position.
+  local function rectOf(name, position)
+    return rects[name] or layout.rect(position, boundsOf(name))
+  end
+
+  -- What an element anchored by anchor to target, a rect, is placed against: target, or its home target's edge once it
+  -- has left its home.
+  local function hung(anchor, target)
+    local home = homes ~= nil and homes[anchor.target] or nil
+    if home == nil or home.side ~= anchor.side or boundsOf(home.target) == nil then
+      return target
+    end
+    if visiting[home.target] and out[home.target] == nil then
+      return target
+    end
+    local base = rectOf(home.target, resolveOne(home.target))
+    local x, y = layout.place(home, base, target.w, target.h)
+    if math.abs(target.x - x) <= REACH and math.abs(target.y - y) <= REACH then
+      return target
+    end
+    return edgeOf(base, home)
+  end
+
+  function resolveOne(name)
     if out[name] ~= nil then
       return out[name]
     end
@@ -82,7 +111,7 @@ function layout.resolve(positions, anchors, bounds)
     end
     visiting[name] = true
     local position = resolveOne(anchor.target)
-    local target = rects[anchor.target] or layout.rect(position, boundsOf(anchor.target))
+    local target = hung(anchor, rectOf(anchor.target, position))
     against[name] = target
     local b = boundsOf(name)
     local x, y
