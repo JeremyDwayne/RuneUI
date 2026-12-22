@@ -936,6 +936,18 @@ describe("cooldowngroup", function()
     assert.is_true(shown("ending", "10", "4/4"))
     assert.is_false(shown(nil))
     assert.is_false(shown("missing"))
+    -- A bar its show rule hid, or a tile that left it, comes back as if first seen.
+    for _, away in ipairs({
+      g.conceal,
+      function()
+        g.update({}, 0)
+      end,
+    }) do
+      assert.is_false(shown("on", "60", "4/4"))
+      assert.is_true(shown("ending", "10", "4/4"))
+      away()
+      assert.is_false(shown("missing"))
+    end
     g.setLook(samples.look({ endFlash = false }))
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))

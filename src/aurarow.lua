@@ -389,6 +389,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
         flashing = true
       end
     end
+    flash.forget(upkeeps, models, count, "sprite")
     for i = count + 1, #tiles do
       hideAura(tiles[i], layer)
     end

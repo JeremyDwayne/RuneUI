@@ -851,6 +851,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     count = 0
     moving = 0
     queued = nil
+    flash.forget(upkeeps, current, 0, "key")
     for sprite in pairs(group.shownBuffs) do
       group.shownBuffs[sprite] = nil
     end
@@ -1031,6 +1032,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         end
       end
     end
+    flash.forget(upkeeps, models, count, "key")
     if hover.index ~= nil then
       showTooltip(hover.index)
     end
@@ -1041,9 +1043,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Forgets which abilities were cooling and which effects were ending, so the next update flashes none, as after a
   -- weapon swap.
   function group.settle()
-    for key in pairs(upkeeps) do
-      upkeeps[key] = nil
-    end
+    flash.forget(upkeeps, current, 0, "key")
     for _, parts in ipairs(tiles) do
       parts.cooling = nil
     end

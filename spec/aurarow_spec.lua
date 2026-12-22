@@ -184,6 +184,11 @@ describe("aurarow", function()
       assert.is_false(flashed({ sprite = 2, text = "29", highlight = true }))
       assert.are.equal(flashes, flashed({ sprite = 2, missing = true, highlight = false }))
       assert.is_false(flashed({ sprite = 2, missing = true, highlight = false }))
+      -- A buff its weapon rule left out comes back as if first seen.
+      assert.is_false(flashed({ sprite = 2, text = "1m", highlight = false }))
+      assert.are.equal(flashes, flashed({ sprite = 2, text = "30", highlight = true }))
+      row.update({}, false)
+      assert.is_false(flashed({ sprite = 2, missing = true, highlight = false }))
     end
   end)
 

@@ -49,4 +49,18 @@ function flash.due(states, key, state)
   return was ~= nil and was ~= state and (state == "ending" or was == "ending" and state == "missing")
 end
 
+-- Forgets the state in states of each key that none of the first count models has as its field, so an effect that
+-- comes back counts as first seen.
+function flash.forget(states, models, count, field)
+  for key in pairs(states) do
+    local held = false
+    for i = 1, count do
+      held = held or models[i][field] == key
+    end
+    if not held then
+      states[key] = nil
+    end
+  end
+end
+
 return flash
