@@ -28,7 +28,10 @@ local spirits = {
   IS_BUFF = {},
 }
 for _, spirit in ipairs(spirits.LIST) do
-  spirits.IS_BUFF[spirit.buff] = true
+  -- The client may lack a sprite's name.
+  if spirit.buff ~= nil then
+    spirits.IS_BUFF[spirit.buff] = true
+  end
 end
 
 return spirits
