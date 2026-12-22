@@ -52,6 +52,13 @@ function savedauras.debuffOf(entry)
   end
 end
 
+-- The kind the settings of a custom group's entry save under, "buffs", "player" or "target", as its own row's do, and
+-- what they save by: its icon, or an ability's key.
+function savedauras.kindOf(entry)
+  local kind, sprite = savedauras.debuffOf(entry)
+  return kind or "buffs", sprite or entry
+end
+
 -- An icon map, { [tostring(sprite)] = value }, keeping entries whose key is a whole number, a sprite id or minus an
 -- item id, or with keys an ability key such as DEFENCE_RESONANCE, and whose value passes valid.
 local function readMap(saved, valid, keys)
@@ -102,15 +109,15 @@ local function readOrder(saved)
   return out
 end
 
--- The rules of each kind's icons, { [kind] = { [tostring(sprite)] = rule } }, leaving out those that show with any
--- weapon.
+-- The rules of each kind's icons and of abilities by key, { [kind] = { [tostring(sprite)] = rule } }, leaving out
+-- those that show with any weapon.
 local function readRules(saved)
   saved = util.tableOr(saved)
   local out = {}
   for kind in pairs(ORDER_KEYS) do
     out[kind] = readMap(saved[kind], function(rule)
       return type(rule) == "table"
-    end)
+    end, true)
     for sprite, rule in pairs(out[kind]) do
       rule = showrules.with(showrules.read(rule), "show", "always")
       out[kind][sprite] = not showrules.anyWeapon(rule) and rule or nil
@@ -221,7 +228,7 @@ function savedauras.load(store)
   for kind, key in pairs(TRACKED_KEYS) do
     tracked[kind] = readMap(store.get(key), isChoice)
   end
-  local keepUp = readMap(store.get("keepUp"), isTrue)
+  local keepUp = readMap(store.get("keepUp"), isTrue, true)
   local orders = {}
   for kind, key in pairs(ORDER_KEYS) do
     orders[kind] = readOrder(store.get(key))
@@ -322,14 +329,14 @@ function savedauras.load(store)
     return auraVersion
   end
 
-  -- { [tostring(sprite)] = true } for each upkeep buff of no src/data/families family that keeps a tile while
-  -- missing.
+  -- { [tostring(sprite)] = true } for each buff of no src/data/families family, or ability by key, that keeps a tile
+  -- while missing.
   function s.keepUp()
     return keepUp
   end
 
-  -- Whether sprite keeps a tile while missing: its family, the first it belongs to, such as Overload for an elder
-  -- overload salve, or for a buff of no family the buff itself.
+  -- Whether sprite, or a custom group's entry, keeps a tile while missing: its family, the first it belongs to, such
+  -- as Overload for an elder overload salve, or for a buff of no family the buff itself.
   function s.keepsUp(sprite)
     local family = families.of(sprite)[1]
     if family ~= nil then
@@ -391,8 +398,8 @@ function savedauras.load(store)
     end
   end
 
-  -- The src/track/showrules rule of kind's icon for sprite, "buffs", "target" or "player", which names the weapons it
-  -- shows with. Read only.
+  -- The src/track/showrules rule of kind's icon for sprite, "buffs", "target" or "player", or of an ability by key,
+  -- which names the weapons it shows with. Read only.
   function s.auraRule(kind, sprite)
     return rules[kind][tostring(sprite)] or anyWeapon
   end
@@ -408,8 +415,8 @@ function savedauras.load(store)
   -- The key the bar colour of a sprite, an ability key or a debuffEntry is saved under: a debuff's is its icon's, so
   -- a custom group shares it with the debuff's own row.
   local function colourKey(entry)
-    local _, sprite = savedauras.debuffOf(entry)
-    return tostring(sprite or entry)
+    local _, key = savedauras.kindOf(entry)
+    return tostring(key)
   end
 
   -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
@@ -522,6 +529,16 @@ function savedauras.load(store)
   -- Custom group name's { name, title, sprites, size, labels, timers, on }, or nil for none. Read only.
   function s.buffGroup(name)
     return (groupOf(name))
+  end
+
+  -- Whether a custom group that is on holds the buff under sprite.
+  function s.inBuffGroup(sprite)
+    for _, group in ipairs(groups) do
+      if group.on and util.indexOf(group.sprites, sprite) ~= nil then
+        return true
+      end
+    end
+    return false
   end
 
   -- Whether a custom group that is on holds a debuff you inflict, which needs the target read.

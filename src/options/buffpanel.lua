@@ -1,6 +1,6 @@
--- The Buffs page's panel right of the icons, which edits the icon chosen: the group it is in, Keep up for an upkeep
--- buff, the weapons it shows with and its bar colour. A custom group's icon sets only its bar colour. It shows a hint
--- while no icon is chosen.
+-- The Buffs page's panel right of the icons, which edits the icon chosen: the row it is in, Keep up for an upkeep
+-- buff or one in a custom group, the weapons it shows with and its bar colour. It shows a hint while no icon is
+-- chosen.
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -23,10 +23,9 @@ local ICON = 44
 local OPTION_H = 28
 local CHECK = 20
 local CHECK_ROW = 30
--- Its height while it shows its hint, and for a custom group's icon.
+-- Its height while it shows its hint.
 local HINT_H = 88
 local HINT = "Click an icon to choose its row and the weapons it shows with."
-local CUSTOM_HINT = "Click an icon to set its bar colour."
 -- The characters of an icon's description it has room for.
 local INFO_CHARS = 100
 -- Where each part starts, under its heading.
@@ -37,14 +36,16 @@ local CHECKS_Y = STYLES_Y + OPTION_H + 10
 local HANDS_Y = CHECKS_Y + #showrules.STYLES * CHECK_ROW + 32
 local BAR_Y = HANDS_Y + OPTION_H + 36
 local FORM_H = BAR_Y + OPTION_H + 4 + PAD
-local CUSTOM_H = ROW_Y + OPTION_H + 4 + PAD
 
 local function text(parent, font, x, y, w, h)
   return draw.windowText(parent, font, ui.AlignMode.TOPLEFT, x, y, w, h)
 end
 
+-- A heading over the part at y, reading label when given. Returns its text.
 local function heading(parent, y, label)
-  draw.set(text(parent, FONTS.body, PAD, y - 26, INNER_W, 22), "content", label)
+  local c = text(parent, FONTS.body, PAD, y - 26, INNER_W, 22)
+  draw.set(c, "content", label or "")
+  return c
 end
 
 -- The icon chosen, its name and its description on parent. Returns show(icon, info).
@@ -69,13 +70,30 @@ local function header(parent)
   end
 end
 
--- What a buff row's or a debuff tab's icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile.
+-- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile.
 local function rules(layer, tab, popup, barColour)
   local saved, scroll = tab.saved, tab.scroll
-  -- The tile shown and its src/track/showrules rule.
-  local shown, rule = nil, nil
+  -- The tile shown, the kind and key its settings save under and its src/track/showrules rule.
+  local shown, kind, key, rule = nil, nil, nil, nil
   local function saveRule(changed)
-    saved.setAuraRule(bufftabs.kindOf(shown.def), shown.sprite, changed)
+    saved.setAuraRule(kind, key, changed)
+    tab.changed()
+  end
+  -- Every icon the game can show the buff or debuff under.
+  local function sprites()
+    return type(key) == "string" and tab.tracker.buffSprites(key) or { key }
+  end
+  -- Moves the icon to the ith group of its tab. A custom group's stays in it as its buff changes rows.
+  local function pickRow(i)
+    if shown.def.kind ~= "custom" then
+      if tab.def.groups[i] ~= shown.def then
+        tab.icons.append(shown, i)
+      end
+      return
+    end
+    for _, sprite in ipairs(sprites()) do
+      bufftabs.assign(saved, bufftabs.BY_KIND[kind].groups[i], sprite)
+    end
     tab.changed()
   end
 
@@ -98,10 +116,10 @@ local function rules(layer, tab, popup, barColour)
     return c, name
   end
 
-  heading(layer, ROW_Y, "Row")
+  local rowHeading = heading(layer, ROW_Y)
   -- One button for each group of a tab, on a layer for each way the tabs name theirs.
   local rows = {}
-  for id, labels in pairs({ buff = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
+  for id, labels in pairs({ buffs = { "Combat", "Upkeep", "Hidden" }, debuff = { "Tracked", "Not tracked" } }) do
     local pane = draw.new(ui.Layer, layer)
     draw.pos(pane, 0, ROW_Y - 4)
     draw.size(pane, W, OPTION_H + 8)
@@ -110,15 +128,13 @@ local function rules(layer, tab, popup, barColour)
     for i, label in ipairs(labels) do
       local w = #label * 8 + 18
       rows[id][i] = option(label, x, ROW_Y, w, function()
-        if tab.def.groups[i] ~= shown.def then
-          tab.icons.append(shown, i)
-        end
+        pickRow(i)
       end, pane, ROW_Y - 4)
       x = x + w + 4
     end
   end
   local keep, keepLabel = check("Keep a tile while missing", KEEP_Y, function(ticked)
-    saved.setKeepUp(shown.sprite, ticked)
+    saved.setKeepUp(key, ticked)
     tab.changed()
   end)
 
@@ -155,16 +171,20 @@ local function rules(layer, tab, popup, barColour)
   scroll.wheel(colour.edge)
 
   return function(t)
-    shown, rule = t, saved.auraRule(bufftabs.kindOf(t.def), t.sprite)
-    local kind = t.def.kind == "buff" and "buff" or "debuff"
+    shown, kind, key = t, bufftabs.kindOf(t.def, t.sprite)
+    rule = saved.auraRule(kind, key)
+    local custom, home = t.def.kind == "custom", bufftabs.BY_KIND[kind]
+    draw.set(rowHeading, "content", custom and "Row in " .. home.label or "Row")
+    local row = bufftabs.rowOf(saved, kind, sprites())
     for id, options in pairs(rows) do
-      draw.set(options.pane, "hidden", id ~= kind)
+      local used = (id == "buffs") == (kind == "buffs")
+      draw.set(options.pane, "hidden", not used)
       for i, o in ipairs(options) do
-        controls.showOption(o, id == kind and tab.def.groups[i] == t.def)
+        controls.showOption(o, used and home.groups[i].value == row)
       end
     end
-    draw.hideAll({ keep.check, keepLabel }, t.def.value ~= "upkeep")
-    keep.show(saved.keepsUp(t.sprite))
+    draw.hideAll({ keep.check, keepLabel }, kind ~= "buffs" or not custom and t.def.value ~= "upkeep")
+    keep.show(saved.keepsUp(key))
     controls.showOption(anyStyle, rule.styles == nil)
     controls.showOption(onlyThese, rule.styles ~= nil)
     for name, c in pairs(styles) do
@@ -188,38 +208,25 @@ function buffpanel.create(tab, x)
   scroll.wheel(back)
   local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
   local hint = text(panel, FONTS.body, PAD, 14, INNER_W, 60)
-  local function pane(parent)
-    local layer = draw.new(ui.Layer, parent)
-    draw.size(layer, W, FORM_H)
-    return layer
-  end
-  local chosen = pane(panel)
+  draw.set(hint, "content", HINT)
+  local chosen = draw.new(ui.Layer, panel)
+  draw.size(chosen, W, FORM_H)
   local showHeader = header(chosen)
-  local popup = scroll.popupIn({ x = x, y = TOP })
-  local rulesPane, customPane = pane(chosen), pane(chosen)
   local barColour = tab.barColourOf(function()
     return tab.state.icon
   end)
-  local showRules = rules(rulesPane, tab, popup, barColour)
-  heading(customPane, ROW_Y, "Bar colour")
-  local customColour = form.swatch(customPane, PAD, ROW_Y + 2, popup, barColour)
-  scroll.wheel(customColour.edge)
+  local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }), barColour)
 
   return function(t, bottom)
-    local custom = tab.def.custom == true
     draw.set(chosen, "hidden", t == nil)
     draw.set(hint, "hidden", t ~= nil)
-    draw.set(hint, "content", custom and CUSTOM_HINT or HINT)
-    draw.set(rulesPane, "hidden", custom)
-    draw.set(customPane, "hidden", not custom)
-    local h = math.max(bottom - TOP, t == nil and HINT_H or custom and CUSTOM_H or FORM_H)
+    local h = math.max(bottom - TOP, t == nil and HINT_H or FORM_H)
     draw.size(panel, W, h)
     draw.size(back, W, h)
     draw.size(line, 1, h)
     if t ~= nil then
       showHeader(tab.icon(t.sprite), tab.info(t.sprite))
-      local show = custom and customColour.show or showRules
-      show(t)
+      showRules(t)
     end
     return TOP + h
   end

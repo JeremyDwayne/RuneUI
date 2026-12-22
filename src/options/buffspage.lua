@@ -179,13 +179,11 @@ function buffspage.create(window, windowWidth, height, deps, state)
   end
   -- An entry's icon or nil, and its { name, info }: an ability key's ability's, or the buff's or debuff's own.
   function tab.icon(entry)
-    local _, sprite = savedauras.debuffOf(entry)
-    sprite = sprite or entry
+    local _, sprite = savedauras.kindOf(entry)
     return type(sprite) == "string" and deps.ability(sprite).icon or type(sprite) == "number" and sprite or nil
   end
   function tab.info(entry)
-    local _, sprite = savedauras.debuffOf(entry)
-    sprite = sprite or entry
+    local _, sprite = savedauras.kindOf(entry)
     return type(sprite) == "string" and { name = deps.ability(sprite).name } or deps.auraInfo(sprite)
   end
   -- The icon size of an aura row, from the appearance or a custom group's own.

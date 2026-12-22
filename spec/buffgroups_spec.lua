@@ -34,7 +34,11 @@ local function running(sprite)
   return sprite == BARRICADE.sprite and BARRICADE or nil
 end
 
-local BUFFS = { buff = running }
+local function always()
+  return true
+end
+
+local BUFFS = { shows = always, buff = running }
 
 describe("buffgroups", function()
   before_each(fake.reset)
@@ -69,6 +73,7 @@ describe("buffgroups", function()
     local name = saved.addBuffGroup()
     saved.setInBuffGroup(name, "DEFENCE_BARRICADE", true)
     groups.update({
+      shows = always,
       ability = function(key)
         return key == "DEFENCE_BARRICADE" and BARRICADE or nil
       end,
@@ -104,7 +109,8 @@ describe("buffgroups", function()
         return { sprite = sprite, kind = kind }
       end
     end
-    groups.update({ buff = model(nil), player = model("player"), target = model("target") }, false, true)
+    local find = { shows = always, buff = model(nil), player = model("player"), target = model("target") }
+    groups.update(find, false, true)
     assert.are.same({ "player", "target", "buff" }, asked)
     local rings = 0
     local debuff = style.look(savedappearance.defaults(), nil).debuffEdge

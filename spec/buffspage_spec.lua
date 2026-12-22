@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local auralists = require("src/track/auralists")
 local buffspage = require("src/options/buffspage")
+local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
@@ -74,6 +75,9 @@ local function open(info, catalog, room)
     tracker = {
       style = function()
         return "magic"
+      end,
+      buffSprites = function(key)
+        return { ABILITIES[key].icon }
       end,
     },
     ability = function(key)
@@ -426,9 +430,10 @@ describe("buffspage", function()
     saved.setInBuffGroup(name, BONE_SHIELD, true)
     page.open()
     click(tileEdge(ANTIFIRE))
+    wheel(1, 50)
     fake.hook(
       fake.find(function(c, d)
-        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 100 and d.y < 200
+        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
       end),
       "ONCLICK",
       5,
@@ -451,18 +456,65 @@ describe("buffspage", function()
     page.closePopups()
   end)
 
-  it("sets the bar colour of a custom group's icon from its panel, which shows nothing else", function()
+  it("gives each icon of a custom group the options its own row gives it, saved for both", function()
+    local page, saved, _, layer = open()
+    local name = saved.addBuffGroup()
+    local onYou = savedauras.debuffEntry("player", HOARY_CHILL)
+    for _, entry in ipairs({ BONE_SHIELD, "DEFENCE_RESONANCE", onYou }) do
+      saved.setInBuffGroup(name, entry, true)
+    end
+    page.open()
+    fake.press("Group 1")
+    assert.is_true(shows("Click an icon to choose its row and the weapons it shows with."))
+
+    click(tileEdge(BONE_SHIELD))
+    assert.are.same(
+      { true, true, true, true },
+      { shows("Row in Buffs on you"), shows("Show while wielding"), shows("Hands"), shows("Bar colour") }
+    )
+    fake.press("Hidden")
+    assert.are.equal("hidden", saved.auras()[tostring(BONE_SHIELD)])
+    assert.are.equal(3, #saved.buffGroup(name).sprites)
+    -- A group keeps a tile for any buff, whichever row it is in.
+    fake.tick(fake.find(function(c, d)
+      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer and fake.shown(c)
+    end))
+    assert.are.same({ true, true }, { saved.keepsUp(BONE_SHIELD), shows("K") })
+    fake.press("Two-handed")
+    assert.are.same({ "two", true }, { saved.auraRule("buffs", BONE_SHIELD).hands, shows("2H") })
+
+    -- An ability's buff moves by the icon the buff bar gives it, and keeps its other options by its key.
+    click(tileEdge(RESONANCE))
+    assert.is_true(shows("Keep a tile while missing"))
+    fake.press("Combat")
+    fake.press("Only these")
+    assert.are.equal("combat", saved.auras()[tostring(RESONANCE)])
+    assert.are.same({ magic = true }, saved.auraRule("buffs", "DEFENCE_RESONANCE").styles)
+    assert.is_true(shows("MG"))
+
+    click(tileEdge(HOARY_CHILL))
+    assert.are.same({ true, false }, { shows("Row in Debuffs on you"), shows("Keep a tile while missing") })
+    fake.press("Tracked")
+    fake.press("Dual wield")
+    assert.is_true(saved.tracked("player")[tostring(HOARY_CHILL)])
+    assert.are.equal("dual", saved.auraRule("player", HOARY_CHILL).hands)
+    assert.are.equal("any", saved.auraRule("buffs", HOARY_CHILL).hands)
+    fake.writes = 0
+    page.open()
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("sets the bar colour of a custom group's icon from its panel", function()
     local page, saved = open()
     fake.press("New buff bar")
     add()
     query("icon")
     fake.press("Track")
     page.closePopups()
-    assert.is_true(shows("Click an icon to set its bar colour."))
     click(tileEdge(ANTIFIRE))
-    assert.are.same({ false, false }, { shows("Show while wielding"), shows("Click an icon to set its bar colour.") })
+    wheel(1, 50)
     local swatch = fake.find(function(c, d)
-      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 100 and d.y < 200
+      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
     end)
     local built = #fake.created
     fake.hook(swatch, "ONCLICK", 5, 5)
@@ -718,9 +770,6 @@ describe("buffspage", function()
     assert.is_not_nil(fake.find(function(_, d)
       return d.sprite == RESONANCE and not d.hidden
     end))
-    -- A click on an ability held by key shows no panel, as on any custom group, and the page still redraws.
-    click(tileEdge(RESONANCE))
-    page.open()
     add()
     assert.is_true(shows("Resonance"))
     fake.press("Tracked")
@@ -909,14 +958,13 @@ describe("buffspage", function()
     local name = saved.buffGroupNames()[1]
     assert.are.same({ "buffs1", true }, { name, shows("Group 1") })
     assert.is_true(refreshed.count > 0)
-    -- Its tab holds one group with its own size and +, and no panel.
+    -- Its tab holds one group with its own size and +.
     local pluses = 0
     fake.find(function(_, d)
       pluses = pluses + (d.content == "+" and 1 or 0)
       return false
     end)
     assert.are.equal(1, pluses)
-    assert.is_false(shows("Click an icon to choose its row and the weapons it shows with."))
     add()
     query("icon")
     fake.press("Track")

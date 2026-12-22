@@ -233,8 +233,9 @@ function bufficons.create(tab, w)
       draw.icon(t.icon, icon)
     end
     set(t.icon, "alpha", def.dim and DIM or 1)
-    showMark(content, t, "keep", def.value == "upkeep" and saved.keepsUp(entry) and "K" or nil)
-    showMark(content, t, "tag", tagOf(saved.auraRule(bufftabs.kindOf(def), entry)))
+    local keeps = (def.value == "upkeep" or def.kind == "custom") and saved.keepsUp(entry)
+    showMark(content, t, "keep", keeps and "K" or nil)
+    showMark(content, t, "tag", tagOf(saved.auraRule(bufftabs.kindOf(def, entry))))
   end
 
   -- Draws the dashed boxes round the first shown icons of slot, unless they are where they were.
@@ -387,7 +388,7 @@ function bufficons.create(tab, w)
     local x, y = tab.toScreen(t.x, t.y - state.scroll)
     tab.tooltip.show({
       title = tab.info(t.sprite).name or "Unknown",
-      info = tab.def.custom and "Drag to sort it, click to set its bar colour, or right click to remove it"
+      info = tab.def.custom and "Drag to sort it, click for options, or right click to remove it"
         or "Drag to sort or move it, or click for options",
     }, x, y, SIZE)
   end)

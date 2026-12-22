@@ -561,6 +561,12 @@ function cooldowns.tracker(fromEssence)
     return runningBuff(key, abilities[key] and abilities[key].icon, buffs)
   end
 
+  -- Every icon the buff bar can show the buff of the ability with key under, the likeliest first.
+  function tracker.buffSprites(key)
+    local a = abilities[key] or {}
+    return buffmatch.sprites(key, a.icon, a.forms)
+  end
+
   -- The tile model of each of keys, in order. slots is { [icon sprite] = { keybind, usable } } from the native bars,
   -- stacks a src/track/frames model's byAbility, queuedIcon the icon of the queued ability's slot, and built the
   -- models this update has made by key, which bars share. buffs(sprite) gives the src/track/auras model of a running

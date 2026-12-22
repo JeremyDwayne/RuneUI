@@ -137,6 +137,8 @@ describe("menus.hide", function()
       end
       group = { entry = "DEFENCE_BARRICADE", model = { sprite = 14228 } }
       menu.ready({})
+      group.model = { sprite = 14228, missing = true }
+      menu.ready({})
       assert.are.same({ "Hide Incite Fear", "Hide Bloated", "Hide Barricade" }, added)
       assert.are.same({ "14766 hidden", "target 30098 false", "buffs1 DEFENCE_BARRICADE false" }, calls)
       assert.are.equal(3, changed)

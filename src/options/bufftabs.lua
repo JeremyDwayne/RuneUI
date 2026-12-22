@@ -3,6 +3,7 @@
 -- entry.
 local auralists = require("src/track/auralists")
 local editor = require("src/lib/editor")
+local savedauras = require("src/settings/savedauras")
 local style = require("src/settings/style")
 local util = require("src/lib/util")
 
@@ -86,6 +87,8 @@ bufftabs.TABS = {
     },
   },
 }
+-- The tab whose groups are the rows an icon can be in, by the kind its settings save under.
+bufftabs.BY_KIND = { buffs = bufftabs.TABS[1], player = bufftabs.TABS[2], target = bufftabs.TABS[3] }
 -- The icon styles the tabs set between them.
 bufftabs.ICON_STYLES = { AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }
 -- The most groups a tab lists.
@@ -100,7 +103,13 @@ function bufftabs.custom(group)
     find = { empty = "Find a buff, debuff or boss" },
     labelRows = { { id = group.name, label = group.title } },
     groups = {
-      { label = group.title, note = "Placed in edit mode", kind = "custom", value = group.name, row = group.name },
+      {
+        label = group.title,
+        note = "Placed in edit mode. K marks Keep up",
+        kind = "custom",
+        value = group.name,
+        row = group.name,
+      },
     },
   }
 end
@@ -116,9 +125,27 @@ function bufftabs.entries(saved, def, lists)
   return def.value and lists[def.kind].tracked or lists[def.kind].untracked
 end
 
--- The kind a group def's order and rules save under: "buffs", "target" or "player".
-function bufftabs.kindOf(def)
-  return (def.kind == "buff" or def.kind == "custom") and "buffs" or def.kind
+-- The kind the settings of entry, in the group def, save under, "buffs", "target" or "player", and what they save by:
+-- its icon, or an ability's key. A custom group's icon has the settings its own row's has.
+function bufftabs.kindOf(def, entry)
+  if def.kind == "custom" then
+    return savedauras.kindOf(entry)
+  end
+  return def.kind == "buff" and "buffs" or def.kind, entry
+end
+
+-- The value of the BY_KIND group that holds a buff or debuff of kind, sprites being every icon it can show under, or
+-- nil for a buff not seen yet.
+function bufftabs.rowOf(saved, kind, sprites)
+  for _, sprite in ipairs(sprites) do
+    if kind ~= "buffs" then
+      return auralists.tracked(kind, saved.tracked(kind), sprite)
+    end
+    local category = saved.auras()[tostring(sprite)]
+    if category ~= nil then
+      return category == "removed" and "hidden" or category
+    end
+  end
 end
 
 -- Whether the tab shows entry on the HUD: a buff in combat or upkeep, a tracked debuff, or one a custom group holds.
@@ -149,11 +176,12 @@ function bufftabs.track(saved, def, entry, on)
   end
 end
 
-local function assign(saved, def, entry)
+-- Puts the buff or debuff under sprite in def, a group of TABS.
+function bufftabs.assign(saved, def, sprite)
   if def.kind == "buff" then
-    saved.setAuraCategory(entry, def.value)
+    saved.setAuraCategory(sprite, def.value)
   else
-    saved.setTracked(def.kind, entry, def.value)
+    saved.setTracked(def.kind, sprite, def.value)
   end
 end
 
@@ -190,9 +218,9 @@ function bufftabs.move(saved, orders, entry, from, to, list, target)
   end
   if to ~= from then
     if moved.other ~= nil then
-      assign(saved, from, moved.other)
+      bufftabs.assign(saved, from, moved.other)
     end
-    assign(saved, to, entry)
+    bufftabs.assign(saved, to, entry)
   end
   saved.setOrder(kind, moved.order)
   return true

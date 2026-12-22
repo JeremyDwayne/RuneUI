@@ -188,13 +188,16 @@ describe("aurarow", function()
     end
   end)
 
-  it("flashes an upkeep buff as it nears its end and as it then goes, and no buff in another row", function()
-    for name, flashes in pairs({ upkeepBuffs = true, combatBuffs = false }) do
+  it("flashes a buff in upkeep or kept up as it nears its end and as it then goes, and no other", function()
+    local cases = { { "upkeepBuffs", true }, { "combatBuffs", false }, { "combatBuffs", true, kept = true } }
+    for _, case in ipairs(cases) do
+      local name, flashes = case[1], case[2]
       fake.reset()
       local row = view.auraRow(fake.component(), view.AURA_STYLES[name], view.tooltip(fake.component()), function()
         return {}
       end)
       local function flashed(model)
+        model.kept = case.kept
         row.update({ { sprite = 1, text = "9m", highlight = false }, model }, false)
         local flash = fake.find(function(c, d)
           return c.parent == row.layer and d.fill and d.rgb == 0xffffff and (d.alpha or 1) < 1

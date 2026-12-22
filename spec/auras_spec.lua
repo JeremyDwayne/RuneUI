@@ -350,6 +350,15 @@ describe("auras.tracker", function()
     assert.are.equal(2, #upkeep)
   end)
 
+  it("calls a buff down once neither it nor another of its family runs", function()
+    local tracker = auras.tracker()
+    local salve = -49039
+    tracker.onTick(buffs(salve, "6m"))
+    assert.are.same({ false, false, true }, { tracker.down(salve), tracker.down(ANTIFIRE), tracker.down(30099) })
+    tracker.onTick(buffs(30099, "20"))
+    assert.are.same({ true, true, false }, { tracker.down(salve), tracker.down(ANTIFIRE), tracker.down(30099) })
+  end)
+
   it("shows a missing family's tile with no target, from any row", function()
     local tracker = auras.tracker()
     tracker.onTick(buffs())

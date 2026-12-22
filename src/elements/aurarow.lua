@@ -208,6 +208,11 @@ function aurarow.create(root, aura, tooltip, info, colour)
   local list = nil
   local barSettings = { text = {} }
 
+  -- Whether model is one to keep up: every one in the upkeep row, and in a custom buff group each that says so.
+  local function isKept(model)
+    return aura.kept or model.kept
+  end
+
   -- The src/track/auras upkeep state each buff of a row kept up last had, by sprite, for flash.due, and whether a
   -- tile flashes.
   local upkeeps = {}
@@ -279,7 +284,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
       e.ring = isDebuff(m) and look.debuffEdge or nil
       e.mark, e.border = nil, nil
-      if aura.kept then
+      if isKept(m) then
         e.mark, e.border = markOf(m, look)
       end
     end
@@ -328,7 +333,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
       local ring = isDebuff(models[i]) and shown.look.debuffEdge or nil
       showAura(parts, models[i], first + (i - 1) * step, ring, shown)
       set(parts.fill, "rgb", ring or COLOURS.dimText)
-      if aura.kept and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i])) and shown.look.endFlash then
+      local due = isKept(models[i]) and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i]))
+      if due and shown.look.endFlash then
         flash.start(parts)
         flashing = true
       end

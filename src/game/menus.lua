@@ -136,7 +136,7 @@ function menus.hide(deps)
         end
       end
       local group, entry, model = deps.groups.hovered()
-      if group ~= nil then
+      if group ~= nil and not model.missing then
         add(e, model, groupAction(group), entry)
       end
     end,

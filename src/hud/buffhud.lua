@@ -2,9 +2,11 @@
 -- target, and the custom buff groups.
 local adapter = require("src/game/adapter")
 local auralists = require("src/track/auralists")
+local auras = require("src/track/auras")
 local aurarows = require("src/data/aurarows")
 local buffgroups = require("src/hud/buffgroups")
 local buffstyle = require("src/track/buffstyle")
+local savedauras = require("src/settings/savedauras")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local view = require("src/elements/view")
@@ -22,7 +24,7 @@ local function barColour(saved, sprite, colourBy, entry)
   if own ~= nil or colourBy ~= "style" then
     return own
   end
-  local style = buffstyle.of(sprite, saved.auraRule("buffs", sprite))
+  local style = buffstyle.of(sprite, saved.auraRule(savedauras.kindOf(entry or sprite)))
   return style and saved.styleColour(style)
 end
 
@@ -71,16 +73,35 @@ function buffhud.create(hud, deps)
     tracked = function(kind, sprite)
       return auralists.tracked(kind, saved.tracked(kind), sprite)
     end,
-    -- A buff whose time a cooldown icon shows leaves the rows when that icon's bar says so.
+    -- A buff whose time a cooldown icon shows leaves the rows when that icon's bar says so, and one hidden from the
+    -- rows keeps its missing tile only on the custom group that holds it.
     shows = function(kind, sprite)
-      return not (kind == "buffs" and combat.hidden[sprite])
-        and showrules.weaponPasses(saved.auraRule(kind, sprite), rules)
+      if kind == "buffs" then
+        local grouped = on.buffRows and saved.auras()[tostring(sprite)] == "hidden" and saved.inBuffGroup(sprite)
+        if combat.hidden[sprite] or grouped then
+          return false
+        end
+      end
+      return showrules.weaponPasses(saved.auraRule(kind, sprite), rules)
     end,
     rank = rank,
   }
 
-  -- Where the custom groups find what they hold.
+  -- Where the custom groups find what they hold, and which of it to show, by the settings the rows' icons have.
   local sources = {
+    shows = function(entry)
+      return showrules.weaponPasses(saved.auraRule(savedauras.kindOf(entry)), rules)
+    end,
+    missing = function(entry)
+      if not on.missingBuffs then
+        return nil
+      end
+      if type(entry) == "string" then
+        local sprite = deps.abilities.tracker.buffSprites(entry)[1]
+        return sprite and auras.missing(sprite)
+      end
+      return buffs.down(entry) and auras.missing(entry) or nil
+    end,
     buff = buffs.buff,
     ability = function(key)
       return deps.abilities.tracker.buff(key, buffs.buff)
@@ -140,7 +161,7 @@ function buffhud.create(hud, deps)
     for _, entry in ipairs(aurarows) do
       elements[entry.name].step(since, seconds)
     end
-    groups.step(since)
+    groups.step(since, seconds)
   end
 
   return s

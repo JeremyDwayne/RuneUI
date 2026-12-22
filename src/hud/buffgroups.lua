@@ -44,20 +44,31 @@ function buffgroups.create(deps)
 
   local groups = {}
 
-  -- The model of entry, a src/settings/savedauras group entry, from the find functions groups.update takes.
+  -- The model of entry, a src/settings/savedauras group entry, from the find functions groups.update takes, or nil.
   local function modelOf(find, entry)
+    if not find.shows(entry) then
+      return nil
+    end
     local kind, sprite = savedauras.debuffOf(entry)
     if kind ~= nil then
       return find[kind](sprite)
     end
-    return find[type(entry) == "string" and "ability" or "buff"](entry)
+    local model = find[type(entry) == "string" and "ability" or "buff"](entry)
+    if saved.keepsUp(entry) then
+      model = model or find.missing(entry)
+      if model ~= nil then
+        model.kept = true
+      end
+    end
+    return model
   end
 
   -- Redraws every group with the buff icons' bars when asBars, from find, whose functions each return a
   -- src/track/auras model or nil while it is not running: buff(sprite) on the game's buff bar, ability(key) an
-  -- ability's buff, player(sprite) a debuff on you and target(sprite) one on your target. A group shows nothing while
-  -- on is false, as with the Buff rows module off, or while it is turned off itself. Returns whether a group's bounds
-  -- changed.
+  -- ability's buff, player(sprite) a debuff on you and target(sprite) one on your target. missing(entry) gives the tile
+  -- of a kept up buff that is not running, or nil, and shows(entry) says whether the weapon worn shows entry. A group
+  -- shows nothing while on is false, as with the Buff rows module off, or while it is turned off itself. Returns
+  -- whether a group's bounds changed.
   function groups.update(find, asBars, on)
     local moved = match()
     for _, name in ipairs(names) do
@@ -96,10 +107,10 @@ function buffgroups.create(deps)
     end
   end
 
-  -- Drains every group's timer bars, since seconds after the server tick.
-  function groups.step(since)
+  -- Drains every group's timer bars, since seconds after the server tick, and plays flashes on by seconds.
+  function groups.step(since, seconds)
     for _, name in ipairs(names) do
-      elements[name].step(since)
+      elements[name].step(since, seconds)
     end
   end
 

@@ -79,6 +79,11 @@ function auras.upkeep(model)
   return model.partial and "missing" or "on"
 end
 
+-- The model of a buff kept up while it is not running, whose tile shows icon sprite.
+function auras.missing(sprite)
+  return { sprite = sprite, missing = true, highlight = false }
+end
+
 -- The row a buff joins when first seen: "upkeep" for Bone Shield, which is kept on rather than timed, else
 -- "combat" or "upkeep" by its time left, or "hidden" when it has no timer.
 local function category(sprite, seconds)
@@ -226,6 +231,19 @@ function auras.tracker()
     return state and model(state)
   end
 
+  -- Whether the buff under sprite is not running, nor another of its family. The spirits' icon is while the player has
+  -- one to conjure and none is up.
+  function tracker.down(sprite)
+    if sprite == ARMY then
+      return conjures > 0 and armyModel() == nil
+    end
+    local family = families.of(sprite)[1]
+    if family ~= nil then
+      return not families.up(family, bars.buffs.states)
+    end
+    return bars.buffs.states[sprite] == nil
+  end
+
   -- The model of the debuff on the game's debuff bar under sprite, as tracker.buff gives a buff's, with kind
   -- "player".
   function tracker.debuff(sprite)
@@ -300,18 +318,12 @@ function auras.tracker()
 
   -- The sprites the upkeep row shows as missing: each in filters.keepUp, settings' { [tostring(sprite)] = true },
   -- that is filed there and not running, then a member seen of each family in filters.missing.families with none
-  -- running, whichever row that member runs in. filters.seen gives it by family. army is the spirits' model while any
-  -- is up.
-  local function missingBuffs(categories, filters, army)
-    local states = bars.buffs.states
+  -- running, whichever row that member runs in. filters.seen gives it by family.
+  local function missingBuffs(categories, filters)
     local missing = {}
     for key in pairs(filters.keepUp) do
       local sprite = tonumber(key)
-      local wanted = categories[key] == "upkeep" and filters.shows("buffs", sprite)
-      if sprite == ARMY then
-        wanted = wanted and army == nil and conjures > 0
-      end
-      if wanted and states[sprite] == nil then
+      if categories[key] == "upkeep" and filters.shows("buffs", sprite) and tracker.down(sprite) then
         missing[#missing + 1] = sprite
       end
     end
@@ -319,7 +331,7 @@ function auras.tracker()
     for _, family in ipairs(filters.missing and filters.missing.families or NONE) do
       local sprite = filters.seen[family]
       local wanted = sprite ~= nil and util.indexOf(missing, sprite) == nil and filters.shows("buffs", sprite)
-      if wanted and not families.up(family, states) then
+      if wanted and not families.up(family, bars.buffs.states) then
         missing[#missing + 1] = sprite
       end
     end
@@ -357,8 +369,8 @@ function auras.tracker()
       end
     end
     local upkeep = rows.upkeepBuffs
-    for _, sprite in ipairs(missingBuffs(categories, filters, army)) do
-      upkeep[#upkeep + 1] = { sprite = sprite, missing = true, highlight = false }
+    for _, sprite in ipairs(missingBuffs(categories, filters)) do
+      upkeep[#upkeep + 1] = auras.missing(sprite)
     end
     finish(rows.targetDebuffs, filters.rank("target"))
     finish(rows.playerDebuffs, filters.rank("player"))

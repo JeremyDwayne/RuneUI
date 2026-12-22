@@ -143,6 +143,20 @@ describe("savedauras", function()
     assert.is_nil(s.auraRule("player", 30099).styles)
   end)
 
+  it("keeps an ability's weapons and Keep up by its key, as a custom group holds it, across loads", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    s.setAuraRule("buffs", "DEFENCE_RESONANCE", showrules.read({ hands = "two" }))
+    s.setKeepUp("DEFENCE_RESONANCE", true)
+    s = savedauras.load(store)
+    assert.are.same(
+      { "two", true, false },
+      { s.auraRule("buffs", "DEFENCE_RESONANCE").hands, s.keepsUp("DEFENCE_RESONANCE"), s.keepsUp("DEFENCE_REFLECT") }
+    )
+    assert.are.same({ "buffs", "DEFENCE_RESONANCE" }, { savedauras.kindOf("DEFENCE_RESONANCE") })
+    assert.are.same({ "target", 14310 }, { savedauras.kindOf("target:14310") })
+  end)
+
   it("keeps each row's timer bars across loads, saving only what differs", function()
     local store = fakeStore({ auraTimers = { playerDebuffs = { show = "bars", width = 9000, grow = "sideways" } } })
     local s = savedauras.load(store)

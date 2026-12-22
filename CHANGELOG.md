@@ -9,7 +9,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Settings for each icon. Click one in the Cooldown manager to change its picture, zoom, background, border and name, and to give each of its labels its own place, size and colour or turn it off, whatever the rest of the bar shows.
 - Running buffs on cooldown icons, with their time and stacks, and a flash and a moving border when a reset brings an ability back while its buff still runs.
 - Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group.
-- Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing.
+- Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing. Icons on your own bars have the same options as on the built in ones: the weapons they show with, Keep up and their bar colour.
 - Reminders. A gold border and a flash as a kept up buff, a conjure, Bloat, Combust or Vulnerability runs out. The Style page turns both off.
 - Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
