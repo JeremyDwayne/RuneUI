@@ -5,7 +5,7 @@ local draw = require("src/draw")
 local swipe = {}
 
 -- The wipe's opacity, which keeps the icon under it readable.
-local ALPHA = 0.75
+local ALPHA = 0.375
 
 -- Builds the wipe on parent, hidden. The caller places and sizes it.
 function swipe.create(parent)
