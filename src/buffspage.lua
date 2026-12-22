@@ -1187,8 +1187,8 @@ function buffspage.create(window, windowWidth, height, deps)
     set(t, "rgb", COLOURS.accent)
   end
 
-  -- Labels: the chosen row's label table under its heading and a button that puts its labels back to their defaults.
-  -- Built before Display, though under it, so Display's dropdowns open over it.
+  -- Labels: the chosen row's label table under its heading. Built before Display, though under it, so Display's
+  -- dropdowns open over it.
   local labelsSection = section()
   local labelsLayer = labelsSection.layer
   sectionHeading(labelsLayer, "Labels", 0)
@@ -1205,19 +1205,17 @@ function buffspage.create(window, windowWidth, height, deps)
   local sectionW = contentW - MARGIN - SECTION_PAD
   local labelTable = labeltable.create(labelsLayer, MARGIN, tableY, sectionW, tableRows, {
     popup = popupIn(labelsSection),
-    value = function(labelID)
+    saved = saved,
+    changed = changed,
+    get = function(labelID)
       local group = customGroup()
       return group and group.labels[labelID] or saved.appearance().labels[own(labelID)]
     end,
-    set = function(labelID, field, value, preview)
-      local done = customGroup() and saved.setBuffGroupLabel(labelsRow, labelID, field, value, preview)
-        or saved.setElementLabel(own(labelID), field, value, preview)
-      if done then
-        changed()
-      end
+    set = function(labelID, ...)
+      return customGroup() and saved.setBuffGroupLabel(labelsRow, labelID, ...)
+        or saved.setElementLabel(own(labelID), ...)
     end,
-    points = function(labelID)
-      local step = saved.appearance().textStep
+    points = function(labelID, step)
       if labelID == "Time" then
         local group = customGroup()
         local size = group and group.size or saved.appearance()[labelsRow .. "Icon"]
@@ -1225,33 +1223,26 @@ function buffspage.create(window, windowWidth, height, deps)
       end
       return style.ROLES.small + step
     end,
-    hudRgb = function()
-      return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+    reset = function()
+      if customGroup() then
+        saved.resetBuffGroupLabels(labelsRow)
+      else
+        saved.resetElementLabels(savedappearance.LABEL_GROUPS[labelsRow])
+      end
     end,
+  }, {
     wheel = wheel,
     lands = function(top, h)
       return inView(labelsSection.y + top) and inView(labelsSection.y + top + h - 1)
+    end,
+    edge = function(field)
+      clipFields(labelsSection, { field })
     end,
     moved = function()
       scrollTo(scroll)
     end,
   })
-  clipFields(labelsSection, labelTable.fields)
-  local resetY = tableY + labelTable.h + 12
-  local resetLabels = controls.button(labelsLayer, "Reset labels", MARGIN, resetY, 130, TAB_H, "dark", function(_, cy)
-    if not inView(labelsSection.y + resetY + cy) then
-      return
-    end
-    labelsPopup.close()
-    if customGroup() then
-      saved.resetBuffGroupLabels(labelsRow)
-    else
-      saved.resetElementLabels(savedappearance.LABEL_GROUPS[labelsRow])
-    end
-    changed()
-  end)
-  wheel(resetLabels.bg)
-  labelsSection.h = resetY + TAB_H
+  labelsSection.h = tableY + labelTable.h
 
   -- Display: a button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar
   -- settings beside the tab's icon style.

@@ -603,32 +603,27 @@ function barspage.create(page, width, height, deps)
     tabButtons[i].id = t.id
   end
 
-  -- The table of a kind of bar's labels with its Reset labels button, on a layer of its own. Returns { layer, show }.
+  -- The table of a kind of bar's labels on a layer of its own. Returns { layer, show }.
   local function buildLabels(kind)
     local layer = draw.new(ui.Layer, page)
     draw.size(layer, width, height)
     local labelTable = labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, bardefs.LABELS[kind], {
       popup = popup,
-      value = function(labelID)
+      saved = saved,
+      changed = changed,
+      get = function(labelID)
         return chosen().labels[labelID]
       end,
-      set = function(labelID, field, value, unsaved)
-        if saved.setBarLabel(selected, labelID, field, value, unsaved) then
-          changed()
-        end
+      set = function(...)
+        return saved.setBarLabel(selected, ...)
       end,
-      points = function()
-        return style.ROLES[bardefs.BY_NAME[selected].role] + saved.appearance().textStep
+      points = function(_, step)
+        return style.ROLES[bardefs.BY_NAME[selected].role] + step
       end,
-      hudRgb = function()
-        return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+      reset = function()
+        saved.resetBarLabels(selected)
       end,
     })
-    controls.button(layer, "Reset labels", DETAIL_X, HEAD_Y + labelTable.h + 12, 130, BUTTON_H, "dark", function()
-      popup.close()
-      saved.resetBarLabels(selected)
-      changed()
-    end)
     return { layer = layer, show = labelTable.show }
   end
 

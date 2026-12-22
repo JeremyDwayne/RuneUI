@@ -7,6 +7,7 @@ local controls = require("src/controls")
 local draw = require("src/draw")
 local labels = require("src/labels")
 local ruleform = require("src/ruleform")
+local style = require("src/style")
 
 local labeltable = {}
 
@@ -24,6 +25,8 @@ local COLUMN_X = NAME_X + 76
 local NAME_W = 52
 local LINE_H = 34
 local BUTTON_H = 28
+-- Where Reset labels sits from the list's bottom left.
+local RESET_AT = { x = 0, y = 12, w = 130 }
 
 -- Each place's name, 1 to 9 across then down from the top left, for a closed row's summary.
 local PLACE_NAMES = {
@@ -43,30 +46,54 @@ function labeltable.height(n)
   return n * labeltable.ROW_H + labeltable.OPEN_H
 end
 
--- The list w wide at x, y on parent, a row for each of rows, { id, label } in order. deps: { popup, the page's
--- src/colourpicker, or { shows, openBeside, close }; value(id), the label's src/labels setting; set(id, field, value,
--- preview), saving one field, or with preview showing it unsaved; points(id), the points the label draws at while it
--- follows the Style page; hudRgb(), the colour "hud" stands for }, and on a page that scrolls { wheel(c), which scrolls
--- the page by the wheel over c; lands(top, h), whether a part from top h tall on parent shows, else a click on it does
--- nothing; moved(), run when the open row changes so the page can clip the moved fields }. Returns { show, h, fields }:
--- show() draws every row from its setting, writing only what changed, h is the list's height, and fields lists each
--- stepper's number field as { y, h, clip(clipped) }, its top on parent, kept up to date as the open row changes, its
--- height and clip, for a page that clips them.
-function labeltable.create(parent, x, y, w, rows, deps)
+-- The colour "hud" stands for in a label that follows the Style page.
+function labeltable.hudRgb(saved)
+  return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+end
+
+local function nothing() end
+-- The view of a page that does not scroll. One that does passes its own: wheel(c) scrolls it by the wheel over c,
+-- lands(y, h) says whether the h pixels from y on parent show, edge(part) takes a { y, h, clip(clipped) } to clip while
+-- it reaches past the view, and moved() runs after such parts moved.
+local STILL = {
+  wheel = nothing,
+  lands = function()
+    return true
+  end,
+  edge = nothing,
+  moved = nothing,
+}
+
+-- The list w wide at x, y on parent, a row for each of rows, { id, label }. deps: { popup, the page's src/colourpicker;
+-- saved = src/settings; get(id), a label's setting; set(id, field, value, unsaved), saving a field or only showing it,
+-- and saying whether it changed; changed(), run after that; points(id, step), a label's points at the Style page's
+-- size, step up from its role's; reset(), putting every label back; and what differs of hudRgb() and resetAt }.
+-- Returns { h, show() }: its height, and its redraw from the settings.
+function labeltable.create(parent, x, y, w, rows, deps, view)
+  view = view or STILL
   local W = draw.WINDOW
-  local wheel = deps.wheel or function() end
-  local function lands(top, h)
-    return deps.lands == nil or deps.lands(top, h)
-  end
+  local wheel, lands = view.wheel, view.lands
   local open = 1
   local openRow
   local function openId()
     return rows[open].id
   end
-  local function save(field)
-    return function(value)
-      deps.set(openId(), field, value)
+  local function set(id, field, value, unsaved)
+    if deps.set(id, field, value, unsaved) then
+      deps.changed()
     end
+  end
+  local function save(field)
+    return function(value, unsaved)
+      set(openId(), field, value, unsaved)
+    end
+  end
+  local function points(id)
+    return deps.points(id, deps.saved.appearance().textStep)
+  end
+  -- The colour a label following the Style page takes.
+  local function hudRgb()
+    return deps.hudRgb and deps.hudRgb() or labeltable.hudRgb(deps.saved)
   end
 
   -- Each label's row, in a layer of its own so opening another row moves it in one write.
@@ -77,7 +104,7 @@ function labeltable.create(parent, x, y, w, rows, deps)
     local r = { layer = layer, top = 0 }
     r.bg = draw.hitArea(draw.rect(layer, i % 2 == 1 and W.row or W.rowAlt, 0, 0, w, labeltable.ROW_H))
     r.check = controls.check(layer, CHECK_X, (labeltable.ROW_H - CHECK) // 2, CHECK, function(ticked)
-      deps.set(row.id, "on", ticked)
+      set(row.id, "on", ticked)
     end)
     local textW = w - NAME_X - SUMMARY_W - 2 * PAD - 16
     r.name = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, NAME_X, 0, textW, labeltable.ROW_H)
@@ -110,7 +137,7 @@ function labeltable.create(parent, x, y, w, rows, deps)
   nameAt("Place", NAME_X, 6, 70)
   local places = controls.places(body, NAME_X, 6 + BUTTON_H + 4, function(place)
     if lands(bodyTop + 6 + BUTTON_H + 4, controls.PLACES_W) then
-      deps.set(openId(), "place", place)
+      set(openId(), "place", place)
     end
   end)
   local nudge = labels.NUDGE
@@ -135,37 +162,32 @@ function labeltable.create(parent, x, y, w, rows, deps)
   local colour = ruleform.swatch(body, sizeX, 6 + 2 * LINE_H, ruleform.PAD + ruleform.DROPDOWN_W, BUTTON_H, popup, {
     choices = labels.COLOURS,
     get = function()
-      return deps.value(openId()).colour
+      return deps.get(openId()).colour
     end,
     rgbOf = function(value)
-      return labels.rgb(value) or deps.hudRgb()
+      return labels.rgb(value) or hudRgb()
     end,
-    set = function(value, unsaved)
-      deps.set(openId(), "colour", value, unsaved)
-    end,
+    set = save("colour"),
   })
   -- Ticked while both size and colour follow the Style page; ticking sets both, and unticking gives each the value
   -- it stood for.
   local matchY = 6 + 3 * LINE_H + (BUTTON_H - CHECK) // 2
   local match = controls.check(body, COLUMN_X, matchY, CHECK, function(ticked)
     local id = openId()
-    if ticked then
-      deps.set(id, "size", "hud")
-      deps.set(id, "colour", "hud")
-    else
-      deps.set(id, "size", deps.points(id))
-      deps.set(id, "colour", deps.hudRgb())
-    end
+    set(id, "size", ticked and "hud" or points(id))
+    set(id, "colour", ticked and "hud" or hudRgb())
   end)
   nameAt("Match style page (size and colour)", COLUMN_X + CHECK + 10, 6 + 3 * LINE_H, w - COLUMN_X - CHECK - 10 - PAD)
   for _, c in ipairs({ places.hit, colour.edge, match.check }) do
     wheel(c)
   end
 
+  -- Each stepper's number field as the view's edge clips it.
   local fields = {}
   local steppers = { across, down, size }
   for i, stepper in ipairs(steppers) do
     fields[i] = { y = 0, h = stepper.fieldH, clip = stepper.clip }
+    view.edge(fields[i])
     wheel(stepper.field)
     wheel(stepper.buttons[1])
     wheel(stepper.buttons[2])
@@ -193,17 +215,17 @@ function labeltable.create(parent, x, y, w, rows, deps)
   local function show()
     for i, row in ipairs(rows) do
       local r = rowParts[i]
-      local setting = deps.value(row.id)
+      local setting = deps.get(row.id)
       r.check.show(setting.on)
       draw.set(r.summary, "content", setting.on and PLACE_NAMES[setting.place] or "Off")
       draw.set(r.arrow, "content", i == open and "v" or ">")
     end
-    local setting = deps.value(openId())
+    local setting = deps.get(openId())
     places.show(setting.place)
     across.show(setting.x)
     down.show(setting.y)
     local own = setting.size ~= "hud"
-    size.show(own and setting.size or deps.points(openId()))
+    size.show(own and setting.size or points(openId()))
     size.fade(not own)
     match.show(not own and setting.colour == "hud")
     colour.show()
@@ -212,18 +234,27 @@ function labeltable.create(parent, x, y, w, rows, deps)
   -- Opens row i, closing the colour popup, which edits the label it opened on.
   function openRow(i)
     open = i
-    if deps.popup.close ~= nil then
-      deps.popup.close()
-    end
+    deps.popup.close()
     layout()
     show()
-    if deps.moved ~= nil then
-      deps.moved()
-    end
+    view.moved()
   end
 
   layout()
-  return { h = labeltable.height(#rows), fields = fields, show = show }
+  local h = labeltable.height(#rows)
+  if deps.reset ~= nil then
+    local at = deps.resetAt or RESET_AT
+    local resetY = y + h + at.y
+    h = h + at.y + BUTTON_H
+    wheel(controls.button(parent, "Reset labels", x + at.x, resetY, at.w, BUTTON_H, "dark", function(_, cy)
+      if lands(resetY + cy, 1) then
+        deps.popup.close()
+        deps.reset()
+        deps.changed()
+      end
+    end).bg)
+  end
+  return { h = h, show = show }
 end
 
 return labeltable

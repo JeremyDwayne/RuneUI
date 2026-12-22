@@ -69,13 +69,9 @@ function ammopane.create(layer, width, height, box, deps)
     end
   end
 
-  -- The points a label in role draws at while it follows the Style page.
-  local function hudPoints(role)
-    return style.ROLES[role] + saved.appearance().textStep
-  end
-
-  local function hudRgb()
-    return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+  -- The points the ammo text draws at while it follows the Style page.
+  local function hudPoints()
+    return style.ROLES.body + saved.appearance().textStep
   end
 
   -- Preview ----------------------------------------------------------------------------------------------
@@ -205,10 +201,10 @@ function ammopane.create(layer, width, height, box, deps)
     r.dropdown(rightX, "Text align", savedammo.ALIGNS, "text", "align")
     r.stepper(rightX, "Text size", labels.SIZE, function()
       local size = saved.ammo().text.labels.name.size
-      return size == "hud" and hudPoints("body") or size
+      return size == "hud" and hudPoints() or size
     end, setTextName("size"))
     local match = ruleform.check(parent, rightX, r.row(rightX, "Match HUD text size"), columnW, ROW_H, function(ticked)
-      setTextName("size")(ticked and "hud" or hudPoints("body"))
+      setTextName("size")(ticked and "hud" or hudPoints())
     end)
     local colour = ruleform.swatch(parent, rightX, r.row(rightX, "Text colour"), columnW, ROW_H, popup, {
       choices = labels.COLOURS,
@@ -216,7 +212,7 @@ function ammopane.create(layer, width, height, box, deps)
         return saved.ammo().text.labels.name.colour
       end,
       rgbOf = function(value)
-        return labels.rgb(value) or hudRgb()
+        return labels.rgb(value) or labeltable.hudRgb(saved)
       end,
       set = setTextName("colour"),
     })
@@ -237,29 +233,26 @@ function ammopane.create(layer, width, height, box, deps)
     r.done()
   end
 
-  -- The icon's labels, and a button that puts them back.
+  -- The icon's labels.
   function BUILD.labels(parent)
-    local labelRows = labeltable.create(parent, x, box.contentY, box.w, savedammo.LABELS, {
+    shows[#shows + 1] = labeltable.create(parent, x, box.contentY, box.w, savedammo.LABELS, {
       popup = popup,
-      value = function(labelID)
+      saved = saved,
+      changed = deps.changed,
+      get = function(labelID)
         return saved.ammo().icon.labels[labelID]
       end,
-      set = function(labelID, field, value, unsaved)
-        if saved.setAmmoLabel("icon", labelID, field, value, unsaved) then
-          deps.changed()
-        end
+      set = function(...)
+        return saved.setAmmoLabel("icon", ...)
       end,
-      points = function(labelID)
-        return hudPoints(ammoicon.ROLES[labelID])
+      points = function(labelID, step)
+        return style.ROLES[ammoicon.ROLES[labelID]] + step
       end,
-      hudRgb = hudRgb,
-    })
-    shows[#shows + 1] = labelRows.show
-    controls.button(parent, "Reset labels", x, box.contentY + labelRows.h + 10, 150, BUTTON_H, "dark", function()
-      popup.close()
-      saved.resetAmmoLabels("icon")
-      deps.changed()
-    end)
+      reset = function()
+        saved.resetAmmoLabels("icon")
+      end,
+      resetAt = { x = 0, y = 10, w = 150 },
+    }).show
   end
 
   -- When the icon shows on the left, and the text on the right.

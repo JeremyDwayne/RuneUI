@@ -198,14 +198,19 @@ local function settingsPage(page, width, height, deps, define, plain)
   local popups = {}
   local colourPopup = nil
 
+  -- Redraws the page and the HUD after a change.
+  local function changed()
+    redraw()
+    deps.refresh()
+  end
+
   -- Saves value to the appearance field and redraws, unless the field already holds it.
   local function choose(field, value)
     if value == saved.appearance()[field] then
       return
     end
     saved.setAppearance(field, value)
-    redraw()
-    deps.refresh()
+    changed()
   end
 
   -- A row's background, which takes clicks, and its label on parent at x, y, w wide and ROW_H tall. Returns the
@@ -468,8 +473,7 @@ local function settingsPage(page, width, height, deps, define, plain)
       set = function(value, unsaved)
         local save = unsaved and saved.previewAppearance or saved.setAppearance
         save(field, value)
-        redraw()
-        deps.refresh()
+        changed()
       end,
     }
     on(hit, "ONCLICK", function(_, _, y)
@@ -514,10 +518,7 @@ local function settingsPage(page, width, height, deps, define, plain)
   local function labelRows(list, role)
     local row = addRow(labeltable.height(#list))
     buildColourPopup()
-    local function lands(top, h)
-      return shows(row, top) and shows(row, top + h - 1)
-    end
-    local t = labeltable.create(row.layer, MARGIN, 0, rowW, list, {
+    labelTables[#labelTables + 1] = labeltable.create(row.layer, MARGIN, 0, rowW, list, {
       popup = {
         shows = colourPopup.shows,
         openBeside = function(right, top, bottom, setting)
@@ -526,32 +527,27 @@ local function settingsPage(page, width, height, deps, define, plain)
         end,
         close = colourPopup.close,
       },
-      value = function(labelID)
+      saved = saved,
+      changed = changed,
+      get = function(labelID)
         return saved.appearance().labels[labelID]
       end,
-      set = function(labelID, field, value, unsaved)
-        if saved.setElementLabel(labelID, field, value, unsaved) then
-          redraw()
-          deps.refresh()
-        end
+      set = saved.setElementLabel,
+      points = function(labelID, step)
+        return style.ROLES[role(labelID)] + step
       end,
-      points = function(labelID)
-        return style.ROLES[role(labelID)] + saved.appearance().textStep
-      end,
-      hudRgb = function()
-        return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
-      end,
+    }, {
       wheel = wheel,
-      lands = lands,
+      lands = function(top, h)
+        return shows(row, top) and shows(row, top + h - 1)
+      end,
+      edge = function(field)
+        row.fields[#row.fields + 1] = field
+      end,
       moved = function()
         scrollTo(scroll)
       end,
-    })
-    for _, f in ipairs(t.fields) do
-      row.fields[#row.fields + 1] = f
-    end
-    labelTables[#labelTables + 1] = t.show
-    return row
+    }).show
   end
 
   local drawPreview = define({
@@ -584,11 +580,7 @@ local function settingsPage(page, width, height, deps, define, plain)
     popup = function(p)
       popups[#popups + 1] = p
     end,
-    -- Redraws the page and the HUD after a change saved outside the appearance, such as a marker.
-    changed = function()
-      redraw()
-      deps.refresh()
-    end,
+    changed = changed,
   })
 
   bar.grip(page, width - scrollbar.WIDTH - 4, viewY)
@@ -957,40 +949,34 @@ function appearancepage.meter(page, width, height, deps)
     redraw()
   end)
 
-  -- Builds the Labels tab: the table of the meter's header labels and a button that puts them back.
+  -- Builds the Labels tab: the table of the meter's header labels.
   local function buildLabels()
     local group = savedappearance.LABEL_GROUPS.meter
     local roles = { meterName = "body", meterTime = "body", meterRate = "seconds", meterTotal = "smallSeconds" }
     labelsLayer = draw.new(ui.Layer, page)
     draw.size(labelsLayer, width, height)
     rect(labelsLayer, COLOURS.panel, 0, METER_TABS_H, width, height - METER_TABS_H)
-    local function changed()
-      redraw()
-      deps.refresh()
-    end
     labelTable = labeltable.create(labelsLayer, MARGIN, METER_TABS_H, width - 2 * MARGIN, group, {
       popup = popup,
-      value = function(labelID)
+      saved = saved,
+      changed = function()
+        redraw()
+        deps.refresh()
+      end,
+      get = function(labelID)
         return saved.appearance().labels[labelID]
       end,
-      set = function(labelID, field, value, unsaved)
-        if saved.setElementLabel(labelID, field, value, unsaved) then
-          changed()
-        end
-      end,
-      points = function(labelID)
-        return style.ROLES[roles[labelID]] + saved.appearance().textStep
+      set = saved.setElementLabel,
+      points = function(labelID, step)
+        return style.ROLES[roles[labelID]] + step
       end,
       hudRgb = function()
         return draw.COLOURS.text
       end,
+      reset = function()
+        saved.resetElementLabels(group)
+      end,
     })
-    local resetY = METER_TABS_H + labelTable.h + 12
-    controls.button(labelsLayer, "Reset labels", MARGIN, resetY, 130, ADD_H, "dark", function()
-      popup.close()
-      saved.resetElementLabels(group)
-      changed()
-    end)
   end
 
   function redraw()

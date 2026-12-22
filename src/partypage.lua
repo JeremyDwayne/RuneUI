@@ -332,32 +332,30 @@ function partypage.create(page, width, height, deps)
 
   local labelTable = nil
 
-  -- Builds the Labels tab: the table of the chosen size's labels and a button that puts them back to their defaults.
+  -- Builds the Labels tab: the table of the chosen size's labels.
   local function buildLabels()
     local layer = tabLayers.labels
     labelTable = labeltable.create(layer, DETAIL_X, HEAD_Y, detailW, party.LABELS, {
       popup = popup,
-      value = function(labelID)
+      saved = saved,
+      changed = changed,
+      get = function(labelID)
         return chosen().labels[labelID]
       end,
-      set = function(labelID, field, value, unsaved)
-        if saved.setPartyLabel(selected, labelID, field, value, unsaved) then
-          changed()
-        end
+      set = function(...)
+        return saved.setPartyLabel(selected, ...)
       end,
-      points = function(labelID)
-        return style.ROLES[style.partyRole(selected, labelID)] + saved.appearance().textStep
+      points = function(labelID, step)
+        return style.ROLES[style.partyRole(selected, labelID)] + step
       end,
       hudRgb = function()
         local own = chosen().textColour
-        return style.find(style.TEXT_COLOURS, own == "hud" and saved.appearance().textColour or own).rgb
+        return own == "hud" and labeltable.hudRgb(saved) or style.find(style.TEXT_COLOURS, own).rgb
+      end,
+      reset = function()
+        saved.resetPartyLabels(selected)
       end,
     })
-    controls.button(layer, "Reset labels", DETAIL_X, HEAD_Y + labelTable.h + 12, 130, BUTTON_H, "dark", function()
-      popup.close()
-      saved.resetPartyLabels(selected)
-      changed()
-    end)
   end
 
   local tags = nil

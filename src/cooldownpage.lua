@@ -601,40 +601,38 @@ function cooldownpage.create(page, width, height, deps)
   local labelTable = nil
   local buffControls = {}
 
-  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff, and buttons that
-  -- copy them to every bar and put them back to their defaults.
+  -- Builds the Labels tab: the table of the chosen bar's labels, how its icons show a running buff, and a button that
+  -- copies them to every bar beside the table's Reset labels.
   local function buildLabels()
     local layer = tabLayers.labels
+    local tableH = labeltable.height(#savedgroups.LABELS)
+    local buffY = CONTENT_Y + tableH + 8
+    local buttonsY = buffY + ROW_H + 12
     labelTable = labeltable.create(layer, DETAIL_X, CONTENT_Y, detailW, savedgroups.LABELS, {
       popup = popup,
-      value = function(id)
+      saved = saved,
+      changed = changed,
+      get = function(id)
         return saved.group(selected).labels[id]
       end,
-      set = function(id, field, value, unsaved)
-        if saved.setLabel(selected, id, field, value, unsaved) then
-          changed()
-        end
+      set = function(...)
+        return saved.setLabel(selected, ...)
       end,
-      points = function(id)
-        return cooldowntile.points(id, saved.group(selected).size, { step = saved.appearance().textStep })
+      points = function(id, step)
+        return cooldowngroup.points(id, saved.group(selected).size, { step = step })
       end,
-      hudRgb = function()
-        return style.find(style.TEXT_COLOURS, saved.appearance().textColour).rgb
+      reset = function()
+        saved.resetLabels(selected)
       end,
+      resetAt = { x = 180, y = buttonsY - CONTENT_Y - tableH, w = 130 },
     })
-    local buffY = CONTENT_Y + labelTable.h + 8
-    local buttonsY = buffY + ROW_H + 12
     ruleform.row(layer, 1, DETAIL_X, buffY, columnW, ROW_H, "While a buff runs")
     button(layer, "Copy to every bar", DETAIL_X, buttonsY, 170, BUTTON_H, "dark", function()
       popup.close()
       saved.copyLabels(selected)
       changed()
     end)
-    button(layer, "Reset labels", DETAIL_X + 180, buttonsY, 130, BUTTON_H, "dark", function()
-      popup.close()
-      saved.resetLabels(selected)
-      changed()
-    end)
+
     local styles = savedgroups.BUFF_STYLES
     buffControls.buffStyle = ruleform.dropdown(layer, DETAIL_X, buffY, columnW, ROW_H, styles, setting("buffStyle"))
   end
