@@ -1102,26 +1102,20 @@ describe("adapter.hands", function()
 end)
 
 describe("adapter.amuletChange", function()
-  local PLAIN, BOW, SOULS = 50467, 1, 2
-  local names =
-    { [PLAIN] = "Essence of Finality amulet", [BOW] = "Augmented Seren godbow", [SOULS] = "Amulet of souls" }
+  local PLAIN, BOW, SOULS, BOMB = 50467, 1, 2, 3
+  local names = { [PLAIN] = "Essence of Finality amulet", [SOULS] = "Amulet of souls" }
   local BACKPACK, WORN = 93, 94
-  -- Holds the items at the given GetSlot indexes of the backpack and the worn gear.
-  local function hold(pack, worn)
-    local function slot(items, i)
-      return { obj = { id = items[i] or -1, name = names[items[i]] or "" } }
-    end
+  -- Holds the items at the given slots of the backpack and the worn gear, with bombs of the bombs in the backpack.
+  local function hold(pack, worn, bombs)
     _G.Inventory = {
       Find = function(invID)
         local items = invID == WORN and worn or pack
         return {
-          GetSlot = function(_, i)
-            return slot(items, i)
-          end,
           GetSlots = function()
             local out = {}
             for i = 1, 28 do
-              out[i] = slot(items, i)
+              local item = items[i] or -1
+              out[i] = { obj = { id = item, name = names[item] or "" }, count = item == BOMB and bombs or 1 }
             end
             return out
           end,
@@ -1129,62 +1123,35 @@ describe("adapter.amuletChange", function()
       end,
     }
   end
-  -- Reads the change after updates naming the slot ids of the backpack in pack and of the worn gear in worn, either nil
-  -- for no update. Returns the change, with the slots holding an amulet in place of its pack.
-  local function change(pack, worn)
-    if worn ~= nil then
-      adapter.inventoryChanged({ inv = { id = WORN }, slotsUpdated = worn })
+  -- Reads the change after updates of the inventories with the ids given.
+  local function change(...)
+    for _, invID in ipairs({ ... }) do
+      adapter.inventoryChanged({ inv = { id = invID } })
     end
-    if pack ~= nil then
-      adapter.inventoryChanged({ inv = { id = BACKPACK }, slotsUpdated = pack })
-    end
-    local got = adapter.amuletChange()
-    local slots = {}
-    for i, objID in ipairs(got.pack) do
-      slots[#slots + 1] = objID and i or nil
-    end
-    got.pack = slots
-    return got
+    return adapter.amuletChange()
   end
-  -- A fresh adapter, which knows neither count of the slot ids, with the items read once.
   before_each(function()
     package.loaded["src/adapter"] = nil
     adapter = require("src/adapter")
-    hold({ [5] = PLAIN, [6] = PLAIN }, { [3] = PLAIN })
+    hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 9)
     adapter.amuletChange()
   end)
 
-  it("gives where the amulets are once a change, naming slots by either count until one is known", function()
+  it("gives the amulet worn and those in the backpack once a change", function()
     assert.is_nil(adapter.amuletChange())
-    assert.are.same({
-      worn = PLAIN,
-      neck = true,
-      pack = { 5, 6 },
-      named = { [5] = true },
-      maybe = { [4] = true },
-    }, change({ 4 }, { 2 }))
+    hold({ [5] = PLAIN, [7] = PLAIN }, { [3] = SOULS })
+    local got = change(WORN, BACKPACK)
+    assert.are.same({ nil, PLAIN, false, PLAIN }, { got.worn, got.pack[5], got.pack[6], got.pack[7] })
     assert.is_nil(adapter.amuletChange())
-    hold({ [5] = PLAIN }, { [3] = SOULS })
-    assert.is_nil(change({ 5 }, { 2 }).worn)
   end)
 
-  it("learns which count the ids use from the slot whose item changed", function()
-    for _, from in ipairs({ 0, 1 }) do
-      package.loaded["src/adapter"] = nil
-      adapter = require("src/adapter")
-      hold({ [5] = PLAIN, [6] = PLAIN, [9] = BOW }, { [3] = PLAIN })
-      adapter.amuletChange()
-      hold({ [5] = PLAIN, [6] = PLAIN }, { [3] = PLAIN })
-      change({ 8 + from })
-      local got = change({ 4 + from }, { 2 + from })
-      assert.are.same({ { [5] = true }, {}, true }, { got.named, got.maybe, got.neck })
-      -- Another worn slot, such as ammo firing, is not the neck.
-      assert.is_false(change(nil, { 13 + from }).neck)
-    end
-  end)
-
-  it("learns the count from an id only one of them has", function()
-    change({ 0 })
-    assert.are.same({ { [6] = true }, {} }, { change({ 5 }).named, change({ 5 }).maybe })
+  it("says two of one colour may have swapped when both change and nothing in the backpack looks different", function()
+    assert.is_true(change(BACKPACK, WORN).alike)
+    -- Using an ability updates the worn gear alone.
+    assert.is_false(change(WORN).alike)
+    assert.is_false(change(BACKPACK).alike)
+    -- A bomb thrown changes a count.
+    hold({ [5] = PLAIN, [6] = BOMB }, { [3] = PLAIN, [4] = BOW }, 8)
+    assert.is_false(change(BACKPACK, WORN).alike)
   end)
 end)

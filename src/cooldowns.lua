@@ -154,7 +154,7 @@ function cooldowns.tracker(fromEssence)
   -- By Essence of Finality, as src/amulets follows them, then by weapon style, the cooldown key its last special
   -- started, or false for a special that started none. A use before the style is known is filed under ESSENCE, which a
   -- style with no use of its own falls back to.
-  local essenceStored = {}
+  local essenceStored = setmetatable({}, { __mode = "k" })
   -- The Essence of Finality worn, or last worn under another necklace, or NO_AMULET before one reads.
   local amulet = NO_AMULET
   -- The one worn before it, when it was put on this tick, or nil.
@@ -331,6 +331,23 @@ function cooldowns.tracker(fromEssence)
     return amulet
   end
 
+  -- Files special, which user's special started in style or false for none, under user. When another amulet of its
+  -- colour is the one known for it and user for another, the two were swapped unseen, as beside other gear on one
+  -- tick, so what is known of each goes to the other.
+  local function fileEssence(user, special, style)
+    local known = essenceStored[user]
+    if known ~= nil and known[style] ~= nil and known[style] ~= special then
+      for other, stored in pairs(essenceStored) do
+        if other ~= user and other.item == user.item and stored[style] == special then
+          essenceStored[user], essenceStored[other] = stored, known
+          return
+        end
+      end
+    end
+    essenceStored[user] = known or {}
+    essenceStored[user][style] = special
+  end
+
   -- Names a cooldown that started this tick from the just-used ability, read here because it can be sent after the
   -- _START change. A just-used var not sent this tick is stale, so the cooldown keeps its earlier name. An Essence of
   -- Finality special takes the name on its own key, and the cooldown it started, if any, becomes its tile's for the
@@ -342,9 +359,7 @@ function cooldowns.tracker(fromEssence)
     local key = nil
     if info ~= nil and info.key == ESSENCE then
       local special, style = specialStarted(), tracker.style() or ESSENCE
-      local user = essenceUser(special, style)
-      essenceStored[user] = essenceStored[user] or {}
-      essenceStored[user][style] = special
+      fileEssence(essenceUser(special, style), special, style)
       key = ESSENCE
       ability(ESSENCE)
       changed = true

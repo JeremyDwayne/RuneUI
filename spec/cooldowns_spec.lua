@@ -370,6 +370,20 @@ describe("cooldowns.tracker", function()
       end
     )
 
+    it("takes two amulets of one colour as swapped once one uses the other's special", function()
+      local first, second = { item = 50467 }, { item = 50467 }
+      local tracker = cooldowns.tracker()
+      tracker.wear(nil, first)
+      use(tracker, RAIN, 1000)
+      tracker.wear(nil, second)
+      use(tracker, nil)
+      -- The first is on again, though the second was still followed.
+      use(tracker, RAIN, 1060)
+      assert.is_false(ready(tracker))
+      tracker.wear(nil, first)
+      assert.is_true(ready(tracker))
+    end)
+
     it("counts only a weapon special's cooldown when another ability's starts on the same tick", function()
       local SURGE = "COMBATV2_COOLDOWN_MAGIC_SURGE"
       local tracker = cooldowns.tracker()
