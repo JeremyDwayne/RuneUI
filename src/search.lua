@@ -27,7 +27,6 @@ search.GROUPS = {
 }
 -- The short names players use, each with the name it stands for.
 search.NICKNAMES = {
-  aotd = "army of the dead",
   ags = "armadyl godsword",
   bgs = "bandos godsword",
   bolg = "bow of the last guardian",
@@ -37,7 +36,7 @@ search.NICKNAMES = {
   ingen = "ingenuity of the humans",
   sgb = "seren godbow",
   sgs = "saradomin godsword",
-  zgs = "zamorakian godsword",
+  zgs = "zamorak godsword",
 }
 -- Fewest characters a query needs before rows marked findOnly, such as every wearable item, match.
 local FIND_ONLY = 3
