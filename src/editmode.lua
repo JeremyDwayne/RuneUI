@@ -1,7 +1,7 @@
--- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it,
--- an Anchor button on each outline that picks a target and a side from a diagram menu, snapping with guides
--- over a grid, a Shift click that locks onto an element for H, J, K and L to nudge, and a toolbar with a snap
--- toggle, Reset positions, Done and a one line hint under it.
+-- Edit mode: an outline over each HUD element's shown bounds that drags it with everything anchored to it, an Anchor
+-- button on each outline that picks a target and a side from a diagram menu, or clears its anchor, snapping with guides
+-- over a grid, a Shift click that locks onto an element for H, J, K and L to nudge, and a toolbar with a snap toggle,
+-- Reset positions, Done and a one line hint under it.
 local anchormenu = require("src/anchormenu")
 local bardefs = require("src/bardefs")
 local controls = require("src/controls")
@@ -57,10 +57,11 @@ local TAG_H = 16
 local HEADER_INSIDE_H = 40
 -- The side of the handle in the corner of an element that can be resized.
 local HANDLE = 10
-local TOOLBAR_W = 600
+local TOOLBAR_W = 660
 local TOOLBAR_H = 44
 local HINT_H = 22
-local HINT = "Drag to move. Shift click locks on for H J K L to nudge. Ctrl Shift click lists overlaps."
+local HINT =
+  "Drag to move. An anchor's x clears it. Shift click to nudge with H J K L. Ctrl Shift click lists overlaps."
 -- UI units a Shift press may wander on each axis and still count as a click, which locks onto the element.
 local CLICK_SLOP = 3
 local WHITE = draw.opaque(COLOURS.highlight)
@@ -129,9 +130,9 @@ function editmode.create(root, deps)
     return LABELS[name] or deps.label(name) or name
   end
 
-  -- The text on an anchored element's button, such as "Rotation, right, bottom".
+  -- The text on an anchored element's button, such as "Rotation, right, bottom  x", the x saying a click clears it.
   local function anchorText(anchor)
-    return labelOf(anchor.target) .. ", " .. anchor.side .. ", " .. anchor.align
+    return labelOf(anchor.target) .. ", " .. anchor.side .. ", " .. anchor.align .. "  x"
   end
 
   -- Every element's position resolved through its anchor, and the rect each anchored one was placed against, set by
