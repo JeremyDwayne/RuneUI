@@ -157,7 +157,6 @@ local function nameRow(tab, deleted)
     delete.group.set("hidden", not tab.def.custom)
     if nameFor ~= tab.def.id then
       nameFor = tab.def.id
-      delete.reset()
       if tab.def.custom then
         draw.forget(field, "content")
         draw.set(field, "content", tab.def.label)
@@ -253,6 +252,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
   local function showTab(id)
     tab.search.close()
     tab.popup.close()
+    controls.forgetAsk()
     state.tab, state.scroll, state.icon = id, 0, nil
     tab.redraw()
   end

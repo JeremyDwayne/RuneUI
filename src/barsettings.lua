@@ -168,7 +168,7 @@ function barsettings.create(layer, box, bar)
     field("check", "Keep after swapping weapon", "keep"),
   })
   local move = controls.button(layer, "Move in edit mode", box.x, 0, 150, BUTTON_H, "dark", bar.edit)
-  local reset = controls.button(layer, "Reset this bar", box.x + 160, 0, 120, BUTTON_H, "dark", function()
+  local reset = controls.askButton(layer, "Reset this bar", "Click to reset", box.x + 160, 0, 120, BUTTON_H, function()
     bar.popup.close()
     saved.resetBar(state.bar)
     if state.bar == "resource" then

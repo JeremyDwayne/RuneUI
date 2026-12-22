@@ -231,7 +231,21 @@ describe("barspage", function()
     assert.are.equal(26, h.saved.markers().threshold)
     fake.press("+", 1)
     fake.press("Reset this bar")
+    fake.press("Click to reset")
     assert.are.same({ 25, 278 }, { h.saved.markers().threshold, h.saved.bars().resource.width })
+  end)
+
+  it("resets a bar on a second click, and forgets the first on leaving the bar or the tab", function()
+    local h = openPage()
+    fake.press("+", 1)
+    local width = h.saved.bars().resource.width
+    for _, leave in ipairs({ { "Familiar lifepoints", "Adrenaline" }, { "Labels", "Settings" } }) do
+      fake.press("Reset this bar")
+      assert.are.same({ width, true }, { h.saved.bars().resource.width, shows("Click to reset") })
+      fake.press(leave[1])
+      fake.press(leave[2])
+      assert.are.same({ true, false }, { shows("Reset this bar"), shows("Click to reset") })
+    end
   end)
 
   it("sets the chosen bar's labels on its Labels tab, which a bar with none does not offer", function()

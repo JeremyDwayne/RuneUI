@@ -139,7 +139,7 @@ function cooldowntabs.labels(layer, box, bar)
     end,
     resetAt = { x = 180, y = buttonsY - box.y - tableH, w = 130 },
   })
-  controls.button(layer, "Copy to every bar", box.x, buttonsY, 170, BUTTON_H, "dark", function()
+  controls.askButton(layer, "Copy to every bar", "Click to copy", box.x, buttonsY, 170, BUTTON_H, function()
     popup.close()
     saved.copyLabels(bar.state.bar)
     bar.changed()

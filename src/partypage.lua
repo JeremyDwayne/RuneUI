@@ -239,20 +239,12 @@ function partypage.create(page, width, height, deps, state)
       tier("dropdown", "Lifepoints", "lifepoints", { choices = party.LIFEPOINTS }),
     })
     local under = HEAD_Y + columns.left.h + 10
-    controls.button(
-      parent,
-      "Copy colour, text and labels to every size",
-      DETAIL_X,
-      under,
-      310,
-      BUTTON_H,
-      "dark",
-      function()
-        popup.close()
-        saved.copyPartyLook(state.tier)
-        changed()
-      end
-    )
+    local copy = "Copy colour, text and labels to every size"
+    controls.askButton(parent, copy, "Click to copy", DETAIL_X, under, 310, BUTTON_H, function()
+      popup.close()
+      saved.copyPartyLook(state.tier)
+      changed()
+    end)
     local columnW = form.columnW(detailW)
     local noteX, noteY = DETAIL_X + detailW - columnW, HEAD_Y + columns.right.h + 6
     local raidNote = text(parent, FONTS.small, ui.AlignMode.TOPLEFT, noteX, noteY, columnW, 32)

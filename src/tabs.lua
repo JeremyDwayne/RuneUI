@@ -36,6 +36,7 @@ function tabs.buttons(parent, box, list, state, picked, group)
   for i, tab in ipairs(list) do
     buttons[i] = controls.option(parent, tab.label, box.x + (i - 1) * (box.w + GAP), box.y, box.w, BUTTON_H, function()
       state.tab = tab.id
+      controls.forgetAsk()
       picked()
     end, group)
   end

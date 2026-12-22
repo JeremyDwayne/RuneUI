@@ -152,6 +152,12 @@ describe("partypage", function()
     page.closePopups()
     assert.are.same({ "gold", "default" }, { saved.partyTiers().party.colour, saved.partyTiers().raid.colour })
     fake.press("Copy colour, text and labels to every size")
+    assert.are.equal("default", saved.partyTiers().raid.colour)
+    -- Leaving the size forgets the first click.
+    fake.press("Raid")
+    fake.press("Party")
+    fake.press("Copy colour, text and labels to every size")
+    fake.press("Click to copy")
     assert.are.equal("gold", saved.partyTiers().raid.colour)
   end)
 

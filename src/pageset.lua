@@ -1,5 +1,6 @@
 -- The options window's pages, one shown at a time, each built on its first visit on a layer of its own. Every page is
 -- made and called the same way, so the window never asks which one shows.
+local controls = require("src/controls")
 local draw = require("src/draw")
 
 local pageset = {}
@@ -54,6 +55,7 @@ function pageset.create(parent, x, w, h, list, deps, states)
 
   function pages.closePopups()
     each("closePopups")
+    controls.forgetAsk()
   end
 
   function pages.destroy()

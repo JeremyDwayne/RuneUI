@@ -49,7 +49,7 @@ local function listChoices(layer, right, y, bar)
   local note = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, x, noteY, w, 36)
   draw.set(note, "rgb", draw.WINDOW.mutedText)
   parts[#parts + 1] = note
-  local clear = controls.button(layer, "Clear this list", x, noteY + 40, w, BUTTON_H, "dark", function()
+  local clear = controls.askButton(layer, "Clear this list", "Click to clear", x, noteY + 40, w, BUTTON_H, function()
     for _, key in ipairs({ table.unpack(bar.keys()) }) do
       bar.saved.remove(bar.state.bar, bar.listId(), key)
     end

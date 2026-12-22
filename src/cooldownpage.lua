@@ -144,14 +144,13 @@ function cooldownpage.create(page, width, height, deps, state)
     manager.closePopups()
   end
 
-  local notice, deleteButton
+  local notice
   local function say(line)
     set(notice, "content", line or "")
   end
 
   local function select(name)
     state.bar, state.firstRow = name, 0
-    deleteButton.reset()
     say(nil)
     manager.closePopups()
   end
@@ -195,12 +194,21 @@ function cooldownpage.create(page, width, height, deps, state)
     chooseNew(saved.duplicateGroup(state.bar))
   end)
   local deleteX = DETAIL_X + NAME_W + 116
-  deleteButton = controls.askButton(detail, "Delete", "Click to delete", deleteX, NAME_Y, 110, BUTTON_H, function()
-    local name = state.bar
-    select("major")
-    saved.deleteGroup(name)
-    bar.changed()
-  end)
+  local deleteButton = controls.askButton(
+    detail,
+    "Delete",
+    "Click to delete",
+    deleteX,
+    NAME_Y,
+    110,
+    BUTTON_H,
+    function()
+      local name = state.bar
+      select("major")
+      saved.deleteGroup(name)
+      bar.changed()
+    end
+  )
 
   local showPreview = cooldownpreview.create(detail, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H, deps)
 
@@ -309,6 +317,7 @@ function cooldownpage.create(page, width, height, deps, state)
 
   function manager.closePopups()
     bar.popup.close()
+    controls.forgetAsk()
     onAbilities("closePopups")
   end
 
@@ -316,7 +325,6 @@ function cooldownpage.create(page, width, height, deps, state)
     onAbilities("cancel")
     list.cancel()
     manager.closePopups()
-    deleteButton.reset()
   end
 
   function manager.menuEntries(e, add)

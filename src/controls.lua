@@ -45,25 +45,37 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
   return { bg = bg, label = t, group = group }
 end
 
--- A dark button that acts on its second click: the first changes its label to asking. lands(cy), when given, says
--- whether a click cy down it counts. Returns the controls.button with reset(), which puts label back.
+-- Puts back the label of the button waiting for its second click, or nil while none is.
+local putBack = nil
+
+-- Forgets the first click on an askButton. Run as the player leaves the page, tab or entry it acts on.
+function controls.forgetAsk()
+  if putBack ~= nil then
+    putBack()
+    putBack = nil
+  end
+end
+
+-- A dark button that acts on a second click: the first changes its label to asking, until controls.forgetAsk or a click
+-- on another. lands(cy), when given, says whether a click cy down it counts. Returns the controls.button.
 function controls.askButton(parent, label, asking, x, y, w, h, onClick, lands)
-  local asked = false
   local button
+  local function reset()
+    draw.set(button.label, "content", label)
+  end
   button = controls.button(parent, label, x, y, w, h, "dark", function(_, cy)
     if lands ~= nil and not lands(cy) then
       return
     end
-    asked = not asked
-    draw.set(button.label, "content", asked and asking or label)
-    if not asked then
+    local asked = putBack == reset
+    controls.forgetAsk()
+    if asked then
       onClick()
+    else
+      putBack = reset
+      draw.set(button.label, "content", asking)
     end
   end)
-  function button.reset()
-    asked = false
-    draw.set(button.label, "content", label)
-  end
   return button
 end
 

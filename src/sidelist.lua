@@ -24,6 +24,7 @@ function sidelist.entry(parent, w, x, room, onPick, onTick)
   local title = group.add(draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, textW, 20), x, 5)
   local note = group.add(draw.windowText(parent, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, textW, 14), x, 24)
   draw.on(hit, "ONCLICK", function()
+    controls.forgetAsk()
     onPick()
   end)
   local tick = nil

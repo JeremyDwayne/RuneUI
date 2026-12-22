@@ -1,6 +1,7 @@
 -- The Bars page's list of resource bars under a heading for each combat style that folds, each bar with a tick box that
 -- turns it on or off.
 local bardefs = require("src/bardefs")
+local controls = require("src/controls")
 local draw = require("src/draw")
 local showrules = require("src/showrules")
 local sidelist = require("src/sidelist")
@@ -44,6 +45,7 @@ function barlist.create(page, w, h, bar)
 
   local function fold(key)
     bar.popup.close()
+    controls.forgetAsk()
     if key == "every" then
       state.everyOpen = not state.everyOpen
     elseif state.unfolded == key then
