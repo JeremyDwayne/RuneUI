@@ -371,9 +371,9 @@ end
 
 -- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
 -- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, prayer,
--- texture, border, frames, bars, party, auras, debuffEdge, highlights }. labels holds the src/savedappearance labels'
--- settings by id. family and step are the HUD's font family and text step, which a label with a size of its own takes
--- its font from.
+-- texture, border, frames, bars, party, auras, debuffEdge, highlights, globalSwipe }. labels holds the
+-- src/savedappearance labels' settings by id. family and step are the HUD's font family and text step, which a
+-- label with a size of its own takes its font from.
 -- frames holds the player and target frames' { width, height } by kind, the player's with its prayer bar's height.
 -- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
 -- { width, height, rgb, texture, labels, family, shape, gold, timer = { buff, cooldown }, change = { when, at,
@@ -385,7 +385,8 @@ end
 -- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
 -- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
 -- family they take, and bright says whether Auto draws dark text over rgb.
--- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued.
+-- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued, and globalSwipe says whether
+-- the global cooldown runs over the cooldown bars' icons.
 -- Build it only when one of them changes, as setLook skips a look it already shows.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local fonts = {}
@@ -425,6 +426,7 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     highlights = highlights(appearance),
+    globalSwipe = appearance.globalSwipe,
     plates = {
       family = appearance.plateFont,
       size = appearance.plateTextSize,

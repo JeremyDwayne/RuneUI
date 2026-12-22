@@ -96,6 +96,8 @@ local FIELDS = {
   hideTargetPanel = { true, isBoolean },
   hideBuffBars = { true, isBoolean },
   hideCastBar = { true, isBoolean },
+  -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars.
+  globalSwipe = { true, isBoolean },
   -- Draws a draining bar under each aura icon.
   auraBars = { false, isBoolean },
   -- The button on the minimap: whether it shows, whether it rides the minimap's border and how far round it in

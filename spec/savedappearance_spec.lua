@@ -45,6 +45,7 @@ describe("savedappearance", function()
       hideCastBar = false,
       hideBuffBars = true,
       auraBars = true,
+      globalSwipe = true,
       playerFrame = true,
       targetFrame = true,
       cooldownBars = true,

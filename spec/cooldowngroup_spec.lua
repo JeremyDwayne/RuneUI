@@ -238,6 +238,52 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  -- The shown wipes on g's tiles, left to right.
+  local function wipes(g)
+    local out = {}
+    for _, c in ipairs(fake.created) do
+      if fake.parentOf(c) == g.layer and c.runs ~= nil and fake.shown(c) then
+        out[#out + 1] = c
+      end
+    end
+    return out
+  end
+
+  it("runs the global cooldown once over each ready tile, dimmed, and writes nothing as it runs", function()
+    local g = group()
+    local tiles = readyTiles(4)
+    tiles[2].ready, tiles[2].remaining = false, 7.2
+    tiles[3].passive = true
+    g.update(tiles, 0)
+    assert.are.equal(0, #wipes(g))
+    g.update(tiles, 0.1, { start = 1000, remaining = 1.8, length = 1.8 })
+    local shown = wipes(g)
+    assert.are.equal(2, #shown)
+    assert.are.same({ 1.8, 0.1, 3 }, { shown[1].length, math.floor(shown[1].curValue * 10 + 0.5) / 10, shown[1].flags })
+    local dims = 0
+    for _, c in ipairs(fake.created) do
+      dims = dims + (fake.shown(c) and c.fill and c.alpha == 0.25 and 1 or 0)
+    end
+    assert.are.equal(2, dims)
+    fake.writes = 0
+    g.update(tiles, 0, { start = 1000, remaining = 1.2, length = 1.8 })
+    assert.are.equal(0, fake.writes)
+    g.update(tiles, 0, { start = 1003, remaining = 1.8, length = 1.8 })
+    assert.are.equal(2, shown[1].runs)
+    g.update(tiles, 0)
+    assert.are.equal(0, #wipes(g))
+  end)
+
+  it("draws no wipe once the look turns it off, and one again as it turns on", function()
+    local g = group()
+    local global = { start = 1000, remaining = 1.8, length = 1.8 }
+    g.update(readyTiles(2), 0, global)
+    g.setLook(samples.look({ globalSwipe = false }))
+    assert.are.equal(0, #wipes(g))
+    g.setLook(samples.look())
+    assert.are.equal(2, #wipes(g))
+  end)
+
   it("tints a tile's icon and keybind as the native bar does while its ability can't be cast", function()
     local g = group()
     local tile = {

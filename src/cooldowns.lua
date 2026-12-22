@@ -452,7 +452,8 @@ function cooldowns.tracker(fromEssence)
     return (now ~= nil and tick ~= nil) and tick - now or 0
   end
 
-  -- Seconds left and length of the global cooldown at the current server tick, or nil while none runs.
+  -- Seconds left and length of the global cooldown at the current server tick, and the tick it started on, or nil while
+  -- none runs.
   function tracker.globalCooldown()
     if globalStart == nil then
       return nil
@@ -462,7 +463,7 @@ function cooldowns.tracker(fromEssence)
     if left <= 0 then
       return nil
     end
-    return left * 6 / 10, (finish - globalStart) * 6 / 10
+    return left * 6 / 10, (finish - globalStart) * 6 / 10, globalStart
   end
 
   -- The keys of the specials whose weapon's name is in a worn weapon's name, so an augmented one matches too.

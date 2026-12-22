@@ -425,12 +425,17 @@ local function rules()
 end
 
 -- Shows each bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running buff's
--- time and the ammo in use as last read, and runs the global cooldown bar. Returns whether a bar's bounds changed.
+-- time and the ammo in use as last read, and runs the global cooldown bar and the swipe over each ready tile. Returns
+-- whether a bar's bounds changed.
+local globalCooldown = {}
 local function updateGroups()
   local queuedIcon = adapter.slotSprite(tracker.queued())
   local since = logicTicks * LOGIC_SECONDS
-  elements.globalbar.setGlobal(since, tracker.globalCooldown())
-  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse)
+  local g = globalCooldown
+  g.remaining, g.length, g.start = tracker.globalCooldown()
+  elements.globalbar.setGlobal(since, g.remaining, g.length)
+  local running = g.remaining ~= nil and g or nil
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and

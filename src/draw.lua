@@ -446,6 +446,15 @@ function draw.size(obj, width, height)
   end
 end
 
+-- Gives c the game stylesheet named sheet, when the client has it, and returns c.
+function draw.styled(c, sheet)
+  local sheetID = id.StyleSheet[sheet]
+  if sheetID ~= nil then
+    draw.set(c, "stylesheetID", sheetID)
+  end
+  return c
+end
+
 function draw.rect(parent, rgb, x, y, width, height)
   local r = draw.new(ui.Rectangle, parent)
   draw.set(r, "fill", true)

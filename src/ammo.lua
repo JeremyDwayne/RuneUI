@@ -146,7 +146,16 @@ ammo.NAME = "Ammo in use"
 -- item tile, and with no ammo or spell an empty, dimmed one.
 function ammo.tile(model)
   if model == nil then
-    return { key = ammo.KEY, name = ammo.NAME, short = "Ammo", initials = "", ready = true, empty = true, item = true }
+    return {
+      key = ammo.KEY,
+      name = ammo.NAME,
+      short = "Ammo",
+      initials = "",
+      ready = true,
+      empty = true,
+      item = true,
+      passive = true,
+    }
   end
   local buff = nil
   if model.earned ~= nil then
@@ -162,6 +171,7 @@ function ammo.tile(model)
     icon = model.icon,
     item = true,
     ready = true,
+    passive = true,
     count = buff == nil and model.count ~= nil and tostring(model.count) or nil,
     buff = buff,
   }

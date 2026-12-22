@@ -60,8 +60,8 @@ local COLOUR_BAR_H = 26
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
--- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running and
--- one queued, an aura with its timer, and the two unit frames.
+-- Sample models the preview draws: tiles with keybinds on light and dark icons, one cooling with its buff running, one
+-- in the global cooldown and one queued, an aura with its timer, and the two unit frames.
 local SAMPLE_TILES = {
   {
     key = "A",
@@ -70,6 +70,7 @@ local SAMPLE_TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_LIVING_DEATH,
     keybind = "T",
     ready = true,
+    passive = true,
   },
   {
     key = "B",
@@ -78,6 +79,7 @@ local SAMPLE_TILES = {
     icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_DEATH_SKULLS,
     keybind = "R",
     ready = true,
+    passive = true,
   },
   {
     key = "C",
@@ -105,8 +107,10 @@ local SAMPLE_TILES = {
     keybind = "Q",
     ready = true,
     queued = true,
+    passive = true,
   },
 }
+local SAMPLE_GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
 local SAMPLE_AURAS =
   { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
 local SAMPLE_PLAYER = {
@@ -691,6 +695,9 @@ function appearancepage.create(page, width, height, deps)
     b.choiceSetting("Text edge", style.EDGES, "edge", 150)
     b.choiceSetting("Text colour", style.TEXT_COLOURS, "textColour", 130)
 
+    b.heading("Cooldown icons")
+    b.checkSetting("Global cooldown swipe", "globalSwipe")
+
     b.heading("Unit frames")
     for _, row in ipairs({
       { "Player colour", "playerColour" },
@@ -772,7 +779,7 @@ function appearancepage.create(page, width, height, deps)
       fadeOpacity.fade(appearance.outOfCombat ~= "fade")
       fadeWithTarget(appearance.outOfCombat == "show")
       view.setLook(elements, look)
-      tiles.update(SAMPLE_TILES, 0)
+      tiles.update(SAMPLE_TILES, 0, SAMPLE_GLOBAL)
       aura.update(SAMPLE_AURAS, false)
       player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints, appearance.prayerText))
       target.update(frames.target(SAMPLE_TARGET, appearance.lifepoints))

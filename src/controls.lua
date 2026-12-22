@@ -4,6 +4,8 @@
 local draw = require("src/draw")
 local util = require("src/util")
 
+local styled = draw.styled
+
 local controls = {}
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
@@ -39,15 +41,6 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
     onClick(cx, cy)
   end)
   return { bg = bg, label = t, group = group }
-end
-
--- Gives c the game stylesheet named sheet, when the client has it.
-local function styled(c, sheet)
-  local sheetID = id.StyleSheet[sheet]
-  if sheetID ~= nil then
-    draw.set(c, "stylesheetID", sheetID)
-  end
-  return c
 end
 
 -- A w by h text field at x, y taking up to maxLength characters, drawn with the plain input style, or the search
