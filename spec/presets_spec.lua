@@ -2,13 +2,18 @@ local cooldowns = require("src/cooldowns")
 local presets = require("src/presets")
 
 describe("presets", function()
-  it("fills each style with abilities of that style, once each, in rows of six at most", function()
+  it("fills each style's Rotation with nine of its abilities and Major with seven tiles, once each", function()
+    local shared = {
+      AMMO_IN_USE = true,
+      CONSTITUTION_SPECIAL_ATTACK = true,
+      CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = true,
+    }
     for style, lists in pairs(presets.STYLES) do
       local seen = {}
-      for name, keys in pairs(lists) do
-        assert.is_true(#keys <= 6, style .. " " .. name)
+      assert.are.same({ 9, 7 }, { #lists.rotation, #lists.major }, style)
+      for _, keys in pairs(lists) do
         for _, key in ipairs(keys) do
-          assert.are.equal(style, cooldowns.styleOf(key), key)
+          assert.are.equal(not shared[key] and style or nil, cooldowns.styleOf(key), key)
           assert.is_nil(seen[key], key)
           seen[key] = true
         end

@@ -1,13 +1,17 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
--- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked. The elements sit
--- in the HUD's element table under the bars' names, so view.arrange and edit mode place them like any other.
+-- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked, with the special
+-- attacks and items only while an action bar holds them. The elements sit in the HUD's element table under the bars'
+-- names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
-local spirits = require("src/spirits")
 local util = require("src/util")
 
 local cooldownbars = {}
+
+-- The abilities each bar stays wide enough for while they are locked. The unit frames hang from Rotation's sides and
+-- the adrenaline and cast bars take its width, so it keeps the frames apart from the first ability on.
+local LEAST = { rotation = 4 }
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings, tracker = src/cooldowns tracker, book =
 -- src/abilitybook, create() returning a new src/cooldowngroup in the current look }. Returns { update, step, press,
@@ -23,6 +27,8 @@ function cooldownbars.create(deps)
   -- unlocked or the combat style changes.
   local keys = {}
   local keysVersion, keysBook, keysLocks, keysStyle, keysHands = nil, nil, nil, nil, nil
+  -- The keys of the bar being drawn that show with the action bars' slots, refilled for each bar.
+  local onBars = {}
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
@@ -64,8 +70,9 @@ function cooldownbars.create(deps)
       keys = {}
     end
     if keys[name] == nil then
-      local list = {}
-      for _, key in ipairs(saved.shownKeys(name, style, hands)) do
+      local list, held = {}, saved.shownKeys(name, style, hands)
+      elements[name].least = math.min(LEAST[name] or 0, #held)
+      for _, key in ipairs(held) do
         if book.available(key) and book.unlocked(key) then
           list[#list + 1] = key
         end
@@ -73,6 +80,21 @@ function cooldownbars.create(deps)
       keys[name] = list
     end
     return keys[name]
+  end
+
+  -- Fills onBars from a keysOf list and returns it.
+  local function withSlots(list, slots)
+    local count = 0
+    for _, key in ipairs(list) do
+      if tracker.onBar(key, slots) then
+        count = count + 1
+        onBars[count] = key
+      end
+    end
+    for i = #onBars, count + 1, -1 do
+      onBars[i] = nil
+    end
+    return onBars
   end
 
   local bars = { hidden = {} }
@@ -104,17 +126,16 @@ function cooldownbars.create(deps)
       if element.configure(group, saved.tileColours()) then
         moved = true
       end
-      local list = keysOf(name, state.style, state.hands)
+      local list = withSlots(keysOf(name, state.style, state.hands), slots)
       local changed
       if not shown then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
-        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, debuffs)
+        local tiles = tracker.tiles(list, slots, stacks, queuedIcon, models, buffs, state.hasTarget and debuffs or nil)
         changed = element.update(tiles, since, global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do
-            -- The spirits' tracker stays in its row, as an icon shows no count of the spirits up.
-            bars.hidden[sprite] = sprite ~= spirits.ARMY or nil
+            bars.hidden[sprite] = true
           end
         end
       else

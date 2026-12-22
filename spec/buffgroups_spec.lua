@@ -1,7 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local buffgroups = require("src/buffgroups")
-local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local savedauras = require("src/savedauras")
 local settings = require("src/settings")
@@ -107,15 +106,15 @@ describe("buffgroups", function()
     end
     groups.update({ buff = model(nil), player = model("player"), target = model("target") }, false, true)
     assert.are.same({ "player", "target", "buff" }, asked)
-    local edges = {}
-    fake.find(function(_, d)
-      if d.parent == elements[name].layer and d.width == 30 and d.height == 30 and d.rgb ~= nil then
-        edges[#edges + 1] = d.rgb
+    local rings = 0
+    local debuff = style.look(savedappearance.defaults(), nil).debuffEdge
+    fake.find(function(c, d)
+      if d.parent == elements[name].layer and d.width == 28 and d.rgb == debuff and fake.shown(c) then
+        rings = rings + 1
       end
       return false
     end)
-    local debuff = style.look(savedappearance.defaults(), nil).debuffEdge
-    assert.are.same({ debuff, debuff, draw.COLOURS.border }, edges)
+    assert.are.equal(2, rings)
   end)
 
   it("shows only its running buffs, in its size and as bars when set, steady when unchanged", function()

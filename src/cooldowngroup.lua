@@ -4,13 +4,15 @@
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
 -- becomes so. Where the look asks for it, the global cooldown runs over each ready tile as a clock wipe. While
 -- its ability's buff runs, a tile shows the buff's time large, with the running buff highlight or, in the bar style and
--- for an ability cast in stages, over a draining bar. An ability's debuff on the target shows the same way in a dashed
--- border.
+-- for an ability cast in stages, over a draining bar. An effect kept up, the necromancy spirits or an ability's debuff
+-- on the target, shows its time plainly, with a solid border and a flash near its end and a dashed one while missing.
 -- Highlight colours and borders come from the look's highlights. A group whose src/timerbars record shows bars is
 -- instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
+local buffmatch = require("src/buffmatch")
 local draw = require("src/draw")
+local flash = require("src/flash")
 local highlight = require("src/highlight")
 local hudparts = require("src/hudparts")
 local labels = require("src/labels")
@@ -32,8 +34,6 @@ local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local STACK_COLOURS = hudparts.STACK_COLOURS
--- A bar's tile background is translucent. One the player picked for an icon draws solid, as the colour they picked.
-local TILE_ALPHA = 0.6
 
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
@@ -49,11 +49,8 @@ local DISPLAY = {
   "readyFlash",
   "buffStyle",
   "targetTime",
+  "warn",
 }
--- A ready flash: white over the tile, stepping down from FLASH_ALPHA over FLASH seconds.
-local FLASH = 0.4
-local FLASH_STEPS = 5
-local FLASH_ALPHA = 0.8
 -- A tile whose ability can't be cast takes the native action bar's look: a dark icon tint and a faded grey
 -- keybind.
 local UNTINTED = 0xffffff
@@ -176,7 +173,7 @@ local function tile(layer, edged, clipped, swiped)
   local parts = {
     edged = edged,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    background = rect(layer, COLOURS.tile, 0, 0, 0, 0),
+    background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
   }
   if clipped then
     parts.clip, parts.icon = zoomicon.create(layer)
@@ -237,7 +234,7 @@ local function border(layer)
   return { sides = sides, chase = chase, all = all }
 end
 
--- Parts drawn over the whole tile, each built when first shown.
+-- Parts drawn over all of a tile inside its black edge, each built when first shown.
 local OVERLAYS = { "lit", "ready", "run", "flash" }
 
 -- Moves and sizes a tile's parts but its labels, which showTile places, for a size pixel tile at x, y.
@@ -256,41 +253,41 @@ local function placeTile(parts, x, y, size)
   end
   for _, over in ipairs(OVERLAYS) do
     if parts[over] ~= nil then
-      pos(parts[over], x, y)
+      pos(parts[over], x + 1, y + 1)
     end
   end
   local b = parts.border
   if b ~= nil then
-    local sides = b.sides
-    pos(sides[1], x, y)
-    draw.size(sides[1], size, BAND)
-    pos(sides[2], x + size - BAND, y)
-    draw.size(sides[2], BAND, size)
-    pos(sides[3], x, y + size - BAND)
-    draw.size(sides[3], size, BAND)
-    pos(sides[4], x, y)
-    draw.size(sides[4], BAND, size)
+    local sides, inner, far = b.sides, size - 2, size - 1 - BAND
+    pos(sides[1], x + 1, y + 1)
+    draw.size(sides[1], inner, BAND)
+    pos(sides[2], x + far, y + 1)
+    draw.size(sides[2], BAND, inner)
+    pos(sides[3], x + 1, y + far)
+    draw.size(sides[3], inner, BAND)
+    pos(sides[4], x + 1, y + 1)
+    draw.size(sides[4], BAND, inner)
   end
 end
 
 -- Moves piece over the part from a to b of side, 1 to 4 clockwise from the top, of parts' queued border band,
 -- measured from the corner the side starts at.
 local function placePiece(piece, parts, side, a, b)
-  local x = parts.x
-  local y = parts.y
+  local x, y = parts.x + 1, parts.y + 1
+  local far = parts.size - 2 - BAND
   local long = b - a + BAND
   set(piece, "hidden", false)
   if side == 1 then
     pos(piece, x + a, y)
     draw.size(piece, long, BAND)
   elseif side == 2 then
-    pos(piece, x + parts.size - BAND, y + a)
+    pos(piece, x + far, y + a)
     draw.size(piece, BAND, long)
   elseif side == 3 then
-    pos(piece, x + parts.size - BAND - b, y + parts.size - BAND)
+    pos(piece, x + far - b, y + far)
     draw.size(piece, long, BAND)
   else
-    pos(piece, x, y + parts.size - BAND - b)
+    pos(piece, x, y + far - b)
     draw.size(piece, BAND, long)
   end
 end
@@ -298,7 +295,7 @@ end
 -- Moves pieces, three at most, over share of a tile's band from phase of the way round it, clockwise from the top
 -- left corner, split across the sides it spans, and hides the pieces it needs none of.
 local function runSegment(parts, pieces, phase, share)
-  local run = parts.size - BAND
+  local run = parts.size - 2 - BAND
   local around = run * 4
   local from = math.floor(around * phase)
   local left = math.floor(around * share)
@@ -378,22 +375,6 @@ local function showReady(parts, layer, on, look)
   highlight.show(parts, "ready", layer, on, parts.x, parts.y, parts.size, parts.size, ready.rgb, ready.border)
 end
 
--- Draws a tile's flash with left of its FLASH seconds to go, in FLASH_STEPS steps, or hides it once none is.
-local function showFlash(parts, left)
-  parts.flashLeft = left > 0 and left or nil
-  if left > 0 then
-    draw.size(parts.flash, parts.size, parts.size)
-    set(parts.flash, "alpha", FLASH_ALPHA * math.ceil(left / FLASH * FLASH_STEPS - 1e-6) / FLASH_STEPS)
-  end
-  set(parts.flash, "hidden", left <= 0)
-end
-
-local function endFlash(parts)
-  if parts.flashLeft ~= nil then
-    showFlash(parts, 0)
-  end
-end
-
 -- Whether the wipe of global, the global cooldown running or nil, shows on a tile of model: a cooling one shows its own
 -- time, and a passive one, such as Ammo in use, casts nothing.
 local function wiped(parts, model, global)
@@ -424,7 +405,7 @@ local function hideTile(parts, layer)
   showReady(parts, layer, false, DEFAULT_LOOK)
   highlight.show(parts, "run", layer, false)
   showLight(parts, layer, false)
-  endFlash(parts)
+  flash.stop(parts)
   parts.visible = false
   parts.remaining, parts.recharge, parts.cooling, parts.swipeStart = nil, nil, nil, nil
 end
@@ -442,19 +423,16 @@ local function showLit(parts, layer, keybind, rgb)
   if lit == nil then
     lit = draw.new(ui.Canvas, layer)
     parts.lit = lit
-    pos(lit, parts.x, parts.y)
+    pos(lit, parts.x + 1, parts.y + 1)
   end
-  local size = parts.size
+  local size = parts.size - 2
   if parts.litSize ~= size or parts.litKey ~= keybind or parts.litRgb ~= rgb then
     parts.litSize, parts.litKey, parts.litRgb = size, keybind, rgb
     local solid = draw.opaque(rgb)
     draw.size(lit, size, size)
     lit:Clear()
     lit:AddRectangle(0, 0, size, size, rgb << 8 | WASH_ALPHA)
-    lit:AddRectangle(0, 0, size, 1, solid)
-    lit:AddRectangle(0, size - 1, size, 1, solid)
-    lit:AddRectangle(0, 0, 1, size, solid)
-    lit:AddRectangle(size - 1, 0, 1, size, solid)
+    highlight.frame(lit, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     lit:AddRectangle(size - w, 0, w, KEY_H, solid)
     local dark = style.dark(rgb)
@@ -553,17 +531,29 @@ local function showLabel(parts, label, r, shown, content, lift, look, rgb, outli
   styleFont(label, font or r.font, look, false, r.rgb or rgb, outlined)
 end
 
+-- The border of a tile whose effect is kept up, by its src/auras upkeep state.
+local UPKEEP_EDGES = { on = "none", ending = "solid", missing = "dashed" }
+
+-- The src/auras upkeep state a tile of model shows, or nil: a debuff's while the group shows debuffs on the target, and
+-- the spirits' while it shows running buffs.
+local function upkeepOf(model, display)
+  if buffmatch.DEBUFFS[model.key] ~= nil then
+    return display.targetTime and model.upkeep or nil
+  end
+  return display.buffStyle ~= "off" and model.upkeep or nil
+end
+
 -- Shows what runs on a tile, over its other parts: buff, its ability's running buff, or else debuff, the one its
 -- ability left on the target, each a src/auras model or nil, as a border and the time or count large in the icon, clear
 -- of count, the resolved style of a count shown over lift pixels along the bottom, or nil. The buff has the running
--- buff highlight's border and colour, or barred a bar that empties as it runs and no border, and the debuff a dashed
--- border in the debuff edge colour. r is the buff label's resolved style.
-local function showRunning(parts, layer, buff, debuff, barred, r, count, lift, look, clock)
+-- buff highlight's border and colour, or barred a bar that empties as it runs and no border. With upkeep, an effect
+-- kept up has its state's border, in the highlight's colour while ending. r is the buff label's resolved style.
+local function showRunning(parts, layer, buff, debuff, barred, upkeep, r, count, lift, look, clock)
   local size = parts.size
   local run = look.highlights.run
   local rgb, edge = run.rgb, run.border
-  if buff == nil and debuff ~= nil then
-    rgb, edge = look.debuffEdge, "dashed"
+  if upkeep ~= nil then
+    rgb, edge = upkeep == "ending" and run.rgb or COLOURS.highlight, UPKEEP_EDGES[upkeep]
   elseif buff == nil or barred then
     edge = "none"
   end
@@ -586,7 +576,8 @@ local function showRunning(parts, layer, buff, debuff, barred, r, count, lift, l
       shift = labels.clearance({ place = r.setting.place, points = r.shares[share] }, count.at, size, lift)
     end
   end
-  local textRgb = buff and run.rgb or look.text
+  local lit = upkeep == "ending" or upkeep == nil and buff ~= nil
+  local textRgb = lit and run.rgb or look.text
   showLabel(parts, parts.buffTime, r, text ~= nil, text, lift, look, textRgb, true, font, shift)
   local bar = barred and buff ~= nil and buff.fill ~= nil
   set(parts.drainTrack, "hidden", not bar)
@@ -615,9 +606,7 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   set(parts.edge, "hidden", false)
   set(parts.edge, "rgb", display.border)
   set(parts.background, "hidden", false)
-  local own = art and art.background
-  set(parts.background, "rgb", own or model.item and display.itemBackground or display.background)
-  set(parts.background, "alpha", own and 1 or TILE_ALPHA)
+  set(parts.background, "rgb", art and art.background or display.background)
   -- A running buff shows its own icon, such as Balance by Force's, whole and in place of its ability's, but not of
   -- one the player chose.
   local chosen = art and art.icon
@@ -672,13 +661,16 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   set(parts.keybind, "alpha", labelAlpha)
   local timed = buff ~= nil or debuff ~= nil and debuff.text ~= nil and styles.buff.on
   showLabel(parts, parts.seconds, styles.seconds, not model.ready and not timed, nil, lift, look)
-  if parts.count == nil and model.count ~= nil and styles.count.on then
+  -- The spirits' tile counts those up while one is missing.
+  local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
+  if parts.count == nil and count ~= nil and styles.count.on then
     parts.count = labelOf(parts, layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
   end
   if parts.count ~= nil then
-    showLabel(parts, parts.count, styles.count, model.count ~= nil, model.count, lift, look)
+    showLabel(parts, parts.count, styles.count, count ~= nil, count, lift, look)
   end
-  -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings.
+  -- An item tile, whose icon is a dark item sprite, shows its short name under the Item name label's settings, until a
+  -- time needs its room.
   local nameStyle = model.item and styles.itemName or styles.name
   if parts.name == nil and nameStyle.on then
     parts.name = labelOf(parts, layer, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
@@ -689,12 +681,17 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
       -- A short item name may reach the tile's edges.
       name = labels.fit(name, model.item and size or size - 4, nameStyle.points)
     end
-    showLabel(parts, parts.name, nameStyle, name ~= nil, name, lift, look, labelColour)
+    local shown = name ~= nil and not (model.item and timed and styles.buff.on)
+    showLabel(parts, parts.name, nameStyle, shown, name, lift, look, labelColour)
     set(parts.name, "alpha", labelAlpha)
   end
   showReady(parts, layer, display.readyBorder and model.ready == true and not model.empty, look)
-  local counted = model.count ~= nil and styles.count.on and styles.count or nil
-  showRunning(parts, layer, buff, debuff, barred, styles.buff, counted, lift, look, clock)
+  local counted = count ~= nil and styles.count.on and styles.count or nil
+  local upkeep = upkeepOf(model, display)
+  if upkeep ~= nil and not (display.warn and look.upkeepBorder) then
+    upkeep = "on"
+  end
+  showRunning(parts, layer, buff, debuff, barred, upkeep, styles.buff, counted, lift, look, clock)
 end
 
 -- Whether a group set to show abilities, "all", "ready" or "cooling", shows model.
@@ -707,7 +704,8 @@ end
 -- the next update. update takes src/cooldowns tiles, the seconds since the server tick they were read at and the global
 -- cooldown running then, { start, remaining, length, still }, or nil, and returns whether bounds changed: start tells
 -- one from the next, remaining and length are seconds, and still holds the wipe in place. bounds spans the shown tiles
--- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis.
+-- from the group's place, which is origin inside its layer, and an empty group's sides meet at its axis. One showing
+-- fewer tiles than least, which the caller sets, takes the room of that many.
 -- conceal(count) hides the group in place of an update, keeping the room of count tiles, or none with nil, and
 -- returns the same. step(since, seconds) counts the cooling tiles down, moves recharge bars and runs the queued
 -- tile's border from that tick, plays flashes and the light on running buffs' borders on by seconds, and returns at
@@ -739,7 +737,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   local shownGlobal = nil
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local origin = { x = 0, y = 0 }
-  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true, shownBuffs = {} }
+  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true, shownBuffs = {}, least = 0 }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
@@ -747,6 +745,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Seconds the light on running buffs' borders has run, and the step it was last drawn at.
   local clock = 0
   local lightAt = 0
+  -- The src/auras upkeep state each ability's effect kept up last had, by its key; see flash.due.
+  local upkeeps = {}
   -- Whether the tiles' icons can zoom, which takes a layer each, from the first shown that does.
   local clipped = false
   local restyle, updateList
@@ -756,7 +756,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   local entries = {}
   local sorted = {}
   local barText = {}
-  local barSettings = { text = barText, edge = COLOURS.border }
+  local barSettings = { text = barText }
 
   local function showTooltip(i)
     local model = current[i]
@@ -792,12 +792,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   function group.configure(d, all)
     local background = savedgroups.tileRgb(d, all, "background")
-    local itemBackground = savedgroups.tileRgb(d, all, "background", savedgroups.ITEM_BACKGROUND)
     local edge = savedgroups.tileRgb(d, all, "border")
-    local changed = display == nil
-      or display.background ~= background
-      or display.itemBackground ~= itemBackground
-      or display.border ~= edge
+    local changed = display == nil or display.background ~= background or display.border ~= edge
     for _, field in ipairs(DISPLAY) do
       changed = changed or display[field] ~= d[field]
     end
@@ -811,7 +807,6 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       display = {
         labels = {},
         background = background,
-        itemBackground = itemBackground,
         border = edge,
         timers = timerbars.read(d.timers),
       }
@@ -838,7 +833,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   end
 
   local function grid(n)
-    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES)
+    return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 
   function group.conceal(room)
@@ -856,6 +851,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     count = 0
     moving = 0
     queued = nil
+    flash.forget(upkeeps, current, 0, "key")
     for sprite in pairs(group.shownBuffs) do
       group.shownBuffs[sprite] = nil
     end
@@ -925,15 +921,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   end
 
   -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes.
-  local function flashReady(parts, model)
-    if display.readyFlash and model.ready and parts.cooling == model.key then
-      if parts.flash == nil then
-        parts.flash = rect(layer, COLOURS.highlight, parts.x, parts.y, 0, 0)
-      end
-      showFlash(parts, FLASH)
-    elseif not model.ready then
-      endFlash(parts)
+  -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look and the group do.
+  local function flashTile(parts, model, upkeep)
+    local due = flash.due(upkeeps, model.key, upkeep) and look.endFlash and display.warn
+    if due or display.readyFlash and model.ready and parts.cooling == model.key then
+      flash.start(parts, layer, parts.x, parts.y, parts.size)
+    elseif not model.ready and upkeep ~= "ending" then
+      flash.stop(parts)
     end
     parts.cooling = not model.ready and model.key or nil
   end
@@ -967,6 +961,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     barText.name, barText.time, barText.stacks = styles.name, styles.seconds, styles.count
     barSettings.t, barSettings.look = t, look
     barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
+    barSettings.background = display.background
     local x = (grid(0).w - t.width) // 2
     local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models), shownSince)
     draw.size(layer, w, h)
@@ -1019,9 +1014,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         parts.visible = true
         placeTile(parts, g.tiles[i].x, g.tiles[i].y, display.size)
         showTile(parts, layer, model, shownSince, look, display, styles, art(model), global, clock)
-        flashReady(parts, model)
+        local upkeep = upkeepOf(model, display)
+        flashTile(parts, model, upkeep)
         if model.buff ~= nil and display.buffStyle ~= "off" and styles.buff.on then
           shownBuffs[model.buff.sprite] = true
+        elseif upkeep == "missing" and buffmatch.DEBUFFS[model.key] == nil and styles.buff.on then
+          -- Marked missing here, the spirits' tracker is not needed in its row.
+          shownBuffs[model.icon] = true
         end
         local isQueued = model.queued == true and queued == nil
         if isQueued then
@@ -1033,6 +1032,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         end
       end
     end
+    flash.forget(upkeeps, models, count, "key")
     if hover.index ~= nil then
       showTooltip(hover.index)
     end
@@ -1040,8 +1040,10 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return moved
   end
 
-  -- Forgets which abilities were cooling, so the next update flashes none, as after a weapon swap.
+  -- Forgets which abilities were cooling and which effects were ending, so the next update flashes none, as after a
+  -- weapon swap.
   function group.settle()
+    flash.forget(upkeeps, current, 0, "key")
     for _, parts in ipairs(tiles) do
       parts.cooling = nil
     end
@@ -1096,7 +1098,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         placeLight(parts, clock)
       end
       if parts.flashLeft ~= nil then
-        showFlash(parts, parts.flashLeft - seconds)
+        flash.step(parts, seconds)
         if parts.flashLeft == nil and parts.recharge == nil and i ~= queued and not parts.lightOn then
           moving = moving - 1
         end

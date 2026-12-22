@@ -1,7 +1,6 @@
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/labels")
 local modules = require("src/modules")
-local presets = require("src/presets")
 local profiles = require("src/profiles")
 local profilestring = require("src/profilestring")
 local settings = require("src/settings")
@@ -27,7 +26,7 @@ describe("templates", function()
     local endgame = loaded("Endgame")
     assert.are.same({ families = ENDGAME }, endgame.missingBuffs())
     local look = defaults.appearance()
-    look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 45, 220, 45
+    look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 40, 220, 40
     look.combatBuffsIcon, look.font, look.plateFont = 32, "verdana", "verdana"
     assert.are.same(look, endgame.appearance())
     assert.are.same(defaults.bars(), endgame.bars())
@@ -36,26 +35,19 @@ describe("templates", function()
     assert.are.equal(#ENDGAME + 7, #leveling.families)
   end)
 
-  it(
-    "puts both special attacks on Endgame's Major bar in every style, and the vulnerability bomb on Utility",
-    function()
-      local s = loaded("Endgame")
+  it("holds the same bars in Endgame and Leveling, each list in one row, with debuff bars under both frames", function()
+    local endgame, leveling = loaded("Endgame"), loaded("Leveling")
+    for _, name in ipairs(endgame.groupNames()) do
+      assert.are.same(endgame.group(name), leveling.group(name), name)
       for _, combat in ipairs({ "magic", "ranged", "melee", "necromancy" }) do
-        local keys = s.keys("major", combat)
-        assert.are.same(
-          { "CONSTITUTION_SPECIAL_ATTACK", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET" },
-          { keys[#keys - 1], keys[#keys] },
-          combat
-        )
-        assert.is_true(#keys <= s.group("major").perRow, combat)
+        assert.is_true(#endgame.keys(name, combat) <= endgame.group(name).perRow, name)
       end
-      assert.are.same(
-        { "ATTACK_BLADED_DIVE", "MAGIC_SURGE", "RANGED_ESCAPE", "ITEM_VULNERABILITY_BOMB" },
-        s.keys("utility", nil)
-      )
-      assert.are.same(presets.UTILITY, loaded("Leveling").keys("utility", nil))
     end
-  )
+    for row, frame in pairs({ playerDebuffs = "player", targetDebuffs = "target" }) do
+      local timers, anchor = endgame.auraTimers(row), endgame.anchors()[row]
+      assert.are.same({ "bars", 220, frame, "bottom" }, { timers.show, timers.width, anchor.target, anchor.side })
+    end
+  end)
 
   it("writes every template in Verdana, its bars, party sizes, labels and nameplates too", function()
     for _, template in ipairs(templates.LIST) do
@@ -94,12 +86,12 @@ describe("templates", function()
   end)
 
   it(
-    "starts every template with 220 by 45 frames, the global cooldown on adrenaline and the party grid free",
+    "starts every template with 220 by 40 frames, the global cooldown on adrenaline and the party grid free",
     function()
       for _, template in ipairs(templates.LIST) do
         local s = loaded(template.name)
         local look, anchors = s.appearance(), s.anchors()
-        assert.are.same({ 220, 45, 220, 45 }, {
+        assert.are.same({ 220, 40, 220, 40 }, {
           look.playerWidth,
           look.playerHeight,
           look.targetWidth,
@@ -214,7 +206,7 @@ describe("templates", function()
       look[id] = true
     end
     local sized = defaults.appearance()
-    sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 45, 220, 45
+    sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 40, 220, 40
     sized.combatBuffsIcon, sized.font, sized.plateFont = 32, "verdana", "verdana"
     assert.are.same(sized, look)
   end)

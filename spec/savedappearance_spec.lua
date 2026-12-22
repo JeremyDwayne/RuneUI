@@ -76,6 +76,8 @@ describe("savedappearance", function()
       readyColour = "default",
       readyBorder = "solid",
       queuedColour = "default",
+      upkeepBorder = true,
+      endFlash = true,
       meterRows = 5,
       plateFont = "noto",
       plateTextSize = 12,

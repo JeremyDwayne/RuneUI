@@ -188,10 +188,24 @@ local FIELDS = {
   readyColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
   readyBorder = { "solid", option(styling.HIGHLIGHT_BORDERS) },
   queuedColour = { "default", colour(styling.HIGHLIGHT_COLOURS) },
+  -- Draws a border round the icon of a buff or debuff that is missing or near its end, on the cooldown bars and in the
+  -- buff rows.
+  upkeepBorder = { true, isBoolean },
+  -- Flashes the icon of a buff or debuff kept up as it nears its end and as it then goes.
+  endFlash = { true, isBoolean },
 }
 -- The highlight fields, which the Style page's Reset highlights puts back.
-savedappearance.HIGHLIGHTS =
-  { "runColour", "runBorder", "nextColour", "nextBorder", "readyColour", "readyBorder", "queuedColour" }
+savedappearance.HIGHLIGHTS = {
+  "runColour",
+  "runBorder",
+  "nextColour",
+  "nextBorder",
+  "readyColour",
+  "readyBorder",
+  "queuedColour",
+  "upkeepBorder",
+  "endFlash",
+}
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
 for bar = 1, savedappearance.ACTION_BARS do

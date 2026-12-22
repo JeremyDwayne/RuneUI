@@ -1,9 +1,10 @@
--- The profiles a player can start from. Each starts from one base, the HUD in Verdana with 220 by 45 unit frames, every
--- party size showing the player's own cell and a Defensives buff group, and fills the Buffs page's lists. Endgame keeps
--- an overload up, Leveling adds the combat potions a player levels with, and Skilling hides the combat HUD and keeps
--- up skilling boosts. A new install gets all three
--- with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go through
--- a store with get(key), set(key, table) and delete(key), so specs use a fake.
+-- The profiles a player can start from. Each starts from one base, the HUD in Verdana with 220 by 40 unit frames, the
+-- debuffs as timer bars under them, every party size showing the player's own cell and a Defensives buff group, and
+-- fills the Buffs page's lists. All hold the src/presets cooldown bars, which show an ability once it is unlocked.
+-- Endgame keeps an overload up, Leveling adds the combat potions a player levels with, and Skilling hides the combat
+-- HUD and keeps up skilling boosts. A new install gets all three with Endgame in use, and the Manage profiles page adds
+-- a profile from any of them. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key),
+-- so specs use a fake.
 local bardefs = require("src/bardefs")
 local buffmatch = require("src/buffmatch")
 local modules = require("src/modules")
@@ -90,6 +91,8 @@ local SHOWN_ELSEWHERE = {
   "RANGED_GALESHOT",
   "NECROMANCY_LIVING_DEATH",
   "NECROMANCY_SPLIT_SOUL",
+  "NECROMANCY_INVOKE_DEATH",
+  "NECROMANCY_THREADS_OF_FATE",
   "STRENGTH_BERSERK",
   "ATTACK_METEOR_STRIKE",
   "STRENGTH_CHAOS_ROAR",
@@ -132,19 +135,25 @@ end
 
 -- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
 -- names over heads, unit frames as tall as the rotation's icons and smaller combat buff icons.
+local FRAME = { w = 220, h = 40 }
 local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
-LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = 220, 45, 220, 45
+LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME.w, FRAME.h, FRAME.w, FRAME.h
 
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- What every template starts from before its own changes: LOOK, every party size showing the player's own cell, and the
--- Defensives buff group, the first, which src/savedlayout places over the
--- combat buffs, holding the defensive abilities' buffs by ability key. The global cooldown on adrenaline and the party
--- grid's place are the src/bardefs and src/savedlayout defaults, which a template keeps as it is marked current.
+-- What every template starts from before its own changes: LOOK, the debuffs on the player and the target as timer bars
+-- as wide as their frames, every party size showing the player's own cell, and the Defensives buff group, the first,
+-- which src/savedlayout places over the combat buffs, holding the defensive abilities' buffs by ability key. The global
+-- cooldown on adrenaline and the party grid's place are the src/bardefs and src/savedlayout defaults, which a template
+-- keeps as it is marked current.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
+  end
+  for _, row in ipairs({ "playerDebuffs", "targetDebuffs" }) do
+    s.setAuraTimer(row, "show", "bars")
+    s.setAuraTimer(row, "width", FRAME.w)
   end
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
@@ -165,17 +174,6 @@ templates.LIST = {
       s.setMissingBuffs(ENDGAME)
       fillAuras(s, true)
       s.trackArmy()
-      -- Magic's Major bar holds seven with the special attacks.
-      s.setGroup("major", "perRow", 7)
-      for _, key in ipairs(presets.SPECIALS) do
-        s.remove("utility", nil, key)
-        for style in pairs(presets.STYLES) do
-          s.add("major", style, key)
-        end
-      end
-      for _, key in ipairs(presets.ENDGAME_UTILITY) do
-        s.add("utility", nil, key)
-      end
     end,
   },
   {

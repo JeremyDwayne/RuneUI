@@ -35,6 +35,7 @@ local style = require("src/style")
 local timerform = require("src/timerform")
 local timerbars = require("src/timerbars")
 local listdrag = require("src/listdrag")
+local tileicon = require("src/tileicon")
 local util = require("src/util")
 
 local buffspage = {}
@@ -655,6 +656,7 @@ function buffspage.create(window, windowWidth, height, deps)
   for i = 1, TILES do
     local t = {
       edge = hitArea(rect(content, COLOURS.border, 0, 0, SIZE, SIZE)),
+      background = rect(content, tileicon.BACKGROUND, 0, 0, SIZE - 2, SIZE - 2),
       icon = draw.new(ui.Sprite, content),
       size = SIZE,
     }
@@ -854,9 +856,12 @@ function buffspage.create(window, windowWidth, height, deps)
           t.x = MARGIN + PAD + ((k - 1) % cols) * STEP
           t.y = boxY + PAD + ((k - 1) // cols) * STEP
           draw.pos(t.edge, t.x, t.y)
+          draw.pos(t.background, t.x + 1, t.y + 1)
           draw.pos(t.icon, t.x + 1, t.y + 1)
           local icon = entryIcon(sprite)
           set(t.edge, "hidden", false)
+          set(t.background, "hidden", false)
+          set(t.background, "alpha", def.dim and DIM or 1)
           set(t.icon, "hidden", icon == nil)
           if icon ~= nil then
             draw.icon(t.icon, icon)
@@ -891,7 +896,7 @@ function buffspage.create(window, windowWidth, height, deps)
     set(dashes, "hidden", not dim)
     for i = used + 1, TILES do
       tiles[i].sprite, tiles[i].def = nil, nil
-      draw.hideAll({ tiles[i].edge, tiles[i].icon }, true)
+      draw.hideAll({ tiles[i].edge, tiles[i].background, tiles[i].icon }, true)
       showMark(tiles[i], "keep", nil)
       showMark(tiles[i], "tag", nil)
     end
@@ -917,6 +922,7 @@ function buffspage.create(window, windowWidth, height, deps)
   -- Everything the panel shows for an icon.
   local form = draw.new(ui.Layer, panel)
   rect(form, COLOURS.border, PANEL_PAD, 12, PANEL_ICON, PANEL_ICON)
+  rect(form, tileicon.BACKGROUND, PANEL_PAD + 1, 13, PANEL_ICON - 2, PANEL_ICON - 2)
   local formIcon = draw.new(ui.Sprite, form)
   draw.pos(formIcon, PANEL_PAD + 1, 13)
   draw.size(formIcon, PANEL_ICON - 2, PANEL_ICON - 2)

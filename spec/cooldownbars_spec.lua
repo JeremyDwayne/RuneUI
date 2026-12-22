@@ -5,8 +5,10 @@ local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local editmode = require("src/editmode")
+local presets = require("src/presets")
 local settings = require("src/settings")
 local showrules = require("src/showrules")
+local spirits = require("src/spirits")
 local view = require("src/view")
 
 local KEYS = { "MAGIC_A", "MAGIC_B", "MAGIC_C", "MAGIC_D", "MAGIC_E", "MAGIC_F", "MAGIC_G", "MAGIC_H", "MAGIC_I" }
@@ -24,7 +26,7 @@ local function setup()
     elements = h.elements,
     saved = h.saved,
     tracker = {
-      tiles = function(keys, slots, stacks, queued, models, buffs)
+      tiles = function(keys, slots, stacks, queued, models, buffs, debuffs)
         if h.tiles ~= nil then
           return h.tiles
         end
@@ -32,11 +34,14 @@ local function setup()
         for key in pairs(models) do
           before[key] = true
         end
-        local tiles = tracker.tiles(keys, slots, stacks, queued, models, buffs)
+        local tiles = tracker.tiles(keys, slots, stacks, queued, models, buffs, debuffs)
         for key in pairs(models) do
           h.built = h.built + (before[key] and 0 or 1)
         end
         return tiles
+      end,
+      onBar = function(key, slots)
+        return tracker.onBar(key, slots)
       end,
     },
     book = {
@@ -60,8 +65,8 @@ local function setup()
     end,
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
-  function h.update(buffs, inUse)
-    return h.bars.update(h.state, {}, nil, nil, 0, buffs, inUse)
+  function h.update(buffs, inUse, debuffs)
+    return h.bars.update(h.state, h.slots or {}, nil, nil, 0, buffs, inUse, nil, debuffs)
   end
   return h
 end
@@ -115,6 +120,68 @@ describe("cooldownbars", function()
     h.saved.setGroup(name, "buffStyle", "off")
     h.update(running)
     assert.is_nil(h.bars.hidden[500])
+  end)
+
+  it("takes the spirits' tracker out of the buff rows while the army's icon shows them, up or missing", function()
+    local h = setup()
+    h.tracker.seed(presets.INFO)
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "NECROMANCY_CONJURE_UNDEAD_ARMY")
+    local army = { sprite = spirits.ARMY, text = "52", stacks = "4/4", partial = false, highlight = false }
+    for _, running in ipairs({ army, false }) do
+      h.update(function(sprite)
+        return running and sprite == spirits.ARMY and running or nil
+      end)
+      assert.is_true(h.bars.hidden[spirits.ARMY])
+    end
+    h.saved.setGroup(name, "buffRow", true)
+    h.update(function() end)
+    assert.is_nil(h.bars.hidden[spirits.ARMY])
+  end)
+
+  it("marks a debuff missing only while the player has a target", function()
+    local h = setup()
+    h.tracker.seed(presets.INFO)
+    local name = h.saved.addGroup()
+    h.saved.add(name, "magic", "NECROMANCY_BLOAT")
+    local function marked()
+      h.update(nil, nil, function() end)
+      return fake.find(function(c, d)
+        return c.parent == h.elements[name].layer and d.rects ~= nil
+      end) ~= nil
+    end
+    assert.is_false(marked())
+    h.state.hasTarget = true
+    assert.is_true(marked())
+    -- A debuff missing takes nothing from the buff rows.
+    assert.is_nil(next(h.bars.hidden))
+    h.state.hasTarget = false
+    assert.is_false(marked())
+  end)
+
+  it("shows the special attacks and an item only while an action bar holds them, closing up without them", function()
+    local h = setup()
+    h.tracker.seed(presets.INFO)
+    local name = h.saved.addGroup()
+    for _, key in ipairs({ "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_A", "ITEM_VULNERABILITY_BOMB" }) do
+      h.saved.add(name, "magic", key)
+    end
+    h.saved.add(name, "magic", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET")
+    local group = h.saved.group(name)
+    local function shown()
+      h.update()
+      return (h.elements[name].bounds.w + group.gap) // (group.size + group.gap)
+    end
+    assert.are.equal(1, shown())
+    h.slots = { [presets.INFO.CONSTITUTION_SPECIAL_ATTACK.icon] = { usable = true } }
+    assert.are.equal(2, shown())
+    h.slots[-id.Obj.HERB_VULNERABILITY_BOMB] = { usable = true }
+    h.slots[presets.INFO.CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET.icon] = { usable = true }
+    assert.are.equal(4, shown())
+    h.slots = {}
+    h.saved.setGroup(name, "rule", showrules.with(group.rule, "show", "combat"))
+    h.update()
+    assert.are.equal(1, shown())
   end)
 
   it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()
@@ -179,20 +246,6 @@ describe("cooldownbars", function()
     assert.are.same({ empty, nil }, { fake.live(h.root), h.elements[name] })
   end)
 
-  it("keeps the spirits' tracker in its buff row while the icon that conjures them all shows their time", function()
-    local h = setup()
-    local army = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_GROUP
-    h.tracker.seed({ MAGIC_A = { name = "A", icon = army } })
-    local name = h.saved.addGroup()
-    h.saved.add(name, "magic", "MAGIC_A")
-    h.saved.setGroup(name, "buffRow", false)
-    h.update(function(sprite)
-      return sprite == army and { sprite = army, text = "31", stacks = "4/4", left = 31, full = 60, fill = 0.5 } or nil
-    end)
-    assert.is_true(h.elements[name].shownBuffs[army])
-    assert.is_nil(h.bars.hidden[army])
-  end)
-
   it("hides a bar its rule does not pass but keeps its room, and gives it up for never", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")
@@ -251,6 +304,39 @@ describe("cooldownbars", function()
     h.update()
     assert.are.equal(2, shownTiles(h, "major"))
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
+  end)
+
+  it("keeps Rotation as wide as four of its abilities while they are locked, and a shorter list as it is", function()
+    local h = setup()
+    for _, name in ipairs({ "major", "rotation" }) do
+      for i, key in ipairs(KEYS) do
+        h.saved.add(name, "magic", key)
+        h.locked[key] = i > 1 or nil
+      end
+    end
+    h.update()
+    local bounds, group = h.elements.rotation.bounds, h.saved.group("rotation")
+    local step = group.size + group.gap
+    local middle = bounds.x + bounds.w / 2
+    assert.are.same({ 1, 4 * step - group.gap }, { shownTiles(h, "rotation"), bounds.w })
+    assert.are.equal(h.saved.group("major").size, h.elements.major.bounds.w)
+    -- Hidden by its rule, it keeps the same room.
+    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "combat"))
+    assert.is_false(h.update())
+    h.saved.setGroup("rotation", "rule", showrules.with(group.rule, "show", "always"))
+    -- A fifth ability widens it by one icon about the same middle.
+    for i = 2, 5 do
+      h.locked[KEYS[i]] = nil
+    end
+    h.lockVersion = 1
+    h.update()
+    assert.are.equal(5 * step - group.gap, bounds.w)
+    assert.is_near(middle, bounds.x + bounds.w / 2, 0.5)
+    for i = 3, #KEYS do
+      h.saved.remove("rotation", "magic", KEYS[i])
+    end
+    h.update()
+    assert.are.equal(2 * step - group.gap, bounds.w)
   end)
 
   it("reports a move as a bar is deleted, so what was anchored to it is placed again", function()

@@ -3,6 +3,7 @@ local samples = require("spec/support/samples")
 local bardefs = require("src/bardefs")
 local draw = require("src/draw")
 local savedgroups = require("src/savedgroups")
+local tileicon = require("src/tileicon")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
 local view = require("src/view")
@@ -65,32 +66,32 @@ describe("cooldowngroup", function()
     end
   )
 
-  it("draws an icon's own background solid in place of its bar's, and the bar's again once it has none", function()
+  it("draws an icon's own background in place of its bar's, and the bar's again once it has none", function()
     local art = {}
     local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
       return art[key]
     end)
     g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
     local tiles = readyTiles(2)
-    -- The two tiles' backgrounds as { rgb, alpha }.
+    -- The two tiles' backgrounds, both solid.
     local function backgrounds()
       local out = {}
       for _, c in ipairs(fake.created) do
-        if c.width == 34 and c.alpha ~= nil and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
-          out[#out + 1] = { c.rgb, c.alpha }
+        if c.width == 34 and fake.shown(c) and (c.alpha or 1) == 1 and (c.rgb == 0x445566 or c.rgb == 0xffffff) then
+          out[#out + 1] = c.rgb
         end
       end
       return out
     end
     art[tiles[1].key] = { background = 0xffffff, zoom = 100, x = 0, y = 0 }
     g.update(tiles)
-    assert.are.same({ { 0xffffff, 1 }, { 0x445566, 0.6 } }, backgrounds())
+    assert.are.same({ 0xffffff, 0x445566 }, backgrounds())
     fake.writes = 0
     g.update(tiles)
     assert.are.equal(0, fake.writes)
     art[tiles[1].key] = nil
     g.update(tiles)
-    assert.are.same({ { 0x445566, 0.6 }, { 0x445566, 0.6 } }, backgrounds())
+    assert.are.same({ 0x445566, 0x445566 }, backgrounds())
   end)
 
   it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
@@ -233,16 +234,17 @@ describe("cooldowngroup", function()
     local firstEdge = fake.find(function(_, d)
       return d.width == 38 and d.rgb == draw.COLOURS.border
     end)
-    assert.are.same({ 4, 40 }, { #band, x - firstEdge.x })
-    -- At the tick the segment, 30% of the way round, covers the top and the first 7 px of the right side.
+    -- The band is inside the tile's black edge.
+    assert.are.same({ 4, 41 }, { #band, x - firstEdge.x })
+    -- At the tick the segment, 30% of the way round, covers the top and the first 6 px of the right side.
     local chase = shownOf(0xfff1c4)
-    assert.are.same({ x, 0, 38, 2 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
-    assert.are.same({ x + 36, 0, 2, 9 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
-    -- A quarter of a tick later it covers the right side and the first 7 px of the bottom.
+    assert.are.same({ x, 1, 36, 2 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
+    assert.are.same({ x + 34, 1, 2, 8 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
+    -- A quarter of a tick later it covers the right side and the first 6 px of the bottom.
     g.step(0.15)
     chase = shownOf(0xfff1c4)
-    assert.are.same({ x + 36, 0, 2, 38 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
-    assert.are.same({ x + 29, 36, 9, 2 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
+    assert.are.same({ x + 34, 1, 2, 36 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
+    assert.are.same({ x + 28, 35, 8, 2 }, { chase[2].x, chase[2].y, chase[2].width, chase[2].height })
     fake.writes = 0
     g.step(0.151)
     assert.are.equal(0, fake.writes)
@@ -428,7 +430,7 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("fills an item tile, such as a weapon special's, in the lighter item colour until the bar has its own", function()
+  it("fills every tile, a weapon special's too, in the one default background until the bar has its own", function()
     local g = group(36)
     local tiles = readyTiles(2)
     tiles[2].item = true
@@ -441,7 +443,7 @@ describe("cooldowngroup", function()
       end)
       return n
     end
-    assert.are.same({ 1, 1 }, { filled(savedgroups.TILE_COLOURS.background), filled(savedgroups.ITEM_BACKGROUND) })
+    assert.are.equal(2, filled(tileicon.BACKGROUND))
     g.configure(savedgroups.bar({ size = 36, perRow = 7 }), { background = 0x445566, border = "default" })
     g.update(tiles)
     assert.are.equal(2, filled(0x445566))
@@ -557,14 +559,14 @@ describe("cooldowngroup", function()
     g.press("Q")
     assert.is_nil(lit())
     g.press("c-E")
-    assert.are.same({ 40, 38 }, { lit().x - firstX, lit().width })
+    assert.are.same({ 41, 36 }, { lit().x - firstX, lit().width })
     fake.writes = 0
     g.press("c-E")
     g.update(tiles, 0)
     assert.are.equal(0, fake.writes)
     tiles[2], tiles[3] = tiles[3], tiles[2]
     g.update(tiles, 0)
-    assert.are.equal(80, lit().x - firstX)
+    assert.are.equal(81, lit().x - firstX)
     g.press(nil)
     assert.is_nil(lit())
     g.press("c-E")
@@ -649,7 +651,7 @@ describe("cooldowngroup", function()
     local ready = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, ready = true }
     local function flash()
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.rgb == draw.COLOURS.highlight and d.width == 36
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end)
     end
     g.update({ cooling })
@@ -716,10 +718,13 @@ describe("cooldowngroup", function()
         frames[#frames + 1] = c
       end
     end
-    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box.
+    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box, all inside the black edge.
     assert.are.equal(3, #frames)
+    for _, frame in ipairs(frames) do
+      assert.are.same({ 1, 34, 34 }, { frame.y, frame.width, frame.height })
+    end
     local band = fake.find(function(_, d)
-      return d.rgb == 0xffffff and d.width == 36 and d.height == 2
+      return d.rgb == 0xffffff and d.width == 34 and d.height == 2
     end)
     assert.is_not_nil(band)
     assert.is_not_nil(fake.find(function(_, d)
@@ -754,7 +759,7 @@ describe("cooldowngroup", function()
     local out = { border = false, light = {}, drain = nil }
     for _, c in ipairs(fake.created) do
       if c.parent == g.layer and fake.shown(c) then
-        if c.rects ~= nil and c.width == 36 and c.height == 36 then
+        if c.rects ~= nil and c.width == 34 and c.height == 34 then
           out.border = true
         elseif c.rgb == style.mix(BLUE, 0xffffff, 0.75) then
           out.light[#out.light + 1] = c.x .. "," .. c.y
@@ -836,7 +841,141 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("shows a debuff's time on the target dashed in place of the cooldown, until its bar says not to", function()
+  -- The rectangles the highlight on g's first tile is painted with, four for a solid border and more for a dashed one,
+  -- and its colour, or 0 with none.
+  local function borderOf(g)
+    local canvas = fake.find(function(c, d)
+      return c.parent == g.layer and d.rects ~= nil and d.width == 34 and d.height == 34
+    end)
+    return canvas and #canvas.rects or 0
+  end
+
+  -- The conjures' tile with buff running, in upkeep, a src/auras upkeep state.
+  local function army(upkeep, text, stacks)
+    local buff = text and { sprite = 30001, text = text, left = 9, full = 60, fill = 0.2, stacks = stacks }
+    if buff then
+      buff.partial = stacks ~= "4/4"
+    end
+    return { { key = "ARMY", name = "Army", initials = "A", icon = 30001, ready = true, buff = buff, upkeep = upkeep } }
+  end
+
+  it(
+    "shows an effect kept up plainly while on, in a solid border while ending and a dashed one while missing",
+    function()
+      local g = group(36)
+      g.setLook(samples.look({ runColour = BLUE }))
+      local function shows(text, rgb)
+        return fake.find(function(_, d)
+          return d.content == text and d.rgb == rgb
+        end) ~= nil
+      end
+      g.update(army("on", "52", "4/4"), 0)
+      assert.are.same(
+        { 0, 0, true, false },
+        { borderOf(g), #running(g).light, shows("52", 0xffffff), label("4/4") ~= nil }
+      )
+      fake.writes = 0
+      g.update(army("on", "52", "4/4"), 0)
+      g.step(0.1, 0.1)
+      assert.are.equal(0, fake.writes)
+      -- The count shows only while one is missing.
+      g.update(army("missing", "52", "3/4"), 0)
+      assert.are.same({ true, true, true }, { borderOf(g) > 4, shows("52", 0xffffff), label("3/4") ~= nil })
+      g.update(army("ending", "8", "4/4"), 0)
+      assert.are.same({ 4, true }, { borderOf(g), shows("8", BLUE) })
+      -- With none up the bar still stands in for the tracker in the buff rows.
+      g.update(army("missing"), 0)
+      assert.are.same({ true, true }, { borderOf(g) > 4, g.shownBuffs[30001] })
+      g.configure(savedgroups.bar({ size = 36, buffStyle = "off" }))
+      g.update(army("missing"), 0)
+      assert.are.same({ 0, nil }, { borderOf(g), g.shownBuffs[30001] })
+    end
+  )
+
+  it("marks no effect kept up once its bar or the whole HUD turns that off, and still shows its time", function()
+    for _, off in ipairs({ { bar = { size = 36, warn = false } }, { look = { upkeepBorder = false } } }) do
+      fake.reset()
+      local g = group(36)
+      g.configure(savedgroups.bar(off.bar or { size = 36 }))
+      g.setLook(samples.look(off.look or {}))
+      for _, case in ipairs({ { "ending", "8", "4/4" }, { "missing", "52", "3/4" }, { "missing" } }) do
+        g.update(army(table.unpack(case)), 0)
+        assert.are.equal(0, borderOf(g))
+        local time = fake.find(function(_, d)
+          return case[2] ~= nil and d.content == case[2] and d.rgb == 0xffffff
+        end)
+        assert.are.equal(case[2] ~= nil, time ~= nil)
+        -- The spirits' tracker stays out of its row, whose own mark would take this one's place.
+        assert.is_true(g.shownBuffs[30001])
+      end
+    end
+  end)
+
+  it("flashes a tile as its effect nears its end and as it then goes, and at no other change", function()
+    local g = group(36)
+    local function flashes()
+      local flash = fake.find(function(c, d)
+        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+      end)
+      g.step(1, 1)
+      return flash ~= nil
+    end
+    local function shown(...)
+      g.update(army(...), 0)
+      return flashes()
+    end
+    assert.is_false(shown("ending", "8", "4/4"))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_true(shown("ending", "10", "4/4"))
+    assert.is_false(shown("ending", "9", "4/4"))
+    assert.is_true(shown("missing"))
+    assert.is_false(shown("on", "60", "4/4"))
+    -- Swapping to a target without it is not a loss, nor is one that ended with its target.
+    assert.is_false(shown("missing"))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_true(shown("ending", "10", "4/4"))
+    assert.is_false(shown(nil))
+    assert.is_false(shown("missing"))
+    -- A bar its show rule hid, one settled by a weapon swap or a tile that left comes back as if first seen.
+    for _, away in ipairs({
+      g.conceal,
+      g.settle,
+      function()
+        g.update({}, 0)
+      end,
+    }) do
+      assert.is_false(shown("on", "60", "4/4"))
+      assert.is_true(shown("ending", "10", "4/4"))
+      away()
+      assert.is_false(shown("missing"))
+    end
+    g.setLook(samples.look({ endFlash = false }))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_false(shown("ending", "10", "4/4"))
+    g.setLook(samples.look())
+    g.configure(savedgroups.bar({ size = 36, warn = false }))
+    assert.is_false(shown("on", "60", "4/4"))
+    assert.is_false(shown("ending", "10", "4/4"))
+  end)
+
+  it("hides an item's name while a time shows over its icon", function()
+    local g = group(30)
+    local bomb = { key = "ITEM_VULNERABILITY_BOMB", name = "Vulnerability bomb", initials = "V", icon = -48951 }
+    bomb.short, bomb.item, bomb.ready = "Vuln", true, true
+    bomb.debuff, bomb.upkeep = { sprite = 30098, text = "47", kind = "target" }, "on"
+    g.update({ bomb }, 0)
+    assert.are.same({ true, false }, { label("47") ~= nil, label("Vuln") ~= nil })
+    bomb.debuff, bomb.upkeep = nil, "missing"
+    g.update({ bomb }, 0)
+    assert.is_not_nil(label("Vuln"))
+    -- With the time's label off nothing needs the room.
+    g.configure(savedgroups.bar({ size = 30, labels = { buff = { on = false } } }))
+    bomb.upkeep, bomb.buff = nil, { sprite = 1, text = "9" }
+    g.update({ bomb }, 0)
+    assert.are.same({ false, true }, { label("9") ~= nil, label("Vuln") ~= nil })
+  end)
+
+  it("shows a debuff's time on the target in place of the cooldown, until its bar says not to", function()
     local g = group(36)
     local bloat = {
       key = "NECROMANCY_BLOAT",
@@ -844,22 +983,23 @@ describe("cooldowngroup", function()
       initials = "B",
       icon = 30085,
       remaining = 17,
-      debuff = { sprite = 30098, text = "18", kind = "target" },
+      debuff = { sprite = 30098, text = "4", kind = "target" },
+      upkeep = "ending",
     }
     g.update({ bloat }, 0)
-    assert.are.same({ true, true, false }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    assert.are.same({ true, true, false }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
     fake.writes = 0
     g.update({ bloat }, 0)
     assert.are.equal(0, fake.writes)
     -- Another target without it shows the cooldown.
     local debuff = bloat.debuff
-    bloat.debuff = nil
+    bloat.debuff, bloat.upkeep = nil, nil
     g.update({ bloat }, 0)
-    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
-    bloat.debuff = debuff
+    assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
+    bloat.debuff, bloat.upkeep = debuff, "ending"
     g.configure(savedgroups.bar({ size = 36, targetTime = false }))
     g.update({ bloat }, 0)
-    assert.are.same({ false, false, true }, { label("18") ~= nil, running(g).border, label("17") ~= nil })
+    assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
   end)
 
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()

@@ -441,9 +441,10 @@ end
 -- time and the ammo in use as last read, and runs the global cooldown bar and the swipe over each ready tile. Returns
 -- whether a bar's bounds changed.
 local globalCooldown = {}
--- The debuffs on the target from the last redraw, and the src/auras model of one, which a cooldown icon and a custom
--- buff group show.
+-- The debuffs on the target from the last redraw, whether they are sure to be its own, and the src/auras model of one,
+-- which a cooldown icon and a custom buff group show.
 local onTarget = NONE
+local targetSettled = false
 local function targetDebuff(sprite)
   return auraTracker.targetDebuff(sprite, onTarget, effectsTracker.timers(), effectsTracker.debuffs().stacks)
 end
@@ -454,7 +455,8 @@ local function updateGroups()
   g.remaining, g.length, g.start = tracker.globalCooldown()
   elements.globalbar.setGlobal(since, g.remaining, g.length)
   local running = g.remaining ~= nil and g or nil
-  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running, targetDebuff)
+  local debuffs = targetSettled and targetDebuff or nil
+  return bars.update(rules(), slots, stacks, queuedIcon, since, auraTracker.buff, ammoInUse, running, debuffs)
 end
 
 -- Shows a channel, cooldown or queue change on the Logic tick after its vars arrive, and counts the cast bar and
@@ -479,7 +481,7 @@ Event.Logic.Subscribe("hud", function()
   elements.familiarPoints.ease(LOGIC_SECONDS)
   bars.step(since, LOGIC_SECONDS)
   for name in pairs(view.AURA_STYLES) do
-    elements[name].step(since)
+    elements[name].step(since, LOGIC_SECONDS)
   end
   buffGroups.step(since)
 end)
@@ -718,6 +720,8 @@ Event.Logic.Subscribe("bars", function()
   -- A cooldown bar can show only with a target.
   local stale = iconsChanged or hasTarget ~= had
   iconsChanged = false
+  -- The debuffs read on the server tick are not a new target's.
+  targetSettled = targetSettled and hasTarget == had
   if stale and updateGroups() then
     moved = true
   end
@@ -887,6 +891,7 @@ local function refresh()
   local target, framesMoved = updateFrames(appearance)
   moved = moved or framesMoved
   onTarget = wants.effects and target.debuffs or NONE
+  targetSettled = effectsTracker.settled()
   moved = updateCooldowns() or moved
   moved = updateAuras(appearance.auraBars) or moved
   fightReads.target = hasTarget and target.name ~= "" and target.name or nil

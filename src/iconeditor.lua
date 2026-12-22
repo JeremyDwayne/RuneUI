@@ -86,6 +86,7 @@ function iconeditor.create(parent, x, y, deps)
     local w = LIST_W - rowlist.BAR_SPACE
     row.bg = draw.hitArea(rect(row.layer, COLOURS.rowAlt, 0, 0, w, ICON_ROW - 2))
     rect(row.layer, COLOURS.border, 3, 3, ICON, ICON)
+    rect(row.layer, tileicon.BACKGROUND, 4, 4, ICON - 2, ICON - 2)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, 4, 4)
     draw.size(row.icon, ICON - 2, ICON - 2)

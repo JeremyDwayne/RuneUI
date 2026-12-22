@@ -1,6 +1,8 @@
 local fakeStore = require("spec/support/fake_store")
+local buffmatch = require("src/buffmatch")
 local presets = require("src/presets")
 local savedgroups = require("src/savedgroups")
+local tileicon = require("src/tileicon")
 
 -- A store whose saved bars are bars, { [name] = saved bar }.
 local function barsStore(bars)
@@ -68,7 +70,7 @@ describe("savedgroups", function()
     end
     local reloaded = savedgroups.load(store)
     assert.are.equal(60 + #presets.UTILITY, #reloaded.keys("utility", nil))
-    assert.are.equal(43, #reloaded.groupNames())
+    assert.are.equal(44, #reloaded.groupNames())
   end)
 
   it("saves only the bar a change is made to", function()
@@ -176,11 +178,13 @@ describe("savedgroups", function()
     assert.are.same({ "integer", "integer" }, { math.type(major.size), math.type(major.perRow) })
   end)
 
-  it("starts with Defensives as an added bar, and deletes only added ones with their saved values", function()
+  it("starts with Defensives and Conjures added, and deletes only added bars with their saved values", function()
     local store = fakeStore()
     local s = savedgroups.load(store)
     assert.are.same({ "Defensives", presets.DEFENSIVES }, { s.group("custom1").title, s.group("custom1").keys })
-    assert.are.same({ "custom2", "custom3" }, { s.addGroup(), s.addGroup() })
+    assert.are.same({ "Conjures", presets.CONJURES }, { s.group("custom2").title, s.group("custom2").keys })
+    assert.are.same({ necromancy = true }, s.group("custom2").rule.styles)
+    assert.are.equal("custom3", s.addGroup())
     s.setGroup("custom2", "title", "Defensives and more than twenty")
     s.deleteGroup("custom1")
     s.deleteGroup("major")
@@ -245,7 +249,9 @@ describe("savedgroups", function()
     local s = savedgroups.load(fakeStore({}))
     for _, name in ipairs(s.groupNames()) do
       for _, style in ipairs(savedgroups.STYLES) do
-        s.remove(name, style, "NECROMANCY_BLOAT")
+        for key in pairs(buffmatch.DEBUFFS) do
+          s.remove(name, style, key)
+        end
       end
     end
     assert.is_false(s.groupsReadTarget())
@@ -255,13 +261,13 @@ describe("savedgroups", function()
     assert.is_false(s.groupsReadTarget())
   end)
 
-  it("colours a bar's tiles as every bar until it has its own, a lighter grey on an earlier save", function()
+  it("colours a bar's tiles as every bar until it has its own, the light icon background on an earlier save", function()
     local store = barsStore({ major = {}, rotation = {} })
     local s = savedgroups.load(store)
     local function rgb(name, field)
       return savedgroups.tileRgb(s.group(name), s.tileColours(), field)
     end
-    assert.are.same({ 0x3a342c, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
+    assert.are.same({ tileicon.BACKGROUND, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
     assert.is_true(s.setTileColour("background", 0x445566))
     assert.is_true(s.setGroup("major", "border", 0x112233))
     assert.is_false(s.setGroup("major", "border", "pink"))

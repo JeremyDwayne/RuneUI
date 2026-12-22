@@ -73,9 +73,9 @@ targeteffects.COUNTS = {
   },
 }
 
--- A debuff one ability applies for ticks, and whose use again restarts it.
-local function one(cause, ticks)
-  return { ticks = ticks, causes = { [cause] = ticks } }
+-- A debuff one ability applies for ticks, and over more from range, and whose use again restarts it.
+local function one(cause, ticks, over)
+  return { ticks = ticks, causes = { [cause] = ticks }, over = over }
 end
 
 -- Target debuff lengths in ticks by sprite. ticks is the length when no cause is known. causes gives the length
@@ -83,7 +83,9 @@ end
 -- keep names it. most is the longest gear makes a debuff, whose length is then learned from how long it was last on.
 -- cap marks a debuff in COUNTS that each new stack renews, and is its fullest count, at which a renewal cannot be
 -- seen. Debuffs that stay until the target dies, such as Haunted and Death Mark, or until spent, such as Storm Shards,
--- have no entry and show no time.
+-- have no entry and show no time. over is how many ticks past its length a cast from range can leave a debuff on, for
+-- which its timer holds at its last tick. Past that, or its length without one, it shows no time, since the debuff was
+-- renewed unseen.
 -- Each length is the one the inflicting ability or spell's own description states, in ticks of 0.6 s: "1 minute"
 -- is 100 ticks, and a spell's "10 seconds" rounds to 17. A damage over time's length is its hits times their
 -- spacing, as the description gives them.
@@ -138,7 +140,7 @@ length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_58, { -- Weaken
   },
 })
 length(id.Sprite.COMBAT_ICON_BUFF_21, { causes = { Backstab = 100, Obliterate = 100 } }) -- Base hit chance increased
-length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST, one("Combust", 30)) -- 10 hits, 3 ticks apart
+length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST, one("Combust", 30, 4)) -- 10 hits, 3 ticks apart
 length(id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST, one("Corruption Blast", 10)) -- 5 hits, 2 ticks apart
 length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_59, one("Curse", 100))
 length(id.Sprite.AIF_MAGIC_STANDARD_ICONS_39, one("Enfeeble", 100))
@@ -150,7 +152,7 @@ length(id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, one("Pulverise", 50))
 -- Bloated: the description gives 10 hits 3 ticks apart, but the bit shows on the tick Bloat is cast and clears
 -- 35 ticks later at close range, a few more from further off. The shorter measured length keeps the countdown
 -- from outlasting the icon.
-length(id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, one("Bloat", 35))
+length(id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, one("Bloat", 35, 4))
 length(id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, one("Corruption Shot", 10)) -- 5 hits, 2 ticks apart
 length(id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, { ticks = 18 }) -- Soulfire: 6 burns, 3 ticks apart
 
@@ -449,6 +451,12 @@ function targeteffects.tracker(varbit)
     primed = stale == nil
   end
 
+  -- Whether the debuffs last observed are sure to be all the target's own. For a tick after it changes they may still
+  -- be the old target's, or leave out one that both have.
+  function tracker.settled()
+    return tick - recalledAt > 1
+  end
+
   -- { [sprite] = { left, full } } in ticks for each timed debuff shown since it was applied, the same table until a
   -- tick passes with one running or the shown debuffs change.
   function tracker.timers()
@@ -458,8 +466,8 @@ function targeteffects.tracker(varbit)
       for sprite, entry in pairs(shown) do
         if entry.ticks ~= nil then
           local left = entry.ticks - (tick - entry.start)
-          if left > 0 then
-            timers[sprite] = { left = left, full = entry.ticks }
+          if left > -(targeteffects.LENGTHS[sprite].over or 0) then
+            timers[sprite] = { left = math.max(left, 1), full = entry.ticks }
             running = true
           else
             entry.ticks = nil

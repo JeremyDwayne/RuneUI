@@ -3,14 +3,84 @@ local samples = require("spec/support/samples")
 local draw = require("src/draw")
 local savedappearance = require("src/savedappearance")
 local style = require("src/style")
+local tileicon = require("src/tileicon")
 local timerbars = require("src/timerbars")
 local view = require("src/view")
 
 local auraRow = samples.auraRow
 local incite = samples.incite
 
+-- The shown canvas an outline round one of row's icons is painted on, or nil.
+local function outlineOf(row)
+  return fake.find(function(_, d)
+    return d.parent == row.layer and d.rects ~= nil and d.height > 2
+  end)
+end
+
 describe("aurarow", function()
   before_each(fake.reset)
+
+  it("draws every outline inside its icon, so a row lines up with the frame it hangs from", function()
+    local ended = incite(2)[1]
+    local marked = {
+      { model = { sprite = 1, missing = true, highlight = false } },
+      { model = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false } },
+      { model = ended },
+      { model = ended, bars = true },
+    }
+    for _, case in ipairs(marked) do
+      fake.reset()
+      local row = auraRow()
+      row.update({ case.model }, case.bars == true)
+      local b = row.bounds
+      -- The outline leaves the icon's black edge showing round it.
+      local o = outlineOf(row)
+      assert.are.same({ b.x + 1, b.y + 1, b.w - 2, b.w - 2 }, { o.x, o.y, o.width, o.height })
+      assert.is_nil(fake.find(function(_, d)
+        return d.parent == row.layer
+          and d.content == nil
+          and (d.width or 0) > 0
+          and (d.x < b.x or d.y < b.y or d.x + d.width > b.x + b.w or d.y + d.height > b.y + b.h)
+      end))
+    end
+  end)
+
+  it("hides an icon's outline as the row empties or shows as bars", function()
+    local row = auraRow()
+    local missing = { { sprite = 1, missing = true, highlight = false } }
+    row.update(missing, false)
+    row.update({}, false)
+    assert.is_nil(outlineOf(row))
+    row.update(missing, false)
+    row.update(missing, false, timerbars.read({ show = "bars", icon = false }))
+    assert.is_nil(outlineOf(row))
+  end)
+
+  it("marks a buff missing or near its end on its timer bar's icon as on its own, in the upkeep row only", function()
+    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+    local bars = timerbars.read({ show = "bars", height = 22 })
+    local missing = { { sprite = 1, missing = true, highlight = false } }
+    local ending = { { sprite = 1, text = "8", left = 8, full = 600, highlight = true } }
+    local row = view.auraRow(fake.component(), view.AURA_STYLES.upkeepBuffs, view.tooltip(fake.component()), function()
+      return {}
+    end)
+    row.update(missing, false, bars)
+    local mark = outlineOf(row)
+    assert.are.same({ 20, 20, true }, { mark.width, mark.height, #mark.rects > 4 })
+    row.update(ending, false, bars)
+    assert.are.same({ 4, gold }, { #outlineOf(row).rects, samples.label("8").rgb })
+    fake.writes = 0
+    row.update(ending, false, bars)
+    assert.are.equal(0, fake.writes)
+    row.update({}, false, bars)
+    assert.is_nil(outlineOf(row))
+    row.setLook(samples.look({ upkeepBorder = false }))
+    row.update(ending, false, bars)
+    assert.is_nil(outlineOf(row))
+    local combat = auraRow()
+    combat.update(ending, false, bars)
+    assert.is_nil(outlineOf(combat))
+  end)
 
   it("hides a debuff's tooltip when the target debuffs row empties under it", function()
     local tooltip = view.tooltip(fake.component())
@@ -79,47 +149,84 @@ describe("aurarow", function()
     assert.are_not.equal(fonts["24"], fonts["12m"])
   end)
 
-  it("outlines the spirits' tracker in the running buff's colour while one is missing or its time is short", function()
-    local row = auraRow()
-    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
-    local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
-    local function ringed()
-      return fake.find(function(_, d)
-        return d.rgb == gold and d.width == 44 and d.height == 2
-      end) ~= nil
-    end
-    local function dashes()
-      local canvas = fake.find(function(_, d)
-        return d.width == 46 and d.height == 46
+  it(
+    "outlines the spirits' tracker dashed while one is missing, and in the running buff's colour near its end",
+    function()
+      local row = auraRow()
+      local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+      local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
+      -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
+      local function outline()
+        return #outlineOf(row).rects
+      end
+      row.update({ army }, false)
+      assert.is_true(outline() > 4)
+      assert.are.equal(0xffffff, samples.label("3/4").rgb)
+      fake.writes = 0
+      row.update({ army }, false)
+      assert.are.equal(0, fake.writes)
+      army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
+      row.update({ army }, false)
+      assert.are.equal(4, outline())
+      local time = fake.find(function(_, d)
+        return d.content == "8" and d.rgb == gold
       end)
-      return canvas
+      assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
     end
-    row.update({ army }, false)
-    assert.are.same({ false, true }, { ringed(), dashes() ~= nil })
-    assert.are.equal(gold, samples.label("3/4").rgb)
-    fake.writes = 0
-    row.update({ army }, false)
-    assert.are.equal(0, fake.writes)
-    army.partial, army.stacks, army.text, army.highlight = false, "4/4", "8", true
-    row.update({ army }, false)
-    assert.are.same({ true, false }, { ringed(), dashes() ~= nil })
-    local time = fake.find(function(_, d)
-      return d.content == "8" and d.rgb == gold
-    end)
-    assert.are.same({ true, 0xffffff }, { time ~= nil, samples.label("4/4").rgb })
+  )
+
+  it("draws no outline round any icon with the borders turned off", function()
+    local row = auraRow()
+    row.setLook(samples.look({ upkeepBorder = false }))
+    for _, model in ipairs({
+      { sprite = 1, missing = true, highlight = false },
+      { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false },
+      incite(2)[1],
+    }) do
+      row.update({ model }, false)
+      assert.is_nil(outlineOf(row))
+    end
   end)
 
-  it("draws a missing Keep up tile dim with a dashed outline and no time, steady after", function()
+  it("flashes an upkeep buff as it nears its end and as it then goes, and no buff in another row", function()
+    for name, flashes in pairs({ upkeepBuffs = true, combatBuffs = false }) do
+      fake.reset()
+      local row = view.auraRow(fake.component(), view.AURA_STYLES[name], view.tooltip(fake.component()), function()
+        return {}
+      end)
+      local function flashed(model)
+        row.update({ { sprite = 1, text = "9m", highlight = false }, model }, false)
+        local flash = fake.find(function(c, d)
+          return c.parent == row.layer and d.fill and d.rgb == 0xffffff and (d.alpha or 1) < 1
+        end)
+        row.step(1, 1)
+        fake.writes = 0
+        row.step(1.02, 0.02)
+        assert.are.equal(0, fake.writes)
+        return flash ~= nil
+      end
+      assert.is_false(flashed({ sprite = 2, text = "1m", highlight = false }))
+      assert.are.equal(flashes, flashed({ sprite = 2, text = "30", highlight = true }))
+      assert.is_false(flashed({ sprite = 2, text = "29", highlight = true }))
+      assert.are.equal(flashes, flashed({ sprite = 2, missing = true, highlight = false }))
+      assert.is_false(flashed({ sprite = 2, missing = true, highlight = false }))
+      -- A buff its weapon rule left out comes back as if first seen.
+      assert.is_false(flashed({ sprite = 2, text = "1m", highlight = false }))
+      assert.are.equal(flashes, flashed({ sprite = 2, text = "30", highlight = true }))
+      row.update({}, false)
+      assert.is_false(flashed({ sprite = 2, missing = true, highlight = false }))
+    end
+  end)
+
+  it("draws a missing Keep up tile at full strength with a dashed outline and no time, steady after", function()
     local row = auraRow()
     local missing = { { sprite = 30093, missing = true, highlight = false } }
     row.update(missing, false)
     local icon = fake.find(function(_, d)
       return d.sprite == 30093
     end)
-    assert.are.equal(0.35, icon.alpha)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.width == 46 and d.height == 46
-    end))
+    assert.are.equal(1, icon.alpha)
+    assert.is_not_nil(outlineOf(row))
     assert.is_nil(fake.find(function(_, d)
       return d.parent == row.layer and (d.content or "") ~= ""
     end))
@@ -184,7 +291,7 @@ describe("aurarow", function()
     end))
   end)
 
-  it("draws aura icons over the game's dark slot, edging debuffs in the look's colour", function()
+  it("draws aura icons over the light icon background, ringing debuffs in the look's colour inside the edge", function()
     local row = view.auraRow(
       fake.component(),
       view.AURA_STYLES.targetDebuffs,
@@ -195,12 +302,15 @@ describe("aurarow", function()
     appearance.debuffEdge = "white"
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == draw.COLOURS.slot and d.width == 28 and d.height == 28
-    end))
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.parent == row.layer and d.rgb == 0xffffff and d.width == 30 and d.height == 30
-    end))
+    local function box(rgb, size)
+      local c = fake.find(function(c, d)
+        return d.parent == row.layer and d.rgb == rgb and d.width == size and d.height == size and fake.shown(c)
+      end)
+      return c and { c.x - row.bounds.x, c.y - row.bounds.y }
+    end
+    assert.are.same({ 0, 0 }, box(draw.COLOURS.border, 30))
+    assert.are.same({ 1, 1 }, box(0xffffff, 28))
+    assert.are.same({ 2, 2 }, box(tileicon.BACKGROUND, 26))
   end)
 
   it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()

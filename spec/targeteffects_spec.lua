@@ -212,10 +212,31 @@ describe("targeteffects.tracker", function()
     assert.are.same({ [BLOATED] = { left = 33, full = 35 } }, tracker.timers())
   end)
 
-  it("drops a timer once its time runs out with the icon still shown", function()
+  it("holds a timer at its last tick for a debuff that outlasts it by a few, then drops it", function()
     local tracker = timed()
-    steps(tracker, 36, { BLOATED })
+    steps(tracker, 39, { BLOATED })
+    assert.are.same({ [BLOATED] = { left = 1, full = 35 } }, tracker.timers())
+    step(tracker, { BLOATED })
     assert.are.same({}, tracker.timers())
+  end)
+
+  it("drops the time of a debuff that only a renewal keeps on past its length", function()
+    local tracker = timed()
+    steps(tracker, 100, { VULNERABILITY })
+    assert.are.same({ [VULNERABILITY] = { left = 1, full = 100 } }, tracker.timers())
+    step(tracker, { VULNERABILITY })
+    assert.are.same({}, tracker.timers())
+  end)
+
+  it("is settled two ticks after the target changes, once no var can still be the old target's", function()
+    local tracker = timed()
+    steps(tracker, 2, { BLOATED })
+    local settled = { tracker.settled() }
+    for i = 2, 4 do
+      step(tracker, { BLOATED }, OTHER)
+      settled[i] = tracker.settled()
+    end
+    assert.are.same({ true, false, false, true }, settled)
   end)
 
   it("times no debuff shown at load or on a new target", function()

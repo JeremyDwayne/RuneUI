@@ -409,7 +409,7 @@ function cooldownpage.create(page, width, height, deps)
       group = group,
       size = TILE,
       edge = group.add(hitArea(rect(abilitiesTab, COLOURS.border, 0, 0, TILE, TILE)), 0, 0),
-      bg = group.add(rect(abilitiesTab, COLOURS.editorTile, 0, 0, TILE - 2, TILE - 2), 1, 1),
+      bg = group.add(rect(abilitiesTab, savedgroups.TILE_COLOURS.background, 0, 0, TILE - 2, TILE - 2), 1, 1),
     }
     t.clip, t.icon = zoomicon.create(abilitiesTab)
     group.add(t.clip, 1, 1)
@@ -598,8 +598,10 @@ function cooldownpage.create(page, width, height, deps)
   ruleform.row(showTab, 1, rightX, rowY(1), columnW, ROW_H, "Show abilities")
   ruleform.row(showTab, 2, rightX, rowY(2), columnW, ROW_H, "Also show the buff in its buff row")
   controlsBy.buffRow = ruleform.check(showTab, rightX, rowY(2), columnW, ROW_H, setting("buffRow"))
-  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show Bloat's time on your target")
+  ruleform.row(showTab, 3, rightX, rowY(3), columnW, ROW_H, "Show debuff time on your target")
   controlsBy.targetTime = ruleform.check(showTab, rightX, rowY(3), columnW, ROW_H, setting("targetTime"))
+  ruleform.row(showTab, 4, rightX, rowY(4), columnW, ROW_H, "Warn when missing or running out")
+  controlsBy.warn = ruleform.check(showTab, rightX, rowY(4), columnW, ROW_H, setting("warn"))
   -- Built after the rows under it, so its list opens over them.
   controlsBy.abilities =
     ruleform.dropdown(showTab, rightX, rowY(1), columnW, ROW_H, savedgroups.ABILITIES, setting("abilities"))
@@ -712,16 +714,15 @@ function cooldownpage.create(page, width, height, deps)
     styleList.show(entries, editStyle)
   end
 
-  -- The background the chosen bar gives a tile model's icon.
-  local function barBackground(model)
-    local fallback = model.item and savedgroups.ITEM_BACKGROUND or nil
-    return savedgroups.tileRgb(saved.group(selected), saved.tileColours(), "background", fallback)
+  -- The background the chosen bar gives its icons.
+  local function barBackground()
+    return savedgroups.tileRgb(saved.group(selected), saved.tileColours(), "background")
   end
 
   -- The background a tile model's icon shows on: its own, or else the chosen bar's.
   local function shownBackground(model)
     local art = saved.tileIcon(model.key)
-    return art and art.background or barBackground(model)
+    return art and art.background or barBackground()
   end
 
   -- The colour popup's setting for the background of one icon, the ability with key colouredKey.
@@ -749,7 +750,7 @@ function cooldownpage.create(page, width, height, deps)
     end,
     rgbOf = function(value)
       local choice = style.find(BACKGROUNDS, value)
-      return choice == nil and value or choice.rgb or barBackground(sampleTiles({ colouredKey })[1])
+      return choice == nil and value or choice.rgb or barBackground()
     end,
     preview = function(value)
       saveBackground(value, true)

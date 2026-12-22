@@ -893,11 +893,13 @@ function editmode.create(root, deps)
     openMenu(o.name)
   end
 
-  -- Has the bars o stands for match their anchored parent's width, or go back to what each starts with.
+  -- Has the bars o stands for match their anchored parent's width, or go back to what each starts with, which for
+  -- adrenaline, matching its parent from the start, is its own width.
   function pressFit(o)
     local match = matching(o.name)
     for _, bar in ipairs(barsOf(o.name)) do
-      saved.setBar(bar, "match", not match and "parent" or bardefs.defaults(bar).match)
+      local own = bardefs.defaults(bar).match
+      saved.setBar(bar, "match", not match and "parent" or own ~= "parent" and own)
     end
     deps.refresh()
     mode.placeAll()

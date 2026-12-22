@@ -770,6 +770,8 @@ function appearancepage.create(page, width, height, deps)
         b.choiceSetting(row.label .. " border", row.borders, row.kind .. "Border", 92)
       end
     end
+    b.checkSetting("Border when missing or running out", "upkeepBorder")
+    b.checkSetting("Flash when running out", "endFlash")
 
     b.heading("Out of combat")
     b.choiceSetting("HUD out of combat", autohide.MODES, "outOfCombat", 90)

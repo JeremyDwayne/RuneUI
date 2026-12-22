@@ -152,9 +152,9 @@ end
 -- the group's axis. The box fits max tiles, or more when count or perRow is larger, and the edge opposite grow
 -- stays put as rows are added. Returns { w, h, originX, originY, tiles = { { x, y } }, bounds = { x, y, w, h } }:
 -- the group's place is the box's point at the origin, which keeps that edge still when an up or left group grows
--- past max, and bounds spans the shown tiles from there. An empty group's bounds are one row deep with their sides
--- meeting at the axis.
-function layout.grid(count, size, gap, perRow, grow, max)
+-- past max, and bounds spans the shown tiles from there, as wide as least tiles when fewer show. An empty group's
+-- bounds are one row deep with their sides meeting at the axis.
+function layout.grid(count, size, gap, perRow, grow, max, least)
   local step = size + gap
   local vertical = grow == "up" or grow == "down"
   local along = (perRow > max and perRow or math.min(max, perRow)) * step - gap
@@ -185,7 +185,7 @@ function layout.grid(count, size, gap, perRow, grow, max)
     tiles[#tiles + 1] = { x = x, y = y }
   end
 
-  local widest = count == 0 and 0 or math.min(count, perRow) * step - gap
+  local widest = count == 0 and 0 or math.min(math.max(count, least or 0), perRow) * step - gap
   local deep = math.max(1, math.ceil(count / perRow)) * step - gap
   local bx, by = place((along - widest) // 2, 0, deep)
   local originX, originY = grow == "left" and extra or 0, grow == "up" and extra or 0

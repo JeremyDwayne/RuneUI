@@ -8,13 +8,20 @@ describe("highlight", function()
     local counts = {}
     for _, border in ipairs({ "light", "solid", "double", "dashed", "corners" }) do
       local holder = {}
-      highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, border)
+      highlight.show(holder, "frame", fake.component(), true, 0, 0, 38, 38, 0x5fd3ff, border)
       counts[border] = #holder.frame.rects
     end
-    assert.are.same({ light = 4, solid = 4, double = 12, dashed = 22, corners = 8 }, counts)
+    assert.are.same({ light = 4, solid = 4, double = 12, dashed = 26, corners = 8 }, counts)
     local holder = {}
     highlight.show(holder, "frame", fake.component(), true, 0, 0, 36, 36, 0x5fd3ff, "none")
     assert.is_nil(holder.frame)
+  end)
+
+  it("draws just inside the black edge of the icon it marks", function()
+    local holder = {}
+    highlight.show(holder, "frame", fake.component(), true, 4, 10, 36, 30, 0xf2c66d, "solid")
+    local frame = holder.frame
+    assert.are.same({ 5, 11, 34, 28 }, { frame.x, frame.y, frame.width, frame.height })
   end)
 
   it("repaints only for another size, colour or border, and hides when off", function()

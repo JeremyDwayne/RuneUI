@@ -89,10 +89,10 @@ describe("savedlayout", function()
   it("hangs adrenaline from Rotation with the global cooldown on top of it, 2 px under the tiles", function()
     local s = savedlayout.load(fakeStore())
     local bounds = {
-      major = { x = 0, y = 0, w = 220, h = 35 },
-      rotation = { x = 0, y = 0, w = 280, h = 45 },
-      resource = { x = 0, y = 0, w = 278, h = bardefs.defaults("resource").height },
-      globalbar = { x = 0, y = 0, w = 278, h = bardefs.defaults("globalbar").height },
+      major = { x = 0, y = 0, w = 257, h = 35 },
+      rotation = { x = 0, y = 0, w = 376, h = 40 },
+      resource = { x = 0, y = 0, w = 376, h = bardefs.defaults("resource").height },
+      globalbar = { x = 0, y = 0, w = 376, h = bardefs.defaults("globalbar").height },
     }
     local at = layout.resolve(s.positions(), s.anchors(), bounds)
     local function rect(name)
@@ -109,8 +109,8 @@ describe("savedlayout", function()
     end
   end)
 
-  it("starts the party grid free, a quarter of the window in from its left edge and centred down it", function()
-    for _, size in ipairs({ { 1710, 1041, -428, -624 }, { 2560, 1440, -640, -824 } }) do
+  it("starts the party grid free, a quarter of the window in and centred down it, or clear of Conjures", function()
+    for _, size in ipairs({ { 1710, 1041, -428, -663 }, { 2560, 1440, -640, -824 } }) do
       local s = savedlayout.load(fakeStore(), size[2], size[1])
       assert.are.same({ x = size[3], y = size[4], anchorX = 0.5, anchorY = 1 }, s.positions().party)
       assert.is_nil(s.anchors().party)

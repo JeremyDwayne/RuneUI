@@ -32,8 +32,11 @@ local NO_ORDER = {}
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
 local UNITS = { m = 60, h = 3600 }
--- An icon is highlighted in the last 10% of its full length, and never later than its last 3 seconds.
-local HIGHLIGHT_SECONDS = 3
+-- An icon is highlighted in the last 10% of its full length, no sooner than its last 30 seconds and no later than its
+-- last 3, or its last 5 for a debuff on the target, which leaves time for a queued ability and the one that renews it.
+local SOONEST = 30
+local LATEST = 3
+local TARGET_LATEST = 5
 -- The tracker for the four spirits is highlighted sooner, with time left to conjure them again.
 local ARMY = spirits.ARMY
 local ARMY_SECONDS = 10
@@ -57,6 +60,23 @@ function auras.parse(label)
     return { seconds = tonumber(n), low = tonumber(n) - 1, text = n, stacks = stacks }
   end
   return { seconds = tonumber(n) * size + size - 1, low = tonumber(n) * size, text = n .. unit, stacks = stacks }
+end
+
+-- Whether an aura with left of full to go, in tenths of a second, is highlighted, by latest seconds from its end.
+local function nearEnd(left, full, latest)
+  return left <= math.max(latest * 10, math.min(SOONEST * 10, full / 10))
+end
+
+-- What to say of a buff or debuff kept up, from its model or nil: "missing" while it, or one of the spirits, is not up,
+-- "ending" near its end, else "on".
+function auras.upkeep(model)
+  if model == nil or model.missing then
+    return "missing"
+  end
+  if model.highlight then
+    return "ending"
+  end
+  return model.partial and "missing" or "on"
 end
 
 -- The row a buff joins when first seen: "upkeep" for Bone Shield, which is kept on rather than timed, else
@@ -162,7 +182,7 @@ function auras.tracker()
       m.full = state.full / 10
       m.floor = state.low
       m.fill = state.full > 0 and state.left / state.full or 0
-      m.highlight = state.fell == true and (state.left * 10 <= state.full or state.left <= HIGHLIGHT_SECONDS * 10)
+      m.highlight = state.fell == true and nearEnd(state.left, state.full, LATEST)
     end
     return m
   end
@@ -228,7 +248,7 @@ function auras.tracker()
       left = left / 10,
       full = full / 10,
       fill = left / full,
-      highlight = left * 10 <= full or left <= HIGHLIGHT_SECONDS * 10,
+      highlight = nearEnd(left, full, TARGET_LATEST),
     }
   end
 

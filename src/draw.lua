@@ -18,12 +18,9 @@ draw.COLOURS = {
   adrenaline = 0xffb000,
   text = 0xffffff,
   emptyBlock = 0x22262b,
-  tile = 0x141414,
   dimText = 0xc7ccd1,
   tooltipEdge = 0x3a3632,
   highlight = 0xffffff,
-  -- The dark slot behind every aura icon, as the game's spellbook and ammo grids draw it.
-  slot = 0x27231f,
   -- Edit mode and tooltip palette: warm near-black panels and a teal accent.
   panel = 0x110f0c,
   popup = 0x1a1816,
@@ -60,7 +57,6 @@ draw.WINDOW = {
   dimText = 0xe0d3b2,
   darkText = 0x140e03,
   highlight = 0xffffff,
-  editorTile = 0x2a2620,
 }
 
 local warned = {}

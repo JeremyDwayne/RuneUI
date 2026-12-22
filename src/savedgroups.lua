@@ -49,12 +49,13 @@ savedgroups.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
-  { name = "major", title = "Major", size = 35, perRow = 6, grow = "down", shared = false },
-  { name = "rotation", title = "Rotation", size = 45, perRow = 6, grow = "down", shared = false },
+  { name = "major", title = "Major", size = 35, perRow = 7, grow = "down", shared = false },
+  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "down", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
 }
--- The added bar a new install starts with, holding the defensive abilities.
-local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 8, grow = "down", shared = true }
+-- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
+local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
+local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
 -- The labels a bar's tiles draw, in the order its Labels tab lists them, each with its default setting. A bar saved
 -- before labels had settings kept whether it showed some of them under legacy.
 local function label(id, title, place, on, legacy)
@@ -85,12 +86,8 @@ savedgroups.BUFF_STYLES = {
   { id = "bar", label = "Time and bar" },
   { id = "off", label = "Off" },
 }
--- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here. The background
--- is a dark warm grey near the game's action bar slots.
-savedgroups.TILE_COLOURS = { background = 0x3a342c, border = 0x000000 }
--- The background an item tile, such as a weapon special's or Ammo in use, takes by default: a light stone grey, so
--- the dark item sprites show on it.
-savedgroups.ITEM_BACKGROUND = 0xcfc8ba
+-- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here.
+savedgroups.TILE_COLOURS = { background = tileicon.BACKGROUND, border = 0x000000 }
 local TILE_FIELDS = { "background", "border" }
 
 -- value when it is a 0xRRGGBB colour or keyword, or nil.
@@ -102,15 +99,14 @@ local function colourOr(keyword, value)
   return type(value) == "number" and rgb and rgb >= 0 and rgb <= 0xFFFFFF and rgb or nil
 end
 
--- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or fallback, which
--- is the field's default when nil.
-function savedgroups.tileRgb(group, all, field, fallback)
+-- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
+function savedgroups.tileRgb(group, all, field)
   local own = group[field]
   if type(own) == "number" then
     return own
   end
   local every = all and all[field]
-  return type(every) == "number" and every or fallback or savedgroups.TILE_COLOURS[field]
+  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
 end
 
 -- The list a per-style group shows before any combat style is known.
@@ -161,8 +157,9 @@ end
 -- Each setting's check, taking a stored or chosen value and returning it as the bar holds it, or nil when it is not
 -- one: a title cut to TITLE_MAX characters and trimmed, numbers clamped to their ranges, rule a src/showrules rule,
 -- abilities an ABILITIES id, grow one of GROWS, buffStyle a BUFF_STYLES id, and the rest booleans. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an
--- icon shows the time its ability's debuff has left on the target.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon shows
+-- the time its ability's debuff has left on the target, and warn whether an icon marks an effect kept up that is
+-- missing or running out.
 local SETTINGS = {
   title = title,
   size = function(value)
@@ -202,6 +199,7 @@ local SETTINGS = {
   end,
   buffRow = isBoolean,
   targetTime = isBoolean,
+  warn = isBoolean,
   background = function(value)
     return colourOr("all", value)
   end,
@@ -219,6 +217,7 @@ local COMMON = {
   buffStyle = "large",
   buffRow = false,
   targetTime = true,
+  warn = true,
   background = "all",
   border = "all",
 }
@@ -314,7 +313,7 @@ function savedgroups.saved(store, added)
   return names
 end
 
--- The bars a new install starts with: the built-in ones holding their src/presets lists, and Defensives.
+-- The bars a new install starts with: the built-in ones holding their src/presets lists, Defensives and Conjures.
 local function presetGroups()
   local groups = {}
   for _, default in ipairs(savedgroups.GROUPS) do
@@ -327,7 +326,9 @@ local function presetGroups()
   end
   groups.utility.keys = { table.unpack(presets.UTILITY) }
   groups[DEFENSIVES.name] = readGroup({ keys = presets.DEFENSIVES }, DEFENSIVES)
-  return groups, { DEFENSIVES.name }
+  local necromancy = { styles = { necromancy = true } }
+  groups[CONJURES.name] = readGroup({ keys = presets.CONJURES, rule = necromancy }, CONJURES)
+  return groups, { DEFENSIVES.name, CONJURES.name }
 end
 
 -- The list order of the bars names holds: a saved order of those same names, or names as they are.
