@@ -249,7 +249,7 @@ describe("cooldowngroup", function()
     return out
   end
 
-  it("runs the global cooldown once over each ready tile, dimmed, and writes nothing as it runs", function()
+  it("runs the global cooldown once over each ready tile, left lit, and writes nothing as it runs", function()
     local g = group()
     local tiles = readyTiles(4)
     tiles[2].ready, tiles[2].remaining = false, 7.2
@@ -259,12 +259,13 @@ describe("cooldowngroup", function()
     g.update(tiles, 0.1, { start = 1000, remaining = 1.8, length = 1.8 })
     local shown = wipes(g)
     assert.are.equal(2, #shown)
-    assert.are.same({ 1.8, 0.1, 3 }, { shown[1].length, math.floor(shown[1].curValue * 10 + 0.5) / 10, shown[1].flags })
+    assert.are.same({ 1.8, 0.1, 7 }, { shown[1].length, math.floor(shown[1].curValue * 10 + 0.5) / 10, shown[1].flags })
+    -- Only the cooling tile is dimmed.
     local dims = 0
     for _, c in ipairs(fake.created) do
-      dims = dims + (fake.shown(c) and c.fill and c.alpha == 0.25 and 1 or 0)
+      dims = dims + (fake.shown(c) and c.fill and c.rgb == 0 and c.width == 34 and 1 or 0)
     end
-    assert.are.equal(2, dims)
+    assert.are.equal(1, dims)
     fake.writes = 0
     g.update(tiles, 0, { start = 1000, remaining = 1.2, length = 1.8 })
     assert.are.equal(0, fake.writes)

@@ -2,10 +2,10 @@
 -- while cooling, count of charges, recast stages and spender stacks, and name, each placed, sized and coloured as the
 -- group's src/labels settings say, a bar for charges and stacks, a border in the queued highlight's colour while its
 -- ability is queued, and, where the group asks for them, the ready highlight while it is ready and a flash as it
--- becomes so. Where the look asks for it, the global cooldown darkens each ready tile a little and runs over it as a
--- clock wipe. While its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running
--- buff highlight. Highlight colours and borders come from the look's highlights. A group whose src/timerbars record
--- shows bars is instead a src/timerlist of its cooling abilities.
+-- becomes so. Where the look asks for it, the global cooldown runs over each ready tile as a clock wipe. While
+-- its ability's buff runs, a tile shows the buff's time in the group's buff style, with the running buff highlight.
+-- Highlight colours and borders come from the look's highlights. A group whose src/timerbars record shows bars is
+-- instead a src/timerlist of its cooling abilities.
 local cooldowngroup = {}
 
 local draw = require("src/draw")
@@ -32,8 +32,6 @@ local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 local STACK_COLOURS = hudparts.STACK_COLOURS
 -- Tile backgrounds are translucent so the game shows through empty tiles.
 local TILE_ALPHA = 0.6
--- How far the global cooldown darkens a ready tile under its wipe.
-local GLOBAL_DIM = 0.25
 
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
@@ -594,10 +592,9 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
     draw.icon(parts.icon, icon)
   end
   -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
-  local wipe = wiped(parts, model, global)
-  set(parts.dim, "hidden", not wipe and (model.ready and not model.empty or buff ~= nil))
-  set(parts.dim, "alpha", wipe and GLOBAL_DIM or 1 - display.cooling / 100)
-  showSwipe(parts, wipe, global, since)
+  set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
+  set(parts.dim, "alpha", 1 - display.cooling / 100)
+  showSwipe(parts, wiped(parts, model, global), global, since)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
     showSeconds(parts, since)

@@ -4,16 +4,22 @@ local draw = require("src/draw")
 
 local swipe = {}
 
+-- The wipe's opacity, which keeps the icon under it readable.
+local ALPHA = 0.75
+
 -- Builds the wipe on parent, hidden. The caller places and sizes it.
 function swipe.create(parent)
   local c = draw.styled(draw.new(ui.RadialProgressOverlay, parent), "RADIAL_SQUARE")
+  draw.set(c, "alpha", ALPHA)
   draw.set(c, "hidden", true)
   return c
 end
 
+-- REVERSE empties the wipe, and the flip turns its edge clockwise.
 local function start(c, elapsed, length, still)
   local flags = ui.RadialProgressOverlayFlag
-  c:Start(0, length, still and flags.REVERSE or flags.AUTOMATIC + flags.REVERSE)
+  local clockwise = flags.REVERSE + flags.FLIP_HORIZONTAL
+  c:Start(0, length, still and clockwise or clockwise + flags.AUTOMATIC)
   c.curValue = elapsed
 end
 

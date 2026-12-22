@@ -413,7 +413,7 @@ _G.ui = {
   Sprite = constructor,
   Canvas = constructor,
   RadialProgressOverlay = constructor,
-  RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2 },
+  RadialProgressOverlayFlag = { AUTOMATIC = 1, REVERSE = 2, FLIP_HORIZONTAL = 4 },
   InputField = constructor,
   Button = constructor,
   Check = check,
