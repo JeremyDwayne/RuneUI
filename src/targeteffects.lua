@@ -363,12 +363,10 @@ function targeteffects.tracker(varbit)
     if def ~= nil and lastName ~= nil and tick - lastTick <= CAUSE_WINDOW and def.causes then
       ticks = def.causes[lastName]
     end
-    if ticks == nil and recalled ~= nil and recalled[sprite] ~= nil then
-      local entry = recalled[sprite]
-      recalled[sprite] = nil
-      if hasTime(entry) then
-        return entry
-      end
+    -- It stays recalled, since a debuff both targets have shows, hides for a tick and shows again on a swap.
+    local entry = recalled ~= nil and recalled[sprite] or nil
+    if ticks == nil and entry ~= nil and hasTime(entry) then
+      return entry
     end
     if ticks == nil and def ~= nil and primed then
       ticks = def.ticks

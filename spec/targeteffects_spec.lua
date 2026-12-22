@@ -309,6 +309,33 @@ describe("targeteffects.tracker", function()
     assert.are.same({ [BLOATED] = { left = 35, full = 35 } }, tracker.timers())
   end)
 
+  it("keeps a remembered timer through the tick a debuff both targets have is hidden after the swap back", function()
+    local tracker = targeteffects.tracker(varbit)
+    local target = TARGET
+    local function look()
+      tracker.observe(target, tracker.debuffs().sprites)
+    end
+    -- A server tick, then its var changes, then the frame that draws them.
+    local function tick(name, old, new)
+      tracker.onTick(nameOf)
+      look()
+      if name ~= nil then
+        tracker.onVar(name, old, new)
+        target = name == "NPCTARGET" and new or target
+      end
+      look()
+    end
+    tick()
+    tick("COMBATV2_TARGET_EFFECTS_11", 0, 0x20)
+    assert.are.same({ [BLOATED] = { left = 35, full = 35 } }, tracker.timers())
+    tick("NPCTARGET", TARGET, OTHER)
+    tick()
+    tick("NPCTARGET", OTHER, TARGET)
+    tick()
+    tick()
+    assert.are.same({ [BLOATED] = { left = 30, full = 35 } }, tracker.timers())
+  end)
+
   it("keeps a remembered timer when the player swaps away again before its debuff shows", function()
     local tracker = timed()
     step(tracker, { BLOATED })
