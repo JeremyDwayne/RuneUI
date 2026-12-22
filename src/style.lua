@@ -382,26 +382,9 @@ function style.barColourAt(look, value)
   return look.rgb
 end
 
--- The look every element's setLook takes, from src/settings appearance and the worn weapon's combat style:
--- { fonts = { [role] = font name }, labels, family, step, outline, shadow, auto, text, player, target, prayer,
--- texture, border, frames, bars, party, auras, debuffEdge, highlights, upkeepBorder, endFlash, globalSwipe }.
--- labels holds the src/savedappearance labels' settings by id. family and step are the HUD's font family and text step,
--- which a label with a size of its own takes its font from.
--- frames holds the player and target frames' { width, height } by kind, the player's with its prayer bar's height.
--- bars holds each src/bardefs bar's look by name, from savedBars, src/savedbars bars, or the bars' defaults when nil:
--- { width, height, rgb, texture, labels, family, shape, gold, timer = { buff, cooldown }, change = { when, at,
--- rgb } }, labels its labels' settings by id and family the font family they take. The cast bar's rgb is nil for Combat
--- style, where it takes each channel's style colour. auras holds each aura row's { size }, its icon size. debuffEdge is
--- the rgb of debuff icons' edge. plates is the nameplates' { family, size, name, boss, enemy, idle, outline, shadow,
--- shortNames }: their font family and text size before scaling, the rgb of players', bosses', fighting and other NPCs'
--- names, their text edge, and whether a boss shows its short name.
--- party holds each src/party tier's look by id, from savedTiers, src/savedparty tiers, or their defaults when nil: {
--- rgb, labels, family, outline, shadow, text, bright }: labels holds its cells' label settings by id, family the font
--- family they take, and bright says whether Auto draws dark text over rgb.
--- highlights holds each highlight's { rgb, border } by kind: run, next, ready and queued. upkeepBorder says whether
--- a border marks what is missing or near its end, and endFlash whether what is kept up flashes then. globalSwipe is the
--- opacity of the global cooldown's wipe over the cooldown bars' icons, or false with none.
--- Build it only when one of them changes, as setLook skips a look it already shows.
+-- The look every element's setLook takes, from src/settings appearance, the worn weapon's combat style, src/savedbars
+-- bars and src/savedparty tiers, each at its defaults when nil. Build it only when one of them changes, as setLook
+-- skips a look it already shows. A label with a size of its own takes its font from family and step.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
   local fonts = {}
   for role in pairs(style.ROLES) do
@@ -418,7 +401,9 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
   return {
+    -- By text role.
     fonts = fonts,
+    -- Each src/savedappearance label's setting, by id.
     labels = appearance.labels,
     family = appearance.font,
     step = appearance.textStep,
@@ -435,13 +420,17 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       player = { width = appearance.playerWidth, height = appearance.playerHeight, prayer = appearance.prayerHeight },
       target = { width = appearance.targetWidth, height = appearance.targetHeight },
     },
+    -- By src/bardefs name, src/party tier id and aura row.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,
     debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
+    -- { rgb, border } for run, next, ready and queued.
     highlights = highlights(appearance),
+    -- Whether a border marks what is missing or near its end, and whether what is kept up flashes near its end.
     upkeepBorder = appearance.upkeepBorder,
     endFlash = appearance.endFlash,
+    -- The opacity of the global cooldown's wipe over the cooldown icons, or false with none.
     globalSwipe = appearance.globalSwipe and appearance.swipeOpacity / 100,
     plates = {
       family = appearance.plateFont,

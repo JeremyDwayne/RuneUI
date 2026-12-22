@@ -87,27 +87,25 @@ function modules.state(saved, on)
   return on
 end
 
--- Fills into with what the client is read for, from on, a modules.state result, and returns it:
--- - player: the player's lifepoints, prayer and name, for the player frame, the party grid's own cell and names.
--- - target: the target's name, lifepoints and panel, beyond whether there is one, which the HUD always reads.
--- - effects: the target's debuffs and their timers, which a custom buff group or a cooldown icon may show too.
--- - resources: adrenaline, stacks and the familiar, which cooldown tiles count stacks from too.
--- - slots: the action bars' slots, channel: the ability being channelled, group: the group window.
--- - auras: the game's buff bars, which the buff rows, missing buffs and a cooldown icon's buff time show, and which
---   main.lua reads for the ammo elements too while one shows.
--- - players: the players in view, which the party grid dims members out of and names go over.
--- groupTarget is whether a custom buff group holds a debuff on the target, read while the buff rows are on, and
--- barTarget whether a cooldown bar shows one's time, read while the cooldown bars are.
+-- Fills into with what the client is read for, from on, a modules.state result, and returns it. groupTarget is
+-- whether a custom buff group holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
 function modules.reads(on, into, groupTarget, barTarget)
   local held = on.buffRows and groupTarget or on.cooldownBars and barTarget
+  -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
+  -- The target's name, lifepoints and panel. Whether there is a target is always read.
   into.target = on.targetFrame or on.targetDebuffs or on.meter or held
+  -- The target's debuffs and their timers.
   into.effects = on.targetDebuffs or held
+  -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
   into.resources = on.resourceBars or on.cooldownBars
+  -- The action bars' slots, and the ability being channelled.
   into.slots = on.cooldownBars
   into.channel = on.castBar
   into.group = on.party
+  -- The game's buff bars, which a cooldown icon shows a buff's time from.
   into.auras = on.buffRows or on.playerDebuffs or on.missingBuffs or on.cooldownBars
+  -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
   return into
 end

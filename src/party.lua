@@ -21,9 +21,9 @@ party.TIER_DEFAULTS = {
   large = { w = 112, h = 40, columns = 4, rows = 7, showSelf = false },
   raid = { w = 92, h = 32, columns = 5, rows = 5, showSelf = true },
 }
--- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before starting
--- the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or "up":
--- the grid starts at the opposite corner, which stays put as the group grows.
+-- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before
+-- starting the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or
+-- "up": the grid starts at the opposite corner, which stays put as the group grows.
 party.GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
 -- colour, and lifepoints is one of party.LIFEPOINTS.
@@ -34,8 +34,8 @@ party.LOOK_DEFAULTS = {
   textColour = "hud",
   lifepoints = "amount",
 }
--- Where each tier's tags sit until the player changes them, as src/tagplaces arrange takes them: the place's id, "row"
--- or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
+-- Where each tier's tags sit until the player changes them, as src/tagplaces arrange takes them: the place's id,
+-- "row" or "column" growth, the tags in a line, how many show before the rest are counted, and their text size.
 party.TAG_DEFAULTS = { tagPlace = "in7", tagGrow = "row", tagLine = 3, tagMost = 3, tagSize = 10 }
 -- A cell's labels in the order the Party page's Labels tab lists them, each with its id, name and default src/labels
 -- setting. In a Raid cell's one line the name keeps the line's height wherever it is placed.
@@ -44,7 +44,8 @@ local function label(id, title, place)
 end
 party.LABELS = { label("name", "Name", 2), label("number", "Number", 8) }
 
--- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its tags.
+-- Each of tier id's labels' default setting by id, in new tables. A Raid cell's name starts at the left over its
+-- tags.
 function party.defaultLabels(id)
   local out = {}
   for _, def in ipairs(party.LABELS) do
@@ -67,8 +68,8 @@ for id, tier in pairs(party.TIER_DEFAULTS) do
     end
   end
   tier.labels = party.defaultLabels(id)
-  -- Every size fills columns, a raid's cells with their tags at the bottom left and the rest with them stacked left of
-  -- each.
+  -- Every size fills columns, a raid's cells with their tags at the bottom left and the rest with them stacked left
+  -- of each.
   tier.fill = "columns"
   if id ~= "raid" then
     tier.tagPlace, tier.tagGrow = "left2", "column"
@@ -124,9 +125,9 @@ local function leaderOf(title)
   return name and party.key(name)
 end
 
--- Takes each cell of model, a tracker's of tier, that does not fit whole with its tags in w by h beside those before it
--- out of the model, but never the first. Returns the box of those left with their tags, { x, y, w, h } in the model's
--- box.
+-- Takes each cell of model, a tracker's of tier, that does not fit whole with its tags in w by h beside those before
+-- it out of the model, but never the first. Returns the box of those left with their tags, { x, y, w, h } in the
+-- model's box.
 function party.fitCells(model, tier, w, h)
   local cells = {}
   local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
@@ -144,24 +145,8 @@ function party.fitCells(model, tier, w, h)
   return { x = left, y = top, w = right - left, h = bottom - top }
 end
 
--- Tracks the group between server ticks.
--- - near(name, isNear) follows a player entering or leaving view.
--- - read(reads) takes each tick's src/adapter groupReads, keeping the last roster while the window is closed.
--- - toggleTag(name, tag) gives a member of that roster a tag of 1 to MAX_TAG characters, or takes it off one who has
---   it. clearTags(name) takes them all off, and tags(name) lists them in the order given, read only. Tags live only in
---   memory: read drops those of a member missing from LEFT_READS open reads in a row.
--- - model(own, tiers) returns the grid: own is { name, lifepoints, max } for the player, tiers is { [tier id] =
---   settings } as TIER_DEFAULTS. The model is { hidden } with nothing to show, else { tier, oneLine, closed, w, h,
---   boxW, boxH, x, y, originX, originY, width, height, cells }: boxW by boxH fits the largest grid any tier can reach
---   with room for the shown one's tags, x, y, width and height are the shown cells' box inside it, and originX and
---   originY that room left of and over them. Tags never move a cell or widen that box. cells is a list of { name, row,
---   x, y, tags, role, leader, fill, text, state, far, lifepoints }: row is the member's place in the group window's
---   list, tags their src/tagplaces arrange set, the same table until one changes, or nil with none, fill is nil for a
---   member whose lifepoints are unknown, text is nil in a Raid cell, state is "low", "dead" or nil, leader is the rank
---   sprite of the group's leader, and role and lifepoints are the hover's lines. oneLine says whether a cell holds its
---   tags, name and icon on a single line. No member is left out: a full row or column starts the next.
--- - rowModel(own, tiers, boxes, left, top) gives the same model with a cell over each of the group window's rows, whose
---   tags all sit inside the cells.
+-- Tracks the group between server ticks, and gives the party grid's model and one for cells over the group window's
+-- rows.
 function party.tracker()
   local t = {}
   local rows = {}
@@ -175,6 +160,7 @@ function party.tracker()
   -- How many open reads in a row each tagged member has been missing from, by party.key.
   local missing = {}
 
+  -- Follows a player entering or leaving view.
   function t.near(name, isNear)
     if name == nil then
       return
@@ -194,6 +180,7 @@ function party.tracker()
     return false
   end
 
+  -- Takes each server tick's src/adapter groupReads. The last roster stays while the window is closed.
   function t.read(reads)
     open = reads.open
     if open then
@@ -214,6 +201,8 @@ function party.tracker()
     end
   end
 
+  -- Gives a member of the roster a tag of 1 to MAX_TAG characters, or takes it off one who has it. Only memory holds
+  -- tags.
   function t.toggleTag(name, tag)
     local key = party.key(name)
     tag = tag:match("^%s*(.-)%s*$")
@@ -239,12 +228,14 @@ function party.tracker()
     tags[party.key(name)] = nil
   end
 
+  -- A member's tags in the order given, read only.
   function t.tags(name)
     return tags[party.key(name)] or NO_TAGS
   end
 
-  -- The tags of the member with key arranged on tier's w by h cell, kept in arranged until they or the settings change,
-  -- or nil with none. The ones over the group window's rows sit inside, as tags outside would cover the next row.
+  -- The tags of the member with key arranged on tier's w by h cell, kept in arranged until they or the settings
+  -- change, or nil with none. The ones over the group window's rows sit inside, as tags outside would cover the next
+  -- row.
   local function arrange(arranged, key, tier, w, h, labels)
     local list = tags[key]
     if list == nil then
@@ -290,7 +281,8 @@ function party.tracker()
     return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
   end
 
-  -- row's cell, with its number in format, or none for nil, and whether it is the player's own.
+  -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
+  -- is the player's own. fill, lifepoints and state are nil while the member's lifepoints are unknown.
   local function cell(row, own, format)
     local key = party.key(row.name)
     local isSelf = own.name ~= nil and key == party.key(own.name)
@@ -342,6 +334,9 @@ function party.tracker()
     return left, top, right, bottom
   end
 
+  -- The party grid. own is { name, lifepoints, max } for the player, and tiers holds settings as TIER_DEFAULTS by
+  -- tier id. Returns { hidden = true } with nothing to show, else the model below. A full row or column starts the
+  -- next.
   function t.model(own, tiers)
     local id = party.tier(#rows)
     local tier = tiers[id]
@@ -379,12 +374,16 @@ function party.tracker()
     return {
       hidden = false,
       tier = id,
+      -- Whether a cell holds its tags, name and icon on a single line.
       oneLine = oneLine,
       closed = not open,
       w = tier.w,
       h = tier.h,
+      -- Room for the largest grid any tier can reach, and for the shown one's tags.
       boxW = overL + boxW + overR,
       boxH = overT + boxH + overB,
+      -- The shown cells' place in that room, and the room left of and over the grid for tags, which never move a
+      -- cell.
       x = overL + (left and boxW - width or 0),
       y = overT + (up and boxH - height or 0),
       originX = overL,
@@ -395,10 +394,9 @@ function party.tracker()
     }
   end
 
-  -- The group window's rows as cells: one per member whose row has a box in boxes, src/adapter's groupRowBoxes,
-  -- at that box less left, top, the layer's place on the screen. The player's own row and a large group's
-  -- numbers are kept, unlike the grid. Returns { hidden } while no row has a box, else a model as model gives
-  -- with overRows true, each cell the size of the first box.
+  -- The same model with a cell over each of the group window's rows, for each row with a box in boxes, src/adapter's
+  -- groupRowBoxes, less left and top, the layer's place on the screen. The player's own row and a large group's
+  -- numbers stay, and every tag sits inside its cell.
   function t.rowModel(own, tiers, boxes, left, top)
     local id = party.tier(#rows)
     local tier = tiers[id]

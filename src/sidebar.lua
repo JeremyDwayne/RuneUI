@@ -107,16 +107,13 @@ function sidebar.column(buttons, left, top, folded)
 end
 
 -- What the party frames do with the game's group window, from state: { on, collapsed, map, frame, open, members,
--- canDraw }, with on and collapsed the sidebar setting, map whether the world map is open, frame src/adapter's
--- groupFrame, open whether the window is open, members how many it lists and canDraw the sidebar's. Returns
--- { held, sidebar, tiles, cells }:
--- - held is whether src/groupwindow holds the window, only ever while it has its frame alone, with the sidebar
---   folded or not, as the folded sidebar keeps Leave Group.
--- - sidebar is "full" for the buttons, "status" for the group size and Ready text while the window shares its
---   frame, or nil for none.
--- - tiles is which of a held, open window's buttons the sidebar has tiles over: "all" unfolded, "leave" for
---   Leave Group alone folded, or nil for none, as while folded with no one in the group to leave.
--- - cells is whether member cells cover the window's rows.
+-- canDraw }: the sidebar's settings, whether the world map is open, src/adapter's groupFrame, whether the window is
+-- open, how many members it lists and whether the sidebar can draw. Returns:
+-- - held, whether src/groupwindow holds the window, only while the window has its frame to itself
+-- - sidebar, "full" for the buttons, "status" for the group size and Ready text of a window that shares its frame, or
+--   nil
+-- - tiles, which held buttons get tiles: "all", "leave" for Leave Group alone on a folded sidebar, or nil
+-- - cells, whether member cells cover the window's rows
 function sidebar.mode(state)
   if not state.on or state.map then
     return { held = false, cells = false }
@@ -144,16 +141,9 @@ function sidebar.status(buttons)
   return labels
 end
 
--- root is the plugin layer that draws over game windows. deps: { saved = src/settings, blocked = function
--- saying whether the options window or edit mode is open, changed = function redrawing after the tab }.
--- Returns a src/view element, { layer, bounds, inUse, hovered, setLook, update(shown, buttons), canDraw(),
--- destroy() }. hovered is whether the cursor is on the game's buttons, and changed runs as it changes.
--- The layer holds nothing but its panel, so it stays for src/view and edit mode to place. update runs each
--- server tick with whether the group window stands open behind the HUD and src/adapter's groupButtons, nil
--- while folded. It builds the panel once shown with the sidebar on, never while blocked so it cannot stack over
--- the options window, and destroys it once not. It returns the column it drew at its layer's place on the
--- screen, for src/groupwindow to put the game's buttons under, or nil while it drew none, and whether its bounds
--- changed. A tick where nothing changed writes nothing.
+-- The sidebar as a src/view element on root, the plugin layer over game windows. Its hovered field is whether the
+-- cursor is on the game's buttons. deps: { saved = src/settings, blocked() = whether the options window or edit mode
+-- is open, changed = runs after a fold and as hovered changes }.
 function sidebar.create(root, deps)
   local saved = deps.saved
   local layer = draw.new(ui.Layer, root)
@@ -278,6 +268,10 @@ function sidebar.create(root, deps)
     return p ~= nil or not deps.blocked()
   end
 
+  -- Runs each server tick with whether the group window stands open behind the HUD and src/adapter's groupButtons,
+  -- nil while folded. Builds the panel once shown, never while blocked so it cannot stack over the options window,
+  -- and destroys it once not. Returns the column drawn at its layer's place on the screen, for src/groupwindow to put
+  -- the game's buttons under, or nil, and whether its bounds changed.
   function s.update(shown, buttons)
     local state = saved.sidebar()
     s.inUse = state.on

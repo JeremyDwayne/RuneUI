@@ -14,21 +14,17 @@ frames.LIFEPOINTS = {
 -- What the prayer label shows.
 frames.PRAYER = { { id = "points", label = "Points" }, { id = "percent", label = "Percent" } }
 
--- Stacks that show on a bar of their own, by its src/bardefs name, read by their VarPlayer name, with the cooldown key
--- of the ability that spends them when one does, the stacks it spends per cast, its cap when nil, and the stacks one
--- block of the bar stands for, 1 when nil. Only stacks an ability spends turn gold. Residual souls cap at 3, or 5 with
--- a Soulbound lantern equipped. Necrosis comes 2 stacks at a time, so its bar draws 6 blocks for 12 stacks. Bloodlust
--- builds to 4 stacks, or 8 while Berserk runs, and empowers the next Flurry, Hurricane or Assault. A bar for a weapon's
--- stacks has its weapon worn while a worn weapon's name holds one of weapons. goldAt is the count that turns a bar
--- gold, and goldFull says a full one does. The Bow of the Last Guardian fills at 7, or 3 while Balance by Force runs,
--- as balanceVar says, and once full its next hit is buffed, as the Omni guard's Death Spark is at 5 and the Devourer's
--- Guard's Soul Reave at 4. Primordial Ice builds to 10 with a dark ice or Leng weapon, for Icy Tempest to spend.
--- Essence Corruption builds to 100 and gives more at each of its marks.
+-- Stacks that show on a bar of their own, by its src/bardefs name as key, read from var, a VarPlayer name.
+-- - max is the cap. perCast is what one cast of ability, a cooldown key, spends, max when nil. Whole casts turn gold.
+-- - perBlock is the stacks one block of the bar stands for, 1 when nil.
+-- - weapons lists the names a worn weapon's holds for its bar to show.
+-- - goldFull turns a full bar gold, and goldAt one from that count, where the next hit or cast is empowered.
 frames.SPENDERS = {
   {
     key = "souls",
     var = "COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS",
     max = 3,
+    -- With a Soulbound lantern worn.
     lanternMax = 5,
     ability = "NECROMANCY_VOLLEY_OF_SOULS",
   },
@@ -44,12 +40,14 @@ frames.SPENDERS = {
     key = "bloodlust",
     var = "COMBATV2_BUFF_MELEE_BLOODLUST_STACKS",
     max = 4,
+    -- While Berserk runs.
     berserkMax = 8,
   },
   {
     key = "bow",
     var = "COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS",
     max = 7,
+    -- While Balance by Force runs, as balanceVar says.
     balanceMax = 3,
     balanceVar = "COMBATV2_BUFF_BALANCE_BY_FORCE_ACTIVE",
     weapons = { "bow of the last guardian" },
@@ -81,6 +79,7 @@ frames.SPENDERS = {
     var = "COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS",
     max = 100,
     perBlock = 10,
+    -- Counts at which the weapon gives more.
     marks = { 10, 25 },
     goldAt = 25,
     weapons = { "roar of awakening", "ode to deceit" },
@@ -257,24 +256,15 @@ end
 
 local NO_ROWS = {}
 
--- The resource bars' models by src/bardefs name, nil for one with nothing to show.
--- reads: { adrenaline = SA_ENERGY in tenths of a percent, spenders = { [varName] = count },
---         lantern = whether a Soulbound lantern is equipped, familiar = the familiar's { life, lifeMax, points }, nil
---         with none out, wearing = { [spender key] = true } for each weapon a spender needs that is worn, balance =
---         whether Balance by Force runs, ammo = src/ammo rows, nil while no ammo bar is on }
--- markers: { threshold = percent, ultimate = percent }
--- resource is { fill, text, markers }: it fills against 100% and stays full above it, as the game's own bar does when
--- effects such as Heightened Senses raise the maximum, and its text is the game's percent, such as "120%". familiarLife
--- and familiarPoints are { fill, text }. Each stack bar is { key, count, max, gold, notch, marks, perBlock, words, text
--- }: gold counts the stacks in whole casts, or every stack once a full bar buffs the next hit, marks lists the counts
--- it marks, notch marks one cast when the bar holds more, perBlock is the stacks one block stands for, 1 when nil,
--- words say what the next hit or cast gains, name shows before the count, and text, such as an ammo's "Icy 7s", in
--- place of both. timer says what a row that drains with time shows, "buff" or "cooldown". kept marks a
--- weapon's bar while the weapon is not worn, which is nil once it holds no stacks, and an ammo's while other ammo is in
--- use. byAbility holds each by the cooldown key of the ability that spends it.
+-- The resource bars' models by src/bardefs name, nil for one with nothing to show, and byAbility, each stack bar's by
+-- the cooldown key of the ability that spends it. markers is { threshold, ultimate } in percent. reads holds:
+-- - adrenaline in tenths of a percent, and spenders, the stacks by var name
+-- - lantern, berserk and balance, whether each effect on a cap is on, and wearing, whether each weapon bar's is worn
+-- - familiar, { life, lifeMax, points } or nil with none out, and ammo, src/ammo rows or nil while no ammo bar is on
 function frames.resources(reads, markers)
   local models = { byAbility = {} }
   if reads.adrenaline ~= nil then
+    -- The bar fills at 100% and stays full above it, as the game's does, while its text goes on to 120% and the like.
     models.resource = {
       fill = clamp(reads.adrenaline / ADRENALINE_BASE, 0, 1),
       text = math.max(0, reads.adrenaline) // 10 .. "%",
@@ -305,10 +295,13 @@ function frames.resources(reads, markers)
         key = spender.key,
         count = count,
         max = max,
+        -- How many stacks draw gold.
         gold = spender.ability and count // perCast * perCast or 0,
+        -- Where a line marks one cast, on a bar that holds more.
         notch = perCast < max and perCast or nil,
         marks = spender.marks,
         perBlock = spender.perBlock,
+        -- Whether the bar stays only for the stacks left after its weapon came off.
         kept = not worn or nil,
       }
       if count >= (spender.goldAt or spender.goldFull and max or math.huge) then

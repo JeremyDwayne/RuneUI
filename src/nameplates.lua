@@ -1,9 +1,7 @@
 -- Nameplates: one src/plate per player in view and per attackable NPC within ENEMY_RANGE tiles, moved on each
--- rendered frame to the point over its head. An NPC's name takes the look's boss colour while the boss bar shows
--- its name and its enemy colour otherwise, and a boss shows its src/bossnames short name while the look's shortNames is
--- on. Another player's name takes the colour the player gave a chat in the game's settings when the game's own lists
--- show them as a friend, in the player's clan chat, in their friends chat or a guest in their clan chat, and the look's
--- name colour otherwise. Plates take no clicks.
+-- rendered frame to the point over its head. A boss takes the look's boss colour while the boss bar shows its name.
+-- A player takes the colour the game gives a friend or clan mate in chat, or the look's name colour. Plates take no
+-- clicks.
 local nameplates = {}
 
 local bossnames = require("src/bossnames")
@@ -69,32 +67,9 @@ local function removeFrom(r, uid)
   return entry
 end
 
--- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its
--- entityValid, place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's
--- plates }. Returns { add(player), remove(uid), addNpc(npc), removeNpc(uid), prune(), pruneNpcs(),
--- holds(kind, uid), sync(players, npcs), setIgnored(names), tick(...), setBoss(name),
--- setRelations(names, colours), setSelf(name), setLook(plates), setShown(players, npcs), find(kind, uid),
--- togglePlayer(name), frame(), destroy() }:
--- - add takes src/adapter's { entity, name, uid } as a player enters view, and remove drops the player with that
---   uid as they leave, returning their name, or nil when it holds none.
--- - addNpc takes src/adapter's { entity, name, uid, attackable, overlay } as an NPC enters view, keeping
---   attackable ones, and removeNpc drops the NPC with that uid.
--- - add returns whether it newly tracks the player. prune drops every player whose entity has gone and returns
---   their names, for one leaving whose uid did not read, and pruneNpcs does the same for NPCs.
--- - holds gives whether the "player" or "npc" with that uid is tracked by an entity still in the world. sync takes
---   src/adapter's lists of the players and NPCs it does not hold, drops the gone, and returns the names of the
---   players who entered and of those who left.
--- - setIgnored takes the names on the game's ignore list, who get no plate.
--- - tick takes src/adapter's selfPlace each server tick, or nothing while NPC names are off, follows the window's
---   size and the camera's zoom, and marks the NPCs within ENEMY_RANGE of the player. setBoss takes the boss bar's
---   name or nil.
--- - find gives the name of the "npc" or "player" with that uid and whether its plate is hidden, or nil for one
---   that has none to hide: untracked, its names off, the player's own or on their ignore list.
--- - togglePlayer hides a player's plate or shows it again, until RuneUI reloads, as it saves no player's name.
--- - setRelations takes src/adapter's relationNames and chatColours, setSelf the player's own name, which gets no
---   plate, and setLook a src/style look's plates.
--- - frame runs on every rendered frame, reading nothing while hidden.
--- A plate is built the first time its player or NPC is on screen and reused once they leave.
+-- The names on root, hidden until setShown. deps: { position = src/adapter's headPosition, valid = its entityValid,
+-- place = its place, tileWidth = its tileWidth, npcHidden(name) = whether the player hid that NPC's plates }. A plate
+-- is built the first time its player or NPC is on screen and reused once they leave.
 function nameplates.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   local width, height
@@ -141,6 +116,7 @@ function nameplates.create(root, deps)
     return look.shortNames and bossnames.short(name) or name
   end
 
+  -- Tracks a player entering view, src/adapter's { entity, name, uid }. Returns whether they are newly tracked.
   function n.add(player)
     -- A player who has just logged in reads an empty name until the client loads them.
     if player.name == nil or player.name == "" or player.uid == nil then
@@ -155,11 +131,13 @@ function nameplates.create(root, deps)
     return new and entry ~= nil
   end
 
+  -- Drops the player with uid. Returns their name, or nil when none has it.
   function n.remove(uid)
     local entry = retire(removeFrom(players, uid))
     return entry and entry.name
   end
 
+  -- Tracks an attackable NPC entering view, src/adapter's { entity, name, uid, attackable, overlay }.
   function n.addNpc(npc)
     if not npc.attackable or npc.name == nil or npc.uid == nil then
       return
@@ -184,6 +162,7 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Drops every player whose entity has gone, for one leaving whose uid did not read. Returns their names.
   function n.prune()
     local gone = {}
     for i = #players.list, 1, -1 do
@@ -195,11 +174,14 @@ function nameplates.create(root, deps)
     return gone
   end
 
+  -- Whether the "player" or "npc" with uid is tracked by an entity still in the world.
   function n.holds(kind, uid)
     local entry = uid ~= nil and (kind == "npc" and npcs or players).byUID[uid]
     return entry ~= nil and entry ~= false and deps.valid(entry.entity)
   end
 
+  -- Tracks src/adapter's lists of the players and NPCs not held yet and drops the gone. Returns the names of the
+  -- players who entered and of those who left.
   function n.sync(seenPlayers, seenNpcs)
     local entered = {}
     for _, player in ipairs(seenPlayers) do
@@ -243,6 +225,8 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Runs each server tick with the player's place, or nothing while NPC names are off: follows the window's size and
+  -- the camera's zoom, and marks the NPCs within ENEMY_RANGE.
   function n.tick(selfX, selfZ)
     if showPlayers or showNpcs then
       fit()
@@ -258,6 +242,7 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Takes the boss bar's name, or nil with none.
   function n.setBoss(name)
     if name ~= bossName then
       bossName = name
@@ -267,6 +252,7 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Takes src/adapter's relationNames and chatColours.
   function n.setRelations(names, chatColours)
     colours = chatColours or nameplates.COLOURS
     kinds = {}
@@ -279,6 +265,7 @@ function nameplates.create(root, deps)
     restyle(players)
   end
 
+  -- Takes the names on the game's ignore list, who get no plate.
   function n.setIgnored(names)
     ignored = {}
     for _, name in ipairs(names) do
@@ -286,6 +273,7 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- The name of the "npc" or "player" with uid and whether its plate is hidden, or nil for one with no plate to hide.
   function n.find(kind, uid)
     if uid == nil then
       return nil
@@ -303,11 +291,13 @@ function nameplates.create(root, deps)
     end
   end
 
+  -- Hides a player's plate or shows it again. Only memory holds it, as RuneUI saves no player's name.
   function n.togglePlayer(name)
     local key = party.key(name)
     hiddenPlayers[key] = not hiddenPlayers[key] or nil
   end
 
+  -- Takes the player's own name, which gets no plate.
   function n.setSelf(name)
     selfKey = name and party.key(name)
   end
@@ -388,6 +378,7 @@ function nameplates.create(root, deps)
     view.place(x, y)
   end
 
+  -- Moves the plates, on every rendered frame. Reads nothing while hidden.
   function n.frame()
     if showPlayers then
       for _, entry in ipairs(players.list) do
