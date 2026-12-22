@@ -13,8 +13,8 @@ local function fullBounds()
   return {
     player = { x = 0, y = 0, w = 220, h = 40 },
     target = { x = 0, y = 0, w = 220, h = 40 },
-    globalbar = { x = 0, y = 0, w = 360, h = 3 },
-    resource = { x = 0, y = 0, w = 360, h = 14 },
+    globalbar = { x = 0, y = 0, w = 376, h = 3 },
+    resource = { x = 0, y = 0, w = 376, h = 14 },
     stacks = none,
     souls = none,
     necrosis = none,
@@ -28,9 +28,9 @@ local function fullBounds()
     wenStacks = none,
     familiarLife = none,
     familiarPoints = none,
-    castbar = { x = 0, y = 0, w = 360, h = 18 },
+    castbar = { x = 0, y = 0, w = 376, h = 18 },
     major = row(35, 7),
-    rotation = row(40, 9, 0),
+    rotation = row(40, 9, 2),
     utility = row(30, 4),
     custom1 = row(30, 10),
     custom2 = row(40, 3),
@@ -60,9 +60,9 @@ describe("layout", function()
 
   it("moves the frames in to stay beside 4 shown rotation tiles", function()
     local bounds = fullBounds()
-    bounds.rotation = layout.grid(4, 40, 0, 9, "down", 20).bounds
+    bounds.rotation = layout.grid(4, 40, 2, 9, "down", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
-    assert.are.same({ -80 - 220, 80, -357 }, { positions.player.x, positions.target.x, positions.player.y })
+    assert.are.same({ -83 - 220, 83, -357 }, { positions.player.x, positions.target.x, positions.player.y })
   end)
 
   it("pushes everything below a major group that wraps to a second row", function()

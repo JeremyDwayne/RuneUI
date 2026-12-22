@@ -90,9 +90,9 @@ describe("savedlayout", function()
     local s = savedlayout.load(fakeStore())
     local bounds = {
       major = { x = 0, y = 0, w = 257, h = 35 },
-      rotation = { x = 0, y = 0, w = 360, h = 40 },
-      resource = { x = 0, y = 0, w = 360, h = bardefs.defaults("resource").height },
-      globalbar = { x = 0, y = 0, w = 360, h = bardefs.defaults("globalbar").height },
+      rotation = { x = 0, y = 0, w = 376, h = 40 },
+      resource = { x = 0, y = 0, w = 376, h = bardefs.defaults("resource").height },
+      globalbar = { x = 0, y = 0, w = 376, h = bardefs.defaults("globalbar").height },
     }
     local at = layout.resolve(s.positions(), s.anchors(), bounds)
     local function rect(name)

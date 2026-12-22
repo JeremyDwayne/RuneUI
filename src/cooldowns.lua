@@ -547,6 +547,16 @@ function cooldowns.tracker(fromEssence)
     end
   end
 
+  -- Whether the tile with key shows for slots, as tracker.tiles takes them: the special attack's, the Essence of
+  -- Finality's and an item's only while an action bar holds them, as no level or unlock says the player has them.
+  function tracker.onBar(key, slots)
+    if key:sub(1, #ITEM) == ITEM then
+      local a = abilities[key]
+      return a ~= nil and slots[a.icon] ~= nil
+    end
+    return key ~= SPECIAL and key ~= ESSENCE or specialSlot(key, slots) ~= nil
+  end
+
   -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
   -- holds, or with neither on a bar, the command while the spirit's buff runs and else the conjure.
   local function standsFor(key, slots, buffs)

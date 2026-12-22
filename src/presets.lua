@@ -34,10 +34,10 @@ local SPECIALS = list({
   { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
 })
 
--- Major and Rotation keys by combat style, in display order. Every Rotation list gives each place the same job, so a
--- player's keys do the same thing in every style: two builders, the basic attack, a long cooldown, the set-up, two
--- spenders, another hard hit or damage over time, and an ability that hits an area. Major holds what opens a burst, the
--- ultimate, what is cast inside it, and the special attacks.
+-- Major and Rotation keys by combat style, in display order. Every Rotation list runs from what builds to what spends:
+-- two builders, the basic attack, a long cooldown, the set-up where the style has one, two spenders, another hard hit
+-- or damage over time, then what hits an area. Major holds what opens a burst, the ultimate, what is cast inside it,
+-- and the special attacks.
 presets.STYLES = {
   necromancy = {
     major = list({
@@ -52,11 +52,6 @@ presets.STYLES = {
       { "NECROMANCY_SOUL_SAP", "Soul Sap", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_SAP },
       { "NECROMANCY_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BASIC_ATTACK },
       { "NECROMANCY_BLOAT", "Bloat", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BLOAT },
-      {
-        "NECROMANCY_COMMAND_SKELETON_WARRIOR",
-        "Command Skeleton Warrior",
-        id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_COMMAND_SKELETON_WARRIOR,
-      },
       { "NECROMANCY_VOLLEY_OF_SOULS", "Volley of Souls", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_VOLLEY },
       { "NECROMANCY_FINGER_OF_DEATH", "Finger of Death", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_FINGER_OF_DEATH },
       { "NECROMANCY_SOUL_STRIKE", "Soul Strike", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SOUL_STRIKE },
@@ -69,6 +64,7 @@ presets.STYLES = {
           { "Spectral Scythe", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_SPECTRAL_SMASH },
         },
       },
+      { "NECROMANCY_BLOOD_SIPHON", "Blood Siphon", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BLOOD_SIPHON },
     }),
   },
   magic = {
@@ -264,7 +260,11 @@ list({
     "Command Vengeful Ghost",
     id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_COMMAND_VENGEFUL_GHOST,
   },
-  { "NECROMANCY_BLOOD_SIPHON", "Blood Siphon", id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_BLOOD_SIPHON },
+  {
+    "NECROMANCY_COMMAND_SKELETON_WARRIOR",
+    "Command Skeleton Warrior",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_COMMAND_SKELETON_WARRIOR,
+  },
   { "MAGIC_CORRUPTION", "Corruption Blast", id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST },
   { "RANGED_BINDING_SHOT", "Binding Shot", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_1 },
   { "STRENGTH_PULVERISE", "Pulverise", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11 },

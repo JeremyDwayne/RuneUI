@@ -50,7 +50,7 @@ savedgroups.PREFIX = "bar/"
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
   { name = "major", title = "Major", size = 35, perRow = 7, grow = "down", shared = false },
-  { name = "rotation", title = "Rotation", size = 40, perRow = 9, gap = 0, grow = "down", shared = false },
+  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "down", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
 }
 -- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.

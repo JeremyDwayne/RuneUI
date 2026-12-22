@@ -5,6 +5,7 @@ local cooldownbars = require("src/cooldownbars")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local editmode = require("src/editmode")
+local presets = require("src/presets")
 local settings = require("src/settings")
 local showrules = require("src/showrules")
 local view = require("src/view")
@@ -38,6 +39,9 @@ local function setup()
         end
         return tiles
       end,
+      onBar = function(key, slots)
+        return tracker.onBar(key, slots)
+      end,
     },
     book = {
       version = function()
@@ -61,7 +65,7 @@ local function setup()
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
   function h.update(buffs, inUse)
-    return h.bars.update(h.state, {}, nil, nil, 0, buffs, inUse)
+    return h.bars.update(h.state, h.slots or {}, nil, nil, 0, buffs, inUse)
   end
   return h
 end
@@ -115,6 +119,31 @@ describe("cooldownbars", function()
     h.saved.setGroup(name, "buffStyle", "off")
     h.update(running)
     assert.is_nil(h.bars.hidden[500])
+  end)
+
+  it("shows the special attacks and an item only while an action bar holds them, closing up without them", function()
+    local h = setup()
+    h.tracker.seed(presets.INFO)
+    local name = h.saved.addGroup()
+    for _, key in ipairs({ "CONSTITUTION_SPECIAL_ATTACK", "MAGIC_A", "ITEM_VULNERABILITY_BOMB" }) do
+      h.saved.add(name, "magic", key)
+    end
+    h.saved.add(name, "magic", "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET")
+    local group = h.saved.group(name)
+    local function shown()
+      h.update()
+      return (h.elements[name].bounds.w + group.gap) // (group.size + group.gap)
+    end
+    assert.are.equal(1, shown())
+    h.slots = { [presets.INFO.CONSTITUTION_SPECIAL_ATTACK.icon] = { usable = true } }
+    assert.are.equal(2, shown())
+    h.slots[-id.Obj.HERB_VULNERABILITY_BOMB] = { usable = true }
+    h.slots[presets.INFO.CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET.icon] = { usable = true }
+    assert.are.equal(4, shown())
+    h.slots = {}
+    h.saved.setGroup(name, "rule", showrules.with(group.rule, "show", "combat"))
+    h.update()
+    assert.are.equal(1, shown())
   end)
 
   it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()

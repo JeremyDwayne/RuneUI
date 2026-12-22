@@ -1,6 +1,7 @@
 -- The cooldown bars on the HUD: one src/cooldowngroup element for each saved bar, made when the bar is added and
--- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked. The elements sit
--- in the HUD's element table under the bars' names, so view.arrange and edit mode place them like any other.
+-- destroyed with it, showing as its rule says and holding only the abilities the player has unlocked, with the special
+-- attacks and items only while an action bar holds them. The elements sit in the HUD's element table under the bars'
+-- names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/ammo")
 local savedgroups = require("src/savedgroups")
 local showrules = require("src/showrules")
@@ -27,6 +28,8 @@ function cooldownbars.create(deps)
   -- unlocked or the combat style changes.
   local keys = {}
   local keysVersion, keysBook, keysLocks, keysStyle, keysHands = nil, nil, nil, nil, nil
+  -- The keys of the bar being drawn that show with the action bars' slots, refilled for each bar.
+  local onBars = {}
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
@@ -80,6 +83,21 @@ function cooldownbars.create(deps)
     return keys[name]
   end
 
+  -- Fills onBars from a keysOf list and returns it.
+  local function withSlots(list, slots)
+    local count = 0
+    for _, key in ipairs(list) do
+      if tracker.onBar(key, slots) then
+        count = count + 1
+        onBars[count] = key
+      end
+    end
+    for i = #onBars, count + 1, -1 do
+      onBars[i] = nil
+    end
+    return onBars
+  end
+
   local bars = { hidden = {} }
 
   -- Redraws every bar for state, a src/showrules state whose style picks each bar's list, since seconds after the
@@ -109,7 +127,7 @@ function cooldownbars.create(deps)
       if element.configure(group, saved.tileColours()) then
         moved = true
       end
-      local list = keysOf(name, state.style, state.hands)
+      local list = withSlots(keysOf(name, state.style, state.hands), slots)
       local changed
       if not shown then
         changed = element.conceal(nil)

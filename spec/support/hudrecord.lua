@@ -4,11 +4,11 @@
 -- stylua: ignore start
 return {
   defaults = {
-    ["bloodlust"] = { at = { -120, -280, 0, 0, 240, 6 }, labels = {
+    ["bloodlust"] = { at = { -125, -280, 0, 0, 250, 6 }, labels = {
     } },
-    ["castbar"] = { at = { -120, -246, 0, 0, 240, 18 }, labels = {
-      { content = "4.2s", x = 162, y = 1, w = 72, h = 16, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Asphyxiate", x = 23, y = 1, w = 145, h = 16, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+    ["castbar"] = { at = { -125, -246, 0, 0, 250, 18 }, labels = {
+      { content = "4.2s", x = 172, y = 1, w = 72, h = 16, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Asphyxiate", x = 23, y = 1, w = 155, h = 16, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["combatBuffs"] = { at = { -212, -449, 192, 3, 40, 40 }, labels = {
       { content = "10", x = 191, y = 3, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_21PT_BOLD", rgb = 0, alpha = 1, shadow = true },
@@ -30,7 +30,7 @@ return {
       { content = "W", x = 102, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
       { content = "Y", x = 230, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["custom2"] = { at = { -412, -434, 42, 0, 250, 40 }, labels = {
+    ["custom2"] = { at = { -417, -434, 42, 0, 250, 40 }, labels = {
       { content = "1", x = 214, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "4", x = 172, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "8", x = 84, y = 0, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -42,11 +42,11 @@ return {
       { content = "W", x = 100, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
       { content = "Y", x = 268, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["familiarLife"] = { at = { -120, -272, 0, 0, 240, 12 }, labels = {
+    ["familiarLife"] = { at = { -125, -272, 0, 0, 250, 12 }, labels = {
     } },
-    ["familiarPoints"] = { at = { -120, -258, 0, 0, 240, 12 }, labels = {
+    ["familiarPoints"] = { at = { -125, -258, 0, 0, 250, 12 }, labels = {
     } },
-    ["globalbar"] = { at = { -120, -315, 0, 0, 240, 3 }, labels = {
+    ["globalbar"] = { at = { -125, -315, 0, 0, 250, 3 }, labels = {
     } },
     ["major"] = { at = { -128, -396, 18, 0, 220, 35 }, labels = {
       { content = "1", x = 170, y = 14, w = 27, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -66,7 +66,7 @@ return {
       { content = "2:10", x = 124, y = 8, w = 110, h = 18, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Vorago", x = 8, y = 8, w = 116, h = 18, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["necrosis"] = { at = { -120, -288, 0, 0, 240, 6 }, labels = {
+    ["necrosis"] = { at = { -125, -288, 0, 0, 250, 6 }, labels = {
     } },
     ["party"] = { at = { -428, -624, 0, 0, 112, 139 }, labels = {
       { content = "9,372", x = 22, y = 69, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
@@ -76,11 +76,11 @@ return {
       { content = "Mirelle", x = 2, y = 49, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Oakhelm", x = 2, y = 2, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["player"] = { at = { -370, -356, 0, 0, 250, 38 }, labels = {
+    ["player"] = { at = { -375, -356, 0, 0, 250, 38 }, labels = {
       { content = "13.1K | 78%", x = 149, y = 1, w = 95, h = 29, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Jeremy", x = 6, y = 1, w = 140, h = 29, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["playerDebuffs"] = { at = { -373, -319, 3, 3, 30, 30 }, labels = {
+    ["playerDebuffs"] = { at = { -378, -319, 3, 3, 30, 30 }, labels = {
       { content = "10", x = 2, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 2, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 3, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -88,28 +88,28 @@ return {
       { content = "10", x = 4, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 4, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["resource"] = { at = { -120, -312, 0, 0, 240, 14 }, labels = {
-      { content = "80%", x = 0, y = 1, w = 240, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_11", rgb = 1118998, alpha = 1, shadow = false },
+    ["resource"] = { at = { -125, -312, 0, 0, 250, 14 }, labels = {
+      { content = "80%", x = 0, y = 1, w = 250, h = 14, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_11", rgb = 1118998, alpha = 1, shadow = false },
     } },
-    ["rotation"] = { at = { -180, -357, 60, 0, 240, 40 }, labels = {
-      { content = "1", x = 224, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "4", x = 184, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "8", x = 100, y = 0, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "E", x = 156, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
-      { content = "NI", x = 264, y = 25, w = 32, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Q", x = 76, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "R", x = 196, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "T", x = 236, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "W", x = 116, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
-      { content = "Y", x = 276, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["rotation"] = { at = { -188, -357, 63, 0, 250, 40 }, labels = {
+      { content = "1", x = 235, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "4", x = 193, y = 19, w = 32, h = 14, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "8", x = 105, y = 0, w = 40, h = 40, alignH = 1, alignV = 1, font = "MUSEO_SANS_17PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "E", x = 163, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 10855845, alpha = 0.6, shadow = true },
+      { content = "NI", x = 277, y = 25, w = 32, h = 12, alignH = 0, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Q", x = 79, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "R", x = 205, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "T", x = 247, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "W", x = 121, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 13094097, alpha = 1, shadow = true },
+      { content = "Y", x = 289, y = 2, w = 21, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["souls"] = { at = { -120, -296, 0, 0, 240, 6 }, labels = {
+    ["souls"] = { at = { -125, -296, 0, 0, 250, 6 }, labels = {
     } },
-    ["target"] = { at = { 120, -356, 0, 0, 250, 38 }, labels = {
+    ["target"] = { at = { 125, -356, 0, 0, 250, 38 }, labels = {
       { content = "6,800 | 58%", x = 149, y = 1, w = 95, h = 36, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
       { content = "Aviansie", x = 6, y = 1, w = 140, h = 36, alignH = 0, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["targetDebuffs"] = { at = { 49, -319, 291, 3, 30, 30 }, labels = {
+    ["targetDebuffs"] = { at = { 54, -319, 291, 3, 30, 30 }, labels = {
       { content = "10", x = 290, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 290, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 291, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -117,7 +117,7 @@ return {
       { content = "10", x = 292, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "5", x = 292, y = 4, w = 27, h = 12, alignH = 2, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["upkeepBuffs"] = { at = { -373, -393, 3, 3, 30, 30 }, labels = {
+    ["upkeepBuffs"] = { at = { -378, -393, 3, 3, 30, 30 }, labels = {
       { content = "10", x = 2, y = 7, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 2, y = 9, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 0, alpha = 1, shadow = true },
       { content = "10", x = 3, y = 8, w = 30, h = 30, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
