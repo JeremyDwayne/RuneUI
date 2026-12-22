@@ -1,8 +1,6 @@
--- The group sidebar: the game's group window buttons as a two wide column, a HUD element that sits on the
--- screen's left edge until edit mode moves it. It draws a panel and a tile over each button, and src/groupwindow
--- moves the game's own buttons under the tiles. Every part but the tab keeps a plain component's defaults, so a
--- click lands on the game's button. The tab on its right edge folds it to Leave Group alone and back. A clear
--- cover over the game's buttons says when the cursor is on them, which is when src/groupwindow needs them to take
+-- The group sidebar: a panel two buttons wide with a tile over each of the game's group window buttons, which
+-- src/groupwindow moves under the tiles, so a click lands on the game's own button. The tab on its right edge folds
+-- it to Leave Group alone and back. A clear cover says when the cursor is on the buttons, the only time they take
 -- clicks.
 local sidebar = {}
 

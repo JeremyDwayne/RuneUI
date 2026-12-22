@@ -32,8 +32,8 @@ local HOLD_TICKS = 3
 -- The icon field that says when an item's stack count shows.
 local COUNT_MODE = "associatedObjectQuantityMode"
 -- Each bar's root key and its prayer glows as { static, key }, built once so the handlers allocate nothing, and the
--- statics that take its hover: the root, each slot's button and the main bar's lock, which reach past the layers whose
--- hover reaches the root.
+-- statics that take its hover: the root, each slot's button and the main bar's lock, which reach past the layers
+-- whose hover reaches the root.
 for _, bar in ipairs(ACTION_BARS) do
   bar.rootKey = bar.id .. ":0"
   bar.glows = {}
@@ -48,15 +48,14 @@ for _, bar in ipairs(ACTION_BARS) do
   end
 end
 
--- Fade of each action bar RuneUI changes, by its number: { level, base, written, hidden, watch, away, items, counts,
--- noCount }. base
--- holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
--- each component RuneUI hid was hidden before, each keyed "interface:static" or
--- "interface:static:category:dynamic". away marks a bar whose interface could not be read on the last tick.
--- watch lists the components read each frame for the client resetting the window frame and stat bars, as
--- { interface, static, category, dynamic, key }. items lists the icon statics that held an item on the last tick,
--- counts holds each one's count mode as the client first set it, by static, and noCount is the hidden mode as it reads
--- back.
+-- Each action bar RuneUI fades, by its number, with components keyed "interface:static" or
+-- "interface:static:category:dynamic":
+-- - level is its opacity, and away whether its interface could not be read on the last tick.
+-- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
+--   each one RuneUI hid was hidden before.
+-- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
+-- - items lists the icon statics that hold an item, counts each one's count mode as the client set it, and noCount is
+--   the hidden mode as it reads back.
 local fades = {}
 -- The hover statics of each faded bar the mouse is over, as { [static] = true }, the appearance actionbars.fade
 -- last ran with, rendered frames since the last server tick, whether the window resized since the last frame, and
@@ -116,11 +115,10 @@ local function showCounts(bar, fade)
   end
 end
 
--- Gives c the hidden state and alpha of part at the fade's level, writing only what changed. A component the
--- client hid stays hidden, and one whose alpha scale is back to 1 gets the client's alpha back. With check set,
--- as after the client rebuilt part of the bar, a component the client showed or set since RuneUI wrote it is
--- hidden again or fades from that alpha; the rest keep the alpha first read from them, so a bar never fades
--- from its own faded alphas.
+-- Gives c the hidden state and alpha of part at the fade's level, writing only what changed. A component the client
+-- hid stays hidden. check is set after the client rebuilt part of the bar: a component it showed or set since is
+-- hidden again or fades from that alpha, and the rest keep the alpha first read, so a bar never fades from its own
+-- fade.
 local function fadeComponent(fade, key, c, part, check)
   local hidden, scale = barfade.state(part, fade.level)
   if hidden then
@@ -360,12 +358,9 @@ local function resizeHook()
   end
 end
 
--- Runs each server tick with the appearance settings, fading each open action bar to its barOpacity while its
--- fadeBar is on. A bar the player has not opened is skipped. A faded bar whose interface cannot be read this
--- tick keeps its record and is faded or restored again once it reads. One the client rebuilt is faded again from
--- the alphas the client gave it. A bar the mouse left unseen fades again. A bar whose settings are off gets every
--- component back as the client drew it. Reads each faded bar's root and icons and each hovered static when nothing
--- changed.
+-- Runs each server tick, fading each open action bar to its barOpacity while its fadeBar is on and putting back every
+-- component of the rest. A bar the player has not opened is skipped, and one that cannot be read this tick keeps its
+-- record until it can. One the client rebuilt fades again from the alphas the client gave it.
 function actionbars.fade(appearance)
   fadeLook = appearance
   fadeFrames = 0
@@ -410,11 +405,9 @@ function actionbars.fade(appearance)
   resizeHook()
 end
 
--- Runs on every rendered frame. Reads each faded bar's watched components, and fades its window frame and the main
--- bar's stat bars again once the client resets one, as locking or unlocking the interface does. Reads the count mode of
--- each item on it, and hides a count the client shows, as it does on any frame of a tick. For a few frames after each
--- server tick it reads the prayer glows of each bar between 5% and 95% and fades again those the client reset. After a
--- window resize it fades the main bar's rebuilt stat bars again. No reads while no bar fades.
+-- Runs on every rendered frame, with no reads while no bar fades. The client sets parts of a faded bar back between
+-- server ticks, so this reads the few watched and fades them again: the window frame and stat bars, the count on each
+-- item, and for a few frames after each server tick the glow of an active prayer.
 function actionbars.keepFaded()
   for i, fade in pairs(fades) do
     if fade.level < 100 then

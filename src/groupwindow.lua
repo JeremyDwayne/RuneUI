@@ -112,12 +112,11 @@ local function fadeChild(_, child)
   end
 end
 
--- Runs each server tick. held is whether the group window and its frame are held transparent, with clicks
--- passing the frame to the world; false restores everything. rows is the number of member rows it lists, open
--- whether it is open, and tiles which of its buttons the sidebar has tiles over: "all", "leave" for Leave Group
--- alone, or nil for none. A button strip with no tile over it is hidden. The list tabs and scrollbar are hidden
--- throughout, and the frame's parts beside the content only while the window is open, as the client insets the
--- content by the frame parts it shows when the window opens.
+-- Runs each server tick. held is whether the window and its frame are held transparent, with clicks passing the frame
+-- to the world; false restores everything. rows is the member rows it lists, open whether it is open, and tiles which
+-- of its buttons the sidebar has tiles over: "all", "leave" or nil. A strip with no tile over it is hidden. The
+-- frame's parts beside the content are held only while it is open, as the client insets the content by those it shows
+-- on opening.
 function groupwindow.hold(held, rows, open, tiles)
   if held then
     for i = 1, rows do
@@ -255,14 +254,12 @@ local function around(boxes, rows, column, wide)
   end
 end
 
--- Sizes every layer above the group window's click areas and button strips round the party cells, so each row
--- takes clicks where it is put and the window covers no more of the screen than that. boxes is each member
--- row's cell as a { x, y, w, h } screen box or false, for the first rows rows. column is the sidebar's box, which
--- the layers take in only while hovered is true, when its buttons are wanted, or while there is no cell. The
--- frame reaches GROUP_SPREAD_MARGIN past them. Runs each server tick, and as the hover changes, and writes only
--- a layer that is out of place. It sizes nothing while a part's layout does not read, as that part could not be
--- put back. With neither cells nor a column every layer, strip and button goes back to the layout the client
--- gave it.
+-- Sizes every layer above the group window's click areas and button strips round the party cells, so each row takes
+-- clicks where it is put and the window covers no more of the screen than that. boxes is each member row's cell as a
+-- { x, y, w, h } screen box or false, for the first rows rows. column is the sidebar's box, taken in only while
+-- hovered or while there is no cell. With neither, every part goes back to the layout the client gave it, and nothing
+-- is sized while a part's layout does not read, as it could not be put back. Runs each server tick and as the hover
+-- changes.
 function groupwindow.spread(boxes, rows, column, hovered)
   lastSpread = { boxes, rows, column, hovered }
   if column == nil then
@@ -304,13 +301,10 @@ local function placeButton(staticID, at)
   end
 end
 
--- Moves the group window's button strips and buttons onto a src/sidebar column, only while the window is spread:
--- each band's strip onto the band, and each tile's button onto the tile, so a click on the column lands on the
--- game's own button. The icon strip keeps the width the client shows it at, with its right end on the band and
--- the rest cut off by the strip that holds it, so the row the client puts the buttons back in lies outside the
--- column. A button whose tile the column no longer has goes back to that row, as it would otherwise move with its
--- strip under another button's tile. Runs each server tick and writes only a part that is out of place.
--- spread puts them back.
+-- Moves the group window's button strips and buttons onto a src/sidebar column while the window is spread, so a click
+-- on a tile lands on the game's own button. The icon strip keeps its width with its right end on the band, so the row
+-- the client puts the buttons back in lies outside the column. A button whose tile has gone returns to that row, as
+-- it would otherwise move with its strip under another button's tile. Runs each server tick. spread puts them back.
 function groupwindow.placeButtons(column)
   lastColumn = column
   if groupHomes == nil then

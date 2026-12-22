@@ -166,8 +166,8 @@ local function readAmmo()
   return { item = item, name = name }
 end
 
--- The ammo in use as src/ammo takes it, { item, name }, or nil with none: the quiver's active ammo, else what the ammo
--- slot holds unless that is an empty quiver. Read again only after a gear or ammo change.
+-- The ammo in use as src/ammo takes it, { item, name }, or nil with none: the quiver's active ammo, else what the
+-- ammo slot holds unless that is an empty quiver. Read again only after a gear or ammo change.
 function adapter.ammo()
   if ammoRead == nil then
     local ok, found = pcall(readAmmo)
@@ -201,8 +201,8 @@ local function offhandWorn()
   return obj ~= nil and obj.id ~= -1
 end
 
--- The worn main-hand and neck slots by the client's 1-based index, and what every Essence of Finality's name holds, in
--- lower case. Each dye colour of the amulet is an item of its own, and two of one colour are the same item.
+-- The worn main-hand and neck slots by the client's 1-based index, and what every Essence of Finality's name holds,
+-- in lower case. Each dye colour of the amulet is an item of its own, and two of one colour are the same item.
 local MAINHAND_SLOT = 4
 local NECK_SLOT = 3
 local ESSENCE_NAME = "essence of finality"
@@ -267,10 +267,10 @@ local function readAmulets()
   return { worn = held.worn.ids[NECK_SLOT] or nil, pack = held.pack.ids, alike = alike }
 end
 
--- Where each Essence of Finality is after the worn gear or the backpack changed, as src/amulets takes it: { worn, pack,
--- alike }, by GetSlot's index. The client updates both at once when two amulets with one item id swap, and no item or
--- count in the backpack changes, which is what alike says. nil when nothing changed since the last call or the client
--- does not read.
+-- Where each Essence of Finality is after the worn gear or the backpack changed, as src/amulets takes it: { worn,
+-- pack, alike }, by GetSlot's index. The client updates both at once when two amulets with one item id swap, and no
+-- item or count in the backpack changes, which is what alike says. nil when nothing changed since the last call or
+-- the client does not read.
 function adapter.amuletChange()
   if not (updated.worn or updated.pack) then
     return nil
@@ -399,8 +399,8 @@ end
 
 -- What src/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
 -- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
--- target that has none. effects is the src/targeteffects debuffs() result, which the debuffs come from, followed while
--- it is not complete by those in the panel's debuff slots that it does not know.
+-- target that has none. effects is the src/targeteffects debuffs() result, which the debuffs come from, followed
+-- while it is not complete by those in the panel's debuff slots that it does not know.
 function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
@@ -849,11 +849,9 @@ local function readDamage()
   return read(c, "content"), read(c, "visibleGlobal") == true
 end
 
--- The damage total of the game's Metrics window as its label reads, such as "401K" or "101,813", and whether the
--- label shows. The game refreshes the label only while the window is open, so a total that does not show is
--- stale. nil and false while the window is unloaded or its combat row has no damage column. The third result is
--- whether the window is open. The column is found by its header once, and again when that header moves, as it does
--- when the player changes the row's columns, or when the window opens.
+-- The damage total of the game's Metrics window as its label reads, such as "401K" or "101,813", nil with none,
+-- whether the label shows, as the game leaves a hidden one stale, and whether the window is open. The column is found
+-- by its header, and again when that header moves or the window opens.
 function adapter.metricsDamage()
   local content = component(METRICS, interfaces.METRICS_CONTENT)
   local open = content ~= nil and read(content, "visibleGlobal") == true
@@ -1039,8 +1037,8 @@ end
 
 -- Action bars -----------------------------------------------------------------------------------------------
 
--- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus the
--- id of the item a slot holds, and ticks since every keybind label was read.
+-- Each bar's slots as last read, { [bar id] = { [slot] = { sprite, icon, keybind } } }, icon being sprite or minus
+-- the id of the item a slot holds, and ticks since every keybind label was read.
 local slotCache = {}
 local keybindTicks = KEYBIND_TICKS
 
@@ -1051,9 +1049,10 @@ local function slotIcon(c, sprite)
 end
 
 -- { [icon] = { keybind, usable } } for every filled action bar slot, by its icon's sprite id, or minus the item id
--- for a slot holding an item. keybind is nil on a slot with none, and usable is false while the client dims the slot's
--- icon. An ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads each
--- slot's icon every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS ticks.
+-- for a slot holding an item. keybind is nil on a slot with none, and usable is false while the client dims the
+-- slot's icon. An ability on several bars reads from the first bar, main bar first, whose slot has a keybind. Reads
+-- each slot's icon every tick, and its keybind label and item only when the icon changed or every KEYBIND_TICKS
+-- ticks.
 function adapter.barSlots()
   keybindTicks = keybindTicks + 1
   local rereadKeybinds = keybindTicks >= KEYBIND_TICKS

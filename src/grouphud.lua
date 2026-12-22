@@ -60,15 +60,12 @@ function grouphud.create(hud, top, tooltip, deps)
     cells.update(model)
   end
 
-  -- Stands the party grid and the sidebar in for the game's group window while the setting is on, by src/sidebar's
-  -- mode, each server tick. With the setting off or the world map open, everything goes back.
-  -- - Alone in a window frame of its own, the window is held transparent, so no window tabbed beside it is touched,
-  --   and the hold outlasts a closed window, so it is never seen on opening. While it is open, each of its buttons
-  --   sits under a tile of the sidebar, or Leave Group alone under the folded sidebar's one tile, and each member
-  --   row's click area under that member's cell. The layers above the rows take the sidebar in only while the cursor
-  --   is on it.
-  -- - Sharing its frame, the window shows as the game draws it, the sidebar shows only the group's size and Ready
-  --   text, and a party cell covers each member row's name, number and bar.
+  -- Stands the party grid and the sidebar in for the game's group window, by src/sidebar's mode, each server tick.
+  -- With the setting off or the world map open, everything goes back.
+  -- - A window alone in its frame is held transparent, so no window tabbed beside it is touched. While it is open,
+  --   each of its buttons sits under a sidebar tile and each member row's click area under that member's cell.
+  -- - A window that shares its frame shows as the game draws it. The sidebar then shows only the group's size and
+  --   Ready text, and a party cell covers each member row.
   function s.updateSidebar(mapOpen)
     local state = saved.sidebar()
     local open = reads.open

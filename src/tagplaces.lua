@@ -68,15 +68,15 @@ function tagplaces.growLabels(id)
   return ACROSS_LABELS[across], DOWN_LABELS[down]
 end
 
--- The part of tag a w wide cell has room for inside it: as many characters as fit in half its width, and no fewer than
--- two.
+-- The part of tag a w wide cell has room for inside it: as many characters as fit in half its width, and no fewer
+-- than two.
 local function cut(tag, size, w, pad)
   return tag:sub(1, math.max(2, (w // 2 - pad) * 10 // (7 * size)))
 end
 
 -- Splits widths, of tags tagH tall, into lines of up to perLine that fit maxW by maxH, as a row fills one line across
--- before the next or a column one down. Returns the lines, each { from, to, w, h }, with the set's w and h, or nil when
--- it does not fit.
+-- before the next or a column one down. Returns the lines, each { from, to, w, h }, with the set's w and h, or nil
+-- when it does not fit.
 local function split(widths, tagH, asRow, perLine, maxW, maxH)
   if not asRow then
     perLine = math.max(1, math.min(perLine, (maxH + GAP) // (tagH + GAP)))
@@ -113,13 +113,12 @@ local function start(way, total, whole, before, size)
   return way == "both" and (total - whole) // 2 + before or before
 end
 
--- Lays tags, a member's list in order, on a w by h cell from the place with id as a tier's settings say: tagGrow "row"
--- or "column", tagLine the tags in a line, tagMost how many show and tagSize their text size. labels is
--- the cell's: "both" for a name and a number, "name" for a name alone, which tags share the cell with in one line of
--- their own, or "beside" for a name on the tags' own line, which narrows them.
--- Inside a cell tags leave room for the labels, and those that do not fit are left out but the first. Returns
--- { x, y, w, h, place, lines, <each tag> }, the set's box from the cell's top left, how many tags tall it is and each
--- tag as { text, tag, x, y, w, h }, where one without tag counts those left out, such as "+2".
+-- Lays tags, a member's list in order, on a w by h cell from the place with id. settings holds tagGrow, "row" or
+-- "column", tagLine, the tags in a line, tagMost, how many show, and tagSize, their text size. labels says what else
+-- the cell shows: "both" a name and a number, "name" a name, "beside" a name on the tags' own line. Tags inside a
+-- cell leave room for them. Returns { x, y, w, h, place, lines, <each tag> }: the set's box from the cell's top left,
+-- how many tags tall it is, and each tag as { text, tag, x, y, w, h }, where one without tag counts those left out,
+-- such as "+2".
 function tagplaces.arrange(tags, settings, id, w, h, labels)
   local place = byID[id]
   local inside = place.side == nil
