@@ -13,9 +13,11 @@
 -- the rest it keeps the global cooldown 4 px high between Rotation and adrenaline, where an earlier profile drew it
 -- before it started 3 px high on top of adrenaline, adrenaline's percent at 12 pt on the bar's middle, and the party
 -- grid beside the player frame. The tenth splits the ammo stacks bar into Deathspore's and Wen's. The eleventh keeps a
--- duo's and a party's cells the size they were, filling rows with their tags inside, and runs last. Choices a player
--- made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
+-- duo's and a party's cells the size they were, filling rows with their tags inside. The twelfth gives a large group's
+-- and a raid's cells their current start where the player changed neither size, fill nor tags, and runs last. Choices a
+-- player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local barupgrade = require("src/barupgrade")
+local party = require("src/party")
 local presets = require("src/presets")
 local profiles = require("src/profiles")
 local savedbars = require("src/savedbars")
@@ -24,7 +26,7 @@ local savedgroups = require("src/savedgroups")
 local savedupgrade = {}
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 11
+local VERSION = 12
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -348,6 +350,40 @@ local function keepParty(store)
   store.set("party", saved)
 end
 
+-- How a large group's and a raid's cells started before the twelfth upgrade, a raid's with its name in the middle.
+local OLD_GROUPS = {
+  large = { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row" },
+  raid = { w = 66, h = 22, columns = 5, rows = 5, fill = "rows", tagPlace = "in4", tagGrow = "row" },
+}
+
+-- The twelfth upgrade, after the rest: a large group's or a raid's cells the profile changed in none of those take
+-- their current start, and others keep each it has not saved. The tags in a line go with the way they grow.
+local function renewGroups(store)
+  local saved = tableOr(store.get("party"))
+  local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
+  for id, old in pairs(OLD_GROUPS) do
+    local tier = tableOr(tiers[id])
+    local own, changed = {}, false
+    for field, value in pairs(old) do
+      own[field] = tier[field] or grid[field] or value
+      changed = changed or own[field] ~= value
+    end
+    for field in pairs(old) do
+      tier[field] = changed and own[field] or party.TIER_DEFAULTS[id][field]
+    end
+    if not changed then
+      tier.tagLine = nil
+    elseif id == "raid" then
+      tier.labels = tableOr(tier.labels)
+      tier.labels.name = tableOr(tier.labels.name)
+      tier.labels.name.place = tier.labels.name.place or 2
+    end
+    tiers[id] = tier
+  end
+  saved.tiers = tiers
+  store.set("party", saved)
+end
+
 local UPGRADES = { refreshLists, splitBars, barupgrade.run, renameSpecial, chainNewBars }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -397,6 +433,9 @@ function savedupgrade.run(store, windowHeight, windowWidth)
   end
   if version < 11 and earlier then
     keepParty(store)
+  end
+  if version < 12 and earlier then
+    renewGroups(store)
   end
   savedupgrade.markCurrent(store)
 end

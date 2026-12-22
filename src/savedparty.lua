@@ -66,26 +66,23 @@ for field, range in pairs(savedparty.TIER_RANGES) do
   end
 end
 
--- Each label's default setting by id.
-local LABEL_DEFAULTS = party.defaultLabels()
-
--- A tier's labels from saved, a stored tier. A tier saved before labels had settings kept its name's and number's
+-- Tier id's labels from saved, a stored tier. A tier saved before labels had settings kept its name's and number's
 -- sizes under nameSize and numberSize.
-local function readLabels(saved)
+local function readLabels(saved, id)
   local own = type(saved.labels) == "table" and saved.labels or {}
   local out = {}
-  for id, default in pairs(party.defaultLabels()) do
-    out[id] = labels.read(own[id], labels.read({ size = saved[id .. "Size"] }, default))
+  for name, default in pairs(party.defaultLabels(id)) do
+    out[name] = labels.read(own[name], labels.read({ size = saved[name .. "Size"] }, default))
   end
   return out
 end
 
--- A saved tier over its defaults, dropping each malformed setting. grid is the one { fill, growX, growY } that earlier
--- saves hold for every tier, which a tier with none of its own takes.
-local function readTier(saved, grid, default)
+-- Tier id's saved settings over its defaults, dropping each malformed one. grid is the one { fill, growX, growY } that
+-- earlier saves hold for every tier, which a tier with none of its own takes.
+local function readTier(saved, grid, id)
   saved = type(saved) == "table" and saved or {}
   local tier = {}
-  for field, value in pairs(default) do
+  for field, value in pairs(party.TIER_DEFAULTS[id]) do
     if field ~= "labels" then
       tier[field] = value
       local own = CHECKS[field](saved[field])
@@ -97,7 +94,7 @@ local function readTier(saved, grid, default)
       end
     end
   end
-  tier.labels = readLabels(saved)
+  tier.labels = readLabels(saved, id)
   return tier
 end
 
@@ -109,8 +106,8 @@ function savedparty.load(store)
   end
   local grid = type(saved.grid) == "table" and saved.grid or {}
   local tiers = {}
-  for id, default in pairs(party.TIER_DEFAULTS) do
-    tiers[id] = readTier(type(saved.tiers) == "table" and saved.tiers[id], grid, default)
+  for id in pairs(party.TIER_DEFAULTS) do
+    tiers[id] = readTier(type(saved.tiers) == "table" and saved.tiers[id], grid, id)
   end
   local sidebar = { on = saved.sidebar ~= false, collapsed = saved.collapsed == true }
   for _, key in ipairs(savedparty.NAME_KEYS) do
@@ -124,7 +121,7 @@ function savedparty.load(store)
   local function saveParty()
     local saving = {}
     for id, tier in pairs(tiers) do
-      saving[id] = labels.saving(tier, LABEL_DEFAULTS)
+      saving[id] = labels.saving(tier, party.TIER_DEFAULTS[id].labels)
     end
     store.set("party", {
       tiers = saving,
@@ -182,7 +179,7 @@ function savedparty.load(store)
 
   -- Puts tier's labels back to their defaults.
   function s.resetPartyLabels(tier)
-    tiers[tier].labels = party.defaultLabels()
+    tiers[tier].labels = party.defaultLabels(tier)
     version = version + 1
     saveParty()
   end
@@ -190,12 +187,12 @@ function savedparty.load(store)
   -- Gives every tier the colour, text and labels of tier id, leaving their sizes, limits, fill, growth and Show my
   -- frame.
   function s.copyPartyLook(id)
-    for _, tier in pairs(tiers) do
+    for each, tier in pairs(tiers) do
       for field in pairs(party.LOOK_DEFAULTS) do
         tier[field] = tiers[id][field]
       end
       if tier ~= tiers[id] then
-        tier.labels = readLabels({ labels = tiers[id].labels })
+        tier.labels = readLabels({ labels = tiers[id].labels }, each)
       end
     end
     version = version + 1

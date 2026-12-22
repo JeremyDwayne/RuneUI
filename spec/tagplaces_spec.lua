@@ -2,12 +2,12 @@ local party = require("src/party")
 local tagplaces = require("src/tagplaces")
 
 -- tags on a 120 by 60 cell from the place with id, with changes to the default settings.
-local function arrange(tags, id, changes, w, h, raid)
+local function arrange(tags, id, changes, w, h, labels)
   local settings = {}
   for field, value in pairs(party.TAG_DEFAULTS) do
     settings[field] = changes and changes[field] or value
   end
-  return tagplaces.arrange(tags, settings, id, w or 120, h or 60, raid or false)
+  return tagplaces.arrange(tags, settings, id, w or 120, h or 60, labels or "both")
 end
 
 -- Each tag of a set as "text x,y".
@@ -72,7 +72,16 @@ describe("tagplaces", function()
     -- A narrow cell keeps a line short beside its labels, and holds two lines.
     assert.are.same({ "BT 1,26", "+3 1,12" }, spots(arrange(four, "in7", nil, 84, 40)))
     assert.are.same({ "Chinn 1,2" }, spots(arrange({ "Chinner", "NT" }, "in7", nil, 84, 16)))
-    assert.are.same({ "BT 1,4", "NT 18,4" }, spots(arrange({ "BT", "NT" }, "in4", nil, 68, 22, true)))
+    assert.are.same({ "BT 1,4", "NT 18,4" }, spots(arrange({ "BT", "NT" }, "in4", nil, 68, 22, "beside")))
+  end)
+
+  it("keeps tags under a name alone to one line, clear of the leader's icon, however they grow", function()
+    local four = { "NT", "CPR", "PT", "Vit" }
+    for _, grow in ipairs({ "row", "column" }) do
+      local set = arrange(four, "in7", { tagGrow = grow }, 92, 32, "name")
+      assert.are.same({ "NT 1,18", "CPR 22,18", "+2 50,18" }, spots(set))
+      assert.is_true(set.tall == 1 and set.x + set.w <= 92 - 15)
+    end
   end)
 
   it("marks the tags shown and not the count of the rest", function()

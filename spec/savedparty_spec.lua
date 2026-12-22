@@ -83,7 +83,7 @@ describe("savedparty", function()
     s.setPartyTier("large", "tagPlace", "top2")
     s.setPartyTier("large", "tagSize", 12)
     local tiers = savedparty.load(store).partyTiers()
-    assert.are.same({ "left2", "left2", 3, "top2", 12, "in4" }, {
+    assert.are.same({ "left2", "left2", 3, "top2", 12, "in7" }, {
       tiers.party.tagPlace,
       tiers.duo.tagPlace,
       tiers.duo.tagMost,
@@ -124,6 +124,6 @@ describe("savedparty", function()
     s.setPartyTier("duo", "colour", "gold")
     s.setPartyTier("duo", "w", 150)
     s.copyPartyLook("duo")
-    assert.are.same(tier("raid", { colour = "gold" }), savedparty.load(store).partyTiers().raid)
+    assert.are.same(tier("large", { colour = "gold" }), savedparty.load(store).partyTiers().large)
   end)
 end)

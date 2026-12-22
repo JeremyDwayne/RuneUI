@@ -347,6 +347,27 @@ describe("savedupgrade", function()
     assert.are.same(new, cells({}))
   end)
 
+  it("starts an earlier profile's large and raid cells afresh, but for one it changed", function()
+    local function cells(tiers)
+      local data = { upgraded = { version = 11 }, party = { tiers = tiers } }
+      local out = {}
+      for _, id in ipairs({ "large", "raid" }) do
+        local t = settings.load(fakeStore(data)).partyTiers()[id]
+        out[id] = table.concat({ t.w, t.h, t.rows, t.fill, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
+      end
+      return out
+    end
+    local new = { large = "112 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
+    -- Saved whole at the old start, as a save of any size leaves them.
+    local large =
+      { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row", tagLine = 2 }
+    assert.are.same(new, cells({ large = large, raid = { w = 66, h = 22, fill = "rows", colour = "gold" } }))
+    assert.are.same(
+      { large = "80 30 4 rows in7 3 2 default", raid = "66 22 5 rows right2 3 2 default" },
+      cells({ large = { h = 30 }, raid = { tagPlace = "right2" } })
+    )
+  end)
+
   it("gives both unit frames the size an earlier profile saved for them, or the 250 by 38 it drew at", function()
     local function sizes(data)
       local look = settings.load(fakeStore(data)).appearance()

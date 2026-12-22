@@ -69,9 +69,10 @@ describe("partypage", function()
       { "columns", "left", "up", 5, 6 },
       { tiers.party.fill, tiers.party.growX, tiers.party.growY, tiers.party.columns, tiers.party.rows }
     )
-    assert.are.same({ "rows", "right", "down" }, { tiers.raid.fill, tiers.raid.growX, tiers.raid.growY })
+    assert.are.same({ "columns", "right", "down" }, { tiers.raid.fill, tiers.raid.growX, tiers.raid.growY })
+    pick("Rows")
     fake.press("Raid")
-    assert.is_truthy(label("Max per row"))
+    assert.is_truthy(label("Max per column"))
   end)
 
   it("saves the chosen size's labels from its Labels tab, and puts them back", function()
@@ -114,7 +115,7 @@ describe("partypage", function()
       tier.tagMost,
       tier.tagSize,
     })
-    assert.are.equal("in4", saved.partyTiers().raid.tagPlace)
+    assert.are.equal("in7", saved.partyTiers().raid.tagPlace)
   end)
 
   it("saves a font, edge, text colour and lifepoints format for the chosen size alone", function()

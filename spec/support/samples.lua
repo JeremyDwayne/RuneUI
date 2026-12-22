@@ -30,13 +30,20 @@ function samples.withSelf(tiers, changes)
   return out
 end
 
--- The default party tiers with a duo's and a party's cells in rows, 112 by 46 and 84 by 40, and their tags at the
--- bottom left inside them.
+-- The default party tiers with their cells in rows, from a duo's 112 by 46 to a raid's 66 by 22 of one line, and their
+-- tags inside them on the left.
 function samples.rowTiers()
   local out = samples.withSelf(party.TIER_DEFAULTS)
-  for id, size in pairs({ duo = { w = 112, h = 46 }, party = { w = 84, h = 40 } }) do
-    out[id].w, out[id].h, out[id].fill = size.w, size.h, "rows"
-    out[id].tagPlace, out[id].tagGrow = "in7", "row"
+  local sizes = {
+    duo = { w = 112, h = 46 },
+    party = { w = 84, h = 40 },
+    large = { w = 80, h = 38, rows = 4 },
+    raid = { w = 66, h = 22, place = "in4" },
+  }
+  for id, size in pairs(sizes) do
+    local tier = out[id]
+    tier.w, tier.h, tier.rows, tier.fill = size.w, size.h, size.rows or tier.rows, "rows"
+    tier.tagPlace, tier.tagGrow, tier.labels = size.place or "in7", "row", party.defaultLabels()
   end
   for _, tier in pairs(out) do
     tier.showSelf = tier == out.raid

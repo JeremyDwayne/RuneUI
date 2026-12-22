@@ -133,11 +133,18 @@ describe("party model", function()
     assert.is_false(cells[4].far)
   end)
 
-  it("gives Raid cells no number", function()
-    local model = shown(reads("A", "B", "C", "D", "E", "F", "G", "Mirelle"))
-    assert.is_true(model.raid)
+  it("gives Raid cells no number, and one line for their name and tags while under 28 px tall", function()
+    local tiers = samples.withSelf(party.TIER_DEFAULTS)
+    local group = reads("A", "B", "C", "D", "E", "F", "G", "Mirelle")
+    local model = shown(group, tiers)
     assert.is_nil(model.cells[1].text)
     assert.is_near(9400 / 12000, model.cells[1].fill, 1e-9)
+    local lines = {}
+    for i, h in ipairs({ 32, 28, 27 }) do
+      tiers.raid.h = h
+      lines[i] = shown(group, tiers).oneLine
+    end
+    assert.are.same({ false, false, true }, lines)
   end)
 
   it("marks the member the title names as leader with their row's rank sprite", function()
@@ -183,7 +190,7 @@ describe("party row model", function()
     local other, own = model.cells[1], model.cells[2]
     assert.are.same({ 60, 100, 1, "Far" }, { other.x, other.y, other.row, other.text })
     assert.are.same({ 60, 140, 2, "9,372" }, { own.x, own.y, own.row, own.text })
-    assert.are.same({ false, false, 185, 34 }, { model.hidden, model.raid, model.w, model.h })
+    assert.are.same({ false, false, 185, 34 }, { model.hidden, model.oneLine, model.w, model.h })
     assert.is_true(tracker.rowModel(ME, TIERS, { false, false }, 0, 0).hidden)
   end)
 end)
@@ -289,7 +296,7 @@ describe("party tags", function()
     end
   end)
 
-  it("fits a preview by leaving out the last cells with their tags, but never the first", function()
+  it("fits a preview by leaving out the cells there is no room for with their tags, but never the first", function()
     local tiers = samples.withSelf(party.TIER_DEFAULTS)
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde"))
@@ -299,6 +306,11 @@ describe("party tags", function()
     assert.are.same({ 3, 0, 0, 134, 139 }, { #model.cells, box.x, box.y, box.w, box.h })
     party.fitCells(model, tiers.party, 10, 10)
     assert.are.equal(1, #model.cells)
+    -- A raid's two columns of five, cut to the four rows there is room for.
+    tracker.read(reads("A", "B", "C", "D", "E", "F", "G", "H"))
+    model = tracker.model(ME, tiers)
+    party.fitCells(model, tiers.raid, 300, 146)
+    assert.are.same({ "A", "B", "C", "D", "F", "G", "H" }, names(model))
   end)
 
   it("keeps outside tags inside the cells over the group window's rows", function()

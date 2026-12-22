@@ -1,7 +1,7 @@
 -- The party grid: one cell per group member from a src/party model, each a lifepoints fill in its group size's colour
 -- and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's labels put
--- them, their tags in or round it and the leader's icon. Raid cells are one line of tags, name and icon. Cells take no
--- clicks, and hovering one shows the member's name, lifepoints and every tag. Tags draw over every cell, as those
+-- them, their tags in or round it and the leader's icon. A low Raid cell is one line of tags, name and icon. Cells take
+-- no clicks, and hovering one shows the member's name, lifepoints and every tag. Tags draw over every cell, as those
 -- outside their own can reach the next.
 local partyframe = {}
 
@@ -190,9 +190,9 @@ end
 -- Fits a cell's parts to a w by h box at x, y with its tags, nil for none, and its labels' resolved styles name and
 -- number, noting where its name and number sit. A cell's name has the top half and its number the bottom half, beside
 -- the tags inside it and the leader icon bottom right, by default the name over the number, and both move clear of tags
--- in the middle column. A Raid cell puts tags, name and icon on one line. The icon moves to the left
+-- in the middle column. With oneLine the tags, name and icon share one line. The icon moves to the left
 -- when the tags have its corner.
-local function fit(p, x, y, w, h, raid, tags, leader, name, number)
+local function fit(p, x, y, w, h, oneLine, tags, leader, name, number)
   pos(p.border, x, y)
   size(p.border, w, h)
   pos(p.track, x + 1, y + 1)
@@ -202,9 +202,9 @@ local function fit(p, x, y, w, h, raid, tags, leader, name, number)
   size(p.dashes, w, h)
   pos(p.edge, x, y)
   size(p.edge, w, h)
-  local _, cornerR = reach(tags, w, not raid and 2 or nil)
+  local _, cornerR = reach(tags, w, not oneLine and 2 or nil)
   local leaderX = cornerR > 0 and x + 3 or x + w - 3 - LEADER
-  if raid then
+  if oneLine then
     local left, right = reach(tags, w)
     left, right = left > 0 and left + BESIDE or 3, right > 0 and right + BESIDE or 3
     if inMiddle(tags) then
@@ -277,7 +277,7 @@ function partyframe.create(root, tooltip)
 
   -- Draws cell model c of model on parts p. Every write skips an unchanged value.
   local function show(p, c, model)
-    local w, h, raid = model.w, model.h, model.raid
+    local w, h, oneLine = model.w, model.h, model.oneLine
     local leader = c.leader ~= nil
     local own = look.party[model.tier]
     local key = model.overRows and model.tier .. "Rows" or model.tier
@@ -287,16 +287,16 @@ function partyframe.create(root, tooltip)
       or p.y ~= c.y
       or p.w ~= w
       or p.h ~= h
-      or p.raid ~= raid
+      or p.oneLine ~= oneLine
       or p.tagSet ~= c.tags
       or p.hasLeader ~= leader
       or p.tier ~= model.tier
       or p.overRows ~= model.overRows
       or p.look ~= lookVersion
     if refit then
-      p.x, p.y, p.w, p.h, p.raid, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
-        c.x, c.y, w, h, raid, c.tags, leader, model.tier, model.overRows, lookVersion
-      fit(p, c.x, c.y, w, h, raid, c.tags, leader, name, number)
+      p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
+        c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
+      fit(p, c.x, c.y, w, h, oneLine, c.tags, leader, name, number)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setColour(own.rgb)
       p.fill.setTexture(look.texture)
