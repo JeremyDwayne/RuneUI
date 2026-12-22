@@ -4,6 +4,7 @@
 -- before login. src/game/gameui restyles the game's interfaces; this module only reads them, and adds the right click
 -- menu entries src/game/menus lists.
 local icons = require("src/data/icons")
+local ids = require("src/data/ids")
 local interfaces = require("src/game/interfaces")
 
 local adapter = {}
@@ -193,7 +194,6 @@ end
 
 -- The worn off-hand slot by the client's 1-based index, and COMBATV2_MAINHAND_STYLE with no main-hand weapon.
 local OFFHAND_SLOT = 6
-local BARE_HANDED = 7
 
 local function offhandWorn()
   local slot = Inventory.Find(interfaces.WORN_INV):GetSlot(OFFHAND_SLOT)
@@ -233,16 +233,16 @@ local isEssence = {}
 -- Every slot of the inventory with invID: ids, each one's item id when it is an Essence of Finality or false, and
 -- marks, a number each that changes with its item or count.
 local function readItems(invID)
-  local ids, marks = {}, {}
+  local essences, marks = {}, {}
   for i, slot in ipairs(Inventory.Find(invID):GetSlots()) do
     local objID = read(slot.obj, "id") or -1
     if isEssence[objID] == nil then
       isEssence[objID] = (read(slot.obj, "name") or ""):lower():find(ESSENCE_NAME, 1, true) ~= nil
     end
-    ids[i] = isEssence[objID] and objID
+    essences[i] = isEssence[objID] and objID
     marks[i] = objID * 0x100000000 + (read(slot, "count") or 0)
   end
-  return { ids = ids, marks = marks }
+  return { ids = essences, marks = marks }
 end
 
 -- Whether every slot of now holds the item and count it did in was, both lists of marks.
@@ -320,7 +320,7 @@ function adapter.hands()
     if off ~= -1 then
       hands = "dual"
     else
-      hands = (main ~= BARE_HANDED and not filled) and "two" or "one"
+      hands = (main ~= ids.BARE_HANDED and not filled) and "two" or "one"
     end
   end
   return hands
@@ -717,7 +717,7 @@ function adapter.nearbyNpcs(known)
   return nearby(allNpcs, npcOf, known)
 end
 
--- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as { entity, name, uid, attackable }.
+-- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as npcOf gives it.
 function adapter.entityNpc(e)
   return npcOf(e.npcEntity)
 end

@@ -13,6 +13,7 @@ local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 local swipe = require("src/elements/swipe")
 local tileicon = require("src/settings/tileicon")
+local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 local set = draw.set
 local pos = draw.pos
@@ -36,7 +37,6 @@ local TILE_BAR = 3
 local LIT_TILE_BAR = 5
 local COUNT_HEIGHT = 14
 -- A queued tile's border: a steady band, and a light segment that runs once around it each server tick.
-local SERVER_TICK = 0.6
 local BAND = 2
 local CHASE = 0xfff1c4
 local CHASE_SHARE = 0.3
@@ -158,9 +158,9 @@ function cooldowntile.create(layer, edged, clipped, swiped)
   return parts
 end
 
-local function labelOf(parts, font, horizontal, width, height)
+local function labelOf(parts, font, horizontal, height)
   local label = parts.edged and draw.edgedText or draw.text
-  return addPart(parts, label(parts.layer, font, horizontal, 0, 0, width, height))
+  return addPart(parts, label(parts.layer, font, horizontal, 0, 0, 0, height))
 end
 
 local function placeInitials(parts)
@@ -277,7 +277,7 @@ end
 -- Moves a queued tile's running segment to where it is since seconds after the server tick: once around the
 -- band each tick.
 local function showChase(parts, since)
-  runSegment(parts, parts.border.chase, (since % SERVER_TICK) / SERVER_TICK, CHASE_SHARE)
+  runSegment(parts, parts.border.chase, (since % util.TICK) / util.TICK, CHASE_SHARE)
 end
 
 -- Shows a tile's queued border as shown says, or hides it for nil, building it on the tile's first queue.
@@ -410,7 +410,7 @@ end
 -- Shows a cooling tile's whole seconds left, since seconds after the server tick its model was read at, rounded
 -- up so it reads 1 until the tick that readies it. Returns whether the label changed.
 local function showSeconds(parts, since)
-  local shown = math.max(1, math.ceil(parts.remaining - since - 1e-6))
+  local shown = util.secondsLeft(parts.remaining, since)
   if shown == parts.shown then
     return false
   end
@@ -502,9 +502,6 @@ local function showLabel(parts, label, r, content, look, rgb)
   styleFont(label, font, look, false, r.rgb or rgb, r.fonts ~= nil)
 end
 
--- The border of a tile whose effect is kept up, by its src/track/auras upkeep state.
-local UPKEEP_EDGES = { on = "none", ending = "solid", missing = "dashed" }
-
 -- The src/track/auras upkeep state a tile of model shows, or nil: a debuff's while the group shows debuffs on the
 -- target, and the spirits' while it shows running buffs.
 function cooldowntile.upkeep(model, display)
@@ -520,7 +517,7 @@ local function showRunning(parts, shown, running, barred, upkeep)
   local run = shown.look.highlights.run
   local rgb, edge = run.rgb, running and not barred and run.border or "none"
   if upkeep ~= nil then
-    rgb, edge = upkeep == "ending" and run.rgb or COLOURS.highlight, UPKEEP_EDGES[upkeep]
+    rgb, edge = highlight.upkeep(upkeep, run.rgb)
   end
   highlight.show(parts, "run", rgb, edge)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
@@ -570,7 +567,7 @@ local function showIcon(parts, model, shown, art, buff)
   set(parts.background, "hidden", false)
   set(parts.background, "rgb", art and art.background or shown.styles.background)
   if icon == nil and parts.initials == nil then
-    parts.initials = labelOf(parts, FONTS.small, ui.AlignMode.TOPLEFT, 0, 12)
+    parts.initials = labelOf(parts, FONTS.small, ui.AlignMode.TOPLEFT, 12)
     placeInitials(parts)
   end
   if parts.initials ~= nil then
@@ -636,7 +633,7 @@ function cooldowntile.show(parts, model, shown, art)
   -- The spirits' tile counts those up while one is missing.
   local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
   if parts.count == nil and count ~= nil and styles.count.on then
-    parts.count = labelOf(parts, FONTS.body, ui.AlignMode.TOPLEFT, 0, COUNT_HEIGHT)
+    parts.count = labelOf(parts, FONTS.body, ui.AlignMode.TOPLEFT, COUNT_HEIGHT)
   end
   if parts.count ~= nil then
     showLabel(parts, parts.count, styles.count, count, look)
@@ -646,7 +643,7 @@ function cooldowntile.show(parts, model, shown, art)
   -- a time needs its room.
   local nameStyle = model.item and styles.itemName or styles.name
   if parts.name == nil and nameStyle.on then
-    parts.name = labelOf(parts, FONTS.small, ui.AlignMode.CENTRE, 0, 12)
+    parts.name = labelOf(parts, FONTS.small, ui.AlignMode.CENTRE, 12)
   end
   if parts.name ~= nil then
     local name = model.item and model.short or model.name

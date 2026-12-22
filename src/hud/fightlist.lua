@@ -16,9 +16,7 @@ local PAD = 8
 local DATE_W = 48
 local DAMAGE_W = 44
 local RATE_W = 48
-local PANEL = 0x111417
 local LINE = 0x3a4047
-local GOLD = 0xffd24a
 
 fightlist.NONE = "No boss fights saved yet"
 
@@ -27,7 +25,7 @@ fightlist.NONE = "No boss fights saved yet"
 -- shows the src/settings/savedfights list under at, the meter's { x, y, w, h } on parent, or over it when there is no
 -- room below, with each fight's rate per "dps" or "dpm".
 function fightlist.create(parent, deps)
-  local box = popup.create(parent, PANEL, GOLD, function()
+  local box = popup.create(parent, draw.COLOURS.hudPanel, draw.COLOURS.gold, function()
     deps.changed(false)
   end)
   local list = { isOpen = box.isOpen, close = box.close }
@@ -44,7 +42,7 @@ function fightlist.create(parent, deps)
 
     local left = draw.textConfig(draw.FONTS.small, ui.AlignMode.TOPLEFT, draw.COLOURS.text)
     local right = draw.textConfig(draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, draw.COLOURS.text)
-    local gold = draw.textConfig(draw.FONTS.small, ui.AlignMode.TOPLEFT, GOLD)
+    local gold = draw.textConfig(draw.FONTS.small, ui.AlignMode.TOPLEFT, draw.COLOURS.gold)
     local inner = at.w - 2 * PAD
     for i, fight in ipairs(rows) do
       local rowY = 1 + (i - 1) * ROW

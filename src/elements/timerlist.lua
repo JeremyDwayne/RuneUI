@@ -8,6 +8,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local tileicon = require("src/settings/tileicon")
+local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 
 local timerlist = {}
@@ -23,7 +24,6 @@ timerlist.GAP = 2
 local TIME_W = 34
 local PAD = 4
 -- A server tick, past which a draining bar waits for the next tick's time.
-local TICK = 0.6
 
 -- Sorts by time left, untimed last, keeping the given order among equals.
 local function sooner(a, b)
@@ -134,7 +134,7 @@ local function fillWidth(s, since)
   if s.count then
     share = 1 - math.max(0, s.left - since) / s.full
   else
-    share = math.max(s.left - math.min(since, TICK), s.floor) / s.full
+    share = math.max(s.left - math.min(since, util.TICK), s.floor) / s.full
   end
   return math.floor(s.inner * math.max(0, math.min(1, share)))
 end
@@ -150,7 +150,7 @@ end
 -- Shows a cooling ability's whole seconds left, since seconds after the server tick, rounded up so it reads 1 until
 -- the tick that readies it.
 local function showSeconds(s, since)
-  local second = math.max(1, math.ceil(s.left - since - 1e-6))
+  local second = util.secondsLeft(s.left, since)
   if second ~= s.second then
     s.second = second
     set(s.time, "content", tostring(second))

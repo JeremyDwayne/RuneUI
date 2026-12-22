@@ -2,6 +2,7 @@
 -- background in the colour popup, and the right click menu's entries over its tile.
 local colourpicker = require("src/options/colourpicker")
 local iconeditor = require("src/options/iconeditor")
+local ids = require("src/data/ids")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 
@@ -137,7 +138,7 @@ function abilityicon.create(page, x, y, bar, mark)
     add(e, "Change icon", icons.open, t.key)
     add(e, "Background colour", openBackground, t)
     add(e, removeLabels[t.key], remove, t.key)
-    if t.key:sub(1, 7) == "WEAPON_" then
+    if ids.isWeapon(t.key) then
       local use = saved.fromEssence(t.key) and "Use from equipped weapon" or "Use from Essence of Finality"
       add(e, use, switchEssence, t.key)
     end

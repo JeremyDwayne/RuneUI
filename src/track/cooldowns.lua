@@ -1,7 +1,8 @@
 -- Tracks ability cooldown windows from var changes and builds cooldown group tiles.
--- Pure: main.lua feeds it var changes and server ticks, and src/game/adapter supplies the just-used ability.
+-- Pure: src/hud/abilities feeds it var changes and server ticks, and src/game/adapter supplies the just-used ability.
 local auras = require("src/track/auras")
 local buffmatch = require("src/track/buffmatch")
+local ids = require("src/data/ids")
 local spirits = require("src/data/spirits")
 
 local cooldowns = {}
@@ -22,13 +23,12 @@ cooldowns.STYLES = {
 -- weapons.
 local ATTACK_STYLES =
   { [1] = "magic", [5] = "melee", [6] = "melee", [8] = "ranged", [9] = "ranged", [10] = "ranged", [37] = "necromancy" }
-local BARE_HANDED = 7
 local NO_FORMS = {}
 local NO_STACKS = {}
 
 -- The just-used struct key of an Essence of Finality special, which is also its tile's key. It has no cooldown
 -- vars of its own: a stored special with a cooldown starts that special's vars, and one without starts none.
-local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+local ESSENCE = ids.ESSENCE_KEY
 local NO_AMULET = {}
 local NO_COOLDOWN = {}
 -- The slot of a weapon special whose weapon has to be equipped first: no key, and not usable.
@@ -37,7 +37,7 @@ local UNWORN = { usable = false }
 -- That tile counts the cooldown of the special of the weapon worn now. Each weapon special also has a tile of its
 -- own, keyed WEAPON_<NAME>.
 local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
-local WEAPON = "WEAPON_"
+local WEAPON = ids.WEAPON_KEY
 -- Each spirit's conjure and command keys, by either: the action bar's slot holds the conjure until the spirit is up,
 -- and the command while it is.
 local SPIRITS = {}
@@ -228,7 +228,7 @@ function cooldowns.tracker(fromEssence)
       return
     end
     if name == "COMBATV2_MAINHAND_STYLE" then
-      if new ~= BARE_HANDED then
+      if new ~= ids.BARE_HANDED then
         weaponStyle = ATTACK_STYLES[new]
       end
       changed = true
@@ -249,7 +249,7 @@ function cooldowns.tracker(fromEssence)
     local key, edge = name:match("^COMBATV2_COOLDOWN_(.+)_(%u+)$")
     if key == nil then
       key, edge = name:match("^COMBATV2_ABILITY_WEAPON_COOLDOWN_(.+)_(%u+)$")
-      key = key and "WEAPON_" .. key
+      key = key and WEAPON .. key
     end
     if edge ~= "START" and edge ~= "END" then
       return

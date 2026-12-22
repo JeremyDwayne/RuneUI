@@ -22,8 +22,6 @@ local DRAG_START = 3
 -- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
 local BOX_WAIT = 5
 local SIZE = minimapicon.SIZE
-local TILE = 0x111417
-local GOLD = 0xffd24a
 
 -- The point t of the way round box's border, { x, y, w, h }, clockwise from its top left corner.
 function minimapicon.point(box, t)
@@ -78,8 +76,8 @@ function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
   -- The backing: the round image, or a gold edged tile when there is none or the client refuses it as a sprite.
-  local handle = draw.hitArea(draw.rect(layer, GOLD, 0, 0, SIZE, SIZE))
-  local face = draw.rect(layer, TILE, 1, 1, SIZE - 2, SIZE - 2)
+  local handle = draw.hitArea(draw.rect(layer, draw.COLOURS.gold, 0, 0, SIZE, SIZE))
+  local face = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, SIZE - 2, SIZE - 2)
   if deps.ring ~= nil then
     local backing = draw.new(ui.Sprite, layer)
     draw.size(backing, SIZE, SIZE)
@@ -92,7 +90,7 @@ function minimapicon.create(root, deps)
   end
   local letter = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, SIZE, SIZE)
   set(letter, "content", "R")
-  set(letter, "rgb", GOLD)
+  set(letter, "rgb", draw.COLOURS.gold)
   if deps.image ~= nil then
     local inset = (SIZE - ICON) // 2
     local sprite = draw.new(ui.Sprite, layer)

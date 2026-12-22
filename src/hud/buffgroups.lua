@@ -7,9 +7,6 @@ local view = require("src/elements/view")
 
 local buffgroups = {}
 
--- The most icons a group shows, as an aura row.
-local MAX_SHOWN = 10
-
 -- deps: { elements = the HUD's elements by name, saved = src/settings/settings, create(name, record) returning a new
 -- src/elements/aurarow in the current look for the src/settings/savedauras group record }. Returns { update, hovered,
 -- step }.
@@ -72,9 +69,6 @@ function buffgroups.create(deps)
       local shown = on and group.on
       if shown then
         for _, entry in ipairs(group.sprites) do
-          if #list >= MAX_SHOWN then
-            break
-          end
           local model = modelOf(find, entry)
           if model then
             list[#list + 1] = model

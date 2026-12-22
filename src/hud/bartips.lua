@@ -8,6 +8,7 @@ local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
 local hudparts = require("src/elements/hudparts")
 local style = require("src/settings/style")
+local util = require("src/lib/util")
 
 -- What builds and spends each stack bar's stacks, and its key: held is a filled block's label, full the highlighted
 -- ones', nil for a bar that highlights none, and ready the state while a full bar buffs the next hit. marks are the
@@ -182,7 +183,7 @@ local function castTip(model, own)
   local rgb = own.rgb or style.STYLE_COLOURS[model.style] or bardefs.BY_NAME.castbar.rgb
   return {
     title = model.name,
-    left = string.format("%.1fs left", model.ticksLeft * 0.6),
+    left = string.format("%.1fs left", model.ticksLeft * util.TICK),
     right = string.format("%.1fs in all", model.duration),
     info = model.isCast and "The ability you are casting. The bar fills until it goes off."
       or "The ability you are channelling. The bar empties until it ends.",

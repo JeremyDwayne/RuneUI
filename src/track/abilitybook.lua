@@ -33,7 +33,7 @@ local COOLDOWN_KEYS = {
   ATTACK_DIVE = "ATTACK_BLADED_DIVE",
 }
 local STRUCT = "COMBATV2_ABILITY_"
-local ESSENCE = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+local ESSENCE = ids.ESSENCE_KEY
 -- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no
 -- cooldown, so their tiles show their keybind and stay ready.
 local NAMED = {
@@ -149,7 +149,7 @@ local AMMO_ENTRY = {
 -- The items a bar can hold for their action bar slot's keybind, by key. src/data/presets names each.
 local ITEMS = { "ITEM_VULNERABILITY_BOMB" }
 -- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
-local WEAPON = "WEAPON_"
+local WEAPON = ids.WEAPON_KEY
 local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
 -- The skill an ability's level is in, by the first word of its struct's name.
 local SKILLS = {

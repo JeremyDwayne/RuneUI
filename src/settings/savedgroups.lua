@@ -5,6 +5,7 @@
 local buffmatch = require("src/track/buffmatch")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
+local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
@@ -247,16 +248,15 @@ local function readGroups(store)
   return groups, added, true, readOrder(index.order, savedgroups.saved(store))
 end
 
-local ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
-local ESSENCE = presets.INFO[ESSENCE_KEY]
+local ESSENCE = presets.INFO[ids.ESSENCE_KEY]
 
 -- Saved names and icons by ability key. A stored special saved under the Essence of Finality's name is left
 -- out, as the amulet has its own key, and so is a weapon special's, which took the shared special attack icon.
 local function readKnown(saved)
   local known = {}
   for key, info in pairs(util.tableOr(saved)) do
-    local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ESSENCE_KEY
-      or type(key) == "string" and key:sub(1, 7) == "WEAPON_"
+    local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ids.ESSENCE_KEY
+      or type(key) == "string" and ids.isWeapon(key)
     if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
       known[key] = { name = type(info.name) == "string" and info.name or nil, icon = icon }

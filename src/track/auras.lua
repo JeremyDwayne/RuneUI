@@ -1,5 +1,5 @@
 -- Tracks buffs and debuffs from the native bars' slot labels and builds the four aura rows.
--- Pure: main.lua feeds it src/game/adapter's slot reads once per server tick.
+-- Pure: src/hud/buffhud and combathud feed it src/game/adapter's slot reads once per server tick.
 local families = require("src/data/families")
 local spirits = require("src/data/spirits")
 local util = require("src/lib/util")

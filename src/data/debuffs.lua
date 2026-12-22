@@ -6,7 +6,7 @@ local ids = require("src/data/ids")
 -- and count the varbit, or countVar the var, holding its stacks. ticks is its length from cause, the ability or spell
 -- that applies it, or causes gives a length for each: what its description states, in ticks of 0.6 s. A debuff with
 -- no length lasts until it is spent or the target dies. untracked marks one the row leaves out until the player adds
--- it. stylua: ignore
+-- it.
 local debuffs = {
   -- ability is the cooldown key of an ability that can keep a debuff up, as it is no shorter than the cooldown.
   {

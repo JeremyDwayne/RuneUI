@@ -33,7 +33,7 @@ end
 -- for them all.
 local SPECIALS = list({
   { "CONSTITUTION_SPECIAL_ATTACK", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
-  { "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET", "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
+  { ids.ESSENCE_KEY, "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
 })
 
 -- Major and Rotation keys by combat style, in display order. Every Rotation list runs from what builds to what
@@ -194,7 +194,7 @@ for _, lists in pairs(presets.STYLES) do
   end
 end
 -- The tile for the ammo worn, which src/track/ammo names, as ranged swaps it for a burst.
-table.insert(presets.STYLES.ranged.major, 1, "AMMO_IN_USE")
+table.insert(presets.STYLES.ranged.major, 1, ids.AMMO_KEY)
 
 -- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind.
 presets.UTILITY = list({

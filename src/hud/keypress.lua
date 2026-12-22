@@ -1,5 +1,5 @@
 -- Tracks the key the player last pressed, written as the game's action bars write a keybind, such as "Q", "F5" or
--- "c-E", so the cooldown tile bound to it can light up. Pure: main.lua feeds it key events and time.
+-- "c-E", so the cooldown tile bound to it can light up. Pure: src/hud/keys feeds it key events and time.
 local keypress = {}
 
 -- Seconds a press waits before it shows, for a text field to take a typed key, and seconds after the press until a

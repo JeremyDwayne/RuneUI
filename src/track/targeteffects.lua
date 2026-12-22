@@ -1,6 +1,6 @@
 -- Tracks the debuffs on the player's target from the game's target effect vars, and times the ones whose length
 -- is known, for the target frame. It remembers each target's running timers, so swapping away and back keeps
--- them. Pure: main.lua feeds it var changes, server ticks, and the target and debuffs shown.
+-- them. Pure: src/hud/combathud feeds it var changes, server ticks, and the target and debuffs shown.
 local debuffs = require("src/data/debuffs")
 local util = require("src/lib/util")
 

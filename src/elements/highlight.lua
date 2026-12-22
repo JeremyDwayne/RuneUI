@@ -101,4 +101,13 @@ function highlight.hide(tile, key)
   end
 end
 
+-- The colour and border, a src/settings/style RUN_BORDERS id, that mark an icon whose effect is kept up, by its
+-- src/track/auras upkeep state: solid in rgb near its end, dashed in white while missing, none while on.
+function highlight.upkeep(state, rgb)
+  if state == "ending" then
+    return rgb, "solid"
+  end
+  return draw.COLOURS.highlight, state == "missing" and "dashed" or "none"
+end
+
 return highlight

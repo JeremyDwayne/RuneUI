@@ -1,10 +1,11 @@
 -- Tracks the player's fights for the damage meter: when one starts and ends, the damage the game's Metrics total
--- gained in it, and the abilities cast. Pure: main.lua feeds it var changes and server ticks, and src/game/adapter
--- reads the total and the just-used ability.
+-- gained in it, and the abilities cast. Pure: src/hud/damagemeter feeds it var changes and server ticks, and
+-- src/game/adapter reads the total and the just-used ability.
+local util = require("src/lib/util")
+
 local fights = {}
 
 -- Seconds in a server tick.
-local TICK_SECONDS = 0.6
 -- Server ticks out of combat that end a fight.
 fights.GRACE = 10
 -- The most ticks out of combat a boss bar that still names the fight's boss holds it open, enough for a phase
@@ -55,18 +56,18 @@ end
 
 -- Server ticks as minutes and seconds, such as "2:10".
 function fights.clock(ticks)
-  local seconds = math.floor(ticks * TICK_SECONDS)
+  local seconds = math.floor(ticks * util.TICK)
   return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
 -- Damage over a fight's ticks, per second.
 function fights.dps(damage, ticks)
-  return math.floor(damage / (math.max(ticks, 1) * TICK_SECONDS) + 0.5)
+  return math.floor(damage / (math.max(ticks, 1) * util.TICK) + 0.5)
 end
 
 -- Damage over a fight's ticks, per minute.
 function fights.dpm(damage, ticks)
-  return math.floor(damage * 60 / (math.max(ticks, 1) * TICK_SECONDS) + 0.5)
+  return math.floor(damage * 60 / (math.max(ticks, 1) * util.TICK) + 0.5)
 end
 
 -- The fight on boss with the most damage per second among saved src/settings/savedfights fights, or nil.

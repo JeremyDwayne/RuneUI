@@ -1,5 +1,19 @@
--- Icon ids for the data modules. The client gives nil for a name it lacks, which these leave out.
+-- Ids several modules share. The client gives nil for a name it lacks, which item and list leave out.
 local ids = {}
+
+-- What COMBATV2_MAINHAND_STYLE holds with no main-hand weapon.
+ids.BARE_HANDED = 7
+
+-- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the Essence of
+-- Finality's and the ammo in use's.
+ids.WEAPON_KEY = "WEAPON_"
+ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
+ids.AMMO_KEY = "AMMO_IN_USE"
+
+-- Whether tile key is a weapon special's.
+function ids.isWeapon(key)
+  return key:sub(1, #ids.WEAPON_KEY) == ids.WEAPON_KEY
+end
 
 -- The icon of item obj as a buff bar slot showing one reads it, minus the item's id, or nil for nil.
 function ids.item(obj)

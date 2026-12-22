@@ -523,7 +523,7 @@ local rows = {
   { sprite = id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, name = "Soulfire", struct = "COMBATV2_ABILITY_WEAPON_SOULFIRE_DOT_HIT", source = "Weapons and items", kind = "target", cause = "Roar of Awakening" },
 }
 
--- Names a tooltip gives an icon that no row does. info is RuneUI's line for an item the game gives none, and the
+-- Names a tooltip gives an icon that no row does, or in place of its row's. info is RuneUI's line for an item the game gives none, and the
 -- others show their struct's description.
 local extra = {
   { sprite = item(id.Obj.ABYSSALS_ABYSSAL_WHIP_NEW), name = "Abyssal Parasite", info = "A bleed that deals more with each stack" },

@@ -50,10 +50,10 @@ style.FAMILIES = {
 }
 
 style.EDGES = {
-  { id = "none", label = "None" },
-  { id = "shadow", label = "Shadow" },
-  { id = "outline", label = "Outline" },
-  { id = "outlineShadow", label = "Outline + shadow" },
+  { id = "none", label = "None", outline = false, shadow = false },
+  { id = "shadow", label = "Shadow", outline = false, shadow = true },
+  { id = "outline", label = "Outline", outline = true, shadow = false },
+  { id = "outlineShadow", label = "Outline + shadow", outline = true, shadow = true },
 }
 
 -- Auto draws white, and dark text over a fill style.dark picks.
@@ -123,7 +123,7 @@ style.DEFAULT_COLOURS = {
   prayerColour = style.FRAME_COLOURS.prayer,
   windowFrameColour = 0x3a8dde,
   windowBackgroundColour = 0x404040,
-  -- Bosses' names in the game's overhead yellow, players' and NPCs fighting the player in white and the rest grey.
+  -- Bosses' names in the game's overhead yellow, every other name in white.
   plateNameColour = 0xffffff,
   plateBossColour = 0xffff00,
   plateEnemyColour = 0xffffff,
@@ -351,7 +351,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
   local looks = {}
   for id, tier in pairs(tiers) do
     local family = tier.font == "hud" and appearance.font or tier.font
-    local edge = tier.edge == "hud" and appearance.edge or tier.edge
+    local edge = style.find(style.EDGES, tier.edge == "hud" and appearance.edge or tier.edge)
     local textColour =
       style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
     local rgb = style.partyRgb(tier.colour, equippedStyle)
@@ -360,8 +360,8 @@ local function partyLooks(tiers, appearance, equippedStyle)
       labels = tier.labels,
       family = family,
       tagFont = noto[tier.tagSize],
-      outline = edge == "outline" or edge == "outlineShadow",
-      shadow = edge == "shadow" or edge == "outlineShadow",
+      outline = edge.outline,
+      shadow = edge.shadow,
       text = textColour.rgb,
       bright = textColour.id == "auto" and style.dark(rgb),
     }
@@ -392,8 +392,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
   for _, row in ipairs(aurarows) do
     auras[row.name] = { size = appearance[row.name .. "Icon"] }
   end
-  local edge = appearance.edge
-  local plateEdge = appearance.plateEdge
+  local edge = style.find(style.EDGES, appearance.edge)
+  local plateEdge = style.find(style.EDGES, appearance.plateEdge)
   local function plateRgb(field)
     return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
   end
@@ -405,8 +405,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     labels = appearance.labels,
     family = appearance.font,
     step = appearance.textStep,
-    outline = edge == "outline" or edge == "outlineShadow",
-    shadow = edge == "shadow" or edge == "outlineShadow",
+    outline = edge.outline,
+    shadow = edge.shadow,
     auto = textColour.id == "auto",
     text = textColour.rgb,
     player = style.barRgb("playerColour", appearance.playerColour, equippedStyle),
@@ -436,8 +436,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       name = plateRgb("plateNameColour"),
       boss = plateRgb("plateBossColour"),
       enemy = plateRgb("plateEnemyColour"),
-      outline = plateEdge == "outline" or plateEdge == "outlineShadow",
-      shadow = plateEdge == "shadow" or plateEdge == "outlineShadow",
+      outline = plateEdge.outline,
+      shadow = plateEdge.shadow,
       shortNames = appearance.shortBossNames,
     },
   }

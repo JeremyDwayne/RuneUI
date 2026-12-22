@@ -103,16 +103,10 @@ local function hideAura(parts)
   flash.stop(parts)
 end
 
--- The colour and border that mark a src/track/auras model's icon in look, dashed while it is missing and solid near
--- its end, or nil and "none" for neither, and with look's upkeepBorder off.
+-- The colour and border that mark a src/track/auras model's icon in look, as highlight.upkeep, none with look's
+-- upkeepBorder off.
 local function markOf(model, look)
-  local upkeep = look.upkeepBorder and auras.upkeep(model) or "on"
-  if upkeep == "ending" then
-    return look.highlights.run.rgb, "solid"
-  elseif upkeep == "missing" then
-    return COLOURS.highlight, "dashed"
-  end
-  return nil, "none"
+  return highlight.upkeep(look.upkeepBorder and auras.upkeep(model) or "on", look.highlights.run.rgb)
 end
 
 -- Shows a src/track/auras model on parts with its left side at x, inside a ring of the colour ring for a debuff, in

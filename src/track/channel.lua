@@ -1,5 +1,6 @@
 -- Tracks the player's current channel, such as Asphyxiate or Rapid Fire, for the cast bar.
--- Pure: main.lua feeds it var changes and server ticks, and src/game/adapter reads the channelled ability's struct.
+-- Pure: src/hud/combathud feeds it var changes and server ticks, and src/game/adapter reads the channelled ability's
+-- struct.
 local cooldowns = require("src/track/cooldowns")
 
 local channel = {}

@@ -45,17 +45,13 @@ local BUTTON_H = 20
 local GRIP = 12
 -- The fewest rows the abilities show for a scrollbar to fit beside them.
 local BAR_ROWS = 3
--- Pixels the abilities scroll for each unit the wheel reports.
-local WHEEL_STEP = 48
 
-local PANEL = 0x111417
 local EDGE = 0x5c6570
 local TRACK = 0x2a3238
 local FILL = 0x3f6fa8
 -- The edge of an ability's tile.
 local TILE_EDGE = 0x8a94a0
 -- The rate of a fight in progress, against white for the last fight's.
-local LIVE = 0xffd24a
 local WARN = 0xffb347
 -- The grip's squares, each { x, y } of a 2 px square, as steps up to its corner.
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
@@ -86,7 +82,7 @@ function meter.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   -- The panel's edge takes the wheel and the hover, and stops clicks reaching the game under the panel.
   local edge = draw.hitArea(draw.rect(layer, EDGE, 0, 0, 0, 0))
-  local fill = draw.rect(layer, PANEL, 1, 1, 0, 0)
+  local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   local line = draw.rect(layer, EDGE, PAD, TOTALS_END + 3, 0, 1)
   local warnings = draw.new(ui.Canvas, layer)
   local rows = draw.new(ui.Canvas, layer)
@@ -119,7 +115,7 @@ function meter.create(root, deps)
     },
   }
   -- The fights button: three lines on a tile, over a clear hit area.
-  local buttonHit = draw.hitArea(draw.rect(layer, PANEL, 0, PAD - 1, BUTTON_W, BUTTON_H))
+  local buttonHit = draw.hitArea(draw.rect(layer, draw.COLOURS.hudPanel, 0, PAD - 1, BUTTON_W, BUTTON_H))
   set(buttonHit, "alpha", 0)
   local button = draw.new(ui.Canvas, layer)
   size(button, BUTTON_W, BUTTON_H)
@@ -131,7 +127,7 @@ function meter.create(root, deps)
   end
   set(grip, "hidden", true)
   -- The corner under the grip, which a src/ui/grab drags.
-  local corner = draw.hitArea(draw.rect(layer, PANEL, 0, 0, GRIP, GRIP))
+  local corner = draw.hitArea(draw.rect(layer, draw.COLOURS.hudPanel, 0, 0, GRIP, GRIP))
   set(corner, "alpha", 0)
   set(layer, "hidden", true)
 
@@ -228,7 +224,7 @@ function meter.create(root, deps)
     listOpen = open
     local edged = open and 2 or 1
     button:Clear()
-    button:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and LIVE or TILE_EDGE))
+    button:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and draw.COLOURS.gold or TILE_EDGE))
     button:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
     for i = 0, 2 do
       button:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
@@ -328,7 +324,7 @@ function meter.create(root, deps)
     if measured then
       local per = settings.meterRate
       set(rate, "content", fights.short(model[per]) .. " " .. per)
-      set(rate, "rgb", heads[3].style.rgb or model.active and LIVE or draw.COLOURS.text)
+      set(rate, "rgb", heads[3].style.rgb or model.active and draw.COLOURS.gold or draw.COLOURS.text)
       set(total, "content", fights.short(model.damage) .. " total")
     elseif not fight then
       set(total, "content", meter.NO_FIGHT)
@@ -465,7 +461,7 @@ function meter.create(root, deps)
   })
 
   on(edge, "ONSCROLLWHEEL", function(_, delta)
-    scrollTo(scroll + math.floor(delta * WHEEL_STEP + 0.5))
+    scrollTo(scroll + scrollbar.turned(delta))
   end)
   on(edge, "ONMOUSEOVER", function()
     onPanel = true

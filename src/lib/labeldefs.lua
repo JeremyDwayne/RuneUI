@@ -1,6 +1,5 @@
 -- Declares the labels an element draws, as a list of { id, label, default }: the name its Labels table shows and the
--- src/settings/labels setting it starts with. Pure, and requires nothing, so the data modules src/settings/style
--- reads can use it.
+-- src/settings/labels setting it starts with. Pure.
 local labeldefs = {}
 
 -- A label at place, 1 to 9 across then down from the top left, that shows unless on is false.

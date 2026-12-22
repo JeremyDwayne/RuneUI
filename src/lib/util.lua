@@ -1,6 +1,9 @@
 -- Small helpers on plain Lua values, shared by the pure modules and the pages.
 local util = {}
 
+-- Seconds in a server tick.
+util.TICK = 0.6
+
 -- The index of value in list, or nil.
 function util.indexOf(list, value)
   for i, v in ipairs(list) do
@@ -13,6 +16,11 @@ end
 -- n as an integer when it is a whole number, since PersistentDB hands every number back as a float.
 function util.whole(n)
   return math.tointeger(n) or n
+end
+
+-- The whole seconds to show of left, since seconds after it was read, rounded up so it reads 1 until none are left.
+function util.secondsLeft(left, since)
+  return math.max(1, math.ceil(left - since - 1e-6))
 end
 
 -- value when it is a table, such as one read from the store, or a new one.

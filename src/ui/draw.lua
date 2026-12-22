@@ -23,6 +23,9 @@ draw.COLOURS = {
   dimText = 0xc7ccd1,
   tooltipEdge = 0x3a3632,
   highlight = 0xffffff,
+  -- The damage meter's and the minimap button's face and gold.
+  hudPanel = 0x111417,
+  gold = 0xffd24a,
   -- Edit mode and tooltip palette: warm near-black panels and a teal accent.
   panel = 0x110f0c,
   popup = 0x1a1816,

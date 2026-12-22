@@ -390,7 +390,7 @@ function nameplates.create(root, deps)
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
         local wanted = (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name)
-        drawEntry(entry, wanted, look[entry.tier or "idle"])
+        drawEntry(entry, wanted, look[entry.tier])
       end
     end
   end

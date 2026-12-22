@@ -119,7 +119,7 @@ ammo.SAMPLE = {
 }
 
 -- The cooldown key of the Ammo in use tile a cooldown bar can hold, and its name.
-ammo.KEY = "AMMO_IN_USE"
+ammo.KEY = ids.AMMO_KEY
 ammo.NAME = "Ammo in use"
 
 -- The src/track/cooldowns tile model of the Ammo in use tile for model, an ammo.model or nil. It is always ready,

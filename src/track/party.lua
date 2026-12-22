@@ -25,7 +25,7 @@ party.TIER_DEFAULTS = {
 -- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before
 -- starting the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or
 -- "up": the grid starts at the opposite corner, which stays put as the group grows.
-local GRID_DEFAULTS = { fill = "rows", growX = "right", growY = "down" }
+local GRID_DEFAULTS = { growX = "right", growY = "down" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
 -- colour, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
