@@ -1,281 +1,202 @@
 -- Buff families a profile can keep up, such as Overload or Antifire. A family is up while any of its members shows on
 -- the game's buff bar, so an elder overload salve keeps up Overload, Prayer renewal, Antifire and Antipoison at once.
--- A member is the icon a buff bar slot reads: a sprite id, or minus an item id for a slot showing an item. Which icon a
--- potion's buff shows is unconfirmed for most, so each family lists every likely one, and a family's missing tile
--- only shows after one of its members has. Pure data and lookup.
+-- A buff bar slot shows an effect's own sprite or an item, so each family's members are its effect's sprite and the
+-- potions, flasks and mixes that give it, picked by the client's item names, each at its full dose. Pure.
+local ids = require("src/ids")
+
 local families = {}
 
--- The sprites given, without the names the client lacks, which resolve to nil.
-local function sprites(...)
-  local out = {}
-  for i = 1, select("#", ...) do
-    local sprite = select(i, ...)
-    if sprite ~= nil then
-      out[#out + 1] = sprite
-    end
-  end
-  return out
-end
-
--- The items given as the minus ids a buff bar slot reads them as, without the names the client lacks.
-local function items(...)
-  local out = sprites(...)
-  for i, item in ipairs(out) do
-    out[i] = -item
-  end
-  return out
-end
-
--- The lists given joined into one.
-local function members(...)
-  local out = {}
-  for _, list in ipairs({ ... }) do
-    table.move(list, 1, #list, #out + 1, out)
-  end
-  return out
-end
-
--- Every family in the order its missing tiles show, each { id, name, members }.
+-- Every family in the order its missing tiles show. The loop below gives each its members, as src/adapter reads a slot:
+-- a sprite id, or minus an item id.
 families.LIST = {
   {
     id = "overload",
     name = "Overload",
-    members = members(
-      sprites(
-        id.Sprite.COMBAT_ICON_BUFF_0 -- Overloaded dummy ability sprite
-      ),
-      items(
-        id.Obj._4DOSEOVERLOAD, -- overload 4-dose
-        id.Obj.BIGPOT_6DOSEOVERLOAD, -- overload flask 6
-        id.Obj._6DOSECOMBOOVERLOAD, -- overload salve 6
-        id.Obj._6DOSECOMBOSUPREMEOVERLOAD, -- supreme overload salve 6
-        id.Obj._6DOSE2COMBOSUPREMEOVERLOAD, -- supreme overload salve variant 2, 6
-        id.Obj._6DOSECOMBOELDEROVERLOAD, -- elder overload salve 6, seen on the buff bar
-        id.Obj._6DOSE2COMBOELDEROVERLOAD, -- elder overload salve variant 2, 6
-        id.Obj._6DOSECOMBORENEWOVERLOAD, -- renewal overload combo 6, likely holy overload
-        id.Obj._6DOSECOMBOANTIFIREOVERLOAD, -- antifire overload combo 6, likely searing overload
-        id.Obj._6DOSECOMBOAGGROOVERLOAD, -- aggroverload 6
-        id.Obj._6DOSECOMBORENEWAGGROOVERLOAD -- renewal aggroverload 6
-      )
+    sprite = id.Sprite.COMBAT_ICON_BUFF_0,
+    items = ids.list(
+      id.Obj._4DOSEOVERLOAD,
+      id.Obj.BIGPOT_6DOSEOVERLOAD,
+      id.Obj._6DOSECOMBOOVERLOAD,
+      id.Obj._6DOSECOMBOSUPREMEOVERLOAD,
+      id.Obj._6DOSE2COMBOSUPREMEOVERLOAD,
+      id.Obj._6DOSECOMBOELDEROVERLOAD,
+      id.Obj._6DOSE2COMBOELDEROVERLOAD,
+      id.Obj._6DOSECOMBORENEWOVERLOAD,
+      id.Obj._6DOSECOMBOANTIFIREOVERLOAD,
+      id.Obj._6DOSECOMBOAGGROOVERLOAD,
+      id.Obj._6DOSECOMBORENEWAGGROOVERLOAD
     ),
   },
   {
     id = "prayerRenewal",
     name = "Prayer renewal",
-    members = members(
-      sprites(
-        id.Sprite.COMBATV2_PRAYER_RESTORE_ICON -- prayer renewal buff icon, seen on the buff bar
-      ),
-      items(
-        id.Obj._4DOSEPRAYERRENEW, -- prayer renewal 4
-        id.Obj.BIGPOT_6DOSEPRAYERRENEW, -- prayer renewal flask 6
-        id.Obj._6DOSECOMBOPRAYERRENEW, -- prayer renewal combo 6
-        id.Obj._6DOSECOMBORENEWANTIFIRE, -- renewal+antifire combo 6
-        id.Obj._6DOSECOMBORENEWOVERLOAD, -- renewal overload combo 6
-        id.Obj._6DOSECOMBORENEWAGGROOVERLOAD, -- renewal aggroverload 6
-        id.Obj._6DOSECOMBOELDEROVERLOAD, -- elder overload salve 6
-        id.Obj._6DOSE2COMBOELDEROVERLOAD -- elder overload salve variant 2, 6
-      )
+    sprite = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON,
+    items = ids.list(
+      id.Obj._4DOSEPRAYERRENEW,
+      id.Obj.BIGPOT_6DOSEPRAYERRENEW,
+      id.Obj._6DOSECOMBOPRAYERRENEW,
+      id.Obj._6DOSECOMBORENEWANTIFIRE,
+      id.Obj._6DOSECOMBORENEWOVERLOAD,
+      id.Obj._6DOSECOMBORENEWAGGROOVERLOAD,
+      id.Obj._6DOSECOMBOELDEROVERLOAD,
+      id.Obj._6DOSE2COMBOELDEROVERLOAD
     ),
   },
   {
     id = "weaponPoison",
     name = "Weapon poison",
-    members = members(
-      sprites(
-        id.Sprite.BUFF_ICON_WEAPON_POISON -- Poisonous buff icon
-      ),
-      items(
-        id.Obj._4DOSEWEAPONPOISON, -- weapon poison 4
-        id.Obj.BIGPOT_6DOSEWEAPONPOISON, -- weapon poison flask 6
-        id.Obj._4DOSEWEAPONPOISONPLUS, -- weapon poison+ 4
-        id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUS, -- weapon poison+ flask 6
-        id.Obj._4DOSEWEAPONPOISONPLUSPLUS, -- weapon poison++ 4
-        id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUSPLUS, -- weapon poison++ flask 6
-        id.Obj._4DOSEWEAPONPOISONPLUSPLUSPLUS, -- weapon poison+++ 4
-        id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUSPLUSPLUS -- weapon poison+++ flask 6
-      )
+    sprite = id.Sprite.BUFF_ICON_WEAPON_POISON,
+    items = ids.list(
+      id.Obj._4DOSEWEAPONPOISON,
+      id.Obj.BIGPOT_6DOSEWEAPONPOISON,
+      id.Obj._4DOSEWEAPONPOISONPLUS,
+      id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUS,
+      id.Obj._4DOSEWEAPONPOISONPLUSPLUS,
+      id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUSPLUS,
+      id.Obj._4DOSEWEAPONPOISONPLUSPLUSPLUS,
+      id.Obj.BIGPOT_6DOSEWEAPONPOISONPLUSPLUSPLUS
     ),
   },
   {
     id = "antifire",
     name = "Antifire",
-    members = members(
-      sprites(
-        id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE -- anti-fire buff icon, seen on the buff bar
-      ),
-      items(
-        id.Obj._4DOSE1ANTIDRAGON, -- antifire 4
-        id.Obj.BIGPOT_6DOSE1ANTIDRAGON, -- antifire flask 6
-        id.Obj._4DOSE2ANTIDRAGON, -- super antifire 4
-        id.Obj.BIGPOT_6DOSE2ANTIDRAGON, -- super antifire flask 6
-        id.Obj._4DOSEEXTENDED2ANTIDRAGON, -- extended super antifire 4
-        id.Obj.BIGPOT_6DOSEEXTENDED2ANTIDRAGON, -- extended super antifire flask 6
-        id.Obj._6DOSECOMBOANTIDRAGON, -- antifire combo 6, kind unknown
-        id.Obj._6DOSECOMBORENEWANTIFIRE, -- renewal+antifire combo 6
-        id.Obj._6DOSECOMBOANTIFIREOVERLOAD, -- antifire overload combo 6
-        id.Obj._6DOSECOMBOELDEROVERLOAD, -- elder overload salve 6
-        id.Obj._6DOSE2COMBOELDEROVERLOAD -- elder overload salve variant 2, 6
-      )
+    sprite = id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE,
+    items = ids.list(
+      id.Obj._4DOSE1ANTIDRAGON,
+      id.Obj.BIGPOT_6DOSE1ANTIDRAGON,
+      id.Obj._4DOSE2ANTIDRAGON,
+      id.Obj.BIGPOT_6DOSE2ANTIDRAGON,
+      id.Obj._4DOSEEXTENDED2ANTIDRAGON,
+      id.Obj.BIGPOT_6DOSEEXTENDED2ANTIDRAGON,
+      id.Obj._6DOSECOMBOANTIDRAGON,
+      id.Obj._6DOSECOMBORENEWANTIFIRE,
+      id.Obj._6DOSECOMBOANTIFIREOVERLOAD,
+      id.Obj._6DOSECOMBOELDEROVERLOAD,
+      id.Obj._6DOSE2COMBOELDEROVERLOAD
     ),
   },
   {
     id = "antisanguine",
     name = "Antisanguine",
-    members = members(items(
-      id.Obj._4DOSEANTISANGUINE, -- antisanguine 4
-      id.Obj.BIGPOT_6DOSEANTISANGUINE -- antisanguine flask 6
-    )),
+    items = ids.list(id.Obj._4DOSEANTISANGUINE, id.Obj.BIGPOT_6DOSEANTISANGUINE),
   },
   {
     id = "antipoison",
     name = "Antipoison",
-    members = members(
-      sprites(
-        id.Sprite.BUFF_ICON_ANTI_POISON -- anti-poison buff icon, seen on the buff bar
-      ),
-      items(
-        id.Obj._4DOSEANTIPOISON, -- antipoison 4
-        id.Obj.BIGPOT_6DOSEANTIPOISON, -- antipoison flask 6
-        id.Obj._4DOSE2ANTIPOISON, -- super antipoison 4
-        id.Obj.BIGPOT_6DOSE2ANTIPOISON, -- super antipoison flask 6
-        id.Obj.ANTIDOTEPLUS4, -- antipoison+ 4
-        id.Obj.BIGPOT_6DOSEANTIDOTEPLUS, -- antipoison+ flask 6
-        id.Obj.ANTIDOTEPLUSPLUS4, -- antipoison++ 4
-        id.Obj.BIGPOT_6DOSEANTIDOTEPLUSPLUS, -- antipoison++ flask 6
-        id.Obj._6DOSECOMBOELDEROVERLOAD, -- elder overload salve 6
-        id.Obj._6DOSE2COMBOELDEROVERLOAD, -- elder overload salve variant 2, 6
-        id.Obj.SANFEW_SALVE_4_DOSE, -- sanfew serum 4
-        id.Obj.BIGPOT_6DOSESANFEW_SALVE -- sanfew serum flask 6
-      )
+    sprite = id.Sprite.BUFF_ICON_ANTI_POISON,
+    items = ids.list(
+      id.Obj._4DOSEANTIPOISON,
+      id.Obj.BIGPOT_6DOSEANTIPOISON,
+      id.Obj._4DOSE2ANTIPOISON,
+      id.Obj.BIGPOT_6DOSE2ANTIPOISON,
+      id.Obj.ANTIDOTEPLUS4,
+      id.Obj.BIGPOT_6DOSEANTIDOTEPLUS,
+      id.Obj.ANTIDOTEPLUSPLUS4,
+      id.Obj.BIGPOT_6DOSEANTIDOTEPLUSPLUS,
+      id.Obj._6DOSECOMBOELDEROVERLOAD,
+      id.Obj._6DOSE2COMBOELDEROVERLOAD,
+      id.Obj.SANFEW_SALVE_4_DOSE,
+      id.Obj.BIGPOT_6DOSESANFEW_SALVE
     ),
   },
   {
     id = "familiar",
     name = "Familiar",
-    members = members(sprites(
-      id.Sprite.COMBAT_ICON_BUFF_2 -- Familiar Summoned
-    )),
+    sprite = id.Sprite.COMBAT_ICON_BUFF_2,
+    items = {},
   },
   {
     id = "attack",
     name = "Attack",
-    members = members(
-      sprites(
-        id.Sprite.RS3_ICON_SKILL_BUFF_0 -- stat boosted buff icon
-      ),
-      items(
-        id.Obj._4DOSE1ATTACK, -- attack 4
-        id.Obj.BIGPOT_6DOSE1ATTACK, -- attack flask 6
-        id.Obj._4DOSE2ATTACK, -- super attack 4
-        id.Obj.BIGPOT_6DOSE2ATTACK, -- super attack flask 6
-        id.Obj._4DOSE3ATTACK, -- extreme attack 4
-        id.Obj.BIGPOT_6DOSE3ATTACK, -- extreme attack flask 6
-        id.Obj._6DOSECOMBOATTACK, -- attack combo 6
-        id.Obj._6DOSE2COMBOATTACK -- attack combo variant 2, 6
-      )
+    sprite = id.Sprite.RS3_ICON_SKILL_BUFF_0,
+    items = ids.list(
+      id.Obj._4DOSE1ATTACK,
+      id.Obj.BIGPOT_6DOSE1ATTACK,
+      id.Obj._4DOSE2ATTACK,
+      id.Obj.BIGPOT_6DOSE2ATTACK,
+      id.Obj._4DOSE3ATTACK,
+      id.Obj.BIGPOT_6DOSE3ATTACK,
+      id.Obj._6DOSECOMBOATTACK,
+      id.Obj._6DOSE2COMBOATTACK
     ),
   },
   {
     id = "strength",
     name = "Strength",
-    members = members(
-      sprites(
-        id.Sprite.RS3_ICON_SKILL_BUFF_1 -- stat boosted buff icon
-      ),
-      items(
-        id.Obj.STRENGTH4, -- strength 4
-        id.Obj.BIGPOT_6DOSE1STRENGTH, -- strength flask 6
-        id.Obj._4DOSE2STRENGTH, -- super strength 4
-        id.Obj.BIGPOT_6DOSE2STRENGTH, -- super strength flask 6
-        id.Obj._4DOSE3STRENGTH, -- extreme strength 4
-        id.Obj.BIGPOT_6DOSE3STRENGTH, -- extreme strength flask 6
-        id.Obj._6DOSECOMBOSTRENGTH, -- strength combo 6
-        id.Obj._6DOSE2COMBOSTRENGTH -- strength combo variant 2, 6
-      )
+    sprite = id.Sprite.RS3_ICON_SKILL_BUFF_1,
+    items = ids.list(
+      id.Obj.STRENGTH4,
+      id.Obj.BIGPOT_6DOSE1STRENGTH,
+      id.Obj._4DOSE2STRENGTH,
+      id.Obj.BIGPOT_6DOSE2STRENGTH,
+      id.Obj._4DOSE3STRENGTH,
+      id.Obj.BIGPOT_6DOSE3STRENGTH,
+      id.Obj._6DOSECOMBOSTRENGTH,
+      id.Obj._6DOSE2COMBOSTRENGTH
     ),
   },
   {
     id = "defence",
     name = "Defence",
-    members = members(
-      sprites(
-        id.Sprite.RS3_ICON_SKILL_BUFF_2 -- stat boosted buff icon
-      ),
-      items(
-        id.Obj._4DOSE1DEFENSE, -- defence 4
-        id.Obj.BIGPOT_6DOSE1DEFENCE, -- defence flask 6
-        id.Obj._4DOSE2DEFENSE, -- super defence 4
-        id.Obj.BIGPOT_6DOSE2DEFENCE, -- super defence flask 6
-        id.Obj._4DOSE3DEFENCE, -- extreme defence 4
-        id.Obj.BIGPOT_6DOSE3DEFENCE, -- extreme defence flask 6
-        id.Obj._6DOSECOMBODEFENCE, -- defence combo 6
-        id.Obj._6DOSE2COMBODEFENCE -- defence combo variant 2, 6
-      )
+    sprite = id.Sprite.RS3_ICON_SKILL_BUFF_2,
+    items = ids.list(
+      id.Obj._4DOSE1DEFENSE,
+      id.Obj.BIGPOT_6DOSE1DEFENCE,
+      id.Obj._4DOSE2DEFENSE,
+      id.Obj.BIGPOT_6DOSE2DEFENCE,
+      id.Obj._4DOSE3DEFENCE,
+      id.Obj.BIGPOT_6DOSE3DEFENCE,
+      id.Obj._6DOSECOMBODEFENCE,
+      id.Obj._6DOSE2COMBODEFENCE
     ),
   },
   {
     id = "ranged",
     name = "Ranged",
-    members = members(
-      sprites(
-        id.Sprite.RS3_ICON_SKILL_BUFF_3 -- stat boosted buff icon
-      ),
-      items(
-        id.Obj._4DOSERANGERSPOTION, -- ranging potion 4
-        id.Obj.BIGPOT_6DOSERANGERSPOTION, -- ranging flask 6
-        id.Obj._4DOSE1RANGERSPOTION, -- ranging potion 4, tier unknown
-        id.Obj.BIGPOT_6DOSE1RANGERSPOTION, -- ranging flask 6, tier unknown
-        id.Obj._4DOSE2RANGERSPOTION, -- ranging potion 4, tier unknown
-        id.Obj.BIGPOT_6DOSE2RANGERSPOTION, -- extreme/super ranging flask 6
-        id.Obj._6DOSECOMBORANGING, -- ranging combo 6
-        id.Obj._6DOSE2COMBORANGING -- ranging combo variant 2, 6
-      )
+    sprite = id.Sprite.RS3_ICON_SKILL_BUFF_3,
+    items = ids.list(
+      id.Obj._4DOSERANGERSPOTION,
+      id.Obj.BIGPOT_6DOSERANGERSPOTION,
+      id.Obj._4DOSE1RANGERSPOTION,
+      id.Obj.BIGPOT_6DOSE1RANGERSPOTION,
+      id.Obj._4DOSE2RANGERSPOTION,
+      id.Obj.BIGPOT_6DOSE2RANGERSPOTION,
+      id.Obj._6DOSECOMBORANGING,
+      id.Obj._6DOSE2COMBORANGING
     ),
   },
   {
     id = "magic",
     name = "Magic",
-    members = members(
-      sprites(
-        id.Sprite.RS3_ICON_SKILL_BUFF_5 -- stat boosted buff icon
-      ),
-      items(
-        id.Obj._4DOSE1MAGIC, -- magic 4
-        id.Obj.BIGPOT_6DOSE1MAGIC, -- magic flask 6
-        id.Obj._4DOSE0MAGIC, -- magic potion 4, tier unknown
-        id.Obj.BIGPOT_6DOSE0MAGIC, -- magic flask 6, tier unknown
-        id.Obj._4DOSE2MAGIC, -- magic potion 4, tier unknown
-        id.Obj.BIGPOT_6DOSE2MAGIC, -- super/extreme magic flask 6
-        id.Obj._6DOSECOMBOMAGIC, -- magic combo 6
-        id.Obj._6DOSE2COMBOMAGIC -- magic combo variant 2, 6
-      )
+    sprite = id.Sprite.RS3_ICON_SKILL_BUFF_5,
+    items = ids.list(
+      id.Obj._4DOSE1MAGIC,
+      id.Obj.BIGPOT_6DOSE1MAGIC,
+      id.Obj._4DOSE0MAGIC,
+      id.Obj.BIGPOT_6DOSE0MAGIC,
+      id.Obj._4DOSE2MAGIC,
+      id.Obj.BIGPOT_6DOSE2MAGIC,
+      id.Obj._6DOSECOMBOMAGIC,
+      id.Obj._6DOSE2COMBOMAGIC
     ),
   },
   {
     id = "necromancy",
     name = "Necromancy",
-    members = members(
-      sprites(
-        id.Sprite.BUFF_ICON_NECROMANCY_SKILL -- stat boosted buff icon
-      ),
-      items(
-        id.Obj._4DOSE1NECROMANCY, -- necromancy 4
-        id.Obj.BIGPOT_6DOSE1NECROMANCY, -- necromancy flask 6
-        id.Obj._4DOSE2NECROMANCY, -- super necromancy 4
-        id.Obj.BIGPOT_6DOSE2NECROMANCY, -- super necromancy flask 6
-        id.Obj._4DOSE3NECROMANCY, -- extreme necromancy 4
-        id.Obj.BIGPOT_6DOSE3NECROMANCY -- extreme necromancy flask 6
-      )
+    sprite = id.Sprite.BUFF_ICON_NECROMANCY_SKILL,
+    items = ids.list(
+      id.Obj._4DOSE1NECROMANCY,
+      id.Obj.BIGPOT_6DOSE1NECROMANCY,
+      id.Obj._4DOSE2NECROMANCY,
+      id.Obj.BIGPOT_6DOSE2NECROMANCY,
+      id.Obj._4DOSE3NECROMANCY,
+      id.Obj.BIGPOT_6DOSE3NECROMANCY
     ),
   },
   {
     id = "combat",
     name = "Combat",
-    members = members(items(
-      id.Obj._4DOSECOMBAT, -- combat potion 4
-      id.Obj.BIGPOT_6DOSECOMBAT -- combat flask 6
-    )),
+    items = ids.list(id.Obj._4DOSECOMBAT, id.Obj.BIGPOT_6DOSECOMBAT),
   },
 }
 
@@ -285,6 +206,10 @@ families.BY_ID = {}
 local OF = {}
 for _, family in ipairs(families.LIST) do
   families.BY_ID[family.id] = family
+  family.members = ids.list(family.sprite)
+  for _, obj in ipairs(family.items) do
+    table.insert(family.members, ids.item(obj))
+  end
   for _, member in ipairs(family.members) do
     OF[member] = OF[member] or {}
     table.insert(OF[member], family.id)
