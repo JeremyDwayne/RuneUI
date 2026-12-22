@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
-local editmode = require("src/editmode")
 local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/cooldowns")
 local draw = require("src/draw")
 local options = require("src/options")
+local overlappanel = require("src/overlappanel")
 local savedgroups = require("src/savedgroups")
 local savedlayout = require("src/savedlayout")
 local settings = require("src/settings")
@@ -764,7 +764,7 @@ describe("edit mode", function()
       { name = "b", x = 15, y = 0, w = 10, h = 10 },
       { name = "c", x = 20, y = 5, w = 30, h = 4 },
     }
-    assert.are.same({ "a", "b", "c" }, editmode.cluster(rects, "a", 8))
+    assert.are.same({ "a", "b", "c" }, overlappanel.cluster(rects, "a", 8))
   end)
 
   it("lists the displays a Ctrl and Shift click lands among, to hide each until edit mode closes", function()
