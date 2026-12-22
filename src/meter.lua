@@ -10,7 +10,7 @@ local draw = require("src/draw")
 local fights = require("src/fights")
 local grab = require("src/grab")
 local hudparts = require("src/hudparts")
-local labels = require("src/labels")
+
 local savedappearance = require("src/savedappearance")
 local scrollbar = require("src/scrollbar")
 local tileicon = require("src/tileicon")
@@ -340,7 +340,7 @@ function meter.create(root, deps)
     if measured then
       local per = settings.meterRate
       set(rate, "content", fights.short(model[per]) .. " " .. per)
-      set(rate, "rgb", heads[3].rgb or model.active and LIVE or draw.COLOURS.text)
+      set(rate, "rgb", heads[3].style.rgb or model.active and LIVE or draw.COLOURS.text)
       set(total, "content", fights.short(model.damage) .. " total")
     elseif not fight then
       set(total, "content", meter.NO_FIGHT)
@@ -510,11 +510,10 @@ function meter.create(root, deps)
     look = newLook
     local small = id.Font[look.fonts.small]
     for _, head in ipairs(heads) do
-      local setting = look.labels[head.id]
-      head.rgb = labels.rgb(setting.colour)
-      set(head.label, "font", id.Font[labels.font(setting, look, head.role)])
+      head.style = hudparts.resolve(look.labels[head.id], look, head.role)
+      set(head.label, "font", id.Font[head.style.font])
       if head.label ~= rate then
-        set(head.label, "rgb", head.rgb or draw.COLOURS.text)
+        set(head.label, "rgb", head.style.rgb or draw.COLOURS.text)
       end
     end
     configs = {

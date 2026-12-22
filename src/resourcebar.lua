@@ -32,8 +32,8 @@ function resourcebar.create(root, name)
   -- The look shown, the bar's part of it and its width, and the model shown.
   local shown, own, width = nil, nil, 0
   local last = nil
-  -- The label's setting, its box's x and w and column, and its points, font and own colour, from the look shown.
-  local text = {}
+  -- The label's resolved style in the look shown, with its box's x, w and column.
+  local text = nil
   local fillShown = 0
 
   -- Draws what depends on the fill drawn: the bar's colour, the label's and each marker's shade.
@@ -73,14 +73,11 @@ function resourcebar.create(root, name)
     draw.size(track, w - 2, h - 2)
     fill.setBox(1, 1, w - 2, h - 2)
     fill.setTexture(own.texture)
-    local setting = own.labels.value
-    text.points = labels.points(setting, look, role)
-    text.font = labels.font(setting, look, role, own.family)
-    text.rgb = labels.rgb(setting.colour)
+    text = hudparts.resolve(own.labels.value, look, role, own.family)
     local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
-    local x, _, labelW, _, column = hudparts.placeLabel(label, setting, spot, 0, 0, w, h)
+    local x, _, labelW, _, column = hudparts.placeLabel(label, text.setting, spot, 0, 0, w, h)
     text.x, text.w, text.column = x, labelW, column
-    set(label, "hidden", not setting.on)
+    set(label, "hidden", not text.on)
     placeMarkers()
     styleFill()
   end)

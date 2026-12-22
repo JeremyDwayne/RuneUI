@@ -6,7 +6,7 @@ local bardefs = require("src/bardefs")
 local barshell = require("src/barshell")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
-local labels = require("src/labels")
+
 local style = require("src/style")
 local tileicon = require("src/tileicon")
 local set = draw.set
@@ -310,13 +310,12 @@ function castbar.create(root)
     end
     local inner = own.height - 2
     for label, labelID in pairs({ [name] = "name", [time] = "time" }) do
-      local setting = own.labels[labelID]
-      local points = labels.points(setting, look, ROLE)
+      local text = hudparts.resolve(own.labels[labelID], look, ROLE, own.family)
       local w = labelID == "time" and CAST_TIME_W or math.max(0, width - barX - LABEL_PAD - CAST_TIME_W)
-      local spot = { w = w, h = points + 4, padX = LABEL_PAD, padY = 0 }
-      hudparts.placeLabel(label, setting, spot, barX, 1, barWidth, inner)
-      hudparts.styleFont(label, labels.font(setting, look, ROLE, own.family), look, false, labels.rgb(setting.colour))
-      set(label, "hidden", not setting.on)
+      local spot = { w = w, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
+      hudparts.placeLabel(label, text.setting, spot, barX, 1, barWidth, inner)
+      hudparts.styleFont(label, text.font, look, false, text.rgb)
+      set(label, "hidden", not text.on)
     end
   end)
 

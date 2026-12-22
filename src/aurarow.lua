@@ -388,39 +388,14 @@ function aurarow.create(root, aura, tooltip, info, colour)
   local function apply(look)
     shown = look
     local newSize = own and own.size or look.auras[aura.name].size
-    local newText = {}
-    for name, id in pairs({ time = "Time", stacks = "Stacks" }) do
-      local setting = own and own.labels[id] or look.labels[aura.name .. id]
-      local points = labels.points(setting, look, "small")
-      local font = labels.font(setting, look, "small")
-      local fonts, shares = nil, nil
-      if name == "time" then
-        local role = style.AURA_TEXT[aura.name] or "small"
-        barTime = {
-          on = setting.on,
-          points = labels.points(setting, look, role),
-          font = labels.font(setting, look, role),
-          rgb = labels.rgb(setting.colour),
-        }
-        points = labels.timePoints(setting, look, newSize)
-        fonts, shares = labels.timeFonts(setting, look, newSize)
-      end
-      local spot = SPOTS[name](newSize, points)
-      local x, y, w, h, column = labels.place(setting, spot, 0, 0, newSize, newSize, 0, 0)
-      newText[name] = {
-        x = x,
-        y = y,
-        w = w,
-        h = h,
-        column = column,
-        on = setting.on,
-        place = setting.place,
-        points = points,
-        font = font,
-        fonts = fonts,
-        shares = shares,
-        rgb = labels.rgb(setting.colour),
-      }
+    local time = own and own.labels.Time or look.labels[aura.name .. "Time"]
+    local stacks = own and own.labels.Stacks or look.labels[aura.name .. "Stacks"]
+    barTime = hudparts.resolve(time, look, style.AURA_TEXT[aura.name] or "small")
+    local newText =
+      { time = hudparts.resolveTime(time, look, newSize), stacks = hudparts.resolve(stacks, look, "small") }
+    for name, r in pairs(newText) do
+      local spot = SPOTS[name](newSize, r.points)
+      r.x, r.y, r.w, r.h, r.column = labels.place(r.setting, spot, 0, 0, newSize, newSize, 0, 0)
     end
     local refit = newSize ~= size or not sameBoxes(newText, text)
     size, text = newSize, newText

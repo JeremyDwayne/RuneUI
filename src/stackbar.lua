@@ -4,7 +4,6 @@ local bardefs = require("src/bardefs")
 local barshell = require("src/barshell")
 local draw = require("src/draw")
 local hudparts = require("src/hudparts")
-local labels = require("src/labels")
 local style = require("src/style")
 
 local stackbar = {}
@@ -27,9 +26,9 @@ function stackbar.create(root, name)
   local layer = draw.new(ui.Layer, root)
   local canvas = draw.new(ui.Canvas, layer)
   local label = nil
-  -- The look shown, the same look with its text outlined, for a name or time over light blocks, and the bar's own part
-  -- and width.
-  local shown, outlined, own, width = nil, nil, nil, 0
+  -- The look shown, the same look with its text outlined, for a name or time over light blocks, the bar's own part, its
+  -- width and its label's resolved style.
+  local shown, outlined, own, width, textStyle = nil, nil, nil, 0, nil
   local last = nil
   -- What the canvas was last drawn from.
   local drawn = {}
@@ -86,7 +85,7 @@ function stackbar.create(root, name)
   -- Whether row's words, such as "next hit", fit inside the bar at its label's size. A bar too thin for them draws as
   -- one bar instead of blocks while they hold, so the change of shape tells what the words would.
   local function merged(row)
-    return row.words ~= nil and own.height < labels.points(own.labels.value, shown, role) + 2
+    return row.words ~= nil and own.height < textStyle.points + 2
   end
 
   local function redraw()
@@ -114,11 +113,10 @@ function stackbar.create(root, name)
   local function showLabel()
     local words = last and not merged(last) and last.words or nil
     local text = last and last.text
-    local setting = own.labels.value
-    local on = setting.on or words ~= nil or text ~= nil
-    local points = labels.points(setting, shown, role)
+    local on = textStyle.on or words ~= nil or text ~= nil
     local named = last and last.name
-    local pad = (words ~= nil or text ~= nil or on and named) and math.max(0, (points + 5 - own.height) // 2) or 0
+    local reach = math.max(0, (textStyle.points + 5 - own.height) // 2)
+    local pad = (words ~= nil or text ~= nil or on and named) and reach or 0
     draw.size(layer, width, own.height + 2 * pad)
     draw.pos(canvas, 0, pad)
     if label == nil then
@@ -128,20 +126,20 @@ function stackbar.create(root, name)
       label = draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
     end
     set(label, "hidden", not on)
-    local spot = { w = width - 8, h = points + 4, padX = 4, padY = 0 }
-    hudparts.placeLabel(label, setting, spot, 0, pad, width, own.height)
+    local spot = { w = width - 8, h = textStyle.points + 4, padX = 4, padY = 0 }
+    hudparts.placeLabel(label, textStyle.setting, spot, 0, pad, width, own.height)
     local content = last and (named and named .. " " or "") .. last.count or ""
     if words ~= nil then
       content = content .. ", " .. words
     end
     set(label, "content", text or content)
-    local font = labels.font(setting, shown, role, own.family)
-    hudparts.styleFont(label, font, (named or text) and outlined or shown, false, labels.rgb(setting.colour))
+    hudparts.styleFont(label, textStyle.font, (named or text) and outlined or shown, false, textStyle.rgb)
     return pad
   end
 
   local bar = barshell.create(layer, name, function(newOwn, look, w)
     shown, own, width = look, newOwn, w
+    textStyle = hudparts.resolve(own.labels.value, look, role, own.family)
     outlined = setmetatable({ outline = true }, { __index = look })
     draw.size(canvas, w, own.height)
     if last ~= nil then

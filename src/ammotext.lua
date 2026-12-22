@@ -39,8 +39,7 @@ function ammotext.create(root)
       blocks = ammoelement.blocks(layer)
       label = draw.edgedText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
     end
-    local setting = settings.labels.name
-    local points = labels.points(setting, look, "body")
+    local text = hudparts.resolve(settings.labels.name, look, "body")
     local content = settings.short and model.short or model.name
     local earned = model.earned ~= nil
     if earned then
@@ -50,7 +49,7 @@ function ammotext.create(root)
     elseif settings.stacks == "number" and model.count ~= nil then
       content = content .. " " .. model.count
     end
-    local textW, h = labels.width(content, points), points + 4
+    local textW, h = labels.width(content, text.points), text.points + 4
     local w = textW + 2 * INSET
     local buffed = look.highlights.next
     set(plate, "hidden", not earned)
@@ -65,8 +64,8 @@ function ammotext.create(root)
     pos(label, INSET + lineUp(textW, inner, settings.align), 0)
     draw.size(label, textW, h)
     draw.align(label, draw.COLUMNS[0])
-    local rgb = earned and COLOURS.highlight or labels.rgb(setting.colour)
-    hudparts.styleFont(label, labels.font(setting, look, "body"), look, earned and style.dark(buffed.rgb), rgb)
+    local rgb = earned and COLOURS.highlight or text.rgb
+    hudparts.styleFont(label, text.font, look, earned and style.dark(buffed.rgb), rgb)
     blocks(blocked and model or nil, INSET + lineUp(bw, inner, settings.align), h + PAD, bw, look)
     if blocked then
       return math.max(w, bw + 2 * INSET), h + PAD + ammoelement.BLOCKS_H

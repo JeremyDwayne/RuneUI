@@ -147,29 +147,27 @@ local function unitFrame(root, kind, power)
   -- text is centred. A bar shorter than its text gives it a box as tall as the text, up from the frame's foot.
   local function placeLabels()
     for _, part in ipairs(parts) do
-      local setting = shown.labels[part.id]
-      part.points = labels.points(setting, shown, part.role)
-      part.spot.h = part.points + 4
+      local text = hudparts.resolve(shown.labels[part.id], shown, part.role)
+      part.style = text
+      part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
       local y = math.min(part.bar.y, frame.height - 1 - h)
-      local x, _, w, _, column = hudparts.placeLabel(part.label, setting, part.spot, 0, y, frame.width, h)
+      local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, frame.width, h)
       part.right = x + w
       part.centre = column == 1 and x + w / 2 or nil
-      part.font = labels.font(setting, shown, part.role)
-      part.rgb = labels.rgb(setting.colour)
-      set(part.label, "hidden", not setting.on)
+      set(part.label, "hidden", not text.on)
     end
   end
 
   local function styleLabels()
     for _, part in ipairs(parts) do
-      local on = part.bar
+      local on, text = part.bar, part.style
       local dark = false
-      if part.rgb == nil and on.bright and on.fill ~= nil then
-        local right = part.centre and part.centre + labels.width(part.text or "", part.points) / 2 or part.right
+      if text.rgb == nil and on.bright and on.fill ~= nil then
+        local right = part.centre and part.centre + labels.width(part.text or "", text.points) / 2 or part.right
         dark = on.fill >= (right - 1) / (frame.width - 2)
       end
-      hudparts.styleFont(part.label, part.font, shown, dark, part.rgb)
+      hudparts.styleFont(part.label, text.font, shown, dark, text.rgb)
     end
   end
 

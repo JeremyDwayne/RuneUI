@@ -31,10 +31,11 @@ function ammoicon.create(root)
   local edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0)
   local icon = draw.new(ui.Sprite, layer)
-  local look = hudparts.DEFAULT_LOOK
   local parts, blocks = nil, nil
   -- The icon size its box was last sized for.
   local boxSize = nil
+  -- What the labels on the icon draw by: its x and size and the look.
+  local at = { x = 0, size = 0, look = nil }
 
   local function build()
     parts = { plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0) }
@@ -44,41 +45,29 @@ function ammoicon.create(root)
     parts.earned = draw.edgedText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   end
 
-  -- Shows label at x, y, w by h, aligned to column, in font, in rgb, dark text on a light plate.
-  local function showText(label, content, x, y, w, h, column, font, rgb, dark)
-    set(label, "hidden", false)
-    set(label, "content", content)
-    pos(label, x, y)
-    draw.size(label, w, h)
-    draw.align(label, draw.COLUMNS[column])
-    hudparts.styleFont(label, font, look, dark, rgb)
-  end
-
-  -- Shows a label of setting in role on the icon at iconX, its box spot's, or hides it when shown is false.
-  local function onIcon(label, setting, role, shown, content, iconX, size, spotW)
-    if not (shown and setting.on) then
-      set(label, "hidden", true)
-      return
+  -- Shows a label on the icon in its resolved style r, its box w wide, or hides it for no content or while it is off.
+  local function onIcon(label, r, content, w)
+    local shown = content ~= nil and r.on
+    set(label, "hidden", not shown)
+    if shown then
+      local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
+      set(label, "content", content)
+      hudparts.placeLabel(label, r.setting, spot, at.x, 0, at.size, at.size)
+      hudparts.styleFont(label, r.font, at.look, false, r.rgb)
     end
-    local points = labels.points(setting, look, role)
-    local spot = { w = spotW, h = points + 4, padX = PAD, padY = PAD }
-    local x, y, w, h, column = labels.place(setting, spot, iconX, 0, size, size, 0, 0)
-    showText(label, content, x, y, w, h, column, labels.font(setting, look, role), labels.rgb(setting.colour))
   end
 
-  local function paint(model, settings, newLook)
+  local function paint(model, settings, look)
     if parts == nil then
       build()
     end
-    look = newLook
     local size, own = settings.size, settings.labels
     local earned = model.earned ~= nil
     local buffed = look.highlights.next
-    local nameSetting = own.name
-    local points = labels.points(nameSetting, look, ROLES.name)
+    local text = hudparts.resolve(own.name, look, ROLES.name)
     local name = settings.short and model.short or model.name
-    local mode = nameSetting.on and settings.name or "none"
-    local nameW, nameH = labels.width(name, points), points + 4
+    local mode = text.on and settings.name or "none"
+    local nameW, nameH = labels.width(name, text.points), text.points + 4
     local blocked = settings.stacks == "blocks" and model.max ~= nil and not earned
 
     local w, h, iconX = size, size, 0
@@ -103,6 +92,7 @@ function ammoicon.create(root)
       h = h + PAD + ammoelement.BLOCKS_H
     end
 
+    at.x, at.size, at.look = iconX, size, look
     pos(edge, iconX, 0)
     draw.size(edge, size, size)
     pos(background, iconX + 1, 1)
@@ -112,28 +102,32 @@ function ammoicon.create(root)
     draw.icon(icon, model.icon)
     highlight.show(parts, "next", layer, earned, iconX, 0, size, size, buffed.rgb, buffed.border)
 
+    -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.
     local plated = earned and (mode == "under" or mode == "beside")
     set(parts.plate, "hidden", not plated)
-    if mode == "on" then
-      onIcon(parts.name, nameSetting, ROLES.name, true, labels.fit(name, size - 2 * PAD, points), iconX, size, size - 4)
-    elseif mode == "none" then
-      set(parts.name, "hidden", true)
-    else
-      local font, rgb = labels.font(nameSetting, look, ROLES.name), labels.rgb(nameSetting.colour)
-      local dark = false
-      if plated then
-        set(parts.plate, "rgb", buffed.rgb)
-        pos(parts.plate, nameX, nameY)
-        draw.size(parts.plate, nameBoxW, nameH)
-        dark = style.dark(buffed.rgb)
-        rgb = COLOURS.highlight
-      end
-      showText(parts.name, name, nameX, nameY, nameBoxW, nameH, column, font, rgb, dark)
+    if plated then
+      set(parts.plate, "rgb", buffed.rgb)
+      pos(parts.plate, nameX, nameY)
+      draw.size(parts.plate, nameBoxW, nameH)
     end
-    local number = settings.stacks == "number" and model.count ~= nil and not earned and model.cooldown == nil
-    onIcon(parts.stacks, own.stacks, ROLES.stacks, number, tostring(model.count), iconX, size, size // 2)
+    if mode == "on" then
+      onIcon(parts.name, text, labels.fit(name, size - 2 * PAD, text.points), size - 4)
+    else
+      set(parts.name, "hidden", mode == "none")
+    end
+    if mode == "under" or mode == "beside" then
+      set(parts.name, "content", name)
+      pos(parts.name, nameX, nameY)
+      draw.size(parts.name, nameBoxW, nameH)
+      draw.align(parts.name, draw.COLUMNS[column])
+      local rgb = plated and COLOURS.highlight or text.rgb
+      hudparts.styleFont(parts.name, text.font, look, plated and style.dark(buffed.rgb), rgb)
+    end
+    local number = settings.stacks == "number" and not earned and model.cooldown == nil
+    local count = number and model.count and tostring(model.count) or nil
+    onIcon(parts.stacks, hudparts.resolve(own.stacks, look, ROLES.stacks), count, size // 2)
     local time = earned and model.earned.text or model.cooldown
-    onIcon(parts.earned, own.earned, ROLES.earned, time ~= nil, time or "", iconX, size, size)
+    onIcon(parts.earned, hudparts.resolve(own.earned, look, ROLES.earned), time, size)
     boxSize = size
     return w, h
   end

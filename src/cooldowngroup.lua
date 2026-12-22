@@ -29,7 +29,7 @@ local pos = draw.pos
 local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
-local styleText = hudparts.styleText
+
 local styleFont = hudparts.styleFont
 local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
@@ -72,7 +72,11 @@ local LIGHT_PALE = 0.75
 -- follows the tile's. The seconds take the larger seconds role on a tile at least LARGE_TILE big.
 local ROLES = { seconds = "smallSeconds", keybind = "small", count = "body", name = "small", itemName = "small" }
 -- Each label's box at that size on a size pixel tile, and how far in from the tile's sides it sits; see labels.place.
+-- A buff's time takes its points.
 local SPOTS = {
+  buff = function(size, points)
+    return { w = size - 4, h = points + 3, padX = 2, padY = 2 }
+  end,
   seconds = function(size)
     return { w = size - 6, h = 18, padX = 3, padY = 2 }
   end,
@@ -101,46 +105,30 @@ end
 local NO_MODELS = {}
 local NO_ROOM = { x = 0, y = 0, w = 0, h = 0 }
 
--- Each label's { on, setting, spot, font, rgb, points, grow } for the tiles of a group showing display, a
--- src/savedgroups record, in look, with the tiles' background and border colours from it or all, the tile colours of
--- every bar. Also returns whether a label, or the initials, takes a font the client has no outlined copy of while look
--- outlines text, which takes four more labels under each. A buff's time always has an outline.
+-- Each label's hudparts.resolve style, with its spot and grow as labels.place takes them, for the tiles of a group
+-- showing display, a src/savedgroups record, in look, with the tiles' background and border colours from it or all, the
+-- tile colours of every bar. Also returns whether a label, or the initials, takes a font the client has no outlined
+-- copy of while look outlines text, which takes four more labels under each. A buff's time always has an outline.
 local function resolve(display, all, look)
-  local settings, size = display.labels, display.size
+  local size = display.size
   local out = {
     background = savedgroups.tileRgb(display, all, "background"),
     border = savedgroups.tileRgb(display, all, "border"),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
-  for _, id in ipairs({ "seconds", "keybind", "count", "name", "itemName" }) do
-    local setting, textRole = settings[id], role(id, size)
-    local font = labels.font(setting, look, textRole)
-    local points = labels.points(setting, look, textRole)
-    out[id] = {
-      on = setting.on,
-      setting = setting,
-      spot = SPOTS[id](size),
-      font = font,
-      rgb = labels.rgb(setting.colour),
-      points = points,
-      at = { place = setting.place, points = points },
-      grow = points - style.ROLES[textRole] - look.step,
-    }
-    edged = edged or look.outline and style.outlineFont(font) == nil
+  for id, setting in pairs(display.labels) do
+    local text
+    if id == "buff" then
+      text = hudparts.resolveTime(setting, look, size)
+      text.grow = 0
+    else
+      text = hudparts.resolve(setting, look, role(id, size))
+      text.grow = text.points - cooldowngroup.points(id, size, look)
+      edged = edged or look.outline and style.outlineFont(text.font) == nil
+    end
+    text.spot = SPOTS[id](size, text.points)
+    out[id] = text
   end
-  local buff = settings.buff
-  local points = labels.timePoints(buff, look, size)
-  local fonts, shares = labels.timeFonts(buff, look, size)
-  out.buff = {
-    on = buff.on,
-    setting = buff,
-    spot = { w = size - 4, h = points + 3, padX = 2, padY = 2 },
-    fonts = fonts,
-    shares = shares,
-    rgb = labels.rgb(buff.colour),
-    points = points,
-    grow = 0,
-  }
   return out, edged
 end
 
@@ -559,7 +547,7 @@ local function showRunning(parts, layer, buff, debuff, barred, upkeep, r, count,
     local share = labels.timeShare(text, count ~= nil)
     font = r.fonts[share]
     if count ~= nil then
-      shift = labels.clearance({ place = r.setting.place, points = r.shares[share] }, count.at, size, lift)
+      shift = labels.clearance({ place = r.setting.place, points = r.shares[share] }, count, size, lift)
     end
   end
   local lit = upkeep == "ending" or upkeep == nil and buff ~= nil
@@ -640,7 +628,7 @@ local function showTile(parts, layer, model, since, look, display, styles, art, 
   if parts.initials ~= nil then
     set(parts.initials, "hidden", icon ~= nil)
     set(parts.initials, "content", model.initials)
-    styleText(parts.initials, "small", look, false, labelColour)
+    styleFont(parts.initials, look.fonts.small, look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
   end
   showLabel(parts, parts.keybind, styles.keybind, model.keybind ~= nil, model.keybind, lift, look, labelColour)

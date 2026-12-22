@@ -56,9 +56,26 @@ function hudparts.styleFont(label, font, look, dark, rgb, outlined)
   draw.setEdge(label, edge)
 end
 
--- styleFont with look's font for role.
-function hudparts.styleText(label, role, look, dark, rgb)
-  hudparts.styleFont(label, look.fonts[role], look, dark, rgb)
+-- How a label draws by its src/labels setting in look, a src/style look, with a size that follows role until the
+-- setting has its own: { on, setting, place, points, font, rgb }, rgb being nil for the look's text colour. family is
+-- the font family it takes, the look's when nil.
+function hudparts.resolve(setting, look, role, family)
+  return {
+    on = setting.on,
+    setting = setting,
+    place = setting.place,
+    points = labels.points(setting, look, role),
+    font = labels.font(setting, look, role, family),
+    rgb = labels.rgb(setting.colour),
+  }
+end
+
+-- resolve for a time drawn large on a size pixel icon, with its fonts and shares as labels.timeFonts gives them.
+function hudparts.resolveTime(setting, look, size)
+  local text = hudparts.resolve(setting, look, "small")
+  text.points = labels.timePoints(setting, look, size)
+  text.fonts, text.shares = labels.timeFonts(setting, look, size)
+  return text
 end
 
 -- Moves, sizes and aligns label where its src/labels setting puts it in the box bx, by, bw, bh, as labels.place does

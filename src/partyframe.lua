@@ -61,19 +61,14 @@ local function covers(fill, w, box, content, points)
   return fill ~= nil and fill >= math.min(1, right / w)
 end
 
--- Each of tier id's labels' resolved style by id in look, a src/style look, as cells over the rows of the game's group
--- window when overRows, or in the grid: { setting, font, points, rgb }.
+-- Each of tier id's labels' hudparts.resolve style by id in look, a src/style look, as cells over the rows of the
+-- game's group window when overRows, or in the grid.
 local function resolve(look, tier, overRows)
   local own = look.party[tier]
   local out = {}
   for labelID, setting in pairs(own.labels) do
     local role = overRows and "small" or style.partyRole(tier, labelID)
-    out[labelID] = {
-      setting = setting,
-      font = labels.font(setting, look, role, own.family),
-      points = labels.points(setting, look, role),
-      rgb = labels.rgb(setting.colour),
-    }
+    out[labelID] = hudparts.resolve(setting, look, role, own.family)
   end
   return out
 end
