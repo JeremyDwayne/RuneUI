@@ -210,8 +210,19 @@ describe("view.meter", function()
     assert.are.same({ false, true }, { fake.shown(meter.layer), meter.inUse })
     meter.update(meterSettings(), fightModel(2, { ticks = 218 }), true)
     assert.is_false(fake.shown(meter.layer))
+    -- Its grip, shown while the mouse is on the panel, does not come back with it.
+    local panel = meterHits(meter, nil, "ONMOUSEOVER")[1]
+    local function gripShown()
+      return fake.find(function(_, d)
+        return d.parent == meter.layer and d.rects ~= nil and #d.rects == 6
+      end) ~= nil
+    end
     meter.setAway(false)
-    assert.is_true(fake.shown(meter.layer))
+    fake.hook(panel, "ONMOUSEOVER")
+    assert.is_true(gripShown())
+    meter.setAway(true)
+    meter.setAway(false)
+    assert.are.same({ true, false }, { fake.shown(meter.layer), gripShown() })
   end)
 
   it("says no fight has run yet, at the size of five ability rows", function()

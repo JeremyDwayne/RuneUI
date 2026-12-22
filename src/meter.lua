@@ -263,7 +263,7 @@ function meter.create(root, deps)
   local function dropBar()
     if bar ~= nil then
       bar.destroy()
-      barLayer:Destroy()
+      draw.destroy(barLayer)
       bar, barLayer, barRows = nil, nil, nil
       barScroll, barContent = nil, nil
     end
@@ -391,10 +391,19 @@ function meter.create(root, deps)
     return render()
   end
 
+  -- Whether the mouse is on the panel or on its corner, either of which shows the grip.
+  local onPanel, onCorner = false, false
+  local function showGrip()
+    set(grip, "hidden", not (onPanel or onCorner))
+  end
+
   function element.setAway(isAway)
     if isAway ~= away then
       away = isAway
       set(layer, "hidden", away or not element.inUse)
+      -- The client sends no leave to a panel that hides under the mouse.
+      onPanel, onCorner = false, false
+      showGrip()
     end
   end
 
@@ -436,11 +445,6 @@ function meter.create(root, deps)
     return true
   end
 
-  -- Whether the mouse is on the panel or on its corner, either of which shows the grip.
-  local onPanel, onCorner = false, false
-  local function showGrip()
-    set(grip, "hidden", not (onPanel or onCorner))
-  end
   local function moved()
     if deps.moved ~= nil then
       deps.moved()
