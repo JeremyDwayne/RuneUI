@@ -178,23 +178,38 @@ local function nameText(s, name, stacks, w, points)
   return s.nameText
 end
 
--- A list on layer. update(entries, n, settings, x, y, capacity, since) shows the first n entries in the order given,
--- each { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring, mark, border }: art is the
--- src/tileicon record icon zooms by, or nil, left and full are seconds at the server tick, floor the least left can be
--- before the next one, count marks a cooling ability whose bar fills and whose seconds count down, missing a Keep up
--- buff that is not running, rgb a fill colour of its own, ring the colour of a debuff's ring, or nil, drawn only on a
--- list created ringed, and mark the colour of a src/highlight border round the icon, or nil, which a solid one gives
--- the time too. settings is { t, look, text, rgb }: t a src/timerbars record, text the { name, time, stacks } labels' {
--- font, rgb, on, points } and rgb the fill colour of a bar with none of its own. since is the seconds after the server
--- tick the entries were read at, 0 when nil. It returns whether the origin or bounds moved, and the layer's size.
+-- A list drawn on the layer of element, a src/view element with an origin, whose layer it sizes and whose bounds and
+-- origin it sets. show(n, settings, x, y, capacity, since) shows the first n of the entries entry(i) returns, reused
+-- between calls, sorted by time left, and update(entries, n, settings, x, y, capacity, since) the first n of entries
+-- in the order given. Both return whether the bounds or origin changed.
+-- An entry is { icon, art, name, text, stacks, left, full, floor, count, missing, rgb, ring, mark, border, rank }: art
+-- is the src/tileicon record icon zooms by, or nil, left and full are seconds at the server tick, floor the least left
+-- can be before the next one, count marks a cooling ability whose bar fills and whose seconds count down, missing a
+-- Keep up buff that is not running, rgb a fill colour of its own, ring the colour of a debuff's ring, or nil, drawn
+-- only on a list created ringed, and mark the colour of a src/highlight border round the icon, or nil, which a solid
+-- one gives the time too. settings is { t, look, text, rgb, background }: t a src/timerbars record, text the { name,
+-- time, stacks } labels' { font, rgb, on, points } and rgb the fill colour of a bar with none of its own. since is the
+-- seconds after the server tick the entries were read at, 0 when nil.
 -- step(since) moves the fills, and the seconds of cooling abilities, since seconds after the server tick. hide() hides
 -- every bar. With hover, a src/tooltip hover, each bar's icon edge is added to it as the bar is built, so its index is
--- the bar's place in the list, and place(i) gives bar i's icon x, y and size in the layer.
-function timerlist.create(layer, hover, ringed)
+-- the bar's place in the list, place(i) gives bar i's icon x, y and size in the layer, and rank(i) its entry's rank.
+function timerlist.create(element, hover, ringed)
+  local layer = element.layer
   local slots = {}
   local count = 0
   local moving = 0
-  local list = { origin = { x = 0, y = 0 }, bounds = { x = 0, y = 0, w = 0, h = 0 } }
+  local held, sorted = {}, {}
+  local list = {}
+
+  function list.entry(i)
+    held[i] = held[i] or {}
+    return held[i]
+  end
+
+  function list.show(n, settings, x, y, capacity, since)
+    timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
+    return list.update(sorted, n, settings, x, y, capacity, since)
+  end
 
   function list.update(entries, n, settings, x, y, capacity, since)
     since = since or 0
@@ -202,16 +217,10 @@ function timerlist.create(layer, hover, ringed)
     n = math.min(n, capacity)
     local w, h = t.width, t.height
     local g = timerlist.layout(n, capacity, w, h, t.grow, x, y)
-    local origin, bounds = list.origin, list.bounds
     local b = g.bounds
-    local moved = origin.x ~= g.originX
-      or origin.y ~= g.originY
-      or bounds.x ~= b.x
-      or bounds.y ~= b.y
-      or bounds.w ~= b.w
-      or bounds.h ~= b.h
-    origin.x, origin.y = g.originX, g.originY
-    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
+    local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h)
+    moved = hudparts.setOrigin(element, g.originX, g.originY) or moved
+    draw.size(layer, g.w, g.h)
 
     local thick = t.style == "thick"
     local iconW = t.icon and h or 0
@@ -316,7 +325,7 @@ function timerlist.create(layer, hover, ringed)
     for i = n + 1, #slots do
       hideSlot(slots[i])
     end
-    return moved, g.w, g.h
+    return moved
   end
 
   function list.step(since)
@@ -337,6 +346,10 @@ function timerlist.create(layer, hover, ringed)
   function list.place(i)
     local s = slots[i]
     return s.x, s.y, s.h
+  end
+
+  function list.rank(i)
+    return sorted[i] and sorted[i].rank
   end
 
   function list.hide()

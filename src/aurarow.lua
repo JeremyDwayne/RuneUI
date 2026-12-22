@@ -223,7 +223,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   -- The time's style on the timer bars, which keeps the HUD's text size.
   local barTime = nil
   local layer = draw.new(ui.Layer, root)
-  local row = { layer = layer }
+  local row = { layer = layer, bounds = { x = 0, y = AURA_MARGIN, w = 0, h = 0 }, origin = { x = 0, y = 0 } }
   -- The tiles built so far, as auras appear, up to MAX_TILES. Building every spare tile at load cost seconds.
   local tiles = {}
 
@@ -243,17 +243,10 @@ function aurarow.create(root, aura, tooltip, info, colour)
   local shownBars = false
   local shownTimers = nil
   local shownHeld = nil
-  local bounds = { x = 0, y = AURA_MARGIN, w = 0, h = 0 }
-  local origin = { x = 0, y = 0 }
-  row.bounds = bounds
-  row.origin = origin
-  -- The timer bars, built on the first update that shows them, the entries they show and their sorted order, each
-  -- reused, and the settings they draw with.
+
+  -- The timer bars, built on the first update that shows them, and the settings they draw with.
   local list = nil
-  local entries = {}
-  local sorted = {}
-  local barText = {}
-  local barSettings = { text = barText }
+  local barSettings = { text = {} }
   -- The look shown.
   local shown = nil
   -- The src/auras upkeep state each buff of a row kept up last had, by sprite, for flash.due, and whether a tile
@@ -288,12 +281,11 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   local hover = tooltip.hover(tiles, showTooltip)
-  -- The bars' hover, whose index is a bar's place in sorted.
+  -- The bars' hover, whose index is a bar's place in the list.
   local barHover = nil
   local function showBarTooltip(i)
-    local e = sorted[i]
     local x, y, h = list.place(i)
-    showModel(e and current[e.rank], x, y, h)
+    showModel(current[list.rank(i)], x, y, h)
   end
 
   -- Tile i, built, fitted and styled on its first use.
@@ -308,16 +300,6 @@ function aurarow.create(root, aura, tooltip, info, colour)
     return parts
   end
 
-  -- Takes the timer list's origin and bounds as the row's. Returns whether they changed.
-  local function takeList()
-    local o, b = list.origin, list.bounds
-    local moved = origin.x ~= o.x or origin.y ~= o.y or bounds.x ~= b.x or bounds.y ~= b.y
-    moved = moved or bounds.w ~= b.w or bounds.h ~= b.h
-    origin.x, origin.y = o.x, o.y
-    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
-    return moved
-  end
-
   -- Shows models as timer bars by t, a src/timerbars record, lined up with where the icons gather.
   local function updateList(models, t, held)
     for _, parts in ipairs(tiles) do
@@ -326,13 +308,12 @@ function aurarow.create(root, aura, tooltip, info, colour)
     hover.clear()
     if list == nil then
       barHover = tooltip.hover({}, showBarTooltip)
-      list = timerlist.create(layer, barHover, ringed)
+      list = timerlist.create(row, barHover, ringed)
     end
     local n = math.min(#models, MAX_TILES)
     for i = 1, n do
       local m = models[i]
-      local e = entries[i] or {}
-      entries[i] = e
+      local e = list.entry(i)
       e.icon, e.name, e.text, e.stacks = m.icon or m.sprite, info(m.sprite).name, m.text, m.stacks
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, held and held[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
@@ -342,10 +323,9 @@ function aurarow.create(root, aura, tooltip, info, colour)
         e.mark, e.border = markOf(m, shown)
       end
     end
-    timerlist.order(entries, n, t.longest, t.grow, sorted)
-    barText.name, barText.time, barText.stacks = barTime, barTime, text.stacks
-    barSettings.t, barSettings.look = t, shown
-    barSettings.rgb = timerbars.rgb(t.colour, "aura")
+    local s = barSettings
+    s.t, s.look, s.rgb = t, shown, timerbars.rgb(t.colour, "aura")
+    s.text.name, s.text.time, s.text.stacks = barTime, barTime, text.stacks
     local rowW = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
     local x = (rowW - t.width) // 2
     if aura.align == "left" then
@@ -353,12 +333,11 @@ function aurarow.create(root, aura, tooltip, info, colour)
     elseif aura.align == "right" then
       x = rowW - AURA_MARGIN - t.width
     end
-    local _, w, h = list.update(sorted, n, barSettings, x, AURA_MARGIN, MAX_TILES)
-    draw.size(layer, w, h)
+    local moved = list.show(n, s, x, AURA_MARGIN, MAX_TILES)
     if barHover.index ~= nil then
       showBarTooltip(barHover.index)
     end
-    return takeList()
+    return moved
   end
 
   local function update(models, bars, timers, held)
@@ -379,13 +358,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local x = left(shownCount)
     local w = shownCount * step - AURA_GAP
     local h = size + (bars and AURA_BAR_SPACE or 0)
-    local moved = bounds.x ~= x or bounds.y ~= AURA_MARGIN or bounds.w ~= w or bounds.h ~= h
-    moved = moved or origin.x ~= 0 or origin.y ~= 0
-    origin.x, origin.y = 0, 0
-    bounds.x = x
-    bounds.y = AURA_MARGIN
-    bounds.w = w
-    bounds.h = h
+    local moved = hudparts.setBounds(row, x, AURA_MARGIN, w, h)
+    moved = hudparts.setOrigin(row, 0, 0) or moved
     local first = left(count)
     for i = 1, count do
       local parts = tile(i)
@@ -487,7 +461,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   function row.hovered()
     local i = hover.index
     if barHover ~= nil and barHover.index ~= nil then
-      i = sorted[barHover.index] and sorted[barHover.index].rank
+      i = list.rank(barHover.index)
     end
     if i ~= nil and current[i] ~= nil then
       return current[i], i

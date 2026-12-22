@@ -17,6 +17,21 @@ function hudparts.screenPos(layer, x, y)
   return layer.x + x, layer.y + y
 end
 
+-- Sets element's bounds, the box its shown parts take up from its place, or its origin, the point in its layer that
+-- place is. Both return whether that changed, which has what is anchored to the element placed again.
+function hudparts.setBounds(element, x, y, w, h)
+  local b = element.bounds
+  local moved = b.x ~= x or b.y ~= y or b.w ~= w or b.h ~= h
+  b.x, b.y, b.w, b.h = x, y, w, h
+  return moved
+end
+function hudparts.setOrigin(element, x, y)
+  local o = element.origin
+  local moved = o.x ~= x or o.y ~= y
+  o.x, o.y = x, y
+  return moved
+end
+
 -- The look an element shows until it is given one.
 hudparts.DEFAULT_LOOK = style.look(savedappearance.defaults(), nil)
 

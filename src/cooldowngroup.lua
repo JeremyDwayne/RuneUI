@@ -97,8 +97,9 @@ function cooldowngroup.points(id, size, look)
   return id == "buff" and labels.timePoints(MATCH_HUD, look, size) or style.ROLES[role(id, size)] + look.step
 end
 
--- The models of a group concealed while it shows bars, which keeps one bar's room.
+-- The models of a group concealed while it shows bars, which keeps one bar's room, and the bounds of one with no room.
 local NO_MODELS = {}
+local NO_ROOM = { x = 0, y = 0, w = 0, h = 0 }
 
 -- Each label's { on, setting, spot, font, rgb, points, grow } for the tiles of a group showing display, a
 -- src/savedgroups record, in look, with the tiles' background and border colours from it or all, the tile colours of
@@ -721,9 +722,14 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   local look = DEFAULT_LOOK
   local shownSince = 0
   local shownGlobal = nil
-  local bounds = { x = 0, y = 0, w = 0, h = 0 }
-  local origin = { x = 0, y = 0 }
-  local group = { layer = layer, bounds = bounds, origin = origin, inUse = true, shownBuffs = {}, least = 0 }
+  local group = {
+    layer = layer,
+    bounds = { x = 0, y = 0, w = 0, h = 0 },
+    origin = { x = 0, y = 0 },
+    inUse = true,
+    shownBuffs = {},
+    least = 0,
+  }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
   -- Each label's resolved style, and whether the tiles' labels need edge copies, for the display and look shown.
@@ -736,13 +742,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Whether the tiles' icons can zoom, which takes a layer each, from the first shown that does.
   local clipped = false
   local restyle, updateList
-  -- The timer bars, built on the first update that shows them, the entries they show and their sorted order, each
-  -- reused, and the settings they draw with.
+  -- The timer bars, built on the first update that shows them, and the settings they draw with.
   local list = nil
-  local entries = {}
-  local sorted = {}
-  local barText = {}
-  local barSettings = { text = barText }
+  local barSettings = { text = {} }
 
   local function showTooltip(i)
     local model = current[i]
@@ -781,17 +783,6 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return restyle()
   end
 
-  -- Takes shown, the bounds layout.grid gives, or none at all for nil. Returns whether they changed.
-  local function setBounds(shown)
-    local x, y, w, h = 0, 0, 0, 0
-    if shown ~= nil then
-      x, y, w, h = shown.x, shown.y, shown.w, shown.h
-    end
-    local moved = bounds.x ~= x or bounds.y ~= y or bounds.w ~= w or bounds.h ~= h
-    bounds.x, bounds.y, bounds.w, bounds.h = x, y, w, h
-    return moved
-  end
-
   local function grid(n)
     return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
@@ -820,7 +811,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     if display.timers.show == "bars" and room ~= nil then
       return updateList(NO_MODELS, display.timers)
     end
-    return setBounds(room and grid(room).bounds)
+    local b = room and grid(room).bounds or NO_ROOM
+    return hudparts.setBounds(group, b.x, b.y, b.w, b.h)
   end
 
   -- Builds tiles up to n, or as many as the client allows, and returns how many of the n there are.
@@ -901,32 +893,21 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     hover.clear()
     count, moving, queued = 0, 0, nil
-    list = list or timerlist.create(layer)
+    list = list or timerlist.create(group)
     local n = 0
     for i, model in ipairs(models) do
       if model.remaining ~= nil then
         n = n + 1
-        local e = entries[n] or {}
-        entries[n] = e
+        local e = list.entry(n)
         e.art = art(model)
         e.icon, e.name, e.stacks, e.rank = e.art and e.art.icon or model.icon, model.name, model.count, i
         e.left, e.full, e.count = model.remaining, model.cooldown, true
       end
     end
-    timerlist.order(entries, n, t.longest, t.grow, sorted)
-    barText.name, barText.time, barText.stacks = styles.name, styles.seconds, styles.count
-    barSettings.t, barSettings.look = t, look
-    barSettings.rgb = timerbars.rgb(t.colour, "cooldown")
-    barSettings.background = styles.background
-    local x = (grid(0).w - t.width) // 2
-    local _, w, h = list.update(sorted, n, barSettings, x, 0, math.max(1, #models), shownSince)
-    draw.size(layer, w, h)
-    local o, b = list.origin, list.bounds
-    local moved = origin.x ~= o.x or origin.y ~= o.y or bounds.x ~= b.x or bounds.y ~= b.y
-    moved = moved or bounds.w ~= b.w or bounds.h ~= b.h
-    origin.x, origin.y = o.x, o.y
-    bounds.x, bounds.y, bounds.w, bounds.h = b.x, b.y, b.w, b.h
-    return moved
+    local s = barSettings
+    s.t, s.look, s.rgb, s.background = t, look, timerbars.rgb(t.colour, "cooldown"), styles.background
+    s.text.name, s.text.time, s.text.stacks = styles.name, styles.seconds, styles.count
+    return list.show(n, s, (grid(0).w - t.width) // 2, 0, math.max(1, #models), shownSince)
   end
 
   function group.update(models, since, global)
@@ -957,9 +938,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     queued = nil
     local g = grid(count)
     draw.size(layer, g.w, g.h)
-    local moved = setBounds(g.bounds)
-    moved = moved or origin.x ~= g.originX or origin.y ~= g.originY
-    origin.x, origin.y = g.originX, g.originY
+    local b = g.bounds
+    local moved = hudparts.setBounds(group, b.x, b.y, b.w, b.h)
+    moved = hudparts.setOrigin(group, g.originX, g.originY) or moved
     for i, parts in ipairs(tiles) do
       local model = i <= count and models[i] or nil
       if model == nil or not wanted(display.abilities, model) then
