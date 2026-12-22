@@ -1,6 +1,7 @@
 -- Finds an ability's running buff on the game's buff bar for its cooldown tile: under the sprites listed here for its
 -- cooldown key, else under the tile's icon or one of the ability's forms' icons. Also names the debuff an ability
 -- leaves on the target. Pure data and lookup.
+local debuffs = require("src/debuffs")
 local ids = require("src/ids")
 local spirits = require("src/spirits")
 
@@ -37,14 +38,13 @@ for _, spirit in ipairs(spirits.LIST) do
   BY_KEY[spirit.conjure] = { spirit.buff }
 end
 
--- The target debuff an ability leaves, whose time left its tile shows and warns of, by cooldown key: only those that
--- can be kept up, lasting at least as long as the cooldown. Corruption Blast and Corruption Shot run 6 s of 15, and
--- each cast of Dismember leaves a bleed of its own.
-buffmatch.DEBUFFS = {
-  NECROMANCY_BLOAT = S.BUFF_ICON_NECROMANCY_BLOATED,
-  MAGIC_COMBUST = S.COMBAT_ABILITY_ICON_MAGIC_COMBUST,
-  ITEM_VULNERABILITY_BOMB = S.AIF_MAGIC_STANDARD_ICONS_63,
-}
+-- The target debuff an ability can keep up, whose time left its tile shows and warns of, by cooldown key.
+buffmatch.DEBUFFS = {}
+for _, debuff in ipairs(debuffs) do
+  if debuff.ability ~= nil then
+    buffmatch.DEBUFFS[debuff.ability] = debuff.sprite
+  end
+end
 
 -- The first running buff buffs(sprite) gives for the ability with cooldown key: under its listed sprites, then icon,
 -- then each of forms' icons, a list of { name, icon }. Returns nil when none runs.

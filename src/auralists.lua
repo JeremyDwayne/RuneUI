@@ -1,5 +1,6 @@
 -- The debuffs each debuff row tracks by default, and the Buffs page's groups. Pure: settings supplies the
 -- saved choices.
+local debuffs = require("src/debuffs")
 local editor = require("src/editor")
 local ids = require("src/ids")
 local util = require("src/util")
@@ -8,35 +9,13 @@ local auralists = {}
 
 local indexOf = util.indexOf
 
--- Debuffs a player applies to the target and keeps up or times, by sprite, most important first.
-auralists.TARGET_DEFAULTS = ids.list(
-  id.Sprite.AIF_MAGIC_STANDARD_ICONS_63, -- Vulnerability
-  id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH, -- Death Mark
-  id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, -- Bloated
-  id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD, -- Smoke Cloud
-  id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, -- Haunted
-  id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER, -- Dismember
-  id.Sprite.COMBAT_ABILITY_ICON_MELEE_SLAUGHTER, -- Slaughter
-  id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_6, -- Slaughter
-  id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, -- Massacre
-  id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_10, -- Massacre
-  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST, -- Combust
-  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CORRUPTION_BLAST, -- Corruption Blast
-  id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT, -- Corruption Shot
-  id.Sprite.SWORLDS_ICON_01_EXPLOSIVE_72PX, -- Soulfire
-  id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
-  id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
-  id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES, -- Shattering bones
-  id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_11, -- Pulverised
-  id.Sprite.AIF_MAGIC_STANDARD_ICONS_39, -- Enfeeble
-  id.Sprite.DEBUFF_ICON_EGWD_FUL_BOSS_MELEE_SEARED, -- Flamebound Rival
-  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN_GREATER, -- Greater Chain
-  id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN, -- Chain
-  id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7, -- Debilitate
-  id.Sprite.DEBUFF_ICON_POISONED, -- Poisoned
-  id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN, -- Evolving Toxin
-  id.Sprite.COMBAT_ICON_BUFF_26 -- Punctured
-)
+-- The src/debuffs the target debuffs row shows by default, by sprite, most important first.
+auralists.TARGET_DEFAULTS = {}
+for _, debuff in ipairs(debuffs) do
+  if not debuff.untracked then
+    table.insert(auralists.TARGET_DEFAULTS, debuff.sprite)
+  end
+end
 
 -- Debuffs on the player that call for a reaction, by sprite or minus an item id, most important first.
 auralists.PLAYER_DEFAULTS = ids.list(

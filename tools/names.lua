@@ -13,7 +13,7 @@ local DATA = {
   "presets",
   "interfaces",
   "windowframes",
-  "targeteffects",
+  "debuffs",
   "frames",
   "partypage",
   "buffmatch",
@@ -34,12 +34,11 @@ for _, module in ipairs(DATA) do
       wanted[kind][name] = true
     end
   end
-  for name in source:gmatch('varbit = "([%u%d_]+)"') do
-    varbits[name] = true
-  end
-  -- Window frames name each part's component without its TOPLEVEL_V2__ prefix.
+  -- src/debuffs names varbits, and src/windowframes each part's component without its TOPLEVEL_V2__ prefix.
   for part, name in source:gmatch('(%a+) = "([%u%d_]+)"') do
-    if part == "window" or part == "background" or part == "border" or part == "tabs" then
+    if part == "varbit" or part == "count" then
+      varbits[name] = true
+    elseif part == "window" or part == "background" or part == "border" or part == "tabs" then
       wanted.Component["TOPLEVEL_V2__" .. name] = true
     end
   end
