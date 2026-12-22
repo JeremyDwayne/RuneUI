@@ -18,6 +18,7 @@ local amulets = require("src/amulets")
 local auralists = require("src/auralists")
 local autohide = require("src/autohide")
 local auras = require("src/auras")
+local bartips = require("src/bartips")
 local buffstyle = require("src/buffstyle")
 local buffgroups = require("src/buffgroups")
 local catalog = require("src/catalog")
@@ -650,6 +651,8 @@ local NO_FRAME = { hidden = true }
 local NO_PLAYER = {}
 local NO_DEBUFFS = { sprites = {}, complete = true }
 local NO_RESOURCES = { byAbility = {} }
+-- The models the frames and resource bars last drew, which their tooltips read: { player, target, bars }.
+local drawn = { bars = NO_RESOURCES }
 
 -- Redraws the player frame, target frame and resource bars from the client, the target with a src/targeteffects
 -- debuffs() result, reading only what the modules on want. Returns the player and target reads, the target model and
@@ -657,13 +660,13 @@ local NO_RESOURCES = { byAbility = {} }
 local function updateBars(appearance, debuffs)
   local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
   elements.player.inUse = on.playerFrame
-  elements.player.update(
-    on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
-  )
+  drawn.player = on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText) or NO_FRAME
+  elements.player.update(drawn.player)
   local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
   local target = frames.target(targetReads, appearance.lifepoints)
   elements.target.inUse = on.targetFrame
-  elements.target.update(on.targetFrame and target or NO_FRAME)
+  drawn.target = on.targetFrame and target or NO_FRAME
+  elements.target.update(drawn.target)
   hasTarget = not target.hidden
   local inUse = ammoModel()
   ammoInUse = inUse
@@ -674,6 +677,7 @@ local function updateBars(appearance, debuffs)
     models = frames.resources(resourceReads, saved.markers())
   end
   stacks = models.byAbility
+  drawn.bars = models
   local state = rules()
   local moved = resources.update(models, state)
   for _, def in ipairs(savedammo.ELEMENTS) do
@@ -853,6 +857,23 @@ local function tickMeter(combat)
   end
 end
 
+-- The tooltips of the frames, resource bars, cast bar and ammo in use.
+local barTips = bartips.create({
+  elements = elements,
+  tooltip = tooltip,
+  model = function(name)
+    if name == "castbar" then
+      return channelTracker.model()
+    elseif name == "ammoIcon" or name == "ammoText" then
+      return ammoInUse
+    end
+    return drawn[name] or drawn.bars[name]
+  end,
+  look = function()
+    return look
+  end,
+})
+
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 local function refresh()
   readModules()
@@ -872,6 +893,7 @@ local function refresh()
   if moved then
     optionsWindow.placeAll()
   end
+  barTips.update()
   updateSidebar()
   optionsWindow.redrawPage()
 end

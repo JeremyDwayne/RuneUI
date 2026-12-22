@@ -154,7 +154,8 @@ end
 
 -- reads: { available, name, lifepoints, lifepointsLabel, prayerValue, prayerLabel }. format is one of
 -- frames.LIFEPOINTS, short when nil, and prayerFormat one of frames.PRAYER, points when nil or while the most prayer
--- does not read.
+-- does not read. Beside what the frame draws, the model holds lifepoints, max, percent, prayer and prayerMax for its
+-- tooltip, each nil while unread.
 function frames.player(reads, format, prayerFormat)
   if not reads.available or reads.lifepoints == nil then
     return { hidden = true }
@@ -169,11 +170,13 @@ function frames.player(reads, format, prayerFormat)
     max = nil
   end
   model.valueText = valueText(format, reads.lifepoints, percent, max)
+  model.lifepoints, model.max, model.percent = reads.lifepoints, max, percent
   if reads.prayerValue ~= nil then
     -- The low 14 bits hold prayer in tenths of a point.
     local points = math.floor((reads.prayerValue % 16384) / 10)
     local prayerMax = labelMax(reads.prayerLabel)
     model.prayerText = tostring(points)
+    model.prayer, model.prayerMax = points, prayerMax
     if prayerMax ~= nil and prayerMax > 0 then
       model.prayerFill = clamp(points / prayerMax, 0, 1)
       if prayerFormat == "percent" then
@@ -186,7 +189,8 @@ end
 
 -- reads: { target = NPCTARGET, name, lifepointsLabel = "6,800", healthPercent = 0..100, debuffs = { spriteID } }
 -- The lifepoints come from the native target panel, which can be unloaded while a target is set, so they can be
--- nil with a name and debuffs. The model's id tells one target from the next.
+-- nil with a name and debuffs. The model's id tells one target from the next, and lifepoints and percent are its
+-- tooltip's.
 -- format is one of frames.LIFEPOINTS, short when nil.
 function frames.target(reads, format)
   if reads.target == nil or reads.target == -1 or reads.lifepointsLabel == "N/A" then
@@ -200,6 +204,7 @@ function frames.target(reads, format)
     percent = percentText(reads.healthPercent, 100)
   end
   model.valueText = valueText(format, lifepoints, percent, nil)
+  model.lifepoints, model.percent = lifepoints, percent
   return model
 end
 

@@ -99,6 +99,19 @@ describe("tooltip", function()
     assert.are.equal(24 + 14 + 4, label("Rage.").y)
   end)
 
+  it("lists the key's colours under the description, and drops them for the next item", function()
+    local root = fake.component()
+    local tooltip = view.tooltip(root)
+    tooltip.show({ title = "Necrosis", info = "Stacks." }, 0, 300, 6)
+    local bare = tooltipLayer(root).height
+    local key = { { rgb = 0x9b59d0, label = "Builds" }, { rgb = 0xffb000, label = "Marker", mark = true } }
+    tooltip.show({ title = "Necrosis", info = "Stacks.", key = key }, 0, 300, 6)
+    assert.are.equal(bare + 2 * 6 + 2 * 15, tooltipLayer(root).height)
+    assert.are.equal(15, label("Marker").y - label("Builds").y)
+    tooltip.show({ title = "Necrosis", info = "Stacks." }, 0, 300, 6)
+    assert.are.same({ bare, nil }, { tooltipLayer(root).height, label("Builds") })
+  end)
+
   it("makes no client writes when the tooltip is shown again at the same icon", function()
     local tooltip = view.tooltip(fake.component())
     local content = { title = "Sunshine", left = "Cooldown 60s", info = "Boosts damage.<br>Lasts 30s.", foot = "Ready" }
@@ -110,7 +123,7 @@ describe("tooltip", function()
 
   it("moves the tooltip to the front once shown, never while hidden", function()
     local tooltip = view.tooltip(fake.component())
-    tooltip.show({ title = "Sunshine" }, 100, 300, 42)
+    tooltip.show({ title = "Sunshine", key = { { rgb = 0x9b59d0, label = "Builds" } } }, 100, 300, 42)
     assert.is_nil(fake.find(function(_, d)
       return d.undrawn
     end))
