@@ -13,10 +13,15 @@ local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- The least height the prayer bar leaves the health bar.
 local MIN_HEALTH = 12
--- Game frame: the 2px window border the game draws round its action bars, from RS3_HUD_WINDOW_COMPACT_CORNER_TOP,
--- _TOP_TILE, _SIDE_TILE, _CORNER_BOTTOM and _BOTTOM_TILE. The right side is the left one flipped.
+-- Game frame: the 2px window border the game draws round its action bars. The right side is the left one flipped.
 local GAME_EDGE = 2
-local GAME_SPRITES = { cornerTop = 32990, side = 32991, cornerBottom = 32992, top = 32993, bottom = 32994 }
+local GAME_SPRITES = {
+  cornerTop = id.Sprite.RS3_HUD_WINDOW_COMPACT_CORNER_TOP,
+  side = id.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
+  cornerBottom = id.Sprite.RS3_HUD_WINDOW_COMPACT_CORNER_BOTTOM,
+  top = id.Sprite.RS3_HUD_WINDOW_COMPACT_TOP_TILE,
+  bottom = id.Sprite.RS3_HUD_WINDOW_COMPACT_BOTTOM_TILE,
+}
 
 -- The eight sprites of a Game frame on layer, hidden. place(w, h) fits them to a w by h box.
 local function gameFrame(layer)
