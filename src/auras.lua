@@ -27,8 +27,7 @@ swaps(
   id.Sprite.BUFF_ICON_NECROMANCY_NECRO_DEVOURER_ARMGUARD_T95_INACTIVE
 )
 local MAX_ICONS = 10
--- The buff order read while filters leave running buffs out of the rows.
-local NO_ORDER = {}
+local NONE = {}
 -- Time is kept in tenths of a second, so a 0.6 s server tick is a whole number.
 local TICK = 6
 local UNITS = { m = 60, h = 3600 }
@@ -297,46 +296,10 @@ function auras.tracker()
     end
   end
 
-  -- categories: { [tostring(sprite)] = "combat" | "upkeep" | "hidden" } from settings; a buff missing from it
-  -- goes where its first time left put it. targetDebuffs: target debuff sprites. filters: { tracked(kind,
-  -- sprite), shows(kind, sprite), keepUp, rank(kind) }, where tracked says whether the "target" or
-  -- "player" debuff row shows a sprite, shows whether a "buffs", "target" or "player" icon shows with the weapon
-  -- worn, keepUp is settings' { [tostring(sprite)] = true }, and rank returns the "buffs", "target" or "player"
-  -- sorted order as { [sprite] = position }. Returns { targetDebuffs, playerDebuffs, upkeepBuffs,
-  -- combatBuffs }, keyed by HUD element, each a list of up to 10 models in rank order, with unranked icons
-  -- after in bar order. timers: { [sprite] = { left, full } } in ticks for the target debuffs with a time;
-  -- the rest carry only their sprite. stacks: { [sprite] = count } for those the game counts. Each Keep up
-  -- upkeep buff missing from the bar joins the upkeep row as { sprite, missing = true }. filters may add
-  -- missing, settings' { families }, and seen, settings' { [family] = member }: each family listed that has
-  -- been seen and has no member on the bar joins the upkeep row
-  -- the same way under a member seen, whichever row the member shows in while running, since a buff with no timer
-  -- such as a charge count starts hidden. filters.buffs false leaves the running buffs out of both buff rows,
-  -- keeping the missing tiles. While categories files the army icon in a row, one model for the spirits joins it in
-  -- place of theirs.
-  function tracker.rows(categories, targetDebuffs, filters, timers, stacks)
-    local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
-    for _, sprite in ipairs(targetDebuffs) do
-      if filters.tracked("target", sprite) and filters.shows("target", sprite) then
-        rows.targetDebuffs[#rows.targetDebuffs + 1] = targetModel(sprite, timers, stacks)
-      end
-    end
-    for _, sprite in ipairs(bars.debuffs.order) do
-      if filters.tracked("player", sprite) and filters.shows("player", sprite) then
-        rows.playerDebuffs[#rows.playerDebuffs + 1] = model(bars.debuffs.states[sprite])
-      end
-    end
-    local armyRow = rows[ROWS[categories[tostring(ARMY)]]]
-    local army = armyRow and armyModel()
-    if army and filters.buffs ~= false and filters.shows("buffs", ARMY) then
-      armyRow[1] = army
-    end
-    for _, sprite in ipairs(filters.buffs ~= false and bars.buffs.order or NO_ORDER) do
-      local state = bars.buffs.states[sprite]
-      local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
-      if row ~= nil and not (armyRow and spirits.IS_BUFF[sprite]) and filters.shows("buffs", sprite) then
-        row[#row + 1] = model(state)
-      end
-    end
+  -- The sprites the upkeep row shows as missing: each in filters.keepUp, settings' { [tostring(sprite)] = true }, that
+  -- is filed there and not running, then a member seen of each family in filters.missing.families with none running,
+  -- whichever row that member runs in. filters.seen gives it by family. army is the spirits' model while any is up.
+  local function missingBuffs(categories, filters, army)
     local states = bars.buffs.states
     local missing = {}
     for key in pairs(filters.keepUp) do
@@ -350,23 +313,48 @@ function auras.tracker()
       end
     end
     table.sort(missing)
-    local kept = filters.missing
-    if kept ~= nil then
-      local listed = {}
-      for _, sprite in ipairs(missing) do
-        listed[sprite] = true
+    for _, family in ipairs(filters.missing and filters.missing.families or NONE) do
+      local sprite = filters.seen[family]
+      local wanted = sprite ~= nil and util.indexOf(missing, sprite) == nil and filters.shows("buffs", sprite)
+      if wanted and not families.up(family, states) then
+        missing[#missing + 1] = sprite
       end
-      for _, family in ipairs(kept.families) do
-        local sprite = filters.seen[family]
-        local wanted = sprite ~= nil and not listed[sprite] and filters.shows("buffs", sprite)
-        if wanted and not families.up(family, states) then
-          missing[#missing + 1] = sprite
-          listed[sprite] = true
-        end
+    end
+    return missing
+  end
+
+  -- { targetDebuffs, playerDebuffs, upkeepBuffs, combatBuffs }, each up to MAX_ICONS models in filters.rank(kind)'s
+  -- order, then bar order. categories is settings' row of each buff by tostring(sprite), and one it lacks goes where
+  -- its first time left put it. timers and stacks give a target debuff's { left, full } in ticks and count by sprite.
+  -- filters.tracked and filters.shows(kind, sprite) say whether a debuff row lists an icon and whether the weapon worn
+  -- shows it, and filters.buffs false leaves out the running buffs but not the missing ones.
+  function tracker.rows(categories, targetDebuffs, filters, timers, stacks)
+    local rows = { targetDebuffs = {}, playerDebuffs = {}, upkeepBuffs = {}, combatBuffs = {} }
+    for _, sprite in ipairs(targetDebuffs) do
+      if filters.tracked("target", sprite) and filters.shows("target", sprite) then
+        rows.targetDebuffs[#rows.targetDebuffs + 1] = targetModel(sprite, timers, stacks)
+      end
+    end
+    for _, sprite in ipairs(bars.debuffs.order) do
+      if filters.tracked("player", sprite) and filters.shows("player", sprite) then
+        rows.playerDebuffs[#rows.playerDebuffs + 1] = model(bars.debuffs.states[sprite])
+      end
+    end
+    -- While the army icon has a row, one model for the spirits joins it in place of theirs.
+    local armyRow = rows[ROWS[categories[tostring(ARMY)]]]
+    local army = armyRow and armyModel()
+    if army and filters.buffs ~= false and filters.shows("buffs", ARMY) then
+      armyRow[1] = army
+    end
+    for _, sprite in ipairs(filters.buffs ~= false and bars.buffs.order or NONE) do
+      local state = bars.buffs.states[sprite]
+      local row = rows[ROWS[categories[tostring(sprite)] or state.category]]
+      if row ~= nil and not (armyRow and spirits.IS_BUFF[sprite]) and filters.shows("buffs", sprite) then
+        row[#row + 1] = model(state)
       end
     end
     local upkeep = rows.upkeepBuffs
-    for _, sprite in ipairs(missing) do
+    for _, sprite in ipairs(missingBuffs(categories, filters, army)) do
       upkeep[#upkeep + 1] = { sprite = sprite, missing = true, highlight = false }
     end
     finish(rows.targetDebuffs, filters.rank("target"))
