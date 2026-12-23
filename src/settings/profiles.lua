@@ -4,44 +4,22 @@
 -- store has get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
 local bardefs = require("src/settings/bardefs")
 local profilestring = require("src/settings/profilestring")
+local resetmodules = require("src/settings/resetmodules")
 local savedappearance = require("src/settings/savedappearance")
 local savedgroups = require("src/settings/savedgroups")
 local util = require("src/lib/util")
 
 local profiles = {}
 
--- The keys each profile holds its own copy of, beside one for each cooldown bar. Every other key, such as learned
--- abilities, recent colours and the buff family members seen, is shared by all profiles.
-profiles.KEYS = {
-  "layout",
-  "anchors",
-  "editMode",
-  "cooldownGroups",
-  savedgroups.INDEX,
-  "appearance",
-  "markers",
-  "resourceBars",
-  "stackGroup",
-  "stackPlaces",
-  "auras",
-  "trackedTarget",
-  "trackedPlayer",
-  "keepUp",
-  "missingBuffs",
-  "auraRules",
-  "auraTimers",
-  "auraColours",
-  "styleColours",
-  "buffGroups",
-  "orderBuffs",
-  "orderTarget",
-  "orderPlayer",
-  "party",
-  "windows",
-  "hiddenNpcs",
-  "ammo",
-  "upgraded",
-}
+-- The keys each profile holds its own copy of, beside one for each cooldown bar: the appearance, how far the profile
+-- was upgraded and each src/settings/resetmodules module's. Every other key, such as learned abilities, recent colours
+-- and the buff family members seen, is shared by all profiles.
+profiles.KEYS = { "appearance", "upgraded" }
+for _, module in ipairs(resetmodules.LIST) do
+  for _, key in ipairs(module.keys or {}) do
+    profiles.KEYS[#profiles.KEYS + 1] = key
+  end
+end
 local PER_PROFILE = {}
 for _, key in ipairs(profiles.KEYS) do
   PER_PROFILE[key] = true
@@ -162,7 +140,7 @@ local function readIndex(saved)
   }
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, clear, delete,
+-- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, delete,
 -- use, setCharacter, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
@@ -299,14 +277,6 @@ function profiles.load(store)
     return true
   end
 
-  -- Deletes every setting of profile id, which then loads as the defaults. The shared keys stay.
-  function p.clear(id)
-    local from = p.store(id)
-    for _, key in ipairs(keysIn(from)) do
-      from.delete(key)
-    end
-  end
-
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
   -- Returns whether it was deleted.
   function p.delete(id)
@@ -314,7 +284,10 @@ function profiles.load(store)
     if e == nil or id == profiles.DEFAULT then
       return false
     end
-    p.clear(id)
+    local from = p.store(id)
+    for _, key in ipairs(keysIn(from)) do
+      from.delete(key)
+    end
     table.remove(index.list, at)
     index.known[id] = nil
     for key, used in pairs(index.characters) do

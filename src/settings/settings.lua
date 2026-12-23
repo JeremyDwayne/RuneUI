@@ -4,6 +4,7 @@
 -- specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local profiles = require("src/settings/profiles")
+local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedauras = require("src/settings/savedauras")
@@ -177,13 +178,21 @@ function settings.load(store, windowHeight, windowWidth)
   end
   reload()
 
-  -- Puts every setting of the profile in use back to template's, a src/settings/templates entry, and loads them. What
-  -- every profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars
-  -- seen. Every holder of a part's table takes the new one after this, as after useProfile.
-  function s.resetDefaults(template)
-    local id = list.active()
-    list.clear(id)
-    templates.write(list.store(id), template)
+  -- Puts the settings of the profile in use back to template's, a src/settings/templates entry, and loads them: those
+  -- of the src/settings/resetmodules modules in chosen, { [id] = true }, or of every one with none given. What every
+  -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
+  -- Every holder of a part's table takes the new one after this, as after useProfile.
+  function s.resetDefaults(template, chosen)
+    local own, made = list.store(list.active()), templates.made(template)
+    local look = savedappearance.load(made).appearance()
+    for _, module in ipairs(resetmodules.LIST) do
+      if chosen == nil or chosen[module.id] then
+        if module.look ~= nil then
+          s.takeAppearance(look, module.look, module.labels)
+        end
+        resetmodules.copyKeys(module, made, own)
+      end
+    end
     reload()
   end
 

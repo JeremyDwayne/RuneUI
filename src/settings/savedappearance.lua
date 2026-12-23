@@ -30,7 +30,7 @@ savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = st
 -- The range of an aura row's icon size.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
-local ACTION_BARS = 5
+savedappearance.ACTION_BARS = 5
 -- The percent an opacity moves by, and the range of an action bar's, a game window's or a window colour's brightness,
 -- of the HUD's out of combat, which stays above 0 since a transparent component still takes clicks, and of the global
 -- cooldown swipe's.
@@ -160,7 +160,7 @@ savedappearance.HIGHLIGHTS = {
 }
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
-for bar = 1, ACTION_BARS do
+for bar = 1, savedappearance.ACTION_BARS do
   FIELDS["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
   FIELDS["fadeBar" .. bar] = fields.bool(false)
   FIELDS["hoverBar" .. bar] = fields.bool(true)
@@ -286,6 +286,20 @@ function savedappearance.load(store)
   function s.resetElementLabels(group)
     for id, setting in pairs(labeldefs.defaults(group)) do
       appearance.labels[id] = setting
+    end
+    edit.changed()
+  end
+
+  -- Saves the fields names lists, and the labels of groups, a list of LABEL_GROUPS names, as from has them, another
+  -- profile's s.appearance().
+  function s.takeAppearance(from, names, groups)
+    for _, field in ipairs(names) do
+      appearance[field] = from[field]
+    end
+    for _, group in ipairs(groups or {}) do
+      for _, def in ipairs(savedappearance.LABEL_GROUPS[group]) do
+        appearance.labels[def.id] = from.labels[def.id]
+      end
     end
     edit.changed()
   end

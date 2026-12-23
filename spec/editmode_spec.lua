@@ -1118,8 +1118,15 @@ describe("edit mode", function()
       { true, false, true, false },
       { shows("Major, hidden"), shows("Major"), concealed(), fake.shown(grip) }
     )
-    fake.press("Show all")
+    fake.press("Select all")
     assert.are.same({ false, false }, { shows("Major, hidden"), concealed() })
+    local listed = panelTicks()
+    fake.press("Deselect all")
+    for i, check in ipairs(listed) do
+      assert.are.same({ i, false }, { i, check.value })
+    end
+    assert.are.same({ true, true }, { shows("Major, hidden"), concealed() })
+    fake.press("Select all")
     fake.tick(panelTicks()[1])
     fake.press("Done")
     assert.is_false(concealed())

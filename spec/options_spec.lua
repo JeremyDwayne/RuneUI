@@ -582,6 +582,27 @@ describe("options", function()
     assert.are.same({ true, false }, { shows("RuneUI"), shows("Reset Default?") })
   end)
 
+  it("resets the modules ticked in Reset defaults, and nothing while none is", function()
+    local saved = openWindow()
+    saved.setAppearance("playerWidth", 300)
+    saved.setAppearance("textStep", 2)
+    saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    fake.press("Reset defaults")
+    fake.press("Deselect all")
+    fake.press("Endgame")
+    assert.are.same({ true, 300 }, { shows("Reset Default?"), saved.appearance().playerWidth })
+    fake.press("Select all")
+    fake.tick(fake.tickBeside("Text, bar shading, out of combat, highlights"))
+    fake.tick(fake.tickBeside("Places, anchors, the minimap button"))
+    fake.press("Endgame")
+    assert.are.same({ false, 220, 2, 10 }, {
+      shows("Reset Default?"),
+      saved.appearance().playerWidth,
+      saved.appearance().textStep,
+      saved.positions().player.x,
+    })
+  end)
+
   it("makes no writes on a steady tick with the window closed", function()
     openWindow()
     fake.press("Done")

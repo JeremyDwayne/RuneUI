@@ -348,6 +348,22 @@ function controls.check(parent, x, y, size, onToggle)
   }
 end
 
+-- The height of a controls.tickRow, its tick box's side and the inset of its name and tick.
+controls.TICK_ROW_H = 26
+local TICK_SIDE = 17
+local TICK_PAD = 10
+
+-- A row w wide at y down parent, which its rows fill from the top, shaded by turns: label at its left and a check box
+-- at its right. onToggle(ticked) runs as the player ticks it. Returns the controls.check.
+function controls.tickRow(parent, label, y, w, onToggle)
+  local rowH = controls.TICK_ROW_H
+  draw.rect(parent, (y // rowH) % 2 == 0 and draw.WINDOW.row or draw.WINDOW.rowAlt, 0, y, w, rowH)
+  local labelW = w - 2 * TICK_PAD - TICK_SIDE
+  local title = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, TICK_PAD, y, labelW, rowH)
+  draw.set(title, "content", label)
+  return controls.check(parent, w - TICK_PAD - TICK_SIDE, y + (rowH - TICK_SIDE) // 2, TICK_SIDE, onToggle)
+end
+
 -- The width of a controls.stepper, and the height of its buttons.
 controls.STEPPER_W = 124
 local STEPPER_H = 28

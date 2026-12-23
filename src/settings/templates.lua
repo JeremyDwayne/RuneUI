@@ -179,9 +179,8 @@ templates.LIST = {
   { name = "Skilling", build = skilling },
 }
 
--- Writes template's settings to store, a profile's src/settings/profiles store, marked as needing no upgrade so it
--- keeps the current default sizes.
-function templates.write(store, template)
+-- What a profile started from template saves: a store holding it, and its table of values by key.
+function templates.made(template)
   local data = {}
   local memory = {
     get = function(key)
@@ -202,6 +201,13 @@ function templates.write(store, template)
   end
   base(s)
   template.build(s)
+  return memory, data
+end
+
+-- Writes template's settings to store, a profile's src/settings/profiles store, marked as needing no upgrade so it
+-- keeps the current default sizes.
+function templates.write(store, template)
+  local _, data = templates.made(template)
   for key, value in pairs(data) do
     store.set(key, value)
   end

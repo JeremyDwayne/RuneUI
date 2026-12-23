@@ -293,7 +293,8 @@ function fake.tickBeside(text)
   end)
   return fake.find(function(_, d)
     local middle = d.y + (d.height or 0) // 2
-    return d.check and d.parent == dataOf[label].parent and middle == label.y + label.height // 2
+    -- Centring an odd height in an even row rounds down.
+    return d.check and d.parent == dataOf[label].parent and math.abs(middle - label.y - label.height // 2) <= 1
   end)
 end
 

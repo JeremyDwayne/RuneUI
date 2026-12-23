@@ -1,7 +1,7 @@
 -- The options window's dialogs, one open at a time: Reset positions, Reset defaults and the Manage profiles page's
 -- confirms. They sit over the screen, so edit mode's toolbar can open Reset positions with the window closed.
 local popupwindow = require("src/ui/popupwindow")
-local templates = require("src/settings/templates")
+local resetwindow = require("src/options/resetwindow")
 
 local optionsdialogs = {}
 
@@ -12,7 +12,8 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
   -- The dialog open, or nil.
   local open = nil
 
-  -- Opens a dialog make(root, opts) builds, src/ui/popupwindow's confirm or choose, in place of one already open.
+  -- Opens a dialog make(root, opts) builds, src/ui/popupwindow's confirm or src/options/resetwindow's, in place of one
+  -- already open.
   -- picked, the name of the opts function its buttons run, closes it first, and so does Cancel.
   local function show(make, picked, opts)
     dialogs.close()
@@ -47,17 +48,14 @@ function optionsdialogs.create(root, saved, opening, positionsReset, defaultsRes
     })
   end
 
-  -- Asks which src/settings/templates template to put the profile in use back to.
+  -- Asks which modules of the profile in use to put back, and to which src/settings/templates template.
   function dialogs.resetDefaults()
     opening()
     local list = saved.profiles()
-    show(popupwindow.choose, "onPick", {
+    show(resetwindow.open, "onPick", {
       title = "Reset " .. list.name(list.active()) .. "?",
-      body = "Every setting in this profile goes back to the one you pick, the Buffs page lists included. Learned "
-        .. "abilities stay.",
-      choices = templates.LIST,
-      onPick = function(template)
-        saved.resetDefaults(template)
+      onPick = function(template, chosen)
+        saved.resetDefaults(template, chosen)
         defaultsReset()
       end,
     })

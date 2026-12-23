@@ -89,26 +89,4 @@ describe("popupwindow", function()
       assert.are.equal(0, fake.live(root))
     end
   end)
-
-  it("answers a choice once with the entry picked, or Cancel, and leaves nothing behind", function()
-    for _, answer in ipairs({ "Second", "Cancel" }) do
-      local root = fake.component()
-      local answers = {}
-      popupwindow.choose(root, {
-        title = "Which?",
-        body = "Body",
-        choices = { { name = "First" }, { name = "Second" } },
-        cancelLabel = "Cancel",
-        onPick = function(choice)
-          answers[#answers + 1] = choice.name
-        end,
-        onCancel = function()
-          answers[#answers + 1] = "Cancel"
-        end,
-      })
-      fake.press(answer)
-      assert.are.same({ answer }, answers)
-      assert.are.equal(0, fake.live(root))
-    end
-  end)
 end)

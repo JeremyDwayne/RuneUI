@@ -1,5 +1,5 @@
--- Edit mode's overlap panel, opened beside a Ctrl and Shift click: the displays at the click, each with a Shown tick,
--- and Show all. Hovering a row outlines its display in white. A hidden display
+-- Edit mode's overlap panel, opened beside a Ctrl and Shift click: Select all and Deselect all, then the displays at
+-- the click, each with a tick that shows or hides it. Hovering a row outlines its display in white. A hidden display
 -- keeps a faint dashed outline, and shows again as the panel closes.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
@@ -19,7 +19,11 @@ local COLOURS = draw.COLOURS
 
 local W = 220
 local ROW_H = 26
-local LIST_Y = 30
+-- The two buttons' top, height and width, and the first row's top.
+local BUTTONS_Y = 30
+local BUTTON_H = 28
+local BUTTON_W = 97
+local LIST_Y = BUTTONS_Y + BUTTON_H + 6
 -- The most displays listed, and how near in px two count as neighbours.
 local ROWS = 14
 local NEAR = 8
@@ -115,7 +119,7 @@ function overlappanel.create(edit)
     panel.outline()
   end
 
-  -- The panel's parts, once built: its layer, edge, bg, button and note, and a row for each display listed so far.
+  -- The panel's parts, once built: its layer, edge, bg and note, and a row for each display listed so far.
   local parts = nil
   local names = {}
   local show
@@ -129,8 +133,15 @@ function overlappanel.create(edit)
     local heading = text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 10, 4, W - 20, 22)
     set(heading, "content", "Displays at the click")
     set(heading, "rgb", COLOURS.highlight)
-    parts.showAll = controls.button(layer, "Show all", 10, 0, W - 20, 28, false, function()
+    controls.button(layer, "Select all", 10, BUTTONS_Y, BUTTON_W, BUTTON_H, false, function()
       showEvery()
+      show()
+    end)
+    controls.button(layer, "Deselect all", W - 10 - BUTTON_W, BUTTONS_Y, BUTTON_W, BUTTON_H, false, function()
+      for _, name in ipairs(names) do
+        setShown(name, false)
+      end
+      panel.outline()
       show()
     end)
     parts.note = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, 0, W - 20, 16)
@@ -179,12 +190,11 @@ function overlappanel.create(edit)
       hideAll({ r.hit, r.label, r.check.check }, i > #names)
     end
     local y = LIST_Y + #names * ROW_H + 6
-    parts.showAll.group.place(10, y)
-    draw.pos(parts.note, 10, y + 34)
-    panel.h = y + 56
+    draw.pos(parts.note, 10, y)
+    panel.h = y + 22
     draw.size(parts.layer, W, panel.h)
     draw.size(parts.edge, W, panel.h)
-    draw.size(parts.bg, W - 2, y + 54)
+    draw.size(parts.bg, W - 2, panel.h - 2)
     set(parts.layer, "hidden", false)
   end
 

@@ -26,10 +26,7 @@ local LIST_W = 380
 local LIST_H = 300
 -- The gap between the two columns, which a line splits.
 local SPLIT = 40
--- The Enabled Modules rows: their height, the tick box's side, the label's inset and the gap between the columns.
-local MODULE_ROW = 26
-local MODULE_CHECK = 17
-local MODULE_PAD = 10
+-- The gap between the Enabled Modules columns.
 local MODULE_GAP = 8
 
 -- What the status line says after each action that needs a word.
@@ -164,21 +161,16 @@ function profilepage.create(layer, w, h, deps)
   label("Enabled Modules", rightX, modulesY, rightW)
   local columnW = (rightW - MODULE_GAP) // 2
   local perColumn = (#modules.LIST + 1) // 2
-  local labelW = columnW - 2 * MODULE_PAD - MODULE_CHECK
   local columns = {}
   for i = 1, 2 do
     columns[i] = draw.new(ui.Layer, layer)
     draw.pos(columns[i], rightX + (i - 1) * (columnW + MODULE_GAP), modulesY + 26)
-    draw.size(columns[i], columnW, perColumn * MODULE_ROW)
+    draw.size(columns[i], columnW, perColumn * controls.TICK_ROW_H)
   end
   local boxes = {}
   for i, module in ipairs(modules.LIST) do
-    local column, y = columns[(i - 1) // perColumn + 1], ((i - 1) % perColumn) * MODULE_ROW
-    rect(column, (y // MODULE_ROW) % 2 == 0 and COLOURS.row or COLOURS.rowAlt, 0, y, columnW, MODULE_ROW)
-    local title = draw.windowText(column, FONTS.body, ui.AlignMode.TOPLEFT, MODULE_PAD, y, labelW, MODULE_ROW)
-    set(title, "content", module.label)
-    local checkY = y + (MODULE_ROW - MODULE_CHECK) // 2
-    boxes[i] = controls.check(column, columnW - MODULE_PAD - MODULE_CHECK, checkY, MODULE_CHECK, function(ticked)
+    local column, y = columns[(i - 1) // perColumn + 1], ((i - 1) % perColumn) * controls.TICK_ROW_H
+    boxes[i] = controls.tickRow(column, module.label, y, columnW, function(ticked)
       modules.set(saved, module.id, ticked)
       deps.refresh()
     end)

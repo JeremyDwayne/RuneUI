@@ -20,12 +20,13 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
 - Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap while it is a circle.
+- Reset defaults takes only the modules you tick, such as Party or Positions, back to Endgame, Leveling or Skilling. All start ticked, and the rest of the profile stays as it was.
 - The options are sorted by the part of the HUD they change. The Style page holds only what the whole HUD shares, on one screen: text, bar shading, out of combat and highlights. The player and target frames have their own page, and the global cooldown swipe is on the Cooldown manager's Look tab.
 - A minimap button for the options and edit mode, and a RuneUI button in the group sidebar for the party frame options.
 - A keybind on each cooldown icon that lights as you press it.
 - In a new profile, melee's Rotation runs Rend, Adaptive Strike, Basic Attack, Punish, Fury, Dismember, Assault, then Flurry or Hurricane. Barge is on Utility. On any bar every style shares, it shows only with a melee weapon. Earlier profiles keep their bars.
 - In a new profile, hovering one faded action bar shows them all. The switch is at the top of the Action bars page, and earlier profiles keep theirs.
-- Edit mode anchors parts to each other, lists parts that overlap and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
+- Edit mode anchors parts to each other, lists parts that overlap, to hide one or all of them while you work, and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
 
 ## Fixed
 
