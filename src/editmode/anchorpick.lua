@@ -213,8 +213,9 @@ function anchorpick.create(edit)
       local b, held = edit.elements[name].bounds, saved.anchors()[name]
       local anchor = { side = spot.side, align = spot.align, gap = held and held.gap or 0, offset = 0 }
       local target = held and edit.against[name] or edit.rectOf(pick.target or held.target)
-      local x, y = layout.place(anchor, target, b.w, b.h)
-      dashedAt(landing, x, y, b.w, b.h)
+      local hold = layout.held(b)
+      local x, y = layout.place(anchor, target, hold.w, hold.h)
+      dashedAt(landing, x + b.x - hold.x, y + b.y - hold.y, b.w, b.h)
     end
   end
 

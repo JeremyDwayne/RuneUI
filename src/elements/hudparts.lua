@@ -45,12 +45,19 @@ function hudparts.logo(layer, image, box, size)
   return letter, 0
 end
 
--- Sets element's bounds, the box its shown parts take up from its place, or its origin, the point in its layer that
--- place is. Both return whether that changed, which has what is anchored to the element placed again.
-function hudparts.setBounds(element, x, y, w, h)
+-- Sets element's bounds, the box its shown parts take up from its place, with hold, the part of that its anchor
+-- places, or nil for the whole. Or its origin, the point in its layer that place is. Both return whether that changed,
+-- which has what is anchored to the element placed again.
+function hudparts.setBounds(element, x, y, w, h, hold)
   local b = element.bounds
+  local was = b.hold
   local moved = b.x ~= x or b.y ~= y or b.w ~= w or b.h ~= h
-  b.x, b.y, b.w, b.h = x, y, w, h
+  if was ~= nil and hold ~= nil then
+    moved = moved or was.x ~= hold.x or was.y ~= hold.y or was.w ~= hold.w or was.h ~= hold.h
+  else
+    moved = moved or was ~= hold
+  end
+  b.x, b.y, b.w, b.h, b.hold = x, y, w, h, hold
   return moved
 end
 function hudparts.setOrigin(element, x, y)

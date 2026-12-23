@@ -134,8 +134,8 @@ local function pickSmall(element)
   pressLastAnchor()
 end
 
--- Clicks the spot at align of side in the open anchor popup, hovering it first as a mouse does.
-local function chooseSpot(side, align)
+-- The spot at align of side in the open anchor popup.
+local function spotAt(side, align)
   local wanted, count = nil, 0
   for _, name in ipairs({ "left", "right", "top", "bottom" }) do
     for _, each in ipairs(layout.ALIGNS[name]) do
@@ -143,10 +143,15 @@ local function chooseSpot(side, align)
       wanted = name == side and each == align and count or wanted
     end
   end
-  local spot = fake.find(function(c, d)
+  return fake.find(function(c, d)
     wanted = d.width == 28 and d.height == 18 and fake.hasHook(c, "ONCLICK") and wanted - 1 or wanted
     return wanted == 0
   end)
+end
+
+-- Clicks the spot at align of side in the open anchor popup, hovering it first as a mouse does.
+local function chooseSpot(side, align)
+  local spot = spotAt(side, align)
   fake.hook(spot, "ONMOUSEOVER")
   fake.hook(spot, "ONCLICK")
 end
@@ -360,6 +365,24 @@ describe("edit mode", function()
     local rotation = elements.rotation.layer
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
     assert.is_true(shows("Rotation, left, 0"))
+  end)
+
+  it("shows a row that grows from one icon where a hovered spot puts it, anchored by that icon", function()
+    local elements = enterEditMode()
+    removeAnchor("Rotation, left, 0")
+    local player = elements.player
+    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    fake.press("Anchor")
+    fake.hook(overlayOf(elements.rotation), "ONCLICK")
+    fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
+    -- Not the outline round where it is now.
+    local landing = fake.find(function(_, d)
+      return d.rects ~= nil and d.width == player.bounds.w and d.x ~= player.layer.x
+    end)
+    local shown = { landing.x, landing.y }
+    chooseSpot("top", "left")
+    assert.are.same({ player.layer.x, player.layer.y }, shown)
+    assert.are.equal(elements.rotation.layer.x - 100, player.layer.x)
   end)
 
   -- The box of the open popup titled title, from the window's bottom center.
@@ -749,6 +772,19 @@ describe("edit mode", function()
       { target = "rotation", side = "left", align = "center", gap = 20, offset = 10 },
       saved.anchors().player
     )
+  end)
+
+  it("drops a row that grows from one icon where the cursor leaves it, anchored by that icon", function()
+    local elements, saved = enterEditMode()
+    local player = elements.player
+    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    local x, y = player.layer.x, player.layer.y
+    local tint = grab(player)
+    fake.mouse.x, fake.mouse.y = 280, 310
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    assert.are.same({ x - 20, y + 10 }, { player.layer.x, player.layer.y })
+    assert.are_not.equal(20, saved.anchors().player.gap)
   end)
 
   it("snaps a drop 1 px from the rotation row's bottom edge flush with it, unless Shift is held", function()

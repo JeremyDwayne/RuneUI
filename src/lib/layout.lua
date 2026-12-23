@@ -21,6 +21,12 @@ function layout.rect(pos, bounds)
   return { x = pos.x + bounds.x, y = pos.y + bounds.y, w = bounds.w, h = bounds.h }
 end
 
+-- The part of an element's bounds that its position or anchor places: hold, for a line of icons that grows from one of
+-- them, else the whole.
+function layout.held(bounds)
+  return bounds.hold or bounds
+end
+
 -- Start of a span of length size aligned to the span from start to start + length, before the offset.
 local function aligned(align, start, length, size)
   if align == "center" then
@@ -92,8 +98,10 @@ function layout.resolve(positions, anchors, bounds, homes)
       return target
     end
     local base = rectOf(home.target, resolveOne(home.target))
-    local x, y = layout.place(home, base, target.w, target.h)
-    local near = math.abs(target.x - x) <= REACH and math.abs(target.y - y) <= REACH
+    local hold = boundsOf(anchor.target).hold
+    local at = hold and layout.rect(out[anchor.target], hold) or target
+    local x, y = layout.place(home, base, at.w, at.h)
+    local near = math.abs(at.x - x) <= REACH and math.abs(at.y - y) <= REACH
     if near and (target.h > 0 or math.abs(home.gap) > REACH) then
       return target
     end
@@ -113,7 +121,7 @@ function layout.resolve(positions, anchors, bounds, homes)
     local position = resolveOne(anchor.target)
     local target = hung(anchor, rectOf(anchor.target, position))
     against[name] = target
-    local b = boundsOf(name)
+    local b = layout.held(boundsOf(name))
     local x, y
     -- One with no size takes no gap either, so what is anchored to it meets its target's edge.
     if b.w == 0 and b.h == 0 then
@@ -209,8 +217,8 @@ local LINE_STEPS = {
 -- The layout of count icons in a line of up to max, each size square over foot pixels of its own, gap apart in a layer
 -- with a margin. They run the way of grow from where one alone sits at align, "left", "centre" or "right", or both
 -- ways for "center", or gather at align for "default". Returns the first icon's x and y in the layer, stepX and stepY
--- to the next, the layer's w and h, originX and originY, the point in it that is the line's place at any count, and
--- bounds, the box round the icons, at least one, from there.
+-- to the next, the layer's w and h, originX and originY, the point in it that is the line's place at any count, bounds,
+-- the box round the icons, at least one, from there, and hold, the box of the one they run from, nil for "default".
 function layout.line(count, max, size, foot, gap, margin, align, grow)
   local step = size + gap
   local stepX, stepY = LINE_STEPS[grow][1] * step, LINE_STEPS[grow][2] * (step + foot)
@@ -245,6 +253,7 @@ function layout.line(count, max, size, foot, gap, margin, align, grow)
     w = originX + full.x + full.w + margin,
     h = originY + full.y + full.h + margin,
     bounds = box(shown),
+    hold = grow ~= "default" and box(1) or nil,
   }
 end
 

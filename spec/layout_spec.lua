@@ -102,6 +102,29 @@ describe("layout", function()
     assert.are.equal(under + 12 + 10 + 6, positions.custom3.y)
   end)
 
+  it("anchors a line that grows from one icon by that icon, and what hangs from it by the whole line", function()
+    local homes = { row = { target = "bar", side = "top", align = "center", gap = 10, offset = 0 } }
+    local anchors = { row = homes.row, over = { target = "row", side = "top", align = "center", gap = 2, offset = 0 } }
+    local places, over = {}, {}
+    for n = 1, 6 do
+      local g = layout.line(n, 10, 30, 0, 2, 3, "centre", "right")
+      g.bounds.hold = g.hold
+      local bounds =
+        { bar = { x = 0, y = 0, w = 200, h = 20 }, row = g.bounds, over = { x = 0, y = 0, w = 30, h = 30 } }
+      local out = layout.resolve({ bar = at(0, -300) }, anchors, bounds, homes)
+      places[n], over[n] = out.row.x + g.x - g.originX, { out.over.x, out.over.y }
+      local held = layout.rect(out.row, layout.held(g.bounds))
+      local bar = layout.rect(out.bar, bounds.bar)
+      assert.are.same(
+        { side = "top", align = "center", gap = 10, offset = 0 },
+        layout.capture(held, bar, "top", "center")
+      )
+    end
+    assert.are.same({ 85, 85, 85, 85, 85, 85 }, places)
+    -- A sixth icon leaves the row's middle far from the bar's, and it still counts as at its home.
+    assert.are.same({ { 85, -372 }, { 165, -372 } }, { over[1], over[6] })
+  end)
+
   it("closes up what hangs under an element dragged away from its home, and follows it near", function()
     local bounds = { bar = { x = 0, y = 0, w = 200, h = 20 }, group = { x = 0, y = 0, w = 200, h = 30 } }
     bounds.cast = bounds.bar

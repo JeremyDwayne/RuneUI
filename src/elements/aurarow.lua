@@ -326,7 +326,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local foot, grow = bars and AURA_BAR_SPACE or 0, timers ~= nil and timers.iconGrow or "default"
     local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow)
     local b = line.bounds
-    local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h)
+    local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.hold)
     moved = hudparts.setOrigin(row, line.originX, line.originY) or moved
     -- A label moved under its icon has the bar's room whether or not the bar shows.
     draw.size(layer, line.w, line.h + AURA_BAR_SPACE - foot)

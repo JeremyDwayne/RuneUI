@@ -305,6 +305,11 @@ describe("aurarow", function()
       fake.writes = 0
       assert.is_false(row.update(two, true, timers))
       assert.are.equal(0, fake.writes)
+      -- Its anchor places the first icon, so a change of direction alone places the row again.
+      assert.are.same({ x = 192, y = 3, w = row.bounds.hold.w, h = row.bounds.hold.h }, row.bounds.hold)
+      row.update({ two[1] }, true, timers)
+      assert.is_true(row.update({ two[1] }, true, timerbars.read({})))
+      assert.is_nil(row.bounds.hold)
     end
   end)
 
