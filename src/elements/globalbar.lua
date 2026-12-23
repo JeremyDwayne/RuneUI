@@ -1,6 +1,7 @@
 -- The global cooldown strip: one dark segment for each server tick of the global cooldown, with a gap between them,
 -- each filling over its own tick. It keeps its place between casts, so nothing moves when it shows.
 local barshell = require("src/elements/barshell")
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 
 local globalbar = {}
@@ -15,32 +16,36 @@ local GAP = 2
 -- step(since) fills it, returning at once while it is hidden.
 function globalbar.create(root)
   local layer = draw.new(ui.Layer, root)
-  -- Each tick's segment and its fill, and the fill's widest.
-  local tracks, fills, inner, parts = {}, {}, {}, {}
+  -- Each tick's segment, a border with the empty bar in its middle, and its fill, and the fill's widest.
+  local borders, fills, inner = {}, {}, {}
   for i = 1, TICKS do
-    tracks[i] = rect(layer, draw.COLOURS.border, 0, 0, 0, 0)
-    fills[i] = rect(layer, draw.COLOURS.border, 0, 1, 0, 0)
+    borders[i] = boxborder.create(layer)
+    fills[i] = rect(layer, draw.COLOURS.border, 0, 0, 0, 0)
     inner[i] = 0
-    parts[#parts + 1] = tracks[i]
-    parts[#parts + 1] = fills[i]
   end
-  draw.hideAll(parts, true)
   -- Seconds left at the last server tick and the length of the global cooldown shown, or nil.
   local left, length = nil, 0
 
-  local bar = barshell.create(layer, "globalbar", function(own, _, width)
+  local function showSegments()
+    for i, border in ipairs(borders) do
+      border.show(left ~= nil)
+      draw.set(fills[i], "hidden", left == nil)
+    end
+  end
+
+  local bar = barshell.create(layer, "globalbar", function(own, look, width)
     draw.size(layer, width, own.height)
     local w = width - GAP * (TICKS - 1)
     for i = 1, TICKS do
       local x = (i - 1) * w // TICKS + (i - 1) * GAP
       local segment = i * w // TICKS + (i - 1) * GAP - x
-      inner[i] = math.max(0, segment - 2)
-      draw.pos(tracks[i], x, 0)
-      draw.size(tracks[i], segment, own.height)
-      draw.pos(fills[i], x + 1, 1)
-      draw.size(fills[i], 0, own.height - 2)
+      local edge = borders[i].place(x, 0, segment, own.height, look.hudBorder)
+      inner[i] = math.max(0, segment - 2 * edge)
+      draw.pos(fills[i], x + edge, edge)
+      draw.size(fills[i], 0, own.height - 2 * edge)
       draw.set(fills[i], "rgb", own.rgb)
     end
+    showSegments()
   end)
 
   function bar.step(since)
@@ -54,7 +59,7 @@ function globalbar.create(root)
 
   function bar.setGlobal(since, remaining, total)
     left, length = remaining, total or 0
-    draw.hideAll(parts, remaining == nil)
+    showSegments()
     bar.step(since)
   end
 

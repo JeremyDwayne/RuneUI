@@ -40,7 +40,7 @@ function cooldowntabs.look(layer, box, bar)
       return bar.group()[name]
     end,
     above = function(name)
-      return savedgroups.tile({ [name] = "all" }, saved.tileColours(), name)
+      return savedgroups.tile({ [name] = "all" }, saved.tileColours(), name, saved.appearance().hudBorder)
     end,
     set = function(name, value, unsaved)
       if saved.setGroup(bar.state.bar, name, value or "all", unsaved) then
@@ -54,7 +54,7 @@ function cooldowntabs.look(layer, box, bar)
       return saved.tileColours()[name]
     end,
     above = function(name)
-      return tileicon.DEFAULTS[name]
+      return tileicon.default(name, saved.appearance().hudBorder)
     end,
     set = function(name, value, unsaved)
       if saved.setTileColour(name, value or "default", unsaved) then

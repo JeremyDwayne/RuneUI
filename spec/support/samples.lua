@@ -4,6 +4,7 @@
 local fake = require("spec/support/fake_ui")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local abilitybook = require("src/track/abilitybook")
@@ -133,13 +134,23 @@ function samples.incite(left)
   }
 end
 
--- A src/settings/style look from the default appearance with changes, and resource bars with bars, { [name] = {
--- [field] = value } }, over their defaults. tiers are src/track/party tiers, its defaults when nil.
-function samples.look(changes, bars, tiers)
-  local appearance = {}
+-- Elements here start in square borders, whose edge is one pixel, for the specs to count places from.
+hudparts.DEFAULT_LOOK.hudBorder, hudparts.DEFAULT_LOOK.border = "square", "square"
+
+-- The default appearance in those borders, for a spec to change.
+function samples.appearance()
+  local out = {}
   for k, v in pairs(savedappearance.defaults()) do
-    appearance[k] = v
+    out[k] = v
   end
+  out.hudBorder = "square"
+  return out
+end
+
+-- A src/settings/style look from the default appearance in those borders, with changes, and resource bars with bars,
+-- { [name] = { [field] = value } }, over their defaults. tiers are src/track/party tiers, its defaults when nil.
+function samples.look(changes, bars, tiers)
+  local appearance = samples.appearance()
   for k, v in pairs(changes or {}) do
     appearance[k] = v
   end

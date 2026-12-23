@@ -79,7 +79,7 @@ function framespage.create(page, width, height, deps, state)
         { kind = "heading", label = "Target frame" },
         frameRows("target"),
         { kind = "heading", label = "Both frames" },
-        field("dropdown", "Frame border", "border", { choices = style.BORDERS }),
+        field("dropdown", "Frame border", "border", { choices = style.FRAME_BORDERS }),
         field("dropdown", "Lifepoints text", "lifepoints", { choices = frames.LIFEPOINTS }),
       }).show
     end

@@ -8,7 +8,6 @@ local draw = require("src/ui/draw")
 local savedgroups = require("src/settings/savedgroups")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
-local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
 
@@ -278,7 +277,7 @@ describe("cooldowngroup", function()
     g.update({
       { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "1" },
     })
-    local look = style.look(savedappearance.defaults(), nil)
+    local look = style.look(samples.appearance(), nil)
     local body = look.outline and style.outlineFont(look.fonts.body) or look.fonts.body
     assert.are.equal(body, label("1").font)
   end)
@@ -369,7 +368,7 @@ describe("cooldowngroup", function()
     local buffed = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 14233, ready = true }
     buffed.buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 }
     local white, necrosis = draw.COLOURS.highlight, bardefs.BY_NAME.necrosis.rgb
-    local run = savedappearance.defaults()
+    local run = samples.appearance()
     run = style.look(run, nil).highlights.run.rgb
     local drawn = {}
     for _, edge in ipairs(savedgroups.INDICATORS) do
@@ -423,7 +422,7 @@ describe("cooldowngroup", function()
   end)
 
   it("draws the bars along a tile's edge over its borders, whichever shows first", function()
-    local look = savedappearance.defaults()
+    local look = samples.appearance()
     look.readyBorder = "double"
     local stacks = { key = "necrosis", count = 5, max = 12, gold = 0, notch = 6 }
     local buff = { sprite = 1, text = "20", left = 20, full = 30, fill = 0.5 }

@@ -9,6 +9,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 
 local ammoicon = {}
 
@@ -103,7 +104,7 @@ function ammoicon.create(root)
       h = h + PAD + ammoelement.BLOCKS_H
     end
 
-    icontile.place(parts, iconX, 0, size)
+    icontile.place(parts, iconX, 0, size, nil, tileborder.HUD[look.hudBorder])
     draw.icon(parts.icon, model.icon)
     set(parts.dim, "hidden", model.cooldown == nil)
     pos(parts.dim, iconX + parts.inset, parts.inset)

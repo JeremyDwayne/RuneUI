@@ -167,8 +167,12 @@ function style.barRgb(field, saved, equippedStyle)
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
-style.BORDERS = {
-  { id = "runeui", label = "RuneUI" },
+-- The border of every frame, bar, party cell and icon, then a unit frame's own in place of it.
+style.HUD_BORDERS = { { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" } }
+style.FRAME_BORDERS = {
+  { id = "hud", label = "Same as Style" },
+  { id = "rounded", label = "Rounded" },
+  { id = "square", label = "Square" },
   { id = "game", label = "Game frame" },
   { id = "none", label = "None" },
 }
@@ -511,7 +515,9 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- Each unit frame's healthLook.
     health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
-    border = appearance.border,
+    -- The shape of the HUD's borders, "rounded" or "square", and the unit frames', which "game" and "none" are too.
+    hudBorder = appearance.hudBorder,
+    border = appearance.border == "hud" and appearance.hudBorder or appearance.border,
     frames = {
       player = {
         width = appearance.playerWidth,

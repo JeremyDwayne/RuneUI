@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local samples = require("spec/support/samples")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local layout = require("src/lib/layout")
@@ -15,7 +16,8 @@ local TEXT = { name = FONT, time = FONT, stacks = FONT }
 -- Settings for a src/settings/timerbars record with changes.
 local function settings(changes)
   local t = timerbars.read(changes)
-  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, x = 0, y = 0, capacity = 10, since = 0 }
+  local border = tileborder.HUD.square
+  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, border = border, x = 0, y = 0, capacity = 10, since = 0 }
 end
 
 local function entries()
@@ -40,19 +42,28 @@ end
 describe("timerlist", function()
   before_each(fake.reset)
 
-  it("zooms a changed icon on its bar, with the stacks still over it, and writes nothing when steady", function()
+  it("zooms a changed icon on its bar under its border and stacks, and writes nothing when steady", function()
     local list = timerlist.create(host())
     local shown = entries()
-    list.update(shown, 3, settings({ height = 22 }))
+    local rounded = settings({ height = 22 })
+    rounded.border = tileborder.HUD.rounded
+    list.update(shown, 3, rounded)
     shown[2].art = { zoom = 200, x = 0, y = 0 }
-    list.update(shown, 3, settings({ height = 22 }))
+    list.update(shown, 3, rounded)
     local icon = fake.find(function(c)
       return c.sprite == 2
     end)
-    assert.are.same({ 40, 20 }, { icon.width, icon.parent.width })
-    assert.is_true(util.indexOf(fake.created, label("3")) > util.indexOf(fake.created, icon))
+    assert.are.same({ 36, 18 }, { icon.width, icon.parent.width })
+    local border = fake.find(function(_, d)
+      return d.rects ~= nil and d.width == 22 and d.height == 22 and d.y == icon.parent.y - 2
+    end)
+    local order = {}
+    for i, c in ipairs({ icon, border, label("3") }) do
+      order[i] = util.indexOf(fake.created, c)
+    end
+    assert.is_true(order[1] < order[2] and order[2] < order[3])
     fake.writes = 0
-    list.update(shown, 3, settings({ height = 22 }))
+    list.update(shown, 3, rounded)
     assert.are.equal(0, fake.writes)
   end)
 

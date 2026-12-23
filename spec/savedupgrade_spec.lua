@@ -627,4 +627,14 @@ describe("savedupgrade", function()
     assert.are.same({ 300, 60, 300, 60 }, sizes(shared))
     assert.are.same({ 250, 38, 250, 38 }, sizes({ upgraded = { version = 8 } }))
   end)
+
+  it("keeps an earlier profile's square borders, and starts a new one on rounded", function()
+    local function borders(data)
+      local look = settings.load(fakeStore(data)).appearance()
+      return { look.hudBorder, look.border }
+    end
+    assert.are.same({ "rounded", "hud" }, borders({}))
+    assert.are.same({ "square", "hud" }, borders({ upgraded = { version = 20 }, appearance = { border = "runeui" } }))
+    assert.are.same({ "square", "game" }, borders({ upgraded = { version = 20 }, appearance = { border = "game" } }))
+  end)
 end)

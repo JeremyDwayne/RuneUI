@@ -734,23 +734,28 @@ describe("cooldownpage", function()
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
   end)
 
-  it("gives one icon a border of its own width and side from its colour popup, and puts the bar's back", function()
-    local h = openPage()
-    choose(2)
-    fake.hook(swatch("Border"), "ONCLICK")
-    samples.stepUp("Width")
-    fake.press("Outside")
-    local function own()
-      return (h.saved.tileIcon(MAJOR[2]) or {}).border
+  it(
+    "gives one icon a border of its own width, side and shape from its colour popup, and puts the bar's back",
+    function()
+      local h = openPage()
+      choose(2)
+      fake.hook(swatch("Border"), "ONCLICK")
+      samples.stepUp("Width")
+      fake.press("Outside")
+      local function own()
+        return (h.saved.tileIcon(MAJOR[2]) or {}).border
+      end
+      assert.are.same({ colour = 0xa6a6a6, width = 2, outside = true, rounded = true }, own())
+      assert.is_true(shows("2 px out"))
+      assert.are.equal("all", h.saved.group("major").border)
+      fake.hook(samples.chip("White"), "ONCLICK")
+      assert.are.same({ colour = 0xffffff, width = 2, outside = true, rounded = true }, own())
+      fake.hook(samples.chip("Same as bar"), "ONCLICK")
+      assert.is_nil(own())
+      fake.press("Square")
+      assert.are.same({ colour = 0x000000, width = 1, outside = false, rounded = false }, own())
     end
-    assert.are.same({ colour = 0x000000, width = 2, outside = true }, own())
-    assert.is_true(shows("2 px out"))
-    assert.are.equal("all", h.saved.group("major").border)
-    fake.hook(samples.chip("White"), "ONCLICK")
-    assert.are.same({ colour = 0xffffff, width = 2, outside = true }, own())
-    fake.hook(samples.chip("Same as bar"), "ONCLICK")
-    assert.is_nil(own())
-  end)
+  )
 
   it("shows an icon's label as its bar's do, by settings of its own, or not at all", function()
     local h = openPage()
@@ -1131,7 +1136,7 @@ describe("cooldownpage", function()
     -- The preview shows the cooling samples that fit its stage as bars, filled by the time each has come back.
     local bars = 0
     fake.find(function(_, d)
-      bars = bars + (d.rgb == 0x8a96a3 and d.height == 18 and 1 or 0)
+      bars = bars + (d.rgb == 0x8a96a3 and d.height == 16 and 1 or 0)
       return false
     end)
     assert.are.equal(2, bars)

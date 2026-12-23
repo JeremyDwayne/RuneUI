@@ -148,7 +148,7 @@ local function tileLook(bar, e)
       return art and art[field]
     end,
     above = function(field)
-      return savedgroups.tile(bar.group(), bar.saved.tileColours(), field)
+      return savedgroups.tile(bar.group(), bar.saved.tileColours(), field, bar.saved.appearance().hudBorder)
     end,
     set = e.save,
   })

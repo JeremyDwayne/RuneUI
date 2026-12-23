@@ -25,8 +25,6 @@ local ICON_GAP = 3
 -- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
 local RUNS = { left = "right", center = "center", right = "left" }
 local STACKS = { top = "up", bottom = "down" }
--- The line round the bar and the darker one outside it, as canvas colours.
-local LINE, SHADE = draw.opaque(0xa6a6a6), draw.opaque(0x000000)
 
 -- The icons show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
 local function nothing() end
@@ -39,24 +37,6 @@ local NO_TOOLTIP = {
 }
 local NONE = {}
 
--- Draws the light line on canvas round a w by h box, with its corners cut, inside the dark one.
-local function paintEdge(canvas, w, h)
-  canvas:Clear()
-  for inset, rgba in ipairs({ SHADE, LINE }) do
-    local at, corner = inset - 1, inset == 1 and 2 or 1
-    local from = at + 2
-    canvas:AddRectangle(from, at, w - 2 * from, 1, rgba)
-    canvas:AddRectangle(from, h - 1 - at, w - 2 * from, 1, rgba)
-    canvas:AddRectangle(at, from, 1, h - 2 * from, rgba)
-    canvas:AddRectangle(w - 1 - at, from, 1, h - 2 * from, rgba)
-    for _, x in ipairs({ at + 1, w - 1 - at - corner }) do
-      for _, y in ipairs({ at + 1, h - 1 - at - corner }) do
-        canvas:AddRectangle(x, y, corner, corner, rgba)
-      end
-    end
-  end
-end
-
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
 -- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
 -- cover = src/hud/nameplates' cover }.
@@ -64,10 +44,7 @@ function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides
   local layer = draw.span(root)
   set(layer, "hidden", true)
-  local box = draw.new(ui.Layer, layer)
-  local bar = view.targetFrame(box)
-  draw.pos(bar.layer, 1, 1)
-  local edge = draw.new(ui.Canvas, box)
+  local bar = view.targetFrame(layer)
   local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, NO_TOOLTIP, deps.info, nil, function(sprite)
     return saved.auraIcon(sprite)
   end)
@@ -114,7 +91,7 @@ function targetplate.create(root, deps)
   -- it.
   function p.debuffs(models, bars, timers)
     shape.background, shape.border = timers.background, timers.border
-    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border"), look.auras.targetDebuffs.size)
+    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", look.hudBorder), look.auras.targetDebuffs.size)
     icons.update(live and models or NONE, bars, shape)
   end
 
@@ -130,16 +107,13 @@ function targetplate.create(root, deps)
     for field, value in pairs(look) do
       own[field] = value
     end
-    own.border, own.labels = "none", hudparts.DEFAULT_LOOK.labels
+    own.border, own.labels = "rounded", hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
     height = points + TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    own.frames = { target = { width = targetplate.W - 2, height = height - 2, value = percentW } }
+    own.frames = { target = { width = targetplate.W, height = height, value = percentW } }
     bar.setLook(own)
     icons.setLook(look)
-    draw.size(box, targetplate.W, height)
-    draw.size(edge, targetplate.W, height)
-    paintEdge(edge, targetplate.W, height)
   end
 
   -- Moves the health on by seconds, each logic tick, doing nothing while it is still.
@@ -158,7 +132,7 @@ function targetplate.create(root, deps)
       return
     end
     local left, top = x - targetplate.W // 2, y - height
-    draw.pos(box, left, top)
+    draw.pos(bar.layer, left, top)
     local b, o = icons.bounds, icons.origin
     local iconsX, iconsY = x - b.w // 2, y + gap
     if spot.align ~= "center" then

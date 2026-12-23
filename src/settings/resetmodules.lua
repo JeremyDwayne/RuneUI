@@ -7,7 +7,7 @@ local savedgroups = require("src/settings/savedgroups")
 local resetmodules = {}
 
 -- The Style page's fields: its own and the highlights'.
-local STYLE = { "texture", "font", "textStep", "edge", "textColour" }
+local STYLE = { "texture", "hudBorder", "font", "textStep", "edge", "textColour" }
 for _, field in ipairs({ "outOfCombat", "outOfCombatOpacity", "outOfCombatPick", "showWithTarget" }) do
   STYLE[#STYLE + 1] = field
 end
@@ -32,7 +32,7 @@ end
 -- back, look lists its src/settings/savedappearance fields, labels its LABEL_GROUPS, keys what else it is saved under,
 -- and bars is true for the one that holds the cooldown bars, which have a key each.
 resetmodules.LIST = {
-  { id = "style", label = "Style", covers = "Text, bar shading, out of combat, highlights", look = STYLE },
+  { id = "style", label = "Style", covers = "Text, bar shading, borders, out of combat, highlights", look = STYLE },
   {
     id = "frames",
     label = "Player and target",

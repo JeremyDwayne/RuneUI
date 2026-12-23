@@ -116,8 +116,8 @@ end
 -- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(display, all, look)
   local out = {
-    background = savedgroups.tile(display, all, "background"),
-    border = savedgroups.tile(display, all, "border"),
+    background = savedgroups.tile(display, all, "background", look.hudBorder),
+    border = savedgroups.tile(display, all, "border", look.hudBorder),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for id, setting in pairs(display.labels) do

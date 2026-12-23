@@ -281,10 +281,10 @@ describe("savedgroups", function()
     local store = barsStore({ major = {}, rotation = {} })
     local s = savedgroups.load(store)
     local function tile(name, field)
-      return savedgroups.tile(s.group(name), s.tileColours(), field)
+      return savedgroups.tile(s.group(name), s.tileColours(), field, "square")
     end
     assert.are.same(
-      { tileicon.BACKGROUND, tileborder.DEFAULT },
+      { tileicon.BACKGROUND, tileborder.HUD.square },
       { tile("major", "background"), tile("major", "border") }
     )
     assert.is_true(s.setTileColour("background", 0x445566))
@@ -292,7 +292,7 @@ describe("savedgroups", function()
     assert.is_true(s.setGroup("major", "border", border))
     assert.is_false(s.setGroup("major", "border", "pink"))
     s = savedgroups.load(store)
-    assert.are.same({ 0x445566, border, 0x445566, tileborder.DEFAULT }, {
+    assert.are.same({ 0x445566, border, 0x445566, tileborder.HUD.square }, {
       tile("major", "background"),
       tile("major", "border"),
       tile("rotation", "background"),
@@ -304,7 +304,7 @@ describe("savedgroups", function()
     assert.is_true(s.setTileColour("background", 0x777777))
     assert.are.equal(0x777777, savedgroups.load(store).tileColours().background)
     s.setGroup("major", "border", "all")
-    assert.are.equal(tileborder.DEFAULT, tile("major", "border"))
+    assert.are.equal(tileborder.HUD.square, tile("major", "border"))
   end)
 
   it("keeps the preset bars when every bar's tile colour is the first thing saved", function()

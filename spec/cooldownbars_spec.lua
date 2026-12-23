@@ -449,7 +449,7 @@ describe("cooldownbars", function()
     h.update()
     h.saved.add("major", "magic", "MAGIC_A")
     h.saved.add("major", "magic", "MAGIC_B")
-    fake.limit = fake.live(h.root) + 8
+    fake.limit = fake.live(h.root) + 9
     h.update()
     assert.is_true(shownTiles(h, "major") < 2)
     h.saved.deleteGroup(name)

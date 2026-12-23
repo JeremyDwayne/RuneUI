@@ -72,16 +72,17 @@ savedgroups.INDICATORS = {
   { id = "left", label = "Left" },
   { id = "right", label = "Right" },
 }
--- What every bar's icons take, "default" reading as src/settings/tileicon DEFAULTS. A bar's own "all" follows them.
+-- What every bar's icons take, "default" reading as src/settings/tileicon's. A bar's own "all" follows them.
 local EVERY_BAR = { background = fields.colour({ "default" }, "default"), border = tileborder.field("default") }
 
--- The background or border, by field, of a bar's icons: the bar's own, that of every bar, all, or the default.
-function savedgroups.tile(group, all, field)
+-- The background or border, by field, of a bar's icons: the bar's own, that of every bar, all, or the
+-- src/settings/tileicon default for shape.
+function savedgroups.tile(group, all, field, shape)
   local held = group[field]
   if held == "all" then
     held = all and all[field] or "default"
   end
-  return held == "default" and tileicon.DEFAULTS[field] or held
+  return held == "default" and tileicon.default(field, shape) or held
 end
 
 -- The list a per-style group shows before any combat style is known.

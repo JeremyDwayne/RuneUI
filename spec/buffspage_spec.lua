@@ -431,7 +431,10 @@ describe("buffspage", function()
     openColour(page, "Border")
     fake.press("Outside")
     local own = saved.auraIcon(BONE_SHIELD)
-    assert.are.same({ nil, { colour = 0, width = 2, outside = true } }, { own.background, own.border })
+    assert.are.same(
+      { nil, { colour = 0xa6a6a6, width = 2, outside = true, rounded = true } },
+      { own.background, own.border }
+    )
     assert.is_false(row.border.outside)
   end)
 

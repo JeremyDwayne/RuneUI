@@ -98,7 +98,8 @@ describe("savedappearance", function()
       targetColour = "default",
       playerHealthColour = false,
       targetHealthColour = false,
-      border = "runeui",
+      hudBorder = "rounded",
+      border = "hud",
       lifepoints = "short",
       playerWidth = 250,
       playerHeight = 38,
@@ -212,7 +213,7 @@ describe("savedappearance", function()
     local a = s.appearance()
     assert.are.same({ "noto", 12, "default" }, { a.plateFont, a.plateTextSize, a.plateNameColour })
     assert.are.same({ "default", "default", 100 }, { a.windowFrameColour, a.windowBackgroundColour, a.windowOpacity })
-    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "runeui", "short", 250, 38 }, {
+    assert.are.same({ "museo", 0, "shadow", "auto", "default", "default", "hud", "short", 250, 38 }, {
       a.font,
       a.textStep,
       a.edge,

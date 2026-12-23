@@ -2,6 +2,7 @@
 -- src/elements/cooldowngroup draw them when a src/settings/timerbars record shows bars. Each has its icon, name,
 -- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows from
 -- its place the way its record says, and builds each bar on its first use.
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local grows = require("src/lib/grows")
 local highlight = require("src/elements/highlight")
@@ -78,11 +79,12 @@ local function slot(layer, ringed)
   local s = icontile.create(layer, ringed)
   -- The bar meets the icon, so a border never goes round it.
   s.snug = true
-  s.track = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  s.border = boxborder.create(layer)
   s.fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
+  s.border.cover()
   s.name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   s.time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
-  s.parts = { s.track, s.fill, s.name, s.time }
+  s.parts = { s.fill, s.name, s.time, table.unpack(s.border.parts) }
   return s
 end
 
@@ -96,22 +98,24 @@ local function hideSlot(s)
   s.left = nil
 end
 
--- Shows entry e's icon zoomed on slot s in place of its own, or hides it. Built when first needed, and the stacks,
--- which draw over it, are built again after it.
+-- Builds what shows slot s's icon zoomed, and again what draws over it: the icon's border and the stacks.
+local function buildZoom(s)
+  s.clip, s.zoom = zoomicon.create(s.layer)
+  s.all[#s.all + 1] = s.clip
+  icontile.addFrame(s)
+  if s.stacks ~= nil then
+    draw.drop(s.stacks)
+    s.stacks = nil
+  end
+end
+
+-- Shows entry e's icon zoomed on slot s in place of its own, or hides it.
 local function showZoom(s, zoomed, e)
   if not zoomed then
     if s.clip ~= nil then
       set(s.clip, "hidden", true)
     end
     return
-  end
-  if s.clip == nil then
-    s.clip, s.zoom = zoomicon.create(s.layer)
-    s.all[#s.all + 1] = s.clip
-    if s.stacks ~= nil then
-      draw.drop(s.stacks)
-      s.stacks = nil
-    end
   end
   set(s.clip, "hidden", false)
   local side = s.size - 2 * s.inset
@@ -218,7 +222,6 @@ function timerlist.create(element, hover, ringed)
     local textH = thick and h or h - thinH - 1
     local trackY = thick and 0 or h - thinH
     local trackH = thick and h or thinH
-    local inner = w - barX - (t.icon and thick and 1 or 2)
     local textX = thick and barX + PAD or barX
     local timeX = w - (thick and PAD or 0) - TIME_W
     local nameW = timeX - textX
@@ -238,6 +241,9 @@ function timerlist.create(element, hover, ringed)
       end
       local sx, sy = layout.at(g, i)
       local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
+      if zoomed and s.clip == nil then
+        buildZoom(s)
+      end
       if t.icon then
         local art = e.art
         local background = art and art.background or settings.background
@@ -252,13 +258,14 @@ function timerlist.create(element, hover, ringed)
       end
       showZoom(s, zoomed, e)
       highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")
-      set(s.track, "hidden", false)
-      pos(s.track, sx + barX, sy + trackY)
-      draw.size(s.track, w - barX, trackH)
+      local edge = s.border.place(sx + barX, sy + trackY, w - barX, trackH, look.hudBorder)
+      -- A black line beside an icon is that icon's.
+      local lead = edge == 1 and t.icon and thick and 0 or edge
       set(s.fill, "rgb", e.rgb or settings.rgb)
-      pos(s.fill, sx + barX + (t.icon and thick and 0 or 1), sy + trackY + 1)
-      s.fillH = trackH - 2
-      s.inner, s.left, s.full, s.floor, s.count, s.missing = inner, e.left, e.full, e.floor or 0, e.count, e.missing
+      pos(s.fill, sx + barX + lead, sy + trackY + edge)
+      s.fillH = trackH - 2 * edge
+      s.inner, s.left, s.full, s.floor, s.count, s.missing =
+        w - barX - lead - edge, e.left, e.full, e.floor or 0, e.count, e.missing
       if s.left ~= nil and s.full ~= nil then
         moving = moving + 1
       end

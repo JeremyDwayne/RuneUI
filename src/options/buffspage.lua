@@ -220,8 +220,8 @@ function buffspage.create(window, windowWidth, height, deps, state)
   -- The background or border, by field, that the icons of row show, an aura row, a custom group or nil, and that
   -- entry's icon shows there.
   function tab.rowLook(row, field)
-    local timers = row and saved.auraTimers(row)
-    return timers and timerbars.tile(timers, field) or tileicon.DEFAULTS[field]
+    local timers, shape = row and saved.auraTimers(row), saved.appearance().hudBorder
+    return timers and timerbars.tile(timers, field, shape) or tileicon.default(field, shape)
   end
   function tab.look(entry, row, field)
     local art = saved.auraIcon(entry)

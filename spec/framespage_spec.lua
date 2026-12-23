@@ -55,6 +55,12 @@ describe("framespage", function()
     fake.press("+", 1)
     fake.press("-", 3)
     fake.press("+", 5)
+    assert.are.equal(
+      "Same as Style",
+      fake.chosen(samples.onRow("Frame border", function(c)
+        return c.entries ~= nil
+      end)[1])
+    )
     pick("Game frame")
     pick("12.2K")
     pick("Percent")

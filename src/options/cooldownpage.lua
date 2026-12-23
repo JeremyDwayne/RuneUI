@@ -151,12 +151,12 @@ local function chosenBar(deps, state, manager)
   -- What a tile of model draws, for draw.iconOrInitials, with the background and border behind it, and the ability's
   -- src/settings/tileicon record or nil.
   function bar.picture(model)
-    local art, colours = saved.tileIcon(model.key), saved.tileColours()
+    local art, colours, shape = saved.tileIcon(model.key), saved.tileColours(), saved.appearance().hudBorder
     return {
       icon = art and art.icon or model.icon,
       initials = model.initials,
-      background = art and art.background or savedgroups.tile(bar.group(), colours, "background"),
-      border = art and art.border or savedgroups.tile(bar.group(), colours, "border"),
+      background = art and art.background or savedgroups.tile(bar.group(), colours, "background", shape),
+      border = art and art.border or savedgroups.tile(bar.group(), colours, "border", shape),
     },
       art
   end

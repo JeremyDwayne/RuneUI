@@ -12,9 +12,9 @@ describe("tileicon", function()
   end)
 
   it("reads a border saved as a colour alone as the one pixel it was, and one with a width and side", function()
-    local border = { colour = 0x445566, width = 4, outside = true }
+    local border = { colour = 0x445566, width = 4, outside = true, rounded = true }
     assert.are.same(
-      { { colour = 0xffffff, width = 1, outside = false }, border },
+      { { colour = 0xffffff, width = 1, outside = false, rounded = false }, border },
       { tileicon.read({ border = 0xffffff }).border, tileicon.read({ border = border }).border }
     )
     for _, bad in ipairs({ "gold", { colour = 0xffffff }, { colour = 0xffffff, width = 9 } }) do

@@ -1,7 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/ui/draw")
-local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
@@ -81,7 +80,7 @@ describe("aurarow", function()
   end)
 
   it("marks a buff missing or near its end on its timer bar's icon as on its own, in the upkeep row only", function()
-    local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+    local gold = style.look(samples.appearance(), nil).highlights.run.rgb
     local bars = timerbars.read({ show = "bars", height = 22 })
     local missing = { { sprite = 1, missing = true, highlight = false } }
     local ending = { { sprite = 1, text = "8", left = 8, full = 600, highlight = true } }
@@ -177,7 +176,7 @@ describe("aurarow", function()
     "outlines the spirits' tracker dashed while one is missing, and in the running buff's colour near its end",
     function()
       local row = auraRow()
-      local gold = style.look(savedappearance.defaults(), nil).highlights.run.rgb
+      local gold = style.look(samples.appearance(), nil).highlights.run.rgb
       local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
       -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
       local function outline()
@@ -337,7 +336,7 @@ describe("aurarow", function()
   it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
     local row = auraRow()
     row.update(incite(12), false)
-    local appearance = savedappearance.defaults()
+    local appearance = samples.appearance()
     appearance.combatBuffsIcon = 48
     appearance.labels.combatBuffsTime.size = 16
     local look = style.look(appearance, nil)
@@ -358,7 +357,7 @@ describe("aurarow", function()
   it("places, aligns and colours each label as the row's settings say, and hides one turned off", function()
     local row = auraRow()
     row.update(incite(12), false)
-    local appearance = savedappearance.defaults()
+    local appearance = samples.appearance()
     appearance.labels.combatBuffsStacks = { on = true, place = 7, x = 1, y = 0, size = "hud", colour = "yellow" }
     appearance.labels.combatBuffsTime.on = false
     row.setLook(style.look(appearance, nil))
@@ -385,7 +384,7 @@ describe("aurarow", function()
       view.tooltip(fake.component()),
       function() end
     )
-    local appearance = savedappearance.defaults()
+    local appearance = samples.appearance()
     appearance.debuffEdge = "white"
     row.setLook(style.look(appearance, nil))
     row.update({ { sprite = 30098 } }, false)

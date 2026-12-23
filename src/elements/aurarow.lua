@@ -308,8 +308,9 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   local function update(models, bars, timers, held)
     current = models
     shown.bars, shown.timers, shown.held = bars, timers, held
-    shown.background = timers and timerbars.tile(timers, "background")
-    shown.border = timers and timerbars.tile(timers, "border") or tileborder.DEFAULT
+    local shape = shown.look.hudBorder
+    shown.background = timers and timerbars.tile(timers, "background", shape)
+    shown.border = timers and timerbars.tile(timers, "border", shape) or tileborder.HUD[shape]
     if timers ~= nil and timers.show == "bars" then
       return updateList()
     end

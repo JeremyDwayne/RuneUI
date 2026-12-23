@@ -134,7 +134,7 @@ local function displaySection(tab, x, w)
         return saved.auraTimers(state.row)[field]
       end,
       above = function(field)
-        return tileicon.DEFAULTS[field]
+        return tileicon.default(field, saved.appearance().hudBorder)
       end,
       set = function(field, value, unsaved)
         if saved.setAuraTimer(state.row, field, value or "default", unsaved) then

@@ -1,5 +1,5 @@
 -- What spec/support/hudshot.lua recorded for each of its fixtures with the code from before label settings.
--- Every later change must draw the same, so never edit it to make a spec pass. The defaults entry is a new install,
+-- Every later change must draw the same, so never edit it to make a spec pass. The defaults entry is a new profile,
 -- and the large and raid entries' party cells are ones the player never sized, which draw at the current defaults.
 -- stylua: ignore start
 return {

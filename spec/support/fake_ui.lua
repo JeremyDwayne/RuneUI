@@ -54,7 +54,8 @@ local function call(method)
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}
-      data.rects[#data.rects + 1] = { x = a, y = b, rgba = select(3, ...) }
+      local w, h, rgba = ...
+      data.rects[#data.rects + 1] = { x = a, y = b, w = w, h = h, rgba = rgba }
     end
     if method == "AddGradientV" or method == "AddGradientH" then
       data.gradients = data.gradients or {}

@@ -6,6 +6,7 @@
 -- their own can reach the next.
 local partyframe = {}
 
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
@@ -74,9 +75,10 @@ end
 -- One cell's components on layer, hidden, in stacking order. edge is a transparent cover that takes the hover.
 local function buildCell(layer)
   local p = {}
-  p.border = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  p.border = boxborder.create(layer)
   p.track = rect(layer, COLOURS.healthTrack, 0, 0, 0, 0)
   p.fill = draw.bar(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
+  p.border.cover()
   p.mark = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
@@ -87,16 +89,16 @@ local function buildCell(layer)
   -- Each tag's parts, built the first time the cell has that many.
   p.tags = {}
   -- Every part a far cell dims, and every part.
-  p.dimmed = { p.border, p.track, p.mark, p.name, p.number, p.leader }
-  for _, part in ipairs(p.fill.parts) do
-    p.dimmed[#p.dimmed + 1] = part
+  p.dimmed = { p.track, p.mark, p.name, p.number, p.leader }
+  for _, parts in ipairs({ p.border.parts, p.fill.parts }) do
+    table.move(parts, 1, #parts, #p.dimmed + 1, p.dimmed)
   end
   p.all = { p.edge, table.unpack(p.dimmed) }
   draw.hideAll(p.all, true)
   return p
 end
 
--- Draws state's mark just inside the black edge of the cell at p, w by h within it: dashes for "dead", a border for
+-- Draws state's mark just inside the border of the cell at p, w by h within it: dashes for "dead", a border for
 -- "low", or none for nil, dark over missing health too bright for a light one. Painted only for another state, size or
 -- edge.
 local function showMark(p, state, w, h)
@@ -207,19 +209,19 @@ local function clearOf(tags, h, row)
   return 1, tags.y
 end
 
--- Fits the parts of the cell at p to its box and tags, with its labels' resolved styles name and number, and notes
--- where they sit: the name in the top half and the number in the bottom half, beside the tags and the leader icon
--- bottom right, both clear of tags in the middle column. With oneLine the tags, name and icon share one line. The
--- icon moves to the left when the tags have its corner.
-local function fit(p, name, number)
+-- Fits the parts of the cell at p to its box and tags, in a border of shape, with its labels' resolved styles name and
+-- number, and notes where they sit: the name in the top half and the number in the bottom half, beside the tags and the
+-- leader icon bottom right, both clear of tags in the middle column. With oneLine the tags, name and icon share one
+-- line. The icon moves to the left when the tags have its corner.
+local function fit(p, name, number, shape)
   local x, y, w, h, tags = p.x, p.y, p.w, p.h, p.tagSet
-  pos(p.border, x, y)
-  size(p.border, w, h)
-  pos(p.track, x + 1, y + 1)
-  size(p.track, w - 2, h - 2)
-  p.fill.setBox(x + 1, y + 1, w - 2, h - 2)
-  pos(p.mark, x + 1, y + 1)
-  size(p.mark, w - 2, h - 2)
+  local inset = p.border.place(x, y, w, h, shape)
+  p.innerW, p.innerH = w - 2 * inset, h - 2 * inset
+  for _, part in ipairs({ p.track, p.mark }) do
+    pos(part, x + inset, y + inset)
+    size(part, p.innerW, p.innerH)
+  end
+  p.fill.setBox(x + inset, y + inset, p.innerW, p.innerH)
   pos(p.edge, x, y)
   size(p.edge, w, h)
   local _, cornerR = reach(tags, w, not p.oneLine and 2 or nil)
@@ -312,7 +314,7 @@ function partyframe.create(root, tooltip)
     if refit then
       p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
         c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
-      fit(p, name, number)
+      fit(p, name, number, look.hudBorder)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setTexture(look.texture)
     end
@@ -339,11 +341,11 @@ function partyframe.create(root, tooltip)
     for _, part in ipairs(p.dimmed) do
       set(part, "alpha", alpha)
     end
-    set(p.border, "hidden", false)
+    p.border.show(true)
     set(p.track, "hidden", false)
     set(p.track, "rgb", c.fill == nil and IDLE or p.missingRgb)
     p.fill.setFill(c.fill)
-    showMark(p, c.state, w - 2, h - 2)
+    showMark(p, c.state, p.innerW, p.innerH)
     set(p.name, "hidden", not name.setting.on)
     set(p.name, "content", p.shownName)
     set(p.number, "hidden", c.text == nil or not number.setting.on)

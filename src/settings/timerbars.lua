@@ -61,10 +61,11 @@ function timerbars.saving(record)
   return fields.saving(SCHEMA, record)
 end
 
--- The background or border, by field, that a record gives its icons, Default reading as every icon's.
-function timerbars.tile(record, field)
+-- The background or border, by field, that a record gives its icons, Default reading as the src/settings/tileicon
+-- default for shape.
+function timerbars.tile(record, field, shape)
   local held = record[field]
-  return held == "default" and tileicon.DEFAULTS[field] or held
+  return held == "default" and tileicon.default(field, shape) or held
 end
 
 -- The rgb of a record's bar colour, Default reading as kind's, "aura" or "cooldown".

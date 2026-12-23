@@ -20,8 +20,11 @@ tileicon.TEXT_MAX = 12
 -- The background behind every icon until the player picks another: a light stone, so the dark icons of potions,
 -- weapons and ammo show on it.
 tileicon.BACKGROUND = 0x8f8674
--- The background and border of an icon with none of its own nor of its bar's or row's.
-tileicon.DEFAULTS = { background = tileicon.BACKGROUND, border = tileborder.DEFAULT }
+-- The background or border, by field, of an icon with none of its own nor of its bar's or row's, while the HUD's
+-- borders take shape, a src/settings/savedappearance hudBorder.
+function tileicon.default(field, shape)
+  return field == "border" and tileborder.HUD[shape] or tileicon.BACKGROUND
+end
 
 -- The labels a cooldown bar's tiles draw, in the order its Labels tab lists them.
 tileicon.LABELS = {

@@ -3,6 +3,8 @@ local colour = require("src/lib/colour")
 local icontile = require("src/elements/icontile")
 local tileborder = require("src/settings/tileborder")
 
+local SQUARE = tileborder.HUD.square
+
 -- c's x, y, width and height.
 local function box(c)
   return { c.x, c.y, c.width, c.height }
@@ -13,7 +15,7 @@ describe("icontile", function()
 
   it("draws a border as wide as its setting inside the icon, which shrinks, or round it, which does not", function()
     local tile = icontile.create(fake.component())
-    icontile.place(tile, 10, 20, 40)
+    icontile.place(tile, 10, 20, 40, nil, SQUARE)
     assert.are.same({ { 10, 20, 40, 40 }, { 11, 21, 38, 38 } }, { box(tile.edge), box(tile.icon) })
     icontile.place(tile, 10, 20, 40, nil, tileborder.new(0x445566, 3, false))
     assert.are.same({ { 10, 20, 40, 40 }, { 13, 23, 34, 34 } }, { box(tile.edge), box(tile.icon) })
@@ -44,7 +46,7 @@ describe("icontile", function()
       fake.writes = 0
       icontile.place(tile, 10, 10, 40, clear, border, 0xff8a1f)
       assert.are.equal(0, fake.writes)
-      icontile.place(tile, 10, 10, 40)
+      icontile.place(tile, 10, 10, 40, nil, SQUARE)
       assert.are.same({ 1, 1, false }, { tile.edge.alpha, tile.background.alpha, fake.shown(tile.frame) })
     end
   )
@@ -54,7 +56,7 @@ describe("icontile", function()
     local function boxes()
       return { { icontile.labelBox(tile, false) }, { icontile.labelBox(tile, true) } }
     end
-    icontile.place(tile, 0, 0, 40)
+    icontile.place(tile, 0, 0, 40, nil, SQUARE)
     assert.are.same({ { 0, 0, 40 }, { 0, 0, 40 } }, boxes())
     icontile.place(tile, 0, 0, 40, nil, tileborder.new(0x445566, 3, false))
     assert.are.same({ { 2, 2, 36 }, { 0, 0, 40 } }, boxes())

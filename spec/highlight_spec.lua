@@ -1,11 +1,12 @@
 local fake = require("spec/support/fake_ui")
 local highlight = require("src/elements/highlight")
 local icontile = require("src/elements/icontile")
+local tileborder = require("src/settings/tileborder")
 
--- A size pixel tile at x, y to mark, with the usual border.
+-- A size pixel tile at x, y to mark, in a square border.
 local function icon(x, y, size)
   local tile = icontile.create(fake.component())
-  icontile.place(tile, x, y, size)
+  icontile.place(tile, x, y, size, nil, tileborder.HUD.square)
   return tile
 end
 

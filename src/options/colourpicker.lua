@@ -1,8 +1,8 @@
 -- The colour popup the options window opens beside a colour setting's bar: a chip per named colour, a shade
 -- square, white to the hue across and clear to black down, beside a hue strip, a hex field, the colour the
 -- setting had as it opened, an opacity strip and the recent custom colours. A colour that can change with health has a
--- src/options/healthstrip over them, whose chosen mark's colour it then picks, and a border its width and side under
--- them. A press in the square or a strip picks there and keeps picking as the cursor moves until release, which
+-- src/options/healthstrip over them, whose chosen mark's colour it picks, and a border the rest of its look under them.
+-- A press in the square or a strip picks there and keeps picking as the cursor moves until release, which
 -- commits. Built on open and destroyed on close, so it holds none of the plugin layer's ids while closed.
 local colour = require("src/lib/colour")
 local controls = require("src/ui/controls")
@@ -35,11 +35,14 @@ local SIDE_W = 92
 local FIELD_H = 22
 local SMALL = 16
 local LABEL_H = 14
--- The opacity strip's height and its field's width, and a border's controls' height and each side's button's width.
+-- The opacity strip's height and its field's width.
 local FADE_H = 14
 local PERCENT_W = 42
+-- A border's controls: their height, their labels' width, a side's and a shape's button's width, and their two rows'
+-- height under the line over them.
 local CONTROL_H = 28
-local OPTION_W = 68
+local LABEL_W, OPTION_W, SHAPE_W = 46, 68, 122
+local EDGE_H = PAD + 2 * CONTROL_H + GAP
 -- Side of the transparent grab area that follows the cursor while a press is held, so a fast move between
 -- frames cannot leave the pressed component, which the client would take as a release.
 local GRAB = 160
@@ -51,7 +54,7 @@ colourpicker.W = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP + SIDE_W + PAD
 -- The popup's height h for count chips and its parts' boxes, relative to its top left: chips in rows of
 -- CHIP_COLUMNS, the square, the strip, the hex field, Before and Now, the opacity strip and field, and the Recent
 -- row's label and swatches, all under a healthstrip healthH tall, 0 with none, whose parts' strips are left and
--- missing. edge is the width and side of a border, under the rest for one that is bordered.
+-- missing. edge is a border's shape, width and side, under the rest for one that is bordered.
 function colourpicker.layout(count, healthH, bordered)
   local first = PAD + healthH
   local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
@@ -72,7 +75,7 @@ function colourpicker.layout(count, healthH, bordered)
     return { x = PAD + hit.x, y = PAD + hit.y, w = hit.w, h = hit.h }
   end
   return {
-    h = bordered and edgeY + PAD + CONTROL_H + PAD or edgeY,
+    h = bordered and edgeY + EDGE_H + PAD or edgeY,
     left = hitBox("left"),
     missing = hitBox("missing"),
     chips = chips,
@@ -161,32 +164,48 @@ local function addLabels(layer, box)
   }
 end
 
--- A border's width and side at box on a layer of their own over parent, for border, { get() giving the
--- src/settings/tileborder record it draws by, set(width, outside) }. Returns { layer, show(), close() }, close coming
--- before the layer is destroyed.
+-- A border's shape, width and side at box on a layer of their own over parent, for border, { get() giving the
+-- src/settings/tileborder record it draws by, set(record) }. Returns { layer, show(), close() }, close coming before
+-- the layer is destroyed.
 local function edgeRow(parent, box, border)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, box.x, box.y)
-  draw.size(layer, box.w, PAD + CONTROL_H + 2)
+  draw.size(layer, box.w, EDGE_H + 2)
   rect(layer, COLOURS.line, 0, 0, box.w, 1)
-  set(draw.windowText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, PAD, 46, CONTROL_H), "content", "Width")
-  local limits = tileborder.WIDTH
-  local stepper = controls.stepper(layer, 46, PAD, limits.min, limits.max, 1, function(width)
-    border.set(width, border.get().outside)
-  end, 100)
-  local sides, group = {}, controls.optionGroup(layer)
-  for i, label in ipairs({ "Inside", "Outside" }) do
-    local x = box.w - (3 - i) * (OPTION_W + 4) + 2
-    sides[i] = controls.option(layer, label, x, PAD, OPTION_W, CONTROL_H, function()
-      border.set(border.get().width, i == 2)
-    end, group)
+  local widthY = PAD + CONTROL_H + GAP
+  for label, y in pairs({ Shape = PAD, Width = widthY }) do
+    set(draw.windowText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, y, LABEL_W, CONTROL_H), "content", label)
   end
+  -- Two options side by side up to the right edge at y, each w wide, running choose(i) as one is picked.
+  local function pair(names, y, w, choose)
+    local options, group = {}, controls.optionGroup(layer)
+    for i, label in ipairs(names) do
+      options[i] = controls.option(layer, label, box.w - (3 - i) * (w + 4) + 2, y, w, CONTROL_H, function()
+        choose(i)
+      end, group)
+    end
+    return options
+  end
+  local shapes = pair({ "Rounded", "Square" }, PAD, SHAPE_W, function(i)
+    border.set(tileborder.shaped(border.get(), i == 1))
+  end)
+  local limits = tileborder.WIDTH
+  local stepper = controls.stepper(layer, LABEL_W, widthY, limits.min, limits.max, 1, function(width)
+    local held = border.get()
+    border.set(tileborder.new(held.colour, width, held.outside, held.rounded))
+  end, 100)
+  local sides = pair({ "Inside", "Outside" }, widthY, OPTION_W, function(i)
+    local held = border.get()
+    border.set(tileborder.new(held.colour, held.width, i == 2, held.rounded))
+  end)
   return {
     layer = layer,
     close = stepper.close,
     show = function()
       local shown = border.get()
       stepper.show(shown.width)
+      controls.showOption(shapes[1], shown.rounded)
+      controls.showOption(shapes[2], not shown.rounded)
       controls.showOption(sides[1], not shown.outside)
       controls.showOption(sides[2], shown.outside)
     end,
@@ -227,7 +246,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- The healthstrip of a setting with health, whether the popup is laid out for one turned on, and where the popup
   -- opened, as openBeside takes it.
   local strip, byHealth, place = nil, false, nil
-  -- The width and side of a border's setting, and the number field beside the opacity strip.
+  -- The shape, width and side of a border's setting, and the number field beside the opacity strip.
   local edge, percent = nil, nil
   local before = nil
   -- The value last saved, so a click that changes nothing saves nothing.

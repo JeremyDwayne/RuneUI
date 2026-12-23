@@ -62,12 +62,12 @@ function tilelook.rows(source)
     return held.colour
   end, function(rgb)
     local held = border()
-    return tileborder.new(rgb, held.width, held.outside)
+    return tileborder.new(rgb, held.width, held.outside, held.rounded)
   end)
   edge.border = {
     get = border,
-    set = function(width, outside)
-      source.set("border", tileborder.new(border().colour, width, outside))
+    set = function(value)
+      source.set("border", value)
     end,
   }
   edge.summary = function()

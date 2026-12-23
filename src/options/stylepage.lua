@@ -143,8 +143,9 @@ function stylepage.create(page, width, height, deps)
       }),
       field("dropdown", "Text edge", "edge", { choices = style.EDGES }),
       field("dropdown", "Text colour", "textColour", { choices = style.TEXT_COLOURS }),
-      { kind = "heading", label = "Bars and frames" },
+      { kind = "heading", label = "Bars, frames and icons" },
       field("dropdown", "Bar shading", "texture", { choices = TEXTURES }),
+      field("dropdown", "Border", "hudBorder", { choices = style.HUD_BORDERS }),
       { kind = "heading", label = "Out of combat" },
       field("dropdown", "HUD out of combat", "outOfCombat", { choices = autohide.MODES }),
       field("stepper", "Faded opacity %", "outOfCombatOpacity", {

@@ -53,7 +53,7 @@ describe("targetplate", function()
       { ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT },
       { name.alignHorizontal, health.alignHorizontal }
     )
-    local box = name.parent.parent
+    local box = name.parent
     assert.are.same({ 400, 300 }, { box.x, box.y + box.height })
     client.at = { 520, 290 }
     plate.follow()
@@ -72,7 +72,7 @@ describe("targetplate", function()
         models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
       end
       client.saved.setAppearance("targetPlatePer", 2)
-      -- Where each icon's top left is, 2 px out from its picture for its border and ring, two to a row, with the bar
+      -- Where each icon's top left is, 3 px out from its picture for its border and ring, two to a row, with the bar
       -- 200 by 22 and its foot at 500, 300.
       local function icons(side, align)
         client.saved.setAppearance("targetPlateSide", side)
@@ -86,7 +86,7 @@ describe("targetplate", function()
           local icon = fake.find(function(_, d)
             return d.sprite == model.sprite
           end)
-          out[i] = { icon.parent.x + icon.x - 2, icon.parent.y + icon.y - 2 }
+          out[i] = { icon.parent.x + icon.x - 3, icon.parent.y + icon.y - 3 }
         end
         return out
       end

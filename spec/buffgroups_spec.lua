@@ -1,7 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local buffgroups = require("src/hud/buffgroups")
-local savedappearance = require("src/settings/savedappearance")
+local samples = require("spec/support/samples")
 local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -113,7 +113,7 @@ describe("buffgroups", function()
     groups.update(find, false, true)
     assert.are.same({ "player", "target", "buff" }, asked)
     local rings = 0
-    local debuff = style.look(savedappearance.defaults(), nil).debuffEdge
+    local debuff = style.look(samples.appearance(), nil).debuffEdge
     fake.find(function(c, d)
       if d.parent == elements[name].layer and d.width == 28 and d.rgb == debuff and fake.shown(c) then
         rings = rings + 1

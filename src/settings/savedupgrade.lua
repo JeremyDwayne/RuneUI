@@ -21,7 +21,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 20
+local VERSION = 21
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -699,6 +699,16 @@ local function keepTiles(store)
   store.set(savedgroups.INDEX, index)
 end
 
+-- Keeps the square borders a profile saved before rounded ones drew with, on its unit frames too.
+local function keepSquare(store)
+  local look = lookOf(store)
+  look.hudBorder = "square"
+  if look.border == "runeui" then
+    look.border = "hud"
+  end
+  store.set("appearance", look)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -725,6 +735,7 @@ local STEPS = {
   { to = 18, run = keepLook },
   { to = 19, run = keepLowBars },
   { to = 20, run = joinGrow },
+  { to = 21, run = keepSquare },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
