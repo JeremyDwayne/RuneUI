@@ -373,7 +373,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     local plain, shown = colour.plain(rgb), colour.opacity(rgb)
     if plain ~= hexShown then
       hexShown = plain
-      parts.hex.content = style.formatHex(plain)
+      draw.set(parts.hex, "content", style.formatHex(plain))
     end
     if plain ~= faded then
       faded = plain

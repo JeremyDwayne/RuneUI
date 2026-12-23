@@ -197,12 +197,16 @@ function fake.component(parent)
       end
       return nil
     end,
-    __newindex = function(_, key, value)
+    __newindex = function(self, key, value)
       if data.dead then
         error("component destroyed")
       end
       fake.writes = fake.writes + 1
       data[key] = value
+      -- The client reports a write to an InputField's text as an edit.
+      if key == "content" and data.hooks.ONCONTENTCHANGED ~= nil then
+        data.hooks.ONCONTENTCHANGED(self, ui.InputFieldActionResult.CONTENT_CHANGE, value)
+      end
     end,
   })
   dataOf[c] = data
@@ -241,6 +245,10 @@ function fake.find(predicate)
 end
 
 function fake.hook(c, name, x, y)
+  -- What the player types into an InputField is its text by the time it is reported.
+  if name == "ONCONTENTCHANGED" then
+    dataOf[c].content = y
+  end
   dataOf[c].hooks[name](c, x or 0, y or 0)
 end
 

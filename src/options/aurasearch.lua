@@ -298,7 +298,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
       set(field, "emptyText", v.empty)
       if query ~= "" then
         query = ""
-        field.content = ""
+        set(field, "content", "")
       end
       source = v.source or "All"
       refusal = nil

@@ -140,7 +140,7 @@ function windowpicker.create(parent, x, y, w, h, deps)
       shown = true
       if query ~= "" then
         query = ""
-        field.content = ""
+        set(field, "content", "")
       end
       fill()
       set(layer, "hidden", false)

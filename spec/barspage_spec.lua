@@ -215,6 +215,17 @@ describe("barspage", function()
     end
   )
 
+  it("saves nothing as the page shows each bar at the width it draws", function()
+    local h = openPage()
+    h.widths = { resource = 376, necrosis = 376, castbar = 376, familiarLife = 318 }
+    for _, name in ipairs({ "Adrenaline", "Necrosis", "Cast bar", "Familiar lifepoints" }) do
+      fake.press(name)
+    end
+    for name in pairs(h.widths) do
+      assert.are.same({ "parent", 278 }, { h.saved.bars()[name].match, h.saved.bars()[name].width }, name)
+    end
+  end)
+
   it("stops matching the adrenaline bar's width once its own is stepped", function()
     local h = openPage()
     h.widths.souls = 300

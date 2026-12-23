@@ -69,7 +69,7 @@ function profilepage.create(layer, w, h, deps)
   local nameY = TOP + 28 + LIST_H + 12
   local nameW = LIST_W - GAP - BUTTON_W
   local name = controls.inputField(layer, MARGIN, nameY, nameW, ROW, profiles.NAME_MAX)
-  name.content = list.name(active)
+  set(name, "content", list.name(active))
   local function rename()
     if list.rename(active, name.content) then
       deps.profileSwitched()
@@ -127,7 +127,7 @@ function profilepage.create(layer, w, h, deps)
   controls.onEdit(exported)
   controls.gameButton(layer, "Export", buttonX, exportY, BUTTON_W, ROW, function()
     local shared, reason = list.export(active)
-    exported.content = shared or ""
+    set(exported, "content", shared or "")
     say(reason or "exported")
   end)
   -- The pasted string, then the name the profile takes, filled from the string as it is pasted.
@@ -143,7 +143,7 @@ function profilepage.create(layer, w, h, deps)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
       local named = profilestring.read(contents)
       if named ~= nil then
-        importName.content = named
+        set(importName, "content", named)
       end
     end
   end)

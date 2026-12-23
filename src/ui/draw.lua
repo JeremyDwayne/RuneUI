@@ -161,9 +161,11 @@ local function write(obj, field, value, raw)
   if fields[field] == value then
     return
   end
+  -- Held first, as the client can report the write to a hook, such as a text field's, before it returns.
+  local held = fields[field]
+  fields[field] = value
   local ok, err = pcall(assign, obj, field, value)
   if ok then
-    fields[field] = value
     local edge = MIRRORED[field] and edgeOn(obj)
     if edge then
       if raw == nil then
@@ -176,9 +178,12 @@ local function write(obj, field, value, raw)
     if field == "hidden" and floats[obj] ~= nil then
       write(floats[obj], field, value)
     end
-  elseif not warned[field] then
-    warned[field] = true
-    log("cannot set " .. field .. ":", err)
+  else
+    fields[field] = held
+    if not warned[field] then
+      warned[field] = true
+      log("cannot set " .. field .. ":", err)
+    end
   end
 end
 
@@ -449,10 +454,13 @@ function draw.fade(level)
   end
 end
 
--- Drops the remembered value of a component property, so the next draw.set writes it even when unchanged, as a
--- field whose text the player edited needs.
-function draw.forget(obj, field)
-  writtenFor(obj)[field] = nil
+-- Remembers that a component property holds value with no draw.set, as a text field's does once the player types in it.
+-- Returns whether it held another.
+function draw.observe(obj, field, value)
+  local fields = writtenFor(obj)
+  local changed = fields[field] ~= value
+  fields[field] = value
+  return changed
 end
 
 -- SetPos for components moved on every redraw; skips the call when the position is unchanged.

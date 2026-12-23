@@ -361,7 +361,6 @@ function cooldownpage.create(page, width, height, deps, state)
     local group = bar.group()
     if nameFor ~= state.bar then
       nameFor = state.bar
-      draw.forget(nameField, "content")
       set(nameField, "content", group.title)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)

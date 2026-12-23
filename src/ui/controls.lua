@@ -105,10 +105,15 @@ end
 local edits = 0
 
 -- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
--- Enter, Esc or focus loss. Every inputField needs one, so a key typed into it is not taken for a keybind.
+-- Enter, Esc or focus loss. The client also reports what the plugin writes as an edit, which this leaves out, so write
+-- a field's content through draw.set. Every inputField needs one, so a key typed into it is not taken for a keybind.
 function controls.onEdit(field, fn)
   draw.on(field, "ONCONTENTCHANGED", function(c, reason, contents)
+    local typed = draw.observe(field, "content", contents)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      if not typed then
+        return
+      end
       edits = edits + 1
     end
     if fn ~= nil then
@@ -215,7 +220,6 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     shown = text or tostring(n)
     if typing and not choosing then
       typing, dropped = false, true
-      draw.forget(field, "content")
     end
     showText()
   end
@@ -256,11 +260,9 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     dropped = false
-    if shown == nil then
-      return
+    if shown ~= nil then
+      showText()
     end
-    draw.forget(field, "content")
-    showText()
   end)
   return number
 end

@@ -392,7 +392,6 @@ local function nameField(layer, x, y, w, bar, e)
     set(field, "emptyText", model.short or model.name)
     if shownKey ~= e.key() or shownText ~= own then
       shownKey, shownText = e.key(), own
-      draw.forget(field, "content")
       set(field, "content", own or "")
     end
   end

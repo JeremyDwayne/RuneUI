@@ -159,7 +159,6 @@ local function nameRow(tab, deleted)
     if nameFor ~= tab.def.id then
       nameFor = tab.def.id
       if tab.def.custom then
-        draw.forget(field, "content")
         draw.set(field, "content", tab.def.label)
       end
     end
