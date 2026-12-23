@@ -147,6 +147,23 @@ local function paintHues(canvas)
   end
 end
 
+-- rgb at the opacity of held, the colour it is picked over, or solid over one that does not show at all.
+local function replacing(held, rgb)
+  local opacity = colour.opacity(held)
+  return colour.with(rgb, opacity > 0 and opacity or 100)
+end
+
+-- value, which shows as rgb, at opacity, percent. One that follows the combat style still does, and any other named
+-- colour becomes the colour it shows. first, the value as the popup opened, which showed as firstRgb, comes back as it
+-- was.
+local function atOpacity(value, rgb, opacity, first, firstRgb)
+  if opacity == colour.opacity(rgb) then
+    return value
+  end
+  local changed = colour.with(colour.split(value) == colour.STYLE and colour.STYLE or rgb, opacity)
+  return changed == firstRgb and first or changed
+end
+
 -- The popup's names for its parts, on layer. Returns them.
 local function addLabels(layer, box)
   local function label(b, content)
@@ -301,15 +318,9 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     end
   end
 
-  -- The opacity of the value picked, and that value at another, percent. One that follows the combat style still does,
-  -- and any other named colour becomes the colour it shows.
-  local function opacity()
-    return colour.opacity(rgbOf(picked()))
-  end
-  local function atOpacity(to)
+  local function fadedTo(opacity)
     local value = picked()
-    local id = colour.split(value)
-    return to == opacity() and value or colour.with(id == colour.STYLE and id or rgbOf(value), to)
+    return atOpacity(value, rgbOf(value), opacity, before, rgbOf(before))
   end
 
   -- A transparent hit area at x, y on layer, w by h, that runs onClick on a click. Returns it.
@@ -393,16 +404,17 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- keeps the colour, and only the square repaints in that hue.
   local function valueAt(px, py, part)
     if part == "opacity" then
-      return atOpacity(math.floor(clamp(px / box.opacity.w, 0, 1) * 100 + 0.5))
+      return fadedTo(math.floor(clamp(px / box.opacity.w, 0, 1) * 100 + 0.5))
     end
-    local _, sat, v = style.hsv(rgbOf(picked()))
+    local held = rgbOf(picked())
+    local _, sat, v = style.hsv(held)
     local down = clamp(py / SQUARE_H, 0, 1)
     if part == "hue" then
       hue = (1 - down) * 360
     else
       sat, v = clamp(px / SQUARE_W, 0, 1), 1 - down
     end
-    return colour.with(style.rgb(hue, sat, v), opacity())
+    return replacing(held, style.rgb(hue, sat, v))
   end
 
   -- Saves value unless it is the value last saved, and keeps a new custom colour among the recent ones.
@@ -536,12 +548,12 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     controls.onEdit(parts.hex, function(_, reason, contents)
       local rgb = style.parseHex(contents)
       if setting ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
-        commit(colour.with(rgb, opacity()))
+        commit(replacing(rgbOf(picked()), rgb))
       end
     end)
     local tx, ty = at(box.percent)
     percent = controls.numberField(layer, tx, ty, box.percent.w, box.percent.h, 0, 100, function(n)
-      commit(atOpacity(n))
+      commit(fadedTo(n))
     end, 1)
     parts.percent = percent.field
     parts.swatches = canvasAt({ x = 0, y = 0, w = colourpicker.W, h = box.h })
@@ -556,7 +568,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
       parts.recentHits[i] = clickArea(rx, y + r.y, r.size, r.size, function()
         local rgb = saved.recentColours()[i]
         if rgb ~= nil then
-          commit(colour.with(rgb, opacity()))
+          commit(replacing(rgbOf(picked()), rgb))
         end
       end)
     end

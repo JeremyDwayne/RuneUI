@@ -365,8 +365,7 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
   end
 end
 
--- The field for the icon's own name w wide at x, y on layer. A name typed while the Name label is off turns it on for
--- the icon. Returns its redraw.
+-- The field for the icon's own name w wide at x, y on layer. Returns its redraw.
 local function nameField(layer, x, y, w, bar, e)
   return namefield.create(layer, x, y, w, {
     key = e.key,
@@ -377,10 +376,13 @@ local function nameField(layer, x, y, w, bar, e)
     set = function(name)
       bar.state.sampled = "name"
       e.save("text", name)
+    end,
+    label = function()
       local id = e.id(ROWS[#ROWS])
-      if name ~= nil and not e.label(id).on then
-        e.saveLabel(id, "on", true)
-      end
+      return (e.label(id)), bar.group().labels[id]
+    end,
+    turnOn = function(own)
+      e.showLabel(e.id(ROWS[#ROWS]), own and "own" or "bar")
     end,
     named = function()
       local model = e.model()

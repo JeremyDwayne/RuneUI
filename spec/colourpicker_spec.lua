@@ -88,4 +88,53 @@ describe("colourpicker", function()
     assert.are.equal(colour.with(0x445566, 60), h.value)
     assert.are.same({ 0x445566 }, h.saved.recentColours())
   end)
+
+  it("makes a colour picked over one that does not show solid", function()
+    local function picked(pick)
+      fake.reset()
+      local h = open(colour.with(0, 0))
+      h.saved.addRecentColour(0x3a8dde)
+      h.popup.redraw()
+      pick(h)
+      return h.value
+    end
+    assert.are.equal(
+      0x445566,
+      picked(function()
+        type_(
+          fake.find(function(_, d)
+            return d.content == "#000000"
+          end),
+          "#445566"
+        )
+      end)
+    )
+    assert.are.equal(
+      0x3a8dde,
+      picked(function()
+        fake.hook(
+          fake.find(function(c, d)
+            return fake.hasHook(c, "ONCLICK") and d.width == 16 and d.height == 16
+          end),
+          "ONCLICK"
+        )
+      end)
+    )
+    local square = picked(function()
+      local hit = fake.find(function(c, d)
+        return fake.hasHook(c, "ONRELEASE") and d.width == 200
+      end)
+      fake.hook(hit, "ONCLICK", 100, 10)
+      fake.hook(hit, "ONRELEASE")
+    end)
+    assert.are.equal(100, colour.opacity(square))
+  end)
+
+  it("follows what it did as the popup opened once back at the same opacity", function()
+    local h = open("default")
+    type_(percent(), "40")
+    assert.are.equal(colour.with(0x445566, 40), h.value)
+    type_(percent(), "100")
+    assert.are.equal("default", h.value)
+  end)
 end)

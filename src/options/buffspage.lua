@@ -274,10 +274,14 @@ function buffspage.create(window, windowWidth, height, deps, state)
     local art = saved.auraIcon(t.sprite)
     return art and art.labels and art.labels[id] or tab.rowLabel(tab.rowOf(t), id)
   end
-  -- Gives the icon of t settings of its own for label id, those it shows by with field set to value. Returns whether
-  -- that changed them.
+  -- Gives the icon of t settings of its own for label id, those it shows by with field set to value. Ones only shown
+  -- that match its row's, as when a drag is cancelled, are the row's. Returns whether that changed them.
   function tab.setLabel(t, id, field, value, unsaved)
-    return saved.setAuraIconLabel(t.sprite, id, labels.with(tab.label(t, id), field, value), unsaved)
+    local setting = labels.with(tab.label(t, id), field, value)
+    if unsaved and labels.same(setting, tab.rowLabel(tab.rowOf(t), id)) then
+      setting = nil
+    end
+    return saved.setAuraIconLabel(t.sprite, id, setting, unsaved)
   end
 
   local list, showName, showHide, showPanel, showSections

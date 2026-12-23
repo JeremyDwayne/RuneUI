@@ -1032,8 +1032,9 @@ describe("cooldownpage", function()
     assert.are.equal("", field().content)
     choose(2)
     assert.are.equal("Staff", field().content)
+    -- Taking the name off again takes off the label typing it turned on.
     type_(field(), "")
-    assert.is_nil(h.saved.tileIcon(MAJOR[2]).text)
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
   end)
 
   it("gives each ability of an icon that shows either by the hands wielded settings of its own", function()

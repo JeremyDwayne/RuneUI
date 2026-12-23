@@ -198,7 +198,6 @@ local function rules(layer, tab, popup)
   local marks = form.create(layer, { x = 0, y = alertsY, w = W, rowH = COLOUR_ROW }, popup, {
     tilelook.alerts(iconSource(tab.rowAlert)),
   }, view)
-  -- Typing a name shows it on the icon, where the row shows none.
   draw.set(text(layer, FONTS.body, PAD, NAMED_Y, INNER_W - FIELD_W, namefield.H), "content", "Name")
   local named = namefield.create(layer, W - PAD - FIELD_W, NAMED_Y, FIELD_W, {
     key = function()
@@ -209,13 +208,20 @@ local function rules(layer, tab, popup)
       return art and art.text
     end,
     set = function(content)
-      local changed = saved.setAuraIcon(shown.sprite, "text", content)
-      if content ~= nil and not tab.label(shown, "Name").on then
-        changed = tab.setLabel(shown, "Name", "on", true) or changed
-      end
-      if changed then
+      if saved.setAuraIcon(shown.sprite, "text", content) then
         tab.changed()
       end
+    end,
+    label = function()
+      return tab.label(shown, "Name"), tab.rowLabel(tab.rowOf(shown), "Name")
+    end,
+    turnOn = function(own)
+      if own then
+        tab.setLabel(shown, "Name", "on", true)
+      else
+        saved.setAuraIconLabel(shown.sprite, "Name", nil)
+      end
+      tab.changed()
     end,
     named = function()
       return tab.info(shown.sprite).name or ""

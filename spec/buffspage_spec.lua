@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local auralists = require("src/track/auralists")
 local buffspage = require("src/options/buffspage")
+local colourpicker = require("src/options/colourpicker")
 local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -438,6 +439,30 @@ describe("buffspage", function()
     assert.are.same({ tileborder.new(0x3a8dde, 3, false), "none" }, { own.alertBorder, own.alertFlash })
   end)
 
+  it("opens a colour's popup clear of its swatch, wherever the page is scrolled to", function()
+    local page = open()
+    local opened = 0
+    for _ = 1, 30 do
+      local control = swatch("Border")
+      fake.hook(control, "ONCLICK", 5, 5)
+      if page.popupOpen() then
+        opened = opened + 1
+        local box = fake.find(function(_, d)
+          return d.width == colourpicker.W and d.fill
+        end)
+        local at, from = samples.place(control), samples.place(box)
+        local clear = at.x >= from.x + box.width
+          or at.x + control.width <= from.x
+          or at.y >= from.y + box.height
+          or at.y + control.height <= from.y
+        assert.is_true(clear, at.y .. " under " .. from.y)
+        page.closePopups()
+      end
+      wheel(1, 1)
+    end
+    assert.is_true(opened > 5)
+  end)
+
   it("sets the background and border of a row's icons, and of one icon in its panel", function()
     local page, saved = open()
     openColour(page, "Background")
@@ -491,6 +516,29 @@ describe("buffspage", function()
     fake.press("Whole row")
     samples.stepLabel("Time left", "+", 1)
     assert.are.equal(1, saved.appearance().labels.combatBuffsTime.x)
+    -- A drag of its label's colour that is cancelled leaves it following its row.
+    fake.press("Icon")
+    openColour(page, "Colour")
+    fake.hook(
+      fake.find(function(c, d)
+        return fake.hasHook(c, "ONRELEASE") and d.width == 200
+      end),
+      "ONCLICK",
+      100,
+      10
+    )
+    assert.is_table(saved.auraIcon(BONE_SHIELD).labels)
+    page.closePopups()
+    assert.is_nil(saved.auraIcon(BONE_SHIELD).labels)
+    fake.press("Whole row")
+    -- Taking the name off again takes off the label typing it turned on.
+    wheel(-1, 50)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "")
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "B")
+    assert.is_true(saved.auraIcon(BONE_SHIELD).labels.Name.on)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "")
+    assert.is_nil(saved.auraIcon(BONE_SHIELD))
+    wheel(1, 50)
     -- An icon the page no longer edits leaves the table to its row.
     fake.press("Debuffs on you")
     assert.is_false(shows("Whole row"))
