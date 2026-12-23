@@ -1,5 +1,5 @@
--- The options window's Bars page: the src/options/barlist of resource bars beside a src/options/barpreview of the
--- chosen bar and two tabs for it, the src/options/barsettings and, for a bar that has any, its labels.
+-- The options window's Resource bars page: the src/options/barlist beside a src/options/barpreview of the chosen bar
+-- and two tabs for it, the src/options/barsettings and, for a bar that has any, its labels.
 local barlist = require("src/options/barlist")
 local barpreview = require("src/options/barpreview")
 local barsettings = require("src/options/barsettings")

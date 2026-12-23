@@ -1,4 +1,5 @@
--- The Bars page's preview: the chosen bar in a white ring among the bars that show with it, stacked as on the HUD.
+-- The Resource bars page's preview: the chosen bar in a white ring among the bars that show with it, stacked as on the
+-- HUD.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")

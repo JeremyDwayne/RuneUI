@@ -420,7 +420,7 @@ describe("options", function()
       "Player and target",
       "Party",
       "Cooldown manager",
-      "Bars",
+      "Resource bars",
       "Buffs",
       "Nameplates",
       "Damage meter",
@@ -439,7 +439,7 @@ describe("options", function()
         return d.content == label
       end).isShadowed
     end
-    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Bars") })
+    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Resource bars") })
   end)
 
   it("opens on the page asked for", function()
@@ -454,7 +454,7 @@ describe("options", function()
     openPicker()
     fake.press("Done")
     fake.press("Options")
-    for _, page in ipairs({ "Style", "Cooldown manager", "Buffs", "Bars", "Party" }) do
+    for _, page in ipairs({ "Style", "Cooldown manager", "Buffs", "Resource bars", "Party" }) do
       fake.press(page)
     end
     fake.press("Cooldown manager")
@@ -580,7 +580,14 @@ describe("options", function()
   end)
 
   it("makes no writes on a steady tick with a settings page open", function()
-    for _, page in ipairs({ "Style", "Player and target", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
+    for _, page in ipairs({
+      "Style",
+      "Player and target",
+      "Resource bars",
+      "Windows",
+      "Action bars",
+      "Hidden interfaces",
+    }) do
       fake.reset()
       openWindow(nil, page)
       fake.writes = 0
@@ -705,7 +712,7 @@ describe("options", function()
   it("destroys the window and its pages on closing, and an idle tick after reopening writes nothing", function()
     local root, _, hud = optionsOnRoot()
     fake.press("Options")
-    for _, page in ipairs({ "Cooldown manager", "Buffs", "Bars", "Party" }) do
+    for _, page in ipairs({ "Cooldown manager", "Buffs", "Resource bars", "Party" }) do
       fake.press(page)
     end
     fake.press("Done")
@@ -775,7 +782,7 @@ describe("options", function()
     local root = optionsOnRoot()
     fake.press("Options")
     local function visit()
-      for _, page in ipairs({ "Party", "Bars", "Nameplates" }) do
+      for _, page in ipairs({ "Party", "Resource bars", "Nameplates" }) do
         fake.press(page)
       end
       return fake.live(root)

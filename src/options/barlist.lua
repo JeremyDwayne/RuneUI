@@ -1,4 +1,4 @@
--- The Bars page's list of resource bars under a heading for each combat style that folds, each bar with a tick box
+-- The Resource bars page's list of the bars under a heading for each combat style that folds, each bar with a tick box
 -- that turns it on or off.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")

@@ -10,12 +10,12 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Labels outside an icon. A keybind, count, time or name on a cooldown bar, a buff row or the ammo icon can sit above, below or beside its icon, and one above or below lines up with the icon's left, middle or right. Nothing moves to make room, so a long name can cover what is next to it.
 - Running buffs on cooldown icons, with their time and stacks, and a flash and a moving border when a reset brings an ability back while its buff still runs.
 - Resource bars. Adrenaline, global cooldown, cast bar and familiar bars each move, size and turn off alone. Stack bars, such as necrosis, Bloodlust, Death Spark and Deathspore arrows, show with their own combat style as one group. In a new profile every bar follows the width of the icons over it as they change in size or number, the familiar bars that of Defensives, which they sit under, and the rest that of Rotation. In any profile, a Rotation bar of fewer than four icons keeps room for four, so the unit frames beside it sit a little further apart.
-- Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. A buff you choose to keep up shows a tile while it is missing. Icons on your own bars have the same options as on the built in ones: the weapons they show with, Keep up and their bar colour.
+- Buffs and debuffs. Search for any combat buff, debuff or wearable item, make bars of your own, and show a row as icons or timer bars. Icons grow left, right, up, down or both ways from the first, picked under Display on the Buffs page. A buff you choose to keep up shows a tile while it is missing. Icons on your own bars have the same options as on the built in ones: the weapons they show with, Keep up and their bar colour.
 - Reminders. A gold border and a flash as a kept up buff, a conjure, Bloat, Combust or Vulnerability runs out. The Style page turns both off.
 - Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
 - Damage meter, off until turned on, per minute or per second. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
-- Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent.
+- Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent. While the group window is open, a member who is offline or in another world shows what that window says of them in place of Far.
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
 - Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap while it is a circle.
@@ -27,6 +27,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## Fixed
 
+- Surge and Escape show one charge, with a plain cooldown, until you have read the Double Surge or Double Escape codex.
+- An ability on a cooldown bar keeps its own icon and keybind when its cooldown starts on the same tick as a basic attack. Dismember could turn into Basic Attack until you next used it, and one saved that way is put right as RuneUI loads.
 - The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
 - The Slayer counter, the escape menu, the instance and boss timers, the gravestone timer and group invites take your window colours and opacity, like every other window.
 - An action bar closed while it was faded has its window frame put back when RuneUI stops.

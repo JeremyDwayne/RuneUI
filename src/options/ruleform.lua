@@ -1,6 +1,6 @@
--- The src/ui/form rows that edit a src/track/showrules rule, which the Cooldown manager, its Ammo entry and the Bars
--- page share: a dropdown for when it shows, a check box for each combat style and a dropdown for the hands the weapon
--- takes.
+-- The src/ui/form rows that edit a src/track/showrules rule, which the Cooldown manager, its Ammo entry and the
+-- Resource bars page share: a dropdown for when it shows, a check box for each combat style and a dropdown for the
+-- hands the weapon takes.
 local form = require("src/ui/form")
 local showrules = require("src/track/showrules")
 

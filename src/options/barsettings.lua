@@ -1,5 +1,5 @@
--- The Bars page's Settings tab: the chosen bar's look, its place in the stack bars group, when it shows and when its
--- colour changes, with the buttons under them.
+-- The Resource bars page's Settings tab: the chosen bar's look, its place in the stack bars group, when it shows and
+-- when its colour changes, with the buttons under them.
 local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")

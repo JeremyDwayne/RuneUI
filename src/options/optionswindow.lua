@@ -57,7 +57,7 @@ local PAGES = {
   { id = "frames", label = "Player and target", group = PARTS, create = framespage.create },
   { id = "party", label = "Party", group = PARTS, create = partypage.create },
   { id = "cooldowns", label = "Cooldown manager", group = PARTS, create = cooldownpage.create },
-  { id = "bars", label = "Bars", group = PARTS, create = barspage.create },
+  { id = "bars", label = "Resource bars", group = PARTS, create = barspage.create },
   { id = "buffs", label = "Buffs", group = PARTS, create = buffspage.create },
   { id = "nameplates", label = "Nameplates", group = PARTS, create = appearancepage.nameplates, settings = true },
   { id = "meter", label = "Damage meter", group = PARTS, create = appearancepage.meter, settings = true },
