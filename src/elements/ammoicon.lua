@@ -104,7 +104,7 @@ function ammoicon.create(root)
       h = h + PAD + ammoelement.BLOCKS_H
     end
 
-    icontile.place(parts, iconX, 0, size, nil, tileborder.HUD[look.hudBorder])
+    icontile.place(parts, iconX, 0, size, nil, tileborder.HUD[style.borderOf(settings.border, look.hudBorder)])
     draw.icon(parts.icon, model.icon)
     set(parts.dim, "hidden", model.cooldown == nil)
     pos(parts.dim, iconX + parts.inset, parts.inset)

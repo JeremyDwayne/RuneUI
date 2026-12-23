@@ -316,12 +316,6 @@ describe("settings", function()
           return s.appearance().fadeBar3
         end,
       },
-      hidden = {
-        { "setAppearance", "hideCastBar", false },
-        function(s)
-          return s.appearance().hideCastBar
-        end,
-      },
       positions = {
         { "setPosition", "player", { x = 10, y = 20, anchorX = 0, anchorY = 0 } },
         function(s)

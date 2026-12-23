@@ -1,5 +1,6 @@
 -- Display and Labels, under the Buffs page's icons. Display sets whether the tab's chosen HUD aura row shows as icons
--- or src/settings/timerbars bars, with the tab's icon style beside it, and Labels sets the row's labels.
+-- or src/settings/timerbars bars, with the tab's icon style beside it, and whether the game's own bars stay hidden, and
+-- Labels sets the row's labels.
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -8,7 +9,7 @@ local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
-local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
 local tilelook = require("src/options/tilelook")
 local timerform = require("src/options/timerform")
 
@@ -19,13 +20,20 @@ local PICK_X = 90
 local PICK_W = 140
 local PICK_H = 28
 local ROW_H = 38
+-- The tick box at the right end of Display's heading, and how much of the line it and its name take.
+local CHECK = 20
+local HIDE_W = 200
 -- Every row has a Time and a Stacks label, so one table serves them all.
 local LABELS = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
 
-local function heading(parent, label, x, y)
-  local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x, y, PICK_X, 22)
+local function named(parent, label, x, y, w)
+  local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x, y, w, 22)
   draw.set(t, "content", label)
-  draw.set(t, "rgb", draw.WINDOW.accent)
+  return t
+end
+
+local function heading(parent, label, x, y)
+  draw.set(named(parent, label, x, y, PICK_X), "rgb", draw.WINDOW.accent)
 end
 
 -- The label table of the row chosen, whose labels a custom group keeps itself. Returns its redraw.
@@ -96,6 +104,22 @@ local function iconStyle(tab, section, w, box, def)
   return { layer = layer, show = row.show }
 end
 
+-- The check that keeps the game's own buff and debuff bars hidden while RuneUI draws them, ending at right on
+-- Display's heading line. Returns its redraw.
+local function hideCheck(tab, section, right)
+  local saved, left = tab.saved, right - HIDE_W
+  local hide = controls.check(section.layer, left, (PICK_H - CHECK) // 2, CHECK, function(ticked)
+    saved.setAppearance("hideBuffBars", ticked)
+    tab.changed()
+  end)
+  tab.scroll.wheel(hide.check)
+  local name = named(section.layer, "Hide game buff bars", left + CHECK + 10, 5, HIDE_W - CHECK - 10)
+  return function()
+    draw.hideAll({ hide.check, name }, not tab.def.gameBar)
+    hide.show(saved.appearance().hideBuffBars)
+  end
+end
+
 -- A button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar settings
 -- beside the tab's icon style. Returns its redraw, which sets the section's height.
 local function displaySection(tab, x, w)
@@ -117,6 +141,7 @@ local function displaySection(tab, x, w)
     picks[i].row = row.id
     scroll.wheel(picks[i].bg)
   end
+  local showHide = hideCheck(tab, section, x + w)
   local box = { x = x, y = PICK_H + 10, w = w, rowH = ROW_H }
   local timers = timerform.create(layer, box, section.popup, {
     kind = "aura",
@@ -134,7 +159,7 @@ local function displaySection(tab, x, w)
         return saved.auraTimers(state.row)[field]
       end,
       above = function(field)
-        return tileicon.default(field, saved.appearance().hudBorder)
+        return timerbars.tile(nil, field)
       end,
       set = function(field, value, unsaved)
         if saved.setAuraTimer(state.row, field, value or "default", unsaved) then
@@ -162,6 +187,7 @@ local function displaySection(tab, x, w)
   return function()
     section.h = box.y + timers.h()
     timers.show()
+    showHide()
     local asBars = saved.auraTimers(state.row).show == "bars"
     for i, def in ipairs(bufftabs.ICON_STYLES) do
       draw.set(styles[i].layer, "hidden", def ~= tab.def.iconStyle or asBars and def.iconsOnly == true)

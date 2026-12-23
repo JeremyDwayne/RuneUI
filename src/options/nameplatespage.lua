@@ -26,15 +26,19 @@ local OVER = {
   { id = "name", label = "Name only", saves = { hideTargetPanel = true, targetPlate = false } },
   { id = "panel", label = "Game's panel", saves = { hideTargetPanel = false } },
 }
--- Where the nameplate's debuffs can go: along its top or its bottom, from its left, middle or right.
+-- Where the nameplate's debuffs can go: along its top or its bottom, from its left, middle or right, or beside it.
 local DEBUFFS = {}
 for _, side in ipairs(savedappearance.PLATE_SIDES) do
-  for _, align in ipairs(labels.ALIGNS) do
-    DEBUFFS[#DEBUFFS + 1] = {
-      id = side.id .. " " .. align.id,
-      label = align.id == "center" and side.label or side.label .. " " .. align.label:lower(),
-      saves = { targetPlateSide = side.id, targetPlateAlign = align.id },
-    }
+  if side.id == "left" or side.id == "right" then
+    DEBUFFS[#DEBUFFS + 1] = { id = side.id, label = side.label, saves = { targetPlateSide = side.id } }
+  else
+    for _, align in ipairs(labels.ALIGNS) do
+      DEBUFFS[#DEBUFFS + 1] = {
+        id = side.id .. " " .. align.id,
+        label = align.id == "center" and side.label or side.label .. " " .. align.label:lower(),
+        saves = { targetPlateSide = side.id, targetPlateAlign = align.id },
+      }
+    end
   end
 end
 

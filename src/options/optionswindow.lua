@@ -64,7 +64,6 @@ local PAGES = {
   { id = "meter", label = "Damage meter", group = PARTS, create = appearancepage.meter, settings = true },
   { id = "windows", label = "Windows", group = GAME, create = appearancepage.windows, settings = true },
   { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
-  { id = "hidden", label = "Hidden interfaces", group = GAME, create = appearancepage.hidden, settings = true },
 }
 
 -- The profile part at content's top left: a heading and a dropdown that runs onPick(id).

@@ -1,10 +1,11 @@
--- The options window's Resource bars page: the src/options/barlist beside a src/options/barpreview of the chosen bar
--- and two tabs for it, the src/options/barsettings and, for a bar that has any, its labels.
+-- The options window's Resource bars page: the src/options/barlist beside a src/options/barpreview of the chosen bar,
+-- and under that its two tabs, src/options/barsettings and any labels it has, and the buttons that move and reset it.
 local barlist = require("src/options/barlist")
 local barpreview = require("src/options/barpreview")
 local barsettings = require("src/options/barsettings")
 local bardefs = require("src/settings/bardefs")
 local colourpicker = require("src/options/colourpicker")
+local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labeltable = require("src/options/labeltable")
 local style = require("src/settings/style")
@@ -19,6 +20,8 @@ local PREVIEW_H = 140
 local TABS_Y = PREVIEW_Y + PREVIEW_H + 8
 local TAB_W = 140
 local TABS = { { id = "settings", label = "Settings" }, { id = "labels", label = "Labels" } }
+local BUTTON_H = 28
+local MOVE_W, RESET_W, BUTTON_GAP = 150, 120, 10
 local HEAD_Y = TABS_Y + 36
 local ROW_H = 34
 
@@ -78,7 +81,18 @@ function barspage.create(page, width, height, deps, state)
     bar.popup.close()
     bar.redraw()
   end)
-  local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H, bottom = height }
+  local resetX = DETAIL_X + detailW - RESET_W
+  local moveX = resetX - BUTTON_GAP - MOVE_W
+  controls.button(page, "Move in edit mode", moveX, TABS_Y, MOVE_W, BUTTON_H, "dark", bar.edit)
+  controls.askButton(page, "Reset this bar", "Click to reset", resetX, TABS_Y, RESET_W, BUTTON_H, function()
+    bar.popup.close()
+    saved.resetBar(state.bar)
+    if state.bar == "resource" then
+      saved.resetMarkers()
+    end
+    bar.changed()
+  end)
+  local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
   local function buildSettings(layer)
     return barsettings.create(layer, box, bar)
   end

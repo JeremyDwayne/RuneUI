@@ -64,7 +64,7 @@ describe("targetplate", function()
   end)
 
   it(
-    "runs the debuffs from the chosen end of the chosen side, always as icons, and stacks rows away from the bar",
+    "runs the debuffs from the chosen end or side of the bar, always as icons, with each new row further from it",
     function()
       local plate, client = create()
       client.saved.setAuraTimer("targetDebuffs", "show", "bars")
@@ -74,11 +74,11 @@ describe("targetplate", function()
         models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
       end
       client.saved.setAppearance("targetPlatePer", 2)
-      -- Where each icon's top left is, 3 px out from its picture for its border and ring, two to a row, with the bar
-      -- 200 by 22 and its foot at 500, 300.
+      -- Where each icon's top left is, 2 px out from its picture for its border and ring, two to a row, with the bar
+      -- 200 by 22 and the middle of its foot at 500, 300 while the panel is docked.
       local function icons(side, align)
         client.saved.setAppearance("targetPlateSide", side)
-        client.saved.setAppearance("targetPlateAlign", align)
+        client.saved.setAppearance("targetPlateAlign", align or "left")
         plate.setLook(style.look(client.saved.appearance()))
         plate.update(target())
         plate.debuffs(models, false, timers)
@@ -88,7 +88,7 @@ describe("targetplate", function()
           local icon = fake.find(function(_, d)
             return d.sprite == model.sprite
           end)
-          out[i] = { icon.parent.x + icon.x - 3, icon.parent.y + icon.y - 3 }
+          out[i] = { icon.parent.x + icon.x - 2, icon.parent.y + icon.y - 2 }
         end
         return out
       end
@@ -98,6 +98,14 @@ describe("targetplate", function()
       assert.are.same({ { 400, 303 }, { 432, 303 }, { 400, 335 } }, icons("bottom", "left"))
       assert.are.same({ { 469, 303 }, { 501, 303 }, { 485, 335 } }, icons("bottom", "center"))
       assert.are.same({ { 570, 303 }, { 538, 303 }, { 570, 335 } }, icons("bottom", "right"))
+      -- Beside the bar they run away from it, the first row level with it and the next over that.
+      assert.are.same({ { 367, 274 }, { 335, 274 }, { 367, 242 } }, icons("left"))
+      assert.are.same({ { 603, 274 }, { 635, 274 }, { 603, 242 } }, icons("right"))
+      -- An undocked panel's padlock is at 400, 233, with the bar beside it.
+      client.docked = false
+      assert.are.same({ 367, 226 }, icons("left")[1])
+      assert.are.same({ 621, 226 }, icons("right")[1])
+      client.docked = true
       -- A border outside the icons keeps clear of the bar.
       client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
       timers = client.saved.auraTimers("targetDebuffs")

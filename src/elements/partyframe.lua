@@ -314,7 +314,7 @@ function partyframe.create(root, tooltip)
     if refit then
       p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
         c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
-      fit(p, name, number, look.hudBorder)
+      fit(p, name, number, own.border)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setTexture(look.texture)
     end

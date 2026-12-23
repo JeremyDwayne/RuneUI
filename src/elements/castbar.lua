@@ -310,8 +310,8 @@ function castbar.create(root)
 
   -- The fills are all dark, so Auto keeps the text light.
   bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth)
-    local resized = own == nil or width ~= newWidth or own.height ~= newOwn.height or shape ~= look.hudBorder
-    own, width, shape = newOwn, newWidth, look.hudBorder
+    local resized = own == nil or width ~= newWidth or own.height ~= newOwn.height or shape ~= newOwn.border
+    own, width, shape = newOwn, newWidth, newOwn.border
     if resized then
       resize(width, own.height)
     end

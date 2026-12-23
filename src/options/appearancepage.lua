@@ -1,5 +1,5 @@
--- The options window's pages built as a src/options/settingspage: Damage meter, and Windows, Action bars and Hidden
--- interfaces, the game interfaces RuneUI changes.
+-- The options window's pages built as a src/options/settingspage: Damage meter, and Windows and Action bars, the game
+-- interfaces RuneUI changes.
 local autohide = require("src/settings/autohide")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
@@ -87,16 +87,6 @@ function appearancepage.actionBars(page, width, height, deps, state)
       end
       hoverAll(barsOff)
     end
-  end)
-end
-
--- The Hidden interfaces page: whether the game's cast bar and buff bars stay hidden while RuneUI draws its own. The
--- Nameplates page has the target panel's.
-function appearancepage.hidden(page, width, height, deps, state)
-  return settingspage.create(page, width, height, deps, state, function(b)
-    b.checkSetting("Hide game cast bar", "hideCastBar")
-    b.checkSetting("Hide game buff bars", "hideBuffBars")
-    return function() end
   end)
 end
 

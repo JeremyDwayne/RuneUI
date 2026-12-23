@@ -58,7 +58,7 @@ local function open(info, catalog, room)
   local root = fake.component()
   local layer = fake.component(root)
   local refreshed = { count = 0 }
-  local page = buffspage.create(layer, 698, 498, {
+  local page = buffspage.create(layer, 884, 498, {
     saved = saved,
     room = room or function()
       return true
@@ -432,7 +432,7 @@ describe("buffspage", function()
     fake.press("Outside")
     local own = saved.auraIcon(BONE_SHIELD)
     assert.are.same(
-      { nil, { colour = 0xa6a6a6, width = 2, outside = true, rounded = true } },
+      { nil, { colour = 0x000000, width = 2, outside = true, rounded = false } },
       { own.background, own.border }
     )
     assert.is_false(row.border.outside)
@@ -893,6 +893,18 @@ describe("buffspage", function()
     assert.is_false(shows("Scripture of Jas"))
     query("jas")
     assert.are.same({ true, true }, { shows("Scripture of Jas"), shows("Items") })
+  end)
+
+  it("shows the game's buff bars again from the tabs whose rows stand in for them", function()
+    local _, saved = open()
+    fake.press("Hide game buff bars")
+    assert.is_false(saved.appearance().hideBuffBars)
+    fake.press("Debuffs on you")
+    assert.is_true(shows("Hide game buff bars"))
+    fake.press("Hide game buff bars")
+    assert.is_true(saved.appearance().hideBuffBars)
+    fake.press("You inflict")
+    assert.is_false(shows("Hide game buff bars"))
   end)
 
   it("adds any number of buff bars, scrolling the list to the newest past its height", function()

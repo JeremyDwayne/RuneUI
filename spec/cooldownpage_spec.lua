@@ -932,6 +932,14 @@ describe("cooldownpage", function()
     assert.is_true(span("Deathspore arrows")[2] <= place(stage).y + 98)
   end)
 
+  it("gives the ammo icon a border of its own in place of the Style page's", function()
+    local h = openPage()
+    fake.press("Ammo")
+    fake.press("Look")
+    pick("Square")
+    assert.are.equal("square", h.saved.ammo().icon.border)
+  end)
+
   it("samples a running buff and a count on the icon chosen, or the cooldown whose label is changed", function()
     local h = openPage()
     -- More than the preview has room for.

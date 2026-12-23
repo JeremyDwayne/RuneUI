@@ -33,6 +33,7 @@ local SCHEMA = {
   grow = fields.option(grows.WAYS),
   colour = fields.colour(styling.BAR_COLOURS),
   healthColour = fields.healthColour(styling.BAR_COLOURS),
+  border = fields.option(styling.OWN_BORDERS),
   font = fields.option(styling.OWN_FONTS),
   edge = fields.option(styling.OWN_EDGES),
   textColour = fields.option(styling.OWN_TEXT_COLOURS),
@@ -109,8 +110,8 @@ function savedparty.load(store)
     edit.changed()
   end
 
-  -- Gives every tier the colour, text and labels of tier id, leaving their sizes, limits, way to grow and Show my
-  -- frame.
+  -- Gives every tier the colour, border, text and labels of tier id, leaving their sizes, limits, way to grow and Show
+  -- my frame.
   function s.copyPartyLook(id)
     for each, tier in pairs(tiers) do
       for field in pairs(party.LOOK_DEFAULTS) do

@@ -1,7 +1,7 @@
 -- The Resource bars page's Settings tab: the chosen bar's look, its place in the stack bars group, when it shows and
--- when its colour changes, with the buttons under them.
+-- when its colour changes.
 local bardefs = require("src/settings/bardefs")
-local controls = require("src/ui/controls")
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local ruleform = require("src/options/ruleform")
@@ -10,7 +10,6 @@ local style = require("src/settings/style")
 
 local barsettings = {}
 
-local BUTTON_H = 28
 -- What a bar's width can come from, by its match setting. Adrenaline has no Match adrenaline.
 local MATCHES = {
   { id = false, label = "Own width" },
@@ -39,8 +38,8 @@ local COLOUR_FIELDS = {
   cooldownColour = { choices = style.BAR_COLOURS, rgb = bardefs.COOLDOWN },
 }
 
--- The settings every bar of the chosen one's kind has, on layer in box, { x, y, w, rowH, bottom }, the buttons ending
--- above bottom. bar is src/options/barspage's chosen bar. Returns their redraw.
+-- The settings every bar of the chosen one's kind has, on layer in box, { x, y, w, rowH }. bar is
+-- src/options/barspage's chosen bar. Returns their redraw.
 function barsettings.create(layer, box, bar)
   local saved, state = bar.saved, bar.state
   -- Makes form rows for the chosen bar's settings.
@@ -80,21 +79,8 @@ function barsettings.create(layer, box, bar)
     }
   end
 
-  local move, reset
-  -- The buttons under the left column, placed on each redraw.
-  local function buttons()
-    move = controls.button(layer, "Move in edit mode", box.x, 0, 150, BUTTON_H, "dark", bar.edit)
-    reset = controls.askButton(layer, "Reset this bar", "Click to reset", box.x + 160, 0, 120, BUTTON_H, function()
-      bar.popup.close()
-      saved.resetBar(state.bar)
-      if state.bar == "resource" then
-        saved.resetMarkers()
-      end
-      bar.changed()
-    end)
-  end
-
-  -- The bar's look, then for a stack bar whether it stacks in the group.
+  -- The bar's look, then for a stack bar whether it stacks in the group, and for the cast bar whether it hides the
+  -- game's.
   local function leftRows(def)
     local kind, stacks = def.kind, def.kind == "stacks"
     local ammo, cooldown = def.ammo == true, def.cooldown == true
@@ -120,12 +106,22 @@ function barsettings.create(layer, box, bar)
       }),
       field("stepper", "Height", "height", { limits = bardefs.HEIGHTS[kind] }),
       stacks and field("dropdown", "Shape", "shape", { choices = bardefs.SHAPES }),
+      field("dropdown", "Border", "border", {
+        choices = style.OWN_BORDERS,
+        -- Every border is square round a bar too thin for a rounded one.
+        faded = function()
+          return bar.get().height < boxborder.MIN
+        end,
+      }),
       colour(ammo and "Stacks colour" or "Colour", "colour"),
       stacks and colour(ammo and "Full stacks colour" or "Full cast colour", "goldColour"),
       ammo and colour("Buff timer colour", "timerColour"),
       cooldown and colour("Cooldown colour", "cooldownColour"),
       not stacks and kind ~= "global" and field("dropdown", "Shading", "texture", { choices = savedbars.TEXTURES }),
-      kind == "cast" and field("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
+      kind == "cast" and {
+        field("dropdown", "Font", "font", { choices = style.OWN_FONTS }),
+        form.appearance(saved, bar.changed)("check", "Hide game cast bar", "hideCastBar"),
+      },
       def.name == "resource" and {
         marker("Threshold marker", "threshold"),
         marker("Ultimate marker", "ultimate"),
@@ -143,7 +139,6 @@ function barsettings.create(layer, box, bar)
           bar.changed()
         end,
       },
-      { kind = "foot", build = buttons },
     }
   end
 
@@ -175,8 +170,7 @@ function barsettings.create(layer, box, bar)
   -- The row for keeping the bar, under the left column on a layer of its own that shows for a bar with the setting.
   local keepRow = draw.new(ui.Layer, layer)
   local columns = form.columns(layer, box, bar.popup, leftRows(def), rightRows(def))
-  local bottom = box.y + columns.left.h
-  draw.pos(keepRow, box.x, bottom)
+  draw.pos(keepRow, box.x, box.y + columns.left.h)
   draw.size(keepRow, form.columnW(box.w), box.rowH)
   local keep = form.create(keepRow, { x = 0, y = -box.rowH, w = form.columnW(box.w), rowH = box.rowH }, bar.popup, {
     { kind = "skip", count = 1 },
@@ -189,9 +183,6 @@ function barsettings.create(layer, box, bar)
     if keeps then
       keep.show()
     end
-    local y = math.min(bottom + (keeps and box.rowH or 0) + 10, box.bottom - BUTTON_H - 4)
-    move.group.place(box.x, y)
-    reset.group.place(box.x + 160, y)
   end
 end
 

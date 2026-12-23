@@ -16,7 +16,6 @@ local modules = require("src/data/modules")
 local savedauras = require("src/settings/savedauras")
 local sidelist = require("src/ui/sidelist")
 local style = require("src/settings/style")
-local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
@@ -219,8 +218,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
   -- The background or border, by field, that the icons of row show, an aura row, a custom group or nil, and that
   -- entry's icon shows there.
   function tab.rowLook(row, field)
-    local timers, shape = row and saved.auraTimers(row), saved.appearance().hudBorder
-    return timers and timerbars.tile(timers, field, shape) or tileicon.default(field, shape)
+    return timerbars.tile(row and saved.auraTimers(row), field)
   end
   function tab.look(entry, row, field)
     local art = saved.auraIcon(entry)

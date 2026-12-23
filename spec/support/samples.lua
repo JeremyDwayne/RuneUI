@@ -134,10 +134,7 @@ function samples.incite(left)
   }
 end
 
--- Elements here start in square borders, whose edge is one pixel, for the specs to count places from.
-hudparts.DEFAULT_LOOK.hudBorder, hudparts.DEFAULT_LOOK.border = "square", "square"
-
--- The default appearance in those borders, for a spec to change.
+-- The default appearance in square borders, for a spec to change.
 function samples.appearance()
   local out = {}
   for k, v in pairs(savedappearance.defaults()) do
@@ -162,6 +159,11 @@ function samples.look(changes, bars, tiers)
     end
   end
   return style.look(appearance, nil, looks, tiers)
+end
+
+-- Elements here start in square borders, whose edge is one pixel, for the specs to count places from.
+for field, value in pairs(samples.look()) do
+  hudparts.DEFAULT_LOOK[field] = value
 end
 
 -- The appearance's labels at their defaults, with changes, { [id] = fields }, made to them; for samples.look's

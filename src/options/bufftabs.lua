@@ -22,8 +22,9 @@ local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choic
 
 -- The tabs in list order, each turned on or off by the src/data/modules module it names. Each of its groups lists the
 -- entries src/track/auralists files under kind and value, and row names the HUD aura row it shows, whose size it sets
--- and whose + adds to it. find is what the tab's search lists. Display sets the icon style iconStyle, and Display and
--- Labels set one of labelRows at a time, each an aura row with its name in edit mode.
+-- and whose + adds to it. find is what the tab's search lists. Display sets the icon style iconStyle and, with gameBar,
+-- whether the game's own bars stay hidden, and Display and Labels set one of labelRows at a time, each an aura row with
+-- its name in edit mode.
 bufftabs.TABS = {
   {
     id = "buffs",
@@ -31,6 +32,7 @@ bufftabs.TABS = {
     module = "buffRows",
     find = { kind = "buff", empty = "Find a buff or boss" },
     iconStyle = AURA_ICONS_STYLE,
+    gameBar = true,
     labelRows = { { id = "combatBuffs", label = "Combat buffs" }, { id = "upkeepBuffs", label = "Upkeep buffs" } },
     groups = {
       {
@@ -56,6 +58,7 @@ bufftabs.TABS = {
     module = "playerDebuffs",
     find = { kind = "debuff", empty = "Find a debuff or boss" },
     iconStyle = DEBUFF_EDGE_STYLE,
+    gameBar = true,
     labelRows = { { id = "playerDebuffs", label = "Player debuffs" } },
     groups = {
       {

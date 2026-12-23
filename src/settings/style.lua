@@ -167,15 +167,17 @@ function style.barRgb(field, saved, equippedStyle)
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
--- The border of every frame, bar, party cell and icon, then a unit frame's own in place of it.
+-- The shapes of the HUD's borders, what a part that can have its own picks from, and what a unit frame does.
 style.HUD_BORDERS = { { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" } }
-style.FRAME_BORDERS = {
-  { id = "hud", label = "Same as Style" },
-  { id = "rounded", label = "Rounded" },
-  { id = "square", label = "Square" },
-  { id = "game", label = "Game frame" },
-  { id = "none", label = "None" },
-}
+style.OWN_BORDERS = { { id = "hud", label = "Match HUD" }, table.unpack(style.HUD_BORDERS) }
+style.FRAME_BORDERS = { table.unpack(style.OWN_BORDERS) }
+table.insert(style.FRAME_BORDERS, { id = "game", label = "Game frame" })
+table.insert(style.FRAME_BORDERS, { id = "none", label = "None" })
+
+-- The border a part draws while its own setting is own and the Style page's is hud.
+function style.borderOf(own, hud)
+  return own == "hud" and hud or own
+end
 
 -- The entry of list whose id is value, or nil.
 function style.find(list, value)
@@ -354,6 +356,7 @@ local function barLooks(bars, appearance, equippedStyle)
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
       texture = bar.texture == "hud" and appearance.texture or bar.texture,
+      border = style.borderOf(bar.border, appearance.hudBorder),
       shape = bar.shape,
       labels = bar.labels,
       family = (bar.font == nil or bar.font == "hud") and appearance.font or bar.font,
@@ -459,6 +462,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
       shadow = edge.shadow,
       text = textColour.rgb,
       auto = textColour.id == "auto",
+      border = style.borderOf(tier.border, appearance.hudBorder),
     }
   end
   return looks
@@ -515,9 +519,9 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- Each unit frame's healthLook.
     health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
-    -- The shape of the HUD's borders, "rounded" or "square", and the unit frames', which "game" and "none" are too.
+    -- The Style page's border, "rounded" or "square", and the unit frames', which "game" and "none" are too.
     hudBorder = appearance.hudBorder,
-    border = appearance.border == "hud" and appearance.hudBorder or appearance.border,
+    border = style.borderOf(appearance.border, appearance.hudBorder),
     frames = {
       player = {
         width = appearance.playerWidth,

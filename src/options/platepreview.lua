@@ -56,10 +56,18 @@ local CAPTION = { y = 214, w = 160, h = 16 }
 local MODEL = { w = 100, h = 82 }
 -- The height of the game's target panel, which is as wide as the nameplate.
 local PANEL_H = 67
--- The space between the target's nameplate and the backdrop's buttons.
-local GAP = 8
--- The top of an undocked panel's padlock, clear of the target's name with the debuffs over the nameplate or under it.
-local LOCK_Y = { top = 38, bottom = 6 }
+-- The space between the target's nameplate and the backdrop's buttons, which debuffs on its right run under.
+local GAP = 12
+-- The room kept beside the nameplate for the debuffs there, with the padlock.
+local SIDE_ROOM = 116
+-- Where an undocked panel's padlock goes, from the nameplate's left, by the side the debuffs are on: clear of the
+-- target's name, and of the backdrop's buttons.
+local LOCK_AT = {
+  top = { x = 0, y = 38 },
+  bottom = { x = 0, y = 6 },
+  left = { x = 0, y = 38 },
+  right = { x = -SIDE_ROOM, y = 38 },
+}
 -- The game's bar at full health, row by row inside its dark outline: its colour at the left end, SHINE px in and at the
 -- right end. It is never part red, which is hard to tell from green for some players.
 local OUTLINE = draw.opaque(0x0a1003)
@@ -111,7 +119,7 @@ end
 function platepreview.create(layer, w, deps)
   local saved = deps.saved
   local targetX = w - previewstrip.PICK_W - GAP - targetplate.W // 2
-  local apart = (targetX - targetplate.W // 2) // (TARGET - 1)
+  local apart = (targetX - targetplate.W // 2 - SIDE_ROOM) // (TARGET - 1)
   -- Each sample's middle across the strip, name and bar. The models are built first, to draw under the rest.
   local xs, names, bars = {}, {}, {}
   for i, sample in ipairs(SAMPLES) do
@@ -141,7 +149,7 @@ function platepreview.create(layer, w, deps)
   local lock = draw.new(ui.Sprite, layer)
   draw.size(lock, targetplate.LOCK, targetplate.LOCK)
   draw.set(lock, "sprite", id.Sprite.HUD_COMBAT_BTN_UNLOCKED)
-  local lockX, lockY = targetX - targetplate.W // 2 - targetplate.LOCK, LOCK_Y.top
+  local lockX, lockY = 0, 0
 
   -- covered is whether what is over the target names it, so its name over its head goes.
   local docked, covered = true, false
@@ -166,7 +174,8 @@ function platepreview.create(layer, w, deps)
 
   function p.show(look, appearance)
     modules.hides(modules.state(saved, on), appearance, hides, docked)
-    lockY = LOCK_Y[look.plates.debuffs.side]
+    local at = LOCK_AT[look.plates.debuffs.side]
+    lockX, lockY = targetX - targetplate.W // 2 - targetplate.LOCK + at.x, at.y
     draw.pos(lock, lockX, lockY)
     draw.set(lock, "hidden", hides.targetLock or not hides.targetPanel)
     plate.setLook(look)

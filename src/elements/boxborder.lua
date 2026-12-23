@@ -11,11 +11,11 @@ local SHADE = draw.opaque(draw.COLOURS.border)
 local LINE = draw.opaque(tileborder.HUD.rounded.colour)
 -- The least width and height a rounded border fits round, leaving a bar's fill half its height. A smaller box has the
 -- black line.
-local MIN = 8
+boxborder.MIN = 8
 
 -- Whether a box w by h in a border of shape, "rounded" or "square", has a rounded one.
 function boxborder.rounds(w, h, shape)
-  return shape == "rounded" and w >= MIN and h >= MIN
+  return shape == "rounded" and w >= boxborder.MIN and h >= boxborder.MIN
 end
 
 -- Paints a rounded border on canvas just inside the w by h box at x, y: a dark line, and inside it a light one thick

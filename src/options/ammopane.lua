@@ -148,10 +148,11 @@ function ammopane.create(layer, width, height, box, deps, state)
     })
   end
 
-  -- The icon's size and where its name goes.
+  -- The icon's size, border and where its name goes.
   function BUILD.look(parent)
     return columns(parent, {
       icon("stepper", "Icon size", "size", { limits = savedammo.ICON_SIZE }),
+      icon("dropdown", "Icon border", "border", { choices = style.OWN_BORDERS }),
       icon("dropdown", "Icon name", "name", { choices = savedammo.NAMES }),
     }, {})
   end

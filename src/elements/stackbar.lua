@@ -39,14 +39,14 @@ function stackbar.create(root, name)
   -- Draws a black box w wide at x filled with rgb inside its edges, and returns how thick those are. outline draws the
   -- border over them once the box holds everything.
   local function block(x, w, rgb)
-    local edge = boxborder.rounds(w, own.height, shown.hudBorder) and 2 or 1
+    local edge = boxborder.rounds(w, own.height, own.border) and 2 or 1
     local h = own.height - 2 * edge
     canvas:AddRectangle(x + edge - 1, edge - 1, w - 2 * edge + 2, h + 2, draw.opaque(COLOURS.border))
     canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
     return edge
   end
   local function outline(x, w)
-    if boxborder.rounds(w, own.height, shown.hudBorder) then
+    if boxborder.rounds(w, own.height, own.border) then
       boxborder.paint(canvas, x, 0, w, own.height)
     end
   end
@@ -110,7 +110,7 @@ function stackbar.create(root, name)
     local gold = filled == own.rgb and own.gold or filled
     local whole = merged(row)
     local now = { row.count, row.gold, row.max, width, own.height, own.shape, filled, gold, whole, row.timer or false }
-    now[#now + 1] = shown.hudBorder
+    now[#now + 1] = own.border
     local same = true
     for i, value in ipairs(now) do
       same = same and drawn[i] == value

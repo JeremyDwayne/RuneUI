@@ -1,7 +1,7 @@
--- The target's nameplate: its name and the health it has left on a bar, with the debuffs tracked on it over or under
--- the bar. It stands in for the game's target panel, where the player has that, while RuneUI hides it. The game draws
--- no health bar over the target while it keeps the panel there. Once the player gives the panel a window of its own the
--- game draws one again, and this shows in that window, beside the panel's padlock.
+-- The target's nameplate: its name and the health it has left on a bar, with the debuffs tracked on it over, under or
+-- beside the bar. It stands in for the game's target panel, where the player has that, while RuneUI hides it. The game
+-- draws no health bar over the target while it keeps the panel there. Once the player gives the panel a window of its
+-- own the game draws one again, and this shows in that window, beside the panel's padlock.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
@@ -28,6 +28,8 @@ local LOCK_GAP = 2
 -- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
 local RUNS = { left = "right", center = "center", right = "left" }
 local STACKS = { top = "up", bottom = "down" }
+-- The way the icons run from a side of the bar, their rows stacking up, clear of the target under a docked panel.
+local BESIDE = { left = "leftup", right = "rightup" }
 
 -- The icons show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
 local function nothing() end
@@ -94,7 +96,7 @@ function targetplate.create(root, deps)
   -- it.
   function p.debuffs(models, bars, timers)
     shape.background, shape.border = timers.background, timers.border
-    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", look.hudBorder), look.auras.targetDebuffs.size)
+    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border"), look.auras.targetDebuffs.size)
     icons.update(live and models or NONE, bars, shape)
   end
 
@@ -105,7 +107,7 @@ function targetplate.create(root, deps)
     end
     look = newLook
     spot = look.plates.debuffs
-    shape.iconGrow, shape.iconsPer = RUNS[spot.align] .. STACKS[spot.side], spot.per
+    shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
     local own = {}
     for field, value in pairs(look) do
       own[field] = value
@@ -121,6 +123,23 @@ function targetplate.create(root, deps)
 
   -- Moves the health on by seconds, each logic tick, doing nothing while it is still.
   p.ease = bar.ease
+
+  -- Puts the icons where the look says round a bar whose top left is at left, top. Those beside it start at its end, or
+  -- past lead pixels before its left one, with their first row level with it.
+  local function placeIcons(left, top, lead)
+    local b, o = icons.bounds, icons.origin
+    local x, y = left + targetplate.W // 2 - b.w // 2, top + height + gap
+    if BESIDE[spot.side] then
+      x = spot.side == "left" and left - lead - gap - b.w or left + targetplate.W + gap
+      y = top + (height + icons.lineH) // 2 - b.h
+    elseif spot.align ~= "center" then
+      x = spot.align == "left" and left or left + targetplate.W - b.w
+    end
+    if spot.side == "top" then
+      y = top - gap - b.h
+    end
+    draw.pos(icons.layer, x - b.x - o.x, y - b.y - o.y)
+  end
 
   -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
   -- the target's name out of the names over heads while either is over the target. Reads nothing while neither shows.
@@ -146,15 +165,7 @@ function targetplate.create(root, deps)
       return
     end
     draw.pos(bar.layer, left, top)
-    local b, o = icons.bounds, icons.origin
-    local iconsX, iconsY = left + targetplate.W // 2 - b.w // 2, top + height + gap
-    if spot.align ~= "center" then
-      iconsX = spot.align == "left" and left or left + targetplate.W - b.w
-    end
-    if spot.side == "top" then
-      iconsY = top - gap - b.h
-    end
-    draw.pos(icons.layer, iconsX - b.x - o.x, iconsY - b.y - o.y)
+    placeIcons(left, top, docked and 0 or targetplate.LOCK + LOCK_GAP)
   end
 
   p.setLook(hudparts.DEFAULT_LOOK)

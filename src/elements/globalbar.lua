@@ -33,13 +33,13 @@ function globalbar.create(root)
     end
   end
 
-  local bar = barshell.create(layer, "globalbar", function(own, look, width)
+  local bar = barshell.create(layer, "globalbar", function(own, _, width)
     draw.size(layer, width, own.height)
     local w = width - GAP * (TICKS - 1)
     for i = 1, TICKS do
       local x = (i - 1) * w // TICKS + (i - 1) * GAP
       local segment = i * w // TICKS + (i - 1) * GAP - x
-      local edge = borders[i].place(x, 0, segment, own.height, look.hudBorder)
+      local edge = borders[i].place(x, 0, segment, own.height, own.border)
       inner[i] = math.max(0, segment - 2 * edge)
       draw.pos(fills[i], x + edge, edge)
       draw.size(fills[i], 0, own.height - 2 * edge)

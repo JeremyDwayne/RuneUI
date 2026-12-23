@@ -67,6 +67,21 @@ describe("timerlist", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("rounds its bars with the borders of its icons", function()
+    local list = timerlist.create(host())
+    local rounded = settings({ height = 22, width = 200 })
+    local function bars()
+      return fake.find(function(c, d)
+        return d.rects ~= nil and d.width == 178 and fake.shown(c)
+      end)
+    end
+    list.update(entries(), 3, rounded)
+    assert.is_nil(bars())
+    rounded.border = tileborder.HUD.rounded
+    list.update(entries(), 3, rounded)
+    assert.is_not_nil(bars())
+  end)
+
   it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
     local list = timerlist.create(host())
     local shown = entries()

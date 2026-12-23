@@ -67,21 +67,18 @@ describe("modules", function()
     assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))
   end)
 
-  it(
-    "holds a game interface only while the module standing in for it and its Hidden interfaces setting are on",
-    function()
-      local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true }
-      local all = modules.state(settings.load(fakeStore()), {})
-      local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
-      assert.are.same(held, modules.hides(all, look, {}))
-      local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
-      assert.are.same(none, modules.hides(only(), look, {}))
-      local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
-      assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
-      look.hideBuffBars = false
-      assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
-    end
-  )
+  it("holds a game interface only while the module standing in for it and the setting that hides it are on", function()
+    local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true }
+    local all = modules.state(settings.load(fakeStore()), {})
+    local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
+    assert.are.same(held, modules.hides(all, look, {}))
+    local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
+    assert.are.same(none, modules.hides(only(), look, {}))
+    local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
+    assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
+    look.hideBuffBars = false
+    assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
+  end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()
     local look = { hideTargetPanel = true }

@@ -1,5 +1,6 @@
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
+local party = require("src/track/party")
 local samples = require("spec/support/samples")
 local style = require("src/settings/style")
 
@@ -166,6 +167,18 @@ describe("style.look", function()
       assert.are.same({ "cinzel", 200, 0x6b3fa0 }, { own.family, own.width, own.rgb })
     end
   )
+
+  it("gives adrenaline, the cast bar and party cells the Style page's border, and other bars a square one", function()
+    local function borders(changes, bars, tiers)
+      local out = samples.look(changes, bars, tiers)
+      return { out.bars.resource.border, out.bars.castbar.border, out.bars.souls.border, out.party.duo.border }
+    end
+    assert.are.same({ "rounded", "rounded", "square", "rounded" }, borders({ hudBorder = "rounded" }))
+    assert.are.same({ "square", "square", "square", "square" }, borders({ hudBorder = "square" }))
+    local bars = { resource = { border = "square" }, souls = { border = "rounded" } }
+    local tiers = samples.withSelf(party.TIER_DEFAULTS, { border = "rounded" })
+    assert.are.same({ "square", "square", "rounded", "rounded" }, borders({ hudBorder = "square" }, bars, tiers))
+  end)
 
   it("leaves Combat style to each channel on the cast bar, and takes the worn style's on any other bar", function()
     local bars = { resource = bardefs.defaults("resource"), castbar = bardefs.defaults("castbar") }

@@ -14,7 +14,7 @@ end
 table.move(savedappearance.HIGHLIGHTS, 1, #savedappearance.HIGHLIGHTS, #STYLE + 1, STYLE)
 
 -- The Buffs page's fields and label groups: its own and each row's.
-local BUFFS = { "auraBars", "buffRows", "playerDebuffs", "targetDebuffs", "missingBuffs", "debuffEdge" }
+local BUFFS = { "auraBars", "hideBuffBars", "buffRows", "playerDebuffs", "targetDebuffs", "missingBuffs", "debuffEdge" }
 local BUFF_LABELS = {}
 for _, row in ipairs(aurarows) do
   BUFFS[#BUFFS + 1] = row.name .. "Icon"
@@ -73,7 +73,7 @@ resetmodules.LIST = {
     id = "bars",
     label = "Resource bars",
     covers = "Adrenaline, cast bar, stacks, familiar",
-    look = { "resourceBars" },
+    look = { "resourceBars", "hideCastBar" },
     keys = { "resourceBars", "markers" },
   },
   {
@@ -144,12 +144,6 @@ resetmodules.LIST = {
     keys = { "windows" },
   },
   { id = "actionbars", label = "Action bars", covers = "Fading and hover", look = ACTION_BARS },
-  {
-    id = "hidden",
-    label = "Hidden interfaces",
-    covers = "Cast bar, buff bars",
-    look = { "hideCastBar", "hideBuffBars" },
-  },
   {
     id = "positions",
     label = "Positions",

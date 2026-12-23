@@ -213,17 +213,14 @@ describe("savedauras", function()
     assert.are.equal(writes, store.writes)
     s = savedauras.load(store)
     local art, row = s.auraIcon(30099), s.auraTimers("combatBuffs")
-    assert.are.same(
-      { 0x445566, border, border },
-      { art.background, art.border, timerbars.tile(row, "border", "rounded") }
-    )
-    assert.are.equal(tileicon.BACKGROUND, timerbars.tile(row, "background", "rounded"))
+    assert.are.same({ 0x445566, border, border }, { art.background, art.border, timerbars.tile(row, "border") })
+    assert.are.equal(tileicon.BACKGROUND, timerbars.tile(row, "background"))
     s.setAuraIcon(30099, "background", nil)
     s.setAuraIcon(30099, "border", nil)
     s.setAuraTimer("combatBuffs", "border", "default")
     s = savedauras.load(store)
     assert.is_nil(s.auraIcon(30099))
-    assert.are.equal(tileborder.HUD.rounded, timerbars.tile(s.auraTimers("combatBuffs"), "border", "rounded"))
+    assert.are.equal(tileborder.HUD.square, timerbars.tile(s.auraTimers("combatBuffs"), "border"))
   end)
 
   it("moves a custom buff group to another place in the list, across loads", function()

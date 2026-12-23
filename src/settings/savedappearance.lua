@@ -30,7 +30,12 @@ savedappearance.METER_ROWS = { min = 1, max = 12 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
 -- The sides of the target's nameplate its debuffs go on, and how many to a row.
-savedappearance.PLATE_SIDES = { { id = "top", label = "Top" }, { id = "bottom", label = "Bottom" } }
+savedappearance.PLATE_SIDES = {
+  { id = "top", label = "Top" },
+  { id = "bottom", label = "Bottom" },
+  { id = "left", label = "Left" },
+  { id = "right", label = "Right" },
+}
 savedappearance.PLATE_PER = { min = 1, max = 10 }
 -- The range of an aura row's icon size.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
@@ -80,8 +85,8 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = fields.bool(true),
   enemyNames = fields.bool(true),
-  -- Draws the target's nameplate, and where the debuffs go on it: the side, the end they start from and how many to a
-  -- row. Six of the size they start at are as wide as the nameplate.
+  -- Draws the target's nameplate, and where the debuffs go on it: the side, for the top and bottom the end they start
+  -- from, and how many to a row. Six of the size they start at are as wide as the nameplate.
   targetPlate = fields.bool(true),
   targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
   targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),

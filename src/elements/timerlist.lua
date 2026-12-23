@@ -226,6 +226,8 @@ function timerlist.create(element, hover, ringed)
     local timeX = w - (thick and PAD or 0) - TIME_W
     local nameW = timeX - textX
     local stacksOnIcon = t.icon
+    -- The bars take the shape of their row's icon borders.
+    local shape = settings.border.rounded and "rounded" or "square"
     moving = 0
     count = n
     for i = 1, n do
@@ -258,7 +260,7 @@ function timerlist.create(element, hover, ringed)
       end
       showZoom(s, zoomed, e)
       highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")
-      local edge = s.border.place(sx + barX, sy + trackY, w - barX, trackH, look.hudBorder)
+      local edge = s.border.place(sx + barX, sy + trackY, w - barX, trackH, shape)
       -- A black line beside an icon is that icon's.
       local lead = edge == 1 and t.icon and thick and 0 or edge
       set(s.fill, "rgb", e.rgb or settings.rgb)

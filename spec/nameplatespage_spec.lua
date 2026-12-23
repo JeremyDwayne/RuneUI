@@ -127,6 +127,8 @@ describe("nameplates page", function()
     })
     pick("Top")
     assert.are.same({ "top", "center" }, { saved.appearance().targetPlateSide, saved.appearance().targetPlateAlign })
+    pick("Left")
+    assert.are.equal("left", saved.appearance().targetPlateSide)
   end)
 
   it("says how to dock the panel or move it off the target, and previews the nameplate either way", function()

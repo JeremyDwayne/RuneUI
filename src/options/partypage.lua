@@ -202,10 +202,11 @@ function partypage.create(page, width, height, deps, state)
         end,
         health = tier(nil, nil, "healthColour"),
       }),
+      tier("dropdown", "Border", "border", { choices = style.OWN_BORDERS }),
       {
         kind = "foot",
         build = function(y)
-          local copy = "Copy colour, text and labels to every size"
+          local copy = "Copy look and labels to every size"
           controls.askButton(parent, copy, "Click to copy", DETAIL_X, y + 10, 310, BUTTON_H, function()
             popup.close()
             saved.copyPartyLook(state.tier)

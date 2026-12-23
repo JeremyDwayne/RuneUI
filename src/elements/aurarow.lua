@@ -11,7 +11,6 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
-local tileborder = require("src/settings/tileborder")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
 local set = draw.set
@@ -174,8 +173,8 @@ end
 -- src/settings/savedauras record. info(sprite) is a src/data/icons index for the tooltips. While the row's timer
 -- record colours bars per buff or by style, colour(sprite, colourBy, entry) gives a bar's rgb, or nil for the row's,
 -- entry being what the group holds the buff by, and art(sprite, entry) the src/settings/tileicon record of how the
--- player changed its icon, or nil. bounds spans the shown icons, at least one, so edit mode can drag an
--- empty row.
+-- player changed its icon, or nil. bounds spans the shown icons, at least one, so edit mode can drag an empty row, and
+-- lineH is how tall one line of them is.
 function aurarow.create(root, aura, tooltip, info, colour, art)
   -- What the row draws by, from the last update and look: { look, size, text, bars, timers, held, background, border },
   -- text holding each label's resolved style, { time, stacks }, with its spot as labels.place takes it and how far down
@@ -308,9 +307,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   local function update(models, bars, timers, held)
     current = models
     shown.bars, shown.timers, shown.held = bars, timers, held
-    local shape = shown.look.hudBorder
-    shown.background = timers and timerbars.tile(timers, "background", shape)
-    shown.border = timers and timerbars.tile(timers, "border", shape) or tileborder.HUD[shape]
+    shown.background, shown.border = timerbars.tile(timers, "background"), timerbars.tile(timers, "border")
     if timers ~= nil and timers.show == "bars" then
       return updateList()
     end
@@ -331,6 +328,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     local per = timers ~= nil and timers.iconsPer or MAX_TILES
     local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow, spread, per)
     layout.widen(line, math.max(0, reach - AURA_MARGIN))
+    row.lineH = shown.size + foot
     local b = line.bounds
     local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.hold)
     moved = hudparts.setOrigin(row, line.originX, line.originY) or moved

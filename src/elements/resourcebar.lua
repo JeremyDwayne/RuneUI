@@ -72,7 +72,7 @@ function resourcebar.create(root, name)
     shown, own, width = look, newOwn, w
     local h = own.height
     draw.size(layer, w, h)
-    edge = border.place(0, 0, w, h, look.hudBorder)
+    edge = border.place(0, 0, w, h, own.border)
     pos(track, edge, edge)
     draw.size(track, w - 2 * edge, h - 2 * edge)
     fill.setBox(edge, edge, w - 2 * edge, h - 2 * edge)

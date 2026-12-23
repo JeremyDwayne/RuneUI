@@ -33,6 +33,7 @@ local GRID_DEFAULTS = { grow = "downright" }
 party.LOOK_DEFAULTS = {
   colour = "default",
   healthColour = false,
+  border = "hud",
   font = "hud",
   edge = "hud",
   textColour = "hud",

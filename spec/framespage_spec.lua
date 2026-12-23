@@ -56,7 +56,7 @@ describe("framespage", function()
     fake.press("-", 3)
     fake.press("+", 5)
     assert.are.equal(
-      "Same as Style",
+      "Match HUD",
       fake.chosen(samples.onRow("Frame border", function(c)
         return c.entries ~= nil
       end)[1])

@@ -440,7 +440,6 @@ describe("options", function()
       "Game interfaces",
       "Windows",
       "Action bars",
-      "Hidden interfaces",
     }) do
       assert.is_true(shows(label))
     end
@@ -621,7 +620,6 @@ describe("options", function()
       "Resource bars",
       "Windows",
       "Action bars",
-      "Hidden interfaces",
     }) do
       fake.reset()
       openWindow(nil, page)

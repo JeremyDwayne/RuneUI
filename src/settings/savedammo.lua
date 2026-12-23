@@ -4,6 +4,7 @@ local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
+local style = require("src/settings/style")
 local util = require("src/lib/util")
 
 local savedammo = {}
@@ -47,6 +48,7 @@ local SCHEMAS = {
   icon = {
     on = fields.bool(false),
     size = fields.number(savedammo.ICON_SIZE, 45),
+    border = fields.option(style.OWN_BORDERS, "hud"),
     name = fields.option(savedammo.NAMES, "on"),
     stacks = fields.option(savedammo.STACKS, "number"),
     short = fields.bool(true),
@@ -80,7 +82,8 @@ function savedammo.load(store)
 
   local s = {}
 
-  -- { icon, text }, each { on, stacks, short, rule, labels } and the icon's size and name. Read only.
+  -- { icon, text }, each { on, stacks, short, rule, labels } and the icon's size, border and name. Read
+  -- only.
   function s.ammo()
     return elements
   end

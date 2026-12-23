@@ -189,17 +189,21 @@ local HEIGHT = { globalbar = 4, resource = 14, castbar = 20, familiarLife = 10, 
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 local STACK_HEIGHT = 10
 
+-- The bars that start with the Style page's border. The rest are thin, and start with a square one.
+local HUD_BORDER = { resource = true, castbar = true }
+
 -- The settings name's bar starts with: on, its showrules rule, size and colour, and what its kind adds. match is true
 -- for the adrenaline bar's width, "parent" for that of what the bar is anchored above or below, as
--- src/elements/barfit works it out, and false for its own. texture is "hud" to follow the Style page, and labels
--- holds each of the kind's LABELS settings by id. changeWhen, changeAt and changeColour turn the bar another colour
--- below, or at or above, a percent or number of stacks. timerColour and cooldownColour are an ammo's earned buff's
--- and its cooldown's.
+-- src/elements/barfit works it out, and false for its own. border is a src/settings/style OWN_BORDERS id, texture is
+-- "hud" to follow the Style page, and labels holds each of the kind's LABELS settings by id. changeWhen, changeAt and
+-- changeColour turn the bar another colour below, or at or above, a percent or number of stacks. timerColour and
+-- cooldownColour are an ammo's earned buff's and its cooldown's.
 function bardefs.defaults(name)
   local def = bardefs.BY_NAME[name]
   local rule = showrules.read(def.style and { styles = { [def.style] = true } })
   local bar = { on = not def.off, rule = rule, width = 278, match = "parent", colour = "default", keep = def.keep }
   bar.height = HEIGHT[name] or STACK_HEIGHT
+  bar.border = HUD_BORDER[name] and "hud" or "square"
   if def.kind == "global" then
     return bar
   end
