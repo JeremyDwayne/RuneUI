@@ -337,26 +337,32 @@ describe("partyframe", function()
     assert.is_true(number.y >= tag.y + tag.height)
   end)
 
-  it("says a member is offline in their cell, written once, and their last world in its tooltip", function()
-    local element, tracker = grid()
-    local group = reads(PARTY)
-    draws(element, tracker, group)
-    group.rows[1].status = "Offline. Last world: 205"
-    tracker.read(group)
-    element.update(tracker.model(ME, TIERS))
-    assert.are.equal(0.45, label("Offline").alpha)
-    assert.is_nil(label("Offline. Last world: 205"))
-    fake.writes = 0
-    element.update(tracker.model(ME, TIERS))
-    assert.are.equal(0, fake.writes)
-    fake.hook(
-      fake.find(function(_, d)
-        return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
-      end),
-      "ONMOUSEOVER"
-    )
-    assert.is_truthy(label("Offline. Last world: 205"))
-  end)
+  it(
+    "dims a member who is offline or on another world, saying which, with the window's words in the tooltip",
+    function()
+      for shown, status in pairs({ Offline = "Offline. Last world: 205", W204 = "On world: 204" }) do
+        fake.reset()
+        local element, tracker = grid()
+        local group = reads(PARTY)
+        draws(element, tracker, group)
+        group.rows[1].status = status
+        tracker.read(group)
+        element.update(tracker.model(ME, TIERS))
+        assert.are.equal(0.45, label(shown).alpha)
+        assert.is_nil(label(status))
+        fake.writes = 0
+        element.update(tracker.model(ME, TIERS))
+        assert.are.equal(0, fake.writes)
+        fake.hook(
+          fake.find(function(_, d)
+            return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
+          end),
+          "ONMOUSEOVER"
+        )
+        assert.is_truthy(label(status))
+      end
+    end
+  )
 
   it("says Far of a member who is away where the group window's words are too wide for the cell", function()
     local element, tracker = grid()

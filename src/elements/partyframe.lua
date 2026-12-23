@@ -2,8 +2,8 @@
 -- colour and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's
 -- labels put them, their tags in or round it and the leader's icon. A low Raid cell is one line of tags, name and
 -- icon. Cells take no clicks, and hovering one shows the member's name, every tag and their lifepoints, or what the
--- game's group window says of one who is offline. Tags draw over every cell, as those outside their own can reach the
--- next.
+-- game's group window says of one who is offline or on another world. Tags draw over every cell, as those outside
+-- their own can reach the next.
 local partyframe = {}
 
 local draw = require("src/ui/draw")

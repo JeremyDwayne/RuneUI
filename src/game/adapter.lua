@@ -472,7 +472,7 @@ end
 
 -- The game's group window as src/track/party reads it: { open, title, rows }, with rows a list of
 -- { name, rank, lifepoints, status, first, last } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank
--- sprite, lifepoints its "current/max" text, or status what it says in place of that of a member who is offline, and
+-- sprite, lifepoints its "current/max" text, or status what it says in place of that of a member who is away, and
 -- first and last the list's children that its own follow and end with. While the window is closed or unloaded its rows
 -- hold stale values, so this returns { open = false } and reads none of them.
 function adapter.groupReads()

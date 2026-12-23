@@ -265,11 +265,19 @@ function party.tracker()
     return table.concat(names, ", ")
   end
 
+  -- What a cell has room for of away: "Offline" of "Offline. Last world: 205", and "W204" of "On world: 204".
+  local function awayText(away)
+    local first = away:match("^[^.]+")
+    local world = first and first:match("%d+")
+    return world and "W" .. world or first
+  end
+
   -- The text of a member's number in a party.LIFEPOINTS format.
   local function numberText(c, current, max, format)
-    if c.far or c.state == "dead" then
-      -- The first sentence of "Offline. Last world: 205" is all a cell has room for.
-      return c.far and (c.away and c.away:match("^[^.]+") or "Far") or "Dead"
+    if c.far then
+      return c.away and awayText(c.away) or "Far"
+    elseif c.state == "dead" then
+      return "Dead"
     elseif current == nil or max == nil or format == "none" then
       return ""
     end
@@ -277,9 +285,9 @@ function party.tracker()
   end
 
   -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
-  -- is the player's own. away is what the group window says of a member who is offline, and far whether the member is
-  -- away or out of view. fill, lifepoints and state are nil while the member's lifepoints are unknown, as an away
-  -- member's are.
+  -- is the player's own. away is what the group window says of a member who is offline or on another world, and far
+  -- whether the member is away or out of view. fill, lifepoints and state are nil while the member's lifepoints are
+  -- unknown, as an away member's are.
   local function cell(row, own, format)
     local key = party.key(row.name)
     local isSelf = own.name ~= nil and key == party.key(own.name)
