@@ -38,9 +38,9 @@ local SPECIALS = list({
 })
 
 -- Major and Rotation keys by combat style, in display order. Every Rotation list runs from what builds to what
--- spends: two builders, the basic attack, a long cooldown, the set-up where the style has one, two spenders, another
--- hard hit or damage over time, then what hits an area. Major holds what opens a burst, the ultimate, what is cast
--- inside it, and the special attacks.
+-- spends: two builders, the basic attack, a long cooldown, the set-up where the style has one, two spenders and
+-- another hard hit or damage over time in the style's own order, then what hits an area. Major holds what opens a
+-- burst, the ultimate, what is cast inside it, and the special attacks.
 presets.STYLES = {
   necromancy = {
     major = list({
@@ -174,8 +174,8 @@ presets.STYLES = {
       { "STRENGTH_CHAOS_ROAR", "Chaos Roar", id.Sprite.COMBAT_ABILITY_ICON_MELEE_CHAOS_ROAR },
     }),
     rotation = list({
-      { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
       { "ATTACK_ADAPTIVE_SWEEP", "Rend", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_4 },
+      { "ATTACK_SEVER", "Adaptive Strike", id.Sprite.COMBAT_ABILITY_ICON_MELEE_ADAPTIVE_STRIKE },
       { "MELEE_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_MELEE_BASIC_ATTACK },
       { "STRENGTH_PUNISH", "Punish", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_2 },
       {
@@ -185,14 +185,6 @@ presets.STYLES = {
         { { "Greater Fury", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FURY, "STRENGTH_FURY_OVERRIDE" } },
       },
       {
-        "ATTACK_CHARGE",
-        "Barge",
-        id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
-        { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE, "ATTACK_CHARGE_OVERRIDE" } },
-      },
-      { ids.FLURRY_HURRICANE_KEY, "Flurry or Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
-      { "STRENGTH_ASSAULT", "Assault", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_6 },
-      {
         "MELEE_DISMEMBER",
         "Dismember",
         id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER,
@@ -201,6 +193,8 @@ presets.STYLES = {
           { "Massacre", id.Sprite.COMBAT_ABILITY_ICON_MELEE_MASSACRE, "MELEE_DISMEMBER_RECAST_2" },
         },
       },
+      { "STRENGTH_ASSAULT", "Assault", id.Sprite.AIF_ATTRIB_STRENGTH_ICONS_1_6 },
+      { ids.FLURRY_HURRICANE_KEY, "Flurry or Hurricane", id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_8 },
     }),
   },
 }
@@ -214,13 +208,23 @@ for _, style in ipairs({ "magic", "ranged" }) do
   table.insert(presets.STYLES[style].major, 1, ids.AMMO_KEY)
 end
 
--- The shared Utility bar's keys: movement, then the vulnerability bomb for its action bar slot's keybind.
+-- The shared Utility bar's keys: movement, the vulnerability bomb for its action bar slot's keybind, then Barge, which
+-- NEEDS_STYLE shows with melee only.
 presets.UTILITY = list({
   { "ATTACK_BLADED_DIVE", "Dive", id.Sprite.COMBAT_ABILITY_ICON_ATTACK_DIVE },
   { "MAGIC_SURGE", "Surge", id.Sprite.AIF_ATTRIB_MAGIC_ICONS_1_2 },
   { "RANGED_ESCAPE", "Escape", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_2 },
   { "ITEM_VULNERABILITY_BOMB", "Vulnerability bomb", ids.item(id.Obj.HERB_VULNERABILITY_BOMB) },
+  {
+    "ATTACK_CHARGE",
+    "Barge",
+    id.Sprite.AIF_ATTRIB_ATTACK_ICONS_1_1,
+    { { "Greater Barge", id.Sprite.COMBAT_ABILITY_ICON_MUTATED_BARGE, "ATTACK_CHARGE_OVERRIDE" } },
+  },
 })
+
+-- The combat style whose weapon an ability needs to show on a bar every style shares, by key.
+presets.NEEDS_STYLE = { ATTACK_CHARGE = "melee" }
 
 -- The Defensives bar's keys: what is used often, shortest cooldown first, then what answers one big hit.
 presets.DEFENSIVES = list({

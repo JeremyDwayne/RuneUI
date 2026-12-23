@@ -3,29 +3,32 @@ local presets = require("src/data/presets")
 local savedgroups = require("src/settings/savedgroups")
 
 describe("presets", function()
-  it("fills each style's Rotation with nine of its abilities and Major with no more than a row, once each", function()
-    local shared = {
-      AMMO_IN_USE = true,
-      CONSTITUTION_SPECIAL_ATTACK = true,
-      CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = true,
-    }
-    local rows = {}
-    for _, bar in ipairs(savedgroups.GROUPS) do
-      rows[bar.name] = bar.perRow
-    end
-    for style, lists in pairs(presets.STYLES) do
-      local seen = {}
-      assert.are.equal(9, #lists.rotation, style)
-      assert.is_true(#lists.rotation <= rows.rotation and #lists.major <= rows.major, style)
-      for _, keys in pairs(lists) do
-        for _, key in ipairs(keys) do
-          assert.are.equal(not shared[key] and style or nil, cooldowns.styleOf(key), key)
-          assert.is_nil(seen[key], key)
-          seen[key] = true
+  it(
+    "fills each style's Rotation with nine of its abilities, melee's with eight, and Major with no more than a row",
+    function()
+      local shared = {
+        AMMO_IN_USE = true,
+        CONSTITUTION_SPECIAL_ATTACK = true,
+        CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET = true,
+      }
+      local rows = {}
+      for _, bar in ipairs(savedgroups.GROUPS) do
+        rows[bar.name] = bar.perRow
+      end
+      for style, lists in pairs(presets.STYLES) do
+        local seen = {}
+        assert.are.equal(style == "melee" and 8 or 9, #lists.rotation, style)
+        assert.is_true(#lists.rotation <= rows.rotation and #lists.major <= rows.major, style)
+        for _, keys in pairs(lists) do
+          for _, key in ipairs(keys) do
+            assert.are.equal(not shared[key] and style or nil, cooldowns.styleOf(key), key)
+            assert.is_nil(seen[key], key)
+            seen[key] = true
+          end
         end
       end
     end
-  end)
+  )
 
   it("starts Major with the ammo or spell in use for the two styles that have one", function()
     local first = {}

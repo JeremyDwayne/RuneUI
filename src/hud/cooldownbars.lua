@@ -1,9 +1,11 @@
 -- The cooldown bars on the HUD: one src/elements/cooldowngroup element for each saved bar, made when the bar is added
 -- and destroyed with it, showing as its rule says and holding only the abilities the player has unlocked or an action
--- bar holds, with the special attacks and items only while an action bar holds them. The elements sit in the HUD's
--- element table under the bars' names, so view.arrange and edit mode place them like any other.
+-- bar holds, with the special attacks and items only while an action bar holds them, and Barge on a bar every style
+-- shares only with a melee weapon. The elements sit in the HUD's element table under the bars' names, so view.arrange
+-- and edit mode place them like any other.
 local ammo = require("src/track/ammo")
 local cooldowns = require("src/track/cooldowns")
+local presets = require("src/data/presets")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 local view = require("src/elements/view")
@@ -65,11 +67,12 @@ function cooldownbars.create(deps)
     end
     if keys[name] == nil then
       local list, held = {}, saved.shownKeys(name, style, hands)
-      local least, grow = LEAST[name] or 0, saved.group(name).grow
+      local least, grow, shared = LEAST[name] or 0, saved.group(name).grow, saved.group(name).shared
       elements[name].least = (grow == "up" or grow == "down") and least or math.min(least, #held)
       for _, tileKey in ipairs(held) do
         local key = cooldowns.forHands(tileKey, hands)
-        if book.available(key) and util.indexOf(list, key) == nil then
+        local needs = shared and presets.NEEDS_STYLE[key] or style
+        if needs == style and book.available(key) and util.indexOf(list, key) == nil then
           list[#list + 1] = key
         end
       end

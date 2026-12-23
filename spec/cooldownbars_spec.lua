@@ -337,6 +337,21 @@ describe("cooldownbars", function()
     assert.are.same({ false, width, true }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
 
+  it("shows Barge on a bar every style shares only with a melee weapon, and on a style's own list with it", function()
+    local h = setup()
+    h.saved.add("utility", nil, KEYS[1])
+    h.saved.add("utility", nil, "ATTACK_CHARGE")
+    h.saved.add("major", "magic", "ATTACK_CHARGE")
+    h.update()
+    assert.are.same({ 1, 1 }, { shownTiles(h, "utility"), shownTiles(h, "major") })
+    h.state.style = "melee"
+    h.update()
+    assert.are.equal(2, shownTiles(h, "utility"))
+    h.state.style = nil
+    h.update()
+    assert.are.equal(1, shownTiles(h, "utility"))
+  end)
+
   it("leaves out an ability once the books say the game no longer has it", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")

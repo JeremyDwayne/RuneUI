@@ -520,8 +520,10 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
     local name = bar.name(either and key or bar.shown(key))
     set(title, "content", util.cut(name, TITLE_W // NAME_CHAR_W))
     local locked = bar.missing(e.key()) ~= nil
-    set(note, "content", locked and "Not unlocked, so not on your HUD" or "Changes show on every bar with this icon")
-    set(note, "rgb", locked and COLOURS.accent or COLOURS.mutedText)
+    local needs = bar.group().shared and presets.NEEDS_STYLE[key]
+    local why = locked and "Not unlocked, so not on your HUD" or needs and "Shows only with a " .. needs .. " weapon"
+    set(note, "content", why or "Changes show on every bar with this icon")
+    set(note, "rgb", why and COLOURS.accent or COLOURS.mutedText)
     set(note, "hidden", either)
     for _, choice in ipairs(hands) do
       draw.hideAll({ choice.button.bg, choice.button.label, choice.button.canvas }, not either)
