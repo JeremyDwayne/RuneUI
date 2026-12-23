@@ -75,7 +75,8 @@ local NO_MODEL = {}
 
 -- A unit frame for kind, "player" or "target", at its size in look.frames: a black border, the game's window border
 -- over it or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
--- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil.
+-- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil, and reversed
+-- empties its bars from the left.
 local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -179,7 +180,11 @@ local function unitFrame(root, kind, power)
         local w = labels.width(part.text or "", text.points)
         local right = part.centre and part.centre + w / 2 or part.right
         local left = part.left or right - w
-        dark = hudparts.darkText(on, on.fill, (left - 1) / (bounds.w - 2), (right - 1) / (bounds.w - 2))
+        local from, to = (left - 1) / (bounds.w - 2), (right - 1) / (bounds.w - 2)
+        if shown.frames[kind].reversed then
+          from, to = 1 - to, 1 - from
+        end
+        dark = hudparts.darkText(on, on.fill, from, to)
       end
       hudparts.styleFont(part.label, text.font, shown, dark, text.rgb)
     end
@@ -283,10 +288,12 @@ local function unitFrame(root, kind, power)
     fittedID = NO_MODEL
     colourHealth()
     health.setTexture(look.texture)
+    health.setReversed(size.reversed == true)
     if power then
       prayerBar.bright = look.auto and style.dark(look.prayer)
       prayer.setColour(look.prayer)
       prayer.setTexture(look.texture)
+      prayer.setReversed(size.reversed == true)
     end
     set(border, "hidden", look.border == "none")
     draw.hideAll(game.parts, look.border ~= "game")

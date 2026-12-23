@@ -45,6 +45,10 @@ function framespage.create(page, width, height, deps, state)
         health = healthField and field(nil, nil, healthField),
       })
     end
+    -- Whether what each frame's lifepoints text shows can have a percent beside the lifepoints. A target's most is not
+    -- always known, and its percent stands in.
+    local BESIDE = { player = { short = true }, target = { short = true, full = true, max = true } }
+
     -- The rows every frame has. frame starts the names of its fields, "player" or "target".
     local function frameRows(frame)
       return {
@@ -52,6 +56,12 @@ function framespage.create(page, width, height, deps, state)
         colour("Colour", frame .. "Colour", frame .. "HealthColour"),
         field("stepper", "Width", frame .. "Width", { limits = savedappearance.FRAME_WIDTH }),
         field("stepper", "Height", frame .. "Height", { limits = savedappearance.FRAME_HEIGHT }),
+        field("check", "Drain left to right", frame .. "Reversed"),
+        field("check", "Percent first", frame .. "PercentFirst", {
+          faded = function()
+            return not BESIDE[frame][saved.appearance().lifepoints]
+          end,
+        }),
       }
     end
 

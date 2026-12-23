@@ -513,8 +513,17 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     texture = appearance.texture,
     border = appearance.border,
     frames = {
-      player = { width = appearance.playerWidth, height = appearance.playerHeight, prayer = appearance.prayerHeight },
-      target = { width = appearance.targetWidth, height = appearance.targetHeight },
+      player = {
+        width = appearance.playerWidth,
+        height = appearance.playerHeight,
+        prayer = appearance.prayerHeight,
+        reversed = appearance.playerReversed,
+      },
+      target = {
+        width = appearance.targetWidth,
+        height = appearance.targetHeight,
+        reversed = appearance.targetReversed,
+      },
     },
     -- By src/settings/bardefs name, src/track/party tier id and aura row.
     bars = barLooks(savedBars, appearance, equippedStyle),

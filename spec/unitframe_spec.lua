@@ -118,6 +118,43 @@ describe("unitframe", function()
     end
   )
 
+  it("empties a reversed frame's bars from the left, in every shading", function()
+    local elements = frames()
+    -- Where each bar of the player frame draws its fill, and where the part gone is covered.
+    local function fills(texture, reversed)
+      view.setLook(elements, look({ texture = texture, playerReversed = reversed, playerWidth = 102 }))
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.parent == elements.player.layer and fake.shown(c) then
+          local rgb = c.rgb
+          if rgb == style.FRAME_COLOURS.player or rgb == style.FRAME_COLOURS.prayer then
+            out[#out + 1] = { c.x, c.width }
+          elseif c.width == 22 or c.width == 10 then
+            out[#out + 1] = { c.x, c.width }
+          end
+        end
+      end
+      return out
+    end
+    assert.are.same({ { 1, 78 }, { 1, 90 } }, fills("flat", false))
+    assert.are.same({ { 23, 78 }, { 11, 90 } }, fills("flat", true))
+    assert.are.same({ { 79, 22 }, { 91, 10 } }, fills("vertical", false))
+    assert.are.same({ { 1, 22 }, { 1, 10 } }, fills("horizontal", true))
+    assert.are.same({ { 1, 78 }, { 1, 90 } }, fills("flat", false))
+  end)
+
+  it("draws Auto text by what a reversed frame has under it", function()
+    local elements = frames()
+    local function rgbs(reversed)
+      view.setLook(elements, look({ targetColour = 0xffea00, targetReversed = reversed }))
+      elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 60%", fill = 0.6 })
+      elements.target.ease(1)
+      return { label("Aviansie").rgb, label("6,800 | 60%").rgb }
+    end
+    assert.are.same({ style.DARK_TEXT, 0xffffff }, rgbs(false))
+    assert.are.same({ 0xffffff, style.DARK_TEXT }, rgbs(true))
+  end)
+
   it("shows the prayer label over its bar once turned on, dark over a bright fill", function()
     local elements = frames()
     local function shown()

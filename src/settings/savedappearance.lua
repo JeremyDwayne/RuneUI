@@ -121,6 +121,11 @@ local FIELDS = {
   playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
   targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
   targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+  -- Whether each unit frame writes the percent before the lifepoints beside it, and empties its bars from the left.
+  playerPercentFirst = fields.bool(false),
+  targetPercentFirst = fields.bool(false),
+  playerReversed = fields.bool(false),
+  targetReversed = fields.bool(false),
   -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
   prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
   prayerColour = fields.colour(styling.BAR_COLOURS, "default"),

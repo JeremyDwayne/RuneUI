@@ -171,11 +171,12 @@ function combathud.create(hud, deps)
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
     local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
-    drawn.player = on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText)
+    drawn.player = on.playerFrame
+        and frames.player(playerReads, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
-    local target = frames.target(targetReads, appearance.lifepoints, fullHealth)
+    local target = frames.target(targetReads, appearance.lifepoints, fullHealth, appearance.targetPercentFirst)
     elements.target.inUse = on.targetFrame
     drawn.target = on.targetFrame and target or NO_FRAME
     elements.target.update(drawn.target)

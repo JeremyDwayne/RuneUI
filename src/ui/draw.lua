@@ -911,6 +911,8 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
   draw.size(canvas, width, height)
   local cover = draw.rect(parent, trackRgb, x, y, width, height)
   local texture = "flat"
+  -- Whether the fill starts at the right end, so the bar empties from the left.
+  local reversed = false
   -- The fill drawn, the one it eases from and to, and the seconds left until it gets there.
   local fill = nil
   local from, goal = nil, nil
@@ -932,7 +934,8 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     if texture == "vertical" then
       canvas:AddGradientV(0, 0, w, height, draw.rgba(light), draw.rgba(dark))
     else
-      canvas:AddGradientH(0, 0, w, height, draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width)))
+      local start, stop = draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width))
+      canvas:AddGradientH(0, 0, w, height, reversed and stop or start, reversed and start or stop)
     end
   end
 
@@ -946,11 +949,14 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     if fill == nil then
       return
     end
+    local fillX = reversed and x + width - filled or x
     if gradient then
       paint(covers and width or filled)
-      draw.pos(cover, x + filled, y)
+      draw.pos(canvas, covers and x or fillX, y)
+      draw.pos(cover, reversed and x or x + filled, y)
       draw.width(cover, width - filled)
     else
+      draw.pos(solid, fillX, y)
       draw.width(solid, filled)
     end
   end
@@ -997,6 +1003,14 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     end
     texture = value
     repaint()
+  end
+
+  -- Whether the fill starts at the right end, false until set.
+  function bar.setReversed(value)
+    if value ~= reversed then
+      reversed = value
+      repaint()
+    end
   end
 
   function bar.setColour(value)

@@ -64,6 +64,30 @@ describe("framespage", function()
     assert.are.same({ "game", "amount", "percent" }, { a.border, a.lifepoints, a.prayerText })
   end)
 
+  it("mirrors a frame's lifepoints text and the way it drains, in the preview too", function()
+    local _, saved = open()
+    local function ticks(name)
+      return samples.onRow(name, function(c)
+        return c.check
+      end)
+    end
+    assert.is_truthy(label("58K | 58%"))
+    fake.press("Percent first", 2)
+    assert.is_truthy(label("58% | 58K"))
+    assert.is_truthy(label("12.2K | 77%"))
+    fake.press("Drain left to right", 2)
+    local a = saved.appearance()
+    assert.are.same({ false, true, false, true }, {
+      a.playerPercentFirst,
+      a.targetPercentFirst,
+      a.playerReversed,
+      a.targetReversed,
+    })
+    assert.are.same({ 1, 1 }, { ticks("Percent first")[1].alpha, ticks("Percent first")[2].alpha })
+    pick("78%")
+    assert.are.same({ 0.45, 0.45 }, { ticks("Percent first")[1].alpha, ticks("Percent first")[2].alpha })
+  end)
+
   it("sets the frames' labels on its Labels tab and puts them back", function()
     local page, saved = open()
     fake.press("Labels")

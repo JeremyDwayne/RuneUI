@@ -173,18 +173,24 @@ function frames.formatAmount(n)
   return withCommas(n)
 end
 
+-- amount and percent, either of which may be nil, with a bar between, and the percent first with percentFirst.
+local function beside(amount, percent, percentFirst)
+  if amount == nil or percent == nil then
+    return amount or percent or ""
+  end
+  return percentFirst and percent .. " | " .. amount or amount .. " | " .. percent
+end
+
 -- A unit frame's or nameplate's value text in a frames.LIFEPOINTS format from its lifepoints, percent text and max, any
 -- of which may be nil, formatting only what the format shows. The full format joins lifepoints and max with a slash, or
 -- with a bar to the percent when the max is unknown. A format whose part is missing falls back to the parts there are.
-function frames.lifepointsText(format, lifepoints, percent, max)
+-- percentFirst puts a percent beside the lifepoints before them.
+function frames.lifepointsText(format, lifepoints, percent, max, percentFirst)
   if format == "full" and lifepoints ~= nil then
     if max ~= nil then
       return withCommas(lifepoints) .. " / " .. withCommas(max)
     end
-    if percent == nil then
-      return withCommas(lifepoints)
-    end
-    return withCommas(lifepoints) .. " | " .. percent
+    return beside(withCommas(lifepoints), percent, percentFirst)
   elseif format == "max" and lifepoints ~= nil and max ~= nil then
     return frames.formatAmount(lifepoints) .. " / " .. frames.formatAmount(max)
   elseif format == "amount" and lifepoints ~= nil then
@@ -192,18 +198,14 @@ function frames.lifepointsText(format, lifepoints, percent, max)
   elseif format == "percent" and percent ~= nil then
     return percent
   end
-  local amount = lifepoints and frames.formatAmount(lifepoints)
-  if amount ~= nil and percent ~= nil then
-    return amount .. " | " .. percent
-  end
-  return amount or percent or ""
+  return beside(lifepoints and frames.formatAmount(lifepoints), percent, percentFirst)
 end
 
 -- reads: { available, name, lifepoints, lifepointsLabel, prayerValue, prayerLabel }. format is one of
 -- frames.LIFEPOINTS, short when nil, and prayerFormat one of frames.PRAYER, points when nil or while the most prayer
--- does not read. Beside what the frame draws, the model holds lifepoints, max, percent, prayer and prayerMax for its
--- tooltip, each nil while unread.
-function frames.player(reads, format, prayerFormat)
+-- does not read. percentFirst is lifepointsText's. Beside what the frame draws, the model holds lifepoints, max,
+-- percent, prayer and prayerMax for its tooltip, each nil while unread.
+function frames.player(reads, format, prayerFormat, percentFirst)
   if not reads.available or reads.lifepoints == nil then
     return { hidden = true }
   end
@@ -216,7 +218,7 @@ function frames.player(reads, format, prayerFormat)
   else
     max = nil
   end
-  model.valueText = frames.lifepointsText(format, reads.lifepoints, percent, max)
+  model.valueText = frames.lifepointsText(format, reads.lifepoints, percent, max, percentFirst)
   model.lifepoints, model.max, model.percent = reads.lifepoints, max, percent
   if reads.prayerValue ~= nil then
     -- The client counts prayer in tenths of a point.
@@ -257,8 +259,8 @@ end
 -- nil with a name and debuffs. The model's id tells one target from the next, and its lifepoints, max and percent are
 -- for its tooltip and nameplate, each nil while unread.
 -- format is one of frames.LIFEPOINTS, short when nil. seen is a table the caller keeps for what each enemy had at 100%,
--- emptied once there is no target.
-function frames.target(reads, format, seen)
+-- emptied once there is no target, and percentFirst is lifepointsText's.
+function frames.target(reads, format, seen, percentFirst)
   if reads.target == nil or reads.target == -1 or reads.lifepointsLabel == "N/A" then
     for id in pairs(seen or {}) do
       seen[id] = nil
@@ -273,7 +275,7 @@ function frames.target(reads, format, seen)
     percent = percentText(reads.healthPercent, 100)
   end
   local max = targetMax(reads, lifepoints, seen)
-  model.valueText = frames.lifepointsText(format, lifepoints, percent, max)
+  model.valueText = frames.lifepointsText(format, lifepoints, percent, max, percentFirst)
   model.lifepoints, model.max, model.percent = lifepoints, max, percent
   return model
 end

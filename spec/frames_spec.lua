@@ -36,6 +36,15 @@ describe("frames.player", function()
     assert.are.same({ "13.1K | 78%", "13,158 / 16,845", "13.1K", "78%" }, texts)
   end)
 
+  it("writes the percent first where asked, for the player and the target", function()
+    assert.are.equal("78% | 13.1K", frames.player(reads, "short", nil, true).valueText)
+    assert.are.equal("13,158 / 16,845", frames.player(reads, "full", nil, true).valueText)
+    local target = { target = 1, lifepointsLabel = "12,242", healthPercent = 58 }
+    assert.are.equal("58% | 12.2K", frames.target(target, "short", nil, true).valueText)
+    assert.are.equal("58% | 12,242", frames.target(target, "full", nil, true).valueText)
+    assert.are.equal("12.2K", frames.target(target, "amount", nil, true).valueText)
+  end)
+
   it("shows only current lifepoints when the max label is missing", function()
     local model = frames.player({ available = true, name = "J", lifepoints = 6800 })
     assert.are.equal("6,800", model.valueText)

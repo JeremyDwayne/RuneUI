@@ -60,8 +60,9 @@ function previewstrip.frames(layer, view)
   local both = { player, target }
   return function(look, appearance, x, y, gap)
     view.setLook(both, look)
-    player.update(frames.player(SAMPLE_PLAYER, appearance.lifepoints, appearance.prayerText))
-    target.update(frames.target(SAMPLE_TARGET, appearance.lifepoints))
+    local format = appearance.lifepoints
+    player.update(frames.player(SAMPLE_PLAYER, format, appearance.prayerText, appearance.playerPercentFirst))
+    target.update(frames.target(SAMPLE_TARGET, format, nil, appearance.targetPercentFirst))
     draw.pos(player.layer, x, y)
     draw.pos(target.layer, x + player.bounds.w + gap, y)
   end
