@@ -1,3 +1,4 @@
+local alerts = require("src/settings/alerts")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
@@ -21,33 +22,51 @@ local function loaded(name)
   return settings.load(store), store
 end
 
-local ENDGAME = { "overload" }
-
 describe("templates", function()
-  it("keeps up the upkeep families in Endgame and the combat potions too in Leveling, with a target", function()
-    local defaults = settings.load(fakeStore())
-    local endgame = loaded("Endgame")
-    assert.are.same({ families = ENDGAME }, endgame.missingBuffs())
+  it("starts Endgame and Leveling alike, with an overload kept up and prayer and the damage meter shown", function()
+    local _, endgame = templates.made(templates.LIST[1])
+    local _, leveling = templates.made(templates.LIST[2])
+    assert.are.same(endgame, leveling)
+    local defaults, s = settings.load(fakeStore()), loaded("Endgame")
+    assert.are.same({ families = { "overload" } }, s.missingBuffs())
     local look = defaults.appearance()
     look.playerWidth, look.playerHeight, look.targetWidth, look.targetHeight = 220, 40, 220, 40
-    look.combatBuffsIcon, look.font, look.plateFont = 32, "verdana", "verdana"
-    assert.are.same(look, endgame.appearance())
-    assert.are.same(defaults.bars(), endgame.bars())
-    local leveling = loaded("Leveling").missingBuffs()
-    assert.are.equal("combat", leveling.families[#leveling.families])
-    assert.are.equal(#ENDGAME + 7, #leveling.families)
+    look.combatBuffsIcon, look.font, look.plateFont, look.meter = 32, "verdana", "verdana", true
+    look.labels.playerPrayer.on = true
+    assert.are.same(look, s.appearance())
   end)
 
-  it("holds the same bars in Endgame and Leveling, each list in one row, with debuff bars under both frames", function()
-    local endgame, leveling = loaded("Endgame"), loaded("Leveling")
-    for _, name in ipairs(endgame.groupNames()) do
-      assert.are.same(endgame.group(name), leveling.group(name), name)
+  it("puts the damage meter right of the target frame where the game window is wide enough for it", function()
+    local function meterX(windowWidth)
+      local store = fakeStore()
+      templates.write(store, templates.LIST[1], windowWidth)
+      return settings.load(store, 1041, windowWidth).positions().meter.x
+    end
+    assert.are.same({ 414, 414, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
+  end)
+
+  it("marks what is kept up on the buff rows with a border and a flash, and cooldown icons with a flash", function()
+    local s = loaded("Endgame")
+    local shared = alerts.shared(s.appearance())
+    local function marks(row, kept)
+      return { alerts.of("alertBorder", kept, nil, row, shared), alerts.of("alertFlash", kept, nil, row, shared) }
+    end
+    assert.are.same({ alerts.DEFAULTS.alertBorder, 0xffffff }, marks(s.auraTimers("upkeepBuffs"), true))
+    assert.are.same({}, marks(s.auraTimers("combatBuffs"), false))
+    for _, name in ipairs(s.groupNames()) do
+      assert.are.same({ [2] = 0xffffff }, marks(s.group(name).timers, true), name)
+    end
+  end)
+
+  it("holds each cooldown bar's list in one row, with debuff bars under both frames", function()
+    local s = loaded("Endgame")
+    for _, name in ipairs(s.groupNames()) do
       for _, combat in ipairs({ "magic", "ranged", "melee", "necromancy" }) do
-        assert.is_true(#endgame.keys(name, combat) <= endgame.group(name).perRow, name)
+        assert.is_true(#s.keys(name, combat) <= s.group(name).perRow, name)
       end
     end
     for row, frame in pairs({ playerDebuffs = "player", targetDebuffs = "target" }) do
-      local timers, anchor = endgame.auraTimers(row), endgame.anchors()[row]
+      local timers, anchor = s.auraTimers(row), s.anchors()[row]
       assert.are.same({ "bars", 220, frame, "bottom" }, { timers.show, timers.width, anchor.target, anchor.side })
     end
   end)
@@ -164,12 +183,12 @@ describe("templates", function()
       S.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY,
       S.COMBAT_ICON_BUFF_2,
     }
-    -- Each sprite's row in Endgame. Leveling leaves out the endgame gear, and Skilling hides all but the familiar.
+    -- Each sprite's row in Endgame. Skilling hides all but the familiar, which Endgame's resource bars show.
     local endgame = { "combat", "combat", "combat", "hidden", "hidden", "hidden", "hidden", "hidden" }
-    for _ = 1, 6 do
+    for _ = 1, 5 do
       endgame[#endgame + 1] = "upkeep"
     end
-    local leveling = { "none", table.unpack(endgame, 2) }
+    endgame[#endgame + 1] = "hidden"
     local skilling = {}
     for i = 1, #sprites do
       skilling[i] = i == #sprites and "upkeep" or "hidden"
@@ -178,7 +197,6 @@ describe("templates", function()
     -- Darkness and Vampyrism show on the buff bar under their buff icons, not their spellbook icons.
     local spellIcons = { S.SPELL_ICON_NECROMANCY_DARKNESS, S.SPELL_ANCIENT_MAGICKS_ICON_VAMPYRISM }
     assert.are.same({ "none", "none" }, rows("Endgame", spellIcons))
-    assert.are.same(leveling, rows("Leveling", sprites))
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
@@ -265,7 +283,7 @@ describe("templates.install", function()
       names[i] = entry.name
     end
     assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
-    assert.are.same({ profiles.DEFAULT, ENDGAME }, { list.active(), s.missingBuffs().families })
+    assert.are.same({ profiles.DEFAULT, { "overload" } }, { list.active(), s.missingBuffs().families })
     s.useProfile(list.list()[3].id)
     assert.are.equal("familiar", s.missingBuffs().families[1])
     assert.is_false(templates.install(store))

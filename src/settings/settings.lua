@@ -184,7 +184,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
-    local own, made = list.store(list.active()), templates.made(template)
+    local own, made = list.store(list.active()), templates.made(template, windowWidth)
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
       if chosen == nil or chosen[module.id] then
@@ -217,7 +217,7 @@ function settings.load(store, windowHeight, windowWidth)
       return
     end
     local id = list.add(template.name)
-    templates.write(list.store(id), template)
+    templates.write(list.store(id), template, windowWidth)
     s.useProfile(id)
   end
 

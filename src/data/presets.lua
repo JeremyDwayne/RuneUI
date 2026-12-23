@@ -151,17 +151,17 @@ presets.STYLES = {
     }),
     rotation = list({
       { "RANGED_PIERCING_SHOT", "Piercing Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_HONING_SHOTS },
+      { "RANGED_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_RANGED_BASIC_ATTACK },
       {
         "RANGED_RICOCHET",
         "Ricochet",
         id.Sprite.COMBAT_ABILITY_ICON_RANGED_RICOCHET,
         { { "Greater Ricochet", id.Sprite.COMBAT_ABILITY_ICON_RANGED_RICOCHET_GREATER, "RANGED_GREATER_RICOCHET" } },
       },
-      { "RANGED_BASIC_ATTACK", "Basic Attack", id.Sprite.COMBAT_ABILITY_ICON_RANGED_BASIC_ATTACK },
-      { "RANGED_SNIPE", "Snipe", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNIPE },
       { "RANGED_GALESHOT", "Galeshot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_GALESHOT },
       { "RANGED_RAPID_FIRE", "Rapid Fire", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_7 },
       { "RANGED_SNAP_SHOT", "Snap Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNAP_SHOT },
+      { "RANGED_SNIPE", "Snipe", id.Sprite.COMBAT_ABILITY_ICON_RANGED_SNIPE },
       { "RANGED_CORRUPTION", "Corruption Shot", id.Sprite.COMBAT_ABILITY_ICON_RANGED_CORRUPTION_SHOT },
       { "RANGED_BOMBARDMENT", "Bombardment", id.Sprite.AIF_ATTRIB_RANGED_ICONS_1_8 },
     }),
@@ -226,16 +226,16 @@ presets.UTILITY = list({
 -- The combat style whose weapon an ability needs to show on a bar every style shares, by key.
 presets.NEEDS_STYLE = { ATTACK_CHARGE = "melee" }
 
--- The Defensives bar's keys: what is used often, shortest cooldown first, then what answers one big hit.
+-- The Defensives bar's keys.
 presets.DEFENSIVES = list({
-  { "DEFENCE_ANTICIPATION", "Anticipation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0 },
   { "DEFENCE_FREEDOM", "Freedom", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_1 },
-  { "DEFENCE_DEBILITATE", "Debilitate", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7 },
+  { "DEFENCE_ANTICIPATION", "Anticipation", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0 },
   { "DEFENCE_DEVOTION", "Devotion", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14 },
-  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
   { "DEFENCE_RESONANCE", "Resonance", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_3 },
-  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
   { "DEFENCE_REFLECT", "Reflect", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_6 },
+  { "DEFENCE_DIVERT", "Divert", id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_DIVERT },
+  { "DEFENCE_NATURAL_INSTINCT", "Natural Instinct", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_12 },
+  { "DEFENCE_DEBILITATE", "Debilitate", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_7 },
   { "DEFENCE_BARRICADE", "Barricade", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_9 },
   { "DEFENCE_HEROISM", "Immortality", id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_11 },
 })
@@ -256,6 +256,16 @@ presets.CONJURES = list({
     "NECROMANCY_CONJURE_SKELETON_WARRIOR",
     "Conjure Skeleton Warrior",
     id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_SKELETON_WARRIOR,
+  },
+  {
+    "NECROMANCY_CONJURE_PUTRID_ZOMBIE",
+    "Conjure Putrid Zombie",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_PUTRID_ZOMBIE,
+  },
+  {
+    "NECROMANCY_CONJURE_PHANTOM_GUARDIAN",
+    "Conjure Phantom Guardian",
+    id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_CONJURE_PHANTOM_GUARDIAN,
   },
 })
 

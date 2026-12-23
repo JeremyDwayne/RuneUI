@@ -1,7 +1,9 @@
--- The profiles a player can start from: Endgame, which keeps an overload up, Leveling, which adds the combat potions
--- a player levels with, and Skilling, which hides the combat HUD and reminds of a familiar. A new install gets all
--- three with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go
--- through a store with get(key), set(key, table) and delete(key).
+-- The profiles a player can start from: Endgame and Leveling, which start alike and keep an overload up, and Skilling,
+-- which hides the combat HUD and reminds of a familiar. A new install gets all three with Endgame in use, and the
+-- Manage profiles page adds a profile from any of them. Pure: reads and writes go through a store with get(key),
+-- set(key, table) and delete(key).
+local alerts = require("src/settings/alerts")
+local aurarows = require("src/data/aurarows")
 local buffmatch = require("src/track/buffmatch")
 local ids = require("src/data/ids")
 local modules = require("src/data/modules")
@@ -11,70 +13,80 @@ local savedappearance = require("src/settings/savedappearance")
 local savedauras = require("src/settings/savedauras")
 local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
+local savedlayout = require("src/settings/savedlayout")
 local savedparty = require("src/settings/savedparty")
 local savedupgrade = require("src/settings/savedupgrade")
+local spirits = require("src/data/spirits")
+local tileborder = require("src/settings/tileborder")
 
 local templates = {}
 
--- The src/data/families ids each template keeps up, whose tiles show while missing. The other potions only show while
--- they run.
-local ENDGAME = { "overload" }
-local LEVELING = { table.unpack(ENDGAME) }
-for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", "necromancy", "combat" }) do
-  LEVELING[#LEVELING + 1] = familyID
-end
-local SKILLING = { "familiar" }
+-- The src/data/families ids kept up, whose tiles show while missing. The other potions only show while they run.
+local COMBAT_KEPT = { "overload" }
+local SKILLING_KEPT = { "familiar" }
 -- The src/data/modules Skilling turns off.
 local SKILLING_OFF =
   { "playerFrame", "targetFrame", "cooldownBars", "resourceBars", "castBar", "playerDebuffs", "targetDebuffs" }
 
--- The Buffs page's lists a template starts with, each { sprite, row, gear }: buffs on you as sprites, or minus item
--- ids for buffs the buff bar shows as an item, by the row src/settings/savedauras files them in. gear marks endgame
--- gear and its ammo, which Leveling leaves out. A buff not listed still joins a row by its time when first seen. A
--- name the client lacks resolves to nil and is left out.
+-- The Buffs page's lists a template starts with, each { sprite, row }: buffs on you as sprites, or minus item ids for
+-- buffs the buff bar shows as an item, by the row src/settings/savedauras files them in, in the order the rows show
+-- them. A buff not listed still joins a row by its time when first seen. A name the client lacks resolves to nil and
+-- is left out.
 local LISTED = {}
 local item = ids.item
-local function entry(sprite, row, gear)
+local function entry(sprite, row)
   if sprite ~= nil then
-    LISTED[#LISTED + 1] = { sprite = sprite, row = row, gear = gear }
+    LISTED[#LISTED + 1] = { sprite = sprite, row = row }
   end
 end
+local ELDER_OVERLOAD = item(id.Obj._6DOSECOMBOELDEROVERLOAD)
 -- Gear and ability effects no cooldown icon shows.
-entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat", true)
-entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat", true) -- Death Spark
-entry(item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), "combat", true) -- Death Essence
-entry(item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW), "combat", true)
-entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), "combat", true) -- Deathspore's free cast
-entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
+entry(item(id.Obj.NECRO_RASIAL_ARMGUARD_T95), "combat") -- Death Essence
+entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW_5), "combat") -- Deathspore's free cast
+entry(item(id.Obj.EGWD_JAS_BOSS_MAGIC_WEAPON_NEW), "combat")
 entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_EXSANGUINATE, "combat") -- Blood Tithe
-entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
+entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, "combat")
 entry(id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, "combat") -- Cease
--- Potions and buffs kept up.
-entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
-entry(item(id.Obj._6DOSECOMBOELDEROVERLOAD), "upkeep")
+entry(id.Sprite.BUFF_ICON_BALANCE_BY_FORCE, "combat")
+entry(id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE, "combat") -- Death Spark
+entry(id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, "combat")
+-- Potions, aspects and spells kept up through a fight.
+entry(ELDER_OVERLOAD, "upkeep")
 entry(item(id.Obj._6DOSECOMBOSUPREMEOVERLOAD), "upkeep")
-entry(id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, "upkeep")
+entry(id.Sprite.COMBAT_ICON_BUFF_0, "upkeep") -- Overloaded
 entry(id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, "upkeep")
-entry(id.Sprite.BUFF_ICON_ANTI_POISON, "upkeep")
-entry(item(id.Obj._4DOSEANTISANGUINE), "upkeep")
 entry(id.Sprite.BUFF_ICON_WEAPON_POISON, "upkeep")
+entry(item(id.Obj._4DOSEANTISANGUINE), "upkeep")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD, "upkeep")
-entry(id.Sprite.COMBAT_ICON_BUFF_2, "upkeep") -- Familiar summoned
--- Aspects and spells kept up through a fight.
 entry(id.Sprite.BUFF_ICON_NECROMANCY_DARKNESS, "upkeep")
-entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, "upkeep")
-entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, "upkeep")
 entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_TEMPORAL_ANOMALY, "upkeep")
+entry(id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_VAMPYRISM, "upkeep")
+entry(id.Sprite.BUFF_ICON_SPELL_STANDARD_COMBAT_PENANCE, "upkeep")
+-- Off-hand books while they are switched on.
+entry(item(id.Obj.NATURE_BOSS_PRAYER_RESTORE_BOOK), "upkeep")
+entry(item(id.Obj.EGWD_WEN_BOOK), "upkeep")
+entry(item(id.Obj.ELIDINIS_BOSS_ELIDINIS_BOOK), "upkeep")
+entry(item(id.Obj.RAID_REBIRTH1_AMASCUT_BOOK), "upkeep")
+entry(item(id.Obj.EGWD_FUL_BOOK), "upkeep")
+entry(item(id.Obj.EGWD_BIK_BOOK), "upkeep")
+entry(item(id.Obj.EGWD_JAS_BOOK), "upkeep")
+-- What an overload or a cooldown icon shows as well.
+entry(id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, "hidden")
+entry(id.Sprite.BUFF_ICON_ANTI_POISON, "hidden")
+entry(id.Sprite.COMBAT_ICON_BUFF_2, "hidden") -- Familiar summoned
+entry(spirits.ARMY, "hidden")
+for _, spirit in ipairs(spirits.LIST) do
+  entry(spirit.buff, "hidden")
+end
 -- Stacks a resource bar or the ammo elements show.
 entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST, "hidden")
 entry(id.Sprite.BUFF_ICON_MELEE_BLOODLUST_INACTIVE, "hidden")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_NECROSIS, "hidden")
 entry(id.Sprite.BUFF_ICON_NECROMANCY_RESIDUAL_SOUL, "hidden")
-entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, "hidden", true) -- Perfect Equilibrium
-entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden", true)
-entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW), "hidden", true)
-entry(item(id.Obj.EGWD_WEN_BOOK), "hidden", true)
-entry(item(id.Obj.DINARROW_FUL), "hidden", true)
+entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H, "hidden") -- Perfect Equilibrium
+entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden")
+entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW), "hidden")
+entry(item(id.Obj.DINARROW_FUL), "hidden")
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
 -- and the defensive abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
 local SHOWN_ELSEWHERE = {
@@ -103,13 +115,10 @@ end
 -- The row Skilling keeps a listed buff in, all others hidden.
 local SKILLING_ROWS = { [tostring(id.Sprite.COMBAT_ICON_BUFF_2)] = "upkeep" }
 
--- Files each listed buff in its row, leaving out gear unless withGear, or with rows, the row it names or hidden.
-local function fillAuras(s, withGear, rows)
+-- Files each listed buff in its row, or with rows in the row it names, else hidden.
+local function fillAuras(s, rows)
   for _, listed in ipairs(LISTED) do
-    if withGear or not listed.gear then
-      local row = rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row
-      s.setAuraCategory(listed.sprite, row)
-    end
+    s.setAuraCategory(listed.sprite, rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row)
   end
 end
 
@@ -119,8 +128,48 @@ local function skilling(s)
   for _, id in ipairs(SKILLING_OFF) do
     modules.set(s, id, false)
   end
-  s.setMissingBuffs(SKILLING)
-  fillAuras(s, true, SKILLING_ROWS)
+  s.setMissingBuffs(SKILLING_KEPT)
+  fillAuras(s, SKILLING_ROWS)
+end
+
+-- The icon backgrounds a template gives buffs and debuffs, and the cooldown icons in ON_DARK, whose art is light.
+local GREY, DARK = 0x3a3a3a, 0x1a1a1a
+local ON_DARK = {
+  ids.AMMO_KEY,
+  "ITEM_VULNERABILITY_BOMB",
+  "NECROMANCY_INVOKE_DEATH",
+  "NECROMANCY_SPLIT_SOUL",
+  "NECROMANCY_THREADS_OF_FATE",
+}
+local BLACK_LINE = tileborder.HUD.square
+-- Where the damage meter sits, right of the target frame, in a window wide enough to show it all there.
+local METER = { x = 729, y = -476, anchorX = 0.5, anchorY = 1 }
+
+-- Endgame and Leveling: an overload kept up, every buff filed and in order, prayer on the player frame, and the
+-- damage meter, at its default place in a game window too narrow for METER.
+local function combat(s, windowWidth)
+  s.setMissingBuffs(COMBAT_KEPT)
+  s.trackArmy()
+  fillAuras(s)
+  local order = {}
+  for _, listed in ipairs(LISTED) do
+    order[#order + 1] = listed.row ~= "hidden" and listed.sprite or nil
+  end
+  s.setOrder("buffs", order)
+  for _, row in ipairs(aurarows) do
+    s.setAuraTimer(row.name, "background", GREY)
+  end
+  s.setAuraTimer("upkeepBuffs", "border", BLACK_LINE)
+  if ELDER_OVERLOAD ~= nil then
+    s.setAuraIcon(ELDER_OVERLOAD, "background", GREY)
+    s.setAuraIcon(ELDER_OVERLOAD, "text", "OVL")
+    s.setAuraIconLabel(ELDER_OVERLOAD, "Name", { on = true })
+  end
+  s.setElementLabel("playerPrayer", "on", true)
+  s.setAppearance("meter", true)
+  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth // 2 then
+    s.setPosition("meter", METER)
+  end
 end
 
 -- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
@@ -132,13 +181,41 @@ LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- What every template starts from before its own changes: LOOK, the debuffs on the player and the target as timer
--- bars as wide as their frames, every party size showing the player's own cell, and a Defensives buff group of the
--- defensive abilities' buffs. The first buff group's place in src/settings/savedlayout is over the combat buffs.
+-- How far the player and target frames sit from Rotation and Defensives from Utility, by element.
+local GAPS = { player = 2, target = 2, custom1 = 2 }
+
+-- The cooldown bars of every template: a black line round each icon, ON_DARK's backgrounds, a flash with no border as
+-- what an icon shows runs out, and GAPS.
+local function cooldownBars(s)
+  for _, name in ipairs(s.groupNames()) do
+    s.setGroup(name, "border", BLACK_LINE)
+    s.setGroupTimer(name, "alertBorder", alerts.OFF.alertBorder)
+  end
+  for _, key in ipairs(ON_DARK) do
+    s.setTileIcon(key, "background", DARK)
+  end
+  for name, gap in pairs(GAPS) do
+    local anchor = {}
+    for field, value in pairs(s.anchors()[name]) do
+      anchor[field] = value
+    end
+    anchor.gap = gap
+    s.setAnchor(name, anchor)
+  end
+end
+
+-- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars shaded as the
+-- HUD's with its special move points green, the debuffs on the player and the target as timer bars as wide as their
+-- frames, every party size showing the player's own cell, and a Defensives buff group of the defensive abilities'
+-- buffs. The first buff group's place in src/settings/savedlayout is over the combat buffs.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
   end
+  cooldownBars(s)
+  s.setBar("familiarLife", "texture", "hud")
+  s.setBar("familiarPoints", "texture", "hud")
+  s.setBar("familiarPoints", "colour", "green")
   for _, row in ipairs({ "playerDebuffs", "targetDebuffs" }) do
     s.setAuraTimer(row, "show", "bars")
     s.setAuraTimer(row, "width", FRAME.w)
@@ -154,29 +231,17 @@ local function base(s)
   end
 end
 
--- Each template as { name, build(s) }, where build makes its changes from the base through the saved parts' setters.
+-- Each template as { name, build(s, windowWidth) }, where build makes its changes from the base through the saved
+-- parts' setters.
 templates.LIST = {
-  {
-    name = "Endgame",
-    build = function(s)
-      s.setMissingBuffs(ENDGAME)
-      fillAuras(s, true)
-      s.trackArmy()
-    end,
-  },
-  {
-    name = "Leveling",
-    build = function(s)
-      s.setMissingBuffs(LEVELING)
-      fillAuras(s, false)
-      s.trackArmy()
-    end,
-  },
+  { name = "Endgame", build = combat },
+  { name = "Leveling", build = combat },
   { name = "Skilling", build = skilling },
 }
 
--- What a profile started from template saves: a store holding it, and its table of values by key.
-function templates.made(template)
+-- What a profile started from template saves in a game window windowWidth wide, or nil when unknown: a store holding
+-- it, and its table of values by key.
+function templates.made(template, windowWidth)
   local data = {}
   local memory = {
     get = function(key)
@@ -190,20 +255,20 @@ function templates.made(template)
     end,
   }
   local s = {}
-  for _, part in ipairs({ savedgroups, savedbars, savedappearance, savedauras, savedparty }) do
+  for _, part in ipairs({ savedgroups, savedbars, savedappearance, savedauras, savedparty, savedlayout }) do
     for name, fn in pairs(part.load(memory)) do
       s[name] = fn
     end
   end
   base(s)
-  template.build(s)
+  template.build(s, windowWidth)
   return memory, data
 end
 
--- Writes template's settings to store, a profile's src/settings/profiles store, marked as needing no upgrade so it
--- keeps the current default sizes.
-function templates.write(store, template)
-  local _, data = templates.made(template)
+-- Writes template's settings, as templates.made has them, to store, a profile's src/settings/profiles store, marked as
+-- needing no upgrade so it keeps the current default sizes.
+function templates.write(store, template, windowWidth)
+  local _, data = templates.made(template, windowWidth)
   for key, value in pairs(data) do
     store.set(key, value)
   end
@@ -225,18 +290,18 @@ local function fresh(store)
 end
 
 -- On a new install, names the first profile after the first template and writes it there, adds a profile for each
--- other template, and leaves the first in use. Returns whether it did. An install that has run before keeps its
--- profiles as they are.
-function templates.install(store)
+-- other template, and leaves the first in use, for a game window windowWidth wide. Returns whether it did. An install
+-- that has run before keeps its profiles as they are.
+function templates.install(store, windowWidth)
   if not fresh(store) then
     return false
   end
   local list = profiles.load(store)
   list.rename(profiles.DEFAULT, templates.LIST[1].name)
-  templates.write(list.store(profiles.DEFAULT), templates.LIST[1])
+  templates.write(list.store(profiles.DEFAULT), templates.LIST[1], windowWidth)
   for i = 2, #templates.LIST do
     local template = templates.LIST[i]
-    templates.write(list.store(list.add(template.name)), template)
+    templates.write(list.store(list.add(template.name)), template, windowWidth)
   end
   return true
 end

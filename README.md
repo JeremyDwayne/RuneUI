@@ -8,10 +8,10 @@ A combat HUD plugin for RuneScape 3. It puts your lifepoints, adrenaline, cooldo
 - Adrenaline bar with the global cooldown on it, a cast bar, familiar bars, and stack bars such as necrosis and Bloodlust
 - Cooldown bars that change with your combat style and show each ability once you unlock it, with its keybind
 - Buff rows, with a reminder for any buff you choose to keep up, such as an overload
-- A flash and a gold border when a kept up buff, your conjures, Bloat, Combust or Vulnerability is about to run out
+- A border and a flash when a buff you keep up is missing or about to run out
 - Party frames for a duo up to a raid, with role tags, and a sidebar in place of the game's group window
 - Names over players and enemies, and a nameplate over your target with its health and debuffs
-- Damage meter with a history of your boss fights, off until you turn it on
+- Damage meter with a history of your boss fights
 - Colours and opacity for the game's own windows and action bars
 
 You can move, resize, restyle or turn off every part.
@@ -30,7 +30,7 @@ RuneUI needs the RuneScape beta client while plugins are in testing.
 
 Click the RuneUI button on the minimap for the options. Right click it for edit mode, where you drag parts and anchor them to each other. Hold Shift and hover over anything on the HUD to see what it is.
 
-A new install has three profiles. Endgame is in use first, Leveling adds reminders for combat potions, and Skilling hides the combat parts. Export packs a profile into one line of text that another player can import.
+A new install has three profiles. Endgame is in use first, Leveling starts the same, and Skilling hides the combat parts. Export packs a profile into one line of text that another player can import.
 
 ## What it reads
 
