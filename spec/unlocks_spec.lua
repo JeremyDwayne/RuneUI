@@ -186,6 +186,23 @@ describe("unlocks", function()
     assert.is_true(u.unlocked("MAGIC_SUNSHINE"))
   end)
 
+  it("says whether the player has an ability's greater form, or nil where no var says", function()
+    local c = client()
+    local CHAIN, SHROUD =
+      ABILITY .. "MAGIC_GREATER_CHAIN_UNLOCKED", ABILITY .. "RANGED_GREATER_DEATHS_SWIFTNESS_UNLOCKED"
+    c.varbits = { [CHAIN] = "COMBATV2_ABILITY_UNLOCKED", [SHROUD] = "COMBATV2_ABILITY_UNLOCKED" }
+    c.vars = { [CHAIN] = 0, [SHROUD] = 1 }
+    local u = unlocks.create(c)
+    assert.is_nil(u.greater("MAGIC_CHAIN"))
+    u.read({ row("MAGIC_CHAIN", { "MAGIC_CHAIN" }) })
+    assert.are.same({ false, true }, { u.greater("MAGIC_CHAIN"), u.greater("RANGED_DEATHS_SWIFTNESS") })
+    assert.is_nil(u.greater("STRENGTH_FURY"))
+    assert.is_true(u.watches("COMBATV2_ABILITY_UNLOCKED"))
+    c.vars[CHAIN] = 1
+    u.refresh()
+    assert.is_true(u.greater("MAGIC_CHAIN"))
+  end)
+
   it("gives Surge or Escape one charge while its codex's var reads 0, and watches the var's base", function()
     local c = client()
     c.varbits = {

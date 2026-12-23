@@ -27,7 +27,7 @@ local function wanted(abilities, model)
 end
 
 -- A cooldown bar on root, showing nothing until its first update. Hovering a tile shows its src/ui/tooltip, with the
--- description describe(key) gives, and artOf(key) returns the src/settings/tileicon record of how the player changed
+-- description describe(model) gives, and artOf(key) returns the src/settings/tileicon record of how the player changed
 -- an ability's icon, or nil; both may be left out. bounds spans the shown tiles from the bar's place, or least tiles
 -- when it shows fewer, and shownBuffs holds as keys the buff sprites whose time or count a tile shows.
 function cooldowngroup.create(root, tooltip, describe, artOf)
@@ -79,7 +79,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       title = model.name,
       left = model.cooldown and ("Cooldown " .. model.cooldown .. "s") or nil,
       right = model.keybind and ("Key " .. model.keybind) or nil,
-      info = describe and describe(model.acting or model.key),
+      info = describe and describe(model),
       foot = model.ready and "Ready" or ("Ready in " .. tiles[i].shown .. "s"),
     }, x, y, shown.display.size)
   end

@@ -851,6 +851,54 @@ describe("cooldowns.tracker charges and recast stages", function()
     })
   end)
 
+  it("takes the form the player has off the action bars, and the one a bar shows on them", function()
+    local unlocked, greater = unlocks.create({}), nil
+    function unlocked.greater()
+      return greater
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed(presets.INFO)
+    local base, great = table.unpack(presets.INFO.MAGIC_SUNSHINE.forms)
+    local function shown(slots)
+      local tile = tracker.tiles({ "MAGIC_SUNSHINE" }, slots or {})[1]
+      return { tile.name, tile.icon }
+    end
+    assert.are.same({ "Sunshine", base.icon }, shown())
+    greater = true
+    assert.are.same({ "Greater Sunshine", great.icon }, shown())
+    assert.are.same({ "Sunshine", base.icon }, shown({ [base.icon] = { keybind = "Q" } }))
+    -- Learned from one character, for another without the codex.
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Greater Sunshine", icon = great.icon } })
+    greater = false
+    assert.are.same({ "Sunshine", base.icon }, shown())
+    -- A cosmetic override keeps the look it was used with.
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Azure Sunshine", icon = 999 } })
+    assert.are.same({ "Azure Sunshine", 999 }, shown())
+  end)
+
+  it("names the struct that describes the form a tile shows", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    tracker.seed({ MELEE_DISMEMBER = { struct = "STRENGTH_DISMEMBER" } })
+    local function described(key, form)
+      return tracker.structOf(key, presets.INFO[key].forms[form].icon)
+    end
+    assert.are.same({
+      "MAGIC_SUNSHINE",
+      "MAGIC_SOLAR_CHARGE",
+      "ATTACK_CHARGE_OVERRIDE",
+      "STRENGTH_DISMEMBER",
+      "MELEE_DISMEMBER_RECAST_1",
+    }, {
+      described("MAGIC_SUNSHINE", 1),
+      described("MAGIC_SUNSHINE", 2),
+      described("ATTACK_CHARGE", 2),
+      described("MELEE_DISMEMBER", 1),
+      described("MELEE_DISMEMBER", 2),
+    })
+    assert.are.equal("WEAPON_INSTABILITY", tracker.structOf("WEAPON_INSTABILITY", 5))
+  end)
+
   it("counts the stages of an ability up to the casts the player has unlocked", function()
     local unlocked = unlocks.create({})
     function unlocked.casts()

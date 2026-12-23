@@ -162,9 +162,10 @@ local function chargesLeft(first, second, length)
   return first > 0 and 0 or 1, { remaining = returning * 6 / 10, length = math.max(length or 0, returning) * 6 / 10 }
 end
 
--- The action bar slot in slots showing a by icon, else by the first of its forms one shows, with that form. nil when
--- no bar shows it.
-local function barSlot(a, icon, slots)
+-- The action bar slot in slots showing a by icon, else by the first of its forms one shows, with that form. With no
+-- such slot, nil and the form the player has where icon is the other's: greater is a src/track/unlocks greater, true or
+-- false only for an ability with a base and a greater form.
+local function barSlot(a, icon, slots, greater)
   local slot = icon and slots[icon]
   if slot ~= nil then
     return slot
@@ -173,6 +174,9 @@ local function barSlot(a, icon, slots)
     if slots[form.icon] ~= nil then
       return slots[form.icon], form
     end
+  end
+  if greater ~= nil and a.forms ~= nil and a.forms[greater and 1 or 2].icon == icon then
+    return nil, a.forms[greater and 2 or 1]
   end
 end
 
@@ -395,9 +399,10 @@ function cooldowns.tracker(fromEssence, unlocked)
     return weaponStyle or abilityStyle
   end
 
-  -- Restores names and icons, { [key] = { name, icon, forms, weapon } }. A missing field
-  -- keeps the one seeded before, so learned names can follow src/data/presets. forms lists { name, icon } for
-  -- every form the ability's bar slot can show, such as Greater Sunshine, and weapon names a weapon special's weapon.
+  -- Restores names and icons, { [key] = { name, icon, forms, weapon, struct } }. A missing field keeps the one seeded
+  -- before, so learned names can follow src/data/presets. forms lists { name, icon, struct } for every form the
+  -- ability's bar slot can show, such as Greater Sunshine, weapon names a weapon special's weapon, and struct what
+  -- describes the ability where key does not.
   function tracker.seed(saved)
     special.renamed()
     for key, info in pairs(saved) do
@@ -405,6 +410,7 @@ function cooldowns.tracker(fromEssence, unlocked)
       a.name = info.name or a.name
       a.icon = info.icon or a.icon
       a.forms = info.forms or a.forms
+      a.struct = info.struct or a.struct
       a.weapon = info.weapon and info.weapon:lower() or a.weapon
     end
   end
@@ -535,9 +541,9 @@ function cooldowns.tracker(fromEssence, unlocked)
     end
     local slot = specialSlot(key, slots)
     if slot == nil then
-      -- With no slot of its own, the tile takes the first form a slot does show.
+      -- With no slot of its own, the tile takes the first form a slot does show, or with none the one the player has.
       local form
-      slot, form = barSlot(a, icon, slots)
+      slot, form = barSlot(a, icon, slots, unlocked.greater(key))
       if form ~= nil then
         name, icon = form.name, form.icon
       end
@@ -584,6 +590,18 @@ function cooldowns.tracker(fromEssence, unlocked)
       stacks = spender,
       queued = waiting ~= nil and slot == waiting,
     }
+  end
+
+  -- The name of the struct that describes the ability with key while its tile shows icon, for src/game/adapter
+  -- abilityInfo: that of the form with the icon, such as Greater Sunshine's, else the ability's own.
+  function tracker.structOf(key, icon)
+    local a = abilities[key] or NO_COOLDOWN
+    for _, form in ipairs(a.forms or NO_FORMS) do
+      if form.icon == icon and form.struct ~= nil then
+        return form.struct
+      end
+    end
+    return a.struct or key
   end
 
   -- The src/track/auras model of the running buff of the ability with key, found by src/track/buffmatch through

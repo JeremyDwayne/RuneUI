@@ -61,6 +61,16 @@ local SECOND_CHARGES = {
   MAGIC_SURGE = "DINO_AGILITY_DOUBLE_SURGE_UNLOCKED",
   RANGED_ESCAPE = "DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED",
 }
+-- The struct name in the unlock var of each ability's greater form, by key. No var is sure to say it of Greater Barge,
+-- Fury and Flurry.
+local GREATER = {
+  MAGIC_SUNSHINE = "MAGIC_GREATER_SUNSHINE",
+  MAGIC_CONCENTRATED_BLAST = "MAGIC_GREATER_CONCENTRATED_BLAST",
+  MAGIC_CHAIN = "MAGIC_GREATER_CHAIN",
+  MAGIC_SONIC_BOOM = "MAGIC_GREATER_SONIC_WAVE",
+  RANGED_RICOCHET = "RANGED_GREATER_RICOCHET",
+  RANGED_DEATHS_SWIFTNESS = "RANGED_GREATER_DEATHS_SWIFTNESS",
+}
 
 -- client is the src/game/adapter reads this needs, each giving nil for what the client lacks: level(skill),
 -- varbit(name) and var(name) of an unlock var, quest(name) and struct(name), whose level a recast asks for.
@@ -71,8 +81,9 @@ function unlocks.create(client)
   local recasts = {}
   -- The base vars of the unlock vars and quests found.
   local bases = {}
-  -- The keys the player has not unlocked, and those of SECOND_CHARGES they have one charge of.
-  local locked, single = {}, {}
+  -- The keys the player has not unlocked, those of SECOND_CHARGES they have one charge of, and whether they have the
+  -- greater form of each of GREATER whose var the client has.
+  local locked, single, greater = {}, {}, {}
   -- How many casts of each ability in stages the player has, by key, and how many spirits they can have out.
   local casts, out = {}, #spirits.LIST
   local u = {}
@@ -123,6 +134,9 @@ function unlocks.create(client)
     end
     for _, name in pairs(SECOND_CHARGES) do
       watch(name)
+    end
+    for _, struct in pairs(GREATER) do
+      watch(STRUCT .. struct .. UNLOCKED)
     end
     u.refresh()
   end
@@ -183,6 +197,12 @@ function unlocks.create(client)
     for key, name in pairs(SECOND_CHARGES) do
       single[key] = client.var(name) == 0
     end
+    for key, struct in pairs(GREATER) do
+      local value = client.var(STRUCT .. struct .. UNLOCKED)
+      if value ~= nil then
+        greater[key] = value ~= 0
+      end
+    end
     for key, stages in pairs(recasts) do
       local has = 1
       while stages[has] ~= nil and meets(stages[has], levels) do
@@ -201,6 +221,11 @@ function unlocks.create(client)
   -- Whether the player has one charge of the ability with key, where its codex would give two.
   function u.oneCharge(key)
     return single[key] == true
+  end
+
+  -- Whether the player has the greater form of the ability with key, or nil where no var says.
+  function u.greater(key)
+    return greater[key]
   end
 
   -- How many casts the player has of the ability with key, one of ids.STAGES.

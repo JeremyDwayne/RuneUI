@@ -43,7 +43,9 @@ function combathud.create(hud, deps)
     book = deps.abilities.book,
     create = function()
       -- The icon is looked up on each call, as a profile switch replaces it.
-      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, adapter.abilityInfo, function(key)
+      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, function(model)
+        return adapter.abilityInfo(tracker.structOf(model.acting or model.key, model.icon))
+      end, function(key)
         return saved.tileIcon(key)
       end))
     end,

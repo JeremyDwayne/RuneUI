@@ -183,14 +183,19 @@ function abilitybook.create(client)
     row.structs[#row.structs + 1] = { struct = struct, level = level }
   end
 
+  -- A struct's name without its start.
+  local function bare(struct)
+    return (struct:gsub("^" .. STRUCT, ""))
+  end
+
   -- Adds an ability to list, or its name and icon to the forms of the one already there with its key.
   local function add(list, keys, key, source, entry)
     -- Without the casting mode the game's books put in brackets.
     local name = entry.name:gsub(" %(Targeted%)$", "")
     local known = keys[key]
     if known ~= nil then
-      known.forms = known.forms or { { name = known.name, icon = known.sprite } }
-      known.forms[#known.forms + 1] = { name = name, icon = entry.icon }
+      known.forms = known.forms or { { name = known.name, icon = known.sprite, struct = bare(known.struct) } }
+      known.forms[#known.forms + 1] = { name = name, icon = entry.icon, struct = bare(entry.struct) }
       return
     end
     local row = {
@@ -216,7 +221,7 @@ function abilitybook.create(client)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
         keys[key].subtitle = named[4]
-        gate(keys[key], (struct:gsub("^" .. STRUCT, "")), entry.level)
+        gate(keys[key], bare(struct), entry.level)
       end
     end
     for _, weapon in ipairs(WEAPONS) do
@@ -274,7 +279,7 @@ function abilitybook.create(client)
   local function readAbilities(source)
     local found = false
     for _, entry in ipairs(client.book(source.enum) or {}) do
-      local struct = entry.struct:gsub("^" .. STRUCT, "")
+      local struct = bare(entry.struct)
       local key = COOLDOWN_KEYS[struct] or struct
       if client.hasCooldown(key) then
         found = true
@@ -368,11 +373,12 @@ function abilitybook.create(client)
     return standIn
   end
 
-  -- { [key] = { name, icon, forms } } of every ability read, for src/track/cooldowns' seed.
+  -- { [key] = { name, icon, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
   function book.info()
     local out = {}
     for key, row in pairs(byKey) do
-      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon }
+      local struct = row.structs and row.structs[1].struct
+      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon, struct = struct }
     end
     return out
   end

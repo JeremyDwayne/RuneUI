@@ -1232,11 +1232,11 @@ local function readAbilityInfo(key)
   return describe(config.Struct["COMBATV2_ABILITY_" .. key])
 end
 
--- Ability descriptions by cooldown key, read once; false when the struct is missing or has none.
+-- Ability descriptions by key, read once; false when the struct is missing or has none.
 local abilityInfo = {}
 
--- The description of the ability or spell struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
--- tooltips, or nil. Each key reads the client once, on its first hover.
+-- The description of the ability or spell with struct key, a src/track/cooldowns structOf such as
+-- MAGIC_FINGER_OF_DEATH, for cooldown tooltips, or nil. Each key reads the client once, on its first hover.
 function adapter.abilityInfo(key)
   if abilityInfo[key] == nil then
     abilityInfo[key] = text(readAbilityInfo, key) or text(readStructInfo, key) or false

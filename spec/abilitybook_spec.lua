@@ -117,7 +117,10 @@ describe("abilitybook", function()
     })
     assert.is_not_nil(rowFor(book, "MAGIC_NEW_ONE"))
     assert.is_nil(rowFor(book, "MAGIC_NO_COOLDOWN"))
-    local dive = { { name = "Bladed Dive", icon = 13 }, { name = "Dive", icon = 14 } }
+    local dive = {
+      { name = "Bladed Dive", icon = 13, struct = "ATTACK_BLADED_DIVE" },
+      { name = "Dive", icon = 14, struct = "ATTACK_DIVE" },
+    }
     assert.are.same(dive, rowFor(book, "ATTACK_BLADED_DIVE").forms)
     assert.are.same(dive, book.info().ATTACK_BLADED_DIVE.forms)
   end)

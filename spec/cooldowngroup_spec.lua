@@ -623,8 +623,8 @@ describe("cooldowngroup", function()
 
   it("adds an ability's description to its cooldown tooltip, ending with Ready", function()
     local tooltip = view.tooltip(fake.component())
-    local g = view.cooldownGroup(fake.component(), tooltip, function(key)
-      return key == "K1" and "Inflict searing pain on the target." or nil
+    local g = view.cooldownGroup(fake.component(), tooltip, function(model)
+      return model.key == "K1" and "Inflict searing pain on the target." or nil
     end)
     g.configure(savedgroups.bar())
     g.update(readyTiles(1))
