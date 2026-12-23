@@ -22,6 +22,39 @@ local function recorded(kind)
   })
 end
 
+-- The sprites given, as { [sprite] = true }.
+local function pieces(...)
+  local set = {}
+  for _, sprite in ipairs(ids.list(...)) do
+    set[sprite] = true
+  end
+  return set
+end
+
+-- The sprites that say where a window frame's edges are, in each skin the game gives a frame: most windows', the
+-- ribbon's and small windows', the action bars' and those of the legacy interface. A line runs over what the window
+-- holds, under its title bar, or at the top of a frame without one, as any is while the interface is locked. They are
+-- read from the client's own table, so one it lacks is left out and stops nothing.
+interfaces.FRAME_LINES = pieces(
+  id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE,
+  id.Sprite.RS3_CHILD_TAB_BUFFER_TOP,
+  id.Sprite.RS3_LEGACY_CHILD_CONTENT_HEADER_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_TAB_BUFFER_TOP
+)
+interfaces.FRAME_SIDES = pieces(
+  id.Sprite.RS3_CHILD_FRAME_SIDE,
+  id.Sprite.RS3_HUD_WINDOW_SIDE_TILE,
+  id.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE,
+  id.Sprite.RS3_LEGACY_CHILD_FRAME_COMPACT_SIDE
+)
+interfaces.FRAME_TAB_BARS = pieces(id.Sprite.RS3_CHILD_TAB_BAR_TILE, id.Sprite.RS3_LEGACY_CHILD_TAB_BAR_TILE)
+interfaces.FRAME_CONTENTS = pieces(
+  id.Sprite.RS3_CHILD_CONTENT_TILE,
+  id.Sprite.RS3_HUD_WINDOW_CONTENT_TILE,
+  id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
+)
+
 local id = {
   Component = recorded("Component"),
   Interface = recorded("Interface"),
@@ -112,37 +145,6 @@ interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
 interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
 interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
--- The sprites given, as { [sprite] = true }.
-local function pieces(...)
-  local set = {}
-  for _, sprite in ipairs(ids.list(...)) do
-    set[sprite] = true
-  end
-  return set
-end
-
--- The sprites that say where a window frame's edges are, in each skin the game gives a frame: most windows', the
--- ribbon's and small windows', the action bars' and those of the legacy interface. A line runs over what the window
--- holds, under its title bar, or at the top of a frame without one, as any is while the interface is locked.
-interfaces.FRAME_LINES = pieces(
-  id.Sprite.RS3_CHILD_CONTENT_HEADER_TILE,
-  id.Sprite.RS3_CHILD_TAB_BUFFER_TOP,
-  id.Sprite.RS3_LEGACY_CHILD_CONTENT_HEADER_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_TAB_BUFFER_TOP
-)
-interfaces.FRAME_SIDES = pieces(
-  id.Sprite.RS3_CHILD_FRAME_SIDE,
-  id.Sprite.RS3_HUD_WINDOW_SIDE_TILE,
-  id.Sprite.RS3_HUD_WINDOW_COMPACT_SIDE_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_FRAME_SIDE,
-  id.Sprite.RS3_LEGACY_CHILD_FRAME_COMPACT_SIDE
-)
-interfaces.FRAME_TAB_BARS = pieces(id.Sprite.RS3_CHILD_TAB_BAR_TILE, id.Sprite.RS3_LEGACY_CHILD_TAB_BAR_TILE)
-interfaces.FRAME_CONTENTS = pieces(
-  id.Sprite.RS3_CHILD_CONTENT_TILE,
-  id.Sprite.RS3_HUD_WINDOW_CONTENT_TILE,
-  id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
-)
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
