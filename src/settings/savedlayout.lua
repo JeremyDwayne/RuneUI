@@ -492,6 +492,18 @@ function savedlayout.load(store, windowHeight, windowWidth)
     leaveTarget(name)
   end
 
+  -- Puts back under name, a bar a reset brought back, what starts under it and took its anchor as it was deleted.
+  function s.returnElement(name)
+    local anchor = anchors[name]
+    for child, default in pairs(savedlayout.DEFAULT_ANCHORS) do
+      local held = anchors[child]
+      if default.target == name and held and anchor and held.target == anchor.target and held.side == anchor.side then
+        anchors[child] = copyAnchor(default)
+      end
+    end
+    store.set("anchors", anchors)
+  end
+
   -- Whether edit mode snaps drags and draws its grid.
   function s.snap()
     return editMode.snap

@@ -592,7 +592,7 @@ describe("options", function()
     fake.press("Endgame")
     assert.are.same({ true, 300 }, { shows("Reset Default?"), saved.appearance().playerWidth })
     fake.press("Select all")
-    fake.tick(fake.tickBeside("Text, bar shading, borders, out of combat, highlights"))
+    fake.tick(fake.tickBeside("Text, shading, borders, fading, highlights"))
     fake.tick(fake.tickBeside("Places, anchors, the minimap button"))
     fake.press("Endgame")
     assert.are.same({ false, 220, 2, 10 }, {

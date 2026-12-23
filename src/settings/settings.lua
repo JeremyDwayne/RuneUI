@@ -185,6 +185,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
+    local bars, groups, had = s.groupNames(), s.buffGroupNames(), {}
     local own, made = list.store(list.active()), templates.made(template, windowWidth)
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
@@ -196,6 +197,23 @@ function settings.load(store, windowHeight, windowWidth)
       end
     end
     reload()
+    for _, names in ipairs({ bars, groups }) do
+      for _, name in ipairs(names) do
+        had[name] = true
+        if gone(name) then
+          s.removeElement(name)
+        end
+      end
+    end
+    for _, name in ipairs(s.groupNames()) do
+      if not had[name] then
+        s.returnElement(name)
+      end
+    end
+    -- By the sizes the profile now has, which the template's own may not be.
+    if chosen == nil or chosen.positions then
+      s.resetPositions()
+    end
   end
 
   -- The src/settings/profiles list, for reading profiles, renaming one and exporting one.
