@@ -54,6 +54,8 @@ local ITEM_BATCH = 300
 local WHOLE, PARTS, GAME = "Whole HUD", "Parts of the HUD", "Game interfaces"
 local PAGES = {
   { id = "profiles", label = "Manage profiles", create = profilepage.create },
+  -- A window of its own, which deps.guidedSetup opens in place of this one.
+  { id = "setup", label = "Guided setup" },
   { id = "appearance", label = "Style", group = WHOLE, create = stylepage.create },
   { id = "frames", label = "Player and target", group = PARTS, create = framespage.create },
   { id = "party", label = "Party", group = PARTS, create = partypage.create },
@@ -86,8 +88,9 @@ end
 
 -- The window on root, which builds as it opens and is destroyed as it closes, as every plugin on root's layer shares
 -- its 4096 dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/options and its
--- pages take, with refresh() redrawing the HUD and ribbon, edit(), pickProfile(id), confirm(opts), resetPositions()
--- and resetDefaults(), run from its pages and footer, and closing(), run first as it closes.
+-- pages take, with refresh() redrawing the HUD and ribbon, edit(), guidedSetup(), pickProfile(id), confirm(opts),
+-- resetPositions() and resetDefaults(), run from its pages, their list and footer, and closing(), run first as it
+-- closes.
 function optionswindow.create(root, deps)
   local saved = deps.saved
   -- Every named item for the icon search, and the wearable ones for the Buffs search, built a batch a frame from the
@@ -174,7 +177,13 @@ function optionswindow.create(root, deps)
     local nav = draw.new(ui.Layer, content)
     draw.pos(nav, 0, PROFILE_H)
     draw.size(nav, NAV_W, PAGE_H - PROFILE_H)
-    showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, PAGES, showPage)
+    showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, PAGES, function(pageID)
+      if pageID == "setup" then
+        deps.guidedSetup()
+      else
+        showPage(pageID)
+      end
+    end)
     tooltip = deps.view.tooltip(root)
 
     local x = CONTENT_W - FOOTER_GAP

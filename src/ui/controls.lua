@@ -386,7 +386,7 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
   local shown, dimmed = low, false
   -- The number a button that steps by delta moves to, the one shown when it has none.
-  local function next(delta)
+  local function toward(delta)
     local to = util.whole(clamp(shown + delta, low, high))
     while drawn ~= nil and drawn(to) == drawn(shown) do
       if to + delta < low or to + delta > high then
@@ -398,14 +398,14 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   end
   local function move(delta)
     return function()
-      save(next(delta))
+      save(toward(delta))
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
   local plus = controls.gameButton(parent, "+", x + w - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
   local function paint()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
-      local stuck = drawn ~= nil and next(delta) == shown
+      local stuck = drawn ~= nil and toward(delta) == shown
       draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
     end
     draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
@@ -545,10 +545,10 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
   return o
 end
 
--- Paints a row dark gold in a gold edge while chosen, and all in the colour plain otherwise. edge is a rectangle of the
--- row's whole box, under face, one 1px smaller on each side.
-function controls.paintChosen(edge, face, chosen, plain)
-  draw.set(edge, "rgb", chosen and draw.WINDOW.accent or plain)
+-- Paints a row dark gold in a gold edge while chosen, and in the colour plain otherwise, with an edge of line when
+-- given. edge is a rectangle of the row's whole box, under face, one 1px smaller on each side.
+function controls.paintChosen(edge, face, chosen, plain, line)
+  draw.set(edge, "rgb", chosen and draw.WINDOW.accent or line or plain)
   draw.set(face, "rgb", chosen and draw.WINDOW.pick or plain)
 end
 

@@ -168,4 +168,26 @@ describe("minimapicon", function()
     assert.are.same({ 1384, 104, nil }, { icon.layer.x, icon.layer.y, calls.moved })
     assert.is_false(icon.cancel())
   end)
+
+  it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
+    local icon, _, press, dragBy = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
+    local root = fake.parentOf(icon.layer)
+    local before = fake.live(root)
+    icon.mark(true)
+    local ring = fake.created[#fake.created]
+    local function round()
+      local side = ring.width
+      return { ring.x + side // 2 - icon.layer.x, ring.y + side // 2 - icon.layer.y, side > minimapicon.SIZE }
+    end
+    assert.are.same({ 16, 16, true }, round())
+    press()
+    dragBy(-200, 60)
+    assert.are.same({ 16, 16, true }, round())
+    icon.mark(false)
+    assert.are.equal(before, fake.live(root))
+    icon.cancel()
+    icon.update(settings({ minimapButton = false }), BOX)
+    icon.mark(true)
+    assert.are.equal(before, fake.live(root))
+  end)
 end)

@@ -93,6 +93,18 @@ function view.resolve(elements, positions, anchors, homes, bounds)
   return resolved, against
 end
 
+-- The box of each of elements, by name, that is on the screen, { x, y, w, h } from the window's bottom middle. resolved
+-- is view.resolve's.
+function view.shown(elements, resolved)
+  local boxes = {}
+  for name, element in pairs(elements) do
+    if element.inUse ~= false and not element.layer.hidden and element.bounds.w > 0 then
+      boxes[#boxes + 1] = layout.rect(resolved[name], element.bounds)
+    end
+  end
+  return boxes
+end
+
 -- Fits the resource bars to their widths and places elements, by name, at positions resolved from src/lib/layout
 -- anchors against their bounds. Called at load and on a tick where an element's bounds changed. Returns the resolved
 -- positions and, by name, the rect each anchored element was placed against.

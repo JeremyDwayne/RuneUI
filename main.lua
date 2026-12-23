@@ -209,6 +209,12 @@ local function handStyle()
   return skills.tracker.style() or state.sample and samplefight.STYLE or nil
 end
 
+-- 1 while the player is in a fight. It sends no changes, so what uses it reads it each server tick.
+local IN_COMBAT = "COMBATV2_PLAYER_IS_IN_COMBAT"
+local function inCombat()
+  return adapter.playerVar(IN_COMBAT) == 1
+end
+
 -- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
 local ruleState = {}
 local function rules()
@@ -307,6 +313,7 @@ end
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 function refresh()
+  state.sample = optionsWindow.sampling()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
@@ -354,6 +361,8 @@ optionsWindow = options.create(top, {
   windows = windowskin.windows,
   targetDocked = adapter.targetDocked,
   refresh = refresh,
+  inCombat = inCombat,
+  markMinimap = minimapIcon.mark,
   configured = showHud,
   profileChanged = profileChanged,
   -- What Esc closes or cancels before the options window takes it.
@@ -417,8 +426,9 @@ Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
 
 Event.GameStateChanged.Subscribe("login", function(e)
+  character = nil
+  optionsWindow.changeCharacter()
   if e.newState == GameState.GAME then
-    character = nil
     damageMeter.onLogin()
     skills.onLogin()
   end
@@ -465,16 +475,19 @@ Event.ServerLogic.Subscribe("tick", function()
       profileChanged()
     end
   end
+  if character ~= nil then
+    optionsWindow.setupTick()
+  end
+  state.sample = optionsWindow.sampling()
   readModules()
   combat.tick()
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting, a bar's show rule
-  -- or the damage meter uses it.
+  -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
   local metered = saved.appearance().meter
-  local inCombat = (needed or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
-  state.inCombat = needed and inCombat or nil
+  local fighting = (needed or metered) and adapter.playerVar(IN_COMBAT) or nil
+  state.inCombat = needed and fighting or nil
   if metered then
-    damageMeter.tick(inCombat == 1)
+    damageMeter.tick(fighting == 1)
   end
   nearby.tick()
   skills.tick(character ~= nil)

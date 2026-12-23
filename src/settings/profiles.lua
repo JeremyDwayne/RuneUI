@@ -155,8 +155,8 @@ local function copyKeys(from, to)
   end
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, keep, rename, move,
--- delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
+-- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
+-- rename, move, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
@@ -307,11 +307,16 @@ function profiles.load(store)
     return copy
   end
 
-  -- Saves the settings trial, a p.trial, holds as a profile named name: the one a new install starts with while no
-  -- character has a profile yet, else one added. Returns its id.
+  -- Whether the only profile is the one a new install starts with, which no character has yet.
+  function p.untouched()
+    return index.counted and #index.list == 1 and next(index.characters) == nil
+  end
+
+  -- Saves the settings trial, a p.trial, holds as a profile named name: the one a new install starts with while that is
+  -- untouched, else one added. Returns its id.
   function p.keep(trial, name)
     local id = profiles.DEFAULT
-    if index.counted and #index.list == 1 and next(index.characters) == nil then
+    if p.untouched() then
       p.rename(id, name)
     else
       id = p.add(name)

@@ -282,12 +282,12 @@ templates.LIST = {
   },
   {
     name = "Endgame",
-    about = "Adds a damage meter, names over heads and a missing overload tile",
+    about = "Adds a damage meter, names over heads and an overload reminder",
     build = endgame,
   },
   {
     name = "Skilling",
-    about = "No combat parts, and a tile while you have no familiar out",
+    about = "No combat parts, and a reminder when you have no familiar out",
     build = skilling,
   },
 }
