@@ -25,13 +25,7 @@ for _, spellbook in ipairs(spells) do
 end
 local SPELL = "MAGIC_"
 
--- Book entries whose cooldown has another name than their struct. Dive and Bladed Dive share one.
-local COOLDOWN_KEYS = {
-  MAGIC_DRAGONBREATH = "MAGIC_DRAGON_BREATH",
-  MAGIC_MAGMA_TEMPEST_REVOLUTION = "MAGIC_MAGMA_TEMPEST",
-  STRENGTH_DISMEMBER = "MELEE_DISMEMBER",
-  ATTACK_DIVE = "ATTACK_BLADED_DIVE",
-}
+local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
 local ESSENCE = ids.ESSENCE_KEY
 -- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no

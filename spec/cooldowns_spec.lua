@@ -5,7 +5,7 @@ local presets = require("src/data/presets")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"
-local BLAST = { name = "Concentrated Blast", icon = 13309 }
+local BLAST = { key = "MAGIC_GREATER_CONCENTRATED_BLAST", name = "Concentrated Blast", icon = 13309 }
 
 local function noAbility()
   return nil
@@ -861,6 +861,33 @@ describe("cooldowns.tracker charges and recast stages", function()
       return { key = "MAGIC_SMOKE_CLOUD", name = "Smoke Cloud", icon = 14771 }
     end)
     assert.are.same({ key = "MAGIC_COMBAT_SPELL_SHARED", name = "Smoke Cloud", icon = 14771 }, learned)
+  end)
+
+  it(
+    "never names another ability's cooldown by a recast, a basic attack override or an ability with another key",
+    function()
+      for _, used in ipairs({ "MELEE_DISMEMBER_RECAST_1", "OVERRIDE_NECROMANCY_BASIC_ATTACK_WARPED", "ATTACK_DIVE" }) do
+        local tracker = cooldowns.tracker()
+        tracker.seed({ MELEE_DISMEMBER = { name = "Dismember" }, ATTACK_BLADED_DIVE = { name = "Bladed Dive" } })
+        fire(tracker, SURGE, 3000, 17)
+        justUsedChanged(tracker)
+        assert.is_nil(tracker.onTick(function()
+          return { key = used, name = "Other", icon = 1 }
+        end))
+      end
+    end
+  )
+
+  it("names Dive's cooldown, which has Bladed Dive's key, when another starts on its tick", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ ATTACK_BLADED_DIVE = { name = "Bladed Dive" } })
+    fire(tracker, SURGE, 3000, 17)
+    fire(tracker, "COMBATV2_COOLDOWN_ATTACK_BLADED_DIVE", 3000, 30)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "ATTACK_DIVE", name = "Dive", icon = 23714 }
+    end)
+    assert.are.same({ key = "ATTACK_BLADED_DIVE", name = "Dive", icon = 23714 }, learned)
   end)
 
   it("never names the cooldown every spell shares by a basic attack made on the tick it starts", function()

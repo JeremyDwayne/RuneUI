@@ -283,19 +283,20 @@ function cooldowns.tracker(fromEssence, oneCharge)
 
   -- The cooldown that started this tick for the just-used ability: the one with its key, as when an ability starts
   -- several, such as a conjure and its command, or else the only one. A basic attack started none, and an ability with
-  -- a tile of its own under another key did not start that one. Only the cooldown every combat spell shares takes the
-  -- name of a spell with its own tile.
+  -- a tile of its own, or a recast of one, did not start another's. Only the cooldown every combat spell shares takes
+  -- the name of a spell with its own tile.
   local function startedBy(info)
+    local used = ids.COOLDOWN_KEYS[info.key] or info.key
     for _, key in ipairs(startedThisTick) do
-      if key == info.key then
+      if key == used then
         return key
       end
     end
-    if #startedThisTick ~= 1 or info.key ~= nil and ids.isBasicAttack(info.key) then
+    if #startedThisTick ~= 1 or ids.isBasicAttack(used) then
       return nil
     end
     local only = startedThisTick[1]
-    return (only == ids.SHARED_SPELL_KEY or abilities[info.key] == nil) and only or nil
+    return (only == ids.SHARED_SPELL_KEY or abilities[cooldowns.baseKey(used)] == nil) and only or nil
   end
 
   -- Names a cooldown that started this tick from the just-used ability, which readJustUsed gives as { key, name, icon

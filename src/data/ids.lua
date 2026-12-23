@@ -13,9 +13,17 @@ ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
 ids.SHARED_SPELL_KEY = "MAGIC_COMBAT_SPELL_SHARED"
 
--- Whether key is that of a combat style's basic attack, which has no cooldown.
+-- The cooldown keys of abilities whose cooldown has another name than their struct. Dive and Bladed Dive share one.
+ids.COOLDOWN_KEYS = {
+  MAGIC_DRAGONBREATH = "MAGIC_DRAGON_BREATH",
+  MAGIC_MAGMA_TEMPEST_REVOLUTION = "MAGIC_MAGMA_TEMPEST",
+  STRENGTH_DISMEMBER = "MELEE_DISMEMBER",
+  ATTACK_DIVE = "ATTACK_BLADED_DIVE",
+}
+
+-- Whether key is that of a combat style's basic attack or a cosmetic override of one, which have no cooldown.
 function ids.isBasicAttack(key)
-  return key:match("_BASIC_ATTACK$") ~= nil
+  return key:find("_BASIC_ATTACK", 1, true) ~= nil
 end
 
 -- Whether tile key is a weapon special's.
