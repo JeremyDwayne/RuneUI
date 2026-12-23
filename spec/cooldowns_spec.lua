@@ -899,6 +899,18 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.equal("WEAPON_INSTABILITY", tracker.structOf("WEAPON_INSTABILITY", 5))
   end)
 
+  it("describes a cosmetic override as the form the player has", function()
+    local unlocked, greater = unlocks.create({}), true
+    function unlocked.greater()
+      return greater
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed(presets.INFO)
+    assert.are.equal("MAGIC_GREATER_CHAIN", tracker.structOf("MAGIC_CHAIN", 999))
+    greater = false
+    assert.are.equal("MAGIC_CHAIN", tracker.structOf("MAGIC_CHAIN", 999))
+  end)
+
   it("counts the stages of an ability up to the casts the player has unlocked", function()
     local unlocked = unlocks.create({})
     function unlocked.casts()

@@ -9,6 +9,7 @@ local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
+local spirits = require("src/data/spirits")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -62,6 +63,15 @@ describe("buffhud", function()
     assert.are.same({ false, false, true, false }, inUse())
     on.missingBuffs = false
     assert.are.same({ false, false, false, false }, inUse())
+  end)
+
+  it("counts the spirits up against those the player can have out", function()
+    local saved, tracker, out = settings.load(fakeStore()), auras.tracker(), nil
+    function tracker.setConjures(n)
+      out = n
+    end
+    build(saved, modules.state(saved, {}), tracker, {}, {}).update()
+    assert.are.equal(#spirits.LIST, out)
   end)
 
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()

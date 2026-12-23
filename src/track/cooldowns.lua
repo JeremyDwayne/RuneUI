@@ -180,6 +180,18 @@ local function barSlot(a, icon, slots, greater)
   end
 end
 
+-- The name of the struct that describes ability a while its tile shows icon, for src/game/adapter abilityInfo: that of
+-- the form with the icon, such as Greater Sunshine's, or for an icon no form has, such as a cosmetic override's, that
+-- of the form the player has. greater is as barSlot takes it.
+local function structOf(a, icon, greater)
+  for _, form in ipairs(a.forms or NO_FORMS) do
+    if form.icon == icon and form.struct ~= nil then
+      return form.struct
+    end
+  end
+  return greater and a.forms ~= nil and a.forms[2].struct or a.struct
+end
+
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
 -- once whether a cooldown, the global cooldown, the queued ability or the weapon style changed since the last call.
 -- fromEssence(key), which may be left out, says whether the player uses a weapon special from an Essence of Finality
@@ -592,16 +604,9 @@ function cooldowns.tracker(fromEssence, unlocked)
     }
   end
 
-  -- The name of the struct that describes the ability with key while its tile shows icon, for src/game/adapter
-  -- abilityInfo: that of the form with the icon, such as Greater Sunshine's, else the ability's own.
+  -- The name of the struct that describes the ability with key while its tile shows icon, or key with none known.
   function tracker.structOf(key, icon)
-    local a = abilities[key] or NO_COOLDOWN
-    for _, form in ipairs(a.forms or NO_FORMS) do
-      if form.icon == icon and form.struct ~= nil then
-        return form.struct
-      end
-    end
-    return a.struct or key
+    return structOf(abilities[key] or NO_COOLDOWN, icon, unlocked.greater(key)) or key
   end
 
   -- The src/track/auras model of the running buff of the ability with key, found by src/track/buffmatch through

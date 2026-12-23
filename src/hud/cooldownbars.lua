@@ -1,7 +1,7 @@
 -- The cooldown bars on the HUD: one src/elements/cooldowngroup element for each saved bar, made when the bar is added
--- and destroyed with it, showing as its rule says and holding only the abilities the player has unlocked, with the
--- special attacks and items only while an action bar holds them. The elements sit in the HUD's element table under
--- the bars' names, so view.arrange and edit mode place them like any other.
+-- and destroyed with it, showing as its rule says and holding only the abilities the player has unlocked or an action
+-- bar holds, with the special attacks and items only while an action bar holds them. The elements sit in the HUD's
+-- element table under the bars' names, so view.arrange and edit mode place them like any other.
 local ammo = require("src/track/ammo")
 local cooldowns = require("src/track/cooldowns")
 local showrules = require("src/track/showrules")

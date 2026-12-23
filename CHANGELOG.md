@@ -32,7 +32,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Spectral Scythe and Dismember count only the casts you have unlocked, such as 2/2.
 - Melee abilities show by your Attack level, and an ability a codex, a quest or a reward shop gives shows once you have it, such as Smoke Tendrils, Corruption Shot or Sunshine. One on your action bar always shows.
 - The spirits' tracker counts up to how many your Necromancy level lets you have out.
-- An ability you have the greater form of shows that form's name and icon, and its tooltip describes the form shown.
+- Sunshine, Death's Swiftness, Concentrated Blast, Chain, Sonic Wave and Ricochet show their greater form's name and icon once you have it, and a tooltip describes the form shown.
 - An ability on a cooldown bar keeps its own icon and keybind when its cooldown starts on the same tick as a basic attack. Dismember could turn into Basic Attack until you next used it, and one saved that way is put right as RuneUI loads.
 - The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
 - The Slayer counter, the escape menu, the instance and boss timers, the gravestone timer and group invites take your window colours and opacity, like every other window.

@@ -346,8 +346,8 @@ function abilitybook.create(client)
 
   -- Every ability as a src/options/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name:
   -- the books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
-  -- cooldown var, and structs lists { struct, level } for each form of one of the books'. A stand-in that neither the
-  -- client nor src/data/presets names is left out. Read only.
+  -- cooldown var, and structs lists { struct, level } for each form of an ability that is no spell or weapon special. A
+  -- stand-in that neither the client nor src/data/presets names is left out. Read only.
   function book.rows()
     if complete then
       return read

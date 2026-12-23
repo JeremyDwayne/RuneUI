@@ -1,0 +1,86 @@
+-- Loaded before the fake, whose id table holds fewer kinds of names than the game interfaces need.
+require("src/game/interfaces")
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local abilities = require("src/hud/abilities")
+local adapter = require("src/game/adapter")
+local settings = require("src/settings/settings")
+
+local ABILITY = "COMBATV2_ABILITY_"
+local MELEE = "COMBATV2_ABILITIES_MELEE_ABILITY_DISPLAY_LIST"
+
+describe("abilities", function()
+  before_each(fake.reset)
+
+  it("reads what the player has once the books are read, and again after an unlock, a level or a login", function()
+    local game = {
+      levels = { ATTACK = 99, NECROMANCY = 99 },
+      vars = { [ABILITY .. "STRENGTH_CHAOS_ROAR_UNLOCKED"] = 0 },
+      finished = false,
+    }
+    local kept = {}
+    local function stub(name, fn)
+      kept[name], adapter[name] = adapter[name], fn
+    end
+    finally(function()
+      for name, fn in pairs(kept) do
+        adapter[name] = fn
+      end
+    end)
+    stub("abilityBook", function(enum)
+      local melee = enum == MELEE
+      return {
+        { struct = ABILITY .. "STRENGTH_CHAOS_ROAR", name = "Chaos Roar", icon = 1, level = 92 },
+        { struct = ABILITY .. "DEFENCE_NATURAL_INSTINCT", name = "Natural Instinct", icon = 2, level = 85 },
+        { struct = ABILITY .. "STRENGTH_DISMEMBER", name = "Dismember", icon = 3, level = 50 },
+      },
+        melee
+    end)
+    stub("abilityStruct", function() end)
+    stub("hasCooldown", function()
+      return true
+    end)
+    stub("weaponSpecial", function() end)
+    stub("skillLevel", function(skill)
+      return game.levels[skill]
+    end)
+    stub("varbit", function(name)
+      return game.vars[name] and { base = "UNLOCKS", mask = 1 }
+    end)
+    stub("playerVar", function(name)
+      return game.vars[name]
+    end)
+    stub("quest", function(name)
+      return name == "WORLD_WAKES" and { finished = game.finished, base = "QUEST" } or nil
+    end)
+
+    local s = abilities.create(settings.load(fakeStore()))
+    local function has()
+      return { s.tracker.onBar("STRENGTH_CHAOS_ROAR", {}), s.tracker.onBar("DEFENCE_NATURAL_INSTINCT", {}) }
+    end
+    s.onLogin()
+    for _ = 1, 20 do
+      s.tick(true)
+    end
+    assert.are.same({ false, false }, has())
+    assert.are.equal("STRENGTH_DISMEMBER", s.tracker.structOf("MELEE_DISMEMBER", 3))
+    game.vars[ABILITY .. "STRENGTH_CHAOS_ROAR_UNLOCKED"] = 1
+    s.tick(true)
+    assert.are.same({ false, false }, has())
+    s.onVar("UNLOCKS", 0, 1)
+    s.tick(true)
+    assert.are.same({ true, false }, has())
+    game.finished = true
+    s.onVar("QUEST", 0, 1)
+    s.tick(true)
+    assert.are.same({ true, true }, has())
+    game.levels.ATTACK = 91
+    fake.fire("SkillTransmit", { oldGameplayLevel = 99, newGameplayLevel = 91 })
+    s.tick(true)
+    assert.are.same({ false, true }, has())
+    game.levels.ATTACK = 99
+    s.onLogin()
+    s.tick(true)
+    assert.are.same({ true, true }, has())
+  end)
+end)

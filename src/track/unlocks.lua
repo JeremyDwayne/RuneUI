@@ -109,7 +109,9 @@ function unlocks.create(client)
     local quest = QUESTS[struct] and client.quest(QUESTS[struct])
     if quest ~= nil then
       need.quest = QUESTS[struct]
-      bases[quest.base or need.quest] = true
+      if quest.base ~= nil then
+        bases[quest.base] = true
+      end
     end
     return need
   end
@@ -199,6 +201,7 @@ function unlocks.create(client)
     end
     for key, struct in pairs(GREATER) do
       local value = client.var(STRUCT .. struct .. UNLOCKED)
+      greater[key] = nil
       if value ~= nil then
         greater[key] = value ~= 0
       end

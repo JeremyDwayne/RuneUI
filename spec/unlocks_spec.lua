@@ -201,6 +201,10 @@ describe("unlocks", function()
     c.vars[CHAIN] = 1
     u.refresh()
     assert.is_true(u.greater("MAGIC_CHAIN"))
+    -- The client lacks Greater Ricochet's var, and no other character's reads stay once a var no longer reads.
+    c.vars[CHAIN] = nil
+    u.refresh()
+    assert.are.same({}, { u.greater("RANGED_RICOCHET"), u.greater("MAGIC_CHAIN") })
   end)
 
   it("gives Surge or Escape one charge while its codex's var reads 0, and watches the var's base", function()
