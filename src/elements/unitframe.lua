@@ -11,7 +11,8 @@ local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.COLOURS
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
--- The least height the prayer bar leaves the health bar.
+-- The least height the prayer bar leaves the health bar, unless the frame is too short for that, where the prayer bar
+-- takes a third.
 local MIN_HEALTH = 12
 -- Game frame: the 2px window border the game draws round its action bars. The right side is the left one flipped.
 local GAME_EDGE = 2
@@ -128,7 +129,7 @@ local function unitFrame(root, kind, power)
       local points = labels.points(look.labels[parts[2].id], look, parts[2].role)
       w = math.max(w, labels.numberWidth(text, points, look.family) + 1)
     end
-    local nameW = bounds.w - w - VALUE_GAP
+    local nameW = math.max(0, bounds.w - w - VALUE_GAP)
     local moved = parts[1].spot.w ~= nameW or parts[2].spot.w ~= w
     parts[1].spot.w, parts[2].spot.w = nameW, w
     return moved
@@ -136,7 +137,7 @@ local function unitFrame(root, kind, power)
 
   local function resize(w, h, prayerHeight)
     local inner = w - 2
-    prayerBar.h = power and math.min(prayerHeight, h - 3 - MIN_HEALTH) or 0
+    prayerBar.h = power and math.min(prayerHeight, math.max(h - 3 - MIN_HEALTH, (h - 3) // 3)) or 0
     healthBar.h = power and h - prayerBar.h - 3 or h - 2
     prayerBar.y = healthBar.h + 2
     draw.size(layer, w, h)
@@ -162,10 +163,10 @@ local function unitFrame(root, kind, power)
       local h = math.max(part.bar.h, part.spot.h)
       local y = math.min(part.bar.y, bounds.h - 1 - h)
       local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
-      part.right = x + w
+      part.w, part.right = w, x + w
       part.centre = column == 1 and x + w / 2 or nil
       part.left = column == 0 and x or nil
-      set(part.label, "hidden", not text.on)
+      set(part.label, "hidden", not text.on or w <= 0)
     end
   end
 
@@ -192,6 +193,22 @@ local function unitFrame(root, kind, power)
   local function showText(part, content)
     part.text = content
     set(part.label, "content", content)
+  end
+
+  -- Shows whole as the name, cut where a word of it is wider than its room, as the client wraps text only at a space.
+  local function showName(whole)
+    local part = parts[1]
+    if whole == part.whole and part.w == part.cutTo then
+      return
+    end
+    part.whole, part.cutTo = whole, part.w
+    local text = whole
+    for word in (whole or ""):gmatch("%S+") do
+      if labels.cut(word, part.w, part.style.points) ~= word then
+        text = labels.cut(whole, part.w, part.style.points)
+      end
+    end
+    showText(part, text)
   end
 
   -- Makes room for text as the value of the model whose id this is, never less than for its last. Returns the width the
@@ -223,7 +240,7 @@ local function unitFrame(root, kind, power)
     healthBar.goal = model.fill
     colourHealth()
     frame.fit(model.id, model.valueText)
-    showText(parts[1], model.name)
+    showName(model.name)
     showText(parts[2], model.valueText)
     if power then
       set(prayerTrack, "hidden", model.prayerText == nil)
@@ -274,6 +291,9 @@ local function unitFrame(root, kind, power)
     set(border, "hidden", look.border == "none")
     draw.hideAll(game.parts, look.border ~= "game")
     placeLabels()
+    -- The text size may have changed with the look, and with it what fits.
+    parts[1].cutTo = nil
+    showName(parts[1].whole)
     styleLabels()
     return moved
   end

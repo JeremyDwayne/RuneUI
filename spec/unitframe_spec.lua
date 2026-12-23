@@ -55,6 +55,33 @@ describe("unitframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("draws in any size a frame can be set to", function()
+    local elements = frames()
+    for _, size in ipairs({ { 10, 4 }, { 10, 2000 }, { 90, 14 }, { 4000, 4 }, { 4000, 2000 } }) do
+      for _, prayer in ipairs({ 1, 6, 2000 }) do
+        local sizes = { playerWidth = size[1], playerHeight = size[2], prayerHeight = prayer, border = "game" }
+        view.setLook(elements, look(sizes))
+        for _, c in ipairs(fake.created) do
+          assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0, table.concat(size, " by "))
+        end
+      end
+    end
+  end)
+
+  it("cuts a name with a word too long for its room, and hides one with no room", function()
+    local target = frames().target
+    local function name(width)
+      view.setLook({ target }, look({ targetWidth = width }))
+      return fake.find(function(c, d)
+        return d.parent == target.layer and fake.shown(c) and type(d.content) == "string" and d.content:find("^Av")
+      end)
+    end
+    assert.are.equal("Aviansie", name(250).content)
+    assert.are.equal("Avia", name(150).content)
+    assert.is_nil(name(90))
+    assert.are.equal("Aviansie", name(250).content)
+  end)
+
   it("widens the health text's box to what it holds, taking the room from the name, until the next target", function()
     local target = frames().target
     local function boxes(id, text)
@@ -68,23 +95,28 @@ describe("unitframe", function()
     assert.are.same({ 140, 95, 244 }, boxes(2, "9,999"))
   end)
 
-  it("draws the prayer bar in its height and colour, leaving the health bar at least 12 px", function()
-    local elements = frames()
-    local function heights(changes)
-      changes.texture = "flat"
-      view.setLook(elements, look(changes))
-      local prayer = fake.find(function(c, d)
-        return c.parent == elements.player.layer and d.rgb == (changes.prayerColour or style.FRAME_COLOURS.prayer)
-      end)
-      local health = fake.find(function(c, d)
-        return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.player
-      end)
-      return { health.height, prayer.y, prayer.height, elements.player.bounds.h }
+  it(
+    "draws the prayer bar in its height and colour, leaving the health bar at least 12 px where there is room",
+    function()
+      local elements = frames()
+      local function heights(changes)
+        changes.texture = "flat"
+        view.setLook(elements, look(changes))
+        local prayer = fake.find(function(c, d)
+          return c.parent == elements.player.layer and d.rgb == (changes.prayerColour or style.FRAME_COLOURS.prayer)
+        end)
+        local health = fake.find(function(c, d)
+          return c.parent == elements.player.layer and d.rgb == style.FRAME_COLOURS.player
+        end)
+        return { health.height, prayer.y, prayer.height, elements.player.bounds.h }
+      end
+      assert.are.same({ 29, 31, 6, 38 }, heights({}))
+      assert.are.same({ 21, 23, 14, 38 }, heights({ prayerHeight = 14, prayerColour = 0x3a8dde }))
+      assert.are.same({ 12, 14, 15, 30 }, heights({ prayerHeight = 24, playerHeight = 30 }))
+      -- A frame too short for that gives the prayer bar a third.
+      assert.are.same({ 8, 10, 3, 14 }, heights({ prayerHeight = 6, playerHeight = 14 }))
     end
-    assert.are.same({ 29, 31, 6, 38 }, heights({}))
-    assert.are.same({ 21, 23, 14, 38 }, heights({ prayerHeight = 14, prayerColour = 0x3a8dde }))
-    assert.are.same({ 12, 14, 15, 30 }, heights({ prayerHeight = 24, playerHeight = 30 }))
-  end)
+  )
 
   it("shows the prayer label over its bar once turned on, dark over a bright fill", function()
     local elements = frames()

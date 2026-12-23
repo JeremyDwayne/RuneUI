@@ -19,12 +19,14 @@ local whole = util.whole
 savedappearance.TEXTURES = { "flat", "vertical", "horizontal" }
 -- Points every HUD text role moves from its size.
 local TEXT_STEP = { min = -3, max = 6 }
-savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
+-- The range of a player or target frame's width and height and of the prayer bar's height: as wide as a frame still
+-- draws, since how big one looks right is the player's choice.
+savedappearance.FRAME_WIDTH = { min = 10, max = 4000 }
+savedappearance.FRAME_HEIGHT = { min = 4, max = 2000 }
+savedappearance.PRAYER_HEIGHT = { min = 1, max = 2000 }
 -- The damage meter's width, and how many ability rows it is tall.
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
-savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
-savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
 -- The sides of the target's nameplate its debuffs go on, and how many to a row.
