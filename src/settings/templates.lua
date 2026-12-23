@@ -1,8 +1,7 @@
 -- The profiles a player can start from: Endgame, which keeps an overload up, Leveling, which adds the combat potions
--- a player levels with, and Skilling, which hides the combat HUD and keeps up a familiar. A new install gets all
+-- a player levels with, and Skilling, which hides the combat HUD and reminds of a familiar. A new install gets all
 -- three with Endgame in use, and the Manage profiles page adds a profile from any of them. Pure: reads and writes go
 -- through a store with get(key), set(key, table) and delete(key).
-local bardefs = require("src/settings/bardefs")
 local buffmatch = require("src/track/buffmatch")
 local ids = require("src/data/ids")
 local modules = require("src/data/modules")
@@ -25,9 +24,9 @@ for _, familyID in ipairs({ "attack", "strength", "defence", "ranged", "magic", 
   LEVELING[#LEVELING + 1] = familyID
 end
 local SKILLING = { "familiar" }
--- The src/data/modules Skilling turns off, and the resource bars it keeps on.
-local SKILLING_OFF = { "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }
-local SKILLING_BARS = { familiarLife = true, familiarPoints = true }
+-- The src/data/modules Skilling turns off.
+local SKILLING_OFF =
+  { "playerFrame", "targetFrame", "cooldownBars", "resourceBars", "castBar", "playerDebuffs", "targetDebuffs" }
 
 -- The Buffs page's lists a template starts with, each { sprite, row, gear }: buffs on you as sprites, or minus item
 -- ids for buffs the buff bar shows as an item, by the row src/settings/savedauras files them in. gear marks endgame
@@ -114,16 +113,11 @@ local function fillAuras(s, withGear, rows)
   end
 end
 
--- Skilling: the unit frames, cooldown bars and debuff rows off, and every resource bar off but the familiar's, the
--- cast bar's own switch being the Cast bar module, keeping up its families with no target too.
+-- Skilling: the unit frames, cooldown, resource and cast bars and debuff rows off, keeping up its families with no
+-- target too.
 local function skilling(s)
   for _, id in ipairs(SKILLING_OFF) do
     modules.set(s, id, false)
-  end
-  for _, def in ipairs(bardefs.BARS) do
-    if not SKILLING_BARS[def.name] then
-      s.setBar(def.name, "on", false)
-    end
   end
   s.setMissingBuffs(SKILLING)
   fillAuras(s, true, SKILLING_ROWS)

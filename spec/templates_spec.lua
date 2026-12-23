@@ -179,16 +179,11 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
-  it("hides the combat HUD in Skilling, keeping the familiar and its reminder", function()
+  it("hides the combat HUD in Skilling, the familiar's bars too, keeping the familiar's reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
     assert.are.same({ "familiar" }, missing.families)
-    local on = {}
-    for name, bar in pairs(s.bars()) do
-      on[name] = bar.on or nil
-    end
-    assert.are.same({ familiarLife = true, familiarPoints = true }, on)
     local state = modules.state(s, {})
     local off = {}
     for _, module in ipairs(modules.LIST) do
@@ -198,6 +193,7 @@ describe("templates", function()
       "playerFrame",
       "targetFrame",
       "cooldownBars",
+      "resourceBars",
       "castBar",
       "ammo",
       "playerDebuffs",
@@ -205,8 +201,8 @@ describe("templates", function()
       "meter",
     }, off)
     local look = s.appearance()
-    for _, id in ipairs({ "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }) do
-      look[id] = true
+    for _, id in ipairs(off) do
+      look[id] = defaults.appearance()[id]
     end
     local sized = defaults.appearance()
     sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 40, 220, 40
@@ -214,9 +210,11 @@ describe("templates", function()
     assert.are.same(sized, look)
   end)
 
-  it("keeps each Skilling bar as it starts, so turning the cooldown bars on shows the defaults", function()
+  it("keeps each Skilling bar as it starts, so turning the bars on shows the defaults", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
+    modules.set(s, "castBar", true)
+    assert.are.same(defaults.bars(), s.bars())
     assert.are.same(defaults.groupNames(), s.groupNames())
     for _, name in ipairs(defaults.groupNames()) do
       assert.are.same(defaults.group(name), s.group(name))
