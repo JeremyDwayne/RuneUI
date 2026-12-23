@@ -56,10 +56,9 @@ local NECRO_WEAPON = "WEAPON_NECRO_"
 local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
 local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
--- Abilities with two charges once the player has unlocked the second, each recharging on its own timer of
--- RECHARGE_TICKS. The base var pair ends when the first charge returns and the _CHARGE2 pair when the second does.
+-- Abilities with two charges once the player has unlocked the second, each recharging on its own timer. The base var
+-- pair ends when the first charge returns and the _CHARGE2 pair when the second does.
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
-local RECHARGE_TICKS = 17
 
 -- Abilities cast in stages. Each recast opens with COMBATV2_ABILITY_<KEY>_RECAST_<n>_ACTIVE and a short lockout var
 -- pair, while the base pair holds the cooldown after the last stage.
@@ -144,6 +143,13 @@ end
 -- Seconds left, rounded up so a cooling tile never reads 0. Integer maths avoids 0.6 float error.
 local function secondsLeft(ticks)
   return math.ceil(ticks * 6 / 10)
+end
+
+-- The ticks one charge of a, what a tracker knows of an ability in CHARGES, takes to return: from the latest use of
+-- either charge to the end of the _CHARGE2 pair, which each use moves. The Mobile perk halves it. nil before a use.
+local function rechargeTicks(a)
+  local used = math.max(a.start or 0, a.chargedStart or 0)
+  return used > 0 and a.charged ~= nil and a.charged > used and a.charged - used or nil
 end
 
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
@@ -257,6 +263,8 @@ function cooldowns.tracker(fromEssence, unlocked)
     if edge == "START" then
       if key == base then
         a.start = new
+      elseif not recast then
+        a.chargedStart = new
       end
       -- START holds the tick the ability fired. One behind the clock is a running cooldown another ability shortened,
       -- as Piercing Shot does Snipe's.
@@ -499,11 +507,12 @@ function cooldowns.tracker(fromEssence, unlocked)
         charges = 1
       end
       count = tostring(charges)
+      local length = rechargeTicks(a)
       if charges < 2 then
         local returning = charges == 0 and left or second
-        recharge = { remaining = returning * 6 / 10, length = RECHARGE_TICKS * 6 / 10 }
+        recharge = { remaining = returning * 6 / 10, length = math.max(length or 0, returning) * 6 / 10 }
       end
-      cooldown = secondsLeft(RECHARGE_TICKS)
+      cooldown = length and secondsLeft(length) or cooldown
     elseif STAGES[key] and a.stage ~= nil then
       -- An open stage counts down its own lockout, as "2/3", or "2/2" without the last cast unlocked.
       left = ticksTo(a.lockout)
