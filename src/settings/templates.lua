@@ -362,6 +362,7 @@ function templates.install(store, windowWidth)
     return false
   end
   local list = profiles.load(store)
+  list.countCharacters()
   list.rename(profiles.DEFAULT, templates.START.name)
   templates.write(list.store(profiles.DEFAULT), templates.START, windowWidth)
   return true

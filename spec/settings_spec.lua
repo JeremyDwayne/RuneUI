@@ -364,6 +364,47 @@ describe("settings", function()
     assert.are.equal("resource", s.anchors().stacks.target)
   end)
 
+  it("tries a template without saving it, and puts every setting back when it ends", function()
+    local store = fakeStore()
+    templates.install(store)
+    local s = settings.load(store)
+    s.setAppearance("playerWidth", 180)
+    local function read()
+      return { s.appearance(), s.bars(), s.positions(), s.anchors(), s.missingBuffs(), s.group("major") }
+    end
+    local before, writes = read(), store.writes
+    s.tryTemplate(templates.named("Endgame"))
+    s.setAppearance("playerWidth", 300)
+    s.setGroup("major", "size", 50)
+    assert.are.same({ 300, true, writes }, { s.appearance().playerWidth, s.appearance().meter, store.writes })
+    assert.are.same({ true, false }, { s.endTrial(), s.endTrial() })
+    assert.are.same(before, read())
+  end)
+
+  it("saves what was tried over a new install's profile, and as another once a character has one", function()
+    local store = fakeStore()
+    templates.install(store)
+    local s = settings.load(store)
+    -- Saves width as a profile named name, and gives the names of every profile and the widths of those named.
+    local function keep(name, width)
+      s.tryTemplate(templates.named("Leveling"))
+      s.setAppearance("playerWidth", width)
+      s.keepTrial(name)
+      local names, widths = {}, {}
+      for i, entry in ipairs(s.profiles().list()) do
+        names[i], widths[i] = entry.name, s.profiles().store(entry.id).get("appearance").playerWidth
+      end
+      return { names, widths, s.appearance().playerWidth }
+    end
+    s.setCharacter("Main")
+    assert.are.same({ { "First" }, { 300 }, 300 }, keep("First", 300))
+    assert.are.same({ { "First", "Second" }, { 300, 180 }, 180 }, keep("Second", 180))
+    assert.is_false(s.profiles().isNew())
+    -- A new character starts on the first profile, and stays new.
+    assert.is_true(s.setCharacter("Alt"))
+    assert.are.same({ 300, true }, { s.appearance().playerWidth, s.profiles().isNew() })
+  end)
+
   it("places the damage meter by its own width as only the positions are reset", function()
     local s = settings.load(fakeStore(), 1041, 2100)
     s.setAppearance("meterWidth", 480)
