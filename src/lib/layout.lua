@@ -1,6 +1,7 @@
 -- Pure geometry for HUD anchors and snapping. Rects are { x, y, w, h } in UI units from the game window's
 -- bottom center, the space saved positions use. An anchor is { target, side, align, gap, offset }: the
 -- element sits gap pixels outside target's side, with its align edge or center offset from target's.
+local grows = require("src/lib/grows")
 local util = require("src/lib/util")
 
 local layout = {}
@@ -154,124 +155,109 @@ function layout.capture(child, target, side, align)
   return anchor
 end
 
--- Tile layout for a cooldown group of count tiles, each size wide with gap between, in rows of up to perRow centred
--- on its axis, that stack in the grow direction: "down" or "up" rows, or "left" or "right" columns. The box fits max
--- tiles, or more when count or perRow is larger. Returns { w, h, originX, originY, tiles = { { x, y } }, bounds }:
--- the group's place is the box's point at the origin, which keeps the edge opposite grow still as rows are added.
-function layout.grid(count, size, gap, perRow, grow, max, least)
-  local step = size + gap
-  local vertical = grow == "up" or grow == "down"
-  local along = (perRow > max and perRow or math.min(max, perRow)) * step - gap
-  local across = math.ceil(math.max(max, count) / perRow) * step - gap
-  local extra = across - (math.ceil(max / perRow) * step - gap)
-  local w = vertical and along or across
-  local h = vertical and across or along
-
-  -- x, y of a span along and across the axis, flipping across from the far edge for up and left.
-  local function place(alongAt, acrossAt, acrossSize)
-    if grow == "up" then
-      return alongAt, h - acrossAt - acrossSize
-    end
-    if grow == "left" then
-      return w - acrossAt - acrossSize, alongAt
-    end
-    if vertical then
-      return alongAt, acrossAt
-    end
-    return acrossAt, alongAt
+-- Where cell at of n sits on an axis with room for room cells, step apart, that run toward "right" or "down" from its
+-- start, "left" or "up" from its end, or "center" round its middle. With no way to run, it is the first.
+local function spot(toward, room, n, at, step)
+  if toward == "left" or toward == "up" then
+    return (room - 1 - at) * step
   end
-
-  local tiles = {}
-  for i = 0, count - 1 do
-    local row = i // perRow
-    local inRow = math.min(perRow, count - row * perRow)
-    local x, y = place((along - (inRow * step - gap)) // 2 + (i % perRow) * step, row * step, size)
-    tiles[#tiles + 1] = { x = x, y = y }
-  end
-
-  -- bounds spans the shown tiles from the origin, as wide as least tiles when fewer show. An empty group's are one
-  -- row deep with their sides meeting at the axis.
-  local widest = count == 0 and 0 or math.min(math.max(count, least or 0), perRow) * step - gap
-  local deep = math.max(1, math.ceil(count / perRow)) * step - gap
-  local bx, by = place((along - widest) // 2, 0, deep)
-  local originX, originY = grow == "left" and extra or 0, grow == "up" and extra or 0
-  local bounds = {
-    x = bx - originX,
-    y = by - originY,
-    w = vertical and widest or deep,
-    h = vertical and deep or widest,
-  }
-  return { w = w, h = h, originX = originX, originY = originY, tiles = tiles, bounds = bounds }
+  return (toward == "center" and (room - n) * step // 2 or 0) + at * step
 end
 
--- box, a layout.grid or layout.line, in a layer with reach pixels more on every side for what is drawn past its tiles,
--- such as a border outside them. Its place and bounds stay where they are. Changes box and returns it.
-function layout.widen(box, reach)
-  box.w, box.h = box.w + 2 * reach, box.h + 2 * reach
-  box.originX, box.originY = box.originX + reach, box.originY + reach
-  if box.tiles ~= nil then
-    for _, tile in ipairs(box.tiles) do
-      tile.x, tile.y = tile.x + reach, tile.y + reach
-    end
+-- The box round the cells of lines lines, the longest of them n long, in layout.cells g, from its place.
+local function span(g, n, lines)
+  local column = g.way.column
+  local across, down = column and lines or n, column and n or lines
+  local wide, high = column and g.lines or g.room, column and g.room or g.lines
+  local x = math.min(spot(g.way.x, wide, across, 0, g.stepX), spot(g.way.x, wide, across, across - 1, g.stepX))
+  local y = math.min(spot(g.way.y, high, down, 0, g.stepY), spot(g.way.y, high, down, down - 1, g.stepY))
+  return { x = g.x + x, y = g.y + y, w = (across - 1) * g.stepX + g.w, h = (down - 1) * g.stepY + g.h }
+end
+
+-- Lays out g and returns it: count cells of at most max, each w by h and stepX and stepY from the next, that grow the
+-- way of grow, a src/lib/grows id, with up to per in a line where it stacks lines. They start in the room for room
+-- cells by lines lines at x, y from the element's place, at the end they grow from. margin is the space the layer
+-- keeps round every cell, and least the cells a shorter line's bounds are as long as.
+--
+-- Adds the layer's size, layerW and layerH, the place's point in it, originX and originY, still at any count, and
+-- bounds, the box round the cells shown from the place, at least one.
+function layout.cells(g)
+  g.way = grows.BY_ID[g.grow]
+  g.per = g.way.stacks and g.per or g.max
+  local full = span(g, math.min(g.max, g.per), math.ceil(g.max / g.per))
+  g.originX, g.originY = math.max(0, g.margin - full.x), math.max(0, g.margin - full.y)
+  g.layerW, g.layerH = g.originX + full.x + full.w + g.margin, g.originY + full.y + full.h + g.margin
+  local shown = math.max(1, g.count)
+  g.bounds = span(g, math.min(math.max(shown, g.least or 0), g.per), math.ceil(shown / g.per))
+  return g
+end
+
+-- The top left in its layer of cell i of layout.cells g.
+function layout.at(g, i)
+  local way, line, at = g.way, (i - 1) // g.per, (i - 1) % g.per
+  local n = math.min(g.per, g.count - line * g.per)
+  local x, y
+  if way.column then
+    x, y = spot(way.x, g.lines, 1, line, g.stepX), spot(way.y, g.room, n, at, g.stepY)
   else
-    box.x, box.y = box.x + reach, box.y + reach
+    x, y = spot(way.x, g.room, n, at, g.stepX), spot(way.y, g.lines, 1, line, g.stepY)
   end
-  return box
+  return g.originX + g.x + x, g.originY + g.y + y
 end
 
--- The way each icon of a layout.line goes from the last, across and down.
-local LINE_STEPS = {
-  default = { 1, 0 },
-  center = { 1, 0 },
-  right = { 1, 0 },
-  left = { -1, 0 },
-  down = { 0, 1 },
-  up = { 0, -1 },
-}
+-- The layout.cells of a cooldown bar's count icons, each size wide with gap between, in lines of up to per. The room
+-- it starts in, roomW wide, holds a line of per and as many lines as max icons fill, so the edge opposite its second
+-- way stays still as lines are added. An empty bar's bounds are one line deep with their ends meeting in its middle.
+function layout.grid(count, size, gap, per, grow, max, least)
+  local step, lines, most = size + gap, math.ceil(max / per), math.max(max, count)
+  local g = { count = count, max = most, per = per, grow = grow, room = per, lines = lines, least = least }
+  g.x, g.y, g.w, g.h, g.stepX, g.stepY, g.margin = 0, 0, size, size, step, step, 0
+  layout.cells(g)
+  g.roomW = (g.way.column and lines or per) * step - gap
+  if count == 0 then
+    local b = span(g, per, 1)
+    if g.way.column then
+      b.y, b.h = b.y + b.h // 2, 0
+    else
+      b.x, b.w = b.x + b.w // 2, 0
+    end
+    g.bounds = b
+  end
+  return g
+end
 
--- The layout of count icons in a line of up to max, each size square over foot pixels of its own, gap apart in a layer
--- with a margin, and spread more, nil for none, about the place a line gap apart has. They run the way of grow from
--- where one alone sits at align, or both ways for "center", or gather at align for "default". Returns x and y, the
--- first icon's, stepX and stepY to the next, the layer's w and h, originX and originY, the line's place in it at any
--- count, and from there bounds, the box round the icons, at least one, and hold, that of the one they run from, nil for
--- "default".
-function layout.line(count, max, size, foot, gap, margin, align, grow, spread)
+-- g, a layout.cells, in a layer with reach pixels more on every side for what is drawn past its cells, such as a
+-- border outside them. Its place and bounds stay where they are. Changes g and returns it.
+function layout.widen(g, reach)
+  g.layerW, g.layerH = g.layerW + 2 * reach, g.layerH + 2 * reach
+  g.originX, g.originY = g.originX + reach, g.originY + reach
+  return g
+end
+
+-- The layout.cells of count icons of up to max, each size square over foot pixels of its own, gap apart in a layer
+-- with a margin, and spread more, nil for none, about the place a line gap apart has. They grow the way of grow, in
+-- lines of up to per, from where one alone sits at align, or gather in one line at align for "default". hold is the
+-- box of the icon they grow from, nil for "default".
+function layout.line(count, max, size, foot, gap, margin, align, grow, spread, per)
   spread = spread or 0
-  local step = size + gap + spread
-  local stepX, stepY = LINE_STEPS[grow][1] * step, LINE_STEPS[grow][2] * (step + foot)
-
-  -- The left side of the first of n icons, from the line's place.
+  local step, gathers = size + gap + spread, grow == "default"
+  -- The left side of the first of n icons gathered at align.
   local function first(n)
-    local spare = max * (size + gap) + spread - (grow == "default" and n or 1) * step
-    local x = margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
-    return grow == "center" and x - (n - 1) * step // 2 or x
+    local spare = max * (size + gap) + spread - n * step
+    return margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
   end
-
-  -- The box round n icons, from the line's place.
-  local function box(n)
-    local x, y = (n - 1) * stepX, (n - 1) * stepY
-    return {
-      x = first(n) + math.min(0, x),
-      y = margin + math.min(0, y),
-      w = size + math.abs(x),
-      h = size + foot + math.abs(y),
-    }
+  local g =
+    { count = math.max(1, count), max = max, per = per, grow = gathers and "right" or grow, room = 1, lines = 1 }
+  g.x, g.y, g.w, g.h, g.margin = first(gathers and max or 1), margin, size, size + foot, margin
+  g.stepX, g.stepY = step, step + foot
+  layout.cells(g)
+  if gathers then
+    g.x = first(g.count)
+    g.bounds.x = g.x
+  else
+    g.hold = span(g, 1, 1)
   end
-
-  local shown, full = math.max(1, count), box(max)
-  local originX, originY = math.max(0, margin - full.x), margin - full.y
-  return {
-    x = originX + first(shown),
-    y = originY + margin,
-    stepX = stepX,
-    stepY = stepY,
-    originX = originX,
-    originY = originY,
-    w = originX + full.x + full.w + margin,
-    h = originY + full.y + full.h + margin,
-    bounds = box(shown),
-    hold = grow ~= "default" and box(1) or nil,
-  }
+  return g
 end
 
 -- The space layout.beside keeps between a box and the rects it avoids.

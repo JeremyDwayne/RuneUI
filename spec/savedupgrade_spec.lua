@@ -478,24 +478,66 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("keeps each cooldown bar's lines centred the way they grew, once", function()
+    local store = fakeStore({
+      upgraded = { version = 19 },
+      bars = { names = { "custom1", "custom2" } },
+      ["bar/major"] = { title = "Major", grow = "right" },
+      ["bar/rotation"] = { title = "Rotation" },
+      ["bar/custom1"] = { title = "Mine", grow = "up" },
+      ["bar/custom2"] = { title = "Lost", grow = "sideways" },
+    })
+    local function grown()
+      local s, out = settings.load(store), {}
+      for i, name in ipairs({ "major", "rotation", "utility", "custom1", "custom2" }) do
+        out[i] = s.group(name).grow
+      end
+      return out
+    end
+    local centred = { "middleright", "centerdown", "centerdown", "centerup", "centerdown" }
+    assert.are.same(centred, grown())
+    settings.load(store).setGroup("major", "grow", "right")
+    centred[1] = "right"
+    assert.are.same(centred, grown())
+  end)
+
+  it("joins how each group size filled its grid and the directions it grew into one way", function()
+    local store = fakeStore({
+      upgraded = { version = 19 },
+      party = {
+        tiers = {
+          duo = { fill = "rows", growX = "left", growY = "up" },
+          party = { fill = "columns", growX = "left", growY = "down" },
+          large = { fill = "rows" },
+        },
+        grid = { fill = "columns", growY = "up" },
+      },
+    })
+    local tiers = settings.load(store).partyTiers()
+    assert.are.same(
+      { "leftup", "downleft", "rightup", "upright" },
+      { tiers.duo.grow, tiers.party.grow, tiers.large.grow, tiers.raid.grow }
+    )
+  end)
+
   it("keeps an earlier profile's duo and party cells as they drew, but for what it saved", function()
     local function cells(data)
       local tiers = settings.load(fakeStore(data)).partyTiers()
       local out = {}
       for _, id in ipairs({ "duo", "party" }) do
         local t = tiers[id]
-        out[id] = table.concat({ t.w, t.h, t.fill, t.tagPlace, t.tagGrow }, " ")
+        out[id] = table.concat({ t.w, t.h, t.grow, t.tagPlace, t.tagGrow }, " ")
       end
       return out
     end
-    local old = { duo = "112 46 rows in7 row", party = "84 40 rows in7 row" }
+    local old = { duo = "112 46 rightdown in7 row", party = "84 40 rightdown in7 row" }
     assert.are.same(old, cells({ upgraded = { version = 10 } }))
     local saved = { tiers = { party = { w = 90, fill = "columns", tagPlace = "top1" } }, grid = { fill = "columns" } }
     assert.are.same(
-      { duo = "112 46 columns in7 row", party = "90 40 columns top1 row" },
+      { duo = "112 46 downright in7 row", party = "90 40 downright top1 row" },
       cells({ upgraded = { version = 10 }, party = saved })
     )
-    local new = { duo = "120 45 columns left2 column", party = "120 45 columns left2 column" }
+    local new = { duo = "120 45 downright left2 column", party = "120 45 downright left2 column" }
     assert.are.same(new, cells({}))
   end)
 
@@ -505,17 +547,17 @@ describe("savedupgrade", function()
       local out = {}
       for _, id in ipairs({ "large", "raid" }) do
         local t = settings.load(fakeStore(data)).partyTiers()[id]
-        out[id] = table.concat({ t.w, t.h, t.rows, t.fill, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
+        out[id] = table.concat({ t.w, t.h, t.rows, t.grow, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
       end
       return out
     end
-    local new = { large = "120 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
+    local new = { large = "120 40 7 downright left2 3 2 default", raid = "92 32 5 downright in7 3 1 gold" }
     -- Saved whole at the old start, as a save of any size leaves them.
     local large =
       { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row", tagLine = 2 }
     assert.are.same(new, cells({ large = large, raid = { w = 66, h = 22, fill = "rows", colour = "gold" } }))
     assert.are.same(
-      { large = "80 30 4 rows in7 3 2 default", raid = "66 22 5 rows right2 3 2 default" },
+      { large = "80 30 4 rightdown in7 3 2 default", raid = "66 22 5 rightdown right2 3 2 default" },
       cells({ large = { h = 30 }, raid = { tagPlace = "right2" } })
     )
   end)

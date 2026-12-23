@@ -5,6 +5,7 @@
 -- and edit mode place them like any other.
 local ammo = require("src/track/ammo")
 local cooldowns = require("src/track/cooldowns")
+local grows = require("src/lib/grows")
 local presets = require("src/data/presets")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
@@ -13,8 +14,8 @@ local view = require("src/elements/view")
 local cooldownbars = {}
 
 -- The icons each bar stays wide enough for when it shows fewer. The unit frames hang from Rotation's sides and the
--- resource bars take its width, so it keeps the frames apart and the bars readable from the first ability on. One that
--- grows left or right stands its icons in columns, and keeps that height for no more than its list.
+-- resource bars take its width, so it keeps the frames apart and the bars readable from the first ability on. One whose
+-- icons run in columns keeps that height for no more than its list.
 local LEAST = { rotation = 4 }
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings/settings, tracker = src/track/cooldowns
@@ -68,7 +69,7 @@ function cooldownbars.create(deps)
     if keys[name] == nil then
       local list, held = {}, saved.shownKeys(name, style, hands)
       local least, grow, shared = LEAST[name] or 0, saved.group(name).grow, saved.group(name).shared
-      elements[name].least = (grow == "up" or grow == "down") and least or math.min(least, #held)
+      elements[name].least = grows.BY_ID[grow].column and math.min(least, #held) or least
       for _, tileKey in ipairs(held) do
         local key = cooldowns.forHands(tileKey, hands)
         local needs = shared and presets.NEEDS_STYLE[key] or style

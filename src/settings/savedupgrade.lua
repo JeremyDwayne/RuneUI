@@ -20,7 +20,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 19
+local VERSION = 20
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -426,6 +426,9 @@ local OLD_GROUPS = {
   raid = { w = 66, h = 22, columns = 5, rows = 5, fill = "rows", tagPlace = "in4", tagGrow = "row" },
 }
 
+-- How every size's grid filled, which joinGrow reads.
+local START_FILL = "columns"
+
 -- A large group's or a raid's cells the profile changed in none of those take their current start, and others keep
 -- each it has not saved. The tags in a line go with the way they grow.
 local function renewGroups(store)
@@ -439,7 +442,7 @@ local function renewGroups(store)
       changed = changed or own[field] ~= value
     end
     for field in pairs(old) do
-      tier[field] = changed and own[field] or party.TIER_DEFAULTS[id][field]
+      tier[field] = changed and own[field] or party.TIER_DEFAULTS[id][field] or START_FILL
     end
     if not changed then
       tier.tagLine = nil
@@ -623,6 +626,45 @@ local function keepLowBars(store)
   keepAnchors(store, lowAnchors())
 end
 
+-- A cooldown bar's rows grew down or up, and its columns left or right, each centred on the bar's middle.
+local CENTRED = { down = "centerdown", up = "centerup", right = "middleright", left = "middleleft" }
+
+-- Names the centred way each cooldown bar grows, as a bar's lines can also start at one end.
+local function centreBars(store)
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = store.get(key)
+    if type(bar) == "table" and CENTRED[bar.grow] then
+      bar.grow = CENTRED[bar.grow]
+      store.set(key, bar)
+    end
+  end
+end
+
+-- Whether a tier, or the grid every tier once shared, saves field as value.
+local function grew(tier, grid, field, value)
+  return (tier[field] or grid[field]) == value
+end
+
+-- Joins how each size of group filled its grid and the two directions it grew into the one way it grows.
+local function joinGrow(store)
+  local saved = store.get("party")
+  if type(saved) ~= "table" then
+    return
+  end
+  local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
+  for id in pairs(party.TIER_DEFAULTS) do
+    local tier = tableOr(tiers[id])
+    local across = grew(tier, grid, "growX", "left") and "left" or "right"
+    local down = grew(tier, grid, "growY", "up") and "up" or "down"
+    tier.grow = grew(tier, grid, "fill", "rows") and across .. down or down .. across
+    tier.fill, tier.growX, tier.growY = nil, nil, nil
+    tiers[id] = tier
+  end
+  saved.tiers, saved.grid = tiers, nil
+  store.set("party", saved)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -633,6 +675,7 @@ local STEPS = {
   { to = 1, run = refreshLists, new = true },
   { to = 2, run = splitBars, new = true },
   { to = 17, run = keepStart },
+  { to = 20, run = centreBars },
   { to = 3, run = barupgrade.run, new = true },
   { to = 4, run = renameSpecial, new = true },
   { to = 8, run = keepBuffRow },
@@ -646,6 +689,7 @@ local STEPS = {
   { to = 18, run = keepBars },
   { to = 18, run = keepLook },
   { to = 19, run = keepLowBars },
+  { to = 20, run = joinGrow },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.

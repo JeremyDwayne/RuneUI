@@ -57,7 +57,7 @@ describe("party model", function()
   it("fills columns and grows left and up from the far corner of a box that fits every tier", function()
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt", "Ysolde", "Tamsin", "Corwin"))
-    local grid = { fill = "columns", growX = "left", growY = "up" }
+    local grid = { grow = "upleft" }
     local model = tracker.model(ME, samples.withSelf(TIERS, grid))
     assert.are.same({ 406, 208 }, { model.boxW, model.boxH })
     assert.are.same({ 326, 170 }, { model.cells[1].x, model.cells[1].y })
@@ -68,11 +68,29 @@ describe("party model", function()
 
   it("fills and grows each group size its own way, in a box that fits them all", function()
     local tiers = samples.withSelf(TIERS)
-    tiers.party.fill, tiers.party.growX = "columns", "left"
+    tiers.party.grow = "downleft"
     local five = shown(reads("Oakhelm", "Mirelle", "Brunt"), tiers)
     local two = shown(reads("Oakhelm", "Mirelle"), tiers)
     assert.are.same({ five.boxW - 84, 42 }, { five.cells[2].x, five.cells[2].y })
     assert.are.same({ 114, 0, five.boxW }, { two.cells[2].x, two.cells[2].y, two.boxW })
+  end)
+
+  it("runs a size that grows one way past its limit in one line, its first cell staying still", function()
+    for grow, step in pairs({ right = { 82, 0 }, left = { -82, 0 }, down = { 0, 40 }, up = { 0, -40 } }) do
+      local tiers, first = samples.withSelf(TIERS), nil
+      tiers.large.grow, tiers.large.columns, tiers.large.rows = grow, 2, 2
+      for _, group in ipairs({ { "A", "B", "C", "D", "E", "Mirelle" }, { "A", "B", "C", "D", "E", "F", "Mirelle" } }) do
+        local model = shown(reads(table.unpack(group)), tiers)
+        local place = { model.cells[1].x - model.originX, model.cells[1].y - model.originY }
+        first = first or place
+        assert.are.same(first, place, grow)
+        for i, c in ipairs(model.cells) do
+          assert.are.equal(model.cells[1].x + (i - 1) * step[1], c.x, grow)
+          assert.are.equal(model.cells[1].y + (i - 1) * step[2], c.y, grow)
+          assert.is_true(c.x >= 0 and c.y >= 0 and c.x + model.w <= model.boxW and c.y + model.h <= model.boxH)
+        end
+      end
+    end
   end)
 
   it("hides with no members listed, and with only the player's own cell turned off", function()
@@ -291,10 +309,10 @@ describe("party tags", function()
       return out
     end
     for _, place in ipairs({ "left2", "right1", "top3", "bottom2" }) do
-      for _, grow in ipairs({ { "right", "down" }, { "left", "up" } }) do
+      for _, grow in ipairs({ "rightdown", "leftup", "left", "up" }) do
         local tiers = samples.withSelf(TIERS)
         local tier = tiers.party
-        tier.tagPlace, tier.growX, tier.growY = place, grow[1], grow[2]
+        tier.tagPlace, tier.grow = place, grow
         local tracker = party.tracker()
         tracker.read(reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Corwin"))
         local plain = places(tracker.model(ME, tiers))

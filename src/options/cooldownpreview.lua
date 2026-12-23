@@ -119,7 +119,7 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     end
     local shown, look = savedgroups.bar(group), style.look(saved.appearance(), styleName)
     local above, below = 0, 0
-    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
+    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "centerdown", false
     if shown.timers.show == "bars" then
       tiles = firstCooling(tiles, math.max(1, h // (shown.timers.height + 2)))
       shown.timers.grow = "down"

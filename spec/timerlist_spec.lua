@@ -4,6 +4,7 @@ local hudparts = require("src/elements/hudparts")
 local samples = require("spec/support/samples")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
+local layout = require("src/lib/layout")
 local timerlist = require("src/elements/timerlist")
 local util = require("src/lib/util")
 
@@ -124,18 +125,34 @@ describe("timerlist", function()
   end)
 
   it("keeps a list growing up still at its bottom edge, and one growing down at its top", function()
-    local down1 = timerlist.layout(1, 10, 250, 20, "down", 0, 0).bounds
-    local down3 = timerlist.layout(3, 10, 250, 20, "down", 0, 0).bounds
+    local down1 = timerlist.layout(1, 10, 250, 20, "down", 0, 0, 5).bounds
+    local down3 = timerlist.layout(3, 10, 250, 20, "down", 0, 0, 5).bounds
     assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, down1)
     assert.are.same({ x = 0, y = 0, w = 250, h = 64 }, down3)
-    local up1 = timerlist.layout(1, 10, 250, 20, "up", 0, 3)
-    local up3 = timerlist.layout(3, 10, 250, 20, "up", 0, 3)
+    local up1 = timerlist.layout(1, 10, 250, 20, "up", 0, 3, 5)
+    local up3 = timerlist.layout(3, 10, 250, 20, "up", 0, 3, 5)
     assert.are.equal(up1.bounds.y + up1.bounds.h, up3.bounds.y + up3.bounds.h)
     assert.are.same({ x = 0, y = -41, w = 250, h = 64 }, up3.bounds)
     -- The first bar sits at the place's y in the layer, and the rest above it.
-    assert.are.equal(up3.originY + 3, up3.firstY)
-    assert.are.equal(-22, up3.step)
-    assert.is_true(up3.firstY + 9 * up3.step >= 0)
+    local _, y1 = layout.at(up3, 1)
+    local _, y3 = layout.at(up3, 3)
+    assert.are.same({ up3.originY + 3, y1 - 44 }, { y1, y3 })
+    assert.are.equal(0, up3.originY + 3 - 9 * 22)
+  end)
+
+  it("starts another column or row of bars past the most in one, held by the first bar", function()
+    local g = timerlist.layout(5, 10, 250, 20, "downright", 0, 0, 2)
+    assert.are.same({ { 0, 22 }, { 258, 0 }, { 516, 0 } }, {
+      { layout.at(g, 2) },
+      { layout.at(g, 3) },
+      { layout.at(g, 5) },
+    })
+    assert.are.same({ x = 0, y = 0, w = 766, h = 42 }, g.bounds)
+    assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, g.hold)
+    local row = timerlist.layout(3, 10, 250, 20, "left", 0, 0, 2)
+    assert.are.same({ x = -516, y = 0, w = 766, h = 20 }, row.bounds)
+    -- Down and up keep the whole list clear of what it is anchored to.
+    assert.is_nil(timerlist.layout(3, 10, 250, 20, "down", 0, 0, 2).hold)
   end)
 
   it("draws a thick bar's name and time inside it beside the icon, with stacks on the icon", function()

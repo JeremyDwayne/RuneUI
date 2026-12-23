@@ -1,12 +1,14 @@
 -- A list of timer bars, one per buff, debuff or cooling ability, as src/elements/aurarow and
 -- src/elements/cooldowngroup draw them when a src/settings/timerbars record shows bars. Each has its icon, name,
--- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows down
--- or up from its place, and builds each bar on its first use.
+-- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows from
+-- its place the way its record says, and builds each bar on its first use.
 local draw = require("src/ui/draw")
+local grows = require("src/lib/grows")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
@@ -20,6 +22,8 @@ local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
 
 timerlist.GAP = 2
+-- The space between two bars side by side, which keeps one's time apart from the next one's name.
+local BESIDE = 8
 -- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
 local TIME_W = 34
 local PAD = 4
@@ -40,8 +44,9 @@ local function later(a, b)
 end
 
 -- Sorts the first n of entries, each { left, rank }, into sorted, a list reused between calls, by time left: the
--- longest at the bottom when longest is true, else at the top, for a list growing grow, "down" or "up", from its
--- first bar. An entry with no time sorts as the longest. Returns sorted.
+-- longest at the bottom when longest is true, else at the top, for a list growing the way of grow, a src/lib/grows id,
+-- from its first bar. One line that runs sideways counts its last bar as the bottom. An entry with no time sorts as
+-- the longest. Returns sorted.
 function timerlist.order(entries, n, longest, grow, sorted)
   for i = 1, n do
     local e = entries[i]
@@ -51,30 +56,21 @@ function timerlist.order(entries, n, longest, grow, sorted)
   for i = #sorted, n + 1, -1 do
     sorted[i] = nil
   end
-  table.sort(sorted, (longest == (grow == "down")) and sooner or later)
+  table.sort(sorted, (longest == (grows.BY_ID[grow].y ~= "up")) and sooner or later)
   return sorted
 end
 
--- The geometry of a list of count of at most capacity bars, h tall, w wide, growing grow from its first bar's top
--- left at x, y from its place: the origin, the point in the layer the place is, the layer's w and h, the y in the
--- layer of the first bar and the step to each next one, and bounds, the shown bars from the place, at least one.
-function timerlist.layout(count, capacity, w, h, grow, x, y)
-  local step = h + timerlist.GAP
-  local up = grow == "up"
-  local originX = math.max(0, -x)
-  local originY = up and math.max(0, (capacity - 1) * step - y) or math.max(0, -y)
-  local firstY = y + originY
-  local shown = math.max(1, count)
-  return {
-    originX = originX,
-    originY = originY,
-    w = originX + x + w,
-    h = up and firstY + h or firstY + capacity * step - timerlist.GAP,
-    firstX = originX + x,
-    firstY = firstY,
-    step = up and -step or step,
-    bounds = { x = x, y = up and y - (shown - 1) * step or y, w = w, h = shown * step - timerlist.GAP },
-  }
+-- The src/lib/layout cells of a list of count of at most capacity bars, h tall and w wide, that grows the way of grow
+-- in lines of up to per from its first bar's top left at x, y from its place. hold is the first bar's box, for a list
+-- that grows sideways.
+function timerlist.layout(count, capacity, w, h, grow, x, y, per)
+  local g = { count = count, max = capacity, per = per, grow = grow, room = 1, lines = 1, x = x, y = y, w = w, h = h }
+  g.stepX, g.stepY, g.margin = w + BESIDE, h + timerlist.GAP, 0
+  layout.cells(g)
+  if g.way.x ~= nil then
+    g.hold = { x = x, y = y, w = w, h = h }
+  end
+  return g
 end
 
 -- A bar's parts, with the list of all but its icon's and its stacks, which hide together.
@@ -209,11 +205,11 @@ function timerlist.create(element, hover, ringed)
     local t, look, since = settings.t, settings.look, settings.since
     n = math.min(n, settings.capacity)
     local w, h = t.width, t.height
-    local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y)
+    local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y, t.barsPer)
     local b = g.bounds
-    local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h)
+    local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h, g.hold)
     moved = hudparts.setOrigin(element, g.originX, g.originY) or moved
-    draw.size(layer, g.w, g.h)
+    draw.size(layer, g.layerW, g.layerH)
 
     local thick = t.style == "thick"
     local iconW = t.icon and h or 0
@@ -240,7 +236,7 @@ function timerlist.create(element, hover, ringed)
           hover.add(s)
         end
       end
-      local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
+      local sx, sy = layout.at(g, i)
       local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
       if t.icon then
         local art = e.art

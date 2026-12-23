@@ -1,4 +1,5 @@
 local bardefs = require("src/settings/bardefs")
+local grows = require("src/lib/grows")
 local layout = require("src/lib/layout")
 local savedlayout = require("src/settings/savedlayout")
 
@@ -7,7 +8,7 @@ local savedlayout = require("src/settings/savedlayout")
 -- grid's row of five and the damage meter before a fight.
 local function fullBounds()
   local function row(size, count, gap)
-    return layout.grid(count, size, gap or 2, count, "down", 20).bounds
+    return layout.grid(count, size, gap or 2, count, "centerdown", 20).bounds
   end
   local none = { x = 0, y = 0, w = 0, h = 0 }
   return {
@@ -60,14 +61,14 @@ describe("layout", function()
 
   it("moves the frames in to stay beside 4 shown rotation tiles", function()
     local bounds = fullBounds()
-    bounds.rotation = layout.grid(4, 40, 2, 9, "down", 20).bounds
+    bounds.rotation = layout.grid(4, 40, 2, 9, "centerdown", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     assert.are.same({ -83 - 220, 83, -357 }, { positions.player.x, positions.target.x, positions.player.y })
   end)
 
   it("pushes everything below a major group that wraps to a second row", function()
     local bounds = fullBounds()
-    bounds.major = layout.grid(10, 35, 2, 9, "down", 20).bounds
+    bounds.major = layout.grid(10, 35, 2, 9, "centerdown", 20).bounds
     local positions = layout.resolve(savedlayout.DEFAULT_POSITIONS, savedlayout.DEFAULT_ANCHORS, bounds)
     local defaults = savedlayout.DEFAULT_POSITIONS
     assert.are.same(
@@ -320,31 +321,76 @@ describe("layout", function()
     assert.are.same({ rects.ammoIcon, rects.ammoText, rects.sidebar, rects.meter, rects.party }, free)
   end)
 
-  it("wraps a down group into centred rows below its first", function()
-    local g = layout.grid(9, 36, 2, 7, "down", 14)
-    assert.are.same({ 264, 74 }, { g.w, g.h })
-    assert.are.same({ x = 0, y = 0 }, g.tiles[1])
-    assert.are.same({ x = 228, y = 0 }, g.tiles[7])
-    assert.are.same({ { x = 95, y = 38 }, { x = 133, y = 38 } }, { g.tiles[8], g.tiles[9] })
+  -- The top left of each cell of g from its layer's.
+  local function tiles(g)
+    local out = {}
+    for i = 1, g.count do
+      out[i] = { layout.at(g, i) }
+    end
+    return out
+  end
+
+  it("wraps a bar into centred rows below its first", function()
+    local g = layout.grid(9, 36, 2, 7, "centerdown", 14)
+    assert.are.same({ 264, 74 }, { g.layerW, g.layerH })
+    local spots = tiles(g)
+    assert.are.same({ { 0, 0 }, { 228, 0 }, { 95, 38 }, { 133, 38 } }, { spots[1], spots[7], spots[8], spots[9] })
     assert.are.same({ x = 0, y = 0, w = 264, h = 74 }, g.bounds)
   end)
 
-  it("keeps an up group's bottom edge and centres a short row on the axis", function()
-    local g = layout.grid(3, 36, 2, 7, "up", 14)
-    assert.are.same({ x = 76, y = 38 }, g.tiles[1])
+  it("keeps the bottom edge of a bar whose rows go up, and centres a short row on the axis", function()
+    local g = layout.grid(3, 36, 2, 7, "centerup", 14)
+    assert.are.same({ 76, 38 }, tiles(g)[1])
     assert.are.same({ x = 76, y = 38, w = 112, h = 36 }, g.bounds)
   end)
 
-  it("lays a left group in columns that stack leftward from its right edge", function()
-    local g = layout.grid(5, 30, 2, 2, "left", 6)
-    assert.are.same({ 94, 62 }, { g.w, g.h })
-    assert.are.same({ { x = 64, y = 0 }, { x = 64, y = 32 } }, { g.tiles[1], g.tiles[2] })
-    assert.are.same({ x = 0, y = 16 }, g.tiles[5])
+  it("lays centred columns that stack leftward from the bar's right edge", function()
+    local g = layout.grid(5, 30, 2, 2, "middleleft", 6)
+    assert.are.same({ 94, 62 }, { g.layerW, g.layerH })
+    local spots = tiles(g)
+    assert.are.same({ { 64, 0 }, { 64, 32 }, { 0, 16 } }, { spots[1], spots[2], spots[5] })
     assert.are.same({ x = 0, y = 0, w = 94, h = 62 }, g.bounds)
   end)
 
+  it("runs a bar's lines from the end its way names, starting the next after the most in one", function()
+    -- By way, the first, second and fourth of five icons, three to a line, from the corner of a room of 3 by 2.
+    local expected = {
+      rightdown = { { 0, 0 }, { 10, 0 }, { 0, 10 } },
+      rightup = { { 0, 10 }, { 10, 10 }, { 0, 0 } },
+      leftdown = { { 20, 0 }, { 10, 0 }, { 20, 10 } },
+      leftup = { { 20, 10 }, { 10, 10 }, { 20, 0 } },
+      downright = { { 0, 0 }, { 0, 10 }, { 10, 0 } },
+      downleft = { { 10, 0 }, { 10, 10 }, { 0, 0 } },
+      upright = { { 0, 20 }, { 0, 10 }, { 10, 20 } },
+      upleft = { { 10, 20 }, { 10, 10 }, { 0, 20 } },
+    }
+    for grow, places in pairs(expected) do
+      local spots = tiles(layout.grid(5, 9, 1, 3, grow, 6))
+      assert.are.same(places, { spots[1], spots[2], spots[4] }, grow)
+    end
+  end)
+
+  it("runs a bar with one way to grow in a single line past the most in one, its first icon staying still", function()
+    for grow, step in pairs({ right = { 10, 0 }, left = { -10, 0 }, down = { 0, 10 }, up = { 0, -10 } }) do
+      local first
+      for _, count in ipairs({ 1, 5, 8 }) do
+        local g = layout.grid(count, 9, 1, 3, grow, 6)
+        local spots = tiles(g)
+        local place = { spots[1][1] - g.originX, spots[1][2] - g.originY }
+        first = first or place
+        assert.are.same(first, place, grow)
+        assert.are.same(
+          { spots[1][1] + (count - 1) * step[1], spots[1][2] + (count - 1) * step[2] },
+          spots[count],
+          grow
+        )
+        assert.are.equal(count * 10 - 1, math.max(g.bounds.w, g.bounds.h))
+      end
+    end
+  end)
+
   it("bounds an empty group one row deep with its sides meeting at the axis", function()
-    assert.are.same({ x = 132, y = 0, w = 0, h = 36 }, layout.grid(0, 36, 2, 7, "down", 14).bounds)
+    assert.are.same({ x = 132, y = 0, w = 0, h = 36 }, layout.grid(0, 36, 2, 7, "centerdown", 14).bounds)
   end)
 
   it("hangs what is anchored to an element with no size from that element's own target", function()
@@ -383,12 +429,13 @@ end)
 describe("layout.line", function()
   local MAX, SIZE, GAP, MARGIN = 10, 30, 2, 3
 
-  -- The line of count icons with foot pixels under each, and each icon's top left from the line's place.
-  local function line(count, align, grow, foot)
-    local g = layout.line(count, MAX, SIZE, foot or 0, GAP, MARGIN, align, grow)
+  -- The line of count icons with foot pixels under each, up to per to a line, and each icon's top left from its place.
+  local function line(count, align, grow, foot, per)
+    local g = layout.line(count, MAX, SIZE, foot or 0, GAP, MARGIN, align, grow, nil, per or MAX)
     local icons = {}
     for i = 1, count do
-      icons[i] = { g.x + (i - 1) * g.stepX - g.originX, g.y + (i - 1) * g.stepY - g.originY }
+      local x, y = layout.at(g, i)
+      icons[i] = { x - g.originX, y - g.originY }
     end
     return g, icons
   end
@@ -399,7 +446,7 @@ describe("layout.line", function()
       local g, icons = line(2, align, "default")
       assert.are.same({ { x, 3 }, { x + 32, 3 } }, icons)
       assert.are.same({ x = x, y = 3, w = 62, h = 30 }, g.bounds)
-      assert.are.same({ 0, 0, 324, 36 }, { g.originX, g.originY, g.w, g.h })
+      assert.are.same({ 0, 0, 324, 36 }, { g.originX, g.originY, g.layerW, g.layerH })
     end
   end)
 
@@ -412,33 +459,41 @@ describe("layout.line", function()
       center = { { x - 32, 3 }, { x, 3 }, { x + 32, 3 } },
       down = { { x, 3 }, { x, 40 }, { x, 77 } },
       up = { { x, 3 }, { x, -34 }, { x, -71 } },
+      -- Two to a line, with the bar under each.
+      rightup = { { x, 3 }, { x + 32, 3 }, { x, -34 } },
+      downleft = { { x, 3 }, { x, 40 }, { x - 32, 3 } },
+      centerdown = { { x - 16, 3 }, { x + 16, 3 }, { x, 40 } },
     }
     for grow, places in pairs(expected) do
-      local _, icons = line(3, "centre", grow, 5)
-      assert.are.same(places, icons)
+      local _, icons = line(3, "centre", grow, 5, 2)
+      assert.are.same(places, icons, grow)
     end
   end)
 
-  it(
-    "holds every icon and its foot inside the layer, bounds round the shown ones, and its origin at any count",
-    function()
-      for _, align in ipairs({ "left", "centre", "right" }) do
-        for _, grow in ipairs({ "default", "left", "right", "center", "up", "down" }) do
-          local full = line(MAX, align, grow, 5)
-          for count = 0, MAX do
-            local g, icons = line(count, align, grow, 5)
-            assert.are.same({ full.originX, full.originY, full.w, full.h }, { g.originX, g.originY, g.w, g.h })
-            local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
-            for _, icon in ipairs(count > 0 and icons or { select(2, line(1, align, grow, 5))[1] }) do
-              x1, y1 = math.min(x1, icon[1]), math.min(y1, icon[2])
-              x2, y2 = math.max(x2, icon[1] + SIZE), math.max(y2, icon[2] + SIZE + 5)
-            end
-            assert.are.same({ x = x1, y = y1, w = x2 - x1, h = y2 - y1 }, g.bounds)
-            assert.is_true(x1 + g.originX >= MARGIN and y1 + g.originY >= MARGIN)
-            assert.is_true(x2 + g.originX <= g.w - MARGIN and y2 + g.originY <= g.h - MARGIN)
+  it("holds every icon and its foot in the layer, bounds round the shown ones, and its place at any count", function()
+    local all = { "default" }
+    for _, way in ipairs(grows.ALL) do
+      all[#all + 1] = way.id
+    end
+    for _, align in ipairs({ "left", "centre", "right" }) do
+      for _, grow in ipairs(all) do
+        local full = line(MAX, align, grow, 5, 4)
+        for count = 0, MAX do
+          local g, icons = line(count, align, grow, 5, 4)
+          assert.are.same(
+            { full.originX, full.originY, full.layerW, full.layerH },
+            { g.originX, g.originY, g.layerW, g.layerH }
+          )
+          local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
+          for _, icon in ipairs(count > 0 and icons or { select(2, line(1, align, grow, 5, 4))[1] }) do
+            x1, y1 = math.min(x1, icon[1]), math.min(y1, icon[2])
+            x2, y2 = math.max(x2, icon[1] + SIZE), math.max(y2, icon[2] + SIZE + 5)
           end
+          assert.are.same({ x = x1, y = y1, w = x2 - x1, h = y2 - y1 }, g.bounds, grow)
+          assert.is_true(x1 + g.originX >= MARGIN and y1 + g.originY >= MARGIN)
+          assert.is_true(x2 + g.originX <= g.layerW - MARGIN and y2 + g.originY <= g.layerH - MARGIN)
         end
       end
     end
-  )
+  end)
 end)

@@ -2,6 +2,7 @@
 -- go through a store with get(key) and set(key, table), so specs use a fake. Nothing here names another player.
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
+local grows = require("src/lib/grows")
 local labels = require("src/settings/labels")
 local party = require("src/track/party")
 local styling = require("src/settings/style")
@@ -29,9 +30,7 @@ end
 -- Every tier setting. A number outside its range is refused.
 local SCHEMA = {
   showSelf = fields.bool(),
-  fill = fields.option({ "rows", "columns" }),
-  growX = fields.option({ "right", "left" }),
-  growY = fields.option({ "down", "up" }),
+  grow = fields.option(grows.WAYS),
   colour = fields.colour(styling.BAR_COLOURS),
   healthColour = fields.healthColour(styling.BAR_COLOURS),
   font = fields.option(styling.OWN_FONTS),
@@ -45,11 +44,10 @@ for field, range in pairs(savedparty.TIER_RANGES) do
   SCHEMA[field] = fields.strict({ min = range[1], max = range[2] })
 end
 
--- Tier id's saved settings over its defaults, dropping each malformed one. grid is the one { fill, growX, growY }
--- that earlier saves hold for every tier, which a tier with none of its own takes.
-local function readTier(saved, grid, id)
+-- Tier id's saved settings over its defaults, dropping each malformed one.
+local function readTier(saved, id)
   saved = util.tableOr(saved)
-  local tier = fields.read(SCHEMA, saved, fields.read(SCHEMA, grid, party.TIER_DEFAULTS[id]))
+  local tier = fields.read(SCHEMA, saved, party.TIER_DEFAULTS[id])
   -- A tier saved before labels had settings kept its name's and number's sizes under these.
   local older = { name = { size = saved.nameSize }, number = { size = saved.numberSize } }
   tier.labels = labels.read(saved.labels, labels.read(older, party.defaultLabels(id)))
@@ -59,11 +57,9 @@ end
 -- Loads the party choices from store, dropping malformed entries.
 function savedparty.load(store)
   local saved = util.tableOr(store.get("party"))
-  local grid = util.tableOr(saved.grid)
-  grid = { fill = grid.fill, growX = grid.growX, growY = grid.growY }
   local tiers = {}
   for id in pairs(party.TIER_DEFAULTS) do
-    tiers[id] = readTier(util.tableOr(saved.tiers)[id], grid, id)
+    tiers[id] = readTier(util.tableOr(saved.tiers)[id], id)
   end
   local sidebar = { on = saved.sidebar ~= false, collapsed = saved.collapsed == true }
   for _, key in ipairs(NAME_KEYS) do
@@ -113,7 +109,7 @@ function savedparty.load(store)
     edit.changed()
   end
 
-  -- Gives every tier the colour, text and labels of tier id, leaving their sizes, limits, fill, growth and Show my
+  -- Gives every tier the colour, text and labels of tier id, leaving their sizes, limits, way to grow and Show my
   -- frame.
   function s.copyPartyLook(id)
     for each, tier in pairs(tiers) do

@@ -2,7 +2,9 @@
 -- gives members and the saved tier settings. Pure: no client calls, so specs drive it with fake reads from
 -- src/game/adapter's shape.
 local frames = require("src/track/frames")
+local grows = require("src/lib/grows")
 local labeldefs = require("src/lib/labeldefs")
+local layout = require("src/lib/layout")
 local tagplaces = require("src/lib/tagplaces")
 local util = require("src/lib/util")
 
@@ -23,10 +25,9 @@ party.TIER_DEFAULTS = {
   large = { w = 120, h = 40, columns = 4, rows = 7, showSelf = false },
   raid = { w = 92, h = 32, columns = 5, rows = 5, showSelf = true },
 }
--- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before
--- starting the next, and "columns" down a column of up to its rows. growX is "right" or "left" and growY "down" or
--- "up": the grid starts at the opposite corner, which stays put as the group grows.
-local GRID_DEFAULTS = { growX = "right", growY = "down" }
+-- The way each tier's grid grows, one of src/lib/grows WAYS: along rows of up to the tier's columns, or down or up
+-- columns of up to its rows. The corner it starts at stays put as the group grows.
+local GRID_DEFAULTS = { grow = "downright" }
 -- How each tier's cells look until the player changes them. "hud" follows the Style page's font, edge and text
 -- colour, healthColour is a src/lib/healthcolour value once they have one, and lifepoints is one of party.LIFEPOINTS.
 party.LOOK_DEFAULTS = {
@@ -61,9 +62,7 @@ for id, tier in pairs(party.TIER_DEFAULTS) do
     end
   end
   tier.labels = party.defaultLabels(id)
-  -- Every size fills columns, a raid's cells with their tags at the bottom left and the rest with them stacked left
-  -- of each.
-  tier.fill = "columns"
+  -- A raid's cells have their tags at the bottom left, and the rest have them stacked left of each.
   if id ~= "raid" then
     tier.tagPlace, tier.tagGrow = "left2", "column"
   end
@@ -318,14 +317,14 @@ function party.tracker()
     return c, isSelf
   end
 
-  -- The width and height of count cells of tier, filled as it says, and the cells in a line.
-  local function extent(tier, count)
-    local w, h, byRows = tier.w, tier.h, tier.fill == "rows"
-    local perLine = byRows and tier.columns or tier.rows
-    local along = math.min(perLine, count)
-    local lines = (count - 1) // perLine + 1
-    local across, down = byRows and along or lines, byRows and lines or along
-    return across * (w + party.GAP) - party.GAP, down * (h + party.GAP) - party.GAP, perLine
+  -- The cells along a line and the lines of the room tier's grid of at most most cells starts in, the way it grows and
+  -- the room's width and height. A grid of one line runs on past its room.
+  local function roomOf(tier, most)
+    local way = grows.BY_ID[tier.grow]
+    local per = way.column and tier.rows or tier.columns
+    local along, lines = math.min(per, most), way.stacks and math.ceil(most / per) or 1
+    local across, down = way.column and lines or along, way.column and along or lines
+    return along, lines, way, across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP
   end
 
   -- How far the tags of cells reach past their w by h cells: left, over, right and under.
@@ -362,21 +361,22 @@ function party.tracker()
     if #cells == 0 then
       return { hidden = true }
     end
-    local boxW, boxH = 0, 0
+    local boxW, boxH, most = 0, 0, MAX_CELLS
     for _, each in ipairs(party.TIERS) do
-      local w, h = extent(tiers[each.id], each.upTo or MAX_CELLS)
+      local upTo = each.upTo or MAX_CELLS
+      local _, _, _, w, h = roomOf(tiers[each.id], upTo)
       boxW, boxH = math.max(boxW, w), math.max(boxH, h)
+      most = each.id == id and upTo or most
     end
     local overL, overT, overR, overB = overhang(cells, tier.w, tier.h)
-    local width, height, perLine = extent(tier, #cells)
-    local byRows = tier.fill == "rows"
-    local left, up = tier.growX == "left", tier.growY == "up"
+    local along, lines, way, roomW, roomH = roomOf(tier, most)
+    local g = { count = #cells, max = most, per = along, grow = tier.grow, room = along, lines = lines, margin = 0 }
+    g.x, g.y = way.x == "left" and boxW - roomW or 0, way.y == "up" and boxH - roomH or 0
+    g.w, g.h, g.stepX, g.stepY = tier.w, tier.h, tier.w + party.GAP, tier.h + party.GAP
+    layout.cells(g)
     for i, c in ipairs(cells) do
-      local along, line = (i - 1) % perLine, (i - 1) // perLine
-      local x = (byRows and along or line) * (tier.w + party.GAP)
-      local y = (byRows and line or along) * (tier.h + party.GAP)
-      c.x = overL + (left and boxW - x - tier.w or x)
-      c.y = overT + (up and boxH - y - tier.h or y)
+      local x, y = layout.at(g, i)
+      c.x, c.y = overL + x, overT + y
     end
     return {
       hidden = false,
@@ -387,16 +387,16 @@ function party.tracker()
       w = tier.w,
       h = tier.h,
       -- Room for the largest grid any tier can reach, and for the shown one's tags.
-      boxW = overL + boxW + overR,
-      boxH = overT + boxH + overB,
+      boxW = overL + math.max(g.originX + boxW, g.layerW) + overR,
+      boxH = overT + math.max(g.originY + boxH, g.layerH) + overB,
       -- The shown cells' place in that room, and the room left of and over the grid for tags, which never move a
       -- cell.
-      x = overL + (left and boxW - width or 0),
-      y = overT + (up and boxH - height or 0),
-      originX = overL,
-      originY = overT,
-      width = width,
-      height = height,
+      x = overL + g.originX + g.bounds.x,
+      y = overT + g.originY + g.bounds.y,
+      originX = overL + g.originX,
+      originY = overT + g.originY,
+      width = g.bounds.w,
+      height = g.bounds.h,
       cells = cells,
     }
   end

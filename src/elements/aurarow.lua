@@ -327,17 +327,18 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     end
     local foot, grow = bars and AURA_BAR_SPACE + out or 0, timers ~= nil and timers.iconGrow or "default"
     local spread = math.max(0, 2 * out - AURA_GAP)
-    local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow, spread)
+    local per = timers ~= nil and timers.iconsPer or MAX_TILES
+    local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow, spread, per)
     layout.widen(line, math.max(0, reach - AURA_MARGIN))
     local b = line.bounds
     local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.hold)
     moved = hudparts.setOrigin(row, line.originX, line.originY) or moved
     -- A label moved under its icon has the bar's room whether or not the bar shows.
-    draw.size(layer, line.w, line.h + math.max(0, AURA_BAR_SPACE - foot))
+    draw.size(layer, line.layerW, line.layerH + math.max(0, AURA_BAR_SPACE - foot))
     for i = 1, count do
       local parts = tile(i)
       local ring = isDebuff(models[i]) and shown.look.debuffEdge or nil
-      local x, y = line.x + (i - 1) * line.stepX, line.y + (i - 1) * line.stepY
+      local x, y = layout.at(line, i)
       showAura(parts, models[i], x, y, ring, shown, artOf(i))
       set(parts.fill, "rgb", ring or COLOURS.dimText)
       local due = isKept(models[i]) and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i]))

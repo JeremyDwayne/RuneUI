@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local grows = require("src/lib/grows")
 local samples = require("spec/support/samples")
 local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
@@ -29,7 +30,8 @@ describe("cooldowngroup", function()
     tiles[4].count = "1"
     tiles[4].charges = { FULL, { remaining = 6, length = 10.2 } }
     tiles[5].count = "2/3"
-    for _, grow in ipairs(savedgroups.GROWS) do
+    for _, way in ipairs(grows.ALL) do
+      local grow = way.id
       local g = group(36, 7, grow)
       g.update(tiles)
       fake.writes = 0
@@ -748,7 +750,7 @@ describe("cooldowngroup", function()
   end)
 
   it("bounds a cooldown group by its shown tiles, meeting at its axis when empty", function()
-    local g = group(36, 7, "down")
+    local g = group(36, 7, "centerdown")
     assert.is_true(g.update(readyTiles(9)))
     assert.are.same({ x = 0, y = 0, w = 264, h = 74 }, g.bounds)
     assert.is_false(g.update(readyTiles(9)))
@@ -757,8 +759,8 @@ describe("cooldowngroup", function()
   end)
 
   it("keeps an up group's last tile on its bottom row and a left group's on its right column", function()
-    local up = group(36, 7, "up")
-    local left = group(30, 2, "left")
+    local up = group(36, 7, "centerup")
+    local left = group(30, 2, "middleleft")
     up.update(readyTiles(3))
     left.update(readyTiles(3))
     assert.are.same({ x = 76, y = 76, w = 112, h = 36 }, up.bounds)
@@ -850,8 +852,8 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("keeps the first tiles of an up or left group in place as it grows past 20", function()
-    for grow, axis in pairs({ up = "y", left = "x" }) do
+  it("keeps the first tiles of a group that grows up or left in place as it grows past 20", function()
+    for grow, axis in pairs({ centerup = "y", middleleft = "x", up = "y", rightup = "y", downleft = "x" }) do
       local g = group(36, 7, grow)
       local function firstEdge()
         return fake.find(function(c, d)

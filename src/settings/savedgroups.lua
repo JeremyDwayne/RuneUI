@@ -5,6 +5,7 @@
 local buffmatch = require("src/track/buffmatch")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
+local grows = require("src/lib/grows")
 local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
@@ -21,7 +22,7 @@ local savedgroups = {}
 local whole = util.whole
 local indexOf = util.indexOf
 
--- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
+-- Combat styles a cooldown bar keeps a separate ability list for.
 savedgroups.STYLES = showrules.STYLES
 -- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
 local HANDS = { "two", "dual" }
@@ -30,7 +31,6 @@ local HANDS = { "two", "dual" }
 function savedgroups.listId(style, hands)
   return (hands == "two" or hands == "dual") and style .. "." .. hands or style
 end
-savedgroups.GROWS = { "up", "down", "left", "right" }
 -- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
 savedgroups.ABILITIES = {
   { id = "all", label = "All" },
@@ -49,13 +49,14 @@ savedgroups.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
-  { name = "major", title = "Major", size = 35, perRow = 9, grow = "down", shared = false },
-  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "down", shared = false },
-  { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
+  { name = "major", title = "Major", size = 35, perRow = 9, grow = "centerdown", shared = false },
+  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "centerdown", shared = false },
+  { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "centerdown", shared = true },
 }
 -- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
-local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
-local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
+local DEFENSIVES =
+  { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "centerdown", shared = true }
+local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "centerdown", shared = true }
 local LABEL_DEFAULTS = labeldefs.defaults(tileicon.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
@@ -103,7 +104,7 @@ local SETTINGS = {
   size = fields.number({ min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX }),
   perRow = fields.number({ min = 1, max = savedgroups.PER_ROW_MAX }),
   gap = fields.number({ min = 0, max = savedgroups.GAP_MAX }, 2),
-  grow = fields.option(savedgroups.GROWS),
+  grow = fields.option(grows.ALL),
   shared = fields.bool(),
   cooling = fields.number({ min = 0, max = 100 }, 38),
   rule = { check = showrules.read },
@@ -163,7 +164,7 @@ end
 -- An added bar's title and settings to start with.
 local function customDefault(name)
   local number = savedgroups.customNumber(name)
-  return { title = "Bar " .. number, size = 36, perRow = 8, grow = "down", shared = true }
+  return { title = "Bar " .. number, size = 36, perRow = 8, grow = "centerdown", shared = true }
 end
 
 -- The record of a bar with settings, and an added bar's default for each one left out.

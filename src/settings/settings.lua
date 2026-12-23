@@ -3,6 +3,7 @@
 -- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
 -- specs use a fake.
 local bardefs = require("src/settings/bardefs")
+local grows = require("src/lib/grows")
 local profiles = require("src/settings/profiles")
 local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
@@ -101,7 +102,7 @@ function settings.load(store, windowHeight, windowWidth)
     -- width until the bar is placed. Columns keep the default place.
     function s.positions()
       local major = s.group("major")
-      local rows = major.grow == "down" or major.grow == "up"
+      local rows = not grows.BY_ID[major.grow].column
       return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
     end
     local anchors = s.anchors

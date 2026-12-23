@@ -42,7 +42,7 @@ function samples.rowTiers()
   }
   for id, size in pairs(sizes) do
     local tier = out[id]
-    tier.w, tier.h, tier.rows, tier.fill = size.w, size.h, size.rows or tier.rows, "rows"
+    tier.w, tier.h, tier.rows, tier.grow = size.w, size.h, size.rows or tier.rows, "rightdown"
     tier.tagPlace, tier.tagGrow, tier.labels = size.place or "in7", "row", party.defaultLabels()
   end
   for _, tier in pairs(out) do

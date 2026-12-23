@@ -1,10 +1,11 @@
 -- How a buff row, debuff row, custom buff group or cooldown bar shows: as icons, or as a list of timer bars with or
--- without each icon and name, thick with the name and time inside the bar or thin under them, sized, growing down or
--- up from where the list is placed, in a colour, longest at the bottom or the top. An aura row's bars take that one
--- colour, each buff's own, or the colour of each buff's combat style, and its icons a background and border, which a
--- cooldown bar keeps beside its record instead. A record holds every field, and saving keeps only those that differ
--- from the defaults. Pure.
+-- without each icon and name, thick with the name and time inside the bar or thin under them, sized, growing the way
+-- of a src/lib/grows id from where the list is placed, in a colour, longest at the bottom or the top. An aura row's
+-- bars take that one colour, each buff's own, or the colour of each buff's combat style, and its icons a background and
+-- border, which a cooldown bar keeps beside its record instead. A record holds every field, and saving keeps only those
+-- that differ from the defaults. Pure.
 local fields = require("src/settings/fields")
+local grows = require("src/lib/grows")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -13,16 +14,10 @@ local timerbars = {}
 
 timerbars.SHOWS = { { id = "icons", label = "Icons" }, { id = "bars", label = "Bars" } }
 timerbars.STYLES = { { id = "thick", label = "Thick" }, { id = "thin", label = "Thin" } }
-timerbars.GROWS = { { id = "down", label = "Down" }, { id = "up", label = "Up" } }
--- The way an aura row's icons grow from the first, Default gathering them at the row's own end.
-timerbars.ICON_GROWS = {
-  { id = "default", label = "Default" },
-  { id = "right", label = "Right" },
-  { id = "left", label = "Left" },
-  { id = "center", label = "Both ways" },
-  { id = "down", label = "Down" },
-  { id = "up", label = "Up" },
-}
+-- The ways an aura row's icons grow from the first, Default gathering them in one line at the row's own end.
+timerbars.ICON_GROWS = { { id = "default", label = "Default" }, table.unpack(grows.ALL) }
+-- The range of the icons, and of the bars, in a line where they grow in more than one.
+timerbars.PER = { min = 1, max = 10 }
 timerbars.WIDTH = { min = 80, max = 400 }
 timerbars.HEIGHT = { min = 12, max = 40 }
 -- The bar colour Default reads as: blue for buffs and debuffs, steel for cooldowns.
@@ -36,12 +31,14 @@ timerbars.COLOUR_BY = {
 local SCHEMA = {
   show = fields.option(timerbars.SHOWS, "icons"),
   iconGrow = fields.option(timerbars.ICON_GROWS, "default"),
+  iconsPer = fields.rounded(timerbars.PER, 5),
   icon = fields.bool(true),
   name = fields.bool(true),
   style = fields.option(timerbars.STYLES, "thick"),
   width = fields.rounded(timerbars.WIDTH, 250),
   height = fields.rounded(timerbars.HEIGHT, 20),
-  grow = fields.option(timerbars.GROWS, "down"),
+  grow = fields.option(grows.WAYS, "down"),
+  barsPer = fields.rounded(timerbars.PER, 5),
   colour = fields.colour(timerbars.COLOURS, "default"),
   colourBy = fields.option(timerbars.COLOUR_BY, "style"),
   longest = fields.bool(true),

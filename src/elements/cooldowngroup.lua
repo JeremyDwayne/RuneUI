@@ -291,7 +291,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     local styles = shown.styles
     s.t, s.look, s.rgb = t, shown.look, timerbars.rgb(t.colour, "cooldown")
     s.background, s.border = styles.background, styles.border
-    s.x, s.y, s.capacity, s.since = (grid(0).w - t.width) // 2, 0, math.max(1, #models), shown.since
+    s.x, s.y, s.capacity, s.since = (grid(0).roomW - t.width) // 2, 0, math.max(1, #models), shown.since
     s.text.name, s.text.time, s.text.stacks = styles.name, styles.seconds, styles.count
     return list.show(n, s)
   end
@@ -324,7 +324,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     -- The ability last marked queued.
     local queued = false
     local g = layout.widen(grid(count), reach(models))
-    draw.size(layer, g.w, g.h)
+    draw.size(layer, g.layerW, g.layerH)
     local b = g.bounds
     local moved = hudparts.setBounds(group, b.x, b.y, b.w, b.h)
     moved = hudparts.setOrigin(group, g.originX, g.originY) or moved
@@ -336,7 +336,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         parts.cooling = model ~= nil and not model.ready and shownBy(model) or nil
       else
         parts.visible = true
-        cooldowntile.place(parts, g.tiles[i].x, g.tiles[i].y, display.size)
+        local x, y = layout.at(g, i)
+        cooldowntile.place(parts, x, y, display.size)
         showTile(parts, model)
         local timeOn = stylesOf(model).buff.on
         local upkeep = cooldowntile.upkeep(model, display)

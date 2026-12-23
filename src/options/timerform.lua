@@ -1,11 +1,13 @@
 -- The settings rows of a src/settings/timerbars record, which the Buffs page's Display and the Cooldown manager's
--- Look tab share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and grow down the left
--- and whether each bar shows its icon and name, which end the longest sits at, the bar colour and the icons' background
--- and border down the right. An aura row's form also sets which way its icons grow, and their background and border,
--- while it is Icons, and while it is Bars where each bar's colour comes from and, while that is its combat style, each
--- style's colour.
+-- Look tab share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and way to grow down
+-- the left and whether each bar shows its icon and name, which end the longest sits at, the bar colour and the icons'
+-- background and border down the right. An aura row's form also sets which way its icons grow, how many go in a line,
+-- and their background and border, while it is Icons, and while it is Bars where each bar's colour comes from and,
+-- while that is its combat style, each style's colour.
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grows = require("src/lib/grows")
+local growrows = require("src/options/growrows")
 local style = require("src/settings/style")
 local timerbars = require("src/settings/timerbars")
 
@@ -41,7 +43,10 @@ function timerform.create(parent, box, popup, deps, view)
     icons = layerIn(parent)
     iconRows = form.columns(icons, box, popup, {
       SKIP,
-      field("dropdown", "Grow", "iconGrow", { choices = timerbars.ICON_GROWS }),
+      growrows.create(field, "Icons", { name = "iconGrow", row = { choices = timerbars.ICON_GROWS } }, {
+        name = "iconsPer",
+        row = { limits = timerbars.PER },
+      }),
       deps.look,
     }, {}, view)
   end
@@ -71,13 +76,18 @@ function timerform.create(parent, box, popup, deps, view)
     field("dropdown", "Bar style", "style", { choices = timerbars.STYLES }),
     field("stepper", "Bar width", "width", { limits = timerbars.WIDTH }),
     field("stepper", "Bar height", "height", { limits = timerbars.HEIGHT }),
-    field("dropdown", "Grow", "grow", { choices = timerbars.GROWS }),
+    growrows.create(field, "Bars", { name = "grow", row = { choices = grows.WAYS } }, {
+      name = "barsPer",
+      row = { limits = timerbars.PER },
+    }),
     styles ~= nil and field("dropdown", "Colour from", "colourBy", { choices = timerbars.COLOUR_BY }),
   }, {
     SKIP,
     field("check", "Show icon", "icon"),
     field("check", "Show name", "name"),
-    field("check", "Longest at the bottom", "longest"),
+    field("check", function()
+      return grows.BY_ID[deps.get().grow].y and "Longest at the bottom" or "Longest at the end"
+    end, "longest"),
     field("colour", "Bar colour", "colour", {
       choices = timerbars.COLOURS,
       rgbOf = function(value)

@@ -313,6 +313,27 @@ describe("aurarow", function()
     end
   end)
 
+  it("starts another line of icons past the most in one, a row growing right five then up", function()
+    local models = {}
+    for i = 1, 7 do
+      models[i] = { sprite = 30000 + i, text = i .. "m", left = 60 * i, fill = 0.5 }
+    end
+    local row = auraRow()
+    row.update(models, true, timerbars.read({ iconGrow = "rightup", iconsPer = 5 }))
+    local function placeOf(i)
+      local icon = fake.find(function(_, d)
+        return d.parent == row.layer and d.sprite == models[i].sprite
+      end)
+      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+    end
+    assert.are.same({ { 192, 3 }, { 360, 3 }, { 192, -44 }, { 234, -44 } }, {
+      placeOf(1),
+      placeOf(5),
+      placeOf(6),
+      placeOf(7),
+    })
+  end)
+
   it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
     local row = auraRow()
     row.update(incite(12), false)

@@ -4,6 +4,8 @@ local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grows = require("src/lib/grows")
+local growrows = require("src/options/growrows")
 local labeltable = require("src/options/labeltable")
 local ruleform = require("src/options/ruleform")
 local savedappearance = require("src/settings/savedappearance")
@@ -16,12 +18,6 @@ local timerform = require("src/options/timerform")
 local cooldowntabs = {}
 
 local BUTTON_H = 28
-local GROWS = {
-  { id = "up", label = "Up" },
-  { id = "down", label = "Down" },
-  { id = "left", label = "Left" },
-  { id = "right", label = "Right" },
-}
 
 -- Makes form rows for the bar's settings.
 local function barFields(bar)
@@ -86,12 +82,11 @@ function cooldowntabs.look(layer, box, bar)
   local iconRows = form.columns(icons, under, bar.popup, {
     { kind = "skip", count = 1 },
     field("stepper", "Icon size", "size", { limits = { min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX } }),
-    field("stepper", function()
-      local grow = bar.group().grow
-      return (grow == "left" or grow == "right") and "Icons per column" or "Icons per row"
-    end, "perRow", { limits = { min = 1, max = savedgroups.PER_ROW_MAX } }),
     field("stepper", "Spacing", "gap", { limits = { min = 0, max = savedgroups.GAP_MAX } }),
-    field("dropdown", "Grow", "grow", { choices = GROWS }),
+    growrows.create(field, "Icons", { name = "grow", row = { choices = grows.ALL } }, {
+      name = "perRow",
+      row = { limits = { min = 1, max = savedgroups.PER_ROW_MAX } },
+    }),
     ownLook,
     field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
     field("check", "Border when ready", "readyBorder"),
