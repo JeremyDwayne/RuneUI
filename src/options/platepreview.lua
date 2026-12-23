@@ -56,16 +56,16 @@ local CAPTION = { y = 214, w = 160, h = 16 }
 local MODEL = { w = 100, h = 82 }
 -- The space between the target's nameplate and the backdrop's buttons.
 local GAP = 8
--- The game's bar, row by row inside its dark outline: what is left, from its bright left end through SHINE px to where
--- the health ends, and what is gone.
+-- The game's bar at full health, row by row inside its dark outline: its colour at the left end, SHINE px in and at the
+-- right end. It is never part red, which is hard to tell from green for some players.
 local OUTLINE = draw.opaque(0x0a1003)
 local SHINE = 15
 local ROWS = {
-  { left = { 0x67a709, 0x4f9607, 0x438f07 }, gone = 0x910511 },
-  { left = { 0x9bd505, 0x77c706, 0x6dc407 }, gone = 0xd40c12 },
-  { left = { 0x9ecf05, 0x64c102, 0x56c100 }, gone = 0xbd0308 },
-  { left = { 0x8ecb02, 0x50bb03, 0x43b803 }, gone = 0xae000b },
-  { left = { 0x4ea009, 0x298706, 0x268707 }, gone = 0x7b040d },
+  { 0x67a709, 0x4f9607, 0x2c8307 },
+  { 0x9bd505, 0x77c706, 0x55b909 },
+  { 0x9ecf05, 0x64c102, 0x36b403 },
+  { 0x8ecb02, 0x50bb03, 0x2aad05 },
+  { 0x4ea009, 0x298706, 0x147f05 },
 }
 
 -- The game's health bar on layer, its middle at x.
@@ -73,19 +73,14 @@ local function gameBar(layer, x)
   local canvas = draw.new(ui.Canvas, layer)
   draw.pos(canvas, x - BAR.w // 2, BAR.y)
   draw.size(canvas, BAR.w, BAR.h)
-  local inner = BAR.w - 2
-  local goneX = 1 + inner * TARGET_READS.healthPercent // 100
-  canvas:AddRectangle(1, 0, inner, BAR.h, OUTLINE)
+  canvas:AddRectangle(1, 0, BAR.w - 2, BAR.h, OUTLINE)
   canvas:AddRectangle(0, 1, BAR.w, BAR.h - 2, OUTLINE)
   for y, row in ipairs(ROWS) do
     -- The first and last rows are a pixel shorter at each end, which rounds the corners.
-    local cut = (y == 1 or y == #ROWS) and 1 or 0
-    local function run(from, to, a, b)
-      canvas:AddGradientH(from, y, to - from, 1, draw.opaque(a), draw.opaque(b))
-    end
-    run(1 + cut, 1 + SHINE, row.left[1], row.left[2])
-    run(1 + SHINE, goneX, row.left[2], row.left[3])
-    run(goneX, 1 + inner - cut, row.gone, row.gone)
+    local left = (y == 1 or y == #ROWS) and 2 or 1
+    local middle, right = 1 + SHINE, BAR.w - left
+    canvas:AddGradientH(left, y, middle - left, 1, draw.opaque(row[1]), draw.opaque(row[2]))
+    canvas:AddGradientH(middle, y, right - middle, 1, draw.opaque(row[2]), draw.opaque(row[3]))
   end
   return canvas
 end
