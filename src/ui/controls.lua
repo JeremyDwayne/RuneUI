@@ -157,16 +157,15 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
   }
 end
 
--- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list of
--- up to visible entries under it, which scrolls past that, or with visible 0 a list that always shows, scrolling
--- past its height. Visible defaults to 8. onPick(id) runs when the player picks another entry. Returns { list,
--- show(entries, chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
-function controls.dropdown(parent, x, y, w, h, onPick, visible)
+-- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list under it,
+-- which scrolls past 8 entries. onPick(id) runs when the player picks another entry. Returns { list, show(entries,
+-- chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
+function controls.dropdown(parent, x, y, w, h, onPick)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
   draw.size(list, w, h)
   styled(list, "DROPDOWN_DEFAULT")
-  draw.set(list, "dropdownMaxVisibleEntries", visible or 8)
+  draw.set(list, "dropdownMaxVisibleEntries", 8)
   -- The stylesheet draws the open list see-through, so it takes the solid background.
   pcall(solidEntries, list)
   -- The client numbers the listed entries from 0 and selects by that number, so each entry's id sits at its

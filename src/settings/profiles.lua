@@ -1,7 +1,7 @@
 -- Saved profiles: named sets of settings, the one in use, and the profile each character last used, all in the
--- "profiles" key. store(id) maps the saved parts' keys onto a profile's own, and profile 1, Default, keeps the bare
--- keys and cannot be deleted. A character is known by a hash of its display name, so no name is saved. Pure: the
--- store has get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
+-- "profiles" key, in the order the player lists them. store(id) maps the saved parts' keys onto a profile's own, and
+-- profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by a hash of its display name, so
+-- no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
 local bardefs = require("src/settings/bardefs")
 local profilestring = require("src/settings/profilestring")
 local resetmodules = require("src/settings/resetmodules")
@@ -103,25 +103,24 @@ function profiles.characterKey(name)
   return string.format("c%08x", hash)
 end
 
--- Reads the index, keeping Default first under the name it was given and dropping malformed entries.
+-- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them.
 local function readIndex(saved)
   saved = util.tableOr(saved)
-  local entries = util.tableOr(saved.list)
-  local default = util.tableOr(entries[1])
-  local first = math.tointeger(default.id) == profiles.DEFAULT and cleanName(default.name)
-  local list = { { id = profiles.DEFAULT, name = first or "Default" } }
-  local known = { [profiles.DEFAULT] = true }
-  local taken = { [list[1].name:lower()] = true }
+  local list, known, taken = {}, {}, {}
   local nextId = 2
-  for _, entry in ipairs(entries) do
+  for _, entry in ipairs(util.tableOr(saved.list)) do
     entry = util.tableOr(entry)
     local id, name = math.tointeger(entry.id), cleanName(entry.name)
-    if id and id > profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
+    if id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
       list[#list + 1] = { id = id, name = name }
       known[id] = true
       taken[name:lower()] = true
       nextId = math.max(nextId, id + 1)
     end
+  end
+  if not known[profiles.DEFAULT] then
+    table.insert(list, 1, { id = profiles.DEFAULT, name = "Default" })
+    known[profiles.DEFAULT] = true
   end
   local active = math.tointeger(saved.active)
   local characters = {}
@@ -140,7 +139,7 @@ local function readIndex(saved)
   }
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, delete,
+-- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, move, delete,
 -- use, setCharacter, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
@@ -192,7 +191,7 @@ function profiles.load(store)
 
   local p = {}
 
-  -- Every profile as { id, name }, Default first. Read-only.
+  -- Every profile as { id, name }, in the player's order. Read-only.
   function p.list()
     return index.list
   end
@@ -274,6 +273,18 @@ function profiles.load(store)
       e.name = name
       save()
     end
+    return true
+  end
+
+  -- Moves profile id to place to in the list, from 1. Returns whether it moved.
+  function p.move(id, to)
+    local e, from = entry(id)
+    if e == nil or to == from then
+      return false
+    end
+    table.remove(index.list, from)
+    table.insert(index.list, to, e)
+    save()
     return true
   end
 

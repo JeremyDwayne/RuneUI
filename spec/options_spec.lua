@@ -312,6 +312,27 @@ describe("options", function()
     end))
   end)
 
+  it("lists the profiles in their new order in the ribbon and the window once one is dragged", function()
+    local _, window, _, saved = optionsOnRoot()
+    saved.newProfile()
+    window.open("profiles")
+    local grip = fake.find(function(c)
+      return fake.hasHook(c, "ONRELEASE") and c.width == 20 and c.x == 4
+    end)
+    fake.hook(grip, "ONCLICK", 10, 10)
+    fake.mouse.y = 100
+    fake.fire("Draw")
+    fake.hook(grip, "ONRELEASE")
+    local listed = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and c.dropdownMaxVisibleEntries ~= nil then
+        listed[#listed + 1] = c.entries[1].label .. ", " .. c.entries[2].label
+      end
+    end
+    assert.are.same({ "Profile 2, Default", "Profile 2, Default" }, listed)
+    assert.are.equal("Profile 2", saved.profiles().name(saved.profiles().active()))
+  end)
+
   it(
     "switches out of combat fading, action bar fading and the minimap button from the ribbon, saving and redrawing",
     function()
@@ -612,8 +633,9 @@ describe("options", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("makes no writes on a steady tick with a settings page open", function()
+  it("makes no writes on a steady tick with a settings page or the profiles open", function()
     for _, page in ipairs({
+      "Manage profiles",
       "Style",
       "Player and target",
       "Resource bars",

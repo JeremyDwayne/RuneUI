@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local draw = require("src/ui/draw")
 local profilepage = require("src/options/profilepage")
 local profiles = require("src/settings/profiles")
 local settings = require("src/settings/settings")
@@ -16,13 +17,16 @@ local function open(saved)
     profileSwitched = function()
       seen.switched = seen.switched + 1
     end,
+    profileMoved = function()
+      seen.moved = (seen.moved or 0) + 1
+    end,
     refresh = function()
       seen.changed = seen.changed + 1
     end,
     confirm = function(options)
       seen.confirm = options
     end,
-  })
+  }, {})
   seen.page.open()
   return seen
 end
@@ -32,6 +36,17 @@ local function fields()
   local found = {}
   for _, c in ipairs(fake.created) do
     if c.maxLength ~= nil and fake.shown(c) then
+      found[#found + 1] = c
+    end
+  end
+  return found
+end
+
+-- The list's shown grips, from the top.
+local function grips()
+  local found = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and fake.hasHook(c, "ONRELEASE") and c.width == 20 then
       found[#found + 1] = c
     end
   end
@@ -51,12 +66,56 @@ describe("profilepage", function()
     local saved = settings.load(fakeStore())
     saved.newProfile()
     local seen = open(saved)
-    local list = fake.find(function(_, d)
-      return d.dropdownMaxVisibleEntries == 0
-    end)
-    assert.are.equal("Profile 2", fake.chosen(list))
+    local function colourOf(name)
+      return fake.find(function(_, d)
+        return d.content == name and d.maxLength == nil
+      end).rgb
+    end
+    assert.are.same({ draw.WINDOW.accentText, draw.WINDOW.text }, { colourOf("Profile 2"), colourOf("Default") })
     fake.press("Default")
     assert.are.equal(profiles.DEFAULT, seen.picked)
+  end)
+
+  it("drags a profile by its grip to another place in the list, and leaves the order on a cancel", function()
+    local saved = settings.load(fakeStore())
+    saved.newProfile()
+    saved.newProfile()
+    local seen = open(saved)
+    local list = saved.profiles()
+    local function order()
+      local names = {}
+      for i, entry in ipairs(list.list()) do
+        names[i] = entry.name
+      end
+      return names
+    end
+    assert.are.equal(3, #grips())
+    local grip = grips()[1]
+    local function hold(dy)
+      fake.mouse.x, fake.mouse.y = 40, 100
+      fake.hook(grip, "ONCLICK", 10, 10)
+      fake.mouse.y = 100 + dy
+      seen.page.follow()
+    end
+    hold(200)
+    seen.page.close()
+    assert.are.same({ { "Default", "Profile 2", "Profile 3" } }, { order(), seen.moved })
+    hold(200)
+    fake.hook(grip, "ONRELEASE")
+    assert.are.same({ { "Profile 2", "Profile 3", "Default" }, 1 }, { order(), seen.moved })
+    -- Each row now picks the profile it shows.
+    fake.press("Default")
+    assert.are.same({ profiles.DEFAULT, 3 }, { seen.picked, list.active() })
+  end)
+
+  it("opens a list longer than it shows scrolled to the profile in use", function()
+    local saved = settings.load(fakeStore())
+    for _ = 1, 20 do
+      saved.newProfile()
+    end
+    open(saved)
+    assert.is_true(says("Profile 21"))
+    assert.is_false(says("Default"))
   end)
 
   it("renames the profile in use, refusing a name another profile has", function()
@@ -78,7 +137,7 @@ describe("profilepage", function()
     local saved = settings.load(fakeStore())
     local seen = open(saved)
     fake.press("Delete")
-    assert.is_true(says("The first profile cannot be deleted."))
+    assert.is_true(says("Default cannot be deleted."))
     assert.is_nil(seen.confirm)
     fake.press("New")
     fake.press("New")
