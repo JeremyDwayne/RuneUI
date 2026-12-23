@@ -9,6 +9,7 @@ local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 
 local savedappearance = {}
@@ -213,10 +214,11 @@ savedappearance.LABEL_GROUPS = {
   },
 }
 for _, row in ipairs(aurarows) do
-  savedappearance.LABEL_GROUPS[row.name] = {
-    labeldefs.new(row.name .. "Time", "Time left", 5),
-    labeldefs.new(row.name .. "Stacks", "Stacks", 3),
-  }
+  local group = {}
+  for i, def in ipairs(tileicon.AURA_LABELS) do
+    group[i] = { id = row.name .. def.id, label = def.label, default = def.default }
+  end
+  savedappearance.LABEL_GROUPS[row.name] = group
 end
 local LABEL_DEFAULTS = {}
 for _, group in pairs(savedappearance.LABEL_GROUPS) do

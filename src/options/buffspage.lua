@@ -12,6 +12,7 @@ local bufftabs = require("src/options/bufftabs")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local savedauras = require("src/settings/savedauras")
 local sidelist = require("src/ui/sidelist")
@@ -190,7 +191,7 @@ local function hideRow(tab)
 end
 
 -- A src/options/pageset page. state keeps the tab chosen, how far it and the list are scrolled, icon, the entry the
--- panel edits or nil, and row, the aura row Display and Labels show.
+-- panel edits or nil, row, the aura row Display and Labels show, and alone, whether Labels shows the chosen icon's.
 function buffspage.create(window, windowWidth, height, deps, state)
   local saved = deps.saved
   state.tab, state.scroll = state.tab or "buffs", state.scroll or 0
@@ -250,6 +251,27 @@ function buffspage.create(window, windowWidth, height, deps, state)
     return art and art[field] or tab.rowLook(entry, def, field)
   end
 
+  -- The aura row whose labels the icon of t, a src/options/bufficons tile, follows: its own, or its tab's first for one
+  -- in a group that is no row.
+  function tab.rowOf(t)
+    return t.def.row or tab.def.labelRows[1].id
+  end
+  -- The src/settings/labels setting of a row's label id, a src/settings/tileicon AURA_LABELS one, and of the icon of t:
+  -- its own, or its row's.
+  function tab.rowLabel(row, id)
+    local group = saved.buffGroup(row)
+    return group and group.labels[id] or saved.appearance().labels[row .. id]
+  end
+  function tab.label(t, id)
+    local art = saved.auraIcon(t.sprite)
+    return art and art.labels and art.labels[id] or tab.rowLabel(tab.rowOf(t), id)
+  end
+  -- Gives the icon of t settings of its own for label id, those it shows by with field set to value. Returns whether
+  -- that changed them.
+  function tab.setLabel(t, id, field, value, unsaved)
+    return saved.setAuraIconLabel(t.sprite, id, labels.with(tab.label(t, id), field, value), unsaved)
+  end
+
   local list, showName, showHide, showPanel, showSections
   -- Draws the page, unless an icon is being dragged, so a refresh cannot move the grab area.
   function tab.redraw()
@@ -267,7 +289,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
     list.show(lists)
     showName()
     local chosen, bottom = tab.icons.show(lists, showHide())
-    showSections()
+    showSections(chosen)
     tab.popup.redraw()
     tab.scroll.layout(showPanel(chosen, bottom))
     -- The chosen icon left the tab, as from a right click on the HUD, and its colour popup goes with it.

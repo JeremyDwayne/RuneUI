@@ -85,6 +85,16 @@ function labels.saving(record, defaults)
   return out
 end
 
+-- A copy of setting with field set to value, as one icon takes in place of its bar's or row's.
+function labels.with(setting, field, value)
+  local own = {}
+  for name, held in pairs(setting) do
+    own[name] = held
+  end
+  own[field] = value
+  return own
+end
+
 -- Whether two settings hold the same values.
 function labels.same(a, b)
   return fields.same(SCHEMA, a, b)

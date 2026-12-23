@@ -30,11 +30,11 @@ for _, row in ipairs(aurarows) do
 end
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
--- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
--- table with its default src/settings/labels setting, as the buff rows' are.
+-- Custom buff groups: a title's length, an icon size's default and range, and each label's default
+-- src/settings/labels setting by id, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
 local GROUP_SIZE = { default = 30, min = 18, max = 56 }
-local GROUP_LABELS = labeldefs.defaults({ labeldefs.new("Time", "Time left", 5), labeldefs.new("Stacks", "Stacks", 3) })
+local GROUP_LABELS = labeldefs.defaults(tileicon.AURA_LABELS)
 
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
@@ -258,8 +258,8 @@ local function readColours(store)
     end
 end
 
--- The src/settings/tileicons of the buffs and debuffs, each a record of a background and a border by the key of its bar
--- colour, saved in store, and those records by key.
+-- The src/settings/tileicons of the buffs and debuffs, each a record by the key of its bar colour, saved in store, and
+-- those records by key.
 local function readIcons(store)
   local icons = {}
   for key, art in pairs(readMap(store.get("auraIcons"), isTable, true)) do
@@ -494,10 +494,14 @@ function savedauras.load(store)
     return next(icons) ~= nil and changedIcons.get(colourKey(entry)) or nil
   end
 
-  -- Saves the "background" or "border" of an entry's icon, nil for its row's, or with preview shows it. Returns whether
-  -- it changed.
+  -- Saves the "background", "border", "text" or "labels" of an entry's icon, or setting as its own for label id, a
+  -- tileicon AURA_LABELS one, nil for its row's or its game name, or with preview shows it. Both return whether it
+  -- changed.
   function s.setAuraIcon(entry, field, value, preview)
     return changedIcons.set(colourKey(entry), field, value, preview)
+  end
+  function s.setAuraIconLabel(entry, id, setting, preview)
+    return changedIcons.setLabel(colourKey(entry), id, setting, preview)
   end
 
   -- The bar colour of a combat style, one of src/settings/style's STYLE_COLOURS names: the one saved or the game's.
@@ -694,7 +698,7 @@ function savedauras.load(store)
     groupEdit.put(name, groupOf(name), "size", groupSize(size))
   end
 
-  -- Saves one field of custom group name's label id, "Time" or "Stacks", or with preview shows it, and returns
+  -- Saves one field of custom group name's label id, a tileicon AURA_LABELS one, or with preview shows it, and returns
   -- whether it changed, as edits.put.
   function s.setBuffGroupLabel(name, id, field, value, preview)
     local group = groupOf(name)

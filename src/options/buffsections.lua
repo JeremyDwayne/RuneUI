@@ -1,6 +1,6 @@
 -- Display and Labels, under the Buffs page's icons. Display sets whether the tab's chosen HUD aura row shows as icons
 -- or src/settings/timerbars bars, and on the first tab whether icons have a bar under them. Labels sets the row's
--- labels.
+-- labels, or those of the icon chosen.
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -9,9 +9,11 @@ local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
-local timerbars = require("src/settings/timerbars")
+local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
+local timerbars = require("src/settings/timerbars")
 local timerform = require("src/options/timerform")
+local util = require("src/lib/util")
 
 local buffsections = {}
 
@@ -22,8 +24,8 @@ local PICK_H = 28
 local ROW_H = 38
 -- What the appearance's auraBars picks from.
 local BUFF_ICONS = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
--- Every row has a Time and a Stacks label, so one table serves them all.
-local LABELS = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
+-- The characters of an icon's name its button has room for.
+local PICK_CHARS = 16
 
 local function named(parent, label, x, y, w)
   local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x, y, w, 22)
@@ -35,41 +37,83 @@ local function heading(parent, label, x, y)
   draw.set(named(parent, label, x, y, PICK_X), "rgb", draw.WINDOW.accent)
 end
 
--- The label table of the row chosen, whose labels a custom group keeps itself. Returns its redraw.
+-- A PICK_W wide button at x on section's heading line that runs onPick() and draws the page again.
+local function pickButton(tab, section, label, x, frames, onPick)
+  local option = controls.option(section.layer, label, x, 0, PICK_W, PICK_H, function(_, cy)
+    if tab.scroll.inView(section.y + cy) then
+      tab.popup.close()
+      onPick()
+      tab.redraw()
+    end
+  end, frames)
+  tab.scroll.wheel(option.bg)
+  return option
+end
+
+-- The label table of the row chosen, whose labels a custom group keeps itself, or of the icon chosen, picked by two
+-- buttons that show while there is one. Returns its redraw, which takes that icon's src/options/bufficons tile or nil.
 local function labelsSection(tab, x, w)
   local saved, state = tab.saved, tab.state
   local section = tab.scroll.section()
-  heading(section.layer, "Labels", x, 0)
-  local function group()
-    return saved.buffGroup(state.row)
+  heading(section.layer, "Labels", x, 5)
+  local frames, picks = controls.optionGroup(section.layer), {}
+  for i, alone in ipairs({ false, true }) do
+    picks[i] = pickButton(tab, section, "Whole row", x + PICK_X + (i - 1) * (PICK_W + 6), frames, function()
+      state.alone = alone
+    end)
   end
-  local rows = labeltable.create(section.layer, x, 26, w, LABELS, {
+  -- The icon chosen, and the one whose labels the table edits, nil for the row's.
+  local chosen = nil
+  local function icon()
+    return state.alone and chosen or nil
+  end
+  local rows = labeltable.create(section.layer, x, PICK_H + 10, w, tileicon.AURA_LABELS, {
     icon = true,
     popup = section.popup,
     saved = saved,
     changed = tab.changed,
     get = function(id)
-      return group() and group().labels[id] or saved.appearance().labels[state.row .. id]
+      return icon() and tab.label(chosen, id) or tab.rowLabel(state.row, id)
     end,
     set = function(id, ...)
-      return group() and saved.setBuffGroupLabel(state.row, id, ...) or saved.setElementLabel(state.row .. id, ...)
+      if icon() then
+        return tab.setLabel(chosen, id, ...)
+      end
+      if saved.buffGroup(state.row) then
+        return saved.setBuffGroupLabel(state.row, id, ...)
+      end
+      return saved.setElementLabel(state.row .. id, ...)
     end,
     points = function(id, step)
       if id == "Time" then
-        return labels.timePoints({ size = "hud" }, { step = step }, tab.iconSize(state.row))
+        local row = icon() and tab.rowOf(chosen) or state.row
+        return labels.timePoints({ size = "hud" }, { step = step }, tab.iconSize(row))
       end
       return style.ROLES.small + step
     end,
     reset = function()
-      if group() then
+      if icon() then
+        saved.setAuraIcon(chosen.sprite, "labels", nil)
+      elseif saved.buffGroup(state.row) then
         saved.resetBuffGroupLabels(state.row)
       else
         saved.resetElementLabels(savedappearance.LABEL_GROUPS[state.row])
       end
     end,
   }, section.view)
-  section.h = 26 + rows.h
-  return rows.show
+  section.h = PICK_H + 10 + rows.h
+  return function(t)
+    chosen = t
+    draw.set(frames.canvas, "hidden", t == nil)
+    for i, option in ipairs(picks) do
+      draw.hideAll({ option.bg, option.label }, t == nil)
+      controls.showOption(option, (i == 2) == (state.alone == true))
+    end
+    if t ~= nil then
+      draw.set(picks[2].label, "content", util.cut(tab.info(t.sprite).name or "This icon", PICK_CHARS))
+    end
+    rows.show()
+  end
 end
 
 -- The first tab's Buff icons dropdown, on a layer of its own over parent, w wide, beside Show as in box. Returns {
@@ -87,23 +131,17 @@ end
 -- A button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar settings
 -- beside that tab's icon style. Returns its redraw, which sets the section's height.
 local function displaySection(tab, x, w)
-  local saved, state, scroll = tab.saved, tab.state, tab.scroll
-  local section = scroll.section()
+  local saved, state = tab.saved, tab.state
+  local section = tab.scroll.section()
   local layer = section.layer
   heading(layer, "Display", x, 5)
   local picks = {}
   local frames = controls.optionGroup(layer)
   for i, row in ipairs(bufftabs.TABS[1].labelRows) do
-    local pickX = x + PICK_X + (i - 1) * (PICK_W + 6)
-    picks[i] = controls.option(layer, row.label, pickX, 0, PICK_W, PICK_H, function(_, cy)
-      if scroll.inView(section.y + cy) then
-        tab.popup.close()
-        state.row = row.id
-        tab.redraw()
-      end
-    end, frames)
+    picks[i] = pickButton(tab, section, row.label, x + PICK_X + (i - 1) * (PICK_W + 6), frames, function()
+      state.row = row.id
+    end)
     picks[i].row = row.id
-    scroll.wheel(picks[i].bg)
   end
   local box = { x = x, y = PICK_H + 10, w = w, rowH = ROW_H }
   local timers = timerform.create(layer, box, section.popup, {
@@ -162,16 +200,17 @@ local function displaySection(tab, x, w)
 end
 
 -- Both sections, from x across w of the content of tab.scroll, tab being src/options/buffspage's tab shown. Returns
--- their redraw, for tab.state.row, or the first of the tab's rows until one is picked.
+-- their redraw, for tab.state.row, or the first of the tab's rows until one is picked, and the icon chosen, its
+-- src/options/bufficons tile or nil.
 function buffsections.create(tab, x, w)
   local showLabels = labelsSection(tab, x, w)
   local showDisplay = displaySection(tab, x, w)
-  return function()
+  return function(chosen)
     if style.find(tab.def.labelRows, tab.state.row) == nil then
       tab.state.row = tab.def.labelRows[1].id
     end
     showDisplay()
-    showLabels()
+    showLabels(chosen)
   end
 end
 

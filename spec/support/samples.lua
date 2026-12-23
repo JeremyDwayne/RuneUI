@@ -100,11 +100,12 @@ function samples.group(size, perRow, grow, root, tooltip)
   return g
 end
 
--- A combat buffs row whose tooltip names nothing.
-function samples.auraRow()
-  return view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, view.tooltip(fake.component()), function()
+-- A combat buffs row, whose tooltip names nothing without info, and art as view.auraRow takes it.
+function samples.auraRow(info, art)
+  local tooltip = view.tooltip(fake.component())
+  return view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, tooltip, info or function()
     return {}
-  end)
+  end, nil, art)
 end
 
 -- The src/track/channel model of Asphyxiate, 7 ticks long, with ticksLeft of them left.

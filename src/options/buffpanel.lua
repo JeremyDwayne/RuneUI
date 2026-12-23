@@ -1,11 +1,12 @@
 -- The Buffs page's panel right of the icons, which edits the icon chosen: the row it is in, Keep up for an upkeep
--- buff or one in a custom group, the weapons it shows with, its bar colour and its icon's background and border. It
--- shows a hint while no icon is chosen.
+-- buff or one in a custom group, the weapons it shows with, its bar colour, its icon's background and border and the
+-- name it shows. It shows a hint while no icon is chosen.
+local buffpreview = require("src/options/buffpreview")
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
-local icontile = require("src/elements/icontile")
+local namefield = require("src/options/namefield")
 local showrules = require("src/track/showrules")
 local tilelook = require("src/options/tilelook")
 local util = require("src/lib/util")
@@ -20,7 +21,9 @@ local W = buffpanel.W
 local TOP = 8
 local PAD = 14
 local INNER_W = W - 2 * PAD
-local ICON = 44
+-- Where the chosen icon's preview sits, and its name beside it.
+local PREVIEW_X, PREVIEW_Y = 6, 2
+local NAME_X = PREVIEW_X + buffpreview.SIDE + 6
 local OPTION_H = 28
 local CHECK = 20
 local CHECK_ROW = 30
@@ -29,8 +32,11 @@ local HINT_H = 88
 local HINT = "Click an icon to choose its row and the weapons it shows with."
 -- The characters of an icon's description it has room for.
 local INFO_CHARS = 100
+-- The name an icon shows, under its description, and its field's width.
+local NAMED_Y = 108
+local FIELD_W = 180
 -- Where each part starts, under its heading.
-local ROW_Y = 136
+local ROW_Y = NAMED_Y + namefield.H + 38
 local KEEP_Y = ROW_Y + OPTION_H + 10
 local STYLES_Y = KEEP_Y + 60
 local CHECKS_Y = STYLES_Y + OPTION_H + 10
@@ -50,20 +56,16 @@ local function heading(parent, y, label)
   return c
 end
 
--- The icon chosen, its name and its description on parent. Returns show(icon, info, background, border, debuff).
-local function header(parent)
-  local tile = icontile.create(parent, true)
-  local nameX = PAD + ICON + 12
-  local name = text(parent, FONTS.body, nameX, 12, W - nameX - 8, ICON)
+-- The icon chosen, its name and its description on parent. Returns show(t), t its src/options/bufficons tile.
+local function header(parent, tab)
+  local showPreview = buffpreview.create(parent, PREVIEW_X, PREVIEW_Y, tab)
+  local name = text(parent, FONTS.body, NAME_X, PREVIEW_Y, W - NAME_X - 8, buffpreview.SIDE)
   draw.set(name, "rgb", COLOURS.accent)
   local about = text(parent, FONTS.small, PAD, 64, INNER_W, 42)
   draw.set(about, "rgb", COLOURS.mutedText)
-  return function(icon, info, background, border, debuff)
-    icontile.place(tile, PAD, 12, ICON, background, border, debuff)
-    draw.set(tile.icon, "hidden", icon == nil)
-    if icon ~= nil then
-      draw.icon(tile.icon, icon)
-    end
+  return function(t)
+    local info = tab.info(t.sprite)
+    showPreview(t, (bufftabs.kindOf(t.def, t.sprite)))
     draw.set(name, "content", info.name or "Unknown effect")
     draw.set(about, "content", info.info and util.cut(util.firstLine(info.info), INFO_CHARS) or "")
   end
@@ -187,6 +189,37 @@ local function rules(layer, tab, popup)
       end,
     }),
   }, { wheel = scroll.wheel })
+  -- Typing a name shows it on the icon, where the row shows none.
+  draw.set(text(layer, FONTS.body, PAD, NAMED_Y, INNER_W - FIELD_W, namefield.H), "content", "Name")
+  local named = namefield.create(layer, W - PAD - FIELD_W, NAMED_Y, FIELD_W, {
+    key = function()
+      return shown.sprite
+    end,
+    get = function()
+      local art = saved.auraIcon(shown.sprite)
+      return art and art.text
+    end,
+    set = function(content)
+      local changed = saved.setAuraIcon(shown.sprite, "text", content)
+      if content ~= nil and not tab.label(shown, "Name").on then
+        changed = tab.setLabel(shown, "Name", "on", true) or changed
+      end
+      if changed then
+        tab.changed()
+      end
+    end,
+    named = function()
+      return tab.info(shown.sprite).name or ""
+    end,
+  })
+  scroll.wheel(named.field)
+  scroll.edge({
+    y = TOP + NAMED_Y,
+    h = namefield.H,
+    clip = function(clipped)
+      draw.set(named.field, "hidden", clipped)
+    end,
+  })
 
   return function(t)
     shown, kind, key = t, bufftabs.kindOf(t.def, t.sprite)
@@ -212,6 +245,7 @@ local function rules(layer, tab, popup)
       controls.showOption(hands[i], choice.id == rule.hands)
     end
     colours.show()
+    named.show()
   end
 end
 
@@ -228,7 +262,7 @@ function buffpanel.create(tab, x)
   draw.set(hint, "content", HINT)
   local chosen = draw.new(ui.Layer, panel)
   draw.size(chosen, W, FORM_H)
-  local showHeader = header(chosen)
+  local showHeader = header(chosen, tab)
   local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }))
   -- Over the rows the colours are on.
   local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
@@ -241,9 +275,7 @@ function buffpanel.create(tab, x)
     draw.size(back, W, h)
     draw.size(line, 1, h)
     if t ~= nil then
-      local background, border = tab.look(t.sprite, t.def, "background"), tab.look(t.sprite, t.def, "border")
-      local debuff = bufftabs.kindOf(t.def, t.sprite) ~= "buffs"
-      showHeader(tab.icon(t.sprite), tab.info(t.sprite), background, border, debuff)
+      showHeader(t)
       showRules(t)
     end
     return TOP + h

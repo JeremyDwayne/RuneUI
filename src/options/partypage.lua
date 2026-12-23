@@ -16,6 +16,7 @@ local style = require("src/settings/style")
 local tabs = require("src/ui/tabs")
 local tagmap = require("src/options/tagmap")
 local tagplaces = require("src/lib/tagplaces")
+local tooltip = require("src/ui/tooltip")
 
 local partypage = {}
 
@@ -63,15 +64,6 @@ local MEMBERS = {
   { name = "Ysolde", lifepoints = "11200/12500" },
   { name = "Hask", lifepoints = "6100/12000" },
   { name = "Corwin", lifepoints = "9900/9900" },
-}
--- The preview's cells show no tooltip.
-local function nothing() end
-local NO_TOOLTIP = {
-  show = nothing,
-  hide = nothing,
-  hover = function()
-    return { add = nothing, clear = nothing }
-  end,
 }
 
 -- A src/track/party tracker holding the first count MEMBERS.
@@ -133,7 +125,7 @@ function partypage.create(page, width, height, deps, state)
 
   local stage = controls.stage(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
   local stageW, stageH = detailW - 2, PREVIEW_H - 2
-  local preview = deps.view.partyGrid(stage, NO_TOOLTIP)
+  local preview = deps.view.partyGrid(stage, tooltip.NONE)
   local groups = {}
   for id, count in pairs(SAMPLE_SIZES) do
     groups[id] = sampleGroup(count)

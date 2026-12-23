@@ -43,6 +43,15 @@ describe("tileicon", function()
     assert.is_nil(tileicon.withLabel(tileicon.withLabel(second, "buff", nil), "seconds", nil))
   end)
 
+  it("keeps a buff's own labels, reading back what one changes of its default", function()
+    local name = tileicon.AURA_LABELS[3].default
+    local art = tileicon.withLabel(tileicon.read({ text = "Vuln" }), "Name", labels.with(name, "on", true))
+    local saved = tileicon.saving(art)
+    assert.are.same({ text = "Vuln", labels = { Name = { on = true } } }, saved)
+    assert.are.same(art, tileicon.read(saved))
+    assert.is_false(name.on)
+  end)
+
   it("centres a zoomed icon in its tile and nudges it by a share of the tile", function()
     assert.are.same({ 0, 0, 40 }, { tileicon.box(40) })
     assert.are.same({ -20, -20, 80 }, { tileicon.box(40, { zoom = 200, x = 0, y = 0 }) })

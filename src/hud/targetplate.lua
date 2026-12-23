@@ -9,6 +9,7 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local timerbars = require("src/settings/timerbars")
+local tooltip = require("src/ui/tooltip")
 local view = require("src/elements/view")
 
 local targetplate = {}
@@ -31,15 +32,6 @@ local STACKS = { top = "up", bottom = "down" }
 -- The way the icons run from a side of the bar, their rows stacking up, clear of the target under a docked panel.
 local BESIDE = { left = "leftup", right = "rightup" }
 
--- The icons show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
-local function nothing() end
-local NO_HOVER = { add = nothing, clear = nothing }
-local NO_TOOLTIP = {
-  hide = nothing,
-  hover = function()
-    return NO_HOVER
-  end,
-}
 local NONE = {}
 
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
@@ -50,7 +42,8 @@ function targetplate.create(root, deps)
   local layer = draw.span(root)
   set(layer, "hidden", true)
   local bar = view.targetFrame(layer)
-  local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, NO_TOOLTIP, deps.info, nil, function(sprite)
+  -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
+  local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
     return saved.auraIcon(sprite)
   end)
   local p = { layer = layer }

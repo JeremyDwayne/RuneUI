@@ -2,7 +2,8 @@
 -- or minus the item id, shown in place of its own, zoom a percent of the tile, x and y a nudge in percent of the tile,
 -- background a src/lib/colour and border a src/settings/tileborder in place of its bar's, text the name its tile shows,
 -- and labels = { [id] = setting }, a src/settings/labels setting for each label that no longer follows its bar's. All
--- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background and border. Pure.
+-- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels.
+-- Pure.
 local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
@@ -36,10 +37,20 @@ tileicon.LABELS = {
   labeldefs.new("itemName", "Item name", 2),
 }
 
+-- The labels the icon of a buff or debuff draws, in the order the Buffs page lists them.
+tileicon.AURA_LABELS = {
+  labeldefs.new("Time", "Time left", 5),
+  labeldefs.new("Stacks", "Stacks", 3),
+  labeldefs.new("Name", "Name on icon", 8, false),
+}
+-- Every label an icon can have settings of its own for.
+local ALL_LABELS = { table.unpack(tileicon.LABELS) }
+table.move(tileicon.AURA_LABELS, 1, #tileicon.AURA_LABELS, #ALL_LABELS + 1, ALL_LABELS)
+
 -- The settings of the labels in saved, a stored table, or nil with none.
 local function ownLabels(saved)
   local own = {}
-  for _, def in ipairs(tileicon.LABELS) do
+  for _, def in ipairs(ALL_LABELS) do
     local setting = util.tableOr(saved)[def.id]
     own[def.id] = type(setting) == "table" and labels.setting(setting, def.default) or nil
   end
@@ -93,7 +104,7 @@ function tileicon.saving(art)
   local out = fields.saving(FIELDS, art)
   if art.labels ~= nil then
     out.labels = {}
-    for _, def in ipairs(tileicon.LABELS) do
+    for _, def in ipairs(ALL_LABELS) do
       local setting = art.labels[def.id]
       if setting ~= nil then
         local changes = labels.changes(setting, def.default) or {}

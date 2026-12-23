@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
@@ -471,6 +472,57 @@ describe("aurarow", function()
     fake.writes = 0
     row.update(two, true, timers)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()
+    local function label(id, field, value)
+      return labels.with(tileicon.AURA_LABELS[id].default, field, value)
+    end
+    local arts = {
+      [1] = tileicon.read({ text = "Vuln", labels = { Name = label(3, "on", true) } }),
+      [2] = tileicon.read({ labels = { Time = label(1, "colour", "yellow"), Stacks = label(2, "on", false) } }),
+    }
+    local row = samples.auraRow(function()
+      return { name = "Vulnerability" }
+    end, function(sprite)
+      return arts[sprite]
+    end)
+    local models = {}
+    for i = 1, 3 do
+      models[i] = { sprite = i, text = tostring(10 + i), stacks = tostring(i), left = 9, fill = 0.5 }
+    end
+    row.update(models, false)
+    local function shown(content)
+      return fake.find(function(c, d)
+        return d.content == content and fake.shown(c)
+      end)
+    end
+    -- Along the bottom of its own icon alone.
+    local name, b = shown("Vuln"), row.bounds
+    assert.is_true(name.y + name.height <= b.y + b.h and name.y > b.y + b.h // 2)
+    assert.is_nil(shown("Vulnerability"))
+    local function yellow(content)
+      return fake.find(function(c, d)
+        return d.content == content and d.rgb == 0xffea00 and fake.shown(c)
+      end) ~= nil
+    end
+    assert.are.same({ true, false }, { yellow("12"), yellow("13") })
+    assert.are.same({ true, false, true }, { shown("1") ~= nil, shown("2") ~= nil, shown("3") ~= nil })
+    -- The time sits higher over the name, as it does over stacks at the bottom.
+    assert.is_true(shown("11").y < shown("13").y)
+    fake.writes = 0
+    row.update(models, false)
+    assert.are.equal(0, fake.writes)
+    -- A timer bar reads the name in place of the game's.
+    row.update(models, false, timerbars.read({ show = "bars" }))
+    assert.are.same({ true, true, false }, {
+      shown("Vuln") ~= nil,
+      shown("Vulnerability") ~= nil,
+      shown("2") ~= nil,
+    })
+    arts[1] = nil
+    row.update(models, false)
+    assert.is_nil(shown("Vuln"))
   end)
 
   it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()

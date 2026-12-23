@@ -9,6 +9,7 @@ local iconpicker = require("src/options/iconpicker")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
+local namefield = require("src/options/namefield")
 local presets = require("src/data/presets")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
@@ -116,11 +117,7 @@ local function editing(bar)
 
   -- Gives the icon settings of its own for label id, those it shows by with field set to value.
   function e.saveLabel(id, field, value, unsaved)
-    local setting = {}
-    for name, held in pairs((e.label(id))) do
-      setting[name] = held
-    end
-    setting[field] = value
+    local setting = labels.with(e.label(id), field, value)
     bar.state.sampled = id
     if saved.setTileLabel(e.key(), id, setting, unsaved) then
       bar.changed()
@@ -371,30 +368,25 @@ end
 -- The field for the icon's own name w wide at x, y on layer. A name typed while the Name label is off turns it on for
 -- the icon. Returns its redraw.
 local function nameField(layer, x, y, w, bar, e)
-  local field = controls.inputField(layer, x, y, w, FIELD_H, tileicon.TEXT_MAX)
-  -- The ability and the name the field was last given or typed.
-  local shownKey, shownText = nil, nil
-  controls.onEdit(field, function(_, reason, contents)
-    if reason ~= ui.InputFieldActionResult.CONTENT_CHANGE or shownKey ~= e.key() then
-      return
-    end
-    shownText = tileicon.check("text", contents)
-    bar.state.sampled = "name"
-    e.save("text", shownText)
-    local id = e.id(ROWS[#ROWS])
-    if shownText ~= nil and not e.label(id).on then
-      e.saveLabel(id, "on", true)
-    end
-  end)
-  return function()
-    local art, model = e.art(), e.model()
-    local own = art and art.text
-    set(field, "emptyText", model.short or model.name)
-    if shownKey ~= e.key() or shownText ~= own then
-      shownKey, shownText = e.key(), own
-      set(field, "content", own or "")
-    end
-  end
+  return namefield.create(layer, x, y, w, {
+    key = e.key,
+    get = function()
+      local art = e.art()
+      return art and art.text
+    end,
+    set = function(name)
+      bar.state.sampled = "name"
+      e.save("text", name)
+      local id = e.id(ROWS[#ROWS])
+      if name ~= nil and not e.label(id).on then
+        e.saveLabel(id, "on", true)
+      end
+    end,
+    named = function()
+      local model = e.model()
+      return model.short or model.name
+    end,
+  }).show
 end
 
 -- The panel w wide at x, y on parent, which is height tall, with the icon search over its table on page, whose top left
