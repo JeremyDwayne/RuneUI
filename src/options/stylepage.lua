@@ -1,5 +1,6 @@
 -- The options window's Style page: what the whole HUD shares, under a preview of it. Text, bar shading and how the HUD
 -- shows out of combat run down the left, and every highlight's colour and border down the right.
+local alerts = require("src/settings/alerts")
 local autohide = require("src/settings/autohide")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -9,6 +10,7 @@ local savedappearance = require("src/settings/savedappearance")
 local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
+local tilelook = require("src/options/tilelook")
 
 local stylepage = {}
 
@@ -71,8 +73,19 @@ local SAMPLE_TILES = {
     passive = true,
   },
 }
-local SAMPLE_AURAS =
-  { { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 } }
+-- A buff running, and one kept up that is running out.
+local SAMPLE_AURAS = {
+  { sprite = id.Sprite.BUFF_ICON_ANCIENT_MAGICKS_INCITE_FEAR, text = "4m", left = 240, full = 300, fill = 0.8 },
+  {
+    sprite = id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD,
+    text = "8",
+    left = 8,
+    full = 300,
+    fill = 0.1,
+    highlight = true,
+    kept = true,
+  },
+}
 local TILE_SIZE = 36
 local PREVIEW_X = 20
 local PREVIEW_Y = 14
@@ -166,9 +179,21 @@ function stylepage.create(page, width, height, deps)
       highlight("Next hit buffed", "next", style.HIGHLIGHT_BORDERS),
       highlight("Ready", "ready", style.HIGHLIGHT_BORDERS),
       highlight("Queued or pressed", "queued"),
-      { kind = "heading", label = "Missing or running out" },
-      field("check", "Border", "upkeepBorder"),
-      field("check", "Flash", "endFlash"),
+      tilelook.ALERTS,
+      tilelook.alerts({
+        follow = { id = "default", label = "Default" },
+        get = function(name)
+          return saved.appearance()[name]
+        end,
+        above = function(name)
+          return alerts.DEFAULTS[name]
+        end,
+        set = function(name, value, unsaved)
+          if saved.setAppearance(name, value or "default", unsaved) then
+            b.changed()
+          end
+        end,
+      }),
       {
         kind = "foot",
         build = function(y)

@@ -3,6 +3,7 @@
 -- src/settings/timerbars part shows bars, it is instead a src/elements/timerlist of the abilities that are cooling.
 local cooldowngroup = {}
 
+local alerts = require("src/settings/alerts")
 local buffmatch = require("src/track/buffmatch")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
@@ -251,12 +252,14 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return model.name or model.key
   end
 
-  -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look and the group do.
+  -- Starts a tile's flash when its effect kept up, in state upkeep, nears its end or goes, in the colour the bar has
+  -- for that, or when its ability, the one it last showed, has just come off cooldown, where the bar asks for it.
   local function flashTile(parts, model, upkeep)
-    local due = flash.due(upkeeps, model.key, upkeep) and shown.look.endFlash and shown.display.warn
-    if due or shown.display.readyFlash and model.ready and parts.cooling == shownBy(model) then
-      flash.start(parts)
+    local display = shown.display
+    local rgb = flash.due(upkeeps, model.key, upkeep)
+      and alerts.of("alertFlash", true, nil, display.timers, shown.look.alerts)
+    if rgb or display.readyFlash and model.ready and parts.cooling == shownBy(model) then
+      flash.start(parts, rgb or draw.COLOURS.highlight)
     elseif not model.ready and upkeep ~= "ending" then
       flash.stop(parts)
     end
@@ -405,7 +408,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Returns at once while nothing moves.
   function group.step(since, seconds)
     if list ~= nil then
-      list.step(since)
+      list.step(since, seconds)
     end
     if not moving then
       return

@@ -100,10 +100,10 @@ function samples.group(size, perRow, grow, root, tooltip)
   return g
 end
 
--- A combat buffs row, whose tooltip names nothing without info, and art as view.auraRow takes it.
-function samples.auraRow(info, art)
+-- A combat buffs row, or name's, whose tooltip names nothing without info, and art as view.auraRow takes it.
+function samples.auraRow(info, art, name)
   local tooltip = view.tooltip(fake.component())
-  return view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, tooltip, info or function()
+  return view.auraRow(fake.component(), view.AURA_STYLES[name or "combatBuffs"], tooltip, info or function()
     return {}
   end, nil, art)
 end

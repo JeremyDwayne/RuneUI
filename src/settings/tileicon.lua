@@ -2,8 +2,9 @@
 -- or minus the item id, shown in place of its own, zoom a percent of the tile, x and y a nudge in percent of the tile,
 -- background a src/lib/colour and border a src/settings/tileborder in place of its bar's, text the name its tile shows,
 -- and labels = { [id] = setting }, a src/settings/labels setting for each label that no longer follows its bar's. All
--- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels.
--- Pure.
+-- but zoom, x and y are nil until set. A buff's or debuff's icon has one for its background, border, text and labels,
+-- and for its alertBorder and alertFlash, which src/settings/alerts describes. Pure.
+local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
@@ -70,6 +71,12 @@ local FIELDS = {
   y = fields.rounded(tileicon.NUDGE, DEFAULT.y),
   background = { check = fields.rgb },
   border = { check = tileborder.check },
+  alertBorder = { check = tileborder.check },
+  alertFlash = {
+    check = function(value)
+      return value ~= "default" and alerts.FIELDS.alertFlash.check(value) or nil
+    end,
+  },
   text = {
     check = function(value)
       return util.title(value, tileicon.TEXT_MAX)

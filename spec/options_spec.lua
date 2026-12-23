@@ -120,7 +120,7 @@ local function scrollBuffs()
       return fake.hasHook(c, "ONSCROLLWHEEL") and d.width ~= nil and d.width > 600
     end),
     "ONSCROLLWHEEL",
-    40
+    8
   )
 end
 

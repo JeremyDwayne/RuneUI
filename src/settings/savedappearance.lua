@@ -1,6 +1,7 @@
 -- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
 -- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
+local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local autohide = require("src/settings/autohide")
 local edits = require("src/settings/edits")
@@ -166,11 +167,9 @@ local FIELDS = {
   readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
   readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
   queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  -- Draws a border round the icon of a buff or debuff that is missing or near its end, on the cooldown bars and in
-  -- the buff rows.
-  upkeepBorder = fields.bool(true),
-  -- Flashes the icon of a buff or debuff kept up as it nears its end and as it then goes.
-  endFlash = fields.bool(true),
+  -- The src/settings/alerts border and flash of a buff or debuff kept up.
+  alertBorder = alerts.FIELDS.alertBorder,
+  alertFlash = alerts.FIELDS.alertFlash,
 }
 -- The highlight fields, which the Style page's Reset highlights puts back.
 savedappearance.HIGHLIGHTS = {
@@ -181,8 +180,8 @@ savedappearance.HIGHLIGHTS = {
   "readyColour",
   "readyBorder",
   "queuedColour",
-  "upkeepBorder",
-  "endFlash",
+  "alertBorder",
+  "alertFlash",
 }
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.

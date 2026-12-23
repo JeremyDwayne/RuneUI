@@ -1,8 +1,10 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
+local alerts = require("src/settings/alerts")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local view = require("src/elements/view")
@@ -30,7 +32,7 @@ describe("aurarow", function()
     }
     for _, case in ipairs(marked) do
       fake.reset()
-      local row = auraRow()
+      local row = auraRow(nil, nil, "upkeepBuffs")
       row.update({ case.model }, case.bars == true)
       local b = row.bounds
       -- The outline leaves the icon's black edge showing round it.
@@ -70,7 +72,7 @@ describe("aurarow", function()
   end)
 
   it("hides an icon's outline as the row empties or shows as bars", function()
-    local row = auraRow()
+    local row = auraRow(nil, nil, "upkeepBuffs")
     local missing = { { sprite = 1, missing = true, highlight = false } }
     row.update(missing, false)
     row.update({}, false)
@@ -81,13 +83,11 @@ describe("aurarow", function()
   end)
 
   it("marks a buff missing or near its end on its timer bar's icon as on its own, in the upkeep row only", function()
-    local gold = style.look(samples.appearance(), nil).highlights.run.rgb
+    local gold = alerts.DEFAULTS.alertBorder.colour
     local bars = timerbars.read({ show = "bars", height = 22 })
     local missing = { { sprite = 1, missing = true, highlight = false } }
     local ending = { { sprite = 1, text = "8", left = 8, full = 600, highlight = true } }
-    local row = view.auraRow(fake.component(), view.AURA_STYLES.upkeepBuffs, view.tooltip(fake.component()), function()
-      return {}
-    end)
+    local row = auraRow(nil, nil, "upkeepBuffs")
     row.update(missing, false, bars)
     local mark = outlineOf(row)
     assert.are.same({ 20, 20, true }, { mark.width, mark.height, #mark.rects > 4 })
@@ -98,7 +98,7 @@ describe("aurarow", function()
     assert.are.equal(0, fake.writes)
     row.update({}, false, bars)
     assert.is_nil(outlineOf(row))
-    row.setLook(samples.look({ upkeepBorder = false }))
+    row.setLook(samples.look({ alertBorder = alerts.OFF.alertBorder }))
     row.update(ending, false, bars)
     assert.is_nil(outlineOf(row))
     local combat = auraRow()
@@ -174,10 +174,10 @@ describe("aurarow", function()
   end)
 
   it(
-    "outlines the spirits' tracker dashed while one is missing, and in the running buff's colour near its end",
+    "outlines the spirits' tracker dashed while one is missing, and solid near its end with its time in that colour",
     function()
-      local row = auraRow()
-      local gold = style.look(samples.appearance(), nil).highlights.run.rgb
+      local row = auraRow(nil, nil, "upkeepBuffs")
+      local gold = alerts.DEFAULTS.alertBorder.colour
       local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
       -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
       local function outline()
@@ -200,8 +200,8 @@ describe("aurarow", function()
   )
 
   it("draws no outline round any icon with the borders turned off", function()
-    local row = auraRow()
-    row.setLook(samples.look({ upkeepBorder = false }))
+    local row = auraRow(nil, nil, "upkeepBuffs")
+    row.setLook(samples.look({ alertBorder = alerts.OFF.alertBorder }))
     for _, model in ipairs({
       { sprite = 1, missing = true, highlight = false },
       { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false },
@@ -245,8 +245,63 @@ describe("aurarow", function()
     end
   end)
 
+  it("marks a row's icons its own way, kept up or not, and one icon its own way again", function()
+    local art = {}
+    local row = auraRow(nil, function(sprite)
+      return art[sprite]
+    end)
+    local ending = { { sprite = 1, text = "8", highlight = true } }
+    -- The outline's width and colour, and whether the time is in that colour.
+    local function mark(timers)
+      row.update(ending, false, timers and timerbars.read(timers))
+      local o = outlineOf(row)
+      local rgb = o and o.rects[1].rgba >> 8
+      return o
+        and {
+          o.rects[1].h,
+          rgb,
+          fake.find(function(_, d)
+            return d.content == "8" and d.rgb == rgb
+          end) ~= nil,
+        }
+    end
+    assert.is_nil(mark())
+    local wide = { alertBorder = tileborder.new(0x5fd3ff, 3, false) }
+    assert.are.same({ 3, 0x5fd3ff, true }, mark(wide))
+    art[1] = tileicon.read({ alertBorder = tileborder.new(0xff8a1f, 1, false) })
+    assert.are.same({ 1, 0xff8a1f, true }, mark(wide))
+    art[1] = tileicon.read({ alertBorder = alerts.OFF.alertBorder })
+    assert.is_nil(mark(wide))
+  end)
+
+  it("flashes in the colour its row or its icon has, on timer bars too, and not with None", function()
+    local art = {}
+    local function flashed(timers)
+      local row = auraRow(nil, function(sprite)
+        return art[sprite]
+      end)
+      timers = timerbars.read(timers)
+      row.update({ { sprite = 1, text = "1m", left = 60, full = 90, highlight = false } }, false, timers)
+      row.update({ { sprite = 1, text = "8", left = 8, full = 90, highlight = true } }, false, timers)
+      local flash = fake.find(function(_, d)
+        return d.parent == row.layer and d.fill and d.alpha == 0.8
+      end)
+      row.step(1, 1)
+      return flash and { flash.rgb, fake.shown(flash) }
+    end
+    for _, show in ipairs({ "icons", "bars" }) do
+      art[1] = nil
+      assert.is_nil(flashed({ show = show }))
+      assert.are.same({ 0xff8a1f, false }, flashed({ show = show, alertFlash = 0xff8a1f }))
+      art[1] = tileicon.read({ alertFlash = "none" })
+      assert.is_nil(flashed({ show = show, alertFlash = 0xff8a1f }))
+      art[1] = tileicon.read({ alertFlash = 0x5fd3ff })
+      assert.are.same({ 0x5fd3ff, false }, flashed({ show = show }))
+    end
+  end)
+
   it("draws a missing Keep up tile at full strength with a dashed outline and no time, steady after", function()
-    local row = auraRow()
+    local row = auraRow(nil, nil, "upkeepBuffs")
     local missing = { { sprite = 30093, missing = true, highlight = false } }
     row.update(missing, false)
     local icon = fake.find(function(_, d)

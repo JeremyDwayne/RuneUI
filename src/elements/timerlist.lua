@@ -4,6 +4,7 @@
 -- its place the way its record says, and builds each bar on its first use.
 local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
+local flash = require("src/elements/flash")
 local grows = require("src/lib/grows")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
@@ -110,6 +111,7 @@ local function hideSlot(s)
     set(s.stacks, "hidden", true)
   end
   highlight.hide(s, "outline")
+  flash.stop(s)
   s.left = nil
 end
 
@@ -195,15 +197,16 @@ function timerlist.create(element, hover, debuffs)
   local layer = element.layer
   local slots = {}
   local count = 0
-  local moving = 0
+  local moving, flashing = 0, false
   local held, sorted = {}, {}
   local list = {}
 
   -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the
   -- src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill colour,
-  -- edge its own icon border, debuff whether that is a debuff's, and mark and border a src/elements/highlight round the
-  -- icon. left and full are seconds at the server tick, floor the least left can be before the next. count marks a
-  -- cooling ability, which fills and counts down, and missing a Keep up buff that is not running.
+  -- edge its own icon border, debuff whether that is a debuff's, mark, border and width a src/elements/highlight round
+  -- the icon, and flash the colour it flashes in now or nil. left and full are seconds at the server tick, floor the
+  -- least left can be before the next. count marks a cooling ability, which fills and counts down, and missing a Keep
+  -- up buff that is not running.
   function list.entry(i)
     held[i] = held[i] or {}
     return held[i]
@@ -274,7 +277,11 @@ function timerlist.create(element, hover, debuffs)
         draw.hideAll(s.all, true)
       end
       showZoom(s, zoomed, e)
-      highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")
+      highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none", e.width)
+      if t.icon and e.flash ~= nil then
+        flash.start(s, e.flash)
+        flashing = true
+      end
       local edge = s.border.place(sx + barX, sy + trackY, w - barX, trackH, shape)
       -- A black line beside an icon is that icon's.
       local lead = edge == 1 and t.icon and thick and 0 or edge
@@ -329,8 +336,10 @@ function timerlist.create(element, hover, debuffs)
     return moved
   end
 
-  -- Moves the fills, and the seconds of cooling abilities, to since seconds after the server tick.
-  function list.step(since)
+  -- Moves the fills, and the seconds of cooling abilities, to since seconds after the server tick, and plays the icons'
+  -- flashes on by seconds.
+  function list.step(since, seconds)
+    flashing = flashing and flash.play(slots, seconds)
     if moving == 0 then
       return
     end

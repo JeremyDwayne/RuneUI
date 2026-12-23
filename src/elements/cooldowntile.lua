@@ -3,6 +3,7 @@
 -- its effect running, whose time then shows large in the icon, and the global cooldown runs over it as a clock wipe.
 local cooldowntile = {}
 
+local alerts = require("src/settings/alerts")
 local buffmatch = require("src/track/buffmatch")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
@@ -630,14 +631,14 @@ function cooldowntile.upkeep(model, display)
 end
 
 -- Marks a tile whose ability's buff is running with the running buff highlight, but not when barred, as a bar shows
--- it. One whose effect is kept up has the border of upkeep, its state or nil, in the highlight's colour while ending.
-local function showRunning(parts, shown, running, barred, upkeep)
+-- it. One whose effect is kept up has alert in its place, its bar's border, by upkeep, its state or nil.
+local function showRunning(parts, shown, running, barred, upkeep, alert)
   local run = shown.look.highlights.run
-  local rgb, edge = run.rgb, running and not barred and run.border or "none"
+  local rgb, edge, width = run.rgb, running and not barred and run.border or "none", nil
   if upkeep ~= nil then
-    rgb, edge = highlight.upkeep(upkeep, run.rgb)
+    rgb, edge, width = highlight.alert(upkeep, alert)
   end
-  highlight.show(parts, "run", rgb, edge)
+  highlight.show(parts, "run", rgb, edge, width)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
 end
 
@@ -778,14 +779,16 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local ready = look.highlights.ready
   highlight.show(parts, "ready", ready.rgb, readied and ready.border or "none")
   local upkeep = cooldowntile.upkeep(model, display)
-  if upkeep ~= nil and not (display.warn and look.upkeepBorder) then
-    upkeep = "on"
+  local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
+  showRunning(parts, shown, buff ~= nil, barred, upkeep, alert)
+  -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.
+  local run, lit = look.highlights.run.rgb, look.text
+  if upkeep == nil and buff ~= nil then
+    lit = run
+  elseif upkeep == "ending" and alert ~= nil then
+    lit = alert.colour
   end
-  showRunning(parts, shown, buff ~= nil, barred, upkeep)
-  -- A running buff's time takes the highlight's colour, and one kept up only near its end.
-  local run = look.highlights.run.rgb
-  local lit = upkeep == "ending" or (upkeep == nil and buff ~= nil)
-  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit and run or look.text)
+  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit)
   showDrain(parts, drain, run)
 end
 

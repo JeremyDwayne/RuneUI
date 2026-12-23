@@ -2,6 +2,7 @@
 -- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
 -- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
 -- Pure: fonts are client font names, which src/elements/view turns into ids.
+local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
@@ -533,9 +534,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     auras = auras,
     -- { rgb, border } for run, next, ready and queued.
     highlights = highlights(appearance),
-    -- Whether a border marks what is missing or near its end, and whether what is kept up flashes near its end.
-    upkeepBorder = appearance.upkeepBorder,
-    endFlash = appearance.endFlash,
+    -- The src/settings/alerts border and flash of what is kept up.
+    alerts = alerts.shared(appearance),
     -- The opacity of the global cooldown's wipe over the cooldown icons, or false with none.
     globalSwipe = appearance.globalSwipe and appearance.swipeOpacity / 100,
     plates = {

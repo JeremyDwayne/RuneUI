@@ -1,6 +1,6 @@
--- A flash over an icon: white over all of it inside its border, stepping down to nothing.
--- Cooldown bars and src/elements/aurarow start one on a tile's parts, which hold its rectangle and the seconds it has
--- left, and step it on the Logic tick.
+-- A flash over an icon: a colour over all of it inside its border, stepping down to nothing.
+-- Cooldown bars and buff rows start one on a tile's parts, which hold its rectangle and the seconds it has left, and
+-- step it on the Logic tick.
 local draw = require("src/ui/draw")
 
 local flash = {}
@@ -20,11 +20,12 @@ local function show(parts, left)
   set(parts.flash, "hidden", left <= 0)
 end
 
--- Flashes a tile, a src/elements/icontile, building its rectangle on the first.
-function flash.start(parts)
+-- Flashes a tile, a src/elements/icontile, in rgb, a src/lib/colour number, building its rectangle on the first.
+function flash.start(parts, rgb)
   if parts.flash == nil then
-    parts.flash = draw.rect(parts.layer, draw.COLOURS.highlight, 0, 0, 0, 0)
+    parts.flash = draw.rect(parts.layer, rgb, 0, 0, 0, 0)
   end
+  set(parts.flash, "rgb", rgb)
   draw.pos(parts.flash, parts.left, parts.top)
   draw.size(parts.flash, parts.side, parts.side)
   show(parts, LENGTH)
@@ -35,13 +36,25 @@ function flash.step(parts, seconds)
   show(parts, parts.flashLeft - seconds)
 end
 
+-- Plays the flashes of tiles on by seconds. Returns whether one still flashes.
+function flash.play(tiles, seconds)
+  local flashing = false
+  for _, parts in ipairs(tiles) do
+    if parts.flashLeft ~= nil then
+      flash.step(parts, seconds)
+      flashing = flashing or parts.flashLeft ~= nil
+    end
+  end
+  return flashing
+end
+
 function flash.stop(parts)
   if parts.flashLeft ~= nil then
     show(parts, 0)
   end
 end
 
--- Whether an effect kept up needs a flash now that its src/track/auras upkeep state is state: as it nears its end,
+-- Whether an effect needs a flash now that its src/track/auras upkeep state is state: as it nears its end,
 -- and as it then goes. states holds the state last given for each key, and one first seen, or seen again after nil,
 -- flashes none.
 function flash.due(states, key, state)

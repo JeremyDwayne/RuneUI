@@ -1,5 +1,6 @@
 -- The Cooldown manager's Look, Labels and When to show tabs. Each fills its tab's layer in box, { x, y, w, rowH },
 -- for bar, src/options/cooldownpage's chosen bar, and returns its redraw.
+local alerts = require("src/settings/alerts")
 local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
@@ -117,13 +118,27 @@ function cooldowntabs.look(layer, box, bar)
 end
 
 function cooldowntabs.rules(layer, box, bar)
-  local field = barFields(bar)
+  local saved, field = bar.saved, barFields(bar)
   local rule = field(nil, nil, "rule")
   return form.columns(layer, box, bar.popup, ruleform.rows("Show bar", showrules.SHOWS, rule.get, rule.set), {
     field("dropdown", "Show abilities", "abilities", { choices = savedgroups.ABILITIES }),
     field("check", "Also show the buff in its buff row", "buffRow"),
     field("check", "Show debuff time on your target", "targetTime"),
-    field("check", "Warn when missing or running out", "warn"),
+    tilelook.ALERTS,
+    tilelook.alerts({
+      follow = { id = "default", label = "Style page" },
+      get = function(name)
+        return bar.group().timers[name]
+      end,
+      above = function(name)
+        return alerts.shared(saved.appearance())[name]
+      end,
+      set = function(name, value, unsaved)
+        if saved.setGroupTimer(bar.state.bar, name, value or "default", unsaved) then
+          bar.changed()
+        end
+      end,
+    }),
   }).show
 end
 

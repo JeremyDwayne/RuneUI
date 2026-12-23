@@ -1,7 +1,8 @@
 -- The options window's Buffs page: a list down the left of buffs on you, debuffs on you, debuffs you inflict, a line,
 -- then each custom buff group, each with a tick box that turns it on or off. Right of it the chosen entry's tab
 -- scrolls: a custom group's name and Delete, the src/options/bufficons groups of icons beside the
--- src/options/buffpanel that edits one, then src/options/buffsections' Display and Labels.
+-- src/options/buffpanel that edits one, then src/options/buffsections.
+local alerts = require("src/settings/alerts")
 local auralists = require("src/track/auralists")
 local buffpanel = require("src/options/buffpanel")
 local buffscroll = require("src/options/buffscroll")
@@ -245,6 +246,13 @@ function buffspage.create(window, windowWidth, height, deps, state)
   -- the one it shows.
   function tab.rowLook(entry, def, field)
     return saved.rowTile(def.row, field, (bufftabs.kindOf(def, entry)))
+  end
+  -- The src/settings/alerts border or flash, by field, that the row of def gives entry, a buff kept up by its Upkeep
+  -- row or by Keep a tile while missing.
+  function tab.rowAlert(entry, def, field)
+    local kept = def.value == "upkeep" or def.kind == "custom" and saved.keepsUp(entry)
+    local shared = alerts.shared(saved.appearance())
+    return alerts.of(field, kept, nil, saved.auraTimers(def.row), shared) or alerts.OFF[field]
   end
   function tab.look(entry, def, field)
     local art = saved.auraIcon(entry)

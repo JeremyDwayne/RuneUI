@@ -38,11 +38,9 @@ local LABEL_H = 14
 -- The opacity strip's height and its field's width.
 local FADE_H = 14
 local PERCENT_W = 42
--- A border's controls: their height, their labels' width, a side's and a shape's button's width, and their two rows'
--- height under the line over them.
+-- A border's controls: their height, their labels' width, and a side's and a shape's button's width.
 local CONTROL_H = 28
 local LABEL_W, OPTION_W, SHAPE_W = 46, 68, 122
-local EDGE_H = PAD + 2 * CONTROL_H + GAP
 -- Side of the transparent grab area that follows the cursor while a press is held, so a fast move between
 -- frames cannot leave the pressed component, which the client would take as a release.
 local GRAB = 160
@@ -54,8 +52,8 @@ colourpicker.W = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP + SIDE_W + PAD
 -- The popup's height h for count chips and its parts' boxes, relative to its top left: chips in rows of
 -- CHIP_COLUMNS, the square, the strip, the hex field, Before and Now, the opacity strip and field, and the Recent
 -- row's label and swatches, all under a healthstrip healthH tall, 0 with none, whose parts' strips are left and
--- missing. edge is a border's shape, width and side, under the rest for one that is bordered.
-function colourpicker.layout(count, healthH, bordered)
+-- missing. edge is a border's controls, in edgeRows rows under the rest, 0 for a colour that is not a border's.
+function colourpicker.layout(count, healthH, edgeRows)
   local first = PAD + healthH
   local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
   local chips = {}
@@ -70,12 +68,13 @@ function colourpicker.layout(count, healthH, bordered)
   local fadeY = top + SQUARE_H + PAD
   local recentY = fadeY + FIELD_H + GAP
   local edgeY = recentY + SMALL + PAD
+  local edgeH = PAD + edgeRows * (CONTROL_H + GAP) - GAP
   local function hitBox(part)
     local hit = healthstrip.HITS[part]
     return { x = PAD + hit.x, y = PAD + hit.y, w = hit.w, h = hit.h }
   end
   return {
-    h = bordered and edgeY + EDGE_H + PAD or edgeY,
+    h = edgeRows > 0 and edgeY + edgeH + PAD or edgeY,
     left = hitBox("left"),
     missing = hitBox("missing"),
     chips = chips,
@@ -88,7 +87,7 @@ function colourpicker.layout(count, healthH, bordered)
     opacity = { x = PAD, y = fadeY + (FIELD_H - FADE_H) // 2, w = SQUARE_W + HUE_GAP + HUE_W, h = FADE_H },
     opacityLabel = { x = sideX, y = fadeY, w = SIDE_W - PERCENT_W, h = FIELD_H },
     percent = { x = sideX + SIDE_W - PERCENT_W, y = fadeY, w = PERCENT_W, h = FIELD_H },
-    edge = { x = PAD, y = edgeY, w = colourpicker.W - 2 * PAD },
+    edge = { x = PAD, y = edgeY, w = colourpicker.W - 2 * PAD, h = edgeH },
     recentLabel = { x = PAD, y = recentY, w = 50, h = SMALL },
     recent = { x = PAD + 50, y = recentY, size = SMALL, gap = 4 },
   }
@@ -165,16 +164,28 @@ local function addLabels(layer, box)
 end
 
 -- A border's shape, width and side at box on a layer of their own over parent, for border, { get() giving the
--- src/settings/tileborder record it draws by, set(record) }. Returns { layer, show(), close() }, close coming before
--- the layer is destroyed.
+-- src/settings/tileborder record it draws by, set(record), plain }, a plain one having a width alone. Returns { layer,
+-- show(), close() }, close coming before the layer is destroyed.
 local function edgeRow(parent, box, border)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, box.x, box.y)
-  draw.size(layer, box.w, EDGE_H + 2)
+  draw.size(layer, box.w, box.h + 2)
   rect(layer, COLOURS.line, 0, 0, box.w, 1)
-  local widthY = PAD + CONTROL_H + GAP
-  for label, y in pairs({ Shape = PAD, Width = widthY }) do
+  local widthY = border.plain and PAD or PAD + CONTROL_H + GAP
+  for label, y in pairs({ Shape = not border.plain and PAD or nil, Width = widthY }) do
     set(draw.windowText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, y, LABEL_W, CONTROL_H), "content", label)
+  end
+  local limits = tileborder.WIDTH
+  local stepper = controls.stepper(layer, LABEL_W, widthY, limits.min, limits.max, 1, function(width)
+    local held = border.get()
+    border.set(tileborder.new(held.colour, width, held.outside, held.rounded))
+  end, 100)
+  local row = { layer = layer, close = stepper.close }
+  if border.plain then
+    function row.show()
+      stepper.show(border.get().width)
+    end
+    return row
   end
   -- Two options side by side up to the right edge at y, each w wide, running choose(i) as one is picked.
   local function pair(names, y, w, choose)
@@ -189,27 +200,19 @@ local function edgeRow(parent, box, border)
   local shapes = pair({ "Rounded", "Square" }, PAD, SHAPE_W, function(i)
     border.set(tileborder.shaped(border.get(), i == 1))
   end)
-  local limits = tileborder.WIDTH
-  local stepper = controls.stepper(layer, LABEL_W, widthY, limits.min, limits.max, 1, function(width)
-    local held = border.get()
-    border.set(tileborder.new(held.colour, width, held.outside, held.rounded))
-  end, 100)
   local sides = pair({ "Inside", "Outside" }, widthY, OPTION_W, function(i)
     local held = border.get()
     border.set(tileborder.new(held.colour, held.width, i == 2, held.rounded))
   end)
-  return {
-    layer = layer,
-    close = stepper.close,
-    show = function()
-      local shown = border.get()
-      stepper.show(shown.width)
-      controls.showOption(shapes[1], shown.rounded)
-      controls.showOption(shapes[2], not shown.rounded)
-      controls.showOption(sides[1], not shown.outside)
-      controls.showOption(sides[2], shown.outside)
-    end,
-  }
+  function row.show()
+    local shown = border.get()
+    stepper.show(shown.width)
+    controls.showOption(shapes[1], shown.rounded)
+    controls.showOption(shapes[2], not shown.rounded)
+    controls.showOption(sides[1], not shown.outside)
+    controls.showOption(sides[2], shown.outside)
+  end
+  return row
 end
 
 -- The colourpicker.layout of the popup for setting, byHealth while its colour changes with health, with x and y on a
@@ -220,11 +223,12 @@ end
 local function boxAt(setting, byHealth, place, pageW, pageH)
   local count, health = #setting.choices, setting.health
   local healthH = health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0
-  local box = colourpicker.layout(count, healthH, setting.border ~= nil)
+  local border = setting.border
+  local box = colourpicker.layout(count, healthH, not border and 0 or border.plain and 1 or 2)
   local low = place.bottom + OPEN_GAP + box.h > pageH
   if health ~= nil or low and place.left ~= nil then
     local x = place.left - OPEN_GAP - colourpicker.W
-    local tallest = health and colourpicker.layout(count, healthstrip.ON_H).h or box.h
+    local tallest = health and colourpicker.layout(count, healthstrip.ON_H, 0).h or box.h
     box.x = x >= 0 and x or math.min(place.right + OPEN_GAP, pageW - colourpicker.W)
     box.y = math.max(0, math.min(place.top, pageH - tallest))
   else
@@ -478,7 +482,8 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     end
     if setting.border ~= nil then
       local ex, ey = at(box.edge)
-      edge = edgeRow(layer, { x = ex, y = ey, w = box.edge.w }, {
+      edge = edgeRow(layer, { x = ex, y = ey, w = box.edge.w, h = box.edge.h }, {
+        plain = setting.border.plain,
         get = setting.border.get,
         set = function(...)
           setting.border.set(...)

@@ -4,6 +4,7 @@ local samples = require("spec/support/samples")
 local cooldowns = require("src/track/cooldowns")
 local settings = require("src/settings/settings")
 local stylepage = require("src/options/stylepage")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 local label, pick = samples.label, samples.pick
@@ -89,12 +90,21 @@ describe("stylepage", function()
     -- Of the lists that hold it, Ready's was built first.
     pick("Corners")
     page.closePopups()
-    fake.press("Flash")
-    local a = saved.appearance()
-    assert.are.same({ "blue", "corners", false }, { a.runColour, a.readyBorder, a.endFlash })
+    local function read()
+      local a = saved.appearance()
+      return { a.runColour, a.readyBorder, a.alertBorder, a.alertFlash }
+    end
+    -- The border and the flash of what is missing or running out both start on Default, the border's first.
+    fake.press("Default", 2)
+    fake.hook(samples.chip("None"), "ONCLICK")
+    page.closePopups()
+    fake.press("Default")
+    fake.hook(samples.chip("Steel"), "ONCLICK")
+    samples.stepUp("Width")
+    assert.are.same({ "blue", "corners", tileborder.new(0x8a96a3, 2, false), "none" }, read())
+    page.closePopups()
     fake.press("Reset highlights")
-    a = saved.appearance()
-    assert.are.same({ "default", "solid", true }, { a.runColour, a.readyBorder, a.endFlash })
+    assert.are.same({ "default", "solid", "default", "default" }, read())
   end)
 
   it("puts a highlight's colour beside its border, under their names", function()

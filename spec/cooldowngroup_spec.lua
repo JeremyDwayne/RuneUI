@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local grows = require("src/lib/grows")
 local samples = require("spec/support/samples")
+local alerts = require("src/settings/alerts")
 local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
@@ -1250,7 +1251,7 @@ describe("cooldowngroup", function()
     "shows an effect kept up plainly while on, in a solid border while ending and a dashed one while missing",
     function()
       local g = group(36)
-      g.setLook(samples.look({ runColour = BLUE }))
+      g.setLook(samples.look({ alertBorder = tileborder.new(BLUE, 1, false) }))
       local function shows(text, rgb)
         return fake.find(function(_, d)
           return d.content == text and d.rgb == rgb
@@ -1280,7 +1281,8 @@ describe("cooldowngroup", function()
   )
 
   it("marks no effect kept up once its bar or the whole HUD turns that off, and still shows its time", function()
-    for _, off in ipairs({ { bar = { size = 36, warn = false } }, { look = { upkeepBorder = false } } }) do
+    local none = { alertBorder = alerts.OFF.alertBorder }
+    for _, off in ipairs({ { bar = { size = 36, timers = none } }, { look = none } }) do
       fake.reset()
       local g = group(36)
       g.configure(savedgroups.bar(off.bar or { size = 36 }))
@@ -1336,11 +1338,11 @@ describe("cooldowngroup", function()
       away()
       assert.is_false(shown("missing"))
     end
-    g.setLook(samples.look({ endFlash = false }))
+    g.setLook(samples.look({ alertFlash = "none" }))
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))
     g.setLook(samples.look())
-    g.configure(savedgroups.bar({ size = 36, warn = false }))
+    g.configure(savedgroups.bar({ size = 36, timers = { alertFlash = "none" } }))
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))
   end)

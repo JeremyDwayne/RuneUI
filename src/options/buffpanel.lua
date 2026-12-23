@@ -1,6 +1,6 @@
 -- The Buffs page's panel right of the icons, which edits the icon chosen: the row it is in, Keep up for an upkeep
--- buff or one in a custom group, the weapons it shows with, its bar colour, its icon's background and border and the
--- name it shows. It shows a hint while no icon is chosen.
+-- buff or one in a custom group, the weapons it shows with, its bar colour, its icon's background and border, how it
+-- says it is missing or running out, and the name it shows. It shows a hint while no icon is chosen.
 local buffpreview = require("src/options/buffpreview")
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
@@ -43,7 +43,6 @@ local CHECKS_Y = STYLES_Y + OPTION_H + 10
 local HANDS_Y = CHECKS_Y + #showrules.STYLES * CHECK_ROW + 32
 local COLOURS_Y = HANDS_Y + OPTION_H + 14
 local COLOUR_ROW = 34
-local FORM_H = COLOURS_Y + 3 * COLOUR_ROW + PAD
 
 local function text(parent, font, x, y, w, h)
   return draw.windowText(parent, font, ui.AlignMode.TOPLEFT, x, y, w, h)
@@ -71,7 +70,7 @@ local function header(parent, tab)
   end
 end
 
--- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile.
+-- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile, and where the settings end.
 local function rules(layer, tab, popup)
   local saved, scroll = tab.saved, tab.scroll
   -- The tile shown, the kind and key its settings save under and its src/track/showrules rule.
@@ -171,24 +170,34 @@ local function rules(layer, tab, popup)
     return tab.state.icon
   end)
   barColour.kind, barColour.label = "colour", "Bar colour"
-  local colours = form.create(layer, { x = 0, y = COLOURS_Y, w = W, rowH = COLOUR_ROW }, popup, {
-    barColour,
-    tilelook.rows({
+  -- What src/options/tilelook reads and saves of the icon, whose row's is above(entry, def, field).
+  local function iconSource(above)
+    return {
       follow = { id = "row", label = "Same as row" },
       get = function(field)
         local art = saved.auraIcon(shown.sprite)
         return art and art[field]
       end,
       above = function(field)
-        return tab.rowLook(shown.sprite, shown.def, field)
+        return above(shown.sprite, shown.def, field)
       end,
       set = function(field, value, unsaved)
         if saved.setAuraIcon(shown.sprite, field, value, unsaved) then
           tab.changed()
         end
       end,
-    }),
-  }, { wheel = scroll.wheel })
+    }
+  end
+  local view = { wheel = scroll.wheel }
+  local colours = form.create(layer, { x = 0, y = COLOURS_Y, w = W, rowH = COLOUR_ROW }, popup, {
+    barColour,
+    tilelook.rows(iconSource(tab.rowLook)),
+  }, view)
+  local alertsY = COLOURS_Y + colours.h + 32
+  heading(layer, alertsY, tilelook.ALERTS.label)
+  local marks = form.create(layer, { x = 0, y = alertsY, w = W, rowH = COLOUR_ROW }, popup, {
+    tilelook.alerts(iconSource(tab.rowAlert)),
+  }, view)
   -- Typing a name shows it on the icon, where the row shows none.
   draw.set(text(layer, FONTS.body, PAD, NAMED_Y, INNER_W - FIELD_W, namefield.H), "content", "Name")
   local named = namefield.create(layer, W - PAD - FIELD_W, NAMED_Y, FIELD_W, {
@@ -245,8 +254,10 @@ local function rules(layer, tab, popup)
       controls.showOption(hands[i], choice.id == rule.hands)
     end
     colours.show()
+    marks.show()
     named.show()
-  end
+  end,
+    alertsY + marks.h + PAD
 end
 
 -- The panel at x on the content of tab.scroll, tab being src/options/buffspage's tab shown. Returns show(t, bottom),
@@ -261,16 +272,16 @@ function buffpanel.create(tab, x)
   local hint = text(panel, FONTS.body, PAD, 14, INNER_W, 60)
   draw.set(hint, "content", HINT)
   local chosen = draw.new(ui.Layer, panel)
-  draw.size(chosen, W, FORM_H)
   local showHeader = header(chosen, tab)
-  local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }))
+  local showRules, formH = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }))
+  draw.size(chosen, W, formH)
   -- Over the rows the colours are on.
   local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
 
   return function(t, bottom)
     draw.set(chosen, "hidden", t == nil)
     draw.set(hint, "hidden", t ~= nil)
-    local h = math.max(bottom - TOP, t == nil and HINT_H or FORM_H)
+    local h = math.max(bottom - TOP, t == nil and HINT_H or formH)
     draw.size(panel, W, h)
     draw.size(back, W, h)
     draw.size(line, 1, h)

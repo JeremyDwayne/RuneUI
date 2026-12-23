@@ -1,4 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
+local alerts = require("src/settings/alerts")
 local ids = require("src/data/ids")
 local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
@@ -84,6 +85,23 @@ describe("savedupgrade", function()
     local s = settings.load(store)
     s.useProfile(2)
     assert.are.equal("upkeep", s.auras()[BONE_SHIELD])
+  end)
+
+  it("loads a profile holding anything under any key, as an imported one can, from every version", function()
+    local _, made = templates.made(templates.LIST[1])
+    for version = 1, 24 do
+      for key in pairs(made) do
+        for _, value in ipairs({ 7, "x", { 7 }, { major = 7 } }) do
+          local data = { upgraded = { version = version } }
+          for name, held in pairs(made) do
+            data[name] = held
+          end
+          data[key] = value
+          local loads, problem = pcall(settings.load, fakeStore(data))
+          assert.is_true(loads, version .. " " .. key .. " " .. tostring(problem))
+        end
+      end
+    end
   end)
 
   it("upgrades a profile whose saved version is not a number, as an imported one can hold", function()
@@ -671,6 +689,36 @@ describe("savedupgrade", function()
       { tileborder.HUD.rounded, tileborder.HUD.square, "all" },
       { border({ border = "rounded" }), border({ border = "square" }), border({ border = "hud" }) }
     )
+  end)
+
+  it("keeps the border and flash of what is missing or running out where an earlier profile showed them", function()
+    local function load(appearance, data)
+      data = data or {}
+      data.upgraded, data.appearance = { version = 23 }, appearance
+      return settings.load(fakeStore(data))
+    end
+    local function rows(s, field)
+      local out = {}
+      for i, row in ipairs({ "upkeepBuffs", "combatBuffs", "targetDebuffs", "buffs1" }) do
+        out[i] = (s.auraTimers(row) or {})[field]
+      end
+      return out
+    end
+    local blue = tileborder.new(0x5fd3ff, 1, false)
+    local s = load({ runColour = 0x5fd3ff, endFlash = false }, {
+      buffGroups = { { id = 1, title = "Mine", sprites = {} } },
+      auraTimers = { targetDebuffs = { show = "bars" } },
+      bars = { names = {} },
+      ["bar/major"] = { warn = false },
+    })
+    assert.are.same({ blue, "none" }, { s.appearance().alertBorder, s.appearance().alertFlash })
+    assert.are.same({ "default", blue, "default", blue }, rows(s, "alertBorder"))
+    local major, rotation = s.group("major").timers, s.group("rotation").timers
+    assert.are.same({ alerts.OFF.alertBorder, "none" }, { major.alertBorder, major.alertFlash })
+    assert.are.same({ "default", "default" }, { rotation.alertBorder, rotation.alertFlash })
+    s = load({ upkeepBorder = false })
+    assert.are.same({ alerts.OFF.alertBorder, "default" }, { s.appearance().alertBorder, s.appearance().alertFlash })
+    assert.are.same({ "default", "default", "default" }, rows(s, "alertBorder"))
   end)
 
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()

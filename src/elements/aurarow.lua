@@ -2,6 +2,7 @@
 -- time left and stacks, and a highlight near its end, or shown as a src/elements/timerlist of bars sorted by time left.
 local aurarow = {}
 
+local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local auras = require("src/track/auras")
 local colours = require("src/lib/colour")
@@ -107,12 +108,6 @@ local function hideAura(parts)
   flash.stop(parts)
 end
 
--- The colour and border that mark a src/track/auras model's icon in look, as highlight.upkeep, none with look's
--- upkeepBorder off.
-local function markOf(model, look)
-  return highlight.upkeep(look.upkeepBorder and auras.upkeep(model) or "on", look.highlights.run.rgb)
-end
-
 -- The colour of the bar under a debuff's icon: its border's, or grey for one too dark to show there.
 local function drainOf(border)
   local rgb = colours.plain(border.colour)
@@ -142,17 +137,16 @@ end
 
 -- Shows a src/track/auras model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under the
 -- icon, striped near a buff's end. text holds each label's style, and name is what its name label reads, nil for none,
--- typed when the player gave it. The icon dims under its time, which always has an outline. A missing Keep up buff
--- draws inside a dashed border, with no time, and one near its end inside a solid one, in the running buff highlight's
--- colour, as is its time.
-local function showAura(parts, model, shown, text, name, typed)
+-- typed when the player gave it. The icon dims under its time, which always has an outline. edge is the border that
+-- marks it missing, with no time then, or near its end, in the colour its time takes too, or nil.
+local function showAura(parts, model, shown, text, name, typed, edge)
   local look, size, bars, x, y = shown.look, shown.size, shown.bars, parts.x, parts.y
-  local mark, marked = markOf(model, look)
+  local mark, marked, width = highlight.alert(auras.upkeep(model), edge)
   local ending = marked == "solid" and mark or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
   local striped = ending and bars
-  highlight.show(parts, "outline", mark, marked)
+  highlight.show(parts, "outline", mark, marked, width)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
@@ -236,8 +230,7 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
     return aura.kept or model.kept
   end
 
-  -- The src/track/auras upkeep state each buff of a row kept up last had, by sprite, for flash.due, and whether a
-  -- tile flashes.
+  -- The src/track/auras upkeep state each icon last had, by sprite, for flash.due, and whether a tile flashes.
   local upkeeps = {}
   local flashing = false
 
@@ -289,6 +282,17 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   -- How the player changed the icon of the current model i, or nil.
   local function artOf(i)
     return art and art(current[i].sprite, shown.held and shown.held[i]) or nil
+  end
+
+  -- What the current model i's icon draws for field, as alerts.of, own its record or nil.
+  local function alertOf(field, i, own)
+    return alerts.of(field, isKept(current[i]), own, shown.timers, shown.look.alerts)
+  end
+
+  -- The colour the current model i's icon flashes in now, or nil for no flash.
+  local function flashOf(i, own)
+    local due = flash.due(upkeeps, current[i].sprite, auras.upkeep(current[i]))
+    return due and alertOf("alertFlash", i, own) or nil
   end
 
   -- The border of the current model i's icon: its own, or for a debuff in a custom group its kind's, or the row's.
@@ -357,11 +361,10 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
       e.art = artOf(i)
       e.name, e.labels = e.art and e.art.text or info(m.sprite).name, textOf(e.art).bars
       e.edge, e.debuff = borderOf(i, e.art), isDebuff(m)
-      e.mark, e.border = nil, nil
-      if isKept(m) then
-        e.mark, e.border = markOf(m, look)
-      end
+      e.mark, e.border, e.width = highlight.alert(auras.upkeep(m), alertOf("alertBorder", i, e.art))
+      e.flash = flashOf(i, e.art)
     end
+    flash.forget(upkeeps, models, n, "sprite")
     local s = barSettings
     s.t, s.look, s.rgb = t, look, timerbars.rgb(t.colour, "aura")
     s.background, s.border, s.text = shown.background, shown.border, shown.text.bars
@@ -424,11 +427,11 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
       icontile.place(parts, x, y, shown.size, own and own.background or shown.background, border, debuff)
       local text, typed = textOf(own), own ~= nil and own.text or nil
       local name = text.name.on and (typed or info(models[i].sprite).name) or nil
-      showAura(parts, models[i], shown, text, name, typed ~= nil)
+      showAura(parts, models[i], shown, text, name, typed ~= nil, alertOf("alertBorder", i, own))
       set(parts.fill, "rgb", debuff and drainOf(border) or COLOURS.dimText)
-      local due = isKept(models[i]) and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i]))
-      if due and shown.look.endFlash then
-        flash.start(parts)
+      local rgb = flashOf(i, own)
+      if rgb ~= nil then
+        flash.start(parts, rgb)
         flashing = true
       end
     end
@@ -516,18 +519,9 @@ function aurarow.create(root, aura, tooltip, info, colour, art)
   -- Drains the timer bars to since seconds after the server tick, and plays flashes on by seconds.
   function row.step(since, seconds)
     if list ~= nil then
-      list.step(since)
+      list.step(since, seconds)
     end
-    if not flashing then
-      return
-    end
-    flashing = false
-    for _, parts in ipairs(tiles) do
-      if parts.flashLeft ~= nil then
-        flash.step(parts, seconds)
-        flashing = flashing or parts.flashLeft ~= nil
-      end
-    end
+    flashing = flashing and flash.play(tiles, seconds)
   end
   return row
 end

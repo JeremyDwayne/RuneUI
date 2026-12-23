@@ -1,6 +1,8 @@
--- Display and Labels, under the Buffs page's icons. Display sets whether the tab's chosen HUD aura row shows as icons
--- or src/settings/timerbars bars, and on the first tab whether icons have a bar under them. Labels sets the row's
--- labels, or those of the icon chosen.
+-- Display, Missing or running out, and Labels, under the Buffs page's icons. Display sets whether the tab's chosen HUD
+-- aura row shows as icons or src/settings/timerbars bars, and on the first tab whether icons have a bar under them. The
+-- one under it sets how the row's icons say they are missing or running out, and Labels the row's labels, or those of
+-- the icon chosen.
+local alerts = require("src/settings/alerts")
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -128,6 +130,39 @@ local function iconStyle(tab, section, w, box)
   return { layer = layer, show = row.show }
 end
 
+-- What src/options/tilelook reads and saves of the row chosen, whose Default reads label and shows above(field).
+local function rowSource(tab, label, above)
+  local saved, state = tab.saved, tab.state
+  return {
+    follow = { id = "default", label = label },
+    get = function(field)
+      return saved.auraTimers(state.row)[field]
+    end,
+    above = above,
+    set = function(field, value, unsaved)
+      if saved.setAuraTimer(state.row, field, value or "default", unsaved) then
+        tab.changed()
+      end
+    end,
+  }
+end
+
+-- The border and flash of the chosen row's icons that are missing or running out, by default the Style page's for each
+-- buff kept up, as all of the Upkeep row are and some of a custom group can be. Returns their redraw.
+local function alertSection(tab, x, w)
+  local section = tab.scroll.section()
+  local rows = tilelook.alerts(rowSource(tab, "Kept up only", function(field)
+    local keeps = tab.def.custom or tab.state.row == "upkeepBuffs"
+    return keeps and alerts.shared(tab.saved.appearance())[field] or alerts.OFF[field]
+  end))
+  local both = form.columns(section.layer, { x = x, y = 0, w = w, rowH = ROW_H }, section.popup, {
+    tilelook.ALERTS,
+    rows[1],
+  }, { { kind = "heading", label = "" }, rows[2] }, section.view)
+  section.h = both.left.h
+  return both.show
+end
+
 -- A button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar settings
 -- beside that tab's icon style. Returns its redraw, which sets the section's height.
 local function displaySection(tab, x, w)
@@ -157,20 +192,9 @@ local function displaySection(tab, x, w)
     width = function()
       return tab.widthOf(state.row) or saved.auraTimers(state.row).width
     end,
-    look = tilelook.rows({
-      follow = { id = "default", label = "Default" },
-      get = function(field)
-        return saved.auraTimers(state.row)[field]
-      end,
-      above = function(field)
-        return timerbars.tile(nil, field, tab.def.debuffs)
-      end,
-      set = function(field, value, unsaved)
-        if saved.setAuraTimer(state.row, field, value or "default", unsaved) then
-          tab.changed()
-        end
-      end,
-    }),
+    look = tilelook.rows(rowSource(tab, "Default", function(field)
+      return timerbars.tile(nil, field, tab.def.debuffs)
+    end)),
     styleColour = {
       get = function(name)
         return saved.styleColour(name)
@@ -199,17 +223,19 @@ local function displaySection(tab, x, w)
   end
 end
 
--- Both sections, from x across w of the content of tab.scroll, tab being src/options/buffspage's tab shown. Returns
+-- The sections, from x across w of the content of tab.scroll, tab being src/options/buffspage's tab shown. Returns
 -- their redraw, for tab.state.row, or the first of the tab's rows until one is picked, and the icon chosen, its
 -- src/options/bufficons tile or nil.
 function buffsections.create(tab, x, w)
   local showLabels = labelsSection(tab, x, w)
+  local showAlerts = alertSection(tab, x, w)
   local showDisplay = displaySection(tab, x, w)
   return function(chosen)
     if style.find(tab.def.labelRows, tab.state.row) == nil then
       tab.state.row = tab.def.labelRows[1].id
     end
     showDisplay()
+    showAlerts()
     showLabels(chosen)
   end
 end

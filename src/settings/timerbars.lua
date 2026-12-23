@@ -5,7 +5,8 @@
 --
 -- An aura row's bars take that one colour, each buff's own, or the colour of each buff's combat style, are as wide as
 -- what the row is anchored above or below while they match it, and give their icons a background and border, which a
--- cooldown bar keeps beside its record instead.
+-- cooldown bar keeps beside its record instead. Both keep the src/settings/alerts border and flash of their icons here.
+local alerts = require("src/settings/alerts")
 local fields = require("src/settings/fields")
 local grows = require("src/lib/grows")
 local style = require("src/settings/style")
@@ -47,6 +48,8 @@ local SCHEMA = {
   longest = fields.bool(true),
   background = fields.colour({ "default" }, "default"),
   border = tileborder.field("default"),
+  alertBorder = alerts.FIELDS.alertBorder,
+  alertFlash = alerts.FIELDS.alertFlash,
 }
 
 -- The defaults a debuff row has in place of the fields' own: bars as wide as the unit frame it hangs from.

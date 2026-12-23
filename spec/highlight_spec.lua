@@ -33,6 +33,19 @@ describe("highlight", function()
     assert.are.same({ 5, 11, 34, 34 }, { frame.x, frame.y, frame.width, frame.height })
   end)
 
+  it("marks an icon in its alert's colour and width, up to a quarter of it, and not at all without one", function()
+    local tile = icon(0, 0, 18)
+    local edge = tileborder.new(0x5fd3ff, 8, false)
+    local function mark(state, border)
+      highlight.show(tile, "mark", highlight.alert(state, border))
+      return tile.mark ~= nil and fake.shown(tile.mark) and { #tile.mark.rects > 4, tile.mark.rects[1].h }
+    end
+    assert.is_false(mark("on", edge))
+    assert.are.same({ false, 4 }, mark("ending", edge))
+    assert.are.same({ true, 1 }, mark("missing", tileborder.new(0x5fd3ff, 1, false)))
+    assert.is_false(mark("missing", nil))
+  end)
+
   it("repaints only for another size, colour or border, and hides when off", function()
     local tile = icon(4, 0, 36)
     highlight.show(tile, "mark", 0xf2c66d, "solid")

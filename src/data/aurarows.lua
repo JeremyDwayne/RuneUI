@@ -5,8 +5,8 @@
 --   and kind what a tooltip calls its icons.
 -- - align is the end the icons gather at, icon their size to start with and timeRole the text role of a timer bar's
 --   time.
--- - debuff marks a row of debuffs, whose icons start in an orange border. kept marks the buffs to keep up, which flash
---   near their end.
+-- - debuff marks a row of debuffs, whose icons start in an orange border. kept marks the buffs to keep up, whose icons
+--   say when one is missing or running out.
 -- stylua: ignore
 return {
   { name = "targetDebuffs", label = "Target debuffs", module = "targetDebuffs", tracks = "target",

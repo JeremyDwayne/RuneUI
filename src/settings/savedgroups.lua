@@ -100,9 +100,8 @@ local function stringsOnly(list)
 end
 
 -- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon
--- shows the time its ability's debuff has left on the target, and warn whether an icon marks an effect kept up that
--- is missing or running out.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an icon
+-- shows the time its ability's debuff has left on the target.
 local SETTINGS = {
   title = {
     check = function(value)
@@ -123,7 +122,6 @@ local SETTINGS = {
   indicators = fields.option(savedgroups.INDICATORS, "top"),
   buffRow = fields.bool(false),
   targetTime = fields.bool(true),
-  warn = fields.bool(true),
   background = fields.colour({ "all" }, "all"),
   border = tileborder.field("all"),
 }

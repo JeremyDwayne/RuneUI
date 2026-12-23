@@ -2,8 +2,11 @@
 -- place or list the profile never saved, which it drew at a default that has changed since, is saved as it drew.
 -- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
 -- use a fake.
+local alerts = require("src/settings/alerts")
+local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
 local barupgrade = require("src/settings/barupgrade")
+local fields = require("src/settings/fields")
 local ids = require("src/data/ids")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
@@ -14,6 +17,7 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local savedstacks = require("src/settings/savedstacks")
 local showrules = require("src/track/showrules")
+local styling = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
@@ -22,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 23
+local VERSION = 24
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -747,6 +751,50 @@ local function ownAmmoBorder(store)
   end
 end
 
+-- Keeps how a profile's icons said a buff or debuff was missing or running out. The Style page turned a border in the
+-- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for what was
+-- kept up, and each cooldown bar could leave out both.
+local function ownAlerts(store)
+  local look, timers, groups = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("buffGroups"))
+  if look.upkeepBorder == false then
+    look.alertBorder = alerts.OFF.alertBorder
+  else
+    local default = alerts.DEFAULTS.alertBorder
+    local rgb = fields.rgb(styling.colourRgb(look.runColour, default.colour)) or default.colour
+    local border = tileborder.new(rgb, default.width, false)
+    look.alertBorder = border ~= default and border or nil
+    local function mark(bars)
+      bars = tableOr(bars)
+      bars.alertBorder = bars.show ~= "bars" and border or nil
+      return bars
+    end
+    for _, row in ipairs(aurarows) do
+      if not row.kept then
+        timers[row.name] = mark(timers[row.name])
+      end
+    end
+    for _, group in ipairs(groups) do
+      if type(group) == "table" then
+        group.timers = mark(group.timers)
+      end
+    end
+    store.set("auraTimers", timers)
+    store.set("buffGroups", groups)
+  end
+  look.alertFlash = look.endFlash == false and alerts.OFF.alertFlash or nil
+  look.upkeepBorder, look.endFlash = nil, nil
+  store.set("appearance", look)
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local bar = tableOr(store.get(savedgroups.PREFIX .. name))
+    if bar.warn == false then
+      bar.timers = tableOr(bar.timers)
+      bar.timers.alertBorder, bar.timers.alertFlash = alerts.OFF.alertBorder, alerts.OFF.alertFlash
+      bar.warn = nil
+      store.set(savedgroups.PREFIX .. name, bar)
+    end
+  end
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -776,6 +824,7 @@ local STEPS = {
   { to = 21, run = keepSquare },
   { to = 22, run = keepDebuffs },
   { to = 23, run = ownAmmoBorder },
+  { to = 24, run = ownAlerts },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
