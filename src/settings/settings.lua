@@ -113,9 +113,10 @@ function settings.load(store, windowHeight, windowWidth)
       return anchors(not look.playerFrame and not look.cooldownBars)
     end
     local resetPositions = s.resetPositions
-    -- Restores the default positions and anchors, around the bars in use, and the stack bars group.
+    -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
     function s.resetPositions()
       resetPositions()
+      templates.place(s, windowWidth)
       s.resetStacks()
       pruneAnchors()
     end

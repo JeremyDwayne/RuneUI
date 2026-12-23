@@ -752,35 +752,37 @@ local function ownAmmoBorder(store)
 end
 
 -- Keeps how a profile's icons said a buff or debuff was missing or running out. The Style page turned a border in the
--- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for what was
--- kept up, and each cooldown bar could leave out both.
+-- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for the
+-- icons of what was kept up, not timer bars, and each cooldown bar could leave out both.
 local function ownAlerts(store)
   local look, timers, groups = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("buffGroups"))
+  local border = nil
   if look.upkeepBorder == false then
     look.alertBorder = alerts.OFF.alertBorder
   else
     local default = alerts.DEFAULTS.alertBorder
     local rgb = fields.rgb(styling.colourRgb(look.runColour, default.colour)) or default.colour
-    local border = tileborder.new(rgb, default.width, false)
+    border = tileborder.new(rgb, default.width, false)
     look.alertBorder = border ~= default and border or nil
-    local function mark(bars)
-      bars = tableOr(bars)
-      bars.alertBorder = bars.show ~= "bars" and border or nil
-      return bars
-    end
-    for _, row in ipairs(aurarows) do
-      if not row.kept then
-        timers[row.name] = mark(timers[row.name])
-      end
-    end
-    for _, group in ipairs(groups) do
-      if type(group) == "table" then
-        group.timers = mark(group.timers)
-      end
-    end
-    store.set("auraTimers", timers)
-    store.set("buffGroups", groups)
   end
+  -- bars as a row or group has them, kept while it can hold what is kept up and others while it can hold the rest.
+  local function mark(bars, kept, others)
+    bars = tableOr(bars)
+    local asBars = bars.show == "bars"
+    bars.alertBorder = others and not asBars and border or nil
+    bars.alertFlash = kept and asBars and alerts.OFF.alertFlash or nil
+    return bars
+  end
+  for _, row in ipairs(aurarows) do
+    timers[row.name] = mark(timers[row.name], row.kept, not row.kept)
+  end
+  for _, group in ipairs(groups) do
+    if type(group) == "table" then
+      group.timers = mark(group.timers, true, true)
+    end
+  end
+  store.set("auraTimers", timers)
+  store.set("buffGroups", groups)
   look.alertFlash = look.endFlash == false and alerts.OFF.alertFlash or nil
   look.upkeepBorder, look.endFlash = nil, nil
   store.set("appearance", look)

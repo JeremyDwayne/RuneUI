@@ -719,6 +719,11 @@ describe("savedupgrade", function()
     s = load({ upkeepBorder = false })
     assert.are.same({ alerts.OFF.alertBorder, "default" }, { s.appearance().alertBorder, s.appearance().alertFlash })
     assert.are.same({ "default", "default", "default" }, rows(s, "alertBorder"))
+    -- Timer bars did not flash.
+    local bars = { show = "bars" }
+    s = load({}, { auraTimers = { upkeepBuffs = bars }, buffGroups = { { id = 1, title = "Mine", timers = bars } } })
+    assert.are.same({ "none", "default", "default", "none" }, rows(s, "alertFlash"))
+    assert.are.equal("default", s.appearance().alertFlash)
   end)
 
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()

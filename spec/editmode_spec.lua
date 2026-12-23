@@ -233,7 +233,8 @@ describe("edit mode", function()
     assert.are.equal(x + 50, layer.x)
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
-    assert.are.equal(x, layer.x)
+    -- A new profile has it 2 pixels off the Rotation bar.
+    assert.are.equal(x - 2, layer.x)
     assert.is_false(shows("Cancel"))
   end)
 
@@ -243,7 +244,7 @@ describe("edit mode", function()
     assert.is_false(shows("Rotation, left, 0"))
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
-    assert.is_true(shows("Rotation, left, 0"))
+    assert.is_true(shows("Rotation, left, 2"))
   end)
 
   it("holds a press with a grab over the whole window, then puts it back over the element", function()

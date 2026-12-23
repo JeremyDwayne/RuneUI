@@ -142,12 +142,10 @@ local ON_DARK = {
   "NECROMANCY_THREADS_OF_FATE",
 }
 local BLACK_LINE = tileborder.HUD.square
--- Where the damage meter sits, right of the target frame, in a window wide enough to show it all there.
-local METER = { x = 729, y = -476, anchorX = 0.5, anchorY = 1 }
 
 -- Endgame and Leveling: an overload kept up, every buff filed and in order, prayer on the player frame, and the
--- damage meter, at its default place in a game window too narrow for METER.
-local function combat(s, windowWidth)
+-- damage meter.
+local function combat(s)
   s.setMissingBuffs(COMBAT_KEPT)
   s.trackArmy()
   fillAuras(s)
@@ -167,9 +165,6 @@ local function combat(s, windowWidth)
   end
   s.setElementLabel("playerPrayer", "on", true)
   s.setAppearance("meter", true)
-  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth // 2 then
-    s.setPosition("meter", METER)
-  end
 end
 
 -- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
@@ -181,19 +176,26 @@ LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
--- How far the player and target frames sit from Rotation and Defensives from Utility, by element.
-local GAPS = { player = 2, target = 2, custom1 = 2 }
-
--- The cooldown bars of every template: a black line round each icon, ON_DARK's backgrounds, a flash with no border as
--- what an icon shows runs out, and GAPS.
+-- The cooldown bars of every template: a black line round each icon, ON_DARK's backgrounds, and a flash with no border
+-- as what an icon shows runs out.
 local function cooldownBars(s)
+  s.setTileColour("border", BLACK_LINE)
   for _, name in ipairs(s.groupNames()) do
-    s.setGroup(name, "border", BLACK_LINE)
     s.setGroupTimer(name, "alertBorder", alerts.OFF.alertBorder)
   end
   for _, key in ipairs(ON_DARK) do
     s.setTileIcon(key, "background", DARK)
   end
+end
+
+-- How far the player and target frames sit from Rotation and Defensives from Utility, by element, and where the damage
+-- meter sits, right of the target frame, in a window wide enough to show it all there.
+local GAPS = { player = 2, target = 2, custom1 = 2 }
+local METER = { x = 729, y = -476, anchorX = 0.5, anchorY = 1 }
+
+-- Moves what every template has away from its default place, by GAPS and METER, for a game window windowWidth wide, or
+-- nil when unknown. Reset positions puts it there again.
+function templates.place(s, windowWidth)
   for name, gap in pairs(GAPS) do
     local anchor = {}
     for field, value in pairs(s.anchors()[name]) do
@@ -201,6 +203,9 @@ local function cooldownBars(s)
     end
     anchor.gap = gap
     s.setAnchor(name, anchor)
+  end
+  if windowWidth == nil or METER.x + s.appearance().meterWidth <= windowWidth // 2 then
+    s.setPosition("meter", METER)
   end
 end
 
@@ -231,7 +236,7 @@ local function base(s)
   end
 end
 
--- Each template as { name, build(s, windowWidth) }, where build makes its changes from the base through the saved
+-- Each template as { name, build(s) }, where build makes its changes from the base through the saved
 -- parts' setters.
 templates.LIST = {
   { name = "Endgame", build = combat },
@@ -261,7 +266,8 @@ function templates.made(template, windowWidth)
     end
   end
   base(s)
-  template.build(s, windowWidth)
+  templates.place(s, windowWidth)
+  template.build(s)
   return memory, data
 end
 

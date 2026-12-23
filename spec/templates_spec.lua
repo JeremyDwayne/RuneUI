@@ -6,9 +6,11 @@ local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local samples = require("spec/support/samples")
+local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
@@ -43,6 +45,36 @@ describe("templates", function()
       return settings.load(store, 1041, windowWidth).positions().meter.x
     end
     assert.are.same({ 414, 414, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
+  end)
+
+  it("starts every part where Reset positions puts it", function()
+    local function new()
+      local store = fakeStore()
+      templates.write(store, templates.LIST[1], 2560)
+      return settings.load(store, 1041, 2560)
+    end
+    local s, untouched = new(), new()
+    s.setPosition("meter", { x = 0, y = -300, anchorX = 0.5, anchorY = 1 })
+    s.setAnchor("player", nil)
+    s.resetPositions()
+    assert.are.same(untouched.positions(), s.positions())
+    assert.are.same(untouched.anchors(), s.anchors())
+  end)
+
+  it("draws a black line round every icon, which the border every bar shares changes for all of them", function()
+    local s = loaded("Endgame")
+    local function borders()
+      local out = {}
+      for _, name in ipairs(s.groupNames()) do
+        out[savedgroups.tile(s.group(name), s.tileColours(), "border", s.appearance().hudBorder)] = true
+      end
+      return out
+    end
+    s.addGroup()
+    assert.are.same({ [tileborder.HUD.square] = true }, borders())
+    local blue = tileborder.new(0x3a8dde, 3, false)
+    s.setTileColour("border", blue)
+    assert.are.same({ [blue] = true }, borders())
   end)
 
   it("marks what is kept up on the buff rows with a border and a flash, and cooldown icons with a flash", function()
