@@ -328,7 +328,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
     local b = line.bounds
     local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h)
     moved = hudparts.setOrigin(row, line.originX, line.originY) or moved
-    draw.size(layer, line.w, line.h)
+    -- A label moved under its icon has the bar's room whether or not the bar shows.
+    draw.size(layer, line.w, line.h + AURA_BAR_SPACE - foot)
     for i = 1, count do
       local parts = tile(i)
       local ring = isDebuff(models[i]) and shown.look.debuffEdge or nil

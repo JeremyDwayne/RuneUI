@@ -274,6 +274,14 @@ describe("aurarow", function()
     assert.are.same({ x = 192, y = 3, w = 40, h = 45 }, row.bounds)
   end)
 
+  it("keeps the room under its icons while no bar shows there, so a label moved down is not cut off", function()
+    local row = auraRow()
+    row.update(incite(12), true)
+    local held = row.layer.height
+    row.update(incite(12), false)
+    assert.are.equal(held, row.layer.height)
+  end)
+
   it("grows its icons the way its setting says, the first and the row's place staying still, steady after", function()
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
