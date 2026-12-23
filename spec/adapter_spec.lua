@@ -532,6 +532,24 @@ describe("adapter.abilityInfo", function()
   end)
 end)
 
+describe("adapter.quest", function()
+  it("reads whether a quest is finished and the base var of its progress, or nil when the client lacks it", function()
+    local own = { configName = "OPN_VAR" }
+    local varbit = { configName = "WORLD_WAKES_STAGE", baseVar = { configName = "WORLD_WAKES_VAR" } }
+    _G.config = {
+      Quest = {
+        WORLD_WAKES = { hasFinishedQuest = false, masterQuestVars = { { varPlayer = varbit } } },
+        ONE_PIERCING_NOTE = { hasFinishedQuest = true, masterQuestVars = { { varPlayer = own } } },
+        BARE = { hasFinishedQuest = true, masterQuestVars = {} },
+      },
+    }
+    assert.are.same({ finished = false, base = "WORLD_WAKES_VAR" }, adapter.quest("WORLD_WAKES"))
+    assert.are.same({ finished = true, base = "OPN_VAR" }, adapter.quest("ONE_PIERCING_NOTE"))
+    assert.are.same({ finished = true }, adapter.quest("BARE"))
+    assert.is_nil(adapter.quest("GONE"))
+  end)
+end)
+
 describe("adapter.itemName", function()
   it("names an item by id", function()
     local salve = { name = "Elder overload salve (6)" }

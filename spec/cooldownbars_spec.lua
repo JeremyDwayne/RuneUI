@@ -268,7 +268,7 @@ describe("cooldownbars", function()
     h.saved.add(name, nil, "ATTACK_FLURRY")
     assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
     h.saved.remove(name, nil, "ATTACK_FLURRY")
-    h.locked.ATTACK_FLURRY = true
+    h.locked.ATTACK_FLURRY, h.slots[FLURRY] = true, nil
     assert.are.same({}, drawn("dual"))
     assert.are.same({ HURRICANE, "W" }, drawn("two"))
   end)

@@ -3,9 +3,10 @@ local unlocks = require("src/track/unlocks")
 
 local ABILITY = "COMBATV2_ABILITY_"
 
--- A client where levels holds the level in each skill, varbits the base var of each unlock varbit and vars its value.
+-- A client where levels holds the level in each skill, varbits the base var of each unlock varbit, vars its value and
+-- quests a { finished, base } for each quest.
 local function client()
-  local c = { levels = {}, varbits = {}, vars = {} }
+  local c = { levels = {}, varbits = {}, vars = {}, quests = {} }
   function c.level(skill)
     return c.levels[skill]
   end
@@ -16,6 +17,9 @@ local function client()
     return c.vars[name]
   end
   function c.struct() end
+  function c.quest(name)
+    return c.quests[name]
+  end
   return c
 end
 
@@ -144,6 +148,42 @@ describe("unlocks", function()
     c.vars[ABILITY .. SCYTHE .. "_RECAST_2_UNLOCKED"] = 1
     u.refresh()
     assert.are.same({ 3, 3 }, { u.casts(SCYTHE), u.casts(DISMEMBER) })
+  end)
+
+  it("locks an ability whose unlock var is named after what gives it while that reads 0", function()
+    local c = client()
+    c.varbits = {
+      ANCOM_ABILITIES_UNLOCKED = "TPR_VAR",
+      SWORLDS_UNLOCKED_BLADED_DIVE_ABILITY = "SWORLDS_VAR",
+    }
+    c.vars = { ANCOM_ABILITIES_UNLOCKED = 0, SWORLDS_UNLOCKED_BLADED_DIVE_ABILITY = 0 }
+    c.levels = { MAGIC = 99, RANGED = 99, ATTACK = 99, AGILITY = 29 }
+    local u = unlocks.create(c)
+    u.read({
+      row("MAGIC_SMOKE_TENDRILS", { "MAGIC_SMOKE_TENDRILS", 75 }),
+      row("RANGED_SHADOW_TENDRILS", { "RANGED_SHADOW_TENDRILS", 75 }),
+      row("RANGED_CORRUPTION", { "RANGED_CORRUPTION", 70 }),
+      row("ATTACK_BLADED_DIVE", { "ATTACK_BLADED_DIVE", 65 }, { "ATTACK_DIVE", 30 }),
+    })
+    local keys = { "MAGIC_SMOKE_TENDRILS", "RANGED_SHADOW_TENDRILS", "RANGED_CORRUPTION", "ATTACK_BLADED_DIVE" }
+    -- The client lacks Corruption Shot's var, so its level alone decides.
+    assert.are.same({ false, false, true, false }, has(u, table.unpack(keys)))
+    assert.are.same({ true, true }, { u.watches("TPR_VAR"), u.watches("SWORLDS_VAR") })
+    c.vars.ANCOM_ABILITIES_UNLOCKED, c.levels.AGILITY = 1, 30
+    u.refresh()
+    assert.are.same({ true, true, true, true }, has(u, table.unpack(keys)))
+  end)
+
+  it("locks an ability a quest gives until it is finished, not one whose quest does not read", function()
+    local c = client()
+    c.quests.WORLD_WAKES = { finished = false, base = "WORLD_WAKES_VAR" }
+    local u = unlocks.create(c)
+    u.read({ row("MAGIC_SUNSHINE", { "MAGIC_SUNSHINE" }), row("DEFENCE_DEVOTION", { "DEFENCE_DEVOTION" }) })
+    assert.are.same({ false, true }, has(u, "MAGIC_SUNSHINE", "DEFENCE_DEVOTION"))
+    assert.is_true(u.watches("WORLD_WAKES_VAR"))
+    c.quests.WORLD_WAKES.finished = true
+    u.refresh()
+    assert.is_true(u.unlocked("MAGIC_SUNSHINE"))
   end)
 
   it("gives Surge or Escape one charge while its codex's var reads 0, and watches the var's base", function()

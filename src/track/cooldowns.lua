@@ -152,6 +152,30 @@ local function rechargeTicks(a)
   return used > 0 and a.charged ~= nil and a.charged > used and a.charged - used or nil
 end
 
+-- The charges left of an ability in CHARGES and { remaining, length } in seconds for the next, nil with both left.
+-- first and second are the ticks until its base and _CHARGE2 pairs end, and length its rechargeTicks.
+local function chargesLeft(first, second, length)
+  if first <= 0 and second <= 0 then
+    return 2, nil
+  end
+  local returning = first > 0 and first or second
+  return first > 0 and 0 or 1, { remaining = returning * 6 / 10, length = math.max(length or 0, returning) * 6 / 10 }
+end
+
+-- The action bar slot in slots showing a by icon, else by the first of its forms one shows, with that form. nil when
+-- no bar shows it.
+local function barSlot(a, icon, slots)
+  local slot = icon and slots[icon]
+  if slot ~= nil then
+    return slot
+  end
+  for _, form in ipairs(a.forms or NO_FORMS) do
+    if slots[form.icon] ~= nil then
+      return slots[form.icon], form
+    end
+  end
+end
+
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
 -- once whether a cooldown, the global cooldown, the queued ability or the weapon style changed since the last call.
 -- fromEssence(key), which may be left out, says whether the player uses a weapon special from an Essence of Finality
@@ -442,8 +466,8 @@ function cooldowns.tracker(fromEssence, unlocked)
   end
 
   -- Whether the tile with key shows for slots, as tracker.tiles takes them: an ability's once the player has unlocked
-  -- it, and the special attack's, the Essence of Finality's and an item's only while an action bar holds them, as no
-  -- level or unlock says the player has them.
+  -- it or while an action bar holds it, and the special attack's, the Essence of Finality's and an item's only while
+  -- one does, as no level or unlock says the player has them.
   function tracker.onBar(key, slots)
     if key:sub(1, #ITEM) == ITEM then
       local a = abilities[key]
@@ -452,7 +476,8 @@ function cooldowns.tracker(fromEssence, unlocked)
     if key == SPECIAL or key == ESSENCE then
       return specialSlot(key, slots) ~= nil
     end
-    return unlocked.unlocked(key)
+    local a = abilities[key]
+    return unlocked.unlocked(key) or a ~= nil and barSlot(a, a.icon, slots) ~= nil
   end
 
   -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
@@ -499,19 +524,9 @@ function cooldowns.tracker(fromEssence, unlocked)
     if spender ~= nil then
       count = tostring(spender.count)
     elseif CHARGES[key] and not unlocked.oneCharge(key) then
-      local second = ticksTo(a.charged)
-      charges = 2
-      if left > 0 then
-        charges = 0
-      elseif second > 0 then
-        charges = 1
-      end
-      count = tostring(charges)
       local length = rechargeTicks(a)
-      if charges < 2 then
-        local returning = charges == 0 and left or second
-        recharge = { remaining = returning * 6 / 10, length = math.max(length or 0, returning) * 6 / 10 }
-      end
+      charges, recharge = chargesLeft(left, ticksTo(a.charged), length)
+      count = tostring(charges)
       cooldown = length and secondsLeft(length) or cooldown
     elseif STAGES[key] and a.stage ~= nil then
       -- An open stage counts down its own lockout, as "2/3", or "2/2" without the last cast unlocked.
@@ -520,15 +535,11 @@ function cooldowns.tracker(fromEssence, unlocked)
     end
     local slot = specialSlot(key, slots)
     if slot == nil then
-      slot = icon and slots[icon]
-    end
-    -- With no slot of its own, the tile takes the first form a slot does show.
-    for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
-      if slots[form.icon] ~= nil then
-        name = form.name
-        icon = form.icon
-        slot = slots[form.icon]
-        break
+      -- With no slot of its own, the tile takes the first form a slot does show.
+      local form
+      slot, form = barSlot(a, icon, slots)
+      if form ~= nil then
+        name, icon = form.name, form.icon
       end
     end
     -- The queued ability's slot, which a weapon special's tile shares with the special attack's.

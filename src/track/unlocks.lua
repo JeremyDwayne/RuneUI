@@ -1,6 +1,6 @@
--- What the player has unlocked: each ability by its level and its unlock var, and what a level, talent or codex adds
--- to one, such as Surge's second charge. Everything counts as unlocked until it is read. Pure: client reads the levels
--- and vars.
+-- What the player has unlocked: each ability by its level and its unlock var or quest, and what a level, talent or
+-- codex adds to one, such as Surge's second charge. Everything counts as unlocked until it is read. Pure: client reads
+-- the levels, vars and quests.
 local ids = require("src/data/ids")
 local spirits = require("src/data/spirits")
 
@@ -21,8 +21,41 @@ local SKILLS = {
 local AGILITY = { MAGIC_SURGE = true, RANGED_ESCAPE = true, ATTACK_DIVE = true }
 -- The Necromancy levels that each let the player have one more spirit out, after the first.
 local SPIRIT_LEVELS = { 52, 84, 106 }
--- An ability's unlock var is its struct's name, or its key's, between these.
+-- Most unlock vars are the ability's struct's name, or its key's, between these.
 local STRUCT, UNLOCKED = "COMBATV2_ABILITY_", "_UNLOCKED"
+-- The unlock vars named after what gives the ability instead, by struct.
+local VARS = {
+  MAGIC_SMOKE_TENDRILS = "ANCOM_ABILITIES_UNLOCKED",
+  RANGED_SHADOW_TENDRILS = "ANCOM_ABILITIES_UNLOCKED",
+  CONSTITUTION_ICE_ASYLUM = "ANCOM_ABILITIES_UNLOCKED",
+  MAGIC_CORRUPTION = "RAID1_MAGIC_BASIC_UNLOCKED",
+  RANGED_CORRUPTION = "RAID1_RANGED_BASIC_UNLOCKED",
+  CONSTITUTION_STORM_SHARDS = "RAID1_STORM_SHARDS_UNLOCKED",
+  CONSTITUTION_SHATTER = "RAID1_STORM_SHARDS_UNLOCKED",
+  CONSTITUTION_SURGING_ONSLAUGHT = "RAID1_SURGING_ONSLAUGHT_UNLOCKED",
+  CONSTITUTION_TUSKA_WRATH = "TUSKA_WRATH_UNLOCKED",
+  CONSTITUTION_REPRISAL = "GWD2_SOLO_ABILITY_UNLOCKED",
+  CONSTITUTION_INGENUITY_OF_THE_HUMANS = "ALCH_ONYX_STRIKE_ABILITY_UNLOCKED",
+  CONSTITUTION_DEMON_SLAYER = "DUNGEON_ULTHVEN_DEMON_SLAYER_ABILITY_UNLOCKED",
+  CONSTITUTION_DRAGON_SLAYER = "DUNGEON_ULTHVEN_DRAGON_SLAYER_ABILITY_UNLOCKED",
+  CONSTITUTION_UNDEAD_SLAYER = "DUNGEON_ULTHVEN_UNDEAD_SLAYER_ABILITY_UNLOCKED",
+  CONSTITUTION_LIMITLESS = "MENAPHOS_LIMITLESS_ABILITY_UNLOCKED",
+  DEFENCE_UNSULLIED = "MENAPHOS_UNSULLIED_ABILITY_UNLOCKED",
+  MAGIC_GOLDEN_TOUCH = "MENAPHOS_GOLDEN_TOUCH_ABILITY_UNLOCKED",
+  CONSTITUTION_SLAYING = "SWORLDS_SLAYING_ABILITY_UNLOCKED",
+  CONSTITUTION_FEROCIOUS = "SWORLDS_FEROCIOUS_ABILITY_UNLOCKED",
+  DEFENCE_AGGRESSION = "SWORLDS_AGGRESSION_ABILITY_UNLOCKED",
+  ATTACK_BLADED_DIVE = "SWORLDS_UNLOCKED_BLADED_DIVE_ABILITY",
+}
+-- The quest that gives an ability, by struct.
+local QUESTS = {
+  MAGIC_SUNSHINE = "WORLD_WAKES",
+  RANGED_DEATHS_SWIFTNESS = "WORLD_WAKES",
+  DEFENCE_NATURAL_INSTINCT = "WORLD_WAKES",
+  CONSTITUTION_GUTHIX_BLESSING = "WORLD_WAKES",
+  DEFENCE_DEVOTION = "ONE_PIERCING_NOTE",
+  CONSTITUTION_SACRIFICE = "ONE_PIERCING_NOTE",
+}
 -- The unlock var of each ability's second charge, which reads 1 once the player has read its Double codex.
 local SECOND_CHARGES = {
   MAGIC_SURGE = "DINO_AGILITY_DOUBLE_SURGE_UNLOCKED",
@@ -30,13 +63,13 @@ local SECOND_CHARGES = {
 }
 
 -- client is the src/game/adapter reads this needs, each giving nil for what the client lacks: level(skill),
--- varbit(name) and var(name) of an unlock var, and struct(name), whose level a recast asks for.
+-- varbit(name) and var(name) of an unlock var, quest(name) and struct(name), whose level a recast asks for.
 function unlocks.create(client)
-  -- What each ability needs, by key: a list of { level, skill, var }, one for each form of it.
+  -- What each ability needs, by key: a list of { level, skill, var, quest }, one for each form of it.
   local needs = {}
   -- What each recast of an ability cast in stages needs, in order, by the ability's key.
   local recasts = {}
-  -- The base vars of the unlock vars found.
+  -- The base vars of the unlock vars and quests found.
   local bases = {}
   -- The keys the player has not unlocked, and those of SECOND_CHARGES they have one charge of.
   local locked, single = {}, {}
@@ -57,10 +90,15 @@ function unlocks.create(client)
   -- of an upgraded form, such as Greater Sunshine's, never stands for its base ability.
   local function needOf(key, struct, level)
     local need = { level = level, skill = AGILITY[struct] and "AGILITY" or SKILLS[struct:match("^[^_]+")] }
-    for _, name in ipairs({ struct, key }) do
-      if need.var == nil and watch(STRUCT .. name .. UNLOCKED) then
-        need.var = STRUCT .. name .. UNLOCKED
+    for _, name in ipairs({ STRUCT .. struct .. UNLOCKED, STRUCT .. key .. UNLOCKED, VARS[struct] }) do
+      if need.var == nil and watch(name) then
+        need.var = name
       end
+    end
+    local quest = QUESTS[struct] and client.quest(QUESTS[struct])
+    if quest ~= nil then
+      need.quest = QUESTS[struct]
+      bases[quest.base or need.quest] = true
     end
     return need
   end
@@ -103,6 +141,12 @@ function unlocks.create(client)
     if need.level ~= nil and need.skill ~= nil and under(need.level, need.skill, levels) then
       return false
     end
+    if need.quest ~= nil then
+      local quest = client.quest(need.quest)
+      if quest ~= nil and quest.finished == false then
+        return false
+      end
+    end
     return need.var == nil or client.var(need.var) ~= 0
   end
 
@@ -127,7 +171,7 @@ function unlocks.create(client)
     return math.min(has, allowed)
   end
 
-  -- Reads the player's levels and unlock vars again, as after a level up or an unlock.
+  -- Reads the player's levels, unlock vars and quests again, as after a level up or an unlock.
   function u.refresh()
     if next(needs) == nil then
       return

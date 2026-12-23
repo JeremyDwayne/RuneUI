@@ -24,6 +24,7 @@ function abilities.create(saved)
     level = adapter.skillLevel,
     varbit = adapter.varbit,
     var = adapter.playerVar,
+    quest = adapter.quest,
     struct = adapter.abilityStruct,
   })
   local tracker = cooldowns.tracker(function(key)

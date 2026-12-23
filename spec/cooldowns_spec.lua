@@ -836,6 +836,21 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.same({ 2, "2" }, { escape.charges, escape.count })
   end)
 
+  it("shows a locked ability only while an action bar holds it, in any form, as the player then has it", function()
+    local unlocked = unlocks.create({})
+    function unlocked.unlocked(key)
+      return key ~= "MAGIC_SUNSHINE"
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = 1, forms = { { name = "Greater", icon = 2 } } } })
+    assert.are.same({ false, true, true, true }, {
+      tracker.onBar("MAGIC_SUNSHINE", {}),
+      tracker.onBar("MAGIC_SUNSHINE", { [1] = { keybind = "Q" } }),
+      tracker.onBar("MAGIC_SUNSHINE", { [2] = { keybind = "Q" } }),
+      tracker.onBar("MAGIC_CHAIN", {}),
+    })
+  end)
+
   it("counts the stages of an ability up to the casts the player has unlocked", function()
     local unlocked = unlocks.create({})
     function unlocked.casts()
