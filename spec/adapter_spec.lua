@@ -815,14 +815,14 @@ describe("adapter.nearbyNpcs", function()
 end)
 
 describe("adapter.targetPlace", function()
-  it("gives the middle of the target panel's foot, but for a panel in a window of its own or not shown", function()
+  it("gives the target panel's box and whether it is over the target, or nothing while it does not show", function()
     local panel = { visibleGlobal = true, xyGlobal = { x = 1006.0, y = 173.0 }, width = 200, height = 67 }
     targetPanel(25126, { [13] = panel })
     panel.parent = { interfaceID = 1488 }
-    assert.are.same({ 1106, 240 }, { adapter.targetPlace() })
+    assert.are.same({ 1006, 173, 200, 67, true }, { adapter.targetPlace() })
+    panel.parent = { interfaceID = 1477 }
+    assert.are.same({ 1006, 173, 200, 67, false }, { adapter.targetPlace() })
     panel.visibleGlobal = false
-    assert.is_nil(adapter.targetPlace())
-    panel.visibleGlobal, panel.parent = true, { interfaceID = 1477 }
     assert.is_nil(adapter.targetPlace())
     targetPanel(-1, {})
     assert.is_nil(adapter.targetPlace())

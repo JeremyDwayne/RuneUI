@@ -901,18 +901,15 @@ function adapter.targetDocked()
   end
 end
 
--- The x of the middle and the y of the foot of the game's target panel while the client keeps it over the target, or
--- nil while it is in a window of its own or does not show. Runs on every rendered frame while the target's nameplate
--- shows.
+-- The left, top, width and height of the game's target panel on screen, and whether the client keeps it over the target
+-- and not in a window of its own, or nil while it does not show. Runs on every rendered frame while there is a target
+-- the panel or the target's nameplate names.
 function adapter.targetPlace()
   local panel = component(TARGET_PANEL, interfaces.TARGET_WHOLE)
-  local parent = panel and read(panel, "parent")
-  if parent == nil or read(parent, "interfaceID") ~= interfaces.TARGETING then
-    return nil
-  end
   local x, y, w, h = box(panel)
   if x ~= nil then
-    return math.floor(x + w / 2 + 0.5), math.floor(y + h + 0.5)
+    local parent = read(panel, "parent")
+    return x, y, w, h, parent ~= nil and read(parent, "interfaceID") == interfaces.TARGETING
   end
 end
 

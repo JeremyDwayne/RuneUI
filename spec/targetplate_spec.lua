@@ -16,10 +16,12 @@ local function target(changes)
   return model
 end
 
--- A nameplate with the game's panel at client.at, { x, y }, over client.on and client.hides, counting reads of that
--- place. client.covered is the name left out of the names over heads.
+-- A nameplate with the middle of the game's panel's foot at client.at, { x, y }, docked to the target while
+-- client.docked, over client.on and client.hides, counting reads of that place. client.covered is the name left out of
+-- the names over heads.
 local function create()
-  local client = { at = { 500, 300 }, on = { targetPlate = true }, hides = { targetPanel = true }, reads = 0 }
+  local client = { at = { 500, 300 }, docked = true, reads = 0 }
+  client.on, client.hides = { targetPlate = true }, { targetPanel = true }
   client.saved = settings.load(fakeStore())
   local plate = targetplate.create(fake.component(), {
     saved = client.saved,
@@ -31,7 +33,7 @@ local function create()
     place = function()
       client.reads = client.reads + 1
       if client.at ~= nil then
-        return client.at[1], client.at[2]
+        return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
       end
     end,
     cover = function(name)
@@ -103,7 +105,7 @@ describe("targetplate", function()
     end
   )
 
-  it("shows only while RuneUI hides the panel, the panel is over the target and there is one", function()
+  it("shows only while RuneUI hides the panel, the panel shows and there is a target", function()
     local plate, client = create()
     local function shown(model)
       plate.update(model or target())
@@ -125,16 +127,30 @@ describe("targetplate", function()
     assert.is_true(shown())
   end)
 
+  it("shows beside the padlock of an undocked panel, leaving the name over the target's head", function()
+    local plate, client = create()
+    client.docked = false
+    plate.update(target())
+    plate.follow()
+    local bar = label("Aviansie").parent
+    -- The padlock is 16 px square at the panel's corner, at 400, 233.
+    assert.are.same({ 418, 241 }, { bar.x, bar.y + bar.height // 2 })
+    assert.is_nil(client.covered)
+    client.docked = true
+    plate.follow()
+    assert.are.same({ 400, 300, "Aviansie" }, { bar.x, bar.y + bar.height, client.covered })
+  end)
+
   it("leaves the target's own name to the game's panel while that shows over it", function()
     local plate, client = create()
     client.hides.targetPanel = false
     plate.update(target())
     plate.follow()
     assert.are.same({ "Aviansie", nil }, { client.covered, label("Aviansie") })
-    client.at = nil
+    client.docked = false
     plate.follow()
     assert.is_nil(client.covered)
-    client.at, client.hides.targetPanel, client.on.targetPlate = { 500, 300 }, true, false
+    client.docked, client.hides.targetPanel, client.on.targetPlate = true, true, false
     plate.update(target())
     plate.follow()
     assert.is_nil(client.covered)

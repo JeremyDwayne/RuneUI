@@ -129,20 +129,29 @@ describe("nameplates page", function()
     assert.are.same({ "top", "center" }, { saved.appearance().targetPlateSide, saved.appearance().targetPlateAlign })
   end)
 
-  it("fades what an undocked panel leaves without effect and says how to dock it, until it is docked", function()
+  it("says how to dock the panel or move it off the target, and previews the nameplate either way", function()
     local page, _, client = open()
-    local STEP = "2. Right click the panel's padlock, Dock Combat Target."
     local function shown()
-      return { count("Docked"), count(STEP), list("Top left").alpha, list("Name only").alpha }
+      return {
+        count("Docked"),
+        count("pick Dock Combat Target."),
+        count("To move it off your target, pick Game's panel above and"),
+        list("Top left").alpha,
+        over(),
+      }
     end
-    assert.are.same({ 1, 0, 1, 1 }, shown())
+    assert.are.same({ 1, 0, 1, 1, { "nameplate", 2 } }, shown())
     client.docked = false
     page.tick()
-    assert.are.same({ 0, 1, controls.FADED, 1 }, shown())
-    assert.are.same({ 1, { "name", 3 } }, { count("Undocked"), over() })
+    assert.are.same({ 0, 1, 0, 1, { "nameplate", 3 } }, shown())
+    -- The names over the enemy's and the target's heads, and the nameplate's.
+    assert.are.equal(3, count("Training dummy"))
+    pick("Name only")
+    assert.are.same({ 0, 0, 0, controls.FADED, { "name", 3 } }, shown())
+    pick("RuneUI's nameplate")
     client.docked = true
     page.tick()
-    assert.are.same({ 1, 0, 1, 1 }, shown())
+    assert.are.same({ 1, 0, 1, 1, { "nameplate", 2 } }, shown())
     fake.writes = 0
     page.tick()
     assert.are.equal(0, fake.writes)

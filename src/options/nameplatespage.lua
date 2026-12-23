@@ -38,13 +38,15 @@ for _, side in ipairs(savedappearance.PLATE_SIDES) do
   end
 end
 
--- What shows under the target's settings while the nameplate cannot: how to dock the game's panel, or to turn on the
--- frame that shows in its place.
+-- What shows under the target's settings: how to dock the game's panel to the target or give it a window of its own,
+-- with its padlock hidden while it is docked, or how to turn on the frame that shows in the panel's place.
 local DOCK_STEPS = {
-  "RuneUI's nameplate needs this panel docked. To dock it:",
-  "1. Pick Game's panel above and attack an enemy.",
-  "2. Right click the panel's padlock, Dock Combat Target.",
-  "3. Pick RuneUI's nameplate again.",
+  "To put it over your target, right click its padlock and",
+  "pick Dock Combat Target.",
+}
+local UNDOCK_STEPS = {
+  "To move it off your target, pick Game's panel above and",
+  "right click its padlock.",
 }
 local FRAME_OFF = {
   "RuneUI's target frame is off, so the game's panel shows.",
@@ -93,13 +95,10 @@ function nameplatespage.create(page, width, height, deps)
       return docked ~= before
     end
 
-    -- Whether RuneUI's nameplate shows over a target.
-    local function plated()
-      local a = deps.saved.appearance()
-      return docked and a.targetFrame and saved(a, OVER) == "nameplate"
-    end
+    -- Whether RuneUI's nameplate does not show for a target.
     local function notPlated()
-      return not plated()
+      local a = deps.saved.appearance()
+      return not a.targetFrame or saved(a, OVER) ~= "nameplate"
     end
 
     -- A name's colour. shows is the field of the box beside it that shows the name, or nil for none.
@@ -137,7 +136,7 @@ function nameplatespage.create(page, width, height, deps)
       }
     end
 
-    local dockSteps, frameOff
+    local dockSteps, undockSteps, frameOff
     local box = { x = MARGIN, y = ROWS_Y, w = width - 2 * MARGIN, rowH = ROW_H }
     local columns = form.columns(page, box, b.popup, {
       { kind = "heading", label = "Names" },
@@ -186,6 +185,7 @@ function nameplatespage.create(page, width, height, deps)
           local w = form.columnW(box.w) - 2 * form.PAD
           local x = box.x + box.w - form.PAD - w
           dockSteps = note(page, x, y + 8, w, DOCK_STEPS)
+          undockSteps = note(page, x, y + 8, w, UNDOCK_STEPS)
           frameOff = note(page, x, y + 8, w, FRAME_OFF)
         end,
       },
@@ -196,7 +196,10 @@ function nameplatespage.create(page, width, height, deps)
       preview.dock(docked)
       preview.show(look, appearance)
       columns.show()
-      draw.set(dockSteps, "hidden", docked or not appearance.targetFrame)
+      -- An undocked panel's padlock is hidden with it for the name alone.
+      local locked = not appearance.targetFrame or saved(appearance, OVER) == "name"
+      draw.set(dockSteps, "hidden", docked or locked)
+      draw.set(undockSteps, "hidden", not docked or not appearance.targetFrame)
       draw.set(frameOff, "hidden", appearance.targetFrame)
     end
     -- Follows the player docking the panel while the page shows.

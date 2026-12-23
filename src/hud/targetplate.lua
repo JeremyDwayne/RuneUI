@@ -1,7 +1,7 @@
 -- The target's nameplate: its name and the health it has left on a bar, with the debuffs tracked on it over or under
--- the bar. The game draws no health bar over the target while it keeps its target panel there, so this stands in for
--- that panel while RuneUI hides it. Once the player gives the panel a window of its own the game draws a bar again, and
--- this hides.
+-- the bar. It stands in for the game's target panel, where the player has that, while RuneUI hides it. The game draws
+-- no health bar over the target while it keeps the panel there. Once the player gives the panel a window of its own the
+-- game draws one again, and this shows in that window, beside the panel's padlock.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
@@ -22,6 +22,9 @@ local TEXT_ROOM = 9
 local PERCENT_SHARE = 3.2
 -- The space between the bar and the icons.
 local ICON_GAP = 3
+-- The side of the padlock at the panel's top left, and the space between it and the bar.
+targetplate.LOCK = 16
+local LOCK_GAP = 2
 -- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
 local RUNS = { left = "right", center = "center", right = "left" }
 local STACKS = { top = "up", bottom = "down" }
@@ -120,21 +123,31 @@ function targetplate.create(root, deps)
   p.ease = bar.ease
 
   -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
-  -- the target's name out of the names over heads. Reads nothing while neither shows.
+  -- the target's name out of the names over heads while either is over the target. Reads nothing while neither shows.
   function p.follow()
     if name == nil then
       return
     end
-    local x, y = deps.place()
-    deps.cover(x and name, x, y)
+    local x, y, w, h, docked = deps.place()
     set(layer, "hidden", x == nil or not live)
-    if x == nil or not live then
+    if x == nil then
+      deps.cover(nil)
       return
     end
-    local left, top = x - targetplate.W // 2, y - height
+    local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - height) // 2
+    if docked then
+      local foot = math.floor(y + h + 0.5)
+      left, top = math.floor(x + (w - targetplate.W) / 2 + 0.5), foot - height
+      deps.cover(name, left + targetplate.W // 2, foot)
+    else
+      deps.cover(nil)
+    end
+    if not live then
+      return
+    end
     draw.pos(bar.layer, left, top)
     local b, o = icons.bounds, icons.origin
-    local iconsX, iconsY = x - b.w // 2, y + gap
+    local iconsX, iconsY = left + targetplate.W // 2 - b.w // 2, top + height + gap
     if spot.align ~= "center" then
       iconsX = spot.align == "left" and left or left + targetplate.W - b.w
     end

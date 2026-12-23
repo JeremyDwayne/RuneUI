@@ -1,7 +1,7 @@
 -- The Nameplates page's preview: a player, a boss, an enemy and the player's target as the game's own models, each with
 -- what shows over its head in the game, by the settings. An enemy has its name over the health bar the game draws. A
 -- docked target panel puts RuneUI's nameplate over the target, the panel itself, drawn as a plain box, or the target's
--- name alone, and an undocked one leaves its name over the game's bar.
+-- name alone. An undocked one leaves its name over the game's bar, with RuneUI's nameplate apart beside the padlock.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
@@ -58,6 +58,8 @@ local MODEL = { w = 100, h = 82 }
 local PANEL_H = 67
 -- The space between the target's nameplate and the backdrop's buttons.
 local GAP = 8
+-- The top of an undocked panel's padlock, clear of the target's name with the debuffs over the nameplate or under it.
+local LOCK_Y = { top = 38, bottom = 6 }
 -- The game's bar at full health, row by row inside its dark outline: its colour at the left end, SHINE px in and at the
 -- right end. It is never part red, which is hard to tell from green for some players.
 local OUTLINE = draw.opaque(0x0a1003)
@@ -135,6 +137,12 @@ function platepreview.create(layer, w, deps)
   local panelName = draw.windowText(panel, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, targetplate.W, PANEL_H)
   draw.set(panelName, "content", "Game's target panel")
 
+  -- The padlock of a panel in a window of its own, which the nameplate stands beside.
+  local lock = draw.new(ui.Sprite, layer)
+  draw.size(lock, targetplate.LOCK, targetplate.LOCK)
+  draw.set(lock, "sprite", id.Sprite.HUD_COMBAT_BTN_UNLOCKED)
+  local lockX, lockY = targetX - targetplate.W // 2 - targetplate.LOCK, LOCK_Y.top
+
   -- covered is whether what is over the target names it, so its name over its head goes.
   local docked, covered = true, false
   local on, hides = {}, {}
@@ -145,8 +153,9 @@ function platepreview.create(layer, w, deps)
     info = deps.auraInfo,
     place = function()
       if docked then
-        return targetX, BAR.y + BAR.h
+        return targetX - targetplate.W // 2, BAR.y + BAR.h - PANEL_H, targetplate.W, PANEL_H, true
       end
+      return lockX, lockY, targetplate.W, PANEL_H, false
     end,
     cover = function(name)
       covered = name ~= nil
@@ -156,7 +165,10 @@ function platepreview.create(layer, w, deps)
   local p = {}
 
   function p.show(look, appearance)
-    modules.hides(modules.state(saved, on), appearance, hides)
+    modules.hides(modules.state(saved, on), appearance, hides, docked)
+    lockY = LOCK_Y[look.plates.debuffs.side]
+    draw.pos(lock, lockX, lockY)
+    draw.set(lock, "hidden", hides.targetLock or not hides.targetPanel)
     plate.setLook(look)
     plate.update(frames.target(TARGET_READS))
     plate.debuffs(DEBUFFS, appearance.auraBars, saved.auraTimers("targetDebuffs"))

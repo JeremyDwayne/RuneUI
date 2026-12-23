@@ -57,9 +57,9 @@ describe("unitframe", function()
 
   it("draws in any size a frame can be set to", function()
     local elements = frames()
-    for _, size in ipairs({ { 10, 4 }, { 10, 2000 }, { 90, 14 }, { 4000, 4 }, { 4000, 2000 } }) do
-      for _, prayer in ipairs({ 1, 6, 2000 }) do
-        local sizes = { playerWidth = size[1], playerHeight = size[2], prayerHeight = prayer, border = "game" }
+    for _, size in ipairs({ { 10, 4 }, { 10, 8 }, { 10, 2000 }, { 90, 14 }, { 4000, 4 }, { 4000, 2000 } }) do
+      for prayer, border in pairs({ [1] = "game", [6] = "rounded", [2000] = "rounded" }) do
+        local sizes = { playerWidth = size[1], playerHeight = size[2], prayerHeight = prayer, border = border }
         view.setLook(elements, look(sizes))
         for _, c in ipairs(fake.created) do
           assert.is_true((c.width or 0) >= 0 and (c.height or 0) >= 0, table.concat(size, " by "))

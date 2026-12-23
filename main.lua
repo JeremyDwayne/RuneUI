@@ -97,7 +97,7 @@ local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
-  modules.hides(on, saved.appearance(), hides)
+  modules.hides(on, saved.appearance(), hides, adapter.targetDocked())
 end
 readModules()
 

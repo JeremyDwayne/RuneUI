@@ -114,10 +114,12 @@ function modules.reads(on, into, groupTarget, barTarget)
 end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
--- appearance's Hidden interfaces settings, look, and returns it: { targetPanel, castBar, buffs, debuffs }. Each is
--- held only while the module that stands in for it is on.
-function modules.hides(on, look, into)
+-- appearance's Hidden interfaces settings, look, and returns it: { targetPanel, targetLock, castBar, buffs, debuffs }.
+-- Each is held only while the module that stands in for it is on. targetLock is the target panel's padlock, which stays
+-- in sight beside RuneUI's nameplate while the panel is not docked to the target, so the player can dock it.
+function modules.hides(on, look, into, docked)
   into.targetPanel = look.hideTargetPanel and on.targetFrame
+  into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.buffRows
   into.debuffs = look.hideBuffBars and on.playerDebuffs

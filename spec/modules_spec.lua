@@ -72,14 +72,24 @@ describe("modules", function()
     function()
       local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true }
       local all = modules.state(settings.load(fakeStore()), {})
-      local held = { targetPanel = true, castBar = true, buffs = true, debuffs = true }
+      local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
       assert.are.same(held, modules.hides(all, look, {}))
-      local none = { targetPanel = false, castBar = false, buffs = false, debuffs = false }
+      local none = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = false }
       assert.are.same(none, modules.hides(only(), look, {}))
-      local mixed = { targetPanel = false, castBar = false, buffs = false, debuffs = true }
+      local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
       assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
       look.hideBuffBars = false
       assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
     end
   )
+
+  it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()
+    local look = { hideTargetPanel = true }
+    local function hidesLock(on, docked)
+      return modules.hides(on, look, {}, docked).targetLock
+    end
+    local both = only("targetFrame", "targetPlate")
+    assert.are.same({ true, false, true }, { hidesLock(both, true), hidesLock(both, false), hidesLock(both, nil) })
+    assert.is_true(hidesLock(only("targetFrame"), false))
+  end)
 end)

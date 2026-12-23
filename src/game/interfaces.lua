@@ -152,6 +152,9 @@ interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
 -- visibleGlobal: an expired or switched-away debuff keeps its sprite while invisible.
 interfaces.TARGET_PANEL = id.Interface.TOPLEVEL_V2_TARGET_INFO
 interfaces.TARGET_LAST_STATIC = 80
+-- The padlock at the panel's top left, whose right click menu docks the panel to the target or puts it in a window of
+-- its own.
+interfaces.TARGET_LOCK = static(id.Component.TOPLEVEL_V2_TARGET_INFO__DOCKING_PADLOCK)
 -- The part that holds the rest of the target panel, and the interface it sits under while the client keeps the panel
 -- over the target. In a window of its own the panel sits under the game window.
 interfaces.TARGET_WHOLE = static(id.Component.TOPLEVEL_V2_TARGET_INFO__UNIVERSE)
