@@ -125,6 +125,21 @@ describe("targetplate", function()
     assert.is_true(shown())
   end)
 
+  it("leaves the target's own name to the game's panel while that shows over it", function()
+    local plate, client = create()
+    client.hides.targetPanel = false
+    plate.update(target())
+    plate.follow()
+    assert.are.same({ "Aviansie", nil }, { client.covered, label("Aviansie") })
+    client.at = nil
+    plate.follow()
+    assert.is_nil(client.covered)
+    client.at, client.hides.targetPanel, client.on.targetPlate = { 500, 300 }, true, false
+    plate.update(target())
+    plate.follow()
+    assert.is_nil(client.covered)
+  end)
+
   it(
     "names a boss as the names over heads do, by its short name where its own does not fit, and cuts others",
     function()

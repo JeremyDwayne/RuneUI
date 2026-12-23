@@ -72,7 +72,8 @@ function targetplate.create(root, deps)
     return saved.auraIcon(sprite)
   end)
   local p = { layer = layer }
-  -- Whether there is a target to show, its name, and what the bar and the icons draw by.
+  -- Whether there is a target to show, the name of a target that this or the game's own panel names, and what the bar
+  -- and the icons draw by.
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
@@ -93,15 +94,17 @@ function targetplate.create(root, deps)
   -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.
   function p.update(target)
     live = on.targetPlate and hides.targetPanel and not target.hidden
+    name = (live or not (hides.targetPanel or target.hidden)) and target.name or nil
     model.hidden = not live
     if live then
-      name = target.name
       model.id, model.fill = target.id, target.fill
       model.valueText = frames.lifepointsText(look.plates.health, target.lifepoints, target.percent, target.max)
       model.name = fitted(bar.fit(target.id, model.valueText))
     else
       set(layer, "hidden", true)
-      deps.cover(nil)
+      if name == nil then
+        deps.cover(nil)
+      end
     end
     bar.update(model)
   end
@@ -142,16 +145,16 @@ function targetplate.create(root, deps)
   -- Moves the health on by seconds, each logic tick, doing nothing while it is still.
   p.ease = bar.ease
 
-  -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target.
-  -- Reads nothing with no target.
+  -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
+  -- the target's name out of the names over heads. Reads nothing while neither shows.
   function p.follow()
-    if not live then
+    if name == nil then
       return
     end
     local x, y = deps.place()
-    set(layer, "hidden", x == nil)
     deps.cover(x and name, x, y)
-    if x == nil then
+    set(layer, "hidden", x == nil or not live)
+    if x == nil or not live then
       return
     end
     local left, top = x - targetplate.W // 2, y - height
