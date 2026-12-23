@@ -9,6 +9,7 @@ local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 local function none()
@@ -27,7 +28,7 @@ local function build(saved, on, tracker, elements, worn)
     elements = elements,
     tooltip = view.tooltip(root),
     info = none,
-    abilities = { book = { unlocked = none }, tracker = abilities },
+    abilities = { unlocks = unlocks.create({}), tracker = abilities },
     combat = { hidden = {}, onTarget = none, targetDebuff = none },
     buffs = tracker,
     effects = { timers = none, debuffs = none },

@@ -6,6 +6,7 @@ local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local specials = require("src/track/specials")
 local spirits = require("src/data/spirits")
+local unlocks = require("src/track/unlocks")
 
 local cooldowns = {}
 
@@ -148,9 +149,9 @@ end
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
 -- once whether a cooldown, the global cooldown, the queued ability or the weapon style changed since the last call.
 -- fromEssence(key), which may be left out, says whether the player uses a weapon special from an Essence of Finality
--- rather than from its weapon, and oneCharge(key), which may be too, whether they have yet to unlock the second charge
--- of one of CHARGES.
-function cooldowns.tracker(fromEssence, oneCharge)
+-- rather than from its weapon, and unlocked is what they have unlocked, a src/track/unlocks, or everything for nil.
+function cooldowns.tracker(fromEssence, unlocked)
+  unlocked = unlocked or unlocks.create({})
   local abilities = {}
   local special = specials.tracker(abilities)
   local now = nil
@@ -432,14 +433,18 @@ function cooldowns.tracker(fromEssence, oneCharge)
     end
   end
 
-  -- Whether the tile with key shows for slots, as tracker.tiles takes them: the special attack's, the Essence of
-  -- Finality's and an item's only while an action bar holds them, as no level or unlock says the player has them.
+  -- Whether the tile with key shows for slots, as tracker.tiles takes them: an ability's once the player has unlocked
+  -- it, and the special attack's, the Essence of Finality's and an item's only while an action bar holds them, as no
+  -- level or unlock says the player has them.
   function tracker.onBar(key, slots)
     if key:sub(1, #ITEM) == ITEM then
       local a = abilities[key]
       return a ~= nil and slots[a.icon] ~= nil
     end
-    return key ~= SPECIAL and key ~= ESSENCE or specialSlot(key, slots) ~= nil
+    if key == SPECIAL or key == ESSENCE then
+      return specialSlot(key, slots) ~= nil
+    end
+    return unlocked.unlocked(key)
   end
 
   -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
@@ -485,7 +490,7 @@ function cooldowns.tracker(fromEssence, oneCharge)
     local spender = stacks[key]
     if spender ~= nil then
       count = tostring(spender.count)
-    elseif CHARGES[key] and not (oneCharge ~= nil and oneCharge(key)) then
+    elseif CHARGES[key] and not unlocked.oneCharge(key) then
       local second = ticksTo(a.charged)
       charges = 2
       if left > 0 then

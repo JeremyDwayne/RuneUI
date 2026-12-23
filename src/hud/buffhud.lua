@@ -35,7 +35,7 @@ end
 -- adopt(element) readying one made after load }. Returns the functions below, with groups = src/hud/buffgroups.
 function buffhud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
-  local buffs, effects, combat, book = deps.buffs, deps.effects, deps.combat, deps.abilities.book
+  local buffs, effects, combat, unlocked = deps.buffs, deps.effects, deps.combat, deps.abilities.unlocks
   local rules = nil
 
   local function row(style)
@@ -132,7 +132,7 @@ function buffhud.create(hud, deps)
     local onTarget = combat.onTarget()
     local conjures = 0
     for _, spirit in ipairs(spirits.LIST) do
-      conjures = conjures + (book.unlocked(spirit.conjure) and 1 or 0)
+      conjures = conjures + (unlocked.unlocked(spirit.conjure) and 1 or 0)
     end
     buffs.setConjures(conjures)
     filters.buffs = on.buffRows

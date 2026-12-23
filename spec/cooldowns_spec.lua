@@ -2,6 +2,7 @@ local auras = require("src/track/auras")
 local cooldowns = require("src/track/cooldowns")
 local frames = require("src/track/frames")
 local presets = require("src/data/presets")
+local unlocks = require("src/track/unlocks")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"
@@ -794,9 +795,11 @@ describe("cooldowns.tracker charges and recast stages", function()
   end)
 
   it("shows a player with one charge a plain cooldown, with no count or recharge", function()
-    local tracker = cooldowns.tracker(nil, function(key)
+    local unlocked = unlocks.create({})
+    function unlocked.oneCharge(key)
       return key == "MAGIC_SURGE"
-    end)
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
     assert.are.same({ true, nil, nil }, { surge(tracker).ready, surge(tracker).count, surge(tracker).charges })
     fire(tracker, SURGE, 43418, 17)
     tracker.onTick(noAbility)

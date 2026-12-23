@@ -10,6 +10,7 @@ local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 local KEYS = { "MAGIC_A", "MAGIC_B", "MAGIC_C", "MAGIC_D", "MAGIC_E", "MAGIC_F", "MAGIC_G", "MAGIC_H", "MAGIC_I" }
@@ -17,10 +18,13 @@ local KEYS = { "MAGIC_A", "MAGIC_B", "MAGIC_C", "MAGIC_D", "MAGIC_E", "MAGIC_F",
 -- The bars of a store holding only empty built-in ones, with the element table, settings, root, tile models built,
 -- abilities the game no longer has and abilities the player has not unlocked.
 local function setup()
-  local h =
-    { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0, locked = {}, lockVersion = 0 }
+  local h = { root = fake.component(), elements = {}, built = 0, gone = {}, bookVersion = 0, locked = {} }
   h.saved = settings.load(fakeStore({ bars = { names = {} } }))
-  local tracker = cooldowns.tracker()
+  local unlocked = unlocks.create({})
+  function unlocked.unlocked(key)
+    return not h.locked[key]
+  end
+  local tracker = cooldowns.tracker(nil, unlocked)
   h.tracker = tracker
   local tooltip = view.tooltip(h.root)
   h.bars = cooldownbars.create({
@@ -51,12 +55,6 @@ local function setup()
       end,
       available = function(key)
         return not h.gone[key]
-      end,
-      unlocked = function(key)
-        return not h.locked[key]
-      end,
-      lockVersion = function()
-        return h.lockVersion
       end,
     },
     create = function()
@@ -270,7 +268,7 @@ describe("cooldownbars", function()
     h.saved.add(name, nil, "ATTACK_FLURRY")
     assert.are.same({ FLURRY, "Q", "18" }, drawn("dual"))
     h.saved.remove(name, nil, "ATTACK_FLURRY")
-    h.locked.ATTACK_FLURRY, h.lockVersion = true, 1
+    h.locked.ATTACK_FLURRY = true
     assert.are.same({}, drawn("dual"))
     assert.are.same({ HURRICANE, "W" }, drawn("two"))
   end)
@@ -360,7 +358,6 @@ describe("cooldownbars", function()
     h.update()
     assert.are.equal(1, shownTiles(h, "major"))
     h.locked.MAGIC_B = nil
-    h.lockVersion = 1
     h.update()
     assert.are.equal(2, shownTiles(h, "major"))
     assert.are.same({ "MAGIC_A", "MAGIC_B" }, h.saved.keys("major", "magic"))
@@ -388,7 +385,6 @@ describe("cooldownbars", function()
     for i = 2, 5 do
       h.locked[KEYS[i]] = nil
     end
-    h.lockVersion = 1
     h.update()
     assert.are.equal(5 * step - group.gap, bounds.w)
     assert.is_near(middle, bounds.x + bounds.w / 2, 0.5)

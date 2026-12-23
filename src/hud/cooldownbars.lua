@@ -25,11 +25,11 @@ function cooldownbars.create(deps)
   local names = {}
   local matched = nil
   local pressed = nil
-  -- Each bar's keys the game still has and the player has unlocked, each once, kept until a bar, the ability books,
-  -- what is unlocked, the combat style or the hands wielded change.
+  -- Each bar's keys the game still has, each once, kept until a bar, the ability books, the combat style or the hands
+  -- wielded change.
   local keys = {}
-  local keysVersion, keysBook, keysLocks, keysStyle, keysHands = nil, nil, nil, nil, nil
-  -- The keys of the bar being drawn that show with the action bars' slots, refilled for each bar.
+  local keysVersion, keysBook, keysStyle, keysHands = nil, nil, nil, nil
+  -- The keys of the bar being drawn that the player has, refilled for each bar.
   local onBars = {}
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
@@ -58,10 +58,9 @@ function cooldownbars.create(deps)
   end
 
   local function keysOf(name, style, hands)
-    local locks = book.lockVersion()
-    local stale = keysVersion ~= matched or keysBook ~= book.version() or keysLocks ~= locks
+    local stale = keysVersion ~= matched or keysBook ~= book.version()
     if stale or keysStyle ~= style or keysHands ~= hands then
-      keysVersion, keysBook, keysLocks, keysStyle, keysHands = matched, book.version(), locks, style, hands
+      keysVersion, keysBook, keysStyle, keysHands = matched, book.version(), style, hands
       keys = {}
     end
     if keys[name] == nil then
@@ -70,7 +69,7 @@ function cooldownbars.create(deps)
       elements[name].least = (grow == "up" or grow == "down") and least or math.min(least, #held)
       for _, tileKey in ipairs(held) do
         local key = cooldowns.forHands(tileKey, hands)
-        if book.available(key) and book.unlocked(key) and util.indexOf(list, key) == nil then
+        if book.available(key) and util.indexOf(list, key) == nil then
           list[#list + 1] = key
         end
       end

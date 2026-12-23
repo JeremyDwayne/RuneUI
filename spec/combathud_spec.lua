@@ -42,7 +42,7 @@ describe("combathud", function()
       tooltip = view.tooltip(root),
       abilities = {
         tracker = tracker,
-        book = { version = zero, lockVersion = zero, available = zero, unlocked = zero },
+        book = { version = zero, available = zero },
       },
       buffs = auras.tracker(),
       effects = targeteffects.tracker(function() end),
