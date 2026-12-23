@@ -321,6 +321,19 @@ describe("cooldownbars", function()
     assert.are.same({ true, 0, false }, { major.layer.hidden, major.bounds.w, h.bars.usesCombat() })
   end)
 
+  it("gives a bar with no icon to show the room of one while configuring", function()
+    local h = setup()
+    h.update()
+    local major = h.elements.major
+    assert.are.equal(0, major.bounds.w)
+    h.state.configuring = true
+    assert.is_true(h.update())
+    assert.are.same({ 35, 35 }, { major.bounds.w, major.bounds.h })
+    h.state.configuring = nil
+    assert.is_true(h.update())
+    assert.are.equal(0, major.bounds.w)
+  end)
+
   it("hides every bar with no room and no combat read while the Cooldown bars module is off", function()
     local h = setup()
     h.saved.add("major", "magic", "MAGIC_A")

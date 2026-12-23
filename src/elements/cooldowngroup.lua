@@ -30,7 +30,8 @@ end
 -- A cooldown bar on root, showing nothing until its first update. Hovering a tile shows its src/ui/tooltip, with the
 -- description describe(model) gives, and artOf(key) returns the src/settings/tileicon record of how the player changed
 -- an ability's icon, or nil; both may be left out. bounds spans the shown tiles from the bar's place, or least tiles
--- when it shows fewer, and shownBuffs holds as keys the buff sprites whose time or count a tile shows.
+-- when it shows fewer, or one when it shows none while roomy is true, and shownBuffs holds as keys the buff sprites
+-- whose time or count a tile shows.
 function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
@@ -48,6 +49,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     inUse = true,
     shownBuffs = {},
     least = 0,
+    roomy = false,
   }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
@@ -111,6 +113,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   local function grid(n)
     local display = shown.display
+    n = group.roomy and math.max(1, n) or n
     return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 

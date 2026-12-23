@@ -103,7 +103,8 @@ function cooldownbars.create(deps)
   -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
   -- them, ammo, the src/track/ammo model the Ammo in use tile shows, and global as src/elements/cooldowngroup takes
   -- it. A bar its rule hides keeps its room, unless the rule is never, and all hide with no room while the module is
-  -- off. Returns whether bounds changed.
+  -- off. While configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether
+  -- bounds changed.
   function bars.update(state, reads)
     local moved = match()
     local shown = saved.appearance().cooldownBars
@@ -123,6 +124,7 @@ function cooldownbars.create(deps)
       if swapped then
         element.settle()
       end
+      element.roomy = state.configuring == true
       local list = withSlots(keysOf(name, state.style, state.hands), reads.slots)
       local changed
       if not shown then

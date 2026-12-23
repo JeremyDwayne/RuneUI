@@ -36,7 +36,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - In a new profile, a cooldown icon's keybind is at the bottom left, as on the game's action bars, with its count at the top right and the bars of its charges, stacks and running buff along the top. Charge and stack bars, on the Cooldown manager's Labels tab, moves those bars to the top, bottom, left or right for each cooldown bar. A keybind on the same edge sits past the bars, at one spot on every icon. Earlier profiles keep theirs, and Reset defaults with Cooldown bars ticked takes the new ones.
 - In a new profile, melee's Rotation runs Rend, Adaptive Strike, Basic Attack, Punish, Fury, Dismember, Assault, then Flurry or Hurricane. Barge is on Utility. On any bar every style shares, it shows only with a melee weapon. Earlier profiles keep their bars.
 - In a new profile, hovering one faded action bar shows them all. The switch is at the top of the Action bars page, and earlier profiles keep theirs.
-- Edit mode anchors parts to each other, lists parts that overlap, to hide one or all of them while you work, and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
+- Edit mode shows every part that is on, such as the familiar's bars with no familiar out, so you can place it at any time. It anchors parts to each other, lists parts that overlap, to hide one or all of them while you work, and nudges by one pixel. Click an anchored part to change its side, its spacing or what it is anchored to, all in place. Each window edit mode opens sits beside your click, clear of the parts of the HUD.
 
 ## Fixed
 

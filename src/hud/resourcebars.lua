@@ -6,7 +6,8 @@ local showrules = require("src/track/showrules")
 
 local resourcebars = {}
 
--- Every stack bar's row with no stacks, by name, as edit mode draws the bars of a style not in hand.
+-- Every stack bar with no stacks and the familiar's bars full, by name, as they show while configuring with no stacks
+-- or familiar to read.
 local blanks = nil
 local function blank(name)
   if blanks == nil then
@@ -14,9 +15,11 @@ local function blank(name)
     for _, spender in ipairs(frames.SPENDERS) do
       wearing[spender.key] = true
     end
-    blanks = frames.resources({ spenders = {}, wearing = wearing }, {})
+    local familiar = { life = 1, lifeMax = 1, points = frames.FAMILIAR_POINTS }
+    blanks = frames.resources({ spenders = {}, wearing = wearing, familiar = familiar }, {})
   end
-  return blanks[name] or { key = name, count = 0, max = bardefs.BY_NAME[name].max, gold = 0 }
+  local def = bardefs.BY_NAME[name]
+  return blanks[name] or def.kind == "stacks" and { key = name, count = 0, max = def.max, gold = 0 } or nil
 end
 
 -- deps: { elements = the HUD's elements, each bar under its name, saved = src/settings/settings }. Returns { update,
@@ -33,7 +36,7 @@ function resourcebars.create(deps)
 
   -- Whether def's bar has something to show for state: for a stack bar one of its styles in hand, its weapon or ammo
   -- in use or stacks it keeps after a swap, and stacks unless it shows at 0, for any other bar its styles and a
-  -- familiar where it needs one.
+  -- familiar where it needs one. While configuring, every bar does but a stack bar of another style.
   local function present(def, bar, model, state)
     if def.kind == "stacks" then
       if model == nil or state.style == nil or model.kept and not (bar.keep and model.count > 0) then
@@ -45,7 +48,15 @@ function resourcebars.create(deps)
     elseif def.kind == "fill" and def.needs ~= nil and model == nil then
       return false
     end
+    if state.configuring then
+      return def.kind ~= "stacks" or showrules.hasStyle(bar.rule, state.style)
+    end
     return showrules.weaponPasses(bar.rule, state)
+  end
+
+  -- What def's bar draws in place of nothing: blank, but for a weapon the player has never worn nil.
+  local function standIn(def)
+    return (not def.untilWorn or saved.seenBars()[def.name]) and blank(def.name) or nil
   end
 
   -- Whether def's bar is on: its own setting, and the Resource bars module for every bar but the cast bar, which is
@@ -69,6 +80,7 @@ function resourcebars.create(deps)
     for _, def in ipairs(bardefs.BARS) do
       local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
       local shows = state
+      local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
       if def.kind == "stacks" then
         away[def.name] = model == nil or model.kept == true
         -- Stacks held say the weapon was worn, as much as wearing it does.
@@ -76,12 +88,13 @@ function resourcebars.create(deps)
           saved.seeBar(def.name)
         end
         if other then
-          shows = edited
-          model = (not def.untilWorn or saved.seenBars()[def.name]) and blank(def.name) or nil
+          shows, model = edited, standIn(def)
         end
       end
+      if state.configuring and alone and def.kind ~= "cast" and (model == nil or model.kept) then
+        model = standIn(def)
+      end
       local here = on(def, bar) and present(def, bar, model, shows)
-      local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
       element.inUse = here and alone
       grouped = grouped or here and not alone
       local changed
