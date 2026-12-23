@@ -5,11 +5,13 @@ local ids = {}
 ids.BARE_HANDED = 7
 
 -- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the Essence of
--- Finality's, the ammo in use's, and that of the one tile for Flurry and Hurricane.
+-- Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and the one cooldown every combat
+-- spell shares.
 ids.WEAPON_KEY = "WEAPON_"
 ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
+ids.SHARED_SPELL_KEY = "MAGIC_COMBAT_SPELL_SHARED"
 
 -- Whether tile key is a weapon special's.
 function ids.isWeapon(key)

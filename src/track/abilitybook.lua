@@ -148,9 +148,8 @@ local AMMO_ENTRY = {
 }
 -- The items a bar can hold for their action bar slot's keybind, by key. src/data/presets names each.
 local ITEMS = { "ITEM_VULNERABILITY_BOMB" }
--- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
+-- The start of a weapon special's key.
 local WEAPON = ids.WEAPON_KEY
-local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
 -- The skill an ability's level is in, by the first word of its struct's name.
 local SKILLS = {
   NECROMANCY = "NECROMANCY",
@@ -415,9 +414,10 @@ function abilitybook.create(client)
     return out
   end
 
-  -- Whether the game still has the ability with key. Only a complete read says it has not.
+  -- Whether the game still has the ability with key. Only a complete read says it has not, and never of a weapon
+  -- special or the cooldown every combat spell shares, which no book lists.
   function book.available(key)
-    return not complete or byKey[key] ~= nil or key == SHARED_SPELL or key:sub(1, #WEAPON) == WEAPON
+    return not complete or byKey[key] ~= nil or key == ids.SHARED_SPELL_KEY or ids.isWeapon(key)
   end
 
   -- Whether the player has unlocked the ability with key, as of the last relock. True until the books are read.

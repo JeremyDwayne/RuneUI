@@ -819,6 +819,31 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.same({ false, 10.8, nil, 15 }, { tile.ready, tile.remaining, tile.count, tile.cooldown })
   end)
 
+  it("keeps Dismember's name when its cooldown starts beside a basic attack, which has none", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    fire(tracker, "COMBATV2_COOLDOWN_MELEE_DISMEMBER", 3000, 40)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "MELEE_BASIC_ATTACK", name = "Basic Attack", icon = 21235 }
+    end)
+    assert.is_nil(learned)
+    local slots = { [21235] = { keybind = "1", usable = true }, [21239] = { keybind = "E", usable = true } }
+    local tile = tracker.tiles({ "MELEE_DISMEMBER" }, slots)[1]
+    assert.are.same({ "Dismember", 21239, "E" }, { tile.name, tile.icon, tile.keybind })
+  end)
+
+  it("names the cooldown every spell shares by the spell cast, one with a tile of its own too", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ MAGIC_SMOKE_CLOUD = { name = "Smoke Cloud", icon = 14771 } })
+    fire(tracker, "COMBATV2_COOLDOWN_MAGIC_COMBAT_SPELL_SHARED", 3000, 5)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "MAGIC_SMOKE_CLOUD", name = "Smoke Cloud", icon = 14771 }
+    end)
+    assert.are.same({ key = "MAGIC_COMBAT_SPELL_SHARED", name = "Smoke Cloud", icon = 14771 }, learned)
+  end)
+
   it("names Dismember from its first cast and keeps the name through its stages", function()
     local tracker = cooldowns.tracker()
     fire(tracker, "COMBATV2_COOLDOWN_MELEE_DISMEMBER", 3000, 40)

@@ -386,6 +386,12 @@ describe("savedgroups", function()
     assert.are.same({ name = "Basic Attack", icon = 21235 }, s.known().MELEE_BASIC_ATTACK)
   end)
 
+  it("drops a basic attack's name saved for another ability", function()
+    local basic = { name = "Basic Attack", icon = 21235 }
+    local s = savedgroups.load(fakeStore({ known = { MELEE_DISMEMBER = basic, MELEE_BASIC_ATTACK = basic } }))
+    assert.are.same({ MELEE_BASIC_ATTACK = basic }, s.known())
+  end)
+
   it(
     "starts the ammo icon's name along the top, clear of its count, until the player changes it or puts it back",
     function()
