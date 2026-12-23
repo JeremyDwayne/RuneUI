@@ -4,6 +4,7 @@
 -- use a fake.
 local bardefs = require("src/settings/bardefs")
 local barupgrade = require("src/settings/barupgrade")
+local ids = require("src/data/ids")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local savedauras = require("src/settings/savedauras")
@@ -665,6 +666,39 @@ local function joinGrow(store)
   store.set("party", saved)
 end
 
+-- Where a cooldown icon's labels sat, with its charge and stack bars along the bottom, before its keybind took the
+-- bottom left.
+local TILE_PLACES = { keybind = 3, count = 7, name = 8, itemName = 8 }
+
+-- Keeps every cooldown icon's labels where they sat, and its bars along the bottom, the labels an icon has of its own
+-- among them.
+local function keepTiles(store)
+  if type(store.get(savedgroups.INDEX)) ~= "table" then
+    savedgroups.load(store).setGroup("major", "indicators", "bottom")
+  end
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = tableOr(store.get(key))
+    bar.indicators, bar.labels = "bottom", tableOr(bar.labels)
+    for id, place in pairs(TILE_PLACES) do
+      bar.labels[id] = tableOr(bar.labels[id])
+      bar.labels[id].place = bar.labels[id].place or place
+    end
+    store.set(key, bar)
+  end
+  local index = tableOr(store.get(savedgroups.INDEX))
+  index.icons = tableOr(index.icons)
+  index.icons[ids.AMMO_KEY] = index.icons[ids.AMMO_KEY] or { labels = { itemName = { place = 2 } } }
+  for _, art in pairs(index.icons) do
+    for id, own in pairs(tableOr(tableOr(art).labels)) do
+      if type(own) == "table" then
+        own.place = own.place or TILE_PLACES[id]
+      end
+    end
+  end
+  store.set(savedgroups.INDEX, index)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -676,6 +710,7 @@ local STEPS = {
   { to = 2, run = splitBars, new = true },
   { to = 17, run = keepStart },
   { to = 20, run = centreBars },
+  { to = 20, run = keepTiles },
   { to = 3, run = barupgrade.run, new = true },
   { to = 4, run = renameSpecial, new = true },
   { to = 8, run = keepBuffRow },

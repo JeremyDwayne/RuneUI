@@ -212,9 +212,9 @@ describe("savedgroups", function()
       { major.keybind.on, major.seconds.on, major.count.on, major.name.on }
     )
     local keybind, seconds = rotation.keybind, rotation.seconds
-    assert.are.same({ true, true, 3, 5 }, { keybind.on, seconds.on, keybind.place, seconds.place })
+    assert.are.same({ true, true, 7, 5 }, { keybind.on, seconds.on, keybind.place, seconds.place })
     assert.are.same(
-      { on = true, place = 7, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" },
+      { on = true, place = 3, outside = false, align = "center", x = 0, y = 0, size = "hud", colour = "hud" },
       rotation.count
     )
   end)
@@ -246,13 +246,18 @@ describe("savedgroups", function()
     s.copyLabels("major")
     -- Whether the buff rows also show a buff is When to show's, which the labels leave alone.
     assert.are.same({ "bar", false }, { s.group("utility").buffStyle, s.group("utility").buffRow })
+    s.setGroup("major", "indicators", "left")
+    s.copyLabels("major")
+    local added = s.group(s.addGroup())
+    assert.are.same({ "left", "left", -3 }, { s.group("utility").indicators, added.indicators, added.labels.keybind.x })
     s.resetLabels("major")
-    assert.are.same({ false, 0, "hud", "large", true }, {
+    assert.are.same({ false, 0, "hud", "large", true, "top" }, {
       s.group("major").labels.name.on,
       s.group("major").labels.keybind.x,
       s.group("major").labels.keybind.colour,
       s.group("major").buffStyle,
       s.group("major").buffRow,
+      s.group("major").indicators,
     })
   end)
 
@@ -377,13 +382,17 @@ describe("savedgroups", function()
     assert.are.equal(writes, store.writes)
   end)
 
-  it("starts the ability and item name labels at the bottom middle, clear of the keybind's corner", function()
-    local places = {}
-    for _, def in ipairs(tileicon.LABELS) do
-      places[def.id] = def.default.place
+  it(
+    "starts the keybind at the bottom left, with the ability and item names along the top and the count at its right",
+    function()
+      local places = {}
+      for _, def in ipairs(tileicon.LABELS) do
+        places[def.id] = def.default.place
+      end
+      assert.are.same({ 2, 2, 7, 3 }, { places.name, places.itemName, places.keybind, places.count })
+      assert.are.equal("top", savedgroups.bar().indicators)
     end
-    assert.are.same({ 8, 8, 3 }, { places.name, places.itemName, places.keybind })
-  end)
+  )
 
   it("reads a learned ability's name saved with the game's markup without it", function()
     local s =
@@ -403,7 +412,7 @@ describe("savedgroups", function()
       local store = fakeStore()
       local function name()
         local art = savedgroups.load(store).tileIcon(ids.AMMO_KEY)
-        return art and art.labels and art.labels.itemName.place
+        return art and art.labels and art.labels.itemName and art.labels.itemName.place
       end
       assert.are.equal(2, name())
       -- A profile whose bars were saved without it starts with it too.

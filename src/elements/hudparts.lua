@@ -151,12 +151,12 @@ function hudparts.iconLabel(parts, key, outside, build)
 end
 
 -- Where a label resolved as r draws on the hudparts.iconLabel layer of an icon whose src/elements/icontile labelBox is
--- side pixels square at x, y, as labels.place returns it and takes spot, lift and grow.
-function hudparts.iconBox(r, spot, x, y, side, lift, grow)
+-- side pixels square at x, y, as labels.place returns it and takes spot, lift, grow and edge.
+function hudparts.iconBox(r, spot, x, y, side, lift, grow, edge)
   if r.outside then
     return labels.outside(r.setting, spot.h + math.max(0, grow), x + draw.FLOAT.x, y + draw.FLOAT.y, side, side)
   end
-  return labels.place(r.setting, spot, x, y, side, side, lift, grow)
+  return labels.place(r.setting, spot, x, y, side, side, lift, grow, edge)
 end
 
 -- Each stack's colour on the bar of a cooldown tile.

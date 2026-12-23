@@ -1,4 +1,5 @@
 local fakeStore = require("spec/support/fake_store")
+local ids = require("src/data/ids")
 local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
@@ -499,6 +500,38 @@ describe("savedupgrade", function()
     settings.load(store).setGroup("major", "grow", "right")
     centred[1] = "right"
     assert.are.same(centred, grown())
+  end)
+
+  it("keeps an earlier profile's icon labels and bars where they were, on every bar and icon", function()
+    local function places(version, major, icons)
+      local data = version and { upgraded = { version = version } } or {}
+      if major ~= nil then
+        data.bars = { names = { "custom1" }, icons = icons }
+        data["bar/major"] = major
+      end
+      local s = settings.load(fakeStore(data))
+      local function placed(from)
+        return table.concat({ from.keybind.place, from.count.place, from.name.place, from.itemName.place }, " ")
+      end
+      local out = {}
+      for _, name in ipairs(s.groupNames()) do
+        out[#out + 1] = s.group(name).indicators .. " " .. placed(s.group(name).labels)
+      end
+      return out, s
+    end
+    local was = "bottom 3 7 8 8"
+    assert.are.same({ was, was, was, was, was }, (places(19)))
+    -- A keybind the player put where new profiles have it stays there, even through the oldest steps.
+    local mine = { labels = { keybind = { place = 7 }, count = { place = 3, y = 4 }, seconds = { on = false } } }
+    local icons = { MAGIC_SURGE = { labels = { keybind = { on = true }, count = { place = 9 } } } }
+    for _, version in ipairs({ 5, 19 }) do
+      local kept, s = places(version, mine, icons)
+      assert.are.same({ "bottom 7 3 8 8", was, was, was }, kept)
+      assert.are.same({ 4, false }, { s.group("major").labels.count.y, s.group("major").labels.seconds.on })
+      local surge, ammo = s.tileIcon("MAGIC_SURGE").labels, s.tileIcon(ids.AMMO_KEY).labels
+      assert.are.same({ 3, 9, 2 }, { surge.keybind.place, surge.count.place, ammo.itemName.place })
+    end
+    assert.are.equal("top 7 3 2 2", places(nil)[1])
   end)
 
   it("joins how each group size filled its grid and the directions it grew into one way", function()

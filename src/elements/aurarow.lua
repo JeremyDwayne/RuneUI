@@ -130,7 +130,7 @@ local function showAura(parts, model, x, y, ring, shown, art)
   local share = labels.timeShare(model.text or "", false)
   -- The time keeps clear of stacks shown with it, and a label under the icon of the bar there.
   local at = { place = text.time.place, outside = text.time.outside, points = text.time.shares[share] }
-  placeLabel(parts, "time", text.time, counted and labels.clearance(at, text.stacks, size, 0) or 0, bars)
+  placeLabel(parts, "time", text.time, counted and labels.clearance(at, text.stacks, size, 0, 0) or 0, bars)
   placeLabel(parts, "stacks", text.stacks, 0, bars)
   styleFont(parts.time, text.time.fonts[share], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)

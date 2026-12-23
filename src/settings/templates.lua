@@ -129,15 +129,12 @@ local FRAME = { w = 220, h = 40 }
 local LOOK = { font = "verdana", plateFont = "verdana", combatBuffsIcon = 32 }
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME.w, FRAME.h, FRAME.w, FRAME.h
 
--- How far down the charge counts on Utility's small icons sit from a bar's own place, clear of a long keybind.
-local COUNT_DOWN = 3
 -- The Defensives buff group's icon size.
 local DEFENSIVES_SIZE = 36
 
 -- What every template starts from before its own changes: LOOK, the debuffs on the player and the target as timer
--- bars as wide as their frames, every party size showing the player's own cell, Utility's counts COUNT_DOWN, and a
--- Defensives buff group of the defensive abilities' buffs. The first buff group's place in src/settings/savedlayout
--- is over the combat buffs.
+-- bars as wide as their frames, every party size showing the player's own cell, and a Defensives buff group of the
+-- defensive abilities' buffs. The first buff group's place in src/settings/savedlayout is over the combat buffs.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
@@ -149,7 +146,6 @@ local function base(s)
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
   end
-  s.setLabel("utility", "count", "y", COUNT_DOWN)
   local name = s.addBuffGroup()
   s.renameBuffGroup(name, "Defensives")
   s.setBuffGroupSize(name, DEFENSIVES_SIZE)

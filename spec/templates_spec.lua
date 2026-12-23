@@ -213,7 +213,7 @@ describe("templates", function()
     assert.are.same(sized, look)
   end)
 
-  it("puts the charge count of Utility's small icons under a keybind of four characters and over its bar", function()
+  it("puts the charge count of Utility's small icons under its bar and over a keybind of four characters", function()
     for _, template in ipairs(templates.LIST) do
       fake.reset()
       local tiles = samples.readyTiles(1)
@@ -228,9 +228,9 @@ describe("templates", function()
         local middle, half = c.y + c.height / 2, points * 0.75 / 2 + 1
         return middle - half, middle + half
       end
-      local _, under = edges("s-F8", 10)
+      local over = edges("s-F8", 10)
       local top, bottom = edges("2", 13)
-      assert.is_true(top >= under and bottom <= 30 - 1 - 3, template.name)
+      assert.is_true(top >= 1 + 3 and bottom <= over, template.name)
     end
   end)
 

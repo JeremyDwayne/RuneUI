@@ -27,10 +27,10 @@ tileicon.DEFAULTS = { background = tileicon.BACKGROUND, border = tileborder.DEFA
 tileicon.LABELS = {
   labeldefs.new("buff", "Buff time", 5),
   labeldefs.new("seconds", "Cooldown", 5),
-  labeldefs.new("keybind", "Keybind", 3),
-  labeldefs.new("count", "Charges and stacks", 7),
-  labeldefs.new("name", "Ability name", 8, false),
-  labeldefs.new("itemName", "Item name", 8),
+  labeldefs.new("keybind", "Keybind", 7),
+  labeldefs.new("count", "Charges and stacks", 3),
+  labeldefs.new("name", "Ability name", 2, false),
+  labeldefs.new("itemName", "Item name", 2),
 }
 
 -- The settings of the labels in saved, a stored table, or nil with none.
@@ -75,9 +75,11 @@ function tileicon.read(saved)
   return fields.saving(FIELDS, art) ~= nil and art or nil
 end
 
--- What an icon starts with until the player changes it, by key: the ammo's name along the top, as its count takes the
--- bottom where other items' names go.
-tileicon.START = { [ids.AMMO_KEY] = tileicon.read({ labels = { itemName = { place = 2 } } }) }
+-- What an icon starts with until the player changes it, by key: the ammo's name along the top and its count at the
+-- bottom left, which has no keybind.
+tileicon.START = {
+  [ids.AMMO_KEY] = tileicon.read({ labels = { itemName = { place = 2 }, count = { place = 7 } } }),
+}
 
 -- An icon that starts with changes and has none left, as it is saved, so it does not start with them again.
 tileicon.UNCHANGED = { zoom = DEFAULT.zoom }

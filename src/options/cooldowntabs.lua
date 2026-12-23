@@ -134,8 +134,8 @@ function cooldowntabs.rules(layer, box, bar)
   }).show
 end
 
--- The table of the bar's labels, how its icons show a running buff, and a button that copies the labels to every bar
--- beside the table's Reset labels.
+-- The table of the bar's labels, how its icons show a running buff, the edge their bars are on, and a button that
+-- copies all of it to every bar beside the table's Reset labels.
 function cooldowntabs.labels(layer, box, bar)
   local saved, popup = bar.saved, bar.popup
   local tableH = labeltable.height(#tileicon.LABELS)
@@ -165,13 +165,16 @@ function cooldowntabs.labels(layer, box, bar)
     saved.copyLabels(bar.state.bar)
     bar.changed()
   end)
-  local buffRow = form.create(layer, { x = box.x, y = buffY, w = form.columnW(box.w), rowH = box.rowH }, popup, {
-    barFields(bar)("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
+  local field = barFields(bar)
+  local rows = form.columns(layer, { x = box.x, y = buffY, w = box.w, rowH = box.rowH }, popup, {
+    field("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
+  }, {
+    field("dropdown", "Charge and stack bars", "indicators", { choices = savedgroups.INDICATORS }),
   })
 
   return function()
     labels.show()
-    buffRow.show()
+    rows.show()
   end
 end
 

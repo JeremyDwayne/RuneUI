@@ -65,6 +65,13 @@ savedgroups.BUFF_STYLES = {
   { id = "bar", label = "Time and bar" },
   { id = "off", label = "Off" },
 }
+-- The edge of an icon the bars of its charges, its stacks and its running buff's time are on.
+savedgroups.INDICATORS = {
+  { id = "top", label = "Top" },
+  { id = "bottom", label = "Bottom" },
+  { id = "left", label = "Left" },
+  { id = "right", label = "Right" },
+}
 -- What every bar's icons take, "default" reading as src/settings/tileicon DEFAULTS. A bar's own "all" follows them.
 local EVERY_BAR = { background = fields.colour({ "default" }, "default"), border = tileborder.field("default") }
 
@@ -112,6 +119,7 @@ local SETTINGS = {
   readyBorder = fields.bool(false),
   readyFlash = fields.bool(false),
   buffStyle = fields.option(savedgroups.BUFF_STYLES, "large"),
+  indicators = fields.option(savedgroups.INDICATORS, "top"),
   buffRow = fields.bool(false),
   targetTime = fields.bool(true),
   warn = fields.bool(true),
@@ -420,33 +428,39 @@ function savedgroups.load(store)
     return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
   end
 
-  -- Gives every other bar name's label settings and buff style, saving the bars that change.
+  -- Gives group the label settings, buff style and edge of the indicators source has.
+  local function matchLabels(group, source)
+    group.labels = labels.read(source.labels, LABEL_DEFAULTS)
+    group.buffStyle, group.indicators = source.buffStyle, source.indicators
+  end
+
+  -- Gives every other bar what matchLabels does of name's, saving the bars that change.
   function s.copyLabels(name)
     local source = groups[name]
     for other, group in pairs(groups) do
-      local same = group.buffStyle == source.buffStyle
+      local same = group.buffStyle == source.buffStyle and group.indicators == source.indicators
       for id, setting in pairs(source.labels) do
         same = same and labels.same(setting, group.labels[id])
       end
       if not same then
-        group.labels = labels.read(source.labels, LABEL_DEFAULTS)
-        group.buffStyle = source.buffStyle
+        matchLabels(group, source)
         edit.changed(other)
       end
     end
   end
 
-  -- Puts name's labels and buff style back to their defaults.
+  -- Puts what matchLabels copies of name's bar back to its defaults.
   function s.resetLabels(name)
-    local group = groups[name]
-    group.labels = labels.read(nil, LABEL_DEFAULTS)
-    group.buffStyle = SETTINGS.buffStyle.default
+    matchLabels(groups[name], savedgroups.bar())
     edit.changed(name)
   end
 
-  -- Adds an empty bar and returns its name.
+  -- Adds an empty bar with its labels where Major's are and returns its name.
   function s.addGroup()
-    return addNew()
+    local name = addNew()
+    matchLabels(groups[name], groups.major)
+    edit.changed(name)
+    return name
   end
 
   -- Adds a copy of name's bar, abilities and settings included, and returns its name.

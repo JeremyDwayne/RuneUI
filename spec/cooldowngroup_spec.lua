@@ -126,16 +126,16 @@ describe("cooldowngroup", function()
     art[tiles[1].key] = tileicon.read({
       border = 0xffffff,
       text = "Staff",
-      labels = { keybind = setting({ size = 15, colour = 0x9fd3ee }), name = setting({ place = 8 }) },
+      labels = { keybind = setting({ place = 3, size = 15, colour = 0x9fd3ee }), name = setting({ place = 8 }) },
     })
     g.update(tiles)
     local first, second = label("Q"), label("W")
-    assert.are.same({ ui.AlignMode.TOPLEFT, 0x9fd3ee, "MUSEO_SANS_15PT_BOLD" }, {
+    assert.are.same({ ui.AlignMode.BOTTOMRIGHT, 0x9fd3ee, "MUSEO_SANS_15PT_BOLD" }, {
       first.alignHorizontal,
       first.rgb,
       first.font,
     })
-    assert.are.equal(ui.AlignMode.BOTTOMRIGHT, second.alignHorizontal)
+    assert.are.equal(ui.AlignMode.TOPLEFT, second.alignHorizontal)
     assert.is_not_nil(label("Staff"))
     assert.is_nil(label("Tile 2"))
     local edges = {}
@@ -148,7 +148,7 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
     art[tiles[1].key] = nil
     g.update(tiles)
-    assert.are.same({ ui.AlignMode.BOTTOMRIGHT, nil }, { label("Q").alignHorizontal, label("Staff") })
+    assert.are.same({ ui.AlignMode.TOPLEFT, nil }, { label("Q").alignHorizontal, label("Staff") })
   end)
 
   it("hides a label on the one icon it is off for, which leaves its buff to the buff rows", function()
@@ -350,6 +350,78 @@ describe("cooldowngroup", function()
     assert.are.same({}, bars())
   end)
 
+  -- The box { x, y, w, h } in a 36 px tile's border of each shown part whose colour is rgb.
+  local function boxes(g, rgb)
+    local out = {}
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and c.rgb == rgb and c.width ~= nil and math.min(c.width, c.height) <= 5 then
+        out[#out + 1] = { c.x - g.bounds.x - 1, c.y - g.bounds.y - 1, c.width, c.height }
+      end
+    end
+    return out
+  end
+
+  it("draws the bars along the edge the bar is set to, up from the bottom on a side", function()
+    local charged = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true }
+    charged.charges = { FULL, { remaining = 5.1, length = 10.2 } }
+    local stacked = { key = "NECROMANCY_FINGER_OF_DEATH", name = "Finger", initials = "F", icon = 30077, ready = true }
+    stacked.stacks = { key = "necrosis", count = 6, max = 12, gold = 0 }
+    local buffed = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 14233, ready = true }
+    buffed.buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 }
+    local white, necrosis = draw.COLOURS.highlight, bardefs.BY_NAME.necrosis.rgb
+    local run = savedappearance.defaults()
+    run = style.look(run, nil).highlights.run.rgb
+    local drawn = {}
+    for _, edge in ipairs(savedgroups.INDICATORS) do
+      fake.reset()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ size = 36, buffStyle = "bar", indicators = edge.id }))
+      drawn[edge.id] = {}
+      for i, tile in ipairs({ charged, stacked, buffed }) do
+        g.update({ tile }, 0)
+        drawn[edge.id][i] = boxes(g, ({ white, necrosis, run })[i])
+        fake.writes = 0
+        g.update({ tile }, 0)
+        assert.are.equal(0, fake.writes)
+      end
+    end
+    assert.are.same({
+      top = { { { 0, 0, 16, 3 }, { 18, 0, 8, 3 } }, { { 0, 0, 17, 3 } }, { { 1, 1, 16, 3 } } },
+      bottom = { { { 0, 31, 16, 3 }, { 18, 31, 8, 3 } }, { { 0, 31, 17, 3 } }, { { 1, 30, 16, 3 } } },
+      left = { { { 0, 18, 3, 16 }, { 0, 8, 3, 8 } }, { { 0, 17, 3, 17 } }, { { 1, 17, 3, 16 } } },
+      right = { { { 31, 18, 3, 16 }, { 31, 8, 3, 8 } }, { { 31, 17, 3, 17 } }, { { 30, 17, 3, 16 } } },
+    }, drawn)
+  end)
+
+  it("keeps the keybind at one spot on every icon, past the bars where they share its edge", function()
+    local spots = {}
+    for _, edge in ipairs(savedgroups.INDICATORS) do
+      fake.reset()
+      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedgroups.bar({ size = 36, indicators = edge.id }))
+      local tiles = readyTiles(3)
+      tiles[1].keybind, tiles[2].keybind, tiles[3].keybind = "Q", "W", "E"
+      tiles[2].charges = { FULL, FULL }
+      tiles[3].stacks = { key = "necrosis", count = 6, max = 12, gold = 6 }
+      g.update(tiles, 0)
+      local out = {}
+      for i, key in ipairs({ "Q", "W", "E" }) do
+        local tileX = g.bounds.x + (i - 1) * (36 + savedgroups.bar().gap)
+        out[i] = { label(key).x - tileX, label(key).y - g.bounds.y }
+      end
+      assert.are.same({ out[1], out[1], out[1] }, out, edge.id)
+      spots[edge.id] = out[1]
+      -- The pressed key's box, placed from inside the icon's border, covers the label.
+      g.press("Q")
+      local lit = fake.find(function(_, d)
+        return d.texts ~= nil and d.texts[1].text == "Q"
+      end)
+      local box, x, y = lit.texts[#lit.texts], out[1][1], out[1][2]
+      assert.is_true(box.x < x and box.y < y and box.y + 1 + box.h >= y + 12, edge.id)
+    end
+    assert.are.same({ top = { 3, 22 }, bottom = { 3, 16 }, left = { 9, 22 }, right = { 3, 22 } }, spots)
+  end)
+
   it("draws the bars along a tile's edge over its borders, whichever shows first", function()
     local look = savedappearance.defaults()
     look.readyBorder = "double"
@@ -376,7 +448,7 @@ describe("cooldowngroup", function()
     end
   end)
 
-  it("moves the seconds of a small tile down clear of its keybind and over its bar, but not beside a count", function()
+  it("moves the seconds of a small tile up clear of its keybind and under its bar, but not beside a count", function()
     local g = group(30)
     local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233, remaining = 6 }
     tile.charges = { { remaining = 6, length = 10.2 }, { remaining = 9, length = 10.2 } }
@@ -390,8 +462,14 @@ describe("cooldowngroup", function()
     -- A capital is three quarters of its text's size, in the middle of its label.
     local half, middle = 15 * 0.75 / 2, top() + label("6").height / 2
     local key = label("s-F8")
-    assert.is_true(middle - half > key.y - g.bounds.y + key.height / 2 + 10 * 0.75 / 2)
-    assert.is_true(middle + half <= 30 - 1 - 3)
+    assert.is_true(middle + half < key.y - g.bounds.y + key.height / 2 - 10 * 0.75 / 2)
+    assert.is_true(middle - half >= 1 + 3)
+    -- With its keybind at the top right and its bars along the bottom, they go down as far as the bars.
+    local other = savedgroups.bar({ size = 30, indicators = "bottom" })
+    other.labels.keybind.place = 3
+    g.configure(other)
+    g.update({ tile }, 0)
+    assert.are.equal(4, top())
     tile.count = "2/3"
     g.update({ tile }, 0)
     assert.are.equal(0, top())
@@ -576,7 +654,7 @@ describe("cooldowngroup", function()
     g.configure(settings)
     g.update(tiles)
     local name = label("Tile")
-    local x, y = name.x, name.y + name.height + 2 - 36
+    local x, y = name.x, name.y - 2
     assert.are.same({ 36, ui.AlignMode.CENTRE }, { name.width, name.alignHorizontal })
     local keybind = label("Q")
     assert.are.same(

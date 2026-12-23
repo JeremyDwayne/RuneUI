@@ -141,16 +141,16 @@ local CAP_H = 0.75
 local TEXT_GAP = 6
 
 -- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in
--- the top or bottom row. Both clear lift pixels of the bottom. time and other are each { place, points, outside }, and
--- one outside the icon is clear of the other already.
-function labels.clearance(time, other, size, lift)
+-- the top or bottom row, which sits near pixels in from its edge, and leaves far pixels at the edge across from it.
+-- time and other are each { place, points, outside }, and one outside the icon is clear of the other already.
+function labels.clearance(time, other, size, near, far)
   local row = (other.place - 1) // 3
   if time.outside or other.outside or (time.place - 1) // 3 ~= 1 or row == 1 then
     return 0
   end
   local half = time.points * CAP_H / 2
-  local band = other.points * CAP_H + TEXT_GAP + (row == 2 and lift or 0)
-  local room = math.floor(size / 2 - half - 1) - (row == 0 and lift or 0)
+  local band = other.points * CAP_H + TEXT_GAP + near
+  local room = math.floor(size / 2 - half - 1) - far
   local shift = math.max(0, math.min(math.ceil(band + half - size / 2), room))
   return row == 0 and shift or -shift
 end
@@ -219,12 +219,29 @@ function labels.fit(text, w, points)
   return short and short:sub(1, fits) or labels.cut(text, w, points)
 end
 
+-- Whether a label at place, 1 to 9, sits along edge, "top", "bottom", "left" or "right".
+function labels.onEdge(place, edge)
+  if edge == "top" or edge == "bottom" then
+    return (place - 1) // 3 == (edge == "top" and 0 or 2)
+  end
+  return (place - 1) % 3 == (edge == "left" and 0 or 2)
+end
+
+-- How far across and down a label at place moves to sit lift further in from edge, 0 and 0 for one not along it.
+function labels.inward(place, edge, lift)
+  if lift == 0 or not labels.onEdge(place, edge) then
+    return 0, 0
+  end
+  return edge == "left" and lift or edge == "right" and -lift or 0,
+    edge == "top" and lift or edge == "bottom" and -lift or 0
+end
+
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
 -- right. spot, the label's { w, h, padX, padY }, is its box at the Style page's text size and how far it sits in from
--- the sides, though one in the middle column spans the width and one in the middle row the height. lift raises the
--- bottom row. grow, the points the label is above that text size, widens it to the element and makes it as much
--- taller.
-function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
+-- the sides, though one in the middle column spans the width and one in the middle row the height. lift moves one
+-- along edge further in, as labels.inward does. grow, the points the label is above that text size, widens it to the
+-- element and makes it as much taller.
+function labels.place(setting, spot, bx, by, bw, bh, lift, grow, edge)
   local column = (setting.place - 1) % 3
   local row = (setting.place - 1) // 3
   local w, h = spot.w, spot.h
@@ -240,9 +257,10 @@ function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
   if row == 1 then
     y, h = by, bh
   elseif row == 2 then
-    y = by + bh - spot.padY - lift - h
+    y = by + bh - spot.padY - h
   end
-  return x + setting.x, y + setting.y, w, h, column
+  local dx, dy = labels.inward(setting.place, edge, lift)
+  return x + dx + setting.x, y + dy + setting.y, w, h, column
 end
 
 -- The place a label shows at: its own, or for one outside its icon whose place is the middle, below the icon.

@@ -31,7 +31,7 @@ describe("tileicon", function()
     })
     assert.are.same({ 0xffffff, "bStaff", { keybind = keybind } }, { art.background, art.text, art.labels })
     -- A field left out takes the label's own default.
-    assert.are.equal(3, tileicon.read({ labels = { keybind = { on = false } } }).labels.keybind.place)
+    assert.are.equal(7, tileicon.read({ labels = { keybind = { on = false } } }).labels.keybind.place)
     assert.is_nil(tileicon.read({ text = " ", labels = {} }))
   end)
 
