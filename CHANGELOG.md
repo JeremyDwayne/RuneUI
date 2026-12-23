@@ -28,7 +28,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## Fixed
 
-- Surge and Escape show one charge, with a plain cooldown, until you have read the Double Surge or Double Escape codex.
+- Surge and Escape show a bar for each charge along the bottom of their icon, filling as that charge comes back. There is one bar until you have read the Double Surge or Double Escape codex, and two after. With no charges left the icon shows only the time until the next.
+- The seconds on a small cooldown icon sit below its keybind, where the two used to overlap.
 - Surge and Escape time each charge by how long it takes you, 20.4 seconds or 10.2 with the Mobile perk or Shadow's Grace.
 - Spectral Scythe and Dismember count only the casts you have unlocked, such as 2/2.
 - Melee abilities show by your Attack level, and an ability a codex, a quest or a reward shop gives shows once you have it, such as Smoke Tendrils, Corruption Shot or Sunshine. One on your action bar always shows.

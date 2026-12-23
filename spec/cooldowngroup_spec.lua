@@ -12,6 +12,8 @@ local view = require("src/elements/view")
 local readyTiles = samples.readyTiles
 local group = samples.group
 local label = samples.label
+-- A charge ready to use, as src/track/cooldowns gives it.
+local FULL = { remaining = 0, length = 10.2 }
 
 describe("cooldowngroup", function()
   before_each(fake.reset)
@@ -23,8 +25,7 @@ describe("cooldowngroup", function()
     tiles[3].count = "8"
     tiles[3].stacks = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6 }
     tiles[4].count = "1"
-    tiles[4].charges = 1
-    tiles[4].recharge = { remaining = 6, length = 10.2 }
+    tiles[4].charges = { FULL, { remaining = 6, length = 10.2 } }
     tiles[5].count = "2/3"
     for _, grow in ipairs(savedgroups.GROWS) do
       local g = group(36, 7, grow)
@@ -254,8 +255,8 @@ describe("cooldowngroup", function()
 
   it("writes a tile's count once when it changes", function()
     local g = group()
-    local tile =
-      { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "2", charges = 2 }
+    local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "2" }
+    tile.charges = { FULL, FULL }
     g.update({ tile })
     tile.count = "1"
     fake.writes = 0
@@ -271,7 +272,7 @@ describe("cooldowngroup", function()
   it("writes a tile's count in the 13 pt body font on a small tile", function()
     local g = group(30)
     g.update({
-      { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "1", charges = 1 },
+      { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "1" },
     })
     local look = style.look(savedappearance.defaults(), nil)
     local body = look.outline and style.outlineFont(look.fonts.body) or look.fonts.body
@@ -305,26 +306,65 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("moves a charge's white recharge bar between server ticks, writing only when its width changes", function()
+  it("shows a white bar for each charge, filling between server ticks as it returns", function()
     local g = group(36)
-    local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "1" }
-    tile.charges = 1
-    tile.recharge = { remaining = 6, length = 10.2 }
+    local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true }
+    -- The place across and width of each bar shown.
+    local function bars()
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if fake.shown(c) and c.rgb == draw.COLOURS.highlight and c.height == 3 then
+          out[#out + 1] = { c.x - g.bounds.x, c.width }
+        end
+      end
+      return out
+    end
+    tile.charges = { FULL, { remaining = 6, length = 10.2 } }
     g.update({ tile }, 0)
-    local fill = fake.find(function(_, d)
-      return d.rgb == draw.COLOURS.highlight and d.height == 3
-    end)
-    assert.is_true(fill.width < 15)
+    assert.are.same({ { 1, 16 }, { 19, 6 } }, bars())
     g.step(0.45)
-    assert.are.equal(15, fill.width)
+    assert.are.same({ { 1, 16 }, { 19, 7 } }, bars())
     fake.writes = 0
     g.step(0.46)
     assert.are.equal(0, fake.writes)
-    tile.charges = 2
-    tile.count = "2"
-    tile.recharge = nil
+    tile.charges = { { remaining = 3, length = 10.2 }, { remaining = 6, length = 10.2 } }
     g.update({ tile }, 0)
-    assert.is_false(fake.shown(fill))
+    assert.are.same({ { 1, 11 }, { 19, 6 } }, bars())
+    -- With both back nothing is left to move.
+    tile.charges = { FULL, FULL }
+    g.update({ tile }, 0)
+    assert.are.same({ { 1, 16 }, { 19, 16 } }, bars())
+    fake.writes = 0
+    g.step(0.5)
+    assert.are.equal(0, fake.writes)
+    -- One charge takes the whole width, and an ability with none has no bar.
+    tile.charges = { FULL }
+    g.update({ tile }, 0)
+    assert.are.same({ { 1, 34 } }, bars())
+    tile.charges = nil
+    g.update({ tile }, 0)
+    assert.are.same({}, bars())
+  end)
+
+  it("moves the seconds of a small tile down clear of its keybind and over its bar, but not beside a count", function()
+    local g = group(30)
+    local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233, remaining = 6 }
+    tile.charges = { { remaining = 6, length = 10.2 }, { remaining = 9, length = 10.2 } }
+    g.update({ tile }, 0)
+    local function top()
+      return label("6").y - g.bounds.y
+    end
+    assert.are.equal(0, top())
+    tile.keybind = "s-F8"
+    g.update({ tile }, 0)
+    -- A capital is three quarters of its text's size, in the middle of its label.
+    local half, middle = 15 * 0.75 / 2, top() + label("6").height / 2
+    local key = label("s-F8")
+    assert.is_true(middle - half > key.y - g.bounds.y + key.height / 2 + 10 * 0.75 / 2)
+    assert.is_true(middle + half <= 30 - 1 - 3)
+    tile.count = "2/3"
+    g.update({ tile }, 0)
+    assert.are.equal(0, top())
   end)
 
   it("borders the queued tile in gold with a light segment once round each tick, and drops it once fired", function()
@@ -611,7 +651,7 @@ describe("cooldowngroup", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
     tiles[3].count = "2"
-    tiles[3].charges = 2
+    tiles[3].charges = { FULL, { remaining = 6, length = 100 } }
     g.update(tiles, 0)
     g.step(0.1, 0.1)
     fake.writes = 0
@@ -826,7 +866,7 @@ describe("cooldowngroup", function()
     local surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, remaining = 0.6 }
     g.update({ surge })
     surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, ready = true }
-    surge.recharge = { remaining = 10, length = 20 }
+    surge.charges = { { remaining = 10, length = 20 } }
     g.update({ surge })
     g.step(0.5, 0.5)
     fake.writes = 0

@@ -762,18 +762,27 @@ describe("cooldowns.tracker charges and recast stages", function()
     return tracker.tiles({ "MAGIC_SURGE" }, {})[1]
   end
 
+  -- What a tile of tracker's says of its charges: { ready, seconds left, count, then the seconds left and the length
+  -- of each }.
+  local function chargeState(tile)
+    local out = { tile.ready, tile.remaining or false, tile.count or false }
+    for _, charge in ipairs(tile.charges) do
+      out[#out + 1] = charge.remaining
+      out[#out + 1] = charge.length
+    end
+    return out
+  end
+
   it("stays ready with one charge left while the second recharges", function()
     local tracker = cooldowns.tracker()
     fire(tracker, SURGE .. "_CHARGE2", 43418, 17)
     tracker.onTick(noAbility)
-    local tile = surge(tracker)
-    assert.are.same({ true, "1", 9.6, 10.2 }, { tile.ready, tile.count, tile.recharge.remaining, tile.recharge.length })
+    assert.are.same({ true, false, "1", 0, 10.2, 9.6, 10.2 }, chargeState(surge(tracker)))
     ticks(tracker, 16)
-    tile = surge(tracker)
-    assert.are.same({ "2", nil }, { tile.count, tile.recharge })
+    assert.are.same({ true, false, "2", 0, 10.2, 0, 10.2 }, chargeState(surge(tracker)))
   end)
 
-  it("cools down to the first charge's return after both are used, then recharges the second", function()
+  it("cools down with no count to the first charge's return after both are used, as each recharges", function()
     local tracker = cooldowns.tracker()
     fire(tracker, SURGE .. "_CHARGE2", 43466, 17)
     tracker.onTick(noAbility)
@@ -781,17 +790,9 @@ describe("cooldowns.tracker charges and recast stages", function()
     fire(tracker, SURGE, 43471, 12)
     tracker.onVar(SURGE .. "_CHARGE2_END", 43483, 43488)
     tracker.onTick(noAbility)
-    local tile = surge(tracker)
-    assert.are.same({ false, 6.6, "0", 6.6, 10.2 }, {
-      tile.ready,
-      tile.remaining,
-      tile.count,
-      tile.recharge.remaining,
-      tile.recharge.length,
-    })
+    assert.are.same({ false, 6.6, false, 6.6, 10.2, 9.6, 10.2 }, chargeState(surge(tracker)))
     ticks(tracker, 11)
-    tile = surge(tracker)
-    assert.are.same({ true, nil, "1", 3.0 }, { tile.ready, tile.remaining, tile.count, tile.recharge.remaining })
+    assert.are.same({ true, false, "1", 0, 10.2, 3.0, 10.2 }, chargeState(surge(tracker)))
   end)
 
   it("times a recharge by its vars, as it takes twice as long without the Mobile perk or Shadow's Grace", function()
@@ -800,40 +801,34 @@ describe("cooldowns.tracker charges and recast stages", function()
     fire(tracker, SURGE .. "_CHARGE2", 43466, 34)
     tracker.onTick(noAbility)
     ticks(tracker, 4)
-    local tile = surge(tracker)
-    assert.are.same({ 17.4, 20.4, 21 }, { tile.recharge.remaining, tile.recharge.length, tile.cooldown })
+    assert.are.same({ true, false, "1", 0, 20.4, 17.4, 20.4 }, chargeState(surge(tracker)))
+    assert.are.equal(21, surge(tracker).cooldown)
     -- The second charge used too: the first is back 34 ticks after its own use, and the second 34 after this one.
     fire(tracker, SURGE, 43471, 29)
     tracker.onVar(SURGE .. "_CHARGE2_END", 43500, 43505)
     tracker.onTick(noAbility)
-    tile = surge(tracker)
-    assert.are.same({ "0", 16.8, 20.4 }, { tile.count, tile.recharge.remaining, tile.recharge.length })
+    assert.are.same({ false, 16.8, false, 16.8, 20.4, 19.8, 20.4 }, chargeState(surge(tracker)))
     ticks(tracker, 28)
-    tile = surge(tracker)
-    assert.are.same({ "1", 3.0, 20.4 }, { tile.count, tile.recharge.remaining, tile.recharge.length })
+    assert.are.same({ true, false, "1", 0, 20.4, 3.0, 20.4 }, chargeState(surge(tracker)))
     ticks(tracker, 5)
     assert.are.same({ "2", 21 }, { surge(tracker).count, surge(tracker).cooldown })
   end)
 
-  it("shows a player with one charge a plain cooldown, with no count or recharge", function()
+  it("shows a player with one charge its cooldown as that charge's recharge, with no count", function()
     local unlocked = unlocks.create({})
     function unlocked.oneCharge(key)
       return key == "MAGIC_SURGE"
     end
     local tracker = cooldowns.tracker(nil, unlocked)
-    assert.are.same({ true, nil, nil }, { surge(tracker).ready, surge(tracker).count, surge(tracker).charges })
+    local ready = surge(tracker)
+    assert.are.same({ true, nil, 1, 0 }, { ready.ready, ready.count, #ready.charges, ready.charges[1].remaining })
     fire(tracker, SURGE, 43418, 17)
     tracker.onTick(noAbility)
-    local tile = surge(tracker)
-    assert.are.same({ false, 9.6, nil, nil, 11 }, {
-      tile.ready,
-      tile.remaining,
-      tile.count,
-      tile.recharge,
-      tile.cooldown,
-    })
+    assert.are.same({ false, 9.6, false, 9.6, 10.2 }, chargeState(surge(tracker)))
+    assert.are.equal(11, surge(tracker).cooldown)
     local escape = tracker.tiles({ "RANGED_ESCAPE" }, {})[1]
-    assert.are.same({ 2, "2" }, { escape.charges, escape.count })
+    assert.are.same({ 2, "2" }, { #escape.charges, escape.count })
+    assert.is_nil(tracker.tiles({ "MAGIC_BLAST" }, {})[1].charges)
   end)
 
   it("shows a locked ability only while an action bar holds it, in any form, as the player then has it", function()

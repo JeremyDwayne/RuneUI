@@ -217,7 +217,8 @@ describe("templates", function()
     for _, template in ipairs(templates.LIST) do
       fake.reset()
       local tiles = samples.readyTiles(1)
-      tiles[1].keybind, tiles[1].count, tiles[1].charges = "s-F8", "2", 2
+      local full = { remaining = 0, length = 10.2 }
+      tiles[1].keybind, tiles[1].count, tiles[1].charges = "s-F8", "2", { full, full }
       local bar = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
       bar.configure(loaded(template.name).group("utility"))
       bar.update(tiles)

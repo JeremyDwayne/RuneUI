@@ -1,5 +1,5 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
--- seconds left, count and name. A bar along the bottom shows its charges or stacks. Borders mark it ready, queued or
+-- seconds left, count and name. Bars along the bottom show its charges or stacks. Borders mark it ready, queued or
 -- its effect running, whose time then shows large in the icon, and the global cooldown runs over it as a clock wipe.
 local cooldowntile = {}
 
@@ -35,6 +35,9 @@ local BLOCKED_ALPHA = 0.6
 -- A tile bar's height, and while any of it holds a whole cast.
 local TILE_BAR = 3
 local LIT_TILE_BAR = 5
+-- The pixels between the bars of two charges, and what shows of a bar where it is not full.
+local CHARGE_GAP = 2
+local CHARGE_TRACK = 0x5a5a5a
 local COUNT_HEIGHT = 14
 -- A queued tile's border: a steady band, and a light segment that runs once around it each server tick.
 local BAND = 2
@@ -191,7 +194,18 @@ local function placeInitials(parts)
   draw.size(parts.initials, parts.size - 8, 12)
 end
 
--- Builds the bar along a tile's bottom edge.
+-- Builds the bar of each charge an ability can have, over one dark strip along a tile's bottom edge.
+local function buildCharges(parts)
+  local layer = parts.layer
+  parts.chargeStrip = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
+  parts.charges = {}
+  for i = 1, 2 do
+    local track = addPart(parts, rect(layer, CHARGE_TRACK, 0, 0, 0, 0))
+    parts.charges[i] = { track = track, fill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0)) }
+  end
+end
+
+-- Builds the bar of a spender's stacks along a tile's bottom edge.
 local function buildBar(parts)
   local layer = parts.layer
   parts.track = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
@@ -381,7 +395,7 @@ function cooldowntile.hide(parts)
   showLight(parts, nil)
   flash.stop(parts)
   parts.visible = false
-  parts.remaining, parts.recharge, parts.cooling, parts.swipeStart = nil, nil, nil, nil
+  parts.remaining, parts.charging, parts.cooling, parts.swipeStart = nil, nil, nil, nil
 end
 
 -- Destroys a tile's components.
@@ -442,19 +456,61 @@ local function showSeconds(parts, since)
   return true
 end
 
--- Width of a recharge bar's white fill, since seconds after the server tick its model was read at.
-local function rechargeWidth(parts, since)
-  local recharge = parts.recharge
-  local done = 1 - (recharge.remaining - since) / recharge.length
-  return math.floor((parts.size - 2) * clamp(done, 0, 1))
+-- Where the bar of charge i of count starts across a tile and how wide it is full, the last taking what is left over.
+local function chargeSpan(parts, i, count)
+  local w = parts.size - 2
+  local each = (w - CHARGE_GAP * (count - 1)) // count
+  local from = (i - 1) * (each + CHARGE_GAP)
+  return from, i == count and w - from or each
 end
 
--- Draws a tile's bar along its bottom edge: a spender's stacks in its row colour with whole casts in the next hit
--- highlight's colour and a notch at one cast, or a charge's recharge in white. Returns the bar's height, 0 with none.
-local function showBar(parts, model, shown)
-  local stacks = model.stacks
-  parts.recharge = model.recharge
-  if stacks == nil and model.recharge == nil then
+-- How wide the bar of charge i of charges, a src/track/cooldowns tile's, is filled, since seconds after the server tick
+-- they were read at.
+local function chargeWidth(parts, charges, i, since)
+  local _, full = chargeSpan(parts, i, #charges)
+  local done = 1 - (charges[i].remaining - since) / charges[i].length
+  return math.floor(full * clamp(done, 0, 1))
+end
+
+-- Draws a white bar for each charge of a tile's ability side by side along its bottom edge, full for one ready to use
+-- and filling for one on its way back, or hides them for nil. Returns their height, 0 with none.
+local function showCharges(parts, charges, since)
+  parts.charging = nil
+  if charges == nil and parts.charges == nil then
+    return 0
+  end
+  if parts.charges == nil then
+    buildCharges(parts)
+  end
+  local count = charges and #charges or 0
+  local x, top = parts.x + 1, parts.y + parts.size - 1 - TILE_BAR
+  set(parts.chargeStrip, "hidden", count == 0)
+  for i, bar in ipairs(parts.charges) do
+    set(bar.track, "hidden", i > count)
+    set(bar.fill, "hidden", i > count)
+  end
+  if count == 0 then
+    return 0
+  end
+  pos(parts.chargeStrip, x, top)
+  draw.size(parts.chargeStrip, parts.size - 2, TILE_BAR)
+  for i, charge in ipairs(charges) do
+    local bar, from, full = parts.charges[i], chargeSpan(parts, i, count)
+    pos(bar.track, x + from, top)
+    draw.size(bar.track, full, TILE_BAR)
+    pos(bar.fill, x + from, top)
+    draw.size(bar.fill, chargeWidth(parts, charges, i, since), TILE_BAR)
+    if charge.remaining > 0 then
+      parts.charging = charges
+    end
+  end
+  return TILE_BAR
+end
+
+-- Draws the bar of a spender's stacks along its tile's bottom edge, in its row colour with whole casts in the next hit
+-- highlight's colour and a notch at one cast. Returns the bar's height, 0 with none.
+local function showBar(parts, stacks, shown)
+  if stacks == nil then
     if parts.bar ~= nil then
       draw.hideAll(parts.bar, true)
     end
@@ -464,7 +520,7 @@ local function showBar(parts, model, shown)
     buildBar(parts)
   end
   local w = parts.size - 2
-  local h = (stacks ~= nil and stacks.gold > 0) and LIT_TILE_BAR or TILE_BAR
+  local h = stacks.gold > 0 and LIT_TILE_BAR or TILE_BAR
   local x = parts.x + 1
   local top = parts.y + parts.size - 1 - h
   set(parts.track, "hidden", false)
@@ -472,15 +528,10 @@ local function showBar(parts, model, shown)
   pos(parts.track, x, top)
   draw.size(parts.track, w, h)
   pos(parts.fill, x, top)
-  local notch = stacks and stacks.notch
-  set(parts.gold, "hidden", stacks == nil or stacks.gold == 0)
+  local notch = stacks.notch
+  set(parts.gold, "hidden", stacks.gold == 0)
   set(parts.notchEdge, "hidden", notch == nil)
   set(parts.notch, "hidden", notch == nil)
-  if stacks == nil then
-    set(parts.fill, "rgb", COLOURS.highlight)
-    draw.size(parts.fill, rechargeWidth(parts, shown.since), h)
-    return h
-  end
   set(parts.fill, "rgb", STACK_COLOURS[stacks.key])
   draw.size(parts.fill, w * stacks.count // stacks.max, h)
   if stacks.gold > 0 then
@@ -500,8 +551,8 @@ end
 
 -- Shows a tile's label key with content, built when first needed, or hides it for nil content or while it is off. r is
 -- the label's resolved style, whose colour is rgb unless it has its own. A time drawn large on the icon, whose style
--- has fonts, takes the one its text fits the tile in, always outlined, and moves down clear of the tile's count. The
--- bottom row clears parts.lift.
+-- has fonts, takes the one its text fits the tile in, always outlined, and moves clear of the tile's count. The
+-- seconds move clear of the keybind instead, unless there is a count. The bottom row clears parts.lift.
 local function showLabel(parts, key, r, content, look, rgb)
   if content == nil or not r.on then
     if parts[key] ~= nil then
@@ -521,6 +572,9 @@ local function showLabel(parts, key, r, content, look, rgb)
       local at = { place = r.place, points = r.shares[share] }
       shift = labels.clearance(at, counted, size, parts.lift)
     end
+  elseif key == "seconds" and parts.keyed ~= nil and parts.counted == nil then
+    -- Over the room a bar takes even with none, so the seconds of icons side by side line up.
+    shift = labels.clearance(r, parts.keyed, size, TILE_BAR + 1)
   end
   local x, y, w, h, column = hudparts.iconBox(r, r.spot, parts.x, parts.y, size, parts.lift, r.grow)
   pos(label, x, y + shift)
@@ -645,9 +699,9 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if model.remaining ~= nil then
     showSeconds(parts, shown.since)
   end
-  -- Labels along the bottom clear a bar that can show, by one more than its height.
-  local barH = showBar(parts, model, shown)
-  parts.lift = (model.charges ~= nil or model.stacks ~= nil) and math.max(barH, TILE_BAR) + 1 or 0
+  -- Labels along the bottom clear a bar there by one more than its height.
+  local barH = math.max(showCharges(parts, model.charges, shown.since), showBar(parts, model.stacks, shown))
+  parts.lift = barH > 0 and barH + 1 or 0
   local drain = barred and buff ~= nil and buff.fill or nil
   if drain ~= nil then
     parts.lift = math.max(parts.lift, DRAIN_H + 1)
@@ -666,16 +720,17 @@ function cooldowntile.show(parts, model, shown, styles, art)
     styleFont(parts.initials, look.fonts.small, look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
   end
+  -- The spirits' tile counts those up while one is missing.
+  local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
+  parts.counted = count ~= nil and styles.count.on and not styles.count.outside and styles.count or nil
+  parts.keyed = model.keybind ~= nil and styles.keybind.on and styles.keybind or nil
   showLabel(parts, "keybind", styles.keybind, model.keybind, look, labelColour)
   set(parts.keybind, "alpha", labelAlpha)
   -- The time of a buff, or of a debuff on the target, takes the cooldown's place.
   local timed = buff ~= nil or debuff ~= nil and debuff.text ~= nil and styles.buff.on
   local seconds = not model.ready and not timed and parts.shown and tostring(parts.shown) or nil
   showLabel(parts, "seconds", styles.seconds, seconds, look)
-  -- The spirits' tile counts those up while one is missing.
-  local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
   showLabel(parts, "count", styles.count, count, look)
-  parts.counted = count ~= nil and styles.count.on and not styles.count.outside and styles.count or nil
   showName(parts, model, styles, art and art.text, timed, look, labelColour)
   if parts.name ~= nil then
     set(parts.name, "alpha", labelAlpha)
@@ -695,11 +750,13 @@ function cooldowntile.show(parts, model, shown, styles, art)
   showDrain(parts, drain, run)
 end
 
--- Moves a shown tile's seconds left, recharge bar and queued border on to since seconds after the server tick, its
+-- Moves a shown tile's seconds left, charge bars and queued border on to since seconds after the server tick, its
 -- flash by seconds, and the light on its border to clock, or not for nil. Returns whether its seconds left changed.
 function cooldowntile.step(parts, since, seconds, clock)
-  if parts.recharge ~= nil then
-    draw.width(parts.fill, rechargeWidth(parts, since))
+  if parts.charging ~= nil then
+    for i in ipairs(parts.charging) do
+      draw.width(parts.charges[i].fill, chargeWidth(parts, parts.charging, i, since))
+    end
   end
   if parts.lightOn and clock ~= nil then
     placeLight(parts, clock)
@@ -715,7 +772,7 @@ end
 
 -- Whether a tile has anything for step to move.
 function cooldowntile.moves(parts)
-  return parts.remaining ~= nil or parts.recharge ~= nil or parts.queued or parts.lightOn or parts.flashLeft ~= nil
+  return parts.remaining ~= nil or parts.charging ~= nil or parts.queued or parts.lightOn or parts.flashLeft ~= nil
 end
 
 return cooldowntile

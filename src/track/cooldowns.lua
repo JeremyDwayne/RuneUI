@@ -153,14 +153,23 @@ local function rechargeTicks(a)
   return used > 0 and a.charged ~= nil and a.charged > used and a.charged - used or nil
 end
 
--- The charges left of an ability in CHARGES and { remaining, length } in seconds for the next, nil with both left.
--- first and second are the ticks until its base and _CHARGE2 pairs end, and length its rechargeTicks.
-local function chargesLeft(first, second, length)
-  if first <= 0 and second <= 0 then
-    return 2, nil
+-- What a tile shows of the charges of a, an ability in CHARGES. Returns each as { remaining, length } in seconds, the
+-- soonest back first and remaining 0 for one ready to use, then how many are left, and the ticks one takes. The number
+-- is nil with none left, as the time until the next says so, and for a player with one charge. first and second are the
+-- ticks until its base and _CHARGE2 pairs end, second nil for that player, and took the length of the base pair.
+local function chargesLeft(a, first, second, took)
+  local ends, count = { first }, nil
+  if second ~= nil then
+    ends[2] = math.max(first, second)
+    took = rechargeTicks(a) or took
+    count = first <= 0 and (second <= 0 and "2" or "1") or nil
   end
-  local returning = first > 0 and first or second
-  return first > 0 and 0 or 1, { remaining = returning * 6 / 10, length = math.max(length or 0, returning) * 6 / 10 }
+  local charges = {}
+  for i, ticks in ipairs(ends) do
+    ticks = math.max(ticks, 0)
+    charges[i] = { remaining = ticks * 6 / 10, length = math.max(took or 1, ticks) * 6 / 10 }
+  end
+  return charges, count, took
 end
 
 -- The action bar slot in slots showing a by icon, else by the first of its forms one shows, with that form. With no
@@ -533,20 +542,19 @@ function cooldowns.tracker(fromEssence, unlocked)
       timed = special.essenceCooldown(tracker.style())
     end
     local left = ticksTo(timed.finish)
-    local cooldown = (timed.start ~= nil and timed.finish ~= nil and timed.finish > timed.start)
-        and secondsLeft(timed.finish - timed.start)
+    local took = timed.start ~= nil
+        and timed.finish ~= nil
+        and timed.finish > timed.start
+        and timed.finish - timed.start
       or nil
     local count = nil
     local charges = nil
-    local recharge = nil
     local spender = stacks[key]
     if spender ~= nil then
       count = tostring(spender.count)
-    elseif CHARGES[key] and not unlocked.oneCharge(key) then
-      local length = rechargeTicks(a)
-      charges, recharge = chargesLeft(left, ticksTo(a.charged), length)
-      count = tostring(charges)
-      cooldown = length and secondsLeft(length) or cooldown
+    elseif CHARGES[key] then
+      local second = not unlocked.oneCharge(key) and ticksTo(a.charged) or nil
+      charges, count, took = chargesLeft(a, left, second, took)
     elseif STAGES[key] and a.stage ~= nil then
       -- An open stage counts down its own lockout, as "2/3", or "2/2" without the last cast unlocked.
       left = ticksTo(a.lockout)
@@ -595,11 +603,9 @@ function cooldowns.tracker(fromEssence, unlocked)
       usable = not slot or slot.usable,
       ready = left <= 0,
       remaining = left > 0 and left * 6 / 10 or nil,
-      cooldown = cooldown,
+      cooldown = took and secondsLeft(took),
       count = count,
-      -- Charges left, and below two { remaining, length } in seconds for the next.
       charges = charges,
-      recharge = recharge,
       stacks = spender,
       queued = waiting ~= nil and slot == waiting,
     }

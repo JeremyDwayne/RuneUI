@@ -148,6 +148,7 @@ describe("labels", function()
       return labels.clearance({ place = timePlace, points = 16 }, { place = countPlace, points = 12 }, 40, lift)
     end
     assert.are.equal(1, shift(5, 3, 0))
+    assert.are.equal(0, shift(5, 3, 13))
     assert.are.equal(-1, shift(5, 7, 0))
     assert.are.equal(-7, shift(5, 7, 6))
     -- It stops at the icon's edge.

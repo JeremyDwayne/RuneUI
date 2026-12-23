@@ -91,8 +91,7 @@ local function tiles()
       keybind = "T",
       ready = true,
       count = "1",
-      charges = 1,
-      recharge = { remaining = 6, length = 10.2 },
+      charges = { { remaining = 0, length = 10.2 }, { remaining = 6, length = 10.2 } },
     },
     { key = "A6", name = "No icon", initials = "NI", keybind = "Y", ready = true },
   }

@@ -141,8 +141,8 @@ local CAP_H = 0.75
 local TEXT_GAP = 6
 
 -- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in
--- the top or bottom row, which clears lift pixels of the bottom. time and other are each { place, points, outside },
--- and one outside the icon is clear of the other already.
+-- the top or bottom row. Both clear lift pixels of the bottom. time and other are each { place, points, outside }, and
+-- one outside the icon is clear of the other already.
 function labels.clearance(time, other, size, lift)
   local row = (other.place - 1) // 3
   if time.outside or other.outside or (time.place - 1) // 3 ~= 1 or row == 1 then
@@ -150,7 +150,8 @@ function labels.clearance(time, other, size, lift)
   end
   local half = time.points * CAP_H / 2
   local band = other.points * CAP_H + TEXT_GAP + (row == 2 and lift or 0)
-  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), math.floor(size / 2 - half - 1)))
+  local room = math.floor(size / 2 - half - 1) - (row == 0 and lift or 0)
+  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), room))
   return row == 0 and shift or -shift
 end
 
