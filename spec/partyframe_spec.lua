@@ -337,33 +337,34 @@ describe("partyframe", function()
     assert.is_true(number.y >= tag.y + tag.height)
   end)
 
-  it("says where a member in another world is in their cell and its tooltip, written once", function()
+  it("says a member is offline in their cell, written once, and their last world in its tooltip", function()
     local element, tracker = grid()
     local group = reads(PARTY)
     draws(element, tracker, group)
-    group.rows[1].status = "World 84"
-    tracker.near(group.rows[1].name, false)
+    group.rows[1].status = "Offline. Last world: 205"
     tracker.read(group)
     element.update(tracker.model(ME, TIERS))
-    assert.are.equal(0.45, label("World 84").alpha)
+    assert.are.equal(0.45, label("Offline").alpha)
+    assert.is_nil(label("Offline. Last world: 205"))
     fake.writes = 0
     element.update(tracker.model(ME, TIERS))
     assert.are.equal(0, fake.writes)
-    local function count()
-      local n = 0
-      fake.find(function(_, d)
-        n = n + (d.content == "World 84" and not d.hidden and 1 or 0)
-      end)
-      return n
-    end
-    assert.are.equal(1, count())
     fake.hook(
       fake.find(function(_, d)
         return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
       end),
       "ONMOUSEOVER"
     )
-    assert.are.equal(2, count())
+    assert.is_truthy(label("Offline. Last world: 205"))
+  end)
+
+  it("says Far of a member who is away where the group window's words are too wide for the cell", function()
+    local element, tracker = grid()
+    local group = reads(PARTY)
+    group.rows[1].status = "Somewhere else entirely"
+    draws(element, tracker, group)
+    assert.is_truthy(label("Far"))
+    assert.is_nil(label("Somewhere else entirely"))
   end)
 
   it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()

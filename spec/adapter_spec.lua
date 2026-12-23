@@ -574,12 +574,16 @@ describe("adapter.groupReads", function()
   -- Interface 1519 with its member list :3 holding the title :0 and each member's row of 23 dynamic children.
   local function groupWindow(shown, title, members)
     local children = { [0] = { content = title } }
-    for i, member in ipairs(members) do
-      local first = (i - 1) * 23
+    -- The row of a member who is away ends in what it says of them, where another's lifepoints bar starts.
+    local first = 0
+    for _, member in ipairs(members) do
       children[first + 1] = { content = member.name }
-      children[first + 11], children[first + 12] = member.over, member.under
       children[first + 15] = { spriteID = member.rank }
-      children[first + 23] = { content = member.lifepoints }
+      children[first + 16] = member.status and { content = member.status } or { spriteID = 18368 }
+      if member.status == nil then
+        children[first + 23] = { content = member.lifepoints }
+      end
+      first = first + (member.status and 16 or 23)
     end
     _G.ui = {
       Interfaces = {
@@ -605,20 +609,25 @@ describe("adapter.groupReads", function()
       open = true,
       title = "Oakhelm's group",
       rows = {
-        { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695" },
-        { name = "Mirelle", lifepoints = "0/12000" },
+        { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695", first = 0, last = 23 },
+        { name = "Mirelle", lifepoints = "0/12000", first = 23, last = 46 },
       },
     }, adapter.groupReads())
   end)
 
-  it("reads what a row's two status labels say as one text, leaving out an empty or hidden one", function()
+  it("reads what the row of a member who is away says of them, and every member after that shorter row", function()
     groupWindow(true, "Oakhelm's group", {
-      { name = "Oakhelm", over = { content = "" }, under = { content = "" } },
-      { name = "Mirelle", over = { content = "World" }, under = { content = "84" } },
-      { name = "Brunt", over = { content = "Offline" }, under = { content = "84", hidden = true } },
+      { name = "Brunt", status = "Offline. Last world: 205" },
+      { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695" },
+      { name = "Mirelle", status = "Offline. Last world: 84" },
+      { name = "Ysolde", lifepoints = "0/12000" },
     })
-    local rows = adapter.groupReads().rows
-    assert.are.same({ nil, "World 84", "Offline" }, { rows[1].status, rows[2].status, rows[3].status })
+    assert.are.same({
+      { name = "Brunt", status = "Offline. Last world: 205", first = 0, last = 16 },
+      { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695", first = 16, last = 39 },
+      { name = "Mirelle", status = "Offline. Last world: 84", first = 39, last = 55 },
+      { name = "Ysolde", lifepoints = "0/12000", first = 55, last = 78 },
+    }, adapter.groupReads().rows)
   end)
 
   it("reads an open window with no members as an empty list", function()
@@ -717,11 +726,13 @@ end)
 
 describe("adapter.groupRowBoxes", function()
   -- A group window whose list area spans y 100 to 200, with a member row at each of tops: its portrait at x 40
-  -- and its click area from x 10, 247 wide and 38 tall.
+  -- and its click area from x 10, 247 wide and 38 tall. The first row is an away member's, 16 parts long. Returns the
+  -- rows as groupReads gives them.
   local function rows(tops)
-    local parts = { ["5"] = at(10, 100, 247, 100) }
+    local parts, read = { ["5"] = at(10, 100, 247, 100) }, {}
     for i, top in ipairs(tops) do
-      parts["3:" .. ((i - 1) * 23 + 13)] = at(40, top + 5, 28, 28)
+      read[i] = { first = i == 1 and 0 or 16 + (i - 2) * 23 }
+      parts["3:" .. (read[i].first + 13)] = at(40, top + 5, 28, 28)
       parts["1:" .. (i - 1)] = at(10, top, 247, 38)
     end
     _G.ui = {
@@ -731,19 +742,21 @@ describe("adapter.groupRowBoxes", function()
         end,
       },
     }
+    return read
   end
 
   it("boxes each row from its portrait's right edge to its click area's, inside the row's height", function()
-    rows({ 105, 145 })
+    local listed = rows({ 105, 145 })
     assert.are.same({
       { x = 70, y = 107, w = 185, h = 34 },
       { x = 70, y = 147, w = 185, h = 34 },
-    }, adapter.groupRowBoxes(2))
+    }, adapter.groupRowBoxes(listed))
   end)
 
   it("gives false for a row outside the list's visible area or one that does not read", function()
-    rows({ 105, 180 })
-    local boxes = adapter.groupRowBoxes(3)
+    local listed = rows({ 105, 180 })
+    listed[3] = { first = 39 }
+    local boxes = adapter.groupRowBoxes(listed)
     assert.are.same({ x = 70, y = 107, w = 185, h = 34 }, boxes[1])
     assert.are.same({ false, false }, { boxes[2], boxes[3] })
   end)

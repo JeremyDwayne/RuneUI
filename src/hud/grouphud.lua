@@ -11,6 +11,7 @@ local view = require("src/elements/view")
 local grouphud = {}
 
 local CLOSED = { open = false }
+local NO_ROWS = {}
 local HIDDEN = { hidden = true }
 
 -- hud is the layer the party grid draws on and top the one over the game's windows, where the rest goes. tooltip is
@@ -60,7 +61,7 @@ function grouphud.create(hud, top, tooltip, deps)
 
   -- Draws the cells over the group window's member rows while mode, src/elements/sidebar's, wants them.
   local function updateCells(mode)
-    local boxes = mode.cells and adapter.groupRowBoxes(#reads.rows) or nil
+    local boxes = mode.cells and adapter.groupRowBoxes(reads.rows) or nil
     local model = HIDDEN
     if boxes ~= nil then
       local left, up = hudparts.screenPos(cells.layer, 0, 0)
@@ -90,8 +91,9 @@ function grouphud.create(hud, top, tooltip, deps)
     local held = mode.held
     -- The window's buttons and rows are moved only while it is held and open.
     local placed = held and open
-    local rows = placed and #reads.rows or 0
-    groupwindow.hold(held, rows, open, mode.tiles)
+    local listed = placed and reads.rows or NO_ROWS
+    local rows = #listed
+    groupwindow.hold(held, listed, open, mode.tiles)
     local buttons = nil
     if placed then
       buttons = adapter.groupButtons()

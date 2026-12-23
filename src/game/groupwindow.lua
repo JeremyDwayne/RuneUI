@@ -15,8 +15,8 @@ local opaque = transparency.opaque
 
 -- The group window, held transparent while the party grid and the sidebar stand in for it, so its member rows
 -- keep updating, which hidden would stop. The client sets a member's row opaque again as their
--- lifepoints change, so the watch is the window's base and each row's lifepoints label, which hold
--- keeps in step with the group.
+-- lifepoints change, so the watch is the window's base and each row's last label, which hold keeps in step with the
+-- group.
 local groupWatched = { { interfaces.GROUP_BASE } }
 local groupWindow = transparency.hold(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
 -- Whether each of the window's icon strips, of its other parts and of its frame's was hidden before hold hid it, by
@@ -106,16 +106,17 @@ local function fadeChild(_, child)
 end
 
 -- Runs each server tick. held is whether the window and its frame are held transparent, with clicks passing the frame
--- to the world; false restores everything. rows is the member rows it lists, open whether it is open, and tiles
+-- to the world; false restores everything. rows lists its member rows, as src/game/adapter's groupReads does, or none
+-- while they are not to be moved, open is whether it is open, and tiles
 -- whether the sidebar has tiles over its icon buttons, whose strips are hidden while it has none. The frame's parts
 -- beside the content are held only while it is open, as the client insets the content by those it shows on opening.
 function groupwindow.hold(held, rows, open, tiles)
   if held then
-    for i = 1, rows do
-      local dynamic = (i - 1) * interfaces.GROUP_ROW_STRIDE + interfaces.GROUP_ROW_LIFEPOINTS
-      groupWatched[i + 1] = groupWatched[i + 1] or { interfaces.GROUP_LIST, 0, dynamic }
+    for i, row in ipairs(rows) do
+      groupWatched[i + 1] = groupWatched[i + 1] or { interfaces.GROUP_LIST, 0 }
+      groupWatched[i + 1][3] = row.last
     end
-    for i = #groupWatched, rows + 2, -1 do
+    for i = #groupWatched, #rows + 2, -1 do
       groupWatched[i] = nil
     end
   end
@@ -123,7 +124,7 @@ function groupwindow.hold(held, rows, open, tiles)
   groupFrame.hide(held)
   -- With no member listed there is no row's label to watch, so what the client builds in the list, such as its
   -- text for a player in no group, is faded here.
-  local list = held and open and rows == 0 and component(interfaces.GROUP_WINDOW, interfaces.GROUP_LIST)
+  local list = held and open and #rows == 0 and component(interfaces.GROUP_WINDOW, interfaces.GROUP_LIST)
   if list then
     interfaces.eachChild(list, "", fadeChild)
   end
@@ -134,7 +135,7 @@ function groupwindow.hold(held, rows, open, tiles)
   iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and not tiles)
   partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
   chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
-  passGroupClicks(held, rows)
+  passGroupClicks(held, held and #rows or 0)
 end
 
 -- Whether the window is held transparent.

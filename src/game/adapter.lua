@@ -470,41 +470,33 @@ local function spriteOf(c)
   end
 end
 
--- What the status labels of the member row whose children follow first say, joined by a space, or nil while they are
--- empty or hidden.
-local function rowStatus(first)
-  local status = nil
-  for _, child in ipairs(interfaces.GROUP_ROW_STATUS) do
-    local text = label(GROUP_WINDOW, GROUP_LIST, 0, first + child)
-    if text ~= nil and read(component(GROUP_WINDOW, GROUP_LIST, 0, first + child), "hidden") ~= true then
-      status = status and status .. " " .. text or text
-    end
-  end
-  return status
-end
-
 -- The game's group window as src/track/party reads it: { open, title, rows }, with rows a list of
--- { name, rank, lifepoints, status } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank sprite,
--- lifepoints its "current/max" text and status what it says of a member who is offline or in another world. While the
--- window is closed or unloaded its rows hold stale values, so this returns { open = false } and reads none of them.
+-- { name, rank, lifepoints, status, first, last } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank
+-- sprite, lifepoints its "current/max" text, or status what it says in place of that of a member who is offline, and
+-- first and last the list's children that its own follow and end with. While the window is closed or unloaded its rows
+-- hold stale values, so this returns { open = false } and reads none of them.
 function adapter.groupReads()
   local list = component(GROUP_WINDOW, GROUP_LIST)
   if list == nil or read(list, "visibleGlobal") ~= true then
     return GROUP_CLOSED
   end
-  local rows = {}
+  local rows, first = {}, 0
   for i = 1, MAX_GROUP_ROWS do
-    local first = (i - 1) * interfaces.GROUP_ROW_STRIDE
     local name = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_NAME)
     if name == nil then
       break
     end
+    local status = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_STATUS)
+    local last = first + (status and interfaces.GROUP_ROW_STATUS or interfaces.GROUP_ROW_LIFEPOINTS)
     rows[i] = {
       name = name,
       rank = spriteOf(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_RANK)),
-      lifepoints = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_LIFEPOINTS),
-      status = rowStatus(first),
+      lifepoints = status == nil and label(GROUP_WINDOW, GROUP_LIST, 0, last) or nil,
+      status = status,
+      first = first,
+      last = last,
     }
+    first = last
   end
   return { open = true, title = label(GROUP_WINDOW, GROUP_LIST, 0, interfaces.GROUP_TITLE), rows = rows }
 end
@@ -524,11 +516,13 @@ end
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
--- The screen box a cell covering each of the group window's first count member rows takes, as { x, y, w, h }:
+-- The screen box a cell covering each of rows, the group window's member rows as groupReads lists them, takes, as
+-- { x, y, w, h }:
 -- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
 -- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
 -- gets false. The list and its boxes are reused between calls.
-function adapter.groupRowBoxes(count)
+function adapter.groupRowBoxes(rows)
+  local count = #rows
   local _, top, _, height = box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
   for row = count + 1, #rowBoxes do
     rowBoxes[row] = nil
@@ -540,8 +534,8 @@ function adapter.groupRowBoxes(count)
     return rowBoxes
   end
   for row = 1, count do
-    local first = (row - 1) * interfaces.GROUP_ROW_STRIDE
-    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_PORTRAIT))
+    local portrait = rows[row].first + interfaces.GROUP_ROW_PORTRAIT
+    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, portrait))
     local ax, ay, aw, ah = box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
     if px ~= nil and ax ~= nil and ay >= top and ay + ah <= top + height then
       local b = rowBoxPool[row] or {}

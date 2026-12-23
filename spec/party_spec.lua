@@ -133,21 +133,20 @@ describe("party model", function()
     assert.is_false(cells[4].far)
   end)
 
-  it("says where a member out of view is in the group window's words, or Far without any", function()
-    local group = reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Mirelle")
-    group.rows[1].status = "<col=ff0000>World<br>84</col>"
-    group.rows[2].lifepoints = "Offline"
-    -- A number alone, as a team's would be, is no place.
-    group.rows[3].status = "2"
-    group.rows[4].status = "World 84"
+  it("says a member is offline in the group window's words, seen or not, and Far of one it says nothing of", function()
+    local group = reads("Oakhelm", "Brunt", "Ysolde", "Mirelle")
+    group.rows[1].status = "<col=ff0000>Offline. Last world: 205</col>"
+    group.rows[2].status = "Offline. Last world: 84"
+    group.rows[1].lifepoints, group.rows[2].lifepoints = nil, nil
     local tracker = party.tracker()
-    tracker.near("Tamsin", true)
+    -- One who has just logged out stands in the world a while.
+    tracker.near("Brunt", true)
     tracker.read(group)
     local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
-    assert.are.same({ "World 84", "World 84", true }, { cells[1].text, cells[1].away, cells[1].far })
+    assert.are.same({ "Offline", "Offline. Last world: 205", true }, { cells[1].text, cells[1].away, cells[1].far })
     assert.are.same({ nil, nil }, { cells[1].fill, cells[1].lifepoints })
-    assert.are.same({ "Offline", "Far", "9,400" }, { cells[2].text, cells[3].text, cells[4].text })
-    assert.are.same({ nil, nil }, { cells[3].away, cells[4].away })
+    assert.are.same({ "Offline", true }, { cells[2].text, cells[2].far })
+    assert.are.same({ "Far", nil }, { cells[3].text, cells[3].away })
     tracker.read({ open = false })
     assert.are.equal("Far", tracker.model(ME, samples.withSelf(TIERS)).cells[1].text)
   end)

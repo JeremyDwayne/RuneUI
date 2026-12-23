@@ -187,19 +187,18 @@ interfaces.BUFF_BARS = {
   },
 }
 
--- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then
--- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, portrait, rank sprite and
--- lifepoints label, reading "current/max" without commas, sit at these dynamic ids in the first row, with two labels
--- under the portrait that are empty for a member who is online in the player's world. The window stays loaded while
--- closed, with every component not visibleGlobal and its rows frozen.
+-- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then a row of
+-- dynamic children per member. A row's name label, portrait and rank sprite sit at these dynamic ids in the first row.
+-- It ends with the lifepoints label, reading "current/max" without commas, or, for a member who is offline, sooner
+-- with the status label, reading "Offline. Last world: 205", in place of the lifepoints bar's first sprite. The window
+-- stays loaded while closed, with every component not visibleGlobal and its rows frozen.
 interfaces.GROUP_WINDOW = id.Interface.GROUP_CHILD
 interfaces.GROUP_LIST = static(id.Component.GROUP_CHILD__BUILD_AREA)
 interfaces.GROUP_TITLE = 0
-interfaces.GROUP_ROW_STRIDE = 23
 interfaces.GROUP_ROW_NAME = 1
-interfaces.GROUP_ROW_STATUS = { 11, 12 }
 interfaces.GROUP_ROW_PORTRAIT = 13
 interfaces.GROUP_ROW_RANK = 15
+interfaces.GROUP_ROW_STATUS = 16
 interfaces.GROUP_ROW_LIFEPOINTS = 23
 -- The group window's highest static ID, its base layer and the area its member list scrolls in.
 interfaces.GROUP_LAST_STATIC = static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON)

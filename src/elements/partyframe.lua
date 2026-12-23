@@ -1,8 +1,9 @@
 -- The party grid: one cell per group member from a src/track/party model, each a lifepoints fill in its group size's
 -- colour and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's
 -- labels put them, their tags in or round it and the leader's icon. A low Raid cell is one line of tags, name and
--- icon. Cells take no clicks, and hovering one shows the member's name, every tag and their lifepoints, or where they
--- are when offline or in another world. Tags draw over every cell, as those outside their own can reach the next.
+-- icon. Cells take no clicks, and hovering one shows the member's name, every tag and their lifepoints, or what the
+-- game's group window says of one who is offline. Tags draw over every cell, as those outside their own can reach the
+-- next.
 local partyframe = {}
 
 local draw = require("src/ui/draw")
@@ -318,12 +319,17 @@ function partyframe.create(root, tooltip)
     if refit or p.named ~= c.name then
       p.named, p.shownName = c.name, labels.cut(c.name, p.nameBox.w, name.points)
     end
+    if refit or p.text ~= c.text then
+      -- The words of a member who is away may be too wide for the cell, where a number never is.
+      local wide = c.away and p.numberBox and c.text and labels.cut(c.text, p.numberBox.w, number.points) ~= c.text
+      p.text, p.shownText = c.text, wide and "Far" or c.text
+    end
     hudparts.colourHealth(p, p.fill, p.track, own.rgb, own.health, c.fill, own.auto)
     local nameDark = name.rgb == nil and darkOver(p, c.fill, w, p.nameBox, p.shownName, name.points)
     local numberDark = number.rgb == nil
       and c.text ~= nil
       and p.numberBox ~= nil
-      and darkOver(p, c.fill, w, p.numberBox, c.text, number.points)
+      and darkOver(p, c.fill, w, p.numberBox, p.shownText, number.points)
     if refit or p.nameDark ~= nameDark or p.numberDark ~= numberDark then
       p.nameDark, p.numberDark = nameDark, numberDark
       styleLabel(p.name, name.font, own, nameDark, name.rgb)
@@ -342,7 +348,7 @@ function partyframe.create(root, tooltip)
     set(p.name, "content", p.shownName)
     set(p.number, "hidden", c.text == nil or not number.setting.on)
     if c.text ~= nil then
-      set(p.number, "content", c.text)
+      set(p.number, "content", p.shownText)
     end
     for i = 1, c.tags and #c.tags or 0 do
       draw.hideAll(p.tags[i].parts, false)

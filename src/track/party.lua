@@ -113,14 +113,6 @@ local function parse(text)
   end
 end
 
--- Where the group window says row's member is, such as "World 84" or "Offline", from the row's status or from words in
--- place of its lifepoints, or nil when it says neither, as for one in the player's world.
-local function whereIs(row)
-  local text = row.status or row.lifepoints
-  text = text and util.plain(text:gsub("<br>", " "))
-  return text and text:find("%a") and text or nil
-end
-
 -- The party.key of the leader a group window title names, or nil.
 local function leaderOf(title)
   local name = title and title:match("^(.*)'s group$")
@@ -276,7 +268,8 @@ function party.tracker()
   -- The text of a member's number in a party.LIFEPOINTS format.
   local function numberText(c, current, max, format)
     if c.far or c.state == "dead" then
-      return c.far and (c.away or "Far") or "Dead"
+      -- The first sentence of "Offline. Last world: 205" is all a cell has room for.
+      return c.far and (c.away and c.away:match("^[^.]+") or "Far") or "Dead"
     elseif current == nil or max == nil or format == "none" then
       return ""
     end
@@ -284,18 +277,17 @@ function party.tracker()
   end
 
   -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
-  -- is the player's own. far is whether the member is out of view, and away where the group window says one is who is
-  -- not in the player's world. fill, lifepoints and state are nil while the member's lifepoints are unknown, as an away
+  -- is the player's own. away is what the group window says of a member who is offline, and far whether the member is
+  -- away or out of view. fill, lifepoints and state are nil while the member's lifepoints are unknown, as an away
   -- member's are.
   local function cell(row, own, format)
     local key = party.key(row.name)
     local isSelf = own.name ~= nil and key == party.key(own.name)
-    local far = not isSelf and (inView[key] or 0) == 0
-    local away = far and open and whereIs(row) or nil
+    local away = not isSelf and open and row.status and util.plain(row.status) or nil
     local current, max = parse(row.lifepoints)
     if isSelf and own.lifepoints ~= nil then
       current, max = own.lifepoints, own.max or max
-    elseif not open or away ~= nil then
+    elseif not open then
       current = nil
     end
     local known = current ~= nil and max ~= nil
@@ -304,7 +296,7 @@ function party.tracker()
       key = key,
       role = roleText(tags[key]),
       leader = key == leader and row.rank or nil,
-      far = far,
+      far = away ~= nil or not isSelf and (inView[key] or 0) == 0,
       away = away,
     }
     if known then
