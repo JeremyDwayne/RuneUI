@@ -59,7 +59,7 @@ describe("savedappearance", function()
       enemyNames = true,
       targetPlate = true,
       targetPlateSide = "top",
-      targetPlateAlign = "center",
+      targetPlateAlign = "left",
       targetPlatePer = 6,
       shortBossNames = true,
       meter = false,

@@ -82,7 +82,7 @@ local FIELDS = {
   -- row. Six of the size they start at are as wide as the nameplate.
   targetPlate = fields.bool(true),
   targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
-  targetPlateAlign = fields.option(labels.ALIGNS, "center"),
+  targetPlateAlign = fields.option(labels.ALIGNS, "left"),
   targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
   -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
   shortBossNames = fields.bool(true),
