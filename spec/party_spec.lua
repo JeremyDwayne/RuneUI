@@ -133,6 +133,25 @@ describe("party model", function()
     assert.is_false(cells[4].far)
   end)
 
+  it("says where a member out of view is in the group window's words, or Far without any", function()
+    local group = reads("Oakhelm", "Brunt", "Ysolde", "Tamsin", "Mirelle")
+    group.rows[1].status = "<col=ff0000>World<br>84</col>"
+    group.rows[2].lifepoints = "Offline"
+    -- A number alone, as a team's would be, is no place.
+    group.rows[3].status = "2"
+    group.rows[4].status = "World 84"
+    local tracker = party.tracker()
+    tracker.near("Tamsin", true)
+    tracker.read(group)
+    local cells = tracker.model(ME, samples.withSelf(TIERS)).cells
+    assert.are.same({ "World 84", "World 84", true }, { cells[1].text, cells[1].away, cells[1].far })
+    assert.are.same({ nil, nil }, { cells[1].fill, cells[1].lifepoints })
+    assert.are.same({ "Offline", "Far", "9,400" }, { cells[2].text, cells[3].text, cells[4].text })
+    assert.are.same({ nil, nil }, { cells[3].away, cells[4].away })
+    tracker.read({ open = false })
+    assert.are.equal("Far", tracker.model(ME, samples.withSelf(TIERS)).cells[1].text)
+  end)
+
   it("gives Raid cells no number, and one line for their name and tags while under 28 px tall", function()
     local tiers = samples.withSelf(party.TIER_DEFAULTS)
     local group = reads("A", "B", "C", "D", "E", "F", "G", "Mirelle")

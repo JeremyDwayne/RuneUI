@@ -1,8 +1,8 @@
 -- The party grid: one cell per group member from a src/track/party model, each a lifepoints fill in its group size's
 -- colour and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's
 -- labels put them, their tags in or round it and the leader's icon. A low Raid cell is one line of tags, name and
--- icon. Cells take no clicks, and hovering one shows the member's name, lifepoints and every tag. Tags draw over
--- every cell, as those outside their own can reach the next.
+-- icon. Cells take no clicks, and hovering one shows the member's name, every tag and their lifepoints, or where they
+-- are when offline or in another world. Tags draw over every cell, as those outside their own can reach the next.
 local partyframe = {}
 
 local draw = require("src/ui/draw")
@@ -285,7 +285,7 @@ function partyframe.create(root, tooltip)
     end
     local p = cells[i]
     local x, y = hudparts.screenPos(layer, p.x, p.y)
-    tooltip.show({ title = c.name, left = c.role, right = c.lifepoints }, x, y, p.h, p.w)
+    tooltip.show({ title = c.name, left = c.role, right = c.away or c.lifepoints }, x, y, p.h, p.w)
   end
 
   local hover = tooltip.hover({}, showTooltip)

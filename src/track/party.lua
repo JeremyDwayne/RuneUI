@@ -4,6 +4,7 @@
 local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local tagplaces = require("src/lib/tagplaces")
+local util = require("src/lib/util")
 
 local party = {}
 
@@ -67,7 +68,8 @@ for id, tier in pairs(party.TIER_DEFAULTS) do
     tier.tagPlace, tier.tagGrow = "left2", "column"
   end
 end
--- What a cell's number shows of its member's lifepoints. Far and Dead show in its place whichever is picked.
+-- What a cell's number shows of its member's lifepoints. Where a member out of view is, or Dead, shows in its place
+-- whichever is picked.
 party.LIFEPOINTS = {
   { id = "amount", label = "Amount" },
   { id = "percent", label = "Percent" },
@@ -109,6 +111,14 @@ local function parse(text)
   if max ~= nil and max > 0 then
     return current, max
   end
+end
+
+-- Where the group window says row's member is, such as "World 84" or "Offline", from the row's status or from words in
+-- place of its lifepoints, or nil when it says neither, as for one in the player's world.
+local function whereIs(row)
+  local text = row.status or row.lifepoints
+  text = text and util.plain(text:gsub("<br>", " "))
+  return text and text:find("%a") and text or nil
 end
 
 -- The party.key of the leader a group window title names, or nil.
@@ -266,7 +276,7 @@ function party.tracker()
   -- The text of a member's number in a party.LIFEPOINTS format.
   local function numberText(c, current, max, format)
     if c.far or c.state == "dead" then
-      return c.far and "Far" or "Dead"
+      return c.far and (c.away or "Far") or "Dead"
     elseif current == nil or max == nil or format == "none" then
       return ""
     end
@@ -274,14 +284,18 @@ function party.tracker()
   end
 
   -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
-  -- is the player's own. fill, lifepoints and state are nil while the member's lifepoints are unknown.
+  -- is the player's own. far is whether the member is out of view, and away where the group window says one is who is
+  -- not in the player's world. fill, lifepoints and state are nil while the member's lifepoints are unknown, as an away
+  -- member's are.
   local function cell(row, own, format)
     local key = party.key(row.name)
     local isSelf = own.name ~= nil and key == party.key(own.name)
+    local far = not isSelf and (inView[key] or 0) == 0
+    local away = far and open and whereIs(row) or nil
     local current, max = parse(row.lifepoints)
     if isSelf and own.lifepoints ~= nil then
       current, max = own.lifepoints, own.max or max
-    elseif not open then
+    elseif not open or away ~= nil then
       current = nil
     end
     local known = current ~= nil and max ~= nil
@@ -290,7 +304,8 @@ function party.tracker()
       key = key,
       role = roleText(tags[key]),
       leader = key == leader and row.rank or nil,
-      far = not isSelf and (inView[key] or 0) == 0,
+      far = far,
+      away = away,
     }
     if known then
       c.fill = clamp(current / max, 0, 1)

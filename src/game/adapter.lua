@@ -458,10 +458,23 @@ local function spriteOf(c)
   end
 end
 
+-- What the status labels of the member row whose children follow first say, joined by a space, or nil while they are
+-- empty or hidden.
+local function rowStatus(first)
+  local status = nil
+  for _, child in ipairs(interfaces.GROUP_ROW_STATUS) do
+    local text = label(GROUP_WINDOW, GROUP_LIST, 0, first + child)
+    if text ~= nil and read(component(GROUP_WINDOW, GROUP_LIST, 0, first + child), "hidden") ~= true then
+      status = status and status .. " " .. text or text
+    end
+  end
+  return status
+end
+
 -- The game's group window as src/track/party reads it: { open, title, rows }, with rows a list of
--- { name, rank, lifepoints } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank sprite and
--- lifepoints its "current/max" text. While the window is closed or unloaded its rows hold stale values, so
--- this returns { open = false } and reads none of them.
+-- { name, rank, lifepoints, status } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank sprite,
+-- lifepoints its "current/max" text and status what it says of a member who is offline or in another world. While the
+-- window is closed or unloaded its rows hold stale values, so this returns { open = false } and reads none of them.
 function adapter.groupReads()
   local list = component(GROUP_WINDOW, GROUP_LIST)
   if list == nil or read(list, "visibleGlobal") ~= true then
@@ -478,6 +491,7 @@ function adapter.groupReads()
       name = name,
       rank = spriteOf(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_RANK)),
       lifepoints = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_LIFEPOINTS),
+      status = rowStatus(first),
     }
   end
   return { open = true, title = label(GROUP_WINDOW, GROUP_LIST, 0, interfaces.GROUP_TITLE), rows = rows }

@@ -337,6 +337,35 @@ describe("partyframe", function()
     assert.is_true(number.y >= tag.y + tag.height)
   end)
 
+  it("says where a member in another world is in their cell and its tooltip, written once", function()
+    local element, tracker = grid()
+    local group = reads(PARTY)
+    draws(element, tracker, group)
+    group.rows[1].status = "World 84"
+    tracker.near(group.rows[1].name, false)
+    tracker.read(group)
+    element.update(tracker.model(ME, TIERS))
+    assert.are.equal(0.45, label("World 84").alpha)
+    fake.writes = 0
+    element.update(tracker.model(ME, TIERS))
+    assert.are.equal(0, fake.writes)
+    local function count()
+      local n = 0
+      fake.find(function(_, d)
+        n = n + (d.content == "World 84" and not d.hidden and 1 or 0)
+      end)
+      return n
+    end
+    assert.are.equal(1, count())
+    fake.hook(
+      fake.find(function(_, d)
+        return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
+      end),
+      "ONMOUSEOVER"
+    )
+    assert.are.equal(2, count())
+  end)
+
   it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()
     local element, tracker = grid()
     draws(element, tracker, reads(PARTY, { Brunt = 0 }))

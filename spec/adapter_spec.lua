@@ -552,6 +552,7 @@ describe("adapter.groupReads", function()
     for i, member in ipairs(members) do
       local first = (i - 1) * 23
       children[first + 1] = { content = member.name }
+      children[first + 11], children[first + 12] = member.over, member.under
       children[first + 15] = { spriteID = member.rank }
       children[first + 23] = { content = member.lifepoints }
     end
@@ -583,6 +584,16 @@ describe("adapter.groupReads", function()
         { name = "Mirelle", lifepoints = "0/12000" },
       },
     }, adapter.groupReads())
+  end)
+
+  it("reads what a row's two status labels say as one text, leaving out an empty or hidden one", function()
+    groupWindow(true, "Oakhelm's group", {
+      { name = "Oakhelm", over = { content = "" }, under = { content = "" } },
+      { name = "Mirelle", over = { content = "World" }, under = { content = "84" } },
+      { name = "Brunt", over = { content = "Offline" }, under = { content = "84", hidden = true } },
+    })
+    local rows = adapter.groupReads().rows
+    assert.are.same({ nil, "World 84", "Offline" }, { rows[1].status, rows[2].status, rows[3].status })
   end)
 
   it("reads an open window with no members as an empty list", function()
