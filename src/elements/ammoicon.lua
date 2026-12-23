@@ -8,8 +8,9 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
-local tileborder = require("src/settings/tileborder")
+local zoomicon = require("src/elements/zoomicon")
 
 local ammoicon = {}
 
@@ -25,8 +26,7 @@ local LEFT, CENTRE = 0, 1
 -- The gap between the icon and a name beside it, and between the icon and a name or blocks under it.
 local GAP = 6
 local PAD = 2
--- How dark the icon is while its cooldown runs, as an icon on a cooldown bar starts.
-local DIM_ALPHA = 0.62
+local UNTINTED = 0xffffff
 
 -- Builds a label of the icon's on layer, as hudparts.iconLabel asks.
 local function buildLabel(_, layer)
@@ -37,14 +37,13 @@ end
 -- Its name, stacks and plate build on the first model.
 function ammoicon.create(root)
   local layer = draw.new(ui.Layer, root)
-  local parts = icontile.create(layer)
+  local parts = icontile.create(layer, false, true)
   local blocks = nil
   -- The icon size its box was last sized for.
   local boxSize = nil
 
   local function build()
     parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
-    set(parts.dim, "alpha", DIM_ALPHA)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
     for _, key in ipairs({ "name", "stacks", "earned" }) do
@@ -60,7 +59,7 @@ function ammoicon.create(root)
     set(label, "hidden", not shown)
     if shown then
       local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
-      local x, y, boxW, h, column = hudparts.iconBox(r, spot, parts.x, 0, parts.size, 0, 0)
+      local x, y, boxW, h, column = hudparts.iconBox(r, spot, parts.x, parts.y, parts.size, 0, 0)
       set(label, "content", content)
       pos(label, x, y)
       draw.size(label, boxW, h)
@@ -69,7 +68,27 @@ function ammoicon.create(root)
     end
   end
 
-  local function paint(model, settings, look)
+  -- Shows the model's icon size pixels square with its top left at x, y, in border, zoomed as settings say but for an
+  -- earned buff's, and dimmed while its cooldown runs.
+  local function showIcon(model, settings, x, y, size, border, look, colours)
+    local tint, background, shade = UNTINTED, savedgroups.tile(settings, colours, "background", look.hudBorder), nil
+    if model.cooldown ~= nil then
+      tint, background, shade = icontile.dimmed(tint, background, 1 - settings.cooling / 100)
+    end
+    icontile.place(parts, x, y, size, background, border)
+    draw.icon(parts.icon, model.icon)
+    set(parts.icon, "rgb", tint)
+    local side = size - 2 * parts.inset
+    zoomicon.place(parts.icon, side, model.earned == nil and settings or nil)
+    set(parts.dim, "hidden", shade == nil)
+    if shade ~= nil then
+      set(parts.dim, "alpha", shade)
+      pos(parts.dim, x + parts.inset, y + parts.inset)
+      draw.size(parts.dim, side, side)
+    end
+  end
+
+  local function paint(model, settings, look, colours)
     if blocks == nil then
       build()
     end
@@ -82,33 +101,34 @@ function ammoicon.create(root)
     local nameW, nameH = labels.width(name, text.points), text.points + 4
     local blocked = settings.stacks == "blocks" and model.max ~= nil and not earned
 
-    local w, h, iconX = size, size, 0
+    -- Everything sits this far into the layer, which a border outside the icon draws in.
+    local border = savedgroups.tile(settings, colours, "border", look.hudBorder)
+    local out = icontile.reach(border, size)
+    -- The icon's place and the end of what is under it so far, from there.
+    local w, h, iconX, foot = size, size, 0, size + out
     local nameX, nameY, nameBoxW, column = 0, 0, 0, CENTRE
     if mode == "under" then
       w = math.max(size, nameW)
       iconX = (w - size) // 2
-      nameY, nameBoxW = size + PAD, w
-      h = nameY + nameH
+      nameY, nameBoxW = foot + PAD, w
+      foot = nameY + nameH
+      h = foot
     elseif mode == "beside" then
-      nameX, nameBoxW, column = size + GAP, nameW, LEFT
+      nameX, nameBoxW, column = size + out + GAP, nameW, LEFT
       w = nameX + nameW
     end
     if not blocked then
       blocks(nil)
     elseif mode == "beside" then
       local bw = model.max * ammoelement.BLOCK_W
-      blocks(model, nameX, nameH + PAD, bw, look)
+      blocks(model, out + nameX, out + nameH + PAD, bw, look)
       w = math.max(w, nameX + bw)
     else
-      blocks(model, iconX, h + PAD, size, look)
-      h = h + PAD + ammoelement.BLOCKS_H
+      blocks(model, out + iconX, out + foot + PAD, size, look)
+      h = foot + PAD + ammoelement.BLOCKS_H
     end
 
-    icontile.place(parts, iconX, 0, size, nil, tileborder.HUD[style.borderOf(settings.border, look.hudBorder)])
-    draw.icon(parts.icon, model.icon)
-    set(parts.dim, "hidden", model.cooldown == nil)
-    pos(parts.dim, iconX + parts.inset, parts.inset)
-    draw.size(parts.dim, size - 2 * parts.inset, size - 2 * parts.inset)
+    showIcon(model, settings, out + iconX, out, size, border, look, colours)
     highlight.show(parts, "next", buffed.rgb, earned and buffed.border or "none")
 
     -- A name under or beside the icon sits on a plate in the highlight's colour while the buff runs.
@@ -116,7 +136,7 @@ function ammoicon.create(root)
     set(parts.plate, "hidden", not plated)
     if plated then
       set(parts.plate, "rgb", buffed.rgb)
-      pos(parts.plate, nameX, nameY)
+      pos(parts.plate, out + nameX, out + nameY)
       draw.size(parts.plate, nameBoxW, nameH)
     end
     if mode == "on" then
@@ -126,7 +146,7 @@ function ammoicon.create(root)
     end
     if mode == "under" or mode == "beside" then
       set(parts.name, "content", name)
-      pos(parts.name, nameX, nameY)
+      pos(parts.name, out + nameX, out + nameY)
       draw.size(parts.name, nameBoxW, nameH)
       draw.align(parts.name, draw.COLUMNS[column])
       local rgb = plated and COLOURS.highlight or text.rgb
@@ -138,7 +158,7 @@ function ammoicon.create(root)
     local time = earned and model.earned.text or model.cooldown
     onIcon("earned", hudparts.resolve(own.earned, look, ROLES.earned), time, size, look)
     boxSize = size
-    return w, h
+    return w, h, out
   end
 
   -- Keeps the box it last showed in at this size, or else the size.

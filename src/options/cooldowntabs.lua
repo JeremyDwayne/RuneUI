@@ -34,20 +34,13 @@ function cooldowntabs.look(layer, box, bar)
   local saved = bar.saved
   local field = barFields(bar)
   -- The background and border of the bar's icons, which follow every bar's until set, and every bar's.
-  local ownLook = tilelook.rows({
-    follow = { id = "all", label = "All bars" },
-    get = function(name)
-      return bar.group()[name]
-    end,
-    above = function(name)
-      return savedgroups.tile({ [name] = "all" }, saved.tileColours(), name, saved.appearance().hudBorder)
-    end,
-    set = function(name, value, unsaved)
-      if saved.setGroup(bar.state.bar, name, value or "all", unsaved) then
-        bar.changed()
-      end
-    end,
-  })
+  local ownLook = tilelook.barRows(saved, function(name)
+    return bar.group()[name]
+  end, function(name, value, unsaved)
+    if saved.setGroup(bar.state.bar, name, value, unsaved) then
+      bar.changed()
+    end
+  end)
   local sharedLook = tilelook.rows({
     follow = { id = "default", label = "Default" },
     get = function(name)

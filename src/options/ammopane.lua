@@ -11,6 +11,8 @@ local ruleform = require("src/options/ruleform")
 local savedammo = require("src/settings/savedammo")
 local style = require("src/settings/style")
 local tabs = require("src/ui/tabs")
+local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 
 local ammopane = {}
 
@@ -78,24 +80,27 @@ function ammopane.create(layer, width, height, box, deps, state)
         top, bottom = above, below
       end
       element.setLook(look)
-      element.update(ammo.SAMPLE, setmetatable({ on = true, size = size }, { __index = saved.ammo()[def.id] }), true)
-      local b = element.bounds
-      draw.pos(element.layer, (2 * i - 1) * stageW // 4 - b.w // 2, top + (stageH - top - bottom - b.h) // 2)
+      local settings = setmetatable({ on = true, size = size }, { __index = saved.ammo()[def.id] })
+      element.update(ammo.SAMPLE, settings, true, saved.tileColours())
+      local b, o = element.bounds, element.origin
+      local boxX, boxY = (2 * i - 1) * stageW // 4 - b.w // 2, top + (stageH - top - bottom - b.h) // 2
+      draw.pos(element.layer, boxX - b.x - o.x, boxY - b.y - o.y)
     end
   end
 
   -- Tabs ------------------------------------------------------------------------------------------------
 
-  -- Makes form rows for the fields of element id, "icon" or "text".
-  local function fieldsOf(id)
-    return form.fields(function(name)
+  -- What reads and saves the fields of element id, "icon" or "text".
+  local function editing(id)
+    return function(name)
       return saved.ammo()[id][name]
-    end, function(name, value)
-      saved.setAmmo(id, name, value)
-      deps.changed()
-    end)
+    end, function(name, value, unsaved)
+      if saved.setAmmo(id, name, value, unsaved) then
+        deps.changed()
+      end
+    end
   end
-  local icon, text = fieldsOf("icon"), fieldsOf("text")
+  local icon, text = form.fields(editing("icon")), form.fields(editing("text"))
   -- Makes rows for the fields of the text's name label, which sets the text's size and colour.
   local textLabel = form.fields(function(name)
     return saved.ammo().text.labels.name[name]
@@ -148,13 +153,18 @@ function ammopane.create(layer, width, height, box, deps, state)
     })
   end
 
-  -- The icon's size, border and where its name goes.
+  -- The icon's size, colours and where its name goes on the left, and how its picture sits in it on the right.
   function BUILD.look(parent)
     return columns(parent, {
       icon("stepper", "Icon size", "size", { limits = savedammo.ICON_SIZE }),
-      icon("dropdown", "Icon border", "border", { choices = style.OWN_BORDERS }),
+      tilelook.barRows(saved, editing("icon")),
       icon("dropdown", "Icon name", "name", { choices = savedammo.NAMES }),
-    }, {})
+    }, {
+      icon("stepper", "Zoom %", "zoom", { limits = tileicon.ZOOM, step = tileicon.ZOOM.step }),
+      icon("stepper", "Move across %", "x", { limits = tileicon.NUDGE }),
+      icon("stepper", "Move down %", "y", { limits = tileicon.NUDGE }),
+      icon("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
+    })
   end
 
   -- The icon's labels.

@@ -4,6 +4,7 @@ local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
+local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
@@ -127,6 +128,16 @@ function icontile.place(tile, x, y, size, background, border, debuff)
   draw.size(tile.background, side, side)
   pos(tile.held, x + inset, y + inset)
   draw.size(tile.held, side, side)
+end
+
+-- How an icon in tint on background dims by shade, 0 to 1: the tint and the background it draws in, and how dark the
+-- black drawn over both is. Over a see-through background those two darken in place of the black, nil then, which would
+-- show as a square.
+function icontile.dimmed(tint, background, shade)
+  if colour.opacity(background) < 100 then
+    return style.mix(tint, 0x000000, shade), style.mix(background, 0x000000, shade), nil
+  end
+  return tint, background, shade
 end
 
 -- The box a label on tile sits in, or one outside it sits round, as x, y and the length of a side: the tile, less what

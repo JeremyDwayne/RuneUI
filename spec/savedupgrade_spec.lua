@@ -663,6 +663,16 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("keeps a border the ammo icon had of its own, and has one with none follow every bar's", function()
+    local function border(icon)
+      return settings.load(fakeStore({ upgraded = { version = 22 }, ammo = { icon = icon } })).ammo().icon.border
+    end
+    assert.are.same(
+      { tileborder.HUD.rounded, tileborder.HUD.square, "all" },
+      { border({ border = "rounded" }), border({ border = "square" }), border({ border = "hud" }) }
+    )
+  end)
+
   it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
     local function matches(timers, anchors)
       local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))

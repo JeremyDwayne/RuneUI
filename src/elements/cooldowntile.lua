@@ -674,13 +674,10 @@ local function showIcon(parts, model, shown, styles, art, buff, usable)
   local buffIcon = chosen == nil and buff and buff.sprite or nil
   local icon = chosen or buffIcon or model.icon
   local tint, background = usable and UNTINTED or BLOCKED_ICON, styles.background
-  -- An empty tile, such as Ammo in use with none, dims as a cooling one does. Over a see-through background the icon
-  -- and the background darken in place of the black drawn over both, which would show as a square.
-  local shade = 1 - shown.display.cooling / 100
-  local dims = (not model.ready or model.empty == true) and buff == nil
-  local clear = colour.opacity(background) < 100
-  if dims and clear then
-    tint, background = style.mix(tint, 0x000000, shade), style.mix(background, 0x000000, shade)
+  -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
+  local shade = nil
+  if (not model.ready or model.empty == true) and buff == nil then
+    tint, background, shade = icontile.dimmed(tint, background, 1 - shown.display.cooling / 100)
   end
   icontile.place(parts, parts.x, parts.y, parts.size, background, styles.border)
   placeOver(parts)
@@ -702,8 +699,10 @@ local function showIcon(parts, model, shown, styles, art, buff, usable)
     draw.icon(parts.icon, icon)
   end
   set(parts.icon, "rgb", tint)
-  set(parts.dim, "hidden", not dims or clear)
-  set(parts.dim, "alpha", shade)
+  set(parts.dim, "hidden", shade == nil)
+  if shade ~= nil then
+    set(parts.dim, "alpha", shade)
+  end
 end
 
 -- Shows a tile's name in rgb: typed, the one the player gave the icon, as far as it fits, or else its ability's or its

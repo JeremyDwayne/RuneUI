@@ -1,6 +1,7 @@
 -- What the colour popup needs to set the background and border of icons, for each page that does: those of every
--- cooldown bar, of one bar, of a buff row, and of a single icon.
+-- cooldown bar, of one bar, of the ammo icon, of a buff row, and of a single icon.
 local colour = require("src/lib/colour")
+local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 
@@ -74,6 +75,21 @@ function tilelook.rows(source)
     return own("border") and tileborder.summary(border()) or nil
   end
   return { background, edge }
+end
+
+-- tilelook.rows for icons of the Cooldown manager's that follow every bar's until set: get(field) and set(field, value,
+-- unsaved) read and save theirs, "all" while they do.
+function tilelook.barRows(saved, get, set)
+  return tilelook.rows({
+    follow = { id = "all", label = "All bars" },
+    get = get,
+    above = function(field)
+      return savedgroups.tile({ [field] = "all" }, saved.tileColours(), field, saved.appearance().hudBorder)
+    end,
+    set = function(field, value, unsaved)
+      set(field, value or "all", unsaved)
+    end,
+  })
 end
 
 -- The colour of a border as one pixel round a small picture shows it, dark for a border with no width.

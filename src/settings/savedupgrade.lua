@@ -14,6 +14,7 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local savedstacks = require("src/settings/savedstacks")
 local showrules = require("src/track/showrules")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 local savedupgrade = {}
@@ -21,7 +22,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 22
+local VERSION = 23
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -736,6 +737,16 @@ local function keepDebuffs(store)
   store.set("auraTimers", timers)
 end
 
+-- The ammo icon's border, which was a shape or the HUD's, becomes a border as an icon of a cooldown bar has.
+local function ownAmmoBorder(store)
+  local ammo = tableOr(store.get(savedammo.KEY))
+  if ammo.icon ~= nil then
+    ammo.icon = tableOr(ammo.icon)
+    ammo.icon.border = tileborder.HUD[ammo.icon.border]
+    store.set(savedammo.KEY, ammo)
+  end
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -764,6 +775,7 @@ local STEPS = {
   { to = 20, run = joinGrow },
   { to = 21, run = keepSquare },
   { to = 22, run = keepDebuffs },
+  { to = 23, run = ownAmmoBorder },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.

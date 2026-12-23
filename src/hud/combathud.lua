@@ -196,7 +196,7 @@ function combathud.create(hud, deps)
     for _, def in ipairs(savedammo.ELEMENTS) do
       local element = saved.ammo()[def.id]
       local shows = rules.configuring or showrules.passes(element.rule, rules)
-      moved = elements[def.element].update(ammoInUse, element, shows) or moved
+      moved = elements[def.element].update(ammoInUse, element, shows, saved.tileColours()) or moved
     end
     return playerReads, targetReads, target, moved
   end

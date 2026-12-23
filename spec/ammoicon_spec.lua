@@ -1,8 +1,11 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local savedammo = require("src/settings/savedammo")
+local tileborder = require("src/settings/tileborder")
+local tileicon = require("src/settings/tileicon")
 local view = require("src/elements/view")
 
 local label = samples.label
@@ -108,7 +111,8 @@ describe("ammoicon", function()
       local c = fake.find(function(c, d)
         return match(d) and fake.shown(c)
       end)
-      return { c.x, c.y, c.width, c.height }
+      local at = samples.place(c)
+      return { at.x, at.y, c.width, c.height }
     end
     local inside = { 1, 1, 43, 43 }
     assert.are.same(
@@ -129,6 +133,57 @@ describe("ammoicon", function()
         return d.object == 52303
       end)
     )
+  end)
+
+  it("takes every bar's background and border until it has its own, with room for one outside it", function()
+    local element, settings = icon({ name = "none" })
+    local function background()
+      return fake.find(function(c, d)
+        return d.parent == element.layer and d.fill and d.width == 43 and d.rgb ~= draw.COLOURS.border and fake.shown(c)
+      end).rgb
+    end
+    element.update(SPORE, settings, true)
+    assert.are.equal(tileicon.BACKGROUND, background())
+    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
+    assert.are.equal(0x101010, background())
+    settings.background, settings.border = 0x202020, tileborder.new(0xffffff, 3, true, false)
+    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
+    -- The icon stays as big and where it was, and its layer holds the border round it.
+    assert.are.same({ 0, 0, 45, 45 }, { element.bounds.x, element.bounds.y, element.bounds.w, element.bounds.h })
+    assert.are.same({ 3, 3, 51 }, { element.origin.x, element.origin.y, element.layer.width })
+    local edge = fake.find(function(_, d)
+      return d.fill and d.rgb == 0xffffff and d.width == 51
+    end)
+    assert.are.same({ 0, 0 }, { edge.x, edge.y })
+    fake.writes = 0
+    element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("zooms and moves its picture inside the icon, but not an earned buff's", function()
+    local element, settings = icon({ name = "none", zoom = 200, x = 10 })
+    local function picture(object)
+      local c = fake.find(function(c, d)
+        return d.object == object and fake.shown(c)
+      end)
+      return { c.x, c.y, c.width }
+    end
+    element.update(SPORE, settings, true)
+    assert.are.same({ -18, -22, 86 }, picture(52299))
+    element.update(FREE, settings, true)
+    assert.are.same({ 0, 0, 43 }, picture(52303))
+  end)
+
+  it("darkens its picture in place of a square over it while it cools on a clear background", function()
+    local element, settings = icon({ name = "none", cooling = 40, background = colour.with(0x000000, 0) })
+    element.update(setmetatable({ count = 0, cooldown = "28" }, { __index = SPORE }), settings, true)
+    local picture = fake.find(function(_, d)
+      return d.object == 52299
+    end)
+    assert.are.equal(0x666666, picture.rgb)
+    assert.is_nil(fake.find(function(c, d)
+      return d.fill and d.alpha == 0.6 and fake.shown(c)
+    end))
   end)
 
   it("dims under its cooldown's time, which shows where the earned time goes, with no stacks or highlight", function()
