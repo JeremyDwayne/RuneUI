@@ -3,6 +3,7 @@
 -- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows from
 -- its place the way its record says, and builds each bar on its first use.
 local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
 local grows = require("src/lib/grows")
@@ -30,7 +31,6 @@ local BESIDE = 8
 -- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
 local TIME_W = 34
 local PAD = 4
--- A server tick, past which a draining bar waits for the next tick's time.
 
 -- Sorts by time left, untimed last, keeping the given order among equals.
 local function sooner(a, b)
@@ -112,7 +112,7 @@ local function hideSlot(s)
   end
   highlight.hide(s, "outline")
   flash.stop(s)
-  s.left = nil
+  s.remaining = nil
 end
 
 -- Builds what shows slot s's icon zoomed, and again what draws over it: the icon's border and the stacks.
@@ -144,7 +144,7 @@ end
 
 -- The fill width of slot s, since seconds after the server tick its entry was read at.
 local function fillWidth(s, since)
-  if s.left == nil then
+  if s.remaining == nil then
     return s.missing and 0 or s.inner
   end
   if s.full == nil or s.full <= 0 then
@@ -152,9 +152,9 @@ local function fillWidth(s, since)
   end
   local share
   if s.count then
-    share = 1 - math.max(0, s.left - since) / s.full
+    share = 1 - math.max(0, s.remaining - since) / s.full
   else
-    share = math.max(s.left - math.min(since, util.TICK), s.floor) / s.full
+    share = math.max(s.remaining - math.min(since, util.TICK), s.floor) / s.full
   end
   return math.floor(s.inner * clamp(share, 0, 1))
 end
@@ -170,7 +170,7 @@ end
 -- Shows a cooling ability's whole seconds left, since seconds after the server tick, rounded up so it reads 1 until
 -- the tick that readies it.
 local function showSeconds(s, since)
-  local second = util.secondsLeft(s.left, since)
+  local second = util.secondsLeft(s.remaining, since)
   if second ~= s.second then
     s.second = second
     set(s.time, "content", tostring(second))
@@ -288,9 +288,9 @@ function timerlist.create(element, hover, debuffs)
       set(s.fill, "rgb", e.rgb or settings.rgb)
       pos(s.fill, sx + barX + lead, sy + trackY + edge)
       s.fillH = trackH - 2 * edge
-      s.inner, s.left, s.full, s.floor, s.count, s.missing =
+      s.inner, s.remaining, s.full, s.floor, s.count, s.missing =
         w - barX - lead - edge, e.left, e.full, e.floor or 0, e.count, e.missing
-      if s.left ~= nil and s.full ~= nil then
+      if s.remaining ~= nil and s.full ~= nil then
         moving = moving + 1
       end
       showFill(s, since)
@@ -313,10 +313,12 @@ function timerlist.create(element, hover, debuffs)
       end
       pos(s.time, sx + timeX, sy)
       draw.size(s.time, TIME_W, textH)
-      styleFont(s.time, text.time.font, look, false, e.border == "solid" and e.mark or text.time.rgb)
+      styleFont(s.time, text.time.font, look, false, e.border == "solid" and colour.plain(e.mark) or text.time.rgb)
 
       local onIcon = stacksOnIcon and stacks ~= nil
       if onIcon and s.stacks == nil then
+        -- The border that marks the icon goes under them.
+        highlight.canvas(s, "outline")
         s.stacks = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
       end
       if s.stacks ~= nil then
@@ -345,7 +347,7 @@ function timerlist.create(element, hover, debuffs)
     end
     for i = 1, count do
       local s = slots[i]
-      if s.left ~= nil and s.full ~= nil then
+      if s.remaining ~= nil and s.full ~= nil then
         showFill(s, since)
         if s.count then
           showSeconds(s, since)

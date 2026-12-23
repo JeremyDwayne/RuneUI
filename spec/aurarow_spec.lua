@@ -274,6 +274,22 @@ describe("aurarow", function()
     assert.is_nil(mark(wide))
   end)
 
+  it("draws an icon's labels over its running out border, whatever it first showed", function()
+    for _, show in ipairs({ "icons", "bars" }) do
+      fake.reset()
+      local row = auraRow()
+      local timers = timerbars.read({ show = show, alertBorder = tileborder.new(0x5fd3ff, 8, false) })
+      row.update({ { sprite = 1, text = "1m", stacks = "3", left = 60, full = 90, highlight = false } }, false, timers)
+      row.update({ { sprite = 1, text = "8", stacks = "3", left = 8, full = 90, highlight = true } }, false, timers)
+      local outline, stacks
+      for i, c in ipairs(fake.created) do
+        outline = c.rects and c.rects[1] and c.rects[1].rgba >> 8 == 0x5fd3ff and i or outline
+        stacks = c.content == "3" and i or stacks
+      end
+      assert.is_true(outline < stacks, show)
+    end
+  end)
+
   it("flashes in the colour its row or its icon has, on timer bars too, and not with None", function()
     local art = {}
     local function flashed(timers)

@@ -786,7 +786,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if upkeep == nil and buff ~= nil then
     lit = run
   elseif upkeep == "ending" and alert ~= nil then
-    lit = alert.colour
+    lit = colour.plain(alert.colour)
   end
   showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit)
   showDrain(parts, drain, run)

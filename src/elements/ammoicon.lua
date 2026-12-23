@@ -59,7 +59,8 @@ function ammoicon.create(root)
     set(label, "hidden", not shown)
     if shown then
       local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
-      local x, y, boxW, h, column = hudparts.iconBox(r, spot, parts.x, parts.y, parts.size, 0, 0)
+      local left, top, side = icontile.labelBox(parts, r.outside)
+      local x, y, boxW, h, column = hudparts.iconBox(r, spot, left, top, side, 0, 0)
       set(label, "content", content)
       pos(label, x, y)
       draw.size(label, boxW, h)

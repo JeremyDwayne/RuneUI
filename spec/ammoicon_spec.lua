@@ -3,6 +3,7 @@ local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local savedammo = require("src/settings/savedammo")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -158,6 +159,21 @@ describe("ammoicon", function()
     fake.writes = 0
     element.update(SPORE, settings, true, { background = 0x101010, border = "default" })
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("keeps its stacks clear of a wide border, inside the icon and outside it", function()
+    local element, settings = icon({ name = "none" })
+    local function stacksAt(outside, border)
+      settings.labels.stacks = labels.with(labels.with(settings.labels.stacks, "outside", outside), "place", 2)
+      settings.border = border
+      element.update(SPORE, settings, true)
+      return label("7").y - element.origin.y
+    end
+    for _, outside in ipairs({ false, true }) do
+      local thin = stacksAt(outside, tileborder.new(0xffffff, 1, outside, false))
+      local wide = stacksAt(outside, tileborder.new(0xffffff, 8, outside, false))
+      assert.are.equal(outside and -7 or 7, wide - thin)
+    end
   end)
 
   it("zooms and moves its picture inside the icon, but not an earned buff's", function()

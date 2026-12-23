@@ -142,10 +142,12 @@ end
 local function showAura(parts, model, shown, text, name, typed, edge)
   local look, size, bars, x, y = shown.look, shown.size, shown.bars, parts.x, parts.y
   local mark, marked, width = highlight.alert(auras.upkeep(model), edge)
-  local ending = marked == "solid" and mark or nil
+  local ending = marked == "solid" and colours.plain(mark) or nil
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
   local striped = ending and bars
+  -- Built with the first of the labels, which draw over it.
+  highlight.canvas(parts, "outline")
   highlight.show(parts, "outline", mark, marked, width)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)
