@@ -1,10 +1,11 @@
--- The window frames RuneUI recolours, in the game's top level interface, one line each, their components named
--- without the TOPLEVEL_V2__ prefix and resolved to static ids at load. name is the frame's component, which keys
--- saved settings, and label what the options call it. window is its layer, visible while it is open, and background,
--- border and tabs the components whose dynamic children draw the frame. held marks one whose alpha RuneUI holds
--- elsewhere, as the action bars' fade does. covered marks one whose own solid rows hide its background but for gaps,
--- which keeps the game's background colour. The minimap is left out: its frame is square and shows no edges round the
--- circular map.
+-- The window frames RuneUI recolours, one line each, their components named without their interface's prefix and
+-- resolved to combined ids at load. name keys saved settings, and label is what the options call it. window is a layer
+-- visible while the window is open, and background, border and tabs the components whose dynamic children draw the
+-- frame. of names the interface they are in for a window that draws its own frame, and the rest are in the game's top
+-- level interface.
+--
+-- held marks one whose alpha RuneUI holds elsewhere, as the action bars' fade does. covered marks one whose own solid
+-- rows hide its background but for gaps, which keeps the game's background colour.
 -- stylua: ignore
 local frames = {
   { name = "BUTTONS_WINDOW", label = "Ribbon", window = "BUTTONS_WINDOW", background = "BUTTONS_WINDOW_BACKGROUND", border = "BUTTONS_WINDOW_BORDER" },
@@ -13,6 +14,7 @@ local frames = {
   { name = "ACTION_WINDOW_3", label = "Action bar 3", window = "ACTION_WINDOW_3", background = "ACTION_WINDOW_BACKGROUND_3", border = "ACTION_WINDOW_BORDER_3", held = true },
   { name = "ACTION_WINDOW_4", label = "Action bar 4", window = "ACTION_WINDOW_4", background = "ACTION_WINDOW_BACKGROUND_4", border = "ACTION_WINDOW_BORDER_4", held = true },
   { name = "ACTION_WINDOW_5", label = "Action bar 5", window = "ACTION_WINDOW_5", background = "ACTION_WINDOW_BACKGROUND_5", border = "ACTION_WINDOW_BORDER_5", held = true },
+  { name = "MINIMAP_WINDOW", label = "Minimap", window = "MINIMAP_WINDOW", background = "MINIMAP_WINDOW_BACKGROUND", border = "MINIMAP_WINDOW_BORDER" },
   { name = "INVENTORY_WINDOW", label = "Backpack", window = "INVENTORY_WINDOW", background = "INVENTORY_WINDOW_BACKGROUND", border = "INVENTORY_WINDOW_BORDER", tabs = "INVENTORY_WINDOW_TAB_BACKGROUND" },
   { name = "WORN_WINDOW", label = "Worn equipment", window = "WORN_WINDOW", background = "WORN_WINDOW_BACKGROUND", border = "WORN_WINDOW_BORDER", tabs = "WORN_WINDOW_TAB_BACKGROUND" },
   { name = "LORE_WINDOW", label = "Familiar", window = "LORE_WINDOW", background = "LORE_WINDOW_BACKGROUND", border = "LORE_WINDOW_BORDER", tabs = "LORE_WINDOW_TAB_BACKGROUND" },
@@ -64,44 +66,43 @@ local frames = {
   { name = "LOOT_WINDOW", label = "Loot", window = "LOOT_WINDOW", background = "LOOT_WINDOW_BACKGROUND", border = "LOOT_WINDOW_BORDER" },
   { name = "DEBUFFS_WINDOW", label = "Debuffs", window = "DEBUFFS_WINDOW", background = "DEBUFFS_WINDOW_BACKGROUND", border = "DEBUFFS_WINDOW_BORDER" },
   { name = "COMBAT_STATUS_WINDOW", label = "Combat status", window = "COMBAT_STATUS_WINDOW", background = "COMBAT_STATUS_WINDOW_BACKGROUND", border = "COMBAT_STATUS_WINDOW_BORDER" },
-  { name = "GRAVE_STATUS_WINDOW", label = "Grave status", window = "GRAVE_STATUS_WINDOW", background = "GRAVE_STATUS_WINDOW_BACKGROUND", border = "GRAVE_STATUS_WINDOW_BORDER" },
+  { name = "GRAVE_STATUS_WINDOW", label = "Grave status", of = "GRAVESTONE_TIMER", window = "BESPOKE_WINDOW", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
   { name = "MAKEX_PROGRESS_WINDOW", label = "Crafting progress", window = "MAKEX_PROGRESS_WINDOW", background = "MAKEX_PROGRESS_WINDOW_BACKGROUND", border = "MAKEX_PROGRESS_WINDOW_BORDER" },
   { name = "TASK_COMPLETE_WINDOW", label = "Task complete", window = "TASK_COMPLETE_WINDOW", background = "TASK_COMPLETE_WINDOW_BACKGROUND", border = "TASK_COMPLETE_WINDOW_BORDER" },
   { name = "STATUSICONS_WINDOW", label = "Status icons", window = "STATUSICONS_WINDOW", background = "STATUSICONS_WINDOW_BACKGROUND", border = "STATUSICONS_WINDOW_BORDER" },
   { name = "HUD_WINDOW", label = "HUD", window = "HUD_WINDOW", background = "HUD_WINDOW_BACKGROUND", border = "HUD_WINDOW_BORDER" },
   { name = "SPLITPM_WINDOW", label = "Private messages", window = "SPLITPM_WINDOW", background = "SPLITPM_WINDOW_BACKGROUND", border = "SPLITPM_WINDOW_BORDER" },
-  { name = "INSTANCE_TIMER_WINDOW", label = "Instance timer", window = "INSTANCE_TIMER_WINDOW", background = "INSTANCE_TIMER_WINDOW_BACKGROUND", border = "INSTANCE_TIMER_WINDOW_BORDER" },
-  { name = "BOSS_TIMER_WINDOW", label = "Boss timer", window = "BOSS_TIMER_WINDOW", background = "BOSS_TIMER_WINDOW_BACKGROUND", border = "BOSS_TIMER_WINDOW_BORDER" },
+  { name = "INSTANCE_TIMER_WINDOW", label = "Instance timer", of = "INSTANCE_TIMER", window = "CONTAINER_LAYER", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
+  { name = "BOSS_TIMER_WINDOW", label = "Boss timer", of = "TIMED_KILL", window = "CONTAINER_LAYER", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
   { name = "CALENDAR_WINDOW", label = "Calendar", window = "CALENDAR_WINDOW", background = "CALENDAR_WINDOW_BACKGROUND", border = "CALENDAR_WINDOW_BORDER" },
   { name = "CLOCK_WINDOW", label = "Clock", window = "CLOCK_WINDOW", background = "CLOCK_WINDOW_BACKGROUND", border = "CLOCK_WINDOW_BORDER" },
   { name = "XP_POPUP_WINDOW", label = "XP popup", window = "XP_POPUP_WINDOW", background = "XP_POPUP_WINDOW_BACKGROUND", border = "XP_POPUP_WINDOW_BORDER" },
-  { name = "SLAYER_COUNTER_WINDOW", label = "Slayer counter", window = "SLAYER_COUNTER_WINDOW", background = "SLAYER_COUNTER_WINDOW_BACKGROUND", border = "SLAYER_COUNTER_WINDOW_BORDER" },
+  { name = "SLAYER_COUNTER_WINDOW", label = "Slayer counter", of = "SLAYER_COUNT", window = "SLAYER_WINDOW", background = "SLAYER_WINDOW_BACKGROUND", border = "SLAYER_WINDOW_BORDER" },
   { name = "INFOBOX_PLAYER", label = "Player info", window = "INFOBOX_PLAYER", background = "INFOBOX_PLAYER_BACKGROUND", border = "INFOBOX_PLAYER_BORDER" },
   { name = "CHANNEL_BAR_WINDOW", label = "Channel bar", window = "CHANNEL_BAR_WINDOW", background = "CHANNEL_BAR_WINDOW_BACKGROUND", border = "CHANNEL_BAR_WINDOW_BORDER" },
   { name = "ACTIVITY_PROGRESS_BAR_WINDOW", label = "Activity progress bar", window = "ACTIVITY_PROGRESS_BAR", background = "ACTIVITY_PROGRESS_BAR_WINDOW_BACKGROUND", border = "ACTIVITY_PROGRESS_BAR_WINDOW_BORDER" },
   { name = "PLAYER_INSPECT_WINDOW", label = "Player inspect", window = "PLAYER_INSPECT_WINDOW", background = "PLAYER_INSPECT_WINDOW_BACKGROUND", border = "PLAYER_INSPECT_WINDOW_BORDER" },
   { name = "LOOT_INVENTORY_WINDOW", label = "Loot inventory", window = "LOOT_INVENTORY_WINDOW", background = "LOOT_INVENTORY_WINDOW_BACKGROUND", border = "LOOT_INVENTORY_WINDOW_BORDER" },
   { name = "PARENT_WINDOW", label = "Settings and menus", window = "PARENT_WINDOW_LAYER", background = "PARENT_WINDOW_BACKGROUND", border = "PARENT_WINDOW_BORDER", tabs = "PARENT_WINDOW_TAB_BACKGROUND" },
-  { name = "GROUP_INVITE_WINDOW", label = "Group invite", window = "GROUP_INVITE_WINDOW", background = "GROUP_INVITE_WINDOW_BACKGROUND", border = "GROUP_INVITE_WINDOW_BORDER" },
+  { name = "GROUP_INVITE_WINDOW", label = "Group invite", of = "GROUP_INVITE", window = "BESPOKE_WINDOW", background = "BESPOKE_WINDOW_BACKGROUND", border = "BESPOKE_WINDOW_BORDER" },
   { name = "FULLMODAL_WINDOW", label = "Full modal", window = "FULLMODAL_WINDOW", background = "FULLMODAL_WINDOW_BACKGROUND", border = "FULLMODAL_WINDOW_BORDER" },
   { name = "MOVEABLE_MODAL_OVERLAY", label = "Movable modal", window = "MOVEABLE_MODAL_OVERLAY", background = "MOVEABLE_MODAL_OVERLAY_BACKGROUND", border = "MOVEABLE_MODAL_OVERLAY_BORDER" },
   { name = "MODAL_WINDOW", label = "Modal", window = "MODAL_WINDOW", background = "MODAL_WINDOW_BACKGROUND", border = "MODAL_WINDOW_BORDER" },
   { name = "SIDE_MODAL_WINDOW", label = "Side modal", window = "SIDE_MODAL_WINDOW", background = "SIDE_MODAL_WINDOW_BACKGROUND", border = "SIDE_MODAL_WINDOW_BORDER" },
   { name = "MES_WINDOW", label = "Messages", window = "MES_WINDOW", background = "MES_WINDOW_BACKGROUND", border = "MES_WINDOW_BORDER" },
-  { name = "ESCAPE_MENU", label = "Escape menu", window = "ESCAPE_MENU", background = "ESCAPE_MENU_BACKGROUND", border = "ESCAPE_MENU_BORDER" },
+  { name = "ESCAPE_MENU", label = "Escape menu", of = "ESCAPE_MENU", window = "ROOT", background = "BACKGROUND_LAYER", border = "BORDER_LAYER" },
 }
 
 local PARTS = { "window", "background", "border", "tabs" }
 
--- Each frame with its parts as static ids, without a frame whose part the client lacks.
+-- Each frame with its parts as combined ids, without a frame whose part the client lacks.
 local resolved = {}
 for _, frame in ipairs(frames) do
   local complete = true
   for _, part in ipairs(PARTS) do
     if frame[part] ~= nil then
-      local combined = id.Component["TOPLEVEL_V2__" .. frame[part]]
-      complete = complete and combined ~= nil
-      frame[part] = combined and combined & 0xFFFF
+      frame[part] = id.Component[(frame.of or "TOPLEVEL_V2") .. "__" .. frame[part]]
+      complete = complete and frame[part] ~= nil
     end
   end
   if complete then

@@ -34,12 +34,16 @@ for _, module in ipairs(DATA) do
       wanted[kind][name] = true
     end
   end
-  -- src/data/debuffs names varbits, and src/data/windowframes each part's component without its TOPLEVEL_V2__ prefix.
-  for part, name in source:gmatch('(%a+) = "([%u%d_]+)"') do
-    if part == "varbit" or part == "count" then
-      varbits[name] = true
-    elseif part == "window" or part == "background" or part == "border" or part == "tabs" then
-      wanted.Component["TOPLEVEL_V2__" .. name] = true
+  -- src/data/debuffs names varbits, and src/data/windowframes each part's component without the prefix of its
+  -- interface, which of names on the same line.
+  for line in source:gmatch("[^\n]+") do
+    local owner = line:match('of = "([%u%d_]+)"') or "TOPLEVEL_V2"
+    for part, name in line:gmatch('(%a+) = "([%u%d_]+)"') do
+      if part == "varbit" or part == "count" then
+        varbits[name] = true
+      elseif part == "window" or part == "background" or part == "border" or part == "tabs" then
+        wanted.Component[owner .. "__" .. name] = true
+      end
     end
   end
 end

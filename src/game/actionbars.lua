@@ -385,7 +385,7 @@ function actionbars.fade(appearance)
     else
       local again = fade ~= nil and (fade.away or rebuilt(bar, fade, root))
       if fade == nil then
-        fade = { level = 100, base = {}, written = {}, hidden = {}, items = {}, counts = {} }
+        fade = { level = 100, base = {}, written = {}, hidden = {}, watch = {}, items = {}, counts = {} }
         fades[i] = fade
         hoverHooks(i, true)
       elseif again then

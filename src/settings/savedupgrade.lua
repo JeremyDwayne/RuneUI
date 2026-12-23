@@ -20,7 +20,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 18
+local VERSION = 19
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -600,6 +600,29 @@ local function keepLook(store)
   store.set("appearance", look)
 end
 
+-- The heights and places keepLowBars keeps.
+local LOW_BARS = { castbar = 18, familiarLife = 12, familiarPoints = 12 }
+local function lowAnchors()
+  return {
+    familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
+    castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
+    custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
+  }
+end
+
+-- Keeps the cast bar and the familiar's bars at their heights, with the familiar's between the stack bars and it.
+local function keepLowBars(store)
+  local bars = tableOr(store.get(savedbars.KEY))
+  for name, height in pairs(LOW_BARS) do
+    bars[name] = tableOr(bars[name])
+    if type(bars[name].height) ~= "number" then
+      bars[name].height = height
+    end
+  end
+  store.set(savedbars.KEY, bars)
+  keepAnchors(store, lowAnchors())
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -622,6 +645,7 @@ local STEPS = {
   { to = 16, run = groupStacks },
   { to = 18, run = keepBars },
   { to = 18, run = keepLook },
+  { to = 19, run = keepLowBars },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.

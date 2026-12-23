@@ -21,4 +21,17 @@ describe("interfaces", function()
     ids[name] = saved
     assert.are.same({ "Component." .. name }, missing)
   end)
+
+  it("starts without a window frame's piece the client lacks", function()
+    local sprites = getmetatable(id.Sprite).__index
+    local saved = sprites.RS3_LEGACY_CHILD_FRAME_SIDE
+    sprites.RS3_LEGACY_CHILD_FRAME_SIDE = nil
+    local interfaces = load()
+    sprites.RS3_LEGACY_CHILD_FRAME_SIDE = saved
+    assert.are.same({ {}, true, nil }, {
+      interfaces.missing,
+      interfaces.FRAME_SIDES[id.Sprite.RS3_CHILD_FRAME_SIDE],
+      interfaces.FRAME_SIDES[saved],
+    })
+  end)
 end)

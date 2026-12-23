@@ -150,7 +150,7 @@ describe("style.look", function()
       bars.resource.width = 333
       local follows = style.look(appearance({ font = "noto", textStep = 2 }), "ranged", bars).bars
       assert.are.same(
-        { "noto", 333, 18, bardefs.BY_NAME.castbar.rgb },
+        { "noto", 333, 20, bardefs.BY_NAME.castbar.rgb },
         { follows.castbar.family, follows.castbar.width, follows.castbar.height, follows.castbar.rgb }
       )
       assert.are.same({ "noto", 333, "flat", bars.familiarLife.labels }, {

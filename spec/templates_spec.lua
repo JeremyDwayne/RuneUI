@@ -1,11 +1,14 @@
+local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
+local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
+local view = require("src/elements/view")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
 local function loaded(name)
@@ -179,16 +182,11 @@ describe("templates", function()
     assert.are.same(skilling, rows("Skilling", sprites))
   end)
 
-  it("hides the combat HUD in Skilling, keeping the familiar and its reminder", function()
+  it("hides the combat HUD in Skilling, the familiar's bars too, keeping the familiar's reminder", function()
     local defaults = settings.load(fakeStore())
     local s = loaded("Skilling")
     local missing = s.missingBuffs()
     assert.are.same({ "familiar" }, missing.families)
-    local on = {}
-    for name, bar in pairs(s.bars()) do
-      on[name] = bar.on or nil
-    end
-    assert.are.same({ familiarLife = true, familiarPoints = true }, on)
     local state = modules.state(s, {})
     local off = {}
     for _, module in ipairs(modules.LIST) do
@@ -198,6 +196,7 @@ describe("templates", function()
       "playerFrame",
       "targetFrame",
       "cooldownBars",
+      "resourceBars",
       "castBar",
       "ammo",
       "playerDebuffs",
@@ -205,8 +204,8 @@ describe("templates", function()
       "meter",
     }, off)
     local look = s.appearance()
-    for _, id in ipairs({ "playerFrame", "targetFrame", "cooldownBars", "playerDebuffs", "targetDebuffs" }) do
-      look[id] = true
+    for _, id in ipairs(off) do
+      look[id] = defaults.appearance()[id]
     end
     local sized = defaults.appearance()
     sized.playerWidth, sized.playerHeight, sized.targetWidth, sized.targetHeight = 220, 40, 220, 40
@@ -214,9 +213,31 @@ describe("templates", function()
     assert.are.same(sized, look)
   end)
 
-  it("keeps each Skilling bar as it starts, so turning the cooldown bars on shows the defaults", function()
-    local defaults = settings.load(fakeStore())
+  it("puts the charge count of Utility's small icons under a keybind of four characters and over its bar", function()
+    for _, template in ipairs(templates.LIST) do
+      fake.reset()
+      local tiles = samples.readyTiles(1)
+      tiles[1].keybind, tiles[1].count, tiles[1].charges = "s-F8", "2", 2
+      local bar = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      bar.configure(loaded(template.name).group("utility"))
+      bar.update(tiles)
+      -- A capital is three quarters of its text's size, in the middle of its label, with an outline of 1 px.
+      local function edges(text, points)
+        local c = samples.label(text)
+        local middle, half = c.y + c.height / 2, points * 0.75 / 2 + 1
+        return middle - half, middle + half
+      end
+      local _, under = edges("s-F8", 10)
+      local top, bottom = edges("2", 13)
+      assert.is_true(top >= under and bottom <= 30 - 1 - 3, template.name)
+    end
+  end)
+
+  it("keeps each Skilling bar as it starts, so turning the bars on shows the defaults", function()
+    local defaults = loaded("Endgame")
     local s = loaded("Skilling")
+    modules.set(s, "castBar", true)
+    assert.are.same(defaults.bars(), s.bars())
     assert.are.same(defaults.groupNames(), s.groupNames())
     for _, name in ipairs(defaults.groupNames()) do
       assert.are.same(defaults.group(name), s.group(name))

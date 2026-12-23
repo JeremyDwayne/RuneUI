@@ -1,7 +1,7 @@
 -- Where the HUD draws each resource bar and what is anchored around them, for settings saved by version 1.0 and
 -- before: the places an update must keep. With the stacks under the player frame, the frame itself now stays still as
 -- they show, 10 px lower than version 1.0 moved it. The default save holds nothing, as a new install does, so it
--- draws at the current default sizes.
+-- draws at the current default sizes and places.
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local frames = require("src/track/frames")
@@ -52,15 +52,15 @@ local SAVES = {
 local PLACES = {
   default = {
     resource = { -188, -311, 376, 14 },
-    castbar = { -188, -245, 376, 18 },
+    castbar = { -188, -271, 376, 20 },
     globalbar = { -188, -315, 376, 4 },
-    familiarLife = { -188, -271, 376, 12 },
+    familiarLife = { -159, -173, 318, 10 },
     necrosis = { -188, -283, 376, 10 },
     player = { -438, -356, 250, 38 },
     rotation = { -188, -357, 376, 40 },
     souls = { -188, -295, 376, 10 },
     upkeepBuffs = { -438, -390, 30, 30 },
-    utility = { -63, -211, 126, 30 },
+    utility = { -63, -235, 126, 30 },
   },
   above = {
     resource = { -140, -260, 278, 20 },

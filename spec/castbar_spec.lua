@@ -11,10 +11,10 @@ local look = samples.look
 local label = samples.label
 local BLUE = bardefs.BY_NAME.castbar.rgb
 
--- A cast bar with flat fills coloured by each channel's combat style, so a fill is found by its colour.
+-- A cast bar 18 tall with flat fills coloured by each channel's combat style, so a fill is found by its colour.
 local function castBar()
   local bar = castbar.create(fake.component())
-  bar.setLook(look({ texture = "flat" }, { castbar = { colour = "style" } }))
+  bar.setLook(look({ texture = "flat" }, { castbar = { height = 18, colour = "style" } }))
   return bar
 end
 
@@ -41,7 +41,7 @@ describe("castbar", function()
     local bar = castbar.create(fake.component())
     local own =
       samples.barLabels("castbar", { name = { place = 6, x = -80, colour = "yellow" }, time = { on = false } })
-    bar.setLook(look({}, { castbar = { font = "cinzel", labels = own } }))
+    bar.setLook(look({}, { castbar = { height = 18, font = "cinzel", labels = own } }))
     bar.update(asphyxiate())
     local name = label("Asphyxiate")
     assert.are.same({ 9, 1, 183, 16, ui.AlignMode.BOTTOMRIGHT, "CINZEL_13PT_BOLD", 0xffea00 }, {

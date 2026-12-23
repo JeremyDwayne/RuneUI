@@ -14,9 +14,9 @@ local STACKS = bardefs.GROUP
 
 -- Offsets from the bottom center of the game window with full first rows: 9 major, 9 rotation, 4 utility and 10
 -- Defensives tiles, 220 by 40 frames, and no stacks or familiar. The major group sits on top, the rotation row under
--- it with a frame either side, then the global cooldown on the adrenaline bar, the other resource bars, utility and
--- the defensives stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the
--- player's.
+-- it with a frame either side, then the global cooldown on the adrenaline bar, the stack bars, the cast bar, utility,
+-- the defensives and the familiar's bars stack centred below. Debuffs sit under each frame, and the upkeep buffs and
+-- conjures above the player's.
 savedlayout.DEFAULT_POSITIONS = {
   major = { x = -165, y = -396, anchorX = 0.5, anchorY = 1 },
   rotation = { x = -188, y = -357, anchorX = 0.5, anchorY = 1 },
@@ -35,14 +35,14 @@ savedlayout.DEFAULT_POSITIONS = {
   corruption = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
   ammoStacks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
   wenStacks = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  familiarLife = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  familiarPoints = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  castbar = { x = -188, y = -297, anchorX = 0.5, anchorY = 1 },
-  utility = { x = -63, y = -263, anchorX = 0.5, anchorY = 1 },
-  custom1 = { x = -159, y = -233, anchorX = 0.5, anchorY = 1 },
+  castbar = { x = -188, y = -295, anchorX = 0.5, anchorY = 1 },
+  utility = { x = -63, y = -259, anchorX = 0.5, anchorY = 1 },
+  custom1 = { x = -159, y = -229, anchorX = 0.5, anchorY = 1 },
+  familiarLife = { x = -159, y = -199, anchorX = 0.5, anchorY = 1 },
+  familiarPoints = { x = -159, y = -199, anchorX = 0.5, anchorY = 1 },
   custom2 = { x = -408, y = -435, anchorX = 0.5, anchorY = 1 },
-  custom3 = { x = -151, y = -197, anchorX = 0.5, anchorY = 1 },
-  custom4 = { x = -151, y = -155, anchorX = 0.5, anchorY = 1 },
+  custom3 = { x = -151, y = -193, anchorX = 0.5, anchorY = 1 },
+  custom4 = { x = -151, y = -151, anchorX = 0.5, anchorY = 1 },
   targetDebuffs = { x = 87, y = -318, anchorX = 0.5, anchorY = 1 },
   playerDebuffs = { x = -411, y = -318, anchorX = 0.5, anchorY = 1 },
   upkeepBuffs = { x = -411, y = -394, anchorX = 0.5, anchorY = 1 },
@@ -58,8 +58,9 @@ savedlayout.DEFAULT_POSITIONS = {
 }
 -- src/lib/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so dragging
 -- it moves them all. The resource bars hang from one another, with the stack bars together as
--- src/elements/stackgroup's "stacks", so stacks and a familiar push the cast bar, utility and the custom groups down
--- as they show. Adrenaline's gap leaves room for the global cooldown on top of it.
+-- src/elements/stackgroup's "stacks", so stacks push the cast bar, utility and the custom groups down as they show.
+-- The familiar's bars hang under Defensives, where they move nothing in the fight as a familiar comes and goes.
+-- Adrenaline's gap leaves room for the global cooldown on top of it.
 savedlayout.DEFAULT_ANCHORS = {
   rotation = { target = "major", side = "bottom", align = "center", gap = 4, offset = 0 },
   player = { target = "rotation", side = "left", align = "center", gap = 0, offset = 0 },
@@ -67,13 +68,13 @@ savedlayout.DEFAULT_ANCHORS = {
   resource = { target = "rotation", side = "bottom", align = "center", gap = 6, offset = 0 },
   globalbar = { target = "resource", side = "top", align = "center", gap = 0, offset = 0 },
   stacks = { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 },
-  familiarLife = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
-  familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
-  castbar = { target = "familiarPoints", side = "bottom", align = "center", gap = 0, offset = 0 },
+  castbar = { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 },
   utility = { target = "castbar", side = "bottom", align = "center", gap = 16, offset = 0 },
   custom1 = { target = "utility", side = "bottom", align = "center", gap = 0, offset = 0 },
+  familiarLife = { target = "custom1", side = "bottom", align = "center", gap = 2, offset = 0 },
+  familiarPoints = { target = "familiarLife", side = "bottom", align = "center", gap = 2, offset = 0 },
   custom2 = { target = "upkeepBuffs", side = "top", align = "left", gap = 4, offset = 0 },
-  custom3 = { target = "custom1", side = "bottom", align = "center", gap = 6, offset = 0 },
+  custom3 = { target = "familiarPoints", side = "bottom", align = "center", gap = 6, offset = 0 },
   custom4 = { target = "custom3", side = "bottom", align = "center", gap = 6, offset = 0 },
   targetDebuffs = { target = "target", side = "bottom", align = "right", gap = 2, offset = 0 },
   playerDebuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
@@ -82,9 +83,6 @@ savedlayout.DEFAULT_ANCHORS = {
   -- The first custom buff group, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
 }
--- The upkeep buffs' anchor in place of their default while the player frame and the cooldown bars are both off: under
--- the last bar in the middle of the HUD.
-local UPKEEP_ALONE = { target = "castbar", side = "bottom", align = "center", gap = 4, offset = 0 }
 -- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
 -- its middle, each a step from the last so none covers another. A group starts under where a bar would.
 local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
@@ -192,6 +190,13 @@ local function isDefault(name, anchor)
     end
   end
   return true
+end
+
+-- The upkeep buffs' anchor in place of their default while the player frame and the cooldown bars are both off: under
+-- the last bar in the middle of the HUD, the familiar's where anchors has them under Defensives, else the cast bar.
+local function upkeepUnder(anchors)
+  local target = isDefault("familiarLife", anchors.familiarLife) and "familiarPoints" or "castbar"
+  return { target = target, side = "bottom", align = "center", gap = 4, offset = 0 }
 end
 
 -- Saved anchors without malformed entries or cycles, or the defaults when none were ever saved. An element
@@ -355,7 +360,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
   end
 
   -- { [name] = src/lib/layout anchor } for every anchored element, for reading alone. With upkeepAlone, the upkeep
-  -- buffs hang by UPKEEP_ALONE until they are placed, unless what it hangs them from hangs from them.
+  -- buffs hang by upkeepUnder until they are placed, unless what it hangs them from hangs from them.
   function s.anchors(upkeepAlone)
     if not upkeepAlone or not isDefault("upkeepBuffs", anchors.upkeepBuffs) then
       return anchors
@@ -364,17 +369,17 @@ function savedlayout.load(store, windowHeight, windowWidth)
     for name, anchor in pairs(anchors) do
       out[name] = anchor
     end
-    out.upkeepBuffs = UPKEEP_ALONE
+    out.upkeepBuffs = upkeepUnder(anchors)
     return cyclic(out, "upkeepBuffs") and anchors or out
   end
 
   -- Anchors name by a src/lib/layout anchor, or unanchors it when anchor is nil. The caller checks
   -- layout.canAnchor on s.anchors() first, so only the upkeep buffs' own anchor can close a loop, and they keep
-  -- UPKEEP_ALONE instead.
+  -- upkeepUnder's instead.
   function s.setAnchor(name, anchor)
     anchors[name] = copyAnchor(anchor)
     if cyclic(anchors, name) then
-      anchors.upkeepBuffs = copyAnchor(UPKEEP_ALONE)
+      anchors.upkeepBuffs = upkeepUnder(anchors)
     end
     store.set("anchors", anchors)
     if name == STACKS then
