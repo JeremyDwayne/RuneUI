@@ -10,7 +10,7 @@ A combat HUD plugin for RuneScape 3. It puts your lifepoints, adrenaline, cooldo
 - Buff rows, with a reminder for any buff you choose to keep up, such as an overload
 - A flash and a gold border when a kept up buff, your conjures, Bloat, Combust or Vulnerability is about to run out
 - Party frames for a duo up to a raid, with role tags, and a sidebar in place of the game's group window
-- Names over players and enemies
+- Names over players and enemies, and a nameplate over your target with its health and debuffs
 - Damage meter with a history of your boss fights, off until you turn it on
 - Colours and opacity for the game's own windows and action bars
 

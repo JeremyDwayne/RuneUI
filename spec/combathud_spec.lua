@@ -51,6 +51,7 @@ describe("combathud", function()
       },
       buffs = auras.tracker(),
       effects = targeteffects.tracker(function() end),
+      plate = { update = none, ease = none },
       state = {},
       rules = function()
         return { style = tracker.style() }

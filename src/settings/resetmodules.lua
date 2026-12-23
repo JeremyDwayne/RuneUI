@@ -102,6 +102,7 @@ resetmodules.LIST = {
     look = {
       "nameplates",
       "enemyNames",
+      "targetPlate",
       "shortBossNames",
       "plateFont",
       "plateTextSize",

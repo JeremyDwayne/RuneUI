@@ -908,6 +908,21 @@ adapter.headPosition = guarded(function(entity, overlay)
   return at.x, at.y
 end)
 
+-- The x of the middle and the y of the foot of the game's target panel while the client keeps it over the target, or
+-- nil while it is in a window of its own or does not show. Runs on every rendered frame while the target's nameplate
+-- shows.
+function adapter.targetPlace()
+  local panel = component(TARGET_PANEL, interfaces.TARGET_WHOLE)
+  local parent = panel and read(panel, "parent")
+  if parent == nil or read(parent, "interfaceID") ~= interfaces.TARGETING then
+    return nil
+  end
+  local x, y, w, h = box(panel)
+  if x ~= nil then
+    return math.floor(x + w / 2 + 0.5), math.floor(y + h + 0.5)
+  end
+end
+
 -- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
   return read(entity, "isValid") == true

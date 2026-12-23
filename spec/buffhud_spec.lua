@@ -33,6 +33,7 @@ local function build(saved, on, tracker, elements, worn)
     combat = { hidden = {}, onTarget = none, targetDebuff = none },
     buffs = tracker,
     effects = { timers = none, debuffs = none },
+    plate = { debuffs = none },
     rules = function()
       return worn
     end,

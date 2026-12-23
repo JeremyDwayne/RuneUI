@@ -130,6 +130,8 @@ The client API is thinly documented. These facts came from testing in the game. 
 - An NPC can be attacked when its `NPCType`'s `attackOpIndex` is not -1. Its `coordGrid` is the tile it stands on.
 - An `NPCEntity` does not say who it fights.
 - The boss bar's name is in `ACTIVITY_PROGRESS_BAR_ACTIVE_NAME`, a VarClient by the client's var names, and empty while no bar shows.
+- While the target panel is locked to the target, 1490 sits under `TOPLEVEL_V2_TARGETING__TARGET`, and the client keeps `:13`, the part that holds the rest, over the target: `xyGlobal` gives its place, 200 by 67, with its foot a little over the target's head. The game draws no overhead health bar of its own on that target, whether or not the panel shows. The panel takes an alpha, an `rgb` and a plugin's own components, which move with it.
+- The target panel has no part for a cast. A bar the game draws over an enemy for one, such as `ABILITY_CHARGE_HEADBAR` by its name, is an overhead bar, which a plugin cannot read.
 - The game's overhead health bars have no plugin handle: a `HeadbarType` is read only and holds only its id, names and draw order, and no interface loads while the bars show, so no way to restyle or hide them has been found.
 - `B12_FULL` is the game's bold overhead text font, in one size. `P11_FULL` is the plain one below it.
 - Plugin text has no scale, only fonts of fixed sizes. `Camera.GetPosition` and `GetFocusPosition` give the view, and two points across it at the focus, put through `ScreenConvert.Vector3ToScreen`, give a tile's width on screen at any pitch.

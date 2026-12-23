@@ -74,6 +74,30 @@ describe("nameplates", function()
     assert.is_truthy(label("Brunt"))
   end)
 
+  it(
+    "leaves out the target's name by its own nameplate, but not another NPC's or one of that name further off",
+    function()
+      local n = create()
+      n.addNpc(npc("Aviansie", 1, 2, 400, 300))
+      n.addNpc(npc("Aviansie", 2, 6, 700, 300))
+      n.addNpc(npc("Kree'arra", 3, 3, 420, 300))
+      n.tick(0, 0)
+      local function named(name)
+        local count = 0
+        n.frame()
+        fake.find(function(_, d)
+          count = count + (d.content == name and not d.hidden and 1 or 0)
+        end)
+        return count
+      end
+      assert.are.equal(2, named("Aviansie"))
+      n.cover("Aviansie", 402, 288)
+      assert.are.same({ 1, 1 }, { named("Aviansie"), named("Kree'arra") })
+      n.cover(nil)
+      assert.are.equal(2, named("Aviansie"))
+    end
+  )
+
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
     local n = create()
     n.setSelf("Mirelle")

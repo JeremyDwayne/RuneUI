@@ -251,8 +251,8 @@ describe("appearance page", function()
         field = c
       end
     end
-    -- Down 344 px, 1 px past the top of the Text size field.
-    wheel(1, 43)
+    -- Down 400 px, 7 px past the top of the Text size field.
+    wheel(1, 50)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
     assert.are.equal("12", field.content)
@@ -312,11 +312,15 @@ describe("appearance page", function()
     local saved = openBars(appearancepage.nameplates)
     assert.is_truthy(label("Mirelle"))
     fake.press("Names over enemies")
+    fake.press("Your target's health and debuffs")
     fake.press("Museo Sans")
     pressInRow("Text size", "+")
+    wheel(1, 8)
     fake.press("Outline")
+    wheel(-1, 8)
     local a = saved.appearance()
     assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
+    assert.is_false(a.targetPlate)
     assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
     fake.press("Short boss names")
     assert.is_false(saved.appearance().shortBossNames)

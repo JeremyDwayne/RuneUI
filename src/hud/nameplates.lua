@@ -30,6 +30,8 @@ nameplates.CLEARANCE = 17
 nameplates.TILE_WIDTH = 40
 nameplates.ZOOM = { min = 0.85, max = 1.25 }
 nameplates.ZOOM_STEP = 0.04
+-- How far from the target's nameplate, across and down, the name of an NPC called the same is left out.
+nameplates.COVER = { x = 100, y = 40 }
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
@@ -95,6 +97,8 @@ function nameplates.create(root, deps)
   local showPlayers, showNpcs = false, false
   local look = hudparts.DEFAULT_LOOK.plates
   local zoom = 1
+  -- The target's name and where its nameplate stands, or nil with none.
+  local covered, coverX, coverY = nil, 0, 0
 
   local function retire(entry)
     if entry ~= nil and entry.view ~= nil then
@@ -343,6 +347,18 @@ function nameplates.create(root, deps)
     set(layer, "hidden", not (onPlayers or onNpcs))
   end
 
+  -- Leaves out the name of an NPC called name that would draw by x, y, where the target's nameplate shows it. nil for
+  -- no target.
+  function n.cover(name, x, y)
+    covered, coverX, coverY = name, x, y
+  end
+
+  -- Whether entry's name at x, y is the one the target's nameplate shows.
+  local function isCovered(entry, x, y)
+    local reach = nameplates.COVER
+    return entry.name == covered and math.abs(x - coverX) <= reach.x and math.abs(y - coverY) <= reach.y
+  end
+
   -- Shows entry's plate at its head when wanted and on screen, building or reusing one, and hides it otherwise.
   local function drawEntry(entry, wanted, rgb)
     local x, y
@@ -352,7 +368,7 @@ function nameplates.create(root, deps)
     if x ~= nil then
       x, y = math.floor(x + 0.5), math.floor(y + 0.5) - nameplates.CLEARANCE
     end
-    local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height
+    local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height and not isCovered(entry, x, y)
     local view = entry.view
     if visible and view == nil then
       view = table.remove(spare)

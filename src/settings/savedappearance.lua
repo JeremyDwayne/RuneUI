@@ -75,6 +75,7 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = fields.bool(true),
   enemyNames = fields.bool(true),
+  targetPlate = fields.bool(true),
   -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
   shortBossNames = fields.bool(true),
   -- Shows the damage meter, which reads the game's Metrics window during a fight.

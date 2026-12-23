@@ -63,6 +63,8 @@ describe("modules", function()
       wanted(modules.reads(only("cooldownBars"), {}, false, true))
     )
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
+    assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetFrame", "targetPlate"), {})))
+    assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))
   end)
 
   it(

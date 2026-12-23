@@ -65,16 +65,17 @@ local function gameFrame(layer)
 
   return frame
 end
--- The value label's width at the right of a unit frame, the space the name leaves for it, and how far both sit in
--- from the frame's sides.
+-- The value label's width at the right of a unit frame, what the name leaves free besides, and how far both sit in from
+-- the frame's sides.
 local VALUE_WIDTH = 95
-local VALUE_SPACE = 110
+unitframe.VALUE_GAP = 15
 local LABEL_PAD = 6
 
 -- A unit frame for kind, "player" or "target", at its size in look.frames: a black border, the game's window border
 -- over it or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
--- with a label of its own.
-local function unitFrame(root, kind, power)
+-- with a label of its own. valueWidth is VALUE_WIDTH when nil.
+local function unitFrame(root, kind, power, valueWidth)
+  valueWidth = valueWidth or VALUE_WIDTH
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
@@ -96,7 +97,7 @@ local function unitFrame(root, kind, power)
       id = kind .. "Value",
       bar = healthBar,
       role = "body",
-      spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 },
+      spot = { w = valueWidth, padX = LABEL_PAD, padY = 1 },
     },
   }
   local prayerPart = nil
@@ -127,7 +128,7 @@ local function unitFrame(root, kind, power)
     draw.size(border, w, h)
     draw.size(track, inner, healthBar.h)
     health.setBox(1, 1, inner, healthBar.h)
-    parts[1].spot.w = w - VALUE_SPACE
+    parts[1].spot.w = w - valueWidth - unitframe.VALUE_GAP
     game.place(w, h)
     if power then
       pos(prayerTrack, 1, prayerBar.y)
@@ -258,9 +259,9 @@ function unitframe.player(root)
   return unitFrame(root, "player", true)
 end
 
--- The target's frame: health with name and "6,800 | 58%".
-function unitframe.target(root)
-  return unitFrame(root, "target", false)
+-- The target's frame: health with name and "6,800 | 58%", which takes valueWidth or as much as the player's when nil.
+function unitframe.target(root, valueWidth)
+  return unitFrame(root, "target", false, valueWidth)
 end
 
 return unitframe

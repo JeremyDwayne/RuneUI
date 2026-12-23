@@ -30,8 +30,8 @@ local NO_RESOURCES = { byAbility = {} }
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- abilities = src/hud/abilities, buffs = a src/track/auras tracker, effects = a src/track/targeteffects tracker,
--- state = main.lua's { hasTarget }, which this sets, rules() = what src/track/showrules checks against,
--- adopt(element) readying one made after load, look() = the src/settings/style look }.
+-- plate = src/hud/targetplate, state = main.lua's { hasTarget }, which this sets, rules() = what src/track/showrules
+-- checks against, adopt(element) readying one made after load, look() = the src/settings/style look }.
 function combathud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local tracker, buffs, effects, state = deps.abilities.tracker, deps.buffs, deps.effects, deps.state
@@ -177,6 +177,7 @@ function combathud.create(hud, deps)
     elements.target.inUse = on.targetFrame
     drawn.target = on.targetFrame and target or NO_FRAME
     elements.target.update(drawn.target)
+    deps.plate.update(target)
     state.hasTarget = not target.hidden
     ammoInUse = readAmmo()
     local models = NO_RESOURCES
@@ -265,6 +266,7 @@ function combathud.create(hud, deps)
     for _, name in ipairs(EASED) do
       elements[name].ease(seconds)
     end
+    deps.plate.ease(seconds)
     bars.step(since, seconds)
     return since, moved
   end

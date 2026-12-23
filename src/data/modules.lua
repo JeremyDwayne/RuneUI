@@ -64,6 +64,7 @@ modules.LIST = {
   appearance("meter", "Damage meter"),
   appearance("nameplates", "Player names"),
   appearance("enemyNames", "Enemy names"),
+  appearance("targetPlate", "Target nameplate"),
   appearance("minimapButton", "Minimap button"),
 }
 modules.BY_ID = {}
@@ -91,12 +92,14 @@ end
 -- whether a custom buff group holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
 function modules.reads(on, into, groupTarget, barTarget)
   local held = on.buffRows and groupTarget or on.cooldownBars and barTarget
+  -- The target's nameplate shows only while the target frame has the game's panel hidden.
+  local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
   -- The target's name, lifepoints and panel. Whether there is a target is always read.
   into.target = on.targetFrame or on.targetDebuffs or on.meter or held
   -- The target's debuffs and their timers.
-  into.effects = on.targetDebuffs or held
+  into.effects = on.targetDebuffs or plate or held
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
   into.resources = on.resourceBars or on.cooldownBars
   -- The action bars' slots, and the ability being channelled.

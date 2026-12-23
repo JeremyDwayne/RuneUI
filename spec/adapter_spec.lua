@@ -807,6 +807,21 @@ describe("adapter.nearbyNpcs", function()
   end)
 end)
 
+describe("adapter.targetPlace", function()
+  it("gives the middle of the target panel's foot, but for a panel in a window of its own or not shown", function()
+    local panel = { visibleGlobal = true, xyGlobal = { x = 1006.0, y = 173.0 }, width = 200, height = 67 }
+    targetPanel(25126, { [13] = panel })
+    panel.parent = { interfaceID = 1488 }
+    assert.are.same({ 1106, 240 }, { adapter.targetPlace() })
+    panel.visibleGlobal = false
+    assert.is_nil(adapter.targetPlace())
+    panel.visibleGlobal, panel.parent = true, { interfaceID = 1477 }
+    assert.is_nil(adapter.targetPlace())
+    targetPanel(-1, {})
+    assert.is_nil(adapter.targetPlace())
+  end)
+end)
+
 describe("adapter.tileWidth", function()
   it("measures a tile across the view at the camera's focus, and gives nil while the camera does not read", function()
     local function vector(x, y, z)
