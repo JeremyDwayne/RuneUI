@@ -106,6 +106,10 @@ describe("targetplate", function()
       assert.are.same({ 367, 226 }, icons("left")[1])
       assert.are.same({ 621, 226 }, icons("right")[1])
       client.docked = true
+      -- Their own size, whatever the row's is.
+      client.saved.setAppearance("targetPlateIcon", 20)
+      client.saved.setAppearance("targetDebuffsIcon", 50)
+      assert.are.same({ { 400, 303 }, { 422, 303 }, { 400, 325 } }, icons("bottom", "left"))
       -- A border outside the icons keeps clear of the bar.
       client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
       timers = client.saved.auraTimers("targetDebuffs")

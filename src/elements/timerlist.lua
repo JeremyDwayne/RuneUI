@@ -11,6 +11,7 @@ local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
 local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 
@@ -74,9 +75,23 @@ function timerlist.layout(count, capacity, w, h, grow, x, y, per)
   return g
 end
 
+-- How many of t's bars, a src/settings/timerbars record, stand side by side across what they are anchored to.
+local function abreast(t)
+  local way = grows.BY_ID[t.grow]
+  return way.stacks and not way.column and t.barsPer or 1
+end
+
+-- How wide a line of t's bars is with each w wide, and how wide each is for a line across wide.
+function timerlist.across(t, w)
+  return abreast(t) * (w + BESIDE) - BESIDE
+end
+function timerlist.each(t, across)
+  return math.max(timerbars.WIDTH.min, (across + BESIDE) // abreast(t) - BESIDE)
+end
+
 -- A bar's parts, with the list of all but its icon's and its stacks, which hide together.
-local function slot(layer, ringed)
-  local s = icontile.create(layer, ringed)
+local function slot(layer, debuffs)
+  local s = icontile.create(layer, debuffs)
   -- The bar meets the icon, so a border never goes round it.
   s.snug = true
   s.border = boxborder.create(layer)
@@ -175,8 +190,8 @@ end
 
 -- A list on the layer of element, a src/elements/view element with an origin, whose layer it sizes and whose bounds
 -- and origin it sets. hover, or nil, is a src/ui/tooltip hover that takes each bar's icon, its index the bar's place
--- in the list, and ringed says entries can have a ring.
-function timerlist.create(element, hover, ringed)
+-- in the list, and debuffs says entries can be debuffs.
+function timerlist.create(element, hover, debuffs)
   local layer = element.layer
   local slots = {}
   local count = 0
@@ -186,9 +201,9 @@ function timerlist.create(element, hover, ringed)
 
   -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the
   -- src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill colour,
-  -- ring a debuff's ring colour, and mark and border a src/elements/highlight round the icon. left and full are
-  -- seconds at the server tick, floor the least left can be before the next. count marks a cooling ability, which
-  -- fills and counts down, and missing a Keep up buff that is not running.
+  -- edge its own icon border, debuff whether that is a debuff's, and mark and border a src/elements/highlight round the
+  -- icon. left and full are seconds at the server tick, floor the least left can be before the next. count marks a
+  -- cooling ability, which fills and counts down, and missing a Keep up buff that is not running.
   function list.entry(i)
     held[i] = held[i] or {}
     return held[i]
@@ -197,8 +212,8 @@ function timerlist.create(element, hover, ringed)
   -- Shows the first n entries, sorted by time left, and returns whether the element's bounds or origin changed.
   -- settings holds t, a src/settings/timerbars record, the look, text, the { name, time, stacks } labels' resolved
   -- styles, rgb, background and border, the fill, icon background and src/settings/tileborder of an entry with none of
-  -- its own, x and y, the first bar's place, capacity, the most bars, and since, the seconds from the server tick the
-  -- entries were read at.
+  -- its own, x and y, the first bar's place, width, that of a bar in place of t's, capacity, the most bars, and since,
+  -- the seconds from the server tick the entries were read at.
   function list.show(n, settings)
     timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
     return list.update(sorted, n, settings)
@@ -208,7 +223,7 @@ function timerlist.create(element, hover, ringed)
   function list.update(entries, n, settings)
     local t, look, since = settings.t, settings.look, settings.since
     n = math.min(n, settings.capacity)
-    local w, h = t.width, t.height
+    local w, h = settings.width or t.width, t.height
     local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y, t.barsPer)
     local b = g.bounds
     local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h, g.hold)
@@ -235,7 +250,7 @@ function timerlist.create(element, hover, ringed)
       local text = e.labels or settings.text
       local s = slots[i]
       if s == nil then
-        s = slot(layer, ringed)
+        s = slot(layer, debuffs)
         slots[i] = s
         if hover ~= nil then
           hover.add(s)
@@ -249,7 +264,7 @@ function timerlist.create(element, hover, ringed)
       if t.icon then
         local art = e.art
         local background = art and art.background or settings.background
-        icontile.place(s, sx, sy, h, background, art and art.border or settings.border, ringed and e.ring or nil)
+        icontile.place(s, sx, sy, h, background, e.edge or art and art.border or settings.border, e.debuff)
         set(s.icon, "hidden", zoomed or e.icon == nil)
         if e.icon ~= nil then
           draw.icon(s.icon, e.icon)

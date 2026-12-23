@@ -1,10 +1,12 @@
 -- The rows of buffs and debuffs on the HUD, one entry each, from the back of the HUD to the front. Pure data.
+--
 -- - name is the row's element, which keys its saved place, icon size and labels, and label what edit mode calls it.
 -- - module is the src/data/modules module it shows under, tracks whose list fills it, "buffs", "player" or "target",
 --   and kind what a tooltip calls its icons.
 -- - align is the end the icons gather at, icon their size to start with and timeRole the text role of a timer bar's
 --   time.
--- - debuff rings each icon in the look's debuff colour. kept marks the buffs to keep up, which flash near their end.
+-- - debuff marks a row of debuffs, whose icons start in an orange border. kept marks the buffs to keep up, which flash
+--   near their end.
 -- stylua: ignore
 return {
   { name = "targetDebuffs", label = "Target debuffs", module = "targetDebuffs", tracks = "target",

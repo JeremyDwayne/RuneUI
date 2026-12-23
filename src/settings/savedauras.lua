@@ -21,6 +21,13 @@ local savedauras = {}
 local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true, removed = true }
 -- Saved keys of each debuff row's tracked choices, by kind.
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
+-- The aura row of each kind of debuff.
+local DEBUFF_ROWS = {}
+for _, row in ipairs(aurarows) do
+  if row.debuff then
+    DEBUFF_ROWS[row.tracks] = row.name
+  end
+end
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
 -- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
@@ -220,7 +227,7 @@ local function readTimers(saved)
   saved = util.tableOr(saved)
   local out = {}
   for _, row in ipairs(aurarows) do
-    out[row.name] = timerbars.read(saved[row.name])
+    out[row.name] = timerbars.read(saved[row.name], row.debuff and timerbars.DEBUFFS)
   end
   return out
 end
@@ -517,8 +524,8 @@ function savedauras.load(store)
   -- Saves each row's src/settings/timerbars record, keeping only what differs from the defaults.
   local rowEdit = edits.new(function()
     local out = {}
-    for row, record in pairs(timers) do
-      out[row] = timerbars.saving(record)
+    for _, row in ipairs(aurarows) do
+      out[row.name] = timerbars.saving(timers[row.name], row.debuff and timerbars.DEBUFFS)
     end
     store.set("auraTimers", out)
   end)
@@ -553,6 +560,16 @@ function savedauras.load(store)
   function s.auraTimers(row)
     local group = groupOf(row)
     return group and group.timers or timers[row]
+  end
+
+  -- The background or border, by field, of an icon in row, or in none for nil, that has none of its own. kind is
+  -- "player" or "target" for a debuff's icon, which takes the border of its kind's row where a custom group sets none.
+  function s.rowTile(row, field, kind)
+    local record, home = s.auraTimers(row), DEBUFF_ROWS[kind]
+    if home ~= nil and field == "border" and (record == nil or record.border == "default") then
+      record = timers[home]
+    end
+    return timerbars.tile(record, field, home ~= nil)
   end
 
   -- The custom groups' element names, in the order made.

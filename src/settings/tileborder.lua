@@ -28,11 +28,13 @@ tileborder.HUD = {
   rounded = tileborder.new(0xa6a6a6, 1, false, true),
   square = tileborder.new(0x000000, 1, false, false),
 }
+-- What a debuff's icon has until the player picks another. A debuff's border always has the dark line outside it.
+tileborder.DEBUFF = tileborder.new(0xff8a1f, 1, false, false)
 
--- How wide border draws round an icon size pixels square, with a rounded one's dark line. No border takes more than a
--- quarter of its icon.
-function tileborder.drawn(border, size)
-  local line = border.rounded and border.width > 0 and 1 or 0
+-- How wide border draws round an icon size pixels square, with the dark line of a rounded one, or of any for a debuff.
+-- No border takes more than a quarter of its icon.
+function tileborder.drawn(border, size, debuff)
+  local line = (border.rounded or debuff) and border.width > 0 and 1 or 0
   return math.min(border.width + line, size // 4)
 end
 

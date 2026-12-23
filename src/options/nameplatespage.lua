@@ -183,6 +183,7 @@ function nameplatespage.create(page, width, height, deps)
       }),
       several("Debuffs", DEBUFFS, nil, notPlated),
       field("stepper", "Debuffs per row", "targetPlatePer", { limits = savedappearance.PLATE_PER, faded = notPlated }),
+      field("stepper", "Debuff size", "targetPlateIcon", { limits = savedappearance.AURA_ICON, faded = notPlated }),
       {
         kind = "foot",
         build = function(y)

@@ -25,7 +25,6 @@ local DEFAULTS = {
   playerDebuffsText = "hud",
   targetDebuffsIcon = 26,
   targetDebuffsText = "hud",
-  debuffEdge = "orange",
   plateFont = "noto",
   plateTextSize = 12,
   plateEdge = "shadow",
@@ -197,13 +196,6 @@ describe("style.look", function()
     assert.are.equal(saved.labels, look.labels)
   end)
 
-  it("edges debuff icons in the chosen colour", function()
-    assert.are.same(
-      { 0xff8a1f, 0xffffff },
-      { style.look(appearance(), nil).debuffEdge, style.look(appearance({ debuffEdge = "white" }), nil).debuffEdge }
-    )
-  end)
-
   it("colours a frame from a fixed colour, the worn combat style, a hex number or its default", function()
     local look = style.look(appearance({ playerColour = "green", targetColour = 0x123456 }), nil)
     assert.are.same({ 0x2b8a1e, 0x123456 }, { look.player, look.target })
@@ -249,9 +241,17 @@ describe("style.look", function()
         enemy = 0xffffff,
         outline = false,
         shadow = true,
-        debuffs = { side = "bottom", align = "left", per = 4 },
+        debuffs = { side = "bottom", align = "left", per = 4, size = 24 },
       },
-      style.look(appearance({ targetPlateSide = "bottom", targetPlateAlign = "left", targetPlatePer = 4 }), nil).plates
+      style.look(
+        appearance({
+          targetPlateSide = "bottom",
+          targetPlateAlign = "left",
+          targetPlatePer = 4,
+          targetPlateIcon = 24,
+        }),
+        nil
+      ).plates
     )
     local plates = style.look(
       appearance({

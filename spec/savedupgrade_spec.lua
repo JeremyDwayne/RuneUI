@@ -4,6 +4,7 @@ local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local templates = require("src/settings/templates")
+local tileborder = require("src/settings/tileborder")
 
 local BONE_SHIELD = "30099"
 
@@ -636,5 +637,47 @@ describe("savedupgrade", function()
     assert.are.same({ "rounded", "hud" }, borders({}))
     assert.are.same({ "square", "hud" }, borders({ upgraded = { version = 20 }, appearance = { border = "runeui" } }))
     assert.are.same({ "square", "game" }, borders({ upgraded = { version = 20 }, appearance = { border = "game" } }))
+  end)
+
+  it("keeps how an earlier profile's debuffs draw, on the HUD, on the nameplate and in the game's bar", function()
+    local function load(appearance, timers)
+      return settings.load(
+        fakeStore({ upgraded = { version = 21 }, appearance = appearance, auraTimers = timers }),
+        1080,
+        1920
+      )
+    end
+    local s = load({ debuffEdge = "white", hideBuffBars = false, targetDebuffsIcon = 24 })
+    local look = s.appearance()
+    assert.are.same({ false, 24, nil }, { look.hideDebuffBars, look.targetPlateIcon, look.debuffEdge })
+    local white = tileborder.new(0xffffff, 1, false)
+    assert.are.same({ white, white }, {
+      s.auraTimers("playerDebuffs").border,
+      s.auraTimers("targetDebuffs").border,
+    })
+    s = load({ debuffEdge = "orange" })
+    assert.are.same({ "default", true, 30 }, {
+      s.auraTimers("targetDebuffs").border,
+      s.appearance().hideDebuffBars,
+      s.appearance().targetPlateIcon,
+    })
+  end)
+
+  it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
+    local function matches(timers, anchors)
+      local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))
+      return { s.auraTimers("playerDebuffs").match, s.auraTimers("targetDebuffs").match }
+    end
+    local function bars(width)
+      return { show = "bars", width = width }
+    end
+    assert.are.same({ true, true }, matches({ playerDebuffs = bars(220), targetDebuffs = bars() }))
+    assert.are.same({ false, true }, matches({ playerDebuffs = bars(300) }))
+    -- Bars hung from anything else keep the width they have.
+    local elsewhere = { target = "major", side = "top", align = "left", gap = 0, offset = 0 }
+    assert.are.same(
+      { false, true },
+      matches({ playerDebuffs = bars(220), targetDebuffs = bars(220) }, { playerDebuffs = elsewhere })
+    )
   end)
 end)

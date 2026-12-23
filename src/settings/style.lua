@@ -12,14 +12,6 @@ local style = {}
 -- Each HUD text role's size in points at text step 0.
 style.ROLES = { body = 13, small = 10, seconds = 17, smallSeconds = 15 }
 
--- Debuff icon edge colours in menu order.
-style.DEBUFF_EDGES = {
-  { id = "orange", label = "Orange", rgb = 0xff8a1f },
-  { id = "yellow", label = "Yellow", rgb = 0xffea00 },
-  { id = "white", label = "White", rgb = 0xffffff },
-  { id = "blue", label = "Blue", rgb = 0x3a8dde },
-}
-
 -- Bold font names by point size.
 local function sizes(pattern, list)
   local out = {}
@@ -539,7 +531,6 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,
-    debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     -- { rgb, border } for run, next, ready and queued.
     highlights = highlights(appearance),
     -- Whether a border marks what is missing or near its end, and whether what is kept up flashes near its end.
@@ -558,8 +549,9 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       shortNames = appearance.shortBossNames,
       -- The target's health on its nameplate, one of frames.PLATE_LIFEPOINTS.
       health = appearance.targetPlateHealth,
-      -- Where the target's debuffs go on its nameplate.
+      -- Where the target's debuffs go on its nameplate, and how big their icons are.
       debuffs = {
+        size = appearance.targetPlateIcon,
         side = appearance.targetPlateSide,
         align = appearance.targetPlateAlign,
         per = appearance.targetPlatePer,

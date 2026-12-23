@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
+local timerbars = require("src/settings/timerbars")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
 
@@ -145,6 +146,34 @@ describe("barfit", function()
     h.saved.setAnchor("resource", { target = "globalbar", side = "bottom", align = "center", gap = 0, offset = 0 })
     h.place()
     assert.are.same({ 208, 208 }, { h.width("resource"), h.width("globalbar") })
+  end)
+
+  it("fits a debuff row's bars to the unit frame it hangs from, and to one with none keeps their own", function()
+    local h = hud()
+    local e = h.elements
+    local root = fake.component()
+    e.target = view.targetFrame(root)
+    e.targetDebuffs = view.auraRow(root, view.AURA_STYLES.targetDebuffs, view.tooltip(root), function()
+      return {}
+    end)
+    local timers = h.saved.auraTimers("targetDebuffs")
+    h.saved.setAuraTimer("targetDebuffs", "show", "bars")
+    local debuffs = { { sprite = 30098, text = "9", left = 9, full = 20 } }
+    local function widths(frameW)
+      h.saved.setAppearance("targetWidth", frameW)
+      e.target.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
+      e.targetDebuffs.update(debuffs, false, timers)
+      h.place()
+      return { h.width("target"), h.width("targetDebuffs") }
+    end
+    assert.are.same({ 180, 180 }, widths(180))
+    assert.are.same({ 620, 620 }, widths(620))
+    -- Narrower than a bar can be.
+    assert.are.same({ 40, timerbars.WIDTH.min }, widths(40))
+    h.saved.setAnchor("targetDebuffs", { target = "target", side = "right", align = "top", gap = 0, offset = 0 })
+    assert.are.same({ 620, 250 }, widths(620))
+    h.saved.setAnchor("targetDebuffs", nil)
+    assert.are.same({ 180, 250 }, widths(180))
   end)
 
   it("keeps its own width where bars match each other around a loop", function()

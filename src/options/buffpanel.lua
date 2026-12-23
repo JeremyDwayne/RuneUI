@@ -50,16 +50,16 @@ local function heading(parent, y, label)
   return c
 end
 
--- The icon chosen, its name and its description on parent. Returns show(icon, info, background, border).
+-- The icon chosen, its name and its description on parent. Returns show(icon, info, background, border, debuff).
 local function header(parent)
-  local tile = icontile.create(parent)
+  local tile = icontile.create(parent, true)
   local nameX = PAD + ICON + 12
   local name = text(parent, FONTS.body, nameX, 12, W - nameX - 8, ICON)
   draw.set(name, "rgb", COLOURS.accent)
   local about = text(parent, FONTS.small, PAD, 64, INNER_W, 42)
   draw.set(about, "rgb", COLOURS.mutedText)
-  return function(icon, info, background, border)
-    icontile.place(tile, PAD, 12, ICON, background, border)
+  return function(icon, info, background, border, debuff)
+    icontile.place(tile, PAD, 12, ICON, background, border, debuff)
     draw.set(tile.icon, "hidden", icon == nil)
     if icon ~= nil then
       draw.icon(tile.icon, icon)
@@ -178,7 +178,7 @@ local function rules(layer, tab, popup)
         return art and art[field]
       end,
       above = function(field)
-        return tab.rowLook(shown.def.row, field)
+        return tab.rowLook(shown.sprite, shown.def, field)
       end,
       set = function(field, value, unsaved)
         if saved.setAuraIcon(shown.sprite, field, value, unsaved) then
@@ -241,8 +241,9 @@ function buffpanel.create(tab, x)
     draw.size(back, W, h)
     draw.size(line, 1, h)
     if t ~= nil then
-      local background, border = tab.look(t.sprite, t.def.row, "background"), tab.look(t.sprite, t.def.row, "border")
-      showHeader(tab.icon(t.sprite), tab.info(t.sprite), background, border)
+      local background, border = tab.look(t.sprite, t.def, "background"), tab.look(t.sprite, t.def, "border")
+      local debuff = bufftabs.kindOf(t.def, t.sprite) ~= "buffs"
+      showHeader(tab.icon(t.sprite), tab.info(t.sprite), background, border, debuff)
       showRules(t)
     end
     return TOP + h

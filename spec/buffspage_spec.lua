@@ -5,6 +5,7 @@ local buffspage = require("src/options/buffspage")
 local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 
@@ -90,6 +91,11 @@ local function open(info, catalog, room)
     end,
     refresh = function()
       refreshed.count = refreshed.count + 1
+    end,
+    -- What a row's bars draw at while they match, as one as wide as its unit frame does.
+    widthOf = function(row)
+      local bars = saved.auraTimers(row)
+      return bars.match and 333 or bars.width
     end,
   }, {})
   page.open()
@@ -336,7 +342,7 @@ describe("buffspage", function()
   )
 
   it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
-    local _, saved, _, layer = open()
+    local _, saved, _, layer, body = open()
     assert.is_nil(fake.find(function(_, d)
       return d.content == "K"
     end))
@@ -345,7 +351,7 @@ describe("buffspage", function()
     click(tileEdge(ANTIFIRE))
     assert.is_true(shows("Keep a tile while missing"))
     fake.tick(fake.find(function(_, d)
-      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer
+      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer and d.parent ~= body
     end))
     assert.is_true(saved.keepsUp(ANTIFIRE))
     assert.is_not_nil(fake.find(function(_, d)
@@ -436,6 +442,37 @@ describe("buffspage", function()
       { own.background, own.border }
     )
     assert.is_false(row.border.outside)
+  end)
+
+  it("sets a debuff row's border with the icons' own selector, starting from the orange one", function()
+    local page, saved = open()
+    fake.press("Debuffs on you")
+    assert.is_false(shows("Buff icons"))
+    openColour(page, "Border")
+    samples.stepUp("Width")
+    fake.press("Rounded")
+    local row = saved.auraTimers("playerDebuffs")
+    assert.are.equal(tileborder.new(0xff8a1f, 2, false, true), row.border)
+    fake.hook(samples.chip("White"), "ONCLICK")
+    assert.are.same({ 0xffffff, "default" }, { row.border.colour, saved.auraTimers("targetDebuffs").border })
+    fake.hook(samples.chip("Default"), "ONCLICK")
+    assert.are.equal("default", row.border)
+  end)
+
+  it("matches debuff bars to what they are anchored to until a width is typed", function()
+    local _, saved = open()
+    fake.press("You inflict")
+    fake.press("Bars")
+    local row = saved.auraTimers("targetDebuffs")
+    assert.is_true(row.match)
+    -- Shown as it draws, and stepped from there.
+    samples.stepUp("Bar width")
+    assert.are.same({ false, 334 }, { row.match, row.width })
+    samples.pick("Match anchored parent")
+    assert.is_true(row.match)
+    fake.press("Buffs on you")
+    fake.press("Bars")
+    assert.is_false(saved.auraTimers("combatBuffs").match)
   end)
 
   it("leaves a half typed hex colour alone as the page redraws each tick", function()
@@ -617,15 +654,12 @@ describe("buffspage", function()
     end
   end)
 
-  it("shows each tab's own icon style under its icons, building the page once and writing nothing redrawn", function()
+  it("offers bars under the icons on Buffs on you alone, building the page once and writing nothing redrawn", function()
     local page, saved, _, layer = open()
     assert.is_true(shows("Buff icons"))
-    assert.is_false(shows("Debuff border"))
     local built = fake.live(layer)
     fake.press("You inflict")
-    assert.are.same({ false, true }, { shows("Buff icons"), shows("Debuff border") })
-    fake.press("White")
-    assert.are.equal("white", saved.appearance().debuffEdge)
+    assert.is_false(shows("Buff icons"))
     fake.press("Debuffs on you")
     fake.press("Buffs on you")
     fake.press("With bars")
@@ -705,14 +739,14 @@ describe("buffspage", function()
   end)
 
   it("shows a buff only with the styles and hands picked in its panel, tagging its icon", function()
-    local _, saved, _, layer = open()
+    local _, saved, _, layer, body = open()
     click(tileEdge(BONE_SHIELD))
     fake.press("Only these")
     assert.are.same({ magic = true }, saved.auraRule("buffs", BONE_SHIELD).styles)
     assert.is_true(shows("MG"))
     local boxes = {}
     for _, c in ipairs(fake.created) do
-      if c.check and c.width == 20 and fake.shown(c) and c.parent ~= layer then
+      if c.check and c.width == 20 and fake.shown(c) and c.parent ~= layer and c.parent ~= body then
         boxes[#boxes + 1] = c
       end
     end
@@ -895,16 +929,28 @@ describe("buffspage", function()
     assert.are.same({ true, true }, { shows("Scripture of Jas"), shows("Items") })
   end)
 
-  it("shows the game's buff bars again from the tabs whose rows stand in for them", function()
+  it("shows the game's buff bars and its debuff bars again, each from the top of its own tab", function()
     local _, saved = open()
+    local function hidden()
+      return { saved.appearance().hideBuffBars, saved.appearance().hideDebuffBars }
+    end
+    -- How far the check's name is above the first group of icons, by that group's note.
+    local function above(name, note)
+      local first = fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find(note, 1, true) ~= nil
+      end)
+      return first.y - samples.label(name).y
+    end
+    assert.is_true(above("Hide game buff bars", "Above the cooldowns row") > 20)
     fake.press("Hide game buff bars")
-    assert.is_false(saved.appearance().hideBuffBars)
+    assert.are.same({ false, true }, hidden())
     fake.press("Debuffs on you")
-    assert.is_true(shows("Hide game buff bars"))
-    fake.press("Hide game buff bars")
-    assert.is_true(saved.appearance().hideBuffBars)
+    assert.are.same({ false, true }, { shows("Hide game buff bars"), shows("Hide game debuff bars") })
+    assert.is_true(above("Hide game debuff bars", "Below the player frame") > 20)
+    fake.press("Hide game debuff bars")
+    assert.are.same({ false, false }, hidden())
     fake.press("You inflict")
-    assert.is_false(shows("Hide game buff bars"))
+    assert.are.same({ false, false }, { shows("Hide game buff bars"), shows("Hide game debuff bars") })
   end)
 
   it("adds any number of buff bars, scrolling the list to the newest past its height", function()
@@ -953,6 +999,7 @@ describe("buffspage", function()
         return x, y
       end,
       refresh = function() end,
+      widthOf = function() end,
     }, {})
     page.open()
     local listed, shown, bottom = 0, 0, 0

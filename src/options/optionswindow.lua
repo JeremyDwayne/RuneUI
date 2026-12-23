@@ -115,8 +115,10 @@ function optionswindow.create(root, deps)
       toScreen = function(x, y)
         return window.root.x + PAGE_X + x, window.root.y + PAGE_Y + y
       end,
+      -- How wide the bars of a resource bar or aura row draw, or nil for a custom buff group with no buffs, which has
+      -- no element.
       widthOf = function(name)
-        return deps.elements[name].width()
+        return deps.elements[name] and deps.elements[name].width()
       end,
       -- An ability's { name, icon }.
       ability = function(key)

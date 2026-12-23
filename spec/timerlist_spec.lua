@@ -99,10 +99,10 @@ describe("timerlist", function()
     assert.are.same({ false, true, true }, { filled(tileicon.BACKGROUND), filled(0x445566), filled(0xffffff) })
   end)
 
-  it("draws a debuff's ring inside the black edge round its icon, so its bar keeps one outline", function()
+  it("draws a debuff's border inside a black line round its icon, so its bar keeps one outline", function()
     local list = timerlist.create(host(), nil, true)
     local shown = entries()
-    shown[2].ring = 0xf08a24
+    shown[2].edge, shown[2].debuff = tileborder.new(0xf08a24, 1, false), true
     -- The second bar's part that match picks, as its box, or false.
     local function box(match)
       local c = fake.find(function(c, d)
@@ -128,8 +128,8 @@ describe("timerlist", function()
     end
     list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, { 1, 23, 18, 18 }, { 2, 24, 16, 16 }, { 2, 24, 16, 16 } }, boxes())
-    -- The same bar holding a buff next has no ring.
-    shown[2].ring = nil
+    -- The same bar holding a buff next has the list's border alone.
+    shown[2].edge, shown[2].debuff = nil, false
     list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, false, { 1, 23, 18, 18 }, { 1, 23, 18, 18 } }, boxes())
   end)

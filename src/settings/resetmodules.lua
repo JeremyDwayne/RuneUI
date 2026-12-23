@@ -14,7 +14,8 @@ end
 table.move(savedappearance.HIGHLIGHTS, 1, #savedappearance.HIGHLIGHTS, #STYLE + 1, STYLE)
 
 -- The Buffs page's fields and label groups: its own and each row's.
-local BUFFS = { "auraBars", "hideBuffBars", "buffRows", "playerDebuffs", "targetDebuffs", "missingBuffs", "debuffEdge" }
+local BUFFS =
+  { "auraBars", "hideBuffBars", "hideDebuffBars", "buffRows", "playerDebuffs", "targetDebuffs", "missingBuffs" }
 local BUFF_LABELS = {}
 for _, row in ipairs(aurarows) do
   BUFFS[#BUFFS + 1] = row.name .. "Icon"
@@ -112,6 +113,7 @@ resetmodules.LIST = {
       "targetPlateSide",
       "targetPlateAlign",
       "targetPlatePer",
+      "targetPlateIcon",
       "shortBossNames",
       "plateFont",
       "plateTextSize",

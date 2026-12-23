@@ -1,9 +1,11 @@
 -- The settings rows of a src/settings/timerbars record, which the Buffs page's Display and the Cooldown manager's
 -- Look tab share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and way to grow down
 -- the left and whether each bar shows its icon and name, which end the longest sits at, the bar colour and the icons'
--- background and border down the right. An aura row's form also sets which way its icons grow, how many go in a line,
--- and their background and border, while it is Icons, and while it is Bars where each bar's colour comes from and,
--- while that is its combat style, each style's colour.
+-- background and border down the right.
+--
+-- An aura row's form also sets which way its icons grow, how many go in a line, and their background and border, while
+-- it is Icons, and while it is Bars whether they match the width of what the row is anchored to, where each bar's
+-- colour comes from and, while that is its combat style, each style's colour.
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local grows = require("src/lib/grows")
@@ -14,14 +16,17 @@ local timerbars = require("src/settings/timerbars")
 local timerform = {}
 
 -- The rows over the style colours.
-local ROWS = 7
+local ROWS = 8
 local SKIP = { kind = "skip", count = 1 }
+local MATCHES = { { id = false, label = "Own width" }, { id = true, label = "Match anchored parent" } }
+local MATCH_W = 190
 
 -- The rows on parent in two columns over box, { x, y, w, rowH }, the right column's first left to the caller. popup
 -- and view are as src/ui/form takes them. deps: { get(), the record shown; set(field, value, unsaved), saving one of
 -- its fields; kind, "aura" or "cooldown", for the Default bar colour; look, the src/options/tilelook rows of the icons;
--- and for an aura row styleColour, { get(name), set(name, rgb, unsaved) }, the combat styles' colours }. Returns {
--- show(), h() }: show draws the record, and h gives the height of the rows it shows.
+-- and for an aura row width(), how wide its bars draw, and styleColour, { get(name), set(name, rgb, unsaved) }, the
+-- combat styles' colours }. Returns { show(), h() }: show draws the record, and h gives the height of the rows it
+-- shows.
 function timerform.create(parent, box, popup, deps, view)
   local field = form.fields(function(name)
     return deps.get()[name]
@@ -71,10 +76,23 @@ function timerform.create(parent, box, popup, deps, view)
       styleRow("Defensive", "defensive"),
     }, view)
   end
+  local width = { limits = timerbars.WIDTH }
+  if deps.width ~= nil then
+    -- A matching width shows as it draws, and typing over it gives the bars their own.
+    width.get = deps.width
+    width.set = function(n)
+      deps.set("match", false)
+      deps.set("width", n)
+    end
+    width.faded = function()
+      return deps.get().match
+    end
+  end
   local rows = form.columns(bars, box, popup, {
     SKIP,
     field("dropdown", "Bar style", "style", { choices = timerbars.STYLES }),
-    field("stepper", "Bar width", "width", { limits = timerbars.WIDTH }),
+    deps.width ~= nil and field("dropdown", "Width from", "match", { choices = MATCHES, boxW = MATCH_W }),
+    field("stepper", "Bar width", "width", width),
     field("stepper", "Bar height", "height", { limits = timerbars.HEIGHT }),
     growrows.create(field, "Bars", { name = "grow", row = { choices = grows.WAYS } }, {
       name = "barsPer",

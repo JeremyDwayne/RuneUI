@@ -34,22 +34,45 @@ describe("icontile", function()
   end)
 
   it(
-    "shows nothing behind the icon on a clear background but its border and ring, repainted only on a change",
+    "shows nothing behind the icon on a clear background but its border, lined for a debuff, repainted on a change",
     function()
       local tile = icontile.create(fake.component(), true)
       local clear, border = colour.with(0x8f8674, 0), tileborder.new(0xffffff, 2, true)
-      icontile.place(tile, 10, 10, 40, clear, border, 0xff8a1f)
+      icontile.place(tile, 10, 10, 40, clear, border, true)
       -- The edge still takes the mouse for the tooltip.
       assert.are.same({ 0, 0, true }, { tile.edge.alpha, tile.background.alpha, fake.shown(tile.edge) })
-      assert.is_false(fake.shown(tile.ring))
-      assert.are.same({ { 8, 8, 44, 44 }, 8 }, { box(tile.frame), #tile.frame.rects })
+      assert.is_false(fake.shown(tile.band))
+      assert.are.same({ { 7, 7, 46, 46 }, 8 }, { box(tile.frame), #tile.frame.rects })
       fake.writes = 0
-      icontile.place(tile, 10, 10, 40, clear, border, 0xff8a1f)
+      icontile.place(tile, 10, 10, 40, clear, border, true)
       assert.are.equal(0, fake.writes)
       icontile.place(tile, 10, 10, 40, nil, SQUARE)
       assert.are.same({ 1, 1, false }, { tile.edge.alpha, tile.background.alpha, fake.shown(tile.frame) })
     end
   )
+
+  it("puts a dark line outside a debuff's border, keeping its labels where a buff's are", function()
+    local tile = icontile.create(fake.component(), true)
+    icontile.place(tile, 10, 20, 40, nil, tileborder.DEBUFF, true)
+    assert.are.same({ { 10, 20, 40, 40 }, { 11, 21, 38, 38 }, { 12, 22, 36, 36 } }, {
+      box(tile.edge),
+      box(tile.band),
+      box(tile.icon),
+    })
+    assert.are.same({ 0x000000, 0xff8a1f }, { tile.edge.rgb, tile.band.rgb })
+    assert.are.same({ 10, 20, 40 }, { icontile.labelBox(tile, false) })
+    icontile.place(tile, 10, 20, 40, nil, tileborder.new(0x445566, 3, true), true)
+    assert.are.same({ { 6, 16, 48, 48 }, { 7, 17, 46, 46 }, { 10, 20, 40, 40 } }, {
+      box(tile.edge),
+      box(tile.band),
+      box(tile.icon),
+    })
+    -- A buff next in the same tile has none, nor does a border with a dark line of its own.
+    icontile.place(tile, 10, 20, 40, nil, SQUARE)
+    assert.is_false(fake.shown(tile.band))
+    icontile.place(tile, 10, 20, 40, nil, tileborder.HUD.rounded, true)
+    assert.are.same({ false, { 12, 22, 36, 36 } }, { fake.shown(tile.band), box(tile.icon) })
+  end)
 
   it("moves the box labels sit in past a wide border, and the one they sit round out with it", function()
     local tile = icontile.create(fake.component())

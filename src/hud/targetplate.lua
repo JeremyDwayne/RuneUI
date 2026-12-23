@@ -91,12 +91,12 @@ function targetplate.create(root, deps)
     bar.update(model)
   end
 
-  -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons
-  -- where the look puts them. timers is that row's src/settings/timerbars record, and bars draws each one's time under
-  -- it.
+  -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons, of
+  -- the look's own size and place. timers is that row's src/settings/timerbars record, and bars draws each one's time
+  -- under it.
   function p.debuffs(models, bars, timers)
     shape.background, shape.border = timers.background, timers.border
-    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border"), look.auras.targetDebuffs.size)
+    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
     icons.update(live and models or NONE, bars, shape)
   end
 
@@ -108,17 +108,18 @@ function targetplate.create(root, deps)
     look = newLook
     spot = look.plates.debuffs
     shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
-    local own = {}
+    local own, iconLook = {}, {}
     for field, value in pairs(look) do
-      own[field] = value
+      own[field], iconLook[field] = value, value
     end
+    iconLook.auras = { targetDebuffs = { size = spot.size } }
     own.border, own.labels = "rounded", hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
     height = points + TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
     own.frames = { target = { width = targetplate.W, height = height, value = percentW } }
     bar.setLook(own)
-    icons.setLook(look)
+    icons.setLook(iconLook)
   end
 
   -- Moves the health on by seconds, each logic tick, doing nothing while it is still.

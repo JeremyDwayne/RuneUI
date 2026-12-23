@@ -37,7 +37,7 @@ savedappearance.PLATE_SIDES = {
   { id = "right", label = "Right" },
 }
 savedappearance.PLATE_PER = { min = 1, max = 10 }
--- The range of an aura row's icon size.
+-- The range of an aura row's icon size, and of the icons on the target's nameplate.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 savedappearance.ACTION_BARS = 5
@@ -55,9 +55,11 @@ savedappearance.RECENT_COLOURS = 5
 -- Each appearance field, with its default.
 local FIELDS = {
   texture = fields.option(savedappearance.TEXTURES, "vertical"),
-  -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
+  -- The game's target panel, buff bar, debuff bar and cast bar are hidden until chosen otherwise, since RuneUI draws
+  -- each.
   hideTargetPanel = fields.bool(true),
   hideBuffBars = fields.bool(true),
+  hideDebuffBars = fields.bool(true),
   hideCastBar = fields.bool(true),
   -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
   globalSwipe = fields.bool(true),
@@ -86,12 +88,13 @@ local FIELDS = {
   nameplates = fields.bool(true),
   enemyNames = fields.bool(true),
   -- Draws the target's nameplate, and where the debuffs go on it: the side, for the top and bottom the end they start
-  -- from, and how many to a row. Six of the size they start at are as wide as the nameplate.
+  -- from, how many to a row and how big. Six of the size they start at are as wide as the nameplate.
   targetPlate = fields.bool(true),
   targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
   targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
   targetPlateAlign = fields.option(labels.ALIGNS, "left"),
   targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
+  targetPlateIcon = fields.strict(savedappearance.AURA_ICON, 30),
   -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
   shortBossNames = fields.bool(true),
   -- Shows the damage meter, which reads the game's Metrics window during a fight.
@@ -136,7 +139,6 @@ local FIELDS = {
   prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
   prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
   prayerText = fields.option(frames.PRAYER, "points"),
-  debuffEdge = fields.option(styling.DEBUFF_EDGES, "orange"),
   -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and how
   -- bright each draws in percent.
   restyleWindows = fields.bool(false),

@@ -122,7 +122,7 @@ function modules.hides(on, look, into, docked)
   into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.buffRows
-  into.debuffs = look.hideBuffBars and on.playerDebuffs
+  into.debuffs = look.hideDebuffBars and on.playerDebuffs
   return into
 end
 

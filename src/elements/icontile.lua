@@ -1,5 +1,5 @@
 -- An icon in its border over a background, as an aura row, a timer bar, a cooldown bar and the ammo icon draw one. A
--- debuff's has a coloured ring between the two.
+-- debuff's has a dark line outside its border, so it stands out on any ground.
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
@@ -25,14 +25,14 @@ function icontile.addFrame(tile)
   tile.all[1] = tile.frame
 end
 
--- Builds a tile's components on layer, unplaced: { layer, edge, ring, background, icon, clip, frame }, ring nil without
--- ringed and clip, a src/elements/zoomicon layer the icon can zoom in, nil without clipped. edge and ring fill the tile
--- under the background, which leaves only their edges in sight.
-function icontile.create(layer, ringed, clipped)
+-- Builds a tile's components on layer, unplaced: { layer, edge, band, background, icon, clip, frame }, band nil
+-- unless debuffs says the tile can show one, and clip, a src/elements/zoomicon layer the icon can zoom in, nil without
+-- clipped. edge and band fill the tile under the background, which leaves only their edges in sight.
+function icontile.create(layer, debuffs, clipped)
   local tile = {
     layer = layer,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    ring = ringed and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
+    band = debuffs and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
   }
   if clipped then
@@ -47,50 +47,54 @@ function icontile.create(layer, ringed, clipped)
   for _, part in ipairs({ tile.edge, tile.background, tile.icon }) do
     tile.all[#tile.all + 1] = part
   end
-  tile.all[#tile.all + 1] = tile.ring
+  tile.all[#tile.all + 1] = tile.band
   -- The icon comes before the layer that holds it, as a tile destroyed goes in this order.
   tile.all[#tile.all + 1] = tile.clip
   return tile
 end
 
--- How far border reaches out of an icon size pixels square, 0 for one inside it.
-function icontile.reach(border, size)
-  return border.outside and tileborder.drawn(border, size) or 0
+-- How far border reaches out of an icon size pixels square, a debuff's when debuff is true, 0 for one inside it.
+function icontile.reach(border, size, debuff)
+  return border.outside and tileborder.drawn(border, size, debuff) or 0
 end
 
--- Paints tile's border, and its debuff's ring or nil, on its frame, with nothing behind the icon. Painted again only
--- when one of them changes.
-local function paintFrame(tile, border, width, out, ring)
+-- Paints tile's border on its frame, with nothing behind the icon and lined with a dark line outside it. Painted again
+-- only when one of them changes.
+local function paintFrame(tile, border, width, out, lined)
   local frame = tile.frame
   pos(frame, tile.x - out, tile.y - out)
   local side, painted = tile.size + 2 * out, tile.painted
-  if painted.border == border and painted.side == side and painted.ring == ring then
+  if painted.border == border and painted.side == side and painted.lined == lined then
     return
   end
-  painted.border, painted.side, painted.ring = border, side, ring
+  painted.border, painted.side, painted.lined = border, side, lined
   draw.size(frame, side, side)
   frame:Clear()
   if border.rounded and width > 0 then
     boxborder.paint(frame, 0, 0, side, side, draw.rgba(border.colour), width - 1)
   elseif width > 0 then
-    highlight.frame(frame, 0, 0, side, side, width, draw.rgba(border.colour))
-  end
-  if ring ~= nil then
-    highlight.frame(frame, width, width, side - 2 * width, side - 2 * width, 1, draw.opaque(ring))
+    local line = lined and 1 or 0
+    if lined then
+      highlight.frame(frame, 0, 0, side, side, line, draw.opaque(COLOURS.border))
+    end
+    highlight.frame(frame, line, line, side - 2 * line, side - 2 * line, width - line, draw.rgba(border.colour))
   end
 end
 
 -- Shows tile at x, y in its layer, size pixels square, on background, a src/lib/colour or nil for the default, in
--- border, a src/settings/tileborder, and inside that a ring of the colour ring, or nil for none.
+-- border, a src/settings/tileborder, and a debuff's when debuff is true.
 -- left, top and side are then the box inside its border, where what draws over the icon goes, inset how far the icon
 -- sits in from the tile's sides and out how far the border reaches past them, never on a tile with snug set, such as a
 -- timer bar's, where the bar meets the icon.
-function icontile.place(tile, x, y, size, background, border, ring)
+function icontile.place(tile, x, y, size, background, border, debuff)
   background = background or tileicon.BACKGROUND
-  local width = tileborder.drawn(border, size)
-  local out = tile.snug and 0 or icontile.reach(border, size)
-  local inner = width - out
-  local inset = inner + (ring and 1 or 0)
+  local width = tileborder.drawn(border, size, debuff)
+  local out = tile.snug and 0 or icontile.reach(border, size, debuff)
+  local inset = width - out
+  -- A rounded border has its own dark line. What draws over the icon starts a pixel into the border of one lined, which
+  -- keeps the labels where every other icon has them.
+  local lined = debuff == true and not border.rounded
+  local inner = math.max(0, inset - (lined and 1 or 0))
   tile.x, tile.y, tile.size, tile.inset, tile.out = x, y, size, inset, out
   tile.left, tile.top, tile.side = x + inner, y + inner, size - 2 * inner
 
@@ -102,18 +106,19 @@ function icontile.place(tile, x, y, size, background, border, ring)
     set(tile.edge, "alpha", framed and 0 or 1)
   end
   set(tile.edge, "hidden", false)
-  set(tile.edge, "rgb", border.colour)
+  set(tile.edge, "rgb", lined and COLOURS.border or border.colour)
   pos(tile.edge, x - out, y - out)
-  draw.size(tile.edge, size + 2 * out, size + 2 * out)
-  if tile.ring ~= nil then
-    set(tile.ring, "hidden", ring == nil or clear)
-    set(tile.ring, "rgb", ring or COLOURS.border)
-    pos(tile.ring, tile.left, tile.top)
-    draw.size(tile.ring, tile.side, tile.side)
+  local reach = size + 2 * out
+  draw.size(tile.edge, reach, reach)
+  if tile.band ~= nil then
+    set(tile.band, "hidden", not lined or framed or width == 0)
+    set(tile.band, "rgb", border.colour)
+    pos(tile.band, x - out + 1, y - out + 1)
+    draw.size(tile.band, reach - 2, reach - 2)
   end
   set(tile.frame, "hidden", not framed)
   if framed then
-    paintFrame(tile, border, width, out, clear and ring or nil)
+    paintFrame(tile, border, width, out, lined)
   end
   local side = size - 2 * inset
   set(tile.background, "hidden", false)

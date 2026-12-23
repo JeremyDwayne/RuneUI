@@ -118,12 +118,15 @@ describe("nameplates page", function()
     assert.is_truthy(label("5,580 / 9,000"))
     pick("Bottom right")
     samples.stepUp("Debuffs per row")
+    samples.stepUp("Debuff size")
     local a = saved.appearance()
-    assert.are.same({ "max", "bottom", "right", 7 }, {
+    assert.are.same({ "max", "bottom", "right", 7, 31, 30 }, {
       a.targetPlateHealth,
       a.targetPlateSide,
       a.targetPlateAlign,
       a.targetPlatePer,
+      a.targetPlateIcon,
+      a.targetDebuffsIcon,
     })
     pick("Top")
     assert.are.same({ "top", "center" }, { saved.appearance().targetPlateSide, saved.appearance().targetPlateAlign })

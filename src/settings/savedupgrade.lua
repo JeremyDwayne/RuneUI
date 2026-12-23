@@ -21,7 +21,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 21
+local VERSION = 22
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -709,6 +709,33 @@ local function keepSquare(store)
   store.set("appearance", look)
 end
 
+-- The colours a debuff's border was picked from besides orange, how wide the profiles a player starts from saved their
+-- debuff bars, as wide as their unit frames, and the frame each row hangs from.
+local DEBUFF_EDGES = { yellow = 0xffea00, white = 0xffffff, blue = 0x3a8dde }
+local STARTED_WIDTH = 220
+local DEBUFF_FRAMES = { playerDebuffs = "player", targetDebuffs = "target" }
+
+-- Keeps the colour of a profile's debuff borders, now a border of each debuff row, the size of the debuffs on the
+-- target's nameplate, whether the game's debuff bar shows, which had one setting with its buff bar, and the width of
+-- debuff bars that the player chose or hung from something other than their unit frame.
+local function keepDebuffs(store)
+  local look, timers, anchors = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("anchors"))
+  look.hideDebuffBars, look.targetPlateIcon = look.hideBuffBars, look.targetDebuffsIcon
+  local edge = DEBUFF_EDGES[look.debuffEdge]
+  look.debuffEdge = nil
+  store.set("appearance", look)
+  for row, frame in pairs(DEBUFF_FRAMES) do
+    local bars, anchor = tableOr(timers[row]), anchors[row]
+    bars.border = bars.border or edge
+    local chosen = bars.width ~= nil and bars.width ~= STARTED_WIDTH
+    if bars.show == "bars" and (chosen or anchor and tableOr(anchor).target ~= frame) then
+      bars.match = false
+    end
+    timers[row] = bars
+  end
+  store.set("auraTimers", timers)
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -736,6 +763,7 @@ local STEPS = {
   { to = 19, run = keepLowBars },
   { to = 20, run = joinGrow },
   { to = 21, run = keepSquare },
+  { to = 22, run = keepDebuffs },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.

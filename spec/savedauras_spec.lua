@@ -164,7 +164,7 @@ describe("savedauras", function()
     local store = fakeStore({ auraTimers = { playerDebuffs = { show = "bars", width = 9000, grow = "sideways" } } })
     local s = savedauras.load(store)
     local debuffs = s.auraTimers("playerDebuffs")
-    assert.are.same({ "bars", 400, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
+    assert.are.same({ "bars", 1000, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
     assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "grow", "centerdown"))
@@ -172,10 +172,42 @@ describe("savedauras", function()
     assert.is_true(s.setAuraTimer("combatBuffs", "colourBy", "row"))
     assert.is_false(s.setAuraTimer("combatBuffs", "colourBy", "rainbow"))
     assert.are.same(
-      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin", colourBy = "row" } },
+      { playerDebuffs = { show = "bars", width = 1000 }, combatBuffs = { style = "thin", colourBy = "row" } },
       store.data.auraTimers
     )
     assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
+  end)
+
+  it("matches a debuff row's bars to what it is anchored to until the player gives them a width", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local function matches()
+      return { s.auraTimers("playerDebuffs").match, s.auraTimers("targetDebuffs").match }
+    end
+    assert.are.same({ true, true, false }, { matches()[1], matches()[2], s.auraTimers("combatBuffs").match })
+    s.setAuraTimer("playerDebuffs", "match", false)
+    s = savedauras.load(store)
+    assert.are.same({ false, true }, matches())
+    assert.are.same({ playerDebuffs = { match = false } }, store.data.auraTimers)
+  end)
+
+  it("gives a debuff in a custom group its own row's border until the group has one", function()
+    local s = savedauras.load(fakeStore())
+    local name = s.addBuffGroup()
+    local white, gold = tileborder.new(0xffffff, 2, false), tileborder.new(0xf2c66d, 1, false)
+    local function borders()
+      local out = {}
+      for i, kind in ipairs({ "buffs", "player", "target" }) do
+        out[i] = s.rowTile(name, "border", kind)
+      end
+      return out
+    end
+    assert.are.same({ tileborder.HUD.square, tileborder.DEBUFF, tileborder.DEBUFF }, borders())
+    s.setAuraTimer("targetDebuffs", "border", white)
+    assert.are.same({ tileborder.HUD.square, tileborder.DEBUFF, white }, borders())
+    assert.are.equal(white, s.rowTile("targetDebuffs", "border", "target"))
+    s.setAuraTimer(name, "border", gold)
+    assert.are.same({ gold, gold, gold }, borders())
   end)
 
   it("keeps each buff's bar colour and each combat style's across loads, a style's starting as the game's", function()

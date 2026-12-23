@@ -44,6 +44,7 @@ describe("savedappearance", function()
       hideTargetPanel = true,
       hideCastBar = false,
       hideBuffBars = true,
+      hideDebuffBars = true,
       auraBars = true,
       globalSwipe = true,
       swipeOpacity = 45,
@@ -62,6 +63,7 @@ describe("savedappearance", function()
       targetPlateSide = "top",
       targetPlateAlign = "left",
       targetPlatePer = 6,
+      targetPlateIcon = 30,
       shortBossNames = true,
       meter = false,
       minimapButton = true,
@@ -133,7 +135,6 @@ describe("savedappearance", function()
       playerDebuffsIcon = 30,
       targetDebuffsIcon = 30,
       labels = savedappearance.defaults().labels,
-      debuffEdge = "orange",
       restyleWindows = true,
       windowFrameColour = "default",
       windowFrameBrightness = 30,
@@ -275,10 +276,9 @@ describe("savedappearance", function()
     local reloaded = savedappearance.load(store).appearance()
     assert.are.equal(40, reloaded.upkeepBuffsIcon)
     assert.are.equal(math.type(40), math.type(reloaded.upkeepBuffsIcon))
-    local bad = savedappearance
-      .load(fakeStore({ appearance = { combatBuffsIcon = 17, playerDebuffsIcon = 30.5, debuffEdge = "red" } }))
-      .appearance()
-    assert.are.same({ 40, 30, "orange" }, { bad.combatBuffsIcon, bad.playerDebuffsIcon, bad.debuffEdge })
+    local bad =
+      savedappearance.load(fakeStore({ appearance = { combatBuffsIcon = 17, playerDebuffsIcon = 30.5 } })).appearance()
+    assert.are.same({ 40, 30 }, { bad.combatBuffsIcon, bad.playerDebuffsIcon })
   end)
 
   it("starts an aura row's time and stacks at the text size an earlier save gave the row", function()
@@ -354,14 +354,17 @@ describe("savedappearance", function()
     assert.is_false(savedappearance.load(store).appearance().hideCastBar)
   end)
 
-  it("hides the game's buff bars and draws plain aura icons until chosen otherwise", function()
+  it("hides the game's buff and debuff bars and draws plain aura icons until chosen otherwise", function()
     local store = fakeStore()
+    local function shown()
+      local a = savedappearance.load(store).appearance()
+      return { a.hideBuffBars, a.hideDebuffBars, a.auraBars }
+    end
+    assert.are.same({ true, true, false }, shown())
     local s = savedappearance.load(store)
-    assert.are.same({ true, false }, { s.appearance().hideBuffBars, s.appearance().auraBars })
-    s.setAppearance("hideBuffBars", false)
+    s.setAppearance("hideDebuffBars", false)
     s.setAppearance("auraBars", true)
-    local reloaded = savedappearance.load(store)
-    assert.are.same({ false, true }, { reloaded.appearance().hideBuffBars, reloaded.appearance().auraBars })
+    assert.are.same({ true, false, true }, shown())
   end)
 
   it("keeps the last five custom colours newest first, each once, across a reload", function()

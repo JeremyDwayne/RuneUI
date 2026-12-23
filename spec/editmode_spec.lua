@@ -973,6 +973,36 @@ describe("edit mode", function()
     end
   end)
 
+  it("has a debuff row's bars match the frame they hang from, and offers it to no row of icons", function()
+    local elements, saved, window = enterEditMode(function(root)
+      return {
+        playerDebuffs = view.auraRow(root, view.AURA_STYLES.playerDebuffs, view.tooltip(root), function()
+          return {}
+        end),
+      }
+    end)
+    local debuffs = elements.playerDebuffs
+    hover(debuffs)
+    assert.is_false(shows("Match parent"))
+    saved.setAuraTimer("playerDebuffs", "show", "bars")
+    saved.setAuraTimer("playerDebuffs", "match", false)
+    saved.setAuraTimer("playerDebuffs", "width", 120)
+    -- As the HUD redraws its rows.
+    local function redraw()
+      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, false, saved.auraTimers("playerDebuffs"))
+      window.placeAll()
+    end
+    redraw()
+    hover(debuffs)
+    fake.press("Match parent")
+    redraw()
+    assert.are.same({ true, elements.player.bounds.w }, { saved.auraTimers("playerDebuffs").match, debuffs.width() })
+    hover(debuffs)
+    fake.press("Match parent")
+    local bars = saved.auraTimers("playerDebuffs")
+    assert.are.same({ false, elements.player.bounds.w }, { bars.match, bars.width })
+  end)
+
   it("sets every bar of the stack bars group from the group's button, and offers it to no bar at a side", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true

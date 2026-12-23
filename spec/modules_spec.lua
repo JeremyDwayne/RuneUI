@@ -68,7 +68,7 @@ describe("modules", function()
   end)
 
   it("holds a game interface only while the module standing in for it and the setting that hides it are on", function()
-    local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true }
+    local look = { hideTargetPanel = true, hideCastBar = true, hideBuffBars = true, hideDebuffBars = true }
     local all = modules.state(settings.load(fakeStore()), {})
     local held = { targetPanel = true, targetLock = true, castBar = true, buffs = true, debuffs = true }
     assert.are.same(held, modules.hides(all, look, {}))
@@ -76,8 +76,9 @@ describe("modules", function()
     assert.are.same(none, modules.hides(only(), look, {}))
     local mixed = { targetPanel = false, targetLock = true, castBar = false, buffs = false, debuffs = true }
     assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
-    look.hideBuffBars = false
+    look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
+    assert.is_true(modules.hides(only("buffRows"), look, {}).buffs)
   end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()

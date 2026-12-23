@@ -377,26 +377,57 @@ describe("aurarow", function()
     end))
   end)
 
-  it("draws aura icons over the light icon background, ringing debuffs in the look's colour inside the edge", function()
+  it("draws aura icons over the light icon background, a debuff in its row's border inside a dark line", function()
     local row = view.auraRow(
       fake.component(),
       view.AURA_STYLES.targetDebuffs,
       view.tooltip(fake.component()),
       function() end
     )
-    local appearance = samples.appearance()
-    appearance.debuffEdge = "white"
-    row.setLook(style.look(appearance, nil))
-    row.update({ { sprite = 30098 } }, false)
     local function box(rgb, size)
       local c = fake.find(function(c, d)
         return d.parent == row.layer and d.rgb == rgb and d.width == size and d.height == size and fake.shown(c)
       end)
       return c and { c.x - row.bounds.x, c.y - row.bounds.y }
     end
+    row.update({ { sprite = 30098 } }, false, timerbars.read(nil))
     assert.are.same({ 0, 0 }, box(draw.COLOURS.border, 30))
-    assert.are.same({ 1, 1 }, box(0xffffff, 28))
+    assert.are.same({ 1, 1 }, box(0xff8a1f, 28))
     assert.are.same({ 2, 2 }, box(tileicon.BACKGROUND, 26))
+    row.update({ { sprite = 30098 } }, false, timerbars.read({ border = 0xffffff }))
+    assert.are.same({ 1, 1 }, box(0xffffff, 28))
+    -- The bar under a debuff's icon drains in its border's colour, or in grey for one too dark to see.
+    local function drains(rgb)
+      row.update({ { sprite = 30098, left = 5, fill = 1 } }, true, timerbars.read({ border = rgb }))
+      return fake.find(function(c, d)
+        return d.parent == row.layer and c.height == 2 and c.width == 28 and fake.shown(c)
+      end).rgb
+    end
+    assert.are.same({ 0x3a8dde, draw.COLOURS.dimText }, { drains(0x3a8dde), drains(0x1a1a1a) })
+  end)
+
+  it("makes a line of its bars as wide as asked while they match, across those side by side", function()
+    local row = auraRow()
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
+    local bars = timerbars.read({ show = "bars", width = 100, match = true })
+    assert.is_true(row.update(two, false, bars))
+    assert.are.same({ 100, 100 }, { row.matching(), row.width() })
+    row.fit(520)
+    assert.are.same({ 520, 520 }, { row.width(), row.bounds.w })
+    assert.is_false(row.update(two, false, bars))
+    -- Two to a line share the width, less the 8 between them.
+    bars.grow, bars.barsPer = "rightdown", 2
+    row.update(two, false, bars)
+    assert.are.equal(208, row.matching())
+    row.fit(520)
+    assert.are.same({ 256, 520 }, { row.width(), row.bounds.w })
+    -- Turned off it takes its own width again, which moves what is anchored to it.
+    bars.match = false
+    assert.is_true(row.update(two, false, bars))
+    assert.are.same({ 100 }, { row.width(), row.matching() })
+    row.update(two, false, nil)
+    assert.is_nil(row.matching())
   end)
 
   it("draws its icons on the row's background in the row's border, and one the player changed on its own", function()

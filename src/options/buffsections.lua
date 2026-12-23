@@ -1,6 +1,6 @@
 -- Display and Labels, under the Buffs page's icons. Display sets whether the tab's chosen HUD aura row shows as icons
--- or src/settings/timerbars bars, with the tab's icon style beside it, and whether the game's own bars stay hidden, and
--- Labels sets the row's labels.
+-- or src/settings/timerbars bars, and on the first tab whether icons have a bar under them. Labels sets the row's
+-- labels.
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -20,9 +20,8 @@ local PICK_X = 90
 local PICK_W = 140
 local PICK_H = 28
 local ROW_H = 38
--- The tick box at the right end of Display's heading, and how much of the line it and its name take.
-local CHECK = 20
-local HIDE_W = 200
+-- What the appearance's auraBars picks from.
+local BUFF_ICONS = { { id = false, label = "Plain" }, { id = true, label = "With bars" } }
 -- Every row has a Time and a Stacks label, so one table serves them all.
 local LABELS = { { id = "Time", label = "Time left" }, { id = "Stacks", label = "Stacks" } }
 
@@ -73,55 +72,20 @@ local function labelsSection(tab, x, w)
   return rows.show
 end
 
--- The dropdown of the icon style def, on a layer of its own over parent, w wide, beside Show as in box. Returns {
+-- The first tab's Buff icons dropdown, on a layer of its own over parent, w wide, beside Show as in box. Returns {
 -- layer, show }.
-local function iconStyle(tab, section, w, box, def)
-  local saved = tab.saved
+local function iconStyle(tab, section, w, box)
   local layer = draw.new(ui.Layer, section.layer)
   draw.size(layer, w, box.y + ROW_H)
+  local field = form.appearance(tab.saved, tab.changed)
   local row = form.columns(layer, box, section.popup, {}, {
-    {
-      kind = "dropdown",
-      label = def.label,
-      choices = def.choices,
-      get = function()
-        local value = saved.appearance()[def.field]
-        for _, choice in ipairs(def.choices) do
-          if choice.value == value then
-            return choice.id
-          end
-        end
-      end,
-      set = function(id)
-        local value = style.find(def.choices, id).value
-        if value ~= saved.appearance()[def.field] then
-          saved.setAppearance(def.field, value)
-          tab.changed()
-        end
-      end,
-    },
+    field("dropdown", "Buff icons", "auraBars", { choices = BUFF_ICONS }),
   }, section.view)
   return { layer = layer, show = row.show }
 end
 
--- The check that keeps the game's own buff and debuff bars hidden while RuneUI draws them, ending at right on
--- Display's heading line. Returns its redraw.
-local function hideCheck(tab, section, right)
-  local saved, left = tab.saved, right - HIDE_W
-  local hide = controls.check(section.layer, left, (PICK_H - CHECK) // 2, CHECK, function(ticked)
-    saved.setAppearance("hideBuffBars", ticked)
-    tab.changed()
-  end)
-  tab.scroll.wheel(hide.check)
-  local name = named(section.layer, "Hide game buff bars", left + CHECK + 10, 5, HIDE_W - CHECK - 10)
-  return function()
-    draw.hideAll({ hide.check, name }, not tab.def.gameBar)
-    hide.show(saved.appearance().hideBuffBars)
-  end
-end
-
 -- A button for each of the first tab's rows, shown on that tab only, then the chosen row's Show as and bar settings
--- beside the tab's icon style. Returns its redraw, which sets the section's height.
+-- beside that tab's icon style. Returns its redraw, which sets the section's height.
 local function displaySection(tab, x, w)
   local saved, state, scroll = tab.saved, tab.state, tab.scroll
   local section = scroll.section()
@@ -141,7 +105,6 @@ local function displaySection(tab, x, w)
     picks[i].row = row.id
     scroll.wheel(picks[i].bg)
   end
-  local showHide = hideCheck(tab, section, x + w)
   local box = { x = x, y = PICK_H + 10, w = w, rowH = ROW_H }
   local timers = timerform.create(layer, box, section.popup, {
     kind = "aura",
@@ -153,13 +116,16 @@ local function displaySection(tab, x, w)
         tab.changed()
       end
     end,
+    width = function()
+      return tab.widthOf(state.row) or saved.auraTimers(state.row).width
+    end,
     look = tilelook.rows({
       follow = { id = "default", label = "Default" },
       get = function(field)
         return saved.auraTimers(state.row)[field]
       end,
       above = function(field)
-        return timerbars.tile(nil, field)
+        return timerbars.tile(nil, field, tab.def.debuffs)
       end,
       set = function(field, value, unsaved)
         if saved.setAuraTimer(state.row, field, value or "default", unsaved) then
@@ -179,21 +145,14 @@ local function displaySection(tab, x, w)
     },
   }, section.view)
   -- Built last, so its list opens over the rows under it.
-  local styles = {}
-  for i, def in ipairs(bufftabs.ICON_STYLES) do
-    styles[i] = iconStyle(tab, section, x + w, box, def)
-  end
+  local icons = iconStyle(tab, section, x + w, box)
 
   return function()
     section.h = box.y + timers.h()
     timers.show()
-    showHide()
-    local asBars = saved.auraTimers(state.row).show == "bars"
-    for i, def in ipairs(bufftabs.ICON_STYLES) do
-      draw.set(styles[i].layer, "hidden", def ~= tab.def.iconStyle or asBars and def.iconsOnly == true)
-      styles[i].show()
-    end
     local picking = tab.def == bufftabs.TABS[1]
+    draw.set(icons.layer, "hidden", not picking or saved.auraTimers(state.row).show == "bars")
+    icons.show()
     draw.set(frames.canvas, "hidden", not picking)
     for _, option in ipairs(picks) do
       draw.hideAll({ option.bg, option.label }, not picking)
