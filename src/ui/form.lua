@@ -14,8 +14,8 @@ form.PAD = 14
 local PAD = form.PAD
 -- The width of a dropdown and of a colour's box.
 local BOX_W = 150
--- The room the longest colour name takes in a colour's box.
-local NAME_W = 84
+-- The side of the square of colour in a colour's box, and its gap from the colour's name.
+local SQUARE, NAME_GAP = 16, 8
 form.HEAD_H = 24
 local HEAD_H = form.HEAD_H
 -- The gap over a heading under rows.
@@ -69,8 +69,8 @@ function form.colourName(setting, value)
   return choice and choice.label or styling.formatHex(value)
 end
 
--- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a swatch in what its colour's name
--- leaves, or with plain the swatch alone, form.SWATCH square. A click opens popup, the page's
+-- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a square of the colour, then its name in
+-- the rest, or with plain the square alone, form.SWATCH across. A click opens popup, the page's
 -- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
 -- changes with health as "By health" with the health left's colours over the missing health's, with a white edge while
 -- the popup is open on it, and edge is the box that takes the click.
@@ -78,17 +78,19 @@ form.SWATCH = 26
 function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
   local w, h = plain and form.SWATCH or setting.boxW or BOX_W, plain and form.SWATCH or CONTROL_H
-  local fillW, fillH = plain and w - 4 or w - NAME_W - 22, plain and h - 4 or h - 14
+  local side = plain and form.SWATCH - 4 or SQUARE
+  local inset = (h - side) // 2
   local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
   local name
   if not plain then
     draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, left + 8, top + 6, fillW + 2, h - 12)
-    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + fillW + 18, top, NAME_W, h)
+    draw.rect(parent, W.text, left + inset - 1, top + inset - 1, side + 2, side + 2)
+    local nameX = inset + side + NAME_GAP
+    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + nameX, top, w - nameX - inset, h)
   end
   local fill = draw.new(ui.Canvas, parent)
-  draw.pos(fill, plain and left + 2 or left + 9, plain and top + 2 or top + 7)
-  draw.size(fill, fillW, fillH)
+  draw.pos(fill, left + inset, top + inset)
+  draw.size(fill, side, side)
   local drawn = nil
   local function show()
     local value = setting.get()
@@ -99,11 +101,11 @@ function form.swatch(parent, left, top, popup, setting, plain)
       drawn = key
       fill:Clear()
       if look ~= nil then
-        local half = fillH // 2
-        draw.addBlend(fill, 0, 0, fillW, half, look.left)
-        draw.addBlend(fill, 0, half, fillW, half, look.missing)
+        local half = side // 2
+        draw.addBlend(fill, 0, 0, side, half, look.left)
+        draw.addBlend(fill, 0, half, side, half, look.missing)
       else
-        draw.addSwatch(fill, 0, 0, fillW, fillH, setting.rgbOf(value))
+        draw.addSwatch(fill, 0, 0, side, side, setting.rgbOf(value))
       end
     end
     if name ~= nil then
