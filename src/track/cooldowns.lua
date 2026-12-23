@@ -55,8 +55,8 @@ local NECRO_WEAPON = "WEAPON_NECRO_"
 local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
 local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
--- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
--- the first charge returns and the _CHARGE2 pair when the second does.
+-- Abilities with two charges once the player has unlocked the second, each recharging on its own timer of
+-- RECHARGE_TICKS. The base var pair ends when the first charge returns and the _CHARGE2 pair when the second does.
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
 local RECHARGE_TICKS = 17
 
@@ -148,8 +148,9 @@ end
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
 -- once whether a cooldown, the global cooldown, the queued ability or the weapon style changed since the last call.
 -- fromEssence(key), which may be left out, says whether the player uses a weapon special from an Essence of Finality
--- rather than from its weapon.
-function cooldowns.tracker(fromEssence)
+-- rather than from its weapon, and oneCharge(key), which may be too, whether they have yet to unlock the second charge
+-- of one of CHARGES.
+function cooldowns.tracker(fromEssence, oneCharge)
   local abilities = {}
   local special = specials.tracker(abilities)
   local now = nil
@@ -480,7 +481,7 @@ function cooldowns.tracker(fromEssence)
     local spender = stacks[key]
     if spender ~= nil then
       count = tostring(spender.count)
-    elseif CHARGES[key] then
+    elseif CHARGES[key] and not (oneCharge ~= nil and oneCharge(key)) then
       local second = ticksTo(a.charged)
       charges = 2
       if left > 0 then

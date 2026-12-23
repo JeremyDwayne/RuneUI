@@ -11,9 +11,6 @@ local abilities = {}
 -- saved is src/settings/settings. Returns the functions below, tracker = the src/track/cooldowns tracker and book =
 -- the src/track/abilitybook book.
 function abilities.create(saved)
-  local tracker = cooldowns.tracker(function(key)
-    return saved.fromEssence(key)
-  end)
   local essences = amulets.follower()
   -- Read one book a server tick after login.
   local book = abilitybook.create({
@@ -25,6 +22,9 @@ function abilities.create(saved)
     varbit = adapter.varbit,
     var = adapter.playerVar,
   })
+  local tracker = cooldowns.tracker(function(key)
+    return saved.fromEssence(key)
+  end, book.oneCharge)
   -- Whether the abilities the player has unlocked are read again on the next server tick: after a login, a level that
   -- changed or an unlock var that changed.
   local unlocksStale = false

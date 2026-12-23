@@ -162,6 +162,11 @@ local SKILLS = {
 }
 -- The end of an ability's unlock var's name, after its struct's name or its key's.
 local UNLOCKED = "_UNLOCKED"
+-- The unlock var of each ability's second charge, which reads 1 once the player has read its Double codex.
+local SECOND_CHARGES = {
+  MAGIC_SURGE = "DINO_AGILITY_DOUBLE_SURGE_UNLOCKED",
+  RANGED_ESCAPE = "DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED",
+}
 
 -- The books' abilities by source and cooldown key, for when they cannot be read.
 local STAND_IN = {
@@ -197,17 +202,26 @@ function abilitybook.create(client)
   local version = 0
   -- The keys the player has not unlocked, the version of that set, and the base vars of the unlock vars found.
   local locked, lockVersion, bases = {}, 0, {}
+  -- The keys of SECOND_CHARGES the player has one charge of.
+  local single = {}
   local book = {}
+
+  -- Notes the base var of the unlock var called name, for book.watches. Returns whether the client has it.
+  local function watch(name)
+    local varbit = client.varbit and client.varbit(name)
+    if varbit ~= nil then
+      bases[varbit.base] = true
+    end
+    return varbit ~= nil
+  end
 
   -- Gives row the skill its level is in and the unlock var the client has for it, named by its struct or its key, so
   -- an unlock var of an upgraded form, such as Greater Sunshine's, never stands for its base ability.
   local function findUnlock(row, struct)
     row.skill = SKILLS[struct:match("^[^_]+")]
     for _, name in ipairs({ struct, row.key }) do
-      local varbit = client.varbit and client.varbit(STRUCT .. name .. UNLOCKED)
-      if varbit ~= nil then
+      if watch(STRUCT .. name .. UNLOCKED) then
         row.unlock = STRUCT .. name .. UNLOCKED
-        bases[varbit.base] = true
         return
       end
     end
@@ -360,6 +374,9 @@ function abilitybook.create(client)
     complete = true
     addNamed(read, byKey)
     table.sort(read, byName)
+    for _, name in pairs(SECOND_CHARGES) do
+      watch(name)
+    end
     version = version + 1
     book.relock()
     return true
@@ -425,6 +442,12 @@ function abilitybook.create(client)
     return not locked[key]
   end
 
+  -- Whether the player has one charge of the ability with key, as of the last relock, where its codex would give two.
+  -- False until the books are read.
+  function book.oneCharge(key)
+    return single[key] == true
+  end
+
   -- Whether row is locked: below its level, or its unlock var reads 0.
   local function isLocked(row, levels)
     if row.level ~= nil and row.skill ~= nil then
@@ -454,6 +477,9 @@ function abilitybook.create(client)
       changed = changed or now[key] == nil
     end
     locked = now
+    for key, name in pairs(SECOND_CHARGES) do
+      single[key] = client.var ~= nil and client.var(name) == 0
+    end
     if changed then
       lockVersion = lockVersion + 1
     end

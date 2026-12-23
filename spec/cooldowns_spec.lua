@@ -793,6 +793,25 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.same({ true, nil, "1", 3.0 }, { tile.ready, tile.remaining, tile.count, tile.recharge.remaining })
   end)
 
+  it("shows a player with one charge a plain cooldown, with no count or recharge", function()
+    local tracker = cooldowns.tracker(nil, function(key)
+      return key == "MAGIC_SURGE"
+    end)
+    assert.are.same({ true, nil, nil }, { surge(tracker).ready, surge(tracker).count, surge(tracker).charges })
+    fire(tracker, SURGE, 43418, 17)
+    tracker.onTick(noAbility)
+    local tile = surge(tracker)
+    assert.are.same({ false, 9.6, nil, nil, 11 }, {
+      tile.ready,
+      tile.remaining,
+      tile.count,
+      tile.recharge,
+      tile.cooldown,
+    })
+    local escape = tracker.tiles({ "RANGED_ESCAPE" }, {})[1]
+    assert.are.same({ 2, "2" }, { escape.charges, escape.count })
+  end)
+
   it("counts each recast lockout down, then shows the open stage, then the main cooldown", function()
     local tracker = cooldowns.tracker()
     local function scythe()

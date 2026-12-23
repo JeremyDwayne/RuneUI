@@ -312,4 +312,21 @@ describe("abilitybook", function()
     assert.is_true(book.unlocked("WEAPON_INSTABILITY"))
     assert.is_true(book.unlocked("MAGIC_COMBAT_SPELL_SHARED"))
   end)
+
+  it("gives Surge or Escape one charge while its codex's var reads 0, and watches the var's base", function()
+    local c = client({})
+    c.varbits = {
+      DINO_AGILITY_DOUBLE_SURGE_UNLOCKED = "DINO_AGILITY_VARP",
+      DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED = "DINO_AGILITY_VARP",
+    }
+    c.vars = { DINO_AGILITY_DOUBLE_SURGE_UNLOCKED = 1, DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED = 0 }
+    local book = abilitybook.create(c)
+    assert.is_false(book.oneCharge("RANGED_ESCAPE"))
+    readAll(book)
+    assert.are.same({ false, true }, { book.oneCharge("MAGIC_SURGE"), book.oneCharge("RANGED_ESCAPE") })
+    assert.is_true(book.watches("DINO_AGILITY_VARP"))
+    c.vars.DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED = 1
+    book.relock()
+    assert.is_false(book.oneCharge("RANGED_ESCAPE"))
+  end)
 end)
