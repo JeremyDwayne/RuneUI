@@ -316,26 +316,68 @@ describe("appearance page", function()
     assert.is_truthy(label("Mirelle"))
     fake.press("Names over enemies")
     fake.press("Target nameplate")
+    wheel(1, 12)
     fake.press("Hide default target panel")
-    wheel(1, 53)
+    wheel(1, 41)
     fake.press("12.2K / 15.6K")
     fake.press("Bottom")
     fake.press("Right")
     pressInRow("Debuffs per row", "+")
+    wheel(1, 9)
     fake.press("Museo Sans")
     pressInRow("Text size", "+")
     fake.press("Outline")
-    wheel(-1, 53)
+    wheel(-1, 62)
     local a = saved.appearance()
     assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
     assert.are.same(
       { false, false, "max", "bottom", "right", 7 },
       { a.targetPlate, a.hideTargetPanel, a.targetPlateHealth, a.targetPlateSide, a.targetPlateAlign, a.targetPlatePer }
     )
-    assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
+    assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Graardor").font)
     fake.press("Short boss names")
     assert.is_false(saved.appearance().shortBossNames)
-    assert.is_truthy(label("Rasial, the First Necromancer"))
+    assert.is_truthy(label("General Graardor"))
+  end)
+
+  it("previews RuneUI's nameplate over the target, or its name and the game's bar once undocked", function()
+    local docked = true
+    local saved, page = openBars(appearancepage.nameplates, nil, nil, function()
+      return docked
+    end)
+    -- Whether the nameplate's text shows, and how many of the game's health bars do.
+    local function preview(health)
+      local plate, bars = label(health), 0
+      for _, c in ipairs(fake.created) do
+        bars = bars + (c.rects and c.width == 58 and fake.shown(c) and 1 or 0)
+      end
+      return { plate ~= nil and fake.shown(plate), bars }
+    end
+    assert.are.same({ true, 2 }, preview("62%"))
+    saved.setAppearance("targetPlateHealth", "max")
+    page.restyle()
+    assert.are.same({ true, 2 }, preview("5,580 / 9,000"))
+    saved.setAppearance("hideTargetPanel", false)
+    page.restyle()
+    assert.are.same({ false, 2 }, preview("5,580 / 9,000"))
+    saved.setAppearance("hideTargetPanel", true)
+    docked = false
+    page.tick()
+    assert.are.same({ false, 3 }, preview("5,580 / 9,000"))
+  end)
+
+  it("stands the game's models in the nameplates preview, without one whose name the client lacks", function()
+    local function models()
+      fake.reset()
+      openBars(appearancepage.nameplates)
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        out[#out + 1] = c.model
+      end
+      return out
+    end
+    local dummy = id.NPC.CBTV2CA_TRAINING_DUMMY_PUNCHBAG
+    assert.are.same({ -1, id.NPC.GODWARS_BANDOS_AVATAR, dummy, dummy }, models())
   end)
 
   it("says whether the game's target panel is docked, with the steps to dock it only while it is not", function()
@@ -348,7 +390,7 @@ describe("appearance page", function()
       return c ~= nil and fake.shown(c)
     end
     local LAST_STEP = "3. Tick Hide default target panel again."
-    wheel(1, 12)
+    wheel(1, 21)
     assert.are.same({ true, true }, { shown("Undocked"), shown(LAST_STEP) })
     docked = true
     page.tick()

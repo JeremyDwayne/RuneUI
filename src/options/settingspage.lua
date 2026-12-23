@@ -23,7 +23,6 @@ local COLOURS = draw.WINDOW
 settingspage.MARGIN = 16
 settingspage.HEADING_H = 40
 settingspage.BUTTON_H = 28
-local STRIP_H = 168
 local ROW_H = 50
 local OPTION_H = 28
 -- A line of a note row, and the space under its last.
@@ -36,12 +35,12 @@ local COLUMNS_H = 30
 local COLOUR_BAR_W = 240
 local COLOUR_BAR_H = 26
 
--- A src/options/pageset page of settings that scroll, with a preview strip above them unless plain is true. deps: {
+-- A src/options/pageset page of settings that scroll, under a preview strip stripH tall, or no strip for nil. deps: {
 -- saved = src/settings/settings, view = src/elements/view, tooltip = view.tooltip, auraInfo(sprite), tracker =
 -- src/track/cooldowns tracker, refresh() redrawing the HUD }. define(b) adds the rows through b, the builder below,
 -- and the preview's elements on b.preview, and returns drawPreview(look, appearance), run on each redraw, and what to
 -- run each server tick while the page shows, if anything. state.scroll is how far the rows are scrolled.
-function settingspage.create(page, width, height, deps, state, define, plain)
+function settingspage.create(page, width, height, deps, state, define, stripH)
   local saved = deps.saved
   local redraw
   -- What shows the appearance on each radio group, stepper, check box and colour bar.
@@ -64,9 +63,9 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     end
   end
 
-  -- Where the settings start: under the strip and its edge, or at the top of a plain page.
-  local viewY = plain and 0 or STRIP_H + 1
-  local strip = not plain and previewstrip.create(page, width, STRIP_H)
+  -- Where the settings start: under the strip and its edge, or at the top without one.
+  local viewY = stripH and stripH + 1 or 0
+  local strip = stripH and previewstrip.create(page, width, stripH)
 
   -- Rows ------------------------------------------------------------------------------------------------
 

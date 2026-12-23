@@ -69,6 +69,9 @@ local function call(method)
       data.runs = (data.runs or 0) + 1
       data.length, data.flags = b, ...
     end
+    if method == "SetModel" then
+      data.model = b
+    end
     if method == "Destroy" then
       data.destroyed = true
     end
@@ -438,6 +441,8 @@ _G.ui = {
   Check = check,
   RadioGroup = constructor,
   List = constructor,
+  Model = constructor,
+  ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
   TextDataConfig = {
     new = function()
       return {}
@@ -512,6 +517,8 @@ end
 _G.id = {
   Font = byName({}),
   Sprite = byName(names.Sprite),
+  NPC = byName({}),
+  Seq = byName({}),
   Interface = names.Interface,
   Component = names.Component,
   Obj = names.Obj,
