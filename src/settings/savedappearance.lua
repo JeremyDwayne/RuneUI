@@ -27,6 +27,9 @@ savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
 savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
+-- The sides of the target's nameplate its debuffs go on, and how many to a row.
+savedappearance.PLATE_SIDES = { { id = "top", label = "Top" }, { id = "bottom", label = "Bottom" } }
+savedappearance.PLATE_PER = { min = 1, max = 10 }
 -- The range of an aura row's icon size.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
@@ -75,7 +78,12 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = fields.bool(true),
   enemyNames = fields.bool(true),
+  -- Draws the target's nameplate, and where the debuffs go on it: the side, the end they start from and how many to a
+  -- row. Six of the size they start at are as wide as the nameplate.
   targetPlate = fields.bool(true),
+  targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
+  targetPlateAlign = fields.option(labels.ALIGNS, "center"),
+  targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
   -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
   shortBossNames = fields.bool(true),
   -- Shows the damage meter, which reads the game's Metrics window during a fight.

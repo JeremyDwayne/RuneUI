@@ -251,8 +251,8 @@ describe("appearance page", function()
         field = c
       end
     end
-    -- Down 400 px, 7 px past the top of the Text size field.
-    wheel(1, 50)
+    -- Down 584 px, 1 px past the top of the Text size field.
+    wheel(1, 73)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
     assert.are.equal("12", field.content)
@@ -261,9 +261,9 @@ describe("appearance page", function()
   it("scrolls by the wheel over a number field", function()
     local page = open()
     local _, content = scrollParts("Font")
-    scrollTo(page, 200)
+    scrollTo(page, 440)
     fake.hook(fieldInRow("Text size"), "ONSCROLLWHEEL", 1)
-    assert.is_true(content.y < -200)
+    assert.is_true(content.y < -440)
   end)
 
   it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
@@ -312,15 +312,21 @@ describe("appearance page", function()
     local saved = openBars(appearancepage.nameplates)
     assert.is_truthy(label("Mirelle"))
     fake.press("Names over enemies")
-    fake.press("Your target's health and debuffs")
+    fake.press("Target nameplate")
+    wheel(1, 36)
+    fake.press("Bottom")
+    fake.press("Right")
+    pressInRow("Debuffs per row", "+")
     fake.press("Museo Sans")
     pressInRow("Text size", "+")
-    wheel(1, 8)
     fake.press("Outline")
-    wheel(-1, 8)
+    wheel(-1, 36)
     local a = saved.appearance()
     assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
-    assert.is_false(a.targetPlate)
+    assert.are.same(
+      { false, "bottom", "right", 7 },
+      { a.targetPlate, a.targetPlateSide, a.targetPlateAlign, a.targetPlatePer }
+    )
     assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
     fake.press("Short boss names")
     assert.is_false(saved.appearance().shortBossNames)

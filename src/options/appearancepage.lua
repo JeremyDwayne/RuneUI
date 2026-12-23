@@ -5,6 +5,7 @@ local bossnames = require("src/track/bossnames")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
 local plateView = require("src/elements/plate")
 local savedappearance = require("src/settings/savedappearance")
@@ -52,9 +53,9 @@ for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
 end
 
--- The Nameplates page: whether names show over players and over attackable NPCs, whether the target gets a nameplate
--- with its health and debuffs, whether bosses show short names, and the names' font, size, edge and colours, with a
--- sample of each colour in the preview.
+-- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
+-- whether the target gets a nameplate with its health and debuffs and where on it those go, and the names' font, size,
+-- edge and colours, with a sample of each colour in the preview.
 function appearancepage.nameplates(page, width, height, deps, state)
   return settingspage.create(page, width, height, deps, state, function(b)
     local views = {}
@@ -65,13 +66,19 @@ function appearancepage.nameplates(page, width, height, deps, state)
     b.heading("Names")
     b.checkSetting("Names over players' heads", "nameplates")
     b.checkSetting("Names over enemies", "enemyNames")
-    b.checkSetting("Your target's health and debuffs", "targetPlate")
     b.checkSetting("Short boss names", "shortBossNames")
     -- The enemies hidden from the right click menu, all shown again by the button.
     local showAll = b.button(b.settingRow("Hidden enemies"), "", SHOW_ALL_W, function()
       deps.saved.showNpcs()
       b.changed()
     end)
+
+    b.heading("Target")
+    b.checkSetting("Target nameplate", "targetPlate")
+    b.choiceSetting("Debuffs side", savedappearance.PLATE_SIDES, "targetPlateSide", FONT_W)
+    b.choiceSetting("Debuffs align", labels.ALIGNS, "targetPlateAlign", FONT_W)
+    local per = savedappearance.PLATE_PER
+    b.stepperSetting("Debuffs per row", "targetPlatePer", per.min, per.max)
 
     b.heading("Text")
     b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)

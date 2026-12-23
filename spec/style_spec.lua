@@ -227,15 +227,19 @@ describe("style.look", function()
   )
 
   it("dresses nameplates in the game's overhead look until each plate setting changes it", function()
-    assert.are.same({
-      family = "noto",
-      size = 12,
-      name = 0xffffff,
-      boss = 0xffff00,
-      enemy = 0xffffff,
-      outline = false,
-      shadow = true,
-    }, style.look(appearance(), nil).plates)
+    assert.are.same(
+      {
+        family = "noto",
+        size = 12,
+        name = 0xffffff,
+        boss = 0xffff00,
+        enemy = 0xffffff,
+        outline = false,
+        shadow = true,
+        debuffs = { side = "bottom", align = "left", per = 4 },
+      },
+      style.look(appearance({ targetPlateSide = "bottom", targetPlateAlign = "left", targetPlatePer = 4 }), nil).plates
+    )
     local plates = style.look(
       appearance({
         plateFont = "museo",

@@ -537,6 +537,12 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       outline = plateEdge.outline,
       shadow = plateEdge.shadow,
       shortNames = appearance.shortBossNames,
+      -- Where the target's debuffs go on its nameplate.
+      debuffs = {
+        side = appearance.targetPlateSide,
+        align = appearance.targetPlateAlign,
+        per = appearance.targetPlatePer,
+      },
     },
   }
 end

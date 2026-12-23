@@ -2,7 +2,9 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
+local style = require("src/settings/style")
 local targetplate = require("src/hud/targetplate")
+local tileborder = require("src/settings/tileborder")
 
 local label = samples.label
 
@@ -60,30 +62,44 @@ describe("targetplate", function()
   end)
 
   it(
-    "gathers the target's debuffs over the middle of the bar at the Target debuffs row's size, always as icons",
+    "runs the debuffs from the chosen end of the chosen side, always as icons, and stacks rows away from the bar",
     function()
       local plate, client = create()
-      local size = client.saved.appearance().targetDebuffsIcon
       client.saved.setAuraTimer("targetDebuffs", "show", "bars")
       local timers = client.saved.auraTimers("targetDebuffs")
-      local models =
-        { { sprite = 30098, text = "12", left = 12, fill = 1 }, { sprite = 30212, text = "9", left = 9, fill = 1 } }
-      plate.update(target())
-      plate.debuffs(models, false, timers)
-      plate.follow()
-      local bar = label("Aviansie").parent.parent
-      local left, right, foot = math.huge, 0, 0
-      for _, sprite in ipairs({ 30098, 30212 }) do
-        local icon = fake.find(function(_, d)
-          return d.spriteID == sprite or d.sprite == sprite
-        end)
-        local x = icon.parent.x + icon.x
-        left, right = math.min(left, x), math.max(right, x + icon.width)
-        foot = math.max(foot, icon.parent.y + icon.y + icon.height)
+      local models = {}
+      for i, sprite in ipairs({ 30098, 30212, 30100 }) do
+        models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
       end
-      assert.are.equal(500, (left + right) / 2)
-      assert.is_true(right - left > size and right - left <= 2 * size + 2)
-      assert.is_true(foot < bar.y)
+      client.saved.setAppearance("targetPlatePer", 2)
+      -- Where each icon's top left is, 2 px out from its picture for its border and ring, two to a row, with the bar
+      -- 200 by 22 and its foot at 500, 300.
+      local function icons(side, align)
+        client.saved.setAppearance("targetPlateSide", side)
+        client.saved.setAppearance("targetPlateAlign", align)
+        plate.setLook(style.look(client.saved.appearance()))
+        plate.update(target())
+        plate.debuffs(models, false, timers)
+        plate.follow()
+        local out = {}
+        for i, model in ipairs(models) do
+          local icon = fake.find(function(_, d)
+            return d.sprite == model.sprite
+          end)
+          out[i] = { icon.parent.x + icon.x - 2, icon.parent.y + icon.y - 2 }
+        end
+        return out
+      end
+      assert.are.same({ { 400, 245 }, { 432, 245 }, { 400, 213 } }, icons("top", "left"))
+      assert.are.same({ { 469, 245 }, { 501, 245 }, { 485, 213 } }, icons("top", "center"))
+      assert.are.same({ { 570, 245 }, { 538, 245 }, { 570, 213 } }, icons("top", "right"))
+      assert.are.same({ { 400, 303 }, { 432, 303 }, { 400, 335 } }, icons("bottom", "left"))
+      assert.are.same({ { 469, 303 }, { 501, 303 }, { 485, 335 } }, icons("bottom", "center"))
+      assert.are.same({ { 570, 303 }, { 538, 303 }, { 570, 335 } }, icons("bottom", "right"))
+      -- A border outside the icons keeps clear of the bar.
+      client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
+      timers = client.saved.auraTimers("targetDebuffs")
+      assert.is_true(icons("bottom", "left")[1][2] >= 300 + 4)
     end
   )
 
