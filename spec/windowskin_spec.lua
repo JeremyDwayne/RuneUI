@@ -82,6 +82,14 @@ local function loadWindows()
       data.children = children(data.part, data.frame, true)
     end
   end
+  -- Gives the frame of window new sprites in the game's look, as the game does when it loads the window.
+  function stub.rebuild(window)
+    for _, data in pairs(stub.statics) do
+      if data.frame.window == window then
+        data.children = children(data.part, data.frame)
+      end
+    end
+  end
   for _, frame in ipairs(FRAMES) do
     stub.windows[frame.window] = { visibleGlobal = frame.window == 103 or frame.window == 69 }
     for part in pairs(SPRITES) do
@@ -407,19 +415,23 @@ describe("windowskin", function()
     assert.are.same({}, stub.drawn(104))
   end)
 
-  it("restyles the sprites a lock replaced on the next rendered frame, then reads one sprite a frame", function()
-    local stub, windowskin = loadWindows()
-    windowskin.apply(SKIN)
-    stub.lock()
-    windowskin.onFrame()
-    assert.are.same({ BACK, BACK, BACK }, stub.rgbs(104))
-    assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(108))
-    assert.are.same({ { GREY } }, stub.drawn(104, "rgb"))
-    stub.writes, stub.lookups = 0, 0
-    windowskin.onFrame()
-    -- The probe sprite and the backpack's window layer, the one open window with tabs.
-    assert.are.same({ 0, 2 }, { stub.writes, stub.lookups })
-  end)
+  it(
+    "restyles the sprites a lock replaced on the next rendered frame, then reads one sprite of theirs a frame",
+    function()
+      local stub, windowskin = loadWindows()
+      windowskin.apply(SKIN)
+      stub.lock()
+      windowskin.onFrame()
+      assert.are.same({ BACK, BACK, BACK }, stub.rgbs(104))
+      assert.are.same({ FRAME, FRAME, FRAME, WHITE }, stub.rgbs(108))
+      assert.are.same({ { GREY } }, stub.drawn(104, "rgb"))
+      stub.writes, stub.lookups = 0, 0
+      windowskin.onFrame()
+      -- The probe sprite, the backpack's window layer, the one open window with tabs, and those of the six windows that
+      -- draw their own frame.
+      assert.are.same({ 0, 8 }, { stub.writes, stub.lookups })
+    end
+  )
 
   it("draws nothing on the group window's frame while it is held transparent, and draws again after", function()
     local stub, windowskin = loadWindows()
@@ -476,12 +488,38 @@ describe("windowskin", function()
     assert.are.same({ { BLUE }, { GREY } }, { stub.drawn(615, "rgb")[1], stub.drawn(613, "rgb")[1] })
   end)
 
+  it("restyles a window that draws its own frame on the rendered frame it opens or is built again", function()
+    local stub, windowskin = loadWindows()
+    windowskin.apply(SKIN)
+    stub.show(OWN + 5)
+    windowskin.onFrame()
+    assert.are.same({ 1, 8 }, { #stub.drawn(OWN + 7), #stub.drawn(OWN + 9) })
+    stub.rebuild(OWN + 5)
+    assert.are.same({ 0, 0 }, { #stub.drawn(OWN + 7), #stub.drawn(OWN + 9) })
+    windowskin.onFrame()
+    assert.are.same({ 1, 8 }, { #stub.drawn(OWN + 7), #stub.drawn(OWN + 9) })
+    assert.are.same({ FRAME, FRAME, FRAME }, { table.unpack(stub.rgbs(OWN + 9), 1, 3) })
+  end)
+
   it("makes no writes on a steady tick or frame", function()
     local stub, windowskin = loadWindows()
+    stub.show(OWN + 5)
     windowskin.apply(SKIN)
     stub.writes = 0
     windowskin.apply(SKIN)
     windowskin.onFrame()
+    assert.are.equal(0, stub.writes)
+  end)
+
+  it("makes no writes while an open window has a border and no background of the game's", function()
+    local stub, windowskin = loadWindows()
+    stub.show(OWN + 5)
+    stub.statics[OWN + 7].children = {}
+    windowskin.apply(SKIN)
+    assert.are.equal(8, #stub.drawn(OWN + 9))
+    stub.writes = 0
+    windowskin.onFrame()
+    windowskin.apply(SKIN)
     assert.are.equal(0, stub.writes)
   end)
 

@@ -3,9 +3,9 @@
 -- it. A window below 100 opacity fades its background and tab strip.
 --
 -- Locking or unlocking the interface replaces every frame's sprites and destroys what is drawn on them, so each check
--- looks a sprite up again. A tab switch shows the next window on the same frame, so onFrame reads one restyled sprite
--- and the layer of each open window with tabs on every rendered frame. A window that opens otherwise is restyled on
--- the next server tick.
+-- looks a sprite up again. A tab switch shows the next window on the same frame, and a window that draws its own frame,
+-- such as the escape menu, builds it as it opens. So onFrame reads one restyled sprite and the layer of each of those
+-- windows on every rendered frame. A window that opens otherwise is restyled on the next server tick.
 --
 -- Game for both colours with every window at 100, or restore on shutdown, writes the game's look back.
 local interfaces = require("src/game/interfaces")
@@ -20,6 +20,14 @@ local KEY = 4096
 local TAB_SPRITES = {}
 for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
   TAB_SPRITES[sprite] = true
+end
+
+-- The windows that draw their own frame.
+local OWN = {}
+for _, frame in ipairs(windowframes) do
+  if frame.of ~= nil then
+    OWN[#OWN + 1] = frame
+  end
 end
 
 local read = interfaces.read
@@ -58,9 +66,9 @@ local drewOnBars = nil
 -- Each faded sprite's own alpha, and the alpha RuneUI last wrote on it, by its component's combined id * KEY + dynamic.
 local originals = {}
 local written = {}
--- Each open frame's probe by name: { id, category, dynamic, rgb, alpha }, a sprite whose look says whether the
--- frame is still restyled, or false for a frame left in the game's look. nil until the frame is painted, and
--- while the client has built no sprite under it, so the next tick tries again.
+-- Each open frame's probe by name: { id, category, dynamic, rgb, alpha, awaits }, a sprite whose look says whether the
+-- frame is still restyled, and the part still without one, or false for a frame left in the game's look. nil until the
+-- frame is painted, and while the client has built no sprite under it, so the next check tries again.
 local probes = {}
 -- The probe of the first open frame that has one, which onFrame reads; nil while nothing is restyled.
 local watch = nil
@@ -228,8 +236,8 @@ local function drawFrame(frame, anew)
 end
 
 -- Restyles every sprite of frame, draws the colours over them and returns its probe: a background sprite while the
--- background is coloured or faded, a border sprite while only the frame is coloured, and false for a frame left in the
--- game's look, since a part in the game's look reads the same before and after a lock.
+-- background is coloured or faded, a border sprite while only the frame is coloured or the background has no sprite
+-- yet, and false for a frame left in the game's look, which reads the same before and after a lock.
 local function paint(frame)
   local percent = opacityOf(frame)
   local alpha = percent and percent / 100
@@ -245,16 +253,22 @@ local function paint(frame)
   end
   drawFrame(frame, true)
   painted[frame.name] = frame
-  if coloured or alpha ~= nil then
-    return probeOf(frame.background, backgroundTint, alpha ~= nil)
+  local behind = coloured or alpha ~= nil
+  local probe = behind and probeOf(frame.background, backgroundTint, alpha ~= nil)
+  if probe or lineRgb == nil then
+    return probe
   end
-  return lineRgb ~= nil and probeOf(frame.border, frameTint)
+  probe = probeOf(frame.border, frameTint)
+  if probe ~= nil and behind then
+    probe.awaits = frame.background
+  end
+  return probe
 end
 
--- Whether probe's sprite, looked up again, reads another look than it expects.
+-- Whether probe's sprite, looked up again, reads another look than it expects, or the part it awaits has a sprite now.
 local function stale(probe)
   local c = component(probe.id, probe.category, probe.dynamic)
-  if c == nil or read(c, "rgb") ~= probe.rgb then
+  if c == nil or read(c, "rgb") ~= probe.rgb or (probe.awaits ~= nil and probeOf(probe.awaits) ~= nil) then
     return true
   end
   if probe.alpha == nil then
@@ -264,19 +278,26 @@ local function stale(probe)
   return alpha ~= nil and math.abs(alpha - probe.alpha) > EPSILON
 end
 
--- Paints every open frame not painted since it opened, or whose probe reads otherwise, watches the first
--- probe and lists the open frames with tabs. Reads each frame's window layer, about 90 lookups.
+-- Whether frame's window is open, painting it if it was not since it opened, or if its probe reads otherwise.
+local function refresh(frame)
+  if read(component(frame.window), "visibleGlobal") ~= true then
+    return false
+  end
+  local probe = probes[frame.name]
+  if probe == nil or (probe and stale(probe)) then
+    probes[frame.name] = paint(frame)
+  end
+  return true
+end
+
+-- Paints every open frame that needs it, watches the first probe and lists the open frames with tabs. Reads each
+-- frame's window layer, about 90 lookups.
 local function paintOpen()
   watch = nil
   tabbedCount = 0
   for _, frame in ipairs(windowframes) do
-    if read(component(frame.window), "visibleGlobal") == true then
-      local probe = probes[frame.name]
-      if probe == nil or (probe and stale(probe)) then
-        probe = paint(frame)
-        probes[frame.name] = probe
-      end
-      watch = watch or probe or nil
+    if refresh(frame) then
+      watch = watch or probes[frame.name] or nil
       if frame.tabs ~= nil then
         tabbedCount = tabbedCount + 1
         tabbed[tabbedCount] = frame
@@ -363,12 +384,20 @@ function windowskin.apply(appearance, saved, equippedStyle, held)
   return takeDrewOnBars()
 end
 
--- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per
--- open window with tabs while anything is, and nothing otherwise. Locking the interface replaces every frame's
--- sprites at once, so one probe reading otherwise repaints every open frame. Returns what apply does.
+-- Runs on every rendered frame: one lookup and two reads for the probe while a frame is restyled, one of each per open
+-- window with tabs and per window that draws its own frame while anything is, with that one's probe while it is open,
+-- and nothing otherwise. Locking the interface replaces every frame's sprites at once, so one probe reading otherwise
+-- repaints every open frame. Returns what apply does.
 function windowskin.onFrame()
+  if idle then
+    return nil
+  end
   if (watch ~= nil and stale(watch)) or tabHidden() then
     paintOpen()
+  else
+    for _, frame in ipairs(OWN) do
+      refresh(frame)
+    end
   end
   return takeDrewOnBars()
 end
