@@ -25,10 +25,37 @@ local function loaded(name)
 end
 
 describe("templates", function()
-  it("starts Endgame and Leveling alike, with an overload kept up and prayer and the damage meter shown", function()
-    local _, endgame = templates.made(templates.LIST[1])
-    local _, leveling = templates.made(templates.LIST[2])
-    assert.are.same(endgame, leveling)
+  it(
+    "shows less in Leveling than in Endgame, and less again in Essentials, which leaves the game its buff bars",
+    function()
+      -- What name leaves out: its modules off, its bars off or never shown, and whether it reminds of an overload.
+      local function without(name)
+        local s, out = loaded(name), {}
+        local on = modules.state(s, {})
+        for _, module in ipairs(modules.LIST) do
+          out[#out + 1] = not on[module.id] and module.id or nil
+        end
+        for _, bar in ipairs({ "familiarLife", "familiarPoints" }) do
+          out[#out + 1] = not s.bars()[bar].on and bar or nil
+        end
+        for _, group in ipairs(s.groupNames()) do
+          out[#out + 1] = s.group(group).rule.show == "never" and s.group(group).title or nil
+        end
+        out[#out + 1] = #s.missingBuffs().families == 0 and "overload" or nil
+        local hides = modules.hides(on, s.appearance(), {})
+        return table.concat(out, " "), hides.buffs or hides.debuffs
+      end
+      assert.are.same({ "ammo", true }, { without("Endgame") })
+      assert.are.same({ "ammo meter nameplates enemyNames overload", true }, { without("Leveling") })
+      assert.are.same({
+        "party ammo buffRows playerDebuffs missingBuffs meter nameplates enemyNames familiarLife familiarPoints "
+          .. "Utility Defensives Conjures overload",
+        false,
+      }, { without("Essentials") })
+    end
+  )
+
+  it("keeps an overload up in Endgame, with prayer and the damage meter shown", function()
     local defaults, s = settings.load(fakeStore()), loaded("Endgame")
     assert.are.same({ families = { "overload" } }, s.missingBuffs())
     local look = defaults.appearance()
@@ -41,7 +68,7 @@ describe("templates", function()
   it("puts the damage meter right of the target frame where the game window is wide enough for it", function()
     local function meterX(windowWidth)
       local store = fakeStore()
-      templates.write(store, templates.LIST[1], windowWidth)
+      templates.write(store, templates.named("Endgame"), windowWidth)
       return settings.load(store, 1041, windowWidth).positions().meter.x
     end
     assert.are.same({ 414, 414, 729 }, { meterX(1710), meterX(2001), meterX(2002) })
@@ -50,7 +77,7 @@ describe("templates", function()
   it("starts every part where Reset positions puts it", function()
     local function new()
       local store = fakeStore()
-      templates.write(store, templates.LIST[1], 2560)
+      templates.write(store, templates.named("Endgame"), 2560)
       return settings.load(store, 1041, 2560)
     end
     local s, untouched = new(), new()
@@ -305,19 +332,11 @@ describe("templates", function()
 end)
 
 describe("templates.install", function()
-  it("gives a new install the three templates with Endgame in use", function()
+  it("gives a new install one profile, Leveling", function()
     local store = fakeStore()
     assert.is_true(templates.install(store))
-    local s = settings.load(store)
-    local list = s.profiles()
-    local names = {}
-    for i, entry in ipairs(list.list()) do
-      names[i] = entry.name
-    end
-    assert.are.same({ "Endgame", "Leveling", "Skilling" }, names)
-    assert.are.same({ profiles.DEFAULT, { "overload" } }, { list.active(), s.missingBuffs().families })
-    s.useProfile(list.list()[3].id)
-    assert.are.equal("familiar", s.missingBuffs().families[1])
+    local list = settings.load(store).profiles()
+    assert.are.same({ { id = profiles.DEFAULT, name = "Leveling" } }, list.list())
     assert.is_false(templates.install(store))
   end)
 

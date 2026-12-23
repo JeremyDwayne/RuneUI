@@ -1076,7 +1076,7 @@ describe("buffspage", function()
 
   it("fits every icon of a template's Buffs on you lists on the page", function()
     local store = fakeStore()
-    templates.write(store, templates.LIST[1])
+    templates.write(store, templates.named("Endgame"))
     local saved = settings.load(store)
     local root = fake.component()
     local height = 594

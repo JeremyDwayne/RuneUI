@@ -25,7 +25,7 @@ describe("settings", function()
   it("hangs the upkeep buffs under the middle bars while there is no player frame or cooldown bar", function()
     local s = settings.load(fakeStore())
     local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
-    s.resetDefaults(templates.LIST[#templates.LIST])
+    s.resetDefaults(templates.named("Skilling"))
     local alone = s.anchors().upkeepBuffs
     assert.are.same({ "familiarPoints", "bottom", "center" }, { alone.target, alone.side, alone.align })
     for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
@@ -150,7 +150,7 @@ describe("settings", function()
     local s = settings.load(store)
     s.newProfile()
     store.data = {}
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     s.learn("A", "Alpha", 1)
     s.addRecentColour(0x123456)
     for key in pairs(store.data) do
@@ -331,7 +331,7 @@ describe("settings", function()
       return out
     end
     local s = settings.load(groupsStore())
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     local before = read(s)
     for _, module in ipairs(resetmodules.LIST) do
       for _, change in pairs(CHANGES) do
@@ -340,9 +340,9 @@ describe("settings", function()
       local expected = read(s)
       assert.are_not.equal(before[module.id], expected[module.id], module.id)
       expected[module.id] = before[module.id]
-      s.resetDefaults(templates.LIST[1], { [module.id] = true })
+      s.resetDefaults(templates.named("Endgame"), { [module.id] = true })
       assert.are.same(expected, read(s), module.id)
-      s.resetDefaults(templates.LIST[1])
+      s.resetDefaults(templates.named("Endgame"))
       assert.are.same(before, read(s), module.id)
     end
   end)
@@ -357,7 +357,7 @@ describe("settings", function()
     s.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 })
     s.deleteGroup("custom1")
     assert.are.equal("utility", s.anchors().familiarLife.target)
-    s.resetDefaults(templates.LIST[1], { cooldowns = true })
+    s.resetDefaults(templates.named("Endgame"), { cooldowns = true })
     assert.is_nil(s.group(added))
     assert.are.equal("custom1", s.anchors().familiarLife.target)
     s.useStackStyle("melee")
@@ -367,10 +367,10 @@ describe("settings", function()
   it("places the damage meter by its own width as only the positions are reset", function()
     local s = settings.load(fakeStore(), 1041, 2100)
     s.setAppearance("meterWidth", 480)
-    s.resetDefaults(templates.LIST[1], { positions = true })
+    s.resetDefaults(templates.named("Endgame"), { positions = true })
     assert.are.equal(414, s.positions().meter.x)
     s.setAppearance("meterWidth", 272)
-    s.resetDefaults(templates.LIST[1], { positions = true })
+    s.resetDefaults(templates.named("Endgame"), { positions = true })
     assert.are.equal(729, s.positions().meter.x)
   end)
 
@@ -381,7 +381,7 @@ describe("settings", function()
     for _, name in ipairs(names) do
       seen[name] = { [s[name]()] = true }
     end
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     s.newProfile()
     for _, name in ipairs(names) do
       assert.is_nil(seen[name][s[name]()], name)
@@ -390,7 +390,7 @@ describe("settings", function()
 
   it("exports a profile reset to Leveling with a bar added within a text field's length", function()
     local s = settings.load(fakeStore({}))
-    s.resetDefaults(templates.LIST[2])
+    s.resetDefaults(templates.named("Leveling"))
     s.addGroup()
     s.setLabel("major", "keybind", "on", false)
     local text = s.profiles().export(profiles.DEFAULT)

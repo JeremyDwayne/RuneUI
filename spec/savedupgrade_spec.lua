@@ -88,7 +88,7 @@ describe("savedupgrade", function()
   end)
 
   it("loads a profile holding anything under any key, as an imported one can, from every version", function()
-    local _, made = templates.made(templates.LIST[1])
+    local _, made = templates.made(templates.named("Endgame"))
     for version = 1, 24 do
       for key in pairs(made) do
         for _, value in ipairs({ 7, "x", { 7 }, { major = 7 } }) do
@@ -319,7 +319,7 @@ describe("savedupgrade", function()
       bars.familiarPoints.height,
       bars.castbar.height,
     })
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     assert.are.same({ 40, 14 }, { s.appearance().playerHeight, s.bars().resource.height })
     assert.are.same(
       { 40, 14 },
@@ -360,7 +360,7 @@ describe("savedupgrade", function()
     local unsaved = settings.load(fakeStore({ upgraded = { version = 7 }, appearance = { frameHeight = 40 } }))
     assert.are.same({ true, true }, { unsaved.group("major").buffRow, unsaved.group("custom1").buffRow })
     local made = fakeStore()
-    templates.write(made, templates.LIST[1])
+    templates.write(made, templates.named("Endgame"))
     local template = settings.load(made)
     assert.are.same({ false, false }, { template.group("major").buffRow, template.group("custom1").buffRow })
     assert.is_false(template.group(template.addGroup()).buffRow)
