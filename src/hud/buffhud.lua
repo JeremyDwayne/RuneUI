@@ -8,7 +8,6 @@ local buffgroups = require("src/hud/buffgroups")
 local buffstyle = require("src/track/buffstyle")
 local savedauras = require("src/settings/savedauras")
 local showrules = require("src/track/showrules")
-local spirits = require("src/data/spirits")
 local view = require("src/elements/view")
 
 local buffhud = {}
@@ -130,11 +129,7 @@ function buffhud.create(hud, deps)
   function s.update()
     local asBars = saved.appearance().auraBars
     local onTarget = combat.onTarget()
-    local conjures = 0
-    for _, spirit in ipairs(spirits.LIST) do
-      conjures = conjures + (unlocked.unlocked(spirit.conjure) and 1 or 0)
-    end
-    buffs.setConjures(conjures)
+    buffs.setConjures(unlocked.spirits())
     filters.buffs = on.buffRows
     filters.keepUp = on.missingBuffs and saved.keepUp() or NONE
     filters.missing = on.missingBuffs and saved.missingBuffs() or nil

@@ -815,6 +815,19 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.same({ 2, "2" }, { escape.charges, escape.count })
   end)
 
+  it("counts the stages of an ability up to the casts the player has unlocked", function()
+    local unlocked = unlocks.create({})
+    function unlocked.casts()
+      return 2
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    fire(tracker, "COMBATV2_COOLDOWN_" .. SCYTHE, 2000, 25)
+    fire(tracker, "COMBATV2_COOLDOWN_" .. SCYTHE .. "_RECAST_1", 2000, 3)
+    tracker.onVar("COMBATV2_ABILITY_" .. SCYTHE .. "_RECAST_1_ACTIVE", 0, 1)
+    tracker.onTick(noAbility)
+    assert.are.equal("2/2", tracker.tiles({ SCYTHE }, {})[1].count)
+  end)
+
   it("counts each recast lockout down, then shows the open stage, then the main cooldown", function()
     local tracker = cooldowns.tracker()
     local function scythe()

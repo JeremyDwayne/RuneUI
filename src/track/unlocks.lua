@@ -1,17 +1,26 @@
--- What the player has unlocked: each ability by its level and its unlock var, and what a codex adds to one, such as
--- Surge's second charge. Everything counts as unlocked until it is read. Pure: client reads the levels and vars.
+-- What the player has unlocked: each ability by its level and its unlock var, and what a level, talent or codex adds
+-- to one, such as Surge's second charge. Everything counts as unlocked until it is read. Pure: client reads the levels
+-- and vars.
+local ids = require("src/data/ids")
+local spirits = require("src/data/spirits")
+
 local unlocks = {}
 
--- The skill an ability's level is in, by the first word of its struct's name.
+-- The skill an ability's level is in, by the first word of its struct's name. Every melee ability asks for Attack.
 local SKILLS = {
   NECROMANCY = "NECROMANCY",
   MAGIC = "MAGIC",
   RANGED = "RANGED",
   ATTACK = "ATTACK",
-  STRENGTH = "STRENGTH",
+  STRENGTH = "ATTACK",
+  MELEE = "ATTACK",
   DEFENCE = "DEFENCE",
   CONSTITUTION = "HITPOINTS",
 }
+-- The abilities whose level is in Agility, whichever book holds them, by struct.
+local AGILITY = { MAGIC_SURGE = true, RANGED_ESCAPE = true, ATTACK_DIVE = true }
+-- The Necromancy levels that each let the player have one more spirit out, after the first.
+local SPIRIT_LEVELS = { 52, 84, 106 }
 -- An ability's unlock var is its struct's name, or its key's, between these.
 local STRUCT, UNLOCKED = "COMBATV2_ABILITY_", "_UNLOCKED"
 -- The unlock var of each ability's second charge, which reads 1 once the player has read its Double codex.
@@ -20,15 +29,19 @@ local SECOND_CHARGES = {
   RANGED_ESCAPE = "DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED",
 }
 
--- client is the src/game/adapter reads this needs, each giving nil for what the client lacks: level(skill), and
--- varbit(name) and var(name) of an unlock var.
+-- client is the src/game/adapter reads this needs, each giving nil for what the client lacks: level(skill),
+-- varbit(name) and var(name) of an unlock var, and struct(name), whose level a recast asks for.
 function unlocks.create(client)
   -- What each ability needs, by key: a list of { level, skill, var }, one for each form of it.
   local needs = {}
+  -- What each recast of an ability cast in stages needs, in order, by the ability's key.
+  local recasts = {}
   -- The base vars of the unlock vars found.
   local bases = {}
   -- The keys the player has not unlocked, and those of SECOND_CHARGES they have one charge of.
   local locked, single = {}, {}
+  -- How many casts of each ability in stages the player has, by key, and how many spirits they can have out.
+  local casts, out = {}, #spirits.LIST
   local u = {}
 
   -- Notes the base var of the unlock var called name, for u.watches. Returns whether the client has it.
@@ -43,7 +56,7 @@ function unlocks.create(client)
   -- What the form of the ability with key named by struct needs, with the level its struct asks or nil. An unlock var
   -- of an upgraded form, such as Greater Sunshine's, never stands for its base ability.
   local function needOf(key, struct, level)
-    local need = { level = level, skill = SKILLS[struct:match("^[^_]+")] }
+    local need = { level = level, skill = AGILITY[struct] and "AGILITY" or SKILLS[struct:match("^[^_]+")] }
     for _, name in ipairs({ struct, key }) do
       if need.var == nil and watch(STRUCT .. name .. UNLOCKED) then
         need.var = STRUCT .. name .. UNLOCKED
@@ -62,22 +75,33 @@ function unlocks.create(client)
         end
       end
     end
+    for key, stages in pairs(ids.STAGES) do
+      recasts[key] = {}
+      for i = 1, stages - 1 do
+        local struct = key .. "_RECAST_" .. i
+        local entry = client.struct(STRUCT .. struct)
+        recasts[key][i] = needOf(struct, struct, entry and entry.level)
+      end
+    end
     for _, name in pairs(SECOND_CHARGES) do
       watch(name)
     end
     u.refresh()
   end
 
-  -- Whether the player meets need, as far as the client says. levels keeps the levels read, by skill.
+  -- Whether the player is under level in skill, false when it does not read. levels keeps those read, by skill.
+  local function under(level, skill, levels)
+    if levels[skill] == nil then
+      levels[skill] = client.level(skill) or false
+    end
+    local has = levels[skill]
+    return has and has > 0 and has < level
+  end
+
+  -- Whether the player meets need, as far as the client says.
   local function meets(need, levels)
-    if need.level ~= nil and need.skill ~= nil then
-      if levels[need.skill] == nil then
-        levels[need.skill] = client.level(need.skill) or false
-      end
-      local level = levels[need.skill]
-      if level and level > 0 and level < need.level then
-        return false
-      end
+    if need.level ~= nil and need.skill ~= nil and under(need.level, need.skill, levels) then
+      return false
     end
     return need.var == nil or client.var(need.var) ~= 0
   end
@@ -89,6 +113,18 @@ function unlocks.create(client)
       end
     end
     return false
+  end
+
+  -- How many spirits the player can have out: those unlocked, up to what their level allows.
+  local function countSpirits(levels)
+    local has, allowed = 0, 1
+    for _, spirit in ipairs(spirits.LIST) do
+      has = has + (locked[spirit.conjure] and 0 or 1)
+    end
+    for _, level in ipairs(SPIRIT_LEVELS) do
+      allowed = allowed + (under(level, "NECROMANCY", levels) and 0 or 1)
+    end
+    return math.min(has, allowed)
   end
 
   -- Reads the player's levels and unlock vars again, as after a level up or an unlock.
@@ -103,6 +139,14 @@ function unlocks.create(client)
     for key, name in pairs(SECOND_CHARGES) do
       single[key] = client.var(name) == 0
     end
+    for key, stages in pairs(recasts) do
+      local has = 1
+      while stages[has] ~= nil and meets(stages[has], levels) do
+        has = has + 1
+      end
+      casts[key] = has
+    end
+    out = countSpirits(levels)
   end
 
   -- Whether the player has unlocked the ability with key.
@@ -113,6 +157,16 @@ function unlocks.create(client)
   -- Whether the player has one charge of the ability with key, where its codex would give two.
   function u.oneCharge(key)
     return single[key] == true
+  end
+
+  -- How many casts the player has of the ability with key, one of ids.STAGES.
+  function u.casts(key)
+    return casts[key] or ids.STAGES[key]
+  end
+
+  -- How many of src/data/spirits the player can have out at once.
+  function u.spirits()
+    return out
   end
 
   -- Whether a change to the var name, an Event.VarTransmit name, can unlock something.

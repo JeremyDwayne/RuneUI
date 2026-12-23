@@ -20,7 +20,12 @@ function abilities.create(saved)
     hasCooldown = adapter.hasCooldown,
     weapon = adapter.weaponSpecial,
   })
-  local unlocked = unlocks.create({ level = adapter.skillLevel, varbit = adapter.varbit, var = adapter.playerVar })
+  local unlocked = unlocks.create({
+    level = adapter.skillLevel,
+    varbit = adapter.varbit,
+    var = adapter.playerVar,
+    struct = adapter.abilityStruct,
+  })
   local tracker = cooldowns.tracker(function(key)
     return saved.fromEssence(key)
   end, unlocked)

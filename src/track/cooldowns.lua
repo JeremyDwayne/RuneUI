@@ -61,9 +61,9 @@ local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
 local RECHARGE_TICKS = 17
 
--- Abilities cast in stages, by stage count. Each recast opens with COMBATV2_ABILITY_<KEY>_RECAST_<n>_ACTIVE
--- and a short lockout var pair, while the base pair holds the cooldown after the last stage.
-local RECASTS = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
+-- Abilities cast in stages. Each recast opens with COMBATV2_ABILITY_<KEY>_RECAST_<n>_ACTIVE and a short lockout var
+-- pair, while the base pair holds the cooldown after the last stage.
+local STAGES = ids.STAGES
 
 -- Ticks the global cooldown runs after COMBATV2_GLOBAL_COOLDOWN_START, unless COMBATV2_GLOBAL_COOLDOWN_END
 -- names a later tick.
@@ -504,10 +504,10 @@ function cooldowns.tracker(fromEssence, unlocked)
         recharge = { remaining = returning * 6 / 10, length = RECHARGE_TICKS * 6 / 10 }
       end
       cooldown = secondsLeft(RECHARGE_TICKS)
-    elseif RECASTS[key] and a.stage ~= nil then
-      -- An open stage counts down its own lockout, as "2/3".
+    elseif STAGES[key] and a.stage ~= nil then
+      -- An open stage counts down its own lockout, as "2/3", or "2/2" without the last cast unlocked.
       left = ticksTo(a.lockout)
-      count = (a.stage + 1) .. "/" .. RECASTS[key]
+      count = (a.stage + 1) .. "/" .. math.max(a.stage + 1, unlocked.casts(key))
     end
     local slot = specialSlot(key, slots)
     if slot == nil then
@@ -550,7 +550,7 @@ function cooldowns.tracker(fromEssence, unlocked)
       debuff = debuff,
       upkeep = upkeep,
       -- Whether the ability is cast in stages.
-      recast = RECASTS[key] ~= nil,
+      recast = STAGES[key] ~= nil,
       icon = icon,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,

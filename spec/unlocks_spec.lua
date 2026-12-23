@@ -1,3 +1,4 @@
+local spirits = require("src/data/spirits")
 local unlocks = require("src/track/unlocks")
 
 local ABILITY = "COMBATV2_ABILITY_"
@@ -14,6 +15,7 @@ local function client()
   function c.var(name)
     return c.vars[name]
   end
+  function c.struct() end
   return c
 end
 
@@ -77,6 +79,71 @@ describe("unlocks", function()
     c.vars[ABILITY .. "MAGIC_MAGMA_TEMPEST_UNLOCKED"] = 1
     u.refresh()
     assert.is_true(u.unlocked("MAGIC_MAGMA_TEMPEST"))
+  end)
+
+  it("reads a melee ability's level from Attack, and Surge's, Escape's and Dive's from Agility", function()
+    local c = client()
+    c.levels = { ATTACK = 76, STRENGTH = 1, AGILITY = 4, MAGIC = 99, RANGED = 99 }
+    local u = unlocks.create(c)
+    u.read({
+      row("STRENGTH_BERSERK", { "STRENGTH_BERSERK", 76 }),
+      row("STRENGTH_CHAOS_ROAR", { "STRENGTH_CHAOS_ROAR", 92 }),
+      row("MAGIC_SURGE", { "MAGIC_SURGE", 5 }),
+      row("RANGED_ESCAPE", { "RANGED_ESCAPE", 5 }),
+      row("ATTACK_BLADED_DIVE", { "ATTACK_BLADED_DIVE", 80 }, { "ATTACK_DIVE", 30 }),
+    })
+    local keys = { "STRENGTH_BERSERK", "STRENGTH_CHAOS_ROAR", "MAGIC_SURGE", "RANGED_ESCAPE", "ATTACK_BLADED_DIVE" }
+    assert.are.same({ true, false, false, false, false }, has(u, table.unpack(keys)))
+    c.levels = { ATTACK = 40, STRENGTH = 99, AGILITY = 30 }
+    u.refresh()
+    assert.are.same({ false, false, true, true, true }, has(u, table.unpack(keys)))
+  end)
+
+  it("counts the spirits the player can have out, those unlocked up to what their Necromancy level allows", function()
+    local c = client()
+    local u = unlocks.create(c)
+    assert.are.equal(4, u.spirits())
+    local rows = {}
+    for i, spirit in ipairs(spirits.LIST) do
+      rows[i] = row(spirit.conjure, { spirit.conjure })
+      c.varbits[ABILITY .. spirit.conjure .. "_UNLOCKED"] = "COMBATV2_ABILITY_UNLOCKED"
+      c.vars[ABILITY .. spirit.conjure .. "_UNLOCKED"] = 1
+    end
+    u.read(rows)
+    assert.are.equal(4, u.spirits())
+    local allowed = {}
+    for i, level in ipairs({ 1, 51, 52, 83, 84, 105, 106 }) do
+      c.levels.NECROMANCY = level
+      u.refresh()
+      allowed[i] = u.spirits()
+    end
+    assert.are.same({ 1, 1, 2, 2, 3, 3, 4 }, allowed)
+    c.vars[ABILITY .. spirits.LIST[4].conjure .. "_UNLOCKED"] = 0
+    c.vars[ABILITY .. spirits.LIST[3].conjure .. "_UNLOCKED"] = 0
+    u.refresh()
+    assert.are.equal(2, u.spirits())
+  end)
+
+  it("counts the casts of an ability cast in stages that the player has unlocked, by var or by level", function()
+    local c = client()
+    local SCYTHE, DISMEMBER = "NECROMANCY_SPECTRAL_SCYTHE", "MELEE_DISMEMBER"
+    function c.struct(name)
+      local levels = { MELEE_DISMEMBER_RECAST_1 = 60, MELEE_DISMEMBER_RECAST_2 = 75 }
+      return { struct = name, level = levels[name:sub(#ABILITY + 1)] }
+    end
+    for i = 1, 2 do
+      c.varbits[ABILITY .. SCYTHE .. "_RECAST_" .. i .. "_UNLOCKED"] = "COMBATV2_ABILITY_UNLOCKED"
+      c.vars[ABILITY .. SCYTHE .. "_RECAST_" .. i .. "_UNLOCKED"] = 2 - i
+    end
+    c.levels.ATTACK = 59
+    local u = unlocks.create(c)
+    assert.are.same({ 3, 3 }, { u.casts(SCYTHE), u.casts(DISMEMBER) })
+    u.read({ row(SCYTHE, { SCYTHE }) })
+    assert.are.same({ 2, 1 }, { u.casts(SCYTHE), u.casts(DISMEMBER) })
+    c.levels.ATTACK = 75
+    c.vars[ABILITY .. SCYTHE .. "_RECAST_2_UNLOCKED"] = 1
+    u.refresh()
+    assert.are.same({ 3, 3 }, { u.casts(SCYTHE), u.casts(DISMEMBER) })
   end)
 
   it("gives Surge or Escape one charge while its codex's var reads 0, and watches the var's base", function()

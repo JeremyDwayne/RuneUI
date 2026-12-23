@@ -21,6 +21,9 @@ ids.COOLDOWN_KEYS = {
   ATTACK_DIVE = "ATTACK_BLADED_DIVE",
 }
 
+-- The abilities cast in stages, by cooldown key, and how many casts the last unlock gives them.
+ids.STAGES = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
+
 -- Whether key is that of a combat style's basic attack or a cosmetic override of one, which have no cooldown.
 function ids.isBasicAttack(key)
   return key:find("_BASIC_ATTACK", 1, true) ~= nil
