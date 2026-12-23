@@ -30,14 +30,15 @@ nameplates.CLEARANCE = 17
 nameplates.TILE_WIDTH = 40
 nameplates.ZOOM = { min = 0.85, max = 1.25 }
 nameplates.ZOOM_STEP = 0.04
--- How far from the target's nameplate, across and down, the name of an NPC called the same is left out.
-nameplates.COVER = { x = 100, y = 40 }
+-- How far from the target's nameplate, across and up or down, its own name can draw. The two stand at different heights
+-- over the target, so the gap between them grows as the camera nears.
+nameplates.COVER = { x = 100, y = 160 }
 -- The share of that size a boss's name and its adds' names take while the boss bar shows.
 nameplates.BOSS_SCALE = 1.25
 nameplates.ADD_SCALE = 0.85
 
--- Entries by uid, in a list for drawing order, each { uid, index, entity, name, view, styled }, and an NPC's label,
--- the name its plate shows.
+-- Entries by uid, in a list for drawing order, each { uid, index, entity, name, x, y, view, styled }, and an NPC's
+-- label, the name its plate shows. x and y are where its name goes this frame, nil for one that does not show.
 local function roster()
   return { list = {}, byUID = {} }
 end
@@ -347,28 +348,43 @@ function nameplates.create(root, deps)
     set(layer, "hidden", not (onPlayers or onNpcs))
   end
 
-  -- Leaves out the name of an NPC called name that would draw by x, y, where the target's nameplate shows it. nil for
-  -- no target.
+  -- Leaves out the target's own name, that of the NPC called name nearest x, y, where its nameplate stands. nil for no
+  -- target.
   function n.cover(name, x, y)
     covered, coverX, coverY = name, x, y
   end
 
-  -- Whether entry's name at x, y is the one the target's nameplate shows.
-  local function isCovered(entry, x, y)
-    local reach = nameplates.COVER
-    return entry.name == covered and math.abs(x - coverX) <= reach.x and math.abs(y - coverY) <= reach.y
-  end
-
-  -- Shows entry's plate at its head when wanted and on screen, building or reusing one, and hides it otherwise.
-  local function drawEntry(entry, wanted, rgb)
+  -- Finds where entry's name goes, over its head when wanted.
+  local function locate(entry, wanted)
     local x, y
     if wanted then
       x, y = deps.position(entry.entity, entry.overlay)
     end
-    if x ~= nil then
-      x, y = math.floor(x + 0.5), math.floor(y + 0.5) - nameplates.CLEARANCE
+    entry.x = x and math.floor(x + 0.5)
+    entry.y = x and math.floor(y + 0.5) - nameplates.CLEARANCE
+  end
+
+  -- Drops the place of the name the target's nameplate shows.
+  local function leaveOutTarget()
+    local reach = nameplates.COVER
+    local nearest, least = nil, math.huge
+    for _, entry in ipairs(npcs.list) do
+      if entry.x ~= nil and entry.name == covered then
+        local dx, dy = math.abs(entry.x - coverX), math.abs(entry.y - coverY)
+        if dx <= reach.x and dy <= reach.y and dx + dy < least then
+          nearest, least = entry, dx + dy
+        end
+      end
     end
-    local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height and not isCovered(entry, x, y)
+    if nearest ~= nil then
+      nearest.x = nil
+    end
+  end
+
+  -- Shows entry's plate where locate put it while that is on screen, building or reusing one, and hides it otherwise.
+  local function drawEntry(entry, rgb)
+    local x, y = entry.x, entry.y
+    local visible = x ~= nil and x >= 0 and x <= width and y >= 0 and y <= height
     local view = entry.view
     if visible and view == nil then
       view = table.remove(spare)
@@ -400,13 +416,19 @@ function nameplates.create(root, deps)
       for _, entry in ipairs(players.list) do
         local kind = kinds[entry.key]
         local wanted = entry.key ~= selfKey and not ignored[entry.key] and not hiddenPlayers[entry.key]
-        drawEntry(entry, wanted, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
+        locate(entry, wanted)
+        drawEntry(entry, kind and (colours[kind] or nameplates.COLOURS[kind]) or nil)
       end
     end
     if showNpcs then
       for _, entry in ipairs(npcs.list) do
-        local wanted = (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name)
-        drawEntry(entry, wanted, look[entry.tier])
+        locate(entry, (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
+      end
+      if covered ~= nil then
+        leaveOutTarget()
+      end
+      for _, entry in ipairs(npcs.list) do
+        drawEntry(entry, look[entry.tier])
       end
     end
   end
