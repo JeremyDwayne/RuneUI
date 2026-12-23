@@ -3,6 +3,7 @@ local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
+local style = require("src/settings/style")
 local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
@@ -280,6 +281,31 @@ describe("view.meter", function()
       { rate.x, rate.y, rate.width, rate.height, rate.alignHorizontal }
     )
     assert.is_nil(meterLabel(meter, "Vorago"))
+  end)
+
+  it("draws each ability's bar in its combat style's colour under its name and count, as wide as the panel", function()
+    local meter = view.meter(fake.component())
+    local model = fightModel(2)
+    model.abilities[3] = { key = "MAGIC_COMBUST", name = "Combust", casts = 10 }
+    model.abilities[4] = { key = "ATTACK_OVERPOWER", name = "Overpower", casts = 5 }
+    model.abilities[5] = { key = "DEFENCE_REFLECT", name = "Reflect", casts = 1 }
+    meter.update(meterSettings(), model, true)
+    local rows = fake.find(function(_, d)
+      return d.parent == meter.layer and d.rects ~= nil and d.texts ~= nil and #d.rects == 4 * 5
+    end)
+    local fills, tracks = {}, {}
+    for i = 1, 5 do
+      tracks[i], fills[i] = rows.rects[4 * i - 1], rows.rects[4 * i]
+    end
+    -- From the icon to the panel's padding, the most cast filling it.
+    assert.are.same({ 32, 232, 232, 116 }, { tracks[1].x, tracks[1].w, fills[1].w, fills[3].w })
+    local colours = style.STYLE_COLOURS
+    assert.are.same(
+      { colours.ranged, colours.ranged, colours.magic, colours.melee, 0x5c6670 },
+      { fills[1].rgba >> 8, fills[2].rgba >> 8, fills[3].rgba >> 8, fills[4].rgba >> 8, fills[5].rgba >> 8 }
+    )
+    local count = rows.texts[2]
+    assert.are.same({ "20", 232 }, { count.text, count.x })
   end)
 
   it("makes no writes for a model it already shows, scrolled or not", function()
