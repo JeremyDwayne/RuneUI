@@ -1032,9 +1032,20 @@ describe("cooldownpage", function()
     assert.are.equal("", field().content)
     choose(2)
     assert.are.equal("Staff", field().content)
-    -- Taking the name off again takes off the label typing it turned on.
+    type_(field(), "")
+    -- The name was typed before another icon was chosen, so its label stays, and one typed now goes.
+    assert.is_true(h.saved.tileIcon(MAJOR[2]).labels.name.on)
+    h.saved.resetTileIcon(MAJOR[2])
+    h.page.open()
+    type_(field(), "S")
     type_(field(), "")
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+    -- A label turned on by hand stays.
+    h.saved.setTileLabel(MAJOR[2], "name", labels.with(h.saved.group("major").labels.name, "on", true))
+    h.page.open()
+    type_(field(), "S")
+    type_(field(), "")
+    assert.is_true(h.saved.tileIcon(MAJOR[2]).labels.name.on)
   end)
 
   it("gives each ability of an icon that shows either by the hands wielded settings of its own", function()

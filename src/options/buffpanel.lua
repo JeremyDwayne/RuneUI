@@ -212,8 +212,8 @@ local function rules(layer, tab, popup)
         tab.changed()
       end
     end,
-    label = function()
-      return tab.label(shown, "Name"), tab.rowLabel(tab.rowOf(shown), "Name")
+    labelOn = function()
+      return tab.label(shown, "Name").on
     end,
     turnOn = function(own)
       if own then

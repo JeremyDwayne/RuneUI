@@ -377,9 +377,8 @@ local function nameField(layer, x, y, w, bar, e)
       bar.state.sampled = "name"
       e.save("text", name)
     end,
-    label = function()
-      local id = e.id(ROWS[#ROWS])
-      return (e.label(id)), bar.group().labels[id]
+    labelOn = function()
+      return e.label(e.id(ROWS[#ROWS])).on
     end,
     turnOn = function(own)
       e.showLabel(e.id(ROWS[#ROWS]), own and "own" or "bar")

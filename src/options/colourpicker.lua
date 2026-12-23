@@ -154,14 +154,12 @@ local function replacing(held, rgb)
 end
 
 -- value, which shows as rgb, at opacity, percent. One that follows the combat style still does, and any other named
--- colour becomes the colour it shows. first, the value as the popup opened, which showed as firstRgb, comes back as it
--- was.
-local function atOpacity(value, rgb, opacity, first, firstRgb)
+-- colour becomes the colour it shows.
+local function atOpacity(value, rgb, opacity)
   if opacity == colour.opacity(rgb) then
     return value
   end
-  local changed = colour.with(colour.split(value) == colour.STYLE and colour.STYLE or rgb, opacity)
-  return changed == firstRgb and first or changed
+  return colour.with(colour.split(value) == colour.STYLE and colour.STYLE or rgb, opacity)
 end
 
 -- The popup's names for its parts, on layer. Returns them.
@@ -320,7 +318,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
 
   local function fadedTo(opacity)
     local value = picked()
-    return atOpacity(value, rgbOf(value), opacity, before, rgbOf(before))
+    return atOpacity(value, rgbOf(value), opacity)
   end
 
   -- A transparent hit area at x, y on layer, w by h, that runs onClick on a click. Returns it.

@@ -141,7 +141,8 @@ function ammoicon.create(root)
       draw.size(parts.plate, nameBoxW, nameH)
     end
     if mode == "on" then
-      onIcon("name", text, text.outside and name or labels.fit(name, size - 2 * PAD, text.points), size - 4, look)
+      local _, _, side = icontile.labelBox(parts, false)
+      onIcon("name", text, text.outside and name or labels.fit(name, side - 2 * PAD, text.points), side - 4, look)
     else
       set(hudparts.iconLabel(parts, "name", false, buildLabel), "hidden", mode == "none")
     end

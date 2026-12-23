@@ -141,7 +141,8 @@ function targetplate.create(root, deps)
   end
 
   -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
-  -- the target's name out of the names over heads while either is over the target. Reads nothing while neither shows.
+  -- the target's name out of the names over heads while either is over the target. Reads nothing while there is no
+  -- place to put or name to leave out.
   function p.follow()
     if name == nil then
       return
