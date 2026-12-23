@@ -240,11 +240,10 @@ local function readGroups(store)
 end
 
 local ESSENCE = presets.INFO[ids.ESSENCE_KEY]
--- The end of the key of each style's basic attack, and the icons of the four.
-local BASIC_ATTACK = "_BASIC_ATTACK$"
+-- The icons of the four combat styles' basic attacks.
 local BASIC_ICONS = {}
 for key, info in pairs(presets.INFO) do
-  if key:match(BASIC_ATTACK) and info.icon ~= nil then
+  if ids.isBasicAttack(key) and info.icon ~= nil then
     BASIC_ICONS[info.icon] = true
   end
 end
@@ -257,7 +256,7 @@ local function readKnown(saved)
   for key, info in pairs(util.tableOr(saved)) do
     local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ids.ESSENCE_KEY
       or type(key) == "string" and ids.isWeapon(key)
-      or type(info) == "table" and BASIC_ICONS[info.icon] and not tostring(key):match(BASIC_ATTACK)
+      or type(info) == "table" and BASIC_ICONS[info.icon] and not ids.isBasicAttack(tostring(key))
     if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
       known[key] = { name = type(info.name) == "string" and util.plain(info.name) or nil, icon = icon }

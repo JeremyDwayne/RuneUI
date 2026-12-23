@@ -13,6 +13,11 @@ ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
 ids.SHARED_SPELL_KEY = "MAGIC_COMBAT_SPELL_SHARED"
 
+-- Whether key is that of a combat style's basic attack, which has no cooldown.
+function ids.isBasicAttack(key)
+  return key:match("_BASIC_ATTACK$") ~= nil
+end
+
 -- Whether tile key is a weapon special's.
 function ids.isWeapon(key)
   return key:sub(1, #ids.WEAPON_KEY) == ids.WEAPON_KEY

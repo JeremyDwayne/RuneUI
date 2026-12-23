@@ -282,16 +282,19 @@ function cooldowns.tracker(fromEssence, oneCharge)
   end
 
   -- The cooldown that started this tick for the just-used ability: the one with its key, as when an ability starts
-  -- several, such as a conjure and its command, or else the only one. An ability with a tile of its own under another
-  -- key did not start that one, as a basic attack, which has no cooldown, did not start Dismember's. Only the
-  -- cooldown every combat spell shares takes the name of a spell with its own tile.
+  -- several, such as a conjure and its command, or else the only one. A basic attack started none, and an ability with
+  -- a tile of its own under another key did not start that one. Only the cooldown every combat spell shares takes the
+  -- name of a spell with its own tile.
   local function startedBy(info)
     for _, key in ipairs(startedThisTick) do
       if key == info.key then
         return key
       end
     end
-    local only = #startedThisTick == 1 and startedThisTick[1] or nil
+    if #startedThisTick ~= 1 or info.key ~= nil and ids.isBasicAttack(info.key) then
+      return nil
+    end
+    local only = startedThisTick[1]
     return (only == ids.SHARED_SPELL_KEY or abilities[info.key] == nil) and only or nil
   end
 

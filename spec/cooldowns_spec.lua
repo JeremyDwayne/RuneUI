@@ -863,6 +863,15 @@ describe("cooldowns.tracker charges and recast stages", function()
     assert.are.same({ key = "MAGIC_COMBAT_SPELL_SHARED", name = "Smoke Cloud", icon = 14771 }, learned)
   end)
 
+  it("never names the cooldown every spell shares by a basic attack made on the tick it starts", function()
+    local tracker = cooldowns.tracker()
+    fire(tracker, "COMBATV2_COOLDOWN_MAGIC_COMBAT_SPELL_SHARED", 3000, 5)
+    justUsedChanged(tracker)
+    assert.is_nil(tracker.onTick(function()
+      return { key = "MAGIC_BASIC_ATTACK", name = "Basic Attack", icon = 14700 }
+    end))
+  end)
+
   it("names Dismember from its first cast and keeps the name through its stages", function()
     local tracker = cooldowns.tracker()
     fire(tracker, "COMBATV2_COOLDOWN_MELEE_DISMEMBER", 3000, 40)
