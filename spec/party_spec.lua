@@ -250,7 +250,7 @@ describe("party tags", function()
     assert.are.same({ "A", "B", "C", "D", "E", "F" }, tracker.tags("Oakhelm"))
   end)
 
-  it("starts a duo and a party in one column of 112 by 45 cells, three tags stacked left of each", function()
+  it("starts a duo and a party in one column of 120 by 45 cells, three tags stacked left of each", function()
     local tiers = samples.withSelf(party.TIER_DEFAULTS)
     local tracker = party.tracker()
     tracker.read(reads("Oakhelm", "Mirelle", "Brunt"))
@@ -258,7 +258,7 @@ describe("party tags", function()
       tracker.toggleTag("Oakhelm", tag)
     end
     local model = tracker.model(ME, tiers)
-    assert.are.same({ 112, 139 }, { model.width, model.height })
+    assert.are.same({ 120, 139 }, { model.width, model.height })
     local set = model.cells[1].tags
     local shownTags = {}
     for i, tag in ipairs(set) do
@@ -321,7 +321,7 @@ describe("party tags", function()
     tracker.toggleTag("Oakhelm", "BT")
     local model = tracker.model(ME, tiers)
     local box = party.fitCells(model, tiers.party, 300, 150)
-    assert.are.same({ 3, 0, 0, 134, 139 }, { #model.cells, box.x, box.y, box.w, box.h })
+    assert.are.same({ 3, 0, 0, 142, 139 }, { #model.cells, box.x, box.y, box.w, box.h })
     party.fitCells(model, tiers.party, 10, 10)
     assert.are.equal(1, #model.cells)
     -- A raid's two columns of five, cut to the four rows there is room for.

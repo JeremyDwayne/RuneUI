@@ -68,13 +68,13 @@ return {
     } },
     ["necrosis"] = { at = { -125, -283, 0, 0, 250, 10 }, labels = {
     } },
-    ["party"] = { at = { -428, -624, 0, 0, 112, 139 }, labels = {
-      { content = "9,372", x = 22, y = 69, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 22, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 116, w = 68, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Brunt", x = 2, y = 96, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Mirelle", x = 2, y = 49, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
-      { content = "Oakhelm", x = 2, y = 2, w = 108, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+    ["party"] = { at = { -428, -624, 0, 0, 120, 139 }, labels = {
+      { content = "9,372", x = 22, y = 69, w = 76, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 22, w = 76, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 116, w = 76, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Brunt", x = 2, y = 96, w = 116, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Mirelle", x = 2, y = 49, w = 116, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
+      { content = "Oakhelm", x = 2, y = 2, w = 116, h = 21, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
     ["player"] = { at = { -375, -356, 0, 0, 250, 38 }, labels = {
       { content = "13.1K | 78%", x = 149, y = 1, w = 95, h = 29, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },
@@ -841,19 +841,19 @@ return {
     ["necrosis"] = { at = { -139, -271, 0, 0, 278, 8 }, labels = {
       { content = "7", x = 0, y = 0, w = 278, h = 8, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_10", rgb = 16777215, alpha = 1, shadow = true },
     } },
-    ["party"] = { at = { -476, -351, 0, 0, 112, 250 }, labels = {
-      { content = "9,372", x = 22, y = 62, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 20, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 104, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 146, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 188, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "9,400", x = 22, y = 230, w = 68, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Brunt", x = 2, y = 86, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Corvale", x = 2, y = 170, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Mirelle", x = 2, y = 44, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Oakhelm", x = 2, y = 2, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Tamsin", x = 2, y = 128, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
-      { content = "Ysolde", x = 2, y = 212, w = 108, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+    ["party"] = { at = { -484, -351, 0, 0, 120, 250 }, labels = {
+      { content = "9,372", x = 22, y = 62, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 20, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 104, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 146, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 188, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "9,400", x = 22, y = 230, w = 76, h = 18, alignH = 1, alignV = 1, font = "MUSEO_SANS_15PT_BOLD", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Brunt", x = 2, y = 86, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Corvale", x = 2, y = 170, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Mirelle", x = 2, y = 44, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Oakhelm", x = 2, y = 2, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Tamsin", x = 2, y = 128, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
+      { content = "Ysolde", x = 2, y = 212, w = 116, h = 19, alignH = 1, alignV = 1, font = "NOTOSANS_BOLD_12", rgb = 16771584, alpha = 1, shadow = true },
     } },
     ["player"] = { at = { -340, -351, 0, 0, 200, 32 }, labels = {
       { content = "13.1K | 78%", x = 99, y = 1, w = 95, h = 23, alignH = 2, alignV = 1, font = "MUSEO_SANS_13PT_BOLD", rgb = 16777215, alpha = 1, shadow = true },

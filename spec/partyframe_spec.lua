@@ -225,7 +225,7 @@ describe("partyframe", function()
 
   it("sizes its bounds to the tier's grid, reports the change once and keeps them while hidden", function()
     local element, tracker = grid()
-    assert.are.same({ 112, 233 }, { element.bounds.w, element.bounds.h })
+    assert.are.same({ 120, 233 }, { element.bounds.w, element.bounds.h })
     assert.is_true(draws(element, tracker, reads(PARTY)))
     assert.are.same({ 256, 40 }, { element.bounds.w, element.bounds.h })
     assert.is_false(draws(element, tracker, reads(PARTY)))

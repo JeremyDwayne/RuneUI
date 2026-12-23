@@ -18,9 +18,9 @@ party.TIERS = {
 -- Each tier's cell width and height, the most cells in a row and in a column, and whether the player's own
 -- cell shows, with GRID_DEFAULTS, party.LOOK_DEFAULTS and labels, each label's setting by id.
 party.TIER_DEFAULTS = {
-  duo = { w = 112, h = 45, columns = 2, rows = 2, showSelf = false },
-  party = { w = 112, h = 45, columns = 5, rows = 5, showSelf = false },
-  large = { w = 112, h = 40, columns = 4, rows = 7, showSelf = false },
+  duo = { w = 120, h = 45, columns = 2, rows = 2, showSelf = false },
+  party = { w = 120, h = 45, columns = 5, rows = 5, showSelf = false },
+  large = { w = 120, h = 40, columns = 4, rows = 7, showSelf = false },
   raid = { w = 92, h = 32, columns = 5, rows = 5, showSelf = true },
 }
 -- How each tier's grid fills and grows: fill "rows" lays cells along a row of up to the tier's columns before

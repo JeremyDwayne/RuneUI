@@ -495,7 +495,7 @@ describe("savedupgrade", function()
       { duo = "112 46 columns in7 row", party = "90 40 columns top1 row" },
       cells({ upgraded = { version = 10 }, party = saved })
     )
-    local new = { duo = "112 45 columns left2 column", party = "112 45 columns left2 column" }
+    local new = { duo = "120 45 columns left2 column", party = "120 45 columns left2 column" }
     assert.are.same(new, cells({}))
   end)
 
@@ -509,7 +509,7 @@ describe("savedupgrade", function()
       end
       return out
     end
-    local new = { large = "112 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
+    local new = { large = "120 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
     -- Saved whole at the old start, as a save of any size leaves them.
     local large =
       { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row", tagLine = 2 }
