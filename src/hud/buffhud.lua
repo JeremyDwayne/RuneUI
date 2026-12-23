@@ -40,6 +40,8 @@ function buffhud.create(hud, deps)
   local function row(style)
     return view.auraRow(hud, style, deps.tooltip, deps.info, function(...)
       return barColour(saved, ...)
+    end, function(sprite, entry)
+      return saved.auraIcon(entry or sprite)
     end)
   end
   for _, entry in ipairs(aurarows) do

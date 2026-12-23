@@ -11,14 +11,25 @@ describe("tileicon", function()
     assert.is_nil(tileicon.read("icon"))
   end)
 
-  it("reads a border, a name and each label with settings of its own, and drops labels no tile has", function()
+  it("reads a border saved as a colour alone as the one pixel it was, and one with a width and side", function()
+    local border = { colour = 0x445566, width = 4, outside = true }
+    assert.are.same(
+      { { colour = 0xffffff, width = 1, outside = false }, border },
+      { tileicon.read({ border = 0xffffff }).border, tileicon.read({ border = border }).border }
+    )
+    for _, bad in ipairs({ "gold", { colour = 0xffffff }, { colour = 0xffffff, width = 9 } }) do
+      assert.is_nil(tileicon.read({ border = bad }))
+    end
+  end)
+
+  it("reads a background, a name and each label with settings of its own, and drops labels no tile has", function()
     local keybind = { on = true, place = 1, outside = true, align = "right", x = 0, y = 0, size = 11, colour = "hud" }
     local art = tileicon.read({
-      border = 0xffffff,
+      background = 0xffffff,
       text = " <b>Staff ",
       labels = { keybind = keybind, seconds = 4, other = keybind },
     })
-    assert.are.same({ 0xffffff, "bStaff", { keybind = keybind } }, { art.border, art.text, art.labels })
+    assert.are.same({ 0xffffff, "bStaff", { keybind = keybind } }, { art.background, art.text, art.labels })
     -- A field left out takes the label's own default.
     assert.are.equal(3, tileicon.read({ labels = { keybind = { on = false } } }).labels.keybind.place)
     assert.is_nil(tileicon.read({ text = " ", labels = {} }))

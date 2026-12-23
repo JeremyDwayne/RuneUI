@@ -44,9 +44,9 @@ end
 -- Clears canvas, side pixels square, and paints border, a src/settings/style RUN_BORDERS id, round its edge in rgb.
 local function paint(canvas, side, rgb, border)
   canvas:Clear()
-  local colour = draw.opaque(rgb)
+  local colour = draw.rgba(rgb)
   if border == "light" then
-    frame(canvas, 0, 0, side, side, BAND, draw.opaque(style.mix(rgb, 0x000000, BAND_DARK)))
+    frame(canvas, 0, 0, side, side, BAND, draw.rgba(style.mix(rgb, 0x000000, BAND_DARK)))
   elseif border == "solid" then
     frame(canvas, 0, 0, side, side, BAND, colour)
   elseif border == "double" then
@@ -70,14 +70,14 @@ local function paint(canvas, side, rgb, border)
   end
 end
 
--- The canvas tile, { layer, x, y, size }, holds under key, just inside its 1 pixel black edge, built hidden on first
--- use. A part of the tile built after it draws over it.
+-- The canvas tile, a src/elements/icontile, holds under key, just inside its border, built hidden on first use. A part
+-- of the tile built after it draws over it.
 function highlight.canvas(tile, key)
   if tile[key] == nil then
     tile[key] = draw.new(ui.Canvas, tile.layer)
     draw.set(tile[key], "hidden", true)
   end
-  draw.pos(tile[key], tile.x + 1, tile.y + 1)
+  draw.pos(tile[key], tile.left, tile.top)
   return tile[key]
 end
 
@@ -89,7 +89,7 @@ function highlight.show(tile, key, rgb, border)
     return
   end
   local canvas = highlight.canvas(tile, key)
-  local side = tile.size - 2
+  local side = tile.side
   local painted = side .. ":" .. rgb .. ":" .. border
   if tile[key .. "Painted"] ~= painted then
     tile[key .. "Painted"] = painted

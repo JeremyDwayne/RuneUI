@@ -98,7 +98,8 @@ describe("view", function()
     local changed = 0
     for _, c in ipairs(fake.created) do
       local font = c.font
-      if font == "NOTOSANS_BOLD_13" or font == "NOTOSANS_BOLD_15" or font == "NOTOSANS_BOLD_17" then
+      -- 20 points is a buff icon's time.
+      if font == "NOTOSANS_BOLD_13" or font == "NOTOSANS_BOLD_15" or font == "NOTOSANS_BOLD_20" then
         changed = changed + 1
       end
     end

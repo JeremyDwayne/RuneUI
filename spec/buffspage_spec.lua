@@ -4,6 +4,7 @@ local auralists = require("src/track/auralists")
 local buffspage = require("src/options/buffspage")
 local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
+local style = require("src/settings/style")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 
@@ -122,6 +123,25 @@ local function tileEdge(sprite)
   return fake.find(function(c, d)
     return fake.hasHook(c, "ONRELEASE") and d.x == icon.x - 1 and d.y == icon.y - 1
   end)
+end
+
+-- The colour box on label's row.
+local function swatch(label)
+  return samples.onRow(label, function(c)
+    return c.width == 150 and fake.hasHook(c, "ONCLICK")
+  end)[1]
+end
+
+-- Opens the colour popup on label's row, scrolling page down until the row is in view.
+local function openColour(page, label)
+  for _ = 1, 50 do
+    fake.hook(swatch(label), "ONCLICK", 5, 5)
+    if page.popupOpen() then
+      return
+    end
+    wheel(1, 1)
+  end
+  error("no colour popup for " .. label)
 end
 
 -- Drags the icon of sprite from its middle to page position (x, y) and lets go.
@@ -356,20 +376,25 @@ describe("buffspage", function()
     local page, saved = open()
     -- Its row's button, before the group's heading that reads the same.
     fake.press("Upkeep buffs")
+    -- Its Labels sit under the view until scrolled to.
+    wheel(1, 50)
     samples.stepLabel("Time left", "+", 3)
     fake.press("Debuffs on you")
     assert.is_false(shows("Upkeep buffs"))
-    -- Its Labels sit under the view until scrolled to.
     wheel(1, 50)
     samples.stepLabel("Stacks", "+", 1)
     local own = saved.appearance().labels
     assert.are.same({ 16, 1, "hud" }, { own.upkeepBuffsTime.size, own.playerDebuffsStacks.x, own.combatBuffsTime.size })
     fake.press("Reset labels")
     assert.are.same({ 0, 16 }, { own.playerDebuffsStacks.x, own.upkeepBuffsTime.size })
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK") and fake.shown(c)
-    end)
-    fake.hook(swatch, "ONCLICK", 5, 5)
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK") and fake.shown(c)
+      end),
+      "ONCLICK",
+      5,
+      5
+    )
     assert.is_true(page.popupOpen())
     page.closePopups()
     assert.is_false(page.popupOpen())
@@ -378,42 +403,42 @@ describe("buffspage", function()
   it("sets a buff's own bar colour from its panel, and puts the row's back", function()
     local page, saved = open()
     click(tileEdge(BONE_SHIELD))
-    wheel(1, 50)
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and c.parent ~= nil and d.y > 300
-    end)
-    -- The popup's chips, in the order its choices list them: the row's colour, then each named colour.
-    local function chip(i)
-      page.closePopups()
-      local built = #fake.created
-      fake.hook(swatch, "ONCLICK", 5, 5)
-      local chips = {}
-      for n = built + 1, #fake.created do
-        local c = fake.created[n]
-        if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
-          chips[#chips + 1] = c
-        end
-      end
-      fake.hook(chips[i], "ONCLICK", 5, 5)
-    end
-    chip(2)
-    assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
-    chip(1)
+    openColour(page, "Bar colour")
+    fake.hook(samples.chip(style.COLOURS[1].label), "ONCLICK")
+    assert.are.equal(style.COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
+    fake.hook(samples.chip("Default"), "ONCLICK")
     assert.is_nil(saved.auraColour(BONE_SHIELD))
+  end)
+
+  it("sets the background and border of a row's icons, and of one icon in its panel", function()
+    local page, saved = open()
+    openColour(page, "Background")
+    fake.hook(samples.chip("White"), "ONCLICK")
+    page.closePopups()
+    openColour(page, "Border")
+    samples.stepUp("Width")
+    local row = saved.auraTimers("combatBuffs")
+    assert.are.same({ 0xffffff, 2 }, { row.background, row.border.width })
+    page.closePopups()
+    wheel(-1, 50)
+    click(tileEdge(BONE_SHIELD))
+    -- The icon's own come first, over its row's in Display.
+    openColour(page, "Background")
+    fake.hook(samples.chip("White"), "ONCLICK")
+    assert.are.equal(0xffffff, saved.auraIcon(BONE_SHIELD).background)
+    fake.hook(samples.chip("Same as row"), "ONCLICK")
+    page.closePopups()
+    openColour(page, "Border")
+    fake.press("Outside")
+    local own = saved.auraIcon(BONE_SHIELD)
+    assert.are.same({ nil, { colour = 0, width = 2, outside = true } }, { own.background, own.border })
+    assert.is_false(row.border.outside)
   end)
 
   it("leaves a half typed hex colour alone as the page redraws each tick", function()
     local page = open()
     click(tileEdge(BONE_SHIELD))
-    wheel(1, 50)
-    fake.hook(
-      fake.find(function(c, d)
-        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-      end),
-      "ONCLICK",
-      5,
-      5
-    )
+    openColour(page, "Bar colour")
     local hex = fake.find(function(_, d)
       return d.maxLength == 7
     end)
@@ -430,15 +455,7 @@ describe("buffspage", function()
     saved.setInBuffGroup(name, BONE_SHIELD, true)
     page.open()
     click(tileEdge(ANTIFIRE))
-    wheel(1, 50)
-    fake.hook(
-      fake.find(function(c, d)
-        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-      end),
-      "ONCLICK",
-      5,
-      5
-    )
+    openColour(page, "Bar colour")
     assert.is_true(page.popupOpen())
     saved.setInBuffGroup(name, ANTIFIRE, false)
     page.open()
@@ -512,22 +529,8 @@ describe("buffspage", function()
     fake.press("Track")
     page.closePopups()
     click(tileEdge(ANTIFIRE))
-    wheel(1, 50)
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-    end)
-    local built = #fake.created
-    fake.hook(swatch, "ONCLICK", 5, 5)
-    assert.is_true(page.popupOpen())
-    -- The second chip, after Default, is the first named colour.
-    local chips = {}
-    for n = built + 1, #fake.created do
-      local c = fake.created[n]
-      if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
-        chips[#chips + 1] = c
-      end
-    end
-    fake.hook(chips[2], "ONCLICK", 5, 5)
+    openColour(page, "Bar colour")
+    fake.hook(samples.chip(style.COLOURS[1].label), "ONCLICK")
     assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(ANTIFIRE))
   end)
 

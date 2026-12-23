@@ -183,7 +183,7 @@ describe("savedappearance", function()
         edge = 2,
         textColour = "plaid",
         playerColour = "teal",
-        targetColour = 0x1000000,
+        targetColour = 101 << 24,
         border = "gold",
         lifepoints = "all",
         playerWidth = 175,

@@ -155,8 +155,8 @@ local function chosenBar(deps, state, manager)
     return {
       icon = art and art.icon or model.icon,
       initials = model.initials,
-      background = art and art.background or savedgroups.tileRgb(bar.group(), colours, "background"),
-      border = art and art.border or savedgroups.tileRgb(bar.group(), colours, "border"),
+      background = art and art.background or savedgroups.tile(bar.group(), colours, "background"),
+      border = art and art.border or savedgroups.tile(bar.group(), colours, "border"),
     },
       art
   end

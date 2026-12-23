@@ -150,8 +150,8 @@ function hudparts.iconLabel(parts, key, outside, build)
   return parts[key]
 end
 
--- Where a label resolved as r draws on the hudparts.iconLabel layer of an icon side pixels square at x, y, as
--- labels.place returns it and takes spot, lift and grow.
+-- Where a label resolved as r draws on the hudparts.iconLabel layer of an icon whose src/elements/icontile labelBox is
+-- side pixels square at x, y, as labels.place returns it and takes spot, lift and grow.
 function hudparts.iconBox(r, spot, x, y, side, lift, grow)
   if r.outside then
     return labels.outside(r.setting, spot.h + math.max(0, grow), x + draw.FLOAT.x, y + draw.FLOAT.y, side, side)

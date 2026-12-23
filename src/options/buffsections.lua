@@ -8,6 +8,8 @@ local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local timerform = require("src/options/timerform")
 
 local buffsections = {}
@@ -126,6 +128,20 @@ local function displaySection(tab, x, w)
         tab.changed()
       end
     end,
+    look = tilelook.rows({
+      follow = { id = "default", label = "Default" },
+      get = function(field)
+        return saved.auraTimers(state.row)[field]
+      end,
+      above = function(field)
+        return tileicon.DEFAULTS[field]
+      end,
+      set = function(field, value, unsaved)
+        if saved.setAuraTimer(state.row, field, value or "default", unsaved) then
+          tab.changed()
+        end
+      end,
+    }),
     styleColour = {
       get = function(name)
         return saved.styleColour(name)

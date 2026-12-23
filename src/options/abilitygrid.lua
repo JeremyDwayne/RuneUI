@@ -3,8 +3,8 @@
 local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
 local editor = require("src/lib/editor")
-local savedgroups = require("src/settings/savedgroups")
 local scrollbar = require("src/ui/scrollbar")
+local tileicon = require("src/settings/tileicon")
 local zoomicon = require("src/elements/zoomicon")
 
 local abilitygrid = {}
@@ -30,7 +30,7 @@ local function newTile(layer)
     group = group,
     size = TILE,
     edge = group.add(draw.hitArea(draw.rect(layer, COLOURS.border, 0, 0, TILE, TILE)), 0, 0),
-    bg = group.add(draw.rect(layer, savedgroups.TILE_COLOURS.background, 0, 0, TILE - 2, TILE - 2), 1, 1),
+    bg = group.add(draw.rect(layer, tileicon.BACKGROUND, 0, 0, TILE - 2, TILE - 2), 1, 1),
   }
   t.clip, t.icon = zoomicon.create(layer)
   group.add(t.clip, 1, 1)

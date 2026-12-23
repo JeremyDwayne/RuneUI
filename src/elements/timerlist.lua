@@ -77,18 +77,21 @@ function timerlist.layout(count, capacity, w, h, grow, x, y)
   }
 end
 
--- A bar's parts, with the list of all but its stacks, which hide together.
+-- A bar's parts, with the list of all but its icon's and its stacks, which hide together.
 local function slot(layer, ringed)
   local s = icontile.create(layer, ringed)
+  -- The bar meets the icon, so a border never goes round it.
+  s.snug = true
   s.track = rect(layer, COLOURS.border, 0, 0, 0, 0)
   s.fill = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
   s.name = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   s.time = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
-  s.parts = { s.edge, s.background, s.icon, s.track, s.fill, s.name, s.time, s.ring }
+  s.parts = { s.track, s.fill, s.name, s.time }
   return s
 end
 
 local function hideSlot(s)
+  draw.hideAll(s.all, true)
   draw.hideAll(s.parts, true)
   if s.stacks ~= nil then
     set(s.stacks, "hidden", true)
@@ -108,7 +111,7 @@ local function showZoom(s, zoomed, e)
   end
   if s.clip == nil then
     s.clip, s.zoom = zoomicon.create(s.layer)
-    s.parts[#s.parts + 1] = s.clip
+    s.all[#s.all + 1] = s.clip
     if s.stacks ~= nil then
       draw.drop(s.stacks)
       s.stacks = nil
@@ -193,8 +196,9 @@ function timerlist.create(element, hover, ringed)
 
   -- Shows the first n entries, sorted by time left, and returns whether the element's bounds or origin changed.
   -- settings holds t, a src/settings/timerbars record, the look, text, the { name, time, stacks } labels' resolved
-  -- styles, rgb and background, the fill and icon background of an entry with none of its own, x and y, the first
-  -- bar's place, capacity, the most bars, and since, the seconds from the server tick the entries were read at.
+  -- styles, rgb, background and border, the fill, icon background and src/settings/tileborder of an entry with none of
+  -- its own, x and y, the first bar's place, capacity, the most bars, and since, the seconds from the server tick the
+  -- entries were read at.
   function list.show(n, settings)
     timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
     return list.update(sorted, n, settings)
@@ -238,13 +242,17 @@ function timerlist.create(element, hover, ringed)
       end
       local sx, sy = g.firstX, g.firstY + (i - 1) * g.step
       local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
-      icontile.place(s, sx, sy, h, ringed and t.icon and e.ring or nil)
-      set(s.edge, "hidden", not t.icon)
-      set(s.background, "hidden", not t.icon)
-      set(s.background, "rgb", e.art and e.art.background or settings.background or tileicon.BACKGROUND)
-      set(s.icon, "hidden", not t.icon or zoomed or e.icon == nil)
-      if e.icon ~= nil then
-        draw.icon(s.icon, e.icon)
+      if t.icon then
+        local art = e.art
+        local background = art and art.background or settings.background
+        icontile.place(s, sx, sy, h, background, art and art.border or settings.border, ringed and e.ring or nil)
+        set(s.icon, "hidden", zoomed or e.icon == nil)
+        if e.icon ~= nil then
+          draw.icon(s.icon, e.icon)
+        end
+      else
+        s.x, s.y, s.size = sx, sy, h
+        draw.hideAll(s.all, true)
       end
       showZoom(s, zoomed, e)
       highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none")

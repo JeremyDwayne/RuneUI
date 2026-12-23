@@ -10,6 +10,7 @@ local editor = require("src/lib/editor")
 local savedappearance = require("src/settings/savedappearance")
 local showrules = require("src/track/showrules")
 local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 
 local bufficons = {}
 
@@ -228,6 +229,8 @@ function bufficons.create(tab, w)
     set(t.edge, "hidden", false)
     set(t.background, "hidden", false)
     set(t.background, "alpha", def.dim and DIM or 1)
+    set(t.background, "rgb", tab.look(entry, def.row, "background"))
+    set(t.edge, "rgb", tilelook.edge(tab.look(entry, def.row, "border")))
     set(t.icon, "hidden", icon == nil)
     if icon ~= nil then
       draw.icon(t.icon, icon)

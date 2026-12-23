@@ -4,6 +4,7 @@
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local form = require("src/ui/form")
 local previewstrip = require("src/options/previewstrip")
 local settingsrows = require("src/options/settingsrows")
 local style = require("src/settings/style")
@@ -240,15 +241,14 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         return
       end
       drawn = key
-      local choice = type(value) == "string" and style.find(choices, value)
-      local name = choice and choice.label or style.formatHex(rgb)
+      local name = form.colourName(setting, value)
       canvas:Clear()
       canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
       local edge = ring and COLOURS.ring or COLOURS.mutedText
       canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
       local inset = ring and 3 or 2
       local w, h = COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset
-      canvas:AddRectangle(inset, inset, w, h, draw.opaque(rgb))
+      draw.addSwatch(canvas, inset, inset, w, h, rgb)
       draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
     end
     buildColourPopup()

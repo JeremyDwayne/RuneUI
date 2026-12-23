@@ -379,6 +379,49 @@ describe("aurarow", function()
     assert.are.same({ 2, 2 }, box(tileicon.BACKGROUND, 26))
   end)
 
+  it("draws its icons on the row's background in the row's border, and one the player changed on its own", function()
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
+    local own = tileicon.read({ background = 0x778899, border = 0x111111 })
+    local row = view.auraRow(
+      fake.component(),
+      view.AURA_STYLES.combatBuffs,
+      view.tooltip(fake.component()),
+      function()
+        return {}
+      end,
+      nil,
+      function(sprite)
+        return sprite == 30093 and own or nil
+      end
+    )
+    local timers = timerbars.read({ background = 0x445566, border = { colour = 0xffffff, width = 4, outside = true } })
+    local function squares(rgb)
+      local out = {}
+      for _, c in ipairs(fake.created) do
+        if c.parent == row.layer and c.rgb == rgb and c.width == c.height and fake.shown(c) then
+          out[#out + 1] = c
+        end
+      end
+      return out
+    end
+    row.update(two, true, timers)
+    local edge, first, second = squares(0xffffff)[1], squares(0x445566)[1], squares(0x778899)[1]
+    local size = first.width
+    assert.are.same({ size + 8, size - 2 }, { edge.width, second.width })
+    -- Two borders fit between the icons, and the first has room above it in the layer.
+    assert.are.same({ size + 9, true }, { second.x - first.x, edge.x >= 0 and edge.y >= 0 })
+    fake.writes = 0
+    row.update(two, true, timers)
+    assert.are.equal(0, fake.writes)
+    timers.show = "bars"
+    row.update(two, true, timers)
+    assert.are.same({ 1, 1 }, { #squares(0xffffff), #squares(0x778899) })
+    fake.writes = 0
+    row.update(two, true, timers)
+    assert.are.equal(0, fake.writes)
+  end)
+
   it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()
     local row = auraRow()
     local bars = timerbars.read({ show = "bars" })

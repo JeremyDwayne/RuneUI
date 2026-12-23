@@ -2,8 +2,10 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local savedgroups = require("src/settings/savedgroups")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
@@ -655,8 +657,9 @@ describe("cooldowngroup", function()
           return d.rgb == rgb and d.width ~= nil and d.width >= 34 and d.height == d.width
         end)
       end
-      assert.is_not_nil(shownRect(savedgroups.TILE_COLOURS.background))
-      local settings = savedgroups.bar({ size = 36, perRow = 7, border = 0x112233 })
+      assert.is_not_nil(shownRect(tileicon.BACKGROUND))
+      local border = tileborder.new(0x112233, 1, false)
+      local settings = savedgroups.bar({ size = 36, perRow = 7, border = border })
       g.configure(settings, { background = 0x445566, border = "default" })
       g.update(readyTiles(1))
       assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
@@ -666,6 +669,46 @@ describe("cooldowngroup", function()
       assert.are.equal(0, fake.writes)
     end
   )
+
+  it("gives an outside border room in the layer without moving the bar, and one icon a border of its own", function()
+    local own = { border = tileborder.new(0x778899, 2, false), zoom = 100, x = 0, y = 0 }
+    local root = fake.component()
+    local g = view.cooldownGroup(root, view.tooltip(root), nil, function(key)
+      return key == readyTiles(2)[2].key and own or nil
+    end)
+    g.setLook(samples.look())
+    local function edge(rgb)
+      return fake.find(function(_, d)
+        return d.rgb == rgb and d.width == d.height and d.width >= 36
+      end)
+    end
+    g.configure(savedgroups.bar({ size = 36, perRow = 7 }))
+    g.update(readyTiles(2), 0)
+    local before = { edge(0x000000).x - g.origin.x, edge(0x000000).y - g.origin.y, g.bounds.x, g.bounds.w }
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, border = tileborder.new(0x112233, 3, true) }))
+    g.update(readyTiles(2), 0)
+    local outside, inside = edge(0x112233), edge(0x778899)
+    assert.are.same({ 42, 36, true }, { outside.width, inside.width, outside.y >= 0 })
+    assert.are.same(before, { outside.x + 3 - g.origin.x, outside.y + 3 - g.origin.y, g.bounds.x, g.bounds.w })
+    fake.writes = 0
+    g.update(readyTiles(2), 0)
+    assert.are.equal(0, fake.writes)
+  end)
+
+  it("darkens a cooling icon itself over a clear background, with no dark square over the game", function()
+    local g = group(36)
+    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = colour.with(0x8f8674, 0), cooling = 50 }))
+    local tiles = readyTiles(1)
+    tiles[1].ready, tiles[1].remaining, tiles[1].icon = false, 5, 13309
+    g.update(tiles, 0)
+    local icon = fake.find(function(_, d)
+      return d.sprite == 13309
+    end)
+    assert.are.equal(0x808080, icon.rgb)
+    assert.is_nil(fake.find(function(_, d)
+      return d.rgb == 0x000000 and d.width == 34 and d.alpha ~= 0
+    end))
+  end)
 
   it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
     local g = group(36)

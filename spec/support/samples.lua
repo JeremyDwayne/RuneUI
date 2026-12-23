@@ -220,6 +220,45 @@ function samples.stepLabel(row, content, nth)
   error("no " .. content .. " in the settings of " .. row)
 end
 
+-- c's place on the page, { x, y }.
+function samples.place(c)
+  local x, y = 0, 0
+  while c ~= nil do
+    x, y = x + (c.x or 0), y + (c.y or 0)
+    c = c.parent
+  end
+  return { x = x, y = y }
+end
+
+-- Every shown component right of label on its row for which matches(c) holds, by x.
+function samples.onRow(label, matches)
+  local place = samples.place
+  local at = place(samples.label(label))
+  local out = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and matches(c) then
+      local p = place(c)
+      if p.x > at.x and p.y >= at.y - 4 and p.y < at.y + 24 then
+        out[#out + 1] = c
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return place(a).x < place(b).x
+  end)
+  return out
+end
+
+-- Presses the "+" of the stepper on label's row, times times or once.
+function samples.stepUp(label, times)
+  local buttons = samples.onRow(label, function(c)
+    return fake.hasHook(c, "ONBUTTONPRESSED")
+  end)
+  for _ = 1, times or 1 do
+    fake.hook(buttons[2], "ONBUTTONPRESSED", 0, 1)
+  end
+end
+
 -- The shown label reading content, or nil.
 function samples.label(content)
   return fake.find(function(_, d)

@@ -10,7 +10,9 @@ local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local showrules = require("src/track/showrules")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
+local tileicons = require("src/settings/tileicons")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
@@ -62,19 +64,16 @@ savedgroups.BUFF_STYLES = {
   { id = "bar", label = "Time and bar" },
   { id = "off", label = "Off" },
 }
--- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here.
-savedgroups.TILE_COLOURS = { background = tileicon.BACKGROUND, border = 0x000000 }
-local EVERY_BAR =
-  { background = fields.colour({ "default" }, "default"), border = fields.colour({ "default" }, "default") }
+-- What every bar's icons take, "default" reading as src/settings/tileicon DEFAULTS. A bar's own "all" follows them.
+local EVERY_BAR = { background = fields.colour({ "default" }, "default"), border = tileborder.field("default") }
 
--- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
-function savedgroups.tileRgb(group, all, field)
-  local own = group[field]
-  if type(own) == "number" then
-    return own
+-- The background or border, by field, of a bar's icons: the bar's own, that of every bar, all, or the default.
+function savedgroups.tile(group, all, field)
+  local held = group[field]
+  if held == "all" then
+    held = all and all[field] or "default"
   end
-  local every = all and all[field]
-  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
+  return held == "default" and tileicon.DEFAULTS[field] or held
 end
 
 -- The list a per-style group shows before any combat style is known.
@@ -116,7 +115,7 @@ local SETTINGS = {
   targetTime = fields.bool(true),
   warn = fields.bool(true),
   background = fields.colour({ "all" }, "all"),
-  border = fields.colour({ "all" }, "all"),
+  border = tileborder.field("all"),
 }
 
 -- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
@@ -284,8 +283,8 @@ function savedgroups.load(store)
     end
   end
 
-  -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and
-  -- the changed icons.
+  -- Saves the added bars' names, the background and border for every bar, the specials used from an Essence of Finality
+  -- and the changed icons.
   local function saveIndex()
     local art = {}
     for key in pairs(tileicon.START) do
@@ -355,14 +354,14 @@ function savedgroups.load(store)
 
   local s = {}
 
-  -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
-  -- Read only.
+  -- What every bar's icons take until the bar has its own: { background, border }, each "default" or a src/lib/colour
+  -- and a src/settings/tileborder. Read only.
   function s.tileColours()
     return all
   end
 
-  -- Saves the tile colour field, "background" or "border", for every bar, "default" or 0xRRGGBB, or with preview
-  -- shows it, and returns whether it changed, as edits.put.
+  -- Saves the background or border, by field, for every bar, or with preview shows it, and returns whether it changed,
+  -- as edits.put.
   function s.setTileColour(field, value, preview)
     local def = EVERY_BAR[field]
     return edit.put("all", all, field, def and def.check(value), preview)
@@ -572,49 +571,12 @@ function savedgroups.load(store)
     edit.changed("essence")
   end
 
-  -- How the player changed the icon of the ability with key on every bar, a src/settings/tileicon record, or nil.
-  -- Read only.
-  function s.tileIcon(key)
-    return icons[key]
-  end
-
-  -- Puts art, a src/settings/tileicon record or nil, on the ability with key and saves it, or with preview shows it
-  -- until the next save. same says whether it is what the ability has. Returns whether it changed, or saved a
-  -- previewed one.
-  local previewed = false
-  local function putIcon(key, art, same, preview)
-    if same and (preview or not previewed) then
-      return false
-    end
-    icons[key], previewed = art, preview
+  -- The icons the player changed, by ability key, on every bar; see src/settings/tileicons.
+  local changedIcons = tileicons.new(icons, tileicon.START, function(preview)
     edit.changed("icons", preview)
-    return true
-  end
-
-  -- Saves one field of the ability's record, nil for its own or its bar's, or with preview shows it. A value its check
-  -- refuses changes nothing. Returns whether it changed, as edits.put.
-  function s.setTileIcon(key, field, value, preview)
-    local art = icons[key]
-    local checked = tileicon.check(field, value)
-    if value ~= nil and checked == nil then
-      return false
-    end
-    return putIcon(key, tileicon.with(art, field, checked), checked == (art and art[field]), preview)
-  end
-
-  -- Saves setting, a src/settings/labels setting, as the ability's own for label id, nil for its bar's, or with
-  -- preview shows it. Returns whether it changed, as edits.put.
-  function s.setTileLabel(key, id, setting, preview)
-    local art = icons[key]
-    local own = art and art.labels and art.labels[id]
-    local same = own == setting or own ~= nil and setting ~= nil and labels.same(own, setting)
-    return putIcon(key, tileicon.withLabel(art, id, setting), same, preview)
-  end
-
-  -- Puts the ability's icon back as it started, for most their own, whole and in place, drawn as its bars' others are.
-  function s.resetTileIcon(key)
-    putIcon(key, tileicon.START[key], icons[key] == tileicon.START[key])
-  end
+  end)
+  s.tileIcon, s.setTileIcon = changedIcons.get, changedIcons.set
+  s.setTileLabel, s.resetTileIcon = changedIcons.setLabel, changedIcons.reset
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.
   function s.known()

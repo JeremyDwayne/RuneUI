@@ -204,6 +204,21 @@ function layout.grid(count, size, gap, perRow, grow, max, least)
   return { w = w, h = h, originX = originX, originY = originY, tiles = tiles, bounds = bounds }
 end
 
+-- box, a layout.grid or layout.line, in a layer with reach pixels more on every side for what is drawn past its tiles,
+-- such as a border outside them. Its place and bounds stay where they are. Changes box and returns it.
+function layout.widen(box, reach)
+  box.w, box.h = box.w + 2 * reach, box.h + 2 * reach
+  box.originX, box.originY = box.originX + reach, box.originY + reach
+  if box.tiles ~= nil then
+    for _, tile in ipairs(box.tiles) do
+      tile.x, tile.y = tile.x + reach, tile.y + reach
+    end
+  else
+    box.x, box.y = box.x + reach, box.y + reach
+  end
+  return box
+end
+
 -- The way each icon of a layout.line goes from the last, across and down.
 local LINE_STEPS = {
   default = { 1, 0 },
@@ -215,17 +230,19 @@ local LINE_STEPS = {
 }
 
 -- The layout of count icons in a line of up to max, each size square over foot pixels of its own, gap apart in a layer
--- with a margin. They run the way of grow from where one alone sits at align, "left", "centre" or "right", or both
--- ways for "center", or gather at align for "default". Returns the first icon's x and y in the layer, stepX and stepY
--- to the next, the layer's w and h, originX and originY, the point in it that is the line's place at any count, bounds,
--- the box round the icons, at least one, from there, and hold, the box of the one they run from, nil for "default".
-function layout.line(count, max, size, foot, gap, margin, align, grow)
-  local step = size + gap
+-- with a margin, and spread more, nil for none, about the place a line gap apart has. They run the way of grow from
+-- where one alone sits at align, or both ways for "center", or gather at align for "default". Returns x and y, the
+-- first icon's, stepX and stepY to the next, the layer's w and h, originX and originY, the line's place in it at any
+-- count, and from there bounds, the box round the icons, at least one, and hold, that of the one they run from, nil for
+-- "default".
+function layout.line(count, max, size, foot, gap, margin, align, grow, spread)
+  spread = spread or 0
+  local step = size + gap + spread
   local stepX, stepY = LINE_STEPS[grow][1] * step, LINE_STEPS[grow][2] * (step + foot)
 
   -- The left side of the first of n icons, from the line's place.
   local function first(n)
-    local spare = (max - (grow == "default" and n or 1)) * step
+    local spare = max * (size + gap) + spread - (grow == "default" and n or 1) * step
     local x = margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
     return grow == "center" and x - (n - 1) * step // 2 or x
   end

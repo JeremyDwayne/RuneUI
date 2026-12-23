@@ -1,6 +1,7 @@
 -- Drawing primitives shared by the HUD elements, the options window and edit mode: fonts, colours, and
 -- component builders and writers that skip unchanged values and log a refused property write once instead of
 -- erroring. src/ui/controls builds the window's buttons and fields on them.
+local colour = require("src/lib/colour")
 local style = require("src/settings/style")
 
 local draw = {}
@@ -111,6 +112,8 @@ local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
 local alphas = setmetatable({}, { __mode = "k" })
 local fading = 1
+-- The opacity, from 0 to 1, of the see-through colour each component was last given, which its alpha takes too.
+local tints = setmetatable({}, { __mode = "k" })
 -- The level each layer given to draw.fadeLayer fades what it holds to.
 local layerFade = setmetatable({}, { __mode = "k" })
 
@@ -179,8 +182,14 @@ local function write(obj, field, value, raw)
   end
 end
 
--- Writes a component property unless it already holds value, logging the first failure per property. A
--- draw.edgedText label's edge copies take the same write while its edge is on. A layer given to draw.holdable
+-- The alpha obj was last given, 1 before that, at the opacity of its colour.
+local function ownAlpha(obj)
+  return (alphas[obj] or 1) * (tints[obj] or 1)
+end
+
+-- Writes a component property unless it already holds value, logging the first failure per property. An "rgb" can be a
+-- see-through src/lib/colour, which scales the component's alpha. A draw.edgedText label's edge copies take the same
+-- write while its edge is on. A layer given to draw.holdable
 -- stays hidden while draw.hold holds it, and takes the hidden state set meanwhile once released. A component
 -- under a holdable layer takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
 -- assign to pcall rather than building a closure per write.
@@ -194,8 +203,17 @@ function draw.set(obj, field, value)
       value = value or holding
     end
     value = value or concealed[obj] == true
+  elseif field == "rgb" then
+    local opacity = colour.opacity(value) / 100
+    value = colour.plain(value)
+    if opacity ~= (tints[obj] or 1) then
+      tints[obj] = opacity ~= 1 and opacity or nil
+      draw.set(obj, "alpha", alphas[obj] or 1)
+    end
   elseif field == "alpha" then
     alphas[obj] = value
+    value = ownAlpha(obj)
+    raw = value
     if fading ~= 1 and rootOf(obj) then
       value = value * fading
     elseif next(layerFade) ~= nil then
@@ -384,7 +402,7 @@ function draw.fadeLayer(layer, level)
   layerFade[layer] = level
   for c in pairs(parents) do
     if under(c, layer) then
-      local alpha = alphas[c] or 1
+      local alpha = ownAlpha(c)
       write(c, "alpha", alpha * (level or 1), alpha)
     end
   end
@@ -425,7 +443,7 @@ function draw.fade(level)
   fading = level
   for c in pairs(parents) do
     if rootOf(c) then
-      local alpha = alphas[c] or 1
+      local alpha = ownAlpha(c)
       write(c, "alpha", alpha * level, alpha)
     end
   end
@@ -613,7 +631,7 @@ function draw.setEdge(label, rgb)
       -- The label's alpha as its element set it, which draw.set scales again for the copy.
       local value = fields[field]
       if field == "alpha" then
-        value = alphas[label]
+        value = alphas[label] and ownAlpha(label)
       end
       if value ~= nil then
         draw.set(copy, field, value)
@@ -818,13 +836,39 @@ function draw.dashedBoxAt(canvas, x0, y0, w, h, thickness, rgba)
   end
 end
 
+-- Adds rgb to canvas in the w by h box at x, y as a page shows a colour, over draw.checks while it is see-through.
+function draw.addSwatch(canvas, x, y, w, h, rgb)
+  if colour.opacity(rgb) < 100 then
+    draw.checks(canvas, x, y, w, h)
+  end
+  canvas:AddRectangle(x, y, w, h, draw.rgba(rgb))
+end
+
 -- Gradient ends as fractions toward white and black.
 local LIGHTEN = 0.15
 local DARKEN = 0.35
 
--- Canvas colours are 0xRRGGBBAA.
+-- Canvas colours are 0xRRGGBBAA. draw.opaque gives rgb as one, and draw.rgba a colour the player picks, at its opacity.
 function draw.opaque(rgb)
-  return (rgb << 8) | 0xFF
+  return colour.plain(rgb) << 8 | 0xFF
+end
+function draw.rgba(rgb)
+  return colour.plain(rgb) << 8 | math.floor(colour.opacity(rgb) * 2.55 + 0.5)
+end
+
+-- The side of a draw.checks square, and the two greys.
+local CHECK = 5
+local CHECKS = { draw.opaque(0x5a5a5a), draw.opaque(0xb4b4b4) }
+
+-- Adds grey squares to canvas in the w by h box at x, y, for a see-through colour to show over.
+function draw.checks(canvas, x, y, w, h)
+  canvas:AddRectangle(x, y, w, h, CHECKS[1])
+  for row = 0, (h - 1) // CHECK do
+    for column = row % 2, (w - 1) // CHECK, 2 do
+      local dx, dy = column * CHECK, row * CHECK
+      canvas:AddRectangle(x + dx, y + dy, math.min(CHECK, w - dx), math.min(CHECK, h - dy), CHECKS[2])
+    end
+  end
 end
 
 -- Adds stops, as src/settings/style healthLook gives them, to canvas as a strip w by h at x, y that runs from no health
@@ -834,12 +878,12 @@ function draw.addBlend(canvas, x, y, w, h, stops)
   for _, stop in ipairs(stops) do
     local left = w * stop.at // 100
     if left < right then
-      canvas:AddGradientH(x + left, y, right - left, h, draw.opaque(stop.rgb), draw.opaque(rgb))
+      canvas:AddGradientH(x + left, y, right - left, h, draw.rgba(stop.rgb), draw.rgba(rgb))
     end
     right, rgb = left, stop.rgb
   end
   if right > 0 then
-    canvas:AddRectangle(x, y, right, h, draw.opaque(rgb))
+    canvas:AddRectangle(x, y, right, h, draw.rgba(rgb))
   end
 end
 
@@ -849,7 +893,7 @@ function draw.textConfig(font, horizontal, rgb)
   config.font = font
   config.alignHorizontal = horizontal
   config.alignVertical = ui.AlignMode.CENTRE
-  config.rgba = draw.opaque(rgb)
+  config.rgba = draw.rgba(rgb)
   config.isShadowed = true
   return config
 end
@@ -859,7 +903,7 @@ draw.EASE = 0.4
 
 -- A bar fill over its track, flat or with a savedappearance.TEXTURES gradient, its components in parts. The gradient
 -- is drawn once per texture on a canvas, and a track-coloured cover hides the empty part, so a fill change moves one
--- rect.
+-- rect. A see-through track covers nothing, so the gradient is drawn again as far as each new fill.
 function draw.bar(parent, rgb, trackRgb, x, y, width, height)
   local solid = draw.rect(parent, rgb, x, y, width, height)
   local canvas = draw.new(ui.Canvas, parent)
@@ -871,17 +915,39 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
   local fill = nil
   local from, goal = nil, nil
   local left = 0
+  -- The width the gradient is drawn to, nil until it is and once it needs another.
+  local painted = nil
+
+  -- Draws the first w pixels of the gradient for the texture and colour, unless they are drawn.
+  local function paint(w)
+    if w == painted then
+      return
+    end
+    painted = w
+    canvas:Clear()
+    if w <= 0 then
+      return
+    end
+    local light, dark = style.mix(rgb, 0xffffff, LIGHTEN), style.mix(rgb, 0x000000, DARKEN)
+    if texture == "vertical" then
+      canvas:AddGradientV(0, 0, w, height, draw.rgba(light), draw.rgba(dark))
+    else
+      canvas:AddGradientH(0, 0, w, height, draw.rgba(dark), draw.rgba(style.mix(dark, light, w / width)))
+    end
+  end
 
   local function redraw()
     local gradient = texture ~= "flat"
+    local covers = colour.opacity(trackRgb) == 100
     local filled = fill and math.floor(width * fill)
     draw.set(solid, "hidden", gradient or fill == nil)
     draw.set(canvas, "hidden", not gradient or fill == nil)
-    draw.set(cover, "hidden", not gradient or fill == nil or filled == width)
+    draw.set(cover, "hidden", not gradient or fill == nil or filled == width or not covers)
     if fill == nil then
       return
     end
     if gradient then
+      paint(covers and width or filled)
       draw.pos(cover, x + filled, y)
       draw.width(cover, width - filled)
     else
@@ -919,18 +985,9 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     return fill
   end
 
-  -- Draws the gradient for the texture and colour, once per change.
-  local function paint()
-    if texture ~= "flat" then
-      local light = draw.opaque(style.mix(rgb, 0xffffff, LIGHTEN))
-      local dark = draw.opaque(style.mix(rgb, 0x000000, DARKEN))
-      canvas:Clear()
-      if texture == "vertical" then
-        canvas:AddGradientV(0, 0, width, height, light, dark)
-      else
-        canvas:AddGradientH(0, 0, width, height, dark, light)
-      end
-    end
+  -- Shows the fill with its gradient drawn again.
+  local function repaint()
+    painted = nil
     redraw()
   end
 
@@ -939,7 +996,7 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
       return
     end
     texture = value
-    paint()
+    repaint()
   end
 
   function bar.setColour(value)
@@ -948,12 +1005,14 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
     end
     rgb = value
     draw.set(solid, "rgb", rgb)
-    paint()
+    repaint()
   end
 
   -- Colours the empty part, where the track behind the bar shows it in the same colour.
   function bar.setTrack(value)
+    trackRgb = value
     draw.set(cover, "rgb", value)
+    redraw()
   end
 
   -- Moves and resizes the bar, repainting the gradient at a new size.
@@ -971,7 +1030,7 @@ function draw.bar(parent, rgb, trackRgb, x, y, width, height)
       draw.size(part, w, h)
     end
     if resized then
-      paint()
+      repaint()
     else
       redraw()
     end

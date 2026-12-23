@@ -87,6 +87,7 @@ resetmodules.LIST = {
       "auraRules",
       "auraTimers",
       "auraColours",
+      "auraIcons",
       "styleColours",
       "buffGroups",
       "orderBuffs",

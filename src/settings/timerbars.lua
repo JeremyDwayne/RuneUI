@@ -1,10 +1,13 @@
 -- How a buff row, debuff row, custom buff group or cooldown bar shows: as icons, or as a list of timer bars with or
 -- without each icon and name, thick with the name and time inside the bar or thin under them, sized, growing down or
 -- up from where the list is placed, in a colour, longest at the bottom or the top. An aura row's bars take that one
--- colour, each buff's own, or the colour of each buff's combat style. A record holds every field;
--- saving keeps only those that differ from the defaults, so a profile string stays short. Pure.
+-- colour, each buff's own, or the colour of each buff's combat style, and its icons a background and border, which a
+-- cooldown bar keeps beside its record instead. A record holds every field, and saving keeps only those that differ
+-- from the defaults. Pure.
 local fields = require("src/settings/fields")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
+local tileicon = require("src/settings/tileicon")
 
 local timerbars = {}
 
@@ -42,6 +45,8 @@ local SCHEMA = {
   colour = fields.colour(timerbars.COLOURS, "default"),
   colourBy = fields.option(timerbars.COLOUR_BY, "style"),
   longest = fields.bool(true),
+  background = fields.colour({ "default" }, "default"),
+  border = tileborder.field("default"),
 }
 
 -- value as field holds it, or nil when it is not one.
@@ -57,6 +62,12 @@ end
 -- The fields of record that differ from the defaults, or nil when none do.
 function timerbars.saving(record)
   return fields.saving(SCHEMA, record)
+end
+
+-- The background or border, by field, that a record gives its icons, Default reading as every icon's.
+function timerbars.tile(record, field)
+  local held = record[field]
+  return held == "default" and tileicon.DEFAULTS[field] or held
 end
 
 -- The rgb of a record's bar colour, Default reading as kind's, "aura" or "cooldown".

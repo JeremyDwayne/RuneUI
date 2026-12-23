@@ -10,6 +10,7 @@ local samples = require("spec/support/samples")
 local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
 local view = require("src/elements/view")
+local onRow, place = samples.onRow, samples.place
 
 local MAJOR = presets.STYLES.magic.major
 
@@ -107,36 +108,6 @@ end
 local function choose(n)
   fake.hook(tiles()[n], "ONCLICK", 5, 5)
   fake.hook(tiles()[n], "ONRELEASE")
-end
-
--- c's place on the page.
-local function place(c)
-  local x, y = 0, 0
-  while c ~= nil do
-    x, y = x + (c.x or 0), y + (c.y or 0)
-    c = c.parent
-  end
-  return { x = x, y = y }
-end
-
--- Every shown component right of label on its row for which matches(c) holds, by x.
-local function onRow(label, matches)
-  local at = place(fake.find(function(_, d)
-    return d.content == label
-  end))
-  local out = {}
-  for _, c in ipairs(fake.created) do
-    if fake.shown(c) and matches(c) then
-      local p = place(c)
-      if p.x > at.x and p.y >= at.y - 4 and p.y < at.y + 24 then
-        out[#out + 1] = c
-      end
-    end
-  end
-  table.sort(out, function(a, b)
-    return place(a).x < place(b).x
-  end)
-  return out
 end
 
 -- The first field on label's row, or nil.
@@ -748,10 +719,28 @@ describe("cooldownpage", function()
     for _, c in ipairs(fake.created) do
       shown = shown + (fake.shown(c) and c.rgb == 0xFFFFFE and 1 or 0)
     end
-    -- The bar's preview, the tile, the panel's picture and the swatch.
-    assert.are.equal(4, shown)
+    -- The bar's preview, the tile and the panel's picture.
+    assert.are.equal(3, shown)
     fake.hook(samples.chip("Same as bar"), "ONCLICK")
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+  end)
+
+  it("gives one icon a border of its own width and side from its colour popup, and puts the bar's back", function()
+    local h = openPage()
+    choose(2)
+    fake.hook(swatch("Border"), "ONCLICK")
+    samples.stepUp("Width")
+    fake.press("Outside")
+    local function own()
+      return (h.saved.tileIcon(MAJOR[2]) or {}).border
+    end
+    assert.are.same({ colour = 0x000000, width = 2, outside = true }, own())
+    assert.is_true(shows("2 px out"))
+    assert.are.equal("all", h.saved.group("major").border)
+    fake.hook(samples.chip("White"), "ONCLICK")
+    assert.are.same({ colour = 0xffffff, width = 2, outside = true }, own())
+    fake.hook(samples.chip("Same as bar"), "ONCLICK")
+    assert.is_nil(own())
   end)
 
   it("shows an icon's label as its bar's do, by settings of its own, or not at all", function()

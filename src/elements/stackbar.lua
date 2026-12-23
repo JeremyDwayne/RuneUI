@@ -2,6 +2,7 @@
 -- one bar.
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local style = require("src/settings/style")
@@ -36,12 +37,12 @@ function stackbar.create(root, name)
 
   local function block(x, w, rgb)
     canvas:AddRectangle(x, 0, w, own.height, draw.opaque(COLOURS.border))
-    canvas:AddRectangle(x + 1, 1, w - 2, own.height - 2, draw.opaque(rgb))
+    canvas:AddRectangle(x + 1, 1, w - 2, own.height - 2, draw.rgba(rgb))
   end
 
   -- Diagonal stripes in a darker shade of rgb over the w pixels filled from x, inside the bar's edges.
   local function stripe(x, w, rgb)
-    local dark = draw.opaque((rgb >> 2) & 0x3f3f3f)
+    local dark = draw.rgba(colour.with(rgb >> 2 & 0x3f3f3f, colour.opacity(rgb)))
     local tall = own.height - 2
     for left = -tall + STRIPE // 2, w - 1, STRIPE do
       local from, to = math.max(left, 0), math.min(left + tall, w)
@@ -71,7 +72,7 @@ function stackbar.create(root, name)
     for _, part in ipairs({ { row.count, filled }, { row.gold, gold } }) do
       local w = inner * part[1] // row.max
       if w > 0 then
-        canvas:AddRectangle(1, 1, w, own.height - 2, draw.opaque(part[2]))
+        canvas:AddRectangle(1, 1, w, own.height - 2, draw.rgba(part[2]))
       end
     end
     for _, at in ipairs(row.marks or NO_MARKS) do

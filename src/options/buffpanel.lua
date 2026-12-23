@@ -1,12 +1,13 @@
 -- The Buffs page's panel right of the icons, which edits the icon chosen: the row it is in, Keep up for an upkeep
--- buff or one in a custom group, the weapons it shows with and its bar colour. It shows a hint while no icon is
--- chosen.
+-- buff or one in a custom group, the weapons it shows with, its bar colour and its icon's background and border. It
+-- shows a hint while no icon is chosen.
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local icontile = require("src/elements/icontile")
 local showrules = require("src/track/showrules")
-local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local util = require("src/lib/util")
 
 local buffpanel = {}
@@ -34,8 +35,9 @@ local KEEP_Y = ROW_Y + OPTION_H + 10
 local STYLES_Y = KEEP_Y + 60
 local CHECKS_Y = STYLES_Y + OPTION_H + 10
 local HANDS_Y = CHECKS_Y + #showrules.STYLES * CHECK_ROW + 32
-local BAR_Y = HANDS_Y + OPTION_H + 36
-local FORM_H = BAR_Y + OPTION_H + 4 + PAD
+local COLOURS_Y = HANDS_Y + OPTION_H + 14
+local COLOUR_ROW = 34
+local FORM_H = COLOURS_Y + 3 * COLOUR_ROW + PAD
 
 local function text(parent, font, x, y, w, h)
   return draw.windowText(parent, font, ui.AlignMode.TOPLEFT, x, y, w, h)
@@ -48,22 +50,19 @@ local function heading(parent, y, label)
   return c
 end
 
--- The icon chosen, its name and its description on parent. Returns show(icon, info).
+-- The icon chosen, its name and its description on parent. Returns show(icon, info, background, border).
 local function header(parent)
-  draw.rect(parent, COLOURS.border, PAD, 12, ICON, ICON)
-  draw.rect(parent, tileicon.BACKGROUND, PAD + 1, 13, ICON - 2, ICON - 2)
-  local picture = draw.new(ui.Sprite, parent)
-  draw.pos(picture, PAD + 1, 13)
-  draw.size(picture, ICON - 2, ICON - 2)
+  local tile = icontile.create(parent)
   local nameX = PAD + ICON + 12
   local name = text(parent, FONTS.body, nameX, 12, W - nameX - 8, ICON)
   draw.set(name, "rgb", COLOURS.accent)
   local about = text(parent, FONTS.small, PAD, 64, INNER_W, 42)
   draw.set(about, "rgb", COLOURS.mutedText)
-  return function(icon, info)
-    draw.set(picture, "hidden", icon == nil)
+  return function(icon, info, background, border)
+    icontile.place(tile, PAD, 12, ICON, background, border)
+    draw.set(tile.icon, "hidden", icon == nil)
     if icon ~= nil then
-      draw.icon(picture, icon)
+      draw.icon(tile.icon, icon)
     end
     draw.set(name, "content", info.name or "Unknown effect")
     draw.set(about, "content", info.info and util.cut(util.firstLine(info.info), INFO_CHARS) or "")
@@ -71,7 +70,7 @@ local function header(parent)
 end
 
 -- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile.
-local function rules(layer, tab, popup, barColour)
+local function rules(layer, tab, popup)
   local saved, scroll = tab.saved, tab.scroll
   -- The tile shown, the kind and key its settings save under and its src/track/showrules rule.
   local shown, kind, key, rule = nil, nil, nil, nil
@@ -166,9 +165,28 @@ local function rules(layer, tab, popup, barColour)
     handsX = handsX + w + 4
   end
 
-  heading(layer, BAR_Y, "Bar colour")
-  local colour = form.swatch(layer, PAD, BAR_Y + 2, popup, barColour)
-  scroll.wheel(colour.edge)
+  local barColour = tab.barColourOf(function()
+    return tab.state.icon
+  end)
+  barColour.kind, barColour.label = "colour", "Bar colour"
+  local colours = form.create(layer, { x = 0, y = COLOURS_Y, w = W, rowH = COLOUR_ROW }, popup, {
+    barColour,
+    tilelook.rows({
+      follow = { id = "row", label = "Same as row" },
+      get = function(field)
+        local art = saved.auraIcon(shown.sprite)
+        return art and art[field]
+      end,
+      above = function(field)
+        return tab.rowLook(shown.def.row, field)
+      end,
+      set = function(field, value, unsaved)
+        if saved.setAuraIcon(shown.sprite, field, value, unsaved) then
+          tab.changed()
+        end
+      end,
+    }),
+  }, { wheel = scroll.wheel })
 
   return function(t)
     shown, kind, key = t, bufftabs.kindOf(t.def, t.sprite)
@@ -193,7 +211,7 @@ local function rules(layer, tab, popup, barColour)
     for i, choice in ipairs(showrules.HANDS) do
       controls.showOption(hands[i], choice.id == rule.hands)
     end
-    colour.show()
+    colours.show()
   end
 end
 
@@ -206,16 +224,14 @@ function buffpanel.create(tab, x)
   draw.pos(panel, x, TOP)
   local back = draw.hitArea(draw.rect(panel, COLOURS.row, 0, 0, W, 0))
   scroll.wheel(back)
-  local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
   local hint = text(panel, FONTS.body, PAD, 14, INNER_W, 60)
   draw.set(hint, "content", HINT)
   local chosen = draw.new(ui.Layer, panel)
   draw.size(chosen, W, FORM_H)
   local showHeader = header(chosen)
-  local barColour = tab.barColourOf(function()
-    return tab.state.icon
-  end)
-  local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }), barColour)
+  local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }))
+  -- Over the rows the colours are on.
+  local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
 
   return function(t, bottom)
     draw.set(chosen, "hidden", t == nil)
@@ -225,7 +241,8 @@ function buffpanel.create(tab, x)
     draw.size(back, W, h)
     draw.size(line, 1, h)
     if t ~= nil then
-      showHeader(tab.icon(t.sprite), tab.info(t.sprite))
+      local background, border = tab.look(t.sprite, t.def.row, "background"), tab.look(t.sprite, t.def.row, "border")
+      showHeader(tab.icon(t.sprite), tab.info(t.sprite), background, border)
       showRules(t)
     end
     return TOP + h

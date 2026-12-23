@@ -2,6 +2,7 @@
 -- line, a light one, a middle one and a dark one. RuneUI's lines go over the light and the middle one, so the edge
 -- keeps its shape, and a wash goes over the background. Each is built on the frame's own component, so the game draws
 -- it under what the window holds and hides it with the frame. src/game/windowskin places and colours them.
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local interfaces = require("src/game/interfaces")
 local style = require("src/settings/style")
@@ -74,7 +75,8 @@ function windowtrim.background(parent, layout)
   return shapes
 end
 
--- Draws shapes in rgb at alpha, writing only what changed. Any the game has destroyed refuses the write.
+-- Draws shapes in rgb, a src/lib/colour, at alpha, writing only what changed. Any the game has destroyed refuses the
+-- write.
 function windowtrim.paint(shapes, rgb, alpha)
   if rgb ~= shapes.rgb then
     shapes.rgb = rgb
@@ -82,10 +84,12 @@ function windowtrim.paint(shapes, rgb, alpha)
       interfaces.write(shape.c, "rgb", style.mix(0x000000, rgb, shape.share))
     end
   end
-  if alpha ~= shapes.alpha then
-    shapes.alpha = alpha
+  shapes.alpha = alpha
+  local shown = alpha * (colour.opacity(rgb) / 100)
+  if shown ~= shapes.shown then
+    shapes.shown = shown
     for _, shape in ipairs(shapes) do
-      interfaces.write(shape.c, "alpha", alpha)
+      interfaces.write(shape.c, "alpha", shown)
     end
   end
 end

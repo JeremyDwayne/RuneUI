@@ -3,6 +3,7 @@ local buffmatch = require("src/track/buffmatch")
 local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local savedgroups = require("src/settings/savedgroups")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 
 -- A store whose saved bars are bars, { [name] = saved bar }.
@@ -274,19 +275,23 @@ describe("savedgroups", function()
   it("colours a bar's tiles as every bar until it has its own, the light icon background on an earlier save", function()
     local store = barsStore({ major = {}, rotation = {} })
     local s = savedgroups.load(store)
-    local function rgb(name, field)
-      return savedgroups.tileRgb(s.group(name), s.tileColours(), field)
+    local function tile(name, field)
+      return savedgroups.tile(s.group(name), s.tileColours(), field)
     end
-    assert.are.same({ tileicon.BACKGROUND, 0x000000 }, { rgb("major", "background"), rgb("major", "border") })
+    assert.are.same(
+      { tileicon.BACKGROUND, tileborder.DEFAULT },
+      { tile("major", "background"), tile("major", "border") }
+    )
     assert.is_true(s.setTileColour("background", 0x445566))
-    assert.is_true(s.setGroup("major", "border", 0x112233))
+    local border = tileborder.new(0x112233, 3, true)
+    assert.is_true(s.setGroup("major", "border", border))
     assert.is_false(s.setGroup("major", "border", "pink"))
     s = savedgroups.load(store)
-    assert.are.same({ 0x445566, 0x112233, 0x445566, 0x000000 }, {
-      rgb("major", "background"),
-      rgb("major", "border"),
-      rgb("rotation", "background"),
-      rgb("rotation", "border"),
+    assert.are.same({ 0x445566, border, 0x445566, tileborder.DEFAULT }, {
+      tile("major", "background"),
+      tile("major", "border"),
+      tile("rotation", "background"),
+      tile("rotation", "border"),
     })
     local writes = store.writes
     assert.is_true(s.setTileColour("background", 0x777777, true))
@@ -294,14 +299,14 @@ describe("savedgroups", function()
     assert.is_true(s.setTileColour("background", 0x777777))
     assert.are.equal(0x777777, savedgroups.load(store).tileColours().background)
     s.setGroup("major", "border", "all")
-    assert.are.equal(0x000000, rgb("major", "border"))
+    assert.are.equal(tileborder.DEFAULT, tile("major", "border"))
   end)
 
   it("keeps the preset bars when every bar's tile colour is the first thing saved", function()
     local store = fakeStore()
-    savedgroups.load(store).setTileColour("border", 0x222222)
+    savedgroups.load(store).setTileColour("background", 0x222222)
     local s = savedgroups.load(store)
-    assert.are.same({ 0x222222, presets.STYLES.magic.major }, { s.tileColours().border, s.keys("major", "magic") })
+    assert.are.same({ 0x222222, presets.STYLES.magic.major }, { s.tileColours().background, s.keys("major", "magic") })
   end)
 
   it("keeps which weapon specials are used from an Essence of Finality", function()
@@ -333,14 +338,14 @@ describe("savedgroups", function()
     local store = fakeStore()
     local s = savedgroups.load(store)
     s.setTileIcon("MAGIC_IMPACT", "zoom", 140)
-    for _, field in ipairs({ "background", "border" }) do
+    for field, value in pairs({ background = 0x112233, border = tileborder.new(0x112233, 2, false) }) do
       local writes = store.writes
-      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, 0x112233, true))
+      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, value, true))
       assert.are.equal(writes, store.writes)
-      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, 0x112233))
-      assert.is_false(s.setTileIcon("MAGIC_IMPACT", field, 0x112233))
+      assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, value))
+      assert.is_false(s.setTileIcon("MAGIC_IMPACT", field, value))
       assert.is_false(s.setTileIcon("MAGIC_IMPACT", field, "pink"))
-      assert.are.equal(0x112233, savedgroups.load(store).tileIcon("MAGIC_IMPACT")[field])
+      assert.are.equal(value, savedgroups.load(store).tileIcon("MAGIC_IMPACT")[field])
       assert.is_true(s.setTileIcon("MAGIC_IMPACT", field, nil))
       assert.is_nil(savedgroups.load(store).tileIcon("MAGIC_IMPACT")[field])
     end

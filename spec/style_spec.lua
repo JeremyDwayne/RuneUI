@@ -1,4 +1,5 @@
 local bardefs = require("src/settings/bardefs")
+local colour = require("src/lib/colour")
 local samples = require("spec/support/samples")
 local style = require("src/settings/style")
 
@@ -171,6 +172,9 @@ describe("style.look", function()
     bars.resource.colour, bars.castbar.colour = "style", "style"
     local looks = style.look(appearance(), "ranged", bars).bars
     assert.are.same({ style.STYLE_COLOURS.ranged, nil }, { looks.resource.rgb, looks.castbar.rgb })
+    bars.resource.colour, bars.castbar.colour = "style@40", "style@40"
+    looks = style.look(appearance(), "ranged", bars).bars
+    assert.are.same({ colour.with(style.STYLE_COLOURS.ranged, 40), 40 }, { looks.resource.rgb, looks.castbar.opacity })
   end)
 
   it("gives each aura row its icon size, and carries the appearance's labels", function()

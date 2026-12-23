@@ -1,4 +1,4 @@
--- A flash over an icon: white over all of it inside its 1 pixel black edge, stepping down to nothing.
+-- A flash over an icon: white over all of it inside its border, stepping down to nothing.
 -- Cooldown bars and src/elements/aurarow start one on a tile's parts, which hold its rectangle and the seconds it has
 -- left, and step it on the Logic tick.
 local draw = require("src/ui/draw")
@@ -20,13 +20,13 @@ local function show(parts, left)
   set(parts.flash, "hidden", left <= 0)
 end
 
--- Flashes a tile whose parts say its { layer, x, y, size }, building its rectangle on the first.
+-- Flashes a tile, a src/elements/icontile, building its rectangle on the first.
 function flash.start(parts)
   if parts.flash == nil then
     parts.flash = draw.rect(parts.layer, draw.COLOURS.highlight, 0, 0, 0, 0)
   end
-  draw.pos(parts.flash, parts.x + 1, parts.y + 1)
-  draw.size(parts.flash, parts.size - 2, parts.size - 2)
+  draw.pos(parts.flash, parts.left, parts.top)
+  draw.size(parts.flash, parts.side, parts.side)
   show(parts, LENGTH)
 end
 

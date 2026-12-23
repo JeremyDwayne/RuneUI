@@ -1,8 +1,9 @@
 -- The settings rows of a src/settings/timerbars record, which the Buffs page's Display and the Cooldown manager's
 -- Look tab share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and grow down the left
--- and whether each bar shows its icon and name, which end the longest sits at and the bar colour down the right. An
--- aura row's form also sets which way its icons grow while it is Icons, and while it is Bars where each bar's colour
--- comes from and, while that is its combat style, each style's colour.
+-- and whether each bar shows its icon and name, which end the longest sits at, the bar colour and the icons' background
+-- and border down the right. An aura row's form also sets which way its icons grow, and their background and border,
+-- while it is Icons, and while it is Bars where each bar's colour comes from and, while that is its combat style, each
+-- style's colour.
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local style = require("src/settings/style")
@@ -11,14 +12,14 @@ local timerbars = require("src/settings/timerbars")
 local timerform = {}
 
 -- The rows over the style colours.
-local ROWS = 6
+local ROWS = 7
 local SKIP = { kind = "skip", count = 1 }
 
 -- The rows on parent in two columns over box, { x, y, w, rowH }, the right column's first left to the caller. popup
 -- and view are as src/ui/form takes them. deps: { get(), the record shown; set(field, value, unsaved), saving one of
--- its fields; kind, "aura" or "cooldown", for the Default bar colour; and for an aura row styleColour, { get(name),
--- set(name, rgb, unsaved) }, the combat styles' colours }. Returns { show(), h() }: show draws the record, and h
--- gives the height of the rows it shows.
+-- its fields; kind, "aura" or "cooldown", for the Default bar colour; look, the src/options/tilelook rows of the icons;
+-- and for an aura row styleColour, { get(name), set(name, rgb, unsaved) }, the combat styles' colours }. Returns {
+-- show(), h() }: show draws the record, and h gives the height of the rows it shows.
 function timerform.create(parent, box, popup, deps, view)
   local field = form.fields(function(name)
     return deps.get()[name]
@@ -41,6 +42,7 @@ function timerform.create(parent, box, popup, deps, view)
     iconRows = form.columns(icons, box, popup, {
       SKIP,
       field("dropdown", "Grow", "iconGrow", { choices = timerbars.ICON_GROWS }),
+      deps.look,
     }, {}, view)
   end
 
@@ -82,6 +84,7 @@ function timerform.create(parent, box, popup, deps, view)
         return timerbars.rgb(value, deps.kind)
       end,
     }),
+    deps.look,
   }, view)
 
   return {
@@ -90,7 +93,7 @@ function timerform.create(parent, box, popup, deps, view)
       if record.show ~= "bars" then
         return (iconRows or showAs).left.h
       end
-      return rows.left.h + (styles ~= nil and record.colourBy == "style" and styles.left.h or 0)
+      return math.max(rows.left.h, rows.right.h) + (styles ~= nil and record.colourBy == "style" and styles.left.h or 0)
     end,
     show = function()
       local record = deps.get()

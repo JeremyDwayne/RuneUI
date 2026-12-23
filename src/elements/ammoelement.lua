@@ -74,7 +74,7 @@ function ammoelement.blocks(layer)
     for i, span in ipairs(hudparts.blockSpans(model.max, w)) do
       local inner = i <= model.count and rgb or draw.COLOURS.emptyBlock
       canvas:AddRectangle(span.x, 0, span.w, BLOCKS_H, draw.opaque(draw.COLOURS.border))
-      canvas:AddRectangle(span.x + 1, 1, span.w - 2, BLOCKS_H - 2, draw.opaque(inner))
+      canvas:AddRectangle(span.x + 1, 1, span.w - 2, BLOCKS_H - 2, draw.rgba(inner))
     end
   end
 end

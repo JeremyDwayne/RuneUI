@@ -4,15 +4,16 @@
 local cooldowntile = {}
 
 local buffmatch = require("src/track/buffmatch")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
+local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 local swipe = require("src/elements/swipe")
-local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 local set = draw.set
@@ -46,7 +47,7 @@ local CHASE_SHARE = 0.3
 -- A tile whose key is pressed: a thin frame and a wash over its icon in the queued highlight's colour, and its
 -- keybind on a box of that colour KEY_H tall, KEY_CHAR wide for each character and KEY_PAD more, in dark or light
 -- text as the colour needs.
-local WASH_ALPHA = 0x40
+local WASH = 0.25
 local KEY_H = 14
 local KEY_CHAR = 7
 local KEY_PAD = 5
@@ -108,12 +109,12 @@ local function labelStyle(id, setting, size, look)
 end
 
 -- What the tiles of a group showing display, a src/settings/savedgroups record, draw by in look: each label's
--- labelStyle by id, and the background and border colours from display or all, the tile colours of every bar. Also
+-- labelStyle by id, and the background and border from display or all, those of every bar. Also
 -- returns whether a label, or the initials, needs a copy of its text on each side for its outline.
 function cooldowntile.styles(display, all, look)
   local out = {
-    background = savedgroups.tileRgb(display, all, "background"),
-    border = savedgroups.tileRgb(display, all, "border"),
+    background = savedgroups.tile(display, all, "background"),
+    border = savedgroups.tile(display, all, "border"),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for id, setting in pairs(display.labels) do
@@ -124,8 +125,8 @@ function cooldowntile.styles(display, all, look)
   return out, edged
 end
 
--- styles, a group's cooldowntile.styles, with the colours and labels art, a src/settings/tileicon record, has of its
--- own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
+-- styles, a group's cooldowntile.styles, with the background, border and labels art, a src/settings/tileicon record,
+-- has of its own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
 function cooldowntile.ownStyles(styles, art, size, look)
   local out, edged = {}, false
   for id, held in pairs(styles) do
@@ -147,39 +148,29 @@ local function addPart(parts, part)
   return part
 end
 
--- Builds one cooldown tile's components, or returns nil when the client refuses one. place positions and sizes
--- them. What few tiles show, such as initials, a count and a bar, is built when first needed. edged builds labels
--- that can take an outline, clipped an icon that can zoom, and swiped the global cooldown's wipe.
+-- Builds one cooldown tile, a src/elements/icontile, or returns nil when the client refuses a component. What few tiles
+-- show, such as initials, a count and a bar, is built when first needed. edged builds labels that can take an outline,
+-- clipped an icon that can zoom, and swiped the global cooldown's wipe.
 function cooldowntile.create(layer, edged, clipped, swiped)
   draw.refused()
   local label = edged and draw.edgedText or draw.text
-  local parts = {
-    layer = layer,
-    edged = edged,
-    edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
-    background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
-  }
-  if clipped then
-    parts.clip, parts.icon = zoomicon.create(layer)
-  else
-    parts.icon = draw.new(ui.Sprite, layer)
-  end
+  local parts = icontile.create(layer, false, clipped)
+  parts.edged = edged
   parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
   parts.swipe = swiped and swipe.create(layer) or nil
   parts.keybind = label(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 21, 12)
   parts.seconds = label(layer, FONTS.seconds, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  -- The icon comes before the layer that holds it, as the parts are destroyed in this order.
-  parts.all = { parts.edge, parts.background, parts.icon, parts.dim, parts.keybind, parts.seconds, parts.clip }
-  if swiped then
-    addPart(parts, parts.swipe)
+  for _, part in ipairs({ parts.dim, parts.keybind, parts.seconds }) do
+    addPart(parts, part)
   end
+  parts.all[#parts.all + 1] = parts.swipe
   if draw.refused() then
     for _, part in ipairs(parts.all) do
       draw.drop(part)
     end
     return nil
   end
-  parts.inner = { parts.background, parts.clip or parts.icon, parts.dim, parts.swipe }
+  parts.over = { parts.dim, parts.swipe }
   return parts
 end
 
@@ -190,8 +181,9 @@ local function buildLabel(parts, layer, key)
 end
 
 local function placeInitials(parts)
-  pos(parts.initials, parts.x + 4, parts.y + parts.size - 15)
-  draw.size(parts.initials, parts.size - 8, 12)
+  local x, y, side = icontile.labelBox(parts, false)
+  pos(parts.initials, x + 4, y + side - 15)
+  draw.size(parts.initials, side - 8, 12)
 end
 
 -- Builds a tile's borders, before the first of the bars along its bottom edge, which draw over them.
@@ -239,47 +231,48 @@ local function border(layer)
   return { sides = sides, chase = chase, all = all }
 end
 
--- Parts drawn over all of a tile inside its black edge, each built when first shown.
+-- Parts drawn over all of a tile inside its border, each built when first shown.
 local OVERLAYS = { "lit", "ready", "run", "flash" }
 
--- Moves and sizes a tile's parts but its labels, which cooldowntile.show places, for a size pixel tile at x, y.
+-- Sets where cooldowntile.show draws a tile: x, y in its layer, size pixels square.
 function cooldowntile.place(parts, x, y, size)
-  parts.x = x
-  parts.y = y
-  parts.size = size
-  pos(parts.edge, x, y)
-  draw.size(parts.edge, size, size)
-  for _, inner in ipairs(parts.inner) do
-    pos(inner, x + 1, y + 1)
-    draw.size(inner, size - 2, size - 2)
+  parts.x, parts.y, parts.size = x, y, size
+end
+
+-- Moves and sizes what is drawn over a tile's icon, but its labels and bars, to the box inside its border.
+local function placeOver(parts)
+  local x, y, side = parts.left, parts.top, parts.side
+  for _, over in ipairs(parts.over) do
+    pos(over, x, y)
+    draw.size(over, side, side)
   end
   if parts.initials ~= nil then
     placeInitials(parts)
   end
   for _, over in ipairs(OVERLAYS) do
     if parts[over] ~= nil then
-      pos(parts[over], x + 1, y + 1)
+      pos(parts[over], x, y)
     end
   end
   local b = parts.border
   if b ~= nil then
-    local sides, inner, far = b.sides, size - 2, size - 1 - BAND
-    pos(sides[1], x + 1, y + 1)
-    draw.size(sides[1], inner, BAND)
-    pos(sides[2], x + far, y + 1)
-    draw.size(sides[2], BAND, inner)
-    pos(sides[3], x + 1, y + far)
-    draw.size(sides[3], inner, BAND)
-    pos(sides[4], x + 1, y + 1)
-    draw.size(sides[4], BAND, inner)
+    local sides, far = b.sides, side - BAND
+    pos(sides[1], x, y)
+    draw.size(sides[1], side, BAND)
+    pos(sides[2], x + far, y)
+    draw.size(sides[2], BAND, side)
+    pos(sides[3], x, y + far)
+    draw.size(sides[3], side, BAND)
+    pos(sides[4], x, y)
+    draw.size(sides[4], BAND, side)
   end
 end
 
 -- Moves piece over the part from a to b of side, 1 to 4 clockwise from the top, of parts' queued border band,
 -- measured from the corner the side starts at.
 local function placePiece(piece, parts, side, a, b)
-  local x, y = parts.x + 1, parts.y + 1
-  local far = parts.size - 2 - BAND
+  local x, y = parts.left, parts.top
+  local far = parts.side - BAND
   local long = b - a + BAND
   set(piece, "hidden", false)
   if side == 1 then
@@ -300,7 +293,7 @@ end
 -- Moves pieces, three at most, over share of a tile's band from phase of the way round it, clockwise from the top
 -- left corner, split across the sides it spans, and hides the pieces it needs none of.
 local function runSegment(parts, pieces, phase, share)
-  local run = parts.size - 2 - BAND
+  local run = parts.side - BAND
   local around = run * 4
   local from = math.floor(around * phase)
   local left = math.floor(around * share)
@@ -336,7 +329,7 @@ function cooldowntile.showQueued(parts, shown)
   end
   if parts.border == nil then
     parts.border = border(parts.layer)
-    cooldowntile.place(parts, parts.x, parts.y, parts.size)
+    placeOver(parts)
   end
   for _, side in ipairs(parts.border.sides) do
     set(side, "rgb", shown.look.highlights.queued.rgb)
@@ -433,15 +426,15 @@ function cooldowntile.showPressed(parts, keybind, rgb)
   if lit == nil then
     lit = draw.new(ui.Canvas, parts.layer)
     parts.lit = lit
-    pos(lit, parts.x + 1, parts.y + 1)
+    pos(lit, parts.left, parts.top)
   end
-  local size = parts.size - 2
+  local size = parts.side
   if parts.litSize ~= size or parts.litKey ~= keybind or parts.litRgb ~= rgb then
     parts.litSize, parts.litKey, parts.litRgb = size, keybind, rgb
-    local solid = draw.opaque(rgb)
+    local solid = draw.rgba(rgb)
     draw.size(lit, size, size)
     lit:Clear()
-    lit:AddRectangle(0, 0, size, size, rgb << 8 | WASH_ALPHA)
+    lit:AddRectangle(0, 0, size, size, draw.rgba(colour.with(rgb, math.floor(colour.opacity(rgb) * WASH))))
     highlight.frame(lit, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     lit:AddRectangle(size - w, 0, w, KEY_H, solid)
@@ -466,7 +459,7 @@ end
 
 -- Where the bar of charge i of count starts across a tile and how wide it is full, the last taking what is left over.
 local function chargeSpan(parts, i, count)
-  local w = parts.size - 2
+  local w = parts.side
   local each = (w - CHARGE_GAP * (count - 1)) // count
   local from = (i - 1) * (each + CHARGE_GAP)
   return from, i == count and w - from or each
@@ -491,7 +484,7 @@ local function showCharges(parts, charges, since)
     buildCharges(parts)
   end
   local count = charges and #charges or 0
-  local x, top = parts.x + 1, parts.y + parts.size - 1 - TILE_BAR
+  local x, top = parts.left, parts.top + parts.side - TILE_BAR
   set(parts.chargeStrip, "hidden", count == 0)
   for i, bar in ipairs(parts.charges) do
     set(bar.track, "hidden", i > count)
@@ -501,7 +494,7 @@ local function showCharges(parts, charges, since)
     return 0
   end
   pos(parts.chargeStrip, x, top)
-  draw.size(parts.chargeStrip, parts.size - 2, TILE_BAR)
+  draw.size(parts.chargeStrip, parts.side, TILE_BAR)
   for i, charge in ipairs(charges) do
     local bar, from, full = parts.charges[i], chargeSpan(parts, i, count)
     pos(bar.track, x + from, top)
@@ -527,10 +520,10 @@ local function showBar(parts, stacks, shown)
   if parts.bar == nil then
     buildBar(parts)
   end
-  local w = parts.size - 2
+  local w = parts.side
   local h = stacks.gold > 0 and LIT_TILE_BAR or TILE_BAR
-  local x = parts.x + 1
-  local top = parts.y + parts.size - 1 - h
+  local x = parts.left
+  local top = parts.top + parts.side - h
   set(parts.track, "hidden", false)
   set(parts.fill, "hidden", false)
   pos(parts.track, x, top)
@@ -571,7 +564,8 @@ local function showLabel(parts, key, r, content, look, rgb)
   local label = hudparts.iconLabel(parts, key, r.outside, buildLabel)
   set(label, "hidden", false)
   set(label, "content", content)
-  local size, font, shift = parts.size, r.font, 0
+  local left, top, size = icontile.labelBox(parts, r.outside)
+  local font, shift = r.font, 0
   if r.fonts ~= nil then
     local counted = not r.outside and parts.counted or nil
     local share = labels.timeShare(content, counted ~= nil)
@@ -584,7 +578,7 @@ local function showLabel(parts, key, r, content, look, rgb)
     -- Over the room a bar takes even with none, so the seconds of icons side by side line up.
     shift = labels.clearance(r, parts.keyed, size, TILE_BAR + 1)
   end
-  local x, y, w, h, column = hudparts.iconBox(r, r.spot, parts.x, parts.y, size, parts.lift, r.grow)
+  local x, y, w, h, column = hudparts.iconBox(r, r.spot, left, top, size, parts.lift, r.grow)
   pos(label, x, y + shift)
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])
@@ -632,26 +626,33 @@ local function showDrain(parts, share, rgb)
   set(parts.drainTrack, "hidden", share == nil)
   set(parts.drainFill, "hidden", share == nil)
   if share ~= nil then
-    local top, w = parts.y + parts.size - 1 - DRAIN_H, parts.size - 2
-    pos(parts.drainTrack, parts.x + 1, top)
+    local top, w = parts.top + parts.side - DRAIN_H, parts.side
+    pos(parts.drainTrack, parts.left, top)
     draw.size(parts.drainTrack, w, DRAIN_H)
     set(parts.drainFill, "rgb", rgb)
-    pos(parts.drainFill, parts.x + 2, top + 1)
+    pos(parts.drainFill, parts.left + 1, top + 1)
     draw.size(parts.drainFill, math.floor((w - 2) * clamp(share, 0, 1)), DRAIN_H - 2)
   end
 end
 
--- Shows a tile's icon, or its initials while it has none. A running buff, or nil, shows its own icon, such as Balance
--- by Force's, whole and lit in place of its ability's, but not of one the player chose in art. styles and art are as
--- cooldowntile.show takes them.
-local function showIcon(parts, model, shown, styles, art, buff)
+-- Shows a tile's icon, or its initials while it has none, on its background in its border. A running buff, or nil,
+-- shows its own icon, such as Balance by Force's, whole and lit in place of its ability's, but not of one the player
+-- chose in art. usable is false for an ability that can't be cast. styles and art are as cooldowntile.show takes them.
+local function showIcon(parts, model, shown, styles, art, buff, usable)
   local chosen = art and art.icon
   local buffIcon = chosen == nil and buff and buff.sprite or nil
   local icon = chosen or buffIcon or model.icon
-  set(parts.edge, "hidden", false)
-  set(parts.edge, "rgb", styles.border)
-  set(parts.background, "hidden", false)
-  set(parts.background, "rgb", styles.background)
+  local tint, background = usable and UNTINTED or BLOCKED_ICON, styles.background
+  -- An empty tile, such as Ammo in use with none, dims as a cooling one does. Over a see-through background the icon
+  -- and the background darken in place of the black drawn over both, which would show as a square.
+  local shade = 1 - shown.display.cooling / 100
+  local dims = (not model.ready or model.empty == true) and buff == nil
+  local clear = colour.opacity(background) < 100
+  if dims and clear then
+    tint, background = style.mix(tint, 0x000000, shade), style.mix(background, 0x000000, shade)
+  end
+  icontile.place(parts, parts.x, parts.y, parts.size, background, styles.border)
+  placeOver(parts)
   if icon == nil and parts.initials == nil then
     parts.initials = buildLabel(parts, parts.layer)
     draw.align(parts.initials, ui.AlignMode.TOPLEFT)
@@ -664,14 +665,14 @@ local function showIcon(parts, model, shown, styles, art, buff)
   set(parts.icon, "hidden", icon == nil)
   if parts.clip ~= nil then
     set(parts.clip, "hidden", icon == nil)
-    zoomicon.place(parts.icon, parts.size - 2, buffIcon == nil and art or nil)
+    zoomicon.place(parts.icon, parts.side, buffIcon == nil and art or nil)
   end
   if icon ~= nil then
     draw.icon(parts.icon, icon)
   end
-  -- An empty tile, such as Ammo in use with none, dims as a cooling one does.
-  set(parts.dim, "hidden", (model.ready and not model.empty) or buff ~= nil)
-  set(parts.dim, "alpha", 1 - shown.display.cooling / 100)
+  set(parts.icon, "rgb", tint)
+  set(parts.dim, "hidden", not dims or clear)
+  set(parts.dim, "alpha", shade)
 end
 
 -- Shows a tile's name in rgb: typed, the one the player gave the icon, as far as it fits, or else its ability's or its
@@ -686,7 +687,8 @@ local function showName(parts, model, styles, typed, timed, look, rgb)
     else
       -- A short item name may reach the tile's edges.
       local shorten = typed and labels.cut or labels.fit
-      name = shorten(name, model.item and parts.size or parts.size - 4, r.points)
+      local _, _, side = icontile.labelBox(parts, false)
+      name = shorten(name, model.item and side or side - 4, r.points)
     end
   end
   showLabel(parts, "name", r, name, look, rgb)
@@ -702,7 +704,9 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local buff = display.buffStyle ~= "off" and model.buff or nil
   local debuff = buff == nil and display.targetTime and model.debuff or nil
   local barred = display.buffStyle == "bar" or model.recast == true
-  showIcon(parts, model, shown, styles, art, buff)
+  -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
+  local usable = model.usable ~= false or buff ~= nil
+  showIcon(parts, model, shown, styles, art, buff, usable)
   showSwipe(parts, model, shown)
   parts.remaining = model.remaining
   if model.remaining ~= nil then
@@ -715,9 +719,6 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if drain ~= nil then
     parts.lift = math.max(parts.lift, DRAIN_H + 1)
   end
-  -- The action bar marks an ability unusable while it cools, so a tile whose buff runs is drawn usable.
-  local usable = model.usable ~= false or buff ~= nil
-  set(parts.icon, "rgb", usable and UNTINTED or BLOCKED_ICON)
   local labelColour = COLOURS.dimText
   if not usable then
     labelColour = BLOCKED_TEXT

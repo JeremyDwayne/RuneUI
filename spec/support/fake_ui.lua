@@ -49,11 +49,16 @@ local function call(method)
       data.clears = (data.clears or 0) + 1
       data.texts = nil
       data.rects = nil
+      data.gradients = nil
       data.entries = nil
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}
       data.rects[#data.rects + 1] = { x = a, y = b, rgba = select(3, ...) }
+    end
+    if method == "AddGradientV" or method == "AddGradientH" then
+      data.gradients = data.gradients or {}
+      data.gradients[#data.gradients + 1] = { x = a, y = b, w = (...) }
     end
     if method == "AddText" then
       data.texts = data.texts or {}

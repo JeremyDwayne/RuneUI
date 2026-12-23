@@ -1,5 +1,6 @@
 -- What the fields of a saved record hold. A field is { default, check }: check takes a stored or chosen value and
 -- returns it as the record holds it, or nil to refuse it. A schema is { [name] = field }. Pure.
+local colour = require("src/lib/colour")
 local healthcolour = require("src/lib/healthcolour")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
@@ -63,27 +64,28 @@ function fields.strict(limits, default)
   }
 end
 
--- value as 0xRRGGBB, or nil.
-fields.rgb = fields.strict({ min = 0, max = 0xFFFFFF }).check
+-- value as a src/lib/colour number, or nil.
+fields.rgb = fields.strict({ min = 0, max = colour.MAX }).check
 
--- 0xRRGGBB or one of choices, as fields.option takes them.
+-- A src/lib/colour number or one of choices, as fields.option takes them.
 function fields.colour(choices, default)
   local option = fields.option(choices).check
   return {
     default = default,
     check = function(value)
-      return fields.rgb(value) or option(value)
+      local id, opacity = colour.split(value)
+      return fields.rgb(value) or option(id) and colour.with(id, opacity)
     end,
   }
 end
 
 -- A src/lib/healthcolour value whose marks take choices, as fields.colour does, or false until the frame has one.
 function fields.healthColour(choices)
-  local colour = fields.colour(choices).check
+  local check = fields.colour(choices).check
   return {
     default = false,
     check = function(value)
-      return healthcolour.read(value, colour)
+      return healthcolour.read(value, check)
     end,
   }
 end

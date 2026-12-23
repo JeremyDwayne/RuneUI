@@ -10,6 +10,7 @@ local savedappearance = require("src/settings/savedappearance")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
 local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local timerform = require("src/options/timerform")
 
 local cooldowntabs = {}
@@ -36,32 +37,35 @@ end
 function cooldowntabs.look(layer, box, bar)
   local saved = bar.saved
   local field = barFields(bar)
-  -- Makes rows for the tile colours every bar shares.
-  local shared = form.fields(function(name)
-    return saved.tileColours()[name]
-  end, function(name, value, unsaved)
-    if saved.setTileColour(name, value, unsaved) then
-      bar.changed()
-    end
-  end)
-  -- The rows for a tile colour, "background" or "border": the bar's, which follows every bar's on All bars, and every
-  -- bar's, Default until set.
-  local function ownColour(label, name)
-    return field("colour", label, name, {
-      choices = { { id = "all", label = "All bars" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({ [name] = colour }, saved.tileColours(), name)
-      end,
-    })
-  end
-  local function sharedColour(label, name)
-    return shared("colour", label, name, {
-      choices = { { id = "default", label = "Default" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({}, { [name] = colour }, name)
-      end,
-    })
-  end
+  -- The background and border of the bar's icons, which follow every bar's until set, and every bar's.
+  local ownLook = tilelook.rows({
+    follow = { id = "all", label = "All bars" },
+    get = function(name)
+      return bar.group()[name]
+    end,
+    above = function(name)
+      return savedgroups.tile({ [name] = "all" }, saved.tileColours(), name)
+    end,
+    set = function(name, value, unsaved)
+      if saved.setGroup(bar.state.bar, name, value or "all", unsaved) then
+        bar.changed()
+      end
+    end,
+  })
+  local sharedLook = tilelook.rows({
+    follow = { id = "default", label = "Default" },
+    get = function(name)
+      return saved.tileColours()[name]
+    end,
+    above = function(name)
+      return tileicon.DEFAULTS[name]
+    end,
+    set = function(name, value, unsaved)
+      if saved.setTileColour(name, value or "default", unsaved) then
+        bar.changed()
+      end
+    end,
+  })
 
   -- The heading of the column at x, over its rows.
   local columnW = form.columnW(box.w)
@@ -88,14 +92,12 @@ function cooldowntabs.look(layer, box, bar)
     end, "perRow", { limits = { min = 1, max = savedgroups.PER_ROW_MAX } }),
     field("stepper", "Spacing", "gap", { limits = { min = 0, max = savedgroups.GAP_MAX } }),
     field("dropdown", "Grow", "grow", { choices = GROWS }),
-    ownColour("Background", "background"),
-    ownColour("Border", "border"),
+    ownLook,
     field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
     field("check", "Border when ready", "readyBorder"),
     field("check", "Flash when ready", "readyFlash"),
   }, {
-    sharedColour("Background", "background"),
-    sharedColour("Border", "border"),
+    sharedLook,
     appearance("check", "Global cooldown swipe", "globalSwipe"),
     appearance("stepper", "Swipe opacity %", "swipeOpacity", {
       limits = savedappearance.SWIPE_OPACITY,
@@ -108,6 +110,7 @@ function cooldowntabs.look(layer, box, bar)
   -- Show as, and the bars' settings while the bar shows as bars.
   local timers = timerform.create(layer, under, bar.popup, {
     kind = "cooldown",
+    look = ownLook,
     get = function()
       return bar.group().timers
     end,

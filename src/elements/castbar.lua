@@ -4,6 +4,7 @@ local castbar = {}
 
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 
@@ -91,6 +92,11 @@ function castbar.create(root)
   local bar
   -- The bar's part of the look shown and its width.
   local own, width = nil, 0
+
+  -- The fill's colour for a channel model: the bar's own, or in Combat style the ability's.
+  local function castRgb(model)
+    return own.rgb or colour.with(CAST_COLOURS[model.style] or CAST_COLOUR, own.opacity)
+  end
   -- Every component the cancel fade dims. Marks hide on a cancel, so they are left out.
   local faded = { border, track, iconBack, icon, name, time }
   for _, part in ipairs(fill.parts) do
@@ -239,7 +245,7 @@ function castbar.create(root)
       set(icon, "sprite", model.icon)
     end
     set(name, "content", model.name or "")
-    fill.setColour(own.rgb or CAST_COLOURS[model.style] or CAST_COLOUR)
+    fill.setColour(castRgb(model))
     set(spark, "hidden", false)
     if model.start ~= placedFor or (model.hits and #model.hits) ~= placedHits or model.isCast ~= placedCast then
       placeMarks(model)
@@ -307,7 +313,7 @@ function castbar.create(root)
     end
     fill.setTexture(own.texture)
     if current ~= nil then
-      fill.setColour(own.rgb or CAST_COLOURS[current.style] or CAST_COLOUR)
+      fill.setColour(castRgb(current))
     end
     local inner = own.height - 2
     for label, labelID in pairs({ [name] = "name", [time] = "time" }) do
