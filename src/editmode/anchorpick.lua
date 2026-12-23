@@ -151,7 +151,8 @@ function anchorpick.create(edit)
       return
     end
     edit.menu.show(edit.label(name), edit.label(anchor.target), anchor)
-    measure(gauge, edit.rectOf(name), edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
+    local r = layout.rect(edit.resolved[name], layout.held(edit.elements[name].bounds))
+    measure(gauge, r, edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
   end
 
   -- Has name pick another element to anchor to.

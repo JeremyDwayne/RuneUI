@@ -346,6 +346,32 @@ describe("cooldowngroup", function()
     assert.are.same({}, bars())
   end)
 
+  it("draws the bars along a tile's edge over its borders, whichever shows first", function()
+    local look = savedappearance.defaults()
+    look.readyBorder = "double"
+    local stacks = { key = "necrosis", count = 5, max = 12, gold = 0, notch = 6 }
+    local buff = { sprite = 1, text = "20", left = 20, full = 30, fill = 0.5 }
+    for name, shows in pairs({ charges = { FULL, FULL }, stacks = stacks, buff = buff }) do
+      fake.reset()
+      local g = group(30)
+      g.setLook(style.look(look, nil))
+      local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, remaining = 6, [name] = shows }
+      g.configure(savedgroups.bar({ size = 30, readyBorder = true, buffStyle = "bar" }))
+      g.update({ tile }, 0)
+      tile.ready, tile.remaining = true, nil
+      g.update({ tile }, 0)
+      local border, bar = 0, math.huge
+      for i, c in ipairs(fake.created) do
+        if fake.shown(c) and c.rects ~= nil and c.width == 28 then
+          border = i
+        elseif fake.shown(c) and c.rgb ~= nil and (c.width or 0) > 0 and (c.height == 3 or c.height == 5) then
+          bar = math.min(bar, i)
+        end
+      end
+      assert.is_true(border > 0 and border < bar, name)
+    end
+  end)
+
   it("moves the seconds of a small tile down clear of its keybind and over its bar, but not beside a count", function()
     local g = group(30)
     local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233, remaining = 6 }

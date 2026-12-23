@@ -70,21 +70,26 @@ local function paint(canvas, side, rgb, border)
   end
 end
 
--- Shows a border on tile, { layer, x, y, size }, just inside its 1 pixel black edge, or hides it for border "none".
--- The tile holds the canvas and what it last painted under key: the canvas is built on first show, and repainted only
--- when the size, colour or border changes.
+-- The canvas tile, { layer, x, y, size }, holds under key, just inside its 1 pixel black edge, built hidden on first
+-- use. A part of the tile built after it draws over it.
+function highlight.canvas(tile, key)
+  if tile[key] == nil then
+    tile[key] = draw.new(ui.Canvas, tile.layer)
+    draw.set(tile[key], "hidden", true)
+  end
+  draw.pos(tile[key], tile.x + 1, tile.y + 1)
+  return tile[key]
+end
+
+-- Shows a border on tile, or hides it for border "none". Its highlight.canvas under key is repainted only when the
+-- size, colour or border changes.
 function highlight.show(tile, key, rgb, border)
   if border == "none" then
     highlight.hide(tile, key)
     return
   end
-  local canvas = tile[key]
-  if canvas == nil then
-    canvas = draw.new(ui.Canvas, tile.layer)
-    tile[key] = canvas
-  end
+  local canvas = highlight.canvas(tile, key)
   local side = tile.size - 2
-  draw.pos(canvas, tile.x + 1, tile.y + 1)
   local painted = side .. ":" .. rgb .. ":" .. border
   if tile[key .. "Painted"] ~= painted then
     tile[key .. "Painted"] = painted

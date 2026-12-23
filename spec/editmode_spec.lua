@@ -595,6 +595,19 @@ describe("edit mode", function()
     assert.is_false(measured())
   end)
 
+  it("measures the gap of a row that grows over its target from the icon it grows from", function()
+    local elements = enterEditMode()
+    local player = elements.player
+    player.bounds.hold = { x = 0, y = 0, w = 30, h = 30 }
+    click(player)
+    fake.hook(field("Spacing"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "60")
+    local gauge = fake.find(function(_, d)
+      return d.texts ~= nil and d.texts[1].text == "60 px"
+    end)
+    assert.are.same({ player.layer.x + 30, 60 }, { gauge.x, gauge.width })
+    assert.are.equal(elements.rotation.layer.x, gauge.x + gauge.width)
+  end)
+
   it("hands an anchor to another target with its side and spacing, or keeps it when that is cancelled", function()
     local elements, saved = enterEditMode()
     saved.setAnchor("player", { target = "rotation", side = "left", align = "top", gap = 6, offset = 3 })

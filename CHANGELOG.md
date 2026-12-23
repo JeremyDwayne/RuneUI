@@ -16,7 +16,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - Target debuffs show stacks and time left. The time is worked out from when you cast and how long the ability says it lasts.
 - Names over players and attackable enemies, with bosses larger and in yellow. Turn either kind off, or hide one name from the right click menu.
 - Damage meter, off until turned on, per minute or per second. It reads your own total from the game's Metrics window and saves your last 50 boss fights for each character.
-- Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent. While the group window is open, a member it says is offline shows Offline and one on another world shows that world, such as W204. Hovering an offline member's cell shows the last world the window gives for them.
+- Party frames with a look for each group size and role tags you set yourself. Tags are never saved or sent. While the group window is open, a member it says is offline shows Offline and one on another world shows that world, such as W204. Hovering an offline member's cell shows the last world the window gives for them. A Raid cell has room for the name alone, so it dims, and hovering it says why.
 - Colours that change with health, off until turned on, for the player frame, the target frame and the party frames. Tick Colour by health in the colour's popup, then put a colour at each percent you want on two strips, one for the health left and one for the missing health.
 - Combat style as a colour for the frame or the background of the game's windows, so they change colour as you swap weapon. Off until picked on the Windows page.
 - Window colours keep their hue. RuneUI darkens the game's brown frame and draws your colour along its edges and over its background, where 1.0.0 tinted the brown and most colours came out dull. The Windows page sets how bright the frame's colour and the background's are, each on its own, starting at 30% and 15%. At 100% the frame shows the colour exactly as you picked it. Windows shown without a frame, such as Metrics in light mode, stay plain, and so does the minimap while it is a circle.
@@ -29,7 +29,8 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 ## Fixed
 
 - Surge and Escape show a bar for each charge along the bottom of their icon, filling as that charge comes back. There is one bar until you have read the Double Surge or Double Escape codex, and two after. With no charges left the icon shows only the time until the next.
-- The seconds on a small cooldown icon sit below its keybind, where the two used to overlap.
+- The seconds on a small cooldown icon sit lower, clear of its keybind on icons of 30 pixels and up.
+- The bar along the bottom of a cooldown icon draws over the icon's border, which could hide it.
 - Surge and Escape time each charge by how long it takes you, 20.4 seconds or 10.2 with the Mobile perk or Shadow's Grace.
 - Spectral Scythe and Dismember count only the casts you have unlocked, such as 2/2.
 - Sunshine, Death's Swiftness, Concentrated Blast, Chain, Sonic Wave and Ricochet show their greater form's name and icon once you have it, and a tooltip describes the form shown.

@@ -194,8 +194,15 @@ local function placeInitials(parts)
   draw.size(parts.initials, parts.size - 8, 12)
 end
 
+-- Builds a tile's borders, before the first of the bars along its bottom edge, which draw over them.
+local function buildBorders(parts)
+  highlight.canvas(parts, "ready")
+  highlight.canvas(parts, "run")
+end
+
 -- Builds the bar of each charge an ability can have, over one dark strip along a tile's bottom edge.
 local function buildCharges(parts)
+  buildBorders(parts)
   local layer = parts.layer
   parts.chargeStrip = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.charges = {}
@@ -207,6 +214,7 @@ end
 
 -- Builds the bar of a spender's stacks along a tile's bottom edge.
 local function buildBar(parts)
+  buildBorders(parts)
   local layer = parts.layer
   parts.track = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.fill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
@@ -608,6 +616,7 @@ end
 -- bar showDrain shows is built on the tile's first, under it.
 local function showTime(parts, r, text, look, rgb)
   if parts.drainFill == nil and text ~= nil then
+    buildBorders(parts)
     parts.drainTrack = addPart(parts, rect(parts.layer, COLOURS.border, 0, 0, 0, 0))
     parts.drainFill = addPart(parts, rect(parts.layer, COLOURS.highlight, 0, 0, 0, 0))
   end

@@ -924,8 +924,8 @@ describe("cooldownpage", function()
     choose(#tiles())
     assert.is_true(shows("22"))
     labelShows("Cooldown", "Own")
-    assert.is_false(shows("22"))
-    assert.is_true(shows("2"))
+    -- The seconds sit where they do on the HUD, which seldom shows a count beside them.
+    assert.are.same({ false, false }, { shows("22"), shows("2") })
     -- On the icon chosen of two that show one ability.
     local function sampleX()
       return place(fake.find(function(_, d)
