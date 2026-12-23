@@ -125,16 +125,38 @@ describe("targetplate", function()
     assert.is_true(shown())
   end)
 
-  it("takes a boss's short name when its own does not fit, and cuts one with none", function()
+  it(
+    "names a boss as the names over heads do, by its short name where its own does not fit, and cuts others",
+    function()
+      local plate, client = create()
+      plate.update(target({ name = "Kerapac, the bound" }))
+      plate.follow()
+      assert.is_truthy(label("Kerapac"))
+      assert.are.equal("Kerapac, the bound", client.covered)
+      client.saved.setAppearance("shortBossNames", false)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target({ name = "Kerapac, the bound" }))
+      assert.is_truthy(label("Kerapac, the bound"))
+      plate.update(target({ name = "Rasial, the First Necromancer" }))
+      assert.is_truthy(label("Rasial"))
+      plate.update(target({ name = "Wandering warden of the Wilderness" }))
+      assert.is_nil(label("Wandering warden of the Wilderness"))
+      assert.is_truthy(fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find("^Wandering w") ~= nil
+      end))
+    end
+  )
+
+  it("leaves the percent room for 100% at every text size, and the name what is left", function()
     local plate = create()
-    plate.update(target({ name = "Rasial, the First Necromancer" }))
-    plate.follow()
-    assert.is_truthy(label("Rasial"))
-    plate.update(target({ name = "Wandering warden of the Wilderness" }))
-    assert.is_nil(label("Wandering warden of the Wilderness"))
-    assert.is_truthy(fake.find(function(_, d)
-      return type(d.content) == "string" and d.content:find("^Wandering w") ~= nil
-    end))
+    for step, room in pairs({ [0] = 42, [6] = 61 }) do
+      plate.setLook(samples.look({ textStep = step }))
+      plate.update(target({ percent = "100%" }))
+      plate.follow()
+      local name, health = label("Aviansie"), label("100%")
+      assert.are.equal(room, health.width)
+      assert.is_true(name.x + name.width <= health.x)
+    end
   end)
 
   it("writes nothing on a steady tick and frame", function()

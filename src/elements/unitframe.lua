@@ -73,9 +73,8 @@ local LABEL_PAD = 6
 
 -- A unit frame for kind, "player" or "target", at its size in look.frames: a black border, the game's window border
 -- over it or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
--- with a label of its own. valueWidth is VALUE_WIDTH when nil.
-local function unitFrame(root, kind, power, valueWidth)
-  valueWidth = valueWidth or VALUE_WIDTH
+-- with a label of its own. That size's value is the value label's width, VALUE_WIDTH when nil.
+local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
@@ -97,7 +96,7 @@ local function unitFrame(root, kind, power, valueWidth)
       id = kind .. "Value",
       bar = healthBar,
       role = "body",
-      spot = { w = valueWidth, padX = LABEL_PAD, padY = 1 },
+      spot = { w = VALUE_WIDTH, padX = LABEL_PAD, padY = 1 },
     },
   }
   local prayerPart = nil
@@ -119,7 +118,7 @@ local function unitFrame(root, kind, power, valueWidth)
   local live = false
   local shownID = nil
 
-  local function resize(w, h, prayerHeight)
+  local function resize(w, h, prayerHeight, valueWidth)
     local inner = w - 2
     prayerBar.h = power and math.min(prayerHeight, h - 3 - MIN_HEALTH) or 0
     healthBar.h = power and h - prayerBar.h - 3 or h - 2
@@ -128,7 +127,7 @@ local function unitFrame(root, kind, power, valueWidth)
     draw.size(border, w, h)
     draw.size(track, inner, healthBar.h)
     health.setBox(1, 1, inner, healthBar.h)
-    parts[1].spot.w = w - valueWidth - unitframe.VALUE_GAP
+    parts[1].spot.w, parts[2].spot.w = w - valueWidth - unitframe.VALUE_GAP, valueWidth
     game.place(w, h)
     if power then
       pos(prayerTrack, 1, prayerBar.y)
@@ -235,7 +234,7 @@ local function unitFrame(root, kind, power, valueWidth)
     shown = look
     local size = look.frames[kind]
     local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
-    resize(size.width, size.height, size.prayer)
+    resize(size.width, size.height, size.prayer, size.value or VALUE_WIDTH)
     colourHealth()
     health.setTexture(look.texture)
     if power then
@@ -259,9 +258,9 @@ function unitframe.player(root)
   return unitFrame(root, "player", true)
 end
 
--- The target's frame: health with name and "6,800 | 58%", which takes valueWidth or as much as the player's when nil.
-function unitframe.target(root, valueWidth)
-  return unitFrame(root, "target", false, valueWidth)
+-- The target's frame: health with name and "6,800 | 58%".
+function unitframe.target(root)
+  return unitFrame(root, "target", false)
 end
 
 return unitframe

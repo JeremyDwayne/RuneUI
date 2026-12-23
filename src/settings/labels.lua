@@ -182,7 +182,7 @@ function labels.cut(name, w, points)
   local room = w / points
   for i = 1, #name do
     local c = name:sub(i, i)
-    if c:find("[fijlrtI%s%-]") then
+    if c:find("[fijlrtI%s%-,.:']") then
       room = room - NARROW
     elseif c:find("[mwMW]") then
       room = room - WIDE

@@ -1,5 +1,6 @@
--- The short names players use for bosses, by the NPC's name as the game shows it. src/hud/nameplates names a boss
--- by its short name while the Short boss names setting is on. Kept by hand, one boss a line.
+-- The short names players use for bosses, by the NPC's name as the game shows it. src/hud/nameplates and
+-- src/hud/targetplate name a boss by its short name while the Short boss names setting is on. Kept by hand, one boss a
+-- line.
 local party = require("src/track/party")
 
 local SHORT = {

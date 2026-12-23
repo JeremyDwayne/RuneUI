@@ -15,11 +15,11 @@ local targetplate = {}
 
 local set = draw.set
 
--- The bar's width, the game panel's own, how much taller than its text it is, and the room its percent takes.
+-- The bar's width, the game panel's own, how much taller than its text it is, and the width of "100%" as a share of its
+-- text size in the widest HUD font.
 targetplate.W = 200
 local TEXT_ROOM = 9
-local PERCENT_W = 40
-local NAME_W = targetplate.W - 2 - PERCENT_W - unitframe.VALUE_GAP
+local PERCENT_SHARE = 3.2
 -- The space between the bar and the icons.
 local ICON_GAP = 3
 -- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
@@ -65,7 +65,7 @@ function targetplate.create(root, deps)
   local layer = draw.span(root)
   set(layer, "hidden", true)
   local box = draw.new(ui.Layer, layer)
-  local bar = view.targetFrame(box, PERCENT_W)
+  local bar = view.targetFrame(box)
   draw.pos(bar.layer, 1, 1)
   local edge = draw.new(ui.Canvas, box)
   local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, NO_TOOLTIP, deps.info, nil, function(sprite)
@@ -76,17 +76,18 @@ function targetplate.create(root, deps)
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
-  local look, points, height
+  local look, points, height, nameW
   -- Where the icons go, as a look's plates.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
 
-  -- name as it fits the bar: whole, else a boss's short name, else cut.
+  -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
+  -- own does not fit, and cut where that does not either.
   local function fitted()
-    if labels.cut(name, NAME_W, points) == name then
+    if not look.plates.shortNames and labels.cut(name, nameW, points) == name then
       return name
     end
-    return labels.cut(bossnames.short(name), NAME_W, points)
+    return labels.cut(bossnames.short(name), nameW, points)
   end
 
   -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.
@@ -127,7 +128,9 @@ function targetplate.create(root, deps)
     own.border, own.labels = "none", hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")
     height = points + TEXT_ROOM
-    own.frames = { target = { width = targetplate.W - 2, height = height - 2 } }
+    local percentW = math.ceil(points * PERCENT_SHARE)
+    nameW = targetplate.W - 2 - percentW - unitframe.VALUE_GAP
+    own.frames = { target = { width = targetplate.W - 2, height = height - 2, value = percentW } }
     bar.setLook(own)
     icons.setLook(look)
     draw.size(box, targetplate.W, height)
