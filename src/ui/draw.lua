@@ -40,8 +40,8 @@ draw.COLOURS = {
   spotEdge = 0x6b645c,
 }
 
--- Options window palette: black panels, parchment text, and gold for what is chosen, with a white ring and dark
--- text. A key it shares with draw.COLOURS names the same role.
+-- Options window palette: black panels and parchment text. What is chosen is filled with pick, a dark gold, inside a
+-- thin accent edge, and accentText is dark text on a white mark. A key it shares with draw.COLOURS names the same role.
 draw.WINDOW = {
   border = 0x000000,
   edge = 0x5a4b33,
@@ -55,7 +55,7 @@ draw.WINDOW = {
   buttonHover = 0x3d362c,
   bronze = 0x7a6a4c,
   accent = 0xf2c66d,
-  accentHover = 0xf7d891,
+  pick = 0x3b2f14,
   accentText = 0x140e03,
   ring = 0xffffff,
   text = 0xf4ead2,

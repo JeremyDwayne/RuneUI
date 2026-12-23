@@ -3,6 +3,7 @@ local fakeStore = require("spec/support/fake_store")
 local draw = require("src/ui/draw")
 local profilepage = require("src/options/profilepage")
 local profiles = require("src/settings/profiles")
+local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 
 -- Builds the page over saved. Returns what its deps saw: the profile picked, switches counted, and the last
@@ -53,6 +54,13 @@ local function grips()
   return found
 end
 
+-- The list's shown row naming a profile name.
+local function row(name)
+  return fake.find(function(_, d)
+    return d.content == name and d.maxLength == nil
+  end)
+end
+
 local function says(message)
   return fake.find(function(_, d)
     return d.content == message
@@ -66,12 +74,15 @@ describe("profilepage", function()
     local saved = settings.load(fakeStore())
     saved.newProfile()
     local seen = open(saved)
-    local function colourOf(name)
-      return fake.find(function(_, d)
-        return d.content == name and d.maxLength == nil
-      end).rgb
+    assert.are.same({ true, false }, { samples.chosen(row("Profile 2")), samples.chosen(row("Default")) })
+    -- Its name and the dots of its grip stand out on its fill.
+    local grip = grips()[2]
+    local dots = fake.find(function(_, d)
+      return d.rects ~= nil and d.x == grip.x and d.y == grip.y
+    end)
+    for _, rgb in ipairs({ row("Profile 2").rgb, dots.rects[1].rgba >> 8 }) do
+      assert.is_true(samples.contrast(rgb, draw.WINDOW.pick) >= 4.5)
     end
-    assert.are.same({ draw.WINDOW.accentText, draw.WINDOW.text }, { colourOf("Profile 2"), colourOf("Default") })
     fake.press("Default")
     assert.are.equal(profiles.DEFAULT, seen.picked)
   end)
@@ -114,7 +125,8 @@ describe("profilepage", function()
       saved.newProfile()
     end
     open(saved)
-    assert.is_true(says("Profile 21"))
+    -- The scrollbar narrows its row, edge and all.
+    assert.is_true(samples.chosen(row("Profile 21")))
     assert.is_false(says("Default"))
   end)
 

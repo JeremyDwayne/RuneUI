@@ -280,6 +280,55 @@ function samples.label(content)
   end)
 end
 
+-- What is painted on c's layer under its left end, each { rgb, x, y, w, h } from the top down: the rectangles built
+-- before it and those on canvases.
+function samples.behind(c)
+  local x, y = c.x + 2, c.y + c.height // 2
+  local out = {}
+  local function add(rgb, bx, by, w, h)
+    if bx <= x and x < bx + w and by <= y and y < by + h then
+      table.insert(out, 1, { rgb = rgb, x = bx, y = by, w = w, h = h })
+    end
+  end
+  for _, under in ipairs(fake.created) do
+    if under == c then
+      break
+    end
+    if fake.parentOf(under) == fake.parentOf(c) and fake.shown(under) and under.alpha ~= 0 then
+      if under.fill then
+        add(under.rgb, under.x, under.y, under.width, under.height)
+      end
+      for _, r in ipairs(under.rects or {}) do
+        add(r.rgba >> 8, under.x + r.x, under.y + r.y, r.w, r.h)
+      end
+    end
+  end
+  return out
+end
+
+-- Whether shown label c is marked as chosen: on dark gold with a gold edge 1px wide on every side.
+function samples.chosen(c)
+  local face, edge = table.unpack(samples.behind(c))
+  if face == nil or face.rgb ~= draw.WINDOW.pick then
+    return false
+  end
+  local sides = { face.x - edge.x, face.y - edge.y, edge.w - face.w, edge.h - face.h }
+  return edge.rgb == draw.WINDOW.accent and table.concat(sides, " ") == "1 1 2 2"
+end
+
+-- The contrast ratio of two opaque colours, as WCAG works it out.
+function samples.contrast(a, b)
+  local function light(rgb)
+    local sum = 0.05
+    for shift, weight in pairs({ [16] = 0.2126, [8] = 0.7152, [0] = 0.0722 }) do
+      local c = (rgb >> shift & 0xff) / 255
+      sum = sum + weight * (c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4)
+    end
+    return sum
+  end
+  return math.max(light(a), light(b)) / math.min(light(a), light(b))
+end
+
 -- Whether the shown label reading content was built after a dropdown above it on its layer, and so draws over the
 -- dropdown's open list.
 function samples.overList(content)

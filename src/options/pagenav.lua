@@ -1,6 +1,7 @@
 -- The options window's side list of pages: a black column holding each group's name in gold over a button per
--- page. A button is one hit area under its label. The chosen page's button fills gold inside a white ring with
--- dark text and no shadow, and the rest stay plain parchment on black. Built once with the window.
+-- page. The chosen page's button fills dark gold in a gold edge, and the rest stay plain black. Built once with the
+-- window.
+local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 
 local pagenav = {}
@@ -14,7 +15,6 @@ local GROUP_H = 34
 local BUTTON_H = 30
 local GAP = 2
 local PAD = 6
-local RING = 2
 
 -- Builds the list on parent at 0, 0, w wide and h tall. pages lists { id, label, group } in order, a heading over the
 -- first of each group, and choose(id) runs when a page's button is clicked. Returns show(id), which marks page id
@@ -33,27 +33,21 @@ function pagenav.create(parent, w, h, pages, choose)
       set(heading, "rgb", COLOURS.accent)
       y = y + GROUP_H
     end
-    local fillW, fillH = w - 2 * PAD - 1 - 2 * RING, BUTTON_H - 2 * RING
-    local button = {
-      ring = rect(parent, COLOURS.ring, PAD, y, w - 2 * PAD - 1, BUTTON_H),
-      fill = draw.hitArea(rect(parent, COLOURS.sidebar, PAD + RING, y + RING, fillW, fillH)),
-      label = draw.windowText(parent, FONTS.body, ui.AlignMode.TOPLEFT, PAD + 8, y + RING, w - 2 * PAD - 8, fillH),
-    }
-    set(button.label, "content", page.label)
-    draw.on(button.fill, "ONCLICK", function()
+    local buttonW = w - 2 * PAD - 1
+    local edge = draw.hitArea(rect(parent, COLOURS.sidebar, PAD, y, buttonW, BUTTON_H))
+    local face = rect(parent, COLOURS.sidebar, PAD + 1, y + 1, buttonW - 2, BUTTON_H - 2)
+    local label = draw.windowText(parent, FONTS.body, ui.AlignMode.TOPLEFT, PAD + 8, y, w - 2 * PAD - 8, BUTTON_H)
+    set(label, "content", page.label)
+    draw.on(edge, "ONCLICK", function()
       choose(page.id)
     end)
-    buttons[page.id] = button
+    buttons[page.id] = { edge = edge, face = face }
     y = y + BUTTON_H + GAP
   end
 
   return function(chosen)
     for id, button in pairs(buttons) do
-      local on = id == chosen
-      set(button.ring, "hidden", not on)
-      set(button.fill, "rgb", on and COLOURS.accent or COLOURS.sidebar)
-      set(button.label, "rgb", on and COLOURS.accentText or COLOURS.text)
-      set(button.label, "isShadowed", not on)
+      controls.paintChosen(button.edge, button.face, id == chosen, COLOURS.sidebar)
     end
   end
 end

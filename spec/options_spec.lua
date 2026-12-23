@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/track/cooldowns")
+local draw = require("src/ui/draw")
 local options = require("src/options/options")
 local ribbon = require("src/options/ribbon")
 local samples = require("spec/support/samples")
@@ -466,13 +467,31 @@ describe("options", function()
     end
     assert.is_true(shows("Font"))
     assert.is_false(shows("New bar"))
-    -- The chosen page's dark label drops its shadow, which would thicken it.
-    local function shadowed(label)
-      return fake.find(function(_, d)
-        return d.content == label
-      end).isShadowed
+  end)
+
+  it("marks what is chosen with dark gold in a thin gold edge, under text that stands out on it", function()
+    openWindow(nil, "Style")
+    local pages = {
+      { "Style" },
+      { "Party", "3 to 5 players", "Settings" },
+      { "Buffs", "Buffs on you", "0 buffs", "Icons" },
+      { "Cooldown manager", "Major", "Abilities", "Per style" },
+    }
+    for _, chosen in ipairs(pages) do
+      fake.press(chosen[1])
+      for _, content in ipairs(chosen) do
+        local c = samples.label(content)
+        assert.is_true(samples.chosen(c), content)
+        assert.is_true(samples.contrast(c.rgb, draw.WINDOW.pick) >= 4.5, content)
+      end
+      assert.is_false(samples.chosen(samples.label("Windows")))
     end
-    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Resource bars") })
+    openPicker()
+    -- The search's source, whose name heads its rows too, and the button on each row, which is not a choice.
+    assert.is_truthy(fake.find(function(c, d)
+      return d.content == "Magic" and samples.chosen(c)
+    end))
+    assert.are.equal(draw.WINDOW.button, samples.behind(samples.label("Add"))[1].rgb)
   end)
 
   it("opens on the page asked for", function()
@@ -772,10 +791,8 @@ describe("options", function()
     fake.press("Done")
     assert.are.equal(hud, fake.live(root))
     fake.press("Options")
-    -- The window opens on the page it closed on, whose label in the list is the dark, unshadowed one.
-    assert.is_false(fake.find(function(_, d)
-      return d.content == "Party"
-    end).isShadowed)
+    -- The window opens on the page it closed on.
+    assert.is_true(samples.chosen(samples.label("Party")))
     fake.writes = 0
     frame()
     fake.fire("Draw", {})

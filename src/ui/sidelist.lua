@@ -1,5 +1,5 @@
--- The list down the left of an options page: entries of a name over a smaller line, the one chosen gold, and a longer
--- list of saved records that scrolls and is put in order by dragging.
+-- The list down the left of an options page: entries of a name over a smaller line, the one chosen dark gold in a
+-- gold edge, and a longer list of saved records that scrolls and is put in order by dragging.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local listdrag = require("src/ui/listdrag")
@@ -15,16 +15,17 @@ local PAD = 12
 sidelist.END_W = 40
 
 -- An entry w wide on parent, its text from x with room px kept right of it. onPick() runs as it is clicked, and with
--- onTick(ticked) it ends in a tick box. lineH makes it a name alone, lineH tall, with no note. Returns { hit, title,
--- note, labels, tick, group, show(name, line, picked) }: labels lists its texts, which show colours, tick is its
--- controls.check, and group moves and hides it all.
+-- onTick(ticked) it ends in a tick box. lineH makes it a name alone, lineH tall, with no note. Returns { hit, face,
+-- title, note, labels, tick, group, show(name, line, picked) }: face is the fill 1px inside hit, labels lists its
+-- texts, which a drag dims, tick is its controls.check, and group moves and hides it all.
 function sidelist.entry(parent, w, x, room, onPick, onTick, lineH)
   local W, group = draw.WINDOW, draw.group()
-  local textW = w - x - room
-  local function text(font, y, h)
-    return group.add(draw.windowText(parent, font, ui.AlignMode.TOPLEFT, 0, 0, textW, h), x, y)
+  local textW, h = w - x - room, lineH or ROW_H
+  local function text(font, y, textH)
+    return group.add(draw.windowText(parent, font, ui.AlignMode.TOPLEFT, 0, 0, textW, textH), x, y)
   end
-  local hit = group.add(draw.hitArea(draw.rect(parent, W.panel, 0, 0, w, lineH or ROW_H)), 0, 0)
+  local hit = group.add(draw.hitArea(draw.rect(parent, W.panel, 0, 0, w, h)), 0, 0)
+  local face = group.add(draw.rect(parent, W.panel, 0, 0, w - 2, h - 2), 1, 1)
   local title = text(draw.FONTS.body, lineH and 0 or 5, lineH or 20)
   local note = lineH == nil and text(draw.FONTS.small, 24, 14) or nil
   draw.on(hit, "ONCLICK", function()
@@ -36,13 +37,14 @@ function sidelist.entry(parent, w, x, room, onPick, onTick, lineH)
     tick = controls.check(parent, 0, 0, CHECK, onTick)
     group.add(tick.check, w - PAD - CHECK, (ROW_H - CHECK) // 2)
   end
-  local entry = { hit = hit, title = title, note = note, tick = tick, group = group, labels = { title, note } }
+  local entry = { hit = hit, face = face, title = title, note = note, tick = tick, group = group }
+  entry.labels = { title, note }
   function entry.show(name, line, picked)
     draw.set(title, "content", name)
     if note ~= nil then
       draw.set(note, "content", line)
     end
-    controls.paintChosen(hit, entry.labels, picked, W.panel)
+    controls.paintChosen(hit, face, picked, W.panel)
   end
   return entry
 end
@@ -114,6 +116,7 @@ function sidelist.create(parent, y, w, rows, state, deps)
         -- Clear of the scrollbar while it shows.
         local shownW = w - (scrolls and scrollbar.WIDTH or 0)
         draw.size(entry.hit, shownW, rowH)
+        draw.size(entry.face, shownW - 2, rowH - 2)
         if entry.tick ~= nil then
           draw.pos(entry.tick.check, shownW - PAD - CHECK, entry.group.y + (rowH - CHECK) // 2)
         end

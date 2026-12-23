@@ -56,6 +56,7 @@ function iconpicker.create(parent, x, y, w, deps)
   local function buildRow(row)
     local rowW = listW - rowlist.BAR_SPACE
     row.bg = draw.hitArea(rect(row.layer, COLOURS.rowAlt, 0, 0, rowW, ICON_ROW - 2))
+    row.face = rect(row.layer, COLOURS.rowAlt, 1, 1, rowW - 2, ICON_ROW - 4)
     rect(row.layer, COLOURS.border, 3, 3, ICON, ICON)
     rect(row.layer, tileicon.BACKGROUND, 4, 4, ICON - 2, ICON - 2)
     row.icon = draw.new(ui.Sprite, row.layer)
@@ -74,7 +75,7 @@ function iconpicker.create(parent, x, y, w, deps)
     draw.icon(row.icon, item.sprite)
     set(row.name, "content", util.cut(item.name, nameW // NAME_CHAR_W))
     set(row.kind, "content", item.kind)
-    controls.paintChosen(row.bg, { row.name, row.kind }, item.sprite == deps.shown(), COLOURS.rowAlt)
+    controls.paintChosen(row.bg, row.face, item.sprite == deps.shown(), COLOURS.rowAlt)
   end
 
   local function build(name)
