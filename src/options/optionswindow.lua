@@ -131,7 +131,7 @@ function optionswindow.create(root, deps)
         return items ~= nil and not items.done()
       end,
       findIcons = function(query)
-        return iconsearch.find(query, deps.book.rows(), catalog.rows, items)
+        return iconsearch.find(query, deps.book.names(), catalog.rows, items)
       end,
     }, { __index = deps })
   end

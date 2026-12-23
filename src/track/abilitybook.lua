@@ -155,8 +155,8 @@ local STAND_IN = {
   Ranged = [[PIERCING_SHOT BINDING_SHOT GALESHOT RICOCHET SNAP_SHOT SNIPE BOMBARDMENT RAPID_FIRE SHADOW_TENDRILS
     CORRUPTION IMBUE_SHADOWS HEADSHOT DEATHS_SWIFTNESS ESCAPE]],
   Melee = [[ATTACK_SEVER ATTACK_ADAPTIVE_SWEEP STRENGTH_FURY ATTACK_BACKHAND STRENGTH_PUNISH ATTACK_CHARGE
-    STRENGTH_CHAOS_ROAR ATTACK_BLADED_DIVE STRENGTH_ASSAULT ATTACK_WHIRLWIND ATTACK_FLURRY STRENGTH_DISMEMBER
-    ATTACK_OVERPOWER STRENGTH_PULVERISE STRENGTH_BERSERK ATTACK_METEOR_STRIKE]],
+    STRENGTH_CHAOS_ROAR ATTACK_BLADED_DIVE ATTACK_DIVE STRENGTH_ASSAULT ATTACK_WHIRLWIND ATTACK_FLURRY
+    STRENGTH_DISMEMBER ATTACK_OVERPOWER STRENGTH_PULVERISE STRENGTH_BERSERK ATTACK_METEOR_STRIKE]],
   Defence = [[FREEDOM BASH TAUNT ANTICIPATION RESONANCE DIVERT PREPARATION DEVOTION REVENGE REFLECT DEBILITATE HEROISM
     RESURGENCE BARRICADE NATURAL_INSTINCT STOP_ATTACKING UNSULLIED AGGRESSION]],
   Constitution = [[SACRIFICE SIPHON TUSKA_WRATH STORM_SHARDS SHATTER REPRISAL GUTHIX_BLESSING SURGING_ONSLAUGHT
@@ -174,6 +174,8 @@ function abilitybook.create(client)
   local complete = false
   -- The stand-in rows, built when first asked for.
   local standIn = nil
+  -- What book.names last gave, and the rows it was built from.
+  local aliased, aliasedOf = nil, nil
   local version = 0
   local book = {}
 
@@ -373,6 +375,38 @@ function abilitybook.create(client)
       table.sort(standIn, byName)
     end
     return standIn
+  end
+
+  -- book.rows() with a row for each name an ability goes by, for the pickers to search. Rows with one key are one
+  -- ability: Dive has a row beside Bladed Dive, whose cooldown it shares, and a form only src/data/presets lists, such
+  -- as Greater Fury, has a findOnly row. Read only.
+  function book.names()
+    local rows = book.rows()
+    if aliasedOf == rows then
+      return aliased
+    end
+    aliased, aliasedOf = {}, rows
+    for _, row in ipairs(rows) do
+      aliased[#aliased + 1] = row
+      local listed = { [row.name] = true }
+      local function also(forms, findOnly)
+        for _, form in ipairs(forms or {}) do
+          if not listed[form.name] then
+            listed[form.name] = true
+            local copy = {}
+            for field, value in pairs(row) do
+              copy[field] = value
+            end
+            copy.name, copy.sprite, copy.findOnly = form.name, form.icon, findOnly
+            copy.struct = form.struct and STRUCT .. form.struct or row.struct
+            aliased[#aliased + 1] = copy
+          end
+        end
+      end
+      also(row.forms)
+      also(presets.INFO[row.key] and presets.INFO[row.key].forms, true)
+    end
+    return aliased
   end
 
   -- { [key] = { name, icon, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.

@@ -25,9 +25,6 @@ function iconsearch.find(query, abilities, buffs, items)
   end
   for _, row in ipairs(abilities) do
     add(row.sprite, row.name, "Ability")
-    for _, form in ipairs(row.forms or {}) do
-      add(form.icon, form.name, "Ability")
-    end
   end
   for _, row in ipairs(buffs) do
     add(row.sprite, row.name, row.kind == "buff" and "Buff" or "Debuff")

@@ -183,6 +183,22 @@ describe("cooldownpage", function()
     assert.is_true(shows("No ability matches"))
   end)
 
+  it("finds an ability by each of its names, all added and taken off as one", function()
+    local h = openPage()
+    fake.press("+")
+    local search = fake.find(function(_, d)
+      return d.emptyText == "Find an ability"
+    end)
+    for _, query in ipairs({ "greater conc", "gconc" }) do
+      fake.hook(search, "ONCONTENTCHANGED", 0, query)
+      assert.is_true(shows("Greater Concentrated Blast"), query)
+    end
+    fake.press("Add")
+    assert.are.same(with(MAJOR, "MAGIC_CONCENTRATED_BLAST"), h.saved.keys("major", "magic"))
+    fake.hook(search, "ONCONTENTCHANGED", 0, "concentrated blast")
+    assert.is_true(shows("2 of 2 in Major"))
+  end)
+
   it("lists every ability of every source, and scrolls to the last", function()
     local h = openPage()
     fake.press("+")
@@ -341,8 +357,9 @@ describe("cooldownpage", function()
       shows(nameOf(second) .. " needs the Codex Ultimatus"),
     })
     fake.press("+")
+    -- Sunshine and Greater Sunshine, one ability under two names.
     find(nameOf(second))
-    assert.are.same({ 4, 1, 1, 6 }, marks())
+    assert.are.same({ 4, 1, 2, 7 }, marks())
     assert.is_true(shows("Needs the Codex Ultimatus"))
     -- The same row then shows an ability the player has.
     find(nameOf(MAJOR[6]))

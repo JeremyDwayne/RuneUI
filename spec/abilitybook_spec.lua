@@ -125,6 +125,35 @@ describe("abilitybook", function()
     assert.are.same(dive, book.info().ATTACK_BLADED_DIVE.forms)
   end)
 
+  it("gives a row to each name of an ability, one the game's books leave out only found by typing it", function()
+    local c = client({
+      [MELEE] = {
+        entry("ATTACK_BLADED_DIVE", "Bladed Dive", 13),
+        entry("ATTACK_DIVE", "Dive (Targeted)", 14),
+        entry("STRENGTH_FURY", "Fury", 15),
+      },
+    })
+    local book = abilitybook.create(c)
+    local function named(name)
+      for _, row in ipairs(book.names()) do
+        if row.name == name then
+          return { row.key, row.sprite, row.struct, row.findOnly }
+        end
+      end
+    end
+    assert.are.same("ATTACK_BLADED_DIVE", (named("ATTACK_DIVE") or {})[1])
+    readAll(book)
+    assert.are.same({ "ATTACK_BLADED_DIVE", 13, "COMBATV2_ABILITY_ATTACK_BLADED_DIVE" }, named("Bladed Dive"))
+    assert.are.same({ "ATTACK_BLADED_DIVE", 14, "COMBATV2_ABILITY_ATTACK_DIVE" }, named("Dive"))
+    local greater = id.Sprite.COMBAT_ABILITY_ICON_MUTATED_FURY
+    assert.are.same({ "STRENGTH_FURY", 15, "COMBATV2_ABILITY_STRENGTH_FURY" }, named("Fury"))
+    assert.are.same(
+      { "STRENGTH_FURY", greater, "COMBATV2_ABILITY_STRENGTH_FURY_OVERRIDE", true },
+      named("Greater Fury")
+    )
+    assert.are.equal(book.names(), book.names())
+  end)
+
   it("lists the weapon special, the Essence of Finality and the conjure commands no book holds", function()
     local book = abilitybook.create(client({}))
     readAll(book)
