@@ -269,7 +269,7 @@ function combathud.create(hud, deps)
     for _, name in ipairs(EASED) do
       elements[name].ease(seconds)
     end
-    deps.plate.ease(seconds)
+    deps.plate.step(since, seconds)
     bars.step(since, seconds)
     return since, moved
   end

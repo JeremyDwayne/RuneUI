@@ -21,7 +21,7 @@ end
 -- the names over heads.
 local function create()
   local client = { at = { 500, 300 }, docked = true, reads = 0 }
-  client.on, client.hides = { targetPlate = true }, { targetPanel = true }
+  client.on, client.hides = { targetPlate = true, enemyNames = true }, { targetPanel = true }
   client.saved = settings.load(fakeStore())
   local plate = targetplate.create(fake.component(), {
     saved = client.saved,
@@ -220,6 +220,27 @@ describe("targetplate", function()
     end
   end)
 
+  it("marks a debuff running out as the Target debuffs row does, its flash ending", function()
+    local plate, client = create()
+    client.saved.setAuraTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
+    client.saved.setAuraTimer("targetDebuffs", "alertFlash", 0x3a8dde)
+    local timers = client.saved.auraTimers("targetDebuffs")
+    plate.update(target())
+    plate.follow()
+    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, true, timers)
+    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } }, true, timers)
+    local flash = fake.find(function(_, d)
+      return d.fill and d.rgb == 0x3a8dde
+    end)
+    assert.is_not_nil(flash)
+    local edge = fake.find(function(c, d)
+      return d.rects and d.rects[1] and d.rects[1].rgba >> 8 == 0x5fd3ff and fake.shown(c)
+    end)
+    assert.are.equal(3, edge.rects[1].h)
+    plate.step(0.5, 0.5)
+    assert.is_false(fake.shown(flash))
+  end)
+
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }
@@ -227,7 +248,7 @@ describe("targetplate", function()
     local function tick()
       plate.update(target())
       plate.debuffs(models, true, timers)
-      plate.ease(0.02)
+      plate.step(0.02, 0.02)
       plate.follow()
     end
     tick()

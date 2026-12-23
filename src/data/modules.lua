@@ -96,8 +96,9 @@ function modules.reads(on, into, groupTarget, barTarget)
   local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
-  -- The target's name, lifepoints and panel. Whether there is a target is always read.
-  into.target = on.targetFrame or on.targetDebuffs or on.meter or held
+  -- The target's name, which the names over heads leave out while its panel shows it, lifepoints and panel. Whether
+  -- there is a target is always read.
+  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or held
   -- The target's debuffs and their timers.
   into.effects = on.targetDebuffs or plate or held
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.

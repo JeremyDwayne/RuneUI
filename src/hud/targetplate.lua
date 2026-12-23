@@ -47,8 +47,8 @@ function targetplate.create(root, deps)
     return saved.auraIcon(sprite)
   end)
   local p = { layer = layer }
-  -- Whether there is a target to show, the name of a target that this or the game's own panel names, and what the bar
-  -- and the icons draw by.
+  -- Whether there is a target to show, the name of a target that this names, or that the game's own panel does while
+  -- the names over heads would too, and what the bar and the icons draw by.
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
@@ -69,7 +69,7 @@ function targetplate.create(root, deps)
   -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.
   function p.update(target)
     live = on.targetPlate and hides.targetPanel and not target.hidden
-    name = (live or not (hides.targetPanel or target.hidden)) and target.name or nil
+    name = (live or on.enemyNames and not (hides.targetPanel or target.hidden)) and target.name or nil
     model.hidden = not live
     if live then
       model.id, model.fill = target.id, target.fill
@@ -89,6 +89,7 @@ function targetplate.create(root, deps)
   -- under it.
   function p.debuffs(models, bars, timers)
     shape.background, shape.border = timers.background, timers.border
+    shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
     gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
     icons.update(live and models or NONE, bars, shape)
   end
@@ -115,8 +116,12 @@ function targetplate.create(root, deps)
     icons.setLook(iconLook)
   end
 
-  -- Moves the health on by seconds, each logic tick, doing nothing while it is still.
-  p.ease = bar.ease
+  -- Moves the health and a debuff's flash on by seconds, each logic tick, since seconds after the server tick, doing
+  -- nothing while both are still.
+  function p.step(since, seconds)
+    bar.ease(seconds)
+    icons.step(since, seconds)
+  end
 
   -- Puts the icons where the look says round a bar whose top left is at left, top. Those beside it start at its end, or
   -- past lead pixels before its left one, with their first row level with it.

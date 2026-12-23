@@ -65,6 +65,8 @@ describe("modules", function()
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetFrame", "targetPlate"), {})))
     assert.are.same({}, wanted(modules.reads(only("targetPlate"), {})))
+    -- The target's own name over its head goes while the game's panel names it.
+    assert.are.same({ "target" }, wanted(modules.reads(only("enemyNames"), {})))
   end)
 
   it("holds a game interface only while the module standing in for it and the setting that hides it are on", function()
