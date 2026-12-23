@@ -48,16 +48,25 @@ local DEBUFFS = {
   { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "6", left = 6, full = 20, fill = 0.3, highlight = false },
 }
 -- The bottom of the names, the game's bar under them, the models' feet and the captions, down the strip.
-local NAME_Y = 84
-local BAR = { y = NAME_Y + 5, w = 58, h = 9 }
+local NAME_Y = 81
+local BAR = { y = NAME_Y + 9, w = 56, h = 7 }
 local FEET_Y = 204
 local CAPTION = { y = 214, w = 160, h = 16 }
 -- A model's box. The client stands its feet at the middle and draws past the edges.
 local MODEL = { w = 100, h = 82 }
 -- The space between the target's nameplate and the backdrop's buttons.
 local GAP = 8
--- The game's bar: what is left over what is gone, inside a dark line.
-local LEFT, GONE, LINE = draw.opaque(0x6fd51f), draw.opaque(0xd8281c), draw.opaque(0x111111)
+-- The game's bar, row by row inside its dark outline: what is left, from its bright left end through SHINE px to where
+-- the health ends, and what is gone, left to right.
+local OUTLINE = draw.opaque(0x0a1003)
+local SHINE = 15
+local ROWS = {
+  { left = { 0x67a709, 0x4f9607, 0x438f07 }, gone = { 0xb92600, 0xa0150a } },
+  { left = { 0x9bd505, 0x77c706, 0x6dc407 }, gone = { 0xcc520a, 0xd0200e } },
+  { left = { 0x9ecf05, 0x64c102, 0x56c100 }, gone = { 0xca2600, 0xc21004 } },
+  { left = { 0x8ecb02, 0x50bb03, 0x43b803 }, gone = { 0xc91902, 0xba0c06 } },
+  { left = { 0x4ea009, 0x298706, 0x268707 }, gone = { 0xba1f01, 0x960f07 } },
+}
 
 -- The game's health bar on layer, its middle at x.
 local function gameBar(layer, x)
@@ -65,9 +74,19 @@ local function gameBar(layer, x)
   draw.pos(canvas, x - BAR.w // 2, BAR.y)
   draw.size(canvas, BAR.w, BAR.h)
   local inner = BAR.w - 2
-  canvas:AddRectangle(0, 0, BAR.w, BAR.h, LINE)
-  canvas:AddRectangle(1, 1, inner, BAR.h - 2, GONE)
-  canvas:AddRectangle(1, 1, inner * TARGET_READS.healthPercent // 100, BAR.h - 2, LEFT)
+  local goneX = 1 + inner * TARGET_READS.healthPercent // 100
+  canvas:AddRectangle(1, 0, inner, BAR.h, OUTLINE)
+  canvas:AddRectangle(0, 1, BAR.w, BAR.h - 2, OUTLINE)
+  for y, row in ipairs(ROWS) do
+    -- The first and last rows are a pixel shorter at each end, which rounds the corners.
+    local cut = (y == 1 or y == #ROWS) and 1 or 0
+    local function run(from, to, a, b)
+      canvas:AddGradientH(from, y, to - from, 1, draw.opaque(a), draw.opaque(b))
+    end
+    run(1 + cut, 1 + SHINE, row.left[1], row.left[2])
+    run(1 + SHINE, goneX, row.left[2], row.left[3])
+    run(goneX, 1 + inner - cut, row.gone[1], row.gone[2])
+  end
   return canvas
 end
 

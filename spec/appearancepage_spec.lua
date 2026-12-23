@@ -349,7 +349,7 @@ describe("appearance page", function()
     local function preview(health)
       local plate, bars = label(health), 0
       for _, c in ipairs(fake.created) do
-        bars = bars + (c.rects and c.width == 58 and fake.shown(c) and 1 or 0)
+        bars = bars + (c.rects and c.width == 56 and fake.shown(c) and 1 or 0)
       end
       return { plate ~= nil and fake.shown(plate), bars }
     end
