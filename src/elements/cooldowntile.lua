@@ -392,6 +392,21 @@ local function showSwipe(parts, model, shown)
   end
 end
 
+-- Draws the padlock of an ability the player has not unlocked in the corner of a tile's icon, or takes it off.
+local function showLock(parts, locked)
+  if parts.lock ~= nil and not (locked and parts.lock.side == parts.side) then
+    draw.drop(parts.lock.canvas)
+    parts.lock = nil
+  end
+  if locked then
+    if parts.lock == nil then
+      local canvas, x, y = draw.padlock(parts.layer, 0, 0, parts.side)
+      parts.lock = { canvas = canvas, x = x, y = y, side = parts.side }
+    end
+    pos(parts.lock.canvas, parts.left + parts.lock.x, parts.top + parts.lock.y)
+  end
+end
+
 -- Hides a tile with all that is drawn over it, and forgets that it was cooling, so showing it again never flashes.
 function cooldowntile.hide(parts)
   draw.hideAll(parts.all, true)
@@ -399,6 +414,7 @@ function cooldowntile.hide(parts)
   highlight.hide(parts, "ready")
   highlight.hide(parts, "run")
   showLight(parts, nil)
+  showLock(parts, false)
   flash.stop(parts)
   parts.visible = false
   parts.remaining, parts.charging, parts.cooling, parts.swipeStart = nil, nil, nil, nil
@@ -406,6 +422,7 @@ end
 
 -- Destroys a tile's components.
 function cooldowntile.destroy(parts)
+  showLock(parts, false)
   for _, built in ipairs({ parts, parts.border or NONE, parts.light or NONE }) do
     for _, part in ipairs(built.all or NONE) do
       draw.drop(part)
@@ -775,7 +792,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if parts.name ~= nil then
     set(parts.name, "alpha", labelAlpha)
   end
-  local readied = display.readyBorder and model.ready == true and not model.empty
+  local readied = display.readyBorder and model.ready == true and not (model.empty or model.locked)
   local ready = look.highlights.ready
   highlight.show(parts, "ready", ready.rgb, readied and ready.border or "none")
   local upkeep = cooldowntile.upkeep(model, display)
@@ -790,6 +807,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   end
   showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit)
   showDrain(parts, drain, run)
+  showLock(parts, model.locked)
 end
 
 -- Moves a shown tile's seconds left, charge bars and queued border on to since seconds after the server tick, its

@@ -7,6 +7,7 @@ local ammo = require("src/track/ammo")
 local cooldowns = require("src/track/cooldowns")
 local grows = require("src/lib/grows")
 local presets = require("src/data/presets")
+local samplefight = require("src/track/samplefight")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 local view = require("src/elements/view")
@@ -37,8 +38,8 @@ function cooldownbars.create(deps)
   -- The models built in one update, by key, so an ability on many bars builds one.
   local models = {}
   local combat = false
-  -- The combat style of the last update.
-  local shownStyle = nil
+  -- The combat style of the last update, and whether it drew the sample fight.
+  local shownStyle, sampled = nil, false
 
   -- Makes the elements match the saved bars and their settings. Returns whether one came, went or changed its bounds.
   local function match()
@@ -82,11 +83,12 @@ function cooldownbars.create(deps)
     return keys[name]
   end
 
-  -- Fills onBars from a keysOf list and returns it.
-  local function withSlots(list, slots)
+  -- Fills onBars from a keysOf list, with the abilities the player has not unlocked where locked(key) says which those
+  -- are, and returns it.
+  local function withSlots(list, slots, locked)
     local count = 0
     for _, key in ipairs(list) do
-      if tracker.onBar(key, slots) then
+      if tracker.onBar(key, slots) or locked ~= nil and locked(key) ~= nil then
         count = count + 1
         onBars[count] = key
       end
@@ -102,14 +104,15 @@ function cooldownbars.create(deps)
   -- Redraws every bar for state, a src/track/showrules state whose style picks each bar's list. reads holds since,
   -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
   -- them, ammo, the src/track/ammo model the Ammo in use tile shows, and global as src/elements/cooldowngroup takes
-  -- it. A bar its rule hides keeps its room, unless the rule is never, and all hide with no room while the module is
+  -- it. sample draws the src/track/samplefight in their place, and says what the player still needs for an ability. A
+  -- bar its rule hides keeps its room, unless the rule is never, and all hide with no room while the module is
   -- off. While configuring, one with no icon to show has the room of one, for edit mode to move it by. Returns whether
   -- bounds changed.
   function bars.update(state, reads)
     local moved = match()
     local shown = saved.appearance().cooldownBars
-    local swapped = state.style ~= shownStyle
-    shownStyle = state.style
+    local swapped, ended = state.style ~= shownStyle, sampled and reads.sample == nil
+    shownStyle, sampled = state.style, reads.sample ~= nil
     for key in pairs(models) do
       models[key] = nil
     end
@@ -124,14 +127,21 @@ function cooldownbars.create(deps)
       if swapped then
         element.settle()
       end
+      -- The sample's locked abilities took tiles that the bar has no use for in play.
+      if ended then
+        element.release()
+      end
       element.roomy = state.configuring == true
-      local list = withSlots(keysOf(name, state.style, state.hands), reads.slots)
+      local list = withSlots(keysOf(name, state.style, state.hands), reads.slots, reads.sample)
       local changed
       if not shown then
         changed = element.conceal(nil)
       elseif showrules.passes(group.rule, state) then
         local debuffs = state.hasTarget and reads.debuffs or nil
         local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
+        if reads.sample ~= nil then
+          tiles = samplefight.tiles(tiles, reads.sample)
+        end
         changed = element.update(tiles, reads.since, reads.global)
         if not group.buffRow then
           for sprite in pairs(element.shownBuffs) do

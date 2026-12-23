@@ -1,6 +1,7 @@
 -- The fight on the HUD: the player and target frames, the resource bars, the cast bar, the cooldown bars and the ammo
 -- in use. All of it redraws each server tick from what the client reads. The bars also redraw on the logic tick after
--- a var they show changes, and count down between server ticks.
+-- a var they show changes, and count down between server ticks. While the guided setup shows its sample fight, the
+-- client is read as ever and src/track/samplefight, which stands still, is drawn in place of what it says.
 local adapter = require("src/game/adapter")
 local ammo = require("src/track/ammo")
 local bartips = require("src/hud/bartips")
@@ -8,6 +9,7 @@ local channel = require("src/track/channel")
 local cooldownbars = require("src/hud/cooldownbars")
 local frames = require("src/track/frames")
 local resourcebars = require("src/hud/resourcebars")
+local samplefight = require("src/track/samplefight")
 local savedammo = require("src/settings/savedammo")
 local showrules = require("src/track/showrules")
 local view = require("src/elements/view")
@@ -30,8 +32,9 @@ local NO_RESOURCES = { byAbility = {} }
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- abilities = src/hud/abilities, buffs = a src/track/auras tracker, effects = a src/track/targeteffects tracker,
--- plate = src/hud/targetplate, state = main.lua's { hasTarget }, which this sets, rules() = what src/track/showrules
--- checks against, adopt(element) readying one made after load, look() = the src/settings/style look }.
+-- plate = src/hud/targetplate, state = main.lua's { hasTarget, sample }, whose hasTarget this sets, rules() = what
+-- src/track/showrules checks against, adopt(element) readying one made after load, look() = the src/settings/style
+-- look }.
 function combathud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local tracker, buffs, effects, state = deps.abilities.tracker, deps.buffs, deps.effects, deps.state
@@ -114,6 +117,9 @@ function combathud.create(hud, deps)
       return nil
     end
     local style = tracker.style()
+    if state.sample then
+      return (style == "ranged" or style == "magic") and ammo.sample(style) or nil
+    end
     local reads = style == "ranged" and adapter.ammo() or style == "magic" and adapter.spell() or nil
     return ammo.model(reads, buffs.buff, buffs.debuff)
   end
@@ -146,19 +152,29 @@ function combathud.create(hud, deps)
     return bars.usesCombat() or resources.usesCombat()
   end
 
+  -- The global cooldown running, { remaining, length, start }, the sample fight's, or nil.
+  local global = {}
+  local function globalCooldown()
+    if state.sample then
+      return samplefight.GLOBAL
+    end
+    global.remaining, global.length, global.start = tracker.globalCooldown()
+    return global.remaining ~= nil and global or nil
+  end
+
   -- Shows each cooldown bar's tiles for the worn weapon's style, with the queued ability's tile marked, each running
   -- buff's time and the ammo in use as last read, and the global cooldown over each ready tile and on its bar.
   -- Returns whether a bar's bounds changed.
-  local global = {}
   local barReads = { buffs = buffs.buff }
   function s.updateCooldowns()
-    global.remaining, global.length, global.start = tracker.globalCooldown()
+    local running = globalCooldown()
     barReads.since = logicTicks * combathud.LOGIC_SECONDS
     barReads.slots, barReads.stacks, barReads.ammo = slots, stacks, ammoInUse
     barReads.queued = adapter.slotSprite(tracker.queued())
-    barReads.global = global.remaining ~= nil and global or nil
+    barReads.global = running
     barReads.debuffs = settled and s.targetDebuff or nil
-    elements.globalbar.setGlobal(barReads.since, global.remaining, global.length)
+    barReads.sample = state.sample and s.missing or nil
+    elements.globalbar.setGlobal(barReads.since, running and running.remaining, running and running.length)
     return bars.update(deps.rules(), barReads)
   end
 
@@ -169,24 +185,32 @@ function combathud.create(hud, deps)
   local function updateBars(debuffs)
     local appearance = saved.appearance()
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
+    local playerShown = state.sample and samplefight.PLAYER or playerReads
     local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
     drawn.player = on.playerFrame
-        and frames.player(playerReads, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
+        and frames.player(playerShown, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
     local target = frames.target(targetReads, appearance.lifepoints, fullHealth, appearance.targetPercentFirst)
     elements.target.inUse = on.targetFrame
-    drawn.target = on.targetFrame and target or NO_FRAME
+    local targetShown = target
+    if state.sample then
+      targetShown = frames.target(samplefight.TARGET, appearance.lifepoints, nil, appearance.targetPercentFirst)
+    end
+    drawn.target = on.targetFrame and targetShown or NO_FRAME
     elements.target.update(drawn.target)
     deps.plate.update(target)
     state.hasTarget = not target.hidden
     ammoInUse = readAmmo()
     local models = NO_RESOURCES
     if wants.resources then
-      local reads = adapter.resourceReads(frames.SPENDERS)
-      reads.ammo = ammoBarOn() and ammo.rows(buffs.buff, buffs.debuff, ammoInUse and ammoInUse.bar) or nil
+      local reads = samplefight.HUD_RESOURCES
+      if not state.sample then
+        reads = adapter.resourceReads(frames.SPENDERS)
+        reads.ammo = ammoBarOn() and ammo.rows(buffs.buff, buffs.debuff, ammoInUse and ammoInUse.bar) or nil
+      end
       models = frames.resources(reads, saved.markers())
     end
     stacks = models.byAbility
@@ -245,7 +269,8 @@ function combathud.create(hud, deps)
     cast.changed()
     tracker.changed()
     if wants.channel then
-      elements.castbar.update(cast.model())
+      local style = tracker.style() or samplefight.STYLE
+      elements.castbar.update(state.sample and samplefight.CASTS[style] or not state.sample and cast.model() or nil)
     end
     slots = wants.slots and adapter.barSlots() or NONE
     moved = s.updateCooldowns() or moved
@@ -254,15 +279,18 @@ function combathud.create(hud, deps)
 
   -- Shows a channel, cooldown or queue change on the logic tick after its vars arrive, and counts down every logic
   -- tick: the cast bar, cooling tiles, the global cooldown and the queued tile's border, and eases the health,
-  -- prayer, adrenaline and familiar bars to their new fills. Makes no client call while none of it runs. Returns the
-  -- seconds since the server tick and whether an element's bounds changed.
+  -- prayer, adrenaline and familiar bars to their new fills. Makes no client call while none of it runs. The sample
+  -- fight stays at the start of its tick. Returns the seconds since the server tick and whether an element's bounds
+  -- changed.
   function s.step()
     local seconds = combathud.LOGIC_SECONDS
-    logicTicks = logicTicks + 1
-    if wants.channel and cast.changed() then
-      elements.castbar.update(cast.model())
+    logicTicks = state.sample and 0 or logicTicks + 1
+    if not state.sample then
+      if wants.channel and cast.changed() then
+        elements.castbar.update(cast.model())
+      end
+      elements.castbar.step(seconds)
     end
-    elements.castbar.step(seconds)
     local moved = tracker.changed() and s.updateCooldowns()
     local since = logicTicks * seconds
     elements.globalbar.step(since)

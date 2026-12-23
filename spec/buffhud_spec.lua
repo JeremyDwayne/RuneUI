@@ -17,8 +17,8 @@ local function none()
   return {}
 end
 
--- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }.
-local function build(saved, on, tracker, elements, worn)
+-- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }, and main.lua's state.
+local function build(saved, on, tracker, elements, worn, state)
   local root = fake.component()
   local abilities = cooldowns.tracker()
   abilities.seed(presets.INFO)
@@ -34,6 +34,7 @@ local function build(saved, on, tracker, elements, worn)
     buffs = tracker,
     effects = { timers = none, debuffs = none },
     plate = { debuffs = none },
+    state = state or {},
     rules = function()
       return worn
     end,
@@ -73,6 +74,32 @@ describe("buffhud", function()
     end
     build(saved, modules.state(saved, {}), tracker, {}, {}).update()
     assert.are.equal(#spirits.LIST, out)
+  end)
+
+  it("shows a sample's buffs and debuffs with the missing tile a profile keeps, and saves none of them", function()
+    local store = fakeStore()
+    local saved = settings.load(store)
+    saved.setMissingBuffs({ "overload" })
+    local elements, state = {}, { sample = true }
+    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, {}, state)
+    local shown = {}
+    for _, name in ipairs({ "targetDebuffs", "playerDebuffs", "upkeepBuffs", "combatBuffs" }) do
+      local update = elements[name].update
+      elements[name].update = function(models, ...)
+        shown[name] = #models
+        return update(models, ...)
+      end
+    end
+    local writes = store.writes
+    rows.update()
+    assert.are.same({ targetDebuffs = 2, playerDebuffs = 2, upkeepBuffs = 3, combatBuffs = 2 }, shown)
+    fake.writes = 0
+    rows.update()
+    rows.step(0, 0.02)
+    assert.are.same({ 0, writes }, { fake.writes, store.writes })
+    state.sample = false
+    rows.update()
+    assert.are.same({ targetDebuffs = 0, playerDebuffs = 0, upkeepBuffs = 0, combatBuffs = 0 }, shown)
   end)
 
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()

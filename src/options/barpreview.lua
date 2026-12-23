@@ -4,6 +4,7 @@ local bardefs = require("src/settings/bardefs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
+local samplefight = require("src/track/samplefight")
 local showrules = require("src/track/showrules")
 local style = require("src/settings/style")
 
@@ -13,40 +14,6 @@ local GAP = 3
 -- The ring's distance from the bar and its thickness.
 local RING_GAP = 2
 local RING = 2
-
--- What it draws: adrenaline at 82%, 3 souls, 8 necrosis, 3 Death Spark, 2 Soul Reave, 2 Bloodlust, 6
--- Primordial Ice, 5 bow stacks, 18 Essence Corruption, 7 Deathspore stacks, 7 s of Icy Precision, a familiar short of
--- full, 1.1 s of a global cooldown gone and a channel two ticks from its end.
-local SAMPLE = {
-  adrenaline = 820,
-  lantern = true,
-  spenders = {
-    COMBATV2_BUFF_NECROMANCY_RESIDUAL_SOUL_STACKS = 3,
-    COMBATV2_BUFF_NECROMANCY_NECROSIS_STACKS = 8,
-    COMBATV2_BUFF_NECRO_RASIAL_ARMGUARD_T95_PASSIVE_STACKS = 3,
-    COMBATV2_BUFF_NECRO_DEVOURER_ARMGUARD_T95_PASSIVE_STACKS = 2,
-    COMBATV2_BUFF_PRIMORDIAL_ICE_STACKS = 6,
-    COMBATV2_BUFF_MAGIC_DEVOURER_T95_PASSIVE_STACKS = 18,
-    COMBATV2_BUFF_MELEE_BLOODLUST_STACKS = 2,
-    COMBATV2_BUFF_PERFECT_EQUILIBRIUM_STACKS = 5,
-  },
-  familiar = { life = 73, lifeMax = 100, points = 24 },
-  wearing = { bow = true, sparks = true, reave = true, ice = true, corruption = true },
-  ammo = {
-    ammoStacks = { key = "ammoStacks", count = 7, max = 12, gold = 0, name = "Spore" },
-    wenStacks = { key = "wenStacks", count = 8, max = 10, gold = 0, timer = "buff", text = "Icy 7s" },
-  },
-}
-local SAMPLE_GLOBAL = { left = 0.7, length = 1.8 }
-local SAMPLE_CAST = {
-  start = 1,
-  name = "Finger of Death",
-  icon = id.Sprite.COMBAT_ABILITY_ICON_NECROMANCY_FINGER_OF_DEATH,
-  style = "necromancy",
-  duration = 3.6,
-  ticksLeft = 2,
-  hits = { 0, 1.2, 2.4 },
-}
 
 -- Puts ring, its four sides, round a bar w by h at x, y.
 local function placeRing(ring, x, y, w, h)
@@ -83,8 +50,9 @@ function barpreview.create(page, left, top, w, h, bar, listed)
   local stage = controls.stage(page, left, top, w, h)
   local stageW, stageH = w - 2, h - 2
   local preview = bar.view.resourceBars(stage)
-  preview.globalbar.setGlobal(0, SAMPLE_GLOBAL.length, SAMPLE_GLOBAL.length)
-  preview.castbar.update(SAMPLE_CAST)
+  local global = samplefight.GLOBAL
+  preview.globalbar.setGlobal(0, global.remaining, global.length)
+  preview.castbar.update(samplefight.CASTS.necromancy)
   local ring = {}
   for i = 1, 4 do
     ring[i] = draw.rect(stage, draw.WINDOW.ring, 0, 0, RING, RING)
@@ -96,7 +64,7 @@ function barpreview.create(page, left, top, w, h, bar, listed)
   return function()
     local bars, order = saved.bars(), inOrder(saved)
     local combat = bardefs.BY_NAME[state.bar].style or state.hand
-    local models = frames.resources(SAMPLE, saved.markers())
+    local models = frames.resources(samplefight.RESOURCES, saved.markers())
     bar.view.setLook(preview, style.look(saved.appearance(), bar.tracker.style(), bars))
     for name, element in pairs(preview) do
       element.fit(bar.widthOf(name))
@@ -116,7 +84,7 @@ function barpreview.create(page, left, top, w, h, bar, listed)
         element.conceal(false)
       end
     end
-    preview.globalbar.step(SAMPLE_GLOBAL.length - SAMPLE_GLOBAL.left)
+    preview.globalbar.step(0)
     local y = (stageH - tall) // 2
     if tall > stageH - 12 then
       y = math.max(stageH - 6 - tall, math.min(6, stageH // 2 - chosenY))

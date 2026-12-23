@@ -378,6 +378,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
   end
 
+  -- Destroys the tiles, for the next update to build only those it shows, as after one that showed more than the bar
+  -- does in play.
+  function group.release()
+    dropTiles()
+    current, count, moving = {}, 0, false
+  end
+
   -- Lets the next update ask again for tiles the client refused, as once another bar has made room.
   function group.retry()
     refusedFor = nil

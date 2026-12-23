@@ -47,6 +47,7 @@ local options = require("src/options/options")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local ribbon = require("src/options/ribbon")
+local samplefight = require("src/track/samplefight")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
 local targeteffects = require("src/track/targeteffects")
@@ -199,21 +200,28 @@ local minimapIcon = minimapicon.create(hud, {
   end,
 })
 
--- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the player
--- has a target.
-local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false }
+-- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, whether the player has a
+-- target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
+local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
 local skills = abilities.create(saved)
+-- The combat style in hand, or while unknown the sample fight's.
+local function handStyle()
+  return skills.tracker.style() or state.sample and samplefight.STYLE or nil
+end
 
--- What the show rules of bars and buffs are checked against, refilled on each use.
+-- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
 local ruleState = {}
 local function rules()
-  ruleState.style = skills.tracker.style()
+  ruleState.style = handStyle()
   ruleState.hands = adapter.hands()
   ruleState.inCombat = nil
   if state.inCombat ~= nil then
     ruleState.inCombat = state.inCombat == 1
   end
   ruleState.hasTarget = state.hasTarget
+  if state.sample then
+    ruleState.inCombat, ruleState.hasTarget = true, true
+  end
   ruleState.configuring = configuring()
   ruleState.stackStyle = optionsWindow.stackStyle()
   return ruleState
@@ -269,10 +277,11 @@ view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon, p
 -- changes.
 local function showHud()
   local appearance = saved.appearance()
-  local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, configuring())
+  local inUse = state.sample or configuring()
+  local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, inUse)
   view.hold(state.mapOpen or hidden, state.mapOpen)
   view.fade(alpha)
-  local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, configuring())
+  local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
   elements.meter.setAway(meterAway)
   view.fadeLayer(elements.meter.layer, meterLevel)
   nearby.show(state.mapOpen)
@@ -282,7 +291,7 @@ end
 -- weapon swap. Returns whether an element's bounds changed.
 local builtFrom = {}
 local function restyle()
-  local style = skills.tracker.style()
+  local style = handStyle()
   local version, bars, tiers = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
   local from = builtFrom
   if look ~= nil and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
