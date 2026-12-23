@@ -379,18 +379,37 @@ controls.FADED = 0.45
 -- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n, text),
 -- fade(faded), clip(clipped), limit(low, high), close(), field, fieldY, fieldH, buttons }: show puts n, or text when
 -- given, in the field, fade dims it all while its setting has no effect, clip, limit and close are the numberField's,
--- and fieldY is the field's top on parent.
-function controls.stepper(parent, x, y, low, high, step, save, w)
+-- and fieldY is the field's top on parent. drawn(n), optional, says what n draws as: the buttons pass over the numbers
+-- that draw as the one shown does, and one with no other left its way is dimmed.
+function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   w = w or controls.STEPPER_W
   local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
-  local shown = low
+  local shown, dimmed = low, false
+  -- The number a button that steps by delta moves to, the one shown when it has none.
+  local function next(delta)
+    local to = util.whole(clamp(shown + delta, low, high))
+    while drawn ~= nil and drawn(to) == drawn(shown) do
+      if to + delta < low or to + delta > high then
+        return shown
+      end
+      to = to + delta
+    end
+    return to
+  end
   local function move(delta)
     return function()
-      save(util.whole(clamp(shown + delta, low, high)))
+      save(next(delta))
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
   local plus = controls.gameButton(parent, "+", x + w - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
+  local function paint()
+    for button, delta in pairs({ [minus] = -step, [plus] = step }) do
+      local stuck = drawn ~= nil and next(delta) == shown
+      draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
+    end
+    draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
+  end
   return {
     field = field.field,
     clip = field.clip,
@@ -405,12 +424,11 @@ function controls.stepper(parent, x, y, low, high, step, save, w)
     show = function(n, text)
       shown = n
       field.show(n, text)
+      paint()
     end,
     fade = function(faded)
-      local alpha = faded and controls.FADED or 1
-      draw.set(minus, "alpha", alpha)
-      draw.set(plus, "alpha", alpha)
-      draw.set(field.field, "alpha", alpha)
+      dimmed = faded
+      paint()
     end,
   }
 end

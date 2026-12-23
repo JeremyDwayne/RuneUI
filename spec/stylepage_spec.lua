@@ -83,6 +83,25 @@ describe("stylepage", function()
     assert.are.same({ 6, "19" }, { saved.appearance().textStep, size.content })
   end)
 
+  it("steps the text size past sizes that would change no text, dimming a button with none left", function()
+    local _, saved = open()
+    pick("Verdana")
+    fake.press("+")
+    assert.are.equal(2, saved.appearance().textStep)
+    local plus = fake.find(function(_, d)
+      return d.label == "+"
+    end)
+    local pressed = 0
+    while plus.alpha == 1 do
+      fake.press("+")
+      pressed = pressed + 1
+      assert(pressed < 6, "the button never dims")
+    end
+    local step = saved.appearance().textStep
+    fake.press("+")
+    assert.are.equal(step, saved.appearance().textStep)
+  end)
+
   it("sets each highlight's colour and border and puts every highlight back from Reset highlights", function()
     local page, saved = open()
     fake.press("Gold")

@@ -122,8 +122,9 @@ describe("labeltable", function()
     fake.hook(rowOf("Cooldown"), "ONCLICK")
     assert.are.same({ false, 1 }, { h.popup.isOpen(), h.moved })
     assert.is_not_nil(field("14"))
+    -- Museo Sans draws 14 and 15 alike.
     fake.press("+", 3)
-    assert.are.same({ "size", 15, false, "cooldown" }, h.saves[#h.saves])
+    assert.are.same({ "size", 16, false, "cooldown" }, h.saves[#h.saves])
   end)
 
   it("takes no click on its place or colour while its row is scrolled out of view", function()

@@ -42,6 +42,9 @@ local function labelsTab(layer, box, bar)
     points = function(_, step)
       return style.ROLES[bardefs.BY_NAME[state.bar].role] + step
     end,
+    family = function()
+      return bar.get().font
+    end,
     reset = function()
       saved.resetBarLabels(state.bar)
     end,

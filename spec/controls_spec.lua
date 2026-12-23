@@ -16,6 +16,40 @@ describe("controls", function()
     assert.are.same({ 50, 50, 40 }, savedValues)
   end)
 
+  it("passes a stepper over numbers that draw the same, and fades a button with none left that way", function()
+    fake.reset()
+    local savedValues = {}
+    local stepper
+    stepper = controls.stepper(
+      fake.component(),
+      0,
+      0,
+      10,
+      19,
+      1,
+      function(n)
+        savedValues[#savedValues + 1] = n
+        stepper.show(n)
+      end,
+      nil,
+      function(n)
+        return n < 15 and "small" or "large"
+      end
+    )
+    local minus, plus = table.unpack(stepper.buttons)
+    stepper.show(13)
+    assert.are.same({ controls.FADED, 1 }, { minus.alpha, plus.alpha })
+    fake.press("+")
+    assert.are.same({ 1, controls.FADED }, { minus.alpha, plus.alpha })
+    fake.press("+")
+    fake.press("-")
+    assert.are.same({ 15, 15, 14 }, savedValues)
+    stepper.fade(true)
+    assert.are.same({ controls.FADED, controls.FADED }, { minus.alpha, plus.alpha })
+    stepper.fade(false)
+    assert.are.same({ controls.FADED, 1 }, { minus.alpha, plus.alpha })
+  end)
+
   it("chooses nothing as a stepper's field loses focus with the number it shows", function()
     fake.reset()
     local chosen = {}

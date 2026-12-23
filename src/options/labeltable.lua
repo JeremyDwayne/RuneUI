@@ -108,8 +108,9 @@ end
 -- src/options/colourpicker; saved = src/settings/settings; get(id), a label's setting; set(id, field, value,
 -- unsaved), saving a field or only showing it, and saying whether it changed; changed(), run after that; points(id,
 -- step), a label's points at the Style page's size, step up from its role's; reset(), putting every label back; icon,
--- true where the labels are an icon's and can sit outside it; and what differs of hudRgb() and resetAt }. Returns { h,
--- show() }: its height, and its redraw from the settings.
+-- true where the labels are an icon's and can sit outside it; and what differs of hudRgb(), family(), the font the
+-- labels draw in, "hud" for the Style page's, and resetAt }. Returns { h, show() }: its height, and its redraw from the
+-- settings.
 function labeltable.create(parent, x, y, w, rows, deps, view)
   view = view or form.STILL
   local W = draw.WINDOW
@@ -131,6 +132,11 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
   end
   local function points(id)
     return deps.points(id, deps.saved.appearance().textStep)
+  end
+  -- What a label with a size of its own draws in at size points, so its stepper passes over sizes that look the same.
+  local function drawn(size)
+    local family = deps.family and deps.family() or "hud"
+    return labels.fontAt(family == "hud" and deps.saved.appearance().font or family, size)
   end
   -- The colour a label following the Style page takes.
   local function hudRgb()
@@ -194,7 +200,7 @@ function labeltable.create(parent, x, y, w, rows, deps, view)
   local down = controls.stepper(body, downX + 18, nudgeY, nudge.min, nudge.max, 1, save("y"), NUDGE_W)
   local sizeX, sizeY = COLUMN_X + NAME_W, nudgeY + LINE_H
   nameAt("Size", COLUMN_X, sizeY, NAME_W)
-  local size = controls.stepper(body, sizeX, sizeY, labels.SIZE.min, labels.SIZE.max, 1, save("size"), SIZE_W)
+  local size = controls.stepper(body, sizeX, sizeY, labels.SIZE.min, labels.SIZE.max, 1, save("size"), SIZE_W, drawn)
   local colourX, colourY = deps.icon and ALIGN_X or COLUMN_X, 6 + 2 * LINE_H
   nameAt("Colour", colourX, colourY, NAME_W)
   -- The page's popup, opened only while the open row's settings show.

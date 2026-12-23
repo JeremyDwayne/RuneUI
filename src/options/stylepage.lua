@@ -154,6 +154,9 @@ function stylepage.create(page, width, height, deps)
           saved.setAppearance("textStep", n - style.ROLES.body)
           b.changed()
         end,
+        drawn = function(n)
+          return style.fontsAt(saved.appearance().font, n)
+        end,
       }),
       field("dropdown", "Text edge", "edge", { choices = style.EDGES }),
       field("dropdown", "Text colour", "textColour", { choices = style.TEXT_COLOURS }),
