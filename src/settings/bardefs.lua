@@ -185,7 +185,7 @@ bardefs.HEIGHTS = {
 
 -- The height each bar starts at, a stack bar left out at STACK_HEIGHT. The ammo stacks bars are taller for the count
 -- and times they write.
-local HEIGHT = { globalbar = 4, resource = 14, castbar = 18, familiarLife = 12, familiarPoints = 12 }
+local HEIGHT = { globalbar = 4, resource = 14, castbar = 20, familiarLife = 10, familiarPoints = 10 }
 HEIGHT.ammoStacks, HEIGHT.wenStacks = 14, 14
 local STACK_HEIGHT = 10
 

@@ -1,11 +1,14 @@
+local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
+local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
+local view = require("src/elements/view")
 
 -- The settings of a profile written from the template named name, loaded as the game loads them.
 local function loaded(name)
@@ -210,8 +213,28 @@ describe("templates", function()
     assert.are.same(sized, look)
   end)
 
+  it("puts the charge count of Utility's small icons under a keybind of four characters and over its bar", function()
+    for _, template in ipairs(templates.LIST) do
+      fake.reset()
+      local tiles = samples.readyTiles(1)
+      tiles[1].keybind, tiles[1].count, tiles[1].charges = "s-F8", "2", 2
+      local bar = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+      bar.configure(loaded(template.name).group("utility"))
+      bar.update(tiles)
+      -- A capital is three quarters of its text's size, in the middle of its label, with an outline of 1 px.
+      local function edges(text, points)
+        local c = samples.label(text)
+        local middle, half = c.y + c.height / 2, points * 0.75 / 2 + 1
+        return middle - half, middle + half
+      end
+      local _, under = edges("s-F8", 10)
+      local top, bottom = edges("2", 13)
+      assert.is_true(top >= under and bottom <= 30 - 1 - 3, template.name)
+    end
+  end)
+
   it("keeps each Skilling bar as it starts, so turning the bars on shows the defaults", function()
-    local defaults = settings.load(fakeStore())
+    local defaults = loaded("Endgame")
     local s = loaded("Skilling")
     modules.set(s, "castBar", true)
     assert.are.same(defaults.bars(), s.bars())

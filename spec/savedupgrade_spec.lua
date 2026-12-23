@@ -268,7 +268,7 @@ describe("savedupgrade", function()
       { 38, 40, 30, 30 },
       { look.playerHeight, look.combatBuffsIcon, look.upkeepBuffsIcon, look.targetDebuffsIcon }
     )
-    assert.are.same({ 4, 14, 10, 14, 12, 18 }, {
+    assert.are.same({ 4, 14, 10, 14, 10, 20 }, {
       bars.globalbar.height,
       bars.resource.height,
       bars.souls.height,
@@ -413,6 +413,28 @@ describe("savedupgrade", function()
         resourceBars = { globalbar = { height = 5 }, souls = { height = 20, match = false } },
         layout = { resource = { x = 1, y = 2, anchorX = 0.5, anchorY = 1 } },
         anchors = {},
+      })
+    )
+  end)
+
+  it("keeps an earlier profile's cast bar and familiar bars at their height and place, unless it chose", function()
+    local function drawn(data)
+      local s = settings.load(fakeStore(data))
+      local bars, anchors = s.bars(), s.anchors()
+      return {
+        { bars.familiarLife.height, bars.familiarPoints.height, bars.castbar.height },
+        { anchors.familiarLife.target, anchors.castbar.target, anchors.castbar.gap, anchors.custom3.target },
+      }
+    end
+    assert.are.same({ { 10, 10, 20 }, { "custom1", "stacks", 2, "familiarPoints" } }, drawn({}))
+    local earlier = { "stacks", "familiarPoints", 0, "custom1" }
+    assert.are.same({ { 12, 12, 18 }, earlier }, drawn({ upgraded = { version = 18 } }))
+    assert.are.same(
+      { { 12, 10, 30 }, { "major", "familiarPoints", 0, "custom1" } },
+      drawn({
+        upgraded = { version = 18 },
+        resourceBars = { familiarPoints = { height = 10 }, castbar = { height = 30 } },
+        anchors = { familiarLife = { target = "major", side = "top", align = "left", gap = 0, offset = 0 } },
       })
     )
   end)

@@ -25,12 +25,15 @@ describe("settings", function()
     local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
     s.resetDefaults(templates.LIST[#templates.LIST])
     local alone = s.anchors().upkeepBuffs
-    assert.are.same({ "castbar", "bottom", "center" }, { alone.target, alone.side, alone.align })
+    assert.are.same({ "familiarPoints", "bottom", "center" }, { alone.target, alone.side, alone.align })
     for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
       s.setAppearance(part, true)
       assert.are.same(default, s.anchors().upkeepBuffs)
       s.setAppearance(part, false)
     end
+    -- With the familiar's bars over the cast bar, as a profile from before they hung lowest has them, that one is last.
+    s.setAnchor("familiarLife", { target = "stacks", side = "bottom", align = "center", gap = 2, offset = 0 })
+    assert.are.equal("castbar", s.anchors().upkeepBuffs.target)
     s.resetPositions()
     assert.are.same(alone, s.anchors().upkeepBuffs)
     local placed = { target = "party", side = "top", align = "left", gap = 2, offset = 0 }

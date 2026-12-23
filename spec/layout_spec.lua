@@ -28,7 +28,7 @@ local function fullBounds()
     wenStacks = none,
     familiarLife = none,
     familiarPoints = none,
-    castbar = { x = 0, y = 0, w = 376, h = 18 },
+    castbar = { x = 0, y = 0, w = 376, h = 20 },
     major = row(35, 9),
     rotation = row(40, 9, 2),
     utility = row(30, 4),
@@ -84,6 +84,22 @@ describe("layout", function()
       { savedlayout.DEFAULT_POSITIONS.castbar.y + 10, savedlayout.DEFAULT_POSITIONS.utility.y + 10 },
       { positions.castbar.y, positions.utility.y }
     )
+  end)
+
+  it("hangs the familiar's bars under Defensives, moving nothing above them", function()
+    local bounds, defaults = fullBounds(), savedlayout.DEFAULT_POSITIONS
+    local bar = { x = 0, y = 0, w = 318, h = 10 }
+    bounds.familiarLife, bounds.familiarPoints = bar, bar
+    local positions = layout.resolve(defaults, savedlayout.DEFAULT_ANCHORS, bounds)
+    local under = defaults.custom1.y + 30 + 2
+    assert.are.same({ at(defaults.custom1.x, under), at(defaults.custom1.x, under + 12) }, {
+      positions.familiarLife,
+      positions.familiarPoints,
+    })
+    for _, name in ipairs({ "castbar", "utility", "custom1" }) do
+      assert.are.same(defaults[name], positions[name])
+    end
+    assert.are.equal(under + 12 + 10 + 6, positions.custom3.y)
   end)
 
   it("closes up what hangs under an element dragged away from its home, and follows it near", function()

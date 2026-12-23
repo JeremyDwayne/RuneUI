@@ -122,6 +122,9 @@ describe("barspage", function()
   it("previews the chosen bar with those that show in its style, the stack bars in the group's order", function()
     local h = openPage()
     h.saved.setStackOrder({ "necrosis", "souls" })
+    -- They are as tall as a stack bar.
+    h.saved.setBar("familiarLife", "on", false)
+    h.saved.setBar("familiarPoints", "on", false)
     local function preview()
       local tops = {}
       for _, c in ipairs(fake.created) do
