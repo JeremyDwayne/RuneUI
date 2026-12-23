@@ -99,7 +99,7 @@ function unlocks.create(client)
   local needs = {}
   -- What each recast of an ability cast in stages needs, in order, by the ability's key.
   local recasts = {}
-  -- The base vars of the unlock vars and quests found.
+  -- The unlock vars found, and the base vars of those and of the quests.
   local bases = {}
   -- What the player still needs for each ability they have not unlocked, in words by key, the keys of SECOND_CHARGES
   -- they have one charge of, and whether they have the greater form of each of GREATER whose var the client has.
@@ -109,11 +109,11 @@ function unlocks.create(client)
   local version = 0
   local u = {}
 
-  -- Notes the base var of the unlock var called name, for u.watches. Returns whether the client has it.
+  -- Notes the unlock var called name and its base var, for u.watches. Returns whether the client has it.
   local function watch(name)
     local varbit = client.varbit(name)
     if varbit ~= nil then
-      bases[varbit.base] = true
+      bases[varbit.base], bases[name] = true, true
     end
     return varbit ~= nil
   end
@@ -222,32 +222,40 @@ function unlocks.create(client)
     return math.min(has, allowed)
   end
 
+  -- Puts value in t under key, with a new version when that changes it.
+  local function note(t, key, value)
+    if t[key] ~= value then
+      t[key] = value
+      version = version + 1
+    end
+  end
+
   -- Reads the player's levels, unlock vars and quests again, as after a level up or an unlock.
   function u.refresh()
     if next(needs) == nil then
       return
     end
-    version = version + 1
     local levels = {}
     for key, forms in pairs(needs) do
-      locked[key] = missingOf(forms, levels)
+      note(locked, key, missingOf(forms, levels))
     end
     for key, name in pairs(SECOND_CHARGES) do
-      single[key] = client.var(name) == 0
+      note(single, key, client.var(name) == 0)
     end
     for key, struct in pairs(GREATER) do
       local value = client.var(STRUCT .. struct .. UNLOCKED)
-      greater[key] = nil
+      local has = nil
       if value ~= nil then
-        greater[key] = value ~= 0
+        has = value ~= 0
       end
+      note(greater, key, has)
     end
     for key, stages in pairs(recasts) do
       local has = 1
       while stages[has] ~= nil and #lacks(stages[has], levels) == 0 do
         has = has + 1
       end
-      casts[key] = has
+      note(casts, key, has)
     end
     out = countSpirits(levels)
   end
@@ -263,7 +271,7 @@ function unlocks.create(client)
     return locked[key]
   end
 
-  -- A number that changes as the player's unlocks are read again.
+  -- A number that changes with what the player has unlocked.
   function u.version()
     return version
   end

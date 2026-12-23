@@ -136,6 +136,7 @@ function sidelist.create(parent, y, w, rows, state, deps)
     grips.cancel()
   end
 
+  list.dragging = grips.dragging
   list.destroy = bar.destroy
   return list
 end

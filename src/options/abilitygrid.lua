@@ -225,6 +225,7 @@ function abilitygrid.create(layer, page, x, y, bar, onAdd)
     scroll.cancel()
   end
 
+  grid.dragging = drag.dragging
   grid.destroy = scroll.destroy
   return grid
 end

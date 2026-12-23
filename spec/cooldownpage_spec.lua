@@ -418,6 +418,9 @@ describe("cooldownpage", function()
     -- With another icon chosen, only its tile draws it.
     choose(1)
     assert.are.equal(1, drawn(by.dual))
+    fake.press("+")
+    find("Flurry or Hurricane")
+    assert.is_true(shows("Needs level 60 Attack"))
   end)
 
   it("leaves an ability the player has not unlocked out of the preview, but for the one chosen", function()
@@ -469,6 +472,31 @@ describe("cooldownpage", function()
     assert.are.equal(0, fake.writes)
     h.page.close()
     assert.are.same({ x, y, 1 }, { tile.x, tile.y, tile.alpha })
+  end)
+
+  it("waits for the drop to redraw for a new combat style or unlock, leaving a dragged tile or bar alone", function()
+    local h = openPage()
+    local tile = tiles()[1]
+    drag(h, tile, 40, 10)
+    local x, y = tile.x, tile.y
+    h.unlocksRead = 1
+    h.page.restyle()
+    fake.writes = 0
+    h.page.tick()
+    assert.are.same({ x, y, 0 }, { tile.x, tile.y, fake.writes })
+    fake.hook(tile, "ONRELEASE")
+    h.needs = { [MAJOR[4]] = "level 76 Magic" }
+    h.unlocksRead = 2
+    h.page.tick()
+    assert.is_true(shows(presets.INFO[MAJOR[4]].name .. " needs level 76 Magic"))
+    -- A new combat style alone redraws too, once.
+    h.needs = {}
+    h.page.restyle()
+    h.page.tick()
+    assert.is_false(shows(presets.INFO[MAJOR[4]].name .. " needs level 76 Magic"))
+    fake.writes = 0
+    h.page.tick()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("reaches an ability past the rows shown by the wheel, and drops it where it lands in the whole list", function()

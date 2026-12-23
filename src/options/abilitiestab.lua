@@ -109,7 +109,7 @@ function abilitiestab.create(layer, page, width, height, box, bar)
   local showChoices = listChoices(layer, box.x + box.w, box.y, bar)
   picker = abilitypicker.create(page, FIND_X, FIND_Y, width - 2 * FIND_X, height - 2 * FIND_Y, bar)
 
-  local tab = { cancel = grid.cancel }
+  local tab = { cancel = grid.cancel, dragging = grid.dragging }
 
   function tab.show()
     local keys = bar.keys()

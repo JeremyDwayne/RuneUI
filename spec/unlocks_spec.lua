@@ -80,6 +80,8 @@ describe("unlocks", function()
     })
     assert.are.same({ false, true, true }, has(u, "MAGIC_MAGMA_TEMPEST", "STRENGTH_CHAOS_ROAR", "MAGIC_SUNSHINE"))
     assert.are.same({ true, false }, { u.watches("COMBATV2_ABILITY_UNLOCKED"), u.watches("LIFEPOINTS") })
+    -- The client sends some varbits under their own name.
+    assert.is_true(u.watches(ABILITY .. "MAGIC_MAGMA_TEMPEST_UNLOCKED"))
     c.vars[ABILITY .. "MAGIC_MAGMA_TEMPEST_UNLOCKED"] = 1
     u.refresh()
     assert.is_true(u.unlocked("MAGIC_MAGMA_TEMPEST"))
@@ -236,9 +238,16 @@ describe("unlocks", function()
       u.missing("DEFENCE_DEVOTION"),
     })
     assert.is_nil(u.missing("STRENGTH_BERSERK"))
+    -- The version changes with what is unlocked, not with every read.
     local version = u.version()
     u.refresh()
+    assert.are.equal(version, u.version())
+    function c.quest()
+      return { finished = true }
+    end
+    u.refresh()
     assert.are_not.equal(version, u.version())
+    assert.is_nil(u.missing("DEFENCE_DEVOTION"))
   end)
 
   it("says whether the player has an ability's greater form, or nil where no var says", function()

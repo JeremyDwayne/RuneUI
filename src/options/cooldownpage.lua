@@ -371,11 +371,11 @@ function cooldownpage.create(page, width, height, deps, state)
     showTab()
   end
 
-  -- The deps.unlocks.version drawn.
-  local unlocksDrawn = nil
+  -- The deps.unlocks.version drawn, and whether the player has changed combat style since.
+  local unlocksDrawn, restyled = nil, false
 
   function manager.open()
-    unlocksDrawn = deps.unlocks.version()
+    unlocksDrawn, restyled = deps.unlocks.version(), false
     if state.bar ~= AMMO and bar.group() == nil then
       state.bar = "major"
     end
@@ -390,12 +390,19 @@ function cooldownpage.create(page, width, height, deps, state)
     bar.popup.redraw()
   end
 
-  manager.restyle = manager.open
+  function manager.restyle()
+    restyled = true
+  end
 
-  -- Draws the page and an open search again once the player's unlocks have been read again.
+  -- Draws the page again once the combat style or what the player has unlocked has changed, and an open search with the
+  -- unlocks. A redraw puts a dragged icon or bar back in its place, so one waits for the drop.
   function manager.tick()
-    if unlocksDrawn ~= deps.unlocks.version() then
-      manager.open()
+    local unlocked = unlocksDrawn ~= deps.unlocks.version()
+    if not (unlocked or restyled) or list.dragging() or onAbilities("dragging") then
+      return
+    end
+    manager.open()
+    if unlocked then
       onAbilities("refill")
     end
   end
