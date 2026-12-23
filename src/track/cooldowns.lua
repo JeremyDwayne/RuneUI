@@ -7,6 +7,7 @@ local presets = require("src/data/presets")
 local specials = require("src/track/specials")
 local spirits = require("src/data/spirits")
 local unlocks = require("src/track/unlocks")
+local util = require("src/lib/util")
 
 local cooldowns = {}
 
@@ -117,7 +118,7 @@ end
 local function nameFromKey(key)
   local words = {}
   for word in key:gmatch("[^_]+") do
-    words[#words + 1] = word:sub(1, 1) .. word:sub(2):lower()
+    words[#words + 1] = util.sentence(word)
   end
   table.remove(words, 1)
   return table.concat(words, " ")
@@ -607,6 +608,11 @@ function cooldowns.tracker(fromEssence, unlocked)
   -- The name of the struct that describes the ability with key while its tile shows icon, or key with none known.
   function tracker.structOf(key, icon)
     return structOf(abilities[key] or NO_COOLDOWN, icon, unlocked.greater(key)) or key
+  end
+
+  -- The name of the ability with key itself, where its tile can stand for another, as a command's does for its conjure.
+  function tracker.name(key)
+    return (abilities[key] or NO_COOLDOWN).name or nameFromKey(key)
   end
 
   -- The src/track/auras model of the running buff of the ability with key, found by src/track/buffmatch through

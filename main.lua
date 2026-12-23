@@ -326,6 +326,7 @@ optionsWindow = options.create(top, {
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
+  unlocks = { missing = combat.missing, version = skills.unlocks.version },
   room = function(tiles)
     return view.roomFor(hud, tiles)
   end,

@@ -46,6 +46,11 @@ function util.cut(line, chars)
   return line:sub(1, chars - 3):gsub("[%s,]+%S*$", "") .. "..."
 end
 
+-- A client name of one word, such as ATTACK, as "Attack".
+function util.sentence(word)
+  return word:sub(1, 1) .. word:sub(2):lower()
+end
+
 -- The game's text without its markup: "Basic<nbsp>Attack" as "Basic Attack". An input field draws a tag as typed, and
 -- a tag's letters would count toward a name's width.
 function util.plain(text)

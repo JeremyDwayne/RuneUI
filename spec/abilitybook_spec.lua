@@ -254,10 +254,10 @@ describe("abilitybook", function()
       [MELEE] = { entry("ATTACK_BLADED_DIVE", "Bladed Dive", 7, 65), entry("ATTACK_DIVE", "Dive", 8, 30) },
     }))
     readAll(book)
-    assert.are.same(
-      { { struct = "ATTACK_BLADED_DIVE", level = 65 }, { struct = "ATTACK_DIVE", level = 30 } },
-      rowFor(book, "ATTACK_BLADED_DIVE").structs
-    )
+    assert.are.same({
+      { struct = "ATTACK_BLADED_DIVE", level = 65, name = "Bladed Dive" },
+      { struct = "ATTACK_DIVE", level = 30, name = "Dive" },
+    }, rowFor(book, "ATTACK_BLADED_DIVE").structs)
     assert.is_nil(rowFor(book, "MAGIC_SMOKE_CLOUD").structs)
     assert.is_nil(rowFor(book, "WEAPON_INSTABILITY").structs)
   end)

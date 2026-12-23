@@ -3,6 +3,7 @@
 -- the levels, vars and quests.
 local ids = require("src/data/ids")
 local spirits = require("src/data/spirits")
+local util = require("src/lib/util")
 
 local unlocks = {}
 
@@ -17,6 +18,8 @@ local SKILLS = {
   DEFENCE = "DEFENCE",
   CONSTITUTION = "HITPOINTS",
 }
+-- The skills whose name in the game is not the client's.
+local SKILL_NAMES = { HITPOINTS = "Constitution" }
 -- The abilities whose level is in Agility, whichever book holds them, by struct.
 local AGILITY = { MAGIC_SURGE = true, RANGED_ESCAPE = true, ATTACK_DIVE = true }
 -- The Necromancy levels that each let the player have one more spirit out, after the first.
@@ -47,6 +50,22 @@ local VARS = {
   DEFENCE_AGGRESSION = "SWORLDS_AGGRESSION_ABILITY_UNLOCKED",
   ATTACK_BLADED_DIVE = "SWORLDS_UNLOCKED_BLADED_DIVE_ABILITY",
 }
+-- What gives the abilities behind the unlock vars whose names start with each word. Any other ability's own var is for
+-- its codex, but for the necromancy ones in TALENTS.
+local GIVERS = {
+  ANCOM = "the Codex Ultimatus",
+  RAID1 = "a Mazcab ability codex",
+  SWORLDS = "a Shattered Worlds reward",
+}
+-- The necromancy abilities a talent gives, by struct.
+local TALENTS = {}
+for word in
+  ([[CONJURE_SKELETON_WARRIOR CONJURE_PUTRID_ZOMBIE CONJURE_VENGEFUL_GHOST CONJURE_PHANTOM_GUARDIAN CONJURE_UNDEAD_ARMY
+  COMMAND_SKELETON_WARRIOR COMMAND_PUTRID_ZOMBIE COMMAND_VENGEFUL_GHOST COMMAND_PHANTOM_GUARDIAN SPECTRAL_SCYTHE
+  THREADS_OF_FATE LIFE_TRANSFER DARKNESS INVOKE_DEATH SPLIT_SOUL GREATER_BONE_SHIELD]]):gmatch("%S+")
+do
+  TALENTS["NECROMANCY_" .. word] = true
+end
 -- The quest that gives an ability, by struct.
 local QUESTS = {
   MAGIC_SUNSHINE = "WORLD_WAKES",
@@ -75,17 +94,19 @@ local GREATER = {
 -- client is the src/game/adapter reads this needs, each giving nil for what the client lacks: level(skill),
 -- varbit(name) and var(name) of an unlock var, quest(name) and struct(name), whose level a recast asks for.
 function unlocks.create(client)
-  -- What each ability needs, by key: a list of { level, skill, var, quest }, one for each form of it.
+  -- What each ability needs, by key: a list of { level, skill, var, from, quest, name }, one for each form of it, from
+  -- being what sets var in words and name the form's, for any but the first.
   local needs = {}
   -- What each recast of an ability cast in stages needs, in order, by the ability's key.
   local recasts = {}
   -- The base vars of the unlock vars and quests found.
   local bases = {}
-  -- The keys the player has not unlocked, those of SECOND_CHARGES they have one charge of, and whether they have the
-  -- greater form of each of GREATER whose var the client has.
+  -- What the player still needs for each ability they have not unlocked, in words by key, the keys of SECOND_CHARGES
+  -- they have one charge of, and whether they have the greater form of each of GREATER whose var the client has.
   local locked, single, greater = {}, {}, {}
   -- How many casts of each ability in stages the player has, by key, and how many spirits they can have out.
   local casts, out = {}, #spirits.LIST
+  local version = 0
   local u = {}
 
   -- Notes the base var of the unlock var called name, for u.watches. Returns whether the client has it.
@@ -104,6 +125,10 @@ function unlocks.create(client)
     for _, name in ipairs({ STRUCT .. struct .. UNLOCKED, STRUCT .. key .. UNLOCKED, VARS[struct] }) do
       if need.var == nil and watch(name) then
         need.var = name
+        need.from = GIVERS[name:match("^[^_]+")]
+          or TALENTS[struct] and "its Well of Souls talent"
+          or struct:find("^NECROMANCY") and "its incantation codex"
+          or "its ability codex"
       end
     end
     local quest = QUESTS[struct] and client.quest(QUESTS[struct])
@@ -123,6 +148,7 @@ function unlocks.create(client)
         needs[row.key] = {}
         for i, form in ipairs(row.structs) do
           needs[row.key][i] = needOf(row.key, form.struct, form.level)
+          needs[row.key][i].name = i > 1 and form.name or nil
         end
       end
     end
@@ -152,27 +178,36 @@ function unlocks.create(client)
     return has and has > 0 and has < level
   end
 
-  -- Whether the player meets need, as far as the client says.
-  local function meets(need, levels)
+  -- A list in words of what the player lacks of need, as far as the client says, empty when they meet it.
+  local function lacks(need, levels)
+    local list = {}
     if need.level ~= nil and need.skill ~= nil and under(need.level, need.skill, levels) then
-      return false
+      list[1] = "level " .. need.level .. " " .. (SKILL_NAMES[need.skill] or util.sentence(need.skill))
     end
-    if need.quest ~= nil then
-      local quest = client.quest(need.quest)
-      if quest ~= nil and quest.finished == false then
-        return false
-      end
+    local quest = need.quest and client.quest(need.quest)
+    if quest ~= nil and quest.finished == false then
+      list[#list + 1] = "the quest " .. (quest.name or need.quest)
     end
-    return need.var == nil or client.var(need.var) ~= 0
+    if need.var ~= nil and client.var(need.var) == 0 then
+      list[#list + 1] = need.from
+    end
+    return list
   end
 
-  local function meetsAny(forms, levels)
+  -- What the player lacks for the form that asks for least of forms, such as "level 76 Attack", or for another than the
+  -- first "level 30 Agility for Dive". nil with one met.
+  local function missingOf(forms, levels)
+    local least, name = nil, nil
     for _, need in ipairs(forms) do
-      if meets(need, levels) then
-        return true
+      local list = lacks(need, levels)
+      if least == nil or #list < #least then
+        least, name = list, need.name
       end
     end
-    return false
+    if least == nil or #least == 0 then
+      return nil
+    end
+    return table.concat(least, " and ") .. (name and " for " .. name or "")
   end
 
   -- How many spirits the player can have out: those unlocked, up to what their level allows.
@@ -192,9 +227,10 @@ function unlocks.create(client)
     if next(needs) == nil then
       return
     end
+    version = version + 1
     local levels = {}
     for key, forms in pairs(needs) do
-      locked[key] = not meetsAny(forms, levels)
+      locked[key] = missingOf(forms, levels)
     end
     for key, name in pairs(SECOND_CHARGES) do
       single[key] = client.var(name) == 0
@@ -208,7 +244,7 @@ function unlocks.create(client)
     end
     for key, stages in pairs(recasts) do
       local has = 1
-      while stages[has] ~= nil and meets(stages[has], levels) do
+      while stages[has] ~= nil and #lacks(stages[has], levels) == 0 do
         has = has + 1
       end
       casts[key] = has
@@ -218,7 +254,18 @@ function unlocks.create(client)
 
   -- Whether the player has unlocked the ability with key.
   function u.unlocked(key)
-    return not locked[key]
+    return locked[key] == nil
+  end
+
+  -- What the player still needs for the ability with key, in words such as "level 76 Attack and its ability codex", or
+  -- nil once it is unlocked.
+  function u.missing(key)
+    return locked[key]
+  end
+
+  -- A number that changes as the player's unlocks are read again.
+  function u.version()
+    return version
   end
 
   -- Whether the player has one charge of the ability with key, where its codex would give two.

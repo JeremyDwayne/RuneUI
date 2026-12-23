@@ -9,6 +9,7 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 -- An earlier profile, whose unit frames are tall enough for their own header, and the bars it holds.
@@ -68,6 +69,7 @@ local function openOptions(extra, data, typed)
     tracker = cooldowns.tracker(),
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     refresh = function() end,
     configured = function() end,
     typed = typed,

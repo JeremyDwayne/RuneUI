@@ -23,11 +23,11 @@ local function client()
   return c
 end
 
--- An ability book row for key, whose forms are given as { struct, level }.
+-- An ability book row for key, whose forms are given as { struct, level, name }.
 local function row(key, ...)
   local structs = {}
   for i, form in ipairs({ ... }) do
-    structs[i] = { struct = form[1], level = form[2] }
+    structs[i] = { struct = form[1], level = form[2], name = form[3] }
   end
   return { key = key, structs = structs }
 end
@@ -184,6 +184,61 @@ describe("unlocks", function()
     c.quests.WORLD_WAKES.finished = true
     u.refresh()
     assert.is_true(u.unlocked("MAGIC_SUNSHINE"))
+  end)
+
+  it("says what a locked ability still needs, by the form that needs least", function()
+    local c = client()
+    local SCYTHE, ROAR = ABILITY .. "NECROMANCY_SPECTRAL_SCYTHE_UNLOCKED", ABILITY .. "STRENGTH_CHAOS_ROAR_UNLOCKED"
+    c.varbits = { [SCYTHE] = "A", [ROAR] = "A", ANCOM_ABILITIES_UNLOCKED = "B", RAID1_STORM_SHARDS_UNLOCKED = "C" }
+    c.varbits.SWORLDS_UNLOCKED_BLADED_DIVE_ABILITY, c.varbits.SWORLDS_AGGRESSION_ABILITY_UNLOCKED = "D", "D"
+    c.varbits[ABILITY .. "NECROMANCY_INVOKE_LORD_OF_BONES_UNLOCKED"] = "A"
+    for name in pairs(c.varbits) do
+      c.vars[name] = 0
+    end
+    c.quests.WORLD_WAKES = { finished = false, base = "E", name = "The World Wakes" }
+    c.quests.ONE_PIERCING_NOTE = { finished = false, name = "One Piercing Note" }
+    c.levels = { NECROMANCY = 61, ATTACK = 92, MAGIC = 99, HITPOINTS = 60, DEFENCE = 84, AGILITY = 29 }
+    local u = unlocks.create(c)
+    u.read({
+      row("NECROMANCY_SPECTRAL_SCYTHE", { "NECROMANCY_SPECTRAL_SCYTHE", 62 }),
+      row("STRENGTH_CHAOS_ROAR", { "STRENGTH_CHAOS_ROAR", 92 }),
+      row("MAGIC_SMOKE_TENDRILS", { "MAGIC_SMOKE_TENDRILS", 75 }),
+      row("CONSTITUTION_STORM_SHARDS", { "CONSTITUTION_STORM_SHARDS", 70 }),
+      row("DEFENCE_NATURAL_INSTINCT", { "DEFENCE_NATURAL_INSTINCT", 85 }),
+      row("ATTACK_BLADED_DIVE", { "ATTACK_BLADED_DIVE", 99, "Bladed Dive" }, { "ATTACK_DIVE", 30, "Dive" }),
+      row("STRENGTH_FURY", { "STRENGTH_FURY", 95, "Fury" }, { "STRENGTH_GREATER_FURY", 97, "Greater Fury" }),
+      row("NECROMANCY_INVOKE_LORD_OF_BONES", { "NECROMANCY_INVOKE_LORD_OF_BONES", 78 }),
+      row("DEFENCE_AGGRESSION", { "DEFENCE_AGGRESSION", 50 }),
+      row("DEFENCE_DEVOTION", { "DEFENCE_DEVOTION", 1 }),
+      row("STRENGTH_BERSERK", { "STRENGTH_BERSERK", 76 }),
+    })
+    assert.are.same({
+      "level 62 Necromancy and its Well of Souls talent",
+      "its ability codex",
+      "the Codex Ultimatus",
+      "level 70 Constitution and a Mazcab ability codex",
+      "level 85 Defence and the quest The World Wakes",
+      "level 30 Agility for Dive",
+      "level 95 Attack",
+      "level 78 Necromancy and its incantation codex",
+      "a Shattered Worlds reward",
+      "the quest One Piercing Note",
+    }, {
+      u.missing("NECROMANCY_SPECTRAL_SCYTHE"),
+      u.missing("STRENGTH_CHAOS_ROAR"),
+      u.missing("MAGIC_SMOKE_TENDRILS"),
+      u.missing("CONSTITUTION_STORM_SHARDS"),
+      u.missing("DEFENCE_NATURAL_INSTINCT"),
+      u.missing("ATTACK_BLADED_DIVE"),
+      u.missing("STRENGTH_FURY"),
+      u.missing("NECROMANCY_INVOKE_LORD_OF_BONES"),
+      u.missing("DEFENCE_AGGRESSION"),
+      u.missing("DEFENCE_DEVOTION"),
+    })
+    assert.is_nil(u.missing("STRENGTH_BERSERK"))
+    local version = u.version()
+    u.refresh()
+    assert.are_not.equal(version, u.version())
   end)
 
   it("says whether the player has an ability's greater form, or nil where no var says", function()

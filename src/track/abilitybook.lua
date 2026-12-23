@@ -177,10 +177,12 @@ function abilitybook.create(client)
   local version = 0
   local book = {}
 
-  -- Notes that the form of row's ability named by struct, without its start, needs level, for src/track/unlocks.
+  -- Notes that the form of row's ability added last, named by struct, without its start, needs level, for
+  -- src/track/unlocks.
   local function gate(row, struct, level)
+    local form = row.forms and row.forms[#row.forms] or row
     row.structs = row.structs or {}
-    row.structs[#row.structs + 1] = { struct = struct, level = level }
+    row.structs[#row.structs + 1] = { struct = struct, level = level, name = form.name }
   end
 
   -- A struct's name without its start.
@@ -346,8 +348,8 @@ function abilitybook.create(client)
 
   -- Every ability as a src/options/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name:
   -- the books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
-  -- cooldown var, and structs lists { struct, level } for each form of an ability that is no spell or weapon special. A
-  -- stand-in that neither the client nor src/data/presets names is left out. Read only.
+  -- cooldown var, and structs lists { struct, level, name } for each form of an ability that is no spell or weapon
+  -- special. A stand-in that neither the client nor src/data/presets names is left out. Read only.
   function book.rows()
     if complete then
       return read

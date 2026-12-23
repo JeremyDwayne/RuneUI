@@ -638,6 +638,44 @@ function draw.tick(canvas, rgb)
   pcall(canvas.AddLine, canvas, 4, 8, 10, 1, 2, draw.opaque(rgb))
 end
 
+-- The opacity of an icon with a draw.padlock.
+draw.LOCKED_ALPHA = 0.45
+
+-- A white padlock with a black edge, which marks an ability the player has not unlocked, on parent in the bottom right
+-- corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
+function draw.padlock(parent, x, y, size)
+  local w = (size + 2) // 6 * 2 + 1
+  local inner = w - 2
+  local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
+  local h = bar + body + 2
+  local offset, down = size - w - 1, size - h - 1
+  local canvas = draw.new(ui.Canvas, parent)
+  draw.pos(canvas, x + offset, y + down)
+  draw.size(canvas, w, h)
+  -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
+  local parts = {
+    { inset, 0, inner - 2 * inset, thick },
+    { inset, 0, thick, bar },
+    { inner - inset - thick, 0, thick, bar },
+    { 0, bar, inner, body },
+  }
+  for _, part in ipairs(parts) do
+    canvas:AddRectangle(part[1], part[2], part[3] + 2, part[4] + 2, draw.opaque(draw.COLOURS.border))
+  end
+  for _, part in ipairs(parts) do
+    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], draw.opaque(draw.COLOURS.text))
+  end
+  local keyW, keyH = inner // 12 * 2 + 1, body // 2
+  canvas:AddRectangle(
+    1 + (inner - keyW) // 2,
+    1 + bar + (body - keyH) // 2,
+    keyW,
+    keyH,
+    draw.opaque(draw.COLOURS.border)
+  )
+  return canvas, offset, down
+end
+
 -- Makes c take clicks and stop them, like a button: plain components start enabled = false and
 -- clickthrough = true, so a click reaches everything beneath and the game world. Each clickable thing has
 -- one hit area at the bottom; components drawn over it keep the defaults and pass clicks down to it.

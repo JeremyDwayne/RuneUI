@@ -28,13 +28,12 @@ describe("abilities", function()
       end
     end)
     stub("abilityBook", function(enum)
-      local melee = enum == MELEE
-      return {
-        { struct = ABILITY .. "STRENGTH_CHAOS_ROAR", name = "Chaos Roar", icon = 1, level = 92 },
-        { struct = ABILITY .. "DEFENCE_NATURAL_INSTINCT", name = "Natural Instinct", icon = 2, level = 85 },
-        { struct = ABILITY .. "STRENGTH_DISMEMBER", name = "Dismember", icon = 3, level = 50 },
-      },
-        melee
+      return enum ~= MELEE and { { struct = ABILITY .. "FILLER", name = "Filler", icon = 9 } }
+        or {
+          { struct = ABILITY .. "STRENGTH_CHAOS_ROAR", name = "Chaos Roar", icon = 1, level = 92 },
+          { struct = ABILITY .. "DEFENCE_NATURAL_INSTINCT", name = "Natural Instinct", icon = 2, level = 85 },
+          { struct = ABILITY .. "STRENGTH_DISMEMBER", name = "Dismember", icon = 3, level = 50 },
+        }
     end)
     stub("abilityStruct", function() end)
     stub("hasCooldown", function()

@@ -143,6 +143,7 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.shown(key)
     return cooldowns.forHands(key, bar.hands())
   end
+  bar.missing = deps.unlocks.missing
   local function models(keys)
     return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(state.style)) })
   end
@@ -346,11 +347,24 @@ function cooldownpage.create(page, width, height, deps, state)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)
     showStyles(group)
-    showPreview(group, bar.tiles(bar.keys()), state.style, bar.chosenAt(), state.sampled)
+    -- As the HUD, the preview leaves out what the player has not unlocked, but for the icon whose settings show.
+    local keys, chosenAt = {}, 1
+    for i, key in ipairs(bar.keys()) do
+      local chosen = i == bar.chosenAt()
+      if chosen or bar.missing(bar.shown(key)) == nil then
+        keys[#keys + 1] = key
+        chosenAt = chosen and #keys or chosenAt
+      end
+    end
+    showPreview(group, bar.tiles(keys), state.style, chosenAt, state.sampled)
     showTab()
   end
 
+  -- The deps.unlocks.version drawn.
+  local unlocksDrawn = nil
+
   function manager.open()
+    unlocksDrawn = deps.unlocks.version()
     if state.bar ~= AMMO and bar.group() == nil then
       state.bar = "major"
     end
@@ -366,6 +380,14 @@ function cooldownpage.create(page, width, height, deps, state)
   end
 
   manager.restyle = manager.open
+
+  -- Draws the page and an open search again once the player's unlocks have been read again.
+  function manager.tick()
+    if unlocksDrawn ~= deps.unlocks.version() then
+      manager.open()
+      onAbilities("refill")
+    end
+  end
 
   function manager.closePopups()
     bar.popup.close()

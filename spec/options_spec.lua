@@ -6,6 +6,7 @@ local ribbon = require("src/options/ribbon")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local view = require("src/elements/view")
+local unlocks = require("src/track/unlocks")
 
 -- The options window over a player frame and a major group, with groups filled from src/data/presets, after
 -- Sunshine, Soul Sap and then Wild Magic fired, so magic is the current style unless mainhand gives the worn
@@ -36,6 +37,7 @@ local function openWindow(mainhand, page)
     tracker = tracker,
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     book = samples.book(),
     cooldown = function()
       return 60
@@ -70,6 +72,7 @@ local function optionsOnRoot()
     tracker = tracker,
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     book = samples.book(),
     windows = function()
       return { open = { { name = "CHAT_WINDOW", label = "Chat" } }, closed = {} }
@@ -131,6 +134,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function()
         seen[#seen + 1] = window.configuring()
@@ -153,6 +157,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
     })
     local added = 0
@@ -169,6 +174,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })
@@ -202,6 +208,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
       escape = function()
@@ -273,6 +280,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
       profileChanged = function()
@@ -313,6 +321,7 @@ describe("options", function()
         tracker = cooldowns.tracker(),
         elements = { player = view.playerFrame(root) },
         view = view,
+        unlocks = unlocks.create({}),
         refresh = function()
           refreshed = refreshed + 1
         end,
@@ -358,6 +367,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function()
         refreshed = refreshed + 1
       end,
@@ -399,6 +409,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = elements,
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })
@@ -518,6 +529,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })

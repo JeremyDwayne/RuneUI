@@ -8,6 +8,7 @@ local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
 local settings = require("src/settings/settings")
 local targeteffects = require("src/track/targeteffects")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 local function none()
@@ -20,8 +21,9 @@ end
 describe("combathud", function()
   before_each(fake.reset)
 
-  -- A combat HUD for saved with the modules in on, and its cooldown tracker.
-  local function hud(saved, on)
+  -- A combat HUD for saved with the modules in on, and its cooldown tracker, for a player with what unlocked, a
+  -- src/track/unlocks, says, with the action bars read, or everything.
+  local function hud(saved, on, unlocked)
     local root = fake.component()
     local elements = {
       player = view.playerFrame(root),
@@ -33,15 +35,18 @@ describe("combathud", function()
       elements[name] = bar
     end
     elements.stacks = view.stackGroup(root, saved.groupedStacks)
-    local tracker = cooldowns.tracker(none)
+    local wants = { slots = unlocked ~= nil }
+    unlocked = unlocked or unlocks.create({})
+    local tracker = cooldowns.tracker(none, unlocked)
     local combat = combathud.create(root, {
       saved = saved,
       on = on,
-      wants = {},
+      wants = wants,
       elements = elements,
       tooltip = view.tooltip(root),
       abilities = {
         tracker = tracker,
+        unlocks = unlocked,
         book = { version = zero, available = zero },
       },
       buffs = auras.tracker(),
@@ -57,6 +62,32 @@ describe("combathud", function()
     })
     return combat, tracker
   end
+
+  it("says what a locked ability needs until an action bar holds it", function()
+    local barSlots = adapter.barSlots
+    finally(function()
+      adapter.barSlots = barSlots
+    end)
+    local unlocked = unlocks.create({})
+    function unlocked.missing(key)
+      return key == "MAGIC_TSUNAMI" and "level 81 Magic" or nil
+    end
+    function unlocked.unlocked(key)
+      return key ~= "MAGIC_TSUNAMI"
+    end
+    local combat, tracker = hud(settings.load(fakeStore()), {}, unlocked)
+    tracker.seed({ MAGIC_TSUNAMI = { name = "Tsunami", icon = 7 } })
+    local function needs()
+      return { combat.missing("MAGIC_TSUNAMI"), combat.missing("MAGIC_CHAIN") }
+    end
+    assert.are.same({ "level 81 Magic" }, needs())
+    function adapter.barSlots()
+      return { [7] = { keybind = "Q" } }
+    end
+    combat.tick()
+    combat.update()
+    assert.are.same({}, needs())
+  end)
 
   -- What the upkeep buffs hang from depends on the player frame, which keeps its bounds while hidden.
   it("asks for the HUD to be placed again as the player frame goes off or on, and not on a steady tick", function()

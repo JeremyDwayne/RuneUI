@@ -66,6 +66,10 @@ function abilitypicker.create(page, x, y, w, h, bar)
       end
       return listed(titles)
     end,
+    needs = function(row)
+      local missing = bar.missing(row.key)
+      return missing and "Needs " .. missing
+    end,
     length = function(row)
       if row.struct == nil then
         return nil

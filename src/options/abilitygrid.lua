@@ -35,6 +35,7 @@ local function newTile(layer)
   t.clip, t.icon = zoomicon.create(layer)
   group.add(t.clip, 1, 1)
   draw.size(t.clip, TILE - 2, TILE - 2)
+  t.lock = group.add(draw.padlock(layer, 0, 0, TILE))
   local initials = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, TILE - 6, 12)
   t.initials = group.add(initials, 4, TILE - 15)
   return t
@@ -95,8 +96,10 @@ function abilitygrid.create(layer, page, x, y, bar, onAdd)
   -- The number of abilities shown and the number scrolled past.
   local count, skipped = 0, 0
 
+  -- Fades t's icon while the game no longer has its ability or the player has not unlocked it.
   local function fade(t)
-    draw.set(t.icon, "alpha", (t.key == nil or bar.book.available(bar.shown(t.key))) and 1 or GONE)
+    local alpha = t.locked and draw.LOCKED_ALPHA or 1
+    draw.set(t.icon, "alpha", (t.key == nil or bar.book.available(bar.shown(t.key))) and alpha or GONE)
   end
 
   function grid.show(keys, models)
@@ -120,6 +123,8 @@ function abilitygrid.create(layer, page, x, y, bar, onAdd)
         draw.set(t.bg, "rgb", picture.background)
         draw.iconOrInitials(t.icon, t.initials, picture)
         zoomicon.place(t.icon, TILE - 2, art)
+        t.locked = bar.missing(bar.shown(t.key)) ~= nil
+        draw.set(t.lock, "hidden", not t.locked)
         fade(t)
         if t.key == bar.chosen() then
           at = i

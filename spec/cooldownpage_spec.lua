@@ -2,6 +2,7 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldownpage = require("src/options/cooldownpage")
 local cooldowns = require("src/track/cooldowns")
+local draw = require("src/ui/draw")
 local ids = require("src/data/ids")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
@@ -18,6 +19,8 @@ local MAJOR = presets.STYLES.magic.major
 local function openPage(mainhand)
   local root = fake.component()
   local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true, root = root, reading = false }
+  -- What the player still needs for each ability, by key, and how often that was read.
+  h.needs, h.unlocksRead = {}, 0
   h.icons = function()
     return { { sprite = 501, name = "Fractured stabilisation gem", kind = "Item" } }
   end
@@ -39,6 +42,14 @@ local function openPage(mainhand)
     cooldown = function()
       return 10.2
     end,
+    unlocks = {
+      missing = function(key)
+        return h.needs[key]
+      end,
+      version = function()
+        return h.unlocksRead
+      end,
+    },
     findIcons = function(query)
       return h.icons(query)
     end,
@@ -299,6 +310,139 @@ describe("cooldownpage", function()
     )
     fake.press("Add")
     assert.are.same({ name = "Impact", icon = 100 }, h.saved.known().MAGIC_IMPACT)
+  end)
+
+  -- What marks the abilities not unlocked: the padlocks shown on tiles, on the panel's picture and on search rows, and
+  -- the icons faded.
+  local function marks()
+    local kinds, out = { [13] = "tiles", [19] = "picture", [11] = "rows" }, { 0, 0, 0, 0 }
+    fake.find(function(_, d)
+      local kind = d.rects ~= nil and kinds[d.width]
+      for i, name in ipairs({ "tiles", "picture", "rows" }) do
+        out[i] = out[i] + (kind == name and 1 or 0)
+      end
+      out[4] = out[4] + (d.sprite ~= nil and d.alpha == draw.LOCKED_ALPHA and 1 or 0)
+    end)
+    return out
+  end
+
+  local function nameOf(key)
+    return presets.INFO[key].name
+  end
+
+  -- How many times key's icon is drawn, on its tile, in the preview and as the panel's picture.
+  local function drawn(key)
+    local count = 0
+    fake.find(function(_, d)
+      count = count + (d.sprite == presets.INFO[key].icon and 1 or 0)
+    end)
+    return count
+  end
+
+  -- Types query in the search.
+  local function find(query)
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Find an ability"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", 0, query)
+  end
+
+  it("marks an ability the player has not unlocked and says what it needs, on its tile and in the search", function()
+    local h = openPage()
+    local first, second, third, fourth = table.unpack(MAJOR, 2)
+    assert.are.same({ 0, 0, 0, 0 }, marks())
+    h.needs = { [first] = "level 76 Magic", [second] = "the Codex Ultimatus" }
+    h.page.open()
+    assert.are.same({ 2, 0, 0, 2 }, marks())
+    assert.is_true(shows(nameOf(first) .. " needs level 76 Magic"))
+    assert.is_true(shows(nameOf(second) .. " needs the Codex Ultimatus"))
+    assert.is_false(shows("Not unlocked, so not on your HUD"))
+    choose(3)
+    assert.are.same({ 2, 1, 0, 3 }, marks())
+    assert.is_true(shows("Not unlocked, so not on your HUD"))
+    -- With more than three, the one chosen comes first and the last line counts the rest.
+    h.needs[third], h.needs[fourth] = "level 92 Magic", "level 93 Magic"
+    choose(5)
+    assert.are.same({ true, true, true, false }, {
+      shows(nameOf(fourth) .. " needs level 93 Magic"),
+      shows(nameOf(first) .. " needs level 76 Magic"),
+      shows("2 more are not unlocked"),
+      shows(nameOf(second) .. " needs the Codex Ultimatus"),
+    })
+    fake.press("+")
+    find(nameOf(second))
+    assert.are.same({ 4, 1, 1, 6 }, marks())
+    assert.is_true(shows("Needs the Codex Ultimatus"))
+    -- The same row then shows an ability the player has.
+    find(nameOf(MAJOR[6]))
+    assert.are.same({ 4, 1, 0, 5 }, marks())
+  end)
+
+  it("takes the marks away as the player unlocks what is shown, and does nothing on a tick without a change", function()
+    local h = openPage()
+    h.needs = { [MAJOR[2]] = "level 76 Magic" }
+    h.page.open()
+    choose(2)
+    fake.press("+")
+    find(nameOf(MAJOR[2]))
+    assert.are.same({ 1, 1, 1, 3 }, marks())
+    h.needs, h.unlocksRead = {}, 1
+    h.page.tick()
+    assert.are.same({ 0, 0, 0, 0 }, marks())
+    assert.is_false(shows(nameOf(MAJOR[2]) .. " needs level 76 Magic"))
+    assert.is_false(shows("Needs level 76 Magic"))
+    local asked = 0
+    h.needs = setmetatable({}, {
+      __index = function()
+        asked = asked + 1
+      end,
+    })
+    fake.writes = 0
+    h.page.tick()
+    assert.are.same({ 0, 0 }, { fake.writes, asked })
+  end)
+
+  it("names a command by its own name, and goes by the hands shown for an icon that shows either ability", function()
+    local h = openPage()
+    local COMMAND, by = "NECROMANCY_COMMAND_VENGEFUL_GHOST", presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY]
+    h.saved.add("major", "magic", COMMAND)
+    h.saved.add("major", "magic", ids.FLURRY_HURRICANE_KEY)
+    h.needs = { [COMMAND] = "its Well of Souls talent", [by.dual] = "level 60 Attack" }
+    h.page.open()
+    assert.is_true(shows("Command Vengeful Ghost needs its Well of Souls talent"))
+    assert.are.same({ 1, 0, 0, 1 }, marks())
+    choose(#MAJOR + 2)
+    fake.press("Dual wield")
+    assert.is_true(shows(nameOf(by.dual) .. " needs level 60 Attack"))
+    assert.are.same({ 2, 1, 0, 3 }, marks())
+    -- With another icon chosen, only its tile draws it.
+    choose(1)
+    assert.are.equal(1, drawn(by.dual))
+  end)
+
+  it("leaves an ability the player has not unlocked out of the preview, but for the one chosen", function()
+    local h = openPage()
+    -- How far right of the keybind on the preview's second icon the samples of the one chosen are.
+    local function sampleFromSecond()
+      local at = {}
+      for i, content in ipairs({ "W", "22" }) do
+        at[i] = place(fake.find(function(_, d)
+          return d.content == content
+        end)).x
+      end
+      return at[2] - at[1]
+    end
+    choose(2)
+    local onSecond, chosen = sampleFromSecond(), drawn(MAJOR[2])
+    choose(3)
+    local both = drawn(MAJOR[2])
+    assert.is_true(sampleFromSecond() > onSecond)
+    h.needs = { [MAJOR[2]] = "level 76 Magic" }
+    h.page.open()
+    assert.are.equal(both - 1, drawn(MAJOR[2]))
+    assert.are.equal(onSecond, sampleFromSecond())
+    choose(2)
+    assert.are.equal(chosen, drawn(MAJOR[2]))
   end)
 
   it("swaps a tile with the one it is dropped on, and inserts it between two", function()

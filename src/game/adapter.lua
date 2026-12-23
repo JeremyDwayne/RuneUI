@@ -81,12 +81,16 @@ adapter.varbit = guarded(function(name)
   return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
 end)
 
--- The quest with config name name as { finished, base }: whether the player has finished it, and the name of the base
--- var that holds their progress, or nil when the client lacks it.
+-- The quest with config name name as { name, finished, base }: whether the player has finished it, and the name of the
+-- base var that holds their progress, or nil when the client lacks it.
 adapter.quest = guarded(function(name)
   local quest = config.Quest[name]
   local progress = read(quest.masterQuestVars[1], "varPlayer")
-  return { finished = quest.hasFinishedQuest, base = read(read(progress, "baseVar") or progress, "configName") }
+  return {
+    name = quest.name,
+    finished = quest.hasFinishedQuest,
+    base = read(read(progress, "baseVar") or progress, "configName"),
+  }
 end)
 
 -- Name, old value and new value of an Event.VarTransmit payload.

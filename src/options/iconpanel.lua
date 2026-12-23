@@ -186,6 +186,7 @@ local function lookColumn(layer, x, y, bar, e, popup, choose)
   local clip, sprite = zoomicon.create(layer)
   draw.pos(clip, x + 1, y + 1)
   draw.size(clip, PICTURE - 2, PICTURE - 2)
+  local lock = draw.padlock(layer, x, y, PICTURE)
   local initials = text(layer, FONTS.body, CENTRE, x, y, PICTURE, PICTURE)
   controls.button(layer, "Choose icon", x + LEFT_W - 112, y, 112, BUTTON_H, "dark", choose)
 
@@ -226,6 +227,9 @@ local function lookColumn(layer, x, y, bar, e, popup, choose)
     set(back, "rgb", picture.background)
     draw.iconOrInitials(sprite, initials, picture)
     zoomicon.place(sprite, PICTURE - 2, art)
+    local locked = bar.missing(e.key()) ~= nil
+    set(sprite, "alpha", locked and draw.LOCKED_ALPHA or 1)
+    set(lock, "hidden", not locked)
     zoom.show(art and art.zoom or 100)
     for field, nudge in pairs(nudges) do
       nudge.show(art and art[field] or 0)
@@ -439,8 +443,7 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
   end
 
   local title = text(layer, FONTS.body, LEFT, x, y, TITLE_W, BUTTON_H)
-  local note = "Changes show on every bar with this icon"
-  note = say(layer, note, FONTS.small, LEFT, x + 240, y, 310, BUTTON_H, COLOURS.mutedText)
+  local note = text(layer, FONTS.small, LEFT, x + 240, y, 310, BUTTON_H)
   -- Which of two abilities' settings show, for an icon that shows either.
   local hands = {}
   for i = 2, #showrules.HANDS do
@@ -516,6 +519,9 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
     local either = presets.BY_HANDS[key] ~= nil and bar.anyHands()
     local name = bar.name(either and key or bar.shown(key))
     set(title, "content", util.cut(name, TITLE_W // NAME_CHAR_W))
+    local locked = bar.missing(e.key()) ~= nil
+    set(note, "content", locked and "Not unlocked, so not on your HUD" or "Changes show on every bar with this icon")
+    set(note, "rgb", locked and COLOURS.accent or COLOURS.mutedText)
     set(note, "hidden", either)
     for _, choice in ipairs(hands) do
       draw.hideAll({ choice.button.bg, choice.button.label, choice.button.canvas }, not either)
