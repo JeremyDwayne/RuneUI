@@ -38,7 +38,7 @@ RuneUI shows what the game already tells you. It never sends input and sends not
 
 It reads:
 
-- Your lifepoints, prayer, adrenaline, cooldowns, buffs, familiar, worn gear and backpack, and your action bars' icons and keybinds
+- Your lifepoints, prayer, adrenaline, cooldowns, buffs, skill levels, unlocked abilities and quests, familiar, worn gear and backpack, and your action bars' icons and keybinds
 - Your target and its debuffs, the boss bar, and your damage total in the Metrics window
 - The names and positions of players and NPCs in view, your group window, and your friends, ignore and chat lists, to colour or hide names
 - The key you press, to light its cooldown icon, and the length of what you type in chat, to tell typing from a keybind

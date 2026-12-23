@@ -670,7 +670,11 @@ describe("cooldowns.tracker", function()
   end)
 
   it("shows a conjure and its command as the one the action bar's slot holds, with its key and cooldown", function()
-    local tracker = cooldowns.tracker()
+    local unlocked, locked = unlocks.create({}), {}
+    function unlocked.unlocked(key)
+      return not locked[key]
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
     tracker.seed({
       NECROMANCY_CONJURE_PUTRID_ZOMBIE = { name = "Conjure Putrid Zombie", icon = 34173 },
       NECROMANCY_COMMAND_PUTRID_ZOMBIE = { name = "Command Putrid Zombie", icon = 34167 },
@@ -705,6 +709,9 @@ describe("cooldowns.tracker", function()
     assert.are.equal(conjure[1], shown({})[1])
     running = { sprite = 1, text = "50" }
     assert.are.equal(command[1], shown({})[1])
+    locked.NECROMANCY_COMMAND_PUTRID_ZOMBIE = true
+    assert.are.equal(conjure[1], shown({})[1])
+    assert.are.equal(command[1], shown({ [34167] = {} })[1])
   end)
 
   it("keeps a seeded name when a later seed gives only an icon", function()
@@ -862,6 +869,8 @@ describe("cooldowns.tracker charges and recast stages", function()
     greater = true
     assert.are.same({ "Greater Sunshine", great.icon }, shown())
     assert.are.same({ "Sunshine", base.icon }, shown({ [base.icon] = { keybind = "Q" } }))
+    tracker.seed({ MAGIC_SUNSHINE = { struct = "MAGIC_SUNSHINE" } })
+    assert.are.equal("MAGIC_SUNSHINE", tracker.structOf("MAGIC_SUNSHINE", base.icon))
     -- Learned from one character, for another without the codex.
     tracker.seed({ MAGIC_SUNSHINE = { name = "Greater Sunshine", icon = great.icon } })
     greater = false

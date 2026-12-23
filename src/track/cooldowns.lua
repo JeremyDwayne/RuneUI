@@ -195,8 +195,8 @@ end
 -- of the form the player has. greater is as barSlot takes it.
 local function structOf(a, icon, greater)
   for _, form in ipairs(a.forms or NO_FORMS) do
-    if form.icon == icon and form.struct ~= nil then
-      return form.struct
+    if form.icon == icon then
+      return form.struct or a.struct
     end
   end
   return greater and a.forms ~= nil and a.forms[2].struct or a.struct
@@ -509,7 +509,8 @@ function cooldowns.tracker(fromEssence, unlocked)
   end
 
   -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
-  -- holds, or with neither on a bar, the command while the spirit's buff runs and else the conjure.
+  -- holds, or with neither on a bar, the command while the spirit's buff runs, once the player has it, and else the
+  -- conjure.
   local function standsFor(key, slots, buffs)
     local keys = SPIRITS[key]
     local conjure = keys and abilities[keys.conjure] or NO_COOLDOWN
@@ -518,7 +519,7 @@ function cooldowns.tracker(fromEssence, unlocked)
       return key
     end
     local up = slots[command.icon] ~= nil
-    if not up and slots[conjure.icon] == nil and buffs ~= nil then
+    if not up and slots[conjure.icon] == nil and buffs ~= nil and unlocked.unlocked(keys.command) then
       up = buffmatch.find(buffs, keys.conjure) ~= nil
     end
     return up and keys.command or keys.conjure
