@@ -105,22 +105,11 @@ local function barList(page, height, bar, pick, add)
   return list
 end
 
--- A src/options/pageset page. It starts on the wielded style. state keeps the bar and tab chosen, the style and hands
--- whose list of a per-style bar it edits, "any" for the style's own, how far its lists are scrolled, and the icon whose
--- settings show, with the hands for one that shows either of two abilities and the label the preview samples on it.
-function cooldownpage.create(page, width, height, deps, state)
-  local saved = deps.saved
-  local tracker = deps.tracker
-  local manager = {}
-  local detailW = width - DETAIL_X - 14
-  state.bar = state.bar or "major"
-  state.style = state.style or tracker.style() or "magic"
-  state.hands, state.wield = state.hands or "any", state.wield or "two"
-  state.firstRow = state.firstRow or 0
-  state.ammo = state.ammo or {}
-
-  -- The bar chosen, for the parts of the page: deps with its record, its list of abilities edited and their tiles,
-  -- and what a part runs after a change.
+-- The bar chosen on the page with deps and state, for the parts of the page: deps with the bar's record, its list of
+-- abilities edited and their tiles, and what a part runs after a change. manager is the page, whose open and
+-- closePopups that calls.
+local function chosenBar(deps, state, manager)
+  local saved, tracker = deps.saved, deps.tracker
   local bar = setmetatable({ state = state }, { __index = deps })
   function bar.group()
     return saved.group(state.bar)
@@ -143,6 +132,7 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.shown(key)
     return cooldowns.forHands(key, bar.hands())
   end
+  bar.missing = deps.unlocks.missing
   local function models(keys)
     return tracker.tiles(keys, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(state.style)) })
   end
@@ -161,12 +151,12 @@ function cooldownpage.create(page, width, height, deps, state)
   -- What a tile of model draws, for draw.iconOrInitials, with the background and border behind it, and the ability's
   -- src/settings/tileicon record or nil.
   function bar.picture(model)
-    local art, colours = saved.tileIcon(model.key), saved.tileColours()
+    local art, colours, shape = saved.tileIcon(model.key), saved.tileColours(), saved.appearance().hudBorder
     return {
       icon = art and art.icon or model.icon,
       initials = model.initials,
-      background = art and art.background or savedgroups.tileRgb(bar.group(), colours, "background"),
-      border = art and art.border or savedgroups.tileRgb(bar.group(), colours, "border"),
+      background = art and art.background or savedgroups.tile(bar.group(), colours, "background", shape),
+      border = art and art.border or savedgroups.tile(bar.group(), colours, "border", shape),
     },
       art
   end
@@ -177,6 +167,18 @@ function cooldownpage.create(page, width, height, deps, state)
   end
   function bar.chosen()
     return bar.keys()[bar.chosenAt()]
+  end
+  -- The keys of the icons the preview shows, and which of them is the one chosen: as the HUD, it leaves out what the
+  -- player has not unlocked, but for the icon chosen.
+  function bar.previewed()
+    local keys, at, chosen = {}, 1, bar.chosenAt()
+    for i, key in ipairs(bar.keys()) do
+      if i == chosen or bar.missing(bar.shown(key)) == nil then
+        keys[#keys + 1] = key
+        at = i == chosen and #keys or at
+      end
+    end
+    return keys, at
   end
   function bar.choose(key)
     bar.closePopups()
@@ -193,6 +195,24 @@ function cooldownpage.create(page, width, height, deps, state)
   function bar.closePopups()
     manager.closePopups()
   end
+  return bar
+end
+
+-- A src/options/pageset page. It starts on the wielded style. state keeps the bar and tab chosen, the style and hands
+-- whose list of a per-style bar it edits, "any" for the style's own, how far its lists are scrolled, and the icon whose
+-- settings show, with the hands for one that shows either of two abilities and the label the preview samples on it.
+function cooldownpage.create(page, width, height, deps, state)
+  local saved = deps.saved
+  local tracker = deps.tracker
+  local manager = {}
+  local detailW = width - DETAIL_X - 14
+  state.bar = state.bar or "major"
+  state.style = state.style or tracker.style() or "magic"
+  state.hands, state.wield = state.hands or "any", state.wield or "two"
+  state.firstRow = state.firstRow or 0
+  state.ammo = state.ammo or {}
+
+  local bar = chosenBar(deps, state, manager)
 
   local notice
   local function say(line)
@@ -341,16 +361,20 @@ function cooldownpage.create(page, width, height, deps, state)
     local group = bar.group()
     if nameFor ~= state.bar then
       nameFor = state.bar
-      draw.forget(nameField, "content")
       set(nameField, "content", group.title)
     end
     deleteButton.group.set("hidden", savedgroups.customNumber(state.bar) == nil)
     showStyles(group)
-    showPreview(group, bar.tiles(bar.keys()), state.style, bar.chosenAt(), state.sampled)
+    local keys, chosenAt = bar.previewed()
+    showPreview(group, bar.tiles(keys), state.style, chosenAt, state.sampled)
     showTab()
   end
 
+  -- The deps.unlocks.version drawn, and whether the player has changed combat style since.
+  local unlocksDrawn, restyled = nil, false
+
   function manager.open()
+    unlocksDrawn, restyled = deps.unlocks.version(), false
     if state.bar ~= AMMO and bar.group() == nil then
       state.bar = "major"
     end
@@ -365,7 +389,22 @@ function cooldownpage.create(page, width, height, deps, state)
     bar.popup.redraw()
   end
 
-  manager.restyle = manager.open
+  function manager.restyle()
+    restyled = true
+  end
+
+  -- Draws the page again once the combat style or what the player has unlocked has changed, and an open search with the
+  -- unlocks. A redraw puts a dragged icon or bar back in its place, so one waits for the drop.
+  function manager.tick()
+    local unlocked = unlocksDrawn ~= deps.unlocks.version()
+    if not (unlocked or restyled) or list.dragging() or onAbilities("dragging") then
+      return
+    end
+    manager.open()
+    if unlocked then
+      onAbilities("refill")
+    end
+  end
 
   function manager.closePopups()
     bar.popup.close()

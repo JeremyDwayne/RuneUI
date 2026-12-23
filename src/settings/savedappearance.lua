@@ -1,6 +1,7 @@
 -- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
 -- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
+local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local autohide = require("src/settings/autohide")
 local edits = require("src/settings/edits")
@@ -9,6 +10,7 @@ local frames = require("src/track/frames")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 
 local savedappearance = {}
@@ -19,18 +21,28 @@ local whole = util.whole
 savedappearance.TEXTURES = { "flat", "vertical", "horizontal" }
 -- Points every HUD text role moves from its size.
 local TEXT_STEP = { min = -3, max = 6 }
-savedappearance.FRAME_WIDTH = { min = 180, max = 400 }
+-- The range of a player or target frame's width and height and of the prayer bar's height: as wide as a frame still
+-- draws, since how big one looks right is the player's choice.
+savedappearance.FRAME_WIDTH = { min = 10, max = 4000 }
+savedappearance.FRAME_HEIGHT = { min = 4, max = 2000 }
+savedappearance.PRAYER_HEIGHT = { min = 1, max = 2000 }
 -- The damage meter's width, and how many ability rows it is tall.
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
-savedappearance.FRAME_HEIGHT = { min = 30, max = 80 }
-savedappearance.PRAYER_HEIGHT = { min = 3, max = 30 }
 -- An own text size in points, as the nameplates and earlier aura rows take one.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
--- The range of an aura row's icon size.
+-- The sides of the target's nameplate its debuffs go on, and how many to a row.
+savedappearance.PLATE_SIDES = {
+  { id = "top", label = "Top" },
+  { id = "bottom", label = "Bottom" },
+  { id = "left", label = "Left" },
+  { id = "right", label = "Right" },
+}
+savedappearance.PLATE_PER = { min = 1, max = 10 }
+-- The range of an aura row's icon size, and of the icons on the target's nameplate.
 savedappearance.AURA_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
-local ACTION_BARS = 5
+savedappearance.ACTION_BARS = 5
 -- The percent an opacity moves by, and the range of an action bar's, a game window's or a window colour's brightness,
 -- of the HUD's out of combat, which stays above 0 since a transparent component still takes clicks, and of the global
 -- cooldown swipe's.
@@ -45,9 +57,11 @@ savedappearance.RECENT_COLOURS = 5
 -- Each appearance field, with its default.
 local FIELDS = {
   texture = fields.option(savedappearance.TEXTURES, "vertical"),
-  -- The game's target panel, buff bars and cast bar are hidden until chosen otherwise, since RuneUI draws each.
+  -- The game's target panel, buff bar, debuff bar and cast bar are hidden until chosen otherwise, since RuneUI draws
+  -- each.
   hideTargetPanel = fields.bool(true),
   hideBuffBars = fields.bool(true),
+  hideDebuffBars = fields.bool(true),
   hideCastBar = fields.bool(true),
   -- Runs the global cooldown as a clock wipe over each ready icon of the cooldown bars, and its opacity in percent.
   globalSwipe = fields.bool(true),
@@ -75,6 +89,14 @@ local FIELDS = {
   -- Draws each player's name over their head, and each attackable NPC's near the player.
   nameplates = fields.bool(true),
   enemyNames = fields.bool(true),
+  -- Draws the target's nameplate, and where the debuffs go on it: the side, for the top and bottom the end they start
+  -- from, how many to a row and how big. Six of the size they start at are as wide as the nameplate.
+  targetPlate = fields.bool(true),
+  targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
+  targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
+  targetPlateAlign = fields.option(labels.ALIGNS, "left"),
+  targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
+  targetPlateIcon = fields.strict(savedappearance.AURA_ICON, 30),
   -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
   shortBossNames = fields.bool(true),
   -- Shows the damage meter, which reads the game's Metrics window during a fight.
@@ -102,18 +124,23 @@ local FIELDS = {
   -- What each unit frame takes in place of its colour while that changes with health.
   playerHealthColour = fields.healthColour(styling.BAR_COLOURS),
   targetHealthColour = fields.healthColour(styling.BAR_COLOURS),
-  border = fields.option(styling.BORDERS, "runeui"),
+  hudBorder = fields.option(styling.HUD_BORDERS, "rounded"),
+  border = fields.option(styling.FRAME_BORDERS, "hud"),
   lifepoints = fields.option(frames.LIFEPOINTS, "short"),
   -- Each unit frame's width and height.
   playerWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
   playerHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
   targetWidth = fields.strict(savedappearance.FRAME_WIDTH, 250),
   targetHeight = fields.strict(savedappearance.FRAME_HEIGHT, 38),
+  -- Whether each unit frame writes the percent before the lifepoints beside it, and empties its bars from the left.
+  playerPercentFirst = fields.bool(false),
+  targetPercentFirst = fields.bool(false),
+  playerReversed = fields.bool(false),
+  targetReversed = fields.bool(false),
   -- The prayer bar in the player frame, whose height comes out of the health bar's, and what its label shows.
   prayerHeight = fields.strict(savedappearance.PRAYER_HEIGHT, 6),
   prayerColour = fields.colour(styling.BAR_COLOURS, "default"),
   prayerText = fields.option(frames.PRAYER, "points"),
-  debuffEdge = fields.option(styling.DEBUFF_EDGES, "orange"),
   -- Whether RuneUI restyles the game's windows at all, then the colour of every window's frame and background, and how
   -- bright each draws in percent.
   restyleWindows = fields.bool(false),
@@ -140,11 +167,9 @@ local FIELDS = {
   readyColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
   readyBorder = fields.option(styling.HIGHLIGHT_BORDERS, "solid"),
   queuedColour = fields.colour(styling.HIGHLIGHT_COLOURS, "default"),
-  -- Draws a border round the icon of a buff or debuff that is missing or near its end, on the cooldown bars and in
-  -- the buff rows.
-  upkeepBorder = fields.bool(true),
-  -- Flashes the icon of a buff or debuff kept up as it nears its end and as it then goes.
-  endFlash = fields.bool(true),
+  -- The src/settings/alerts border and flash of a buff or debuff kept up.
+  alertBorder = alerts.FIELDS.alertBorder,
+  alertFlash = alerts.FIELDS.alertFlash,
 }
 -- The highlight fields, which the Style page's Reset highlights puts back.
 savedappearance.HIGHLIGHTS = {
@@ -155,12 +180,12 @@ savedappearance.HIGHLIGHTS = {
   "readyColour",
   "readyBorder",
   "queuedColour",
-  "upkeepBorder",
-  "endFlash",
+  "alertBorder",
+  "alertFlash",
 }
 -- An action bar with fadeBar<n> set draws at barOpacity<n> percent while fadeBars is on, and hoverBar<n> shows it
 -- at full while the mouse is over it, or over any faded bar while hoverAllBars is on.
-for bar = 1, ACTION_BARS do
+for bar = 1, savedappearance.ACTION_BARS do
   FIELDS["barOpacity" .. bar] = fields.strict(savedappearance.OPACITY, 25)
   FIELDS["fadeBar" .. bar] = fields.bool(false)
   FIELDS["hoverBar" .. bar] = fields.bool(true)
@@ -188,10 +213,11 @@ savedappearance.LABEL_GROUPS = {
   },
 }
 for _, row in ipairs(aurarows) do
-  savedappearance.LABEL_GROUPS[row.name] = {
-    labeldefs.new(row.name .. "Time", "Time left", 5),
-    labeldefs.new(row.name .. "Stacks", "Stacks", 3),
-  }
+  local group = {}
+  for i, def in ipairs(tileicon.AURA_LABELS) do
+    group[i] = { id = row.name .. def.id, label = def.label, default = def.default }
+  end
+  savedappearance.LABEL_GROUPS[row.name] = group
 end
 local LABEL_DEFAULTS = {}
 for _, group in pairs(savedappearance.LABEL_GROUPS) do
@@ -286,6 +312,20 @@ function savedappearance.load(store)
   function s.resetElementLabels(group)
     for id, setting in pairs(labeldefs.defaults(group)) do
       appearance.labels[id] = setting
+    end
+    edit.changed()
+  end
+
+  -- Saves the fields names lists, and the labels of groups, a list of LABEL_GROUPS names, as from has them, another
+  -- profile's s.appearance().
+  function s.takeAppearance(from, names, groups)
+    for _, field in ipairs(names) do
+      appearance[field] = from[field]
+    end
+    for _, group in ipairs(groups or {}) do
+      for _, def in ipairs(savedappearance.LABEL_GROUPS[group]) do
+        appearance.labels[def.id] = from.labels[def.id]
+      end
     end
     edit.changed()
   end

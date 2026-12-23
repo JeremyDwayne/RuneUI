@@ -1,12 +1,14 @@
 -- The Buffs page's panel right of the icons, which edits the icon chosen: the row it is in, Keep up for an upkeep
--- buff or one in a custom group, the weapons it shows with and its bar colour. It shows a hint while no icon is
--- chosen.
+-- buff or one in a custom group, the weapons it shows with, its bar colour, its icon's background and border, how it
+-- says it is missing or running out, and the name it shows. It shows a hint while no icon is chosen.
+local buffpreview = require("src/options/buffpreview")
 local bufftabs = require("src/options/bufftabs")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local namefield = require("src/options/namefield")
 local showrules = require("src/track/showrules")
-local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local util = require("src/lib/util")
 
 local buffpanel = {}
@@ -19,7 +21,9 @@ local W = buffpanel.W
 local TOP = 8
 local PAD = 14
 local INNER_W = W - 2 * PAD
-local ICON = 44
+-- Where the chosen icon's preview sits, and its name beside it.
+local PREVIEW_X, PREVIEW_Y = 6, 2
+local NAME_X = PREVIEW_X + buffpreview.SIDE + 6
 local OPTION_H = 28
 local CHECK = 20
 local CHECK_ROW = 30
@@ -28,14 +32,17 @@ local HINT_H = 88
 local HINT = "Click an icon to choose its row and the weapons it shows with."
 -- The characters of an icon's description it has room for.
 local INFO_CHARS = 100
+-- The name an icon shows, under its description, and its field's width.
+local NAMED_Y = 108
+local FIELD_W = 180
 -- Where each part starts, under its heading.
-local ROW_Y = 136
+local ROW_Y = NAMED_Y + namefield.H + 38
 local KEEP_Y = ROW_Y + OPTION_H + 10
 local STYLES_Y = KEEP_Y + 60
 local CHECKS_Y = STYLES_Y + OPTION_H + 10
 local HANDS_Y = CHECKS_Y + #showrules.STYLES * CHECK_ROW + 32
-local BAR_Y = HANDS_Y + OPTION_H + 36
-local FORM_H = BAR_Y + OPTION_H + 4 + PAD
+local COLOURS_Y = HANDS_Y + OPTION_H + 14
+local COLOUR_ROW = 34
 
 local function text(parent, font, x, y, w, h)
   return draw.windowText(parent, font, ui.AlignMode.TOPLEFT, x, y, w, h)
@@ -48,30 +55,23 @@ local function heading(parent, y, label)
   return c
 end
 
--- The icon chosen, its name and its description on parent. Returns show(icon, info).
-local function header(parent)
-  draw.rect(parent, COLOURS.border, PAD, 12, ICON, ICON)
-  draw.rect(parent, tileicon.BACKGROUND, PAD + 1, 13, ICON - 2, ICON - 2)
-  local picture = draw.new(ui.Sprite, parent)
-  draw.pos(picture, PAD + 1, 13)
-  draw.size(picture, ICON - 2, ICON - 2)
-  local nameX = PAD + ICON + 12
-  local name = text(parent, FONTS.body, nameX, 12, W - nameX - 8, ICON)
+-- The icon chosen, its name and its description on parent. Returns show(t), t its src/options/bufficons tile.
+local function header(parent, tab)
+  local showPreview = buffpreview.create(parent, PREVIEW_X, PREVIEW_Y, tab)
+  local name = text(parent, FONTS.body, NAME_X, PREVIEW_Y, W - NAME_X - 8, buffpreview.SIDE)
   draw.set(name, "rgb", COLOURS.accent)
   local about = text(parent, FONTS.small, PAD, 64, INNER_W, 42)
   draw.set(about, "rgb", COLOURS.mutedText)
-  return function(icon, info)
-    draw.set(picture, "hidden", icon == nil)
-    if icon ~= nil then
-      draw.icon(picture, icon)
-    end
+  return function(t)
+    local info = tab.info(t.sprite)
+    showPreview(t, (bufftabs.kindOf(t.def, t.sprite)))
     draw.set(name, "content", info.name or "Unknown effect")
     draw.set(about, "content", info.info and util.cut(util.firstLine(info.info), INFO_CHARS) or "")
   end
 end
 
--- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile.
-local function rules(layer, tab, popup, barColour)
+-- What an icon sets, on layer. Returns show(t), t the icon's src/options/bufficons tile, and where the settings end.
+local function rules(layer, tab, popup)
   local saved, scroll = tab.saved, tab.scroll
   -- The tile shown, the kind and key its settings save under and its src/track/showrules rule.
   local shown, kind, key, rule = nil, nil, nil, nil
@@ -166,9 +166,75 @@ local function rules(layer, tab, popup, barColour)
     handsX = handsX + w + 4
   end
 
-  heading(layer, BAR_Y, "Bar colour")
-  local colour = form.swatch(layer, PAD, BAR_Y + 2, popup, barColour)
-  scroll.wheel(colour.edge)
+  local barColour = tab.barColourOf(function()
+    return tab.state.icon
+  end)
+  barColour.kind, barColour.label = "colour", "Bar colour"
+  -- What src/options/tilelook reads and saves of the icon, whose row's is above(entry, def, field).
+  local function iconSource(above)
+    return {
+      follow = { id = "row", label = "Same as row" },
+      get = function(field)
+        local art = saved.auraIcon(shown.sprite)
+        return art and art[field]
+      end,
+      above = function(field)
+        return above(shown.sprite, shown.def, field)
+      end,
+      set = function(field, value, unsaved)
+        if saved.setAuraIcon(shown.sprite, field, value, unsaved) then
+          tab.changed()
+        end
+      end,
+    }
+  end
+  local view = { wheel = scroll.wheel }
+  local colours = form.create(layer, { x = 0, y = COLOURS_Y, w = W, rowH = COLOUR_ROW }, popup, {
+    barColour,
+    tilelook.rows(iconSource(tab.rowLook)),
+  }, view)
+  local alertsY = COLOURS_Y + colours.h + 32
+  heading(layer, alertsY, tilelook.ALERTS.label)
+  local marks = form.create(layer, { x = 0, y = alertsY, w = W, rowH = COLOUR_ROW }, popup, {
+    tilelook.alerts(iconSource(tab.rowAlert)),
+  }, view)
+  draw.set(text(layer, FONTS.body, PAD, NAMED_Y, INNER_W - FIELD_W, namefield.H), "content", "Name")
+  local named = namefield.create(layer, W - PAD - FIELD_W, NAMED_Y, FIELD_W, {
+    key = function()
+      return shown.sprite
+    end,
+    get = function()
+      local art = saved.auraIcon(shown.sprite)
+      return art and art.text
+    end,
+    set = function(content)
+      if saved.setAuraIcon(shown.sprite, "text", content) then
+        tab.changed()
+      end
+    end,
+    labelOn = function()
+      return tab.label(shown, "Name").on
+    end,
+    turnOn = function(own)
+      if own then
+        tab.setLabel(shown, "Name", "on", true)
+      else
+        saved.setAuraIconLabel(shown.sprite, "Name", nil)
+      end
+      tab.changed()
+    end,
+    named = function()
+      return tab.info(shown.sprite).name or ""
+    end,
+  })
+  scroll.wheel(named.field)
+  scroll.edge({
+    y = TOP + NAMED_Y,
+    h = namefield.H,
+    clip = function(clipped)
+      draw.set(named.field, "hidden", clipped)
+    end,
+  })
 
   return function(t)
     shown, kind, key = t, bufftabs.kindOf(t.def, t.sprite)
@@ -193,8 +259,11 @@ local function rules(layer, tab, popup, barColour)
     for i, choice in ipairs(showrules.HANDS) do
       controls.showOption(hands[i], choice.id == rule.hands)
     end
-    colour.show()
-  end
+    colours.show()
+    marks.show()
+    named.show()
+  end,
+    alertsY + marks.h + PAD
 end
 
 -- The panel at x on the content of tab.scroll, tab being src/options/buffspage's tab shown. Returns show(t, bottom),
@@ -206,26 +275,24 @@ function buffpanel.create(tab, x)
   draw.pos(panel, x, TOP)
   local back = draw.hitArea(draw.rect(panel, COLOURS.row, 0, 0, W, 0))
   scroll.wheel(back)
-  local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
   local hint = text(panel, FONTS.body, PAD, 14, INNER_W, 60)
   draw.set(hint, "content", HINT)
   local chosen = draw.new(ui.Layer, panel)
-  draw.size(chosen, W, FORM_H)
-  local showHeader = header(chosen)
-  local barColour = tab.barColourOf(function()
-    return tab.state.icon
-  end)
-  local showRules = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }), barColour)
+  local showHeader = header(chosen, tab)
+  local showRules, formH = rules(chosen, tab, scroll.popupIn({ x = x, y = TOP }))
+  draw.size(chosen, W, formH)
+  -- Over the rows the colours are on.
+  local line = draw.rect(panel, COLOURS.line, 0, 0, 1, 0)
 
   return function(t, bottom)
     draw.set(chosen, "hidden", t == nil)
     draw.set(hint, "hidden", t ~= nil)
-    local h = math.max(bottom - TOP, t == nil and HINT_H or FORM_H)
+    local h = math.max(bottom - TOP, t == nil and HINT_H or formH)
     draw.size(panel, W, h)
     draw.size(back, W, h)
     draw.size(line, 1, h)
     if t ~= nil then
-      showHeader(tab.icon(t.sprite), tab.info(t.sprite))
+      showHeader(t)
       showRules(t)
     end
     return TOP + h

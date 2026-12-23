@@ -2,6 +2,8 @@
 -- one bar.
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
+local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local style = require("src/settings/style")
@@ -34,18 +36,29 @@ function stackbar.create(root, name)
   -- What the canvas was last drawn from.
   local drawn = {}
 
+  -- Draws a black box w wide at x filled with rgb inside its edges, and returns how thick those are. outline draws the
+  -- border over them once the box holds everything.
   local function block(x, w, rgb)
-    canvas:AddRectangle(x, 0, w, own.height, draw.opaque(COLOURS.border))
-    canvas:AddRectangle(x + 1, 1, w - 2, own.height - 2, draw.opaque(rgb))
+    local edge = boxborder.rounds(w, own.height, own.border) and 2 or 1
+    local h = own.height - 2 * edge
+    canvas:AddRectangle(x + edge - 1, edge - 1, w - 2 * edge + 2, h + 2, draw.opaque(COLOURS.border))
+    canvas:AddRectangle(x + edge, edge, w - 2 * edge, h, draw.rgba(rgb))
+    return edge
+  end
+  local function outline(x, w)
+    if boxborder.rounds(w, own.height, own.border) then
+      boxborder.paint(canvas, x, 0, w, own.height)
+    end
   end
 
-  -- Diagonal stripes in a darker shade of rgb over the w pixels filled from x, inside the bar's edges.
-  local function stripe(x, w, rgb)
-    local dark = draw.opaque((rgb >> 2) & 0x3f3f3f)
-    local tall = own.height - 2
+  -- Diagonal stripes in a darker shade of rgb over the w pixels filled from x, inside edges edge thick.
+  local function stripe(x, w, rgb, edge)
+    local dark = draw.rgba(colour.with(rgb >> 2 & 0x3f3f3f, colour.opacity(rgb)))
+    local tall = own.height - 2 * edge
     for left = -tall + STRIPE // 2, w - 1, STRIPE do
       local from, to = math.max(left, 0), math.min(left + tall, w)
-      pcall(canvas.AddLine, canvas, x + from, 1 + tall - (from - left), x + to, 1 + tall - (to - left), 2, dark)
+      local foot = edge + tall
+      pcall(canvas.AddLine, canvas, x + from, foot - (from - left), x + to, foot - (to - left), 2, dark)
     end
   end
 
@@ -58,29 +71,31 @@ function stackbar.create(root, name)
       elseif i * per <= row.count then
         rgb = filled
       end
-      block(span.x, span.w, rgb)
+      local edge = block(span.x, span.w, rgb)
       if row.timer == "cooldown" and i * per <= row.count then
-        stripe(span.x + 1, span.w - 2, rgb)
+        stripe(span.x + edge, span.w - 2 * edge, rgb, edge)
       end
+      outline(span.x, span.w)
     end
   end
 
   local function drawBar(row, filled, gold)
-    local inner = width - 2
-    block(0, width, COLOURS.emptyBlock)
+    local edge = block(0, width, COLOURS.emptyBlock)
+    local inner, h = width - 2 * edge, own.height - 2 * edge
     for _, part in ipairs({ { row.count, filled }, { row.gold, gold } }) do
       local w = inner * part[1] // row.max
       if w > 0 then
-        canvas:AddRectangle(1, 1, w, own.height - 2, draw.opaque(part[2]))
+        canvas:AddRectangle(edge, edge, w, h, draw.rgba(part[2]))
       end
     end
     for _, at in ipairs(row.marks or NO_MARKS) do
       local rgb = row.count >= at and COLOURS.border or COLOURS.highlight
-      canvas:AddRectangle(1 + inner * at // row.max, 1, MARK, own.height - 2, draw.opaque(rgb))
+      canvas:AddRectangle(edge + inner * at // row.max, edge, MARK, h, draw.opaque(rgb))
     end
     if row.timer == "cooldown" then
-      stripe(1, inner * row.count // row.max, filled)
+      stripe(edge, inner * row.count // row.max, filled, edge)
     end
+    outline(0, width)
   end
 
   -- Whether row's words, such as "next hit", fit inside the bar at its label's size. A bar too thin for them draws as
@@ -95,6 +110,7 @@ function stackbar.create(root, name)
     local gold = filled == own.rgb and own.gold or filled
     local whole = merged(row)
     local now = { row.count, row.gold, row.max, width, own.height, own.shape, filled, gold, whole, row.timer or false }
+    now[#now + 1] = own.border
     local same = true
     for i, value in ipairs(now) do
       same = same and drawn[i] == value

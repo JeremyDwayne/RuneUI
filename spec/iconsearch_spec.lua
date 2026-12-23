@@ -2,11 +2,8 @@ local iconsearch = require("src/options/iconsearch")
 
 local ABILITIES = {
   { sprite = 1, name = "Sunshine" },
-  {
-    sprite = 2,
-    name = "Concentrated Blast",
-    forms = { { icon = 2, name = "x" }, { icon = 3, name = "Greater Conc" } },
-  },
+  { sprite = 2, name = "Concentrated Blast" },
+  { sprite = 3, name = "Greater Conc" },
 }
 local BUFFS =
   { { sprite = 4, name = "Greater Sunshine", kind = "buff" }, { sprite = 5, name = "Sunken", kind = "target" } }
@@ -20,7 +17,7 @@ local function names(rows)
 end
 
 describe("iconsearch", function()
-  it("lists abilities, their forms, buffs and items holding the query, those starting with it first", function()
+  it("lists abilities, buffs and items holding the query, those starting with it first", function()
     local asked = nil
     local items = {
       find = function(query)

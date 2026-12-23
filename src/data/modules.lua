@@ -64,6 +64,7 @@ modules.LIST = {
   appearance("meter", "Damage meter"),
   appearance("nameplates", "Player names"),
   appearance("enemyNames", "Enemy names"),
+  appearance("targetPlate", "Target nameplate"),
   appearance("minimapButton", "Minimap button"),
 }
 modules.BY_ID = {}
@@ -91,12 +92,15 @@ end
 -- whether a custom buff group holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
 function modules.reads(on, into, groupTarget, barTarget)
   local held = on.buffRows and groupTarget or on.cooldownBars and barTarget
+  -- The target's nameplate shows only while the target frame has the game's panel hidden.
+  local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
-  -- The target's name, lifepoints and panel. Whether there is a target is always read.
-  into.target = on.targetFrame or on.targetDebuffs or on.meter or held
+  -- The target's name, which the names over heads leave out while its panel shows it, lifepoints and panel. Whether
+  -- there is a target is always read.
+  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or held
   -- The target's debuffs and their timers.
-  into.effects = on.targetDebuffs or held
+  into.effects = on.targetDebuffs or plate or held
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
   into.resources = on.resourceBars or on.cooldownBars
   -- The action bars' slots, and the ability being channelled.
@@ -111,13 +115,15 @@ function modules.reads(on, into, groupTarget, barTarget)
 end
 
 -- Fills into with which game interfaces src/game/gameui holds transparent, from on, a modules.state result, and the
--- appearance's Hidden interfaces settings, look, and returns it: { targetPanel, castBar, buffs, debuffs }. Each is
--- held only while the module that stands in for it is on.
-function modules.hides(on, look, into)
+-- appearance's settings for hiding them, look, and returns it: { targetPanel, targetLock, castBar, buffs, debuffs }.
+-- Each is held only while the module that stands in for it is on. targetLock is the target panel's padlock, which stays
+-- in sight beside RuneUI's nameplate while the panel is not docked to the target, so the player can dock it.
+function modules.hides(on, look, into, docked)
   into.targetPanel = look.hideTargetPanel and on.targetFrame
+  into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
   into.buffs = look.hideBuffBars and on.buffRows
-  into.debuffs = look.hideBuffBars and on.playerDebuffs
+  into.debuffs = look.hideDebuffBars and on.playerDebuffs
   return into
 end
 

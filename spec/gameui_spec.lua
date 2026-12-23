@@ -22,6 +22,7 @@ local function loadTargetPanel()
         fn(background)
       end,
     },
+    [29] = { alpha = 1 },
     [26] = {
       alpha = 0.5,
       IterateDynamicComponents = function(_, fn)
@@ -75,6 +76,18 @@ describe("gameui.apply holding the target panel", function()
     gameui.onFrame()
     assert.are.same({ 0, 0, 0 }, { panel[21].alpha, border.alpha, background.alpha })
     gameui.apply(LOOK, nil, { targetPanel = false })
+  end)
+
+  it("leaves the padlock as the game shows it while asked, and holds it with the rest once not", function()
+    local panel = loadTargetPanel()
+    local function alphas(hides)
+      gameui.apply(LOOK, nil, hides)
+      return { panel[0].alpha, panel[26].alpha, panel[29].alpha }
+    end
+    assert.are.same({ 0, 0, 1 }, alphas({ targetPanel = true, targetLock = false }))
+    assert.are.same({ 0, 0, 0 }, alphas({ targetPanel = true, targetLock = true }))
+    assert.are.same({ 0, 0, 1 }, alphas({ targetPanel = true, targetLock = false }))
+    assert.are.same({ 1, 0.5, 1 }, alphas({ targetPanel = false, targetLock = true }))
   end)
 
   it("makes no client reads on a frame while the panel is shown", function()

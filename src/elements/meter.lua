@@ -1,9 +1,10 @@
 -- The damage meter: a panel with the fight's name and time, its damage a second or a minute and its total, and the
--- abilities cast in it, most cast first, which scroll past what fits. A grip in its corner, shown with the mouse on
--- the panel, drags it wider and taller by whole rows. A dashed box says when the game's Metrics window is not
--- supplying the damage, and another when its precise values setting is off.
+-- abilities cast in it, most cast first on bars in their combat style's colour, which scroll past what fits. A grip in
+-- its corner, shown with the mouse on the panel, drags it wider and taller by whole rows. A dashed box says when the
+-- game's Metrics window is not supplying the damage, and another when its precise values setting is off.
 local meter = {}
 
+local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
 local grab = require("src/ui/grab")
@@ -11,6 +12,7 @@ local hudparts = require("src/elements/hudparts")
 
 local savedappearance = require("src/settings/savedappearance")
 local scrollbar = require("src/ui/scrollbar")
+local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
 local set = draw.set
 local pos = draw.pos
@@ -48,7 +50,8 @@ local BAR_ROWS = 3
 
 local EDGE = 0x5c6570
 local TRACK = 0x2a3238
-local FILL = 0x3f6fa8
+-- The bar of an ability of no combat style, such as a defensive one.
+local FILL = 0x5c6670
 -- The edge of an ability's tile.
 local TILE_EDGE = 0x8a94a0
 -- The rate of a fight in progress, against white for the last fight's.
@@ -192,7 +195,9 @@ function meter.create(root, deps)
     size(rows, w, h)
     rows:Clear()
     local barX = PAD + ICON + GAP
-    local barW = w - 2 * PAD - right - ICON - 2 * GAP - COUNT_W
+    local barW = w - PAD - right - barX
+    -- The count sits in the bar's right end, and the name in the rest.
+    local countX = barX + barW - GAP - COUNT_W
     for i = 1, ROWS.max do
       local ability = i <= fit and abilities[first + i] or nil
       shownKeys[i] = ability and ability.key
@@ -209,9 +214,10 @@ function meter.create(root, deps)
           rows:AddText(PAD, rowY + 1, ICON, ICON, initials(ability.name), configs.initials)
         end
         rows:AddRectangle(barX, rowY + 1, barW, ICON, opaque(TRACK))
-        rows:AddRectangle(barX, rowY + 1, math.max(1, math.floor(barW * ability.casts / top + 0.5)), ICON, opaque(FILL))
-        rows:AddText(barX + GAP, rowY + 1, barW - GAP, ICON, ability.name or ability.key, configs.name)
-        rows:AddText(barX + barW + GAP, rowY + 1, COUNT_W, ICON, tostring(ability.casts), configs.count)
+        local rgb = style.STYLE_COLOURS[cooldowns.styleOf(ability.key)] or FILL
+        rows:AddRectangle(barX, rowY + 1, math.max(1, math.floor(barW * ability.casts / top + 0.5)), ICON, opaque(rgb))
+        rows:AddText(barX + GAP, rowY + 1, countX - barX - GAP, ICON, ability.name or ability.key, configs.name)
+        rows:AddText(countX, rowY + 1, COUNT_W, ICON, tostring(ability.casts), configs.count)
       end
     end
   end

@@ -34,17 +34,20 @@ end
 -- Holds the statics of interfaceID from firstStatic, 0 when nil, to lastStatic, with their dynamic children. watched
 -- lists { staticID, categoryID, dynamicID } addresses, without the last two for a static, that read opaque once the
 -- client shows a part again. animated lists static ids whose alpha the client animates, which take hidden instead.
--- Returns { hide(hidden), keep() }: hide runs each server tick, and false puts back every alpha and hidden state.
--- keep runs each rendered frame, and reads nothing while the interface is shown.
+-- Returns { hide(hidden), leave(staticID), keep() }: hide runs each server tick, and false puts back every alpha and
+-- hidden state. leave leaves one static as the client shows it, or none for nil. keep runs each rendered frame, and
+-- reads nothing while the interface is shown.
 function transparency.hold(interfaceID, lastStatic, watched, animated, firstStatic)
   -- Original alpha of each component while held transparent, keyed "static" or "static:category:dynamic".
   local originals = nil
+  -- The static left as the client shows it.
+  local left = nil
 
   -- Calls fn(key, component) for every component, dynamic children included, since a component's alpha
   -- does not reach its children.
   local function each(fn)
     for staticID = firstStatic or 0, lastStatic do
-      local c = component(interfaceID, staticID)
+      local c = staticID ~= left and component(interfaceID, staticID) or nil
       if c ~= nil then
         fn(tostring(staticID), c)
         interfaces.eachChild(c, staticID, fn)
@@ -100,6 +103,15 @@ function transparency.hold(interfaceID, lastStatic, watched, animated, firstStat
     elseif originals ~= nil then
       setAlpha(false)
       originals = nil
+    end
+  end
+
+  function t.leave(staticID)
+    if staticID ~= left then
+      local held = originals ~= nil
+      t.hide(false)
+      left = staticID
+      t.hide(held)
     end
   end
 

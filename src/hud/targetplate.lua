@@ -1,0 +1,175 @@
+-- The target's nameplate: its name and the health it has left on a bar, with the debuffs tracked on it over, under or
+-- beside the bar. It stands in for the game's target panel, where the player has that, while RuneUI hides it. The game
+-- draws no health bar over the target while it keeps the panel there. Once the player gives the panel a window of its
+-- own the game draws one again, and this shows in that window, beside the panel's padlock.
+local bossnames = require("src/track/bossnames")
+local draw = require("src/ui/draw")
+local frames = require("src/track/frames")
+local hudparts = require("src/elements/hudparts")
+local icontile = require("src/elements/icontile")
+local labels = require("src/settings/labels")
+local timerbars = require("src/settings/timerbars")
+local tooltip = require("src/ui/tooltip")
+local view = require("src/elements/view")
+
+local targetplate = {}
+
+local set = draw.set
+
+-- The bar's width, the game panel's own, how much taller than its text it is, and the width of "100%" as a share of its
+-- text size in the widest HUD font.
+targetplate.W = 200
+local TEXT_ROOM = 9
+local PERCENT_SHARE = 3.2
+-- The space between the bar and the icons.
+local ICON_GAP = 3
+-- The side of the padlock at the panel's top left, and the space between it and the bar.
+targetplate.LOCK = 16
+local LOCK_GAP = 2
+-- The way a row of icons runs from the end it starts at, and rows stack away from the bar, as src/lib/grows ids say.
+local RUNS = { left = "right", center = "center", right = "left" }
+local STACKS = { top = "up", bottom = "down" }
+-- The way the icons run from a side of the bar, their rows stacking up, clear of the target under a docked panel.
+local BESIDE = { left = "leftup", right = "rightup" }
+
+local NONE = {}
+
+-- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
+-- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
+-- cover = src/hud/nameplates' cover }.
+function targetplate.create(root, deps)
+  local saved, on, hides = deps.saved, deps.on, deps.hides
+  local layer = draw.span(root)
+  set(layer, "hidden", true)
+  local bar = view.targetFrame(layer)
+  -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
+  local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
+    return saved.auraIcon(sprite)
+  end)
+  local p = { layer = layer }
+  -- Whether there is a target to show, the name of a target that this names, or that the game's own panel does while
+  -- the names over heads would too, and what the bar and the icons draw by.
+  local live, name = false, nil
+  local model = { hidden = true }
+  local shape = { show = "icons" }
+  local look, points, height
+  -- Where the icons go, as a look's plates.debuffs says, and how far from the bar, clear of a border outside them.
+  local spot
+  local gap = ICON_GAP
+
+  -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
+  -- own does not fit nameW, and cut where that does not either.
+  local function fitted(nameW)
+    if not look.plates.shortNames and labels.cut(name, nameW, points) == name then
+      return name
+    end
+    return labels.cut(bossnames.short(name), nameW, points)
+  end
+
+  -- Shows a src/track/frames target model, or hides the nameplate for one that is hidden.
+  function p.update(target)
+    live = on.targetPlate and hides.targetPanel and not target.hidden
+    name = (live or on.enemyNames and not (hides.targetPanel or target.hidden)) and target.name or nil
+    model.hidden = not live
+    if live then
+      model.id, model.fill = target.id, target.fill
+      model.valueText = frames.lifepointsText(look.plates.health, target.lifepoints, target.percent, target.max)
+      model.name = fitted(bar.fit(target.id, model.valueText))
+    else
+      set(layer, "hidden", true)
+      if name == nil then
+        deps.cover(nil)
+      end
+    end
+    bar.update(model)
+  end
+
+  -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons, of
+  -- the look's own size and place. timers is that row's src/settings/timerbars record, and bars draws each one's time
+  -- under it.
+  function p.debuffs(models, bars, timers)
+    shape.background, shape.border = timers.background, timers.border
+    shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
+    gap = ICON_GAP + icontile.reach(timerbars.tile(timers, "border", true), spot.size, true)
+    icons.update(live and models or NONE, bars, shape)
+  end
+
+  -- Takes a src/settings/style look: the target frame's colours, with the labels at their own places on this bar.
+  function p.setLook(newLook)
+    if newLook == look then
+      return
+    end
+    look = newLook
+    spot = look.plates.debuffs
+    shape.iconGrow, shape.iconsPer = BESIDE[spot.side] or RUNS[spot.align] .. STACKS[spot.side], spot.per
+    local own, iconLook = {}, {}
+    for field, value in pairs(look) do
+      own[field], iconLook[field] = value, value
+    end
+    iconLook.auras = { targetDebuffs = { size = spot.size } }
+    own.border, own.labels = "rounded", hudparts.DEFAULT_LOOK.labels
+    points = labels.points(own.labels.targetName, own, "body")
+    height = points + TEXT_ROOM
+    local percentW = math.ceil(points * PERCENT_SHARE)
+    own.frames = { target = { width = targetplate.W, height = height, value = percentW } }
+    bar.setLook(own)
+    icons.setLook(iconLook)
+  end
+
+  -- Moves the health and a debuff's flash on by seconds, each logic tick, since seconds after the server tick, doing
+  -- nothing while both are still.
+  function p.step(since, seconds)
+    bar.ease(seconds)
+    icons.step(since, seconds)
+  end
+
+  -- Puts the icons where the look says round a bar whose top left is at left, top. Those beside it start at its end, or
+  -- past lead pixels before its left one, with their first row level with it.
+  local function placeIcons(left, top, lead)
+    local b, o = icons.bounds, icons.origin
+    local x, y = left + targetplate.W // 2 - b.w // 2, top + height + gap
+    if BESIDE[spot.side] then
+      x = spot.side == "left" and left - lead - gap - b.w or left + targetplate.W + gap
+      y = top + (height + icons.lineH) // 2 - b.h
+    elseif spot.align ~= "center" then
+      x = spot.align == "left" and left or left + targetplate.W - b.w
+    end
+    if spot.side == "top" then
+      y = top - gap - b.h
+    end
+    draw.pos(icons.layer, x - b.x - o.x, y - b.y - o.y)
+  end
+
+  -- Keeps the nameplate where the game has its panel, on every rendered frame, since the panel follows the target, and
+  -- the target's name out of the names over heads while either is over the target. Reads nothing while there is no
+  -- place to put or name to leave out.
+  function p.follow()
+    if name == nil then
+      return
+    end
+    local x, y, w, h, docked = deps.place()
+    set(layer, "hidden", x == nil or not live)
+    if x == nil then
+      deps.cover(nil)
+      return
+    end
+    local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - height) // 2
+    if docked then
+      local foot = math.floor(y + h + 0.5)
+      left, top = math.floor(x + (w - targetplate.W) / 2 + 0.5), foot - height
+      deps.cover(name, left + targetplate.W // 2, foot)
+    else
+      deps.cover(nil)
+    end
+    if not live then
+      return
+    end
+    draw.pos(bar.layer, left, top)
+    placeIcons(left, top, docked and 0 or targetplate.LOCK + LOCK_GAP)
+  end
+
+  p.setLook(hudparts.DEFAULT_LOOK)
+  return p
+end
+
+return targetplate

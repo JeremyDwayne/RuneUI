@@ -30,8 +30,8 @@ local NO_RESOURCES = { byAbility = {} }
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- abilities = src/hud/abilities, buffs = a src/track/auras tracker, effects = a src/track/targeteffects tracker,
--- state = main.lua's { hasTarget }, which this sets, rules() = what src/track/showrules checks against,
--- adopt(element) readying one made after load, look() = the src/settings/style look }.
+-- plate = src/hud/targetplate, state = main.lua's { hasTarget }, which this sets, rules() = what src/track/showrules
+-- checks against, adopt(element) readying one made after load, look() = the src/settings/style look }.
 function combathud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local tracker, buffs, effects, state = deps.abilities.tracker, deps.buffs, deps.effects, deps.state
@@ -43,7 +43,9 @@ function combathud.create(hud, deps)
     book = deps.abilities.book,
     create = function()
       -- The icon is looked up on each call, as a profile switch replaces it.
-      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, adapter.abilityInfo, function(key)
+      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, function(model)
+        return adapter.abilityInfo(tracker.structOf(model.acting or model.key, model.icon))
+      end, function(key)
         return saved.tileIcon(key)
       end))
     end,
@@ -62,6 +64,8 @@ function combathud.create(hud, deps)
   -- cooldown icon shows have.
   local barsChanged = false
   local iconsChanged = false
+  -- What each enemy had at 100%, for src/track/frames' target.
+  local fullHealth = {}
   -- The models last drawn, which the tooltips read.
   local drawn = { bars = NO_RESOURCES }
 
@@ -116,6 +120,12 @@ function combathud.create(hud, deps)
 
   local s = { stackAway = resources.away, hidden = bars.hidden }
 
+  -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
+  -- while an action bar holds it. The action bars are read only while the cooldown bars are on.
+  function s.missing(key)
+    return not tracker.onBar(key, slots) and deps.abilities.unlocks.missing(key) or nil
+  end
+
   -- The src/track/auras model of the debuff sprite on the target, or nil, which a cooldown icon and a buff group
   -- show.
   function s.targetDebuff(sprite)
@@ -161,14 +171,16 @@ function combathud.create(hud, deps)
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
     local moved = elements.player.inUse ~= on.playerFrame
     elements.player.inUse = on.playerFrame
-    drawn.player = on.playerFrame and frames.player(playerReads, appearance.lifepoints, appearance.prayerText)
+    drawn.player = on.playerFrame
+        and frames.player(playerReads, appearance.lifepoints, appearance.prayerText, appearance.playerPercentFirst)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
-    local target = frames.target(targetReads, appearance.lifepoints)
+    local target = frames.target(targetReads, appearance.lifepoints, fullHealth, appearance.targetPercentFirst)
     elements.target.inUse = on.targetFrame
     drawn.target = on.targetFrame and target or NO_FRAME
     elements.target.update(drawn.target)
+    deps.plate.update(target)
     state.hasTarget = not target.hidden
     ammoInUse = readAmmo()
     local models = NO_RESOURCES
@@ -184,7 +196,7 @@ function combathud.create(hud, deps)
     for _, def in ipairs(savedammo.ELEMENTS) do
       local element = saved.ammo()[def.id]
       local shows = rules.configuring or showrules.passes(element.rule, rules)
-      moved = elements[def.element].update(ammoInUse, element, shows) or moved
+      moved = elements[def.element].update(ammoInUse, element, shows, saved.tileColours()) or moved
     end
     return playerReads, targetReads, target, moved
   end
@@ -257,6 +269,7 @@ function combathud.create(hud, deps)
     for _, name in ipairs(EASED) do
       elements[name].ease(seconds)
     end
+    deps.plate.step(since, seconds)
     bars.step(since, seconds)
     return since, moved
   end

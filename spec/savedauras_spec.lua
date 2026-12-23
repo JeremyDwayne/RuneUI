@@ -2,6 +2,9 @@ local fakeStore = require("spec/support/fake_store")
 local savedauras = require("src/settings/savedauras")
 local showrules = require("src/track/showrules")
 local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
+local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
 
 describe("savedauras", function()
   it("keeps the first category learned for each buff icon across loads, dropping malformed entries", function()
@@ -161,18 +164,50 @@ describe("savedauras", function()
     local store = fakeStore({ auraTimers = { playerDebuffs = { show = "bars", width = 9000, grow = "sideways" } } })
     local s = savedauras.load(store)
     local debuffs = s.auraTimers("playerDebuffs")
-    assert.are.same({ "bars", 400, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
+    assert.are.same({ "bars", 1000, "down" }, { debuffs.show, debuffs.width, debuffs.grow })
     assert.is_true(s.setAuraTimer("combatBuffs", "style", "thin"))
     assert.is_false(s.setAuraTimer("combatBuffs", "style", "thin"))
-    assert.is_false(s.setAuraTimer("combatBuffs", "grow", "left"))
+    assert.is_false(s.setAuraTimer("combatBuffs", "grow", "centerdown"))
     assert.are.equal("style", debuffs.colourBy)
     assert.is_true(s.setAuraTimer("combatBuffs", "colourBy", "row"))
     assert.is_false(s.setAuraTimer("combatBuffs", "colourBy", "rainbow"))
     assert.are.same(
-      { playerDebuffs = { show = "bars", width = 400 }, combatBuffs = { style = "thin", colourBy = "row" } },
+      { playerDebuffs = { show = "bars", width = 1000 }, combatBuffs = { style = "thin", colourBy = "row" } },
       store.data.auraTimers
     )
     assert.are.equal("thin", savedauras.load(store).auraTimers("combatBuffs").style)
+  end)
+
+  it("matches a debuff row's bars to what it is anchored to until the player gives them a width", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local function matches()
+      return { s.auraTimers("playerDebuffs").match, s.auraTimers("targetDebuffs").match }
+    end
+    assert.are.same({ true, true, false }, { matches()[1], matches()[2], s.auraTimers("combatBuffs").match })
+    s.setAuraTimer("playerDebuffs", "match", false)
+    s = savedauras.load(store)
+    assert.are.same({ false, true }, matches())
+    assert.are.same({ playerDebuffs = { match = false } }, store.data.auraTimers)
+  end)
+
+  it("gives a debuff in a custom group its own row's border until the group has one", function()
+    local s = savedauras.load(fakeStore())
+    local name = s.addBuffGroup()
+    local white, gold = tileborder.new(0xffffff, 2, false), tileborder.new(0xf2c66d, 1, false)
+    local function borders()
+      local out = {}
+      for i, kind in ipairs({ "buffs", "player", "target" }) do
+        out[i] = s.rowTile(name, "border", kind)
+      end
+      return out
+    end
+    assert.are.same({ tileborder.HUD.square, tileborder.DEBUFF, tileborder.DEBUFF }, borders())
+    s.setAuraTimer("targetDebuffs", "border", white)
+    assert.are.same({ tileborder.HUD.square, tileborder.DEBUFF, white }, borders())
+    assert.are.equal(white, s.rowTile("targetDebuffs", "border", "target"))
+    s.setAuraTimer(name, "border", gold)
+    assert.are.same({ gold, gold, gold }, borders())
   end)
 
   it("keeps each buff's bar colour and each combat style's across loads, a style's starting as the game's", function()
@@ -195,6 +230,29 @@ describe("savedauras", function()
     )
     assert.is_nil(reloaded.auraColour(26466))
     assert.are.equal(0x333333, reloaded.auraColour("DEFENCE_RESONANCE"))
+  end)
+
+  it("keeps the background and border of a row's icons and of one buff's, until each goes back", function()
+    local store = fakeStore()
+    local s = savedauras.load(store)
+    local border = tileborder.new(0x112233, 3, true)
+    assert.is_nil(s.auraIcon(30099))
+    assert.is_true(s.setAuraTimer("combatBuffs", "border", border))
+    assert.is_true(s.setAuraIcon(30099, "background", 0x445566))
+    assert.is_true(s.setAuraIcon(30099, "border", border))
+    local writes = store.writes
+    assert.is_true(s.setAuraIcon(30099, "background", 0x777777, true))
+    assert.are.equal(writes, store.writes)
+    s = savedauras.load(store)
+    local art, row = s.auraIcon(30099), s.auraTimers("combatBuffs")
+    assert.are.same({ 0x445566, border, border }, { art.background, art.border, timerbars.tile(row, "border") })
+    assert.are.equal(tileicon.BACKGROUND, timerbars.tile(row, "background"))
+    s.setAuraIcon(30099, "background", nil)
+    s.setAuraIcon(30099, "border", nil)
+    s.setAuraTimer("combatBuffs", "border", "default")
+    s = savedauras.load(store)
+    assert.is_nil(s.auraIcon(30099))
+    assert.are.equal(tileborder.HUD.square, timerbars.tile(s.auraTimers("combatBuffs"), "border"))
   end)
 
   it("moves a custom buff group to another place in the list, across loads", function()

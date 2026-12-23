@@ -3,7 +3,9 @@
 -- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
 -- specs use a fake.
 local bardefs = require("src/settings/bardefs")
+local grows = require("src/lib/grows")
 local profiles = require("src/settings/profiles")
+local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
 local savedauras = require("src/settings/savedauras")
@@ -100,7 +102,7 @@ function settings.load(store, windowHeight, windowWidth)
     -- width until the bar is placed. Columns keep the default place.
     function s.positions()
       local major = s.group("major")
-      local rows = major.grow == "down" or major.grow == "up"
+      local rows = not grows.BY_ID[major.grow].column
       return positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
     end
     local anchors = s.anchors
@@ -111,9 +113,10 @@ function settings.load(store, windowHeight, windowWidth)
       return anchors(not look.playerFrame and not look.cooldownBars)
     end
     local resetPositions = s.resetPositions
-    -- Restores the default positions and anchors, around the bars in use, and the stack bars group.
+    -- Restores the positions and anchors a new profile starts with, around the bars in use, and the stack bars group.
     function s.resetPositions()
       resetPositions()
+      templates.place(s, windowWidth)
       s.resetStacks()
       pruneAnchors()
     end
@@ -177,14 +180,40 @@ function settings.load(store, windowHeight, windowWidth)
   end
   reload()
 
-  -- Puts every setting of the profile in use back to template's, a src/settings/templates entry, and loads them. What
-  -- every profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars
-  -- seen. Every holder of a part's table takes the new one after this, as after useProfile.
-  function s.resetDefaults(template)
-    local id = list.active()
-    list.clear(id)
-    templates.write(list.store(id), template)
+  -- Puts the settings of the profile in use back to template's, a src/settings/templates entry, and loads them: those
+  -- of the src/settings/resetmodules modules in chosen, { [id] = true }, or of every one with none given. What every
+  -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
+  -- Every holder of a part's table takes the new one after this, as after useProfile.
+  function s.resetDefaults(template, chosen)
+    local bars, groups, had = s.groupNames(), s.buffGroupNames(), {}
+    local own, made = list.store(list.active()), templates.made(template, windowWidth)
+    local look = savedappearance.load(made).appearance()
+    for _, module in ipairs(resetmodules.LIST) do
+      if chosen == nil or chosen[module.id] then
+        if module.look ~= nil then
+          s.takeAppearance(look, module.look, module.labels)
+        end
+        resetmodules.copyKeys(module, made, own)
+      end
+    end
     reload()
+    for _, names in ipairs({ bars, groups }) do
+      for _, name in ipairs(names) do
+        had[name] = true
+        if gone(name) then
+          s.removeElement(name)
+        end
+      end
+    end
+    for _, name in ipairs(s.groupNames()) do
+      if not had[name] then
+        s.returnElement(name)
+      end
+    end
+    -- By the sizes the profile now has, which the template's own may not be.
+    if chosen == nil or chosen.positions then
+      s.resetPositions()
+    end
   end
 
   -- The src/settings/profiles list, for reading profiles, renaming one and exporting one.
@@ -207,7 +236,7 @@ function settings.load(store, windowHeight, windowWidth)
       return
     end
     local id = list.add(template.name)
-    templates.write(list.store(id), template)
+    templates.write(list.store(id), template, windowWidth)
     s.useProfile(id)
   end
 

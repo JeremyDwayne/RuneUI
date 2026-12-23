@@ -2,8 +2,10 @@ local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local samples = require("spec/support/samples")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
+local layout = require("src/lib/layout")
 local timerlist = require("src/elements/timerlist")
 local util = require("src/lib/util")
 
@@ -14,7 +16,8 @@ local TEXT = { name = FONT, time = FONT, stacks = FONT }
 -- Settings for a src/settings/timerbars record with changes.
 local function settings(changes)
   local t = timerbars.read(changes)
-  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, x = 0, y = 0, capacity = 10, since = 0 }
+  local border = tileborder.HUD.square
+  return { t = t, look = look, text = TEXT, rgb = 0x2a5fa8, border = border, x = 0, y = 0, capacity = 10, since = 0 }
 end
 
 local function entries()
@@ -39,20 +42,44 @@ end
 describe("timerlist", function()
   before_each(fake.reset)
 
-  it("zooms a changed icon on its bar, with the stacks still over it, and writes nothing when steady", function()
+  it("zooms a changed icon on its bar under its border and stacks, and writes nothing when steady", function()
     local list = timerlist.create(host())
     local shown = entries()
-    list.update(shown, 3, settings({ height = 22 }))
+    local rounded = settings({ height = 22 })
+    rounded.border = tileborder.HUD.rounded
+    list.update(shown, 3, rounded)
     shown[2].art = { zoom = 200, x = 0, y = 0 }
-    list.update(shown, 3, settings({ height = 22 }))
+    list.update(shown, 3, rounded)
     local icon = fake.find(function(c)
       return c.sprite == 2
     end)
-    assert.are.same({ 40, 20 }, { icon.width, icon.parent.width })
-    assert.is_true(util.indexOf(fake.created, label("3")) > util.indexOf(fake.created, icon))
+    assert.are.same({ 36, 18 }, { icon.width, icon.parent.width })
+    local border = fake.find(function(_, d)
+      return d.rects ~= nil and d.width == 22 and d.height == 22 and d.y == icon.parent.y - 2
+    end)
+    local order = {}
+    for i, c in ipairs({ icon, border, label("3") }) do
+      order[i] = util.indexOf(fake.created, c)
+    end
+    assert.is_true(order[1] < order[2] and order[2] < order[3])
     fake.writes = 0
-    list.update(shown, 3, settings({ height = 22 }))
+    list.update(shown, 3, rounded)
     assert.are.equal(0, fake.writes)
+  end)
+
+  it("rounds its bars with the borders of its icons", function()
+    local list = timerlist.create(host())
+    local rounded = settings({ height = 22, width = 200 })
+    local function bars()
+      return fake.find(function(c, d)
+        return d.rects ~= nil and d.width == 178 and fake.shown(c)
+      end)
+    end
+    list.update(entries(), 3, rounded)
+    assert.is_nil(bars())
+    rounded.border = tileborder.HUD.rounded
+    list.update(entries(), 3, rounded)
+    assert.is_not_nil(bars())
   end)
 
   it("backs a bar's icon with the icon's own background, else the bar's, else the default", function()
@@ -72,10 +99,10 @@ describe("timerlist", function()
     assert.are.same({ false, true, true }, { filled(tileicon.BACKGROUND), filled(0x445566), filled(0xffffff) })
   end)
 
-  it("draws a debuff's ring inside the black edge round its icon, so its bar keeps one outline", function()
+  it("draws a debuff's border inside a black line round its icon, so its bar keeps one outline", function()
     local list = timerlist.create(host(), nil, true)
     local shown = entries()
-    shown[2].ring = 0xf08a24
+    shown[2].edge, shown[2].debuff = tileborder.new(0xf08a24, 1, false), true
     -- The second bar's part that match picks, as its box, or false.
     local function box(match)
       local c = fake.find(function(c, d)
@@ -101,8 +128,8 @@ describe("timerlist", function()
     end
     list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, { 1, 23, 18, 18 }, { 2, 24, 16, 16 }, { 2, 24, 16, 16 } }, boxes())
-    -- The same bar holding a buff next has no ring.
-    shown[2].ring = nil
+    -- The same bar holding a buff next has the list's border alone.
+    shown[2].edge, shown[2].debuff = nil, false
     list.update(shown, 3, settings({ height = 20 }))
     assert.are.same({ { 0, 22, 20, 20 }, false, { 1, 23, 18, 18 }, { 1, 23, 18, 18 } }, boxes())
   end)
@@ -124,18 +151,34 @@ describe("timerlist", function()
   end)
 
   it("keeps a list growing up still at its bottom edge, and one growing down at its top", function()
-    local down1 = timerlist.layout(1, 10, 250, 20, "down", 0, 0).bounds
-    local down3 = timerlist.layout(3, 10, 250, 20, "down", 0, 0).bounds
+    local down1 = timerlist.layout(1, 10, 250, 20, "down", 0, 0, 5).bounds
+    local down3 = timerlist.layout(3, 10, 250, 20, "down", 0, 0, 5).bounds
     assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, down1)
     assert.are.same({ x = 0, y = 0, w = 250, h = 64 }, down3)
-    local up1 = timerlist.layout(1, 10, 250, 20, "up", 0, 3)
-    local up3 = timerlist.layout(3, 10, 250, 20, "up", 0, 3)
+    local up1 = timerlist.layout(1, 10, 250, 20, "up", 0, 3, 5)
+    local up3 = timerlist.layout(3, 10, 250, 20, "up", 0, 3, 5)
     assert.are.equal(up1.bounds.y + up1.bounds.h, up3.bounds.y + up3.bounds.h)
     assert.are.same({ x = 0, y = -41, w = 250, h = 64 }, up3.bounds)
     -- The first bar sits at the place's y in the layer, and the rest above it.
-    assert.are.equal(up3.originY + 3, up3.firstY)
-    assert.are.equal(-22, up3.step)
-    assert.is_true(up3.firstY + 9 * up3.step >= 0)
+    local _, y1 = layout.at(up3, 1)
+    local _, y3 = layout.at(up3, 3)
+    assert.are.same({ up3.originY + 3, y1 - 44 }, { y1, y3 })
+    assert.are.equal(0, up3.originY + 3 - 9 * 22)
+  end)
+
+  it("starts another column or row of bars past the most in one, held by the first bar", function()
+    local g = timerlist.layout(5, 10, 250, 20, "downright", 0, 0, 2)
+    assert.are.same({ { 0, 22 }, { 258, 0 }, { 516, 0 } }, {
+      { layout.at(g, 2) },
+      { layout.at(g, 3) },
+      { layout.at(g, 5) },
+    })
+    assert.are.same({ x = 0, y = 0, w = 766, h = 42 }, g.bounds)
+    assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, g.hold)
+    local row = timerlist.layout(3, 10, 250, 20, "left", 0, 0, 2)
+    assert.are.same({ x = -516, y = 0, w = 766, h = 20 }, row.bounds)
+    -- Down and up keep the whole list clear of what it is anchored to.
+    assert.is_nil(timerlist.layout(3, 10, 250, 20, "down", 0, 0, 2).hold)
   end)
 
   it("draws a thick bar's name and time inside it beside the icon, with stacks on the icon", function()

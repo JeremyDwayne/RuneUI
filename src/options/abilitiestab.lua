@@ -7,6 +7,7 @@ local draw = require("src/ui/draw")
 local iconpanel = require("src/options/iconpanel")
 local ids = require("src/data/ids")
 local showrules = require("src/track/showrules")
+local util = require("src/lib/util")
 
 local abilitiestab = {}
 
@@ -15,6 +16,9 @@ local BUTTON_H = 28
 local HANDS_X = 56
 -- How far down the tab the panel of the icon chosen starts.
 local PANEL_Y = 128
+-- The lines between the tiles and the panel that say what the abilities not unlocked need, and the most that a
+-- character of theirs averages.
+local NEEDS, NEEDS_H, NEEDS_CHAR_W = 3, 14, 6
 -- The search popup's place on the page.
 local FIND_X = 14
 local FIND_Y = 12
@@ -65,6 +69,32 @@ local function listChoices(layer, right, y, bar)
   end
 end
 
+-- The lines w wide at x, y on layer that say what each ability on bar the player has not unlocked needs, the icon
+-- chosen first. With more than fit, the last counts the rest. Returns show(keys).
+local function needsLines(layer, x, y, w, bar)
+  local lines = {}
+  for i = 1, NEEDS do
+    lines[i] = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, x, y + (i - 1) * NEEDS_H, w, NEEDS_H)
+    draw.set(lines[i], "rgb", draw.WINDOW.accent)
+  end
+  return function(keys)
+    local needs = {}
+    for _, tileKey in ipairs(keys) do
+      local key = bar.shown(tileKey)
+      local missing = bar.missing(key)
+      if missing ~= nil then
+        table.insert(needs, tileKey == bar.chosen() and 1 or #needs + 1, bar.tracker.name(key) .. " needs " .. missing)
+      end
+    end
+    if #needs > NEEDS then
+      needs[NEEDS] = #needs - NEEDS + 1 .. " more are not unlocked"
+    end
+    for i, line in ipairs(lines) do
+      draw.set(line, "content", util.cut(needs[i] or "", w // NEEDS_CHAR_W))
+    end
+  end
+end
+
 -- The tab in box, { x, y, w }, on layer, its popups on page, width by height, at whose top left layer lies. bar is
 -- src/options/cooldownpage's chosen bar. Returns { show, closePopups, popupOpen, menuEntries, follow, cancel, destroy
 -- }.
@@ -73,18 +103,24 @@ function abilitiestab.create(layer, page, width, height, box, bar)
   local grid = abilitygrid.create(layer, page, box.x, box.y, bar, function()
     picker.open()
   end)
+  local needsY = box.y + abilitygrid.H + 3
+  local showNeeds = needsLines(layer, box.x, needsY, box.w - 2 * LIST_W, bar)
   local panel = iconpanel.create(layer, page, box.x, box.y + PANEL_Y, box.w, height, bar)
   local showChoices = listChoices(layer, box.x + box.w, box.y, bar)
   picker = abilitypicker.create(page, FIND_X, FIND_Y, width - 2 * FIND_X, height - 2 * FIND_Y, bar)
 
-  local tab = { cancel = grid.cancel }
+  local tab = { cancel = grid.cancel, dragging = grid.dragging }
 
   function tab.show()
     local keys = bar.keys()
     showChoices(bar.group(), keys)
     grid.show(keys, bar.tiles(keys))
+    showNeeds(keys)
     panel.show()
   end
+
+  -- Draws an open search again, for rows the player has just unlocked.
+  tab.refill = picker.refill
 
   function tab.closePopups()
     picker.close()

@@ -1,0 +1,259 @@
+local fake = require("spec/support/fake_ui")
+local fakeStore = require("spec/support/fake_store")
+local samples = require("spec/support/samples")
+local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local targetplate = require("src/hud/targetplate")
+local tileborder = require("src/settings/tileborder")
+
+local label = samples.label
+
+local function target(changes)
+  local model = { hidden = false, id = 7, name = "Aviansie", fill = 0.62, percent = "62%" }
+  for field, value in pairs(changes or {}) do
+    model[field] = value
+  end
+  return model
+end
+
+-- A nameplate with the middle of the game's panel's foot at client.at, { x, y }, docked to the target while
+-- client.docked, over client.on and client.hides, counting reads of that place. client.covered is the name left out of
+-- the names over heads.
+local function create()
+  local client = { at = { 500, 300 }, docked = true, reads = 0 }
+  client.on, client.hides = { targetPlate = true, enemyNames = true }, { targetPanel = true }
+  client.saved = settings.load(fakeStore())
+  local plate = targetplate.create(fake.component(), {
+    saved = client.saved,
+    on = client.on,
+    hides = client.hides,
+    info = function()
+      return {}
+    end,
+    place = function()
+      client.reads = client.reads + 1
+      if client.at ~= nil then
+        return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
+      end
+    end,
+    cover = function(name)
+      client.covered = name
+    end,
+  })
+  return plate, client
+end
+
+describe("targetplate", function()
+  before_each(fake.reset)
+
+  it("shows the name at the left and the health left at the right of a bar whose foot is the panel's", function()
+    local plate, client = create()
+    plate.update(target())
+    plate.follow()
+    local name, health = label("Aviansie"), label("62%")
+    assert.are.same(
+      { ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT },
+      { name.alignHorizontal, health.alignHorizontal }
+    )
+    local box = name.parent
+    assert.are.same({ 400, 300 }, { box.x, box.y + box.height })
+    client.at = { 520, 290 }
+    plate.follow()
+    assert.are.same({ 420, 290 }, { box.x, box.y + box.height })
+    assert.are.equal("Aviansie", client.covered)
+  end)
+
+  it(
+    "runs the debuffs from the chosen end or side of the bar, always as icons, with each new row further from it",
+    function()
+      local plate, client = create()
+      client.saved.setAuraTimer("targetDebuffs", "show", "bars")
+      local timers = client.saved.auraTimers("targetDebuffs")
+      local models = {}
+      for i, sprite in ipairs({ 30098, 30212, 30100 }) do
+        models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
+      end
+      client.saved.setAppearance("targetPlatePer", 2)
+      -- Where each icon's top left is, 2 px out from its picture for its border and ring, two to a row, with the bar
+      -- 200 by 22 and the middle of its foot at 500, 300 while the panel is docked.
+      local function icons(side, align)
+        client.saved.setAppearance("targetPlateSide", side)
+        client.saved.setAppearance("targetPlateAlign", align or "left")
+        plate.setLook(style.look(client.saved.appearance()))
+        plate.update(target())
+        plate.debuffs(models, false, timers)
+        plate.follow()
+        local out = {}
+        for i, model in ipairs(models) do
+          local icon = fake.find(function(_, d)
+            return d.sprite == model.sprite
+          end)
+          out[i] = { icon.parent.x + icon.x - 2, icon.parent.y + icon.y - 2 }
+        end
+        return out
+      end
+      assert.are.same({ { 400, 245 }, { 432, 245 }, { 400, 213 } }, icons("top", "left"))
+      assert.are.same({ { 469, 245 }, { 501, 245 }, { 485, 213 } }, icons("top", "center"))
+      assert.are.same({ { 570, 245 }, { 538, 245 }, { 570, 213 } }, icons("top", "right"))
+      assert.are.same({ { 400, 303 }, { 432, 303 }, { 400, 335 } }, icons("bottom", "left"))
+      assert.are.same({ { 469, 303 }, { 501, 303 }, { 485, 335 } }, icons("bottom", "center"))
+      assert.are.same({ { 570, 303 }, { 538, 303 }, { 570, 335 } }, icons("bottom", "right"))
+      -- Beside the bar they run away from it, the first row level with it and the next over that.
+      assert.are.same({ { 367, 274 }, { 335, 274 }, { 367, 242 } }, icons("left"))
+      assert.are.same({ { 603, 274 }, { 635, 274 }, { 603, 242 } }, icons("right"))
+      -- An undocked panel's padlock is at 400, 233, with the bar beside it.
+      client.docked = false
+      assert.are.same({ 367, 226 }, icons("left")[1])
+      assert.are.same({ 621, 226 }, icons("right")[1])
+      client.docked = true
+      -- Their own size, whatever the row's is.
+      client.saved.setAppearance("targetPlateIcon", 20)
+      client.saved.setAppearance("targetDebuffsIcon", 50)
+      assert.are.same({ { 400, 303 }, { 422, 303 }, { 400, 325 } }, icons("bottom", "left"))
+      -- A border outside the icons keeps clear of the bar.
+      client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
+      timers = client.saved.auraTimers("targetDebuffs")
+      assert.is_true(icons("bottom", "left")[1][2] >= 300 + 4)
+    end
+  )
+
+  it("shows only while RuneUI hides the panel, the panel shows and there is a target", function()
+    local plate, client = create()
+    local function shown(model)
+      plate.update(model or target())
+      plate.follow()
+      return label("Aviansie") ~= nil
+    end
+    assert.is_true(shown())
+    client.at = nil
+    assert.are.same({ false, nil }, { shown(), client.covered })
+    client.at = { 500, 300 }
+    client.hides.targetPanel = false
+    assert.is_false(shown())
+    client.hides.targetPanel, client.on.targetPlate = true, false
+    assert.is_false(shown())
+    client.on.targetPlate = true
+    local reads = client.reads
+    assert.is_false(shown({ hidden = true }))
+    assert.are.equal(reads, client.reads)
+    assert.is_true(shown())
+  end)
+
+  it("shows beside the padlock of an undocked panel, leaving the name over the target's head", function()
+    local plate, client = create()
+    client.docked = false
+    plate.update(target())
+    plate.follow()
+    local bar = label("Aviansie").parent
+    -- The padlock is 16 px square at the panel's corner, at 400, 233.
+    assert.are.same({ 418, 241 }, { bar.x, bar.y + bar.height // 2 })
+    assert.is_nil(client.covered)
+    client.docked = true
+    plate.follow()
+    assert.are.same({ 400, 300, "Aviansie" }, { bar.x, bar.y + bar.height, client.covered })
+  end)
+
+  it("leaves the target's own name to the game's panel while that shows over it", function()
+    local plate, client = create()
+    client.hides.targetPanel = false
+    plate.update(target())
+    plate.follow()
+    assert.are.same({ "Aviansie", nil }, { client.covered, label("Aviansie") })
+    client.docked = false
+    plate.follow()
+    assert.is_nil(client.covered)
+    client.docked, client.hides.targetPanel, client.on.targetPlate = true, true, false
+    plate.update(target())
+    plate.follow()
+    assert.is_nil(client.covered)
+  end)
+
+  it(
+    "names a boss as the names over heads do, by its short name where its own does not fit, and cuts others",
+    function()
+      local plate, client = create()
+      plate.update(target({ name = "Kerapac, the bound" }))
+      plate.follow()
+      assert.is_truthy(label("Kerapac"))
+      assert.are.equal("Kerapac, the bound", client.covered)
+      client.saved.setAppearance("shortBossNames", false)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(target({ name = "Kerapac, the bound" }))
+      assert.is_truthy(label("Kerapac, the bound"))
+      plate.update(target({ name = "Rasial, the First Necromancer" }))
+      assert.is_truthy(label("Rasial"))
+      plate.update(target({ name = "Wandering warden of the Wilderness" }))
+      assert.is_nil(label("Wandering warden of the Wilderness"))
+      assert.is_truthy(fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find("^Wandering w") ~= nil
+      end))
+    end
+  )
+
+  it("leaves the percent room for 100% at every text size, and the name what is left", function()
+    local plate = create()
+    for step, room in pairs({ [0] = 42, [6] = 61 }) do
+      plate.setLook(samples.look({ textStep = step }))
+      plate.update(target({ percent = "100%" }))
+      plate.follow()
+      local name, health = label("Aviansie"), label("100%")
+      assert.are.equal(room, health.width)
+      assert.is_true(name.x + name.width <= health.x)
+    end
+  end)
+
+  it("writes the health in the format chosen, leaving a name that no longer fits beside it cut", function()
+    local plate, client = create()
+    local model = target({ name = "Spiritual warrior", lifepoints = 12242, max = 15695 })
+    for format, text in pairs({ percent = "62%", amount = "12.2K", short = "12.2K | 62%", max = "12.2K / 15.6K" }) do
+      client.saved.setAppearance("targetPlateHealth", format)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(model)
+      plate.follow()
+      local health = label(text)
+      assert.is_truthy(health, format)
+      local name = fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find("^Spirit") ~= nil
+      end)
+      assert.are.equal(format == "percent" or format == "amount", name.content == "Spiritual warrior", format)
+      assert.is_true(name.x + name.width <= health.x, format)
+    end
+  end)
+
+  it("marks a debuff running out as the Target debuffs row does, its flash ending", function()
+    local plate, client = create()
+    client.saved.setAuraTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
+    client.saved.setAuraTimer("targetDebuffs", "alertFlash", 0x3a8dde)
+    local timers = client.saved.auraTimers("targetDebuffs")
+    plate.update(target())
+    plate.follow()
+    plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, true, timers)
+    plate.debuffs({ { sprite = 30098, text = "2", left = 2, fill = 0.1, highlight = true } }, true, timers)
+    local flash = fake.find(function(_, d)
+      return d.fill and d.rgb == 0x3a8dde
+    end)
+    assert.is_not_nil(flash)
+    local edge = fake.find(function(c, d)
+      return d.rects and d.rects[1] and d.rects[1].rgba >> 8 == 0x5fd3ff and fake.shown(c)
+    end)
+    assert.are.equal(3, edge.rects[1].h)
+    plate.step(0.5, 0.5)
+    assert.is_false(fake.shown(flash))
+  end)
+
+  it("writes nothing on a steady tick and frame", function()
+    local plate, client = create()
+    local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }
+    local timers = client.saved.auraTimers("targetDebuffs")
+    local function tick()
+      plate.update(target())
+      plate.debuffs(models, true, timers)
+      plate.step(0.02, 0.02)
+      plate.follow()
+    end
+    tick()
+    fake.writes = 0
+    tick()
+    assert.are.equal(0, fake.writes)
+  end)
+end)

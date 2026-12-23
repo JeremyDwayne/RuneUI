@@ -1,12 +1,10 @@
--- The options window's pages built as a src/options/settingspage: Nameplates, with a preview drawn from sample names;
--- Damage meter; and Windows, Action bars and Hidden interfaces, the game interfaces RuneUI changes.
+-- The options window's pages built as a src/options/settingspage: Damage meter, and Windows and Action bars, the game
+-- interfaces RuneUI changes.
 local autohide = require("src/settings/autohide")
-local bossnames = require("src/track/bossnames")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labeltable = require("src/options/labeltable")
-local plateView = require("src/elements/plate")
 local savedappearance = require("src/settings/savedappearance")
 local settingspage = require("src/options/settingspage")
 local style = require("src/settings/style")
@@ -19,8 +17,6 @@ local appearancepage = {}
 local rect = draw.rect
 local COLOURS = draw.WINDOW
 
--- The width of a font choice in a row of every family.
-local FONT_W = 104
 -- The Action bars page's table: the Fade, Opacity and Show on hover columns' widths, right to left from
 -- the row's right edge, and the width each check box centres in.
 local HOVER_COL = 120
@@ -31,12 +27,6 @@ local ACTION_BAR_NAMES = { "Main bar", "Action bar 2", "Action bar 3", "Action b
 -- What the Windows page's Game chip draws in: the game's frame and background browns.
 local GAME_SWATCHES = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 
--- The Nameplates preview's names, each with the plates colour it takes and the bottom centre it stands at.
-local SAMPLE_PLATES = {
-  { name = "Mirelle", tier = "name", x = 140, y = 70 },
-  { name = "Rasial, the First Necromancer", tier = "boss", x = 380, y = 70 },
-  { name = "Aviansie", tier = "enemy", x = 260, y = 130 },
-}
 -- The Windows page's Add window and Remove buttons, and its popup's size; the popup opens under the Overrides
 -- heading.
 local ADD_W = 120
@@ -50,54 +40,6 @@ local HEAD_BUTTON_Y = settingspage.HEADING_H - settingspage.BUTTON_H - 4
 local FRAMES = {}
 for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
-end
-
--- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
--- and the names' font, size, edge and colours, with a sample of each colour in the preview.
-function appearancepage.nameplates(page, width, height, deps, state)
-  return settingspage.create(page, width, height, deps, state, function(b)
-    local views = {}
-    for i in ipairs(SAMPLE_PLATES) do
-      views[i] = plateView.create(b.preview)
-    end
-
-    b.heading("Names")
-    b.checkSetting("Names over players' heads", "nameplates")
-    b.checkSetting("Names over enemies", "enemyNames")
-    b.checkSetting("Short boss names", "shortBossNames")
-    -- The enemies hidden from the right click menu, all shown again by the button.
-    local showAll = b.button(b.settingRow("Hidden enemies"), "", SHOW_ALL_W, function()
-      deps.saved.showNpcs()
-      b.changed()
-    end)
-
-    b.heading("Text")
-    b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
-    local size = savedappearance.TEXT_SIZE
-    b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
-    b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
-    local function plateColour(label, field)
-      b.colour(label, field, style.PLATE_COLOURS, function(value)
-        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
-      end)
-    end
-
-    b.heading("Colours")
-    plateColour("Other players", "plateNameColour")
-    plateColour("Bosses", "plateBossColour")
-    plateColour("Other enemies", "plateEnemyColour")
-
-    return function(look)
-      local count = deps.saved.hiddenNpcCount()
-      draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
-      for i, sample in ipairs(SAMPLE_PLATES) do
-        views[i].setLook(look.plates)
-        local name = look.plates.shortNames and bossnames.short(sample.name) or sample.name
-        views[i].show(name, look.plates[sample.tier])
-        views[i].place(sample.x, sample.y)
-      end
-    end
-  end)
 end
 
 -- The Action bars page: a switch over every action bar's fading and one for a hover showing them all, then whether each
@@ -137,7 +79,7 @@ function appearancepage.actionBars(page, width, height, deps, state)
       end
     end
 
-    return function(_, appearance)
+    return function(appearance)
       local barsOff = not appearance.fadeBars
       for bar, fade in ipairs(barFades) do
         fade(barsOff or not appearance["fadeBar" .. bar])
@@ -145,18 +87,7 @@ function appearancepage.actionBars(page, width, height, deps, state)
       end
       hoverAll(barsOff)
     end
-  end, true)
-end
-
--- The Hidden interfaces page: whether the game's target panel, cast bar and buff bars stay hidden while RuneUI
--- draws its own.
-function appearancepage.hidden(page, width, height, deps, state)
-  return settingspage.create(page, width, height, deps, state, function(b)
-    b.checkSetting("Hide default target panel", "hideTargetPanel")
-    b.checkSetting("Hide game cast bar", "hideCastBar")
-    b.checkSetting("Hide game buff bars", "hideBuffBars")
-    return function() end
-  end, true)
+  end)
 end
 
 -- The Damage meter page's tabs, their width and the space they take above the page under them.
@@ -198,10 +129,10 @@ function appearancepage.meter(page, width, height, deps, state)
       local fadeOpacity =
         b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
       b.button(b.settingRow("Saved boss fights"), "Fight history", SHOW_ALL_W, deps.history)
-      return function(_, appearance)
+      return function(appearance)
         fadeOpacity(appearance.meterOutOfCombat ~= "fade")
       end
-    end, true)
+    end)
     return settings.open
   end
 
@@ -335,12 +266,12 @@ function appearancepage.windows(page, width, height, deps, state)
       end,
     })
     b.popup(picker)
-    return function(_, appearance)
+    return function(appearance)
       for field, dim in pairs(dims) do
         dim(appearance[field] == "game")
       end
     end
-  end, true)
+  end)
 end
 
 return appearancepage

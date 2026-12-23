@@ -4,33 +4,22 @@
 local auralists = require("src/track/auralists")
 local editor = require("src/lib/editor")
 local savedauras = require("src/settings/savedauras")
-local style = require("src/settings/style")
 local util = require("src/lib/util")
 
 local bufftabs = {}
 
--- A tab's icon style: an appearance field and its choices, each with the value it saves, iconsOnly for one that shows
--- only while the row does not show as bars.
-local AURA_ICONS =
-  { { id = "plain", label = "Plain", value = false }, { id = "bars", label = "With bars", value = true } }
-local AURA_ICONS_STYLE = { label = "Buff icons", field = "auraBars", choices = AURA_ICONS, iconsOnly = true }
-local DEBUFF_EDGES = {}
-for i, choice in ipairs(style.DEBUFF_EDGES) do
-  DEBUFF_EDGES[i] = { id = choice.id, label = choice.label, value = choice.id }
-end
-local DEBUFF_EDGE_STYLE = { label = "Debuff border", field = "debuffEdge", choices = DEBUFF_EDGES }
-
 -- The tabs in list order, each turned on or off by the src/data/modules module it names. Each of its groups lists the
 -- entries src/track/auralists files under kind and value, and row names the HUD aura row it shows, whose size it sets
--- and whose + adds to it. find is what the tab's search lists. Display sets the icon style iconStyle, and Display and
--- Labels set one of labelRows at a time, each an aura row with its name in edit mode.
+-- and whose + adds to it. find is what the tab's search lists, hides the appearance field that keeps the game's own bar
+-- hidden, and debuffs marks a tab of them. Display and Labels set one of labelRows at a time, each an aura row with its
+-- name in edit mode.
 bufftabs.TABS = {
   {
     id = "buffs",
     label = "Buffs on you",
     module = "buffRows",
     find = { kind = "buff", empty = "Find a buff or boss" },
-    iconStyle = AURA_ICONS_STYLE,
+    hides = { field = "hideBuffBars", label = "Hide game buff bars" },
     labelRows = { { id = "combatBuffs", label = "Combat buffs" }, { id = "upkeepBuffs", label = "Upkeep buffs" } },
     groups = {
       {
@@ -42,7 +31,7 @@ bufftabs.TABS = {
       },
       {
         label = "Upkeep buffs",
-        note = "Below the player frame. K marks Keep up",
+        note = "Above the player frame. K marks Keep up",
         kind = "buff",
         value = "upkeep",
         row = "upkeepBuffs",
@@ -55,12 +44,13 @@ bufftabs.TABS = {
     label = "Debuffs on you",
     module = "playerDebuffs",
     find = { kind = "debuff", empty = "Find a debuff or boss" },
-    iconStyle = DEBUFF_EDGE_STYLE,
+    hides = { field = "hideDebuffBars", label = "Hide game debuff bars" },
+    debuffs = true,
     labelRows = { { id = "playerDebuffs", label = "Player debuffs" } },
     groups = {
       {
         label = "Tracked",
-        note = "Shown above the player frame",
+        note = "Below the player frame",
         kind = "player",
         value = true,
         row = "playerDebuffs",
@@ -73,12 +63,12 @@ bufftabs.TABS = {
     label = "You inflict",
     module = "targetDebuffs",
     find = { kind = "target", empty = "Find a debuff or ability" },
-    iconStyle = DEBUFF_EDGE_STYLE,
+    debuffs = true,
     labelRows = { { id = "targetDebuffs", label = "Target debuffs" } },
     groups = {
       {
         label = "Tracked",
-        note = "Shown above the target frame",
+        note = "Below the target frame",
         kind = "target",
         value = true,
         row = "targetDebuffs",
@@ -89,8 +79,6 @@ bufftabs.TABS = {
 }
 -- The tab whose groups are the rows an icon can be in, by the kind its settings save under.
 bufftabs.BY_KIND = { buffs = bufftabs.TABS[1], player = bufftabs.TABS[2], target = bufftabs.TABS[3] }
--- The icon styles the tabs set between them.
-bufftabs.ICON_STYLES = { AURA_ICONS_STYLE, DEBUFF_EDGE_STYLE }
 -- The most groups a tab lists.
 bufftabs.MAX_GROUPS = 3
 

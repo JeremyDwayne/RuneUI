@@ -1,19 +1,17 @@
--- The player's abilities: which the game's ability books hold and the player has unlocked, through
--- src/track/abilitybook, and which are cooling down or queued, through src/track/cooldowns.
+-- The player's abilities: which the game's ability books hold, through src/track/abilitybook, which the player has
+-- unlocked, through src/track/unlocks, and which are cooling down or queued, through src/track/cooldowns.
 local abilitybook = require("src/track/abilitybook")
 local adapter = require("src/game/adapter")
 local amulets = require("src/track/amulets")
 local cooldowns = require("src/track/cooldowns")
 local presets = require("src/data/presets")
+local unlocks = require("src/track/unlocks")
 
 local abilities = {}
 
--- saved is src/settings/settings. Returns the functions below, tracker = the src/track/cooldowns tracker and book =
--- the src/track/abilitybook book.
+-- saved is src/settings/settings. Returns the functions below, tracker = the src/track/cooldowns tracker, book = the
+-- src/track/abilitybook book and unlocks = the src/track/unlocks of the player.
 function abilities.create(saved)
-  local tracker = cooldowns.tracker(function(key)
-    return saved.fromEssence(key)
-  end)
   local essences = amulets.follower()
   -- Read one book a server tick after login.
   local book = abilitybook.create({
@@ -21,10 +19,17 @@ function abilities.create(saved)
     struct = adapter.abilityStruct,
     hasCooldown = adapter.hasCooldown,
     weapon = adapter.weaponSpecial,
+  })
+  local unlocked = unlocks.create({
     level = adapter.skillLevel,
     varbit = adapter.varbit,
     var = adapter.playerVar,
+    quest = adapter.quest,
+    struct = adapter.abilityStruct,
   })
+  local tracker = cooldowns.tracker(function(key)
+    return saved.fromEssence(key)
+  end, unlocked)
   -- Whether the abilities the player has unlocked are read again on the next server tick: after a login, a level that
   -- changed or an unlock var that changed.
   local unlocksStale = false
@@ -40,7 +45,7 @@ function abilities.create(saved)
     end
   end)
 
-  local s = { tracker = tracker, book = book }
+  local s = { tracker = tracker, book = book, unlocks = unlocked }
 
   function s.onLogin()
     unlocksStale = true
@@ -48,7 +53,7 @@ function abilities.create(saved)
   end
 
   function s.onVar(name, old, new)
-    if old ~= new and book.watches(name) then
+    if old ~= new and unlocked.watches(name) then
       unlocksStale = true
     end
     tracker.onVar(name, old, new)
@@ -57,6 +62,7 @@ function abilities.create(saved)
   -- Reads the next book, or what is unlocked again once that may have changed.
   local function readBook()
     if book.step() then
+      unlocked.read(book.rows())
       tracker.seed(book.info())
       tracker.seed(saved.known())
       -- Cooldowns running since before the plugin loaded send no change until they next fire.
@@ -68,7 +74,7 @@ function abilities.create(saved)
       end
     elseif unlocksStale then
       unlocksStale = false
-      book.relock()
+      unlocked.refresh()
     end
   end
 

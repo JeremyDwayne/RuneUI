@@ -225,7 +225,7 @@ describe("partyframe", function()
 
   it("sizes its bounds to the tier's grid, reports the change once and keeps them while hidden", function()
     local element, tracker = grid()
-    assert.are.same({ 112, 233 }, { element.bounds.w, element.bounds.h })
+    assert.are.same({ 120, 233 }, { element.bounds.w, element.bounds.h })
     assert.is_true(draws(element, tracker, reads(PARTY)))
     assert.are.same({ 256, 40 }, { element.bounds.w, element.bounds.h })
     assert.is_false(draws(element, tracker, reads(PARTY)))
@@ -250,7 +250,7 @@ describe("partyframe", function()
 
   it("keeps its bottom right corner in place as a grid growing up and left gains members", function()
     local element, tracker = grid()
-    local tiers = samples.withSelf(ROWS, { growX = "left", growY = "up" })
+    local tiers = samples.withSelf(ROWS, { grow = "leftup" })
     local function corner(group)
       tracker.read(reads(group))
       element.update(tracker.model(ME, tiers))
@@ -335,6 +335,42 @@ describe("partyframe", function()
     local name, number, tag = label("Bo"), label("5,000"), label("BT")
     assert.is_true(name.y + name.height <= tag.y)
     assert.is_true(number.y >= tag.y + tag.height)
+  end)
+
+  it(
+    "dims a member who is offline or on another world, saying which, with the window's words in the tooltip",
+    function()
+      for shown, status in pairs({ Offline = "Offline. Last world: 205", W204 = "On world: 204" }) do
+        fake.reset()
+        local element, tracker = grid()
+        local group = reads(PARTY)
+        draws(element, tracker, group)
+        group.rows[1].status = status
+        tracker.read(group)
+        element.update(tracker.model(ME, TIERS))
+        assert.are.equal(0.45, label(shown).alpha)
+        assert.is_nil(label(status))
+        fake.writes = 0
+        element.update(tracker.model(ME, TIERS))
+        assert.are.equal(0, fake.writes)
+        fake.hook(
+          fake.find(function(_, d)
+            return within(element, d) and d.hooks.ONMOUSEOVER ~= nil
+          end),
+          "ONMOUSEOVER"
+        )
+        assert.is_truthy(label(status))
+      end
+    end
+  )
+
+  it("says Far of a member who is away where the group window's words are too wide for the cell", function()
+    local element, tracker = grid()
+    local group = reads(PARTY)
+    group.rows[1].status = "Somewhere else entirely"
+    draws(element, tracker, group)
+    assert.is_truthy(label("Far"))
+    assert.is_nil(label("Somewhere else entirely"))
   end)
 
   it("shows name, number, tag and leader icon, a dashed edge on a dead cell and a dimmed far cell", function()

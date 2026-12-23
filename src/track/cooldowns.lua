@@ -6,6 +6,8 @@ local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local specials = require("src/track/specials")
 local spirits = require("src/data/spirits")
+local unlocks = require("src/track/unlocks")
+local util = require("src/lib/util")
 
 local cooldowns = {}
 
@@ -55,14 +57,13 @@ local NECRO_WEAPON = "WEAPON_NECRO_"
 local SPECIAL_SLOT = id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7
 local ESSENCE_SLOT = id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX
 
--- Abilities with two charges, each recharging on its own timer of RECHARGE_TICKS. The base var pair ends when
--- the first charge returns and the _CHARGE2 pair when the second does.
+-- Abilities with two charges once the player has unlocked the second, each recharging on its own timer. The base var
+-- pair ends when the first charge returns and the _CHARGE2 pair when the second does.
 local CHARGES = { MAGIC_SURGE = true, RANGED_ESCAPE = true }
-local RECHARGE_TICKS = 17
 
--- Abilities cast in stages, by stage count. Each recast opens with COMBATV2_ABILITY_<KEY>_RECAST_<n>_ACTIVE
--- and a short lockout var pair, while the base pair holds the cooldown after the last stage.
-local RECASTS = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
+-- Abilities cast in stages. Each recast opens with COMBATV2_ABILITY_<KEY>_RECAST_<n>_ACTIVE and a short lockout var
+-- pair, while the base pair holds the cooldown after the last stage.
+local STAGES = ids.STAGES
 
 -- Ticks the global cooldown runs after COMBATV2_GLOBAL_COOLDOWN_START, unless COMBATV2_GLOBAL_COOLDOWN_END
 -- names a later tick.
@@ -117,7 +118,7 @@ end
 local function nameFromKey(key)
   local words = {}
   for word in key:gmatch("[^_]+") do
-    words[#words + 1] = word:sub(1, 1) .. word:sub(2):lower()
+    words[#words + 1] = util.sentence(word)
   end
   table.remove(words, 1)
   return table.concat(words, " ")
@@ -145,11 +146,68 @@ local function secondsLeft(ticks)
   return math.ceil(ticks * 6 / 10)
 end
 
+-- The ticks one charge of a, what a tracker knows of an ability in CHARGES, takes to return: from the latest use of
+-- either charge to the end of the _CHARGE2 pair, which each use moves. The Mobile perk halves it. nil before a use.
+local function rechargeTicks(a)
+  local used = math.max(a.start or 0, a.chargedStart or 0)
+  return used > 0 and a.charged ~= nil and a.charged > used and a.charged - used or nil
+end
+
+-- What a tile shows of the charges of a, an ability in CHARGES. Returns each as { remaining, length } in seconds, the
+-- soonest back first and remaining 0 for one ready to use, then how many are left, and the ticks one takes. The number
+-- is nil with none left, as the time until the next says so, and for a player with one charge. first and second are the
+-- ticks until its base and _CHARGE2 pairs end, second nil for that player, and took the length of the base pair.
+local function chargesLeft(a, first, second, took)
+  local ends, count = { first }, nil
+  if second ~= nil then
+    ends[2] = math.max(first, second)
+    took = rechargeTicks(a) or took
+    count = first <= 0 and (second <= 0 and "2" or "1") or nil
+  end
+  local charges = {}
+  for i, ticks in ipairs(ends) do
+    ticks = math.max(ticks, 0)
+    charges[i] = { remaining = ticks * 6 / 10, length = math.max(took or 1, ticks) * 6 / 10 }
+  end
+  return charges, count, took
+end
+
+-- The action bar slot in slots showing a by icon, else by the first of its forms one shows, with that form. With no
+-- such slot, nil and the form the player has where icon is the other's: greater is a src/track/unlocks greater, true or
+-- false only for an ability with a base and a greater form.
+local function barSlot(a, icon, slots, greater)
+  local slot = icon and slots[icon]
+  if slot ~= nil then
+    return slot
+  end
+  for _, form in ipairs(a.forms or NO_FORMS) do
+    if slots[form.icon] ~= nil then
+      return slots[form.icon], form
+    end
+  end
+  if greater ~= nil and a.forms ~= nil and a.forms[greater and 1 or 2].icon == icon then
+    return nil, a.forms[greater and 2 or 1]
+  end
+end
+
+-- The name of the struct that describes ability a while its tile shows icon, for src/game/adapter abilityInfo: that of
+-- the form with the icon, such as Greater Sunshine's, or for an icon no form has, such as a cosmetic override's, that
+-- of the form the player has. greater is as barSlot takes it.
+local function structOf(a, icon, greater)
+  for _, form in ipairs(a.forms or NO_FORMS) do
+    if form.icon == icon then
+      return form.struct or a.struct
+    end
+  end
+  return greater and a.forms ~= nil and a.forms[2].struct or a.struct
+end
+
 -- Returns a tracker. onVar takes every numeric var change and onTick runs once per server tick. changed() reports
 -- once whether a cooldown, the global cooldown, the queued ability or the weapon style changed since the last call.
 -- fromEssence(key), which may be left out, says whether the player uses a weapon special from an Essence of Finality
--- rather than from its weapon.
-function cooldowns.tracker(fromEssence)
+-- rather than from its weapon, and unlocked is what they have unlocked, a src/track/unlocks, or everything for nil.
+function cooldowns.tracker(fromEssence, unlocked)
+  unlocked = unlocked or unlocks.create({})
   local abilities = {}
   local special = specials.tracker(abilities)
   local now = nil
@@ -255,6 +313,8 @@ function cooldowns.tracker(fromEssence)
     if edge == "START" then
       if key == base then
         a.start = new
+      elseif not recast then
+        a.chargedStart = new
       end
       -- START holds the tick the ability fired. One behind the clock is a running cooldown another ability shortened,
       -- as Piercing Shot does Snipe's.
@@ -280,17 +340,22 @@ function cooldowns.tracker(fromEssence)
     tracker.onVar(name, nil, value, true)
   end
 
-  -- The cooldown that started this tick for the just-used ability: the only one, or the one whose key
-  -- matches the struct's when an ability starts several, such as a conjure and its command.
+  -- The cooldown that started this tick for the just-used ability: the one with its key, as when an ability starts
+  -- several, such as a conjure and its command, or else the only one. A basic attack started none, and an ability with
+  -- a tile of its own, or a recast of one, did not start another's. Only the cooldown every combat spell shares takes
+  -- the name of a spell with its own tile.
   local function startedBy(info)
-    if #startedThisTick == 1 then
-      return startedThisTick[1]
-    end
+    local used = ids.COOLDOWN_KEYS[info.key] or info.key
     for _, key in ipairs(startedThisTick) do
-      if key == info.key then
+      if key == used then
         return key
       end
     end
+    if #startedThisTick ~= 1 or ids.isBasicAttack(used) then
+      return nil
+    end
+    local only = startedThisTick[1]
+    return (only == ids.SHARED_SPELL_KEY or abilities[cooldowns.baseKey(used)] == nil) and only or nil
   end
 
   -- Names a cooldown that started this tick from the just-used ability, which readJustUsed gives as { key, name, icon
@@ -356,9 +421,10 @@ function cooldowns.tracker(fromEssence)
     return weaponStyle or abilityStyle
   end
 
-  -- Restores names and icons, { [key] = { name, icon, forms, weapon } }. A missing field
-  -- keeps the one seeded before, so learned names can follow src/data/presets. forms lists { name, icon } for
-  -- every form the ability's bar slot can show, such as Greater Sunshine, and weapon names a weapon special's weapon.
+  -- Restores names and icons, { [key] = { name, icon, forms, weapon, struct } }. A missing field keeps the one seeded
+  -- before, so learned names can follow src/data/presets. forms lists { name, icon, struct } for every form the
+  -- ability's bar slot can show, such as Greater Sunshine, weapon names a weapon special's weapon, and struct what
+  -- describes the ability where key does not.
   function tracker.seed(saved)
     special.renamed()
     for key, info in pairs(saved) do
@@ -366,6 +432,7 @@ function cooldowns.tracker(fromEssence)
       a.name = info.name or a.name
       a.icon = info.icon or a.icon
       a.forms = info.forms or a.forms
+      a.struct = info.struct or a.struct
       a.weapon = info.weapon and info.weapon:lower() or a.weapon
     end
   end
@@ -426,18 +493,24 @@ function cooldowns.tracker(fromEssence)
     end
   end
 
-  -- Whether the tile with key shows for slots, as tracker.tiles takes them: the special attack's, the Essence of
-  -- Finality's and an item's only while an action bar holds them, as no level or unlock says the player has them.
+  -- Whether the tile with key shows for slots, as tracker.tiles takes them: an ability's once the player has unlocked
+  -- it or while an action bar holds it, and the special attack's, the Essence of Finality's and an item's only while
+  -- one does, as no level or unlock says the player has them.
   function tracker.onBar(key, slots)
     if key:sub(1, #ITEM) == ITEM then
       local a = abilities[key]
       return a ~= nil and slots[a.icon] ~= nil
     end
-    return key ~= SPECIAL and key ~= ESSENCE or specialSlot(key, slots) ~= nil
+    if key == SPECIAL or key == ESSENCE then
+      return specialSlot(key, slots) ~= nil
+    end
+    local a = abilities[key]
+    return unlocked.unlocked(key) or a ~= nil and barSlot(a, a.icon, slots) ~= nil
   end
 
   -- The key of the ability the tile with key stands for: for a conjure or its command, the one the action bar's slot
-  -- holds, or with neither on a bar, the command while the spirit's buff runs and else the conjure.
+  -- holds, or with neither on a bar, the command while the spirit's buff runs, once the player has it, and else the
+  -- conjure.
   local function standsFor(key, slots, buffs)
     local keys = SPIRITS[key]
     local conjure = keys and abilities[keys.conjure] or NO_COOLDOWN
@@ -446,7 +519,7 @@ function cooldowns.tracker(fromEssence)
       return key
     end
     local up = slots[command.icon] ~= nil
-    if not up and slots[conjure.icon] == nil and buffs ~= nil then
+    if not up and slots[conjure.icon] == nil and buffs ~= nil and unlocked.unlocked(keys.command) then
       up = buffmatch.find(buffs, keys.conjure) ~= nil
     end
     return up and keys.command or keys.conjure
@@ -470,45 +543,31 @@ function cooldowns.tracker(fromEssence)
       timed = special.essenceCooldown(tracker.style())
     end
     local left = ticksTo(timed.finish)
-    local cooldown = (timed.start ~= nil and timed.finish ~= nil and timed.finish > timed.start)
-        and secondsLeft(timed.finish - timed.start)
+    local took = timed.start ~= nil
+        and timed.finish ~= nil
+        and timed.finish > timed.start
+        and timed.finish - timed.start
       or nil
     local count = nil
     local charges = nil
-    local recharge = nil
     local spender = stacks[key]
     if spender ~= nil then
       count = tostring(spender.count)
     elseif CHARGES[key] then
-      local second = ticksTo(a.charged)
-      charges = 2
-      if left > 0 then
-        charges = 0
-      elseif second > 0 then
-        charges = 1
-      end
-      count = tostring(charges)
-      if charges < 2 then
-        local returning = charges == 0 and left or second
-        recharge = { remaining = returning * 6 / 10, length = RECHARGE_TICKS * 6 / 10 }
-      end
-      cooldown = secondsLeft(RECHARGE_TICKS)
-    elseif RECASTS[key] and a.stage ~= nil then
-      -- An open stage counts down its own lockout, as "2/3".
+      local second = not unlocked.oneCharge(key) and ticksTo(a.charged) or nil
+      charges, count, took = chargesLeft(a, left, second, took)
+    elseif STAGES[key] and a.stage ~= nil then
+      -- An open stage counts down its own lockout, as "2/3", or "2/2" without the last cast unlocked.
       left = ticksTo(a.lockout)
-      count = (a.stage + 1) .. "/" .. RECASTS[key]
+      count = (a.stage + 1) .. "/" .. math.max(a.stage + 1, unlocked.casts(key))
     end
     local slot = specialSlot(key, slots)
     if slot == nil then
-      slot = icon and slots[icon]
-    end
-    -- With no slot of its own, the tile takes the first form a slot does show.
-    for _, form in ipairs(slot == nil and a.forms or NO_FORMS) do
-      if slots[form.icon] ~= nil then
-        name = form.name
-        icon = form.icon
-        slot = slots[form.icon]
-        break
+      -- With no slot of its own, the tile takes the first form a slot does show, or with none the one the player has.
+      local form
+      slot, form = barSlot(a, icon, slots, unlocked.greater(key))
+      if form ~= nil then
+        name, icon = form.name, form.icon
       end
     end
     -- The queued ability's slot, which a weapon special's tile shares with the special attack's.
@@ -539,20 +598,28 @@ function cooldowns.tracker(fromEssence)
       debuff = debuff,
       upkeep = upkeep,
       -- Whether the ability is cast in stages.
-      recast = RECASTS[key] ~= nil,
+      recast = STAGES[key] ~= nil,
       icon = icon,
       keybind = slot and slot.keybind or nil,
       usable = not slot or slot.usable,
       ready = left <= 0,
       remaining = left > 0 and left * 6 / 10 or nil,
-      cooldown = cooldown,
+      cooldown = took and secondsLeft(took),
       count = count,
-      -- Charges left, and below two { remaining, length } in seconds for the next.
       charges = charges,
-      recharge = recharge,
       stacks = spender,
       queued = waiting ~= nil and slot == waiting,
     }
+  end
+
+  -- The name of the struct that describes the ability with key while its tile shows icon, or key with none known.
+  function tracker.structOf(key, icon)
+    return structOf(abilities[key] or NO_COOLDOWN, icon, unlocked.greater(key)) or key
+  end
+
+  -- The name of the ability with key itself, where its tile can stand for another, as a command's does for its conjure.
+  function tracker.name(key)
+    return (abilities[key] or NO_COOLDOWN).name or nameFromKey(key)
   end
 
   -- The src/track/auras model of the running buff of the ability with key, found by src/track/buffmatch through

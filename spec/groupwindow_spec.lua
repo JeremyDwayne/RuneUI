@@ -425,10 +425,13 @@ describe("groupwindow.spread", function()
 end)
 
 describe("groupwindow.hold", function()
+  -- The rows of two members, as src/game/adapter reads them.
+  local TWO = { { last = 23 }, { last = 46 } }
+
   it("makes the window, its rows and its frame transparent, and restores each one's alpha", function()
     local window, frame, labels, fill = loadGroupWindow()
     assert.is_false(groupwindow.isHeld())
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.is_true(groupwindow.isHeld())
     assert.is_false(window[18].hidden)
     -- The list tabs, which the client places inside strip 10 wherever that is, are hidden throughout, and so
@@ -437,7 +440,7 @@ describe("groupwindow.hold", function()
     assert.is_true(frame[528].hidden)
     assert.is_nil(frame[523].hidden)
     assert.is_nil(frame[533].hidden)
-    groupwindow.hold(true, 2, true)
+    groupwindow.hold(true, TWO, true)
     assert.are.same({ 0, 0, 0, 0 }, { window[11].alpha, window[20].alpha, labels[0].alpha, labels[46].alpha })
     assert.are.same({ 0, 0, 0, 1 }, { frame[523].alpha, frame[528].alpha, fill.alpha, frame[533].alpha })
     assert.is_true(window[18].hidden)
@@ -452,11 +455,11 @@ describe("groupwindow.hold", function()
 
   it("leaves a closed window's frame parts shown, transparent only, as the client insets by them on opening", function()
     local _, frame = loadGroupWindow()
-    groupwindow.hold(true, 0, false)
+    groupwindow.hold(true, {}, false)
     assert.are.same({ false, 0 }, { frame[528].hidden == true, frame[528].alpha })
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.is_true(frame[528].hidden)
-    groupwindow.hold(true, 0, false)
+    groupwindow.hold(true, {}, false)
     assert.are.same({ false, 0 }, { frame[528].hidden, frame[528].alpha })
     groupwindow.hold(false)
   end)
@@ -467,9 +470,9 @@ describe("groupwindow.hold", function()
     local function hidden()
       return { window[0].hidden, window[10].hidden, window[18].hidden }
     end
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.are.same({ true, false, false }, hidden())
-    groupwindow.hold(true, 0, false, false)
+    groupwindow.hold(true, {}, false, false)
     assert.are.same({ true, true, true }, hidden())
     groupwindow.hold(false)
     assert.are.same({ false, false, false }, hidden())
@@ -478,9 +481,9 @@ describe("groupwindow.hold", function()
   it("shows a strip again that the client showed while it was held, such as on joining a group", function()
     local window = loadGroupWindow()
     window[0] = { hidden = true }
-    groupwindow.hold(true, 0, true, true)
+    groupwindow.hold(true, {}, true, true)
     window[0].hidden = false
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.is_true(window[0].hidden)
     groupwindow.hold(false)
     assert.is_false(window[0].hidden)
@@ -488,10 +491,10 @@ describe("groupwindow.hold", function()
 
   it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
     local _, _, labels = loadGroupWindow()
-    groupwindow.hold(true, 0, true, true)
+    groupwindow.hold(true, {}, true, true)
     -- The client builds its text for a player in no group.
     labels[0].alpha = 1
-    groupwindow.hold(true, 0, true, true)
+    groupwindow.hold(true, {}, true, true)
     assert.are.equal(0, labels[0].alpha)
     groupwindow.hold(false)
     assert.are.equal(1, labels[0].alpha)
@@ -529,7 +532,7 @@ describe("groupwindow.hold", function()
     areas[0].clickthrough, areas[1].clickthrough = nil, nil
     counted(areas[0], true)
     counted(areas[1], true)
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.are.same({ true, false, false, false }, {
       frame[523].clickthrough,
       window[18].clickthrough,
@@ -538,11 +541,11 @@ describe("groupwindow.hold", function()
     })
     assert.are.equal(3, writes())
     assert.are.same({ true, 0 }, { window[10].clickthrough, window[10].writes })
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.are.equal(3, writes())
     -- The client puts the frame back, as on a rebuild.
     frame[523].clickthrough = false
-    groupwindow.hold(true, 2, true, true)
+    groupwindow.hold(true, TWO, true, true)
     assert.is_true(frame[523].clickthrough)
     groupwindow.hold(false)
     assert.are.same({ false, false, true, true }, {
@@ -555,7 +558,7 @@ describe("groupwindow.hold", function()
 
   it("makes a row transparent again on the frame after the client shows it, for any listed member", function()
     local window, _, labels = loadGroupWindow()
-    groupwindow.hold(true, 2)
+    groupwindow.hold(true, TWO)
     labels[46].alpha = 1
     window[20].alpha = 1
     groupwindow.keep()
@@ -564,9 +567,20 @@ describe("groupwindow.hold", function()
     assert.are.same({ 1, 0.5 }, { labels[46].alpha, window[20].alpha })
   end)
 
+  it("sees a row the client shows again after a member goes offline, whose own row is shorter", function()
+    local _, _, labels = loadGroupWindow()
+    labels[39] = { categoryID = 0, dynamicID = 39, alpha = 1 }
+    groupwindow.hold(true, TWO)
+    groupwindow.hold(true, { { last = 16 }, { last = 39 } })
+    labels[39].alpha = 1
+    groupwindow.keep()
+    assert.are.equal(0, labels[39].alpha)
+    groupwindow.restore()
+  end)
+
   it("writes only the parts the client showed again, leaving one already transparent alone", function()
     local window, _, labels = loadGroupWindow()
-    groupwindow.hold(true, 2)
+    groupwindow.hold(true, TWO)
     local base, writes = window[11], 0
     window[11] = setmetatable({}, {
       __index = base,

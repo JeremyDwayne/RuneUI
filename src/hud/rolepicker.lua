@@ -177,7 +177,7 @@ function rolepicker.create(root, deps)
       local tag = reason == ui.InputFieldActionResult.SUBMIT and (contents or ""):match("^%s*(.-)%s*$") or ""
       if tag ~= "" and util.indexOf(deps.tags(name), tag) == nil then
         toggle(tag)
-        field.content = ""
+        draw.set(field, "content", "")
       end
     end)
   end

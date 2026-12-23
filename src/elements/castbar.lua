@@ -4,6 +4,8 @@ local castbar = {}
 
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
+local boxborder = require("src/elements/boxborder")
+local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 
@@ -62,11 +64,11 @@ local FLASH_LEVELS = { 1, 0.8, 0.65 }
 -- fill smoothly up to the next server tick, and hides the bar once its last tick runs out.
 function castbar.create(root)
   local layer = draw.new(ui.Layer, root)
-  local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  local border = boxborder.create(layer)
   local track = rect(layer, COLOURS.track, 1, 1, 0, 0)
-  -- The bar's left edge and width, right of the icon, set by resize.
-  local barX = 0
-  local barWidth = 0
+  -- How far in from the bar's edges what it holds goes, and the fill's left edge and width, right of the icon, set by
+  -- resize.
+  local edge, barX, barWidth = 1, 0, 0
   local fill = draw.bar(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
   local marks = {}
   for i = 1, MAX_HITS do
@@ -85,14 +87,19 @@ function castbar.create(root)
   local flashLeft = 0
   local iconBack = rect(layer, tileicon.BACKGROUND, 1, 1, 0, 0)
   local icon = draw.new(ui.Sprite, layer)
-  icon:SetPos(1, 1)
+  border.cover()
   local name = draw.edgedText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local time = draw.edgedText(layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   local bar
-  -- The bar's part of the look shown and its width.
-  local own, width = nil, 0
+  -- The bar's part of the look shown, its width and its border's shape.
+  local own, width, shape = nil, 0, nil
+
+  -- The fill's colour for a channel model: the bar's own, or in Combat style the ability's.
+  local function castRgb(model)
+    return own.rgb or colour.with(CAST_COLOURS[model.style] or CAST_COLOUR, own.opacity)
+  end
   -- Every component the cancel fade dims. Marks hide on a cancel, so they are left out.
-  local faded = { border, track, iconBack, icon, name, time }
+  local faded = { track, iconBack, icon, name, time, table.unpack(border.parts) }
   for _, part in ipairs(fill.parts) do
     faded[#faded + 1] = part
   end
@@ -124,7 +131,7 @@ function castbar.create(root)
         placed = placed + 1
         markAt[placed] = at
         local share = at / model.duration
-        pos(marks[placed], barX + math.floor(barWidth * (model.isCast and share or 1 - share) + 0.5), 1)
+        pos(marks[placed], barX + math.floor(barWidth * (model.isCast and share or 1 - share) + 0.5), edge)
       end
     end
     for i, mark in ipairs(marks) do
@@ -159,14 +166,14 @@ function castbar.create(root)
     end
   end
 
-  -- Puts the spark's core at edge, hiding any part of it left of the fill.
-  local function placeSpark(edge)
-    local x = edge - sparkWidth
-    pos(spark, x, 1)
+  -- Puts the spark's core at stop, hiding any part of it left of the fill.
+  local function placeSpark(stop)
+    local x = stop - sparkWidth
+    pos(spark, x, edge)
     for i, strip in ipairs(glow) do
       set(strip, "hidden", x + i - 1 < barX)
     end
-    set(core, "hidden", edge - SPARK_CORE < barX)
+    set(core, "hidden", stop - SPARK_CORE < barX)
   end
 
   -- Fills the bar to the share of a cast spent or of a channel left, moves the spark to its edge and shades the
@@ -239,7 +246,7 @@ function castbar.create(root)
       set(icon, "sprite", model.icon)
     end
     set(name, "content", model.name or "")
-    fill.setColour(own.rgb or CAST_COLOURS[model.style] or CAST_COLOUR)
+    fill.setColour(castRgb(model))
     set(spark, "hidden", false)
     if model.start ~= placedFor or (model.hits and #model.hits) ~= placedHits or model.isCast ~= placedCast then
       placeMarks(model)
@@ -275,13 +282,16 @@ function castbar.create(root)
 
   -- Sizes every part for a w by h bar, the icon a square filling its height, and redraws a running channel.
   local function resize(w, h)
-    local inner = h - 2
-    barX = inner + 2
-    barWidth = w - inner - 3
+    edge = border.place(0, 0, w, h, shape)
+    local inner = h - 2 * edge
+    barX = edge + inner + 1
+    barWidth = w - barX - edge
     draw.size(layer, w, h)
-    draw.size(border, w, h)
-    draw.size(track, w - 2, inner)
-    fill.setBox(barX, 1, barWidth, inner)
+    for _, part in ipairs({ track, iconBack, icon }) do
+      pos(part, edge, edge)
+    end
+    draw.size(track, w - 2 * edge, inner)
+    fill.setBox(barX, edge, barWidth, inner)
     for _, mark in ipairs(marks) do
       draw.size(mark, 1, inner)
     end
@@ -300,21 +310,21 @@ function castbar.create(root)
 
   -- The fills are all dark, so Auto keeps the text light.
   bar = barshell.create(layer, "castbar", function(newOwn, look, newWidth)
-    local resized = own == nil or width ~= newWidth or own.height ~= newOwn.height
-    own, width = newOwn, newWidth
+    local resized = own == nil or width ~= newWidth or own.height ~= newOwn.height or shape ~= newOwn.border
+    own, width, shape = newOwn, newWidth, newOwn.border
     if resized then
       resize(width, own.height)
     end
     fill.setTexture(own.texture)
     if current ~= nil then
-      fill.setColour(own.rgb or CAST_COLOURS[current.style] or CAST_COLOUR)
+      fill.setColour(castRgb(current))
     end
-    local inner = own.height - 2
+    local inner = own.height - 2 * edge
     for label, labelID in pairs({ [name] = "name", [time] = "time" }) do
       local text = hudparts.resolve(own.labels[labelID], look, ROLE, own.family)
       local w = labelID == "time" and CAST_TIME_W or math.max(0, width - barX - LABEL_PAD - CAST_TIME_W)
       local spot = { w = w, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
-      hudparts.placeLabel(label, text.setting, spot, barX, 1, barWidth, inner)
+      hudparts.placeLabel(label, text.setting, spot, barX, edge, barWidth, inner)
       hudparts.styleFont(label, text.font, look, false, text.rgb)
       set(label, "hidden", not text.on)
     end

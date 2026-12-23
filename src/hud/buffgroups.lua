@@ -18,6 +18,8 @@ function buffgroups.create(deps)
   local matched = nil
   local models = {}
   local sources = {}
+  -- The borders of each one's debuffs, by kind.
+  local edges = {}
 
   -- Makes the elements match the saved groups that hold buffs. Returns whether one came, went or changed its bounds.
   local function match()
@@ -32,7 +34,7 @@ function buffgroups.create(deps)
       end
     end
     local moved = view.match(elements, names, wanted, function(name)
-      models[name], sources[name] = {}, {}
+      models[name], sources[name], edges[name] = {}, {}, {}
       return deps.create(name, saved.buffGroup(name))
     end)
     names = wanted
@@ -89,7 +91,9 @@ function buffgroups.create(deps)
       end
       local element = elements[name]
       element.inUse = shown
-      if element.update(list, asBars, saved.auraTimers(name), from) then
+      local own = edges[name]
+      own.player, own.target = saved.rowTile(name, "border", "player"), saved.rowTile(name, "border", "target")
+      if element.update(list, asBars, saved.auraTimers(name), from, own) then
         moved = true
       end
     end

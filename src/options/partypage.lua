@@ -1,11 +1,13 @@
 -- The options window's Party page: the switch for the party frames and the sidebar, and the list of group
--- sizes beside the chosen one's preview and three tabs: Settings, with its cell size, fill, growth, colour and text,
+-- sizes beside the chosen one's preview and three tabs: Settings, with its cell size, way to grow, colour and text,
 -- Labels, with the table of its cells' labels, and Tags, with where a member's tags sit. Labels and Tags are built on
 -- their first visit.
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grows = require("src/lib/grows")
+local growrows = require("src/options/growrows")
 local labeltable = require("src/options/labeltable")
 local party = require("src/track/party")
 local savedparty = require("src/settings/savedparty")
@@ -14,6 +16,7 @@ local style = require("src/settings/style")
 local tabs = require("src/ui/tabs")
 local tagmap = require("src/options/tagmap")
 local tagplaces = require("src/lib/tagplaces")
+local tooltip = require("src/ui/tooltip")
 
 local partypage = {}
 
@@ -44,20 +47,6 @@ local ROW_H = 34
 -- The group sizes each tier covers, as the list says them, and how many members its preview has.
 local SIZES = { duo = "2 players", party = "3 to 5 players", large = "6 to 7 players", raid = "8 or more players" }
 local SAMPLE_SIZES = { duo = 2, party = 5, large = 7, raid = 8 }
--- The ways a grid fills, and the directions it grows in with the growY and growX of each.
-local FILLS = { { id = "rows", label = "Rows" }, { id = "columns", label = "Columns" } }
-local GROWS = {
-  { id = "downright", label = "Down and right", growY = "down", growX = "right" },
-  { id = "downleft", label = "Down and left", growY = "down", growX = "left" },
-  { id = "upright", label = "Up and right", growY = "up", growX = "right" },
-  { id = "upleft", label = "Up and left", growY = "up", growX = "left" },
-}
--- The tier setting that caps a line of cells, by how the grid fills, and its label.
-local LINES = {
-  rows = { field = "columns", label = "Max per row" },
-  columns = { field = "rows", label = "Max per column" },
-}
-
 -- The player, and the preview's group in the window's order: a leader tagged as the base tank and more, the player, a
 -- member low on lifepoints with three tags, and one out of view with none among them.
 local OWN = { name = "Mirelle", lifepoints = 9372, max = 13200 }
@@ -75,15 +64,6 @@ local MEMBERS = {
   { name = "Ysolde", lifepoints = "11200/12500" },
   { name = "Hask", lifepoints = "6100/12000" },
   { name = "Corwin", lifepoints = "9900/9900" },
-}
--- The preview's cells show no tooltip.
-local function nothing() end
-local NO_TOOLTIP = {
-  show = nothing,
-  hide = nothing,
-  hover = function()
-    return { add = nothing, clear = nothing }
-  end,
 }
 
 -- A src/track/party tracker holding the first count MEMBERS.
@@ -145,7 +125,7 @@ function partypage.create(page, width, height, deps, state)
 
   local stage = controls.stage(page, DETAIL_X, PREVIEW_Y, detailW, PREVIEW_H)
   local stageW, stageH = detailW - 2, PREVIEW_H - 2
-  local preview = deps.view.partyGrid(stage, NO_TOOLTIP)
+  local preview = deps.view.partyGrid(stage, tooltip.NONE)
   local groups = {}
   for id, count in pairs(SAMPLE_SIZES) do
     groups[id] = sampleGroup(count)
@@ -179,9 +159,9 @@ function partypage.create(page, width, height, deps, state)
     return { min = range[1], max = range[2] }
   end
 
-  -- The setting that caps a line of cells, a LINES entry.
-  local function line()
-    return LINES[chosen().fill]
+  -- The setting that caps a line of cells, the most columns in a row or the most rows in a column.
+  local function lineLimit()
+    return grows.BY_ID[chosen().grow].column and "rows" or "columns"
   end
 
   local box = { x = DETAIL_X, y = HEAD_Y, w = detailW, rowH = ROW_H }
@@ -194,35 +174,17 @@ function partypage.create(page, width, height, deps, state)
       { kind = "heading", label = "Cells" },
       tier("stepper", "Width", "w", { limits = limits("w") }),
       tier("stepper", "Height", "h", { limits = limits("h") }),
-      tier("dropdown", "Fill", "fill", { choices = FILLS }),
-      tier(
-        "stepper",
-        function()
-          return line().label
-        end,
-        nil,
-        {
+      growrows.create(tier, "Max", { name = "grow", row = { choices = grows.WAYS } }, {
+        row = {
           limits = limits("columns"),
           get = function()
-            return chosen()[line().field]
+            return chosen()[lineLimit()]
           end,
           set = function(n)
-            saved.setPartyTier(state.tier, line().field, n)
+            saved.setPartyTier(state.tier, lineLimit(), n)
             changed()
           end,
-        }
-      ),
-      tier("dropdown", "Grow", nil, {
-        choices = GROWS,
-        get = function()
-          return chosen().growY .. chosen().growX
-        end,
-        set = function(id)
-          local picked = style.find(GROWS, id)
-          saved.setPartyTier(state.tier, "growY", picked.growY)
-          saved.setPartyTier(state.tier, "growX", picked.growX)
-          changed()
-        end,
+        },
       }),
       tier("check", "Show my frame", "showSelf"),
       tier("colour", "Colour", "colour", {
@@ -232,10 +194,11 @@ function partypage.create(page, width, height, deps, state)
         end,
         health = tier(nil, nil, "healthColour"),
       }),
+      tier("dropdown", "Border", "border", { choices = style.OWN_BORDERS }),
       {
         kind = "foot",
         build = function(y)
-          local copy = "Copy colour, text and labels to every size"
+          local copy = "Copy look and labels to every size"
           controls.askButton(parent, copy, "Click to copy", DETAIL_X, y + 10, 310, BUTTON_H, function()
             popup.close()
             saved.copyPartyLook(state.tier)

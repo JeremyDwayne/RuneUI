@@ -13,7 +13,8 @@ local view = require("src/elements/view")
 local hudshot = {}
 
 hudshot.FIXTURES = {
-  defaults = {},
+  -- A new profile in square borders, which the others keep from their save.
+  defaults = { upgraded = { version = 21 }, appearance = { hudBorder = "square" } },
   -- Keybinds and seconds off on Major, a large added bar, own text sizes, a larger HUD text step, and Outline on a
   -- font with no outlined copy.
   older = {
@@ -91,8 +92,7 @@ local function tiles()
       keybind = "T",
       ready = true,
       count = "1",
-      charges = 1,
-      recharge = { remaining = 6, length = 10.2 },
+      charges = { { remaining = 0, length = 10.2 }, { remaining = 6, length = 10.2 } },
     },
     { key = "A6", name = "No icon", initials = "NI", keybind = "Y", ready = true },
   }

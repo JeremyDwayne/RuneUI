@@ -2,10 +2,11 @@ local auras = require("src/track/auras")
 local cooldowns = require("src/track/cooldowns")
 local frames = require("src/track/frames")
 local presets = require("src/data/presets")
+local unlocks = require("src/track/unlocks")
 
 local CB = "COMBATV2_COOLDOWN_MAGIC_CONCENTRATED_BLAST"
 local DB = "COMBATV2_COOLDOWN_MAGIC_DRAGON_BREATH"
-local BLAST = { name = "Concentrated Blast", icon = 13309 }
+local BLAST = { key = "MAGIC_GREATER_CONCENTRATED_BLAST", name = "Concentrated Blast", icon = 13309 }
 
 local function noAbility()
   return nil
@@ -669,7 +670,11 @@ describe("cooldowns.tracker", function()
   end)
 
   it("shows a conjure and its command as the one the action bar's slot holds, with its key and cooldown", function()
-    local tracker = cooldowns.tracker()
+    local unlocked, locked = unlocks.create({}), {}
+    function unlocked.unlocked(key)
+      return not locked[key]
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
     tracker.seed({
       NECROMANCY_CONJURE_PUTRID_ZOMBIE = { name = "Conjure Putrid Zombie", icon = 34173 },
       NECROMANCY_COMMAND_PUTRID_ZOMBIE = { name = "Command Putrid Zombie", icon = 34167 },
@@ -704,6 +709,9 @@ describe("cooldowns.tracker", function()
     assert.are.equal(conjure[1], shown({})[1])
     running = { sprite = 1, text = "50" }
     assert.are.equal(command[1], shown({})[1])
+    locked.NECROMANCY_COMMAND_PUTRID_ZOMBIE = true
+    assert.are.equal(conjure[1], shown({})[1])
+    assert.are.equal(command[1], shown({ [34167] = {} })[1])
   end)
 
   it("keeps a seeded name when a later seed gives only an icon", function()
@@ -761,18 +769,27 @@ describe("cooldowns.tracker charges and recast stages", function()
     return tracker.tiles({ "MAGIC_SURGE" }, {})[1]
   end
 
+  -- What a tile of tracker's says of its charges: { ready, seconds left, count, then the seconds left and the length
+  -- of each }.
+  local function chargeState(tile)
+    local out = { tile.ready, tile.remaining or false, tile.count or false }
+    for _, charge in ipairs(tile.charges) do
+      out[#out + 1] = charge.remaining
+      out[#out + 1] = charge.length
+    end
+    return out
+  end
+
   it("stays ready with one charge left while the second recharges", function()
     local tracker = cooldowns.tracker()
     fire(tracker, SURGE .. "_CHARGE2", 43418, 17)
     tracker.onTick(noAbility)
-    local tile = surge(tracker)
-    assert.are.same({ true, "1", 9.6, 10.2 }, { tile.ready, tile.count, tile.recharge.remaining, tile.recharge.length })
+    assert.are.same({ true, false, "1", 0, 10.2, 9.6, 10.2 }, chargeState(surge(tracker)))
     ticks(tracker, 16)
-    tile = surge(tracker)
-    assert.are.same({ "2", nil }, { tile.count, tile.recharge })
+    assert.are.same({ true, false, "2", 0, 10.2, 0, 10.2 }, chargeState(surge(tracker)))
   end)
 
-  it("cools down to the first charge's return after both are used, then recharges the second", function()
+  it("cools down with no count to the first charge's return after both are used, as each recharges", function()
     local tracker = cooldowns.tracker()
     fire(tracker, SURGE .. "_CHARGE2", 43466, 17)
     tracker.onTick(noAbility)
@@ -780,17 +797,135 @@ describe("cooldowns.tracker charges and recast stages", function()
     fire(tracker, SURGE, 43471, 12)
     tracker.onVar(SURGE .. "_CHARGE2_END", 43483, 43488)
     tracker.onTick(noAbility)
-    local tile = surge(tracker)
-    assert.are.same({ false, 6.6, "0", 6.6, 10.2 }, {
-      tile.ready,
-      tile.remaining,
-      tile.count,
-      tile.recharge.remaining,
-      tile.recharge.length,
-    })
+    assert.are.same({ false, 6.6, false, 6.6, 10.2, 9.6, 10.2 }, chargeState(surge(tracker)))
     ticks(tracker, 11)
-    tile = surge(tracker)
-    assert.are.same({ true, nil, "1", 3.0 }, { tile.ready, tile.remaining, tile.count, tile.recharge.remaining })
+    assert.are.same({ true, false, "1", 0, 10.2, 3.0, 10.2 }, chargeState(surge(tracker)))
+  end)
+
+  it("times a recharge by its vars, as it takes twice as long without the Mobile perk or Shadow's Grace", function()
+    local tracker = cooldowns.tracker()
+    assert.is_nil(surge(tracker).cooldown)
+    fire(tracker, SURGE .. "_CHARGE2", 43466, 34)
+    tracker.onTick(noAbility)
+    ticks(tracker, 4)
+    assert.are.same({ true, false, "1", 0, 20.4, 17.4, 20.4 }, chargeState(surge(tracker)))
+    assert.are.equal(21, surge(tracker).cooldown)
+    -- The second charge used too: the first is back 34 ticks after its own use, and the second 34 after this one.
+    fire(tracker, SURGE, 43471, 29)
+    tracker.onVar(SURGE .. "_CHARGE2_END", 43500, 43505)
+    tracker.onTick(noAbility)
+    assert.are.same({ false, 16.8, false, 16.8, 20.4, 19.8, 20.4 }, chargeState(surge(tracker)))
+    ticks(tracker, 28)
+    assert.are.same({ true, false, "1", 0, 20.4, 3.0, 20.4 }, chargeState(surge(tracker)))
+    ticks(tracker, 5)
+    assert.are.same({ "2", 21 }, { surge(tracker).count, surge(tracker).cooldown })
+  end)
+
+  it("shows a player with one charge its cooldown as that charge's recharge, with no count", function()
+    local unlocked = unlocks.create({})
+    function unlocked.oneCharge(key)
+      return key == "MAGIC_SURGE"
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    local ready = surge(tracker)
+    assert.are.same({ true, nil, 1, 0 }, { ready.ready, ready.count, #ready.charges, ready.charges[1].remaining })
+    fire(tracker, SURGE, 43418, 17)
+    tracker.onTick(noAbility)
+    assert.are.same({ false, 9.6, false, 9.6, 10.2 }, chargeState(surge(tracker)))
+    assert.are.equal(11, surge(tracker).cooldown)
+    local escape = tracker.tiles({ "RANGED_ESCAPE" }, {})[1]
+    assert.are.same({ 2, "2" }, { #escape.charges, escape.count })
+    assert.is_nil(tracker.tiles({ "MAGIC_BLAST" }, {})[1].charges)
+  end)
+
+  it("shows a locked ability only while an action bar holds it, in any form, as the player then has it", function()
+    local unlocked = unlocks.create({})
+    function unlocked.unlocked(key)
+      return key ~= "MAGIC_SUNSHINE"
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Sunshine", icon = 1, forms = { { name = "Greater", icon = 2 } } } })
+    assert.are.same({ false, true, true, true }, {
+      tracker.onBar("MAGIC_SUNSHINE", {}),
+      tracker.onBar("MAGIC_SUNSHINE", { [1] = { keybind = "Q" } }),
+      tracker.onBar("MAGIC_SUNSHINE", { [2] = { keybind = "Q" } }),
+      tracker.onBar("MAGIC_CHAIN", {}),
+    })
+  end)
+
+  it("takes the form the player has off the action bars, and the one a bar shows on them", function()
+    local unlocked, greater = unlocks.create({}), nil
+    function unlocked.greater()
+      return greater
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed(presets.INFO)
+    local base, great = table.unpack(presets.INFO.MAGIC_SUNSHINE.forms)
+    local function shown(slots)
+      local tile = tracker.tiles({ "MAGIC_SUNSHINE" }, slots or {})[1]
+      return { tile.name, tile.icon }
+    end
+    assert.are.same({ "Sunshine", base.icon }, shown())
+    greater = true
+    assert.are.same({ "Greater Sunshine", great.icon }, shown())
+    assert.are.same({ "Sunshine", base.icon }, shown({ [base.icon] = { keybind = "Q" } }))
+    tracker.seed({ MAGIC_SUNSHINE = { struct = "MAGIC_SUNSHINE" } })
+    assert.are.equal("MAGIC_SUNSHINE", tracker.structOf("MAGIC_SUNSHINE", base.icon))
+    -- Learned from one character, for another without the codex.
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Greater Sunshine", icon = great.icon } })
+    greater = false
+    assert.are.same({ "Sunshine", base.icon }, shown())
+    -- A cosmetic override keeps the look it was used with.
+    tracker.seed({ MAGIC_SUNSHINE = { name = "Azure Sunshine", icon = 999 } })
+    assert.are.same({ "Azure Sunshine", 999 }, shown())
+  end)
+
+  it("names the struct that describes the form a tile shows", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    tracker.seed({ MELEE_DISMEMBER = { struct = "STRENGTH_DISMEMBER" } })
+    local function described(key, form)
+      return tracker.structOf(key, presets.INFO[key].forms[form].icon)
+    end
+    assert.are.same({
+      "MAGIC_SUNSHINE",
+      "MAGIC_SOLAR_CHARGE",
+      "ATTACK_CHARGE_OVERRIDE",
+      "STRENGTH_DISMEMBER",
+      "MELEE_DISMEMBER_RECAST_1",
+    }, {
+      described("MAGIC_SUNSHINE", 1),
+      described("MAGIC_SUNSHINE", 2),
+      described("ATTACK_CHARGE", 2),
+      described("MELEE_DISMEMBER", 1),
+      described("MELEE_DISMEMBER", 2),
+    })
+    assert.are.equal("WEAPON_INSTABILITY", tracker.structOf("WEAPON_INSTABILITY", 5))
+  end)
+
+  it("describes a cosmetic override as the form the player has", function()
+    local unlocked, greater = unlocks.create({}), true
+    function unlocked.greater()
+      return greater
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    tracker.seed(presets.INFO)
+    assert.are.equal("MAGIC_GREATER_CHAIN", tracker.structOf("MAGIC_CHAIN", 999))
+    greater = false
+    assert.are.equal("MAGIC_CHAIN", tracker.structOf("MAGIC_CHAIN", 999))
+  end)
+
+  it("counts the stages of an ability up to the casts the player has unlocked", function()
+    local unlocked = unlocks.create({})
+    function unlocked.casts()
+      return 2
+    end
+    local tracker = cooldowns.tracker(nil, unlocked)
+    fire(tracker, "COMBATV2_COOLDOWN_" .. SCYTHE, 2000, 25)
+    fire(tracker, "COMBATV2_COOLDOWN_" .. SCYTHE .. "_RECAST_1", 2000, 3)
+    tracker.onVar("COMBATV2_ABILITY_" .. SCYTHE .. "_RECAST_1_ACTIVE", 0, 1)
+    tracker.onTick(noAbility)
+    assert.are.equal("2/2", tracker.tiles({ SCYTHE }, {})[1].count)
   end)
 
   it("counts each recast lockout down, then shows the open stage, then the main cooldown", function()
@@ -817,6 +952,67 @@ describe("cooldowns.tracker charges and recast stages", function()
     tracker.onTick(noAbility)
     tile = scythe()
     assert.are.same({ false, 10.8, nil, 15 }, { tile.ready, tile.remaining, tile.count, tile.cooldown })
+  end)
+
+  it("keeps Dismember's name when its cooldown starts beside a basic attack, which has none", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed(presets.INFO)
+    fire(tracker, "COMBATV2_COOLDOWN_MELEE_DISMEMBER", 3000, 40)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "MELEE_BASIC_ATTACK", name = "Basic Attack", icon = 21235 }
+    end)
+    assert.is_nil(learned)
+    local slots = { [21235] = { keybind = "1", usable = true }, [21239] = { keybind = "E", usable = true } }
+    local tile = tracker.tiles({ "MELEE_DISMEMBER" }, slots)[1]
+    assert.are.same({ "Dismember", 21239, "E" }, { tile.name, tile.icon, tile.keybind })
+  end)
+
+  it("names the cooldown every spell shares by the spell cast, one with a tile of its own too", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ MAGIC_SMOKE_CLOUD = { name = "Smoke Cloud", icon = 14771 } })
+    fire(tracker, "COMBATV2_COOLDOWN_MAGIC_COMBAT_SPELL_SHARED", 3000, 5)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "MAGIC_SMOKE_CLOUD", name = "Smoke Cloud", icon = 14771 }
+    end)
+    assert.are.same({ key = "MAGIC_COMBAT_SPELL_SHARED", name = "Smoke Cloud", icon = 14771 }, learned)
+  end)
+
+  it(
+    "never names another ability's cooldown by a recast, a basic attack override or an ability with another key",
+    function()
+      for _, used in ipairs({ "MELEE_DISMEMBER_RECAST_1", "OVERRIDE_NECROMANCY_BASIC_ATTACK_WARPED", "ATTACK_DIVE" }) do
+        local tracker = cooldowns.tracker()
+        tracker.seed({ MELEE_DISMEMBER = { name = "Dismember" }, ATTACK_BLADED_DIVE = { name = "Bladed Dive" } })
+        fire(tracker, SURGE, 3000, 17)
+        justUsedChanged(tracker)
+        assert.is_nil(tracker.onTick(function()
+          return { key = used, name = "Other", icon = 1 }
+        end))
+      end
+    end
+  )
+
+  it("names Dive's cooldown, which has Bladed Dive's key, when another starts on its tick", function()
+    local tracker = cooldowns.tracker()
+    tracker.seed({ ATTACK_BLADED_DIVE = { name = "Bladed Dive" } })
+    fire(tracker, SURGE, 3000, 17)
+    fire(tracker, "COMBATV2_COOLDOWN_ATTACK_BLADED_DIVE", 3000, 30)
+    justUsedChanged(tracker)
+    local learned = tracker.onTick(function()
+      return { key = "ATTACK_DIVE", name = "Dive", icon = 23714 }
+    end)
+    assert.are.same({ key = "ATTACK_BLADED_DIVE", name = "Dive", icon = 23714 }, learned)
+  end)
+
+  it("never names the cooldown every spell shares by a basic attack made on the tick it starts", function()
+    local tracker = cooldowns.tracker()
+    fire(tracker, "COMBATV2_COOLDOWN_MAGIC_COMBAT_SPELL_SHARED", 3000, 5)
+    justUsedChanged(tracker)
+    assert.is_nil(tracker.onTick(function()
+      return { key = "MAGIC_BASIC_ATTACK", name = "Basic Attack", icon = 14700 }
+    end))
   end)
 
   it("names Dismember from its first cast and keeps the name through its stages", function()

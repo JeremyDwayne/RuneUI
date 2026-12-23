@@ -6,13 +6,15 @@ local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local iconpicker = require("src/options/iconpicker")
+local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
+local namefield = require("src/options/namefield")
 local presets = require("src/data/presets")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
-local style = require("src/settings/style")
 local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
 
@@ -54,9 +56,6 @@ local SMALL_H = 26
 local LINES, LINES_W = { 14, 8, 11 }, 14
 iconpanel.H = HEAD_H + TABLE_HEAD + 6 * ROW_H
 
--- What an icon's background or border can be: its bar's, a named colour or a picked one.
-local BAR_COLOUR = { id = "bar", label = "Same as bar" }
-local TILE_COLOURS = { BAR_COLOUR, { id = "white", label = "White", rgb = 0xffffff }, table.unpack(style.COLOURS) }
 -- How a label can show, by whether the icon has settings of its own for it.
 local SHOWS = { { id = "bar", label = "Same as bar" }, { id = "own", label = "Own" }, { id = "off", label = "Off" } }
 -- The labels in the order listed. An item's name has a label of its own, which takes the Name row for an item.
@@ -118,11 +117,7 @@ local function editing(bar)
 
   -- Gives the icon settings of its own for label id, those it shows by with field set to value.
   function e.saveLabel(id, field, value, unsaved)
-    local setting = {}
-    for name, held in pairs((e.label(id))) do
-      setting[name] = held
-    end
-    setting[field] = value
+    local setting = labels.with(e.label(id), field, value)
     bar.state.sampled = id
     if saved.setTileLabel(e.key(), id, setting, unsaved) then
       bar.changed()
@@ -141,29 +136,19 @@ local function editing(bar)
   return e
 end
 
--- The colour popup's setting for field, "background" or "border", of the icon e is changing on bar.
-local function tileColour(bar, e, field)
-  local function rgbOf(value)
-    local choice = style.find(TILE_COLOURS, value)
-    return choice == nil and value or choice.rgb or savedgroups.tileRgb(bar.group(), bar.saved.tileColours(), field)
-  end
-  return {
-    choices = TILE_COLOURS,
-    get = function()
+-- The src/options/tilelook rows of the icon e is changing on bar.
+local function tileLook(bar, e)
+  return tilelook.rows({
+    follow = { id = "bar", label = "Same as bar" },
+    get = function(field)
       local art = e.art()
-      local rgb = art and art[field]
-      for _, choice in ipairs(TILE_COLOURS) do
-        if choice.rgb == rgb then
-          return choice.id
-        end
-      end
-      return rgb
+      return art and art[field]
     end,
-    rgbOf = rgbOf,
-    set = function(value, unsaved)
-      e.save(field, value ~= BAR_COLOUR.id and rgbOf(value) or nil, unsaved)
+    above = function(field)
+      return savedgroups.tile(bar.group(), bar.saved.tileColours(), field, bar.saved.appearance().hudBorder)
     end,
-  }
+    set = e.save,
+  })
 end
 
 -- The page's colour popup for a form.swatch on a layer down pixels down the page, which opens with its right edge at
@@ -181,11 +166,8 @@ end
 -- The left column at x, y on layer: the picture, the button that opens the icon search, which runs choose(), and the
 -- icon's zoom, place and colours, picked in popup. Returns its redraw.
 local function lookColumn(layer, x, y, bar, e, popup, choose)
-  local edge = draw.rect(layer, COLOURS.border, x, y, PICTURE, PICTURE)
-  local back = draw.rect(layer, COLOURS.border, x + 1, y + 1, PICTURE - 2, PICTURE - 2)
-  local clip, sprite = zoomicon.create(layer)
-  draw.pos(clip, x + 1, y + 1)
-  draw.size(clip, PICTURE - 2, PICTURE - 2)
+  local tile = icontile.create(layer, false, true)
+  local lock = draw.padlock(layer, x, y, PICTURE)
   local initials = text(layer, FONTS.body, CENTRE, x, y, PICTURE, PICTURE)
   controls.button(layer, "Choose icon", x + LEFT_W - 112, y, 112, BUTTON_H, "dark", choose)
 
@@ -212,27 +194,30 @@ local function lookColumn(layer, x, y, bar, e, popup, choose)
       controls.numberField(layer, fieldX + 16, rowY + 2, 42, FIELD_H, limit.min, limit.max, save(field), 1)
   end
   local colours = {}
-  for i, field in ipairs({ "background", "border" }) do
+  for i, setting in ipairs(tileLook(bar, e)) do
     rowY = rowY + LEFT_ROW
-    label(field == "border" and "Border" or "Background")
-    local swatch = form.swatch(layer, x + 94, rowY + 1, popup, tileColour(bar, e, field), true)
+    label(setting.label)
+    local swatch = form.swatch(layer, x + 94, rowY + 1, popup, setting, true)
     local from = text(layer, FONTS.body, LEFT, x + 94 + form.SWATCH + 8, rowY, LEFT_W - 94 - form.SWATCH - 8, BUTTON_H)
-    colours[i] = { field = field, swatch = swatch, from = from }
+    colours[i] = { setting = setting, swatch = swatch, from = from }
   end
 
   return function()
     local picture, art = bar.picture(e.model())
-    set(edge, "rgb", picture.border)
-    set(back, "rgb", picture.background)
-    draw.iconOrInitials(sprite, initials, picture)
-    zoomicon.place(sprite, PICTURE - 2, art)
+    icontile.place(tile, x, y, PICTURE, picture.background, picture.border)
+    draw.iconOrInitials(tile.icon, initials, picture)
+    zoomicon.place(tile.icon, tile.side, art)
+    local locked = bar.missing(e.key()) ~= nil
+    set(tile.icon, "alpha", locked and draw.LOCKED_ALPHA or 1)
+    set(lock, "hidden", not locked)
     zoom.show(art and art.zoom or 100)
     for field, nudge in pairs(nudges) do
       nudge.show(art and art[field] or 0)
     end
     for _, colour in ipairs(colours) do
+      local setting = colour.setting
       colour.swatch.show()
-      set(colour.from, "content", art and art[colour.field] and "Own" or "Bar")
+      set(colour.from, "content", setting.get() == "bar" and "Bar" or setting.summary and setting.summary() or "Own")
     end
   end
 end
@@ -380,34 +365,29 @@ local function labelRow(layer, x, y, w, i, row, bar, e)
   end
 end
 
--- The field for the icon's own name w wide at x, y on layer. A name typed while the Name label is off turns it on for
--- the icon. Returns its redraw.
+-- The field for the icon's own name w wide at x, y on layer. Returns its redraw.
 local function nameField(layer, x, y, w, bar, e)
-  local field = controls.inputField(layer, x, y, w, FIELD_H, tileicon.TEXT_MAX)
-  -- The ability and the name the field was last given or typed.
-  local shownKey, shownText = nil, nil
-  controls.onEdit(field, function(_, reason, contents)
-    if reason ~= ui.InputFieldActionResult.CONTENT_CHANGE or shownKey ~= e.key() then
-      return
-    end
-    shownText = tileicon.check("text", contents)
-    bar.state.sampled = "name"
-    e.save("text", shownText)
-    local id = e.id(ROWS[#ROWS])
-    if shownText ~= nil and not e.label(id).on then
-      e.saveLabel(id, "on", true)
-    end
-  end)
-  return function()
-    local art, model = e.art(), e.model()
-    local own = art and art.text
-    set(field, "emptyText", model.short or model.name)
-    if shownKey ~= e.key() or shownText ~= own then
-      shownKey, shownText = e.key(), own
-      draw.forget(field, "content")
-      set(field, "content", own or "")
-    end
-  end
+  return namefield.create(layer, x, y, w, {
+    key = e.key,
+    get = function()
+      local art = e.art()
+      return art and art.text
+    end,
+    set = function(name)
+      bar.state.sampled = "name"
+      e.save("text", name)
+    end,
+    labelOn = function()
+      return e.label(e.id(ROWS[#ROWS])).on
+    end,
+    turnOn = function(own)
+      e.showLabel(e.id(ROWS[#ROWS]), own and "own" or "bar")
+    end,
+    named = function()
+      local model = e.model()
+      return model.short or model.name
+    end,
+  }).show
 end
 
 -- The panel w wide at x, y on parent, which is height tall, with the icon search over its table on page, whose top left
@@ -439,8 +419,7 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
   end
 
   local title = text(layer, FONTS.body, LEFT, x, y, TITLE_W, BUTTON_H)
-  local note = "Changes show on every bar with this icon"
-  note = say(layer, note, FONTS.small, LEFT, x + 240, y, 310, BUTTON_H, COLOURS.mutedText)
+  local note = text(layer, FONTS.small, LEFT, x + 240, y, 310, BUTTON_H)
   -- Which of two abilities' settings show, for an icon that shows either.
   local hands = {}
   for i = 2, #showrules.HANDS do
@@ -516,6 +495,11 @@ function iconpanel.create(parent, page, x, y, w, height, bar)
     local either = presets.BY_HANDS[key] ~= nil and bar.anyHands()
     local name = bar.name(either and key or bar.shown(key))
     set(title, "content", util.cut(name, TITLE_W // NAME_CHAR_W))
+    local locked = bar.missing(e.key()) ~= nil
+    local needs = bar.group().shared and presets.NEEDS_STYLE[key]
+    local why = locked and "Not unlocked, so not on your HUD" or needs and "Shows only with a " .. needs .. " weapon"
+    set(note, "content", why or "Changes show on every bar with this icon")
+    set(note, "rgb", why and COLOURS.accent or COLOURS.mutedText)
     set(note, "hidden", either)
     for _, choice in ipairs(hands) do
       draw.hideAll({ choice.button.bg, choice.button.label, choice.button.canvas }, not either)

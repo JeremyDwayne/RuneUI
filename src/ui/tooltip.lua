@@ -50,6 +50,16 @@ local function paragraphs(info)
   return out
 end
 
+-- One that never shows, for icons and frames that have no tooltip, such as a preview's.
+local function nothing() end
+tooltip.NONE = {
+  show = nothing,
+  hide = nothing,
+  hover = function()
+    return { add = nothing, clear = nothing }
+  end,
+}
+
 -- The tooltip on root, hidden, which draws above the HUD from its first show. With shiftOnly a hovered item shows its
 -- tooltip only while Shift is held, as tip.shift reports, so the HUD stays clear in play.
 function tooltip.create(root, shiftOnly)

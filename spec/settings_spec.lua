@@ -1,6 +1,8 @@
 local fakeStore = require("spec/support/fake_store")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
+local resetmodules = require("src/settings/resetmodules")
+local savedappearance = require("src/settings/savedappearance")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
 local templates = require("src/settings/templates")
@@ -123,7 +125,7 @@ describe("settings", function()
     assert.is_nil(s.positions().bogus)
     assert.are.same({ "A" }, s.keys("rotation", "magic"))
     assert.are.same({}, s.keys("rotation", "ranged"))
-    assert.are.same({ 45, "down" }, { s.group("rotation").size, s.group("rotation").grow })
+    assert.are.same({ 45, "centerdown" }, { s.group("rotation").size, s.group("rotation").grow })
     assert.are.same({ "major", "rotation", "utility" }, s.groupNames())
     assert.are.same({ threshold = 25, ultimate = 90 }, s.markers())
     assert.are.same({ A = { name = "Alpha", icon = 1 } }, s.known())
@@ -221,6 +223,155 @@ describe("settings", function()
       assert.are.same({ 0x123456 }, s.recentColours())
       assert.is_not_nil(s.seenFamilies().antifire)
     end
+  end)
+
+  it("puts each appearance field, label group and profile key under one reset module", function()
+    local owned = {}
+    local function own(kind, names)
+      for _, name in ipairs(names or {}) do
+        name = kind .. name
+        assert.is_nil(owned[name], name)
+        owned[name] = true
+      end
+    end
+    for _, module in ipairs(resetmodules.LIST) do
+      own("look ", module.look)
+      own("labels ", module.labels)
+      own("key ", module.keys)
+    end
+    local all = {}
+    for field in pairs(savedappearance.defaults()) do
+      all["look " .. field] = field ~= "labels" or nil
+    end
+    for group in pairs(savedappearance.LABEL_GROUPS) do
+      all["labels " .. group] = true
+    end
+    for _, key in ipairs(profiles.KEYS) do
+      -- The appearance goes back field by field, and how far the profile was upgraded stays.
+      all["key " .. key] = key ~= "appearance" and key ~= "upgraded" or nil
+    end
+    assert.are.same(all, owned)
+  end)
+
+  it("resets only the modules chosen, and the rest stay as they were", function()
+    -- A change to each module, and what reads it.
+    local CHANGES = {
+      style = {
+        { "setAppearance", "textStep", 2 },
+        function(s)
+          return s.appearance().textStep
+        end,
+      },
+      frames = {
+        { "setElementLabel", "playerName", "on", false },
+        function(s)
+          return s.appearance().labels.playerName.on
+        end,
+      },
+      party = {
+        { "setPartyTier", "duo", "w", 200 },
+        function(s)
+          return s.partyTiers().duo.w
+        end,
+      },
+      cooldowns = {
+        { "addGroup" },
+        function(s)
+          return #s.groupNames()
+        end,
+      },
+      bars = {
+        { "setBar", "castbar", "on", false },
+        function(s)
+          return s.bars().castbar.on
+        end,
+      },
+      buffs = {
+        { "setTracked", "target", 123, true },
+        function(s)
+          return s.tracked("target")["123"] == true
+        end,
+      },
+      nameplates = {
+        { "setNpcHidden", "Goblin", true },
+        function(s)
+          return s.npcHidden("Goblin")
+        end,
+      },
+      meter = {
+        { "setElementLabel", "meterTime", "on", false },
+        function(s)
+          return s.appearance().labels.meterTime.on
+        end,
+      },
+      windows = {
+        { "setWindowOpacity", "CHAT_WINDOW", 50 },
+        function(s)
+          return s.windowOpacities().CHAT_WINDOW or 100
+        end,
+      },
+      actionbars = {
+        { "setAppearance", "fadeBar3", true },
+        function(s)
+          return s.appearance().fadeBar3
+        end,
+      },
+      positions = {
+        { "setPosition", "player", { x = 10, y = 20, anchorX = 0, anchorY = 0 } },
+        function(s)
+          return s.positions().player.x
+        end,
+      },
+    }
+    local function read(s)
+      local out = {}
+      for id, change in pairs(CHANGES) do
+        out[id] = change[2](s)
+      end
+      return out
+    end
+    local s = settings.load(groupsStore())
+    s.resetDefaults(templates.LIST[1])
+    local before = read(s)
+    for _, module in ipairs(resetmodules.LIST) do
+      for _, change in pairs(CHANGES) do
+        s[change[1][1]](table.unpack(change[1], 2))
+      end
+      local expected = read(s)
+      assert.are_not.equal(before[module.id], expected[module.id], module.id)
+      expected[module.id] = before[module.id]
+      s.resetDefaults(templates.LIST[1], { [module.id] = true })
+      assert.are.same(expected, read(s), module.id)
+      s.resetDefaults(templates.LIST[1])
+      assert.are.same(before, read(s), module.id)
+    end
+  end)
+
+  it("leaves nothing hung from a bar a reset takes away, and puts back what a bar it returns held", function()
+    local s = settings.load(fakeStore())
+    local added = s.addGroup()
+    s.setStacksPerStyle(true)
+    s.useStackStyle("melee")
+    s.setAnchor("stacks", { target = added, side = "bottom", align = "center", gap = 2, offset = 0 })
+    s.useStackStyle("magic")
+    s.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 })
+    s.deleteGroup("custom1")
+    assert.are.equal("utility", s.anchors().familiarLife.target)
+    s.resetDefaults(templates.LIST[1], { cooldowns = true })
+    assert.is_nil(s.group(added))
+    assert.are.equal("custom1", s.anchors().familiarLife.target)
+    s.useStackStyle("melee")
+    assert.are.equal("resource", s.anchors().stacks.target)
+  end)
+
+  it("places the damage meter by its own width as only the positions are reset", function()
+    local s = settings.load(fakeStore(), 1041, 2100)
+    s.setAppearance("meterWidth", 480)
+    s.resetDefaults(templates.LIST[1], { positions = true })
+    assert.are.equal(414, s.positions().meter.x)
+    s.setAppearance("meterWidth", 272)
+    s.resetDefaults(templates.LIST[1], { positions = true })
+    assert.are.equal(729, s.positions().meter.x)
   end)
 
   it("gives every part a change count unlike any before after a reset or a switch, so holders redraw", function()

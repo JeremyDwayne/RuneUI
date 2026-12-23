@@ -35,12 +35,15 @@ local WHERE_W = 160
 local LENGTH_W = 58
 -- The width that surely fits one character of a row's second line.
 local INFO_CHAR_W = 7
+-- The height of the where column on a row whose second line says what it needs, which runs under it.
+local WHERE_H = 28
 
 -- A w by h popup at x, y on parent, hidden until opened. deps: { describe(struct) giving a description or nil,
 -- choose(row, on), picking a src/options/search row or putting it back and returning why not when it cannot, words =
 -- { pick, picked, none }, the button's two labels and the line for no match, sources, the order the sources list in,
--- and optionally where(row) and length(row), the text of a column before the button or nil }. Returns { open(view),
--- close, isOpen, follow, destroy }: destroy frees what the scrollbars built on the screen layer.
+-- and optionally where(row) and length(row), the text of a column before the button or nil, and needs(row), a line for
+-- a row the player has not unlocked or nil }. Returns { open(view), refill, close, isOpen, follow, destroy }:
+-- refill draws an open search's rows again, and destroy frees its scrollbars.
 function aurasearch.create(parent, x, y, w, h, deps)
   local layer = draw.new(ui.Layer, parent)
   draw.pos(layer, x, y)
@@ -160,6 +163,8 @@ function aurasearch.create(parent, x, y, w, h, deps)
     end
   end
   infoChars = (textRight - 50) // INFO_CHAR_W
+  -- The width of a second line that says what the row needs, which runs under the where column.
+  local needsW = textRight - 50 + (deps.where ~= nil and WHERE_W or 0)
   effectCol = rowlist.create(layer, listX, listY, listW, listH, EFFECT_ROW, COLOURS.popup, function(row)
     row.bg = hitArea(rect(row.layer, COLOURS.popup, 0, 0, rowW, EFFECT_ROW))
     rect(row.layer, COLOURS.rowAlt, 0, EFFECT_ROW - 1, rowW, 1)
@@ -168,8 +173,11 @@ function aurasearch.create(parent, x, y, w, h, deps)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, 13, (EFFECT_ROW - ICON) // 2 + 1)
     draw.size(row.icon, ICON - 2, ICON - 2)
+    if deps.needs ~= nil then
+      row.lock = draw.padlock(row.layer, 12, (EFFECT_ROW - ICON) // 2, ICON)
+    end
     row.name = text(row.layer, FONTS.body, ui.AlignMode.TOPLEFT, 50, 5, textRight - 50, 18)
-    row.info = text(row.layer, FONTS.small, ui.AlignMode.TOPLEFT, 50, 23, textRight - 50, 16)
+    row.info = text(row.layer, FONTS.small, ui.AlignMode.TOPLEFT, 50, 23, needsW, 16)
     set(row.info, "rgb", COLOURS.mutedText)
     row.columns = {}
     for i, col in ipairs(columns) do
@@ -203,9 +211,16 @@ function aurasearch.create(parent, x, y, w, h, deps)
   end, function(row, item)
     draw.icon(row.icon, item.sprite)
     set(row.name, "content", item.name)
-    set(row.info, "content", infoOf(item))
+    local needs = deps.needs ~= nil and deps.needs(item) or nil
+    set(row.info, "content", needs or infoOf(item))
+    if row.lock ~= nil then
+      set(row.info, "rgb", needs and COLOURS.accent or COLOURS.mutedText)
+      set(row.icon, "alpha", needs and draw.LOCKED_ALPHA or 1)
+      set(row.lock, "hidden", needs == nil)
+    end
     for i, col in ipairs(columns) do
       set(row.columns[i], "content", col.text(item) or "")
+      draw.size(row.columns[i], col.w, needs and col.text == deps.where and WHERE_H or EFFECT_ROW)
     end
     row.track.group.set("hidden", item.tracked)
     row.tracked.group.set("hidden", not item.tracked)
@@ -283,12 +298,17 @@ function aurasearch.create(parent, x, y, w, h, deps)
       set(field, "emptyText", v.empty)
       if query ~= "" then
         query = ""
-        field.content = ""
+        set(field, "content", "")
       end
       source = v.source or "All"
       refusal = nil
       fillSources()
       set(layer, "hidden", false)
+    end,
+    refill = function()
+      if view ~= nil then
+        effectCol.refill()
+      end
     end,
     close = close,
     isOpen = function()

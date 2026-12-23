@@ -1,12 +1,10 @@
--- A page of settings of the options window that scroll, under a preview strip of HUD elements over a Dark or Light
--- backdrop: the headings, rows and controls src/options/appearancepage defines its pages with. Every change saves,
--- then redraws the page and the HUD.
+-- A page of settings of the options window that scroll: the headings, rows and controls src/options/appearancepage
+-- defines its pages with. Every change saves, then redraws the page and the HUD.
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local previewstrip = require("src/options/previewstrip")
+local form = require("src/ui/form")
 local settingsrows = require("src/options/settingsrows")
-local style = require("src/settings/style")
 
 local settingspage = {}
 
@@ -22,7 +20,6 @@ local COLOURS = draw.WINDOW
 settingspage.MARGIN = 16
 settingspage.HEADING_H = 40
 settingspage.BUTTON_H = 28
-local STRIP_H = 168
 local ROW_H = 50
 local OPTION_H = 28
 -- A check box's side.
@@ -32,12 +29,10 @@ local COLUMNS_H = 30
 local COLOUR_BAR_W = 240
 local COLOUR_BAR_H = 26
 
--- A src/options/pageset page of settings that scroll, with a preview strip above them unless plain is true. deps: {
--- saved = src/settings/settings, view = src/elements/view, tooltip = view.tooltip, auraInfo(sprite), tracker =
--- src/track/cooldowns tracker, refresh() redrawing the HUD }. define(b) adds the rows through b, the builder below,
--- and the preview's elements on b.preview, and returns drawPreview(look, appearance), run on each redraw.
+-- A src/options/pageset page of settings that scroll. deps: { saved = src/settings/settings, refresh() redrawing the
+-- HUD }. define(b) adds the rows through b, the builder below, and returns show(appearance), run on each redraw.
 -- state.scroll is how far the rows are scrolled.
-function settingspage.create(page, width, height, deps, state, define, plain)
+function settingspage.create(page, width, height, deps, state, define)
   local saved = deps.saved
   local redraw
   -- What shows the appearance on each radio group, stepper, check box and colour bar.
@@ -60,15 +55,11 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     end
   end
 
-  -- Where the settings start: under the strip and its edge, or at the top of a plain page.
-  local viewY = plain and 0 or STRIP_H + 1
-  local strip = not plain and previewstrip.create(page, width, STRIP_H)
-
   -- Rows ------------------------------------------------------------------------------------------------
 
   local rowW = width - 2 * settingspage.MARGIN - settingsrows.BAR_SPACE
   local rowRight = settingspage.MARGIN + rowW - 12
-  local rows = settingsrows.create(page, viewY, width, height - viewY, state, function()
+  local rows = settingsrows.create(page, width, height, state, function()
     if colourPopup ~= nil then
       colourPopup.close()
     end
@@ -240,23 +231,21 @@ function settingspage.create(page, width, height, deps, state, define, plain)
         return
       end
       drawn = key
-      local choice = type(value) == "string" and style.find(choices, value)
-      local name = choice and choice.label or style.formatHex(rgb)
+      local name = form.colourName(setting, value)
       canvas:Clear()
       canvas:AddRectangle(0, 0, COLOUR_BAR_W + 4, COLOUR_BAR_H + 4, draw.opaque(COLOURS.border))
       local edge = ring and COLOURS.ring or COLOURS.mutedText
       canvas:AddRectangle(1, 1, COLOUR_BAR_W + 2, COLOUR_BAR_H + 2, draw.opaque(edge))
       local inset = ring and 3 or 2
       local w, h = COLOUR_BAR_W + 4 - 2 * inset, COLOUR_BAR_H + 4 - 2 * inset
-      canvas:AddRectangle(inset, inset, w, h, draw.opaque(rgb))
+      draw.addSwatch(canvas, inset, inset, w, h, rgb)
       draw.addEdgedText(canvas, 2, 2, COLOUR_BAR_W, COLOUR_BAR_H, name, FONTS.small, 0xffffff, COLOURS.border)
     end
     buildColourPopup()
   end
 
-  local drawPreview = define({
+  local show = define({
     layer = page,
-    preview = strip and strip.layer,
     rowRight = rowRight,
     heading = heading,
     settingRow = settingRow,
@@ -284,10 +273,9 @@ function settingspage.create(page, width, height, deps, state, define, plain)
 
   function redraw()
     local appearance = saved.appearance()
-    local look = style.look(appearance, deps.tracker.style())
-    drawPreview(look, appearance)
-    for _, show in ipairs(shown) do
-      show(appearance)
+    show(appearance)
+    for _, showControl in ipairs(shown) do
+      showControl(appearance)
     end
     if colourPopup ~= nil then
       colourPopup.redraw()
@@ -297,9 +285,6 @@ function settingspage.create(page, width, height, deps, state, define, plain)
   return {
     open = function()
       redraw()
-      if strip then
-        strip.show()
-      end
       rows.scrollTo(state.scroll)
     end,
     follow = function()

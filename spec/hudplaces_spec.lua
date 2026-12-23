@@ -5,6 +5,7 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local frames = require("src/track/frames")
+local presets = require("src/data/presets")
 local resourcebars = require("src/hud/resourcebars")
 local samples = require("spec/support/samples")
 local savedgroups = require("src/settings/savedgroups")
@@ -129,6 +130,16 @@ local function bounds(element)
   return { element.layer.x + b.x, element.layer.y + b.y, b.w, b.h }
 end
 
+-- The ready tiles name's bar shows with combat in the settings s.
+local function tilesOf(s, name, combat)
+  local count = 0
+  for _, key in ipairs(s.keys(name, combat)) do
+    local needs = s.group(name).shared and presets.NEEDS_STYLE[key] or combat
+    count = count + (needs == combat and 1 or 0)
+  end
+  return samples.readyTiles(count)
+end
+
 -- The HUD the settings s give a necromancer with a familiar out, 2 souls and 4 necrosis. Returns its elements.
 local function build(s)
   fake.reset()
@@ -148,7 +159,7 @@ local function build(s)
   for _, name in ipairs(s.groupNames()) do
     local group = view.cooldownGroup(root, tooltip)
     group.configure(s.group(name))
-    group.update(samples.readyTiles(#s.keys(name, "necromancy")), 0)
+    group.update(tilesOf(s, name, "necromancy"), 0)
     elements[name] = group
   end
   view.setLook(elements, style.look(s.appearance(), "necromancy", s.bars()))
@@ -176,14 +187,16 @@ describe("the HUD's places", function()
     end)
   end
 
-  it("keeps the rest of the HUD where it is as a weapon swap changes how many icons Major and Rotation hold", function()
+  it("moves the frames on a weapon swap only by half the icon melee's Rotation is shorter", function()
     local s = settings.load(fakeStore())
     local elements = build(s)
-    local before = bounds(elements.target)
+    local before, group = bounds(elements.target), s.group("rotation")
+    local left = before[1]
     for _, combat in ipairs(savedgroups.STYLES) do
       for _, name in ipairs({ "major", "rotation" }) do
-        elements[name].update(samples.readyTiles(#s.keys(name, combat)), 0)
+        elements[name].update(tilesOf(s, name, combat), 0)
       end
+      before[1] = left - (combat == "melee" and (group.size + group.gap) / 2 or 0)
       view.arrange(elements, s.positions(), s.anchors(), s.homes())
       assert.are.same(before, bounds(elements.target), combat)
     end

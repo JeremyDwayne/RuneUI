@@ -1,26 +1,24 @@
 -- The Cooldown manager's Look, Labels and When to show tabs. Each fills its tab's layer in box, { x, y, w, rowH },
 -- for bar, src/options/cooldownpage's chosen bar, and returns its redraw.
+local alerts = require("src/settings/alerts")
 local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grows = require("src/lib/grows")
+local growrows = require("src/options/growrows")
 local labeltable = require("src/options/labeltable")
 local ruleform = require("src/options/ruleform")
 local savedappearance = require("src/settings/savedappearance")
 local savedgroups = require("src/settings/savedgroups")
 local showrules = require("src/track/showrules")
 local tileicon = require("src/settings/tileicon")
+local tilelook = require("src/options/tilelook")
 local timerform = require("src/options/timerform")
 
 local cooldowntabs = {}
 
 local BUTTON_H = 28
-local GROWS = {
-  { id = "up", label = "Up" },
-  { id = "down", label = "Down" },
-  { id = "left", label = "Left" },
-  { id = "right", label = "Right" },
-}
 
 -- Makes form rows for the bar's settings.
 local function barFields(bar)
@@ -36,32 +34,28 @@ end
 function cooldowntabs.look(layer, box, bar)
   local saved = bar.saved
   local field = barFields(bar)
-  -- Makes rows for the tile colours every bar shares.
-  local shared = form.fields(function(name)
-    return saved.tileColours()[name]
+  -- The background and border of the bar's icons, which follow every bar's until set, and every bar's.
+  local ownLook = tilelook.barRows(saved, function(name)
+    return bar.group()[name]
   end, function(name, value, unsaved)
-    if saved.setTileColour(name, value, unsaved) then
+    if saved.setGroup(bar.state.bar, name, value, unsaved) then
       bar.changed()
     end
   end)
-  -- The rows for a tile colour, "background" or "border": the bar's, which follows every bar's on All bars, and every
-  -- bar's, Default until set.
-  local function ownColour(label, name)
-    return field("colour", label, name, {
-      choices = { { id = "all", label = "All bars" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({ [name] = colour }, saved.tileColours(), name)
-      end,
-    })
-  end
-  local function sharedColour(label, name)
-    return shared("colour", label, name, {
-      choices = { { id = "default", label = "Default" } },
-      rgbOf = function(colour)
-        return savedgroups.tileRgb({}, { [name] = colour }, name)
-      end,
-    })
-  end
+  local sharedLook = tilelook.rows({
+    follow = { id = "default", label = "Default" },
+    get = function(name)
+      return saved.tileColours()[name]
+    end,
+    above = function(name)
+      return tileicon.default(name, saved.appearance().hudBorder)
+    end,
+    set = function(name, value, unsaved)
+      if saved.setTileColour(name, value or "default", unsaved) then
+        bar.changed()
+      end
+    end,
+  })
 
   -- The heading of the column at x, over its rows.
   local columnW = form.columnW(box.w)
@@ -82,20 +76,17 @@ function cooldowntabs.look(layer, box, bar)
   local iconRows = form.columns(icons, under, bar.popup, {
     { kind = "skip", count = 1 },
     field("stepper", "Icon size", "size", { limits = { min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX } }),
-    field("stepper", function()
-      local grow = bar.group().grow
-      return (grow == "left" or grow == "right") and "Icons per column" or "Icons per row"
-    end, "perRow", { limits = { min = 1, max = savedgroups.PER_ROW_MAX } }),
     field("stepper", "Spacing", "gap", { limits = { min = 0, max = savedgroups.GAP_MAX } }),
-    field("dropdown", "Grow", "grow", { choices = GROWS }),
-    ownColour("Background", "background"),
-    ownColour("Border", "border"),
+    growrows.create(field, "Icons", { name = "grow", row = { choices = grows.ALL } }, {
+      name = "perRow",
+      row = { limits = { min = 1, max = savedgroups.PER_ROW_MAX } },
+    }),
+    ownLook,
     field("stepper", "Cooling opacity %", "cooling", { limits = { min = 0, max = 100 }, step = 2 }),
     field("check", "Border when ready", "readyBorder"),
     field("check", "Flash when ready", "readyFlash"),
   }, {
-    sharedColour("Background", "background"),
-    sharedColour("Border", "border"),
+    sharedLook,
     appearance("check", "Global cooldown swipe", "globalSwipe"),
     appearance("stepper", "Swipe opacity %", "swipeOpacity", {
       limits = savedappearance.SWIPE_OPACITY,
@@ -108,6 +99,7 @@ function cooldowntabs.look(layer, box, bar)
   -- Show as, and the bars' settings while the bar shows as bars.
   local timers = timerform.create(layer, under, bar.popup, {
     kind = "cooldown",
+    look = ownLook,
     get = function()
       return bar.group().timers
     end,
@@ -126,18 +118,32 @@ function cooldowntabs.look(layer, box, bar)
 end
 
 function cooldowntabs.rules(layer, box, bar)
-  local field = barFields(bar)
+  local saved, field = bar.saved, barFields(bar)
   local rule = field(nil, nil, "rule")
   return form.columns(layer, box, bar.popup, ruleform.rows("Show bar", showrules.SHOWS, rule.get, rule.set), {
     field("dropdown", "Show abilities", "abilities", { choices = savedgroups.ABILITIES }),
     field("check", "Also show the buff in its buff row", "buffRow"),
     field("check", "Show debuff time on your target", "targetTime"),
-    field("check", "Warn when missing or running out", "warn"),
+    tilelook.ALERTS,
+    tilelook.alerts({
+      follow = { id = "default", label = "Style page" },
+      get = function(name)
+        return bar.group().timers[name]
+      end,
+      above = function(name)
+        return alerts.shared(saved.appearance())[name]
+      end,
+      set = function(name, value, unsaved)
+        if saved.setGroupTimer(bar.state.bar, name, value or "default", unsaved) then
+          bar.changed()
+        end
+      end,
+    }),
   }).show
 end
 
--- The table of the bar's labels, how its icons show a running buff, and a button that copies the labels to every bar
--- beside the table's Reset labels.
+-- The table of the bar's labels, how its icons show a running buff, the edge their bars are on, and a button that
+-- copies all of it to every bar beside the table's Reset labels.
 function cooldowntabs.labels(layer, box, bar)
   local saved, popup = bar.saved, bar.popup
   local tableH = labeltable.height(#tileicon.LABELS)
@@ -167,13 +173,16 @@ function cooldowntabs.labels(layer, box, bar)
     saved.copyLabels(bar.state.bar)
     bar.changed()
   end)
-  local buffRow = form.create(layer, { x = box.x, y = buffY, w = form.columnW(box.w), rowH = box.rowH }, popup, {
-    barFields(bar)("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
+  local field = barFields(bar)
+  local rows = form.columns(layer, { x = box.x, y = buffY, w = box.w, rowH = box.rowH }, popup, {
+    field("dropdown", "While a buff runs", "buffStyle", { choices = savedgroups.BUFF_STYLES }),
+  }, {
+    field("dropdown", "Charge and stack bars", "indicators", { choices = savedgroups.INDICATORS }),
   })
 
   return function()
     labels.show()
-    buffRow.show()
+    rows.show()
   end
 end
 

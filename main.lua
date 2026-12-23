@@ -5,7 +5,7 @@
 --   run the countdowns.
 -- - ServerLogic, every 0.6 s, starts a server tick: cooldowns, fights and the names over heads move on.
 -- - The first Draw frame after it reads the game's buff bars and redraws the whole HUD. Other frames only follow a
---   drag, move the names over heads and keep hidden game interfaces hidden.
+--   drag, move the names over heads and the target's nameplate, and keep hidden game interfaces hidden.
 -- - PluginShutdown puts every game interface back.
 --
 -- src holds one folder per layer, each requiring only itself and those before it:
@@ -50,6 +50,7 @@ local ribbon = require("src/options/ribbon")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
 local targeteffects = require("src/track/targeteffects")
+local targetplate = require("src/hud/targetplate")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 local windowskin = require("src/game/windowskin")
@@ -73,7 +74,7 @@ windowskin.drawWith(windowtrim)
 -- Settings --------------------------------------------------------------------------------------------------
 
 local store = adapter.store()
-templates.install(store)
+templates.install(store, tonumber(hud.width))
 local saved = settings.load(store, tonumber(hud.height), tonumber(hud.width))
 -- The character playing as src/settings/profiles knows it, nil until its name reads: at load, and again after each
 -- login.
@@ -96,7 +97,7 @@ local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
   modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
-  modules.hides(on, saved.appearance(), hides)
+  modules.hides(on, saved.appearance(), hides, adapter.targetDocked())
 end
 readModules()
 
@@ -124,6 +125,15 @@ local roster = party.tracker()
 local nearby = entities.create(bottom, { saved = saved, on = on, wants = wants, near = roster.near })
 local names = nearby.names
 local tooltip = view.tooltip(hud, true)
+-- The target's nameplate, over the names.
+local plate = targetplate.create(bottom, {
+  saved = saved,
+  on = on,
+  hides = hides,
+  info = iconNames.info,
+  place = adapter.targetPlace,
+  cover = names.cover,
+})
 
 -- Every element edit mode places, by name.
 local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
@@ -230,6 +240,7 @@ local fight = {
   abilities = skills,
   buffs = auras.tracker(),
   effects = targeteffects.tracker(adapter.varbit),
+  plate = plate,
   state = state,
   rules = rules,
   adopt = adopt,
@@ -247,10 +258,10 @@ fight.combat = combat
 local buffRows = buffhud.create(barLayer, fight)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
--- hides it too, but for these: only the world map hides the party grid, the group sidebar and the minimap button, and
--- the damage meter has an out of combat setting of its own.
+-- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button and the
+-- target's nameplate, and the damage meter has an out of combat setting of its own.
 view.holdable(elements)
-view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon }, true)
+view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -281,6 +292,7 @@ local function restyle()
   look = styling.look(saved.appearance(), style, saved.bars(), saved.partyTiers())
   group.cells.setLook(look)
   names.setLook(look.plates)
+  plate.setLook(look)
   return view.setLook(elements, look)
 end
 
@@ -326,10 +338,12 @@ optionsWindow = options.create(top, {
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
+  unlocks = { missing = combat.missing, version = skills.unlocks.version },
   room = function(tiles)
     return view.roomFor(hud, tiles)
   end,
   windows = windowskin.windows,
+  targetDocked = adapter.targetDocked,
   refresh = refresh,
   configured = showHud,
   profileChanged = profileChanged,
@@ -424,6 +438,7 @@ Event.Logic.Subscribe("press", function()
 end)
 
 Event.Draw.Subscribe("nameplates", names.frame)
+Event.Draw.Subscribe("targetplate", plate.follow)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 Event.Draw.Subscribe("meter", damageMeter.follow)
 Event.Draw.Subscribe("minimap", minimapIcon.follow)
@@ -478,6 +493,7 @@ function PluginShutdown()
   gameui.restore()
   optionsWindow.shutdown()
   names.destroy()
+  plate.layer:Destroy()
   damageMeter.destroy()
   minimapIcon.destroy()
   for _, element in pairs(elements) do

@@ -152,6 +152,13 @@ interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
 -- visibleGlobal: an expired or switched-away debuff keeps its sprite while invisible.
 interfaces.TARGET_PANEL = id.Interface.TOPLEVEL_V2_TARGET_INFO
 interfaces.TARGET_LAST_STATIC = 80
+-- The padlock at the panel's top left, whose right click menu docks the panel to the target or puts it in a window of
+-- its own.
+interfaces.TARGET_LOCK = static(id.Component.TOPLEVEL_V2_TARGET_INFO__DOCKING_PADLOCK)
+-- The part that holds the rest of the target panel, and the interface it sits under while the client keeps the panel
+-- over the target. In a window of its own the panel sits under the game window.
+interfaces.TARGET_WHOLE = static(id.Component.TOPLEVEL_V2_TARGET_INFO__UNIVERSE)
+interfaces.TARGETING = id.Interface.TOPLEVEL_V2_TARGETING
 interfaces.TARGET_NAME = static(id.Component.TOPLEVEL_V2_TARGET_INFO__NAME)
 interfaces.TARGET_LIFEPOINTS = static(id.Component.TOPLEVEL_V2_TARGET_INFO__ENTITY_HEALTH_LEFT)
 interfaces.TARGET_BACKGROUND = static(id.Component.TOPLEVEL_V2_TARGET_INFO__BACKGROUND)
@@ -187,17 +194,18 @@ interfaces.BUFF_BARS = {
   },
 }
 
--- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then
--- one row of GROUP_ROW_STRIDE dynamic children per member. A row's name label, portrait, rank sprite and
--- lifepoints label, reading "current/max" without commas, sit at these dynamic ids in the first row. The window
--- stays loaded while closed, with every component not visibleGlobal and its rows frozen.
+-- The group window. Its member list holds the title label, dynamic child 0, reading "<leader>'s group", then a row of
+-- dynamic children per member. A row's name label, portrait and rank sprite sit at these dynamic ids in the first row.
+-- It ends with the lifepoints label, reading "current/max" without commas, or, for a member who is away, sooner with
+-- the status label, reading "Offline. Last world: 205" or "On world: 204", in place of the lifepoints bar's first
+-- sprite. The window stays loaded while closed, with every component not visibleGlobal and its rows frozen.
 interfaces.GROUP_WINDOW = id.Interface.GROUP_CHILD
 interfaces.GROUP_LIST = static(id.Component.GROUP_CHILD__BUILD_AREA)
 interfaces.GROUP_TITLE = 0
-interfaces.GROUP_ROW_STRIDE = 23
 interfaces.GROUP_ROW_NAME = 1
 interfaces.GROUP_ROW_PORTRAIT = 13
 interfaces.GROUP_ROW_RANK = 15
+interfaces.GROUP_ROW_STATUS = 16
 interfaces.GROUP_ROW_LIFEPOINTS = 23
 -- The group window's highest static ID, its base layer and the area its member list scrolls in.
 interfaces.GROUP_LAST_STATIC = static(id.Component.GROUP_CHILD__LOOTSHARE_BUTTON)

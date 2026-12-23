@@ -105,10 +105,15 @@ end
 local edits = 0
 
 -- Runs fn, when given, with a text field's ONCONTENTCHANGED arguments, and counts the edit, though not a report on
--- Enter, Esc or focus loss. Every inputField needs one, so a key typed into it is not taken for a keybind.
+-- Enter, Esc or focus loss. The client also reports what the plugin writes as an edit, which this leaves out, so write
+-- a field's content through draw.set. Every inputField needs one, so a key typed into it is not taken for a keybind.
 function controls.onEdit(field, fn)
   draw.on(field, "ONCONTENTCHANGED", function(c, reason, contents)
+    local typed = draw.observe(field, "content", contents)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      if not typed then
+        return
+      end
       edits = edits + 1
     end
     if fn ~= nil then
@@ -129,7 +134,8 @@ local function solidEntries(list)
 end
 
 -- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
--- Returns { list, show(id) }: show picks id, writing only when it is another.
+-- Returns { list, show(id), fade(faded) }: show picks id, writing only when it is another, and fade dims it while its
+-- setting has no effect.
 function controls.choices(parent, x, y, w, h, choices, onPick)
   local dropdown = controls.dropdown(parent, x, y, w, h, onPick)
   local entries = {}
@@ -144,6 +150,9 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
         shown = id
         dropdown.show(entries, id)
       end
+    end,
+    fade = function(faded)
+      draw.set(dropdown.list, "alpha", faded and controls.FADED or 1)
     end,
   }
 end
@@ -211,7 +220,6 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
     shown = text or tostring(n)
     if typing and not choosing then
       typing, dropped = false, true
-      draw.forget(field, "content")
     end
     showText()
   end
@@ -252,11 +260,9 @@ function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
       onChoose(util.whole(clamp((n + step // 2) // step * step, low, high)))
     end
     dropped = false
-    if shown == nil then
-      return
+    if shown ~= nil then
+      showText()
     end
-    draw.forget(field, "content")
-    showText()
   end)
   return number
 end
@@ -346,6 +352,22 @@ function controls.check(parent, x, y, size, onToggle)
       draw.set(check, "alpha", faded and controls.FADED or 1)
     end,
   }
+end
+
+-- The height of a controls.tickRow, its tick box's side and the inset of its name and tick.
+controls.TICK_ROW_H = 26
+local TICK_SIDE = 17
+local TICK_PAD = 10
+
+-- A row w wide at y down parent, which its rows fill from the top, shaded by turns: label at its left and a check box
+-- at its right. onToggle(ticked) runs as the player ticks it. Returns the controls.check.
+function controls.tickRow(parent, label, y, w, onToggle)
+  local rowH = controls.TICK_ROW_H
+  draw.rect(parent, (y // rowH) % 2 == 0 and draw.WINDOW.row or draw.WINDOW.rowAlt, 0, y, w, rowH)
+  local labelW = w - 2 * TICK_PAD - TICK_SIDE
+  local title = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, TICK_PAD, y, labelW, rowH)
+  draw.set(title, "content", label)
+  return controls.check(parent, w - TICK_PAD - TICK_SIDE, y + (rowH - TICK_SIDE) // 2, TICK_SIDE, onToggle)
 end
 
 -- The width of a controls.stepper, and the height of its buttons.

@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local nameplates = require("src/hud/nameplates")
+local plate = require("src/elements/plate")
 
 local label = samples.label
 
@@ -73,6 +74,50 @@ describe("nameplates", function()
     n.frame()
     assert.is_truthy(label("Brunt"))
   end)
+
+  it(
+    "leaves out the target's name by its own nameplate, but not another NPC's or one of that name further off",
+    function()
+      local n = create()
+      n.addNpc(npc("Aviansie", 1, 2, 400, 300))
+      n.addNpc(npc("Aviansie", 2, 6, 700, 300))
+      n.addNpc(npc("Kree'arra", 3, 3, 420, 300))
+      n.tick(0, 0)
+      local function named(name)
+        local count = 0
+        n.frame()
+        fake.find(function(_, d)
+          count = count + (d.content == name and not d.hidden and 1 or 0)
+        end)
+        return count
+      end
+      assert.are.equal(2, named("Aviansie"))
+      n.cover("Aviansie", 402, 288)
+      assert.are.same({ 1, 1 }, { named("Aviansie"), named("Kree'arra") })
+      n.cover(nil)
+      assert.are.equal(2, named("Aviansie"))
+    end
+  )
+
+  it(
+    "leaves out only the nearest name to the target's nameplate, however far the camera pulls the two apart",
+    function()
+      local n = create()
+      -- The target's own name draws 41 px over its nameplate's foot, and another dummy's 60 under it.
+      n.addNpc(npc("Training dummy", 1, 2, 400, 276))
+      n.addNpc(npc("Training dummy", 2, 3, 430, 377))
+      n.tick(0, 0)
+      n.cover("Training dummy", 400, 300)
+      local shown = {}
+      n.frame()
+      fake.find(function(_, d)
+        if d.content == "Training dummy" and not d.hidden then
+          shown[#shown + 1] = d.x + plate.W // 2
+        end
+      end)
+      assert.are.same({ 430 }, shown)
+    end
+  )
 
   it("gives no name to the player, to one off screen or to one whose head cannot be placed", function()
     local n = create()

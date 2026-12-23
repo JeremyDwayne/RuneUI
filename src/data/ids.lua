@@ -5,11 +5,29 @@ local ids = {}
 ids.BARE_HANDED = 7
 
 -- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the Essence of
--- Finality's, the ammo in use's, and that of the one tile for Flurry and Hurricane.
+-- Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and the one cooldown every combat
+-- spell shares.
 ids.WEAPON_KEY = "WEAPON_"
 ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
+ids.SHARED_SPELL_KEY = "MAGIC_COMBAT_SPELL_SHARED"
+
+-- The cooldown keys of abilities whose cooldown has another name than their struct. Dive and Bladed Dive share one.
+ids.COOLDOWN_KEYS = {
+  MAGIC_DRAGONBREATH = "MAGIC_DRAGON_BREATH",
+  MAGIC_MAGMA_TEMPEST_REVOLUTION = "MAGIC_MAGMA_TEMPEST",
+  STRENGTH_DISMEMBER = "MELEE_DISMEMBER",
+  ATTACK_DIVE = "ATTACK_BLADED_DIVE",
+}
+
+-- The abilities cast in stages, by cooldown key, and how many casts the last unlock gives them.
+ids.STAGES = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
+
+-- Whether key is that of a combat style's basic attack or a cosmetic override of one, which have no cooldown.
+function ids.isBasicAttack(key)
+  return key:find("_BASIC_ATTACK", 1, true) ~= nil
+end
 
 -- Whether tile key is a weapon special's.
 function ids.isWeapon(key)

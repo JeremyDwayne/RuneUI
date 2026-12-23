@@ -4,6 +4,7 @@
 local fake = require("spec/support/fake_ui")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
 local savedappearance = require("src/settings/savedappearance")
 local style = require("src/settings/style")
 local abilitybook = require("src/track/abilitybook")
@@ -42,7 +43,7 @@ function samples.rowTiers()
   }
   for id, size in pairs(sizes) do
     local tier = out[id]
-    tier.w, tier.h, tier.rows, tier.fill = size.w, size.h, size.rows or tier.rows, "rows"
+    tier.w, tier.h, tier.rows, tier.grow = size.w, size.h, size.rows or tier.rows, "rightdown"
     tier.tagPlace, tier.tagGrow, tier.labels = size.place or "in7", "row", party.defaultLabels()
   end
   for _, tier in pairs(out) do
@@ -99,11 +100,12 @@ function samples.group(size, perRow, grow, root, tooltip)
   return g
 end
 
--- A combat buffs row whose tooltip names nothing.
-function samples.auraRow()
-  return view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, view.tooltip(fake.component()), function()
+-- A combat buffs row, or name's, whose tooltip names nothing without info, and art as view.auraRow takes it.
+function samples.auraRow(info, art, name)
+  local tooltip = view.tooltip(fake.component())
+  return view.auraRow(fake.component(), view.AURA_STYLES[name or "combatBuffs"], tooltip, info or function()
     return {}
-  end)
+  end, nil, art)
 end
 
 -- The src/track/channel model of Asphyxiate, 7 ticks long, with ticksLeft of them left.
@@ -133,13 +135,20 @@ function samples.incite(left)
   }
 end
 
--- A src/settings/style look from the default appearance with changes, and resource bars with bars, { [name] = {
--- [field] = value } }, over their defaults. tiers are src/track/party tiers, its defaults when nil.
-function samples.look(changes, bars, tiers)
-  local appearance = {}
+-- The default appearance in square borders, for a spec to change.
+function samples.appearance()
+  local out = {}
   for k, v in pairs(savedappearance.defaults()) do
-    appearance[k] = v
+    out[k] = v
   end
+  out.hudBorder = "square"
+  return out
+end
+
+-- A src/settings/style look from the default appearance in those borders, with changes, and resource bars with bars,
+-- { [name] = { [field] = value } }, over their defaults. tiers are src/track/party tiers, its defaults when nil.
+function samples.look(changes, bars, tiers)
+  local appearance = samples.appearance()
   for k, v in pairs(changes or {}) do
     appearance[k] = v
   end
@@ -151,6 +160,11 @@ function samples.look(changes, bars, tiers)
     end
   end
   return style.look(appearance, nil, looks, tiers)
+end
+
+-- Elements here start in square borders, whose edge is one pixel, for the specs to count places from.
+for field, value in pairs(samples.look()) do
+  hudparts.DEFAULT_LOOK[field] = value
 end
 
 -- The appearance's labels at their defaults, with changes, { [id] = fields }, made to them; for samples.look's
@@ -218,6 +232,45 @@ function samples.stepLabel(row, content, nth)
     end
   end
   error("no " .. content .. " in the settings of " .. row)
+end
+
+-- c's place on the page, { x, y }.
+function samples.place(c)
+  local x, y = 0, 0
+  while c ~= nil do
+    x, y = x + (c.x or 0), y + (c.y or 0)
+    c = c.parent
+  end
+  return { x = x, y = y }
+end
+
+-- Every shown component right of label on its row for which matches(c) holds, by x.
+function samples.onRow(label, matches)
+  local place = samples.place
+  local at = place(samples.label(label))
+  local out = {}
+  for _, c in ipairs(fake.created) do
+    if fake.shown(c) and matches(c) then
+      local p = place(c)
+      if p.x > at.x and p.y >= at.y - 4 and p.y < at.y + 24 then
+        out[#out + 1] = c
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return place(a).x < place(b).x
+  end)
+  return out
+end
+
+-- Presses the "+" of the stepper on label's row, times times or once.
+function samples.stepUp(label, times)
+  local buttons = samples.onRow(label, function(c)
+    return fake.hasHook(c, "ONBUTTONPRESSED")
+  end)
+  for _ = 1, times or 1 do
+    fake.hook(buttons[2], "ONBUTTONPRESSED", 0, 1)
+  end
 end
 
 -- The shown label reading content, or nil.

@@ -2,8 +2,12 @@
 -- place or list the profile never saved, which it drew at a default that has changed since, is saved as it drew.
 -- Choices a player made stay. Pure: reads and writes go through a store with get(key) and set(key, table), so specs
 -- use a fake.
+local alerts = require("src/settings/alerts")
+local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
 local barupgrade = require("src/settings/barupgrade")
+local fields = require("src/settings/fields")
+local ids = require("src/data/ids")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local savedauras = require("src/settings/savedauras")
@@ -13,6 +17,8 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local savedstacks = require("src/settings/savedstacks")
 local showrules = require("src/track/showrules")
+local styling = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local util = require("src/lib/util")
 
 local savedupgrade = {}
@@ -20,7 +26,7 @@ local savedupgrade = {}
 local tableOr = util.tableOr
 
 -- The number of the latest upgrade, saved under KEY in each profile that has had it.
-local VERSION = 19
+local VERSION = 24
 local KEY = "upgraded"
 local BONE_SHIELD = tostring(id.Sprite.BUFF_ICON_NECROMANCY_BONE_SHIELD)
 
@@ -426,6 +432,9 @@ local OLD_GROUPS = {
   raid = { w = 66, h = 22, columns = 5, rows = 5, fill = "rows", tagPlace = "in4", tagGrow = "row" },
 }
 
+-- How every size's grid filled, which joinGrow reads.
+local START_FILL = "columns"
+
 -- A large group's or a raid's cells the profile changed in none of those take their current start, and others keep
 -- each it has not saved. The tags in a line go with the way they grow.
 local function renewGroups(store)
@@ -439,7 +448,7 @@ local function renewGroups(store)
       changed = changed or own[field] ~= value
     end
     for field in pairs(old) do
-      tier[field] = changed and own[field] or party.TIER_DEFAULTS[id][field]
+      tier[field] = changed and own[field] or party.TIER_DEFAULTS[id][field] or START_FILL
     end
     if not changed then
       tier.tagLine = nil
@@ -623,6 +632,171 @@ local function keepLowBars(store)
   keepAnchors(store, lowAnchors())
 end
 
+-- A cooldown bar's rows grew down or up, and its columns left or right, each centred on the bar's middle.
+local CENTRED = { down = "centerdown", up = "centerup", right = "middleright", left = "middleleft" }
+
+-- Names the centred way each cooldown bar grows, as a bar's lines can also start at one end.
+local function centreBars(store)
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = store.get(key)
+    if type(bar) == "table" and CENTRED[bar.grow] then
+      bar.grow = CENTRED[bar.grow]
+      store.set(key, bar)
+    end
+  end
+end
+
+-- Whether a tier, or the grid every tier once shared, saves field as value.
+local function grew(tier, grid, field, value)
+  return (tier[field] or grid[field]) == value
+end
+
+-- Joins how each size of group filled its grid and the two directions it grew into the one way it grows.
+local function joinGrow(store)
+  local saved = store.get("party")
+  if type(saved) ~= "table" then
+    return
+  end
+  local tiers, grid = tableOr(saved.tiers), tableOr(saved.grid)
+  for id in pairs(party.TIER_DEFAULTS) do
+    local tier = tableOr(tiers[id])
+    local across = grew(tier, grid, "growX", "left") and "left" or "right"
+    local down = grew(tier, grid, "growY", "up") and "up" or "down"
+    tier.grow = grew(tier, grid, "fill", "rows") and across .. down or down .. across
+    tier.fill, tier.growX, tier.growY = nil, nil, nil
+    tiers[id] = tier
+  end
+  saved.tiers, saved.grid = tiers, nil
+  store.set("party", saved)
+end
+
+-- Where a cooldown icon's labels sat, with its charge and stack bars along the bottom, before its keybind took the
+-- bottom left.
+local TILE_PLACES = { keybind = 3, count = 7, name = 8, itemName = 8 }
+
+-- Keeps every cooldown icon's labels where they sat, and its bars along the bottom, the labels an icon has of its own
+-- among them.
+local function keepTiles(store)
+  if type(store.get(savedgroups.INDEX)) ~= "table" then
+    savedgroups.load(store).setGroup("major", "indicators", "bottom")
+  end
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local key = savedgroups.PREFIX .. name
+    local bar = tableOr(store.get(key))
+    bar.indicators, bar.labels = "bottom", tableOr(bar.labels)
+    for id, place in pairs(TILE_PLACES) do
+      bar.labels[id] = tableOr(bar.labels[id])
+      bar.labels[id].place = bar.labels[id].place or place
+    end
+    store.set(key, bar)
+  end
+  local index = tableOr(store.get(savedgroups.INDEX))
+  index.icons = tableOr(index.icons)
+  index.icons[ids.AMMO_KEY] = index.icons[ids.AMMO_KEY] or { labels = { itemName = { place = 2 } } }
+  for _, art in pairs(index.icons) do
+    for id, own in pairs(tableOr(tableOr(art).labels)) do
+      if type(own) == "table" then
+        own.place = own.place or TILE_PLACES[id]
+      end
+    end
+  end
+  store.set(savedgroups.INDEX, index)
+end
+
+-- Keeps the square borders a profile saved before rounded ones drew with, on its unit frames too.
+local function keepSquare(store)
+  local look = lookOf(store)
+  look.hudBorder = "square"
+  if look.border == "runeui" then
+    look.border = "hud"
+  end
+  store.set("appearance", look)
+end
+
+-- The colours a debuff's border was picked from besides orange, how wide the profiles a player starts from saved their
+-- debuff bars, as wide as their unit frames, and the frame each row hangs from.
+local DEBUFF_EDGES = { yellow = 0xffea00, white = 0xffffff, blue = 0x3a8dde }
+local STARTED_WIDTH = 220
+local DEBUFF_FRAMES = { playerDebuffs = "player", targetDebuffs = "target" }
+
+-- Keeps the colour of a profile's debuff borders, now a border of each debuff row, the size of the debuffs on the
+-- target's nameplate, whether the game's debuff bar shows, which had one setting with its buff bar, and the width of
+-- debuff bars that the player chose or hung from something other than their unit frame.
+local function keepDebuffs(store)
+  local look, timers, anchors = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("anchors"))
+  look.hideDebuffBars, look.targetPlateIcon = look.hideBuffBars, look.targetDebuffsIcon
+  local edge = DEBUFF_EDGES[look.debuffEdge]
+  look.debuffEdge = nil
+  store.set("appearance", look)
+  for row, frame in pairs(DEBUFF_FRAMES) do
+    local bars, anchor = tableOr(timers[row]), anchors[row]
+    bars.border = bars.border or edge
+    local chosen = bars.width ~= nil and bars.width ~= STARTED_WIDTH
+    if bars.show == "bars" and (chosen or anchor and tableOr(anchor).target ~= frame) then
+      bars.match = false
+    end
+    timers[row] = bars
+  end
+  store.set("auraTimers", timers)
+end
+
+-- The ammo icon's border, which was a shape or the HUD's, becomes a border as an icon of a cooldown bar has.
+local function ownAmmoBorder(store)
+  local ammo = tableOr(store.get(savedammo.KEY))
+  if ammo.icon ~= nil then
+    ammo.icon = tableOr(ammo.icon)
+    ammo.icon.border = tileborder.HUD[ammo.icon.border]
+    store.set(savedammo.KEY, ammo)
+  end
+end
+
+-- Keeps how a profile's icons said a buff or debuff was missing or running out. The Style page turned a border in the
+-- running buff highlight's colour on for every icon, timer bars' only for what was kept up, and a flash on for the
+-- icons of what was kept up, not timer bars, and each cooldown bar could leave out both.
+local function ownAlerts(store)
+  local look, timers, groups = lookOf(store), tableOr(store.get("auraTimers")), tableOr(store.get("buffGroups"))
+  local border = nil
+  if look.upkeepBorder == false then
+    look.alertBorder = alerts.OFF.alertBorder
+  else
+    local default = alerts.DEFAULTS.alertBorder
+    local rgb = fields.rgb(styling.colourRgb(look.runColour, default.colour)) or default.colour
+    border = tileborder.new(rgb, default.width, false)
+    look.alertBorder = border ~= default and border or nil
+  end
+  -- bars as a row or group has them, kept while it can hold what is kept up and others while it can hold the rest.
+  local function mark(bars, kept, others)
+    bars = tableOr(bars)
+    local asBars = bars.show == "bars"
+    bars.alertBorder = others and not asBars and border or nil
+    bars.alertFlash = kept and asBars and alerts.OFF.alertFlash or nil
+    return bars
+  end
+  for _, row in ipairs(aurarows) do
+    timers[row.name] = mark(timers[row.name], row.kept, not row.kept)
+  end
+  for _, group in ipairs(groups) do
+    if type(group) == "table" then
+      group.timers = mark(group.timers, true, true)
+    end
+  end
+  store.set("auraTimers", timers)
+  store.set("buffGroups", groups)
+  look.alertFlash = look.endFlash == false and alerts.OFF.alertFlash or nil
+  look.upkeepBorder, look.endFlash = nil, nil
+  store.set("appearance", look)
+  for _, name in ipairs(savedgroups.saved(store)) do
+    local bar = tableOr(store.get(savedgroups.PREFIX .. name))
+    if bar.warn == false then
+      bar.timers = tableOr(bar.timers)
+      bar.timers.alertBorder, bar.timers.alertFlash = alerts.OFF.alertBorder, alerts.OFF.alertFlash
+      bar.warn = nil
+      store.set(savedgroups.PREFIX .. name, bar)
+    end
+  end
+end
+
 -- Every upgrade in the order they run, each on a profile whose saved version is below its to, and on one that never
 -- saved anything only when marked new. The sizes and lists a profile drew with are saved before
 -- src/settings/barupgrade, which places bars by them.
@@ -633,6 +807,8 @@ local STEPS = {
   { to = 1, run = refreshLists, new = true },
   { to = 2, run = splitBars, new = true },
   { to = 17, run = keepStart },
+  { to = 20, run = centreBars },
+  { to = 20, run = keepTiles },
   { to = 3, run = barupgrade.run, new = true },
   { to = 4, run = renameSpecial, new = true },
   { to = 8, run = keepBuffRow },
@@ -646,6 +822,11 @@ local STEPS = {
   { to = 18, run = keepBars },
   { to = 18, run = keepLook },
   { to = 19, run = keepLowBars },
+  { to = 20, run = joinGrow },
+  { to = 21, run = keepSquare },
+  { to = 22, run = keepDebuffs },
+  { to = 23, run = ownAmmoBorder },
+  { to = 24, run = ownAlerts },
 }
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.

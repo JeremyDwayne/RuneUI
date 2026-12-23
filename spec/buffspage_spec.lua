@@ -2,8 +2,11 @@ local fake = require("spec/support/fake_ui")
 local samples = require("spec/support/samples")
 local auralists = require("src/track/auralists")
 local buffspage = require("src/options/buffspage")
+local colourpicker = require("src/options/colourpicker")
 local savedauras = require("src/settings/savedauras")
 local settings = require("src/settings/settings")
+local style = require("src/settings/style")
+local tileborder = require("src/settings/tileborder")
 local templates = require("src/settings/templates")
 local view = require("src/elements/view")
 
@@ -57,7 +60,7 @@ local function open(info, catalog, room)
   local root = fake.component()
   local layer = fake.component(root)
   local refreshed = { count = 0 }
-  local page = buffspage.create(layer, 698, 498, {
+  local page = buffspage.create(layer, 884, 498, {
     saved = saved,
     room = room or function()
       return true
@@ -89,6 +92,11 @@ local function open(info, catalog, room)
     end,
     refresh = function()
       refreshed.count = refreshed.count + 1
+    end,
+    -- What a row's bars draw at while they match, as one as wide as its unit frame does.
+    widthOf = function(row)
+      local bars = saved.auraTimers(row)
+      return bars.match and 333 or bars.width
     end,
   }, {})
   page.open()
@@ -122,6 +130,25 @@ local function tileEdge(sprite)
   return fake.find(function(c, d)
     return fake.hasHook(c, "ONRELEASE") and d.x == icon.x - 1 and d.y == icon.y - 1
   end)
+end
+
+-- The colour box on label's row.
+local function swatch(label)
+  return samples.onRow(label, function(c)
+    return c.width == 150 and fake.hasHook(c, "ONCLICK")
+  end)[1]
+end
+
+-- Opens the colour popup on label's row, scrolling page down until the row is in view.
+local function openColour(page, label)
+  for _ = 1, 50 do
+    fake.hook(swatch(label), "ONCLICK", 5, 5)
+    if page.popupOpen() then
+      return
+    end
+    wheel(1, 1)
+  end
+  error("no colour popup for " .. label)
 end
 
 -- Drags the icon of sprite from its middle to page position (x, y) and lets go.
@@ -316,7 +343,7 @@ describe("buffspage", function()
   )
 
   it("marks an upkeep buff Keep up from its panel, which shows Keep up for no other", function()
-    local _, saved, _, layer = open()
+    local _, saved, _, layer, body = open()
     assert.is_nil(fake.find(function(_, d)
       return d.content == "K"
     end))
@@ -325,7 +352,7 @@ describe("buffspage", function()
     click(tileEdge(ANTIFIRE))
     assert.is_true(shows("Keep a tile while missing"))
     fake.tick(fake.find(function(_, d)
-      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer
+      return d.check and d.hooks.ONBUTTONPRESSED and d.width == 20 and d.parent ~= layer and d.parent ~= body
     end))
     assert.is_true(saved.keepsUp(ANTIFIRE))
     assert.is_not_nil(fake.find(function(_, d)
@@ -356,20 +383,25 @@ describe("buffspage", function()
     local page, saved = open()
     -- Its row's button, before the group's heading that reads the same.
     fake.press("Upkeep buffs")
+    -- Its Labels sit under the view until scrolled to.
+    wheel(1, 50)
     samples.stepLabel("Time left", "+", 3)
     fake.press("Debuffs on you")
     assert.is_false(shows("Upkeep buffs"))
-    -- Its Labels sit under the view until scrolled to.
     wheel(1, 50)
     samples.stepLabel("Stacks", "+", 1)
     local own = saved.appearance().labels
     assert.are.same({ 16, 1, "hud" }, { own.upkeepBuffsTime.size, own.playerDebuffsStacks.x, own.combatBuffsTime.size })
     fake.press("Reset labels")
     assert.are.same({ 0, 16 }, { own.playerDebuffsStacks.x, own.upkeepBuffsTime.size })
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK") and fake.shown(c)
-    end)
-    fake.hook(swatch, "ONCLICK", 5, 5)
+    fake.hook(
+      fake.find(function(c, d)
+        return d.width == 150 and d.height == 28 and fake.hasHook(c, "ONCLICK") and fake.shown(c)
+      end),
+      "ONCLICK",
+      5,
+      5
+    )
     assert.is_true(page.popupOpen())
     page.closePopups()
     assert.is_false(page.popupOpen())
@@ -378,42 +410,175 @@ describe("buffspage", function()
   it("sets a buff's own bar colour from its panel, and puts the row's back", function()
     local page, saved = open()
     click(tileEdge(BONE_SHIELD))
-    wheel(1, 50)
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and c.parent ~= nil and d.y > 300
-    end)
-    -- The popup's chips, in the order its choices list them: the row's colour, then each named colour.
-    local function chip(i)
-      page.closePopups()
-      local built = #fake.created
-      fake.hook(swatch, "ONCLICK", 5, 5)
-      local chips = {}
-      for n = built + 1, #fake.created do
-        local c = fake.created[n]
-        if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
-          chips[#chips + 1] = c
-        end
-      end
-      fake.hook(chips[i], "ONCLICK", 5, 5)
-    end
-    chip(2)
-    assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
-    chip(1)
+    openColour(page, "Bar colour")
+    fake.hook(samples.chip(style.COLOURS[1].label), "ONCLICK")
+    assert.are.equal(style.COLOURS[1].rgb, saved.auraColour(BONE_SHIELD))
+    fake.hook(samples.chip("Default"), "ONCLICK")
     assert.is_nil(saved.auraColour(BONE_SHIELD))
+  end)
+
+  it("sets how a row says its icons are missing or running out, and one icon", function()
+    local page, saved = open()
+    -- Down to the section under Display.
+    wheel(1, 4)
+    openColour(page, "Flash")
+    fake.hook(samples.chip("White"), "ONCLICK")
+    page.closePopups()
+    local row = saved.auraTimers("combatBuffs")
+    assert.are.same({ "default", 0xffffff }, { row.alertBorder, row.alertFlash })
+    wheel(-1, 50)
+    click(tileEdge(BONE_SHIELD))
+    openColour(page, "Flash")
+    fake.hook(samples.chip("None"), "ONCLICK")
+    page.closePopups()
+    -- The panel's last Border is the one under Missing or running out.
+    fake.press("Same as row", 3)
+    fake.hook(samples.chip("Blue"), "ONCLICK")
+    samples.stepUp("Width", 2)
+    local own = saved.auraIcon(BONE_SHIELD)
+    assert.are.same({ tileborder.new(0x3a8dde, 3, false), "none" }, { own.alertBorder, own.alertFlash })
+  end)
+
+  it("opens a colour's popup clear of its swatch, wherever the page is scrolled to", function()
+    local page = open()
+    local opened = 0
+    for _ = 1, 30 do
+      local control = swatch("Border")
+      fake.hook(control, "ONCLICK", 5, 5)
+      if page.popupOpen() then
+        opened = opened + 1
+        local box = fake.find(function(_, d)
+          return d.width == colourpicker.W and d.fill
+        end)
+        local at, from = samples.place(control), samples.place(box)
+        local clear = at.x >= from.x + box.width
+          or at.x + control.width <= from.x
+          or at.y >= from.y + box.height
+          or at.y + control.height <= from.y
+        assert.is_true(clear, at.y .. " under " .. from.y)
+        page.closePopups()
+      end
+      wheel(1, 1)
+    end
+    assert.is_true(opened > 5)
+  end)
+
+  it("sets the background and border of a row's icons, and of one icon in its panel", function()
+    local page, saved = open()
+    openColour(page, "Background")
+    fake.hook(samples.chip("White"), "ONCLICK")
+    page.closePopups()
+    openColour(page, "Border")
+    samples.stepUp("Width")
+    local row = saved.auraTimers("combatBuffs")
+    assert.are.same({ 0xffffff, 2 }, { row.background, row.border.width })
+    page.closePopups()
+    wheel(-1, 50)
+    click(tileEdge(BONE_SHIELD))
+    -- The icon's own come first, over its row's in Display.
+    openColour(page, "Background")
+    fake.hook(samples.chip("White"), "ONCLICK")
+    assert.are.equal(0xffffff, saved.auraIcon(BONE_SHIELD).background)
+    fake.hook(samples.chip("Same as row"), "ONCLICK")
+    page.closePopups()
+    openColour(page, "Border")
+    fake.press("Outside")
+    local own = saved.auraIcon(BONE_SHIELD)
+    assert.are.same(
+      { nil, { colour = 0x000000, width = 2, outside = true, rounded = false } },
+      { own.background, own.border }
+    )
+    assert.is_false(row.border.outside)
+  end)
+
+  it("names one icon as typed, turning its name on, and gives it labels of its own", function()
+    local page, saved = open()
+    click(tileEdge(BONE_SHIELD))
+    local field = fake.find(function(c, d)
+      return d.emptyText == "Icon" and fake.hasHook(c, "ONCONTENTCHANGED")
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "Bones")
+    local art = saved.auraIcon(BONE_SHIELD)
+    assert.are.same({ "Bones", true }, { art.text, art.labels.Name.on })
+    assert.is_false(saved.appearance().labels.combatBuffsName.on)
+    -- On the icon at the top of the panel.
+    assert.is_true(shows("Bones"))
+    fake.writes = 0
+    page.open()
+    assert.are.equal(0, fake.writes)
+    wheel(1, 50)
+    fake.press("Icon")
+    samples.stepLabel("Time left", "+", 1)
+    assert.are.equal(1, saved.auraIcon(BONE_SHIELD).labels.Time.x)
+    assert.are.equal(0, saved.appearance().labels.combatBuffsTime.x)
+    fake.press("Reset labels")
+    assert.are.same({ "Bones", nil }, { saved.auraIcon(BONE_SHIELD).text, saved.auraIcon(BONE_SHIELD).labels })
+    fake.press("Whole row")
+    samples.stepLabel("Time left", "+", 1)
+    assert.are.equal(1, saved.appearance().labels.combatBuffsTime.x)
+    -- A drag of its label's colour that is cancelled leaves it following its row.
+    fake.press("Icon")
+    openColour(page, "Colour")
+    fake.hook(
+      fake.find(function(c, d)
+        return fake.hasHook(c, "ONRELEASE") and d.width == 200
+      end),
+      "ONCLICK",
+      100,
+      10
+    )
+    assert.is_table(saved.auraIcon(BONE_SHIELD).labels)
+    page.closePopups()
+    assert.is_nil(saved.auraIcon(BONE_SHIELD).labels)
+    fake.press("Whole row")
+    -- Taking the name off again takes off the label typing it turned on.
+    wheel(-1, 50)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "")
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "B")
+    assert.is_true(saved.auraIcon(BONE_SHIELD).labels.Name.on)
+    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "")
+    assert.is_nil(saved.auraIcon(BONE_SHIELD))
+    wheel(1, 50)
+    -- An icon the page no longer edits leaves the table to its row.
+    fake.press("Debuffs on you")
+    assert.is_false(shows("Whole row"))
+  end)
+
+  it("sets a debuff row's border with the icons' own selector, starting from the orange one", function()
+    local page, saved = open()
+    fake.press("Debuffs on you")
+    assert.is_false(shows("Buff icons"))
+    openColour(page, "Border")
+    samples.stepUp("Width")
+    fake.press("Rounded")
+    local row = saved.auraTimers("playerDebuffs")
+    assert.are.equal(tileborder.new(0xff8a1f, 2, false, true), row.border)
+    fake.hook(samples.chip("White"), "ONCLICK")
+    assert.are.same({ 0xffffff, "default" }, { row.border.colour, saved.auraTimers("targetDebuffs").border })
+    fake.hook(samples.chip("Default"), "ONCLICK")
+    assert.are.equal("default", row.border)
+  end)
+
+  it("matches debuff bars to what they are anchored to until a width is typed", function()
+    local _, saved = open()
+    fake.press("You inflict")
+    fake.press("Bars")
+    local row = saved.auraTimers("targetDebuffs")
+    assert.is_true(row.match)
+    -- Shown as it draws, and stepped from there.
+    samples.stepUp("Bar width")
+    assert.are.same({ false, 334 }, { row.match, row.width })
+    samples.pick("Match anchored parent")
+    assert.is_true(row.match)
+    fake.press("Buffs on you")
+    fake.press("Bars")
+    assert.is_false(saved.auraTimers("combatBuffs").match)
   end)
 
   it("leaves a half typed hex colour alone as the page redraws each tick", function()
     local page = open()
     click(tileEdge(BONE_SHIELD))
-    wheel(1, 50)
-    fake.hook(
-      fake.find(function(c, d)
-        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-      end),
-      "ONCLICK",
-      5,
-      5
-    )
+    openColour(page, "Bar colour")
     local hex = fake.find(function(_, d)
       return d.maxLength == 7
     end)
@@ -430,15 +595,7 @@ describe("buffspage", function()
     saved.setInBuffGroup(name, BONE_SHIELD, true)
     page.open()
     click(tileEdge(ANTIFIRE))
-    wheel(1, 50)
-    fake.hook(
-      fake.find(function(c, d)
-        return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-      end),
-      "ONCLICK",
-      5,
-      5
-    )
+    openColour(page, "Bar colour")
     assert.is_true(page.popupOpen())
     saved.setInBuffGroup(name, ANTIFIRE, false)
     page.open()
@@ -512,22 +669,8 @@ describe("buffspage", function()
     fake.press("Track")
     page.closePopups()
     click(tileEdge(ANTIFIRE))
-    wheel(1, 50)
-    local swatch = fake.find(function(c, d)
-      return d.width == 150 and fake.hasHook(c, "ONCLICK") and fake.shown(c) and d.y > 300
-    end)
-    local built = #fake.created
-    fake.hook(swatch, "ONCLICK", 5, 5)
-    assert.is_true(page.popupOpen())
-    -- The second chip, after Default, is the first named colour.
-    local chips = {}
-    for n = built + 1, #fake.created do
-      local c = fake.created[n]
-      if fake.shown(c) and fake.hasHook(c, "ONCLICK") and c.height == 24 then
-        chips[#chips + 1] = c
-      end
-    end
-    fake.hook(chips[2], "ONCLICK", 5, 5)
+    openColour(page, "Bar colour")
+    fake.hook(samples.chip(style.COLOURS[1].label), "ONCLICK")
     assert.are.equal(require("src/settings/style").COLOURS[1].rgb, saved.auraColour(ANTIFIRE))
   end)
 
@@ -611,15 +754,12 @@ describe("buffspage", function()
     end
   end)
 
-  it("shows each tab's own icon style under its icons, building the page once and writing nothing redrawn", function()
+  it("offers bars under the icons on Buffs on you alone, building the page once and writing nothing redrawn", function()
     local page, saved, _, layer = open()
     assert.is_true(shows("Buff icons"))
-    assert.is_false(shows("Debuff border"))
     local built = fake.live(layer)
     fake.press("You inflict")
-    assert.are.same({ false, true }, { shows("Buff icons"), shows("Debuff border") })
-    fake.press("White")
-    assert.are.equal("white", saved.appearance().debuffEdge)
+    assert.is_false(shows("Buff icons"))
     fake.press("Debuffs on you")
     fake.press("Buffs on you")
     fake.press("With bars")
@@ -699,14 +839,14 @@ describe("buffspage", function()
   end)
 
   it("shows a buff only with the styles and hands picked in its panel, tagging its icon", function()
-    local _, saved, _, layer = open()
+    local _, saved, _, layer, body = open()
     click(tileEdge(BONE_SHIELD))
     fake.press("Only these")
     assert.are.same({ magic = true }, saved.auraRule("buffs", BONE_SHIELD).styles)
     assert.is_true(shows("MG"))
     local boxes = {}
     for _, c in ipairs(fake.created) do
-      if c.check and c.width == 20 and fake.shown(c) and c.parent ~= layer then
+      if c.check and c.width == 20 and fake.shown(c) and c.parent ~= layer and c.parent ~= body then
         boxes[#boxes + 1] = c
       end
     end
@@ -889,6 +1029,30 @@ describe("buffspage", function()
     assert.are.same({ true, true }, { shows("Scripture of Jas"), shows("Items") })
   end)
 
+  it("shows the game's buff bars and its debuff bars again, each from the top of its own tab", function()
+    local _, saved = open()
+    local function hidden()
+      return { saved.appearance().hideBuffBars, saved.appearance().hideDebuffBars }
+    end
+    -- How far the check's name is above the first group of icons, by that group's note.
+    local function above(name, note)
+      local first = fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find(note, 1, true) ~= nil
+      end)
+      return first.y - samples.label(name).y
+    end
+    assert.is_true(above("Hide game buff bars", "Above the cooldowns row") > 20)
+    fake.press("Hide game buff bars")
+    assert.are.same({ false, true }, hidden())
+    fake.press("Debuffs on you")
+    assert.are.same({ false, true }, { shows("Hide game buff bars"), shows("Hide game debuff bars") })
+    assert.is_true(above("Hide game debuff bars", "Below the player frame") > 20)
+    fake.press("Hide game debuff bars")
+    assert.are.same({ false, false }, hidden())
+    fake.press("You inflict")
+    assert.are.same({ false, false }, { shows("Hide game buff bars"), shows("Hide game debuff bars") })
+  end)
+
   it("adds any number of buff bars, scrolling the list to the newest past its height", function()
     local _, saved = open()
     for _ = 1, 8 do
@@ -935,6 +1099,7 @@ describe("buffspage", function()
         return x, y
       end,
       refresh = function() end,
+      widthOf = function() end,
     }, {})
     page.open()
     local listed, shown, bottom = 0, 0, 0

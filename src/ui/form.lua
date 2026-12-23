@@ -1,5 +1,6 @@
 -- Settings as a list of rows: each a shaded row with its label and, at its right end, a control that shows the row's
 -- value and saves a change. The options window's pages describe their settings as rows and draw them here.
+local colour = require("src/lib/colour")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local styling = require("src/settings/style")
@@ -52,6 +53,22 @@ function form.blend(setting)
   return look, table.concat(key, " ")
 end
 
+-- What a colour setting's box calls value: its summary() when it gives one, a named colour's label, or its hex, with a
+-- see-through colour as its opacity.
+function form.colourName(setting, value)
+  local summary = setting.summary and setting.summary()
+  if summary then
+    return summary
+  end
+  local id = colour.split(value)
+  local choice = type(id) == "string" and styling.find(setting.choices, id)
+  local opacity = colour.opacity(setting.rgbOf(value))
+  if opacity < 100 and (not choice or id ~= value) then
+    return (choice and "Style " or "") .. opacity .. "%"
+  end
+  return choice and choice.label or styling.formatHex(value)
+end
+
 -- A colour setting's box at left, top on parent, setting.boxW or BOX_W wide: a swatch in what its colour's name
 -- leaves, or with plain the swatch alone, form.SWATCH square. A click opens popup, the page's
 -- src/options/colourpicker, on setting. Returns { show(), edge }: show draws the setting's value, a colour that
@@ -61,40 +78,36 @@ form.SWATCH = 26
 function form.swatch(parent, left, top, popup, setting, plain)
   local W = draw.WINDOW
   local w, h = plain and form.SWATCH or setting.boxW or BOX_W, plain and form.SWATCH or CONTROL_H
-  local swatchW = w - NAME_W - 22
+  local fillW, fillH = plain and w - 4 or w - NAME_W - 22, plain and h - 4 or h - 14
   local edge = draw.hitArea(draw.rect(parent, W.bronze, left, top, w, h))
-  local fill, name, blend
-  if plain then
-    fill = draw.rect(parent, W.border, left + 2, top + 2, w - 4, h - 4)
-  else
+  local name
+  if not plain then
     draw.rect(parent, W.border, left + 1, top + 1, w - 2, h - 2)
-    draw.rect(parent, W.text, left + 8, top + 6, swatchW + 2, h - 12)
-    fill = draw.rect(parent, W.border, left + 9, top + 7, swatchW, h - 14)
-    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + swatchW + 18, top, NAME_W, h)
+    draw.rect(parent, W.text, left + 8, top + 6, fillW + 2, h - 12)
+    name = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, left + fillW + 18, top, NAME_W, h)
   end
-  if setting.health ~= nil then
-    blend = draw.new(ui.Canvas, parent)
-    draw.pos(blend, left + 9, top + 7)
-    draw.size(blend, swatchW, h - 14)
-  end
-  local drawn = ""
+  local fill = draw.new(ui.Canvas, parent)
+  draw.pos(fill, plain and left + 2 or left + 9, plain and top + 2 or top + 7)
+  draw.size(fill, fillW, fillH)
+  local drawn = nil
   local function show()
     local value = setting.get()
-    draw.set(fill, "rgb", setting.rgbOf(value))
     draw.set(edge, "rgb", popup.shows(setting) and W.ring or W.bronze)
     local look, key = form.blend(setting)
+    key = setting.rgbOf(value) .. key
     if key ~= drawn then
       drawn = key
-      blend:Clear()
+      fill:Clear()
       if look ~= nil then
-        local half = (h - 14) // 2
-        draw.addBlend(blend, 0, 0, swatchW, half, look.left)
-        draw.addBlend(blend, 0, half, swatchW, half, look.missing)
+        local half = fillH // 2
+        draw.addBlend(fill, 0, 0, fillW, half, look.left)
+        draw.addBlend(fill, 0, half, fillW, half, look.missing)
+      else
+        draw.addSwatch(fill, 0, 0, fillW, fillH, setting.rgbOf(value))
       end
     end
     if name ~= nil then
-      local choice = type(value) == "string" and styling.find(setting.choices, value)
-      draw.set(name, "content", look and "By health" or choice and choice.label or styling.formatHex(value))
+      draw.set(name, "content", look and "By health" or form.colourName(setting, value))
     end
   end
   draw.on(edge, "ONCLICK", function()
@@ -143,7 +156,29 @@ function KINDS.dropdown(parent, at, row, view)
       draw.set(dropdown.list, "hidden", clipped)
     end,
   })
-  return dropdown.show
+  return dropdown.show, dropdown.fade
+end
+
+-- A button boxW wide, BOX_W when nil, that reads get() and runs set() on a click.
+function KINDS.button(parent, at, row, view)
+  local boxW = row.boxW or BOX_W
+  local button = controls.button(parent, "", at.right - boxW, at.top, boxW, CONTROL_H, "dark", function(_, cy)
+    if view.lands(at.top + cy, 1) then
+      row.set()
+    end
+  end)
+  view.wheel(button.bg)
+  return function(label)
+    draw.set(button.label, "content", label)
+  end
+end
+
+-- Text the player cannot change, which get() gives.
+function KINDS.status(parent, at)
+  local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, at.right - BOX_W, at.y, BOX_W, at.h)
+  return function(content)
+    draw.set(t, "content", content)
+  end
 end
 
 -- choices: { id, label } each, a button side by side, optionW and gap, a button's width and the space between two,
@@ -168,8 +203,8 @@ function KINDS.options(parent, at, row, view)
   end
 end
 
--- The row is the popup's setting: choices, get, rgbOf and set, and health for one that can change with health. boxW is
--- its box's width, BOX_W when nil.
+-- The row is the popup's setting: choices, get, rgbOf and set, health for one that can change with health, border for a
+-- border's, and summary() for what its box says in place of the colour's name. boxW is its box's width, BOX_W when nil.
 function KINDS.colour(parent, at, row, view, popup)
   local swatch = form.swatch(parent, at.right - (row.boxW or BOX_W), at.top, popup, row)
   view.wheel(swatch.edge)

@@ -95,22 +95,10 @@ local function targetPanel(target, statics)
   return reads
 end
 
--- NPCList finding one NPC per uid in npcs, counting lookups.
-local function npcList(npcs)
-  local list = { lookups = 0 }
-  function list.ByUID(uid)
-    list.lookups = list.lookups + 1
-    return { npcs[uid] }
-  end
-  _G.NPCList = list
-  return list
-end
-
 describe("adapter.targetReads", function()
   local INCOMPLETE = { sprites = {}, known = {}, complete = false }
 
   it("lists only the debuff slots the panel shows, since expired slots keep their icon while invisible", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = 30097, visibleGlobal = true },
       [41] = { spriteID = 30212, visibleGlobal = false },
@@ -121,7 +109,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("reads a slot that shows an item, as Abyssal Parasite's does, as minus the item id", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = -1, associatedObjectID = 52931, visibleGlobal = true },
       [41] = { spriteID = -1, associatedObjectID = -1, visibleGlobal = true },
@@ -130,7 +117,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("takes a known debuff from its bit, and only unknown ones from the panel's slots", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = 33146, visibleGlobal = true },
       [41] = { spriteID = 30097, visibleGlobal = true },
@@ -141,7 +127,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("takes debuffs from complete target effects without reading the panel's debuff slots", function()
-    npcList({})
     local reads = targetPanel(25127, { [38] = { spriteID = 30097, visibleGlobal = true } })
     local effects = { sprites = { 30098, 30100 }, complete = true }
     assert.are.same({ 30098, 30100 }, adapter.targetReads(effects).debuffs)
@@ -150,18 +135,40 @@ describe("adapter.targetReads", function()
     end
   end)
 
-  it("names the target from its entity, looked up once per target", function()
-    local list = npcList({ [25128] = { displayName = "Training dummy" } })
-    targetPanel(25128, { [21] = { content = "Panel name" } })
-    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    assert.are.equal(1, list.lookups)
+  it("names the target from the game's panel, as the client can find another NPC by NPCTARGET", function()
+    _G.NPCList = {
+      ByUID = function()
+        return { { displayName = "Imp" } }
+      end,
+    }
+    targetPanel(25129, { [21] = { content = "Spiritual warrior" } })
+    assert.are.equal("Spiritual warrior", adapter.targetReads(INCOMPLETE).name)
+    targetPanel(25129, {})
+    assert.is_nil(adapter.targetReads(INCOMPLETE).name)
+    _G.NPCList = nil
   end)
 
-  it("names the target from the panel while no entity is found", function()
-    npcList({})
-    targetPanel(25129, { [21] = { content = "Panel name" } })
-    assert.are.equal("Panel name", adapter.targetReads(INCOMPLETE).name)
+  it("takes the most lifepoints from the boss bar only for the boss it names", function()
+    local function bossMax(barName, name)
+      targetPanel(25129, { [21] = { content = name } })
+      _G.var.VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = barName } }
+      _G.var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS = { value = 75000 }
+      return adapter.targetReads(INCOMPLETE).bossMax
+    end
+    assert.are.equal(75000, bossMax("Kree'arra", "Kree'arra"))
+    assert.is_nil(bossMax("Kree'arra", "Wingman Skree"))
+    assert.is_nil(bossMax("", nil))
+  end)
+end)
+
+describe("adapter.targetDocked", function()
+  it("reads the game's own setting, and nothing before login", function()
+    _G.var = { VarPlayer = { TOPLEVEL_V2_UNDOCK_TARGET_INFO = { value = 0 } } }
+    assert.is_true(adapter.targetDocked())
+    _G.var.VarPlayer.TOPLEVEL_V2_UNDOCK_TARGET_INFO.value = 1
+    assert.is_false(adapter.targetDocked())
+    _G.var = { VarPlayer = {} }
+    assert.is_nil(adapter.targetDocked())
   end)
 end)
 
@@ -532,6 +539,31 @@ describe("adapter.abilityInfo", function()
   end)
 end)
 
+describe("adapter.quest", function()
+  it("reads whether a quest is finished and the base var of its progress, or nil when the client lacks it", function()
+    local own = { configName = "OPN_VAR" }
+    local varbit = { configName = "WORLD_WAKES_STAGE", baseVar = { configName = "WORLD_WAKES_VAR" } }
+    _G.config = {
+      Quest = {
+        WORLD_WAKES = {
+          name = "The World Wakes",
+          hasFinishedQuest = false,
+          masterQuestVars = { { varPlayer = varbit } },
+        },
+        ONE_PIERCING_NOTE = { hasFinishedQuest = true, masterQuestVars = { { varPlayer = own } } },
+        BARE = { hasFinishedQuest = true, masterQuestVars = {} },
+      },
+    }
+    assert.are.same(
+      { finished = false, base = "WORLD_WAKES_VAR", name = "The World Wakes" },
+      adapter.quest("WORLD_WAKES")
+    )
+    assert.are.same({ finished = true, base = "OPN_VAR" }, adapter.quest("ONE_PIERCING_NOTE"))
+    assert.are.same({ finished = true }, adapter.quest("BARE"))
+    assert.is_nil(adapter.quest("GONE"))
+  end)
+end)
+
 describe("adapter.itemName", function()
   it("names an item by id", function()
     local salve = { name = "Elder overload salve (6)" }
@@ -549,11 +581,16 @@ describe("adapter.groupReads", function()
   -- Interface 1519 with its member list :3 holding the title :0 and each member's row of 23 dynamic children.
   local function groupWindow(shown, title, members)
     local children = { [0] = { content = title } }
-    for i, member in ipairs(members) do
-      local first = (i - 1) * 23
+    -- The row of a member who is away ends in what it says of them, where another's lifepoints bar starts.
+    local first = 0
+    for _, member in ipairs(members) do
       children[first + 1] = { content = member.name }
       children[first + 15] = { spriteID = member.rank }
-      children[first + 23] = { content = member.lifepoints }
+      children[first + 16] = member.status and { content = member.status } or { spriteID = 18368 }
+      if member.status == nil then
+        children[first + 23] = { content = member.lifepoints }
+      end
+      first = first + (member.status and 16 or 23)
     end
     _G.ui = {
       Interfaces = {
@@ -579,10 +616,25 @@ describe("adapter.groupReads", function()
       open = true,
       title = "Oakhelm's group",
       rows = {
-        { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695" },
-        { name = "Mirelle", lifepoints = "0/12000" },
+        { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695", first = 0, last = 23 },
+        { name = "Mirelle", lifepoints = "0/12000", first = 23, last = 46 },
       },
     }, adapter.groupReads())
+  end)
+
+  it("reads what the row of a member who is away says of them, and every member after that shorter row", function()
+    groupWindow(true, "Oakhelm's group", {
+      { name = "Brunt", status = "Offline. Last world: 205" },
+      { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695" },
+      { name = "Mirelle", status = "Offline. Last world: 84" },
+      { name = "Ysolde", lifepoints = "0/12000" },
+    })
+    assert.are.same({
+      { name = "Brunt", status = "Offline. Last world: 205", first = 0, last = 16 },
+      { name = "Oakhelm", rank = 25847, lifepoints = "9400/15695", first = 16, last = 39 },
+      { name = "Mirelle", status = "Offline. Last world: 84", first = 39, last = 55 },
+      { name = "Ysolde", lifepoints = "0/12000", first = 55, last = 78 },
+    }, adapter.groupReads().rows)
   end)
 
   it("reads an open window with no members as an empty list", function()
@@ -681,11 +733,13 @@ end)
 
 describe("adapter.groupRowBoxes", function()
   -- A group window whose list area spans y 100 to 200, with a member row at each of tops: its portrait at x 40
-  -- and its click area from x 10, 247 wide and 38 tall.
+  -- and its click area from x 10, 247 wide and 38 tall. The first row is an away member's, 16 parts long. Returns the
+  -- rows as groupReads gives them.
   local function rows(tops)
-    local parts = { ["5"] = at(10, 100, 247, 100) }
+    local parts, read = { ["5"] = at(10, 100, 247, 100) }, {}
     for i, top in ipairs(tops) do
-      parts["3:" .. ((i - 1) * 23 + 13)] = at(40, top + 5, 28, 28)
+      read[i] = { first = i == 1 and 0 or 16 + (i - 2) * 23 }
+      parts["3:" .. (read[i].first + 13)] = at(40, top + 5, 28, 28)
       parts["1:" .. (i - 1)] = at(10, top, 247, 38)
     end
     _G.ui = {
@@ -695,19 +749,21 @@ describe("adapter.groupRowBoxes", function()
         end,
       },
     }
+    return read
   end
 
   it("boxes each row from its portrait's right edge to its click area's, inside the row's height", function()
-    rows({ 105, 145 })
+    local listed = rows({ 105, 145 })
     assert.are.same({
       { x = 70, y = 107, w = 185, h = 34 },
       { x = 70, y = 147, w = 185, h = 34 },
-    }, adapter.groupRowBoxes(2))
+    }, adapter.groupRowBoxes(listed))
   end)
 
   it("gives false for a row outside the list's visible area or one that does not read", function()
-    rows({ 105, 180 })
-    local boxes = adapter.groupRowBoxes(3)
+    local listed = rows({ 105, 180 })
+    listed[3] = { first = 39 }
+    local boxes = adapter.groupRowBoxes(listed)
     assert.are.same({ x = 70, y = 107, w = 185, h = 34 }, boxes[1])
     assert.are.same({ false, false }, { boxes[2], boxes[3] })
   end)
@@ -755,6 +811,21 @@ describe("adapter.nearbyNpcs", function()
     assert.are.same({ "Banker" }, { unknown[1].name, unknown[2] })
     _G.NPCList = nil
     assert.are.same({}, adapter.nearbyNpcs())
+  end)
+end)
+
+describe("adapter.targetPlace", function()
+  it("gives the target panel's box and whether it is over the target, or nothing while it does not show", function()
+    local panel = { visibleGlobal = true, xyGlobal = { x = 1006.0, y = 173.0 }, width = 200, height = 67 }
+    targetPanel(25126, { [13] = panel })
+    panel.parent = { interfaceID = 1488 }
+    assert.are.same({ 1006, 173, 200, 67, true }, { adapter.targetPlace() })
+    panel.parent = { interfaceID = 1477 }
+    assert.are.same({ 1006, 173, 200, 67, false }, { adapter.targetPlace() })
+    panel.visibleGlobal = false
+    assert.is_nil(adapter.targetPlace())
+    targetPanel(-1, {})
+    assert.is_nil(adapter.targetPlace())
   end)
 end)
 

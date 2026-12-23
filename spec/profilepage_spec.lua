@@ -120,7 +120,7 @@ describe("profilepage", function()
     end
     assert.is_true(says("Enabled Modules"))
     local defaults = ticked()
-    assert.are.same({ 15, false, false }, { #defaults, defaults[7], defaults[12] })
+    assert.are.same({ 16, false, false }, { #defaults, defaults[7], defaults[12] })
     fake.press("Damage meter")
     fake.press("Party frames")
     fake.press("Enemy names")

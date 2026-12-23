@@ -33,6 +33,7 @@ local SCHEMA = {
   changeColour = COLOUR,
   timerColour = COLOUR,
   cooldownColour = COLOUR,
+  border = fields.option(styling.OWN_BORDERS),
   texture = fields.option(savedbars.TEXTURES),
   font = fields.option(styling.OWN_FONTS),
   shape = fields.option(bardefs.SHAPES),

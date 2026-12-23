@@ -1,7 +1,8 @@
 -- The options window's Buffs page: a list down the left of buffs on you, debuffs on you, debuffs you inflict, a line,
 -- then each custom buff group, each with a tick box that turns it on or off. Right of it the chosen entry's tab
 -- scrolls: a custom group's name and Delete, the src/options/bufficons groups of icons beside the
--- src/options/buffpanel that edits one, then src/options/buffsections' Display and Labels.
+-- src/options/buffpanel that edits one, then src/options/buffsections.
+local alerts = require("src/settings/alerts")
 local auralists = require("src/track/auralists")
 local buffpanel = require("src/options/buffpanel")
 local buffscroll = require("src/options/buffscroll")
@@ -12,6 +13,7 @@ local bufftabs = require("src/options/bufftabs")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local modules = require("src/data/modules")
 local savedauras = require("src/settings/savedauras")
 local sidelist = require("src/ui/sidelist")
@@ -29,10 +31,13 @@ local LIST_Y = 8
 local LINE_GAP = 6
 local TITLE_CHARS = 16
 local BUTTON_H = 28
--- A custom group's name field and Delete button, and where the icons start, under them on its tab.
+-- A custom group's name field and Delete button, or the check that hides the game's own bar, at the top of a tab, and
+-- how much of the line that check and its name take. The icons start under them.
 local NAME_Y = 14
 local NAME_W = 200
 local DELETE_W = 110
+local CHECK = 20
+local HIDE_W = 260
 -- The gap Display and Labels leave before the scrollbar.
 local SECTION_PAD = 12
 local SEARCH_Y = 84
@@ -158,15 +163,36 @@ local function nameRow(tab, deleted)
     if nameFor ~= tab.def.id then
       nameFor = tab.def.id
       if tab.def.custom then
-        draw.forget(field, "content")
         draw.set(field, "content", tab.def.label)
       end
     end
   end
 end
 
+-- The check at the top of a tab whose rows stand in for one of the game's own bars, which keeps that bar hidden while
+-- they show. Returns its redraw, which returns how far down the icons start.
+local function hideRow(tab)
+  local saved, content = tab.saved, tab.scroll.content
+  local hide = controls.check(content, MARGIN, NAME_Y, CHECK, function(ticked)
+    saved.setAppearance(tab.def.hides.field, ticked)
+    tab.changed()
+  end)
+  tab.scroll.wheel(hide.check)
+  local nameX = MARGIN + CHECK + 10
+  local name = draw.windowText(content, draw.FONTS.body, ui.AlignMode.TOPLEFT, nameX, NAME_Y, HIDE_W, 22)
+  return function()
+    local hides = tab.def.hides
+    draw.hideAll({ hide.check, name }, hides == nil)
+    if hides ~= nil then
+      hide.show(saved.appearance()[hides.field])
+      draw.set(name, "content", hides.label)
+    end
+    return (hides ~= nil or tab.def.custom) and NAME_Y + BUTTON_H + 12 or NAME_Y
+  end
+end
+
 -- A src/options/pageset page. state keeps the tab chosen, how far it and the list are scrolled, icon, the entry the
--- panel edits or nil, and row, the aura row Display and Labels show.
+-- panel edits or nil, row, the aura row Display and Labels show, and alone, whether Labels shows the chosen icon's.
 function buffspage.create(window, windowWidth, height, deps, state)
   local saved = deps.saved
   state.tab, state.scroll = state.tab or "buffs", state.scroll or 0
@@ -216,7 +242,49 @@ function buffspage.create(window, windowWidth, height, deps, state)
     }
   end
 
-  local list, showName, showPanel, showSections
+  -- The background or border, by field, that entry's icon shows in the group def of a tab with none of its own, and
+  -- the one it shows.
+  function tab.rowLook(entry, def, field)
+    return saved.rowTile(def.row, field, (bufftabs.kindOf(def, entry)))
+  end
+  -- The src/settings/alerts border or flash, by field, that the row of def gives entry, a buff kept up by its Upkeep
+  -- row or by Keep a tile while missing.
+  function tab.rowAlert(entry, def, field)
+    local kept = def.value == "upkeep" or def.kind == "custom" and saved.keepsUp(entry)
+    local shared = alerts.shared(saved.appearance())
+    return alerts.of(field, kept, nil, saved.auraTimers(def.row), shared) or alerts.OFF[field]
+  end
+  function tab.look(entry, def, field)
+    local art = saved.auraIcon(entry)
+    return art and art[field] or tab.rowLook(entry, def, field)
+  end
+
+  -- The aura row whose labels the icon of t, a src/options/bufficons tile, follows: its own, or its tab's first for one
+  -- in a group that is no row.
+  function tab.rowOf(t)
+    return t.def.row or tab.def.labelRows[1].id
+  end
+  -- The src/settings/labels setting of a row's label id, a src/settings/tileicon AURA_LABELS one, and of the icon of t:
+  -- its own, or its row's.
+  function tab.rowLabel(row, id)
+    local group = saved.buffGroup(row)
+    return group and group.labels[id] or saved.appearance().labels[row .. id]
+  end
+  function tab.label(t, id)
+    local art = saved.auraIcon(t.sprite)
+    return art and art.labels and art.labels[id] or tab.rowLabel(tab.rowOf(t), id)
+  end
+  -- Gives the icon of t settings of its own for label id, those it shows by with field set to value. Ones only shown
+  -- that match its row's, as when a drag is cancelled, are the row's. Returns whether that changed them.
+  function tab.setLabel(t, id, field, value, unsaved)
+    local setting = labels.with(tab.label(t, id), field, value)
+    if unsaved and labels.same(setting, tab.rowLabel(tab.rowOf(t), id)) then
+      setting = nil
+    end
+    return saved.setAuraIconLabel(t.sprite, id, setting, unsaved)
+  end
+
+  local list, showName, showHide, showPanel, showSections
   -- Draws the page, unless an icon is being dragged, so a refresh cannot move the grab area.
   function tab.redraw()
     if tab.icons.dragging() then
@@ -232,8 +300,8 @@ function buffspage.create(window, windowWidth, height, deps, state)
     local lists = auralists.groups(saved.auras(), choices, saved.orders())
     list.show(lists)
     showName()
-    local chosen, bottom = tab.icons.show(lists, tab.def.custom and NAME_Y + BUTTON_H + 12 or NAME_Y)
-    showSections()
+    local chosen, bottom = tab.icons.show(lists, showHide())
+    showSections(chosen)
     tab.popup.redraw()
     tab.scroll.layout(showPanel(chosen, bottom))
     -- The chosen icon left the tab, as from a right click on the HUD, and its colour popup goes with it.
@@ -264,6 +332,7 @@ function buffspage.create(window, windowWidth, height, deps, state)
   tab.scroll = buffscroll.create(page, width, height, tab)
   tab.popup = colourpicker.create(page, width, height, saved, tab.redraw)
   local contentW = width - buffscroll.BAR_SPACE
+  showHide = hideRow(tab)
   showName = nameRow(tab, function()
     showTab("buffs")
     deps.refresh()

@@ -36,6 +36,15 @@ describe("frames.player", function()
     assert.are.same({ "13.1K | 78%", "13,158 / 16,845", "13.1K", "78%" }, texts)
   end)
 
+  it("writes the percent first where asked, for the player and the target", function()
+    assert.are.equal("78% | 13.1K", frames.player(reads, "short", nil, true).valueText)
+    assert.are.equal("13,158 / 16,845", frames.player(reads, "full", nil, true).valueText)
+    local target = { target = 1, lifepointsLabel = "12,242", healthPercent = 58 }
+    assert.are.equal("58% | 12.2K", frames.target(target, "short", nil, true).valueText)
+    assert.are.equal("58% | 12,242", frames.target(target, "full", nil, true).valueText)
+    assert.are.equal("12.2K", frames.target(target, "amount", nil, true).valueText)
+  end)
+
   it("shows only current lifepoints when the max label is missing", function()
     local model = frames.player({ available = true, name = "J", lifepoints = 6800 })
     assert.are.equal("6,800", model.valueText)
@@ -222,6 +231,28 @@ describe("frames.target", function()
     )
     assert.are.equal("6,800", frames.target(reads, "amount").valueText)
     assert.are.equal("58%", frames.target(reads, "percent").valueText)
+  end)
+
+  it("writes the most an enemy can have from the boss bar, or from what it has at 100%", function()
+    local seen = {}
+    local function text(format, target, lifepoints, percent, bossMax)
+      local now = { target = target, lifepointsLabel = lifepoints, healthPercent = percent, bossMax = bossMax }
+      return frames.target(now, format, seen).valueText
+    end
+    -- Met part way down, so its most is not known until it is full.
+    assert.are.equal("6,800 | 58%", text("max", 1, "6,800", 58))
+    assert.are.equal("11.7K / 11.7K", text("max", 1, "11,724", 100))
+    assert.are.equal("6,800 / 11.7K", text("max", 1, "6,800", 58))
+    assert.are.equal("6,800 / 11,724", text("full", 1, "6,800", 58))
+    -- Each enemy keeps its own, and one that reads more than was seen loses it.
+    assert.are.equal("900 | 90%", text("full", 2, "900", 90))
+    assert.are.equal("6,000 / 11,724", text("full", 1, "6,000", 51))
+    assert.are.equal("12,000 | 99%", text("full", 1, "12,000", 99))
+    assert.are.equal("40,428 / 75,000", text("full", 3, "40,428", 54, 75000))
+    assert.are.equal("40,428 | 54%", text("full", 4, "40,428", 54, 0))
+    -- With no target they are forgotten.
+    text("full", -1)
+    assert.are.same({}, seen)
   end)
 
   it("falls back to the part it can read in any format", function()

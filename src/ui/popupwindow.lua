@@ -1,5 +1,5 @@
 -- A window drawn with the game's own window frame: a title bar that drags the window, a close X and a content
--- layer. The options window is one, and so are the dialogs popupwindow.confirm and popupwindow.choose build.
+-- layer. The options window is one, and so are the dialogs popupwindow.dialog and popupwindow.confirm build.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grab = require("src/ui/grab")
@@ -130,8 +130,6 @@ end
 
 local CONFIRM_W = 380
 local CONFIRM_H = 170
-local CHOOSE_W = 460
-local CHOOSE_H = 200
 local BUTTON_H = 28
 local PAD = 12
 
@@ -141,10 +139,10 @@ local function buttonW(label)
 end
 
 -- A w by h dialog reading title, centred on parent over a clear layer that stops clicks reaching anything behind
--- it, with options.body above the buttons in the top bodyH of its content, aligned across by align. The X runs
--- options.onCancel. Returns the window, its content's width and height, and a destroy() that frees both and runs
--- nothing.
-local function dialog(parent, options, w, h, bodyH, align)
+-- it, with options.body in the top bodyH of its content, aligned across by align, for the caller to add buttons to.
+-- The X runs options.onCancel. Returns the window, its content's width and height, and a destroy() that frees both and
+-- runs nothing.
+function popupwindow.dialog(parent, options, w, h, bodyH, align)
   local blocker = draw.hitArea(draw.rect(parent, 0, 0, 0, 0, 0))
   blocker:SetSize(0, 0, 1, 1)
   draw.set(blocker, "alpha", 0)
@@ -168,7 +166,7 @@ end
 -- destroy() frees the dialog and runs neither.
 function popupwindow.confirm(parent, options)
   local buttonY = CONFIRM_H - TITLE_H - BORDER - PAD - BUTTON_H
-  local win, w, _, destroy = dialog(parent, options, CONFIRM_W, CONFIRM_H, buttonY, ui.AlignMode.CENTRE)
+  local win, w, _, destroy = popupwindow.dialog(parent, options, CONFIRM_W, CONFIRM_H, buttonY, ui.AlignMode.CENTRE)
   local confirmW = buttonW(options.confirmLabel)
   local cancelW = buttonW(options.cancelLabel)
   local confirmX = w - PAD - confirmW
@@ -177,28 +175,6 @@ function popupwindow.confirm(parent, options)
     options.onConfirm()
   end)
   controls.gameButton(win.content, options.cancelLabel, confirmX - PAD - cancelW, buttonY, cancelW, BUTTON_H, win.close)
-  return { follow = win.follow, cancel = win.cancel, destroy = destroy }
-end
-
--- A dialog like popupwindow.confirm that offers a choice: a row of buttons, one for each entry of options.choices
--- reading its name, over a cancel button at the bottom right. options: { title, body, choices, cancelLabel,
--- onPick(choice), onCancel }. A choice's button runs onPick with that entry, and the cancel button or the X runs
--- onCancel. Returns { destroy, follow, cancel }, as popupwindow.confirm does.
-function popupwindow.choose(parent, options)
-  local cancelY = CHOOSE_H - TITLE_H - BORDER - PAD - BUTTON_H
-  local choicesY = cancelY - PAD - BUTTON_H
-  local win, w, _, destroy = dialog(parent, options, CHOOSE_W, CHOOSE_H, choicesY - PAD, ui.AlignMode.TOPLEFT)
-  local x = PAD
-  for _, choice in ipairs(options.choices) do
-    local width = buttonW(choice.name)
-    controls.gameButton(win.content, choice.name, x, choicesY, width, BUTTON_H, function()
-      destroy()
-      options.onPick(choice)
-    end)
-    x = x + width + PAD
-  end
-  local cancelW = buttonW(options.cancelLabel)
-  controls.gameButton(win.content, options.cancelLabel, w - PAD - cancelW, cancelY, cancelW, BUTTON_H, win.close)
   return { follow = win.follow, cancel = win.cancel, destroy = destroy }
 end
 

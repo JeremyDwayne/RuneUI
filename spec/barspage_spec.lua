@@ -56,13 +56,6 @@ local pick = samples.pick
 describe("barspage", function()
   before_each(fake.reset)
 
-  it("draws the lists of its dropdowns over the buttons under them", function()
-    openPage()
-    fake.press("Cast bar")
-    assert.is_false(samples.overList("Move in edit mode"))
-    assert.is_false(samples.overList("Reset this bar"))
-  end)
-
   it(
     "lists the Bow of the Last Guardian only once the bow has been worn, its name cut clear of its tick box",
     function()
@@ -181,6 +174,28 @@ describe("barspage", function()
     assert.is_false(shows("Buff timer colour"))
   end)
 
+  it("gives the chosen bar a border of its own, faded while the bar is too thin for one", function()
+    local h = openPage()
+    fake.press("Necrosis")
+    pick("Rounded")
+    assert.are.same({ "rounded", "square" }, { h.saved.bars().necrosis.border, h.saved.bars().souls.border })
+    local border = fake.find(function(_, d)
+      return d.entries ~= nil and d.entries[1].label == "Match HUD" and d.entries[2].label == "Rounded"
+    end)
+    assert.are.equal(1, border.alpha or 1)
+    h.saved.setBar("necrosis", "height", 6)
+    h.page.restyle()
+    assert.is_true(border.alpha < 1)
+  end)
+
+  it("shows the game's cast bar again from the Cast bar's settings, and nowhere else", function()
+    local h = openPage()
+    assert.is_false(shows("Hide game cast bar"))
+    fake.press("Cast bar")
+    fake.press("Hide game cast bar")
+    assert.are.same({ false, 1 }, { h.saved.appearance().hideCastBar, h.refreshed })
+  end)
+
   it("sets the chosen bar alone", function()
     local h = openPage()
     fake.press("Necrosis")
@@ -214,6 +229,17 @@ describe("barspage", function()
       assert.is_true(offers("Match adrenaline"))
     end
   )
+
+  it("saves nothing as the page shows each bar at the width it draws", function()
+    local h = openPage()
+    h.widths = { resource = 376, necrosis = 376, castbar = 376, familiarLife = 318 }
+    for _, name in ipairs({ "Adrenaline", "Necrosis", "Cast bar", "Familiar lifepoints" }) do
+      fake.press(name)
+    end
+    for name in pairs(h.widths) do
+      assert.are.same({ "parent", 278 }, { h.saved.bars()[name].match, h.saved.bars()[name].width }, name)
+    end
+  end)
 
   it("stops matching the adrenaline bar's width once its own is stepped", function()
     local h = openPage()

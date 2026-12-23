@@ -223,7 +223,7 @@ local TIPS = {
   target = function(model)
     return {
       title = model.name ~= "" and model.name or "Target",
-      left = model.lifepoints and amount(model.lifepoints),
+      left = model.lifepoints and amount(model.lifepoints, model.max),
       right = model.percent,
       info = "What you are attacking and the lifepoints it has left.",
     }

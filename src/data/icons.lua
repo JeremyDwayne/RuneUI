@@ -2,6 +2,8 @@
 -- minus its item id, the item's name, and any other sprite a label made from its sprite config name. A blank name is
 -- none. The description is the game's own, read from the catalog's struct on the first ask, or the catalog's line for
 -- an icon with no struct. Pure: src/game/adapter supplies the client lookups.
+local util = require("src/lib/util")
+
 local icons = {}
 
 -- Combat style words that spriteLabel drops from the start of a label.
@@ -25,7 +27,7 @@ function icons.spriteLabel(configName)
   local words = {}
   for word in rest:gmatch("[^_]+") do
     if #words > 0 or not STYLES[word] then
-      words[#words + 1] = word:sub(1, 1) .. word:sub(2):lower()
+      words[#words + 1] = util.sentence(word)
     end
   end
   return #words > 0 and table.concat(words, " ") or nil

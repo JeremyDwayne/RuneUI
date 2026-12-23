@@ -40,10 +40,11 @@ local HELD = {
   castBar = castBar,
 }
 
--- Runs each server tick with the appearance settings and hides, { targetPanel, castBar, buffs, debuffs } saying
--- which game interfaces RuneUI stands in for, hiding or showing each, each window's opacity, { [name] = percent }
--- for the windows below 100, and the worn weapon's combat style, which can colour the windows.
+-- Runs each server tick with the appearance settings and hides, a src/data/modules hides result saying which game
+-- interfaces RuneUI stands in for, hiding or showing each, each window's opacity, { [name] = percent } for the windows
+-- below 100, and the worn weapon's combat style, which can colour the windows.
 function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
+  targetPanel.leave(not hides.targetLock and interfaces.TARGET_LOCK or nil)
   for name, held in pairs(HELD) do
     held.hide(hides[name])
   end

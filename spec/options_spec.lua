@@ -6,6 +6,7 @@ local ribbon = require("src/options/ribbon")
 local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
 local view = require("src/elements/view")
+local unlocks = require("src/track/unlocks")
 
 -- The options window over a player frame and a major group, with groups filled from src/data/presets, after
 -- Sunshine, Soul Sap and then Wild Magic fired, so magic is the current style unless mainhand gives the worn
@@ -36,6 +37,7 @@ local function openWindow(mainhand, page)
     tracker = tracker,
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     book = samples.book(),
     cooldown = function()
       return 60
@@ -47,6 +49,7 @@ local function openWindow(mainhand, page)
     windows = function()
       return { open = { { name = "CHAT_WINDOW", label = "Chat" } }, closed = {} }
     end,
+    targetDocked = function() end,
     refresh = function() end,
     configured = function() end,
     profileChanged = function() end,
@@ -70,10 +73,12 @@ local function optionsOnRoot()
     tracker = tracker,
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     book = samples.book(),
     windows = function()
       return { open = { { name = "CHAT_WINDOW", label = "Chat" } }, closed = {} }
     end,
+    targetDocked = function() end,
     refresh = function() end,
     configured = function() end,
   })
@@ -115,7 +120,7 @@ local function scrollBuffs()
       return fake.hasHook(c, "ONSCROLLWHEEL") and d.width ~= nil and d.width > 600
     end),
     "ONSCROLLWHEEL",
-    40
+    8
   )
 end
 
@@ -131,6 +136,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function()
         seen[#seen + 1] = window.configuring()
@@ -153,6 +159,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
     })
     local added = 0
@@ -169,6 +176,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })
@@ -202,6 +210,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
       escape = function()
@@ -273,6 +282,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
       profileChanged = function()
@@ -313,6 +323,7 @@ describe("options", function()
         tracker = cooldowns.tracker(),
         elements = { player = view.playerFrame(root) },
         view = view,
+        unlocks = unlocks.create({}),
         refresh = function()
           refreshed = refreshed + 1
         end,
@@ -358,6 +369,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function()
         refreshed = refreshed + 1
       end,
@@ -399,6 +411,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = elements,
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })
@@ -420,14 +433,13 @@ describe("options", function()
       "Player and target",
       "Party",
       "Cooldown manager",
-      "Bars",
+      "Resource bars",
       "Buffs",
       "Nameplates",
       "Damage meter",
       "Game interfaces",
       "Windows",
       "Action bars",
-      "Hidden interfaces",
     }) do
       assert.is_true(shows(label))
     end
@@ -439,7 +451,7 @@ describe("options", function()
         return d.content == label
       end).isShadowed
     end
-    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Bars") })
+    assert.are.same({ false, true }, { shadowed("Style"), shadowed("Resource bars") })
   end)
 
   it("opens on the page asked for", function()
@@ -454,7 +466,7 @@ describe("options", function()
     openPicker()
     fake.press("Done")
     fake.press("Options")
-    for _, page in ipairs({ "Style", "Cooldown manager", "Buffs", "Bars", "Party" }) do
+    for _, page in ipairs({ "Style", "Cooldown manager", "Buffs", "Resource bars", "Party" }) do
       fake.press(page)
     end
     fake.press("Cooldown manager")
@@ -466,24 +478,23 @@ describe("options", function()
     assert.is_true(shows("Buffs on you"))
   end)
 
-  it("saves the debuff border colour from the Buffs page's Display", function()
+  it("shows the debuffs on you as bars from the Buffs page's Display", function()
     local saved = openWindow(nil, "Buffs")
     fake.press("Debuffs on you")
     scrollBuffs()
-    fake.press("White")
-    assert.are.equal("white", saved.appearance().debuffEdge)
+    fake.press("Bars")
+    assert.are.equal("bars", saved.auraTimers("playerDebuffs").show)
   end)
 
   it("shows the saved icon style on the Buffs page's first visit", function()
     local saved = openWindow(nil, "Style")
-    saved.setAppearance("debuffEdge", "white")
+    saved.setAppearance("auraBars", true)
     fake.press("Buffs")
-    fake.press("You inflict")
     scrollBuffs()
-    local edges = fake.find(function(_, d)
-      return d.entries ~= nil and d.entries[1].label == "Orange"
+    local styles = fake.find(function(_, d)
+      return d.entries ~= nil and d.entries[1].label == "Plain"
     end)
-    assert.are.equal("White", fake.chosen(edges) or "none")
+    assert.are.equal("With bars", fake.chosen(styles) or "none")
   end)
 
   it("saves a page change when the closed ribbon's checkboxes no longer take writes", function()
@@ -495,8 +506,8 @@ describe("options", function()
     end)
     fake.press("Debuffs on you")
     scrollBuffs()
-    fake.press("White")
-    assert.are.equal("white", saved.appearance().debuffEdge)
+    fake.press("Bars")
+    assert.are.equal("bars", saved.auraTimers("playerDebuffs").show)
   end)
 
   it("closes the reset confirm on Esc, then the window on a second Esc", function()
@@ -518,6 +529,7 @@ describe("options", function()
       tracker = cooldowns.tracker(),
       elements = { player = view.playerFrame(root) },
       view = view,
+      unlocks = unlocks.create({}),
       refresh = function() end,
       configured = function() end,
     })
@@ -557,7 +569,7 @@ describe("options", function()
     assert.are.same({ false, 300, true }, { shows("Reset Default?"), saved.appearance().playerWidth, shows("RuneUI") })
     fake.press("Reset defaults")
     fake.press("Skilling")
-    assert.are.same({ 220, 35, nil, 112, nil, false, true }, {
+    assert.are.same({ 220, 35, nil, 120, nil, false, true }, {
       saved.appearance().playerWidth,
       saved.group("major").size,
       saved.tracked("target")["123"],
@@ -570,6 +582,27 @@ describe("options", function()
     assert.are.same({ true, false }, { shows("RuneUI"), shows("Reset Default?") })
   end)
 
+  it("resets the modules ticked in Reset defaults, and nothing while none is", function()
+    local saved = openWindow()
+    saved.setAppearance("playerWidth", 300)
+    saved.setAppearance("textStep", 2)
+    saved.setPosition("player", { x = 10, y = 20, anchorX = 0, anchorY = 0 })
+    fake.press("Reset defaults")
+    fake.press("Deselect all")
+    fake.press("Endgame")
+    assert.are.same({ true, 300 }, { shows("Reset Default?"), saved.appearance().playerWidth })
+    fake.press("Select all")
+    fake.tick(fake.tickBeside("Text, shading, borders, fading, highlights"))
+    fake.tick(fake.tickBeside("Places, anchors, the minimap button"))
+    fake.press("Endgame")
+    assert.are.same({ false, 220, 2, 10 }, {
+      shows("Reset Default?"),
+      saved.appearance().playerWidth,
+      saved.appearance().textStep,
+      saved.positions().player.x,
+    })
+  end)
+
   it("makes no writes on a steady tick with the window closed", function()
     openWindow()
     fake.press("Done")
@@ -580,7 +613,13 @@ describe("options", function()
   end)
 
   it("makes no writes on a steady tick with a settings page open", function()
-    for _, page in ipairs({ "Style", "Player and target", "Bars", "Windows", "Action bars", "Hidden interfaces" }) do
+    for _, page in ipairs({
+      "Style",
+      "Player and target",
+      "Resource bars",
+      "Windows",
+      "Action bars",
+    }) do
       fake.reset()
       openWindow(nil, page)
       fake.writes = 0
@@ -705,7 +744,7 @@ describe("options", function()
   it("destroys the window and its pages on closing, and an idle tick after reopening writes nothing", function()
     local root, _, hud = optionsOnRoot()
     fake.press("Options")
-    for _, page in ipairs({ "Cooldown manager", "Buffs", "Bars", "Party" }) do
+    for _, page in ipairs({ "Cooldown manager", "Buffs", "Resource bars", "Party" }) do
       fake.press(page)
     end
     fake.press("Done")
@@ -722,23 +761,27 @@ describe("options", function()
   end)
 
   it("opens where it was dragged to, scrolled where its page was left", function()
-    local root = optionsOnRoot()
+    local root, _, _, saved = optionsOnRoot()
     root:SetSize(2000, 1200)
+    -- Enough windows with an opacity of their own for the page to scroll.
+    for _, name in ipairs({ "CHAT", "MINIMAP", "WORN", "INVENTORY", "LORE" }) do
+      saved.setWindowOpacity(name .. "_WINDOW", 50)
+    end
     fake.press("Options")
-    fake.press("Nameplates")
+    fake.press("Windows")
     -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
     local function grab()
       return fake.find(function(c, d)
         return d.parent == root and fake.hasHook(c, "ONRELEASE")
       end)
     end
-    -- The newest Font label's row sits on its page's scrolled content, and hides once scrolled out of view.
+    -- The newest All windows label's row sits on its page's scrolled content.
     local function scrolled()
-      local font
+      local all
       for _, c in ipairs(fake.created) do
-        font = c.content == "Font" and c or font
+        all = c.content == "All windows" and c or all
       end
-      return font.parent.parent.y
+      return all.parent.parent.y
     end
     fake.hook(
       fake.find(function(c)
@@ -775,7 +818,7 @@ describe("options", function()
     local root = optionsOnRoot()
     fake.press("Options")
     local function visit()
-      for _, page in ipairs({ "Party", "Bars", "Nameplates" }) do
+      for _, page in ipairs({ "Party", "Resource bars", "Nameplates" }) do
         fake.press(page)
       end
       return fake.live(root)

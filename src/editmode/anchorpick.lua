@@ -151,7 +151,8 @@ function anchorpick.create(edit)
       return
     end
     edit.menu.show(edit.label(name), edit.label(anchor.target), anchor)
-    measure(gauge, edit.rectOf(name), edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
+    local r = layout.rect(edit.resolved[name], layout.held(edit.elements[name].bounds))
+    measure(gauge, r, edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
   end
 
   -- Has name pick another element to anchor to.
@@ -213,8 +214,9 @@ function anchorpick.create(edit)
       local b, held = edit.elements[name].bounds, saved.anchors()[name]
       local anchor = { side = spot.side, align = spot.align, gap = held and held.gap or 0, offset = 0 }
       local target = held and edit.against[name] or edit.rectOf(pick.target or held.target)
-      local x, y = layout.place(anchor, target, b.w, b.h)
-      dashedAt(landing, x, y, b.w, b.h)
+      local hold = layout.held(b)
+      local x, y = layout.place(anchor, target, hold.w, hold.h)
+      dashedAt(landing, x + b.x - hold.x, y + b.y - hold.y, b.w, b.h)
     end
   end
 

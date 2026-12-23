@@ -3,11 +3,13 @@
 -- src/settings/timerbars part shows bars, it is instead a src/elements/timerlist of the abilities that are cooling.
 local cooldowngroup = {}
 
+local alerts = require("src/settings/alerts")
 local buffmatch = require("src/track/buffmatch")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local flash = require("src/elements/flash")
 local hudparts = require("src/elements/hudparts")
+local icontile = require("src/elements/icontile")
 local layout = require("src/lib/layout")
 local savedgroups = require("src/settings/savedgroups")
 local tileicon = require("src/settings/tileicon")
@@ -27,13 +29,14 @@ local function wanted(abilities, model)
 end
 
 -- A cooldown bar on root, showing nothing until its first update. Hovering a tile shows its src/ui/tooltip, with the
--- description describe(key) gives, and artOf(key) returns the src/settings/tileicon record of how the player changed
+-- description describe(model) gives, and artOf(key) returns the src/settings/tileicon record of how the player changed
 -- an ability's icon, or nil; both may be left out. bounds spans the shown tiles from the bar's place, or least tiles
--- when it shows fewer, and shownBuffs holds as keys the buff sprites whose time or count a tile shows.
+-- when it shows fewer, or one when it shows none while roomy is true, and shownBuffs holds as keys the buff sprites
+-- whose time or count a tile shows.
 function cooldowngroup.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
   local tiles = {}
-  -- The tile colours of every bar, or nil for the defaults, and what the tiles draw by; see cooldowntile.show.
+  -- What every bar's icons take, or nil for the defaults, and what the tiles draw by; see cooldowntile.show.
   local all = nil
   local shown = { display = savedgroups.bar(), look = DEFAULT_LOOK, since = 0, clock = 0 }
   local current = {}
@@ -47,6 +50,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     inUse = true,
     shownBuffs = {},
     least = 0,
+    roomy = false,
   }
   -- The number of tiles asked for when the client last refused one, so a full pool is tried again only for another.
   local refusedFor = nil
@@ -79,7 +83,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       title = model.name,
       left = model.cooldown and ("Cooldown " .. model.cooldown .. "s") or nil,
       right = model.keybind and ("Key " .. model.keybind) or nil,
-      info = describe and describe(model.acting or model.key),
+      info = describe and describe(model),
       foot = model.ready and "Ready" or ("Ready in " .. tiles[i].shown .. "s"),
     }, x, y, shown.display.size)
   end
@@ -101,8 +105,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
   end
 
-  -- Takes the src/settings/savedgroups record the bar shows, which it reads from then on, and the tile colours of
-  -- every bar, or nil for the defaults. Call it again after a change to either. Returns whether bounds changed.
+  -- Takes the src/settings/savedgroups record the bar shows, which it reads from then on, and its tileColours, or nil
+  -- for the defaults. Call it again after a change to either. Returns whether bounds changed.
   function group.configure(record, colours)
     shown.display, all = record, colours
     return restyle()
@@ -110,6 +114,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
 
   local function grid(n)
     local display = shown.display
+    n = group.roomy and math.max(1, n) or n
     return layout.grid(n, display.size, display.gap, display.perRow, display.grow, layout.BASE_TILES, group.least)
   end
 
@@ -204,6 +209,15 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return edges, clips
   end
 
+  -- How far the borders of the tiles of models reach past them.
+  local function reach(models)
+    local out = 0
+    for i = 1, count do
+      out = math.max(out, icontile.reach(stylesOf(models[i]).border, shown.display.size))
+    end
+    return out
+  end
+
   local function showTile(parts, model)
     cooldowntile.show(parts, model, shown, stylesOf(model), art(model))
   end
@@ -238,12 +252,14 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     return model.name or model.key
   end
 
-  -- Starts a tile's flash when its ability, the one it last showed, has just come off cooldown, where the group asks
-  -- for flashes, or when its effect kept up, in state upkeep, nears its end or goes, where the look and the group do.
+  -- Starts a tile's flash when its effect kept up, in state upkeep, nears its end or goes, in the colour the bar has
+  -- for that, or when its ability, the one it last showed, has just come off cooldown, where the bar asks for it.
   local function flashTile(parts, model, upkeep)
-    local due = flash.due(upkeeps, model.key, upkeep) and shown.look.endFlash and shown.display.warn
-    if due or shown.display.readyFlash and model.ready and parts.cooling == shownBy(model) then
-      flash.start(parts)
+    local display = shown.display
+    local rgb = flash.due(upkeeps, model.key, upkeep)
+      and alerts.of("alertFlash", true, nil, display.timers, shown.look.alerts)
+    if rgb or display.readyFlash and model.ready and parts.cooling == shownBy(model) then
+      flash.start(parts, rgb or draw.COLOURS.highlight)
     elseif not model.ready and upkeep ~= "ending" then
       flash.stop(parts)
     end
@@ -279,8 +295,9 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     end
     local s = barSettings
     local styles = shown.styles
-    s.t, s.look, s.rgb, s.background = t, shown.look, timerbars.rgb(t.colour, "cooldown"), styles.background
-    s.x, s.y, s.capacity, s.since = (grid(0).w - t.width) // 2, 0, math.max(1, #models), shown.since
+    s.t, s.look, s.rgb = t, shown.look, timerbars.rgb(t.colour, "cooldown")
+    s.background, s.border = styles.background, styles.border
+    s.x, s.y, s.capacity, s.since = (grid(0).roomW - t.width) // 2, 0, math.max(1, #models), shown.since
     s.text.name, s.text.time, s.text.stacks = styles.name, styles.seconds, styles.count
     return list.show(n, s)
   end
@@ -312,8 +329,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     count, moving = build(#models), false
     -- The ability last marked queued.
     local queued = false
-    local g = grid(count)
-    draw.size(layer, g.w, g.h)
+    local g = layout.widen(grid(count), reach(models))
+    draw.size(layer, g.layerW, g.layerH)
     local b = g.bounds
     local moved = hudparts.setBounds(group, b.x, b.y, b.w, b.h)
     moved = hudparts.setOrigin(group, g.originX, g.originY) or moved
@@ -325,7 +342,8 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
         parts.cooling = model ~= nil and not model.ready and shownBy(model) or nil
       else
         parts.visible = true
-        cooldowntile.place(parts, g.tiles[i].x, g.tiles[i].y, display.size)
+        local x, y = layout.at(g, i)
+        cooldowntile.place(parts, x, y, display.size)
         showTile(parts, model)
         local timeOn = stylesOf(model).buff.on
         local upkeep = cooldowntile.upkeep(model, display)
@@ -390,7 +408,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
   -- Returns at once while nothing moves.
   function group.step(since, seconds)
     if list ~= nil then
-      list.step(since)
+      list.step(since, seconds)
     end
     if not moving then
       return

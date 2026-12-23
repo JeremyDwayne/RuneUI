@@ -49,11 +49,17 @@ local function call(method)
       data.clears = (data.clears or 0) + 1
       data.texts = nil
       data.rects = nil
+      data.gradients = nil
       data.entries = nil
     end
     if method == "AddRectangle" then
       data.rects = data.rects or {}
-      data.rects[#data.rects + 1] = { x = a, y = b, rgba = select(3, ...) }
+      local w, h, rgba = ...
+      data.rects[#data.rects + 1] = { x = a, y = b, w = w, h = h, rgba = rgba }
+    end
+    if method == "AddGradientV" or method == "AddGradientH" then
+      data.gradients = data.gradients or {}
+      data.gradients[#data.gradients + 1] = { x = a, y = b, w = (...) }
     end
     if method == "AddText" then
       data.texts = data.texts or {}
@@ -63,6 +69,9 @@ local function call(method)
     if method == "Start" then
       data.runs = (data.runs or 0) + 1
       data.length, data.flags = b, ...
+    end
+    if method == "SetModel" then
+      data.model = b
     end
     if method == "Destroy" then
       data.destroyed = true
@@ -188,12 +197,16 @@ function fake.component(parent)
       end
       return nil
     end,
-    __newindex = function(_, key, value)
+    __newindex = function(self, key, value)
       if data.dead then
         error("component destroyed")
       end
       fake.writes = fake.writes + 1
       data[key] = value
+      -- The client reports a write to an InputField's text as an edit.
+      if key == "content" and data.hooks.ONCONTENTCHANGED ~= nil then
+        data.hooks.ONCONTENTCHANGED(self, ui.InputFieldActionResult.CONTENT_CHANGE, value)
+      end
     end,
   })
   dataOf[c] = data
@@ -232,6 +245,10 @@ function fake.find(predicate)
 end
 
 function fake.hook(c, name, x, y)
+  -- What the player types into an InputField is its text by the time it is reported.
+  if name == "ONCONTENTCHANGED" then
+    dataOf[c].content = y
+  end
   dataOf[c].hooks[name](c, x or 0, y or 0)
 end
 
@@ -293,7 +310,8 @@ function fake.tickBeside(text)
   end)
   return fake.find(function(_, d)
     local middle = d.y + (d.height or 0) // 2
-    return d.check and d.parent == dataOf[label].parent and middle == label.y + label.height // 2
+    -- Centring an odd height in an even row rounds down.
+    return d.check and d.parent == dataOf[label].parent and math.abs(middle - label.y - label.height // 2) <= 1
   end)
 end
 
@@ -432,6 +450,8 @@ _G.ui = {
   Check = check,
   RadioGroup = constructor,
   List = constructor,
+  Model = constructor,
+  ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
   TextDataConfig = {
     new = function()
       return {}
@@ -506,6 +526,8 @@ end
 _G.id = {
   Font = byName({}),
   Sprite = byName(names.Sprite),
+  NPC = byName({}),
+  Seq = byName({}),
   Interface = names.Interface,
   Component = names.Component,
   Obj = names.Obj,

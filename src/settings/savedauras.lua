@@ -10,6 +10,8 @@ local labels = require("src/settings/labels")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local style = require("src/settings/style")
+local tileicon = require("src/settings/tileicon")
+local tileicons = require("src/settings/tileicons")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
@@ -19,13 +21,20 @@ local savedauras = {}
 local AURA_CATEGORIES = { combat = true, upkeep = true, hidden = true, removed = true }
 -- Saved keys of each debuff row's tracked choices, by kind.
 local TRACKED_KEYS = { target = "trackedTarget", player = "trackedPlayer" }
+-- The aura row of each kind of debuff.
+local DEBUFF_ROWS = {}
+for _, row in ipairs(aurarows) do
+  if row.debuff then
+    DEBUFF_ROWS[row.tracks] = row.name
+  end
+end
 -- Saved keys of each aura kind's icon order.
 local ORDER_KEYS = { buffs = "orderBuffs", target = "orderTarget", player = "orderPlayer" }
--- Custom buff groups: a title's length, an icon size's default and range, and each label's id on the Look tab's
--- table with its default src/settings/labels setting, as the buff rows' are.
+-- Custom buff groups: a title's length, an icon size's default and range, and each label's default
+-- src/settings/labels setting by id, as the buff rows' are.
 local GROUP_TITLE_MAX = 20
 local GROUP_SIZE = { default = 30, min = 18, max = 56 }
-local GROUP_LABELS = labeldefs.defaults({ labeldefs.new("Time", "Time left", 5), labeldefs.new("Stacks", "Stacks", 3) })
+local GROUP_LABELS = labeldefs.defaults(tileicon.AURA_LABELS)
 
 -- The number in a custom buff group's element name, such as 2 for "buffs2", or nil for any other name.
 function savedauras.groupNumber(name)
@@ -87,6 +96,10 @@ local function isChoice(value)
   return type(value) == "boolean" or value == "seen"
 end
 
+local function isTable(value)
+  return type(value) == "table"
+end
+
 local function isTrue(value)
   return value == true
 end
@@ -115,9 +128,7 @@ local function readRules(saved)
   saved = util.tableOr(saved)
   local out = {}
   for kind in pairs(ORDER_KEYS) do
-    out[kind] = readMap(saved[kind], function(rule)
-      return type(rule) == "table"
-    end, true)
+    out[kind] = readMap(saved[kind], isTable, true)
     for sprite, rule in pairs(out[kind]) do
       rule = showrules.with(showrules.read(rule), "show", "always")
       out[kind][sprite] = not showrules.anyWeapon(rule) and rule or nil
@@ -216,9 +227,54 @@ local function readTimers(saved)
   saved = util.tableOr(saved)
   local out = {}
   for _, row in ipairs(aurarows) do
-    out[row.name] = timerbars.read(saved[row.name])
+    out[row.name] = timerbars.read(saved[row.name], row.debuff and timerbars.DEBUFFS)
   end
   return out
+end
+
+-- The bar colours saved in store by key: get(key) gives the one shown or nil, and set(key, rgb, preview) saves one, as
+-- setAuraColour does, and returns whether it changed.
+local function readColours(store)
+  local colours, previews = readMap(store.get("auraColours"), fields.rgb, true), {}
+  local function get(key)
+    return previews[key] or colours[key]
+  end
+  return get,
+    function(key, rgb, preview)
+      if rgb ~= nil and not fields.rgb(rgb) then
+        return false
+      end
+      if preview then
+        local shown = get(key)
+        previews[key] = rgb
+        return get(key) ~= shown
+      end
+      if colours[key] == rgb and previews[key] == nil then
+        return false
+      end
+      colours[key], previews[key] = rgb, nil
+      store.set("auraColours", colours)
+      return true
+    end
+end
+
+-- The src/settings/tileicons of the buffs and debuffs, each a record by the key of its bar colour, saved in store, and
+-- those records by key.
+local function readIcons(store)
+  local icons = {}
+  for key, art in pairs(readMap(store.get("auraIcons"), isTable, true)) do
+    icons[key] = tileicon.read(art)
+  end
+  return tileicons.new(icons, nil, function(preview)
+    if not preview then
+      local out = {}
+      for key, art in pairs(icons) do
+        out[key] = tileicon.saving(art)
+      end
+      store.set("auraIcons", out)
+    end
+  end),
+    icons
 end
 
 -- Loads the aura choices from store, dropping malformed entries.
@@ -234,7 +290,6 @@ function savedauras.load(store)
     orders[kind] = readOrder(store.get(key))
   end
   local rules = readRules(store.get("auraRules"))
-  local colours = readMap(store.get("auraColours"), fields.rgb, true)
   local styleColours = readStyleColours(store.get("styleColours"))
   local missing = readMissing(store.get("missingBuffs"))
   local seen = readSeen(store.get("seenFamilies"))
@@ -409,8 +464,9 @@ function savedauras.load(store)
     store.set("auraRules", rules)
   end
 
-  -- Bar colours shown while a colour drag previews them, by buff key and by style, until the next save.
-  local previewColours, previewStyles = {}, {}
+  local colourOf, setColour = readColours(store)
+  -- Bar colours shown while a colour drag previews them, by style, until the next save.
+  local previewStyles = {}
 
   -- The key the bar colour of a sprite, an ability key or a debuffEntry is saved under: a debuff's is its icon's, so
   -- a custom group shares it with the debuff's own row.
@@ -421,38 +477,31 @@ function savedauras.load(store)
 
   -- The bar colour picked for the buff under sprite, 0xRRGGBB, or nil for none. Read only.
   function s.auraColour(sprite)
-    local key = colourKey(sprite)
-    return previewColours[key] or colours[key]
+    return colourOf(colourKey(sprite))
   end
 
   -- Saves the bar colour of the buff under sprite, nil for the row's, or with preview shows it until the next save
   -- without saving it, as a colour drag does before its release, a nil preview showing the saved one again. Returns
   -- whether it changed.
   function s.setAuraColour(sprite, rgb, preview)
-    local key = colourKey(sprite)
-    if rgb == nil and preview then
-      if previewColours[key] == nil then
-        return false
-      end
-      previewColours[key] = nil
-      return true
-    elseif rgb == nil then
-      if colours[key] == nil and previewColours[key] == nil then
-        return false
-      end
-      colours[key], previewColours[key] = nil, nil
-      store.set("auraColours", colours)
-      return true
-    end
-    if not fields.rgb(rgb) or s.auraColour(sprite) == rgb and (preview or previewColours[key] == nil) then
-      return false
-    end
-    previewColours[key] = preview and rgb or nil
-    if not preview then
-      colours[key] = rgb
-      store.set("auraColours", colours)
-    end
-    return true
+    return setColour(colourKey(sprite), rgb, preview)
+  end
+
+  local changedIcons, icons = readIcons(store)
+
+  -- How the player changed the icon of an entry, or nil. The HUD asks for each icon on each tick. Read only.
+  function s.auraIcon(entry)
+    return next(icons) ~= nil and changedIcons.get(colourKey(entry)) or nil
+  end
+
+  -- Saves the "background", "border", "text" or "labels" of an entry's icon, or setting as its own for label id, a
+  -- tileicon AURA_LABELS one, nil for its row's or its game name, or with preview shows it. Both return whether it
+  -- changed.
+  function s.setAuraIcon(entry, field, value, preview)
+    return changedIcons.set(colourKey(entry), field, value, preview)
+  end
+  function s.setAuraIconLabel(entry, id, setting, preview)
+    return changedIcons.setLabel(colourKey(entry), id, setting, preview)
   end
 
   -- The bar colour of a combat style, one of src/settings/style's STYLE_COLOURS names: the one saved or the game's.
@@ -479,8 +528,8 @@ function savedauras.load(store)
   -- Saves each row's src/settings/timerbars record, keeping only what differs from the defaults.
   local rowEdit = edits.new(function()
     local out = {}
-    for row, record in pairs(timers) do
-      out[row] = timerbars.saving(record)
+    for _, row in ipairs(aurarows) do
+      out[row.name] = timerbars.saving(timers[row.name], row.debuff and timerbars.DEBUFFS)
     end
     store.set("auraTimers", out)
   end)
@@ -515,6 +564,16 @@ function savedauras.load(store)
   function s.auraTimers(row)
     local group = groupOf(row)
     return group and group.timers or timers[row]
+  end
+
+  -- The background or border, by field, of an icon in row, or in none for nil, that has none of its own. kind is
+  -- "player" or "target" for a debuff's icon, which takes the border of its kind's row where a custom group sets none.
+  function s.rowTile(row, field, kind)
+    local record, home = s.auraTimers(row), DEBUFF_ROWS[kind]
+    if home ~= nil and field == "border" and (record == nil or record.border == "default") then
+      record = timers[home]
+    end
+    return timerbars.tile(record, field, home ~= nil)
   end
 
   -- The custom groups' element names, in the order made.
@@ -639,7 +698,7 @@ function savedauras.load(store)
     groupEdit.put(name, groupOf(name), "size", groupSize(size))
   end
 
-  -- Saves one field of custom group name's label id, "Time" or "Stacks", or with preview shows it, and returns
+  -- Saves one field of custom group name's label id, a tileicon AURA_LABELS one, or with preview shows it, and returns
   -- whether it changed, as edits.put.
   function s.setBuffGroupLabel(name, id, field, value, preview)
     local group = groupOf(name)

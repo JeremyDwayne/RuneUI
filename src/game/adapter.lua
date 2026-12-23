@@ -81,6 +81,18 @@ adapter.varbit = guarded(function(name)
   return { base = varbit.baseVar.configName, mask = varbit.varBitMask }
 end)
 
+-- The quest with config name name as { name, finished, base }: whether the player has finished it, and the name of the
+-- base var that holds their progress, or nil when the client lacks it.
+adapter.quest = guarded(function(name)
+  local quest = config.Quest[name]
+  local progress = read(quest.masterQuestVars[1], "varPlayer")
+  return {
+    name = quest.name,
+    finished = quest.hasFinishedQuest,
+    base = read(read(progress, "baseVar") or progress, "configName"),
+  }
+end)
+
 -- Name, old value and new value of an Event.VarTransmit payload.
 function adapter.varChange(e)
   return read(e.var, "configName") or "", e.oldValue, e.newValue
@@ -381,26 +393,6 @@ end
 
 -- Target ----------------------------------------------------------------------------------------------------
 
--- The NPCTARGET last named from its entity, and that name.
-local namedTarget = nil
-local targetName = nil
-
--- The display name of the NPC NPCList.ByUID finds for target, or nil. A found name is kept until the target
--- changes, and a failed lookup is tried again on the next read.
-local function npcName(target)
-  if namedTarget ~= target then
-    local ok, found = pcall(NPCList.ByUID, target)
-    local npc = ok and type(found) == "table" and found[1] or nil
-    local name = npc and read(npc, "displayName")
-    if type(name) ~= "string" or name == "" then
-      return nil
-    end
-    namedTarget = target
-    targetName = name
-  end
-  return targetName
-end
-
 -- The sprite icon component c shows, minus the item id for one that shows an item, or -1 or nil for none.
 local function iconOf(c)
   local sprite = read(c, "spriteID")
@@ -413,6 +405,9 @@ local function iconOf(c)
   return sprite
 end
 
+-- The most lifepoints of the boss the boss bar names.
+local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
+
 -- What src/track/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
 -- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
 -- target that has none. effects is the src/track/targeteffects debuffs() result, which the debuffs come from,
@@ -420,7 +415,6 @@ end
 function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
-    namedTarget = nil
     return { target = target }
   end
   if bare then
@@ -437,11 +431,13 @@ function adapter.targetReads(effects, bare)
       end
     end
   end
+  local name = label(TARGET_PANEL, interfaces.TARGET_NAME)
   return {
     target = target,
-    name = npcName(target) or label(TARGET_PANEL, interfaces.TARGET_NAME),
+    name = name,
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
     healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
+    bossMax = name ~= nil and name == adapter.bossName() and adapter.playerVar(BOSS_MAX) or nil,
     debuffs = debuffs,
   }
 end
@@ -459,26 +455,32 @@ local function spriteOf(c)
 end
 
 -- The game's group window as src/track/party reads it: { open, title, rows }, with rows a list of
--- { name, rank, lifepoints } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank sprite and
--- lifepoints its "current/max" text. While the window is closed or unloaded its rows hold stale values, so
--- this returns { open = false } and reads none of them.
+-- { name, rank, lifepoints, status, first, last } in the window's order, up to MAX_GROUP_ROWS: rank is the row's rank
+-- sprite, lifepoints its "current/max" text, or status what it says in place of that of a member who is away, and
+-- first and last the list's children that its own follow and end with. While the window is closed or unloaded its rows
+-- hold stale values, so this returns { open = false } and reads none of them.
 function adapter.groupReads()
   local list = component(GROUP_WINDOW, GROUP_LIST)
   if list == nil or read(list, "visibleGlobal") ~= true then
     return GROUP_CLOSED
   end
-  local rows = {}
+  local rows, first = {}, 0
   for i = 1, MAX_GROUP_ROWS do
-    local first = (i - 1) * interfaces.GROUP_ROW_STRIDE
     local name = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_NAME)
     if name == nil then
       break
     end
+    local status = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_STATUS)
+    local last = first + (status and interfaces.GROUP_ROW_STATUS or interfaces.GROUP_ROW_LIFEPOINTS)
     rows[i] = {
       name = name,
       rank = spriteOf(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_RANK)),
-      lifepoints = label(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_LIFEPOINTS),
+      lifepoints = status == nil and label(GROUP_WINDOW, GROUP_LIST, 0, last) or nil,
+      status = status,
+      first = first,
+      last = last,
     }
+    first = last
   end
   return { open = true, title = label(GROUP_WINDOW, GROUP_LIST, 0, interfaces.GROUP_TITLE), rows = rows }
 end
@@ -498,11 +500,13 @@ end
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
--- The screen box a cell covering each of the group window's first count member rows takes, as { x, y, w, h }:
+-- The screen box a cell covering each of rows, the group window's member rows as groupReads lists them, takes, as
+-- { x, y, w, h }:
 -- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
 -- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
 -- gets false. The list and its boxes are reused between calls.
-function adapter.groupRowBoxes(count)
+function adapter.groupRowBoxes(rows)
+  local count = #rows
   local _, top, _, height = box(component(GROUP_WINDOW, interfaces.GROUP_LIST_AREA))
   for row = count + 1, #rowBoxes do
     rowBoxes[row] = nil
@@ -514,8 +518,8 @@ function adapter.groupRowBoxes(count)
     return rowBoxes
   end
   for row = 1, count do
-    local first = (row - 1) * interfaces.GROUP_ROW_STRIDE
-    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, first + interfaces.GROUP_ROW_PORTRAIT))
+    local portrait = rows[row].first + interfaces.GROUP_ROW_PORTRAIT
+    local px, _, pw = box(component(GROUP_WINDOW, GROUP_LIST, 0, portrait))
     local ax, ay, aw, ah = box(component(GROUP_WINDOW, interfaces.GROUP_CLICK_AREA, 0, row - 1))
     if px ~= nil and ax ~= nil and ay >= top and ay + ah <= top + height then
       local b = rowBoxPool[row] or {}
@@ -888,6 +892,27 @@ adapter.headPosition = guarded(function(entity, overlay)
   return at.x, at.y
 end)
 
+-- Whether the player has the game's target panel docked to the target, or nil before login. A plugin can read the
+-- setting and not change it, and the client sends no event as it changes.
+function adapter.targetDocked()
+  local undocked = varValue("VarPlayer", "TOPLEVEL_V2_UNDOCK_TARGET_INFO")
+  if undocked ~= nil then
+    return undocked == 0
+  end
+end
+
+-- The left, top, width and height of the game's target panel on screen, and whether the client keeps it over the target
+-- and not in a window of its own, or nil while it does not show. Runs on every rendered frame while there is a target
+-- the panel or the target's nameplate names.
+function adapter.targetPlace()
+  local panel = component(TARGET_PANEL, interfaces.TARGET_WHOLE)
+  local x, y, w, h = box(panel)
+  if x ~= nil then
+    local parent = read(panel, "parent")
+    return x, y, w, h, parent ~= nil and read(parent, "interfaceID") == interfaces.TARGETING
+  end
+end
+
 -- Whether a player or NPC entity is still in the world.
 function adapter.entityValid(entity)
   return read(entity, "isValid") == true
@@ -1210,11 +1235,11 @@ local function readAbilityInfo(key)
   return describe(config.Struct["COMBATV2_ABILITY_" .. key])
 end
 
--- Ability descriptions by cooldown key, read once; false when the struct is missing or has none.
+-- Ability descriptions by key, read once; false when the struct is missing or has none.
 local abilityInfo = {}
 
--- The description of the ability or spell struct for a cooldown key such as MAGIC_FINGER_OF_DEATH, for cooldown
--- tooltips, or nil. Each key reads the client once, on its first hover.
+-- The description of the ability or spell with struct key, a src/track/cooldowns structOf such as
+-- MAGIC_FINGER_OF_DEATH, for cooldown tooltips, or nil. Each key reads the client once, on its first hover.
 function adapter.abilityInfo(key)
   if abilityInfo[key] == nil then
     abilityInfo[key] = text(readAbilityInfo, key) or text(readStructInfo, key) or false

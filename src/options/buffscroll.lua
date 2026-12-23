@@ -75,10 +75,10 @@ function buffscroll.create(page, w, h, tab)
     return {
       shows = tab.popup.shows,
       close = tab.popup.close,
-      openBeside = function(right, top, bottom, setting)
+      openBeside = function(right, top, bottom, setting, left)
         if scroll.holds(part.y + top, bottom - top) then
           local y = part.y - state.scroll
-          tab.popup.openBeside(part.x + right, y + top, y + bottom, setting)
+          tab.popup.openBeside(part.x + right, y + top, y + bottom, setting, left and part.x + left)
         end
       end,
     }

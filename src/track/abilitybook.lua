@@ -1,6 +1,6 @@
--- Every ability a cooldown bar can hold, by its src/track/cooldowns key, and whether the player has unlocked it. They
--- are read from the game's own ability books, one a call, so an ability the game adds or removes needs no update
--- here. Until all have been read a list kept here stands in. Pure: client reads the books, levels and vars.
+-- Every ability a cooldown bar can hold, by its src/track/cooldowns key. They are read from the game's own ability
+-- books, one a call, so an ability the game adds or removes needs no update here. Until all have been read a list kept
+-- here stands in. Pure: client reads the books.
 local ammo = require("src/track/ammo")
 local ids = require("src/data/ids")
 local presets = require("src/data/presets")
@@ -25,13 +25,7 @@ for _, spellbook in ipairs(spells) do
 end
 local SPELL = "MAGIC_"
 
--- Book entries whose cooldown has another name than their struct. Dive and Bladed Dive share one.
-local COOLDOWN_KEYS = {
-  MAGIC_DRAGONBREATH = "MAGIC_DRAGON_BREATH",
-  MAGIC_MAGMA_TEMPEST_REVOLUTION = "MAGIC_MAGMA_TEMPEST",
-  STRENGTH_DISMEMBER = "MELEE_DISMEMBER",
-  ATTACK_DIVE = "ATTACK_BLADED_DIVE",
-}
+local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
 local ESSENCE = ids.ESSENCE_KEY
 -- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no
@@ -148,22 +142,8 @@ local AMMO_ENTRY = {
 }
 -- The items a bar can hold for their action bar slot's keybind, by key. src/data/presets names each.
 local ITEMS = { "ITEM_VULNERABILITY_BOMB" }
--- Cooldowns no book lists that a bar may still hold: weapon specials and the one every combat spell shares.
+-- The start of a weapon special's key.
 local WEAPON = ids.WEAPON_KEY
-local SHARED_SPELL = "MAGIC_COMBAT_SPELL_SHARED"
--- The skill an ability's level is in, by the first word of its struct's name.
-local SKILLS = {
-  NECROMANCY = "NECROMANCY",
-  MAGIC = "MAGIC",
-  RANGED = "RANGED",
-  ATTACK = "ATTACK",
-  STRENGTH = "STRENGTH",
-  DEFENCE = "DEFENCE",
-  CONSTITUTION = "HITPOINTS",
-}
--- The end of an ability's unlock var's name, after its struct's name or its key's.
-local UNLOCKED = "_UNLOCKED"
-
 -- The books' abilities by source and cooldown key, for when they cannot be read.
 local STAND_IN = {
   Necromancy = [[DEATH_TOUCH SOUL_SAP FINGER_OF_DEATH CONJURE_SKELETON_WARRIOR BLOOD_SIPHON CONJURE_PUTRID_ZOMBIE
@@ -175,8 +155,8 @@ local STAND_IN = {
   Ranged = [[PIERCING_SHOT BINDING_SHOT GALESHOT RICOCHET SNAP_SHOT SNIPE BOMBARDMENT RAPID_FIRE SHADOW_TENDRILS
     CORRUPTION IMBUE_SHADOWS HEADSHOT DEATHS_SWIFTNESS ESCAPE]],
   Melee = [[ATTACK_SEVER ATTACK_ADAPTIVE_SWEEP STRENGTH_FURY ATTACK_BACKHAND STRENGTH_PUNISH ATTACK_CHARGE
-    STRENGTH_CHAOS_ROAR ATTACK_BLADED_DIVE STRENGTH_ASSAULT ATTACK_WHIRLWIND ATTACK_FLURRY STRENGTH_DISMEMBER
-    ATTACK_OVERPOWER STRENGTH_PULVERISE STRENGTH_BERSERK ATTACK_METEOR_STRIKE]],
+    STRENGTH_CHAOS_ROAR ATTACK_BLADED_DIVE ATTACK_DIVE STRENGTH_ASSAULT ATTACK_WHIRLWIND ATTACK_FLURRY
+    STRENGTH_DISMEMBER ATTACK_OVERPOWER STRENGTH_PULVERISE STRENGTH_BERSERK ATTACK_METEOR_STRIKE]],
   Defence = [[FREEDOM BASH TAUNT ANTICIPATION RESONANCE DIVERT PREPARATION DEVOTION REVENGE REFLECT DEBILITATE HEROISM
     RESURGENCE BARRICADE NATURAL_INSTINCT STOP_ATTACKING UNSULLIED AGGRESSION]],
   Constitution = [[SACRIFICE SIPHON TUSKA_WRATH STORM_SHARDS SHATTER REPRISAL GUTHIX_BLESSING SURGING_ONSLAUGHT
@@ -185,8 +165,7 @@ local STAND_IN = {
 
 -- client is the src/game/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a
 -- book's { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's,
--- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var. level(skill), varbit(name) and
--- var(name) say what the player has unlocked, and with none of the three every ability counts as unlocked.
+-- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var.
 function abilitybook.create(client)
   -- The rows read so far with each key's row, the next book to read or nil with nothing to do, and whether every
   -- book has been read.
@@ -195,35 +174,32 @@ function abilitybook.create(client)
   local complete = false
   -- The stand-in rows, built when first asked for.
   local standIn = nil
+  -- What book.names last gave, and the rows it was built from.
+  local aliased, aliasedOf = nil, nil
   local version = 0
-  -- The keys the player has not unlocked, the version of that set, and the base vars of the unlock vars found.
-  local locked, lockVersion, bases = {}, 0, {}
   local book = {}
 
-  -- Gives row the skill its level is in and the unlock var the client has for it, named by its struct or its key, so
-  -- an unlock var of an upgraded form, such as Greater Sunshine's, never stands for its base ability.
-  local function findUnlock(row, struct)
-    row.skill = SKILLS[struct:match("^[^_]+")]
-    for _, name in ipairs({ struct, row.key }) do
-      local varbit = client.varbit and client.varbit(STRUCT .. name .. UNLOCKED)
-      if varbit ~= nil then
-        row.unlock = STRUCT .. name .. UNLOCKED
-        bases[varbit.base] = true
-        return
-      end
-    end
+  -- Notes that the form of row's ability added last, named by struct, without its start, needs level, for
+  -- src/track/unlocks.
+  local function gate(row, struct, level)
+    local form = row.forms and row.forms[#row.forms] or row
+    row.structs = row.structs or {}
+    row.structs[#row.structs + 1] = { struct = struct, level = level, name = form.name }
   end
 
-  -- Adds an ability to list, or its name and icon to the forms of the one already there with its key, which the
-  -- lowest level among its forms unlocks.
+  -- A struct's name without its start.
+  local function bare(struct)
+    return (struct:gsub("^" .. STRUCT, ""))
+  end
+
+  -- Adds an ability to list, or its name and icon to the forms of the one already there with its key.
   local function add(list, keys, key, source, entry)
     -- Without the casting mode the game's books put in brackets.
     local name = entry.name:gsub(" %(Targeted%)$", "")
     local known = keys[key]
     if known ~= nil then
-      known.forms = known.forms or { { name = known.name, icon = known.sprite } }
-      known.forms[#known.forms + 1] = { name = name, icon = entry.icon }
-      known.level = known.level and entry.level and math.min(known.level, entry.level)
+      known.forms = known.forms or { { name = known.name, icon = known.sprite, struct = bare(known.struct) } }
+      known.forms[#known.forms + 1] = { name = name, icon = entry.icon, struct = bare(entry.struct) }
       return
     end
     local row = {
@@ -235,7 +211,6 @@ function abilitybook.create(client)
       kind = "ability",
       weapon = entry.weapon,
       subtitle = entry.subtitle,
-      level = entry.level,
       untimed = entry.untimed,
     }
     keys[key] = row
@@ -250,7 +225,7 @@ function abilitybook.create(client)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
         keys[key].subtitle = named[4]
-        findUnlock(keys[key], (struct:gsub("^" .. STRUCT, "")))
+        gate(keys[key], bare(struct), entry.level)
       end
     end
     for _, weapon in ipairs(WEAPONS) do
@@ -308,15 +283,12 @@ function abilitybook.create(client)
   local function readAbilities(source)
     local found = false
     for _, entry in ipairs(client.book(source.enum) or {}) do
-      local struct = entry.struct:gsub("^" .. STRUCT, "")
+      local struct = bare(entry.struct)
       local key = COOLDOWN_KEYS[struct] or struct
       if client.hasCooldown(key) then
         found = true
-        local new = byKey[key] == nil
         add(read, byKey, key, source.source, entry)
-        if new then
-          findUnlock(byKey[key], struct)
-        end
+        gate(byKey[key], struct, entry.level)
       end
     end
     return found
@@ -335,7 +307,6 @@ function abilitybook.create(client)
       local key = SPELL .. word
       local entry = client.struct(key)
       if entry ~= nil and byKey[key] == nil then
-        entry.level = nil
         entry.untimed = not client.hasCooldown(key) or nil
         add(read, byKey, key, spellbook.source, entry)
       end
@@ -362,7 +333,6 @@ function abilitybook.create(client)
     addNamed(read, byKey)
     table.sort(read, byName)
     version = version + 1
-    book.relock()
     return true
   end
 
@@ -380,7 +350,8 @@ function abilitybook.create(client)
 
   -- Every ability as a src/options/search row { key, struct, name, sprite, source, kind, forms, untimed }, by name:
   -- the books', or the stand-in's, which holds no spells, while they have not been read. untimed marks one with no
-  -- cooldown var. A stand-in that neither the client nor src/data/presets names is left out. Read only.
+  -- cooldown var, and structs lists { struct, level, name } for each form of an ability that is no spell or weapon
+  -- special. A stand-in that neither the client nor src/data/presets names is left out. Read only.
   function book.rows()
     if complete then
       return read
@@ -406,68 +377,52 @@ function abilitybook.create(client)
     return standIn
   end
 
-  -- { [key] = { name, icon, forms } } of every ability read, for src/track/cooldowns' seed.
+  -- book.rows() with a row for each name an ability goes by, for the pickers to search. Rows with one key are one
+  -- ability: Dive has a row beside Bladed Dive, whose cooldown it shares, and a form only src/data/presets lists, such
+  -- as Greater Fury, has a findOnly row. Read only.
+  function book.names()
+    local rows = book.rows()
+    if aliasedOf == rows then
+      return aliased
+    end
+    aliased, aliasedOf = {}, rows
+    for _, row in ipairs(rows) do
+      aliased[#aliased + 1] = row
+      local listed = { [row.name] = true }
+      local function also(forms, findOnly)
+        for _, form in ipairs(forms or {}) do
+          if not listed[form.name] then
+            listed[form.name] = true
+            local copy = {}
+            for field, value in pairs(row) do
+              copy[field] = value
+            end
+            copy.name, copy.sprite, copy.findOnly = form.name, form.icon, findOnly
+            copy.struct = form.struct and STRUCT .. form.struct or row.struct
+            aliased[#aliased + 1] = copy
+          end
+        end
+      end
+      also(row.forms)
+      also(presets.INFO[row.key] and presets.INFO[row.key].forms, true)
+    end
+    return aliased
+  end
+
+  -- { [key] = { name, icon, forms, weapon, struct } } of every ability read, for src/track/cooldowns' seed.
   function book.info()
     local out = {}
     for key, row in pairs(byKey) do
-      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon }
+      local struct = row.structs and row.structs[1].struct
+      out[key] = { name = row.name, icon = row.sprite, forms = row.forms, weapon = row.weapon, struct = struct }
     end
     return out
   end
 
-  -- Whether the game still has the ability with key. Only a complete read says it has not.
+  -- Whether the game still has the ability with key. Only a complete read says it has not, and never of a weapon
+  -- special or the cooldown every combat spell shares, which no book lists.
   function book.available(key)
-    return not complete or byKey[key] ~= nil or key == SHARED_SPELL or key:sub(1, #WEAPON) == WEAPON
-  end
-
-  -- Whether the player has unlocked the ability with key, as of the last relock. True until the books are read.
-  function book.unlocked(key)
-    return not locked[key]
-  end
-
-  -- Whether row is locked: below its level, or its unlock var reads 0.
-  local function isLocked(row, levels)
-    if row.level ~= nil and row.skill ~= nil then
-      if levels[row.skill] == nil then
-        levels[row.skill] = client.level and client.level(row.skill) or false
-      end
-      local level = levels[row.skill]
-      if level and level > 0 and level < row.level then
-        return true
-      end
-    end
-    return row.unlock ~= nil and client.var ~= nil and client.var(row.unlock) == 0
-  end
-
-  -- Reads the player's levels and unlock vars again, once the books are read, as after a level up or an unlock.
-  -- Returns whether an ability was locked or unlocked.
-  function book.relock()
-    if not complete then
-      return false
-    end
-    local now, levels, changed = {}, {}, false
-    for key, row in pairs(byKey) do
-      now[key] = isLocked(row, levels) or nil
-      changed = changed or now[key] ~= locked[key]
-    end
-    for key in pairs(locked) do
-      changed = changed or now[key] == nil
-    end
-    locked = now
-    if changed then
-      lockVersion = lockVersion + 1
-    end
-    return changed
-  end
-
-  -- A number that changes when an ability is locked or unlocked.
-  function book.lockVersion()
-    return lockVersion
-  end
-
-  -- Whether a change to the var name, an Event.VarTransmit name, can unlock an ability.
-  function book.watches(name)
-    return bases[name] == true
+    return not complete or byKey[key] ~= nil or key == ids.SHARED_SPELL_KEY or ids.isWeapon(key)
   end
 
   return book

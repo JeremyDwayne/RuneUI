@@ -9,6 +9,7 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 -- An earlier profile, whose unit frames are tall enough for their own header, and the bars it holds.
@@ -68,6 +69,7 @@ local function openOptions(extra, data, typed)
     tracker = cooldowns.tracker(),
     elements = elements,
     view = view,
+    unlocks = unlocks.create({}),
     refresh = function() end,
     configured = function() end,
     typed = typed,
@@ -132,8 +134,8 @@ local function pickSmall(element)
   pressLastAnchor()
 end
 
--- Clicks the spot at align of side in the open anchor popup, hovering it first as a mouse does.
-local function chooseSpot(side, align)
+-- The spot at align of side in the open anchor popup.
+local function spotAt(side, align)
   local wanted, count = nil, 0
   for _, name in ipairs({ "left", "right", "top", "bottom" }) do
     for _, each in ipairs(layout.ALIGNS[name]) do
@@ -141,10 +143,15 @@ local function chooseSpot(side, align)
       wanted = name == side and each == align and count or wanted
     end
   end
-  local spot = fake.find(function(c, d)
+  return fake.find(function(c, d)
     wanted = d.width == 28 and d.height == 18 and fake.hasHook(c, "ONCLICK") and wanted - 1 or wanted
     return wanted == 0
   end)
+end
+
+-- Clicks the spot at align of side in the open anchor popup, hovering it first as a mouse does.
+local function chooseSpot(side, align)
+  local spot = spotAt(side, align)
   fake.hook(spot, "ONMOUSEOVER")
   fake.hook(spot, "ONCLICK")
 end
@@ -226,7 +233,8 @@ describe("edit mode", function()
     assert.are.equal(x + 50, layer.x)
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
-    assert.are.equal(x, layer.x)
+    -- A new profile has it 2 pixels off the Rotation bar.
+    assert.are.equal(x - 2, layer.x)
     assert.is_false(shows("Cancel"))
   end)
 
@@ -236,7 +244,7 @@ describe("edit mode", function()
     assert.is_false(shows("Rotation, left, 0"))
     fake.press("Reset positions")
     fake.press("Reset positions", 2)
-    assert.is_true(shows("Rotation, left, 0"))
+    assert.is_true(shows("Rotation, left, 2"))
   end)
 
   it("holds a press with a grab over the whole window, then puts it back over the element", function()
@@ -358,6 +366,24 @@ describe("edit mode", function()
     local rotation = elements.rotation.layer
     assert.are.same({ rotation.x - 250, rotation.y }, { elements.player.layer.x, elements.player.layer.y })
     assert.is_true(shows("Rotation, left, 0"))
+  end)
+
+  it("shows a row that grows from one icon where a hovered spot puts it, anchored by that icon", function()
+    local elements = enterEditMode()
+    removeAnchor("Rotation, left, 0")
+    local player = elements.player
+    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    fake.press("Anchor")
+    fake.hook(overlayOf(elements.rotation), "ONCLICK")
+    fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
+    -- Not the outline round where it is now.
+    local landing = fake.find(function(_, d)
+      return d.rects ~= nil and d.width == player.bounds.w and d.x ~= player.layer.x
+    end)
+    local shown = { landing.x, landing.y }
+    chooseSpot("top", "left")
+    assert.are.same({ player.layer.x, player.layer.y }, shown)
+    assert.are.equal(elements.rotation.layer.x - 100, player.layer.x)
   end)
 
   -- The box of the open popup titled title, from the window's bottom center.
@@ -570,6 +596,19 @@ describe("edit mode", function()
     assert.is_false(measured())
   end)
 
+  it("measures the gap of a row that grows over its target from the icon it grows from", function()
+    local elements = enterEditMode()
+    local player = elements.player
+    player.bounds.hold = { x = 0, y = 0, w = 30, h = 30 }
+    click(player)
+    fake.hook(field("Spacing"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "60")
+    local gauge = fake.find(function(_, d)
+      return d.texts ~= nil and d.texts[1].text == "60 px"
+    end)
+    assert.are.same({ player.layer.x + 30, 60 }, { gauge.x, gauge.width })
+    assert.are.equal(elements.rotation.layer.x, gauge.x + gauge.width)
+  end)
+
   it("hands an anchor to another target with its side and spacing, or keeps it when that is cancelled", function()
     local elements, saved = enterEditMode()
     saved.setAnchor("player", { target = "rotation", side = "left", align = "top", gap = 6, offset = 3 })
@@ -749,6 +788,19 @@ describe("edit mode", function()
     )
   end)
 
+  it("drops a row that grows from one icon where the cursor leaves it, anchored by that icon", function()
+    local elements, saved = enterEditMode()
+    local player = elements.player
+    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    local x, y = player.layer.x, player.layer.y
+    local tint = grab(player)
+    fake.mouse.x, fake.mouse.y = 280, 310
+    frame()
+    fake.hook(tint, "ONRELEASE")
+    assert.are.same({ x - 20, y + 10 }, { player.layer.x, player.layer.y })
+    assert.are_not.equal(20, saved.anchors().player.gap)
+  end)
+
   it("snaps a drop 1 px from the rotation row's bottom edge flush with it, unless Shift is held", function()
     for _, held in ipairs({ false, true }) do
       fake.reset()
@@ -922,6 +974,36 @@ describe("edit mode", function()
     end
   end)
 
+  it("has a debuff row's bars match the frame they hang from, and offers it to no row of icons", function()
+    local elements, saved, window = enterEditMode(function(root)
+      return {
+        playerDebuffs = view.auraRow(root, view.AURA_STYLES.playerDebuffs, view.tooltip(root), function()
+          return {}
+        end),
+      }
+    end)
+    local debuffs = elements.playerDebuffs
+    hover(debuffs)
+    assert.is_false(shows("Match parent"))
+    saved.setAuraTimer("playerDebuffs", "show", "bars")
+    saved.setAuraTimer("playerDebuffs", "match", false)
+    saved.setAuraTimer("playerDebuffs", "width", 120)
+    -- As the HUD redraws its rows.
+    local function redraw()
+      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, false, saved.auraTimers("playerDebuffs"))
+      window.placeAll()
+    end
+    redraw()
+    hover(debuffs)
+    fake.press("Match parent")
+    redraw()
+    assert.are.same({ true, elements.player.bounds.w }, { saved.auraTimers("playerDebuffs").match, debuffs.width() })
+    hover(debuffs)
+    fake.press("Match parent")
+    local bars = saved.auraTimers("playerDebuffs")
+    assert.are.same({ false, elements.player.bounds.w }, { bars.match, bars.width })
+  end)
+
   it("sets every bar of the stack bars group from the group's button, and offers it to no bar at a side", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true
@@ -1067,8 +1149,15 @@ describe("edit mode", function()
       { true, false, true, false },
       { shows("Major, hidden"), shows("Major"), concealed(), fake.shown(grip) }
     )
-    fake.press("Show all")
+    fake.press("Select all")
     assert.are.same({ false, false }, { shows("Major, hidden"), concealed() })
+    local listed = panelTicks()
+    fake.press("Deselect all")
+    for i, check in ipairs(listed) do
+      assert.are.same({ i, false }, { i, check.value })
+    end
+    assert.are.same({ true, true }, { shows("Major, hidden"), concealed() })
+    fake.press("Select all")
     fake.tick(panelTicks()[1])
     fake.press("Done")
     assert.is_false(concealed())

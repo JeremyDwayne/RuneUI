@@ -23,8 +23,8 @@ local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 /
 local NONE = {}
 
 -- The tile model of the ith ability shown, on cooldown for a sample time or ready, every third ready one under the
--- global cooldown's swipe. chosen has a count of charges and a running buff, or its cooldown for the label "seconds". A
--- time hides an item's name, so an item shows none until its "buff" label is changed.
+-- global cooldown's swipe. chosen has a count and a running buff, or its cooldown alone for the label "seconds". A time
+-- hides an item's name, so an item shows none until its "buff" label is changed.
 local function sample(model, i, chosen, label)
   if model.key == ammo.KEY then
     return model
@@ -43,7 +43,7 @@ local function sample(model, i, chosen, label)
     item = model.item,
     short = model.short,
     keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
-    count = chosen and SAMPLE_COUNT or nil,
+    count = chosen and not cooling and SAMPLE_COUNT or nil,
     ready = cooling == nil,
     passive = i % 3 ~= 2,
     remaining = cooling,
@@ -119,7 +119,7 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     end
     local shown, look = savedgroups.bar(group), style.look(saved.appearance(), styleName)
     local above, below = 0, 0
-    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "down", false
+    shown.perRow, shown.grow, shown.readyFlash = math.max(1, count), "centerdown", false
     if shown.timers.show == "bars" then
       tiles = firstCooling(tiles, math.max(1, h // (shown.timers.height + 2)))
       shown.timers.grow = "down"

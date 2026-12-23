@@ -2,22 +2,16 @@
 -- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
 -- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
 -- Pure: fonts are client font names, which src/elements/view turns into ids.
+local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
+local colour = require("src/lib/colour")
 local party = require("src/track/party")
 
 local style = {}
 
 -- Each HUD text role's size in points at text step 0.
 style.ROLES = { body = 13, small = 10, seconds = 17, smallSeconds = 15 }
-
--- Debuff icon edge colours in menu order.
-style.DEBUFF_EDGES = {
-  { id = "orange", label = "Orange", rgb = 0xff8a1f },
-  { id = "yellow", label = "Yellow", rgb = 0xffea00 },
-  { id = "white", label = "White", rgb = 0xffffff },
-  { id = "blue", label = "Blue", rgb = 0x3a8dde },
-}
 
 -- Bold font names by point size.
 local function sizes(pattern, list)
@@ -146,14 +140,15 @@ style.METER_RATES = {
   { id = "dpm", label = "DPM" },
 }
 
--- A saved colour setting as rgb: a hex number as is, Combat style as styleRgb, a fixed colour's id as its colour and
--- Default or anything else as default.
+-- A saved colour setting as rgb: a number as is, Combat style as styleRgb at its opacity, a fixed colour's id as its
+-- colour and Default or anything else as default.
 function style.colourRgb(saved, default, styleRgb)
   if type(saved) == "number" then
     return saved
   end
-  if saved == "style" then
-    return styleRgb
+  local id, opacity = colour.split(saved)
+  if id == colour.STYLE then
+    return styleRgb and colour.with(styleRgb, opacity)
   end
   local fixed = style.find(style.COLOURS, saved)
   return fixed and fixed.rgb or default
@@ -165,11 +160,17 @@ function style.barRgb(field, saved, equippedStyle)
   return style.colourRgb(saved, default, style.STYLE_COLOURS[equippedStyle] or default)
 end
 
-style.BORDERS = {
-  { id = "runeui", label = "RuneUI" },
-  { id = "game", label = "Game frame" },
-  { id = "none", label = "None" },
-}
+-- The shapes of the HUD's borders, what a part that can have its own picks from, and what a unit frame does.
+style.HUD_BORDERS = { { id = "rounded", label = "Rounded" }, { id = "square", label = "Square" } }
+style.OWN_BORDERS = { { id = "hud", label = "Match HUD" }, table.unpack(style.HUD_BORDERS) }
+style.FRAME_BORDERS = { table.unpack(style.OWN_BORDERS) }
+table.insert(style.FRAME_BORDERS, { id = "game", label = "Game frame" })
+table.insert(style.FRAME_BORDERS, { id = "none", label = "None" })
+
+-- The border a part draws while its own setting is own and the Style page's is hud.
+function style.borderOf(own, hud)
+  return own == "hud" and hud or own
+end
 
 -- The entry of list whose id is value, or nil.
 function style.find(list, value)
@@ -228,7 +229,8 @@ function style.windowLook(appearance, equippedStyle)
   local line = style.windowRgb("windowFrameColour", appearance.windowFrameColour, equippedStyle)
   local wash = style.windowRgb("windowBackgroundColour", appearance.windowBackgroundColour, equippedStyle)
   if line ~= nil then
-    line = style.mix(WINDOW_DARK, line, appearance.windowFrameBrightness / 100)
+    local bright = style.mix(WINDOW_DARK, line, appearance.windowFrameBrightness / 100)
+    line = colour.with(bright, colour.opacity(line))
   end
   return line, wash, wash and WINDOW_WASH * appearance.windowBackgroundBrightness / 100
 end
@@ -238,14 +240,14 @@ function style.outlineFont(name)
   return OUTLINE_FONTS[name]
 end
 
--- A typed "#RRGGBB" or "RRGGBB" as a number, or nil.
+-- A typed "#RRGGBB" or "RRGGBB" as an opaque colour, or nil.
 function style.parseHex(text)
   local digits = type(text) == "string" and text:match("^%s*#?(%x%x%x%x%x%x)%s*$")
   return digits and tonumber(digits, 16)
 end
 
 function style.formatHex(rgb)
-  return string.format("#%06X", rgb)
+  return string.format("#%06X", colour.plain(rgb))
 end
 
 local function channels(rgb)
@@ -279,14 +281,14 @@ function style.rgb(h, s, v)
   return (channel(5) << 16) | (channel(3) << 8) | channel(1)
 end
 
--- rgb with share, 0 to 1, of into mixed in.
+-- rgb with share, 0 to 1, of into mixed in, at rgb's opacity.
 function style.mix(rgb, into, share)
   local r, g, b = channels(rgb)
   local r2, g2, b2 = channels(into)
   local function channel(from, to)
     return math.floor(lerp(from, to, share) + 0.5)
   end
-  return (channel(r, r2) << 16) | (channel(g, g2) << 8) | channel(b, b2)
+  return rgb >> 24 << 24 | channel(r, r2) << 16 | channel(g, g2) << 8 | channel(b, b2)
 end
 
 -- sRGB relative luminance above which a fill needs dark text.
@@ -330,7 +332,7 @@ local function highlights(appearance)
 end
 
 -- Each resource bar's look by name; see style.look. A stack bar's whole casts take the next hit highlight's colour
--- until it has its own.
+-- until it has its own, and the cast bar in Combat style has no rgb but the opacity of each cast's.
 local function barLooks(bars, appearance, equippedStyle)
   local nextRgb = style.highlightRgb(appearance, "nextColour")
   local looks = {}
@@ -347,12 +349,14 @@ local function barLooks(bars, appearance, equippedStyle)
       height = bar.height,
       rgb = rgb(bar.colour, def.rgb),
       texture = bar.texture == "hud" and appearance.texture or bar.texture,
+      border = style.borderOf(bar.border, appearance.hudBorder),
       shape = bar.shape,
       labels = bar.labels,
       family = (bar.font == nil or bar.font == "hud") and appearance.font or bar.font,
     }
-    if def.kind == "cast" and bar.colour == "style" then
-      look.rgb = nil
+    local id, opacity = colour.split(bar.colour)
+    if def.kind == "cast" and id == colour.STYLE then
+      look.rgb, look.opacity = nil, opacity
     end
     if bar.goldColour ~= nil then
       look.gold = rgb(bar.goldColour, nextRgb)
@@ -399,7 +403,12 @@ function style.stopRgb(stops, percent)
   for i, stop in ipairs(stops) do
     if percent >= stop.at then
       local over = stops[i - 1]
-      return over and style.mix(stop.rgb, over.rgb, (percent - stop.at) / (over.at - stop.at)) or stop.rgb
+      if over == nil then
+        return stop.rgb
+      end
+      local share = (percent - stop.at) / (over.at - stop.at)
+      local opacity = lerp(colour.opacity(stop.rgb), colour.opacity(over.rgb), share)
+      return colour.with(style.mix(stop.rgb, over.rgb, share), math.floor(opacity + 0.5))
     end
   end
   return stops[#stops].rgb
@@ -436,8 +445,8 @@ local function partyLooks(tiers, appearance, equippedStyle)
       style.find(style.TEXT_COLOURS, tier.textColour == "hud" and appearance.textColour or tier.textColour)
     looks[id] = {
       rgb = style.partyRgb(tier.colour, equippedStyle),
-      health = style.healthLook(tier.healthColour, function(colour)
-        return style.partyRgb(colour, equippedStyle)
+      health = style.healthLook(tier.healthColour, function(value)
+        return style.partyRgb(value, equippedStyle)
       end),
       labels = tier.labels,
       family = family,
@@ -446,6 +455,7 @@ local function partyLooks(tiers, appearance, equippedStyle)
       shadow = edge.shadow,
       text = textColour.rgb,
       auto = textColour.id == "auto",
+      border = style.borderOf(tier.border, appearance.hudBorder),
     }
   end
   return looks
@@ -480,8 +490,8 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     return style.colourRgb(appearance[field], style.DEFAULT_COLOURS[field], nil)
   end
   local function healthLook(frame)
-    return style.healthLook(appearance[frame .. "HealthColour"], function(colour)
-      return style.barRgb(frame .. "Colour", colour, equippedStyle)
+    return style.healthLook(appearance[frame .. "HealthColour"], function(value)
+      return style.barRgb(frame .. "Colour", value, equippedStyle)
     end)
   end
   local textColour = style.find(style.TEXT_COLOURS, appearance.textColour)
@@ -502,21 +512,30 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
     -- Each unit frame's healthLook.
     health = { player = healthLook("player"), target = healthLook("target") },
     texture = appearance.texture,
-    border = appearance.border,
+    -- The Style page's border, "rounded" or "square", and the unit frames', which "game" and "none" are too.
+    hudBorder = appearance.hudBorder,
+    border = style.borderOf(appearance.border, appearance.hudBorder),
     frames = {
-      player = { width = appearance.playerWidth, height = appearance.playerHeight, prayer = appearance.prayerHeight },
-      target = { width = appearance.targetWidth, height = appearance.targetHeight },
+      player = {
+        width = appearance.playerWidth,
+        height = appearance.playerHeight,
+        prayer = appearance.prayerHeight,
+        reversed = appearance.playerReversed,
+      },
+      target = {
+        width = appearance.targetWidth,
+        height = appearance.targetHeight,
+        reversed = appearance.targetReversed,
+      },
     },
     -- By src/settings/bardefs name, src/track/party tier id and aura row.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
     auras = auras,
-    debuffEdge = style.find(style.DEBUFF_EDGES, appearance.debuffEdge).rgb,
     -- { rgb, border } for run, next, ready and queued.
     highlights = highlights(appearance),
-    -- Whether a border marks what is missing or near its end, and whether what is kept up flashes near its end.
-    upkeepBorder = appearance.upkeepBorder,
-    endFlash = appearance.endFlash,
+    -- The src/settings/alerts border and flash of what is kept up.
+    alerts = alerts.shared(appearance),
     -- The opacity of the global cooldown's wipe over the cooldown icons, or false with none.
     globalSwipe = appearance.globalSwipe and appearance.swipeOpacity / 100,
     plates = {
@@ -528,6 +547,15 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
       outline = plateEdge.outline,
       shadow = plateEdge.shadow,
       shortNames = appearance.shortBossNames,
+      -- The target's health on its nameplate, one of frames.PLATE_LIFEPOINTS.
+      health = appearance.targetPlateHealth,
+      -- Where the target's debuffs go on its nameplate, and how big their icons are.
+      debuffs = {
+        size = appearance.targetPlateIcon,
+        side = appearance.targetPlateSide,
+        align = appearance.targetPlateAlign,
+        per = appearance.targetPlatePer,
+      },
     },
   }
 end

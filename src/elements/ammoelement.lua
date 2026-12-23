@@ -11,33 +11,35 @@ local BLOCKS_H = 6
 ammoelement.BLOCKS_H = BLOCKS_H
 ammoelement.BLOCK_W = 9
 
--- The element on layer. update(model, settings, shows) draws model, an ammo.model or nil, by settings, a
--- src/settings/savedammo display's, while shows, its show rule, passes. Off, it takes no room and edit mode passes it
--- by; with nothing to show it hides in its place. paint(model, settings, look) draws it and returns its w and h, and
--- room(settings, w, h) gives those to keep while it hides, from its last ones.
+-- The element on layer. update(model, settings, shows, colours) draws model, an ammo.model or nil, by settings, a
+-- src/settings/savedammo display's, while shows, its show rule, passes, and colours, src/settings/savedgroups'
+-- tileColours or nil for the defaults. Off, it takes no room and edit mode passes it by; with nothing to show it hides
+-- in its place. paint(model, settings, look, colours) draws it and returns its w and h and how far a border reaches out
+-- of those, nil for none, and room(settings, w, h) gives the size to keep while it hides, from its last one.
 function ammoelement.create(layer, paint, room)
   local bounds, origin = { x = 0, y = 0, w = 0, h = 0 }, { x = 0, y = 0 }
   local element = { layer = layer, bounds = bounds, origin = origin, inUse = false }
   local look = hudparts.DEFAULT_LOOK
-  -- The model shown, nil while hidden, and the settings last given.
-  local model, settings = nil, nil
+  -- The model shown, nil while hidden, the settings and colours last given, and how far a border reached out.
+  local model, settings, colours, reach = nil, nil, nil, 0
   draw.set(layer, "hidden", true)
 
   -- A text's place is the point its align setting names on its top edge, so that side stays still as it grows.
-  local function resize(w, h)
+  local function resize(w, h, out)
     local x = settings.align == "right" and w or settings.align == "centre" and w // 2 or 0
-    draw.size(layer, w, h)
+    reach = out or reach
+    draw.size(layer, w + 2 * reach, h + 2 * reach)
     local moved = hudparts.setBounds(element, -x, 0, w, h)
-    return hudparts.setOrigin(element, x, 0) or moved
+    return hudparts.setOrigin(element, x + reach, reach) or moved
   end
 
-  function element.update(newModel, newSettings, shows)
-    settings = newSettings
+  function element.update(newModel, newSettings, shows, newColours)
+    settings, colours = newSettings, newColours
     model = settings.on and shows and newModel or nil
     element.inUse = settings.on
     draw.set(layer, "hidden", model == nil)
     if model ~= nil then
-      return resize(paint(model, settings, look))
+      return resize(paint(model, settings, look, colours))
     end
     if not settings.on then
       return resize(0, 0)
@@ -47,7 +49,7 @@ function ammoelement.create(layer, paint, room)
 
   function element.setLook(newLook)
     look = newLook
-    return model ~= nil and resize(paint(model, settings, look))
+    return model ~= nil and resize(paint(model, settings, look, colours))
   end
 
   return element
@@ -74,7 +76,7 @@ function ammoelement.blocks(layer)
     for i, span in ipairs(hudparts.blockSpans(model.max, w)) do
       local inner = i <= model.count and rgb or draw.COLOURS.emptyBlock
       canvas:AddRectangle(span.x, 0, span.w, BLOCKS_H, draw.opaque(draw.COLOURS.border))
-      canvas:AddRectangle(span.x + 1, 1, span.w - 2, BLOCKS_H - 2, draw.opaque(inner))
+      canvas:AddRectangle(span.x + 1, 1, span.w - 2, BLOCKS_H - 2, draw.rgba(inner))
     end
   end
 end

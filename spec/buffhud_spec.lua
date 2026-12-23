@@ -9,6 +9,8 @@ local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
+local spirits = require("src/data/spirits")
+local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
 local function none()
@@ -27,10 +29,11 @@ local function build(saved, on, tracker, elements, worn)
     elements = elements,
     tooltip = view.tooltip(root),
     info = none,
-    abilities = { book = { unlocked = none }, tracker = abilities },
+    abilities = { unlocks = unlocks.create({}), tracker = abilities },
     combat = { hidden = {}, onTarget = none, targetDebuff = none },
     buffs = tracker,
     effects = { timers = none, debuffs = none },
+    plate = { debuffs = none },
     rules = function()
       return worn
     end,
@@ -61,6 +64,15 @@ describe("buffhud", function()
     assert.are.same({ false, false, true, false }, inUse())
     on.missingBuffs = false
     assert.are.same({ false, false, false, false }, inUse())
+  end)
+
+  it("counts the spirits up against those the player can have out", function()
+    local saved, tracker, out = settings.load(fakeStore()), auras.tracker(), nil
+    function tracker.setConjures(n)
+      out = n
+    end
+    build(saved, modules.state(saved, {}), tracker, {}, {}).update()
+    assert.are.equal(#spirits.LIST, out)
   end)
 
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()

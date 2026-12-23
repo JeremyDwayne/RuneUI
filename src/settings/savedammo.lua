@@ -4,6 +4,8 @@ local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
+local tileborder = require("src/settings/tileborder")
+local tileicon = require("src/settings/tileicon")
 local util = require("src/lib/util")
 
 local savedammo = {}
@@ -43,10 +45,18 @@ savedammo.ALIGNS = {
   { id = "right", label = "Right" },
 }
 
+-- The icon's background and border read as a cooldown bar's, "all" following every bar's, its zoom, x and y as an
+-- icon's on one, and cooling is how much of it shows while its cooldown runs, a percent.
 local SCHEMAS = {
   icon = {
     on = fields.bool(false),
     size = fields.number(savedammo.ICON_SIZE, 45),
+    background = fields.colour({ "all" }, "all"),
+    border = tileborder.field("all"),
+    zoom = fields.rounded(tileicon.ZOOM, 100),
+    x = fields.rounded(tileicon.NUDGE, 0),
+    y = fields.rounded(tileicon.NUDGE, 0),
+    cooling = fields.number({ min = 0, max = 100 }, 38),
     name = fields.option(savedammo.NAMES, "on"),
     stacks = fields.option(savedammo.STACKS, "number"),
     short = fields.bool(true),
@@ -80,14 +90,15 @@ function savedammo.load(store)
 
   local s = {}
 
-  -- { icon, text }, each { on, stacks, short, rule, labels } and the icon's size and name. Read only.
+  -- { icon, text }, each { on, stacks, short, rule, labels }, the text's align and the rest of the icon's fields. Read
+  -- only.
   function s.ammo()
     return elements
   end
 
-  -- Saves one of an element's settings. A value its check refuses changes nothing.
-  function s.setAmmo(id, field, value)
-    edit.put(id, elements[id], field, SCHEMAS[id][field].check(value))
+  -- Saves one of an element's settings, or with preview shows it, and returns whether it changed, as edits.put.
+  function s.setAmmo(id, field, value, preview)
+    return edit.put(id, elements[id], field, SCHEMAS[id][field].check(value), preview)
   end
 
   -- Saves one field of an element's label, or with preview shows it, and returns whether it changed, as edits.put.

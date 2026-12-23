@@ -2,6 +2,7 @@
 -- points.
 local bardefs = require("src/settings/bardefs")
 local barshell = require("src/elements/barshell")
+local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
@@ -25,13 +26,14 @@ local LABEL_PAD = 4
 function resourcebar.create(root, name)
   local role = bardefs.BY_NAME[name].role
   local layer = draw.new(ui.Layer, root)
-  local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
+  local border = boxborder.create(layer)
   local track = rect(layer, COLOURS.track, 1, 1, 0, 0)
   local fill = draw.bar(layer, 0, COLOURS.track, 1, 1, 0, 0)
+  border.cover()
   local markers = {}
   local label = draw.edgedText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  -- The look shown, the bar's part of it and its width, and the model shown.
-  local shown, own, width = nil, nil, 0
+  -- The look shown, the bar's part of it, its width and how far in from its edges the fill is, and the model shown.
+  local shown, own, width, edge = nil, nil, 0, 1
   local last = nil
   -- The label's resolved style in the look shown, with its box's x, w and column.
   local text = nil
@@ -56,13 +58,13 @@ function resourcebar.create(root, name)
   end
 
   local function placeMarkers()
-    local inner = width - 2
+    local inner = width - 2 * edge
     for i, marker in ipairs(last and last.markers or {}) do
       if markers[i] == nil then
         markers[i] = hudparts.barMark(layer, 0, 1, 0)
       end
-      pos(markers[i], math.min(math.floor(marker.at * inner), inner - 1) + 1, 1)
-      draw.size(markers[i], 1, own.height - 2)
+      pos(markers[i], math.min(math.floor(marker.at * inner), inner - 1) + edge, edge)
+      draw.size(markers[i], 1, own.height - 2 * edge)
     end
   end
 
@@ -70,9 +72,10 @@ function resourcebar.create(root, name)
     shown, own, width = look, newOwn, w
     local h = own.height
     draw.size(layer, w, h)
-    draw.size(border, w, h)
-    draw.size(track, w - 2, h - 2)
-    fill.setBox(1, 1, w - 2, h - 2)
+    edge = border.place(0, 0, w, h, own.border)
+    pos(track, edge, edge)
+    draw.size(track, w - 2 * edge, h - 2 * edge)
+    fill.setBox(edge, edge, w - 2 * edge, h - 2 * edge)
     fill.setTexture(own.texture)
     text = hudparts.resolve(own.labels.value, look, role, own.family)
     local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }

@@ -7,29 +7,13 @@ local cooldowns = require("src/track/cooldowns")
 local settings = require("src/settings/settings")
 local view = require("src/elements/view")
 
--- How far the page open() built is scrolled, which it reads as it opens.
+-- How far the page openWindows() built is scrolled, which it reads as it opens.
 local state
 
 -- Scrolls page's rows to y.
 local function scrollTo(page, y)
   state.scroll = y
   page.open()
-end
-
--- An open Nameplates page on a 698 by 400 page layer, short enough for its rows to scroll. Returns the page, its
--- settings and the layer.
-local function open()
-  local root = fake.component()
-  local saved = settings.load(fakeStore())
-  state = {}
-  local page = appearancepage.nameplates(root, 698, 400, {
-    saved = saved,
-    view = view,
-    tracker = cooldowns.tracker(),
-    refresh = function() end,
-  }, state)
-  page.open()
-  return page, saved, root
 end
 
 local function label(content)
@@ -40,9 +24,9 @@ end
 
 -- An open page built by build, an appearancepage constructor, on a 698 by 562 page layer, with history run by the
 -- page's Fight history button. Returns its settings.
-local function openBars(build, saved, history)
+local function openBars(build, history)
   local root = fake.component()
-  saved = saved or settings.load(fakeStore())
+  local saved = settings.load(fakeStore())
   local page = build(root, 698, 562, {
     history = history,
     saved = saved,
@@ -58,13 +42,14 @@ local function openBars(build, saved, history)
   return saved
 end
 
--- An open Windows page on a 698 by 562 page layer, listing Public chat open and Clan chat closed. Returns its
--- settings, a count of HUD refreshes and the page.
-local function openWindows()
+-- An open Windows page on a page layer 698 by h, 562 when nil, listing Public chat open and Clan chat closed. Returns
+-- its settings, a count of HUD refreshes, the page and the layer.
+local function openWindows(h)
   local root = fake.component()
   local saved = settings.load(fakeStore())
   local refreshed = { count = 0 }
-  local page = appearancepage.windows(root, 698, 562, {
+  state = {}
+  local page = appearancepage.windows(root, 698, h or 562, {
     saved = saved,
     view = view,
     tracker = cooldowns.tracker(),
@@ -77,9 +62,9 @@ local function openWindows()
     refresh = function()
       refreshed.count = refreshed.count + 1
     end,
-  }, {})
+  }, state)
   page.open()
-  return saved, refreshed, page
+  return saved, refreshed, page, root
 end
 
 local chip = samples.chip
@@ -97,7 +82,7 @@ end
 -- Turns the wheel over the viewport by 8 px, a sixth of a wheel unit, times times. A positive delta scrolls
 -- down, as in the game's own lists.
 local function wheel(delta, times)
-  local viewport = scrollParts("Font")
+  local viewport = scrollParts("All windows")
   local bg = fake.find(function(c, d)
     return d.parent == viewport and fake.hasHook(c, "ONSCROLLWHEEL")
   end)
@@ -138,14 +123,15 @@ local function fieldInRow(row)
   end)
 end
 
--- The label of the Nameplates page's last row.
-local LAST_ROW = "Other enemies"
+-- A height of the Windows page short enough for its rows to scroll, and the label of its last.
+local SHORT = 200
+local LAST_ROW = "Overrides"
 
 describe("appearance page", function()
   before_each(fake.reset)
 
   it("scrolls by the wheel and stops with 32 px below the last row", function()
-    open()
+    openWindows(SHORT)
     local viewport, content, last = scrollParts(LAST_ROW)
     wheel(1, 250)
     assert.are.equal(viewport.height - 32, last.y + last.height + content.y)
@@ -154,8 +140,8 @@ describe("appearance page", function()
   end)
 
   it("scrolls 32 px a click on the scrollbar's arrows, within the list", function()
-    open()
-    local _, content = scrollParts("Font")
+    openWindows(SHORT)
+    local _, content = scrollParts("All windows")
     local function arrow(sprite)
       return fake.find(function(c, d)
         return d.sprite == sprite and fake.hasHook(c, "ONCLICK")
@@ -170,7 +156,7 @@ describe("appearance page", function()
   end)
 
   it("scrolls by dragging the scrollbar's thumb, in proportion to its travel", function()
-    local page, _, root = open()
+    local _, _, page, root = openWindows(SHORT)
     root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local grip = fake.find(function(c, d)
@@ -200,7 +186,7 @@ describe("appearance page", function()
   end)
 
   it("builds a grab area on the screen layer while the cursor is on the thumb, which drags it too", function()
-    local page, _, root = open()
+    local _, _, page, root = openWindows(SHORT)
     root:SetSize(1000, 800)
     local viewport, content = scrollParts(LAST_ROW)
     local function grabs()
@@ -243,41 +229,42 @@ describe("appearance page", function()
   end)
 
   it("blanks a number field whose box crosses the list's edge, since the client draws its text unclipped", function()
-    open()
-    local _, _, parent = scrollParts("Text size")
+    openWindows(SHORT)
+    local _, _, parent = scrollParts("Frame brightness %")
     local field
     for _, c in ipairs(fake.created) do
       if c.parent == parent and fake.hasHook(c, "ONCONTENTCHANGED") then
         field = c
       end
     end
-    -- Down 344 px, 1 px past the top of the Text size field.
-    wheel(1, 43)
+    -- Down 160 px, 7 px past the top of the field.
+    wheel(1, 20)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
-    wheel(-1, 2)
-    assert.are.equal("12", field.content)
+    wheel(-1, 1)
+    assert.are.equal("30", field.content)
   end)
 
   it("scrolls by the wheel over a number field", function()
-    local page = open()
-    local _, content = scrollParts("Font")
-    scrollTo(page, 200)
-    fake.hook(fieldInRow("Text size"), "ONSCROLLWHEEL", 1)
-    assert.is_true(content.y < -200)
+    local _, _, page = openWindows(SHORT)
+    local _, content = scrollParts("All windows")
+    scrollTo(page, 100)
+    fake.hook(fieldInRow("Frame brightness %"), "ONSCROLLWHEEL", 1)
+    assert.is_true(content.y < -100)
   end)
 
   it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
-    local page, saved = open()
-    local viewport, _, row = scrollParts("Other players")
+    local saved, _, page = openWindows(SHORT)
+    saved.setAppearance("windowFrameColour", "game")
+    local viewport, _, row = scrollParts("Background colour")
     -- The top 20 px of the row show, and with them the top 8 of its bar.
     scrollTo(page, row.y - viewport.height + 20)
     fake.hook(fake.textHit("Default"), "ONCLICK", 4, 12)
     assert.has_error(function()
-      chip("Green")
+      chip("Steel")
     end)
     fake.hook(fake.textHit("Default"), "ONCLICK", 4, 2)
-    fake.hook(chip("Green"), "ONCLICK")
-    assert.are.equal("green", saved.appearance().plateNameColour)
+    fake.hook(chip("Steel"), "ONCLICK")
+    assert.are.equal("steel", saved.appearance().windowBackgroundColour)
   end)
 
   it("fades an action bar from its row, stepping its opacity by 5 and dimming it until the bar fades", function()
@@ -308,36 +295,11 @@ describe("appearance page", function()
     assert.are.same({ true, false }, { saved.appearance().fadeBars, fieldInRow("Main bar").alpha < 1 })
   end)
 
-  it("sets which names show and how they look from the Nameplates page, previewing each change", function()
-    local saved = openBars(appearancepage.nameplates)
-    assert.is_truthy(label("Mirelle"))
-    fake.press("Names over enemies")
-    fake.press("Museo Sans")
-    pressInRow("Text size", "+")
-    fake.press("Outline")
-    local a = saved.appearance()
-    assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
-    assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
-    fake.press("Short boss names")
-    assert.is_false(saved.appearance().shortBossNames)
-    assert.is_truthy(label("Rasial, the First Necromancer"))
-  end)
-
-  it("counts the hidden enemies on the Nameplates page and shows them all again", function()
-    local saved = settings.load(fakeStore())
-    saved.setNpcHidden("Araxxor", true)
-    saved.setNpcHidden("Vorkath", true)
-    openBars(appearancepage.nameplates, saved)
-    fake.press("Show 2 hidden")
-    assert.are.equal(0, saved.hiddenNpcCount())
-    assert.is_truthy(label("None hidden"))
-  end)
-
   it(
     "turns the damage meter on, hides its abilities, counts by the minute and opens the history from its page",
     function()
       local opened = 0
-      local saved = openBars(appearancepage.meter, nil, function()
+      local saved = openBars(appearancepage.meter, function()
         opened = opened + 1
       end)
       fake.press("Show the damage meter")
@@ -364,15 +326,6 @@ describe("appearance page", function()
     fake.press("Settings")
     fake.press("Show the damage meter")
     assert.is_true(saved.appearance().meter)
-  end)
-
-  it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
-    local saved = openBars(appearancepage.hidden)
-    fake.press("Hide default target panel")
-    fake.press("Hide game cast bar")
-    fake.press("Hide game buff bars")
-    local a = saved.appearance()
-    assert.are.same({ false, false, false }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
   end)
 
   it("sets the colour and brightness of window frames and backgrounds, dimming a brightness while Game", function()

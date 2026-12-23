@@ -9,12 +9,11 @@ local settingsrows = {}
 settingsrows.BAR_SPACE = scrollbar.WIDTH + 4
 local END_SPACE = 32
 
--- A view w by h at 0, y on page. state.scroll is how far it is scrolled, and moved() runs before a scroll that moves
+-- A view w by h on page. state.scroll is how far it is scrolled, and moved() runs before a scroll that moves
 -- it. Returns { add, layout, scrollTo, shows, top, wheel(c), which scrolls by the wheel over c, finish, follow,
 -- cancel, destroy }.
-function settingsrows.create(page, y, w, h, state, moved)
+function settingsrows.create(page, w, h, state, moved)
   local viewport = draw.new(ui.Layer, page)
-  draw.pos(viewport, 0, y)
   draw.size(viewport, w, h)
   local back = draw.hitArea(draw.rect(viewport, draw.WINDOW.panel, 0, 0, w, h))
   local content = draw.new(ui.Layer, viewport)
@@ -78,12 +77,12 @@ function settingsrows.create(page, y, w, h, state, moved)
 
   -- Where row's top shows on the page.
   function rows.top(row)
-    return y + row.y - state.scroll
+    return row.y - state.scroll
   end
 
   -- Lays the rows out once all are added, as far scrolled as they were left.
   function rows.finish()
-    bar.grip(page, w - settingsrows.BAR_SPACE, y)
+    bar.grip(page, w - settingsrows.BAR_SPACE, 0)
     rows.layout()
     rows.scrollTo(left)
   end

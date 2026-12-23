@@ -2,13 +2,16 @@ local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldownpage = require("src/options/cooldownpage")
 local cooldowns = require("src/track/cooldowns")
+local draw = require("src/ui/draw")
 local ids = require("src/data/ids")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local samples = require("spec/support/samples")
 local savedgroups = require("src/settings/savedgroups")
 local settings = require("src/settings/settings")
+local tileborder = require("src/settings/tileborder")
 local view = require("src/elements/view")
+local onRow, place = samples.onRow, samples.place
 
 local MAJOR = presets.STYLES.magic.major
 
@@ -18,6 +21,8 @@ local MAJOR = presets.STYLES.magic.major
 local function openPage(mainhand)
   local root = fake.component()
   local h = { saved = settings.load(fakeStore()), book = samples.book(), room = true, root = root, reading = false }
+  -- What the player still needs for each ability, by key, and how often that was read.
+  h.needs, h.unlocksRead = {}, 0
   h.icons = function()
     return { { sprite = 501, name = "Fractured stabilisation gem", kind = "Item" } }
   end
@@ -39,6 +44,14 @@ local function openPage(mainhand)
     cooldown = function()
       return 10.2
     end,
+    unlocks = {
+      missing = function(key)
+        return h.needs[key]
+      end,
+      version = function()
+        return h.unlocksRead
+      end,
+    },
     findIcons = function(query)
       return h.icons(query)
     end,
@@ -96,36 +109,6 @@ end
 local function choose(n)
   fake.hook(tiles()[n], "ONCLICK", 5, 5)
   fake.hook(tiles()[n], "ONRELEASE")
-end
-
--- c's place on the page.
-local function place(c)
-  local x, y = 0, 0
-  while c ~= nil do
-    x, y = x + (c.x or 0), y + (c.y or 0)
-    c = c.parent
-  end
-  return { x = x, y = y }
-end
-
--- Every shown component right of label on its row for which matches(c) holds, by x.
-local function onRow(label, matches)
-  local at = place(fake.find(function(_, d)
-    return d.content == label
-  end))
-  local out = {}
-  for _, c in ipairs(fake.created) do
-    if fake.shown(c) and matches(c) then
-      local p = place(c)
-      if p.x > at.x and p.y >= at.y - 4 and p.y < at.y + 24 then
-        out[#out + 1] = c
-      end
-    end
-  end
-  table.sort(out, function(a, b)
-    return place(a).x < place(b).x
-  end)
-  return out
 end
 
 -- The first field on label's row, or nil.
@@ -199,6 +182,22 @@ describe("cooldownpage", function()
     assert.are.same(MAJOR, h.saved.keys("major", "magic"))
     fake.hook(search, "ONCONTENTCHANGED", 0, "zzz")
     assert.is_true(shows("No ability matches"))
+  end)
+
+  it("finds an ability by each of its names, all added and taken off as one", function()
+    local h = openPage()
+    fake.press("+")
+    local search = fake.find(function(_, d)
+      return d.emptyText == "Find an ability"
+    end)
+    for _, query in ipairs({ "greater conc", "gconc" }) do
+      fake.hook(search, "ONCONTENTCHANGED", 0, query)
+      assert.is_true(shows("Greater Concentrated Blast"), query)
+    end
+    fake.press("Add")
+    assert.are.same(with(MAJOR, "MAGIC_CONCENTRATED_BLAST"), h.saved.keys("major", "magic"))
+    fake.hook(search, "ONCONTENTCHANGED", 0, "concentrated blast")
+    assert.is_true(shows("2 of 2 in Major"))
   end)
 
   it("lists every ability of every source, and scrolls to the last", function()
@@ -301,6 +300,143 @@ describe("cooldownpage", function()
     assert.are.same({ name = "Impact", icon = 100 }, h.saved.known().MAGIC_IMPACT)
   end)
 
+  -- What marks the abilities not unlocked: the padlocks shown on tiles, on the panel's picture and on search rows, and
+  -- the icons faded.
+  local function marks()
+    local kinds, out = { [13] = "tiles", [19] = "picture", [11] = "rows" }, { 0, 0, 0, 0 }
+    fake.find(function(_, d)
+      local kind = d.rects ~= nil and kinds[d.width]
+      for i, name in ipairs({ "tiles", "picture", "rows" }) do
+        out[i] = out[i] + (kind == name and 1 or 0)
+      end
+      out[4] = out[4] + (d.sprite ~= nil and d.alpha == draw.LOCKED_ALPHA and 1 or 0)
+    end)
+    return out
+  end
+
+  local function nameOf(key)
+    return presets.INFO[key].name
+  end
+
+  -- How many times key's icon is drawn, on its tile, in the preview and as the panel's picture.
+  local function drawn(key)
+    local count = 0
+    fake.find(function(_, d)
+      count = count + (d.sprite == presets.INFO[key].icon and 1 or 0)
+    end)
+    return count
+  end
+
+  -- Types query in the search.
+  local function find(query)
+    local field = fake.find(function(_, d)
+      return d.emptyText == "Find an ability"
+    end)
+    fake.hook(field, "ONCONTENTCHANGED", 0, query)
+  end
+
+  it("marks an ability the player has not unlocked and says what it needs, on its tile and in the search", function()
+    local h = openPage()
+    local first, second, third, fourth = table.unpack(MAJOR, 2)
+    assert.are.same({ 0, 0, 0, 0 }, marks())
+    h.needs = { [first] = "level 76 Magic", [second] = "the Codex Ultimatus" }
+    h.page.open()
+    assert.are.same({ 2, 0, 0, 2 }, marks())
+    assert.is_true(shows(nameOf(first) .. " needs level 76 Magic"))
+    assert.is_true(shows(nameOf(second) .. " needs the Codex Ultimatus"))
+    assert.is_false(shows("Not unlocked, so not on your HUD"))
+    choose(3)
+    assert.are.same({ 2, 1, 0, 3 }, marks())
+    assert.is_true(shows("Not unlocked, so not on your HUD"))
+    -- With more than three, the one chosen comes first and the last line counts the rest.
+    h.needs[third], h.needs[fourth] = "level 92 Magic", "level 93 Magic"
+    choose(5)
+    assert.are.same({ true, true, true, false }, {
+      shows(nameOf(fourth) .. " needs level 93 Magic"),
+      shows(nameOf(first) .. " needs level 76 Magic"),
+      shows("2 more are not unlocked"),
+      shows(nameOf(second) .. " needs the Codex Ultimatus"),
+    })
+    fake.press("+")
+    -- Sunshine and Greater Sunshine, one ability under two names.
+    find(nameOf(second))
+    assert.are.same({ 4, 1, 2, 7 }, marks())
+    assert.is_true(shows("Needs the Codex Ultimatus"))
+    -- The same row then shows an ability the player has.
+    find(nameOf(MAJOR[6]))
+    assert.are.same({ 4, 1, 0, 5 }, marks())
+  end)
+
+  it("takes the marks away as the player unlocks what is shown, and does nothing on a tick without a change", function()
+    local h = openPage()
+    h.needs = { [MAJOR[2]] = "level 76 Magic" }
+    h.page.open()
+    choose(2)
+    fake.press("+")
+    find(nameOf(MAJOR[2]))
+    assert.are.same({ 1, 1, 1, 3 }, marks())
+    h.needs, h.unlocksRead = {}, 1
+    h.page.tick()
+    assert.are.same({ 0, 0, 0, 0 }, marks())
+    assert.is_false(shows(nameOf(MAJOR[2]) .. " needs level 76 Magic"))
+    assert.is_false(shows("Needs level 76 Magic"))
+    local asked = 0
+    h.needs = setmetatable({}, {
+      __index = function()
+        asked = asked + 1
+      end,
+    })
+    fake.writes = 0
+    h.page.tick()
+    assert.are.same({ 0, 0 }, { fake.writes, asked })
+  end)
+
+  it("names a command by its own name, and goes by the hands shown for an icon that shows either ability", function()
+    local h = openPage()
+    local COMMAND, by = "NECROMANCY_COMMAND_VENGEFUL_GHOST", presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY]
+    h.saved.add("major", "magic", COMMAND)
+    h.saved.add("major", "magic", ids.FLURRY_HURRICANE_KEY)
+    h.needs = { [COMMAND] = "its Well of Souls talent", [by.dual] = "level 60 Attack" }
+    h.page.open()
+    assert.is_true(shows("Command Vengeful Ghost needs its Well of Souls talent"))
+    assert.are.same({ 1, 0, 0, 1 }, marks())
+    choose(#MAJOR + 2)
+    fake.press("Dual wield")
+    assert.is_true(shows(nameOf(by.dual) .. " needs level 60 Attack"))
+    assert.are.same({ 2, 1, 0, 3 }, marks())
+    -- With another icon chosen, only its tile draws it.
+    choose(1)
+    assert.are.equal(1, drawn(by.dual))
+    fake.press("+")
+    find("Flurry or Hurricane")
+    assert.is_true(shows("Needs level 60 Attack"))
+  end)
+
+  it("leaves an ability the player has not unlocked out of the preview, but for the one chosen", function()
+    local h = openPage()
+    -- How far right of the keybind on the preview's second icon the samples of the one chosen are.
+    local function sampleFromSecond()
+      local at = {}
+      for i, content in ipairs({ "W", "22" }) do
+        at[i] = place(fake.find(function(_, d)
+          return d.content == content
+        end)).x
+      end
+      return at[2] - at[1]
+    end
+    choose(2)
+    local onSecond, chosen = sampleFromSecond(), drawn(MAJOR[2])
+    choose(3)
+    local both = drawn(MAJOR[2])
+    assert.is_true(sampleFromSecond() > onSecond)
+    h.needs = { [MAJOR[2]] = "level 76 Magic" }
+    h.page.open()
+    assert.are.equal(both - 1, drawn(MAJOR[2]))
+    assert.are.equal(onSecond, sampleFromSecond())
+    choose(2)
+    assert.are.equal(chosen, drawn(MAJOR[2]))
+  end)
+
   it("swaps a tile with the one it is dropped on, and inserts it between two", function()
     local h = openPage()
     local first, second, third = table.unpack(MAJOR)
@@ -325,6 +461,31 @@ describe("cooldownpage", function()
     assert.are.equal(0, fake.writes)
     h.page.close()
     assert.are.same({ x, y, 1 }, { tile.x, tile.y, tile.alpha })
+  end)
+
+  it("waits for the drop to redraw for a new combat style or unlock, leaving a dragged tile or bar alone", function()
+    local h = openPage()
+    local tile = tiles()[1]
+    drag(h, tile, 40, 10)
+    local x, y = tile.x, tile.y
+    h.unlocksRead = 1
+    h.page.restyle()
+    fake.writes = 0
+    h.page.tick()
+    assert.are.same({ x, y, 0 }, { tile.x, tile.y, fake.writes })
+    fake.hook(tile, "ONRELEASE")
+    h.needs = { [MAJOR[4]] = "level 76 Magic" }
+    h.unlocksRead = 2
+    h.page.tick()
+    assert.is_true(shows(presets.INFO[MAJOR[4]].name .. " needs level 76 Magic"))
+    -- A new combat style alone redraws too, once.
+    h.needs = {}
+    h.page.restyle()
+    h.page.tick()
+    assert.is_false(shows(presets.INFO[MAJOR[4]].name .. " needs level 76 Magic"))
+    fake.writes = 0
+    h.page.tick()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("reaches an ability past the rows shown by the wheel, and drops it where it lands in the whole list", function()
@@ -386,14 +547,14 @@ describe("cooldownpage", function()
     local h = openPage()
     fake.press("Look")
     fake.press("+")
-    pick("Right")
+    pick("Up then right")
     assert.is_true(shows("Icons per column"))
     fake.press("When to show")
     pick("In combat")
     pick("Two-handed")
     pick("On cooldown")
     local major, rotation = h.saved.group("major"), h.saved.group("rotation")
-    assert.are.same({ 36, "right", "cooling" }, { major.size, major.grow, major.abilities })
+    assert.are.same({ 36, "upright", "cooling" }, { major.size, major.grow, major.abilities })
     assert.are.same({ "combat", "two" }, { major.rule.show, major.rule.hands })
     assert.is_true(shows("In combat"))
     local boxes = {}
@@ -407,7 +568,7 @@ describe("cooldownpage", function()
     end
     assert.are.same({ true, true }, { major.readyBorder, major.readyFlash })
     assert.are.same({}, major.rule.styles)
-    assert.are.same({ "down", "always", "any" }, { rotation.grow, rotation.rule.show, rotation.rule.hands })
+    assert.are.same({ "centerdown", "always", "any" }, { rotation.grow, rotation.rule.show, rotation.rule.hands })
   end)
 
   it("turns a label on from the Labels tab, copies the labels to every bar and puts them back", function()
@@ -433,6 +594,15 @@ describe("cooldownpage", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("picks the edge the charge and stack bars are on from the Labels tab", function()
+    local h = openPage()
+    fake.press("Labels")
+    fake.press("Top")
+    fake.press("Left")
+    assert.are.equal("left", h.saved.group("major").indicators)
+    assert.are.equal("top", h.saved.group("rotation").indicators)
+  end)
+
   it("picks how a running buff shows from the Labels tab", function()
     local h = openPage()
     fake.press("Labels")
@@ -448,8 +618,20 @@ describe("cooldownpage", function()
     fake.tick(checkOn("Also show the buff in its buff row"))
     assert.are.equal(not before, h.saved.group("major").buffRow)
     fake.tick(checkOn("Show debuff time on your target"))
-    fake.tick(checkOn("Warn when missing or running out"))
-    assert.are.same({ false, false }, { h.saved.group("major").targetTime, h.saved.group("major").warn })
+    assert.is_false(h.saved.group("major").targetTime)
+  end)
+
+  it("sets from When to show how a bar's icons say an effect is missing or running out", function()
+    local h = openPage()
+    fake.press("When to show")
+    fake.press("Style page", 2)
+    fake.hook(samples.chip("None"), "ONCLICK")
+    h.page.closePopups()
+    fake.press("Style page")
+    fake.hook(samples.chip("Blue"), "ONCLICK")
+    local timers = h.saved.group("major").timers
+    assert.are.same({ tileborder.new(0x3a8dde, 1, false), "none" }, { timers.alertBorder, timers.alertFlash })
+    assert.are.equal("default", h.saved.group("rotation").timers.alertBorder)
   end)
 
   it("sets the tile background for every bar from the Look tab, which a bar follows on All bars", function()
@@ -576,11 +758,34 @@ describe("cooldownpage", function()
     for _, c in ipairs(fake.created) do
       shown = shown + (fake.shown(c) and c.rgb == 0xFFFFFE and 1 or 0)
     end
-    -- The bar's preview, the tile, the panel's picture and the swatch.
-    assert.are.equal(4, shown)
+    -- The bar's preview, the tile and the panel's picture.
+    assert.are.equal(3, shown)
     fake.hook(samples.chip("Same as bar"), "ONCLICK")
     assert.is_nil(h.saved.tileIcon(MAJOR[2]))
   end)
+
+  it(
+    "gives one icon a border of its own width, side and shape from its colour popup, and puts the bar's back",
+    function()
+      local h = openPage()
+      choose(2)
+      fake.hook(swatch("Border"), "ONCLICK")
+      samples.stepUp("Width")
+      fake.press("Outside")
+      local function own()
+        return (h.saved.tileIcon(MAJOR[2]) or {}).border
+      end
+      assert.are.same({ colour = 0xa6a6a6, width = 2, outside = true, rounded = true }, own())
+      assert.is_true(shows("2 px out"))
+      assert.are.equal("all", h.saved.group("major").border)
+      fake.hook(samples.chip("White"), "ONCLICK")
+      assert.are.same({ colour = 0xffffff, width = 2, outside = true, rounded = true }, own())
+      fake.hook(samples.chip("Same as bar"), "ONCLICK")
+      assert.is_nil(own())
+      fake.press("Square")
+      assert.are.same({ colour = 0x000000, width = 1, outside = false, rounded = false }, own())
+    end
+  )
 
   it("shows an icon's label as its bar's do, by settings of its own, or not at all", function()
     local h = openPage()
@@ -740,6 +945,33 @@ describe("cooldownpage", function()
     assert.is_true(span("Deathspore arrows")[2] <= place(stage).y + 98)
   end)
 
+  it("gives the ammo icon a background, border and zoom of its own in place of every bar's", function()
+    local h = openPage()
+    fake.press("Ammo")
+    fake.press("Look")
+    local function set(label, press)
+      local box = onRow(label, function(c)
+        return c.width == 150 and fake.hasHook(c, "ONCLICK")
+      end)[1]
+      fake.hook(box, "ONCLICK", 5, 5)
+      press()
+      h.page.closePopups()
+    end
+    set("Background", function()
+      fake.hook(samples.chip("White"), "ONCLICK")
+    end)
+    set("Border", function()
+      fake.press("Outside")
+    end)
+    samples.stepUp("Zoom %")
+    local icon = h.saved.ammo().icon
+    assert.are.same({ 0xffffff, true, 110 }, { icon.background, icon.border.outside, icon.zoom })
+    set("Background", function()
+      fake.hook(samples.chip("All bars"), "ONCLICK")
+    end)
+    assert.are.equal("all", icon.background)
+  end)
+
   it("samples a running buff and a count on the icon chosen, or the cooldown whose label is changed", function()
     local h = openPage()
     -- More than the preview has room for.
@@ -752,8 +984,8 @@ describe("cooldownpage", function()
     choose(#tiles())
     assert.is_true(shows("22"))
     labelShows("Cooldown", "Own")
-    assert.is_false(shows("22"))
-    assert.is_true(shows("2"))
+    -- The seconds sit where they do on the HUD, which seldom shows a count beside them.
+    assert.are.same({ false, false }, { shows("22"), shows("2") })
     -- On the icon chosen of two that show one ability.
     local function sampleX()
       return place(fake.find(function(_, d)
@@ -768,6 +1000,18 @@ describe("cooldownpage", function()
     local first = sampleX()
     choose(2)
     assert.is_true(sampleX() > first)
+  end)
+
+  it("says that Barge on a bar every style shares shows with a melee weapon only", function()
+    local h = openPage()
+    h.saved.add("major", "magic", "ATTACK_CHARGE")
+    h.page.open()
+    choose(#tiles())
+    assert.is_false(shows("Shows only with a melee weapon"))
+    h.saved.setGroup("major", "shared", true)
+    h.saved.add("major", nil, "ATTACK_CHARGE")
+    h.page.open()
+    assert.is_true(shows("Shows only with a melee weapon"))
   end)
 
   it("names an icon as typed, turning its name on, and leaves the other icons' names off", function()
@@ -789,7 +1033,19 @@ describe("cooldownpage", function()
     choose(2)
     assert.are.equal("Staff", field().content)
     type_(field(), "")
-    assert.is_nil(h.saved.tileIcon(MAJOR[2]).text)
+    -- The name was typed before another icon was chosen, so its label stays, and one typed now goes.
+    assert.is_true(h.saved.tileIcon(MAJOR[2]).labels.name.on)
+    h.saved.resetTileIcon(MAJOR[2])
+    h.page.open()
+    type_(field(), "S")
+    type_(field(), "")
+    assert.is_nil(h.saved.tileIcon(MAJOR[2]))
+    -- A label turned on by hand stays.
+    h.saved.setTileLabel(MAJOR[2], "name", labels.with(h.saved.group("major").labels.name, "on", true))
+    h.page.open()
+    type_(field(), "S")
+    type_(field(), "")
+    assert.is_true(h.saved.tileIcon(MAJOR[2]).labels.name.on)
   end)
 
   it("gives each ability of an icon that shows either by the hands wielded settings of its own", function()
@@ -949,7 +1205,7 @@ describe("cooldownpage", function()
     -- The preview shows the cooling samples that fit its stage as bars, filled by the time each has come back.
     local bars = 0
     fake.find(function(_, d)
-      bars = bars + (d.rgb == 0x8a96a3 and d.height == 18 and 1 or 0)
+      bars = bars + (d.rgb == 0x8a96a3 and d.height == 16 and 1 or 0)
       return false
     end)
     assert.are.equal(2, bars)

@@ -5,12 +5,15 @@
 local buffmatch = require("src/track/buffmatch")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
+local grows = require("src/lib/grows")
 local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
 local showrules = require("src/track/showrules")
+local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
+local tileicons = require("src/settings/tileicons")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
@@ -19,7 +22,7 @@ local savedgroups = {}
 local whole = util.whole
 local indexOf = util.indexOf
 
--- Combat styles a cooldown bar keeps a separate ability list for, and the directions a bar grows in.
+-- Combat styles a cooldown bar keeps a separate ability list for.
 savedgroups.STYLES = showrules.STYLES
 -- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
 local HANDS = { "two", "dual" }
@@ -28,7 +31,6 @@ local HANDS = { "two", "dual" }
 function savedgroups.listId(style, hands)
   return (hands == "two" or hands == "dual") and style .. "." .. hands or style
 end
-savedgroups.GROWS = { "up", "down", "left", "right" }
 -- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
 savedgroups.ABILITIES = {
   { id = "all", label = "All" },
@@ -47,13 +49,14 @@ savedgroups.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
 savedgroups.GROUPS = {
-  { name = "major", title = "Major", size = 35, perRow = 9, grow = "down", shared = false },
-  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "down", shared = false },
-  { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "down", shared = true },
+  { name = "major", title = "Major", size = 35, perRow = 9, grow = "centerdown", shared = false },
+  { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "centerdown", shared = false },
+  { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "centerdown", shared = true },
 }
 -- The added bars a new install starts with: the defensive abilities, and the conjures with a necromancy weapon.
-local DEFENSIVES = { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "down", shared = true }
-local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "down", shared = true }
+local DEFENSIVES =
+  { name = "custom1", title = "Defensives", size = 30, perRow = 10, grow = "centerdown", shared = true }
+local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, grow = "centerdown", shared = true }
 local LABEL_DEFAULTS = labeldefs.defaults(tileicon.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
@@ -62,19 +65,24 @@ savedgroups.BUFF_STYLES = {
   { id = "bar", label = "Time and bar" },
   { id = "off", label = "Off" },
 }
--- Tile colours: a bar's "all" follows the colour for every bar, whose "default" is the one here.
-savedgroups.TILE_COLOURS = { background = tileicon.BACKGROUND, border = 0x000000 }
-local EVERY_BAR =
-  { background = fields.colour({ "default" }, "default"), border = fields.colour({ "default" }, "default") }
+-- The edge of an icon the bars of its charges, its stacks and its running buff's time are on.
+savedgroups.INDICATORS = {
+  { id = "top", label = "Top" },
+  { id = "bottom", label = "Bottom" },
+  { id = "left", label = "Left" },
+  { id = "right", label = "Right" },
+}
+-- What every bar's icons take, "default" reading as src/settings/tileicon's. A bar's own "all" follows them.
+local EVERY_BAR = { background = fields.colour({ "default" }, "default"), border = tileborder.field("default") }
 
--- The rgb of a bar's tile colour field, from the bar's own colour, all, the colour for every bar, or the default.
-function savedgroups.tileRgb(group, all, field)
-  local own = group[field]
-  if type(own) == "number" then
-    return own
+-- The background or border, by field, of a bar's icons: the bar's own, that of every bar, all, or the
+-- src/settings/tileicon default for shape.
+function savedgroups.tile(group, all, field, shape)
+  local held = group[field]
+  if held == "all" then
+    held = all and all[field] or "default"
   end
-  local every = all and all[field]
-  return type(every) == "number" and every or savedgroups.TILE_COLOURS[field]
+  return held == "default" and tileicon.default(field, shape) or held
 end
 
 -- The list a per-style group shows before any combat style is known.
@@ -92,9 +100,8 @@ local function stringsOnly(list)
 end
 
 -- Each of a bar's settings, a title, size, icons per row, grow and shared starting at the bar's own. buffRow says
--- whether the buff rows still show a buff while one of the bar's icons shows its time, targetTime whether an icon
--- shows the time its ability's debuff has left on the target, and warn whether an icon marks an effect kept up that
--- is missing or running out.
+-- whether the buff rows still show a buff while one of the bar's icons shows its time, and targetTime whether an icon
+-- shows the time its ability's debuff has left on the target.
 local SETTINGS = {
   title = {
     check = function(value)
@@ -104,7 +111,7 @@ local SETTINGS = {
   size = fields.number({ min = savedgroups.SIZE_MIN, max = savedgroups.SIZE_MAX }),
   perRow = fields.number({ min = 1, max = savedgroups.PER_ROW_MAX }),
   gap = fields.number({ min = 0, max = savedgroups.GAP_MAX }, 2),
-  grow = fields.option(savedgroups.GROWS),
+  grow = fields.option(grows.ALL),
   shared = fields.bool(),
   cooling = fields.number({ min = 0, max = 100 }, 38),
   rule = { check = showrules.read },
@@ -112,11 +119,11 @@ local SETTINGS = {
   readyBorder = fields.bool(false),
   readyFlash = fields.bool(false),
   buffStyle = fields.option(savedgroups.BUFF_STYLES, "large"),
+  indicators = fields.option(savedgroups.INDICATORS, "top"),
   buffRow = fields.bool(false),
   targetTime = fields.bool(true),
-  warn = fields.bool(true),
   background = fields.colour({ "all" }, "all"),
-  border = fields.colour({ "all" }, "all"),
+  border = tileborder.field("all"),
 }
 
 -- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
@@ -164,7 +171,7 @@ end
 -- An added bar's title and settings to start with.
 local function customDefault(name)
   local number = savedgroups.customNumber(name)
-  return { title = "Bar " .. number, size = 36, perRow = 8, grow = "down", shared = true }
+  return { title = "Bar " .. number, size = 36, perRow = 8, grow = "centerdown", shared = true }
 end
 
 -- The record of a bar with settings, and an added bar's default for each one left out.
@@ -240,14 +247,23 @@ local function readGroups(store)
 end
 
 local ESSENCE = presets.INFO[ids.ESSENCE_KEY]
+-- The icons of the four combat styles' basic attacks.
+local BASIC_ICONS = {}
+for key, info in pairs(presets.INFO) do
+  if ids.isBasicAttack(key) and info.icon ~= nil then
+    BASIC_ICONS[info.icon] = true
+  end
+end
 
 -- Saved names and icons by ability key. A stored special saved under the Essence of Finality's name is left
--- out, as the amulet has its own key, and so is a weapon special's, which took the shared special attack icon.
+-- out, as the amulet has its own key, and so are a weapon special's, which took the shared special attack icon, and a
+-- basic attack's saved for another ability, whose tile would show the basic attack's icon and keybind.
 local function readKnown(saved)
   local known = {}
   for key, info in pairs(util.tableOr(saved)) do
     local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ids.ESSENCE_KEY
       or type(key) == "string" and ids.isWeapon(key)
+      or type(info) == "table" and BASIC_ICONS[info.icon] and not ids.isBasicAttack(tostring(key))
     if type(key) == "string" and type(info) == "table" and not stale then
       local icon = type(info.icon) == "number" and whole(info.icon) or nil
       known[key] = { name = type(info.name) == "string" and util.plain(info.name) or nil, icon = icon }
@@ -275,8 +291,8 @@ function savedgroups.load(store)
     end
   end
 
-  -- Saves the added bars' names, the tile colours for every bar, the specials used from an Essence of Finality and
-  -- the changed icons.
+  -- Saves the added bars' names, the background and border for every bar, the specials used from an Essence of Finality
+  -- and the changed icons.
   local function saveIndex()
     local art = {}
     for key in pairs(tileicon.START) do
@@ -346,14 +362,14 @@ function savedgroups.load(store)
 
   local s = {}
 
-  -- The tile colours every bar follows until it has its own: { background, border }, each "default" or 0xRRGGBB.
-  -- Read only.
+  -- What every bar's icons take until the bar has its own: { background, border }, each "default" or a src/lib/colour
+  -- and a src/settings/tileborder. Read only.
   function s.tileColours()
     return all
   end
 
-  -- Saves the tile colour field, "background" or "border", for every bar, "default" or 0xRRGGBB, or with preview
-  -- shows it, and returns whether it changed, as edits.put.
+  -- Saves the background or border, by field, for every bar, or with preview shows it, and returns whether it changed,
+  -- as edits.put.
   function s.setTileColour(field, value, preview)
     local def = EVERY_BAR[field]
     return edit.put("all", all, field, def and def.check(value), preview)
@@ -411,33 +427,39 @@ function savedgroups.load(store)
     return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
   end
 
-  -- Gives every other bar name's label settings and buff style, saving the bars that change.
+  -- Gives group the label settings, buff style and edge of the indicators source has.
+  local function matchLabels(group, source)
+    group.labels = labels.read(source.labels, LABEL_DEFAULTS)
+    group.buffStyle, group.indicators = source.buffStyle, source.indicators
+  end
+
+  -- Gives every other bar what matchLabels does of name's, saving the bars that change.
   function s.copyLabels(name)
     local source = groups[name]
     for other, group in pairs(groups) do
-      local same = group.buffStyle == source.buffStyle
+      local same = group.buffStyle == source.buffStyle and group.indicators == source.indicators
       for id, setting in pairs(source.labels) do
         same = same and labels.same(setting, group.labels[id])
       end
       if not same then
-        group.labels = labels.read(source.labels, LABEL_DEFAULTS)
-        group.buffStyle = source.buffStyle
+        matchLabels(group, source)
         edit.changed(other)
       end
     end
   end
 
-  -- Puts name's labels and buff style back to their defaults.
+  -- Puts what matchLabels copies of name's bar back to its defaults.
   function s.resetLabels(name)
-    local group = groups[name]
-    group.labels = labels.read(nil, LABEL_DEFAULTS)
-    group.buffStyle = SETTINGS.buffStyle.default
+    matchLabels(groups[name], savedgroups.bar())
     edit.changed(name)
   end
 
-  -- Adds an empty bar and returns its name.
+  -- Adds an empty bar with its labels where Major's are and returns its name.
   function s.addGroup()
-    return addNew()
+    local name = addNew()
+    matchLabels(groups[name], groups.major)
+    edit.changed(name)
+    return name
   end
 
   -- Adds a copy of name's bar, abilities and settings included, and returns its name.
@@ -563,49 +585,12 @@ function savedgroups.load(store)
     edit.changed("essence")
   end
 
-  -- How the player changed the icon of the ability with key on every bar, a src/settings/tileicon record, or nil.
-  -- Read only.
-  function s.tileIcon(key)
-    return icons[key]
-  end
-
-  -- Puts art, a src/settings/tileicon record or nil, on the ability with key and saves it, or with preview shows it
-  -- until the next save. same says whether it is what the ability has. Returns whether it changed, or saved a
-  -- previewed one.
-  local previewed = false
-  local function putIcon(key, art, same, preview)
-    if same and (preview or not previewed) then
-      return false
-    end
-    icons[key], previewed = art, preview
+  -- The icons the player changed, by ability key, on every bar; see src/settings/tileicons.
+  local changedIcons = tileicons.new(icons, tileicon.START, function(preview)
     edit.changed("icons", preview)
-    return true
-  end
-
-  -- Saves one field of the ability's record, nil for its own or its bar's, or with preview shows it. A value its check
-  -- refuses changes nothing. Returns whether it changed, as edits.put.
-  function s.setTileIcon(key, field, value, preview)
-    local art = icons[key]
-    local checked = tileicon.check(field, value)
-    if value ~= nil and checked == nil then
-      return false
-    end
-    return putIcon(key, tileicon.with(art, field, checked), checked == (art and art[field]), preview)
-  end
-
-  -- Saves setting, a src/settings/labels setting, as the ability's own for label id, nil for its bar's, or with
-  -- preview shows it. Returns whether it changed, as edits.put.
-  function s.setTileLabel(key, id, setting, preview)
-    local art = icons[key]
-    local own = art and art.labels and art.labels[id]
-    local same = own == setting or own ~= nil and setting ~= nil and labels.same(own, setting)
-    return putIcon(key, tileicon.withLabel(art, id, setting), same, preview)
-  end
-
-  -- Puts the ability's icon back as it started, for most their own, whole and in place, drawn as its bars' others are.
-  function s.resetTileIcon(key)
-    putIcon(key, tileicon.START[key], icons[key] == tileicon.START[key])
-  end
+  end)
+  s.tileIcon, s.setTileIcon = changedIcons.get, changedIcons.set
+  s.setTileLabel, s.resetTileIcon = changedIcons.setLabel, changedIcons.reset
 
   -- { [key] = { name, icon } } for every ability whose struct has been seen.
   function s.known()

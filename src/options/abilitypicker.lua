@@ -66,6 +66,10 @@ function abilitypicker.create(page, x, y, w, h, bar)
       end
       return listed(titles)
     end,
+    needs = function(row)
+      local missing = bar.missing(bar.shown(row.key))
+      return missing and "Needs " .. missing
+    end,
     length = function(row)
       if row.struct == nil then
         return nil
@@ -86,7 +90,7 @@ function abilitypicker.create(page, x, y, w, h, bar)
       title = "Add to " .. group.title,
       empty = "Find an ability",
       kind = "ability",
-      rows = book.rows(),
+      rows = book.names(),
       source = not group.shared and showrules.STYLE_LABELS[bar.state.style] or nil,
       tracked = function(row)
         return holds(bar.state.bar, row.key)

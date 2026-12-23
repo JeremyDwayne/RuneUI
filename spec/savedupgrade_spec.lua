@@ -1,8 +1,11 @@
 local fakeStore = require("spec/support/fake_store")
+local alerts = require("src/settings/alerts")
+local ids = require("src/data/ids")
 local savedupgrade = require("src/settings/savedupgrade")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local templates = require("src/settings/templates")
+local tileborder = require("src/settings/tileborder")
 
 local BONE_SHIELD = "30099"
 
@@ -82,6 +85,23 @@ describe("savedupgrade", function()
     local s = settings.load(store)
     s.useProfile(2)
     assert.are.equal("upkeep", s.auras()[BONE_SHIELD])
+  end)
+
+  it("loads a profile holding anything under any key, as an imported one can, from every version", function()
+    local _, made = templates.made(templates.LIST[1])
+    for version = 1, 24 do
+      for key in pairs(made) do
+        for _, value in ipairs({ 7, "x", { 7 }, { major = 7 } }) do
+          local data = { upgraded = { version = version } }
+          for name, held in pairs(made) do
+            data[name] = held
+          end
+          data[key] = value
+          local loads, problem = pcall(settings.load, fakeStore(data))
+          assert.is_true(loads, version .. " " .. key .. " " .. tostring(problem))
+        end
+      end
+    end
   end)
 
   it("upgrades a profile whose saved version is not a number, as an imported one can hold", function()
@@ -478,24 +498,98 @@ describe("savedupgrade", function()
     })
   end)
 
+  it("keeps each cooldown bar's lines centred the way they grew, once", function()
+    local store = fakeStore({
+      upgraded = { version = 19 },
+      bars = { names = { "custom1", "custom2" } },
+      ["bar/major"] = { title = "Major", grow = "right" },
+      ["bar/rotation"] = { title = "Rotation" },
+      ["bar/custom1"] = { title = "Mine", grow = "up" },
+      ["bar/custom2"] = { title = "Lost", grow = "sideways" },
+    })
+    local function grown()
+      local s, out = settings.load(store), {}
+      for i, name in ipairs({ "major", "rotation", "utility", "custom1", "custom2" }) do
+        out[i] = s.group(name).grow
+      end
+      return out
+    end
+    local centred = { "middleright", "centerdown", "centerdown", "centerup", "centerdown" }
+    assert.are.same(centred, grown())
+    settings.load(store).setGroup("major", "grow", "right")
+    centred[1] = "right"
+    assert.are.same(centred, grown())
+  end)
+
+  it("keeps an earlier profile's icon labels and bars where they were, on every bar and icon", function()
+    local function places(version, major, icons)
+      local data = version and { upgraded = { version = version } } or {}
+      if major ~= nil then
+        data.bars = { names = { "custom1" }, icons = icons }
+        data["bar/major"] = major
+      end
+      local s = settings.load(fakeStore(data))
+      local function placed(from)
+        return table.concat({ from.keybind.place, from.count.place, from.name.place, from.itemName.place }, " ")
+      end
+      local out = {}
+      for _, name in ipairs(s.groupNames()) do
+        out[#out + 1] = s.group(name).indicators .. " " .. placed(s.group(name).labels)
+      end
+      return out, s
+    end
+    local was = "bottom 3 7 8 8"
+    assert.are.same({ was, was, was, was, was }, (places(19)))
+    -- A keybind the player put where new profiles have it stays there, even through the oldest steps.
+    local mine = { labels = { keybind = { place = 7 }, count = { place = 3, y = 4 }, seconds = { on = false } } }
+    local icons = { MAGIC_SURGE = { labels = { keybind = { on = true }, count = { place = 9 } } } }
+    for _, version in ipairs({ 5, 19 }) do
+      local kept, s = places(version, mine, icons)
+      assert.are.same({ "bottom 7 3 8 8", was, was, was }, kept)
+      assert.are.same({ 4, false }, { s.group("major").labels.count.y, s.group("major").labels.seconds.on })
+      local surge, ammo = s.tileIcon("MAGIC_SURGE").labels, s.tileIcon(ids.AMMO_KEY).labels
+      assert.are.same({ 3, 9, 2 }, { surge.keybind.place, surge.count.place, ammo.itemName.place })
+    end
+    assert.are.equal("top 7 3 2 2", places(nil)[1])
+  end)
+
+  it("joins how each group size filled its grid and the directions it grew into one way", function()
+    local store = fakeStore({
+      upgraded = { version = 19 },
+      party = {
+        tiers = {
+          duo = { fill = "rows", growX = "left", growY = "up" },
+          party = { fill = "columns", growX = "left", growY = "down" },
+          large = { fill = "rows" },
+        },
+        grid = { fill = "columns", growY = "up" },
+      },
+    })
+    local tiers = settings.load(store).partyTiers()
+    assert.are.same(
+      { "leftup", "downleft", "rightup", "upright" },
+      { tiers.duo.grow, tiers.party.grow, tiers.large.grow, tiers.raid.grow }
+    )
+  end)
+
   it("keeps an earlier profile's duo and party cells as they drew, but for what it saved", function()
     local function cells(data)
       local tiers = settings.load(fakeStore(data)).partyTiers()
       local out = {}
       for _, id in ipairs({ "duo", "party" }) do
         local t = tiers[id]
-        out[id] = table.concat({ t.w, t.h, t.fill, t.tagPlace, t.tagGrow }, " ")
+        out[id] = table.concat({ t.w, t.h, t.grow, t.tagPlace, t.tagGrow }, " ")
       end
       return out
     end
-    local old = { duo = "112 46 rows in7 row", party = "84 40 rows in7 row" }
+    local old = { duo = "112 46 rightdown in7 row", party = "84 40 rightdown in7 row" }
     assert.are.same(old, cells({ upgraded = { version = 10 } }))
     local saved = { tiers = { party = { w = 90, fill = "columns", tagPlace = "top1" } }, grid = { fill = "columns" } }
     assert.are.same(
-      { duo = "112 46 columns in7 row", party = "90 40 columns top1 row" },
+      { duo = "112 46 downright in7 row", party = "90 40 downright top1 row" },
       cells({ upgraded = { version = 10 }, party = saved })
     )
-    local new = { duo = "112 45 columns left2 column", party = "112 45 columns left2 column" }
+    local new = { duo = "120 45 downright left2 column", party = "120 45 downright left2 column" }
     assert.are.same(new, cells({}))
   end)
 
@@ -505,17 +599,17 @@ describe("savedupgrade", function()
       local out = {}
       for _, id in ipairs({ "large", "raid" }) do
         local t = settings.load(fakeStore(data)).partyTiers()[id]
-        out[id] = table.concat({ t.w, t.h, t.rows, t.fill, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
+        out[id] = table.concat({ t.w, t.h, t.rows, t.grow, t.tagPlace, t.tagLine, t.labels.name.place, t.colour }, " ")
       end
       return out
     end
-    local new = { large = "112 40 7 columns left2 3 2 default", raid = "92 32 5 columns in7 3 1 gold" }
+    local new = { large = "120 40 7 downright left2 3 2 default", raid = "92 32 5 downright in7 3 1 gold" }
     -- Saved whole at the old start, as a save of any size leaves them.
     local large =
       { w = 80, h = 38, columns = 4, rows = 4, fill = "rows", tagPlace = "in7", tagGrow = "row", tagLine = 2 }
     assert.are.same(new, cells({ large = large, raid = { w = 66, h = 22, fill = "rows", colour = "gold" } }))
     assert.are.same(
-      { large = "80 30 4 rows in7 3 2 default", raid = "66 22 5 rows right2 3 2 default" },
+      { large = "80 30 4 rightdown in7 3 2 default", raid = "66 22 5 rightdown right2 3 2 default" },
       cells({ large = { h = 30 }, raid = { tagPlace = "right2" } })
     )
   end)
@@ -551,5 +645,102 @@ describe("savedupgrade", function()
     local shared = { upgraded = { version = 8 }, appearance = { frameWidth = 300, frameHeight = 60 } }
     assert.are.same({ 300, 60, 300, 60 }, sizes(shared))
     assert.are.same({ 250, 38, 250, 38 }, sizes({ upgraded = { version = 8 } }))
+  end)
+
+  it("keeps an earlier profile's square borders, and starts a new one on rounded", function()
+    local function borders(data)
+      local look = settings.load(fakeStore(data)).appearance()
+      return { look.hudBorder, look.border }
+    end
+    assert.are.same({ "rounded", "hud" }, borders({}))
+    assert.are.same({ "square", "hud" }, borders({ upgraded = { version = 20 }, appearance = { border = "runeui" } }))
+    assert.are.same({ "square", "game" }, borders({ upgraded = { version = 20 }, appearance = { border = "game" } }))
+  end)
+
+  it("keeps how an earlier profile's debuffs draw, on the HUD, on the nameplate and in the game's bar", function()
+    local function load(appearance, timers)
+      return settings.load(
+        fakeStore({ upgraded = { version = 21 }, appearance = appearance, auraTimers = timers }),
+        1080,
+        1920
+      )
+    end
+    local s = load({ debuffEdge = "white", hideBuffBars = false, targetDebuffsIcon = 24 })
+    local look = s.appearance()
+    assert.are.same({ false, 24, nil }, { look.hideDebuffBars, look.targetPlateIcon, look.debuffEdge })
+    local white = tileborder.new(0xffffff, 1, false)
+    assert.are.same({ white, white }, {
+      s.auraTimers("playerDebuffs").border,
+      s.auraTimers("targetDebuffs").border,
+    })
+    s = load({ debuffEdge = "orange" })
+    assert.are.same({ "default", true, 30 }, {
+      s.auraTimers("targetDebuffs").border,
+      s.appearance().hideDebuffBars,
+      s.appearance().targetPlateIcon,
+    })
+  end)
+
+  it("keeps a border the ammo icon had of its own, and has one with none follow every bar's", function()
+    local function border(icon)
+      return settings.load(fakeStore({ upgraded = { version = 22 }, ammo = { icon = icon } })).ammo().icon.border
+    end
+    assert.are.same(
+      { tileborder.HUD.rounded, tileborder.HUD.square, "all" },
+      { border({ border = "rounded" }), border({ border = "square" }), border({ border = "hud" }) }
+    )
+  end)
+
+  it("keeps the border and flash of what is missing or running out where an earlier profile showed them", function()
+    local function load(appearance, data)
+      data = data or {}
+      data.upgraded, data.appearance = { version = 23 }, appearance
+      return settings.load(fakeStore(data))
+    end
+    local function rows(s, field)
+      local out = {}
+      for i, row in ipairs({ "upkeepBuffs", "combatBuffs", "targetDebuffs", "buffs1" }) do
+        out[i] = (s.auraTimers(row) or {})[field]
+      end
+      return out
+    end
+    local blue = tileborder.new(0x5fd3ff, 1, false)
+    local s = load({ runColour = 0x5fd3ff, endFlash = false }, {
+      buffGroups = { { id = 1, title = "Mine", sprites = {} } },
+      auraTimers = { targetDebuffs = { show = "bars" } },
+      bars = { names = {} },
+      ["bar/major"] = { warn = false },
+    })
+    assert.are.same({ blue, "none" }, { s.appearance().alertBorder, s.appearance().alertFlash })
+    assert.are.same({ "default", blue, "default", blue }, rows(s, "alertBorder"))
+    local major, rotation = s.group("major").timers, s.group("rotation").timers
+    assert.are.same({ alerts.OFF.alertBorder, "none" }, { major.alertBorder, major.alertFlash })
+    assert.are.same({ "default", "default" }, { rotation.alertBorder, rotation.alertFlash })
+    s = load({ upkeepBorder = false })
+    assert.are.same({ alerts.OFF.alertBorder, "default" }, { s.appearance().alertBorder, s.appearance().alertFlash })
+    assert.are.same({ "default", "default", "default" }, rows(s, "alertBorder"))
+    -- Timer bars did not flash.
+    local bars = { show = "bars" }
+    s = load({}, { auraTimers = { upkeepBuffs = bars }, buffGroups = { { id = 1, title = "Mine", timers = bars } } })
+    assert.are.same({ "none", "default", "default", "none" }, rows(s, "alertFlash"))
+    assert.are.equal("default", s.appearance().alertFlash)
+  end)
+
+  it("matches debuff bars to the unit frame they hang from unless the player gave them a width", function()
+    local function matches(timers, anchors)
+      local s = settings.load(fakeStore({ upgraded = { version = 21 }, auraTimers = timers, anchors = anchors }))
+      return { s.auraTimers("playerDebuffs").match, s.auraTimers("targetDebuffs").match }
+    end
+    local function bars(width)
+      return { show = "bars", width = width }
+    end
+    assert.are.same({ true, true }, matches({ playerDebuffs = bars(220), targetDebuffs = bars() }))
+    assert.are.same({ false, true }, matches({ playerDebuffs = bars(300) }))
+    -- Bars hung from anything else keep the width they have.
+    local elsewhere = { target = "major", side = "top", align = "left", gap = 0, offset = 0 }
+    assert.are.same(
+      { false, true },
+      matches({ playerDebuffs = bars(220), targetDebuffs = bars(220) }, { playerDebuffs = elsewhere })
+    )
   end)
 end)

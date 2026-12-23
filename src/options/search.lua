@@ -57,35 +57,15 @@ local function matches(row, query)
 end
 
 -- What else query, in lower case, stands for: a nickname's full name, or for g and a word, the greater ability,
--- such as gconc for Greater Concentrated Blast, and the word alone for an ability whose greater form is one of its
--- forms. nil for neither.
+-- such as gconc for Greater Concentrated Blast. nil for neither.
 local function alias(query)
-  if search.NICKNAMES[query] ~= nil then
-    return { query = search.NICKNAMES[query] }
-  end
-  if #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater" then
-    return { query = "greater " .. query:sub(2), base = query:sub(2) }
-  end
-end
-
--- Whether row's name holds word and one of its forms is a greater one.
-local function greaterOf(row, word)
-  if row.forms == nil or not holds(row.name, word) then
-    return false
-  end
-  for _, form in ipairs(row.forms) do
-    if holds(form.name, "greater ") then
-      return true
-    end
-  end
-  return false
+  local greater = #query >= 4 and query:sub(1, 1) == "g" and query:sub(1, 7) ~= "greater"
+  return search.NICKNAMES[query] or greater and "greater " .. query:sub(2) or nil
 end
 
 -- Whether row matches query or what it stands for, also given.
 local function found(row, query, also)
-  return matches(row, query)
-    or also ~= nil and matches(row, also.query)
-    or also ~= nil and also.base ~= nil and greaterOf(row, also.base)
+  return matches(row, query) or also ~= nil and matches(row, also)
 end
 
 -- Whether a list of kind, or of every kind for nil, holds row.
@@ -93,10 +73,9 @@ local function ofKind(row, kind)
   return kind == nil or row.kind == kind
 end
 
--- What a list shows once: an ability's key, or an icon under one name, since picking any row of an icon picks the
--- icon.
+-- What a list shows once: an ability or an icon under one name, since picking any row of an icon picks the icon.
 local function identity(row)
-  return row.key or row.sprite .. ":" .. row.name:lower()
+  return (row.key or row.sprite) .. ":" .. row.name:lower()
 end
 
 -- The catalog with each seen sprite it lacks for kind added to General, or to Any style for a debuff you

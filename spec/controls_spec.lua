@@ -32,6 +32,27 @@ describe("controls", function()
     assert.are.same({ 50 }, chosen)
   end)
 
+  it("tells what the player types from what the plugin writes, which the client reports as an edit too", function()
+    fake.reset()
+    local chosen = {}
+    local number = controls.numberField(fake.component(), 0, 0, 60, 24, 10, 500, function(n)
+      chosen[#chosen + 1] = n
+    end, 1)
+    local before = controls.edits()
+    number.show(376)
+    number.clip(true)
+    number.clip(false)
+    number.show(318)
+    assert.are.same({ {}, 0 }, { chosen, controls.edits() - before })
+    local typed = ui.InputFieldActionResult.CONTENT_CHANGE
+    fake.hook(number.field, "ONCONTENTCHANGED", typed, "31")
+    fake.hook(number.field, "ONCONTENTCHANGED", typed, "318")
+    assert.are.same({ { 31, 318 }, 2 }, { chosen, controls.edits() - before })
+    number.show(318)
+    number.show(200)
+    assert.are.same({ "200", 2 }, { number.field.content, #chosen })
+  end)
+
   it("counts each edit of a text field, with or without a handler, but not its report on losing focus", function()
     fake.reset()
     local root = fake.component()

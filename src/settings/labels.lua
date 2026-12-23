@@ -85,6 +85,16 @@ function labels.saving(record, defaults)
   return out
 end
 
+-- A copy of setting with field set to value, as one icon takes in place of its bar's or row's.
+function labels.with(setting, field, value)
+  local own = {}
+  for name, held in pairs(setting) do
+    own[name] = held
+  end
+  own[field] = value
+  return own
+end
+
 -- Whether two settings hold the same values.
 function labels.same(a, b)
   return fields.same(SCHEMA, a, b)
@@ -141,16 +151,17 @@ local CAP_H = 0.75
 local TEXT_GAP = 6
 
 -- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in
--- the top or bottom row, which clears lift pixels of the bottom. time and other are each { place, points, outside },
--- and one outside the icon is clear of the other already.
-function labels.clearance(time, other, size, lift)
+-- the top or bottom row, which sits near pixels in from its edge, and leaves far pixels at the edge across from it.
+-- time and other are each { place, points, outside }, and one outside the icon is clear of the other already.
+function labels.clearance(time, other, size, near, far)
   local row = (other.place - 1) // 3
   if time.outside or other.outside or (time.place - 1) // 3 ~= 1 or row == 1 then
     return 0
   end
   local half = time.points * CAP_H / 2
-  local band = other.points * CAP_H + TEXT_GAP + (row == 2 and lift or 0)
-  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), math.floor(size / 2 - half - 1)))
+  local band = other.points * CAP_H + TEXT_GAP + near
+  local room = math.floor(size / 2 - half - 1) - far
+  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), room))
   return row == 0 and shift or -shift
 end
 
@@ -172,6 +183,22 @@ function labels.width(text, points)
   return math.ceil(#text * points * CHAR_W)
 end
 
+-- Each character's width in a number such as "12.2K | 78%" as a share of its text size in Verdana, a digit's for the
+-- rest, and how wide the other font families run beside it.
+local NUMBER =
+  { [" "] = 0.35, [","] = 0.36, ["."] = 0.36, ["%"] = 1.27, K = 0.77, M = 0.95, ["|"] = 0.54, ["/"] = 0.69 }
+local DIGIT = 0.71
+local OTHER_FAMILY = 0.85
+
+-- The width a number, or two with a sign between, takes at points in a style.FAMILIES font.
+function labels.numberWidth(text, points, family)
+  local w = 0
+  for c in text:gmatch(".") do
+    w = w + (NUMBER[c] or DIGIT)
+  end
+  return math.ceil(w * points * (family == "verdana" and 1 or OTHER_FAMILY))
+end
+
 -- A character's width as a share of its text size in the bold HUD fonts, by the kind it is.
 local NARROW, WIDE, CAPITAL, OTHER = 0.42, 1.05, 0.78, 0.66
 
@@ -181,7 +208,7 @@ function labels.cut(name, w, points)
   local room = w / points
   for i = 1, #name do
     local c = name:sub(i, i)
-    if c:find("[fijlrtI%s%-]") then
+    if c:find("[fijlrtI%s%-,.:']") then
       room = room - NARROW
     elseif c:find("[mwMW]") then
       room = room - WIDE
@@ -218,12 +245,29 @@ function labels.fit(text, w, points)
   return short and short:sub(1, fits) or labels.cut(text, w, points)
 end
 
+-- Whether a label at place, 1 to 9, sits along edge, "top", "bottom", "left" or "right".
+function labels.onEdge(place, edge)
+  if edge == "top" or edge == "bottom" then
+    return (place - 1) // 3 == (edge == "top" and 0 or 2)
+  end
+  return (place - 1) % 3 == (edge == "left" and 0 or 2)
+end
+
+-- How far across and down a label at place moves to sit lift further in from edge, 0 and 0 for one not along it.
+function labels.inward(place, edge, lift)
+  if lift == 0 or not labels.onEdge(place, edge) then
+    return 0, 0
+  end
+  return edge == "left" and lift or edge == "right" and -lift or 0,
+    edge == "top" and lift or edge == "bottom" and -lift or 0
+end
+
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
 -- right. spot, the label's { w, h, padX, padY }, is its box at the Style page's text size and how far it sits in from
--- the sides, though one in the middle column spans the width and one in the middle row the height. lift raises the
--- bottom row. grow, the points the label is above that text size, widens it to the element and makes it as much
--- taller.
-function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
+-- the sides, though one in the middle column spans the width and one in the middle row the height. lift moves one
+-- along edge further in, as labels.inward does. grow, the points the label is above that text size, widens it to the
+-- element and makes it as much taller.
+function labels.place(setting, spot, bx, by, bw, bh, lift, grow, edge)
   local column = (setting.place - 1) % 3
   local row = (setting.place - 1) // 3
   local w, h = spot.w, spot.h
@@ -239,9 +283,10 @@ function labels.place(setting, spot, bx, by, bw, bh, lift, grow)
   if row == 1 then
     y, h = by, bh
   elseif row == 2 then
-    y = by + bh - spot.padY - lift - h
+    y = by + bh - spot.padY - h
   end
-  return x + setting.x, y + setting.y, w, h, column
+  local dx, dy = labels.inward(setting.place, edge, lift)
+  return x + dx + setting.x, y + dy + setting.y, w, h, column
 end
 
 -- The place a label shows at: its own, or for one outside its icon whose place is the middle, below the icon.

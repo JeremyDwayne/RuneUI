@@ -192,7 +192,7 @@ function auras.tracker()
     return m
   end
 
-  -- How many spirits the player can conjure.
+  -- How many spirits the player can have out at once.
   local conjures = #spirits.LIST
   function tracker.setConjures(n)
     conjures = n
