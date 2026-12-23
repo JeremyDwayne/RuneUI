@@ -393,26 +393,6 @@ end
 
 -- Target ----------------------------------------------------------------------------------------------------
 
--- The NPCTARGET last named from its entity, and that name.
-local namedTarget = nil
-local targetName = nil
-
--- The display name of the NPC NPCList.ByUID finds for target, or nil. A found name is kept until the target
--- changes, and a failed lookup is tried again on the next read.
-local function npcName(target)
-  if namedTarget ~= target then
-    local ok, found = pcall(NPCList.ByUID, target)
-    local npc = ok and type(found) == "table" and found[1] or nil
-    local name = npc and read(npc, "displayName")
-    if type(name) ~= "string" or name == "" then
-      return nil
-    end
-    namedTarget = target
-    targetName = name
-  end
-  return targetName
-end
-
 -- The sprite icon component c shows, minus the item id for one that shows an item, or -1 or nil for none.
 local function iconOf(c)
   local sprite = read(c, "spriteID")
@@ -432,7 +412,6 @@ end
 function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then
-    namedTarget = nil
     return { target = target }
   end
   if bare then
@@ -451,7 +430,7 @@ function adapter.targetReads(effects, bare)
   end
   return {
     target = target,
-    name = npcName(target) or label(TARGET_PANEL, interfaces.TARGET_NAME),
+    name = label(TARGET_PANEL, interfaces.TARGET_NAME),
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
     healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
     debuffs = debuffs,

@@ -95,22 +95,10 @@ local function targetPanel(target, statics)
   return reads
 end
 
--- NPCList finding one NPC per uid in npcs, counting lookups.
-local function npcList(npcs)
-  local list = { lookups = 0 }
-  function list.ByUID(uid)
-    list.lookups = list.lookups + 1
-    return { npcs[uid] }
-  end
-  _G.NPCList = list
-  return list
-end
-
 describe("adapter.targetReads", function()
   local INCOMPLETE = { sprites = {}, known = {}, complete = false }
 
   it("lists only the debuff slots the panel shows, since expired slots keep their icon while invisible", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = 30097, visibleGlobal = true },
       [41] = { spriteID = 30212, visibleGlobal = false },
@@ -121,7 +109,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("reads a slot that shows an item, as Abyssal Parasite's does, as minus the item id", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = -1, associatedObjectID = 52931, visibleGlobal = true },
       [41] = { spriteID = -1, associatedObjectID = -1, visibleGlobal = true },
@@ -130,7 +117,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("takes a known debuff from its bit, and only unknown ones from the panel's slots", function()
-    npcList({})
     targetPanel(25126, {
       [38] = { spriteID = 33146, visibleGlobal = true },
       [41] = { spriteID = 30097, visibleGlobal = true },
@@ -141,7 +127,6 @@ describe("adapter.targetReads", function()
   end)
 
   it("takes debuffs from complete target effects without reading the panel's debuff slots", function()
-    npcList({})
     local reads = targetPanel(25127, { [38] = { spriteID = 30097, visibleGlobal = true } })
     local effects = { sprites = { 30098, 30100 }, complete = true }
     assert.are.same({ 30098, 30100 }, adapter.targetReads(effects).debuffs)
@@ -150,18 +135,17 @@ describe("adapter.targetReads", function()
     end
   end)
 
-  it("names the target from its entity, looked up once per target", function()
-    local list = npcList({ [25128] = { displayName = "Training dummy" } })
-    targetPanel(25128, { [21] = { content = "Panel name" } })
-    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    assert.are.equal("Training dummy", adapter.targetReads(INCOMPLETE).name)
-    assert.are.equal(1, list.lookups)
-  end)
-
-  it("names the target from the panel while no entity is found", function()
-    npcList({})
-    targetPanel(25129, { [21] = { content = "Panel name" } })
-    assert.are.equal("Panel name", adapter.targetReads(INCOMPLETE).name)
+  it("names the target from the game's panel, as the client can find another NPC by NPCTARGET", function()
+    _G.NPCList = {
+      ByUID = function()
+        return { { displayName = "Imp" } }
+      end,
+    }
+    targetPanel(25129, { [21] = { content = "Spiritual warrior" } })
+    assert.are.equal("Spiritual warrior", adapter.targetReads(INCOMPLETE).name)
+    targetPanel(25129, {})
+    assert.is_nil(adapter.targetReads(INCOMPLETE).name)
+    _G.NPCList = nil
   end)
 end)
 

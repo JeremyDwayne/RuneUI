@@ -35,6 +35,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 ## Fixed
 
+- The target frame names your target as the game's own target panel does. It could show the name of another enemy nearby, such as War for a training dummy.
 - Surge and Escape show a bar for each charge along the edge of their icon, filling as that charge comes back. There is one bar until you have read the Double Surge or Double Escape codex, and two after. With no charges left the icon shows only the time until the next.
 - The seconds on a small cooldown icon move clear of its keybind, on icons of 30 pixels and up.
 - The bar along the edge of a cooldown icon draws over the icon's border, which could hide it.
