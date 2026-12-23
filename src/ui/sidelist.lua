@@ -15,14 +15,18 @@ local PAD = 12
 sidelist.END_W = 40
 
 -- An entry w wide on parent, its text from x with room px kept right of it. onPick() runs as it is clicked, and with
--- onTick(ticked) it ends in a tick box. Returns { hit, title, note, labels, tick, group, show(name, line, picked) }:
--- labels lists its texts, which show colours, tick is its controls.check, and group moves and hides it all.
-function sidelist.entry(parent, w, x, room, onPick, onTick)
+-- onTick(ticked) it ends in a tick box. lineH makes it a name alone, lineH tall, with no note. Returns { hit, title,
+-- note, labels, tick, group, show(name, line, picked) }: labels lists its texts, which show colours, tick is its
+-- controls.check, and group moves and hides it all.
+function sidelist.entry(parent, w, x, room, onPick, onTick, lineH)
   local W, group = draw.WINDOW, draw.group()
   local textW = w - x - room
-  local hit = group.add(draw.hitArea(draw.rect(parent, W.panel, 0, 0, w, ROW_H)), 0, 0)
-  local title = group.add(draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, textW, 20), x, 5)
-  local note = group.add(draw.windowText(parent, draw.FONTS.small, ui.AlignMode.TOPLEFT, 0, 0, textW, 14), x, 24)
+  local function text(font, y, h)
+    return group.add(draw.windowText(parent, font, ui.AlignMode.TOPLEFT, 0, 0, textW, h), x, y)
+  end
+  local hit = group.add(draw.hitArea(draw.rect(parent, W.panel, 0, 0, w, lineH or ROW_H)), 0, 0)
+  local title = text(draw.FONTS.body, lineH and 0 or 5, lineH or 20)
+  local note = lineH == nil and text(draw.FONTS.small, 24, 14) or nil
   draw.on(hit, "ONCLICK", function()
     controls.forgetAsk()
     onPick()
@@ -35,7 +39,9 @@ function sidelist.entry(parent, w, x, room, onPick, onTick)
   local entry = { hit = hit, title = title, note = note, tick = tick, group = group, labels = { title, note } }
   function entry.show(name, line, picked)
     draw.set(title, "content", name)
-    draw.set(note, "content", line)
+    if note ~= nil then
+      draw.set(note, "content", line)
+    end
     controls.paintChosen(hit, entry.labels, picked, W.panel)
   end
   return entry
@@ -45,15 +51,17 @@ end
 -- deps: { names(), every entry's id in order; movable(), how many of them, from the first, have a grip; title(id),
 -- for the drag; move(id, to), putting one at place to; pick(id); tick(id, ticked), when entries have a tick box;
 -- fill(entry, id, scrolls), drawing id on a sidelist.entry, scrolls true while the scrollbar shows; redraw(), run as
--- it scrolls }. state.first is how many entries are scrolled above it. Returns the functions below.
+-- it scrolls; lineH, when entries are a name alone }. state.first is how many entries are scrolled above it. Returns
+-- the functions below.
 function sidelist.create(parent, y, w, rows, state, deps)
+  local rowH = deps.lineH or ROW_H
   state.first = state.first or 0
   local entries, bar = {}, nil
   local barLayer = draw.new(ui.Layer, parent)
   draw.pos(barLayer, w - scrollbar.WIDTH, y)
-  draw.size(barLayer, scrollbar.WIDTH, rows * ROW_H)
-  bar = scrollbar.create(barLayer, 0, 0, rows * ROW_H, function(to)
-    state.first = bar.set(scrollbar.snap(to, state.first * ROW_H, ROW_H), #deps.names() * ROW_H) // ROW_H
+  draw.size(barLayer, scrollbar.WIDTH, rows * rowH)
+  bar = scrollbar.create(barLayer, 0, 0, rows * rowH, function(to)
+    state.first = bar.set(scrollbar.snap(to, state.first * rowH, rowH), #deps.names() * rowH) // rowH
     deps.redraw()
   end)
   for i = 1, rows do
@@ -64,12 +72,12 @@ function sidelist.create(parent, y, w, rows, state, deps)
       end
     end, deps.tick and function(ticked)
       deps.tick(entry.id, ticked)
-    end)
-    entry.group.place(0, y + (i - 1) * ROW_H)
+    end, deps.lineH)
+    entry.group.place(0, y + (i - 1) * rowH)
     bar.wheel(entry.hit)
     entries[i] = entry
   end
-  local grips = listdrag.create(parent, 0, y, w, ROW_H, rows, {
+  local grips = listdrag.create(parent, 0, y, w, rowH, rows, {
     count = deps.movable,
     first = function()
       return state.first
@@ -98,22 +106,22 @@ function sidelist.create(parent, y, w, rows, state, deps)
     local scrolls = #names > rows
     state.first = math.min(state.first, math.max(0, #names - rows))
     draw.set(barLayer, "hidden", not scrolls)
-    bar.set(state.first * ROW_H, #names * ROW_H)
+    bar.set(state.first * rowH, #names * rowH)
     for i, entry in ipairs(entries) do
       entry.id = names[state.first + i]
       entry.group.set("hidden", entry.id == nil)
       if entry.id ~= nil then
         -- Clear of the scrollbar while it shows.
         local shownW = w - (scrolls and scrollbar.WIDTH or 0)
-        draw.size(entry.hit, shownW, ROW_H)
+        draw.size(entry.hit, shownW, rowH)
         if entry.tick ~= nil then
-          draw.pos(entry.tick.check, shownW - PAD - CHECK, entry.group.y + (ROW_H - CHECK) // 2)
+          draw.pos(entry.tick.check, shownW - PAD - CHECK, entry.group.y + (rowH - CHECK) // 2)
         end
         deps.fill(entry, entry.id, scrolls)
       end
     end
     grips.show()
-    return y + math.min(#names, rows) * ROW_H
+    return y + math.min(#names, rows) * rowH
   end
 
   -- Scrolls to the last entry, as after one is added.

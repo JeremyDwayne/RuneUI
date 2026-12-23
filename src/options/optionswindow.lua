@@ -66,7 +66,8 @@ local PAGES = {
   { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
 }
 
--- The profile part at content's top left: a heading and a dropdown that runs onPick(id).
+-- The profile part at content's top left: a heading and a dropdown that runs onPick(id). Returns what lists the
+-- profiles again.
 local function profilePart(content, profiles, onPick)
   local part = draw.new(ui.Layer, content)
   draw.size(part, NAV_W, PROFILE_H)
@@ -76,7 +77,11 @@ local function profilePart(content, profiles, onPick)
   draw.set(heading, "content", "Profile")
   draw.set(heading, "rgb", COLOURS.accent)
   local dropdown = controls.dropdown(part, PROFILE_PAD, 34, NAV_W - 2 * PROFILE_PAD - 1, BUTTON_H, onPick)
-  dropdown.show(profiles.list(), profiles.active())
+  local function show()
+    dropdown.show(profiles.list(), profiles.active())
+  end
+  show()
+  return show
 end
 
 -- The window on root, which builds as it opens and is destroyed as it closes, as every plugin on root's layer shares
@@ -88,9 +93,9 @@ function optionswindow.create(root, deps)
   -- Every named item for the icon search, and the wearable ones for the Buffs search, built a batch a frame from the
   -- window's first open.
   local items = nil
-  -- The popup window, its list's show(id), its src/options/pageset pages and the icons' tooltip while it is open, nil
-  -- otherwise.
-  local window, showNav, pages, tooltip
+  -- The popup window, its list's show(id), what lists the profiles again, its src/options/pageset pages and the icons'
+  -- tooltip while it is open, nil otherwise.
+  local window, showNav, showProfiles, pages, tooltip
   local currentPage = "appearance"
   local isOpen = false
   -- Where the window last sat, { x, y }, and what src/options/pageset keeps of each page, kept while the plugin runs
@@ -111,6 +116,10 @@ function optionswindow.create(root, deps)
   local function pageDeps()
     return setmetatable({
       tooltip = tooltip,
+      profileMoved = function()
+        showProfiles()
+        deps.refresh()
+      end,
       -- The screen position of the point x, y on the page shown.
       toScreen = function(x, y)
         return window.root.x + PAGE_X + x, window.root.y + PAGE_Y + y
@@ -146,7 +155,7 @@ function optionswindow.create(root, deps)
     if pages ~= nil then
       pages.destroy()
     end
-    window, showNav, pages, tooltip = nil, nil, nil, nil
+    window, showNav, showProfiles, pages, tooltip = nil, nil, nil, nil, nil
   end
 
   -- Runs as the window closes, before it is destroyed.
@@ -182,7 +191,7 @@ function optionswindow.create(root, deps)
     end
     -- Built after the footer and the list of pages, so a dropdown's open list draws over them.
     pages = pageset.create(content, NAV_W, PAGE_W, PAGE_H, PAGES, pageDeps(), states)
-    profilePart(content, saved.profiles(), deps.pickProfile)
+    showProfiles = profilePart(content, saved.profiles(), deps.pickProfile)
     pages.build(currentPage)
   end
 
