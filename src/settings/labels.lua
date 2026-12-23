@@ -173,6 +173,22 @@ function labels.width(text, points)
   return math.ceil(#text * points * CHAR_W)
 end
 
+-- Each character's width in a number such as "12.2K | 78%" as a share of its text size in Verdana, a digit's for the
+-- rest, and how wide the other font families run beside it.
+local NUMBER =
+  { [" "] = 0.35, [","] = 0.36, ["."] = 0.36, ["%"] = 1.27, K = 0.77, M = 0.95, ["|"] = 0.54, ["/"] = 0.69 }
+local DIGIT = 0.71
+local OTHER_FAMILY = 0.85
+
+-- The width a number, or two with a sign between, takes at points in a style.FAMILIES font.
+function labels.numberWidth(text, points, family)
+  local w = 0
+  for c in text:gmatch(".") do
+    w = w + (NUMBER[c] or DIGIT)
+  end
+  return math.ceil(w * points * (family == "verdana" and 1 or OTHER_FAMILY))
+end
+
 -- A character's width as a share of its text size in the bold HUD fonts, by the kind it is.
 local NARROW, WIDE, CAPITAL, OTHER = 0.42, 1.05, 0.78, 0.66
 

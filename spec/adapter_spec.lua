@@ -147,6 +147,29 @@ describe("adapter.targetReads", function()
     assert.is_nil(adapter.targetReads(INCOMPLETE).name)
     _G.NPCList = nil
   end)
+
+  it("takes the most lifepoints from the boss bar only for the boss it names", function()
+    local function bossMax(barName, name)
+      targetPanel(25129, { [21] = { content = name } })
+      _G.var.VarClient = { ACTIVITY_PROGRESS_BAR_ACTIVE_NAME = { value = barName } }
+      _G.var.VarPlayer.ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS = { value = 75000 }
+      return adapter.targetReads(INCOMPLETE).bossMax
+    end
+    assert.are.equal(75000, bossMax("Kree'arra", "Kree'arra"))
+    assert.is_nil(bossMax("Kree'arra", "Wingman Skree"))
+    assert.is_nil(bossMax("", nil))
+  end)
+end)
+
+describe("adapter.targetDocked", function()
+  it("reads the game's own setting, and nothing before login", function()
+    _G.var = { VarPlayer = { TOPLEVEL_V2_UNDOCK_TARGET_INFO = { value = 0 } } }
+    assert.is_true(adapter.targetDocked())
+    _G.var.VarPlayer.TOPLEVEL_V2_UNDOCK_TARGET_INFO.value = 1
+    assert.is_false(adapter.targetDocked())
+    _G.var = { VarPlayer = {} }
+    assert.is_nil(adapter.targetDocked())
+  end)
 end)
 
 describe("adapter.spriteName", function()

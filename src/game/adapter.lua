@@ -405,6 +405,9 @@ local function iconOf(c)
   return sprite
 end
 
+-- The most lifepoints of the boss the boss bar names.
+local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
+
 -- What src/track/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
 -- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
 -- target that has none. effects is the src/track/targeteffects debuffs() result, which the debuffs come from,
@@ -428,11 +431,13 @@ function adapter.targetReads(effects, bare)
       end
     end
   end
+  local name = label(TARGET_PANEL, interfaces.TARGET_NAME)
   return {
     target = target,
-    name = label(TARGET_PANEL, interfaces.TARGET_NAME),
+    name = name,
     lifepointsLabel = label(TARGET_PANEL, interfaces.TARGET_LIFEPOINTS),
     healthPercent = varValue("VarClient", "COMBATV2_TARGET_SIDE_PANEL_HEALTH"),
+    bossMax = name ~= nil and name == adapter.bossName() and adapter.playerVar(BOSS_MAX) or nil,
     debuffs = debuffs,
   }
 end
@@ -886,6 +891,15 @@ adapter.headPosition = guarded(function(entity, overlay)
   local at = ScreenConvert.Vector3ToScreen(Vector3.new(feet.x, y, feet.z))
   return at.x, at.y
 end)
+
+-- Whether the player has the game's target panel docked to the target, or nil before login. A plugin can read the
+-- setting and not change it, and the client sends no event as it changes.
+function adapter.targetDocked()
+  local undocked = varValue("VarPlayer", "TOPLEVEL_V2_UNDOCK_TARGET_INFO")
+  if undocked ~= nil then
+    return undocked == 0
+  end
+end
 
 -- The x of the middle and the y of the foot of the game's target panel while the client keeps it over the target, or
 -- nil while it is in a window of its own or does not show. Runs on every rendered frame while the target's nameplate

@@ -4,11 +4,11 @@
 -- this hides.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
+local frames = require("src/track/frames")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local timerbars = require("src/settings/timerbars")
-local unitframe = require("src/elements/unitframe")
 local view = require("src/elements/view")
 
 local targetplate = {}
@@ -76,14 +76,14 @@ function targetplate.create(root, deps)
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
-  local look, points, height, nameW
+  local look, points, height
   -- Where the icons go, as a look's plates.debuffs says, and how far from the bar, clear of a border outside them.
   local spot
   local gap = ICON_GAP
 
   -- name as the bar shows it: a boss by its short name while the look asks, as src/hud/nameplates does, or where its
-  -- own does not fit, and cut where that does not either.
-  local function fitted()
+  -- own does not fit nameW, and cut where that does not either.
+  local function fitted(nameW)
     if not look.plates.shortNames and labels.cut(name, nameW, points) == name then
       return name
     end
@@ -96,7 +96,9 @@ function targetplate.create(root, deps)
     model.hidden = not live
     if live then
       name = target.name
-      model.id, model.fill, model.name, model.valueText = target.id, target.fill, fitted(), target.percent or ""
+      model.id, model.fill = target.id, target.fill
+      model.valueText = frames.lifepointsText(look.plates.health, target.lifepoints, target.percent, target.max)
+      model.name = fitted(bar.fit(target.id, model.valueText))
     else
       set(layer, "hidden", true)
       deps.cover(nil)
@@ -129,7 +131,6 @@ function targetplate.create(root, deps)
     points = labels.points(own.labels.targetName, own, "body")
     height = points + TEXT_ROOM
     local percentW = math.ceil(points * PERCENT_SHARE)
-    nameW = targetplate.W - 2 - percentW - unitframe.VALUE_GAP
     own.frames = { target = { width = targetplate.W - 2, height = height - 2, value = percentW } }
     bar.setLook(own)
     icons.setLook(look)

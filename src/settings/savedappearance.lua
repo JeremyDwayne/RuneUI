@@ -81,6 +81,7 @@ local FIELDS = {
   -- Draws the target's nameplate, and where the debuffs go on it: the side, the end they start from and how many to a
   -- row. Six of the size they start at are as wide as the nameplate.
   targetPlate = fields.bool(true),
+  targetPlateHealth = fields.option(frames.PLATE_LIFEPOINTS, "percent"),
   targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
   targetPlateAlign = fields.option(labels.ALIGNS, "left"),
   targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),

@@ -343,6 +343,7 @@ optionsWindow = options.create(top, {
     return view.roomFor(hud, tiles)
   end,
   windows = windowskin.windows,
+  targetDocked = adapter.targetDocked,
   refresh = refresh,
   configured = showHud,
   profileChanged = profileChanged,

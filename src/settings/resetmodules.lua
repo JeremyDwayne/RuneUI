@@ -98,11 +98,13 @@ resetmodules.LIST = {
   {
     id = "nameplates",
     label = "Nameplates",
-    covers = "Names over players and enemies",
+    covers = "Names, the target's nameplate",
     look = {
       "nameplates",
       "enemyNames",
       "targetPlate",
+      "hideTargetPanel",
+      "targetPlateHealth",
       "targetPlateSide",
       "targetPlateAlign",
       "targetPlatePer",
@@ -141,8 +143,8 @@ resetmodules.LIST = {
   {
     id = "hidden",
     label = "Hidden interfaces",
-    covers = "Target panel, cast bar, buff bars",
-    look = { "hideTargetPanel", "hideCastBar", "hideBuffBars" },
+    covers = "Cast bar, buff bars",
+    look = { "hideCastBar", "hideBuffBars" },
   },
   {
     id = "positions",

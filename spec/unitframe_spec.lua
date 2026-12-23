@@ -55,6 +55,19 @@ describe("unitframe", function()
     assert.are.equal(0, fake.writes)
   end)
 
+  it("widens the health text's box to what it holds, taking the room from the name, until the next target", function()
+    local target = frames().target
+    local function boxes(id, text)
+      target.update({ hidden = false, id = id, name = "Aviansie", valueText = text, fill = 0.5 })
+      local name, value = label("Aviansie"), label(text)
+      return { name.width, value.width, value.x + value.width }
+    end
+    assert.are.same({ 140, 95, 244 }, boxes(1, "12.2K | 78%"))
+    assert.are.same({ 132, 103, 244 }, boxes(1, "12,242 / 15,695"))
+    assert.are.same({ 132, 103, 244 }, boxes(1, "9,999 / 15,695"))
+    assert.are.same({ 140, 95, 244 }, boxes(2, "9,999"))
+  end)
+
   it("draws the prayer bar in its height and colour, leaving the health bar at least 12 px", function()
     local elements = frames()
     local function heights(changes)

@@ -31,7 +31,7 @@ local SAMPLE_PLAYER = {
   prayerValue = 640,
   prayerLabel = "64/99",
 }
-local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58 }
+local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
 
 -- A strip w by h at page's top left. Returns { layer, show() }: the layer the page's elements go on, and the redraw of
 -- the backdrop.

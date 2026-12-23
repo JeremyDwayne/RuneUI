@@ -5,6 +5,7 @@ local bossnames = require("src/track/bossnames")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local frames = require("src/track/frames")
 local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
 local plateView = require("src/elements/plate")
@@ -53,9 +54,18 @@ for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
 end
 
+-- How the player docks the game's target panel, which the target's nameplate shows in place of.
+local DOCK_STEPS = {
+  "RuneUI's nameplate shows over your target only while this panel is docked there. To dock it:",
+  "1. Untick Hide default target panel and attack an enemy.",
+  "2. Right click the padlock on the game's target panel and pick Dock Combat Target.",
+  "3. Tick Hide default target panel again.",
+}
+
 -- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
--- whether the target gets a nameplate with its health and debuffs and where on it those go, and the names' font, size,
--- edge and colours, with a sample of each colour in the preview.
+-- whether the target gets a nameplate in place of the game's panel, what health it shows and where its debuffs go, and
+-- the names' font, size, edge and colours, with a sample of each colour in the preview. deps.targetDocked() says
+-- whether the player has that panel docked to the target.
 function appearancepage.nameplates(page, width, height, deps, state)
   return settingspage.create(page, width, height, deps, state, function(b)
     local views = {}
@@ -75,6 +85,20 @@ function appearancepage.nameplates(page, width, height, deps, state)
 
     b.heading("Target")
     b.checkSetting("Target nameplate", "targetPlate")
+    b.checkSetting("Hide default target panel", "hideTargetPanel")
+    local dockStatus = b.statusRow("Game's target panel")
+    local dockSteps = b.noteRow(DOCK_STEPS)
+    -- Whether the panel was docked as last shown.
+    local docked = nil
+    local function showDock()
+      local now = deps.targetDocked() ~= false
+      if now ~= docked then
+        docked = now
+        dockStatus(now and "Docked to the target" or "Undocked")
+        b.hideRow(dockSteps, now)
+      end
+    end
+    b.choiceSetting("Lifepoints text", frames.PLATE_LIFEPOINTS, "targetPlateHealth", FONT_W)
     b.choiceSetting("Debuffs side", savedappearance.PLATE_SIDES, "targetPlateSide", FONT_W)
     b.choiceSetting("Debuffs align", labels.ALIGNS, "targetPlateAlign", FONT_W)
     local per = savedappearance.PLATE_PER
@@ -96,7 +120,7 @@ function appearancepage.nameplates(page, width, height, deps, state)
     plateColour("Bosses", "plateBossColour")
     plateColour("Other enemies", "plateEnemyColour")
 
-    return function(look)
+    local function drawPreview(look)
       local count = deps.saved.hiddenNpcCount()
       draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
       for i, sample in ipairs(SAMPLE_PLATES) do
@@ -105,7 +129,9 @@ function appearancepage.nameplates(page, width, height, deps, state)
         views[i].show(name, look.plates[sample.tier])
         views[i].place(sample.x, sample.y)
       end
+      showDock()
     end
+    return drawPreview, showDock
   end)
 end
 
@@ -157,11 +183,10 @@ function appearancepage.actionBars(page, width, height, deps, state)
   end, true)
 end
 
--- The Hidden interfaces page: whether the game's target panel, cast bar and buff bars stay hidden while RuneUI
--- draws its own.
+-- The Hidden interfaces page: whether the game's cast bar and buff bars stay hidden while RuneUI draws its own. The
+-- Nameplates page has the target panel's.
 function appearancepage.hidden(page, width, height, deps, state)
   return settingspage.create(page, width, height, deps, state, function(b)
-    b.checkSetting("Hide default target panel", "hideTargetPanel")
     b.checkSetting("Hide game cast bar", "hideCastBar")
     b.checkSetting("Hide game buff bars", "hideBuffBars")
     return function() end

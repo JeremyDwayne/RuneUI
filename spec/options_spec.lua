@@ -49,6 +49,7 @@ local function openWindow(mainhand, page)
     windows = function()
       return { open = { { name = "CHAT_WINDOW", label = "Chat" } }, closed = {} }
     end,
+    targetDocked = function() end,
     refresh = function() end,
     configured = function() end,
     profileChanged = function() end,
@@ -77,6 +78,7 @@ local function optionsOnRoot()
     windows = function()
       return { open = { { name = "CHAT_WINDOW", label = "Chat" } }, closed = {} }
     end,
+    targetDocked = function() end,
     refresh = function() end,
     configured = function() end,
   })

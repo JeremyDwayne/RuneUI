@@ -64,6 +64,8 @@ function combathud.create(hud, deps)
   -- cooldown icon shows have.
   local barsChanged = false
   local iconsChanged = false
+  -- What each enemy had at 100%, for src/track/frames' target.
+  local fullHealth = {}
   -- The models last drawn, which the tooltips read.
   local drawn = { bars = NO_RESOURCES }
 
@@ -173,7 +175,7 @@ function combathud.create(hud, deps)
       or NO_FRAME
     elements.player.update(drawn.player)
     local targetReads = adapter.targetReads(wants.effects and debuffs or NO_DEBUFFS, not wants.target)
-    local target = frames.target(targetReads, appearance.lifepoints)
+    local target = frames.target(targetReads, appearance.lifepoints, fullHealth)
     elements.target.inUse = on.targetFrame
     drawn.target = on.targetFrame and target or NO_FRAME
     elements.target.update(drawn.target)

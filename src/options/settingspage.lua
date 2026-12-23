@@ -26,6 +26,9 @@ settingspage.BUTTON_H = 28
 local STRIP_H = 168
 local ROW_H = 50
 local OPTION_H = 28
+-- A line of a note row, and the space under its last.
+local NOTE_LINE_H = 18
+local NOTE_FOOT = 12
 -- A check box's side.
 local CHECK = 24
 local COLUMNS_H = 30
@@ -36,8 +39,8 @@ local COLOUR_BAR_H = 26
 -- A src/options/pageset page of settings that scroll, with a preview strip above them unless plain is true. deps: {
 -- saved = src/settings/settings, view = src/elements/view, tooltip = view.tooltip, auraInfo(sprite), tracker =
 -- src/track/cooldowns tracker, refresh() redrawing the HUD }. define(b) adds the rows through b, the builder below,
--- and the preview's elements on b.preview, and returns drawPreview(look, appearance), run on each redraw.
--- state.scroll is how far the rows are scrolled.
+-- and the preview's elements on b.preview, and returns drawPreview(look, appearance), run on each redraw, and what to
+-- run each server tick while the page shows, if anything. state.scroll is how far the rows are scrolled.
 function settingspage.create(page, width, height, deps, state, define, plain)
   local saved = deps.saved
   local redraw
@@ -101,6 +104,28 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     wheel(hitArea(rect(row.layer, shade and COLOURS.rowAlt or COLOURS.row, settingspage.MARGIN, 0, rowW, ROW_H)))
     set(text(row.layer, FONTS.body, ui.AlignMode.TOPLEFT, settingspage.MARGIN + 16, 0, 200, ROW_H), "content", label)
     shade = not shade
+    return row
+  end
+
+  -- A settings row with text at its right, which the function returned sets.
+  local function statusRow(label)
+    local w = 300
+    local t = text(settingRow(label).layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, rowRight - w, 0, w, ROW_H)
+    return function(content)
+      set(t, "content", content)
+    end
+  end
+
+  -- A row of lines of small text that goes with the row over it. Returns it.
+  local function noteRow(lines)
+    local h = #lines * NOTE_LINE_H + NOTE_FOOT
+    local row = rows.add(h)
+    local rgb = shade and COLOURS.row or COLOURS.rowAlt
+    wheel(hitArea(rect(row.layer, rgb, settingspage.MARGIN, 0, rowW, h)))
+    for i, line in ipairs(lines) do
+      local x, y = settingspage.MARGIN + 16, (i - 1) * NOTE_LINE_H
+      set(text(row.layer, FONTS.small, ui.AlignMode.TOPLEFT, x, y, rowW - 32, NOTE_LINE_H), "content", line)
+    end
     return row
   end
 
@@ -254,12 +279,14 @@ function settingspage.create(page, width, height, deps, state, define, plain)
     buildColourPopup()
   end
 
-  local drawPreview = define({
+  local drawPreview, tick = define({
     layer = page,
     preview = strip and strip.layer,
     rowRight = rowRight,
     heading = heading,
     settingRow = settingRow,
+    statusRow = statusRow,
+    noteRow = noteRow,
     choiceSetting = choiceSetting,
     checkSetting = checkSetting,
     stepperSetting = stepperSetting,
@@ -309,6 +336,7 @@ function settingspage.create(page, width, height, deps, state, define, plain)
       end
     end,
     restyle = redraw,
+    tick = tick,
     close = rows.cancel,
     destroy = function()
       rows.destroy()

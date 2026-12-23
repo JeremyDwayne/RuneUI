@@ -24,6 +24,7 @@ local function open()
   state = {}
   local page = appearancepage.nameplates(root, 698, 400, {
     saved = saved,
+    targetDocked = function() end,
     view = view,
     tracker = cooldowns.tracker(),
     refresh = function() end,
@@ -39,12 +40,14 @@ local function label(content)
 end
 
 -- An open page built by build, an appearancepage constructor, on a 698 by 562 page layer, with history run by the
--- page's Fight history button. Returns its settings.
-local function openBars(build, saved, history)
+-- page's Fight history button and targetDocked saying whether the game's target panel is docked. Returns its settings
+-- and the page.
+local function openBars(build, saved, history, targetDocked)
   local root = fake.component()
   saved = saved or settings.load(fakeStore())
   local page = build(root, 698, 562, {
     history = history,
+    targetDocked = targetDocked or function() end,
     saved = saved,
     view = view,
     tooltip = view.tooltip(root),
@@ -55,7 +58,7 @@ local function openBars(build, saved, history)
     refresh = function() end,
   }, {})
   page.open()
-  return saved
+  return saved, page
 end
 
 -- An open Windows page on a 698 by 562 page layer, listing Public chat open and Clan chat closed. Returns its
@@ -251,8 +254,8 @@ describe("appearance page", function()
         field = c
       end
     end
-    -- Down 584 px, 1 px past the top of the Text size field.
-    wheel(1, 73)
+    -- Down 736 px, 3 px past the top of the Text size field.
+    wheel(1, 92)
     assert.are.same({ true, "" }, { fake.shown(field), field.content })
     wheel(-1, 2)
     assert.are.equal("12", field.content)
@@ -261,9 +264,9 @@ describe("appearance page", function()
   it("scrolls by the wheel over a number field", function()
     local page = open()
     local _, content = scrollParts("Font")
-    scrollTo(page, 440)
+    scrollTo(page, 590)
     fake.hook(fieldInRow("Text size"), "ONSCROLLWHEEL", 1)
-    assert.is_true(content.y < -440)
+    assert.is_true(content.y < -590)
   end)
 
   it("opens the colour popup only from a bar's shown part, and saves the chip clicked", function()
@@ -313,24 +316,46 @@ describe("appearance page", function()
     assert.is_truthy(label("Mirelle"))
     fake.press("Names over enemies")
     fake.press("Target nameplate")
-    wheel(1, 36)
+    fake.press("Hide default target panel")
+    wheel(1, 53)
+    fake.press("12.2K / 15.6K")
     fake.press("Bottom")
     fake.press("Right")
     pressInRow("Debuffs per row", "+")
     fake.press("Museo Sans")
     pressInRow("Text size", "+")
     fake.press("Outline")
-    wheel(-1, 36)
+    wheel(-1, 53)
     local a = saved.appearance()
     assert.are.same({ false, "museo", 13, "outline" }, { a.enemyNames, a.plateFont, a.plateTextSize, a.plateEdge })
     assert.are.same(
-      { false, "bottom", "right", 7 },
-      { a.targetPlate, a.targetPlateSide, a.targetPlateAlign, a.targetPlatePer }
+      { false, false, "max", "bottom", "right", 7 },
+      { a.targetPlate, a.hideTargetPanel, a.targetPlateHealth, a.targetPlateSide, a.targetPlateAlign, a.targetPlatePer }
     )
     assert.are.equal(id.Font.MUSEO_SANS_13PT_BOLD, label("Rasial").font)
     fake.press("Short boss names")
     assert.is_false(saved.appearance().shortBossNames)
     assert.is_truthy(label("Rasial, the First Necromancer"))
+  end)
+
+  it("says whether the game's target panel is docked, with the steps to dock it only while it is not", function()
+    local docked = false
+    local _, page = openBars(appearancepage.nameplates, nil, nil, function()
+      return docked
+    end)
+    local function shown(content)
+      local c = label(content)
+      return c ~= nil and fake.shown(c)
+    end
+    local LAST_STEP = "3. Tick Hide default target panel again."
+    wheel(1, 12)
+    assert.are.same({ true, true }, { shown("Undocked"), shown(LAST_STEP) })
+    docked = true
+    page.tick()
+    assert.are.same({ true, false }, { shown("Docked to the target"), shown(LAST_STEP) })
+    fake.writes = 0
+    page.tick()
+    assert.are.equal(0, fake.writes)
   end)
 
   it("counts the hidden enemies on the Nameplates page and shows them all again", function()
@@ -376,13 +401,12 @@ describe("appearance page", function()
     assert.is_true(saved.appearance().meter)
   end)
 
-  it("shows the game's target panel, cast bar and buff bars again from the Hidden interfaces page", function()
+  it("shows the game's cast bar and buff bars again from the Hidden interfaces page", function()
     local saved = openBars(appearancepage.hidden)
-    fake.press("Hide default target panel")
     fake.press("Hide game cast bar")
     fake.press("Hide game buff bars")
     local a = saved.appearance()
-    assert.are.same({ false, false, false }, { a.hideTargetPanel, a.hideCastBar, a.hideBuffBars })
+    assert.are.same({ false, false }, { a.hideCastBar, a.hideBuffBars })
   end)
 
   it("sets the colour and brightness of window frames and backgrounds, dimming a brightness while Game", function()

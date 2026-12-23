@@ -159,6 +159,24 @@ describe("targetplate", function()
     end
   end)
 
+  it("writes the health in the format chosen, leaving a name that no longer fits beside it cut", function()
+    local plate, client = create()
+    local model = target({ name = "Spiritual warrior", lifepoints = 12242, max = 15695 })
+    for format, text in pairs({ percent = "62%", amount = "12.2K", short = "12.2K | 62%", max = "12.2K / 15.6K" }) do
+      client.saved.setAppearance("targetPlateHealth", format)
+      plate.setLook(style.look(client.saved.appearance()))
+      plate.update(model)
+      plate.follow()
+      local health = label(text)
+      assert.is_truthy(health, format)
+      local name = fake.find(function(_, d)
+        return type(d.content) == "string" and d.content:find("^Spirit") ~= nil
+      end)
+      assert.are.equal(format == "percent" or format == "amount", name.content == "Spiritual warrior", format)
+      assert.is_true(name.x + name.width <= health.x, format)
+    end
+  end)
+
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }

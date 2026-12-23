@@ -58,6 +58,7 @@ describe("savedappearance", function()
       nameplates = true,
       enemyNames = true,
       targetPlate = true,
+      targetPlateHealth = "percent",
       targetPlateSide = "top",
       targetPlateAlign = "left",
       targetPlatePer = 6,

@@ -65,15 +65,16 @@ local function gameFrame(layer)
 
   return frame
 end
--- The value label's width at the right of a unit frame, what the name leaves free besides, and how far both sit in from
--- the frame's sides.
+-- The least width of the value label at the right of a unit frame, what the name leaves free besides, and how far both
+-- sit in from the frame's sides.
 local VALUE_WIDTH = 95
-unitframe.VALUE_GAP = 15
+local VALUE_GAP = 15
 local LABEL_PAD = 6
+local NO_MODEL = {}
 
 -- A unit frame for kind, "player" or "target", at its size in look.frames: a black border, the game's window border
 -- over it or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
--- with a label of its own. That size's value is the value label's width, VALUE_WIDTH when nil.
+-- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil.
 local function unitFrame(root, kind, power)
   local layer = draw.new(ui.Layer, root)
   local border = rect(layer, COLOURS.border, 0, 0, 0, 0)
@@ -117,8 +118,23 @@ local function unitFrame(root, kind, power)
   -- Whether the frame last showed a model, and that model's id.
   local live = false
   local shownID = nil
+  -- The model whose value the labels last made room for, or NO_MODEL since the look changed.
+  local fittedID = NO_MODEL
 
-  local function resize(w, h, prayerHeight, valueWidth)
+  -- Gives the value label room for text in look, as the client would wrap it at a space, and w at least, and the name
+  -- what that leaves of the frame. Returns whether that moved either.
+  local function share(look, text, w)
+    if text:find(" ", 1, true) then
+      local points = labels.points(look.labels[parts[2].id], look, parts[2].role)
+      w = math.max(w, labels.numberWidth(text, points, look.family) + 1)
+    end
+    local nameW = bounds.w - w - VALUE_GAP
+    local moved = parts[1].spot.w ~= nameW or parts[2].spot.w ~= w
+    parts[1].spot.w, parts[2].spot.w = nameW, w
+    return moved
+  end
+
+  local function resize(w, h, prayerHeight)
     local inner = w - 2
     prayerBar.h = power and math.min(prayerHeight, h - 3 - MIN_HEALTH) or 0
     healthBar.h = power and h - prayerBar.h - 3 or h - 2
@@ -127,7 +143,6 @@ local function unitFrame(root, kind, power)
     draw.size(border, w, h)
     draw.size(track, inner, healthBar.h)
     health.setBox(1, 1, inner, healthBar.h)
-    parts[1].spot.w, parts[2].spot.w = w - valueWidth - unitframe.VALUE_GAP, valueWidth
     game.place(w, h)
     if power then
       pos(prayerTrack, 1, prayerBar.y)
@@ -179,6 +194,17 @@ local function unitFrame(root, kind, power)
     set(part.label, "content", content)
   end
 
+  -- Makes room for text as the value of the model whose id this is, never less than for its last. Returns the width the
+  -- name has left. update runs it, and a caller first to cut the name to fit.
+  function frame.fit(modelID, text)
+    local least = modelID == fittedID and parts[2].spot.w or shown.frames[kind].value or VALUE_WIDTH
+    fittedID = modelID
+    if share(shown, text, least) then
+      placeLabels()
+    end
+    return parts[1].spot.w
+  end
+
   -- Shows a src/track/frames model. The bars ease to its fills, or jump to them when the frame was hidden or model.id
   -- is new.
   function frame.update(model)
@@ -196,6 +222,7 @@ local function unitFrame(root, kind, power)
     end
     healthBar.goal = model.fill
     colourHealth()
+    frame.fit(model.id, model.valueText)
     showText(parts[1], model.name)
     showText(parts[2], model.valueText)
     if power then
@@ -234,7 +261,9 @@ local function unitFrame(root, kind, power)
     shown = look
     local size = look.frames[kind]
     local moved = hudparts.setBounds(frame, 0, 0, size.width, size.height)
-    resize(size.width, size.height, size.prayer, size.value or VALUE_WIDTH)
+    resize(size.width, size.height, size.prayer)
+    share(look, parts[2].text or "", size.value or VALUE_WIDTH)
+    fittedID = NO_MODEL
     colourHealth()
     health.setTexture(look.texture)
     if power then
