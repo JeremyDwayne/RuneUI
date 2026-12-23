@@ -69,12 +69,13 @@ end
 
 -- A src/options/pageset page of src/ui/form rows over a preview strip h tall. deps: { saved = src/settings/settings,
 -- tracker = src/track/cooldowns tracker, refresh() redrawing the HUD }. define(b) builds the page and returns its
--- redraw from the look and the appearance. b is { layer, popup, field, changed(), redraw() }: the strip's layer, the
--- colour popup, form.appearance's rows, what runs after a change, and the page's redraw.
+-- redraw from the look and the appearance, and what to run each server tick while the page shows, if anything. b is {
+-- layer, popup, field, changed(), redraw() }: the strip's layer, the colour popup, form.appearance's rows, what runs
+-- after a change, and the page's redraw.
 function previewstrip.page(page, width, height, h, deps, define)
   local saved = deps.saved
   local b = {}
-  local show
+  local show, tick
   function b.redraw()
     local appearance = saved.appearance()
     show(style.look(appearance, deps.tracker.style()), appearance)
@@ -88,13 +89,14 @@ function previewstrip.page(page, width, height, h, deps, define)
   local strip = previewstrip.create(page, width, h)
   b.layer = strip.layer
   b.field = form.appearance(saved, b.changed)
-  show = define(b)
+  show, tick = define(b)
   return {
     open = function()
       strip.show()
       b.redraw()
     end,
     restyle = b.redraw,
+    tick = tick,
     closePopups = b.popup.close,
     popupOpen = b.popup.isOpen,
     follow = b.popup.follow,

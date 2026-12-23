@@ -1,13 +1,10 @@
--- The options window's pages built as a src/options/settingspage: Nameplates, with a src/options/platepreview;
--- Damage meter; and Windows, Action bars and Hidden interfaces, the game interfaces RuneUI changes.
+-- The options window's pages built as a src/options/settingspage: Damage meter, and Windows, Action bars and Hidden
+-- interfaces, the game interfaces RuneUI changes.
 local autohide = require("src/settings/autohide")
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local frames = require("src/track/frames")
-local labels = require("src/settings/labels")
 local labeltable = require("src/options/labeltable")
-local platepreview = require("src/options/platepreview")
 local savedappearance = require("src/settings/savedappearance")
 local settingspage = require("src/options/settingspage")
 local style = require("src/settings/style")
@@ -20,8 +17,6 @@ local appearancepage = {}
 local rect = draw.rect
 local COLOURS = draw.WINDOW
 
--- The width of a font choice in a row of every family.
-local FONT_W = 104
 -- The Action bars page's table: the Fade, Opacity and Show on hover columns' widths, right to left from
 -- the row's right edge, and the width each check box centres in.
 local HOVER_COL = 120
@@ -45,91 +40,6 @@ local HEAD_BUTTON_Y = settingspage.HEADING_H - settingspage.BUTTON_H - 4
 local FRAMES = {}
 for _, frame in ipairs(windowframes) do
   FRAMES[frame.name] = frame
-end
-
--- How the player docks the game's target panel, which the target's nameplate shows in place of.
-local DOCK_STEPS = {
-  "RuneUI's nameplate shows over your target only while this panel is docked there. To dock it:",
-  "1. Untick Hide default target panel and attack an enemy.",
-  "2. Right click the padlock on the game's target panel and pick Dock Combat Target.",
-  "3. Tick Hide default target panel again.",
-}
-
--- The Nameplates page: whether names show over players and over attackable NPCs, whether bosses show short names,
--- whether the target gets a nameplate in place of the game's panel, what health it shows and where its debuffs go, and
--- the names' font, size, edge and colours. deps.targetDocked() says
--- whether the player has that panel docked to the target.
-function appearancepage.nameplates(page, width, height, deps, state)
-  return settingspage.create(page, width, height, deps, state, function(b)
-    local preview = platepreview.create(b.preview, width, deps)
-
-    b.heading("Names")
-    b.checkSetting("Names over players' heads", "nameplates")
-    b.checkSetting("Names over enemies", "enemyNames")
-    b.checkSetting("Short boss names", "shortBossNames")
-    -- The enemies hidden from the right click menu, all shown again by the button.
-    local showAll = b.button(b.settingRow("Hidden enemies"), "", SHOW_ALL_W, function()
-      deps.saved.showNpcs()
-      b.changed()
-    end)
-
-    b.heading("Target")
-    b.checkSetting("Target nameplate", "targetPlate")
-    b.checkSetting("Hide default target panel", "hideTargetPanel")
-    local dockStatus = b.statusRow("Game's target panel")
-    local dockSteps = b.noteRow(DOCK_STEPS)
-    -- Whether the panel was docked as last shown.
-    local docked = nil
-    -- Says whether the panel is docked, and returns whether that changed.
-    local function showDock()
-      local now = deps.targetDocked() ~= false
-      if now == docked then
-        return false
-      end
-      docked = now
-      dockStatus(now and "Docked to the target" or "Undocked")
-      b.hideRow(dockSteps, now)
-      preview.dock(now)
-      return true
-    end
-    b.choiceSetting("Lifepoints text", frames.PLATE_LIFEPOINTS, "targetPlateHealth", FONT_W)
-    b.choiceSetting("Debuffs side", savedappearance.PLATE_SIDES, "targetPlateSide", FONT_W)
-    b.choiceSetting("Debuffs align", labels.ALIGNS, "targetPlateAlign", FONT_W)
-    local per = savedappearance.PLATE_PER
-    b.stepperSetting("Debuffs per row", "targetPlatePer", per.min, per.max)
-
-    b.heading("Text")
-    b.choiceSetting("Font", style.FAMILIES, "plateFont", FONT_W)
-    local size = savedappearance.TEXT_SIZE
-    b.stepperSetting("Text size", "plateTextSize", size.min, size.max)
-    b.choiceSetting("Text edge", style.EDGES, "plateEdge", 150)
-    local function plateColour(label, field)
-      b.colour(label, field, style.PLATE_COLOURS, function(value)
-        return style.colourRgb(value, style.DEFAULT_COLOURS[field], nil)
-      end)
-    end
-
-    b.heading("Colours")
-    plateColour("Other players", "plateNameColour")
-    plateColour("Bosses", "plateBossColour")
-    plateColour("Other enemies", "plateEnemyColour")
-
-    local shownLook, shownAppearance
-    local function drawPreview(look, appearance)
-      shownLook, shownAppearance = look, appearance
-      local count = deps.saved.hiddenNpcCount()
-      draw.set(showAll.label, "content", count > 0 and "Show " .. count .. " hidden" or "None hidden")
-      showDock()
-      preview.show(look, appearance)
-    end
-    -- Follows the player docking the panel while the page shows.
-    local function tick()
-      if showDock() then
-        preview.show(shownLook, shownAppearance)
-      end
-    end
-    return drawPreview, tick
-  end, platepreview.H)
 end
 
 -- The Action bars page: a switch over every action bar's fading and one for a hover showing them all, then whether each
@@ -169,7 +79,7 @@ function appearancepage.actionBars(page, width, height, deps, state)
       end
     end
 
-    return function(_, appearance)
+    return function(appearance)
       local barsOff = not appearance.fadeBars
       for bar, fade in ipairs(barFades) do
         fade(barsOff or not appearance["fadeBar" .. bar])
@@ -229,7 +139,7 @@ function appearancepage.meter(page, width, height, deps, state)
       local fadeOpacity =
         b.stepperSetting("Faded opacity %", "meterOpacity", opacity.min, opacity.max, savedappearance.OPACITY_STEP)
       b.button(b.settingRow("Saved boss fights"), "Fight history", SHOW_ALL_W, deps.history)
-      return function(_, appearance)
+      return function(appearance)
         fadeOpacity(appearance.meterOutOfCombat ~= "fade")
       end
     end)
@@ -366,7 +276,7 @@ function appearancepage.windows(page, width, height, deps, state)
       end,
     })
     b.popup(picker)
-    return function(_, appearance)
+    return function(appearance)
       for field, dim in pairs(dims) do
         dim(appearance[field] == "game")
       end

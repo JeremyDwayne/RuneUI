@@ -1,7 +1,7 @@
 -- The Nameplates page's preview: a player, a boss, an enemy and the player's target as the game's own models, each with
--- what shows over its head in the game. An enemy has its name over the health bar the game draws. The target has
--- RuneUI's nameplate while the settings and a docked target panel show it, and otherwise its name, which has the game's
--- bar only once the panel is undocked.
+-- what shows over its head in the game, by the settings. An enemy has its name over the health bar the game draws. A
+-- docked target panel puts RuneUI's nameplate over the target, the panel itself, drawn as a plain box, or the target's
+-- name alone, and an undocked one leaves its name over the game's bar.
 local bossnames = require("src/track/bossnames")
 local draw = require("src/ui/draw")
 local frames = require("src/track/frames")
@@ -24,13 +24,13 @@ local BOSS = {
   plays = id.Seq.GODWARS_GENERAL_GRAARDOR_2012_READY,
 }
 local DUMMY = { kind = ui.ModelType.NPC_MODEL, of = id.NPC.CBTV2CA_TRAINING_DUMMY_PUNCHBAG, away = 1050 }
--- Who stands in the preview, left to right with the target last: the caption, the name, the plates colour it takes,
--- its model and whether the game draws a health bar over it.
+-- Who stands in the preview, left to right with the target last: the caption, the name, the plates colour it takes, the
+-- appearance field that shows it, its model and whether the game draws a health bar over it.
 local SAMPLES = {
-  { caption = "Player", name = "Mirelle", tier = "name", model = YOU },
-  { caption = "Boss", name = "General Graardor", tier = "boss", model = BOSS, bar = true },
-  { caption = "Enemy", name = "Training dummy", tier = "enemy", model = DUMMY, bar = true },
-  { caption = "Your target", name = "Training dummy", tier = "enemy", model = DUMMY, bar = true },
+  { caption = "Player", name = "Mirelle", tier = "name", shows = "nameplates", model = YOU },
+  { caption = "Boss", name = "General Graardor", tier = "boss", shows = "enemyNames", model = BOSS, bar = true },
+  { caption = "Enemy", name = "Training dummy", tier = "enemy", shows = "enemyNames", model = DUMMY, bar = true },
+  { caption = "Your target", name = "Training dummy", tier = "enemy", shows = "enemyNames", model = DUMMY, bar = true },
 }
 local TARGET = #SAMPLES
 local TARGET_READS =
@@ -54,6 +54,8 @@ local FEET_Y = 204
 local CAPTION = { y = 214, w = 160, h = 16 }
 -- A model's box. The client stands its feet at the middle and draws past the edges.
 local MODEL = { w = 100, h = 82 }
+-- The height of the game's target panel, which is as wide as the nameplate.
+local PANEL_H = 67
 -- The space between the target's nameplate and the backdrop's buttons.
 local GAP = 8
 -- The game's bar at full health, row by row inside its dark outline: its colour at the left end, SHINE px in and at the
@@ -124,7 +126,17 @@ function platepreview.create(layer, w, deps)
     names[i] = plateView.create(layer)
   end
 
-  local docked, plated = true, false
+  -- The game's target panel, its foot where the nameplate's is.
+  local panel = draw.new(ui.Layer, layer)
+  draw.pos(panel, targetX - targetplate.W // 2, BAR.y + BAR.h - PANEL_H)
+  draw.size(panel, targetplate.W, PANEL_H)
+  draw.rect(panel, draw.WINDOW.bronze, 0, 0, targetplate.W, PANEL_H)
+  draw.rect(panel, draw.WINDOW.row, 1, 1, targetplate.W - 2, PANEL_H - 2)
+  local panelName = draw.windowText(panel, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, targetplate.W, PANEL_H)
+  draw.set(panelName, "content", "Game's target panel")
+
+  -- covered is whether what is over the target names it, so its name over its head goes.
+  local docked, covered = true, false
   local on, hides = {}, {}
   local plate = targetplate.create(layer, {
     saved = saved,
@@ -137,28 +149,30 @@ function platepreview.create(layer, w, deps)
       end
     end,
     cover = function(name)
-      plated = name ~= nil
+      covered = name ~= nil
     end,
   })
 
   local p = {}
 
   function p.show(look, appearance)
-    for i, sample in ipairs(SAMPLES) do
-      names[i].setLook(look.plates)
-      local name = look.plates.shortNames and bossnames.short(sample.name) or sample.name
-      names[i].show(name, look.plates[sample.tier])
-      names[i].place(xs[i], NAME_Y)
-    end
     modules.hides(modules.state(saved, on), appearance, hides)
     plate.setLook(look)
     plate.update(frames.target(TARGET_READS))
     plate.debuffs(DEBUFFS, appearance.auraBars, saved.auraTimers("targetDebuffs"))
     plate.follow()
-    if plated then
-      names[TARGET].hide()
+    for i, sample in ipairs(SAMPLES) do
+      names[i].setLook(look.plates)
+      if appearance[sample.shows] and not (i == TARGET and covered) then
+        local name = look.plates.shortNames and bossnames.short(sample.name) or sample.name
+        names[i].show(name, look.plates[sample.tier])
+        names[i].place(xs[i], NAME_Y)
+      else
+        names[i].hide()
+      end
     end
     draw.set(bars[TARGET], "hidden", docked)
+    draw.set(panel, "hidden", not docked or hides.targetPanel)
   end
 
   function p.dock(now)

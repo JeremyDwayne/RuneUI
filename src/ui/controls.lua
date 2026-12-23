@@ -129,7 +129,8 @@ local function solidEntries(list)
 end
 
 -- A controls.dropdown of choices, { id, label } each, that never change. onPick(id) runs when the player picks another.
--- Returns { list, show(id) }: show picks id, writing only when it is another.
+-- Returns { list, show(id), fade(faded) }: show picks id, writing only when it is another, and fade dims it while its
+-- setting has no effect.
 function controls.choices(parent, x, y, w, h, choices, onPick)
   local dropdown = controls.dropdown(parent, x, y, w, h, onPick)
   local entries = {}
@@ -144,6 +145,9 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
         shown = id
         dropdown.show(entries, id)
       end
+    end,
+    fade = function(faded)
+      draw.set(dropdown.list, "alpha", faded and controls.FADED or 1)
     end,
   }
 end

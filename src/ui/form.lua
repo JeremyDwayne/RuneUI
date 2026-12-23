@@ -156,7 +156,29 @@ function KINDS.dropdown(parent, at, row, view)
       draw.set(dropdown.list, "hidden", clipped)
     end,
   })
-  return dropdown.show
+  return dropdown.show, dropdown.fade
+end
+
+-- A button boxW wide, BOX_W when nil, that reads get() and runs set() on a click.
+function KINDS.button(parent, at, row, view)
+  local boxW = row.boxW or BOX_W
+  local button = controls.button(parent, "", at.right - boxW, at.top, boxW, CONTROL_H, "dark", function(_, cy)
+    if view.lands(at.top + cy, 1) then
+      row.set()
+    end
+  end)
+  view.wheel(button.bg)
+  return function(label)
+    draw.set(button.label, "content", label)
+  end
+end
+
+-- Text the player cannot change, which get() gives.
+function KINDS.status(parent, at)
+  local t = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, at.right - BOX_W, at.y, BOX_W, at.h)
+  return function(content)
+    draw.set(t, "content", content)
+  end
 end
 
 -- choices: { id, label } each, a button side by side, optionW and gap, a button's width and the space between two,

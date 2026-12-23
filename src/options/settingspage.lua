@@ -1,13 +1,10 @@
--- A page of settings of the options window that scroll, under a preview strip of HUD elements over a Dark or Light
--- backdrop: the headings, rows and controls src/options/appearancepage defines its pages with. Every change saves,
--- then redraws the page and the HUD.
+-- A page of settings of the options window that scroll: the headings, rows and controls src/options/appearancepage
+-- defines its pages with. Every change saves, then redraws the page and the HUD.
 local colourpicker = require("src/options/colourpicker")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
-local previewstrip = require("src/options/previewstrip")
 local settingsrows = require("src/options/settingsrows")
-local style = require("src/settings/style")
 
 local settingspage = {}
 
@@ -25,9 +22,6 @@ settingspage.HEADING_H = 40
 settingspage.BUTTON_H = 28
 local ROW_H = 50
 local OPTION_H = 28
--- A line of a note row, and the space under its last.
-local NOTE_LINE_H = 18
-local NOTE_FOOT = 12
 -- A check box's side.
 local CHECK = 24
 local COLUMNS_H = 30
@@ -35,12 +29,10 @@ local COLUMNS_H = 30
 local COLOUR_BAR_W = 240
 local COLOUR_BAR_H = 26
 
--- A src/options/pageset page of settings that scroll, under a preview strip stripH tall, or no strip for nil. deps: {
--- saved = src/settings/settings, view = src/elements/view, tooltip = view.tooltip, auraInfo(sprite), tracker =
--- src/track/cooldowns tracker, refresh() redrawing the HUD }. define(b) adds the rows through b, the builder below,
--- and the preview's elements on b.preview, and returns drawPreview(look, appearance), run on each redraw, and what to
--- run each server tick while the page shows, if anything. state.scroll is how far the rows are scrolled.
-function settingspage.create(page, width, height, deps, state, define, stripH)
+-- A src/options/pageset page of settings that scroll. deps: { saved = src/settings/settings, refresh() redrawing the
+-- HUD }. define(b) adds the rows through b, the builder below, and returns show(appearance), run on each redraw.
+-- state.scroll is how far the rows are scrolled.
+function settingspage.create(page, width, height, deps, state, define)
   local saved = deps.saved
   local redraw
   -- What shows the appearance on each radio group, stepper, check box and colour bar.
@@ -63,15 +55,11 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
     end
   end
 
-  -- Where the settings start: under the strip and its edge, or at the top without one.
-  local viewY = stripH and stripH + 1 or 0
-  local strip = stripH and previewstrip.create(page, width, stripH)
-
   -- Rows ------------------------------------------------------------------------------------------------
 
   local rowW = width - 2 * settingspage.MARGIN - settingsrows.BAR_SPACE
   local rowRight = settingspage.MARGIN + rowW - 12
-  local rows = settingsrows.create(page, viewY, width, height - viewY, state, function()
+  local rows = settingsrows.create(page, width, height, state, function()
     if colourPopup ~= nil then
       colourPopup.close()
     end
@@ -103,28 +91,6 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
     wheel(hitArea(rect(row.layer, shade and COLOURS.rowAlt or COLOURS.row, settingspage.MARGIN, 0, rowW, ROW_H)))
     set(text(row.layer, FONTS.body, ui.AlignMode.TOPLEFT, settingspage.MARGIN + 16, 0, 200, ROW_H), "content", label)
     shade = not shade
-    return row
-  end
-
-  -- A settings row with text at its right, which the function returned sets.
-  local function statusRow(label)
-    local w = 300
-    local t = text(settingRow(label).layer, FONTS.body, ui.AlignMode.BOTTOMRIGHT, rowRight - w, 0, w, ROW_H)
-    return function(content)
-      set(t, "content", content)
-    end
-  end
-
-  -- A row of lines of small text that goes with the row over it. Returns it.
-  local function noteRow(lines)
-    local h = #lines * NOTE_LINE_H + NOTE_FOOT
-    local row = rows.add(h)
-    local rgb = shade and COLOURS.row or COLOURS.rowAlt
-    wheel(hitArea(rect(row.layer, rgb, settingspage.MARGIN, 0, rowW, h)))
-    for i, line in ipairs(lines) do
-      local x, y = settingspage.MARGIN + 16, (i - 1) * NOTE_LINE_H
-      set(text(row.layer, FONTS.small, ui.AlignMode.TOPLEFT, x, y, rowW - 32, NOTE_LINE_H), "content", line)
-    end
     return row
   end
 
@@ -278,14 +244,11 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
     buildColourPopup()
   end
 
-  local drawPreview, tick = define({
+  local show = define({
     layer = page,
-    preview = strip and strip.layer,
     rowRight = rowRight,
     heading = heading,
     settingRow = settingRow,
-    statusRow = statusRow,
-    noteRow = noteRow,
     choiceSetting = choiceSetting,
     checkSetting = checkSetting,
     stepperSetting = stepperSetting,
@@ -310,10 +273,9 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
 
   function redraw()
     local appearance = saved.appearance()
-    local look = style.look(appearance, deps.tracker.style())
-    drawPreview(look, appearance)
-    for _, show in ipairs(shown) do
-      show(appearance)
+    show(appearance)
+    for _, showControl in ipairs(shown) do
+      showControl(appearance)
     end
     if colourPopup ~= nil then
       colourPopup.redraw()
@@ -323,9 +285,6 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
   return {
     open = function()
       redraw()
-      if strip then
-        strip.show()
-      end
       rows.scrollTo(state.scroll)
     end,
     follow = function()
@@ -335,7 +294,6 @@ function settingspage.create(page, width, height, deps, state, define, stripH)
       end
     end,
     restyle = redraw,
-    tick = tick,
     close = rows.cancel,
     destroy = function()
       rows.destroy()

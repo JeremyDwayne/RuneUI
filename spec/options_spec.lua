@@ -764,23 +764,27 @@ describe("options", function()
   end)
 
   it("opens where it was dragged to, scrolled where its page was left", function()
-    local root = optionsOnRoot()
+    local root, _, _, saved = optionsOnRoot()
     root:SetSize(2000, 1200)
+    -- Enough windows with an opacity of their own for the page to scroll.
+    for _, name in ipairs({ "CHAT", "MINIMAP", "WORN", "INVENTORY", "LORE" }) do
+      saved.setWindowOpacity(name .. "_WINDOW", 50)
+    end
     fake.press("Options")
-    fake.press("Nameplates")
+    fake.press("Windows")
     -- The window's title grab sits straight on the root, and a page's scrolled content takes the wheel's y.
     local function grab()
       return fake.find(function(c, d)
         return d.parent == root and fake.hasHook(c, "ONRELEASE")
       end)
     end
-    -- The newest Font label's row sits on its page's scrolled content, and hides once scrolled out of view.
+    -- The newest All windows label's row sits on its page's scrolled content.
     local function scrolled()
-      local font
+      local all
       for _, c in ipairs(fake.created) do
-        font = c.content == "Font" and c or font
+        all = c.content == "All windows" and c or all
       end
-      return font.parent.parent.y
+      return all.parent.parent.y
     end
     fake.hook(
       fake.find(function(c)

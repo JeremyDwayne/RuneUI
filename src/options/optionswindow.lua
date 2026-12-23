@@ -10,6 +10,7 @@ local draw = require("src/ui/draw")
 local framespage = require("src/options/framespage")
 local iconsearch = require("src/options/iconsearch")
 local itemindex = require("src/options/itemindex")
+local nameplatespage = require("src/options/nameplatespage")
 local pagenav = require("src/options/pagenav")
 local pageset = require("src/options/pageset")
 local partypage = require("src/options/partypage")
@@ -59,7 +60,7 @@ local PAGES = {
   { id = "cooldowns", label = "Cooldown manager", group = PARTS, create = cooldownpage.create },
   { id = "bars", label = "Resource bars", group = PARTS, create = barspage.create },
   { id = "buffs", label = "Buffs", group = PARTS, create = buffspage.create },
-  { id = "nameplates", label = "Nameplates", group = PARTS, create = appearancepage.nameplates, settings = true },
+  { id = "nameplates", label = "Nameplates", group = PARTS, create = nameplatespage.create },
   { id = "meter", label = "Damage meter", group = PARTS, create = appearancepage.meter, settings = true },
   { id = "windows", label = "Windows", group = GAME, create = appearancepage.windows, settings = true },
   { id = "actionbars", label = "Action bars", group = GAME, create = appearancepage.actionBars, settings = true },
@@ -165,9 +166,6 @@ function optionswindow.create(root, deps)
     draw.size(nav, NAV_W, PAGE_H - PROFILE_H)
     showNav = pagenav.create(nav, NAV_W, PAGE_H - PROFILE_H, PAGES, showPage)
     tooltip = deps.view.tooltip(root)
-    pages = pageset.create(content, NAV_W, PAGE_W, PAGE_H, PAGES, pageDeps(), states)
-    -- Built after the list of pages, so the dropdown's open list draws over it.
-    profilePart(content, saved.profiles(), deps.pickProfile)
 
     local x = CONTENT_W - FOOTER_GAP
     for _, button in ipairs({
@@ -181,6 +179,9 @@ function optionswindow.create(root, deps)
       controls.gameButton(content, label, x, CONTENT_H - (FOOTER + BUTTON_H) // 2, buttonW, BUTTON_H, onClick)
       x = x - FOOTER_GAP
     end
+    -- Built after the footer and the list of pages, so a dropdown's open list draws over them.
+    pages = pageset.create(content, NAV_W, PAGE_W, PAGE_H, PAGES, pageDeps(), states)
+    profilePart(content, saved.profiles(), deps.pickProfile)
     pages.build(currentPage)
   end
 
