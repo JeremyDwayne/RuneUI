@@ -57,15 +57,15 @@ local MODEL = { w = 100, h = 82 }
 -- The space between the target's nameplate and the backdrop's buttons.
 local GAP = 8
 -- The game's bar, row by row inside its dark outline: what is left, from its bright left end through SHINE px to where
--- the health ends, and what is gone, left to right.
+-- the health ends, and what is gone.
 local OUTLINE = draw.opaque(0x0a1003)
 local SHINE = 15
 local ROWS = {
-  { left = { 0x67a709, 0x4f9607, 0x438f07 }, gone = { 0xb92600, 0xa0150a } },
-  { left = { 0x9bd505, 0x77c706, 0x6dc407 }, gone = { 0xcc520a, 0xd0200e } },
-  { left = { 0x9ecf05, 0x64c102, 0x56c100 }, gone = { 0xca2600, 0xc21004 } },
-  { left = { 0x8ecb02, 0x50bb03, 0x43b803 }, gone = { 0xc91902, 0xba0c06 } },
-  { left = { 0x4ea009, 0x298706, 0x268707 }, gone = { 0xba1f01, 0x960f07 } },
+  { left = { 0x67a709, 0x4f9607, 0x438f07 }, gone = 0x910511 },
+  { left = { 0x9bd505, 0x77c706, 0x6dc407 }, gone = 0xd40c12 },
+  { left = { 0x9ecf05, 0x64c102, 0x56c100 }, gone = 0xbd0308 },
+  { left = { 0x8ecb02, 0x50bb03, 0x43b803 }, gone = 0xae000b },
+  { left = { 0x4ea009, 0x298706, 0x268707 }, gone = 0x7b040d },
 }
 
 -- The game's health bar on layer, its middle at x.
@@ -85,7 +85,7 @@ local function gameBar(layer, x)
     end
     run(1 + cut, 1 + SHINE, row.left[1], row.left[2])
     run(1 + SHINE, goneX, row.left[2], row.left[3])
-    run(goneX, 1 + inner - cut, row.gone[1], row.gone[2])
+    run(goneX, 1 + inner - cut, row.gone, row.gone)
   end
   return canvas
 end
