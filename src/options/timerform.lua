@@ -1,8 +1,8 @@
 -- The settings rows of a src/settings/timerbars record, which the Buffs page's Display and the Cooldown manager's
 -- Look tab share: Show as, Icons or Bars, then, while it is Bars, the bar style, width, height and grow down the left
 -- and whether each bar shows its icon and name, which end the longest sits at and the bar colour down the right. An
--- aura row's form then sets where each bar's colour comes from and, while that is its combat style, each style's
--- colour.
+-- aura row's form also sets which way its icons grow while it is Icons, and while it is Bars where each bar's colour
+-- comes from and, while that is its combat style, each style's colour.
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local style = require("src/settings/style")
@@ -35,6 +35,14 @@ function timerform.create(parent, box, popup, deps, view)
     field("options", "Show as", "show", { choices = timerbars.SHOWS, optionW = 90, gap = 4 }),
   }, {}, view)
   local bars = layerIn(parent)
+  local icons, iconRows = nil, nil
+  if deps.kind == "aura" then
+    icons = layerIn(parent)
+    iconRows = form.columns(icons, box, popup, {
+      SKIP,
+      field("dropdown", "Grow", "iconGrow", { choices = timerbars.ICON_GROWS }),
+    }, {}, view)
+  end
 
   local styles, styleLayer = nil, nil
   if deps.styleColour ~= nil then
@@ -80,13 +88,17 @@ function timerform.create(parent, box, popup, deps, view)
     h = function()
       local record = deps.get()
       if record.show ~= "bars" then
-        return showAs.left.h
+        return (iconRows or showAs).left.h
       end
       return rows.left.h + (styles ~= nil and record.colourBy == "style" and styles.left.h or 0)
     end,
     show = function()
       local record = deps.get()
       showAs.show()
+      if icons ~= nil then
+        draw.set(icons, "hidden", record.show == "bars")
+        iconRows.show()
+      end
       draw.set(bars, "hidden", record.show ~= "bars")
       rows.show()
       if styles ~= nil then

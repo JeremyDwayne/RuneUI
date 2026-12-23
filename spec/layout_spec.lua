@@ -356,3 +356,66 @@ describe("layout", function()
     assert.are.same(empty.upkeepBuffs, missing.upkeepBuffs)
   end)
 end)
+
+describe("layout.line", function()
+  local MAX, SIZE, GAP, MARGIN = 10, 30, 2, 3
+
+  -- The line of count icons with foot pixels under each, and each icon's top left from the line's place.
+  local function line(count, align, grow, foot)
+    local g = layout.line(count, MAX, SIZE, foot or 0, GAP, MARGIN, align, grow)
+    local icons = {}
+    for i = 1, count do
+      icons[i] = { g.x + (i - 1) * g.stepX - g.originX, g.y + (i - 1) * g.stepY - g.originY }
+    end
+    return g, icons
+  end
+
+  it("gathers icons at the row's own end in reading order by default", function()
+    local first = { left = 3, right = 3 + 8 * 32, centre = 3 + 4 * 32 }
+    for align, x in pairs(first) do
+      local g, icons = line(2, align, "default")
+      assert.are.same({ { x, 3 }, { x + 32, 3 } }, icons)
+      assert.are.same({ x = x, y = 3, w = 62, h = 30 }, g.bounds)
+      assert.are.same({ 0, 0, 324, 36 }, { g.originX, g.originY, g.w, g.h })
+    end
+  end)
+
+  it("runs from where a lone icon sits, or both ways from it", function()
+    local _, alone = line(1, "centre", "default")
+    local x = alone[1][1]
+    local expected = {
+      right = { { x, 3 }, { x + 32, 3 }, { x + 64, 3 } },
+      left = { { x, 3 }, { x - 32, 3 }, { x - 64, 3 } },
+      center = { { x - 32, 3 }, { x, 3 }, { x + 32, 3 } },
+      down = { { x, 3 }, { x, 40 }, { x, 77 } },
+      up = { { x, 3 }, { x, -34 }, { x, -71 } },
+    }
+    for grow, places in pairs(expected) do
+      local _, icons = line(3, "centre", grow, 5)
+      assert.are.same(places, icons)
+    end
+  end)
+
+  it(
+    "holds every icon and its foot inside the layer, bounds round the shown ones, and its origin at any count",
+    function()
+      for _, align in ipairs({ "left", "centre", "right" }) do
+        for _, grow in ipairs({ "default", "left", "right", "center", "up", "down" }) do
+          local full = line(MAX, align, grow, 5)
+          for count = 0, MAX do
+            local g, icons = line(count, align, grow, 5)
+            assert.are.same({ full.originX, full.originY, full.w, full.h }, { g.originX, g.originY, g.w, g.h })
+            local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
+            for _, icon in ipairs(count > 0 and icons or { select(2, line(1, align, grow, 5))[1] }) do
+              x1, y1 = math.min(x1, icon[1]), math.min(y1, icon[2])
+              x2, y2 = math.max(x2, icon[1] + SIZE), math.max(y2, icon[2] + SIZE + 5)
+            end
+            assert.are.same({ x = x1, y = y1, w = x2 - x1, h = y2 - y1 }, g.bounds)
+            assert.is_true(x1 + g.originX >= MARGIN and y1 + g.originY >= MARGIN)
+            assert.is_true(x2 + g.originX <= g.w - MARGIN and y2 + g.originY <= g.h - MARGIN)
+          end
+        end
+      end
+    end
+  )
+end)

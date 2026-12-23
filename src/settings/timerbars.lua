@@ -11,6 +11,15 @@ local timerbars = {}
 timerbars.SHOWS = { { id = "icons", label = "Icons" }, { id = "bars", label = "Bars" } }
 timerbars.STYLES = { { id = "thick", label = "Thick" }, { id = "thin", label = "Thin" } }
 timerbars.GROWS = { { id = "down", label = "Down" }, { id = "up", label = "Up" } }
+-- The way an aura row's icons grow from the first, Default gathering them at the row's own end.
+timerbars.ICON_GROWS = {
+  { id = "default", label = "Default" },
+  { id = "right", label = "Right" },
+  { id = "left", label = "Left" },
+  { id = "center", label = "Both ways" },
+  { id = "down", label = "Down" },
+  { id = "up", label = "Up" },
+}
 timerbars.WIDTH = { min = 80, max = 400 }
 timerbars.HEIGHT = { min = 12, max = 40 }
 -- The bar colour Default reads as: blue for buffs and debuffs, steel for cooldowns.
@@ -23,6 +32,7 @@ timerbars.COLOUR_BY = {
 }
 local SCHEMA = {
   show = fields.option(timerbars.SHOWS, "icons"),
+  iconGrow = fields.option(timerbars.ICON_GROWS, "default"),
   icon = fields.bool(true),
   name = fields.bool(true),
   style = fields.option(timerbars.STYLES, "thick"),

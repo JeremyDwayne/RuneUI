@@ -61,6 +61,34 @@ describe("timerform", function()
     assert.are.equal("bars", record.show)
   end)
 
+  it("sets which way an aura row's icons grow while it shows icons, and has no such row for a cooldown bar", function()
+    local record = timerbars.read(nil)
+    local function open(kind)
+      fake.reset()
+      local form = timerform.create(fake.component(), BOX, { shows = function() end }, {
+        kind = kind,
+        get = function()
+          return record
+        end,
+        set = function(field, value)
+          record[field] = value
+        end,
+      })
+      form.show()
+      return form
+    end
+    assert.are.same({ BOX.rowH, false }, { open("cooldown").h(), shows("Grow") })
+    assert.are.same({ 2 * BOX.rowH, true }, { open("aura").h(), shows("Grow") })
+    pick("Both ways")
+    assert.are.same({ "center", "down" }, { record.iconGrow, record.grow })
+    assert.are.same({ iconGrow = "center" }, timerbars.saving(record))
+    record.show = "bars"
+    open("aura")
+    assert.has_error(function()
+      pick("Both ways")
+    end)
+  end)
+
   it("sets an aura row's colour source, with each combat style's colour while it colours by style", function()
     local record = timerbars.read({ show = "bars" })
     local styles = {}

@@ -274,6 +274,32 @@ describe("aurarow", function()
     assert.are.same({ x = 192, y = 3, w = 40, h = 45 }, row.bounds)
   end)
 
+  it("grows its icons the way its setting says, the first and the row's place staying still, steady after", function()
+    local two = incite(12)
+    two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
+    -- The place on the HUD of the icon of model i, from the row's.
+    local function placeOf(row, i)
+      local icon = fake.find(function(_, d)
+        return d.parent == row.layer and d.sprite == two[i].sprite
+      end)
+      return { icon.x - 1 - row.origin.x, icon.y - 1 - row.origin.y }
+    end
+    -- By direction, how far the second icon is from the first, bars being on under each.
+    for grow, step in pairs({ right = { 42, 0 }, left = { -42, 0 }, down = { 0, 47 }, up = { 0, -47 } }) do
+      fake.reset()
+      local row, timers = auraRow(), timerbars.read({ iconGrow = grow })
+      row.update({ two[1] }, true, timers)
+      assert.are.same({ 192, 3 }, placeOf(row, 1))
+      local origin = { row.origin.x, row.origin.y }
+      assert.is_true(row.update(two, true, timers))
+      assert.are.same({ { 192, 3 }, { 192 + step[1], 3 + step[2] } }, { placeOf(row, 1), placeOf(row, 2) })
+      assert.are.same(origin, { row.origin.x, row.origin.y })
+      fake.writes = 0
+      assert.is_false(row.update(two, true, timers))
+      assert.are.equal(0, fake.writes)
+    end
+  end)
+
   it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
     local row = auraRow()
     row.update(incite(12), false)

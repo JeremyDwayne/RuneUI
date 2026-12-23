@@ -196,6 +196,58 @@ function layout.grid(count, size, gap, perRow, grow, max, least)
   return { w = w, h = h, originX = originX, originY = originY, tiles = tiles, bounds = bounds }
 end
 
+-- The way each icon of a layout.line goes from the last, across and down.
+local LINE_STEPS = {
+  default = { 1, 0 },
+  center = { 1, 0 },
+  right = { 1, 0 },
+  left = { -1, 0 },
+  down = { 0, 1 },
+  up = { 0, -1 },
+}
+
+-- The layout of count icons in a line of up to max, each size square over foot pixels of its own, gap apart in a layer
+-- with a margin. They run the way of grow from where one alone sits at align, "left", "centre" or "right", or both
+-- ways for "center", or gather at align for "default". Returns the first icon's x and y in the layer, stepX and stepY
+-- to the next, the layer's w and h, originX and originY, the point in it that is the line's place at any count, and
+-- bounds, the box round the icons, at least one, from there.
+function layout.line(count, max, size, foot, gap, margin, align, grow)
+  local step = size + gap
+  local stepX, stepY = LINE_STEPS[grow][1] * step, LINE_STEPS[grow][2] * (step + foot)
+
+  -- The left side of the first of n icons, from the line's place.
+  local function first(n)
+    local spare = (max - (grow == "default" and n or 1)) * step
+    local x = margin + (align == "right" and spare or align == "centre" and spare // 2 or 0)
+    return grow == "center" and x - (n - 1) * step // 2 or x
+  end
+
+  -- The box round n icons, from the line's place.
+  local function box(n)
+    local x, y = (n - 1) * stepX, (n - 1) * stepY
+    return {
+      x = first(n) + math.min(0, x),
+      y = margin + math.min(0, y),
+      w = size + math.abs(x),
+      h = size + foot + math.abs(y),
+    }
+  end
+
+  local shown, full = math.max(1, count), box(max)
+  local originX, originY = math.max(0, margin - full.x), margin - full.y
+  return {
+    x = originX + first(shown),
+    y = originY + margin,
+    stepX = stepX,
+    stepY = stepY,
+    originX = originX,
+    originY = originY,
+    w = originX + full.x + full.w + margin,
+    h = originY + full.y + full.h + margin,
+    bounds = box(shown),
+  }
+end
+
 -- The space layout.beside keeps between a box and the rects it avoids.
 local CLEAR = 8
 

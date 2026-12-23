@@ -1,5 +1,5 @@
--- An aura row: up to ten buff or debuff icons gathered at one end, each with its time left and stacks, and a
--- highlight near its end, or shown as a src/elements/timerlist of bars sorted by time left.
+-- An aura row: up to ten buff or debuff icons gathered at one end or growing the way the player picks, each with its
+-- time left and stacks, and a highlight near its end, or shown as a src/elements/timerlist of bars sorted by time left.
 local aurarow = {}
 
 local aurarows = require("src/data/aurarows")
@@ -10,6 +10,7 @@ local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
+local layout = require("src/lib/layout")
 local timerbars = require("src/settings/timerbars")
 local timerlist = require("src/elements/timerlist")
 local set = draw.set
@@ -119,14 +120,13 @@ local function markOf(model, look)
   return highlight.upkeep(look.upkeepBorder and auras.upkeep(model) or "on", look.highlights.run.rgb)
 end
 
--- Shows a src/track/auras model on parts with its left side at x, inside a ring of the colour ring for a debuff, in
+-- Shows a src/track/auras model on parts with its top left at x, y, inside a ring of the colour ring for a debuff, in
 -- shown, { look, size, text, bars }: text holds each label's style, and bars draws a bar under the icon, striped near
 -- a buff's end. The icon dims under its time, which always has an outline. A missing Keep up buff draws inside a
 -- dashed border, with no time, and one near its end inside a solid one, in the running buff highlight's colour, as is
 -- its time.
-local function showAura(parts, model, x, ring, shown)
+local function showAura(parts, model, x, y, ring, shown)
   local look, size, text, bars = shown.look, shown.size, shown.text, shown.bars
-  local y = AURA_MARGIN
   icontile.place(parts, x, y, size, ring)
   local mark, border = markOf(model, look)
   local ending = border == "solid" and mark or nil
@@ -205,18 +205,6 @@ function aurarow.create(root, aura, tooltip, info, colour)
   -- The tiles built so far, as auras appear, up to MAX_TILES. Building every spare tile at load cost seconds.
   local tiles = {}
 
-  -- x of the first of count tiles.
-  local function left(count)
-    local spare = (MAX_TILES - count) * step
-    if aura.align == "right" then
-      return AURA_MARGIN + spare
-    end
-    if aura.align == "centre" then
-      return AURA_MARGIN + spare // 2
-    end
-    return AURA_MARGIN
-  end
-
   local current = {}
 
   -- The timer bars, built on the first update that shows them, and the settings they draw with.
@@ -256,7 +244,7 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   local function showTooltip(i)
-    showModel(current[i], tiles[i].x, AURA_MARGIN, shown.size)
+    showModel(current[i], tiles[i].x, tiles[i].y, shown.size)
   end
 
   local hover = tooltip.hover(tiles, showTooltip)
@@ -322,8 +310,8 @@ function aurarow.create(root, aura, tooltip, info, colour)
   end
 
   -- Shows src/track/auras models, with a bar under each icon while bars is true, or as a src/elements/timerlist while
-  -- timers, the row's src/settings/timerbars record, shows bars. held lists the entries a custom buff group holds
-  -- them by, a sprite or an ability key each. Returns whether bounds changed.
+  -- timers, the row's src/settings/timerbars record, shows bars. timers also says which way the icons grow. held lists
+  -- the entries a custom buff group holds them by, a sprite or an ability key each. Returns whether bounds changed.
   local function update(models, bars, timers, held)
     current = models
     shown.bars, shown.timers, shown.held = bars, timers, held
@@ -332,21 +320,19 @@ function aurarow.create(root, aura, tooltip, info, colour)
     end
     if list ~= nil then
       list.hide()
-      draw.size(layer, row.width, row.height)
       barHover.clear()
     end
     local count = math.min(#models, MAX_TILES)
-    local shownCount = math.max(count, 1)
-    local x = left(shownCount)
-    local w = shownCount * step - AURA_GAP
-    local h = shown.size + (bars and AURA_BAR_SPACE or 0)
-    local moved = hudparts.setBounds(row, x, AURA_MARGIN, w, h)
-    moved = hudparts.setOrigin(row, 0, 0) or moved
-    local first = left(count)
+    local foot, grow = bars and AURA_BAR_SPACE or 0, timers ~= nil and timers.iconGrow or "default"
+    local line = layout.line(count, MAX_TILES, shown.size, foot, AURA_GAP, AURA_MARGIN, aura.align, grow)
+    local b = line.bounds
+    local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h)
+    moved = hudparts.setOrigin(row, line.originX, line.originY) or moved
+    draw.size(layer, line.w, line.h)
     for i = 1, count do
       local parts = tile(i)
       local ring = isDebuff(models[i]) and shown.look.debuffEdge or nil
-      showAura(parts, models[i], first + (i - 1) * step, ring, shown)
+      showAura(parts, models[i], line.x + (i - 1) * line.stepX, line.y + (i - 1) * line.stepY, ring, shown)
       set(parts.fill, "rgb", ring or COLOURS.dimText)
       local due = isKept(models[i]) and flash.due(upkeeps, models[i].sprite, auras.upkeep(models[i]))
       if due and shown.look.endFlash then
@@ -390,11 +376,6 @@ function aurarow.create(root, aura, tooltip, info, colour)
     end
     if not refit and list == nil then
       return false
-    end
-    row.width = 2 * AURA_MARGIN + MAX_TILES * step - AURA_GAP
-    row.height = 2 * AURA_MARGIN + newSize + AURA_BAR_SPACE
-    if shown.timers == nil or shown.timers.show ~= "bars" then
-      draw.size(layer, row.width, row.height)
     end
     return update(current, shown.bars, shown.timers, shown.held)
   end
