@@ -53,7 +53,7 @@ A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks
 
 Each module's first comment says what it does and how it is used.
 
-A page of the options is data. A module such as `src/options/framespage` gives its tabs, the parts under each, and each part's rows in the sections Layout, Visibility, Style, Glows and Text. A row says what kind of control it is, its name, its choices or limits, and how to read and save its setting, made with `src/options/rows`. `src/options/pageview` and `src/ui/form` draw them, and Apply to, Reset and the settings search read the same rows, so a new setting is one row in one place. `spec/pages_spec.lua` changes every row of every page and checks that it saves, shows and copies.
+A page of the options is data. A module such as `src/options/framespage` gives its tabs, the parts under each, and each part's rows in the sections Layout, Visibility, Style, Glows and Text. A row says what kind of control it is, its name, its choices or limits, and how to read and save its setting, made with `src/options/rows`. `src/options/pageview` and `src/ui/form` draw them, and Apply to, Reset and the settings search read the same rows, so a new setting is one row in one place. `spec/pages_spec.lua` changes every row of every page and checks that it saves and shows, and `spec/partcopy_spec.lua` checks Apply to and Reset.
 
 ## Performance
 
