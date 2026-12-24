@@ -260,6 +260,7 @@ function combathud.create(hud, deps)
     end
     if wants.effects then
       effects.onTick(adapter.iconStruct)
+      effects.onPack(adapter.packCount)
     end
   end
 

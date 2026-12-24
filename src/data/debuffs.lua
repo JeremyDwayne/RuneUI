@@ -4,34 +4,35 @@ local ids = require("src/data/ids")
 
 -- In order of importance, as the target debuffs row shows them. varbit is a debuff's bit on the game's target panel,
 -- and count the varbit, or countVar the var, holding its stacks. ticks is its length from cause, the ability or spell
--- that applies it, or causes gives a length for each: what its description states, in ticks of 0.6 s. A debuff with
--- no length lasts until it is spent or the target dies. untracked marks one the row leaves out until the player adds
--- it.
+-- that applies it, or causes gives a length for each, in ticks of 0.6 s: what its description states, or how
+-- long the game was seen to leave it on where that is a tick or two more. A debuff with no length lasts until it is
+-- spent or the target dies. untracked marks one the row leaves out until the player adds it.
 local debuffs = {
-  -- ability is the cooldown key of an ability that can keep a debuff up, as it is no shorter than the cooldown.
+  -- ability is the cooldown key of an ability that can keep a debuff up, as it is no shorter than the cooldown. item is
+  -- one whose throw applies a debuff as its cause does, again and again until its cloud clears cloud ticks later.
   {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_63,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_VULNERABILITY",
     cause = "Vulnerability",
-    ticks = 100,
+    ticks = 102,
     ability = "ITEM_VULNERABILITY_BOMB",
+    item = id.Obj.HERB_VULNERABILITY_BOMB,
+    cloud = 3,
   },
   -- Death Mark.
   { sprite = id.Sprite.BUFF_ICON_NECROMANCY_INVOKE_DEATH, varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_DEATH_MARK" },
-  -- 10 hits 3 ticks apart, but the bit clears 35 ticks after a cast at close range. over is how many ticks longer a
-  -- cast from range can leave a debuff on.
+  -- 10 hits 3 ticks apart, but the bit clears 35 ticks after a cast at close range.
   {
     sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_NECROMANCY_BLOATED",
     cause = "Bloat",
     ticks = 35,
-    over = 4,
     ability = "NECROMANCY_BLOAT",
   },
   {
     sprite = id.Sprite.SPELL_ANCIENT_MAGICKS_ICON_SMOKE_CLOUD,
     cause = "Smoke Cloud",
-    ticks = 200,
+    ticks = 201,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_SMOKE_CLOUD",
   },
   { sprite = id.Sprite.DEBUFF_ICON_NECROMANCY_HAUNTED, varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_HAUNTED" },
@@ -47,7 +48,6 @@ local debuffs = {
     sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_COMBUST,
     cause = "Combust",
     ticks = 30,
-    over = 4,
     ability = "MAGIC_COMBUST",
   },
   -- Each 5 hits, 2 ticks apart.
@@ -101,14 +101,14 @@ local debuffs = {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_39,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_ENFEEBLE",
     cause = "Enfeeble",
-    ticks = 100,
+    ticks = 102,
   },
   { sprite = id.Sprite.DEBUFF_ICON_EGWD_FUL_BOSS_MELEE_SEARED }, -- Flamebound Rival
   { sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN_GREATER },
   {
     sprite = id.Sprite.COMBAT_ABILITY_ICON_MAGIC_CHAIN,
-    causes = { Chain = 10, ["Greater Chain"] = 10 },
-    ticks = 10,
+    causes = { Chain = 12, ["Greater Chain"] = 12 },
+    ticks = 12,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_MAGIC_GREATER_CHAIN_PARENT",
   },
   -- Debilitate lasts longer the higher the shield's level.
@@ -132,7 +132,7 @@ local debuffs = {
     sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_59,
     varbit = "COMBATV2_TARGET_SIDE_PANEL_TARGET_CURSE",
     cause = "Curse",
-    ticks = 100,
+    ticks = 102,
     untracked = true,
   },
   { sprite = id.Sprite.AIF_MAGIC_STANDARD_ICONS_45, cause = "Stagger", ticks = 100, untracked = true },
