@@ -140,6 +140,7 @@ describe("profile groups", function()
     assert.are.equal("Default Croesus [Bossing Zuk Raksha Zuk copy] [Skills Mining]", rows())
     groups.put(named("Default"), "Skills")
     groups.put(named("Zuk"), nil)
+    load()
     assert.are.equal("Croesus Zuk [Bossing Raksha Zuk copy] [Skills Mining Default]", rows())
   end)
 

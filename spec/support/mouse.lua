@@ -101,6 +101,14 @@ function mouse.down()
   end
 end
 
+-- Turns the wheel by delta where the cursor is.
+function mouse.wheel(delta)
+  local c = top(fake.mouse.x, fake.mouse.y)
+  if c ~= nil and fake.hasHook(c, "ONSCROLLWHEEL") then
+    fake.hook(c, "ONSCROLLWHEEL", delta)
+  end
+end
+
 -- Presses at x, y and moves the cursor to toX, toY, as far as step pixels between two frames, or at once for nil.
 -- frame() draws one.
 function mouse.pull(x, y, toX, toY, frame, step)

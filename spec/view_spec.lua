@@ -259,19 +259,30 @@ describe("view.meter", function()
     view.place(meter, { x = 20, y = 40, anchorX = 0, anchorY = 0 })
     meter.update(meterSettings({ meterWidth = 400 }), fightModel(9), true)
     assert.are.same({ 20, 40, 400, 171 }, box())
+    -- Whether a press at x, y stops at the meter: on its panel, then on its corner.
+    local function takes()
+      local held = {}
+      for i, at in ipairs({ { 200, 100 }, { 416, 207 } }) do
+        mouse.to(at[1], at[2])
+        mouse.down()
+        held[i] = fake.mouse.held ~= nil
+        mouse.up()
+      end
+      return held
+    end
     for _, hides in ipairs({
       meter.setAway,
       function(on)
         draw.hideHud(on, on)
       end,
       function(on)
-        meter.update(meterSettings({ meter = not on }), nil, true)
+        meter.update(meterSettings({ meter = not on, meterWidth = 400 }), nil, true)
       end,
     }) do
       hides(true)
-      assert.is_false(fake.shown(panel))
+      assert.are.same({ false, false }, takes())
       hides(false)
-      assert.is_true(fake.shown(panel))
+      assert.are.same({ true, true }, takes())
     end
   end)
 
@@ -440,6 +451,10 @@ describe("view.meter", function()
     assert.are.equal(0, fake.writes)
     mouse.up()
     assert.are.same({ 320, 7 }, saved)
+    meter.update(meterSettings(), fightModel(), true)
+    pull(-12, 0)
+    mouse.up()
+    assert.are.same({ 260, 5 }, saved)
 
     saved = {}
     meter.update(meterSettings(), fightModel(), true)
@@ -451,8 +466,11 @@ describe("view.meter", function()
   end)
 
   it("moves by a press anywhere on it but its buttons while unlocked, and by none while locked", function()
-    local told, places = {}, 0
+    local told, places, opened = {}, 0, 0
     local meter = placedMeter({
+      fights = function()
+        opened = opened + 1
+      end,
       move = {
         start = function()
           told = { "start" }
@@ -479,6 +497,9 @@ describe("view.meter", function()
       assert.are.same({ "start", 700 - at[1], -280 - at[2], "finish" }, told)
     end
     told, places = {}, 0
+    -- The fights button, in its top right corner.
+    mouse.drag(500 + 272 - 16, 300 + 14, 700, 400, meter.follow, 90)
+    assert.are.same({ {}, 1 }, { told, opened })
     mouse.pull(600, 400, 700, 400, meter.follow)
     assert.are.same({ true, { "start", 100, 0, "cancel" }, 2 }, { meter.cancel(), told, places })
     mouse.up()
@@ -520,6 +541,9 @@ describe("view.meter", function()
     local open = padlock()
     assert.are.same({ false, shut[2] }, { locked, open[2] })
     assert.is_true(open[1] > shut[1])
+    mouse.to(10, 10)
+    assert.is_nil(padlock())
+    mouse.to(500 + 272 - 32, 300 + 171 - 8)
     mouse.down()
     mouse.up()
     assert.are.same({ true, shut }, { locked, padlock() })

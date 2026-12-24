@@ -1,5 +1,6 @@
 -- The icons of a bar over its settings: src/options/iconstrip, on the Major bar with magic in hand.
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -46,6 +47,31 @@ describe("icon strip", function()
     -- Let go off the strip, it stays where it was.
     rig.drag(rig.icons()[1], 2 * step, 200)
     assert.are.same({ before[1], before[3], before[2] }, keys(1, 3))
+  end)
+
+  it("marks where a dragged icon would land, with a line between two or an outline round one, until then", function()
+    local icons = rig.icons()
+    local strip, step, size = fake.parentOf(icons[1]), icons[2].x - icons[1].x, icons[1].width
+    -- What marks the landing, and how much is faint: the place the icon left and its picture by the mouse.
+    local function marks()
+      local lines = rig.all(function(c)
+        return fake.parentOf(c) == strip and c.rgb == draw.WINDOW.accent and c.content == nil
+      end)
+      local faint = rig.all(function(c)
+        return fake.parentOf(c) == strip and c.alpha == 0.7
+      end)
+      return lines, #faint
+    end
+    rig.hold(icons[1], 2 * step + step // 2, 0)
+    local lines, faint = marks()
+    assert.are.same({ 1, 2, icons[4].x - 2, size + 8 }, { #lines, faint, lines[1].x, lines[1].height })
+    local third = samples.place(icons[3])
+    mouse.to(third.x + size // 2, third.y + size // 2)
+    rig.frame()
+    assert.are.same({ 4, icons[3].x - 2 }, { #marks(), marks()[1].x })
+    mouse.up()
+    rig.frame()
+    assert.are.same({ {}, 0 }, { marks() })
   end)
 
   it("shows the settings of the icon clicked, and the bar's on another click", function()

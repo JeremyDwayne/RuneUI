@@ -61,6 +61,16 @@ local function outlined()
   return top and top.y // 28 + 1
 end
 
+-- How many entries have dots to drag them by.
+local function dotted()
+  local count = 0
+  fake.find(function(_, d)
+    count = count + (d.rects ~= nil and #d.rects == 6 and 1 or 0)
+    return false
+  end)
+  return count
+end
+
 -- Presses the dots of the entry reading label and moves the mouse down by rows, two pixels under where it was in one.
 local function hold(list, label, rows)
   local at = samples.place(fake.parentOf(samples.label(label)))
@@ -92,6 +102,7 @@ describe("picklist", function()
     "moves an entry by its dots, but for the fixed ones and the one that adds, showing the order as it does",
     function()
       local list, seen = open(4, { most = 8, fixed = 1 })
+      assert.are.equal(3, dotted())
       hold(list, "Bar 2", 2)
       assert.are.same({ "Bar 1", "Bar 3", "Bar 4", "Bar 2", "+ New bar" }, shown())
       assert.are.same({ {}, 4 }, { seen.moved, outlined() })

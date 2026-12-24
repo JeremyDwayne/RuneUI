@@ -1,6 +1,7 @@
 -- What a page of the options window lists and does: its parts and their icons, the buttons over its preview, and the
 -- search that opens a setting's page.
 local fake = require("spec/support/fake_ui")
+local mouse = require("spec/support/mouse")
 local presets = require("src/data/presets")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -100,6 +101,18 @@ describe("options page", function()
     rig.press("Enable frame")
     rig.press("Move")
     assert.is_true(r.window.editing())
+  end)
+
+  it("moves an added bar of buffs no higher than the first of those", function()
+    local first, second = saved.addBuffRow(), saved.addBuffRow()
+    r.window.open("buffs")
+    rig.press("Combat buffs")
+    local title = saved.addedBuffRow(second).title
+    rig.holdRow(title, -300)
+    -- Under the last of those every profile has.
+    assert.are.equal(rig.row("Upkeep buffs").y + 28, rig.row(title).y)
+    mouse.up()
+    assert.are.same({ second, first }, saved.addedBuffRowNames())
   end)
 
   it("says what a new bar of buffs needs before it can be moved", function()

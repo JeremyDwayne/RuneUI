@@ -1,6 +1,7 @@
 local fake = require("spec/support/fake_ui")
 local draw = require("src/ui/draw")
 local minimapicon = require("src/elements/minimapicon")
+local mouse = require("spec/support/mouse")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
 
@@ -74,7 +75,7 @@ describe("minimapicon", function()
   end)
 
   it("rides the minimap's border, follows it, and hides with it or when turned off", function()
-    local icon = shown()
+    local icon, _, _, _, far = shown()
     local layer = icon.layer
     assert.are.same({ 1384, 104, true }, { layer.x, layer.y, fake.shown(layer) })
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
@@ -82,8 +83,10 @@ describe("minimapicon", function()
     fake.writes = 0
     icon.update(settings(), { x = 1000, y = 20, w = 200, h = 200 })
     assert.are.equal(0, fake.writes)
+    mouse.to(layer.x + 10, layer.y + 10)
+    assert.is_true(fake.shown(far))
     icon.update(settings(), nil)
-    assert.is_false(fake.shown(layer))
+    assert.are.same({ false, false }, { fake.shown(layer), fake.shown(far) })
     icon.update(settings({ minimapButton = false }), BOX)
     assert.is_false(fake.shown(layer))
     icon.update(settings({ minimapLock = false, minimapX = 300, minimapY = 400 }), nil)
