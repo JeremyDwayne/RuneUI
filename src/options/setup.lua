@@ -69,8 +69,12 @@ function setup.create(root, deps)
     return { x = w // 2 - half, y = y }
   end
 
-  -- Loads what is picked in place of the profile in use, and draws the HUD from it.
+  -- Loads what is picked in place of the profile in use, and draws the HUD from it. The template takes the place of a
+  -- profile since deleted.
   local function load()
+    if picks.profile ~= nil and saved.profiles().name(picks.profile) == nil then
+      picks.profile = nil
+    end
     if picks.profile ~= nil then
       saved.tryProfile(picks.profile)
     else
@@ -106,6 +110,9 @@ function setup.create(root, deps)
   local controls = {
     saved = saved,
     fits = fits,
+    sampling = function()
+      return open and not fighting
+    end,
     closed = function()
       at, window = window.at(), nil
       deps.mark(false)
@@ -179,9 +186,7 @@ function setup.create(root, deps)
   end
 
   -- Whether the HUD draws the sample fight.
-  function s.sampling()
-    return open and not fighting
-  end
+  s.sampling = controls.sampling
 
   -- Runs each server tick once the character is known. The combat var is read only while the setup waits or is open.
   function s.tick()
@@ -201,6 +206,8 @@ function setup.create(root, deps)
     elseif window == nil then
       deps.refresh()
       build()
+    else
+      window.show()
     end
   end
 

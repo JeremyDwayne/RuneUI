@@ -18,12 +18,26 @@ local function shows(content)
   end) ~= nil
 end
 
+-- Whether a label on the screen holds words.
+local function says(words)
+  return fake.find(function(_, d)
+    return d.content ~= nil and tostring(d.content):find(words, 1, true) ~= nil
+  end) ~= nil
+end
+
 local function title(step)
   return "Set up RuneUI, " .. step .. " of 3"
 end
 
 local function esc()
   fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
+end
+
+-- The text field holding content.
+local function field(content)
+  return fake.find(function(c, d)
+    return d.content == content and fake.hasHook(c, "ONCONTENTCHANGED")
+  end)
 end
 
 -- The options over a player and target frame and a Major bar on a screen of size, SCREEN when nil, with data saved, a
@@ -193,10 +207,7 @@ describe("setup", function()
     fake.press("Next")
     fake.press("Next")
     assert.is_true(h.marked)
-    local field = fake.find(function(c, d)
-      return d.content == "Endgame" and fake.hasHook(c, "ONCONTENTCHANGED")
-    end)
-    fake.hook(field, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "Bossing")
+    fake.hook(field("Endgame"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "Bossing")
     fake.press("Save")
     assert.are.same({ { "Bossing" }, true, false, false }, {
       names(h.saved),
@@ -279,12 +290,21 @@ describe("setup", function()
       fake.press("Guided setup")
       assert.are.same({ true, false, false }, { shows(title(1)), shows("Manage profiles"), h.window.sampling() })
       h.tick()
-      assert.is_true(shows(title(1)))
+      assert.are.same({ true, false }, { shows(title(1)), says("sample fight.") })
       h.combat = false
       h.tick()
-      assert.is_true(h.window.sampling())
+      assert.are.same({ true, true }, { h.window.sampling(), says("sample fight.") })
     end
   )
+
+  it("leaves edit mode as it opens from the options over it", function()
+    local h = opened()
+    fake.press("Not now")
+    h.window.edit()
+    h.window.open()
+    fake.press("Guided setup")
+    assert.are.same({ true, false }, { shows(title(1)), h.window.editing() })
+  end)
 
   it("offers the profiles there are once a character has one, and puts the one picked in use", function()
     local h = opened()
@@ -299,6 +319,72 @@ describe("setup", function()
     fake.press("Use it")
     local list = h.saved.profiles()
     assert.are.same({ "Skilling", false, false }, { list.name(list.active()), list.isNew(), shows(title(1)) })
+  end)
+
+  it("goes back to the profile its list names, and to a template once that profile is deleted", function()
+    local h = opened()
+    fake.press("Not now")
+    local list = h.saved.profiles()
+    h.saved.newProfile(templates.named("Skilling"))
+    local skilling = list.active()
+    h.login("Alt")
+    h.tick()
+    samples.pick("Skilling")
+    fake.press("Endgame")
+    fake.press("A profile you have")
+    assert.is_false(h.saved.appearance().targetFrame)
+    fake.press("Not now")
+    h.saved.deleteProfile(skilling)
+    h.window.open()
+    fake.press("Guided setup")
+    assert.are.same({ true, true, 220 }, { shows("Next"), h.drawn.sample, h.saved.appearance().playerWidth })
+  end)
+
+  it("takes no text size typed but not entered as the window goes, which the client reports after it", function()
+    local ways = {
+      function()
+        fake.press("Not now")
+      end,
+      esc,
+      function(h)
+        h.combat = true
+        h.tick()
+      end,
+    }
+    for i, close in ipairs(ways) do
+      fake.reset()
+      local h = opened()
+      fake.press("Next")
+      local size = field("13")
+      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "1")
+      close(h)
+      local writes = h.store.writes
+      fake.hook(size, "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "1")
+      assert.are.same({ i, writes, 0 }, { i, h.store.writes, h.saved.appearance().textStep })
+    end
+  end)
+
+  it("names the profile after the template last picked until a name is typed", function()
+    opened()
+    fake.press("Next")
+    fake.press("Next")
+    fake.hook(field("Leveling"), "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "Leveling")
+    fake.press("Back")
+    fake.press("Back")
+    fake.press("Endgame")
+    fake.press("Next")
+    fake.press("Next")
+    assert.is_true(field("Endgame") ~= nil)
+  end)
+
+  it("keeps the ribbon's switches to the settings loaded", function()
+    local h = opened()
+    fake.fire("ContentLayerReady", { component = fake.component() })
+    local box = fake.tickBeside("Out of combat")
+    fake.tick(box)
+    assert.are_not.equal("show", h.saved.appearance().outOfCombat)
+    fake.press("Not now")
+    assert.are.same({ "show", false }, { h.saved.appearance().outOfCombat, box.value })
   end)
 
   it("sits in the middle of the screen, higher where that would cover the HUD", function()
@@ -320,16 +406,11 @@ describe("setup", function()
   end)
 
   it("says when part of the HUD is off the screen, and what to lower", function()
-    local function warned()
-      return fake.find(function(_, d)
-        return d.content ~= nil and tostring(d.content):find("Interface scaling", 1, true) ~= nil
-      end) ~= nil
-    end
     opened()
-    assert.is_false(warned())
+    assert.is_false(says("Interface scaling"))
     fake.reset()
     opened(nil, { w = 700, h = 560 })
-    assert.is_true(warned())
+    assert.is_true(says("Interface scaling"))
   end)
 
   it("makes no writes on a steady tick or frame with each step open", function()

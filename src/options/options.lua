@@ -125,6 +125,10 @@ function options.create(root, deps)
       end,
       guidedSetup = function()
         window.close()
+        if editMode ~= nil then
+          editMode.destroy()
+          editMode = nil
+        end
         guided.open()
       end,
       closing = dialogs.close,
@@ -157,7 +161,10 @@ function options.create(root, deps)
     inCombat = deps.inCombat,
     busy = configuring,
     refresh = deps.refresh,
-    profileChanged = deps.profileChanged,
+    profileChanged = function()
+      deps.profileChanged()
+      showRibbon()
+    end,
     saveDone = function(move)
       profileSwitched()
       if move then

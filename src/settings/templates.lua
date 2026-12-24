@@ -287,7 +287,7 @@ templates.LIST = {
   },
   {
     name = "Skilling",
-    about = "No combat parts, and a reminder when you have no familiar out",
+    about = "Names over heads and a familiar reminder, with no combat parts",
     build = skilling,
   },
 }

@@ -37,7 +37,8 @@ local TIP_H, TIP_STEP = 30, 32
 
 local SAMPLE = "The HUD below shows a sample fight. A padlock marks what this character has not unlocked, which stays "
   .. "off your HUD until it is."
-local TOO_BIG = "Part of the HUD does not fit your screen. Lower Interface scaling in the game's settings to fit it."
+local FIGHTING = "You are in a fight, so the HUD below shows your own. A sample fight takes its place once it ends."
+local TOO_BIG = "Part of the HUD is off your screen. Lower Interface scaling in the game's settings."
 local EASIEST = "Blue and orange are the easiest to tell apart with red-green colour blindness."
 -- What to do, then what it opens or shows.
 local TIPS = {
@@ -103,8 +104,8 @@ local function buttons(parent, list)
   end
 end
 
--- What fills the window at each step, on content. Each returns the redraw from picks, and what the window calls: popup,
--- a src/options/colourpicker, if it has one. ctx is setupwindow.open's deps.
+-- What fills the window at each step, on content. Each returns the redraw from picks, and if it has them popup, a
+-- src/options/colourpicker, and size, the controls.stepper of the text size. ctx is setupwindow.open's deps.
 local STEPS = {}
 
 -- What the HUD shows: a template, or a profile the player already has.
@@ -123,15 +124,17 @@ STEPS[1] = function(content, ctx)
     y = y + CHOICE_STEP
   end
   local own = not list.untouched()
+  -- The profile the dropdown names, which it keeps while a template is picked.
+  local named = picks.profile or list.active()
   if own then
     local show = choice(content, PAD, y, WIDTH, "A profile you have", nil, function()
-      ctx.pickProfile(picks.profile or list.active())
+      ctx.pickProfile(named)
     end)
     shows[#shows + 1] = function()
       show(picks.profile ~= nil)
     end
   end
-  text(content, SAMPLE, PAD, 260, WIDTH, 36, COLOURS.mutedText)
+  local about = text(content, SAMPLE, PAD, 260, WIDTH, 36, COLOURS.mutedText)
   local tooBig = text(content, TOO_BIG, PAD, 300, WIDTH, 24, COLOURS.accent)
   local forward = controls.gameButton(content, "Next", RIGHT - 120, BUTTON_Y, 120, BUTTON_H, function()
     if picks.profile ~= nil then
@@ -141,13 +144,17 @@ STEPS[1] = function(content, ctx)
     end
   end)
   if own then
-    local dropdown = controls.dropdown(content, RIGHT - 220, y + 4, 216, CHOICE_H - 8, ctx.pickProfile)
-    dropdown.show(list.list(), picks.profile or list.active())
+    local dropdown = controls.dropdown(content, RIGHT - 220, y + 4, 216, CHOICE_H - 8, function(id)
+      named = id
+      ctx.pickProfile(id)
+    end)
+    dropdown.show(list.list(), named)
   end
   return function()
     for _, show in ipairs(shows) do
       show()
     end
+    draw.set(about, "content", ctx.sampling() and SAMPLE or FIGHTING)
     draw.set(tooBig, "hidden", ctx.fits())
     draw.set(forward, "label", picks.profile ~= nil and "Use it" or "Next")
   end
@@ -242,7 +249,7 @@ STEPS[2] = function(content, ctx)
     fonts.show(saved.appearance().font)
     stepper.show(style.ROLES.body + saved.appearance().textStep)
   end
-  return redraw, popup
+  return redraw, popup, stepper
 end
 
 -- Saving it under a name, and where to find things later.
@@ -252,10 +259,12 @@ STEPS[3] = function(content, ctx)
   text(content, "Name", PAD, 48, 60, 30, COLOURS.accent)
   local name = controls.inputField(content, PAD + 60, 48, 260, 30, profiles.NAME_MAX)
   draw.set(name, "content", picks.name or picks.template.name)
-  controls.onEdit(name, function(_, _, contents)
-    picks.name = contents
+  controls.onEdit(name, function(_, reason, contents)
+    if reason == ui.InputFieldActionResult.CONTENT_CHANGE then
+      picks.name = contents
+    end
   end)
-  text(content, "Finding things later", PAD, 100, WIDTH, 20, COLOURS.accent)
+  text(content, "Once it is saved", PAD, 100, WIDTH, 20, COLOURS.accent)
   for i, tip in ipairs(TIPS) do
     local y = 126 + (i - 1) * TIP_STEP
     row(content, PAD, y, WIDTH, TIP_H)
@@ -289,22 +298,28 @@ STEPS[3] = function(content, ctx)
 end
 
 -- Opens the window on parent at step, at at, { x, y }. deps: { saved = src/settings/settings; picks, what
--- src/options/setup holds as picked; fits(), whether the whole HUD is on the screen; closed(), run as Not now or the X
+-- src/options/setup holds as picked; fits(), whether the whole HUD is on the screen; sampling(), whether it shows the
+-- sample fight; closed(), run as Not now or the X
 -- closes the window; and what the controls run: pickTemplate(template), pickProfile(id), pickLook(id, own),
 -- pickText(field, value), go(step), useProfile() and save(move) }. Returns the functions below with the popupwindow's
 -- at, follow and cancel.
 function setupwindow.open(parent, step, at, deps)
-  local popup
-  local title = "Set up RuneUI, " .. step .. " of " .. #STEPS
-  local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
+  local popup, size
+  -- Lets go of what a click outside it still reports to, before the window goes.
+  local function release()
     if popup ~= nil then
       popup.destroy()
+      size.close()
     end
+  end
+  local title = "Set up RuneUI, " .. step .. " of " .. #STEPS
+  local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
+    release()
     deps.closed()
   end, at)
   controls.gameButton(win.content, "Not now", PAD, BUTTON_Y, 120, BUTTON_H, win.close)
   local show
-  show, popup = STEPS[step](win.content, deps)
+  show, popup, size = STEPS[step](win.content, deps)
   show()
 
   return {
@@ -327,9 +342,7 @@ function setupwindow.open(parent, step, at, deps)
     end,
     -- Frees the window without running closed.
     destroy = function()
-      if popup ~= nil then
-        popup.destroy()
-      end
+      release()
       win.destroy()
     end,
   }
