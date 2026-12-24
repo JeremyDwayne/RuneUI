@@ -2,6 +2,7 @@
 require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local adapter = require("src/game/adapter")
 local auras = require("src/track/auras")
 local buffhud = require("src/hud/buffhud")
 local cooldowns = require("src/track/cooldowns")
@@ -31,7 +32,7 @@ local function build(saved, on, tracker, elements, worn, state)
     tooltip = view.tooltip(root),
     info = none,
     abilities = { unlocks = unlocks.create({}), tracker = abilities },
-    combat = { hidden = {}, onTarget = none, targetDebuff = none },
+    combat = { hidden = {}, onTarget = none, targetDebuff = none, readsBuffs = none },
     buffs = tracker,
     effects = { timers = none, debuffs = none },
     plate = { debuffs = none },
@@ -135,6 +136,29 @@ describe("buffhud", function()
     assert.are.same({ 1, 2 }, counts())
     state.sample = false
     assert.are.same({ 0, 0 }, counts())
+  end)
+
+  it("shows a buff and a debuff that come between server ticks, and files them as a tick's read does", function()
+    local auraReads = adapter.auraReads
+    finally(function()
+      adapter.auraReads = auraReads
+    end)
+    local reads = { buffs = {}, debuffs = {} }
+    function adapter.auraReads()
+      return reads
+    end
+    local saved, elements = settings.load(fakeStore()), {}
+    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, {})
+    rows.read()
+    rows.update()
+    counting(elements.combatBuffs)
+    counting(elements.playerDebuffs)
+    local cease, burn = id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, id.Sprite.DEBUFF_ICON_DRAGONFIRE
+    reads = { buffs = { { sprite = cease, label = "6" } }, debuffs = { { sprite = burn, label = "4" } } }
+    rows.refill()
+    rows.update()
+    assert.are.same({ 1, 1 }, { elements.combatBuffs.count, elements.playerDebuffs.count })
+    assert.are.equal("combat", saved.auras()[tostring(cease)])
   end)
 
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()

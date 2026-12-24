@@ -54,6 +54,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - An ability on a cooldown bar keeps its own icon and keybind when its cooldown starts on the same tick as a basic attack. Dismember could turn into Basic Attack until you next used it, and one saved that way is put right as RuneUI loads.
 - The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
 - The Slayer counter, the escape menu, the instance and boss timers, the gravestone timer and group invites take your window colours and opacity, like every other window.
+- A buff, or a debuff on you, that starts between two server ticks shows at once while the game's bar for it is hidden, such as Cease's as you press it again and again. It could come up to 0.6 seconds late, and its icon could flash on the hidden bar.
 - An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 
@@ -61,7 +62,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - RuneUI still sends no input, makes no web requests and needs no permissions. Its right click entries change only RuneUI's own settings.
 - The guided setup draws fixed sample values, never a prediction, and says so in its window. It opens by itself only out of combat. As soon as the game says the player is in a fight, the HUD goes back to the player's own values within one game tick and the window hides until the fight ends. Opened from the options during a fight, the window stays and the HUD shows the player's own values until the fight ends. The abilities with a padlock are the ones the game's own ability book shows as locked. It adds two things to what is saved, so that RuneUI knows a character it has not seen: which profile each character uses is now kept for the first profile too, under the same hash of the name as before, with a mark that says so.
-- It reads the key you press to light a cooldown icon, and the length of what is typed in chat, never the text, to tell typing from a keybind.
+- It reads the key you press to light a cooldown icon. Any key press or click also has it check the game's buff bars it hides for a newly shown buff for about 0.3 seconds, without reading what was clicked. It reads the length of what is typed in chat, never the text, to tell typing from a keybind.
 - It reads worn gear, the backpack, action bar icons and keybinds, your skill levels, which abilities you have unlocked, whether you have finished the quests that give one, the group window, the friends, ignore and chat lists, and the names and places of players and NPCs in view. The README lists all of it.
 - It saves nothing about other players. A character's own name is saved only as a hash. Names you hide with the right click menu are saved for NPCs only.
 - As in 1.0.0, the party cells sit over the group window's own member rows, which RuneUI moves under them so every click is the player's own on the game's own row. It moves no part of the action bars, inventory, worn equipment, familiar or powers, and puts the rows back when the party frames are off or RuneUI stops.

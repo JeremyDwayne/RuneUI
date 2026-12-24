@@ -129,17 +129,27 @@ function buffhud.create(hud, deps)
 
   local s = { groups = groups }
 
-  -- Reads the game's buff and debuff bars while something shows what they hold, saving each icon seen for the Buffs
-  -- page, which saves only a new one. Runs once a server tick, before update.
-  function s.read()
+  -- Reads the game's buff and debuff bars while something shows what they hold, and gives them to take, a function of
+  -- the tracker, saving each icon seen for the Buffs page, which saves only a new one.
+  local function read(take)
     local reads = (wants.auras or combat.readsBuffs()) and adapter.auraReads() or NO_READS
-    for _, found in ipairs(buffs.onTick(reads)) do
+    for _, found in ipairs(take(reads)) do
       saved.learnAura(found.sprite, found.category)
       saved.seeBuff(found.sprite)
     end
-    for _, read in ipairs(reads.debuffs) do
-      saved.seeDebuff("player", read.sprite)
+    for _, debuff in ipairs(reads.debuffs) do
+      saved.seeDebuff("player", debuff.sprite)
     end
+  end
+
+  -- Runs once a server tick, before update.
+  function s.read()
+    read(buffs.onTick)
+  end
+
+  -- Runs before update when the game fills a slot between those reads.
+  function s.refill()
+    read(buffs.refill)
   end
 
   -- Redraws each row and each custom group, and empties each row whose module is off. Returns whether a row's bounds

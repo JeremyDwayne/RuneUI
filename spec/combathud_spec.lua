@@ -23,8 +23,8 @@ end
 describe("combathud", function()
   before_each(fake.reset)
 
-  -- A combat HUD for saved with the modules in on, and its cooldown tracker, for a player with what unlocked, a
-  -- src/track/unlocks, says, with the action bars read, or everything.
+  -- A combat HUD for saved with the modules in on, its cooldown tracker, main.lua's state and its buff tracker, for a
+  -- player with what unlocked, a src/track/unlocks, says, with the action bars read, or everything.
   local function hud(saved, on, unlocked)
     local root = fake.component()
     local elements = {
@@ -40,7 +40,7 @@ describe("combathud", function()
     local wants = { slots = unlocked ~= nil, resources = on.resourceBars, channel = on.castBar }
     local state = {}
     unlocked = unlocked or unlocks.create({})
-    local tracker = cooldowns.tracker(none, unlocked)
+    local tracker, buffs = cooldowns.tracker(none, unlocked), auras.tracker()
     local combat = combathud.create(root, {
       saved = saved,
       on = on,
@@ -52,7 +52,7 @@ describe("combathud", function()
         unlocks = unlocked,
         book = { version = zero, available = zero },
       },
-      buffs = auras.tracker(),
+      buffs = buffs,
       effects = targeteffects.tracker(function() end),
       plate = { update = none, step = none },
       state = state,
@@ -66,7 +66,7 @@ describe("combathud", function()
         return styling.look(saved.appearance(), nil, saved.bars())
       end,
     })
-    return combat, tracker, state
+    return combat, tracker, state, buffs
   end
 
   it("says what a locked ability needs until an action bar holds it", function()
@@ -154,6 +154,25 @@ describe("combathud", function()
     on.playerFrame = true
     out[4], out[5] = moved(), moved()
     assert.are.same({ false, true, false, true, false }, out)
+  end)
+
+  it("leaves a buff read between server ticks to its cooldown icon at once, with the ammo in use shown too", function()
+    local spell, hands = adapter.spell, adapter.hands
+    finally(function()
+      adapter.spell, adapter.hands = spell, hands
+    end)
+    adapter.spell, adapter.hands = none, none
+    local saved = settings.load(fakeStore())
+    saved.setAmmo("icon", "on", true)
+    saved.add(saved.addGroup(), "magic", "MAGIC_A")
+    local combat, tracker, _, buffs = hud(saved, { cooldownBars = true })
+    tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
+    tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
+    combat.update()
+    assert.is_nil(combat.hidden[500])
+    buffs.refill({ buffs = { { sprite = 500, label = "9" } }, debuffs = {} })
+    combat.buffsChanged()
+    assert.is_true(combat.hidden[500])
   end)
 
   it("shows a change of ammo, spell or weapon on the ammo icon and its cooldown tile on the next logic tick", function()

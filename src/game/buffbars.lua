@@ -8,8 +8,10 @@ local buffbars = {}
 local read = interfaces.read
 local write = interfaces.write
 local component = interfaces.component
--- Rendered frames after each server tick or var change in which a bar can fill a slot.
-local FILL_FRAMES = 8
+-- Seconds after a server tick, a var change, a key press or a click in which the client can fill a slot.
+local FILL_SECONDS = 0.3
+-- The most of that one frame uses up, so that a low frame rate still gets 8 frames.
+local FRAME_SECONDS = FILL_SECONDS / 8
 
 -- Hides c, a component of the bar held keeps, or with its category and dynamic ids a dynamic child of a slot's
 -- static when slot is true: a slot's icon :0:0 and :0:2 take hidden, which the client undoes only when it fills the
@@ -43,16 +45,17 @@ local function eachBarComponent(bar, fn)
   end
 end
 
--- Holds bar, a src/game/interfaces BUFF_BARS entry. Returns { hide(hidden), keep(), varChanged() }: hide runs each
--- server tick, and false puts back what it changed. keep runs each rendered frame and hides a slot again once the
--- client fills it, which shows its icon and makes its label and frame opaque. It reads the slots for a few frames
--- after each server tick, and after a var change, since a buff can fill a slot when its var arrives between ticks,
--- and nothing otherwise.
+-- Holds bar, a src/game/interfaces BUFF_BARS entry. Returns { hide(hidden), keep(seconds), watch(), filled() }: hide
+-- runs each server tick, and false puts back what it changed. keep runs each rendered frame, seconds after the last,
+-- and hides a slot again once the client fills it, which shows its icon and makes its label and frame opaque. It
+-- reads the slots for FILL_SECONDS after each watch, and nothing otherwise. filled says whether keep has found a
+-- filled slot since the last call.
 function buffbars.hold(bar)
   -- What was changed: alpha, each component's by key, "static" or "static:category:dynamic", and hidden, the keys of
   -- the icons set hidden. nil while the bar shows as the client has it.
   local held = nil
-  local frames = FILL_FRAMES
+  local watching = 0
+  local found = false
 
   local function hideAll()
     eachBarComponent(bar, function(...)
@@ -73,7 +76,6 @@ function buffbars.hold(bar)
 
   function b.hide(hidden)
     if hidden then
-      frames = 0
       -- A bar whose first static reads opaque has reloaded.
       if held == nil or transparency.opaque(component(bar.id, 0)) then
         held = held or { alpha = {}, hidden = {} }
@@ -81,17 +83,18 @@ function buffbars.hold(bar)
       end
     elseif held ~= nil then
       eachBarComponent(bar, putBack)
-      held = nil
+      held, found = nil, false
     end
   end
 
-  function b.keep()
-    if held == nil or frames >= FILL_FRAMES then
+  function b.keep(seconds)
+    if held == nil or watching <= 0 then
       return
     end
-    frames = frames + 1
+    watching = watching - math.min(seconds, FRAME_SECONDS)
     for staticID = bar.first, bar.watchLast or bar.last do
       if read(component(bar.id, staticID, 0, 0), "hidden") == false then
+        found = true
         interfaces.eachChild(component(bar.id, staticID), staticID, function(...)
           hideBarComponent(held, ...)
         end, true)
@@ -99,10 +102,14 @@ function buffbars.hold(bar)
     end
   end
 
-  function b.varChanged()
-    if held ~= nil then
-      frames = 0
-    end
+  function b.watch()
+    watching = FILL_SECONDS
+  end
+
+  function b.filled()
+    local was = found
+    found = false
+    return was
   end
 
   return b

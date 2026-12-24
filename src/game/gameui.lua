@@ -55,16 +55,24 @@ function gameui.apply(appearance, windowOpacities, hides, equippedStyle)
   end
 end
 
--- Runs on each var change.
-function gameui.varChanged()
-  HELD.buffs.varChanged()
-  HELD.debuffs.varChanged()
+-- Watches the held buff bars for a slot filling. Runs on whatever the client can fill one after: each server tick and
+-- var change, and each key press and click, which can use an ability.
+function gameui.watch()
+  HELD.buffs.watch()
+  HELD.debuffs.watch()
 end
 
--- Runs on every rendered frame, putting back whatever the client rebuilt on a held interface.
-function gameui.onFrame()
+-- Whether a held buff bar has filled a slot since the last call.
+function gameui.filled()
+  local buffs, debuffs = HELD.buffs.filled(), HELD.debuffs.filled()
+  return buffs or debuffs
+end
+
+-- Runs on every rendered frame, with its Event.Draw payload, putting back whatever the client rebuilt on a held
+-- interface.
+function gameui.onFrame(e)
   for _, held in pairs(HELD) do
-    held.keep()
+    held.keep(e.timeDeltaSecs)
   end
   groupwindow.keep()
   actionbars.keepFaded()
