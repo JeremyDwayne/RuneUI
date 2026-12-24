@@ -9,7 +9,7 @@ local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local view = require("src/elements/view")
 
-local auraRow = samples.auraRow
+local buffRow = samples.buffRow
 local incite = samples.incite
 
 -- The shown canvas an outline round one of row's icons is painted on, or nil.
@@ -22,7 +22,7 @@ end
 -- A row's settings with a bar under each icon.
 local UNDER = timerbars.read({ iconBar = true })
 
-describe("aurarow", function()
+describe("buffrow", function()
   before_each(fake.reset)
 
   it("draws every outline inside its icon, so a row lines up with the frame it hangs from", function()
@@ -35,7 +35,7 @@ describe("aurarow", function()
     }
     for _, case in ipairs(marked) do
       fake.reset()
-      local row = auraRow(nil, nil, "upkeepBuffs")
+      local row = buffRow(nil, nil, "upkeepBuffs")
       row.update({ case.model }, case.timers)
       local b = row.bounds
       -- The outline leaves the icon's black edge showing round it.
@@ -51,7 +51,7 @@ describe("aurarow", function()
   end)
 
   it("draws outside stacks beside the icon and an outside time under it, clear of a bar there", function()
-    local row = auraRow()
+    local row = buffRow()
     local look = samples.look()
     look.labels.combatBuffsTime.outside = true
     look.labels.combatBuffsStacks.outside, look.labels.combatBuffsStacks.place = true, 1
@@ -75,7 +75,7 @@ describe("aurarow", function()
   end)
 
   it("hides an icon's outline as the row empties or shows as bars", function()
-    local row = auraRow(nil, nil, "upkeepBuffs")
+    local row = buffRow(nil, nil, "upkeepBuffs")
     local missing = { { sprite = 1, missing = true, highlight = false } }
     row.update(missing)
     row.update({})
@@ -90,7 +90,7 @@ describe("aurarow", function()
     local bars = timerbars.read({ show = "bars", height = 22 })
     local missing = { { sprite = 1, missing = true, highlight = false } }
     local ending = { { sprite = 1, text = "8", left = 8, full = 600, highlight = true } }
-    local row = auraRow(nil, nil, "upkeepBuffs")
+    local row = buffRow(nil, nil, "upkeepBuffs")
     row.update(missing, bars)
     local mark = outlineOf(row)
     assert.are.same({ 20, 20, true }, { mark.width, mark.height, #mark.rects > 4 })
@@ -104,7 +104,7 @@ describe("aurarow", function()
     row.setLook(samples.look({ alertBorder = alerts.OFF.alertBorder }))
     row.update(ending, bars)
     assert.is_nil(outlineOf(row))
-    local combat = auraRow()
+    local combat = buffRow()
     combat.update(ending, bars)
     assert.is_nil(outlineOf(combat))
   end)
@@ -112,7 +112,7 @@ describe("aurarow", function()
   it("hides a debuff's tooltip when the target debuffs row empties under it", function()
     local tooltip = view.tooltip(fake.component())
     local looked = {}
-    local row = view.auraRow(fake.component(), view.AURA_STYLES.targetDebuffs, tooltip, function(sprite)
+    local row = view.buffRow(fake.component(), view.BUFF_ROWS.targetDebuffs, tooltip, function(sprite)
       looked[#looked + 1] = sprite
       return { name = "Bloated" }
     end)
@@ -133,8 +133,8 @@ describe("aurarow", function()
     assert.are.same({ 30098 }, looked)
   end)
 
-  it("builds an aura row's tiles as auras appear and keeps them hidden once gone", function()
-    local row = auraRow()
+  it("builds a buff row's tiles as buffs appear and keeps them hidden once gone", function()
+    local row = buffRow()
     local empty = #fake.created
     row.update({})
     assert.are.equal(empty, #fake.created)
@@ -146,9 +146,9 @@ describe("aurarow", function()
     assert.are.equal(two, #fake.created)
   end)
 
-  it("makes no client writes when an aura row redraws unchanged icons, with or without bars", function()
+  it("makes no client writes when a buff row redraws unchanged icons, with or without bars", function()
     for _, timers in ipairs({ timerbars.read(nil), UNDER }) do
-      local row = auraRow()
+      local row = buffRow()
       row.update(incite(12), timers)
       fake.writes = 0
       row.update(incite(12), timers)
@@ -157,7 +157,7 @@ describe("aurarow", function()
   end)
 
   it("dims an icon under its time, which is outlined, follows the icon's size and shrinks for a long one", function()
-    local row = auraRow()
+    local row = buffRow()
     row.update({ { sprite = 1, text = "24" }, { sprite = 2, text = "12m" }, { sprite = 3 } })
     local function icon(sprite)
       return fake.find(function(_, d)
@@ -179,7 +179,7 @@ describe("aurarow", function()
   it(
     "outlines the spirits' tracker dashed while one is missing, and solid near its end with its time in that colour",
     function()
-      local row = auraRow(nil, nil, "upkeepBuffs")
+      local row = buffRow(nil, nil, "upkeepBuffs")
       local gold = alerts.DEFAULTS.alertBorder.colour
       local army = { sprite = 1, text = "31", stacks = "3/4", partial = true, highlight = false }
       -- How many rectangles the outline is painted with: four sides for a ring, more for dashes.
@@ -203,7 +203,7 @@ describe("aurarow", function()
   )
 
   it("draws no outline round any icon with the borders turned off", function()
-    local row = auraRow(nil, nil, "upkeepBuffs")
+    local row = buffRow(nil, nil, "upkeepBuffs")
     row.setLook(samples.look({ alertBorder = alerts.OFF.alertBorder }))
     for _, model in ipairs({
       { sprite = 1, missing = true, highlight = false },
@@ -220,7 +220,7 @@ describe("aurarow", function()
     for _, case in ipairs(cases) do
       local name, flashes = case[1], case[2]
       fake.reset()
-      local row = view.auraRow(fake.component(), view.AURA_STYLES[name], view.tooltip(fake.component()), function()
+      local row = view.buffRow(fake.component(), view.BUFF_ROWS[name], view.tooltip(fake.component()), function()
         return {}
       end)
       local function flashed(model)
@@ -250,7 +250,7 @@ describe("aurarow", function()
 
   it("marks a row's icons its own way, kept up or not, and one icon its own way again", function()
     local art = {}
-    local row = auraRow(nil, function(sprite)
+    local row = buffRow(nil, function(sprite)
       return art[sprite]
     end)
     local ending = { { sprite = 1, text = "8", highlight = true } }
@@ -280,7 +280,7 @@ describe("aurarow", function()
   it("draws an icon's labels over its running out border, whatever it first showed", function()
     for _, show in ipairs({ "icons", "bars" }) do
       fake.reset()
-      local row = auraRow()
+      local row = buffRow()
       local timers = timerbars.read({ show = show, alertBorder = tileborder.new(0x5fd3ff, 8, false) })
       row.update({ { sprite = 1, text = "1m", stacks = "3", left = 60, full = 90, highlight = false } }, timers)
       row.update({ { sprite = 1, text = "8", stacks = "3", left = 8, full = 90, highlight = true } }, timers)
@@ -296,7 +296,7 @@ describe("aurarow", function()
   it("flashes in the colour its row or its icon has, on timer bars too, and not with None", function()
     local art = {}
     local function flashed(timers)
-      local row = auraRow(nil, function(sprite)
+      local row = buffRow(nil, function(sprite)
         return art[sprite]
       end)
       timers = timerbars.read(timers)
@@ -320,7 +320,7 @@ describe("aurarow", function()
   end)
 
   it("draws a missing Keep up tile at full strength with a dashed outline and no time, steady after", function()
-    local row = auraRow(nil, nil, "upkeepBuffs")
+    local row = buffRow(nil, nil, "upkeepBuffs")
     local missing = { { sprite = 30093, missing = true, highlight = false } }
     row.update(missing)
     local icon = fake.find(function(_, d)
@@ -336,8 +336,8 @@ describe("aurarow", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("bounds an aura row by its shown icons and at least one, reporting when they change", function()
-    local row = auraRow()
+  it("bounds a buff row by its shown icons and at least one, reporting when they change", function()
+    local row = buffRow()
     assert.are.same({ x = 192, y = 3, w = 40, h = 40 }, row.bounds)
     assert.is_false(row.update(incite(12)))
     local two = incite(12)
@@ -349,7 +349,7 @@ describe("aurarow", function()
   end)
 
   it("keeps the room under its icons while no bar shows there, so a label moved down is not cut off", function()
-    local row = auraRow()
+    local row = buffRow()
     row.update(incite(12), UNDER)
     local held = row.layer.height
     row.update(incite(12))
@@ -369,7 +369,7 @@ describe("aurarow", function()
     -- By direction, how far the second icon is from the first, bars being on under each.
     for grow, step in pairs({ right = { 42, 0 }, left = { -42, 0 }, down = { 0, 47 }, up = { 0, -47 } }) do
       fake.reset()
-      local row, timers = auraRow(), timerbars.read({ iconBar = true, iconGrow = grow })
+      local row, timers = buffRow(), timerbars.read({ iconBar = true, iconGrow = grow })
       row.update({ two[1] }, timers)
       assert.are.same({ 192, 3 }, placeOf(row, 1))
       local origin = { row.origin.x, row.origin.y }
@@ -392,7 +392,7 @@ describe("aurarow", function()
     for i = 1, 7 do
       models[i] = { sprite = 30000 + i, text = i .. "m", left = 60 * i, fill = 0.5 }
     end
-    local row = auraRow()
+    local row = buffRow()
     row.update(models, timerbars.read({ iconBar = true, iconGrow = "rightup", iconsPer = 5 }))
     local function placeOf(i)
       local icon = fake.find(function(_, d)
@@ -408,8 +408,8 @@ describe("aurarow", function()
     })
   end)
 
-  it("sizes an aura row's tiles and text from its look, reporting the bounds that moved", function()
-    local row = auraRow()
+  it("sizes a buff row's tiles and text from its look, reporting the bounds that moved", function()
+    local row = buffRow()
     row.update(incite(12))
     local appearance = samples.appearance()
     appearance.combatBuffsIcon = 48
@@ -430,7 +430,7 @@ describe("aurarow", function()
   end)
 
   it("places, aligns and colours each label as the row's settings say, and hides one turned off", function()
-    local row = auraRow()
+    local row = buffRow()
     row.update(incite(12))
     local appearance = samples.appearance()
     appearance.labels.combatBuffsStacks = { on = true, place = 7, x = 1, y = 0, size = "hud", colour = "yellow" }
@@ -452,10 +452,10 @@ describe("aurarow", function()
     end))
   end)
 
-  it("draws aura icons over the light icon background, a debuff in its row's border inside a dark line", function()
-    local row = view.auraRow(
+  it("draws buff icons over the light icon background, a debuff in its row's border inside a dark line", function()
+    local row = view.buffRow(
       fake.component(),
-      view.AURA_STYLES.targetDebuffs,
+      view.BUFF_ROWS.targetDebuffs,
       view.tooltip(fake.component()),
       function() end
     )
@@ -482,7 +482,7 @@ describe("aurarow", function()
   end)
 
   it("makes a line of its bars as wide as asked while they match, across those side by side", function()
-    local row = auraRow()
+    local row = buffRow()
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
     local bars = timerbars.read({ show = "bars", width = 100, match = true })
@@ -509,9 +509,9 @@ describe("aurarow", function()
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, fill = 0.5 }
     local own = tileicon.read({ background = 0x778899, border = 0x111111 })
-    local row = view.auraRow(
+    local row = view.buffRow(
       fake.component(),
-      view.AURA_STYLES.combatBuffs,
+      view.BUFF_ROWS.combatBuffs,
       view.tooltip(fake.component()),
       function()
         return {}
@@ -551,13 +551,13 @@ describe("aurarow", function()
 
   it("shows the name an icon was given and the labels it has of its own, the rest as the row's", function()
     local function label(id, field, value)
-      return labels.with(tileicon.AURA_LABELS[id].default, field, value)
+      return labels.with(tileicon.BUFF_LABELS[id].default, field, value)
     end
     local arts = {
       [1] = tileicon.read({ text = "Vuln", labels = { Name = label(3, "on", true) } }),
       [2] = tileicon.read({ labels = { Time = label(1, "colour", "yellow"), Stacks = label(2, "on", false) } }),
     }
-    local row = samples.auraRow(function()
+    local row = samples.buffRow(function()
       return { name = "Vulnerability" }
     end, function(sprite)
       return arts[sprite]
@@ -601,7 +601,7 @@ describe("aurarow", function()
   end)
 
   it("shows as timer bars lined up with its icons, steady when unchanged, and as icons again", function()
-    local row = auraRow()
+    local row = buffRow()
     local bars = timerbars.read({ show = "bars" })
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
@@ -624,7 +624,7 @@ describe("aurarow", function()
     local two = incite(12)
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
     local asked = nil
-    local row = view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, view.tooltip(fake.component()), function()
+    local row = view.buffRow(fake.component(), view.BUFF_ROWS.combatBuffs, view.tooltip(fake.component()), function()
       return {}
     end, function(sprite, by)
       asked = by
@@ -637,31 +637,25 @@ describe("aurarow", function()
     end
     local bars = timerbars.read({ show = "bars", colourBy = "style" })
     row.update(two, bars)
-    assert.are.same({ "style", true, true }, { asked, filled(0xaa0000), filled(timerbars.DEFAULT_RGB.aura) })
+    assert.are.same({ "style", true, true }, { asked, filled(0xaa0000), filled(timerbars.DEFAULT_RGB.buff) })
     fake.writes = 0
     row.update(two, bars)
     assert.are.equal(0, fake.writes)
     row.update(two, timerbars.read({ show = "bars", colourBy = "row" }))
     assert.is_false(filled(0xaa0000))
-    -- A custom group's bar asks by the entry it holds the buff by.
-    local held = {}
-    local group = view.auraRow(
-      fake.component(),
-      view.AURA_STYLES.combatBuffs,
-      view.tooltip(fake.component()),
-      function()
-        return {}
-      end,
-      function(_, _, entry)
-        held[#held + 1] = entry
-      end
-    )
-    group.update(two, bars, { "DEFENCE_RESONANCE", 30093 })
-    assert.are.same({ "DEFENCE_RESONANCE", 30093 }, held)
+    -- An added row's bar asks by the entry it holds the buff by.
+    local entries = {}
+    local added = view.buffRow(fake.component(), view.BUFF_ROWS.combatBuffs, view.tooltip(fake.component()), function()
+      return {}
+    end, function(_, _, entry)
+      entries[#entries + 1] = entry
+    end)
+    added.update(two, bars, { "DEFENCE_RESONANCE", 30093 })
+    assert.are.same({ "DEFENCE_RESONANCE", 30093 }, entries)
   end)
 
   it("keeps a free placed row of bars still at its bottom edge as it grows up", function()
-    local row = auraRow()
+    local row = buffRow()
     local bars = timerbars.read({ show = "bars", grow = "up" })
     row.update(incite(12), bars)
     local bottom = row.bounds.y + row.bounds.h
@@ -683,7 +677,7 @@ describe("aurarow", function()
 
   it("tells the icon or bar under the mouse while Shift shows its tooltip, as icons and as bars", function()
     local tooltip = view.tooltip(fake.component(), true)
-    local row = view.auraRow(fake.component(), view.AURA_STYLES.combatBuffs, tooltip, function()
+    local row = view.buffRow(fake.component(), view.BUFF_ROWS.combatBuffs, tooltip, function()
       return { name = "Incite Fear" }
     end)
     local two = incite(12)

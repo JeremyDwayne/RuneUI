@@ -52,7 +52,7 @@ local function start(data, size)
   local saved = settings.load(h.store, root.height, root.width)
   local elements = view.resourceBars(root)
   elements.player, elements.target = view.playerFrame(root), view.targetFrame(root)
-  elements.major = view.cooldownGroup(root, view.tooltip(root))
+  elements.major = view.cooldownBar(root, view.tooltip(root))
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
   local window
   local function draw()

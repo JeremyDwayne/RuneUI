@@ -3,8 +3,8 @@
 -- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
 -- Pure: fonts are client font names, which src/elements/hudparts turns into ids.
 local alerts = require("src/settings/alerts")
-local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
+local buffrows = require("src/data/buffrows")
 local colour = require("src/lib/colour")
 local party = require("src/track/party")
 
@@ -536,13 +536,13 @@ function style.barColourAt(look, value)
 end
 
 -- The look every element's setLook takes, from src/settings/settings appearance, the worn weapon's combat style,
--- src/settings/savedbars bars and src/settings/savedparty tiers, each at its defaults when nil. Build it only when
--- one of them changes, as setLook skips a look it already shows. A label with a size of its own takes its font from
--- family and step.
+-- src/settings/savedresourcebars bars and src/settings/savedparty tiers, each at its defaults when nil. Build it only
+-- when one of them changes, as setLook skips a look it already shows. A label with a size of its own takes its font
+-- from family and step.
 function style.look(appearance, equippedStyle, savedBars, savedTiers)
-  local auras = {}
-  for _, row in ipairs(aurarows) do
-    auras[row.name] = { size = appearance[row.name .. "Icon"] }
+  local rowSizes = {}
+  for _, row in ipairs(buffrows) do
+    rowSizes[row.name] = { size = appearance[row.name .. "Icon"] }
   end
   local edge = style.find(style.EDGES, appearance.edge)
   local function healthLook(frame)
@@ -585,10 +585,10 @@ function style.look(appearance, equippedStyle, savedBars, savedTiers)
         reversed = appearance.targetReversed,
       },
     },
-    -- By src/settings/bardefs name, src/track/party tier id and aura row.
+    -- By src/settings/bardefs name, src/track/party tier id and src/data/buffrows name.
     bars = barLooks(savedBars, appearance, equippedStyle),
     party = partyLooks(savedTiers or party.TIER_DEFAULTS, appearance, equippedStyle),
-    auras = auras,
+    buffRows = rowSizes,
     -- { rgb, border } for run, next, ready and queued.
     highlights = highlights(appearance),
     -- The src/settings/alerts border and flash of what is kept up.

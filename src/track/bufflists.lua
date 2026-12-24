@@ -1,24 +1,24 @@
--- The debuffs each debuff row tracks by default, and the Buffs and debuffs page's groups. Pure: settings supplies the
--- saved choices.
+-- The debuffs each debuff row tracks by default, and what each built-in buff row holds and leaves out, in order, as the
+-- HUD ranks them and the Buffs and debuffs page lists them. Pure: settings supplies the saved choices.
 local debuffs = require("src/data/debuffs")
 local editor = require("src/lib/editor")
 local ids = require("src/data/ids")
 local util = require("src/lib/util")
 
-local auralists = {}
+local bufflists = {}
 
 local indexOf = util.indexOf
 
 -- The src/data/debuffs the target debuffs row shows by default, by sprite, most important first.
-auralists.TARGET_DEFAULTS = {}
+bufflists.TARGET_DEFAULTS = {}
 for _, debuff in ipairs(debuffs) do
   if not debuff.untracked then
-    table.insert(auralists.TARGET_DEFAULTS, debuff.sprite)
+    table.insert(bufflists.TARGET_DEFAULTS, debuff.sprite)
   end
 end
 
 -- Debuffs on the player that call for a reaction, by sprite or minus an item id, most important first.
-auralists.PLAYER_DEFAULTS = ids.list(
+bufflists.PLAYER_DEFAULTS = ids.list(
   id.Sprite.COMBAT_ICON_BUFF_10, -- Stunned
   id.Sprite.AIF_MAGIC_STANDARD_ICONS_60, -- Bound
   id.Sprite.AIF_MAGIC_LUNAR_ICONS_13, -- Frozen
@@ -65,12 +65,12 @@ local function positions(list)
 end
 
 -- Each debuff kind's defaults as { [sprite] = importance }.
-local DEFAULTS = { target = positions(auralists.TARGET_DEFAULTS), player = positions(auralists.PLAYER_DEFAULTS) }
+local DEFAULTS = { target = positions(bufflists.TARGET_DEFAULTS), player = positions(bufflists.PLAYER_DEFAULTS) }
 local CATEGORIES = { "combat", "upkeep", "hidden" }
 
 -- Whether a debuff row of kind, "target" or "player", shows sprite. choices: settings' { [tostring(sprite)] =
 -- true | false | "seen" }; a sprite seen but never chosen, or never seen, takes its default.
-function auralists.tracked(kind, choices, sprite)
+function bufflists.tracked(kind, choices, sprite)
   local choice = choices[tostring(sprite)]
   if type(choice) == "boolean" then
     return choice
@@ -113,13 +113,15 @@ local function filter(order, set)
   return list
 end
 
--- The Buffs and debuffs page's groups, each a list of sprites in display order. categories: settings' buff rows by
--- tostring(sprite). choices: { target, player }, each settings' tracked choices. orders: { buffs, target,
--- player }, each a kind's saved order, any of them nil. Returns { combat, upkeep, hidden, target = { tracked,
--- untracked }, player = { tracked, untracked }, order = { buffs, target, player } }: a debuff kind lists every
--- sprite seen or on its defaults, and order holds each kind's full display order.
-function auralists.groups(categories, choices, orders)
-  local groups = { order = {} }
+-- What the built-in rows hold and leave out, each a list of sprites in display order: { combat, upkeep, hidden, target
+-- = { tracked, untracked }, player = { tracked, untracked }, order = { buffs, target, player } }. A kind of debuff
+-- lists every sprite seen or on its defaults, and order holds each kind's full display order.
+--
+-- - categories is settings' buffCategories.
+-- - choices is { target, player }, settings' tracked of each.
+-- - orders is settings' orders, { buffs, target, player }, any of them nil.
+function bufflists.build(categories, choices, orders)
+  local lists = { order = {} }
   local members = {}
   local all = {}
   for _, name in ipairs(CATEGORIES) do
@@ -132,49 +134,42 @@ function auralists.groups(categories, choices, orders)
       all[sprite] = true
     end
   end
-  groups.order.buffs = ordered(all, orders.buffs, {})
+  lists.order.buffs = ordered(all, orders.buffs, {})
   for _, name in ipairs(CATEGORIES) do
-    groups[name] = filter(groups.order.buffs, members[name])
+    lists[name] = filter(lists.order.buffs, members[name])
   end
   for kind, defaults in pairs(DEFAULTS) do
-    local tracked = {}
-    local untracked = {}
     local seen = {}
-    local function place(sprite)
-      seen[sprite] = true
-      if auralists.tracked(kind, choices[kind], sprite) then
-        tracked[sprite] = true
-      else
-        untracked[sprite] = true
-      end
-    end
     for sprite in pairs(defaults) do
-      place(sprite)
+      seen[sprite] = true
     end
     for key in pairs(choices[kind]) do
-      place(tonumber(key))
+      seen[tonumber(key)] = true
     end
-    local order = ordered(seen, orders[kind], defaults)
-    groups.order[kind] = order
-    groups[kind] = { tracked = filter(order, tracked), untracked = filter(order, untracked) }
+    local order, tracked, untracked = ordered(seen, orders[kind], defaults), {}, {}
+    for _, sprite in ipairs(order) do
+      local list = bufflists.tracked(kind, choices[kind], sprite) and tracked or untracked
+      list[#list + 1] = sprite
+    end
+    lists.order[kind], lists[kind] = order, { tracked = tracked, untracked = untracked }
   end
-  return groups
+  return lists
 end
 
--- { buffs, target, player }, each { [sprite] = position } in that kind's display order, from groups(...).
-function auralists.ranks(groups)
+-- { buffs, target, player }, each { [sprite] = position } in that kind's display order, from a bufflists.build result.
+function bufflists.ranks(lists)
   return {
-    buffs = positions(groups.order.buffs),
-    target = positions(groups.order.target),
-    player = positions(groups.order.player),
+    buffs = positions(lists.order.buffs),
+    target = positions(lists.order.target),
+    player = positions(lists.order.player),
   }
 end
 
--- Dropping sprite on target, a src/lib/editor dropTarget result, in list, the group under the cursor in display
--- order. order is the kind's full display order. Returns { order, other }: the kind's new order, and for a
--- swap the sprite it traded places with, which takes sprite's old group. Returns nil for a drop that leaves
--- sprite where it is or lands on no icon.
-function auralists.drop(order, list, sprite, target)
+-- Dropping sprite on target, a src/lib/editor dropTarget result, in list, the one under the cursor in display order.
+-- order is the kind's full display order. Returns { order, other }: the kind's new order, and for a swap the sprite it
+-- traded places with, which takes sprite's old list. Returns nil for a drop that leaves sprite where it is or lands on
+-- no icon.
+function bufflists.drop(order, list, sprite, target)
   local action = editor.dropAction(list, sprite, target)
   if action == nil then
     return nil
@@ -208,4 +203,4 @@ function auralists.drop(order, list, sprite, target)
   return { order = out }
 end
 
-return auralists
+return bufflists

@@ -95,7 +95,7 @@ local function target(ctx)
         layout = {
           debuffPosition(ctx),
           hudRows.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
-          hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.AURA_ICON),
+          hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.BUFF_ICON),
         },
         text = {
           textRows(ctx, "target"),

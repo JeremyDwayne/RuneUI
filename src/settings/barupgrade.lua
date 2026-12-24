@@ -5,9 +5,9 @@
 -- go through a store with get(key) and set(key, table), so specs use a fake.
 local layout = require("src/lib/layout")
 local savedappearance = require("src/settings/savedappearance")
-local savedbars = require("src/settings/savedbars")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
+local savedresourcebars = require("src/settings/savedresourcebars")
 local util = require("src/lib/util")
 
 local barupgrade = {}
@@ -40,7 +40,7 @@ local function height(value)
 end
 
 -- Saves each bar's settings from the old appearance fields over those already saved, malformed ones included, which
--- src/settings/savedbars drops.
+-- src/settings/savedresourcebars drops.
 local function saveBars(store, old)
   local bars = {
     resource = { width = old.barWidth, height = height(old.barHeight) },
@@ -61,7 +61,7 @@ local function saveBars(store, old)
       bars[name] = { match = false, width = width }
     end
   end
-  local saved = tableOr(store.get(savedbars.KEY))
+  local saved = tableOr(store.get(savedresourcebars.KEY))
   for name, bar in pairs(bars) do
     local into = tableOr(saved[name])
     for field, value in pairs(bar) do
@@ -69,7 +69,7 @@ local function saveBars(store, old)
     end
     saved[name] = into
   end
-  store.set(savedbars.KEY, saved)
+  store.set(savedresourcebars.KEY, saved)
 end
 
 -- The layout as the old version read it: src/settings/savedlayout's functions over the saved anchors with the old
@@ -95,8 +95,8 @@ end
 -- The side of the old bar, "top" or "bottom", the global cooldown was on: the one facing the cooldown bar nearest it.
 local function stripSide(store, places, spenders)
   local look = savedappearance.load(store).appearance()
-  local bars = savedbars.load(store).bars()
-  local groups = savedgroups.load(store)
+  local bars = savedresourcebars.load(store).resourceBars()
+  local cooldownBars = savedcooldownbars.load(store)
   local rows = ROWS_SHOWN * ROW
   local extra = spenders == "player" and 0 or rows
   for _, name in ipairs(FAMILIARS) do
@@ -115,16 +115,16 @@ local function stripSide(store, places, spenders)
     },
     castbar = { x = 0, y = 0, w = cast.match and bar.width or cast.width, h = cast.height },
   }
-  for _, name in ipairs(groups.groupNames()) do
-    local group = groups.group(name)
-    local count = #groups.keys(name, "necromancy")
-    bounds[name] = layout.grid(count, group.size, group.gap, group.perRow, group.grow, layout.BASE_TILES).bounds
+  for _, name in ipairs(cooldownBars.cooldownBarNames()) do
+    local record = cooldownBars.cooldownBar(name)
+    local count = #cooldownBars.barAbilities(name, "necromancy")
+    bounds[name] = layout.grid(count, record.size, record.gap, record.perRow, record.grow, layout.BASE_TILES).bounds
   end
   local resolved = layout.resolve(places.positions(), places.anchors(), bounds)
   local barX = resolved.resource.x + bar.width / 2
   local barY = resolved.resource.y + BAR_Y + bar.height / 2
   local top, bottom = math.huge, math.huge
-  for _, name in ipairs(groups.groupNames()) do
+  for _, name in ipairs(cooldownBars.cooldownBarNames()) do
     local r = layout.rect(resolved[name], bounds[name])
     if r.w > 0 then
       local dx, dy = r.x + r.w / 2 - barX, r.y + r.h / 2 - barY

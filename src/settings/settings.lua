@@ -9,14 +9,14 @@ local profiles = require("src/settings/profiles")
 local resetmodules = require("src/settings/resetmodules")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
-local savedauras = require("src/settings/savedauras")
-local savedbuffgroups = require("src/settings/savedbuffgroups")
-local savedbars = require("src/settings/savedbars")
-local savedgroups = require("src/settings/savedgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
+local savedbuffs = require("src/settings/savedbuffs")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedknown = require("src/settings/savedknown")
 local savedlayout = require("src/settings/savedlayout")
 local savednpcs = require("src/settings/savednpcs")
 local savedparty = require("src/settings/savedparty")
+local savedresourcebars = require("src/settings/savedresourcebars")
 local savedstacks = require("src/settings/savedstacks")
 local savedupgrade = require("src/settings/savedupgrade")
 local savedwindows = require("src/settings/savedwindows")
@@ -35,7 +35,7 @@ function settings.load(store, windowHeight, windowWidth)
 
   -- The parts the functions in joined build on, as loaded, and those functions, which take the place of a part's own of
   -- the same name in s because they need another part as well.
-  local layout, stacks, groups, auras
+  local layout, stacks, cooldownBars, buffs
   local joined = {}
 
   -- Loads every part from the profile in use, or the one tried, into s, upgrading it first.
@@ -43,15 +43,15 @@ function settings.load(store, windowHeight, windowWidth)
     local scoped = trial or list.store(list.active())
     savedupgrade.run(scoped, windowHeight, windowWidth)
     layout, stacks = savedlayout.load(scoped, windowHeight, windowWidth), savedstacks.load(scoped)
-    groups, auras = savedgroups.load(scoped), savedauras.load(scoped)
+    cooldownBars, buffs = savedcooldownbars.load(scoped), savedbuffs.load(scoped)
     local parts = {
       layout,
       stacks,
-      groups,
-      auras,
+      cooldownBars,
+      buffs,
       savedknown.load(scoped),
       savedappearance.load(scoped),
-      savedbars.load(scoped),
+      savedresourcebars.load(scoped),
       savedparty.load(scoped),
       savedwindows.load(scoped),
       savednpcs.load(scoped),
@@ -67,15 +67,15 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Whether name is an added bar or custom buff group no longer in use.
+  -- Whether name is an added cooldown bar or buff row no longer in use.
   local function gone(name)
-    if savedgroups.customNumber(name) ~= nil then
-      return s.group(name) == nil
+    if savedcooldownbars.customNumber(name) ~= nil then
+      return s.cooldownBar(name) == nil
     end
-    return savedbuffgroups.groupNumber(name) ~= nil and s.buffGroup(name) == nil
+    return savedbuffrows.rowNumber(name) ~= nil and s.addedBuffRow(name) == nil
   end
 
-  -- Hands what is anchored to an added bar or custom buff group no longer in use to that one's own anchor.
+  -- Hands what is anchored to an added cooldown bar or buff row no longer in use to that one's own anchor.
   local function pruneAnchors()
     local targets = {}
     for name, anchor in pairs(layout.anchors()) do
@@ -100,7 +100,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- Every element's position, with the Major bar's rows, which the rest of the HUD hangs from, centred at their own
   -- width until the bar is placed. Columns keep the default place.
   function joined.positions()
-    local major = s.group("major")
+    local major = s.cooldownBar("major")
     local rows = not grows.BY_ID[major.grow].column
     return layout.positions(rows and major.perRow * (major.size + major.gap) - major.gap or nil)
   end
@@ -124,7 +124,7 @@ function settings.load(store, windowHeight, windowWidth)
     local y = 0
     for name, anchor in pairs(s.anchors()) do
       if s.stackAlone(name) and anchor.target == bardefs.GROUP and anchor.side == "right" then
-        y = math.max(y, anchor.offset + s.bars()[name].height + 4)
+        y = math.max(y, anchor.offset + s.resourceBars()[name].height + 4)
       end
     end
     return y
@@ -153,37 +153,37 @@ function settings.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Puts name, a bar or buff group just added or nil, free in the middle of the window, where it is easy to find and
-  -- move. Returns name.
+  -- Puts name, a cooldown bar or buff row just added or nil, free in the middle of the window, where it is easy to find
+  -- and move. Returns name.
   local function placed(name)
     if name ~= nil then
       s.placeAdded(name)
     end
     return name
   end
-  function joined.addGroup()
-    return placed(groups.addGroup())
+  function joined.addCooldownBar()
+    return placed(cooldownBars.addCooldownBar())
   end
-  function joined.duplicateGroup(name)
-    return placed(groups.duplicateGroup(name))
+  function joined.duplicateCooldownBar(name)
+    return placed(cooldownBars.duplicateCooldownBar(name))
   end
-  function joined.addBuffGroup()
-    return placed(auras.addBuffGroup())
+  function joined.addBuffRow()
+    return placed(buffs.addBuffRow())
   end
-  function joined.duplicateBuffGroup(name)
-    return placed(auras.duplicateBuffGroup(name))
+  function joined.duplicateBuffRow(name)
+    return placed(buffs.duplicateBuffRow(name))
   end
 
-  -- Deletes an added bar and its place.
-  function joined.deleteGroup(name)
-    if groups.deleteGroup(name) then
+  -- Deletes an added cooldown bar and its place.
+  function joined.deleteCooldownBar(name)
+    if cooldownBars.deleteCooldownBar(name) then
       s.removeElement(name)
     end
   end
 
-  -- Deletes a custom buff group and its place.
-  function joined.deleteBuffGroup(name)
-    if auras.deleteBuffGroup(name) then
+  -- Deletes an added buff row and its place.
+  function joined.deleteBuffRow(name)
+    if buffs.deleteBuffRow(name) then
       s.removeElement(name)
     end
   end
@@ -195,7 +195,7 @@ function settings.load(store, windowHeight, windowWidth)
   -- profile shares stays: the abilities learned, the recent colours, the buff family members seen and the bars seen.
   -- Every holder of a part's table takes the new one after this, as after useProfile.
   function s.resetDefaults(template, chosen)
-    local bars, buffBars, had = s.groupNames(), s.buffGroupNames(), {}
+    local bars, rows, had = s.cooldownBarNames(), s.addedBuffRowNames(), {}
     local own, made = list.store(list.active()), templates.made(template, windowWidth)
     local look = savedappearance.load(made).appearance()
     for _, module in ipairs(resetmodules.LIST) do
@@ -205,7 +205,7 @@ function settings.load(store, windowHeight, windowWidth)
       end
     end
     reload()
-    for _, names in ipairs({ bars, buffBars }) do
+    for _, names in ipairs({ bars, rows }) do
       for _, name in ipairs(names) do
         had[name] = true
         if gone(name) then
@@ -213,7 +213,7 @@ function settings.load(store, windowHeight, windowWidth)
         end
       end
     end
-    for _, name in ipairs(s.groupNames()) do
+    for _, name in ipairs(s.cooldownBarNames()) do
       if not had[name] then
         s.returnElement(name)
       end

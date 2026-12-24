@@ -63,6 +63,17 @@ describe("the code", function()
     end)
   end)
 
+  it("calls buffs and debuffs that, as an aura is something else in the game", function()
+    expectNone(function(file, report)
+      -- Text in quotes can name a saved key or a buff of the game's, and savedupgrade reads settings from before.
+      for i, line in ipairs(file.path ~= "src/settings/savedupgrade.lua" and file.lines or {}) do
+        if line:gsub('"[^"]*"', ""):lower():match("aura") then
+          report(i, "says aura")
+        end
+      end
+    end)
+  end)
+
   it("builds every component through draw.new", function()
     expectNone(function(file, report)
       for i, line in ipairs(file.path ~= "src/ui/draw.lua" and file.lines or {}) do

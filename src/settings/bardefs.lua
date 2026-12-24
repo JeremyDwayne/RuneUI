@@ -1,5 +1,5 @@
 -- The resource bars: each one's element name, label, kind and colour, in list order, and the settings it starts with.
--- Pure data that src/settings/style and src/settings/savedbars share.
+-- Pure data that src/settings/style and src/settings/savedresourcebars share.
 local labeldefs = require("src/lib/labeldefs")
 local showrules = require("src/track/showrules")
 

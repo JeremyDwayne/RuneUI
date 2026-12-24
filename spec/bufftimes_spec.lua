@@ -1,4 +1,4 @@
-local auras = require("src/track/auras")
+local bufftimes = require("src/track/bufftimes")
 
 local ANTIFIRE = 30093
 local INCITE = 14766
@@ -40,22 +40,22 @@ local function shown(tracker, row, sprite, categories)
   end
 end
 
-describe("auras.parse", function()
+describe("bufftimes.parse", function()
   it("reads seconds, minutes to the top of the minute, hours and stacks, and no timer from other labels", function()
-    assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, auras.parse("20<br>(5)"))
-    assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, auras.parse("20(5)"))
-    assert.are.same({ seconds = 419, low = 360, text = "6m" }, auras.parse("6m"))
-    assert.are.same({ seconds = 7199, low = 3600, text = "1h" }, auras.parse("1h"))
-    assert.are.same({}, auras.parse("47%"))
-    assert.are.same({}, auras.parse("247/1 K"))
-    assert.are.same({}, auras.parse(""))
-    assert.are.same({}, auras.parse(nil))
+    assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, bufftimes.parse("20<br>(5)"))
+    assert.are.same({ seconds = 20, low = 19, text = "20", stacks = "5" }, bufftimes.parse("20(5)"))
+    assert.are.same({ seconds = 419, low = 360, text = "6m" }, bufftimes.parse("6m"))
+    assert.are.same({ seconds = 7199, low = 3600, text = "1h" }, bufftimes.parse("1h"))
+    assert.are.same({}, bufftimes.parse("47%"))
+    assert.are.same({}, bufftimes.parse("247/1 K"))
+    assert.are.same({}, bufftimes.parse(""))
+    assert.are.same({}, bufftimes.parse(nil))
   end)
 end)
 
-describe("auras.tracker", function()
+describe("bufftimes.tracker", function()
   it("sorts a new buff by its first time left: combat up to a minute, upkeep above, hidden with no timer", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local new = tracker.onTick(buffs(SONIC, "60", ANTIFIRE, "6m", AFTERSHOCK, "47%"))
     assert.are.same({
       { sprite = SONIC, category = "combat" },
@@ -69,7 +69,7 @@ describe("auras.tracker", function()
   end)
 
   it("takes in a buff between server ticks without counting the others down a tick", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(SONIC, "20", INCITE, "9"))
     local new = tracker.onTick(buffs(SONIC, "20", STUN, "6"), true)
     assert.are.same({ { sprite = STUN, category = "combat" } }, new)
@@ -83,19 +83,19 @@ describe("auras.tracker", function()
   end)
 
   it("starts Bone Shield in the upkeep row, however little time it shows", function()
-    local found = auras.tracker().onTick(buffs(BONE_SHIELD, "20"))
+    local found = bufftimes.tracker().onTick(buffs(BONE_SHIELD, "20"))
     assert.are.same({ { sprite = BONE_SHIELD, category = "upkeep" } }, found)
   end)
 
   it("places a buff by its saved category over its first time left", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(SONIC, "20"))
     assert.is_not_nil(shown(tracker, "upkeepBuffs", SONIC, { [tostring(SONIC)] = "upkeep" }))
     assert.is_nil(shown(tracker, "combatBuffs", SONIC, { [tostring(SONIC)] = "hidden" }))
   end)
 
-  it("tracks an icon with an empty label as an aura with no timer", function()
-    local tracker = auras.tracker()
+  it("tracks an icon with an empty label as a buff with no timer", function()
+    local tracker = bufftimes.tracker()
     for _ = 1, 2 do
       tracker.onTick(buffs(AFTERSHOCK, nil))
     end
@@ -106,7 +106,7 @@ describe("auras.tracker", function()
   it("keeps Death Spark in its row under its ready icon, which the game swaps in at 5 stacks", function()
     local STACKING = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95_INACTIVE
     local READY = id.Sprite.BUFF_ICON_NECROMANCY_NECRO_RASIAL_ARMGUARD_T95
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local filed = { [tostring(STACKING)] = "combat" }
     tracker.onTick(buffs(STACKING, "4"))
     assert.is_nil(shown(tracker, "combatBuffs", STACKING, filed).icon)
@@ -127,7 +127,7 @@ describe("auras.tracker", function()
     local filed = { [tostring(ARMY)] = "upkeep" }
 
     it("shows the spirits up as one icon with the shortest time and how many are up, in place of theirs", function()
-      local tracker = auras.tracker()
+      local tracker = bufftimes.tracker()
       tracker.setConjures(2)
       tracker.onTick(buffs(SKELETON, "48", ZOMBIE, "31"))
       local rows = tracker.rows(filed, {}, ALL)
@@ -149,7 +149,7 @@ describe("auras.tracker", function()
     end)
 
     it("keeps its tile while no spirit is up, for a player with one to conjure", function()
-      local tracker = auras.tracker()
+      local tracker = bufftimes.tracker()
       local filters = setmetatable({ keepUp = { [tostring(ARMY)] = true } }, { __index = ALL })
       local function missing()
         local army = tracker.rows(filed, {}, filters).upkeepBuffs[1]
@@ -166,7 +166,7 @@ describe("auras.tracker", function()
   end)
 
   it("shows the label's time and stacks, and drops a buff the bar no longer shows", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(INCITE, "20<br>(5)"))
     local model = shown(tracker, "combatBuffs", INCITE)
     assert.are.same({ "20", "5" }, { model.text, model.stacks })
@@ -175,7 +175,7 @@ describe("auras.tracker", function()
   end)
 
   it("keeps the full length while time falls and raises it when a refresh raises the time left", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(INCITE, "20"))
     tracker.onTick(buffs(INCITE, "19"))
     tracker.onTick(buffs(INCITE, "12"))
@@ -188,7 +188,7 @@ describe("auras.tracker", function()
   end)
 
   it("highlights an icon in the last 10% of its full length, or its last 3 seconds when that is longer", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(SONIC, "50"))
     tracker.onTick(buffs(SONIC, "6"))
     assert.is_false(shown(tracker, "combatBuffs", SONIC).highlight)
@@ -204,7 +204,7 @@ describe("auras.tracker", function()
   end)
 
   it("highlights a long buff in its last 30 seconds, and a debuff on the target in its last 5", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(ANTIFIRE, "12m"))
     for _, case in ipairs({ { "1m", false }, { "31", false }, { "30", true } }) do
       tracker.onTick(buffs(ANTIFIRE, case[1]))
@@ -218,7 +218,7 @@ describe("auras.tracker", function()
   end)
 
   it("highlights a short time only once it has fallen", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(INCITE, "3"))
     assert.is_false(shown(tracker, "combatBuffs", INCITE).highlight)
     tracker.onTick(buffs(INCITE, "2"))
@@ -226,7 +226,7 @@ describe("auras.tracker", function()
   end)
 
   it("shows a seconds label that holds for 4 ticks as a count, with no timer or highlight", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(BLOODLUST, "5"))
     tracker.onTick(buffs(BLOODLUST, "4"))
     for _ = 1, 2 do
@@ -241,7 +241,7 @@ describe("auras.tracker", function()
   end)
 
   it("counts a minute label down by ticks inside its minute and resyncs when the label changes", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(ANTIFIRE, "6m"))
     assert.are.equal(419, shown(tracker, "upkeepBuffs", ANTIFIRE).left)
     for _ = 1, 10 do
@@ -259,7 +259,7 @@ describe("auras.tracker", function()
   end)
 
   it("shows every player debuff in bar order and every target debuff without a timer", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick({ buffs = {}, debuffs = { { sprite = STUN, label = "4" }, { sprite = 26402, label = "" } } })
     local rows = tracker.rows({}, { 30098, 30212 }, ALL)
     assert.are.same({ STUN, 26402 }, { rows.playerDebuffs[1].sprite, rows.playerDebuffs[2].sprite })
@@ -267,8 +267,8 @@ describe("auras.tracker", function()
     assert.are.same({ { sprite = 30098 }, { sprite = 30212 } }, rows.targetDebuffs)
   end)
 
-  it("gives a custom group the debuffs on you and on your target one at a time, each saying which", function()
-    local tracker = auras.tracker()
+  it("gives an added row the debuffs on you and on your target one at a time, each saying which", function()
+    local tracker = bufftimes.tracker()
     tracker.onTick({ buffs = {}, debuffs = { { sprite = STUN, label = "4" } } })
     assert.are.same({ "player", "4" }, { tracker.debuff(STUN).kind, tracker.debuff(STUN).text })
     local timers = { [30098] = { left = 33, full = 33 } }
@@ -280,7 +280,7 @@ describe("auras.tracker", function()
 
   it("counts a target debuff's stacks, with its time when it has one", function()
     local timers = { [30098] = { left = 33, full = 33 } }
-    local rows = auras.tracker().rows({}, { 30098, 30212, 30100 }, ALL, timers, { [30098] = 4, [30212] = 212 })
+    local rows = bufftimes.tracker().rows({}, { 30098, 30212, 30100 }, ALL, timers, { [30098] = 4, [30212] = 212 })
     local both, counted, neither = table.unpack(rows.targetDebuffs)
     assert.are.same({ "20", "4" }, { both.text, both.stacks })
     assert.are.same({ nil, "212" }, { counted.text, counted.stacks })
@@ -290,7 +290,7 @@ describe("auras.tracker", function()
   it("times a target debuff from its timer in ticks, as the game's bars show a time", function()
     local timers =
       { [30098] = { left = 33, full = 33 }, [30212] = { left = 4, full = 50 }, [14771] = { left = 200, full = 200 } }
-    local rows = auras.tracker().rows({}, { 30098, 30212, 14771, 30100 }, ALL, timers)
+    local rows = bufftimes.tracker().rows({}, { 30098, 30212, 14771, 30100 }, ALL, timers)
     local bloated, haunted, smoke, mark = table.unpack(rows.targetDebuffs)
     assert.are.same(
       { "20", 19.8, 19.8, 1.0, false },
@@ -302,7 +302,7 @@ describe("auras.tracker", function()
   end)
 
   it("holds at most 10 icons per row", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local reads = { buffs = {}, debuffs = {} }
     for i = 1, 12 do
       reads.debuffs[i] = { sprite = 1000 + i, label = "9" }
@@ -317,7 +317,7 @@ describe("auras.tracker", function()
   end)
 
   it("drops debuffs their row does not track", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick({ buffs = {}, debuffs = { { sprite = STUN, label = "4" }, { sprite = 26402, label = "9" } } })
     local function tracked(kind, sprite)
       return kind == "player" and sprite == STUN or sprite == 30098
@@ -331,7 +331,7 @@ describe("auras.tracker", function()
   end)
 
   it("keeps a missing Keep up buff's tile after the active upkeep buffs, with or without a target", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(14695, "5m"))
     local categories = { [tostring(ANTIFIRE)] = "upkeep", ["14695"] = "upkeep" }
     local keepUp = { [tostring(ANTIFIRE)] = true, ["14695"] = true }
@@ -343,7 +343,7 @@ describe("auras.tracker", function()
   end)
 
   it("keeps a family up with any of its members, and shows a missing family's tile under its member seen", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local salve = -49039
     tracker.onTick(buffs(salve, "6m"))
     local filters = {
@@ -351,7 +351,7 @@ describe("auras.tracker", function()
       shows = ALL.shows,
       keepUp = {},
       rank = ALL.rank,
-      missing = { families = { "overload", "antifire", "antipoison", "familiar" } },
+      families = { "overload", "antifire", "antipoison", "familiar" },
       seen = { overload = salve, antifire = ANTIFIRE, antipoison = salve },
     }
     assert.are.equal(1, #tracker.rows({}, {}, filters).upkeepBuffs)
@@ -365,7 +365,7 @@ describe("auras.tracker", function()
   end)
 
   it("calls a buff down once neither it nor another of its family runs", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     local salve = -49039
     tracker.onTick(buffs(salve, "6m"))
     assert.are.same({ false, false, true }, { tracker.down(salve), tracker.down(ANTIFIRE), tracker.down(30099) })
@@ -374,14 +374,14 @@ describe("auras.tracker", function()
   end)
 
   it("shows a missing family's tile with no target, from any row", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs())
     local filters = {
       tracked = ALL.tracked,
       shows = ALL.shows,
       keepUp = {},
       rank = ALL.rank,
-      missing = { families = { "antifire" } },
+      families = { "antifire" },
       seen = { antifire = ANTIFIRE },
     }
     assert.are.equal(1, #tracker.rows({}, {}, filters).upkeepBuffs)
@@ -389,7 +389,7 @@ describe("auras.tracker", function()
   end)
 
   it("orders each row by the sorted rank, after which unranked icons keep the bar's order", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(SONIC, "30", INCITE, "20", 20184, "10"))
     local ranks = { buffs = { [20184] = 1 }, target = { [30212] = 1, [30098] = 2 } }
     local filters = {
@@ -413,7 +413,7 @@ describe("auras.tracker", function()
   end)
 
   it("puts a missing Keep up buff's tile in its ranked place among the active upkeep buffs", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(14695, "5m"))
     local categories = { [tostring(ANTIFIRE)] = "upkeep", ["14695"] = "upkeep" }
     local ranks = { [ANTIFIRE] = 1, [14695] = 2 }
@@ -430,7 +430,7 @@ describe("auras.tracker", function()
   end)
 
   it("leaves out icons the weapon worn does not show, with the tile a missing Keep up buff would take", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick({
       buffs = { { sprite = BLOODLUST, label = "20" }, { sprite = SONIC, label = "20" } },
       debuffs = { { sprite = STUN, label = "5" } },
@@ -454,7 +454,7 @@ describe("auras.tracker", function()
   end)
 
   it("gives a running buff's model by its sprite, and nothing once it leaves the bar", function()
-    local tracker = auras.tracker()
+    local tracker = bufftimes.tracker()
     tracker.onTick(buffs(INCITE, "20<br>(3)"))
     assert.are.same(
       { "20", 20, "3" },

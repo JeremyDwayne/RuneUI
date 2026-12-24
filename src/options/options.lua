@@ -47,8 +47,8 @@ function options.create(root, deps)
       end,
       view = deps.view,
       label = function(element)
-        local group = saved.group(element) or saved.buffGroup(element)
-        return group and group.title
+        local record = saved.cooldownBar(element) or saved.addedBuffRow(element)
+        return record and record.title
       end,
       reset = dialogs.resetPositions,
       done = function()

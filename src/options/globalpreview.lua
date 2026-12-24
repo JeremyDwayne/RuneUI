@@ -5,7 +5,7 @@ local frames = require("src/track/frames")
 local framespreview = require("src/options/framespreview")
 local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local tooltip = require("src/ui/tooltip")
 
 local globalpreview = {}
@@ -38,8 +38,8 @@ end
 
 function globalpreview.create(layer, stage)
   local ctx = stage.ctx
-  local icons, proc = ctx.view.cooldownGroup(layer, tooltip.NONE), ctx.view.ammoIcon(layer)
-  icons.configure(savedgroups.bar({ size = SIZE, perRow = #TILES, readyBorder = true }))
+  local icons, proc = ctx.view.cooldownBar(layer, tooltip.NONE), ctx.view.ammoIcon(layer)
+  icons.configure(savedcooldownbars.bar({ size = SIZE, perRow = #TILES, readyBorder = true }))
   local bar = ctx.view.resourceBar(layer, "resource")
   local both, showBoth = framespreview.pair(layer, ctx.view)
   return {

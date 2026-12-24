@@ -1,5 +1,5 @@
--- A list of timer bars, one per buff, debuff or cooling ability, as src/elements/aurarow and
--- src/elements/cooldowngroup draw them when a src/settings/timerbars record shows bars. Each has its icon, name,
+-- A list of timer bars, one per buff, debuff or cooling ability, as src/elements/buffrow and
+-- src/elements/cooldownbar draw them when a src/settings/timerbars record shows bars. Each has its icon, name,
 -- stacks and time, and a fill that drains as a buff runs out or grows as an ability comes back. The list grows from
 -- its place the way its record says, and builds each bar on its first use.
 local boxborder = require("src/elements/boxborder")

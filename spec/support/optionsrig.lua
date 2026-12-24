@@ -45,7 +45,7 @@ function rig.deps(root, saved, changes)
     barAway = function()
       return false
     end,
-    auraInfo = function()
+    buffInfo = function()
       return {}
     end,
     readItem = function() end,

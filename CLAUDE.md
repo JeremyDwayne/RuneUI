@@ -48,7 +48,7 @@ Always:
 
 ## Writing code here
 
-- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `picklist` and `rowlist`, `src/options/rows` for the options' settings, `src/settings/fields` for reading saved values, `src/data/aurarows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
+- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `picklist` and `rowlist`, `src/options/rows` for the options' settings, `src/settings/fields` for reading saved values, `src/data/buffrows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
 - The second use of a block moves it to a shared module in the same pull request, in the lowest layer both can require.
 - A module does one job, which its first comment says along with how to use it. Split a function before it passes about 300 lines.
 - Write for a moderator who has never seen the plugin: plain names, short functions, and a comment where the client forces something odd, in game terms.

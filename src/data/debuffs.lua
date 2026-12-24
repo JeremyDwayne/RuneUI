@@ -1,5 +1,5 @@
 -- The debuffs on a target that RuneUI reads, times or tracks: one row each, for src/track/targeteffects,
--- src/track/auralists and src/track/buffmatch. Pure data.
+-- src/track/bufflists and src/track/buffmatch. Pure data.
 local ids = require("src/data/ids")
 
 -- In order of importance, as the target debuffs row shows them. varbit is a debuff's bit on the game's target panel,

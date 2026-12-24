@@ -87,16 +87,16 @@ describe("options pages", function()
       state = function()
         return { style = "necromancy", hands = "one", inCombat = false, hasTarget = false }
       end,
-      auraInfo = function()
+      buffInfo = function()
         return { name = "Haunted" }
       end,
     })
     saved = r.saved
-    local added = saved.addBuffGroup()
+    local added = saved.addBuffRow()
     for i, sprite in ipairs({ 101, 102, 103, 104 }) do
       saved.seeBuff(sprite)
-      saved.setAuraCategory(sprite, i % 2 == 0 and "upkeep" or "combat")
-      saved.setInBuffGroup(added, sprite, true)
+      saved.setBuffCategory(sprite, i % 2 == 0 and "upkeep" or "combat")
+      saved.setInBuffRow(added, sprite, true)
     end
     parts, ctx = rig.open(r)
   end)
@@ -135,17 +135,17 @@ describe("options pages", function()
   end)
 
   it("has a setting for all that is saved, but for what the HUD, a list or an icon strip sets", function()
-    local appearance, bars, left = saved.appearance(), saved.bars(), {}
+    local appearance, bars, left = saved.appearance(), saved.resourceBars(), {}
     -- What saves a setting, which of its arguments names it, and tables with every setting it saves.
     for name, saves in pairs({
       setAppearance = { 1, appearance },
       setElementLabel = { 1, appearance.labels },
-      setGroup = { 2, saved.group("major") },
-      setLabel = { 2, saved.group("major").labels },
-      setGroupTimer = { 2, saved.group("major").timers },
-      setAuraTimer = { 2, saved.auraTimers("combatBuffs") },
-      setBuffGroup = { 2, saved.buffGroup("buffs1") },
-      setBar = { 2, bars.resource, bars.souls, bars.ammoStacks, bars.castbar },
+      setCooldownBar = { 2, saved.cooldownBar("major") },
+      setCooldownBarLabel = { 2, saved.cooldownBar("major").labels },
+      setCooldownBarTimer = { 2, saved.cooldownBar("major").timers },
+      setBuffTimer = { 2, saved.buffTimers("combatBuffs") },
+      setBuffRow = { 2, saved.addedBuffRow("buffs1") },
+      setResourceBar = { 2, bars.resource, bars.souls, bars.ammoStacks, bars.castbar },
       setPartyTier = { 2, saved.partyTiers().duo },
       setPartyLabel = { 2, saved.partyTiers().duo.labels },
       setAmmo = { 2, saved.ammo().icon, saved.ammo().text },
@@ -171,9 +171,9 @@ describe("options pages", function()
     end
     local expected = {
       setAppearance = { "labels", "minimapLock", "minimapSpot", "minimapX", "minimapY", "outOfCombatPick" },
-      setGroup = { "keys", "labels", "shared", "styles", "timers", "title" },
+      setCooldownBar = { "keys", "labels", "shared", "styles", "timers", "title" },
       -- What only the timer bars of buffs and debuffs have.
-      setGroupTimer = {
+      setCooldownBarTimer = {
         "background",
         "border",
         "colourBy",
@@ -183,8 +183,8 @@ describe("options pages", function()
         "match",
         "shown",
       },
-      setBuffGroup = { "labels", "name", "sprites", "timers", "title" },
-      setBar = { "labels" },
+      setBuffRow = { "labels", "name", "sprites", "timers", "title" },
+      setResourceBar = { "labels" },
       setPartyTier = { "columns", "labels" },
       setAmmo = { "labels" },
     }
@@ -218,7 +218,7 @@ describe("options pages", function()
     end
     local layout = { "Display mode", "Icon size", "Icon spacing", "Grow direction", "Wrap", "Icons per row" }
     assert.are.same(layout, names("layout"))
-    saved.setGroupTimer("major", "show", "bars")
+    saved.setCooldownBarTimer("major", "show", "bars")
     assert.are.same({ "Display mode", "Width", "Height", "Grow direction", "Wrap", "Sort by time" }, names("layout"))
     assert.are.same({}, names("glows"))
   end)
@@ -233,7 +233,7 @@ describe("options pages", function()
     border(101).gear()[1].set(4)
     border(101).set("white")
     border().set("gold")
-    assert.are.same({ 0xffffff, 4 }, { saved.auraIcon(101).border.colour, saved.auraIcon(101).border.width })
+    assert.are.same({ 0xffffff, 4 }, { saved.buffIcon(101).border.colour, saved.buffIcon(101).border.width })
     border(101).set(border(101).choices[1].id)
     assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
   end)

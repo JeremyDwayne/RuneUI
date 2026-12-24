@@ -1047,9 +1047,9 @@ local function barReads(bar)
   return list
 end
 
--- The game's buff and debuff bars as src/track/auras reads them: { buffs, debuffs }, each a list of { sprite, label
+-- The game's buff and debuff bars as src/track/bufftimes reads them: { buffs, debuffs }, each a list of { sprite, label
 -- }.
-function adapter.auraReads()
+function adapter.buffReads()
   return { buffs = barReads(BUFF_BARS.buffs), debuffs = barReads(BUFF_BARS.debuffs) }
 end
 

@@ -4,11 +4,11 @@
 -- setLook takes a src/settings/style look and returns whether the bounds changed.
 local ammoicon = require("src/elements/ammoicon")
 local ammotext = require("src/elements/ammotext")
-local aurarow = require("src/elements/aurarow")
 local bardefs = require("src/settings/bardefs")
 local barfit = require("src/elements/barfit")
+local buffrow = require("src/elements/buffrow")
 local castbar = require("src/elements/castbar")
-local cooldowngroup = require("src/elements/cooldowngroup")
+local cooldownbar = require("src/elements/cooldownbar")
 local draw = require("src/ui/draw")
 local globalbar = require("src/elements/globalbar")
 local layout = require("src/lib/layout")
@@ -26,14 +26,14 @@ local view = {}
 view.tooltip = tooltip.create
 view.playerFrame = unitframe.player
 view.targetFrame = unitframe.target
-view.cooldownGroup = cooldowngroup.create
-view.auraRow = aurarow.create
+view.cooldownBar = cooldownbar.create
+view.buffRow = buffrow.create
 view.partyGrid = partyframe.create
 view.meter = meter.create
 view.ammoIcon = ammoicon.create
 view.ammoText = ammotext.create
 view.stackGroup = stackgroup.create
-view.AURA_STYLES = aurarow.STYLES
+view.BUFF_ROWS = buffrow.ROWS
 
 local RESOURCE_BARS = {
   global = globalbar.create,

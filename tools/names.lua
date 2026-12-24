@@ -7,8 +7,8 @@ local dumps = assert(arg[1], "usage: lua5.4 tools/names.lua <name dump folder>")
 
 -- The modules whose names resolve to numbers in specs. Other modules' names stay names in spec/support/fake_ui.
 local DATA = {
-  "track/auralists",
-  "track/auras",
+  "track/bufflists",
+  "track/bufftimes",
   "data/catalog",
   "data/presets",
   "game/interfaces",

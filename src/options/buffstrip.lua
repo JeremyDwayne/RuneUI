@@ -2,7 +2,7 @@
 local bufficons = require("src/options/bufficons")
 local iconstrip = require("src/options/iconstrip")
 local labels = require("src/settings/labels")
-local savedbuffgroups = require("src/settings/savedbuffgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
 local tileicon = require("src/settings/tileicon")
 local tooltip = require("src/ui/tooltip")
 local util = require("src/lib/util")
@@ -20,36 +20,36 @@ local UNKNOWN = id.Sprite.AIF_SEARCH_ICON_0
 local function drawer(layer, stage)
   local ctx, name = stage.ctx, stage.part.id
   -- def is how src/elements/view draws a built-in bar, nil for an added one.
-  local saved, def = ctx.saved, ctx.view.AURA_STYLES[name]
+  local saved, def = ctx.saved, ctx.view.BUFF_ROWS[name]
 
   -- What the element draws by in place of its look's size and labels, and the border of each kind of debuff.
   local record, borders = { labels = {} }, {}
   local function drawBy(size)
     record.size = size
-    for _, label in ipairs(tileicon.AURA_LABELS) do
+    for _, label in ipairs(tileicon.BUFF_LABELS) do
       record.labels[label.id] = bufficons.textSetting(saved, name, label.id)
     end
   end
   drawBy(bufficons.size(saved, name))
 
-  local aura = setmetatable({ name = name, align = "left", own = record, most = MOST }, { __index = def })
+  local row = setmetatable({ name = name, align = "left", added = record, most = MOST }, { __index = def })
   local bar = {
-    element = ctx.view.auraRow(layer, aura, tooltip.NONE, ctx.auraInfo, function(...)
-      return saved.auraBarColour(...)
+    element = ctx.view.buffRow(layer, row, tooltip.NONE, ctx.buffInfo, function(...)
+      return saved.buffTimerColour(...)
     end, function(sprite, entry)
-      return saved.auraIcon(entry or sprite)
+      return saved.buffIcon(entry or sprite)
     end),
   }
 
   function bar.asBars()
-    return saved.auraTimers(name).show == "bars"
+    return saved.buffTimers(name).show == "bars"
   end
 
   function bar.sizes()
     local look, size, texts = ctx.hudLook(), bufficons.size(saved, name), {}
     for _, entry in ipairs(stage.part.icons.list()) do
-      local art = saved.auraIcon(entry)
-      for _, label in ipairs(tileicon.AURA_LABELS) do
+      local art = saved.buffIcon(entry)
+      for _, label in ipairs(tileicon.BUFF_LABELS) do
         local setting = art and art.labels and art.labels[label.id] or bufficons.textSetting(saved, name, label.id)
         local points = label.id == "Time" and labels.timePoints(setting, look, size)
           or labels.points(setting, look, "small")
@@ -62,10 +62,10 @@ local function drawer(layer, stage)
   -- What entry, the ith on the strip, shows. The second is near its end, and so is the one being set while it has a
   -- border of its own for that.
   local function sample(entry, i, picked)
-    local full, art = LASTS[i % #LASTS + 1], saved.auraIcon(entry)
+    local full, art = LASTS[i % #LASTS + 1], saved.buffIcon(entry)
     return {
       sprite = bufficons.sprite(ctx, entry) or UNKNOWN,
-      kind = savedbuffgroups.debuffOf(entry),
+      kind = savedbuffrows.debuffOf(entry),
       kept = def == nil and saved.keepsUp(entry),
       text = tostring(LEFT),
       left = LEFT,
@@ -77,7 +77,7 @@ local function drawer(layer, stage)
   end
 
   function bar.show(entries, picked, size, per)
-    local timers, models = util.copy(saved.auraTimers(name)), {}
+    local timers, models = util.copy(saved.buffTimers(name)), {}
     timers.iconGrow, timers.iconsPer, timers.grow, timers.barsPer = "rightdown", per, "rightdown", per
     timers.width, timers.height = math.min(timers.width, size), math.min(timers.height, iconstrip.BAR_H)
     timers.match = false

@@ -1,4 +1,4 @@
--- An icon in its border over a background, as an aura row, a timer bar, a cooldown bar and the ammo icon draw one. A
+-- An icon in its border over a background, as a buff row, a timer bar, a cooldown bar and the ammo icon draw one. A
 -- debuff's has a dark line outside its border, so it stands out on any ground.
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")

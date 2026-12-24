@@ -15,40 +15,40 @@ local tileicons = require("src/settings/tileicons")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 
-local savedgroups = {}
+local savedcooldownbars = {}
 
 local indexOf = util.indexOf
 
 -- Combat styles a cooldown bar keeps a separate ability list for.
-savedgroups.STYLES = showrules.STYLES
+savedcooldownbars.STYLES = showrules.STYLES
 -- The hands a per-style bar can keep a style's own list for, beside the list it shows with any hands.
 local HANDS = { "two", "dual" }
 
 -- The id of style's list for hands: its own for "two" or "dual", else the style's.
-function savedgroups.listId(style, hands)
+function savedcooldownbars.listId(style, hands)
   return (hands == "two" or hands == "dual") and style .. "." .. hands or style
 end
 -- Which of a bar's abilities show: all of them, those ready to use or those on cooldown.
-savedgroups.ABILITIES = {
+savedcooldownbars.ABILITIES = {
   { id = "all", label = "All" },
   { id = "ready", label = "Ready" },
   { id = "cooling", label = "On cooldown" },
 }
 -- The ranges of a bar's icon size, icons per row and spacing, of its icons' opacity on cooldown and of the global
 -- cooldown wipe's, both in percent, and the longest title.
-savedgroups.SIZE = { min = 24, max = 56 }
-savedgroups.PER_ROW = { min = 1, max = 40 }
-savedgroups.GAP = { min = 0, max = 20 }
-savedgroups.COOLING = { min = 0, max = 100, step = 2 }
-savedgroups.SWIPE_OPACITY = { min = 10, max = 100, step = 5 }
-savedgroups.TITLE_MAX = 20
-local TITLE_MAX = savedgroups.TITLE_MAX
+savedcooldownbars.SIZE = { min = 24, max = 56 }
+savedcooldownbars.PER_ROW = { min = 1, max = 40 }
+savedcooldownbars.GAP = { min = 0, max = 20 }
+savedcooldownbars.COOLING = { min = 0, max = 100, step = 2 }
+savedcooldownbars.SWIPE_OPACITY = { min = 10, max = 100, step = 5 }
+savedcooldownbars.TITLE_MAX = 20
+local TITLE_MAX = savedcooldownbars.TITLE_MAX
 -- The store key of the added bars' names, and what a bar's name follows in its own key.
-savedgroups.INDEX = "bars"
-savedgroups.PREFIX = "bar/"
+savedcooldownbars.INDEX = "bars"
+savedcooldownbars.PREFIX = "bar/"
 -- Built-in cooldown bars in list order, with their default title and display settings. A shared bar
 -- shows one ability list with every style; the others keep one list per style.
-savedgroups.GROUPS = {
+savedcooldownbars.BUILT_IN = {
   { name = "major", title = "Major", size = 35, perRow = 9, grow = "centerdown", shared = false },
   { name = "rotation", title = "Rotation", size = 40, perRow = 9, grow = "centerdown", shared = false },
   { name = "utility", title = "Utility", size = 30, perRow = 8, grow = "centerdown", shared = true },
@@ -60,19 +60,19 @@ local CONJURES = { name = "custom2", title = "Conjures", size = 40, perRow = 8, 
 local LABEL_DEFAULTS = labeldefs.defaults(tileicon.LABELS)
 -- How an icon shows its ability's running buff: its time large in the running buff highlight's colour, with the
 -- highlight's border or over a bar that empties as it runs, or not at all.
-savedgroups.BUFF_STYLES = {
+savedcooldownbars.BUFF_STYLES = {
   { id = "large", label = "Inherit (Global)" },
   { id = "bar", label = "Duration bar" },
   { id = "off", label = "Off" },
 }
 -- The edge of an icon the bars of its charges, its stacks and its running buff's time are on.
-savedgroups.INDICATORS = {
+savedcooldownbars.INDICATORS = {
   { id = "top", label = "Top" },
   { id = "bottom", label = "Bottom" },
   { id = "left", label = "Left" },
   { id = "right", label = "Right" },
 }
--- The list a per-style group shows before any combat style is known.
+-- The list a per-style bar shows before any combat style is known.
 local NO_KEYS = {}
 
 -- The ability keys in a saved list, each kept once, in order.
@@ -97,51 +97,52 @@ local SETTINGS = {
       return util.title(value, TITLE_MAX)
     end,
   },
-  size = fields.number(savedgroups.SIZE),
-  perRow = fields.number(savedgroups.PER_ROW),
-  gap = fields.number(savedgroups.GAP, 2),
+  size = fields.number(savedcooldownbars.SIZE),
+  perRow = fields.number(savedcooldownbars.PER_ROW),
+  gap = fields.number(savedcooldownbars.GAP, 2),
   grow = fields.option(grows.ALL),
   shared = fields.bool(),
-  cooling = fields.number(savedgroups.COOLING, 38),
+  cooling = fields.number(savedcooldownbars.COOLING, 38),
   rule = { check = showrules.read },
-  abilities = fields.option(savedgroups.ABILITIES, "all"),
+  abilities = fields.option(savedcooldownbars.ABILITIES, "all"),
   readyBorder = fields.bool(false),
   readyFlash = fields.bool(false),
-  buffStyle = fields.option(savedgroups.BUFF_STYLES, "large"),
-  indicators = fields.option(savedgroups.INDICATORS, "top"),
+  buffStyle = fields.option(savedcooldownbars.BUFF_STYLES, "large"),
+  indicators = fields.option(savedcooldownbars.INDICATORS, "top"),
   buffRow = fields.bool(false),
   targetTime = fields.bool(true),
   swipe = fields.bool(true),
-  swipeOpacity = fields.strict(savedgroups.SWIPE_OPACITY, 45),
+  swipeOpacity = fields.strict(savedcooldownbars.SWIPE_OPACITY, 45),
   background = fields.colour({ "default" }, "default"),
   border = tileborder.field("default"),
 }
 
 -- A bar's record from saved, a stored table or nil, with default's or SETTINGS' value for anything missing or
 -- malformed: every SETTINGS field, labels, timers, its src/settings/timerbars record, keys and styles = { [list] = {
--- key } }, a list for each style and one for each style and HANDS, by savedgroups.listId. keys is the shared list.
-local function readGroup(saved, default)
+-- key } }, a list for each style and one for each style and HANDS, by savedcooldownbars.listId. keys is the shared
+-- list.
+local function readBar(saved, default)
   saved = util.tableOr(saved)
   local styles = util.tableOr(saved.styles)
-  local group = fields.read(SETTINGS, saved, default)
-  group.keys, group.styles, group.timers = stringsOnly(saved.keys), {}, timerbars.read(saved.timers)
+  local bar = fields.read(SETTINGS, saved, default)
+  bar.keys, bar.styles, bar.timers = stringsOnly(saved.keys), {}, timerbars.read(saved.timers)
   -- A bar saved before labels had settings kept whether it showed two of them under these.
   local older = { seconds = { on = saved.seconds }, keybind = { on = saved.keybinds } }
-  group.labels = labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
-  for _, style in ipairs(savedgroups.STYLES) do
-    group.styles[style] = stringsOnly(styles[style])
+  bar.labels = labels.read(saved.labels, labels.read(older, LABEL_DEFAULTS))
+  for _, style in ipairs(savedcooldownbars.STYLES) do
+    bar.styles[style] = stringsOnly(styles[style])
     for _, hands in ipairs(HANDS) do
-      local id = savedgroups.listId(style, hands)
-      group.styles[id] = stringsOnly(styles[id])
+      local id = savedcooldownbars.listId(style, hands)
+      bar.styles[id] = stringsOnly(styles[id])
     end
   end
-  return group
+  return bar
 end
 
 -- Whether one of a bar's lists holds an ability with a debuff in src/track/buffmatch.
-local function holdsDebuff(group)
-  local lists = { group.keys }
-  for _, list in pairs(group.styles) do
+local function holdsDebuff(bar)
+  local lists = { bar.keys }
+  for _, list in pairs(bar.styles) do
     lists[#lists + 1] = list
   end
   for _, list in ipairs(lists) do
@@ -155,31 +156,31 @@ local function holdsDebuff(group)
 end
 
 -- The number in an added bar's name, such as 7 for "custom7", or nil for any other name.
-function savedgroups.customNumber(name)
+function savedcooldownbars.customNumber(name)
   return type(name) == "string" and math.tointeger(tonumber(name:match("^custom(%d+)$"))) or nil
 end
 
 -- An added bar's title and settings to start with.
 local function customDefault(name)
-  local number = savedgroups.customNumber(name)
+  local number = savedcooldownbars.customNumber(name)
   return { title = "Bar " .. number, size = 36, perRow = 8, grow = "centerdown", shared = true }
 end
 
 -- The record of a bar with settings, and an added bar's default for each one left out.
-function savedgroups.bar(settings)
-  return readGroup(settings, customDefault("custom1"))
+function savedcooldownbars.bar(settings)
+  return readBar(settings, customDefault("custom1"))
 end
 
 -- The names of every bar store holds, or with added those names in place of the saved ones: the built-in ones, then
 -- the added ones in saved order.
-function savedgroups.saved(store, added)
+function savedcooldownbars.names(store, added)
   local names = {}
-  for _, default in ipairs(savedgroups.GROUPS) do
+  for _, default in ipairs(savedcooldownbars.BUILT_IN) do
     names[#names + 1] = default.name
   end
-  local saved = added or util.tableOr(util.tableOr(store.get(savedgroups.INDEX)).names)
+  local saved = added or util.tableOr(util.tableOr(store.get(savedcooldownbars.INDEX)).names)
   for _, name in ipairs(saved) do
-    if savedgroups.customNumber(name) ~= nil and indexOf(names, name) == nil then
+    if savedcooldownbars.customNumber(name) ~= nil and indexOf(names, name) == nil then
       names[#names + 1] = name
     end
   end
@@ -188,21 +189,21 @@ end
 
 -- The bars a new install starts with: the built-in ones holding their src/data/presets lists, Defensives and
 -- Conjures.
-local function presetGroups()
-  local groups = {}
-  for _, default in ipairs(savedgroups.GROUPS) do
-    groups[default.name] = readGroup(nil, default)
+local function presetBars()
+  local bars = {}
+  for _, default in ipairs(savedcooldownbars.BUILT_IN) do
+    bars[default.name] = readBar(nil, default)
   end
   for style, lists in pairs(presets.STYLES) do
     for name, keys in pairs(lists) do
-      groups[name].styles[style] = { table.unpack(keys) }
+      bars[name].styles[style] = { table.unpack(keys) }
     end
   end
-  groups.utility.keys = { table.unpack(presets.UTILITY) }
-  groups[DEFENSIVES.name] = readGroup({ keys = presets.DEFENSIVES }, DEFENSIVES)
+  bars.utility.keys = { table.unpack(presets.UTILITY) }
+  bars[DEFENSIVES.name] = readBar({ keys = presets.DEFENSIVES }, DEFENSIVES)
   local necromancy = { styles = { necromancy = true } }
-  groups[CONJURES.name] = readGroup({ keys = presets.CONJURES, rule = necromancy }, CONJURES)
-  return groups, { DEFENSIVES.name, CONJURES.name }
+  bars[CONJURES.name] = readBar({ keys = presets.CONJURES, rule = necromancy }, CONJURES)
+  return bars, { DEFENSIVES.name, CONJURES.name }
 end
 
 -- The list order of the bars names holds: a saved order of those same names, or names as they are.
@@ -220,27 +221,27 @@ end
 
 -- { [name] = record } of the bars store holds, the added ones' names in order, whether any were saved, and every
 -- bar's name in list order.
-local function readGroups(store)
-  local index = store.get(savedgroups.INDEX)
+local function readBars(store)
+  local index = store.get(savedcooldownbars.INDEX)
   if type(index) ~= "table" then
-    local groups, added = presetGroups()
-    return groups, added, false, readOrder(nil, savedgroups.saved(store, added))
+    local bars, added = presetBars()
+    return bars, added, false, readOrder(nil, savedcooldownbars.names(store, added))
   end
-  local groups, added = {}, {}
-  for i, name in ipairs(savedgroups.saved(store)) do
-    local default = savedgroups.GROUPS[i]
-    groups[name] = readGroup(store.get(savedgroups.PREFIX .. name), default or customDefault(name))
+  local bars, added = {}, {}
+  for i, name in ipairs(savedcooldownbars.names(store)) do
+    local default = savedcooldownbars.BUILT_IN[i]
+    bars[name] = readBar(store.get(savedcooldownbars.PREFIX .. name), default or customDefault(name))
     if default == nil then
       added[#added + 1] = name
     end
   end
-  return groups, added, true, readOrder(index.order, savedgroups.saved(store))
+  return bars, added, true, readOrder(index.order, savedcooldownbars.names(store))
 end
 
 -- Loads the bars from store, dropping malformed values.
-function savedgroups.load(store)
-  local groups, added, stored, order = readGroups(store)
-  local savedIndex = util.tableOr(store.get(savedgroups.INDEX))
+function savedcooldownbars.load(store)
+  local bars, added, stored, order = readBars(store)
+  local savedIndex = util.tableOr(store.get(savedcooldownbars.INDEX))
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(savedIndex.essence)
   local edit
@@ -251,7 +252,7 @@ function savedgroups.load(store)
 
   -- Saves the added bars' names, the specials used from an Essence of Finality and the changed icons.
   local function saveIndex()
-    store.set(savedgroups.INDEX, {
+    store.set(savedcooldownbars.INDEX, {
       names = added,
       order = order,
       essence = essence,
@@ -260,28 +261,28 @@ function savedgroups.load(store)
   end
 
   local function saveBar(name)
-    local out = labels.saving(groups[name], LABEL_DEFAULTS)
-    out.timers = timerbars.saving(groups[name].timers)
+    local out = labels.saving(bars[name], LABEL_DEFAULTS)
+    out.timers = timerbars.saving(bars[name].timers)
     -- A hands list left empty shows the style's, so it is not saved.
     out.styles = {}
-    for id, list in pairs(groups[name].styles) do
+    for id, list in pairs(bars[name].styles) do
       if #list > 0 or not id:find(".", 1, true) then
         out.styles[id] = list
       end
     end
-    store.set(savedgroups.PREFIX .. name, out)
+    store.set(savedcooldownbars.PREFIX .. name, out)
   end
 
   -- Saves the bar an id names, or for any other id the index, and all of them the first time anything is saved.
   edit = edits.new(function(id)
-    if stored and groups[id] then
+    if stored and bars[id] then
       saveBar(id)
       return
     end
     saveIndex()
     if not stored then
       stored = true
-      for name in pairs(groups) do
+      for name in pairs(bars) do
         saveBar(name)
       end
     end
@@ -289,18 +290,18 @@ function savedgroups.load(store)
 
   -- The list of name's bar that shows with style: its shared list, or style's own.
   local function listFor(name, style)
-    local group = groups[name]
-    return group.shared and group.keys or group.styles[style]
+    local bar = bars[name]
+    return bar.shared and bar.keys or bar.styles[style]
   end
 
-  -- Adds group as a new bar after every other and returns its name.
-  local function addNew(group)
+  -- Adds bar, a record or nil for an empty one, after every other and returns its name.
+  local function addNew(bar)
     local number = 0
     for _, name in ipairs(added) do
-      number = math.max(number, savedgroups.customNumber(name))
+      number = math.max(number, savedcooldownbars.customNumber(name))
     end
     local name = "custom" .. number + 1
-    groups[name] = group or readGroup(nil, customDefault(name))
+    bars[name] = bar or readBar(nil, customDefault(name))
     added[#added + 1] = name
     order[#order + 1] = name
     saveIndex()
@@ -310,15 +311,15 @@ function savedgroups.load(store)
 
   local s = {}
 
-  s.groupsVersion = edit.version
+  s.cooldownBarsVersion = edit.version
 
   -- Names of the bars in use, in the order the player put them in, a new one last.
-  function s.groupNames()
+  function s.cooldownBarNames()
     return { table.unpack(order) }
   end
 
   -- Moves name's bar to index in the list. Returns whether it moved.
-  function s.moveGroup(name, index)
+  function s.moveCooldownBar(name, index)
     local moved = util.move(order, indexOf(order, name), index)
     if moved then
       edit.changed("order")
@@ -327,78 +328,78 @@ function savedgroups.load(store)
   end
 
   -- name's bar as its SETTINGS fields, or nil for one not in use. Read only.
-  function s.group(name)
-    return groups[name]
+  function s.cooldownBar(name)
+    return bars[name]
   end
 
   -- Saves one of name's settings as its SETTINGS check takes it, or with preview shows it, and returns whether it
   -- changed, as edits.put.
-  function s.setGroup(name, field, value, preview)
-    local group = groups[name]
-    if group == nil or SETTINGS[field] == nil then
+  function s.setCooldownBar(name, field, value, preview)
+    local bar = bars[name]
+    if bar == nil or SETTINGS[field] == nil then
       return false
     end
     value = SETTINGS[field].check(value)
-    if field == "rule" and showrules.same(value, group.rule) then
-      value = group.rule
+    if field == "rule" and showrules.same(value, bar.rule) then
+      value = bar.rule
     end
-    return edit.put(name, group, field, value, preview)
+    return edit.put(name, bar, field, value, preview)
   end
 
   -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.
-  function s.setLabel(name, id, field, value, preview)
-    local group = groups[name]
-    return edit.put(name, group and group.labels[id], field, labels.check(field, value), preview)
+  function s.setCooldownBarLabel(name, id, field, value, preview)
+    local bar = bars[name]
+    return edit.put(name, bar and bar.labels[id], field, labels.check(field, value), preview)
   end
 
   -- Saves one field of name's src/settings/timerbars record, or with preview shows it, and returns whether it
   -- changed, as edits.put.
-  function s.setGroupTimer(name, field, value, preview)
-    local group = groups[name]
-    return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
+  function s.setCooldownBarTimer(name, field, value, preview)
+    local bar = bars[name]
+    return edit.put(name, bar and bar.timers, field, timerbars.check(field, value), preview)
   end
 
   -- Adds an empty bar with its labels, the way it shows a running buff and the edge of its stacks strip as Major's are,
   -- and returns its name.
-  function s.addGroup()
+  function s.addCooldownBar()
     local name = addNew()
-    local group, major = groups[name], groups.major
-    group.labels = labels.read(major.labels, LABEL_DEFAULTS)
-    group.buffStyle, group.indicators = major.buffStyle, major.indicators
+    local bar, major = bars[name], bars.major
+    bar.labels = labels.read(major.labels, LABEL_DEFAULTS)
+    bar.buffStyle, bar.indicators = major.buffStyle, major.indicators
     edit.changed(name)
     return name
   end
 
   -- Adds a copy of name's bar, abilities and settings included, and returns its name.
-  function s.duplicateGroup(name)
-    local group = groups[name]
-    local copy = readGroup(group, group)
-    copy.title = util.copyTitle(group.title, TITLE_MAX)
+  function s.duplicateCooldownBar(name)
+    local bar = bars[name]
+    local copy = readBar(bar, bar)
+    copy.title = util.copyTitle(bar.title, TITLE_MAX)
     return addNew(copy)
   end
 
   -- Deletes an added bar with its abilities. Built-in bars stay. Returns whether it was deleted.
-  function s.deleteGroup(name)
+  function s.deleteCooldownBar(name)
     local at = indexOf(added, name)
     if at == nil then
       return false
     end
     table.remove(added, at)
     table.remove(order, indexOf(order, name))
-    groups[name] = nil
-    store.delete(savedgroups.PREFIX .. name)
+    bars[name] = nil
+    store.delete(savedcooldownbars.PREFIX .. name)
     edit.changed("order")
     return true
   end
 
-  -- The keys name's group shows with style, empty for a per-style group while style is nil, or nil when name
+  -- The keys name's bar shows with style, empty for a per-style bar while style is nil, or nil when name
   -- is not in use. Read only.
-  function s.keys(name, style)
-    local group = groups[name]
-    if group == nil then
+  function s.barAbilities(name, style)
+    local bar = bars[name]
+    if bar == nil then
       return nil
     end
-    if not group.shared and style == nil then
+    if not bar.shared and style == nil then
       return NO_KEYS
     end
     return listFor(name, style)
@@ -406,22 +407,22 @@ function savedgroups.load(store)
 
   -- The keys name's bar shows with style and hands, as src/game/adapter.hands reads them: the style's list for those
   -- hands while it holds any, else the style's own. nil when name is not in use. Read only.
-  function s.shownKeys(name, style, hands)
-    local own = style ~= nil and s.keys(name, savedgroups.listId(style, hands))
+  function s.shownAbilities(name, style, hands)
+    local own = style ~= nil and s.barAbilities(name, savedcooldownbars.listId(style, hands))
     if own and #own > 0 then
       return own
     end
-    return s.keys(name, style)
+    return s.barAbilities(name, style)
   end
 
   -- Whether a bar that is on holds an ability whose debuff's time it shows, which needs the target read, worked out
   -- once for each change to the bars.
   local readsTarget, targetVersion = false, nil
-  function s.groupsReadTarget()
+  function s.cooldownBarsReadTarget()
     if targetVersion ~= edit.version() then
       targetVersion, readsTarget = edit.version(), false
-      for _, group in pairs(groups) do
-        readsTarget = readsTarget or group.on and group.targetTime and holdsDebuff(group)
+      for _, bar in pairs(bars) do
+        readsTarget = readsTarget or bar.on and bar.targetTime and holdsDebuff(bar)
       end
     end
     return readsTarget
@@ -429,7 +430,7 @@ function savedgroups.load(store)
 
   -- Adds key to the end of name's list for style, leaving every other bar as it is. Returns false, changing nothing,
   -- when the list holds it already.
-  function s.add(name, style, key)
+  function s.addAbility(name, style, key)
     local list = listFor(name, style)
     if indexOf(list, key) ~= nil then
       return false
@@ -440,7 +441,7 @@ function savedgroups.load(store)
   end
 
   -- Takes key out of name's list for style, leaving every other bar as it is.
-  function s.remove(name, style, key)
+  function s.removeAbility(name, style, key)
     local list = listFor(name, style)
     local at = indexOf(list, key)
     if at ~= nil then
@@ -450,7 +451,7 @@ function savedgroups.load(store)
   end
 
   -- Takes every key out of name's list for style.
-  function s.clear(name, style)
+  function s.clearAbilities(name, style)
     local list = listFor(name, style)
     for i = #list, 1, -1 do
       list[i] = nil
@@ -459,7 +460,7 @@ function savedgroups.load(store)
   end
 
   -- Moves key to index within name's list for style.
-  function s.move(name, style, key, index)
+  function s.moveAbility(name, style, key, index)
     local list = listFor(name, style)
     if util.move(list, indexOf(list, key), index) then
       edit.changed(name)
@@ -467,7 +468,7 @@ function savedgroups.load(store)
   end
 
   -- Swaps keys a and b within name's list for style.
-  function s.swap(name, style, a, b)
+  function s.swapAbilities(name, style, a, b)
     local list = listFor(name, style)
     local i = indexOf(list, a)
     local j = indexOf(list, b)
@@ -502,4 +503,4 @@ function savedgroups.load(store)
   return s
 end
 
-return savedgroups
+return savedcooldownbars

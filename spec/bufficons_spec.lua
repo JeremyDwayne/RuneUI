@@ -3,7 +3,7 @@
 local fake = require("spec/support/fake_ui")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
-local savedbuffgroups = require("src/settings/savedbuffgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
 
 describe("buff icons", function()
   local r, saved, room
@@ -12,7 +12,7 @@ describe("buff icons", function()
     fake.reset()
     room = true
     r = rig.create({
-      auraInfo = function(sprite)
+      buffInfo = function(sprite)
         return { name = "Buff " .. sprite }
       end,
       room = function()
@@ -21,7 +21,7 @@ describe("buff icons", function()
     })
     saved = r.saved
     for _, sprite in ipairs({ 101, 102, 103 }) do
-      saved.setAuraCategory(sprite, "combat")
+      saved.setBuffCategory(sprite, "combat")
     end
     r.window.open("buffs")
     rig.frame()
@@ -31,7 +31,7 @@ describe("buff icons", function()
     rig.drag(rig.icons()[2], 0, 0)
     assert.is_true(rig.shows("Buff 102", "Custom name"))
     rig.pick("Bar", "Upkeep buffs")
-    assert.are.equal("upkeep", saved.auras()["102"])
+    assert.are.equal("upkeep", saved.buffCategories()["102"])
     assert.are.equal(2, #rig.icons())
     assert.is_true(rig.shows("All icons", "Icon size"))
   end)
@@ -44,12 +44,12 @@ describe("buff icons", function()
     -- Those the player has met come after the ones RuneUI knows of.
     rig.drag(rig.icons()[#rig.icons()], 0, 0)
     rig.press("Remove")
-    assert.are.same({ "hidden", false }, { saved.auras()["101"], saved.tracked("player")["201"] })
+    assert.are.same({ "hidden", false }, { saved.buffCategories()["101"], saved.tracked("player")["201"] })
     rig.press("Hidden")
     assert.is_true(rig.shows("Buff 101", "Buff 201"))
     rig.press("Show")
     rig.press("Show")
-    assert.are.same({ "combat", true }, { saved.auras()["101"], saved.tracked("player")["201"] })
+    assert.are.same({ "combat", true }, { saved.buffCategories()["101"], saved.tracked("player")["201"] })
     assert.is_true(rig.shows("None"))
   end)
 
@@ -62,31 +62,31 @@ describe("buff icons", function()
   end)
 
   it("finds a buff on another bar, says which, and moves it", function()
-    saved.setAuraCategory(102, "upkeep")
+    saved.setBuffCategory(102, "upkeep")
     rig.press("+")
     rig.type("Find by name", "buff 102")
     assert.is_true(rig.shows("In Upkeep buffs"))
     rig.press("Add")
-    assert.are.equal("combat", saved.auras()["102"])
+    assert.are.equal("combat", saved.buffCategories()["102"])
     rig.press("Added")
-    assert.are.equal("hidden", saved.auras()["102"])
+    assert.are.equal("hidden", saved.buffCategories()["102"])
   end)
 
   it("fills a bar of the player's own with buffs, debuffs and abilities, each with the settings of its kind", function()
     rig.press("Combat buffs")
     rig.press("+ New bar")
-    local name = saved.buffGroupNames()[1]
+    local name = saved.addedBuffRowNames()[1]
     rig.press("+")
     for _, typed in ipairs({ "buff 101", "vulnerability", "resonance" }) do
       rig.type("Find by name", typed)
       rig.press("Add")
     end
     rig.escape()
-    local entries = saved.buffGroup(name).sprites
-    local debuff = savedbuffgroups.debuffOf(entries[2])
+    local entries = saved.addedBuffRow(name).sprites
+    local debuff = savedbuffrows.debuffOf(entries[2])
     assert.are.same({ 101, "target", "DEFENCE_RESONANCE" }, { entries[1], debuff, entries[3] })
     -- The buff stays on its own bar.
-    assert.are.equal("combat", saved.auras()["101"])
+    assert.are.equal("combat", saved.buffCategories()["101"])
     local kept = {}
     for i, icon in ipairs(rig.icons()) do
       rig.drag(icon, 0, 0)
@@ -97,7 +97,7 @@ describe("buff icons", function()
   end)
 
   it("adds nothing to one while the game has no room for its icon, and says so", function()
-    local name = saved.addBuffGroup()
+    local name = saved.addBuffRow()
     room = false
     r.window.open("buffs")
     rig.press("Combat buffs")
@@ -106,12 +106,12 @@ describe("buff icons", function()
     rig.type("Find by name", "buff 101")
     rig.press("Add")
     assert.is_true(rig.shows("The game has no room for more icons"))
-    assert.are.same({}, saved.buffGroup(name).sprites)
+    assert.are.same({}, saved.addedBuffRow(name).sprites)
   end)
 
   it("names the Bar of a buff the game has yet to show, once it is on a bar of the player's own", function()
-    local name = saved.addBuffGroup()
-    saved.setInBuffGroup(name, 999, true)
+    local name = saved.addBuffRow()
+    saved.setInBuffRow(name, 999, true)
     r.window.open("buffs")
     rig.press("Combat buffs")
     rig.press("Buff bar 1")
@@ -121,6 +121,6 @@ describe("buff icons", function()
     end)[1]
     assert.are.equal("Not seen yet", fake.chosen(list))
     rig.pick("Bar", "Upkeep buffs")
-    assert.are.equal("upkeep", saved.auras()["999"])
+    assert.are.equal("upkeep", saved.buffCategories()["999"])
   end)
 end)

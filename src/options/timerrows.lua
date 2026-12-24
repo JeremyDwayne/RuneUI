@@ -1,6 +1,6 @@
 -- The options rows for what shows as a list of timer bars, as a cooldown bar and a bar of buffs or debuffs can: the
 -- fields of its src/settings/timerbars record. source is { get(field), set(field, value, unsaved), kind, width }, kind
--- being "cooldown", or "aura" for buffs and debuffs, and width() how wide the bars of those draw, which can be as wide
+-- being "cooldown", or "buff" for buffs and debuffs, and width() how wide the bars of those draw, which can be as wide
 -- as what they are anchored to.
 local grows = require("src/lib/grows")
 local rows = require("src/options/rows")
@@ -48,7 +48,7 @@ end
 -- The Style rows but for those of the bars' icons. A bar with no colour of its own or of its combat style takes the
 -- fill colour.
 function timerrows.style(ctx, source)
-  local timer, buffs = rows.over(source.get, source.set), source.kind == "aura"
+  local timer, buffs = rows.over(source.get, source.set), source.kind == "buff"
   return {
     timer.pick("Bar style", "style", timerbars.STYLES),
     buffs and timer.pick("Colour by", "colourBy", timerbars.COLOUR_BY) or false,

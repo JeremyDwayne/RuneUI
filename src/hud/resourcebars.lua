@@ -73,7 +73,7 @@ function resourcebars.create(deps)
     packed = saved.groupedStacks()
     local grouped = false
     for _, def in ipairs(bardefs.BARS) do
-      local bar, element, model = saved.bars()[def.name], elements[def.name], models[def.name]
+      local bar, element, model = saved.resourceBars()[def.name], elements[def.name], models[def.name]
       local shows = state
       local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
       away[def.name] = model == nil or model.kept == true
@@ -116,7 +116,7 @@ function resourcebars.create(deps)
   -- Whether a bar shows only in combat, so the caller reads whether the player is.
   function bars.usesCombat()
     for _, def in ipairs(bardefs.BARS) do
-      local bar = saved.bars()[def.name]
+      local bar = saved.resourceBars()[def.name]
       if on.resourceBars and bar.on and bar.rule.show == "combat" then
         return true
       end

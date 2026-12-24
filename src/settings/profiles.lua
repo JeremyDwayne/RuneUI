@@ -7,7 +7,7 @@ local bardefs = require("src/settings/bardefs")
 local profilestring = require("src/settings/profilestring")
 local resetmodules = require("src/settings/resetmodules")
 local savedappearance = require("src/settings/savedappearance")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local util = require("src/lib/util")
 
 local profiles = {}
@@ -35,17 +35,17 @@ local function isOwn(key)
     return true
   end
   local name = type(key) == "string"
-    and key:sub(1, #savedgroups.PREFIX) == savedgroups.PREFIX
-    and key:sub(#savedgroups.PREFIX + 1)
+    and key:sub(1, #savedcooldownbars.PREFIX) == savedcooldownbars.PREFIX
+    and key:sub(#savedcooldownbars.PREFIX + 1)
   if not name then
     return false
   end
-  for _, group in ipairs(savedgroups.GROUPS) do
-    if group.name == name then
+  for _, bar in ipairs(savedcooldownbars.BUILT_IN) do
+    if bar.name == name then
       return true
     end
   end
-  return savedgroups.customNumber(name) ~= nil
+  return savedcooldownbars.customNumber(name) ~= nil
 end
 
 -- Whether a and b hold the same values, comparing tables by their contents.
@@ -90,7 +90,7 @@ local function toShare(from)
   for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
     data[key] = from.get(key)
   end
-  if data[savedgroups.INDEX] ~= nil then
+  if data[savedcooldownbars.INDEX] ~= nil then
     data.cooldownGroups = nil
   end
   if type(data.appearance) == "table" then

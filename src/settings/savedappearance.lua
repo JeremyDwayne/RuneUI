@@ -1,9 +1,9 @@
--- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', aura rows' and
+-- Saved appearance: the HUD's look and what of it shows, each field in FIELDS, with the unit frames', buff rows' and
 -- damage meter's labels, the adrenaline bar's marker percents and the recent custom colours. Pure: reads and writes
 -- go through a store with get(key) and set(key, table), so specs use a fake.
 local alerts = require("src/settings/alerts")
-local aurarows = require("src/data/aurarows")
 local autohide = require("src/settings/autohide")
+local buffrows = require("src/data/buffrows")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local frames = require("src/track/frames")
@@ -27,7 +27,7 @@ savedappearance.PRAYER_HEIGHT = { min = 1, max = 2000 }
 -- The damage meter's width, and how many ability rows it is tall.
 savedappearance.METER_WIDTH = { min = 240, max = 480 }
 savedappearance.METER_ROWS = { min = 1, max = 12 }
--- An own text size in points, as the nameplates and earlier aura rows take one.
+-- An own text size in points, which the nameplates take, and a save from before labels had settings for each buff row.
 savedappearance.TEXT_SIZE = { min = styling.ROLES.body + TEXT_STEP.min, max = styling.ROLES.body + TEXT_STEP.max }
 -- The sides of the target's nameplate its debuffs go on, and how many to a row.
 savedappearance.PLATE_SIDES = {
@@ -37,8 +37,8 @@ savedappearance.PLATE_SIDES = {
   { id = "right", label = "Right" },
 }
 savedappearance.PLATE_PER = { min = 1, max = 10 }
--- The range of an aura row's icon size, and of the icons on the target's nameplate.
-savedappearance.AURA_ICON = { min = 18, max = 56 }
+-- The range of a buff row's icon size, and of the icons on the target's nameplate.
+savedappearance.BUFF_ICON = { min = 18, max = 56 }
 -- The game's action bars, numbered 1 for the main bar to 5.
 savedappearance.ACTION_BARS = 5
 -- The percent an opacity moves by, the range of an action bar's, a game window's or a window colour's brightness,
@@ -135,7 +135,7 @@ savedappearance.FIELDS = {
     targetPlateSide = fields.option(savedappearance.PLATE_SIDES, "top"),
     targetPlateAlign = fields.option(labels.ALIGNS, "left"),
     targetPlatePer = fields.strict(savedappearance.PLATE_PER, 6),
-    targetPlateIcon = fields.strict(savedappearance.AURA_ICON, 30),
+    targetPlateIcon = fields.strict(savedappearance.BUFF_ICON, 30),
     -- Names a boss by the short name players use, such as Kerapac for Kerapac, the bound.
     shortBossNames = fields.bool(true),
     plateNameColour = fields.colour(styling.PLATE_COLOURS, "default"),
@@ -182,10 +182,10 @@ for bar = 1, savedappearance.ACTION_BARS do
   savedappearance.FIELDS.actionbars["fadeBar" .. bar] = fields.bool(false)
   savedappearance.FIELDS.actionbars["hoverBar" .. bar] = fields.bool(true)
 end
--- Whether each aura row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
-for _, row in ipairs(aurarows) do
+-- Whether each buff row shows, such as combatBuffs, and its icon size, such as combatBuffsIcon.
+for _, row in ipairs(buffrows) do
   savedappearance.FIELDS.buffs[row.name] = fields.bool(true)
-  savedappearance.FIELDS.buffs[row.name .. "Icon"] = fields.strict(savedappearance.AURA_ICON, row.icon)
+  savedappearance.FIELDS.buffs[row.name .. "Icon"] = fields.strict(savedappearance.BUFF_ICON, row.icon)
 end
 -- The font, text size and outline of each kind of nameplate, such as enemyPlateFont. The target's starts at the HUD's.
 for kind, default in pairs({
@@ -224,8 +224,8 @@ savedappearance.LABELS = {
   },
   buffs = {},
 }
-for _, row in ipairs(aurarows) do
-  for _, def in ipairs(tileicon.AURA_LABELS) do
+for _, row in ipairs(buffrows) do
+  for _, def in ipairs(tileicon.BUFF_LABELS) do
     table.insert(savedappearance.LABELS.buffs, { id = row.name .. def.id, default = def.default })
   end
 end
@@ -237,10 +237,10 @@ for _, group in pairs(savedappearance.LABELS) do
 end
 
 -- Each label's src/settings/labels setting by id, from saved, a stored appearance. One saved before labels had
--- settings kept the text size of each aura row's two under the row's name and Text.
+-- settings kept the text size of each buff row's two under the row's name and Text.
 local function readLabels(saved)
   local older = {}
-  for _, row in ipairs(aurarows) do
+  for _, row in ipairs(buffrows) do
     local text = { size = FIELDS.enemyPlateTextSize.check(saved[row.name .. "Text"]) }
     older[row.name .. "Time"], older[row.name .. "Stacks"] = text, text
   end

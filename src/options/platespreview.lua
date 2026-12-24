@@ -45,7 +45,7 @@ local function target(layer, stage)
     saved = ctx.saved,
     on = { targetPlate = true },
     hides = { targetPanel = true },
-    info = ctx.auraInfo,
+    info = ctx.buffInfo,
     place = function()
       local foot = side == "top" and stage.h - EDGE or side == "bottom" and 2 * EDGE or stage.h // 2 + EDGE // 2
       return (stage.w - targetplate.W) // 2, 0, targetplate.W, foot, true
@@ -56,7 +56,7 @@ local function target(layer, stage)
     side = ctx.saved.appearance().targetPlateSide
     shown.setLook(ctx.hudLook())
     shown.update(frames.target(TARGET))
-    shown.debuffs(DEBUFFS, ctx.saved.auraTimers("targetDebuffs"))
+    shown.debuffs(DEBUFFS, ctx.saved.buffTimers("targetDebuffs"))
     shown.follow()
   end
 end

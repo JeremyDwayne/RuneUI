@@ -1,14 +1,14 @@
 -- The Buffs and debuffs page: a tab for the bars of buffs and one for those of debuffs, whose icons
 -- src/options/bufficons lists, and one for what is hidden.
 local alerts = require("src/settings/alerts")
-local aurarows = require("src/data/aurarows")
 local bufficons = require("src/options/bufficons")
+local buffrows = require("src/data/buffrows")
 local buffstrip = require("src/options/buffstrip")
 local grows = require("src/lib/grows")
 local hiddenlists = require("src/options/hiddenlists")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
-local savedbuffgroups = require("src/settings/savedbuffgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
 local textrows = require("src/options/textrows")
 local tilelook = require("src/options/tilelook")
 local timerbars = require("src/settings/timerbars")
@@ -21,27 +21,27 @@ local DEFAULT = { id = "default", label = "Default" }
 local ICON_LINES = { DEFAULT, table.unpack(grows.ALL_LINES) }
 -- The bars that are built in, by name, and those of them that hold buffs, in the order the page lists them.
 local BUILT_IN = {}
-for _, def in ipairs(aurarows) do
+for _, def in ipairs(buffrows) do
   BUILT_IN[def.name] = def
 end
 local BUFFS = { "combatBuffs", "upkeepBuffs" }
 
--- Makers of rows for the src/settings/savedbuffgroups record of an added bar.
+-- Makers of rows for the src/settings/savedbuffrows record of an added bar.
 local function addedRows(ctx, name)
   return rows.over(function(field)
-    return ctx.saved.buffGroup(name)[field]
-  end, ctx.saves("setBuffGroup", name))
+    return ctx.saved.addedBuffRow(name)[field]
+  end, ctx.saves("setBuffRow", name))
 end
 
--- The rows of the bar called name, by section. def is its src/data/aurarows entry, or nil for an added one.
+-- The rows of the bar called name, by section. def is its src/data/buffrows entry, or nil for an added one.
 local function sections(ctx, name, def)
   local saved, hudRows = ctx.saved, ctx.hudRows
   local function get(field)
-    return saved.auraTimers(name)[field]
+    return saved.buffTimers(name)[field]
   end
-  local set = ctx.saves("setAuraTimer", name)
+  local set = ctx.saves("setBuffTimer", name)
   local timer = {
-    kind = "aura",
+    kind = "buff",
     get = get,
     set = set,
     width = function()
@@ -71,14 +71,14 @@ local function sections(ctx, name, def)
     unset = "default",
   }))
   local text = textrows.over(bufficons.texts(ctx, name))
-  local textOptions, stacksOptions = timerrows.textOptions(saved.auraTimers(name))
+  local textOptions, stacksOptions = timerrows.textOptions(saved.buffTimers(name))
   return {
     layout = {
       timerrows.mode(timer),
       rows.when(not asIcons, timerrows.layout(timer)),
       rows.when(asIcons, {
-        def and hudRows.number("Icon size", name .. "Icon", savedappearance.AURA_ICON)
-          or addedRows(ctx, name).number("Icon size", "size", savedappearance.AURA_ICON),
+        def and hudRows.number("Icon size", name .. "Icon", savedappearance.BUFF_ICON)
+          or addedRows(ctx, name).number("Icon size", "size", savedappearance.BUFF_ICON),
         rows.grow({
           noun = "Icons",
           lines = ICON_LINES,
@@ -140,11 +140,11 @@ local function bar(ctx, name)
     part.label, part.enable = def.label, ctx.switch("Enable bar", name)
     return part
   end
-  part.label, part.enable = saved.buffGroup(name).title, addedRows(ctx, name).tick("Enable bar", "on")
+  part.label, part.enable = saved.addedBuffRow(name).title, addedRows(ctx, name).tick("Enable bar", "on")
   part.rename = {
-    max = savedbuffgroups.TITLE_MAX,
+    max = savedbuffrows.TITLE_MAX,
     save = function(title)
-      ctx.saves("setBuffGroup", name)("title", title)
+      ctx.saves("setBuffRow", name)("title", title)
     end,
   }
   function part.duplicate()
@@ -152,14 +152,14 @@ local function bar(ctx, name)
     if why ~= nil then
       return nil, why
     end
-    local copy = saved.duplicateBuffGroup(name)
+    local copy = saved.duplicateBuffRow(name)
     ctx.changed()
     return copy
   end
   part.remove = {
     body = "This bar and its settings are deleted. Its buffs stay on their own bars.",
     run = function()
-      saved.deleteBuffGroup(name)
+      saved.deleteBuffRow(name)
       ctx.changed()
     end,
   }
@@ -170,7 +170,7 @@ function buffspage.create(ctx)
   local saved = ctx.saved
   local function buffs()
     local parts = {}
-    for _, names in ipairs({ BUFFS, saved.buffGroupNames() }) do
+    for _, names in ipairs({ BUFFS, saved.addedBuffRowNames() }) do
       for _, name in ipairs(names) do
         parts[#parts + 1] = bar(ctx, name)
       end
@@ -188,13 +188,13 @@ function buffspage.create(ctx)
         parts = buffs,
         fixed = #BUFFS,
         move = function(name, to)
-          saved.moveBuffGroup(name, to - #BUFFS)
+          saved.moveBuffRow(name, to - #BUFFS)
           ctx.changed()
         end,
         add = {
           label = "New bar",
           run = function()
-            local name = saved.addBuffGroup()
+            local name = saved.addBuffRow()
             ctx.changed()
             return name
           end,

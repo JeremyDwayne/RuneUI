@@ -274,7 +274,7 @@ describe("savedappearance", function()
     assert.are.equal("hide", savedappearance.load(store).appearance().outOfCombat)
   end)
 
-  it("saves each aura row's icon size and reads a bad one as its default", function()
+  it("saves each buff row's icon size and reads a bad one as its default", function()
     local store = fakeStore()
     local s = savedappearance.load(store)
     s.setAppearance("upkeepBuffsIcon", 40.0)
@@ -286,7 +286,7 @@ describe("savedappearance", function()
     assert.are.same({ 40, 30 }, { bad.combatBuffsIcon, bad.playerDebuffsIcon })
   end)
 
-  it("starts an aura row's time and stacks at the text size an earlier save gave the row", function()
+  it("starts a buff row's time and stacks at the text size an earlier save gave the row", function()
     local old = savedappearance.load(fakeStore({ appearance = { upkeepBuffsText = 15, combatBuffsText = "big" } }))
     local saved = old.appearance().labels
     assert.are.same({ 15, 15, "hud", "hud" }, {

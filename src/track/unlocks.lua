@@ -262,7 +262,7 @@ function unlocks.create(client)
 
   -- What the player still needs for the ability with key, in words such as "level 76 Attack and its ability codex", or
   -- nil once it is unlocked.
-  function u.missing(key)
+  function u.needsFor(key)
     return locked[key]
   end
 

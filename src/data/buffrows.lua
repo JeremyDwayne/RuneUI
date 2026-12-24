@@ -1,4 +1,5 @@
--- The rows of buffs and debuffs on the HUD, one entry each, from the back of the HUD to the front. Pure data.
+-- The built-in rows of buffs and debuffs, which the options call bars, one entry each, from the back of the HUD to the
+-- front. Pure data.
 --
 -- - name is the row's element and src/data/modules switch, which also keys its saved place, icon size and labels, and
 --   label what the settings and edit mode call it.

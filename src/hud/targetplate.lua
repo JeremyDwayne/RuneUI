@@ -43,8 +43,8 @@ function targetplate.create(root, deps)
   set(layer, "hidden", true)
   local bar = view.targetFrame(layer)
   -- They show no tooltip, as the cursor is on the target through a fight and Shift is part of many keybinds.
-  local icons = view.auraRow(layer, view.AURA_STYLES.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
-    return saved.auraIcon(sprite)
+  local icons = view.buffRow(layer, view.BUFF_ROWS.targetDebuffs, tooltip.NONE, deps.info, nil, function(sprite)
+    return saved.buffIcon(sprite)
   end)
   local p = { layer = layer }
   -- Whether there is a target to show, the name of a target that this names, or that the game's own panel does while
@@ -86,8 +86,8 @@ function targetplate.create(root, deps)
     bar.update(model)
   end
 
-  -- Shows src/track/auras models of the target's debuffs as the Target debuffs row draws them, but always as icons, of
-  -- the look's own size and place. timers is that row's src/settings/timerbars record.
+  -- Shows src/track/bufftimes models of the target's debuffs as the Target debuffs row draws them, but always as icons,
+  -- of the look's own size and place. timers is that row's src/settings/timerbars record.
   function p.debuffs(models, timers)
     shape.background, shape.border, shape.iconBar = timers.background, timers.border, timers.iconBar
     shape.alertBorder, shape.alertFlash = timers.alertBorder, timers.alertFlash
@@ -109,7 +109,7 @@ function targetplate.create(root, deps)
     for field, value in pairs(newLook) do
       own[field], iconLook[field] = value, value
     end
-    iconLook.auras = { targetDebuffs = { size = spot.size } }
+    iconLook.buffRows = { targetDebuffs = { size = spot.size } }
     own.fonts, own.family, own.step = text.fonts, text.family, text.step
     own.outline, own.shadow, own.labels = text.outline, text.shadow, hudparts.DEFAULT_LOOK.labels
     points = labels.points(own.labels.targetName, own, "body")

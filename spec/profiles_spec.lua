@@ -149,10 +149,10 @@ describe("profiles", function()
     function()
       local saved = settings.load(fakeStore())
       saved.setAppearance("playerHeight", 50)
-      saved.setBar("resource", "height", 20)
+      saved.setResourceBar("resource", "height", 20)
       local order = {}
       for sprite = 30000, 30099 do
-        saved.learnAura(sprite)
+        saved.learnBuff(sprite)
         order[#order + 1] = sprite
       end
       saved.setOrder("buffs", order)
@@ -162,28 +162,28 @@ describe("profiles", function()
       local back = settings.load(fakeStore())
       back.useProfile(back.importProfile(text, "Back"))
       assert.are.same(saved.appearance(), back.appearance())
-      assert.are.same(saved.bars(), back.bars())
+      assert.are.same(saved.resourceBars(), back.resourceBars())
     end
   )
 
-  it("exports a profile with two full custom buff groups and every row and bar as bars under the text limit", function()
+  it("exports a profile with two full added buff rows and everything as timer bars under the text limit", function()
     local saved = settings.load(fakeStore())
     for _, row in ipairs({ "combatBuffs", "upkeepBuffs", "playerDebuffs", "targetDebuffs" }) do
-      saved.setAuraTimer(row, "show", "bars")
-      saved.setAuraTimer(row, "colour", 0x123456)
+      saved.setBuffTimer(row, "show", "bars")
+      saved.setBuffTimer(row, "colour", 0x123456)
     end
-    for _, name in ipairs(saved.groupNames()) do
-      saved.setGroupTimer(name, "show", "bars")
-      saved.setGroupTimer(name, "style", "thin")
+    for _, name in ipairs(saved.cooldownBarNames()) do
+      saved.setCooldownBarTimer(name, "show", "bars")
+      saved.setCooldownBarTimer(name, "style", "thin")
     end
     for _ = 1, 2 do
-      local name = saved.addBuffGroup()
-      saved.setBuffGroup(name, "title", string.rep("w", 20))
+      local name = saved.addBuffRow()
+      saved.setBuffRow(name, "title", string.rep("w", 20))
       for sprite = 30000, 30011 do
-        saved.setInBuffGroup(name, sprite, true)
+        saved.setInBuffRow(name, sprite, true)
       end
-      saved.setAuraTimer(name, "show", "bars")
-      saved.setBuffGroupLabel(name, "Stacks", "colour", 0xabcdef)
+      saved.setBuffTimer(name, "show", "bars")
+      saved.setBuffRowLabel(name, "Stacks", "colour", 0xabcdef)
     end
     local text = saved.profiles().export(saved.profiles().active())
     assert.is_not_nil(text)

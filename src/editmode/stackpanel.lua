@@ -100,7 +100,7 @@ function stackpanel.create(root, deps)
   local function listed(combat)
     local out = {}
     for _, name in ipairs(saved.stackOrder()) do
-      local bar, def = saved.bars()[name], bardefs.BY_NAME[name]
+      local bar, def = saved.resourceBars()[name], bardefs.BY_NAME[name]
       if bar.on and showrules.hasStyle(bar.rule, combat) and (not def.untilWorn or saved.seenBars()[name]) then
         out[#out + 1] = name
       end
@@ -208,7 +208,7 @@ function stackpanel.create(root, deps)
       if name ~= nil then
         local def, alone = bardefs.BY_NAME[name], saved.stackAlone(name)
         local tint = style.STYLE_COLOURS[panel.style()] or def.rgb
-        set(r.chip, "rgb", style.colourRgb(saved.bars()[name].colour, def.rgb, tint))
+        set(r.chip, "rgb", style.colourRgb(saved.resourceBars()[name].colour, def.rgb, tint))
         set(r.title, "content", def.label)
         local away = def.keep ~= nil and deps.away(name)
         set(r.note, "content", alone and "on its own" or away and (def.ammo and "not in use" or "not worn") or "")

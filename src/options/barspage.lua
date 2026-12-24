@@ -30,12 +30,12 @@ local function bar(ctx, name)
   local stacks, fill, cast = def.kind == "stacks", def.kind == "fill", def.kind == "cast"
 
   local function record()
-    return saved.bars()[name]
+    return saved.resourceBars()[name]
   end
   local function get(field)
     return record()[field]
   end
-  local set = ctx.saves("setBar", name)
+  local set = ctx.saves("setResourceBar", name)
   local own = rows.over(get, set)
   local marks = rows.over(function(mark)
     return saved.markers()[mark]
@@ -70,7 +70,7 @@ local function bar(ctx, name)
       get = function(id)
         return record().labels[id]
       end,
-      set = ctx.saves("setBarLabel", name),
+      set = ctx.saves("setResourceBarLabel", name),
       points = function(_, step)
         return style.ROLES[def.role] + step
       end,

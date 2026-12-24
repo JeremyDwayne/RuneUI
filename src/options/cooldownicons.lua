@@ -9,7 +9,7 @@ local ids = require("src/data/ids")
 local pictures = require("src/options/pictures")
 local presets = require("src/data/presets")
 local rows = require("src/options/rows")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local showrules = require("src/track/showrules")
 local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
@@ -40,11 +40,11 @@ function cooldownicons.texts(ctx, name)
   return {
     appearance = saved.appearance(),
     get = function(id)
-      return saved.group(name).labels[id]
+      return saved.cooldownBar(name).labels[id]
     end,
-    set = ctx.saves("setLabel", name),
+    set = ctx.saves("setCooldownBarLabel", name),
     points = function(id, step)
-      return cooldowntile.points(id, saved.group(name).size, { step = step })
+      return cooldowntile.points(id, saved.cooldownBar(name).size, { step = step })
     end,
     onIcon = true,
   }
@@ -54,15 +54,15 @@ end
 local function finder(ctx, name, listId, start)
   local saved = ctx.saved
   local function holds(bar, key)
-    return util.indexOf(saved.keys(bar, listId()), key) ~= nil
+    return util.indexOf(saved.barAbilities(bar, listId()), key) ~= nil
   end
 
   -- "in Major and Utility", or how many bars when that is too long, or nil for none.
   local function where(key)
     local titles = {}
-    for _, bar in ipairs(saved.groupNames()) do
+    for _, bar in ipairs(saved.cooldownBarNames()) do
       if holds(bar, key) then
-        titles[#titles + 1] = saved.group(bar).title
+        titles[#titles + 1] = saved.cooldownBar(bar).title
       end
     end
     local line = "in " .. table.concat(titles, " and ")
@@ -74,14 +74,14 @@ local function finder(ctx, name, listId, start)
     if why then
       return why
     elseif not on then
-      saved.remove(name, listId(), key)
+      saved.removeAbility(name, listId(), key)
     else
       -- The name and icon are kept for when the game's books cannot be read. Ammo in use has no book.
       if row.struct ~= nil and saved.known()[key] == nil and presets.INFO[key] == nil then
         saved.learn(key, row.name, row.sprite)
         ctx.tracker.seed({ [key] = { name = row.name, icon = row.sprite, forms = row.forms } })
       end
-      saved.add(name, listId(), key)
+      saved.addAbility(name, listId(), key)
     end
     ctx.changed()
   end
@@ -103,8 +103,8 @@ local function finder(ctx, name, listId, start)
       return table.concat(facts, ", ")
     end,
     needs = function(row)
-      local missing = ctx.unlocks.missing(row.key)
-      return missing and "Needs " .. missing
+      local needs = ctx.unlocks.needsFor(row.key)
+      return needs and "Needs " .. needs
     end,
     picked = function(row)
       return holds(name, row.key)
@@ -121,14 +121,14 @@ function cooldownicons.create(ctx, name, listShown)
   local saved = ctx.saved
   local icons = {}
 
-  local function group()
-    return saved.group(name)
+  local function bar()
+    return saved.cooldownBar(name)
   end
   local function listId()
-    return savedgroups.listId(listShown.style, listShown.hands)
+    return savedcooldownbars.listId(listShown.style, listShown.hands)
   end
   local function anyHands()
-    return group().shared or listShown.hands == "any"
+    return bar().shared or listShown.hands == "any"
   end
   -- The ability the icon under key shows.
   local function shown(key)
@@ -137,7 +137,7 @@ function cooldownicons.create(ctx, name, listShown)
 
   -- The abilities in the list that shows, by key.
   function icons.list()
-    return saved.keys(name, listId())
+    return saved.barAbilities(name, listId())
   end
 
   function icons.empty()
@@ -173,42 +173,42 @@ function cooldownicons.create(ctx, name, listShown)
   -- What a small picture of the icon draws.
   function icons.picture(key)
     local art, shows = saved.tileIcon(shown(key)) or tileicon.DEFAULT, model(key)
-    local background = art.background or tileicon.held(group(), "background", saved.appearance().hudBorder)
+    local background = art.background or tileicon.held(bar(), "background", saved.appearance().hudBorder)
     return { icon = art.icon or shows.icon, initials = shows.initials, background = background }
   end
 
   -- Whether the player has yet to unlock the ability, and whether the game no longer has it.
   function icons.locked(key)
-    return ctx.unlocks.missing(shown(key)) ~= nil
+    return ctx.unlocks.needsFor(shown(key)) ~= nil
   end
   function icons.gone(key)
     return not ctx.book.available(shown(key))
   end
 
   function icons.waits(key, state)
-    local missing = ctx.unlocks.missing(shown(key))
-    if missing ~= nil then
-      return "needs " .. missing
+    local needs = ctx.unlocks.needsFor(shown(key))
+    if needs ~= nil then
+      return "needs " .. needs
     end
-    local needs = group().shared and presets.NEEDS_STYLE[key]
-    return needs and needs ~= state.style and "not using " .. needs or nil
+    local style = bar().shared and presets.NEEDS_STYLE[key]
+    return style and style ~= state.style and "not using " .. style or nil
   end
 
   function icons.find()
-    return finder(ctx, name, listId, not group().shared and showrules.STYLE_LABELS[listShown.style] or nil)
+    return finder(ctx, name, listId, not bar().shared and showrules.STYLE_LABELS[listShown.style] or nil)
   end
 
   function icons.remove(key)
-    saved.remove(name, listId(), key)
+    saved.removeAbility(name, listId(), key)
     ctx.changed()
   end
 
   function icons.drop(key, target)
     local action = editor.dropAction(icons.list(), key, target)
     if action ~= nil and action.op == "swap" then
-      saved.swap(name, listId(), key, action.other)
+      saved.swapAbilities(name, listId(), key, action.other)
     elseif action ~= nil then
-      saved.move(name, listId(), key, action.index)
+      saved.moveAbility(name, listId(), key, action.index)
     end
     ctx.changed()
   end
@@ -216,7 +216,7 @@ function cooldownicons.create(ctx, name, listShown)
   icons.clear = {
     body = "Every ability in this list comes off the bar.",
     run = function()
-      saved.clear(name, listId())
+      saved.clearAbilities(name, listId())
       ctx.changed()
     end,
   }
@@ -227,11 +227,11 @@ function cooldownicons.create(ctx, name, listShown)
     {
       choices = STYLES,
       get = function()
-        return group().shared and EVERY or listShown.style
+        return bar().shared and EVERY or listShown.style
       end,
       set = function(style)
         listShown.style = style ~= EVERY and style or listShown.style
-        saved.setGroup(name, "shared", style == EVERY)
+        saved.setCooldownBar(name, "shared", style == EVERY)
         ctx.changed()
       end,
       shows = function()
@@ -248,14 +248,14 @@ function cooldownicons.create(ctx, name, listShown)
         ctx.changed()
       end,
       shows = function()
-        return not group().shared
+        return not bar().shared
       end,
     },
   }
 
   -- The rows for what one ability has of its own. A bar's settings go for the rest.
   function icons.sections(key)
-    local ability, item, timers = shown(key), model(key).item, group().timers
+    local ability, item, timers = shown(key), model(key).item, bar().timers
     local asIcons = timers.show ~= "bars"
     local pictured = asIcons or timers.icon
     local textOptions, stacksOptions = timerrows.textOptions(timers)
@@ -270,7 +270,7 @@ function cooldownicons.create(ctx, name, listShown)
       follow = { background = INHERIT, border = INHERIT },
       get = own,
       above = function(field)
-        return tileicon.held(group(), field, saved.appearance().hudBorder)
+        return tileicon.held(bar(), field, saved.appearance().hudBorder)
       end,
       set = set,
     }))

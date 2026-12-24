@@ -269,7 +269,7 @@ presets.CONJURES = list({
   },
 })
 
--- The defensive abilities, from every style, by cooldown key: what a template's Defensives buff group shows while
+-- The defensive abilities, from every style, by cooldown key: what a template's Defensives buff row shows while
 -- their buffs run. Upkeep effects such as Darkness are not among them.
 presets.DAMAGE_REDUCTION = {
   "DEFENCE_RESONANCE",

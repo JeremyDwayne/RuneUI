@@ -226,18 +226,18 @@ describe("unlocks", function()
       "a Shattered Worlds reward",
       "the quest One Piercing Note",
     }, {
-      u.missing("NECROMANCY_SPECTRAL_SCYTHE"),
-      u.missing("STRENGTH_CHAOS_ROAR"),
-      u.missing("MAGIC_SMOKE_TENDRILS"),
-      u.missing("CONSTITUTION_STORM_SHARDS"),
-      u.missing("DEFENCE_NATURAL_INSTINCT"),
-      u.missing("ATTACK_BLADED_DIVE"),
-      u.missing("STRENGTH_FURY"),
-      u.missing("NECROMANCY_INVOKE_LORD_OF_BONES"),
-      u.missing("DEFENCE_AGGRESSION"),
-      u.missing("DEFENCE_DEVOTION"),
+      u.needsFor("NECROMANCY_SPECTRAL_SCYTHE"),
+      u.needsFor("STRENGTH_CHAOS_ROAR"),
+      u.needsFor("MAGIC_SMOKE_TENDRILS"),
+      u.needsFor("CONSTITUTION_STORM_SHARDS"),
+      u.needsFor("DEFENCE_NATURAL_INSTINCT"),
+      u.needsFor("ATTACK_BLADED_DIVE"),
+      u.needsFor("STRENGTH_FURY"),
+      u.needsFor("NECROMANCY_INVOKE_LORD_OF_BONES"),
+      u.needsFor("DEFENCE_AGGRESSION"),
+      u.needsFor("DEFENCE_DEVOTION"),
     })
-    assert.is_nil(u.missing("STRENGTH_BERSERK"))
+    assert.is_nil(u.needsFor("STRENGTH_BERSERK"))
     -- The version changes with what is unlocked, not with every read.
     local version = u.version()
     u.refresh()
@@ -247,7 +247,7 @@ describe("unlocks", function()
     end
     u.refresh()
     assert.are_not.equal(version, u.version())
-    assert.is_nil(u.missing("DEFENCE_DEVOTION"))
+    assert.is_nil(u.needsFor("DEFENCE_DEVOTION"))
   end)
 
   it("says whether the player has an ability's greater form, or nil where no var says", function()

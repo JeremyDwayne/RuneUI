@@ -1,16 +1,16 @@
--- Sample models and elements the HUD element specs share: ready cooldown tiles, a configured cooldown group, a
+-- Sample models and elements the HUD element specs share: ready cooldown tiles, a configured cooldown bar, a
 -- combat buffs row, the Asphyxiate channel, a combat buff with time left, a look from the default appearance
 -- with changes, and ways to find a bar's marks and a label among the fake's components.
 local fake = require("spec/support/fake_ui")
+local abilitybook = require("src/track/abilitybook")
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local hudparts = require("src/elements/hudparts")
-local savedappearance = require("src/settings/savedappearance")
-local style = require("src/settings/style")
-local abilitybook = require("src/track/abilitybook")
 local party = require("src/track/party")
 local presets = require("src/data/presets")
-local savedgroups = require("src/settings/savedgroups")
+local savedappearance = require("src/settings/savedappearance")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
+local style = require("src/settings/style")
 local view = require("src/elements/view")
 
 local samples = {}
@@ -65,7 +65,7 @@ function samples.pick(name)
   error("no dropdown lists " .. name)
 end
 
--- n ready tiles for a cooldown group.
+-- n ready tiles for a cooldown bar.
 function samples.readyTiles(n)
   local out = {}
   for i = 1, n do
@@ -93,17 +93,17 @@ function samples.book()
   })
 end
 
--- A cooldown group with display settings of size px tiles, perRow to a row, growing in grow.
-function samples.group(size, perRow, grow, root, tooltip)
-  local g = view.cooldownGroup(root or fake.component(), tooltip or view.tooltip(fake.component()))
-  g.configure(savedgroups.bar({ size = size, perRow = perRow or 7, grow = grow }))
-  return g
+-- A cooldown bar with display settings of size px tiles, perRow to a row, growing in grow.
+function samples.cooldownBar(size, perRow, grow, root, tooltip)
+  local bar = view.cooldownBar(root or fake.component(), tooltip or view.tooltip(fake.component()))
+  bar.configure(savedcooldownbars.bar({ size = size, perRow = perRow or 7, grow = grow }))
+  return bar
 end
 
--- A combat buffs row, or name's, whose tooltip names nothing without info, and art as view.auraRow takes it.
-function samples.auraRow(info, art, name)
+-- A combat buffs row, or name's, whose tooltip names nothing without info, and art as view.buffRow takes it.
+function samples.buffRow(info, art, name)
   local tooltip = view.tooltip(fake.component())
-  return view.auraRow(fake.component(), view.AURA_STYLES[name or "combatBuffs"], tooltip, info or function()
+  return view.buffRow(fake.component(), view.BUFF_ROWS[name or "combatBuffs"], tooltip, info or function()
     return {}
   end, nil, art)
 end
@@ -120,7 +120,7 @@ function samples.asphyxiate(start, ticksLeft)
   }
 end
 
--- The src/track/auras models of one 20 s combat buff with 5 stacks and left seconds left.
+-- The src/track/bufftimes models of one 20 s combat buff with 5 stacks and left seconds left.
 function samples.incite(left)
   return {
     {

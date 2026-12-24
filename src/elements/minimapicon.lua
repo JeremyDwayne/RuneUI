@@ -4,8 +4,8 @@
 -- stays where it was put. src/game/menus adds the ribbon's switches to the game's right click menu over it, one of
 -- which hides it.
 local draw = require("src/ui/draw")
-local hudparts = require("src/elements/hudparts")
 local grab = require("src/ui/grab")
+local hudparts = require("src/elements/hudparts")
 
 local minimapicon = {}
 

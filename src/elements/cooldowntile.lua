@@ -105,7 +105,7 @@ local function labelStyle(id, setting, size, look)
   return text, id ~= "buff" and look.outline and style.outlineFont(text.font) == nil
 end
 
--- What the tiles of a group showing display, a src/settings/savedgroups record, draw by in look: each label's
+-- What the tiles of a bar showing display, a src/settings/savedcooldownbars record, draw by in look: each label's
 -- labelStyle by id, and its background and border. Also returns whether a label, or the initials, needs a copy of its
 -- text on each side for its outline.
 function cooldowntile.styles(display, look)
@@ -122,7 +122,7 @@ function cooldowntile.styles(display, look)
   return out, edged
 end
 
--- styles, a group's cooldowntile.styles, with the background, border and labels art, a src/settings/tileicon record,
+-- styles, a bar's cooldowntile.styles, with the background, border and labels art, a src/settings/tileicon record,
 -- has of its own, and whether one of those labels needs copies for its outline, for a size pixel tile in look.
 function cooldowntile.ownStyles(styles, art, size, look)
   local out, edged = util.copy(styles), false
@@ -139,6 +139,15 @@ end
 -- Builds one cooldown tile, a src/elements/icontile, or returns nil when the client refuses a component. What few tiles
 -- show, such as initials, a count and a bar, is built when first needed. edged builds labels that can take an outline,
 -- clipped an icon that can zoom, and swiped the global cooldown's wipe.
+--
+-- Beside its components and what icontile.place sets, a tile holds, as last shown:
+--   x, y, visible            where its bar puts it, and whether it shows
+--   remaining, secondsShown  its cooldown's seconds left at the server tick, nil for none, and those its label says
+--   cooling                  what it shows while it cools, which its bar flashes once ready
+--   barEdge, lift            the edge its bars are along, and how far in a label there sits
+--   keyed, counted, named    the styles of a keybind and count on the icon, and how far down a name at its top goes
+--   queued, lightOn          whether its queued border shows, and the light on a running buff's
+--   swipeStart, swipeLength  the global cooldown its wipe last ran for
 function cooldowntile.create(layer, edged, clipped, swiped)
   local parts
   local whole = draw.whole(function()
@@ -338,46 +347,46 @@ end
 -- keybind is where its label is, or at the top right with no label on the icon. The canvas is built on the tile's
 -- first press, and redrawn only for another size, keybind, colour or label style.
 function cooldowntile.showPressed(parts, keybind, rgb)
-  local lit = parts.lit
+  local canvas = parts.pressed
   if keybind == nil then
-    if lit ~= nil then
-      set(lit, "hidden", true)
+    if canvas ~= nil then
+      set(canvas, "hidden", true)
     end
     return
   end
-  if lit == nil then
-    lit = addPart(parts, draw.new(ui.Canvas, parts.layer))
-    parts.lit = lit
+  if canvas == nil then
+    canvas = addPart(parts, draw.new(ui.Canvas, parts.layer))
+    parts.pressed = canvas
   end
-  pos(lit, parts.left, parts.top)
+  pos(canvas, parts.left, parts.top)
   local size, keyed = parts.side, parts.keyed
-  if draw.stale(lit, size, keybind, keyed, rgb) then
+  if draw.stale(canvas, size, keybind, keyed, rgb) then
     local solid = draw.rgba(rgb)
-    draw.size(lit, size, size)
-    lit:Clear()
-    lit:AddRectangle(0, 0, size, size, draw.rgba(colour.with(rgb, math.floor(colour.opacity(rgb) * WASH))))
-    highlight.frame(lit, 0, 0, size, size, 1, solid)
+    draw.size(canvas, size, size)
+    canvas:Clear()
+    canvas:AddRectangle(0, 0, size, size, draw.rgba(colour.with(rgb, math.floor(colour.opacity(rgb) * WASH))))
+    highlight.frame(canvas, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     local place = keyed ~= nil and not keyed.outside and keyed.place or 3
     local dx, dy = labels.inward(place, parts.barEdge, pastBar(parts, tilebars.LIT))
     local x, y = (size - w) * ((place - 1) % 3) // 2 + dx, (size - KEY_H) * ((place - 1) // 3) // 2 + dy
-    lit:AddRectangle(x, y, w, KEY_H, solid)
+    canvas:AddRectangle(x, y, w, KEY_H, solid)
     local dark = style.dark(rgb)
     local textRgb = dark and COLOURS.border or COLOURS.highlight
-    draw.addEdgedText(lit, x, y, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
+    draw.addEdgedText(canvas, x, y, w, KEY_H, keybind, FONTS.small, textRgb, dark and rgb or COLOURS.border)
   end
-  set(lit, "hidden", false)
+  set(canvas, "hidden", false)
 end
 
 -- Shows a cooling tile's whole seconds left, since seconds after the server tick its model was read at, rounded
 -- up so it reads 1 until the tick that readies it. Returns whether the label changed.
 local function showSeconds(parts, since)
-  local shown = util.secondsLeft(parts.remaining, since)
-  if shown == parts.shown then
+  local left = util.secondsLeft(parts.remaining, since)
+  if left == parts.secondsShown then
     return false
   end
-  parts.shown = shown
-  set(parts.seconds, "content", tostring(shown))
+  parts.secondsShown = left
+  set(parts.seconds, "content", tostring(left))
   return true
 end
 
@@ -431,7 +440,7 @@ local function showLabel(parts, key, r, content, look, rgb)
   styleFont(label, font, look, false, r.rgb or rgb, r.fonts ~= nil)
 end
 
--- The src/track/auras upkeep state a tile of model shows, or nil: a debuff's while the group shows debuffs on the
+-- The src/track/bufftimes upkeep state a tile of model shows, or nil: a debuff's while the bar shows debuffs on the
 -- target, and the spirits' while it shows running buffs.
 function cooldowntile.upkeep(model, display)
   if buffmatch.DEBUFFS[model.key] ~= nil then
@@ -518,8 +527,8 @@ local function showName(parts, model, styles, typed, timed, look, rgb)
   showLabel(parts, "name", r, name, look, rgb)
 end
 
--- Shows a src/track/cooldowns tile model on a tile, at the x and y its parts hold. shown is what every tile of its
--- group draws by: { display, look, since, global, clock }, the group's src/settings/savedgroups record, a
+-- Shows a src/track/cooldowns tile model on a tile, at the x and y its parts hold. shown is what every tile of its bar
+-- draws by: { display, look, since, global, clock }, the bar's src/settings/savedcooldownbars record, a
 -- src/settings/style look, the seconds since the server tick the models were read at, the global cooldown running or
 -- nil, and how far the light on running buffs' borders is. styles are the tile's cooldowntile.styles or ownStyles, and
 -- art a src/settings/tileicon record of how the player changed the icon, or nil.
@@ -561,7 +570,7 @@ function cooldowntile.show(parts, model, shown, styles, art)
   set(parts.keybind, "alpha", labelAlpha)
   -- The time of a buff, or of a debuff on the target, takes the cooldown's place.
   local timed = buff ~= nil or debuff ~= nil and debuff.text ~= nil and styles.buff.on
-  local seconds = not model.ready and not timed and parts.shown and tostring(parts.shown) or nil
+  local seconds = not model.ready and not timed and parts.secondsShown and tostring(parts.secondsShown) or nil
   showLabel(parts, "seconds", styles.seconds, seconds, look)
   showLabel(parts, "count", styles.count, count, look)
   showName(parts, model, styles, art and art.text, timed, look, labelColour)
@@ -575,13 +584,13 @@ function cooldowntile.show(parts, model, shown, styles, art)
   local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
   showRunning(parts, shown, buff ~= nil, barred, upkeep, alert)
   -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.
-  local run, lit = look.highlights.run.rgb, look.text
+  local run, timeColour = look.highlights.run.rgb, look.text
   if upkeep == nil and buff ~= nil then
-    lit = run
+    timeColour = run
   elseif upkeep == "ending" and alert ~= nil then
-    lit = colour.plain(alert.colour)
+    timeColour = colour.plain(alert.colour)
   end
-  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, lit)
+  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, timeColour)
   tilebars.drain(parts, drain, run)
   showLock(parts, model.locked)
 end

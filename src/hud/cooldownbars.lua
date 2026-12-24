@@ -1,4 +1,4 @@
--- The cooldown bars on the HUD: one src/elements/cooldowngroup element for each saved bar, made when the bar is added
+-- The cooldown bars on the HUD: one src/elements/cooldownbar element for each saved bar, made when the bar is added
 -- and destroyed with it, showing as its rule says and holding only the abilities the player has unlocked or an action
 -- bar holds, with the special attacks and items only while an action bar holds them, and Barge on a bar every style
 -- shares only with a melee weapon. The elements sit in the HUD's element table under the bars' names, so view.arrange
@@ -21,7 +21,7 @@ local LEAST = { rotation = 4 }
 
 -- deps: { elements = the HUD's elements by name, saved = src/settings/settings, on = the src/data/modules table
 -- main.lua refills, tracker = src/track/cooldowns tracker, book = src/track/abilitybook, create() returning a new
--- src/elements/cooldowngroup in the current look }. Returns { update, step, press, usesCombat, holdsAmmo, hidden }:
+-- src/elements/cooldownbar in the current look }. Returns { update, step, press, usesCombat, holdsAmmo, hidden }:
 -- hidden holds as keys the sprites of the buffs the buff rows leave out, because an icon on a bar whose setting says so
 -- shows its time.
 function cooldownbars.create(deps)
@@ -44,18 +44,18 @@ function cooldownbars.create(deps)
 
   -- Makes the elements match the saved bars and their settings. Returns whether one came, went or changed its bounds.
   local function match()
-    if matched == saved.groupsVersion() then
+    if matched == saved.cooldownBarsVersion() then
       return false
     end
-    matched = saved.groupsVersion()
-    local wanted = saved.groupNames()
+    matched = saved.cooldownBarsVersion()
+    local wanted = saved.cooldownBarNames()
     local moved = view.match(elements, names, wanted, deps.create)
     names = wanted
     combat = false
     for _, name in ipairs(names) do
-      local group, element = saved.group(name), elements[name]
-      combat = combat or group.on and group.rule.show == "combat"
-      moved = element.configure(group) or moved
+      local record, element = saved.cooldownBar(name), elements[name]
+      combat = combat or record.on and record.rule.show == "combat"
+      moved = element.configure(record) or moved
       element.press(pressed)
       element.retry()
     end
@@ -69,8 +69,8 @@ function cooldownbars.create(deps)
       keys = {}
     end
     if keys[name] == nil then
-      local list, held = {}, saved.shownKeys(name, style, hands)
-      local least, grow, shared = LEAST[name] or 0, saved.group(name).grow, saved.group(name).shared
+      local list, held = {}, saved.shownAbilities(name, style, hands)
+      local least, grow, shared = LEAST[name] or 0, saved.cooldownBar(name).grow, saved.cooldownBar(name).shared
       elements[name].least = grows.BY_ID[grow].column and math.min(least, #held) or least
       for _, tileKey in ipairs(held) do
         local key = cooldowns.forHands(tileKey, hands)
@@ -104,7 +104,7 @@ function cooldownbars.create(deps)
 
   -- Redraws every bar for state, a src/track/showrules state whose style picks each bar's list. reads holds since,
   -- the seconds since the server tick, slots, stacks, queued, buffs and debuffs as src/track/cooldowns tiles takes
-  -- them, ammo, the src/track/ammo model the Ammo in use tile shows, and global as src/elements/cooldowngroup takes
+  -- them, ammo, the src/track/ammo model the Ammo in use tile shows, and global as src/elements/cooldownbar takes
   -- it. sample draws the src/track/samplefight in their place, and says what the player still needs for an ability. A
   -- bar its rule hides keeps its room, and one that is off, as all are with their module, has none. While configuring,
   -- one with no icon to show has the room of one, for edit mode to move it by. Returns whether bounds changed.
@@ -122,7 +122,7 @@ function cooldownbars.create(deps)
       bars.hidden[sprite] = nil
     end
     for _, name in ipairs(names) do
-      local group, element = saved.group(name), elements[name]
+      local record, element = saved.cooldownBar(name), elements[name]
       if swapped then
         element.settle()
       end
@@ -133,16 +133,16 @@ function cooldownbars.create(deps)
       element.roomy = state.configuring == true
       local list = withSlots(keysOf(name, state.style, state.hands), reads.slots, reads.sample)
       local changed
-      if not (on.cooldownBars and group.on) then
+      if not (on.cooldownBars and record.on) then
         changed = element.conceal(nil)
-      elseif showrules.passes(group.rule, state) then
+      elseif showrules.passes(record.rule, state) then
         local debuffs = state.hasTarget and reads.debuffs or nil
         local tiles = tracker.tiles(list, reads.slots, reads.stacks, reads.queued, models, reads.buffs, debuffs)
         if reads.sample ~= nil then
           tiles = samplefight.tiles(tiles, reads.sample)
         end
         changed = element.update(tiles, reads.since, reads.global)
-        if not group.buffRow then
+        if not record.buffRow then
           for sprite in pairs(element.shownBuffs) do
             bars.hidden[sprite] = true
           end
@@ -174,11 +174,11 @@ function cooldownbars.create(deps)
   -- bars version, style and hands it was last worked out for.
   local ammoHeld, ammoVersion, ammoStyle, ammoHands = false, nil, nil, nil
   function bars.holdsAmmo(style, hands)
-    if ammoVersion ~= saved.groupsVersion() or ammoStyle ~= style or ammoHands ~= hands then
-      ammoVersion, ammoStyle, ammoHands = saved.groupsVersion(), style, hands
+    if ammoVersion ~= saved.cooldownBarsVersion() or ammoStyle ~= style or ammoHands ~= hands then
+      ammoVersion, ammoStyle, ammoHands = saved.cooldownBarsVersion(), style, hands
       ammoHeld = false
-      for _, name in ipairs(saved.groupNames()) do
-        local shown = saved.group(name).on and saved.shownKeys(name, style, hands) or {}
+      for _, name in ipairs(saved.cooldownBarNames()) do
+        local shown = saved.cooldownBar(name).on and saved.shownAbilities(name, style, hands) or {}
         ammoHeld = ammoHeld or util.indexOf(shown, ammo.KEY) ~= nil
       end
     end

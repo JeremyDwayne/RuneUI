@@ -8,8 +8,8 @@ local showrules = require("src/track/showrules")
 local ammouse = {}
 
 -- deps: { saved = src/settings/settings, on = the src/data/modules table main.lua refills, elements = the HUD's
--- elements by name, tracker = a src/track/cooldowns tracker, buffs = a src/track/auras tracker, holdsAmmo(style, hands)
--- = whether a cooldown bar shows the Ammo in use tile, state = main.lua's { sample } }.
+-- elements by name, tracker = a src/track/cooldowns tracker, buffs = a src/track/bufftimes tracker, holdsAmmo(style,
+-- hands) = whether a cooldown bar shows the Ammo in use tile, state = main.lua's { sample } }.
 function ammouse.create(deps)
   local saved, on, tracker, buffs = deps.saved, deps.on, deps.tracker, deps.buffs
   -- The vars that change the ammo or spell in use with no change of worn items: the quiver's active slot, the last
@@ -25,7 +25,7 @@ function ammouse.create(deps)
 
   -- Whether an ammo's stacks bar is on, which reads the game's buff and debuff bars whatever ammo is in use.
   local function barOn()
-    return on.resourceBars and (saved.bars().ammoStacks.on or saved.bars().wenStacks.on)
+    return on.resourceBars and (saved.resourceBars().ammoStacks.on or saved.resourceBars().wenStacks.on)
   end
 
   -- Whether the ammo icon or the ammo text, whose settings those are, is on.

@@ -13,13 +13,13 @@ describe("icon strip", function()
     fake.reset()
     r = rig.create()
     saved = r.saved
-    before = { table.unpack(saved.keys("major", "magic")) }
+    before = { table.unpack(saved.barAbilities("major", "magic")) }
     r.window.open("cooldowns")
     rig.frame()
   end)
 
   local function keys(from, to)
-    return { table.unpack(saved.keys("major", "magic"), from, to) }
+    return { table.unpack(saved.barAbilities("major", "magic"), from, to) }
   end
 
   it("moves an icon dropped between two others, and swaps it with one it is dropped on", function()
@@ -65,7 +65,7 @@ describe("icon strip", function()
   it("shows what changed during a drag once the icon is let go", function()
     local icon = rig.icons()[1]
     rig.hold(icon, 80, 0)
-    saved.remove("major", "magic", before[3])
+    saved.removeAbility("major", "magic", before[3])
     -- The page draws again as the worn weapon changes style.
     r.deps.tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 8)
     r.window.checkPage()
@@ -78,7 +78,7 @@ describe("icon strip", function()
 
   it("draws many icons smaller and in two lines, each inside the strip", function()
     for i = 1, 60 do
-      saved.add("major", "magic", "MAGIC_K" .. i)
+      saved.addAbility("major", "magic", "MAGIC_K" .. i)
     end
     r.window.open("cooldowns")
     rig.frame()

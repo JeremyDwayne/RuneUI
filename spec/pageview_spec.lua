@@ -23,7 +23,7 @@ describe("options page", function()
     assert.is_true(rig.shows("Hidden: Cooldown manager is off", "Icon size"))
     fake.tick(fake.tickBeside("Cooldown manager"))
     rig.press("Enable bar")
-    assert.is_false(saved.group("major").on)
+    assert.is_false(saved.cooldownBar("major").on)
     assert.is_true(rig.shows("Hidden: turned off", "Icon size"))
     rig.press("Major")
     assert.is_true(rig.shows("Off"))
@@ -46,8 +46,8 @@ describe("options page", function()
     -- The bars after the five a new profile has.
     local function titles()
       local list = {}
-      for i, name in ipairs(saved.groupNames()) do
-        list[i] = saved.group(name).title
+      for i, name in ipairs(saved.cooldownBarNames()) do
+        list[i] = saved.cooldownBar(name).title
       end
       return table.concat(list, ", ", 6)
     end
@@ -79,12 +79,12 @@ describe("options page", function()
         return false
       end,
     })
-    local bars = #r.saved.groupNames()
+    local bars = #r.saved.cooldownBarNames()
     r.window.open("cooldowns")
     rig.press("Major")
     rig.mark("Major", 2)
     assert.is_true(rig.shows("The game has no room for more icons"))
-    assert.are.equal(bars, #r.saved.groupNames())
+    assert.are.equal(bars, #r.saved.cooldownBarNames())
   end)
 
   it("opens edit mode on the part from Move, once the part is on", function()
@@ -98,7 +98,7 @@ describe("options page", function()
   end)
 
   it("shows the settings of an icon picked from the list, and the bar's again once it is taken off", function()
-    local first = saved.keys("major", "magic")[2]
+    local first = saved.barAbilities("major", "magic")[2]
     local name = presets.INFO[first].name
     r.window.open("cooldowns")
     rig.press("All icons")
@@ -107,7 +107,7 @@ describe("options page", function()
     assert.is_false(rig.shows("Icon size"))
     rig.press("Remove")
     assert.is_true(rig.shows("All icons", "Icon size"))
-    assert.are_not.equal(first, saved.keys("major", "magic")[2])
+    assert.are_not.equal(first, saved.barAbilities("major", "magic")[2])
   end)
 
   it("applies the ticked sections to the parts ticked, and nothing while either has none", function()

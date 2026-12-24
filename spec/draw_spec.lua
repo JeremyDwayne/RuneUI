@@ -31,7 +31,7 @@ describe("draw", function()
     assert.are.same({ props = 2, pos = 4 }, c.writes)
   end)
 
-  it("shows an aura icon as a sprite, or as an item for minus its id, skipping an unchanged icon", function()
+  it("shows a buff icon as a sprite, or as an item for minus its id, skipping an unchanged icon", function()
     local calls = {}
     local c = setmetatable({
       SetAssociatedObject = function(_, objID)

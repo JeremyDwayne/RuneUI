@@ -1,10 +1,11 @@
--- Tracks buffs and debuffs from the native bars' slot labels and builds the four aura rows.
--- Pure: src/hud/buffhud and combathud feed it src/game/adapter's slot reads once per server tick.
+-- Tracks the time left and the stacks of each buff and debuff from the labels of the game's own buff bars, and builds
+-- what the four rows of src/data/buffrows show. Pure: src/hud/buffhud feeds it src/game/adapter's reads of those bars
+-- once per server tick.
 local families = require("src/data/families")
 local spirits = require("src/data/spirits")
 local util = require("src/lib/util")
 
-local auras = {}
+local bufftimes = {}
 
 -- Buffs with a first time left of at most this many seconds default to the combat row.
 local COMBAT_SECONDS = 60
@@ -46,7 +47,7 @@ local COUNT_REPEATS = 3
 -- A slot label such as "20<br>(5)", "20(5)", "6m" or "47%" as { seconds, low, text, stacks }: the most and
 -- least time left the label can mean. The bars show seconds up to 60 and whole minutes above, so "6m" means
 -- 360 to 419 seconds. A label with no timer, such as a percent, a count or an empty one, reads {}.
-function auras.parse(label)
+function bufftimes.parse(label)
   if type(label) ~= "string" then
     return {}
   end
@@ -62,14 +63,15 @@ function auras.parse(label)
   return { seconds = tonumber(n) * size + size - 1, low = tonumber(n) * size, text = n .. unit, stacks = stacks }
 end
 
--- Whether an aura with left of full to go, in tenths of a second, is highlighted, by latest seconds from its end.
+-- Whether a buff or debuff with left of full to go, in tenths of a second, is highlighted, by latest seconds from its
+-- end.
 local function nearEnd(left, full, latest)
   return left <= math.max(latest * 10, math.min(SOONEST * 10, full / 10))
 end
 
 -- What to say of a buff or debuff kept up, from its model or nil: "missing" while it, or one of the spirits, is not
 -- up, "ending" near its end, else "on".
-function auras.upkeep(model)
+function bufftimes.upkeep(model)
   if model == nil or model.missing then
     return "missing"
   end
@@ -80,7 +82,7 @@ function auras.upkeep(model)
 end
 
 -- The model of a buff kept up while it is not running, whose tile shows icon sprite.
-function auras.missing(sprite)
+function bufftimes.missingTile(sprite)
   return { sprite = sprite, missing = true, highlight = false }
 end
 
@@ -96,12 +98,12 @@ local function category(sprite, seconds)
   return seconds <= COMBAT_SECONDS and "combat" or "upkeep"
 end
 
--- The aura row each buff category shows in; hidden buffs show in none.
+-- The row each buff category shows in; hidden buffs show in none.
 local ROWS = { combat = "combatBuffs", upkeep = "upkeepBuffs" }
 
 -- Moves state to what label shows: a new time replaces the count, raising full when it is the longest seen,
 -- and an unchanged label counts down a tick, no further than the least time the label can mean. A seconds
--- label that holds for COUNT_REPEATS ticks marks the aura a count for good, and fell marks a time that dropped.
+-- label that holds for COUNT_REPEATS ticks marks it a count for good, and fell marks a time that dropped.
 local function follow(state, label)
   if label == state.label then
     state.still = state.still + 1
@@ -113,7 +115,7 @@ local function follow(state, label)
     end
     return
   end
-  local parsed = auras.parse(label)
+  local parsed = bufftimes.parse(label)
   if parsed.seconds ~= nil and state.seconds ~= nil and parsed.seconds < state.seconds then
     state.fell = true
   end
@@ -133,7 +135,7 @@ local function follow(state, label)
   state.left = left
 end
 
--- Moves bar to reads, adding each aura it lacked to appeared. between is as tracker.onTick takes it.
+-- Moves bar to reads, adding each buff or debuff it lacked to appeared. between is as tracker.onTick takes it.
 local function update(bar, reads, between, appeared)
   local states = {}
   local order = {}
@@ -162,7 +164,7 @@ local function update(bar, reads, between, appeared)
 end
 
 -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
--- longest time left seen since the aura appeared, and floor the least the label can mean, which left stops at until
+-- longest time left seen since it appeared, and floor the least the label can mean, which left stops at until
 -- the label changes. A buff with no timer, or a count, has only sprite, text and stacks. Only a time seen falling
 -- is highlighted. icon is the sprite to draw when the game shows another than the one that names the buff.
 local function model(state)
@@ -228,8 +230,8 @@ local function finish(row, rank)
 end
 
 -- Returns a tracker, which onTick feeds and rows builds the display models from.
-function auras.tracker()
-  -- Per bar, { [sprite] = state } for every aura on it last tick, and the sprites in bar order.
+function bufftimes.tracker()
+  -- Per bar, { [sprite] = state } for each buff or debuff on it last tick, and the sprites in bar order.
   local bars = { buffs = { states = {}, order = {} }, debuffs = { states = {}, order = {} } }
 
   local tracker = {}
@@ -319,8 +321,8 @@ function auras.tracker()
   end
 
   -- The sprites the upkeep row shows as missing: each in filters.keepUp, settings' { [tostring(sprite)] = true },
-  -- that is filed there and not running, then a member seen of each family in filters.missing.families with none
-  -- running, whichever row that member runs in. filters.seen gives it by family.
+  -- that is filed there and not running, then a member seen of each family in filters.families with none running,
+  -- whichever row that member runs in. filters.seen gives it by family.
   local function missingBuffs(categories, filters)
     local missing = {}
     for key in pairs(filters.keepUp) do
@@ -330,7 +332,7 @@ function auras.tracker()
       end
     end
     table.sort(missing)
-    for _, family in ipairs(filters.missing and filters.missing.families or NONE) do
+    for _, family in ipairs(filters.families or NONE) do
       local sprite = filters.seen[family]
       local wanted = sprite ~= nil and util.indexOf(missing, sprite) == nil and filters.shows("buffs", sprite)
       if wanted and not families.up(family, bars.buffs.states) then
@@ -375,7 +377,7 @@ function auras.tracker()
     end
     local upkeep = rows.upkeepBuffs
     for _, sprite in ipairs(filters.upkeep ~= "active" and missingBuffs(categories, filters) or NONE) do
-      upkeep[#upkeep + 1] = auras.missing(sprite)
+      upkeep[#upkeep + 1] = bufftimes.missingTile(sprite)
     end
     finish(rows.targetDebuffs, filters.rank("target"))
     finish(rows.playerDebuffs, filters.rank("player"))
@@ -387,4 +389,4 @@ function auras.tracker()
   return tracker
 end
 
-return auras
+return bufftimes

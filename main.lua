@@ -31,8 +31,8 @@ end
 local abilities = require("src/hud/abilities")
 local adapter = require("src/game/adapter")
 local autohide = require("src/settings/autohide")
-local auras = require("src/track/auras")
 local buffhud = require("src/hud/buffhud")
+local bufftimes = require("src/track/bufftimes")
 local catalog = require("src/data/catalog")
 local combathud = require("src/hud/combathud")
 local damagemeter = require("src/hud/damagemeter")
@@ -99,7 +99,7 @@ readCharacter()
 local on, wants, hides = {}, {}, {}
 local function readModules()
   modules.state(saved, on)
-  modules.reads(on, wants, saved.buffGroupsReadTarget(), saved.groupsReadTarget())
+  modules.reads(on, wants, saved.addedBuffRowsReadTarget(), saved.cooldownBarsReadTarget())
   modules.hides(on, saved.appearance(), hides, adapter.targetDocked())
 end
 readModules()
@@ -140,7 +140,7 @@ local plate = targetplate.create(bottom, {
 
 -- Every element edit mode places, by name.
 local elements = { player = view.playerFrame(hud), target = view.targetFrame(hud) }
-local group = grouphud.create(hud, top, tooltip, {
+local partyHud = grouphud.create(hud, top, tooltip, {
   saved = saved,
   on = on,
   wants = wants,
@@ -152,8 +152,8 @@ local group = grouphud.create(hud, top, tooltip, {
     optionsWindow.open("party")
   end,
 })
-elements.party = group.party
-elements.sidebar = group.sidebar
+elements.party = partyHud.party
+elements.sidebar = partyHud.sidebar
 local damageMeter = damagemeter.create(hud, top, {
   saved = saved,
   store = store,
@@ -255,7 +255,7 @@ local fight = {
   tooltip = tooltip,
   info = iconNames.info,
   abilities = skills,
-  buffs = auras.tracker(),
+  buffs = bufftimes.tracker(),
   effects = targeteffects.tracker(adapter.varbit),
   plate = plate,
   state = state,
@@ -301,14 +301,14 @@ end
 local builtFrom = {}
 local function restyle()
   local style = handStyle()
-  local version, bars, tiers = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
+  local version, bars, tiers = saved.appearanceVersion(), saved.resourceBarsVersion(), saved.partyVersion()
   local from = builtFrom
   if look ~= nil and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
     return false
   end
   from.version, from.bars, from.tiers, from.style = version, bars, tiers, style
-  look = styling.look(saved.appearance(), style, saved.bars(), saved.partyTiers())
-  group.cells.setLook(look)
+  look = styling.look(saved.appearance(), style, saved.resourceBars(), saved.partyTiers())
+  partyHud.cells.setLook(look)
   names.setLook(look.plates)
   plate.setLook(look)
   return view.setLook(elements, look)
@@ -323,7 +323,7 @@ function refresh()
   local restyled = restyle()
   local player, target, moved = combat.update()
   names.setSelf(player.name)
-  moved = group.update(player) or moved
+  moved = partyHud.update(player) or moved
   moved = buffRows.update() or moved
   moved = damageMeter.update(appearance, target) or moved
   minimapIcon.redraw(appearance, saved.appearanceVersion())
@@ -333,7 +333,7 @@ function refresh()
     placeAll()
   end
   combat.updateTips()
-  group.updateSidebar(state.mapOpen)
+  partyHud.updateSidebar(state.mapOpen)
   optionsWindow.checkPage()
 end
 
@@ -353,12 +353,12 @@ optionsWindow = options.create(top, {
   elements = elements,
   view = view,
   barAway = combat.barAway,
-  auraInfo = iconNames.info,
+  buffInfo = iconNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,
   book = skills.book,
   cooldown = adapter.abilityCooldown,
-  unlocks = { missing = combat.missing, version = skills.unlocks.version },
+  unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
     return { style = now.style, hands = now.hands, inCombat = inCombat(), hasTarget = now.hasTarget }
@@ -376,14 +376,14 @@ optionsWindow = options.create(top, {
   reloadHud = reloadHud,
   -- What Esc closes or cancels before the options window takes it.
   escape = function()
-    return group.closePicker() or minimapIcon.cancel() or damageMeter.escape()
+    return partyHud.closePicker() or minimapIcon.cancel() or damageMeter.escape()
   end,
 })
 
 local add = adapter.addMenuEntry
 menus.subscribe({
   menus.minimap({ icon = minimapIcon, options = optionsWindow, ribbon = ribbon, saved = saved, add = add }),
-  menus.role({ row = group.menuMember, hovered = group.hoveredMember, pick = group.pickRole, add = add }),
+  menus.role({ row = partyHud.menuMember, hovered = partyHud.hoveredMember, pick = partyHud.pickRole, add = add }),
   menus.plates({
     -- Reads nothing while both kinds of names are off.
     read = function(e)
@@ -403,7 +403,7 @@ menus.subscribe({
   menus.hide({
     saved = saved,
     elements = elements,
-    groups = buffRows.groups,
+    added = buffRows.added,
     info = iconNames.info,
     changed = refresh,
     add = add,
@@ -450,7 +450,7 @@ end)
 
 local pressed = keys.follow(function(held)
   tooltip.shift(held)
-  group.shift(held)
+  partyHud.shift(held)
 end)
 
 -- Whether the first Draw frame since the last server tick has redrawn the HUD.
@@ -542,7 +542,7 @@ refresh()
 
 function PluginShutdown()
   gameui.restore()
-  group.destroy()
+  partyHud.destroy()
   optionsWindow.shutdown()
   names.destroy()
   plate.layer:Destroy()

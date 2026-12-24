@@ -29,7 +29,7 @@ local NO_RESOURCES = { byAbility = {} }
 
 -- hud is the layer cooldown bars are added on. deps: { saved = src/settings/settings, on and wants = the
 -- src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
--- abilities = src/hud/abilities, buffs = a src/track/auras tracker, effects = a src/track/targeteffects tracker,
+-- abilities = src/hud/abilities, buffs = a src/track/bufftimes tracker, effects = a src/track/targeteffects tracker,
 -- plate = src/hud/targetplate, state = main.lua's { hasTarget, sample }, whose hasTarget this sets, rules() = what
 -- src/track/showrules checks against, adopt(element) readying one made after load, look() = the src/settings/style
 -- look }.
@@ -45,7 +45,7 @@ function combathud.create(hud, deps)
     book = deps.abilities.book,
     create = function()
       -- The icon is looked up on each call, as a profile switch replaces it.
-      return deps.adopt(view.cooldownGroup(hud, deps.tooltip, function(model)
+      return deps.adopt(view.cooldownBar(hud, deps.tooltip, function(model)
         return adapter.abilityInfo(tracker.structOf(model.acting or model.key, model.icon))
       end, function(key)
         return saved.tileIcon(key)
@@ -111,12 +111,12 @@ function combathud.create(hud, deps)
 
   -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
   -- while an action bar holds it. The action bars are read only while the cooldown bars are on.
-  function s.missing(key)
-    return not tracker.onBar(key, slots) and deps.abilities.unlocks.missing(key) or nil
+  function s.needsFor(key)
+    return not tracker.onBar(key, slots) and deps.abilities.unlocks.needsFor(key) or nil
   end
 
-  -- The src/track/auras model of the debuff sprite on the target, or nil, which a cooldown icon and a buff group
-  -- show.
+  -- The src/track/bufftimes model of the debuff sprite on the target, or nil, which a cooldown icon and an added buff
+  -- row show.
   function s.targetDebuff(sprite)
     return buffs.targetDebuff(sprite, onTarget, effects.timers(), effects.debuffs().stacks)
   end
@@ -151,15 +151,15 @@ function combathud.create(hud, deps)
     barReads.queued = adapter.slotSprite(tracker.queued())
     barReads.global = running
     barReads.debuffs = settled and s.targetDebuff or nil
-    barReads.sample = state.sample and s.missing or nil
+    barReads.sample = state.sample and s.needsFor or nil
     elements.globalbar.setGlobal(barReads.since, running and running.remaining, running and running.length)
     return bars.update(deps.rules(), barReads)
   end
 
   -- Redraws the player frame, target frame, resource bars and ammo from the client, the target with a
-  -- src/track/targeteffects debuffs() result, reading only what the modules on want. Returns the player and target
-  -- reads, the target model and whether an element's bounds changed or the player frame went off or on, which moves
-  -- the upkeep buffs.
+  -- src/track/targeteffects debuffs() result, reading only what the modules on want. Returns whether an element's
+  -- bounds changed or the player frame went off or on, which moves the upkeep buffs, then the player and target reads
+  -- and the target model.
   local function updateBars(debuffs)
     local appearance = saved.appearance()
     local playerReads = wants.player and adapter.playerReads() or NO_PLAYER
@@ -195,7 +195,7 @@ function combathud.create(hud, deps)
     local rules = deps.rules()
     moved = resources.update(models, rules) or moved
     moved = ammo.draw(rules) or moved
-    return playerReads, targetReads, target, moved
+    return moved, playerReads, targetReads, target
   end
 
   function s.onVar(name, old, new)
@@ -230,7 +230,7 @@ function combathud.create(hud, deps)
   -- whether an element's bounds changed.
   function s.update()
     barsChanged = false
-    local playerReads, targetReads, target, moved = updateBars(effects.debuffs())
+    local moved, playerReads, targetReads, target = updateBars(effects.debuffs())
     if wants.effects then
       effects.observe(targetReads.target, target.debuffs or NONE)
     end
@@ -291,7 +291,7 @@ function combathud.create(hud, deps)
     end
     barsChanged = false
     local had = state.hasTarget
-    local _, _, _, moved = updateBars(NO_DEBUFFS)
+    local moved = updateBars(NO_DEBUFFS)
     -- A cooldown bar can show only with a target.
     local stale = iconsChanged or state.hasTarget ~= had
     iconsChanged = false

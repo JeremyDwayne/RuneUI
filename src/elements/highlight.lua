@@ -1,6 +1,6 @@
 -- The borders a highlight draws round an icon: solid, double, dashed over black, corners or none, each a fixed shape
 -- that never moves, painted on one canvas. A light border is the dark band src/elements/cooldowntile runs a light
--- round. Cooldown tiles, aura and ammo icons and timer bars' icons are marked with them, and Global settings lists
+-- round. Cooldown tiles, buff and ammo icons and timer bars' icons are marked with them, and Global settings lists
 -- them.
 local draw = require("src/ui/draw")
 local style = require("src/settings/style")
@@ -107,9 +107,9 @@ function highlight.hide(tile, key)
   end
 end
 
--- The colour, border and width that highlight.show marks an icon with by its src/track/auras upkeep state, or nil and
--- "none" while there is nothing to mark. edge is the src/settings/alerts border it draws: solid near the effect's end
--- and dashed while it is missing. nil draws none.
+-- The colour, border and width that highlight.show marks an icon with by its src/track/bufftimes upkeep state, or nil
+-- and "none" while there is nothing to mark. edge is the src/settings/alerts border it draws: solid near the effect's
+-- end and dashed while it is missing. nil draws none.
 function highlight.alert(state, edge)
   local border = state == "ending" and "solid" or state == "missing" and "dashed"
   if not border or edge == nil then

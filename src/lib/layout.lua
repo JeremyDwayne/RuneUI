@@ -6,7 +6,7 @@ local util = require("src/lib/util")
 
 local layout = {}
 
--- The tiles a cooldown group's box fits before it grows, which fixes where its edges sit.
+-- The tiles a cooldown bar's box fits before it grows, which fixes where its edges sit.
 layout.BASE_TILES = 20
 
 -- Alignments each side offers, in the order edit mode lists them.
@@ -75,7 +75,7 @@ function layout.resolve(positions, anchors, bounds, homes)
   local against = {}
   local visiting = {}
 
-  -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff group.
+  -- name's bounds, or none for an element placed or anchored but not built, such as an empty buff row.
   local function boundsOf(name)
     return bounds[name] or (positions[name] ~= nil or anchors[name] ~= nil) and NO_BOUNDS or nil
   end

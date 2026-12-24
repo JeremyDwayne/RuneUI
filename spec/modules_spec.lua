@@ -4,7 +4,7 @@ local settings = require("src/settings/settings")
 
 -- A modules.state result with each part named on and the rest off.
 local function only(...)
-  local on = { buffBars = false }
+  local on = { runningBuffs = false }
   for _, module in ipairs(modules.LIST) do
     on[module.id] = false
   end
@@ -41,7 +41,7 @@ describe("modules", function()
       saved.appearance().meter,
       saved.appearance().plates,
       saved.sidebar().on,
-      saved.bars().castbar.on,
+      saved.resourceBars().castbar.on,
     })
   end)
 
@@ -63,16 +63,16 @@ describe("modules", function()
       for i, id in ipairs({ "buffRows", "combatBuffs", "upkeepBuffs" }) do
         modules.set(saved, id, switches[i])
       end
-      return modules.state(saved, {}).buffBars
+      return modules.state(saved, {}).runningBuffs
     end
     assert.are.same({ true, true, false }, {
       shows(true, true, false),
       shows(true, false, true),
       shows(true, false, false),
     })
-    saved.setAuraTimer("upkeepBuffs", "shown", "missing")
+    saved.setBuffTimer("upkeepBuffs", "shown", "missing")
     assert.is_false(shows(true, false, true))
-    saved.addBuffGroup()
+    saved.addBuffRow()
     assert.are.same({ true, false }, { shows(true, false, false), shows(false, true, true) })
   end)
 
@@ -81,11 +81,11 @@ describe("modules", function()
     assert.are.same({ "group", "player", "players" }, wanted(modules.reads(only("party"), {})))
     assert.are.same({ "channel" }, wanted(modules.reads(only("castBar"), {})))
     assert.are.same({ "resources" }, wanted(modules.reads(only("resourceBars"), {})))
-    assert.are.same({ "auras", "resources", "slots" }, wanted(modules.reads(only("cooldownBars"), {})))
+    assert.are.same({ "buffs", "resources", "slots" }, wanted(modules.reads(only("cooldownBars"), {})))
     assert.are.same({ "effects", "target" }, wanted(modules.reads(only("targetDebuffs"), {})))
-    assert.are.same({ "auras", "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
+    assert.are.same({ "buffs", "effects", "target" }, wanted(modules.reads(only("buffRows"), {}, true)))
     assert.are.same(
-      { "auras", "effects", "resources", "slots", "target" },
+      { "buffs", "effects", "resources", "slots", "target" },
       wanted(modules.reads(only("cooldownBars"), {}, false, true))
     )
     assert.are.same({}, wanted(modules.reads(only(), {}, true, true)))
@@ -106,7 +106,7 @@ describe("modules", function()
     assert.are.same(mixed, modules.hides(only("playerDebuffs"), look, {}))
     look.hideDebuffBars = false
     assert.are.same(none, modules.hides(only("playerDebuffs"), look, {}))
-    assert.is_true(modules.hides(only("buffBars"), look, {}).buffs)
+    assert.is_true(modules.hides(only("runningBuffs"), look, {}).buffs)
   end)
 
   it("leaves an undocked target panel's padlock in sight while RuneUI's nameplate stands beside it", function()

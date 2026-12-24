@@ -6,7 +6,7 @@ local cooldownicons = require("src/options/cooldownicons")
 local cooldownstrip = require("src/options/cooldownstrip")
 local grows = require("src/lib/grows")
 local rows = require("src/options/rows")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local showrules = require("src/track/showrules")
 local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
@@ -20,25 +20,25 @@ local GLOBAL = { id = "default", label = "Inherit (Global)" }
 -- The rows of the bar called name, by section.
 local function sections(ctx, name)
   local saved = ctx.saved
-  local group = saved.group(name)
-  local set, setTimer = ctx.saves("setGroup", name), ctx.saves("setGroupTimer", name)
+  local record = saved.cooldownBar(name)
+  local set, setTimer = ctx.saves("setCooldownBar", name), ctx.saves("setCooldownBarTimer", name)
   local own = rows.over(function(field)
-    return saved.group(name)[field]
+    return saved.cooldownBar(name)[field]
   end, set)
   local timer = {
     kind = "cooldown",
     get = function(field)
-      return saved.group(name).timers[field]
+      return saved.cooldownBar(name).timers[field]
     end,
     set = setTimer,
   }
-  local asIcons = group.timers.show ~= "bars"
+  local asIcons = record.timers.show ~= "bars"
   local text = textrows.over(cooldownicons.texts(ctx, name))
-  local textOptions, stacksOptions = timerrows.textOptions(group.timers)
+  local textOptions, stacksOptions = timerrows.textOptions(record.timers)
   local background, border = table.unpack(tilelook.rows({
     follow = { background = { id = "default", label = "Default" }, border = GLOBAL },
     get = function(field)
-      return saved.group(name)[field]
+      return saved.cooldownBar(name)[field]
     end,
     above = function(field)
       return tileicon.default(field, saved.appearance().hudBorder)
@@ -66,33 +66,33 @@ local function sections(ctx, name)
       timerrows.mode(timer),
       rows.when(not asIcons, timerrows.layout(timer)),
       rows.when(asIcons, {
-        own.number("Icon size", "size", savedgroups.SIZE),
-        own.number("Icon spacing", "gap", savedgroups.GAP),
+        own.number("Icon size", "size", savedcooldownbars.SIZE),
+        own.number("Icon spacing", "gap", savedcooldownbars.GAP),
         rows.grow({
           noun = "Icons",
           lines = grows.ALL_LINES,
           get = function()
-            return saved.group(name).grow
+            return saved.cooldownBar(name).grow
           end,
           set = function(way)
             set("grow", way)
           end,
           per = function()
-            return own.number(nil, "perRow", savedgroups.PER_ROW)
+            return own.number(nil, "perRow", savedcooldownbars.PER_ROW)
           end,
         }),
       }),
     },
     style = {
       rows.when(not asIcons, timerrows.style(ctx, timer)),
-      rows.when(asIcons or group.timers.icon, { background }),
+      rows.when(asIcons or record.timers.icon, { background }),
       border,
       rows.when(asIcons, {
-        own.number("Opacity on cooldown", "cooling", savedgroups.COOLING),
-        own.pick("Charge bars", "indicators", savedgroups.INDICATORS),
+        own.number("Opacity on cooldown", "cooling", savedcooldownbars.COOLING),
+        own.pick("Charge bars", "indicators", savedcooldownbars.INDICATORS),
         own.tick("Global cooldown swipe", "swipe", {
           gear = function()
-            return { own.number("Swipe opacity", "swipeOpacity", savedgroups.SWIPE_OPACITY) }
+            return { own.number("Swipe opacity", "swipeOpacity", savedcooldownbars.SWIPE_OPACITY) }
           end,
         }),
       }),
@@ -109,19 +109,19 @@ local function sections(ctx, name)
       }),
     },
     glows = rows.when(asIcons, {
-      own.pick("Active buff", "buffStyle", savedgroups.BUFF_STYLES),
+      own.pick("Active buff", "buffStyle", savedcooldownbars.BUFF_STYLES),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
       expiring,
     }),
     visibility = {
       rows.rule(function()
-        return saved.group(name).rule
+        return saved.cooldownBar(name).rule
       end, function(rule)
         set("rule", rule)
       end),
       rows.when(asIcons, {
-        own.pick("Abilities", "abilities", savedgroups.ABILITIES),
+        own.pick("Abilities", "abilities", savedcooldownbars.ABILITIES),
         own.tick("Also show on buff bar", "buffRow"),
       }),
     },
@@ -133,17 +133,17 @@ local function bar(ctx, name, listShown)
   local saved = ctx.saved
   local icons = cooldownicons.create(ctx, name, listShown)
   local own = rows.over(function(field)
-    return saved.group(name)[field]
-  end, ctx.saves("setGroup", name))
+    return saved.cooldownBar(name)[field]
+  end, ctx.saves("setCooldownBar", name))
   return {
     id = name,
-    label = saved.group(name).title,
+    label = saved.cooldownBar(name).title,
     group = "cooldown bars",
     element = name,
     enable = own.tick("Enable bar", "on"),
     fades = true,
     waits = function(state)
-      return showrules.reason(saved.group(name).rule, state)
+      return showrules.reason(saved.cooldownBar(name).rule, state)
     end,
     preview = cooldownstrip.create,
     icons = icons,
@@ -151,9 +151,9 @@ local function bar(ctx, name, listShown)
       return icon and icons.sections(icon) or sections(ctx, name)
     end,
     rename = {
-      max = savedgroups.TITLE_MAX,
+      max = savedcooldownbars.TITLE_MAX,
       save = function(title)
-        ctx.saves("setGroup", name)("title", title)
+        ctx.saves("setCooldownBar", name)("title", title)
       end,
     },
     duplicate = function()
@@ -161,14 +161,14 @@ local function bar(ctx, name, listShown)
       if why ~= nil then
         return nil, why
       end
-      local copy = saved.duplicateGroup(name)
+      local copy = saved.duplicateCooldownBar(name)
       ctx.changed()
       return copy
     end,
-    remove = savedgroups.customNumber(name) and {
+    remove = savedcooldownbars.customNumber(name) and {
       body = "This bar, its abilities and its settings are deleted.",
       run = function()
-        saved.deleteGroup(name)
+        saved.deleteCooldownBar(name)
         ctx.changed()
       end,
     },
@@ -188,19 +188,19 @@ function cooldownpage.create(ctx)
         label = "Cooldown bars",
         parts = function()
           local parts = {}
-          for i, name in ipairs(saved.groupNames()) do
+          for i, name in ipairs(saved.cooldownBarNames()) do
             parts[i] = bar(ctx, name, listShown)
           end
           return parts
         end,
         move = function(name, to)
-          saved.moveGroup(name, to)
+          saved.moveCooldownBar(name, to)
           ctx.changed()
         end,
         add = {
           label = "New bar",
           run = function()
-            local name = saved.addGroup()
+            local name = saved.addCooldownBar()
             ctx.changed()
             return name
           end,

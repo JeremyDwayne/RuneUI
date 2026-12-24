@@ -86,7 +86,7 @@ function optionswindow.create(root, deps)
   -- What the game says that a page can show, as one string.
   local function gameState()
     local state, docked, size = deps.state(), deps.targetDocked(), deps.groupSize()
-    local versions = ("%d %d %d"):format(deps.unlocks.version(), saved.auraVersion(), saved.hiddenNpcCount())
+    local versions = ("%d %d %d"):format(deps.unlocks.version(), saved.buffsVersion(), saved.hiddenNpcCount())
     local now = ("%s %s %s %s"):format(state.style, state.hands, state.inCombat, state.hasTarget)
     return ("%s %s %s %s"):format(now, docked, size, versions)
   end

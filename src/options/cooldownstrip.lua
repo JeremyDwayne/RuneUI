@@ -7,7 +7,7 @@ local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local iconstrip = require("src/options/iconstrip")
 local samplefight = require("src/track/samplefight")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local tooltip = require("src/ui/tooltip")
 local util = require("src/lib/util")
 
@@ -93,34 +93,34 @@ local function drawer(layer, stage)
   local ctx, name = stage.ctx, stage.part.id
   local saved, icons = ctx.saved, stage.part.icons
   local bar = {
-    element = ctx.view.cooldownGroup(layer, tooltip.NONE, nil, function(key)
+    element = ctx.view.cooldownBar(layer, tooltip.NONE, nil, function(key)
       return saved.tileIcon(key)
     end),
   }
 
   function bar.asBars()
-    return saved.group(name).timers.show == "bars"
+    return saved.cooldownBar(name).timers.show == "bars"
   end
 
   function bar.sizes()
-    local group, look, texts = saved.group(name), ctx.hudLook(icons.style()), {}
+    local record, look, texts = saved.cooldownBar(name), ctx.hudLook(icons.style()), {}
     for _, model in ipairs(icons.models(icons.list())) do
       local art = saved.tileIcon(model.key)
-      for id, setting in pairs(group.labels) do
+      for id, setting in pairs(record.labels) do
         -- An item shows its item name, and an ability its own.
         if id ~= (model.item and "name" or "itemName") then
           setting = art and art.labels and art.labels[id] or setting
-          local points = setting.size == "hud" and cooldowntile.points(id, group.size, look) or setting.size
+          local points = setting.size == "hud" and cooldowntile.points(id, record.size, look) or setting.size
           texts[#texts + 1] = { setting = setting, points = points }
         end
       end
     end
-    return group.size, group.gap, texts
+    return record.size, record.gap, texts
   end
 
   function bar.show(keys, key, size, per)
     -- A new record of the bar's settings, so that nothing the preview sets here is saved.
-    local record, asBars = savedgroups.bar(saved.group(name)), bar.asBars()
+    local record, asBars = savedcooldownbars.bar(saved.cooldownBar(name)), bar.asBars()
     local timers = record.timers
     timers.grow, timers.barsPer = "rightdown", per
     timers.width, timers.height = math.min(timers.width, size), math.min(timers.height, iconstrip.BAR_H)

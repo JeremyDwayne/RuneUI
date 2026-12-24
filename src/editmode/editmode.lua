@@ -5,8 +5,8 @@
 -- src/editmode/edittoolbar the toolbar.
 local anchormenu = require("src/editmode/anchormenu")
 local anchorpick = require("src/editmode/anchorpick")
-local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")
+local buffrows = require("src/data/buffrows")
 local draw = require("src/ui/draw")
 local editdrag = require("src/editmode/editdrag")
 local editoverlays = require("src/editmode/editoverlays")
@@ -24,7 +24,7 @@ local set = draw.set
 local COLOURS = draw.COLOURS
 
 -- HUD elements in stacking order, later ones on top, with the cooldown bars in use between BELOW and ABOVE and the
--- custom buff groups last. A cooldown bar or buff group takes its label from deps.label.
+-- added buff rows last. A cooldown bar or an added buff row takes its label from deps.label.
 local BELOW = {
   { name = "player", label = "Player" },
   { name = "target", label = "Target" },
@@ -35,7 +35,7 @@ for _, def in ipairs(bardefs.BARS) do
   end
   BELOW[#BELOW + 1] = { name = def.name, label = def.label }
 end
-local ABOVE = { table.unpack(aurarows) }
+local ABOVE = { table.unpack(buffrows) }
 for _, entry in ipairs({
   { name = "party", label = "Party" },
   { name = "meter", label = "Damage meter" },
@@ -85,13 +85,13 @@ local function elementNames(saved)
   for _, entry in ipairs(BELOW) do
     add(entry.name)
   end
-  for _, name in ipairs(saved.groupNames()) do
+  for _, name in ipairs(saved.cooldownBarNames()) do
     add(name)
   end
   for _, entry in ipairs(ABOVE) do
     add(entry.name)
   end
-  for _, name in ipairs(saved.buffGroupNames()) do
+  for _, name in ipairs(saved.addedBuffRowNames()) do
     add(name)
   end
   return names
@@ -103,11 +103,11 @@ local function isStack(name)
 end
 
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
--- label = function returning a cooldown group's title by element name, reset = function asking to reset positions,
--- done = function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = as
--- src/editmode/editdrag takes it, style = the combat style in hand, barAway = src/hud/resourcebars' away, refresh =
--- function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares the
--- plugin layer's dynamic ids, and leaving destroys it.
+-- label = function returning a cooldown bar's or an added buff row's title by element name, reset = function asking to
+-- reset positions, done = function run by the toolbar's Done, changed = function run as edit mode opens or closes,
+-- typed = as src/editmode/editdrag takes it, style = the combat style in hand, barAway = src/hud/resourcebars' away,
+-- refresh = function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares
+-- the plugin layer's dynamic ids, and leaving destroys it.
 function editmode.create(root, deps)
   local saved = deps.saved
   local elements = deps.elements
@@ -312,7 +312,7 @@ function editmode.create(root, deps)
     return stackPanel ~= nil and stackPanel.style() or nil
   end
 
-  -- Whether the bars and buff groups in use are no longer the ones outlined, so edit mode has to be built again.
+  -- Whether the bars and buff rows in use are no longer the ones outlined, so edit mode has to be built again.
   function mode.stale()
     local built = edit.overlays.byName
     for name, o in pairs(built) do

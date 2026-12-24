@@ -78,7 +78,7 @@ describe("partcopy", function()
   end)
 
   it("puts back the ticked sections alone, of a bar the player added too", function()
-    local name = r.saved.addGroup()
+    local name = r.saved.addCooldownBar()
     parts, ctx = rig.open(r)
     local at = part(name)
     local before = values(at.part)

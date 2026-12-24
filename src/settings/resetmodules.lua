@@ -1,6 +1,6 @@
 -- The modules the Reset HUD window puts back one by one: one for each entry of the options' sidebar that changes the
 -- HUD, and Positions. Each names all it covers in a profile, and every saved setting belongs to one module. Pure.
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 
 local resetmodules = {}
 
@@ -20,7 +20,7 @@ resetmodules.LIST = {
     id = "cooldowns",
     label = "Cooldown manager",
     covers = "Bars, their abilities and icons, ammo",
-    keys = { "cooldownGroups", savedgroups.INDEX, "ammo" },
+    keys = { "cooldownGroups", savedcooldownbars.INDEX, "ammo" },
     bars = true,
   },
   {
@@ -69,8 +69,8 @@ resetmodules.LIST = {
 -- The keys module's settings are saved under in store. module is one of LIST or src/settings/profiles' whole profile.
 function resetmodules.keysIn(module, store)
   local keys = { table.unpack(module.keys or {}) }
-  for _, name in ipairs(module.bars and savedgroups.saved(store) or {}) do
-    keys[#keys + 1] = savedgroups.PREFIX .. name
+  for _, name in ipairs(module.bars and savedcooldownbars.names(store) or {}) do
+    keys[#keys + 1] = savedcooldownbars.PREFIX .. name
   end
   return keys
 end

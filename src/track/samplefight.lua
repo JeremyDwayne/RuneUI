@@ -68,7 +68,7 @@ samplefight.HUD_RESOURCES = {
   },
 }
 
--- A global cooldown partway through, as src/elements/cooldowngroup takes it, its wipe held in place.
+-- A global cooldown partway through, as src/elements/cooldownbar takes it, its wipe held in place.
 samplefight.GLOBAL = { start = 0, remaining = 0.7, length = 1.8, still = true }
 
 -- A src/track/channel model two ticks from its end, by combat style.
@@ -95,9 +95,9 @@ local function known(rows)
   end
   return out
 end
--- What a src/track/auras tracker reads: Devotion, Anticipation, critical adrenaline, Prayer renewal and an antifire on
--- the player, who is bound and poisoned.
-samplefight.AURAS = {
+-- What a src/track/bufftimes tracker reads: Devotion, Anticipation, critical adrenaline, Prayer renewal and an antifire
+-- on the player, who is bound and poisoned.
+samplefight.BUFF_READS = {
   buffs = known({
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14, label = "8" },
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0, label = "5" },

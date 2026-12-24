@@ -2,8 +2,8 @@
 -- mode snaps. Pure: reads and writes go through a store with get(key) and set(key, table), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local layout = require("src/lib/layout")
-local savedbuffgroups = require("src/settings/savedbuffgroups")
-local savedgroups = require("src/settings/savedgroups")
+local savedbuffrows = require("src/settings/savedbuffrows")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 
@@ -18,7 +18,7 @@ local function spot(x, y)
 end
 
 -- The default places with full first rows: 9 major, 9 rotation, 4 utility and 10 Defensives tiles, 220 by 40 frames,
--- and no stacks or familiar. The major group sits on top, the rotation row under it with a frame either side, then the
+-- and no stacks or familiar. The major bar sits on top, the rotation bar under it with a frame either side, then the
 -- global cooldown on the adrenaline bar, the stack bars, the cast bar, utility, the defensives and the familiar's bars
 -- stack centred below. Debuffs sit under each frame, and the upkeep buffs and conjures above the player's.
 savedlayout.DEFAULT_POSITIONS = {
@@ -54,9 +54,9 @@ savedlayout.DEFAULT_POSITIONS = {
 for _, name in ipairs(bardefs.STACKS) do
   savedlayout.DEFAULT_POSITIONS[name] = savedlayout.DEFAULT_POSITIONS.stacks
 end
--- src/lib/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major group, so dragging
+-- src/lib/layout anchors matching DEFAULT_POSITIONS with full rows: everything hangs off the major bar, so dragging
 -- it moves them all. The resource bars hang from one another, with the stack bars together as
--- src/elements/stackgroup's "stacks", so stacks push the cast bar, utility and the custom groups down as they show.
+-- src/elements/stackgroup's "stacks", so stacks push the cast bar, utility and the added bars down as they show.
 -- The familiar's bars hang under Defensives, where they move nothing in the fight as a familiar comes and goes.
 -- Adrenaline's gap leaves room for the global cooldown on top of it.
 savedlayout.DEFAULT_ANCHORS = {
@@ -78,15 +78,15 @@ savedlayout.DEFAULT_ANCHORS = {
   playerDebuffs = { target = "player", side = "bottom", align = "left", gap = 2, offset = 0 },
   upkeepBuffs = { target = "player", side = "top", align = "left", gap = 4, offset = 0 },
   combatBuffs = { target = "major", side = "top", align = "center", gap = 10, offset = 0 },
-  -- The first custom buff group, a template's Defensives, sits over the combat buffs.
+  -- The first added buff row, a template's Defensives, sits over the combat buffs.
   buffs1 = { target = "combatBuffs", side = "top", align = "center", gap = 2, offset = 0 },
 }
--- A cooldown bar or custom buff group added starts free in the middle of the window, x from its centre and y from
--- its middle, each a step from the last so none covers another. A group starts under where a bar would.
-local ADDED = { x = -150, y = -20, step = 24, steps = 6, groupX = -160, groupY = 16 }
+-- A cooldown bar or buff row added starts free in the middle of the window, x from its centre and y from its middle,
+-- each a step from the last so none covers another. A row starts under where a bar would.
+local ADDED = { x = -150, y = -20, step = 24, steps = 6, rowX = -160, rowY = 16 }
 -- The window height DEFAULT_POSITIONS are written for, which places added elements when the window's is unknown.
 local WINDOW_H = 1041
--- The default major group's top sits this fraction of the window height above its bottom, below the
+-- The default major bar's top sits this fraction of the window height above its bottom, below the
 -- player's character, which the camera keeps near the middle of the window at any size.
 local MAJOR_HEIGHT = 0.315
 -- The default sidebar's top sits this fraction of the window height below its top.
@@ -97,13 +97,13 @@ local PARTY_HALF = 104
 local PARTY_COLUMN = 296
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
 
--- An added bar's or custom buff group's starting position in a window windowHeight high, or nil when name is not one.
+-- An added bar's or buff row's starting position in a window windowHeight high, or nil when name is not one.
 local function addedPosition(name, windowHeight)
-  local number = savedgroups.customNumber(name)
+  local number = savedcooldownbars.customNumber(name)
   local x, y = ADDED.x, ADDED.y
   if number == nil then
-    number = savedbuffgroups.groupNumber(name)
-    x, y = ADDED.groupX, ADDED.groupY
+    number = savedbuffrows.rowNumber(name)
+    x, y = ADDED.rowX, ADDED.rowY
   end
   if number == nil then
     return nil
@@ -112,11 +112,11 @@ local function addedPosition(name, windowHeight)
   return spot(x + step, y + step - windowHeight // 2)
 end
 
--- Whether name is an element's: one with a default place, or any added cooldown bar or custom buff group.
+-- Whether name is an element's: one with a default place, or any added cooldown bar or buff row.
 local function isElement(name)
   return savedlayout.DEFAULT_POSITIONS[name] ~= nil
-    or savedgroups.customNumber(name) ~= nil
-    or savedbuffgroups.groupNumber(name) ~= nil
+    or savedcooldownbars.customNumber(name) ~= nil
+    or savedbuffrows.rowNumber(name) ~= nil
 end
 
 -- A saved position with every field a number, as integers, or nil.
@@ -248,7 +248,7 @@ local function readPositions(saved)
   return positions
 end
 
--- DEFAULT_POSITIONS raised or lowered together so the major group sits MAJOR_HEIGHT of windowHeight above the
+-- DEFAULT_POSITIONS raised or lowered together so the major bar sits MAJOR_HEIGHT of windowHeight above the
 -- bottom, with the sidebar on the left edge of a window windowWidth wide and the party grid a quarter of it in,
 -- centred down it or higher to clear the Conjures bar. With no window size they are DEFAULT_POSITIONS as written.
 function savedlayout.start(windowHeight, windowWidth)
@@ -322,7 +322,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
   end
 
   -- Every element's position, saved or default, by name. An added bar's reads as its starting one until placed. The
-  -- major group's default centres a row majorWidth wide, or its default row without one.
+  -- major bar's default centres a row majorWidth wide, or its default row without one.
   function s.positions(majorWidth)
     local out = util.copy(defaults)
     if majorWidth ~= nil then
@@ -347,7 +347,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
   end
 
-  -- Places a bar or buff group just added at its starting position, free of the default anchor its name may have.
+  -- Places a bar or buff row just added at its starting position, free of the default anchor its name may have.
   function s.placeAdded(name)
     anchors[name] = nil
     s.setPosition(name, addedPosition(name, middle))

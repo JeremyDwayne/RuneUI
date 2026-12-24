@@ -192,7 +192,7 @@ describe("adapter.spriteName", function()
   end)
 end)
 
-describe("adapter.auraReads", function()
+describe("adapter.buffReads", function()
   it(
     "reads shown icons with their labels past the game's gaps, skipping hidden slots and slots past a long run",
     function()
@@ -228,7 +228,7 @@ describe("adapter.auraReads", function()
           { sprite = 27432, label = "9" },
         },
         debuffs = {},
-      }, adapter.auraReads())
+      }, adapter.buffReads())
     end
   )
 end)
@@ -452,7 +452,7 @@ describe("adapter.iconStruct", function()
   end)
 end)
 
-describe("adapter.auraReads", function()
+describe("adapter.buffReads", function()
   it("reads a buff slot that shows an item, such as an overload, as minus the item id", function()
     local slots = {
       [19] = { icon = { spriteID = 30099 }, label = { content = "" } },
@@ -468,7 +468,7 @@ describe("adapter.auraReads", function()
         end,
       },
     }
-    assert.are.same({ { sprite = 30099 }, { sprite = -49039, label = "5m" } }, adapter.auraReads().buffs)
+    assert.are.same({ { sprite = 30099 }, { sprite = -49039, label = "5m" } }, adapter.buffReads().buffs)
   end)
 end)
 

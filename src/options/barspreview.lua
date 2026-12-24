@@ -27,7 +27,7 @@ local function beside(saved, name, combat)
     if familiar then
       with = def.name:match("^familiar") ~= nil
     end
-    if def.name == name or with and saved.bars()[def.name].on then
+    if def.name == name or with and saved.resourceBars()[def.name].on then
       names[#names + 1] = def.name
     end
   end

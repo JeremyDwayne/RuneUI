@@ -1,7 +1,7 @@
 -- What a cooldown bar's tile shows of an ability: its name, icon and key, its cooldown, charges or stage, and its buff
 -- or debuff. Pure: adds its functions to a src/track/cooldowns tracker, which follows what is cooling down.
-local auras = require("src/track/auras")
 local buffmatch = require("src/track/buffmatch")
+local bufftimes = require("src/track/bufftimes")
 local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local spirits = require("src/data/spirits")
@@ -237,9 +237,9 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     -- Whether what the ability keeps up is on: the spirits, or a debuff, missing only once the ability is ready.
     local upkeep = nil
     if buffs and icon == spirits.ARMY then
-      upkeep = auras.upkeep(buff)
+      upkeep = bufftimes.upkeep(buff)
     elseif kept and (debuff or left <= 0) then
-      upkeep = auras.upkeep(debuff)
+      upkeep = bufftimes.upkeep(debuff)
     end
     -- Only a buff with a time or a count shows on the tile.
     if buff ~= nil and buff.text == nil then
@@ -281,8 +281,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
     return (abilities[key] or NONE).name or nameFromKey(key)
   end
 
-  -- The src/track/auras model of the running buff of the ability with key, found by src/track/buffmatch through
-  -- buffs(sprite), or nil while none runs. A custom buff group shows an ability's buff through this.
+  -- The src/track/bufftimes model of the running buff of the ability with key, found by src/track/buffmatch through
+  -- buffs(sprite), or nil while none runs. An added buff row shows an ability's buff through this.
   function tracker.buff(key, buffs)
     return runningBuff(key, abilities[key] and abilities[key].icon, buffs)
   end
@@ -295,8 +295,8 @@ function cooldowntiles.add(tracker, abilities, special, ticksTo, fromEssence, un
 
   -- The tile model of each of keys, in order. slots is { [icon sprite] = { keybind, usable } } from the native bars,
   -- stacks a src/track/frames model's byAbility, queuedIcon the icon of the queued ability's slot, and built the
-  -- models this update has made by key, which bars share. buffs(sprite) gives the src/track/auras model of a running
-  -- buff or nil, and debuffs(sprite) of a debuff on the target, left out with no target.
+  -- models this update has made by key, which bars share. buffs(sprite) gives the src/track/bufftimes model of a
+  -- running buff or nil, and debuffs(sprite) of a debuff on the target, left out with no target.
   function tracker.tiles(keys, slots, stacks, queuedIcon, built, buffs, debuffs)
     built = built or {}
     local tiles = {}

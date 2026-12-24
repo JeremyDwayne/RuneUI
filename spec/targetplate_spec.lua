@@ -67,8 +67,8 @@ describe("targetplate", function()
     "runs the debuffs from the chosen end or side of the bar, always as icons, with each new row further from it",
     function()
       local plate, client = create()
-      client.saved.setAuraTimer("targetDebuffs", "show", "bars")
-      local timers = client.saved.auraTimers("targetDebuffs")
+      client.saved.setBuffTimer("targetDebuffs", "show", "bars")
+      local timers = client.saved.buffTimers("targetDebuffs")
       local models = {}
       for i, sprite in ipairs({ 30098, 30212, 30100 }) do
         models[i] = { sprite = sprite, text = "9", left = 9, fill = 1 }
@@ -111,8 +111,8 @@ describe("targetplate", function()
       client.saved.setAppearance("targetDebuffsIcon", 50)
       assert.are.same({ { 400, 303 }, { 422, 303 }, { 400, 325 } }, icons("bottom", "left"))
       -- A border outside the icons keeps clear of the bar.
-      client.saved.setAuraTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
-      timers = client.saved.auraTimers("targetDebuffs")
+      client.saved.setBuffTimer("targetDebuffs", "border", tileborder.new(0xffffff, 4, true))
+      timers = client.saved.buffTimers("targetDebuffs")
       assert.is_true(icons("bottom", "left")[1][2] >= 300 + 4)
     end
   )
@@ -222,9 +222,9 @@ describe("targetplate", function()
 
   it("marks a debuff running out as the Target debuffs row does, its flash ending", function()
     local plate, client = create()
-    client.saved.setAuraTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
-    client.saved.setAuraTimer("targetDebuffs", "alertFlash", 0x3a8dde)
-    local timers = client.saved.auraTimers("targetDebuffs")
+    client.saved.setBuffTimer("targetDebuffs", "alertBorder", tileborder.new(0x5fd3ff, 3, false))
+    client.saved.setBuffTimer("targetDebuffs", "alertFlash", 0x3a8dde)
+    local timers = client.saved.buffTimers("targetDebuffs")
     plate.update(target())
     plate.follow()
     plate.debuffs({ { sprite = 30098, text = "12", left = 12, fill = 1, highlight = false } }, timers)
@@ -244,7 +244,7 @@ describe("targetplate", function()
   it("writes nothing on a steady tick and frame", function()
     local plate, client = create()
     local models = { { sprite = 30098, text = "12", left = 12, fill = 1 } }
-    local timers = client.saved.auraTimers("targetDebuffs")
+    local timers = client.saved.buffTimers("targetDebuffs")
     local function tick()
       plate.update(target())
       plate.debuffs(models, timers)

@@ -55,7 +55,7 @@ function flash.stop(parts)
   end
 end
 
--- Whether an effect needs a flash now that its src/track/auras upkeep state is state: as it nears its end,
+-- Whether an effect needs a flash now that its src/track/bufftimes upkeep state is state: as it nears its end,
 -- and as it then goes. states holds the state last given for each key, and one first seen, or seen again after nil,
 -- flashes none.
 function flash.due(states, key, state)

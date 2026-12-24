@@ -210,29 +210,29 @@ function hudshot.take(data, members)
     elements[name] = bar
   end
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
-  for name, rowStyle in pairs(view.AURA_STYLES) do
-    elements[name] = view.auraRow(root, rowStyle, tooltip, function()
+  for name, rowStyle in pairs(view.BUFF_ROWS) do
+    elements[name] = view.buffRow(root, rowStyle, tooltip, function()
       return {}
     end)
   end
-  for _, name in ipairs(saved.groupNames()) do
-    elements[name] = view.cooldownGroup(root, tooltip)
-    elements[name].configure(saved.group(name))
+  for _, name in ipairs(saved.cooldownBarNames()) do
+    elements[name] = view.cooldownBar(root, tooltip)
+    elements[name].configure(saved.cooldownBar(name))
   end
-  view.setLook(elements, style.look(saved.appearance(), nil, saved.bars(), saved.partyTiers()))
+  view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars(), saved.partyTiers()))
   elements.player.update({ hidden = false, name = "Jeremy", valueText = "13.1K | 78%", fill = 0.78, prayerFill = 0.9 })
   elements.target.update({ hidden = false, name = "Aviansie", valueText = "6,800 | 58%", fill = 0.58 })
   elements.resource.show({ fill = 0.8, text = "80%", markers = {} })
   elements.souls.show({ key = "souls", count = 2, max = 3, gold = 0 })
   elements.necrosis.show({ key = "necrosis", count = 7, max = 12, gold = 6 })
   elements.castbar.update(ASPHYXIATE)
-  for name in pairs(view.AURA_STYLES) do
-    elements[name].update(INCITE, saved.auraTimers(name))
+  for name in pairs(view.BUFF_ROWS) do
+    elements[name].update(INCITE, saved.buffTimers(name))
   end
   elements.party.update(partyModel(saved.partyTiers(), members or 3))
   local meterShown = setmetatable({ meter = true }, { __index = saved.appearance() })
   elements.meter.update(meterShown, FIGHT, true)
-  for _, name in ipairs(saved.groupNames()) do
+  for _, name in ipairs(saved.cooldownBarNames()) do
     elements[name].update(tiles(), 0)
   end
   view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())

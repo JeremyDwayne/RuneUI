@@ -3,7 +3,7 @@ require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local adapter = require("src/game/adapter")
-local auras = require("src/track/auras")
+local bufftimes = require("src/track/bufftimes")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
 local samples = require("spec/support/samples")
@@ -40,7 +40,7 @@ describe("combathud", function()
     local wants = { slots = unlocked ~= nil, resources = on.resourceBars, channel = on.castBar }
     local state = {}
     unlocked = unlocked or unlocks.create({})
-    local tracker, buffs = cooldowns.tracker(none, unlocked), auras.tracker()
+    local tracker, buffs = cooldowns.tracker(none, unlocked), bufftimes.tracker()
     local combat = combathud.create(root, {
       saved = saved,
       on = on,
@@ -63,7 +63,7 @@ describe("combathud", function()
         return element
       end,
       look = function()
-        return styling.look(saved.appearance(), nil, saved.bars())
+        return styling.look(saved.appearance(), nil, saved.resourceBars())
       end,
     })
     return combat, tracker, state, buffs
@@ -75,7 +75,7 @@ describe("combathud", function()
       adapter.barSlots = barSlots
     end)
     local unlocked = unlocks.create({})
-    function unlocked.missing(key)
+    function unlocked.needsFor(key)
       return key == "MAGIC_TSUNAMI" and "level 81 Magic" or nil
     end
     function unlocked.unlocked(key)
@@ -84,7 +84,7 @@ describe("combathud", function()
     local combat, tracker = hud(settings.load(fakeStore()), {}, unlocked)
     tracker.seed({ MAGIC_TSUNAMI = { name = "Tsunami", icon = 7 } })
     local function needs()
-      return { combat.missing("MAGIC_TSUNAMI"), combat.missing("MAGIC_CHAIN") }
+      return { combat.needsFor("MAGIC_TSUNAMI"), combat.needsFor("MAGIC_CHAIN") }
     end
     assert.are.same({ "level 81 Magic" }, needs())
     function adapter.barSlots()
@@ -164,7 +164,7 @@ describe("combathud", function()
     adapter.spell, adapter.hands = none, none
     local saved = settings.load(fakeStore())
     saved.setAmmo("icon", "on", true)
-    saved.add(saved.addGroup(), "magic", "MAGIC_A")
+    saved.addAbility(saved.addCooldownBar(), "magic", "MAGIC_A")
     local combat, tracker, _, buffs = hud(saved, { cooldownBars = true })
     tracker.seed({ MAGIC_A = { name = "A", icon = 500 } })
     tracker.onVar("COMBATV2_MAINHAND_STYLE", 0, 1)
@@ -193,12 +193,12 @@ describe("combathud", function()
     adapter.hands = none
     local saved = settings.load(fakeStore())
     saved.setAmmo("icon", "on", true)
-    local name = saved.addGroup()
-    saved.setGroup(name, "shared", false)
-    saved.add(name, "ranged", "AMMO_IN_USE")
-    saved.add(name, "magic", "AMMO_IN_USE")
+    local name = saved.addCooldownBar()
+    saved.setCooldownBar(name, "shared", false)
+    saved.addAbility(name, "ranged", "AMMO_IN_USE")
+    saved.addAbility(name, "magic", "AMMO_IN_USE")
     for _, style in ipairs({ "ranged", "magic" }) do
-      saved.remove("major", style, "AMMO_IN_USE")
+      saved.removeAbility("major", style, "AMMO_IN_USE")
     end
     local combat, tracker = hud(saved, { cooldownBars = true })
     -- How many icons show the item or sprite after a var changes and one logic tick runs.

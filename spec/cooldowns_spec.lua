@@ -1,4 +1,4 @@
-local auras = require("src/track/auras")
+local bufftimes = require("src/track/bufftimes")
 local cooldowns = require("src/track/cooldowns")
 local frames = require("src/track/frames")
 local presets = require("src/data/presets")
@@ -1126,7 +1126,7 @@ describe("cooldowns.tracker spender tiles", function()
     assert.is_nil(shown[2].buff)
   end)
 
-  it("finds an ability's running buff by its key, with or without a time, for a buff group", function()
+  it("finds an ability's running buff by its key, with or without a time, for an added buff row", function()
     local tracker = cooldowns.tracker()
     tracker.seed(presets.INFO)
     local sprites = id.Sprite
@@ -1201,7 +1201,7 @@ describe("cooldowns.tracker spender tiles", function()
     local tracker = cooldowns.tracker()
     tracker.seed({ RANGED_GALESHOT = { name = "Galeshot", icon = id.Sprite.COMBAT_ABILITY_ICON_RANGED_GALESHOT } })
     local winds = id.Sprite.BUFF_ICON_RANGED_SEARING_WINDS
-    local bar = auras.tracker()
+    local bar = bufftimes.tracker()
     local function tick(label)
       bar.onTick({ buffs = { { sprite = winds, label = label } }, debuffs = {} })
       return tracker.tiles({ "RANGED_GALESHOT" }, {}, nil, nil, nil, bar.buff)[1].buff

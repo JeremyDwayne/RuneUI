@@ -196,10 +196,10 @@ describe("style.look", function()
     assert.are.same({ colour.with(style.STYLE_COLOURS.ranged, 40), 40 }, { looks.resource.rgb, looks.castbar.opacity })
   end)
 
-  it("gives each aura row its icon size, and carries the appearance's labels", function()
+  it("gives each buff row its icon size, and carries the appearance's labels", function()
     local saved = appearance({ upkeepBuffsIcon = 40 })
     local look = style.look(saved, nil)
-    assert.are.same({ 36, 40 }, { look.auras.combatBuffs.size, look.auras.upkeepBuffs.size })
+    assert.are.same({ 36, 40 }, { look.buffRows.combatBuffs.size, look.buffRows.upkeepBuffs.size })
     assert.are.equal(saved.labels, look.labels)
   end)
 

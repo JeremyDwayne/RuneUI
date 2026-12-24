@@ -1,9 +1,9 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
-local timerbars = require("src/settings/timerbars")
 local style = require("src/settings/style")
+local timerbars = require("src/settings/timerbars")
 local view = require("src/elements/view")
 
 -- The default HUD's bars under a Rotation of 40 px icons. Returns { saved,
@@ -15,13 +15,13 @@ local function hud()
   local e = h.elements
   e.stacks = view.stackGroup(root, h.saved.groupedStacks)
   local tooltip = view.tooltip(root)
-  for _, group in ipairs({ savedgroups.GROUPS[1], savedgroups.GROUPS[2] }) do
-    e[group.name] = view.cooldownGroup(root, tooltip)
-    e[group.name].configure(savedgroups.bar(group))
+  for _, default in ipairs({ savedcooldownbars.BUILT_IN[1], savedcooldownbars.BUILT_IN[2] }) do
+    e[default.name] = view.cooldownBar(root, tooltip)
+    e[default.name].configure(savedcooldownbars.bar(default))
   end
   function h.place()
     for _, name in ipairs({ "resource", "souls", "castbar", "globalbar" }) do
-      e[name].setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
+      e[name].setLook(style.look(h.saved.appearance(), nil, h.saved.resourceBars()))
     end
     view.arrange(e, h.saved.positions(), h.saved.anchors(), h.saved.homes())
   end
@@ -38,7 +38,7 @@ local function hud()
   end
   for name, bar in pairs(e) do
     if bar.setLook ~= nil and name ~= "major" and name ~= "rotation" then
-      bar.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
+      bar.setLook(style.look(h.saved.appearance(), nil, h.saved.resourceBars()))
     end
     if bar.conceal ~= nil and name ~= "major" and name ~= "rotation" then
       bar.conceal(false)
@@ -67,7 +67,7 @@ describe("barfit", function()
     fake.writes = 0
     h.place()
     assert.are.equal(0, fake.writes)
-    h.saved.setBar("resource", "match", false)
+    h.saved.setResourceBar("resource", "match", false)
     h.place()
     assert.are.same({ 250, 278, 278, 278, 278 }, widths())
   end)
@@ -75,12 +75,12 @@ describe("barfit", function()
   it("passes a parent's width down through the bars, those that take no room, and the stack bars group", function()
     local h = hud()
     for _, name in ipairs({ "castbar", "souls" }) do
-      h.saved.setBar(name, "match", "parent")
+      h.saved.setResourceBar(name, "match", "parent")
     end
     h.place()
     assert.are.same({ 208, 208 }, { h.width("souls"), h.width("castbar") })
-    h.saved.setBar("souls", "match", false)
-    h.saved.setBar("souls", "width", 210)
+    h.saved.setResourceBar("souls", "match", false)
+    h.saved.setResourceBar("souls", "width", 210)
     h.place()
     -- The cast bar keeps the column's width, which stays as the stack bars come and go, unless it follows them.
     assert.are.same({ 210, 208 }, { h.width("souls"), h.width("castbar") })
@@ -101,8 +101,8 @@ describe("barfit", function()
     h.place()
     assert.are.same({ 208, 208 }, { h.width("globalbar"), h.width("souls") })
     h.saved.setStackAlone("souls", false)
-    h.saved.setBar("souls", "match", false)
-    h.saved.setBar("souls", "width", 150)
+    h.saved.setResourceBar("souls", "match", false)
+    h.saved.setResourceBar("souls", "width", 150)
     h.saved.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 300, offset = 0 })
     h.place()
     assert.are.same({ 150, 208 }, { h.width("souls"), h.width("castbar") })
@@ -132,8 +132,8 @@ describe("barfit", function()
   it("keeps an empty stack bars group as wide as its bars", function()
     local h = hud()
     for _, name in ipairs(h.saved.groupedStacks()) do
-      h.saved.setBar(name, "match", false)
-      h.saved.setBar(name, "width", 210)
+      h.saved.setResourceBar(name, "match", false)
+      h.saved.setResourceBar(name, "width", 210)
     end
     h.elements.souls.conceal(false)
     h.place()
@@ -153,15 +153,15 @@ describe("barfit", function()
     local e = h.elements
     local root = fake.component()
     e.target = view.targetFrame(root)
-    e.targetDebuffs = view.auraRow(root, view.AURA_STYLES.targetDebuffs, view.tooltip(root), function()
+    e.targetDebuffs = view.buffRow(root, view.BUFF_ROWS.targetDebuffs, view.tooltip(root), function()
       return {}
     end)
-    local timers = h.saved.auraTimers("targetDebuffs")
-    h.saved.setAuraTimer("targetDebuffs", "show", "bars")
+    local timers = h.saved.buffTimers("targetDebuffs")
+    h.saved.setBuffTimer("targetDebuffs", "show", "bars")
     local debuffs = { { sprite = 30098, text = "9", left = 9, full = 20 } }
     local function widths(frameW)
       h.saved.setAppearance("targetWidth", frameW)
-      e.target.setLook(style.look(h.saved.appearance(), nil, h.saved.bars()))
+      e.target.setLook(style.look(h.saved.appearance(), nil, h.saved.resourceBars()))
       e.targetDebuffs.update(debuffs, timers)
       h.place()
       return { h.width("target"), h.width("targetDebuffs") }
@@ -178,10 +178,10 @@ describe("barfit", function()
 
   it("keeps its own width where bars match each other around a loop", function()
     local h = hud()
-    h.saved.setBar("castbar", "match", "parent")
+    h.saved.setResourceBar("castbar", "match", "parent")
     h.saved.setAnchor("castbar", { target = "major", side = "bottom", align = "center", gap = 0, offset = 0 })
     h.saved.setAnchor("resource", { target = "castbar", side = "bottom", align = "center", gap = 0, offset = 0 })
-    h.saved.setBar("castbar", "match", true)
+    h.saved.setResourceBar("castbar", "match", true)
     h.place()
     assert.are.same({ 278, 278 }, { h.width("resource"), h.width("castbar") })
   end)

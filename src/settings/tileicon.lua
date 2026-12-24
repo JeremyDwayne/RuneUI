@@ -45,14 +45,14 @@ tileicon.LABELS = {
 }
 
 -- The labels the icon of a buff or debuff draws, in the order the Buffs and debuffs page lists them.
-tileicon.AURA_LABELS = {
+tileicon.BUFF_LABELS = {
   labeldefs.new("Time", 5),
   labeldefs.new("Stacks", 3),
   labeldefs.new("Name", 8, false),
 }
 -- Every label an icon can have settings of its own for.
 local ALL_LABELS = { table.unpack(tileicon.LABELS) }
-table.move(tileicon.AURA_LABELS, 1, #tileicon.AURA_LABELS, #ALL_LABELS + 1, ALL_LABELS)
+table.move(tileicon.BUFF_LABELS, 1, #tileicon.BUFF_LABELS, #ALL_LABELS + 1, ALL_LABELS)
 
 -- The settings of the labels in saved, a stored table, or nil with none.
 local function ownLabels(saved)

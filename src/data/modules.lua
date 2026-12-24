@@ -38,10 +38,10 @@ modules.LIST = {
     id = "castBar",
     under = "resourceBars",
     get = function(saved)
-      return saved.bars().castbar.on
+      return saved.resourceBars().castbar.on
     end,
     set = function(saved, on)
-      saved.setBar("castbar", "on", on)
+      saved.setResourceBar("castbar", "on", on)
     end,
   },
   appearance("buffRows"),
@@ -75,22 +75,22 @@ function modules.shows(saved, id)
   return module.get(saved) == true and (module.under == nil or modules.BY_ID[module.under].get(saved) == true)
 end
 
--- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. buffBars is whether
--- a bar shows running buffs, as the game's own buff bars do: Combat, Upkeep but for one of missing buffs alone, or one
--- the player added.
+-- Fills on, a table the caller keeps, with whether each switch's part shows by id, and returns it. runningBuffs is
+-- whether a row shows those running, as the game's own buff bar does: Combat, Upkeep but for one of missing buffs
+-- alone, or one the player added.
 function modules.state(saved, on)
   for _, module in ipairs(modules.LIST) do
     on[module.id] = modules.shows(saved, module.id)
   end
-  local upkeep = on.upkeepBuffs and saved.auraTimers("upkeepBuffs").shown ~= "missing"
-  on.buffBars = on.combatBuffs or upkeep or on.buffRows and saved.anyBuffGroup()
+  local upkeep = on.upkeepBuffs and saved.buffTimers("upkeepBuffs").shown ~= "missing"
+  on.runningBuffs = on.combatBuffs or upkeep or on.buffRows and saved.anyAddedBuffRow()
   return on
 end
 
--- Fills into with what the client is read for, from on, a modules.state result, and returns it. groupTarget is
--- whether a custom buff bar holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
-function modules.reads(on, into, groupTarget, barTarget)
-  local held = on.buffRows and groupTarget or on.cooldownBars and barTarget
+-- Fills into with what the client is read for, from on, a modules.state result, and returns it. rowTarget is whether a
+-- buff row the player added holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
+function modules.reads(on, into, rowTarget, barTarget)
+  local held = on.buffRows and rowTarget or on.cooldownBars and barTarget
   -- The target's nameplate shows only while the target frame has the game's panel hidden.
   local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
@@ -107,7 +107,7 @@ function modules.reads(on, into, groupTarget, barTarget)
   into.channel = on.castBar
   into.group = on.party
   -- The game's buff bars, which a cooldown icon shows a buff's time from.
-  into.auras = on.buffRows or on.cooldownBars
+  into.buffs = on.buffRows or on.cooldownBars
   -- The players in view, whom the party grid dims members out of.
   into.players = on.party or on.nameplates
   return into
@@ -121,7 +121,7 @@ function modules.hides(on, look, into, docked)
   into.targetPanel = look.hideTargetPanel and on.targetFrame
   into.targetLock = docked ~= false or not on.targetPlate
   into.castBar = look.hideCastBar and on.castBar
-  into.buffs = look.hideBuffBars and on.buffBars
+  into.buffs = look.hideBuffBars and on.runningBuffs
   into.debuffs = look.hideDebuffBars and on.playerDebuffs
   return into
 end

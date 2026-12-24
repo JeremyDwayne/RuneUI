@@ -37,7 +37,7 @@ describe("damagemeter", function()
       placeAll = none,
       refresh = none,
     })
-    meter.element.setLook(style.look(saved.appearance(), nil, saved.bars()))
+    meter.element.setLook(style.look(saved.appearance(), nil, saved.resourceBars()))
     local drawn
     local update = meter.element.update
     function meter.element.update(appearance, model, precise)

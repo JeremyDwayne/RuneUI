@@ -5,7 +5,7 @@ local layout = require("src/lib/layout")
 local options = require("src/options/options")
 local overlappanel = require("src/editmode/overlappanel")
 local rig = require("spec/support/optionsrig")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
@@ -18,11 +18,11 @@ end
 local BARS = settings.load(earlier())
 
 -- A cooldown group at an earlier profile's display settings showing a full first row of ready tiles, or the given
--- number in rows of perRow. A custom group starts not in use.
+-- number in rows of perRow. An added bar starts not in use.
 local function group(root, tooltip, name, count, perRow)
-  local g = view.cooldownGroup(root, tooltip)
-  local display = BARS.group(name)
-  local bar = savedgroups.bar(display)
+  local g = view.cooldownBar(root, tooltip)
+  local display = BARS.cooldownBar(name)
+  local bar = savedcooldownbars.bar(display)
   bar.perRow = perRow or bar.perRow
   g.configure(bar)
   local tiles = {}
@@ -47,7 +47,7 @@ local function openOptions(extra, data, typed)
     rotation = group(root, tooltip, "rotation"),
     utility = group(root, tooltip, "utility"),
     custom1 = group(root, tooltip, "custom1", 0),
-    combatBuffs = view.auraRow(root, view.AURA_STYLES.combatBuffs, tooltip, function() end),
+    combatBuffs = view.buffRow(root, view.BUFF_ROWS.combatBuffs, tooltip, function() end),
   }
   elements.custom1.conceal(nil)
   for name, bar in pairs(view.resourceBars(root)) do
@@ -62,7 +62,7 @@ local function openOptions(extra, data, typed)
   end
   local saved = settings.load(data and fakeStore(data) or earlier())
   elements.stacks = view.stackGroup(root, saved.groupedStacks)
-  view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+  view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
   local window = options.create(root, rig.deps(root, saved, { elements = elements, typed = typed }))
   fake.fire("ContentLayerReady", { component = fake.component() })
   fake.press("Options")
@@ -474,9 +474,9 @@ describe("edit mode", function()
     assert.is_nil(saved.anchors().major)
   end)
 
-  it("labels a cooldown group by its title and gives a custom group not in use no overlay", function()
+  it("labels a cooldown bar by its title and gives an added bar not in use no overlay", function()
     local elements, saved = enterEditMode()
-    saved.setGroup("utility", "title", "Defensives")
+    saved.setCooldownBar("utility", "title", "Defensives")
     fake.press("Done")
     fake.press("Edit mode")
     fake.hook(overlayOf(elements.utility), "ONMOUSEOVER")
@@ -955,19 +955,19 @@ describe("edit mode", function()
     hover(elements.major)
     assert.is_false(shows("Match parent"))
     for _, name in ipairs({ "castbar", "resource" }) do
-      saved.setBar(name, "match", name ~= "resource")
+      saved.setResourceBar(name, "match", name ~= "resource")
       hover(elements[name])
       fake.press("Match parent")
-      assert.are.equal("parent", saved.bars()[name].match)
+      assert.are.equal("parent", saved.resourceBars()[name].match)
       fake.press("Match parent")
-      assert.is_false(saved.bars()[name].match)
+      assert.is_false(saved.resourceBars()[name].match)
     end
   end)
 
   it("has a debuff row's bars match the frame they hang from, and offers it to no row of icons", function()
     local elements, saved, window = enterEditMode(function(root)
       return {
-        playerDebuffs = view.auraRow(root, view.AURA_STYLES.playerDebuffs, view.tooltip(root), function()
+        playerDebuffs = view.buffRow(root, view.BUFF_ROWS.playerDebuffs, view.tooltip(root), function()
           return {}
         end),
       }
@@ -975,22 +975,22 @@ describe("edit mode", function()
     local debuffs = elements.playerDebuffs
     hover(debuffs)
     assert.is_false(shows("Match parent"))
-    saved.setAuraTimer("playerDebuffs", "show", "bars")
-    saved.setAuraTimer("playerDebuffs", "match", false)
-    saved.setAuraTimer("playerDebuffs", "width", 120)
+    saved.setBuffTimer("playerDebuffs", "show", "bars")
+    saved.setBuffTimer("playerDebuffs", "match", false)
+    saved.setBuffTimer("playerDebuffs", "width", 120)
     -- As the HUD redraws its rows.
     local function redraw()
-      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, saved.auraTimers("playerDebuffs"))
+      debuffs.update({ { sprite = 1, text = "9", left = 9, full = 9 } }, saved.buffTimers("playerDebuffs"))
       window.placeAll()
     end
     redraw()
     hover(debuffs)
     fake.press("Match parent")
     redraw()
-    assert.are.same({ true, elements.player.bounds.w }, { saved.auraTimers("playerDebuffs").match, debuffs.width() })
+    assert.are.same({ true, elements.player.bounds.w }, { saved.buffTimers("playerDebuffs").match, debuffs.width() })
     hover(debuffs)
     fake.press("Match parent")
-    local bars = saved.auraTimers("playerDebuffs")
+    local bars = saved.buffTimers("playerDebuffs")
     assert.are.same({ false, elements.player.bounds.w }, { bars.match, bars.width })
   end)
 
@@ -1001,9 +1001,9 @@ describe("edit mode", function()
     window.placeAll()
     hover(elements.stacks)
     fake.press("Match parent")
-    assert.are.same({ "parent", "parent" }, { saved.bars().souls.match, saved.bars().corruption.match })
+    assert.are.same({ "parent", "parent" }, { saved.resourceBars().souls.match, saved.resourceBars().corruption.match })
     fake.press("Match parent")
-    assert.are.same({ false, false }, { saved.bars().souls.match, saved.bars().corruption.match })
+    assert.are.same({ false, false }, { saved.resourceBars().souls.match, saved.resourceBars().corruption.match })
     saved.setAnchor("castbar", { target = "major", side = "right", align = "top", gap = 0, offset = 0 })
     window.placeAll()
     hover(elements.castbar)
@@ -1014,25 +1014,25 @@ describe("edit mode", function()
     local elements, saved, window = enterEditMode(function(root)
       return { rotation = group(root, view.tooltip(root), "rotation", 12, 12) }
     end)
-    saved.setBar("castbar", "match", "parent")
-    saved.setBar("resource", "match", "parent")
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    saved.setResourceBar("castbar", "match", "parent")
+    saved.setResourceBar("resource", "match", "parent")
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
     window.placeAll()
     hover(elements.castbar)
     removeAnchor("Familiar special, below, 0")
     assert.are.same(
       { elements.rotation.bounds.w, "parent" },
-      { saved.bars().castbar.width, saved.bars().castbar.match }
+      { saved.resourceBars().castbar.width, saved.resourceBars().castbar.match }
     )
   end)
 
   it("keeps the width of a bar under the group as the group's anchor is cleared", function()
     local elements, saved, window = enterEditMode()
     elements.stacks.inUse = true
-    saved.setBar("resource", "match", "parent")
+    saved.setResourceBar("resource", "match", "parent")
     saved.setAnchor("resource", { target = "stacks", side = "bottom", align = "center", gap = 0, offset = 0 })
     saved.setAnchor("stacks", { target = "rotation", side = "bottom", align = "center", gap = 0, offset = 0 })
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
     window.placeAll()
     assert.are.equal(elements.rotation.bounds.w, elements.resource.width())
     shiftClick(elements.stacks)
@@ -1042,17 +1042,17 @@ describe("edit mode", function()
 
   it("keeps adrenaline's width as it is anchored at a side, and a bar's as it stops matching its parent", function()
     local elements, saved, window = enterEditMode()
-    saved.setBar("resource", "match", "parent")
-    saved.setBar("castbar", "match", "parent")
-    view.setLook(elements, style.look(saved.appearance(), nil, saved.bars()))
+    saved.setResourceBar("resource", "match", "parent")
+    saved.setResourceBar("castbar", "match", "parent")
+    view.setLook(elements, style.look(saved.appearance(), nil, saved.resourceBars()))
     window.placeAll()
     local wide = elements.rotation.bounds.w
     hover(elements.castbar)
     fake.press("Match parent")
-    assert.are.same({ false, wide }, { saved.bars().castbar.match, saved.bars().castbar.width })
+    assert.are.same({ false, wide }, { saved.resourceBars().castbar.match, saved.resourceBars().castbar.width })
     click(elements.resource)
     chooseSpot("right", "top")
-    assert.are.same({ "right", wide }, { saved.anchors().resource.side, saved.bars().resource.width })
+    assert.are.same({ "right", wide }, { saved.anchors().resource.side, saved.resourceBars().resource.width })
   end)
 
   it("names the group for the style in hand where each has its own place, and says when it has no bars", function()
@@ -1080,10 +1080,10 @@ describe("edit mode", function()
     local elements, saved, window, root = enterEditMode()
     elements.custom1.destroy()
     elements.custom1 = nil
-    saved.deleteGroup("custom1")
+    saved.deleteCooldownBar("custom1")
     window.placeAll()
     assert.is_true(window.editing())
-    local name = saved.addGroup()
+    local name = saved.addCooldownBar()
     elements[name] = group(root, view.tooltip(root), "major")
     window.placeAll()
     assert.is_not_nil(overlayOf(elements[name]))
@@ -1092,14 +1092,14 @@ describe("edit mode", function()
   end)
 
   it(
-    "outlines a custom buff group once it is on the HUD, labelled by its title, and saves where it is dropped",
+    "outlines an added buff row once it is on the HUD, labelled by its title, and saves where it is dropped",
     function()
       local elements, saved, window, root = enterEditMode()
-      local name = saved.addBuffGroup()
-      saved.setBuffGroup(name, "title", "Defensives up")
-      saved.setInBuffGroup(name, 14228, true)
-      local aura = { name = name, align = "left", kind = "Buff", own = saved.buffGroup(name) }
-      elements[name] = view.auraRow(root, aura, view.tooltip(root), function() end)
+      local name = saved.addBuffRow()
+      saved.setBuffRow(name, "title", "Defensives up")
+      saved.setInBuffRow(name, 14228, true)
+      local def = { name = name, align = "left", kind = "Buff", added = saved.addedBuffRow(name) }
+      elements[name] = view.buffRow(root, def, view.tooltip(root), function() end)
       window.placeAll()
       local overlay = overlayOf(elements[name])
       assert.is_not_nil(overlay)
@@ -1211,7 +1211,7 @@ describe("edit mode", function()
 
   it("leaves edit mode cleanly once a hidden bar is deleted", function()
     local elements, saved, window, root = enterEditMode()
-    local name = saved.addGroup()
+    local name = saved.addCooldownBar()
     elements[name] = group(root, view.tooltip(root), "major")
     window.placeAll()
     ctrlShiftClick(elements[name])
@@ -1219,7 +1219,7 @@ describe("edit mode", function()
     assert.is_true(elements[name].layer.hidden)
     elements[name].destroy()
     elements[name] = nil
-    saved.deleteGroup(name)
+    saved.deleteCooldownBar(name)
     window.placeAll()
     fake.press("Done")
     assert.are.same({ false, false }, { window.editing(), shows("Displays at the click") })
@@ -1324,8 +1324,8 @@ describe("edit mode", function()
 
   it("nudges an element hanging from a bar turned off, or an empty buff group, by 1 and back", function()
     local elements, saved = openOptions()
-    local buffGroup = saved.addBuffGroup()
-    saved.setAnchor("utility", { target = buffGroup, side = "bottom", align = "center", gap = 0, offset = 0 })
+    local addedBuffRow = saved.addBuffRow()
+    saved.setAnchor("utility", { target = addedBuffRow, side = "bottom", align = "center", gap = 0, offset = 0 })
     fake.press("Edit mode")
     -- The cast bar hangs from Familiar points, which is turned off.
     local castbar = saved.anchors().castbar
@@ -1336,7 +1336,7 @@ describe("edit mode", function()
     shiftClick(elements.castbar)
     shiftClick(elements.utility)
     fake.fire("KeyDown", { gameKey = GameKey.L })
-    assert.are.same({ buffGroup, 0, 1 }, {
+    assert.are.same({ addedBuffRow, 0, 1 }, {
       saved.anchors().utility.target,
       saved.anchors().utility.gap,
       saved.anchors().utility.offset,

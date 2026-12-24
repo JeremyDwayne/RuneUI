@@ -8,10 +8,10 @@ local labels = require("src/settings/labels")
 local styling = require("src/settings/style")
 local util = require("src/lib/util")
 
-local savedbars = {}
+local savedresourcebars = {}
 
-savedbars.KEY = "resourceBars"
-local KEY = savedbars.KEY
+savedresourcebars.KEY = "resourceBars"
+local KEY = savedresourcebars.KEY
 
 local COLOUR = fields.colour(styling.BAR_COLOURS)
 -- Every setting a bar may have, whose src/settings/bardefs defaults say which it has.
@@ -62,7 +62,7 @@ local function readBar(saved, name)
 end
 
 -- Loads the resource bars from store, reading an unknown or malformed setting as its default.
-function savedbars.load(store)
+function savedresourcebars.load(store)
   local saved = util.tableOr(store.get(KEY))
   local bars = {}
   for _, def in ipairs(bardefs.BARS) do
@@ -83,21 +83,21 @@ function savedbars.load(store)
   local s = {}
 
   -- { [name] = settings } of every resource bar. Read only.
-  function s.bars()
+  function s.resourceBars()
     return bars
   end
 
-  s.barsVersion = edit.version
+  s.resourceBarsVersion = edit.version
 
   -- Saves one of name's settings, or with preview shows it, and returns whether it changed, as edits.put. A value its
   -- check refuses, or a setting the bar does not have, changes nothing.
-  function s.setBar(name, field, value, preview)
+  function s.setResourceBar(name, field, value, preview)
     local def = SCHEMAS[name][field]
     return edit.put(name, bars[name], field, def and def.check(value), preview)
   end
 
   -- Saves one field of name's label id, or with preview shows it, and returns whether it changed, as edits.put.
-  function s.setBarLabel(name, id, field, value, preview)
+  function s.setResourceBarLabel(name, id, field, value, preview)
     local own = bars[name].labels
     return edit.put("labels", own and own[id], field, labels.check(field, value), preview)
   end
@@ -118,4 +118,4 @@ function savedbars.load(store)
   return s
 end
 
-return savedbars
+return savedresourcebars

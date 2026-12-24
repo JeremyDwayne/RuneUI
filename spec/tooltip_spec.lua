@@ -146,7 +146,7 @@ describe("tooltip", function()
     end))
   end)
 
-  it("draws a cooldown's Ready line after an aura's tooltip showed first", function()
+  it("draws a cooldown's Ready line after a buff's tooltip showed first", function()
     local tooltip = view.tooltip(fake.component())
     tooltip.show({ title = "Sunshine", left = "Buff", right = "20s" }, 100, 300, 42)
     tooltip.show({ title = "Finger of Death", right = "Key 4", foot = "Ready" }, 100, 300, 42)

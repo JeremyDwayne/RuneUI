@@ -6,14 +6,14 @@ local ammo = require("src/track/ammo")
 local bardefs = require("src/settings/bardefs")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
+local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
-local style = require("src/settings/style")
 local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
-local group = samples.group
+local cooldownBar = samples.cooldownBar
 local label = samples.label
 -- A charge ready to use, as src/track/cooldowns gives it.
 local FULL = { remaining = 0, length = 10.2 }
@@ -30,10 +30,10 @@ local function bandsOf(rgb)
   return out
 end
 
-describe("cooldowngroup", function()
+describe("cooldownbar", function()
   before_each(fake.reset)
 
-  it("makes no client writes when a cooldown group redraws unchanged tiles", function()
+  it("makes no client writes when a cooldown bar redraws unchanged tiles", function()
     local tiles = readyTiles(9)
     tiles[6].queued = true
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
@@ -44,10 +44,10 @@ describe("cooldowngroup", function()
     tiles[5].count = "2/3"
     for _, way in ipairs(grows.ALL) do
       local grow = way.id
-      local g = group(36, 7, grow)
+      local g = cooldownBar(36, 7, grow)
       g.update(tiles)
       fake.writes = 0
-      g.configure(savedgroups.bar({ perRow = 7, grow = grow }))
+      g.configure(savedcooldownbars.bar({ perRow = 7, grow = grow }))
       g.update(tiles)
       assert.are.equal(0, fake.writes, grow)
     end
@@ -58,10 +58,10 @@ describe("cooldowngroup", function()
     function()
       local art = {}
       local root = fake.component()
-      local g = view.cooldownGroup(root, view.tooltip(fake.component()), nil, function(key)
+      local g = view.cooldownBar(root, view.tooltip(fake.component()), nil, function(key)
         return art[key]
       end)
-      g.configure(savedgroups.bar({ size = 42, perRow = 7 }))
+      g.configure(savedcooldownbars.bar({ size = 42, perRow = 7 }))
       local tiles = readyTiles(2)
       tiles[1].buff = { sprite = 77, text = "9", left = 9, full = 10, fill = 0.9 }
       tiles[2].buff = tiles[1].buff
@@ -86,10 +86,10 @@ describe("cooldowngroup", function()
 
   it("draws an icon's own background in place of its bar's, and the bar's again once it has none", function()
     local art = {}
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()), nil, function(key)
       return art[key]
     end)
-    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, background = 0x445566 }))
     local tiles = readyTiles(2)
     -- The two tiles' backgrounds, both solid.
     local function backgrounds()
@@ -115,11 +115,11 @@ describe("cooldowngroup", function()
   -- A bar of two ready tiles bound to Q and W, art giving each key's record. Returns the bar, its tiles and art.
   local function owned(changes)
     local art = {}
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()), nil, function(key)
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()), nil, function(key)
       return art[key]
     end)
     changes.size = 36
-    g.configure(savedgroups.bar(changes))
+    g.configure(savedcooldownbars.bar(changes))
     local tiles = readyTiles(2)
     tiles[1].keybind, tiles[2].keybind = "Q", "W"
     return g, tiles, art
@@ -197,7 +197,7 @@ describe("cooldowngroup", function()
   it("follows a change to its bar in the labels an icon has not set, and outlines a size only it uses", function()
     -- Noto Sans at these sizes has outlined copies, and none at 26.
     local g, tiles, art = owned({})
-    local bar = savedgroups.bar({ size = 36 })
+    local bar = savedcooldownbars.bar({ size = 36 })
     for _, shown in pairs(bar.labels) do
       shown.size = 11
     end
@@ -226,10 +226,10 @@ describe("cooldowngroup", function()
     assert.are.equal(ui.AlignMode.TOPLEFT, label("Q").alignHorizontal)
   end)
 
-  it("fades a held cooldown group by each part's own alpha, and redraws unchanged tiles with no writes", function()
+  it("fades a held cooldown bar by each part's own alpha, and redraws unchanged tiles with no writes", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
-    local g = group()
+    local g = cooldownBar()
     view.holdable({ g })
     g.update(tiles)
     local alphas = {}
@@ -259,7 +259,7 @@ describe("cooldowngroup", function()
   end)
 
   it("counts a cooling tile's whole seconds down between server ticks, writing only when they change", function()
-    local g = group()
+    local g = cooldownBar()
     g.update({ { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 4.2 } }, 0)
     assert.is_not_nil(label("5"))
     g.step(0.2)
@@ -270,7 +270,7 @@ describe("cooldowngroup", function()
   end)
 
   it("writes a tile's count once when it changes", function()
-    local g = group()
+    local g = cooldownBar()
     local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "2" }
     tile.charges = { FULL, FULL }
     g.update({ tile })
@@ -286,7 +286,7 @@ describe("cooldowngroup", function()
   end)
 
   it("writes a tile's count in the 13 pt body font on a small tile", function()
-    local g = group(30)
+    local g = cooldownBar(30)
     g.update({
       { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true, count = "1" },
     })
@@ -296,7 +296,7 @@ describe("cooldowngroup", function()
   end)
 
   it("fills a spender's tile bar to its count in the row colour, growing it with whole casts gold", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local tile = { key = "NECROMANCY_FINGER_OF_DEATH", name = "Finger of Death", initials = "FOD", icon = 30077 }
     tile.ready = true
     tile.count = "5"
@@ -323,7 +323,7 @@ describe("cooldowngroup", function()
   end)
 
   it("shows a white bar for each charge, filling between server ticks as it returns", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, ready = true }
     -- The place across and width of each bar shown.
     local function bars()
@@ -384,10 +384,10 @@ describe("cooldowngroup", function()
     local run = samples.appearance()
     run = style.look(run, nil).highlights.run.rgb
     local drawn = {}
-    for _, edge in ipairs(savedgroups.INDICATORS) do
+    for _, edge in ipairs(savedcooldownbars.INDICATORS) do
       fake.reset()
-      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-      g.configure(savedgroups.bar({ size = 36, buffStyle = "bar", indicators = edge.id }))
+      local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "bar", indicators = edge.id }))
       drawn[edge.id] = {}
       for i, tile in ipairs({ charged, stacked, buffed }) do
         g.update({ tile }, 0)
@@ -407,10 +407,10 @@ describe("cooldowngroup", function()
 
   it("keeps the keybind at one spot on every icon, past the bars where they share its edge", function()
     local spots = {}
-    for _, edge in ipairs(savedgroups.INDICATORS) do
+    for _, edge in ipairs(savedcooldownbars.INDICATORS) do
       fake.reset()
-      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-      g.configure(savedgroups.bar({ size = 36, indicators = edge.id }))
+      local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedcooldownbars.bar({ size = 36, indicators = edge.id }))
       local tiles = readyTiles(3)
       tiles[1].keybind, tiles[2].keybind, tiles[3].keybind = "Q", "W", "E"
       tiles[2].charges = { FULL, FULL }
@@ -418,7 +418,7 @@ describe("cooldowngroup", function()
       g.update(tiles, 0)
       local out = {}
       for i, key in ipairs({ "Q", "W", "E" }) do
-        local tileX = g.bounds.x + (i - 1) * (36 + savedgroups.bar().gap)
+        local tileX = g.bounds.x + (i - 1) * (36 + savedcooldownbars.bar().gap)
         out[i] = { label(key).x - tileX, label(key).y - g.bounds.y }
       end
       assert.are.same({ out[1], out[1], out[1] }, out, edge.id)
@@ -441,10 +441,10 @@ describe("cooldowngroup", function()
     local buff = { sprite = 1, text = "20", left = 20, full = 30, fill = 0.5 }
     for name, shows in pairs({ charges = { FULL, FULL }, stacks = stacks, buff = buff }) do
       fake.reset()
-      local g = group(30)
+      local g = cooldownBar(30)
       g.setLook(style.look(look, nil))
       local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, remaining = 6, [name] = shows }
-      g.configure(savedgroups.bar({ size = 30, readyBorder = true, buffStyle = "bar" }))
+      g.configure(savedcooldownbars.bar({ size = 30, readyBorder = true, buffStyle = "bar" }))
       g.update({ tile }, 0)
       tile.ready, tile.remaining = true, nil
       g.update({ tile }, 0)
@@ -461,7 +461,7 @@ describe("cooldowngroup", function()
   end)
 
   it("moves the seconds of a small tile up clear of its keybind and under its bar, but not beside a count", function()
-    local g = group(30)
+    local g = cooldownBar(30)
     local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233, remaining = 6 }
     tile.charges = { { remaining = 6, length = 10.2 }, { remaining = 9, length = 10.2 } }
     g.update({ tile }, 0)
@@ -477,7 +477,7 @@ describe("cooldowngroup", function()
     assert.is_true(middle + half < key.y - g.bounds.y + key.height / 2 - 10 * 0.75 / 2)
     assert.is_true(middle - half >= 1 + 3)
     -- With its keybind at the top right and its bars along the bottom, they go down as far as the bars.
-    local other = savedgroups.bar({ size = 30, indicators = "bottom" })
+    local other = savedcooldownbars.bar({ size = 30, indicators = "bottom" })
     other.labels.keybind.place = 3
     g.configure(other)
     g.update({ tile }, 0)
@@ -488,7 +488,7 @@ describe("cooldowngroup", function()
   end)
 
   it("borders the queued tile in gold with a light segment once round each tick, and drops it once fired", function()
-    local g = group(38)
+    local g = cooldownBar(38)
     local tiles = readyTiles(2)
     g.update(tiles, 0)
     local built = #fake.created
@@ -536,7 +536,7 @@ describe("cooldowngroup", function()
   end)
 
   it("borders every ability its queued slot stands for, and one that has two tiles once", function()
-    local g = group(38)
+    local g = cooldownBar(38)
     local tiles = readyTiles(3)
     for i, acting in ipairs({ "CONSTITUTION_SPECIAL_ATTACK", "WEAPON_INSTABILITY", "WEAPON_INSTABILITY" }) do
       tiles[i].acting, tiles[i].queued = acting, true
@@ -545,8 +545,8 @@ describe("cooldowngroup", function()
     assert.are.equal(2, #bandsOf(draw.WINDOW.accent))
   end)
 
-  it("makes no writes stepping a group with no cooling tile", function()
-    local g = group()
+  it("makes no writes stepping a bar with no cooling tile", function()
+    local g = cooldownBar()
     g.update(readyTiles(3))
     fake.writes = 0
     g.step(0.3)
@@ -565,7 +565,7 @@ describe("cooldowngroup", function()
   end
 
   it("runs the global cooldown once over each ready tile, left lit, and writes nothing as it runs", function()
-    local g = group()
+    local g = cooldownBar()
     local tiles = readyTiles(4)
     tiles[2].ready, tiles[2].remaining = false, 7.2
     tiles[3].passive = true
@@ -591,20 +591,20 @@ describe("cooldowngroup", function()
   end)
 
   it("draws no wipe while its bar turns it off, and one again at the bar's opacity as it turns on", function()
-    local g = group()
+    local g = cooldownBar()
     local global = { start = 1000, remaining = 1.8, length = 1.8 }
     g.update(readyTiles(2), 0, global)
-    g.configure(savedgroups.bar({ swipe = false }))
+    g.configure(savedcooldownbars.bar({ swipe = false }))
     assert.are.equal(0, #wipes(g))
-    g.configure(savedgroups.bar({}))
+    g.configure(savedcooldownbars.bar({}))
     assert.are.same({ 2, 0.45 }, { #wipes(g), wipes(g)[1].alpha })
-    g.configure(savedgroups.bar({ swipeOpacity = 70 }))
+    g.configure(savedcooldownbars.bar({ swipeOpacity = 70 }))
     g.update(readyTiles(2), 0, global)
     assert.are.same({ 0.7, 1 }, { wipes(g)[1].alpha, wipes(g)[1].runs })
   end)
 
   it("tints a tile's icon and keybind as the native bar does while its ability can't be cast", function()
-    local g = group()
+    local g = cooldownBar()
     local tile = {
       key = "MAGIC_WILD_MAGIC",
       name = "Wild Magic",
@@ -626,8 +626,8 @@ describe("cooldowngroup", function()
   end)
 
   it("keeps a tile the action bar marks unusable lit while its ability's buff runs", function()
-    local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "bar" }))
     local tile = {
       key = "RANGED_DEATHS_SWIFTNESS",
       name = "Death's Swiftness",
@@ -650,13 +650,13 @@ describe("cooldowngroup", function()
   end)
 
   it("places, sizes and colours each label from its bar's settings, and shows the name once on", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local tiles = readyTiles(1)
     tiles[1].keybind = "Q"
     tiles[1].name = "Tile"
     g.update(tiles)
     assert.is_nil(label("Tile"))
-    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    local settings = savedcooldownbars.bar({ size = 36, perRow = 7 })
     settings.labels.keybind = { on = true, place = 9, x = 2, y = -1, size = 15, colour = 0x9fd3ee }
     settings.labels.name.on = true
     g.configure(settings)
@@ -678,7 +678,7 @@ describe("cooldowngroup", function()
   end)
 
   it("names an item tile by its short name, or its weapon's initials, by default, and no ability tile", function()
-    local g = group(35)
+    local g = cooldownBar(35)
     local tiles = {
       { key = "WEAPON_X", name = "Ek-ZekKil", initials = "E", icon = 1, ready = true, item = true },
       { key = "AMMO_IN_USE", name = "Deathspore arrows", short = "Spore", icon = 2, ready = true, item = true },
@@ -688,7 +688,7 @@ describe("cooldowngroup", function()
     g.update(tiles)
     assert.are.same({ true, true, false }, { label("EZK") ~= nil, label("Spore") ~= nil, label("Surge") ~= nil })
     assert.is_not_nil(label("Spec"))
-    local settings = savedgroups.bar({ size = 35, perRow = 7 })
+    local settings = savedcooldownbars.bar({ size = 35, perRow = 7 })
     settings.labels.itemName.on = false
     g.configure(settings)
     g.update(tiles)
@@ -696,8 +696,8 @@ describe("cooldowngroup", function()
   end)
 
   it("shortens each name to its initials on a 45 px tile, at 9 pt in the 9 pt font", function()
-    local g = group(45)
-    local settings = savedgroups.bar({ size = 45, perRow = 7 })
+    local g = cooldownBar(45)
+    local settings = savedcooldownbars.bar({ size = 45, perRow = 7 })
     settings.labels.name.on = true
     g.configure(settings)
     local tiles = {
@@ -717,7 +717,7 @@ describe("cooldowngroup", function()
   end)
 
   it("fills every tile, a weapon special's too, in the one default background until the bar has its own", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local tiles = readyTiles(2)
     tiles[2].item = true
     g.update(tiles)
@@ -730,13 +730,13 @@ describe("cooldowngroup", function()
       return n
     end
     assert.are.equal(2, filled(tileicon.BACKGROUND))
-    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = 0x445566 }))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, background = 0x445566 }))
     g.update(tiles)
     assert.are.equal(2, filled(0x445566))
   end)
 
   it("fills and edges its tiles in the bar's own colours, and writes nothing on a steady tick", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     g.update(readyTiles(1))
     local function shownRect(rgb)
       return fake.find(function(_, d)
@@ -745,7 +745,7 @@ describe("cooldowngroup", function()
     end
     assert.is_not_nil(shownRect(tileicon.BACKGROUND))
     local border = tileborder.new(0x112233, 1, false)
-    local settings = savedgroups.bar({ size = 36, perRow = 7, background = 0x445566, border = border })
+    local settings = savedcooldownbars.bar({ size = 36, perRow = 7, background = 0x445566, border = border })
     g.configure(settings)
     g.update(readyTiles(1))
     assert.are.same({ 34, 36 }, { shownRect(0x445566).width, shownRect(0x112233).width })
@@ -758,7 +758,7 @@ describe("cooldowngroup", function()
   it("gives an outside border room in the layer without moving the bar, and one icon a border of its own", function()
     local own = { border = tileborder.new(0x778899, 2, false), zoom = 100, x = 0, y = 0 }
     local root = fake.component()
-    local g = view.cooldownGroup(root, view.tooltip(root), nil, function(key)
+    local g = view.cooldownBar(root, view.tooltip(root), nil, function(key)
       return key == readyTiles(2)[2].key and own or nil
     end)
     g.setLook(samples.look())
@@ -767,10 +767,10 @@ describe("cooldowngroup", function()
         return d.rgb == rgb and d.width == d.height and d.width >= 36
       end)
     end
-    g.configure(savedgroups.bar({ size = 36, perRow = 7 }))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7 }))
     g.update(readyTiles(2), 0)
     local before = { edge(0x000000).x - g.origin.x, edge(0x000000).y - g.origin.y, g.bounds.x, g.bounds.w }
-    g.configure(savedgroups.bar({ size = 36, perRow = 7, border = tileborder.new(0x112233, 3, true) }))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, border = tileborder.new(0x112233, 3, true) }))
     g.update(readyTiles(2), 0)
     local outside, inside = edge(0x112233), edge(0x778899)
     assert.are.same({ 42, 36, true }, { outside.width, inside.width, outside.y >= 0 })
@@ -781,8 +781,8 @@ describe("cooldowngroup", function()
   end)
 
   it("darkens a cooling icon itself over a clear background, with no dark square over the game", function()
-    local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, perRow = 7, background = colour.with(0x8f8674, 0), cooling = 50 }))
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, background = colour.with(0x8f8674, 0), cooling = 50 }))
     local tiles = readyTiles(1)
     tiles[1].ready, tiles[1].remaining, tiles[1].icon = false, 5, 13309
     g.update(tiles, 0)
@@ -796,8 +796,8 @@ describe("cooldowngroup", function()
   end)
 
   it("makes no writes on a steady tick with every label on, moved, resized and coloured", function()
-    local g = group(36)
-    local settings = savedgroups.bar({ size = 36, perRow = 7 })
+    local g = cooldownBar(36)
+    local settings = savedcooldownbars.bar({ size = 36, perRow = 7 })
     for _, def in ipairs(tileicon.LABELS) do
       settings.labels[def.id] = { on = true, place = 1, x = 1, y = 1, size = 15, colour = "yellow" }
     end
@@ -817,10 +817,10 @@ describe("cooldowngroup", function()
 
   it("adds an ability's description to its cooldown tooltip, ending with Ready", function()
     local tooltip = view.tooltip(fake.component())
-    local g = view.cooldownGroup(fake.component(), tooltip, function(model)
+    local g = view.cooldownBar(fake.component(), tooltip, function(model)
       return model.key == "K1" and "Inflict searing pain on the target." or nil
     end)
-    g.configure(savedgroups.bar())
+    g.configure(savedcooldownbars.bar())
     g.update(readyTiles(1))
     fake.hook(
       fake.find(function(c)
@@ -833,8 +833,8 @@ describe("cooldowngroup", function()
   end)
 
   it("says a locked ability's tile is not unlocked, in place of Ready", function()
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-    g.configure(savedgroups.bar())
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedcooldownbars.bar())
     local tiles = readyTiles(1)
     tiles[1].locked = true
     g.update(tiles)
@@ -847,8 +847,8 @@ describe("cooldowngroup", function()
     assert.are.same({ true, false }, { label("Not unlocked") ~= nil, label("Ready") ~= nil })
   end)
 
-  it("bounds a cooldown group by its shown tiles, meeting at its axis when empty", function()
-    local g = group(36, 7, "centerdown")
+  it("bounds a cooldown bar by its shown tiles, meeting at its axis when empty", function()
+    local g = cooldownBar(36, 7, "centerdown")
     assert.is_true(g.update(readyTiles(9)))
     assert.are.same({ x = 0, y = 0, w = 264, h = 74 }, g.bounds)
     assert.is_false(g.update(readyTiles(9)))
@@ -856,20 +856,20 @@ describe("cooldowngroup", function()
     assert.are.same({ x = 132, y = 0, w = 0, h = 36 }, g.bounds)
   end)
 
-  it("keeps an up group's last tile on its bottom row and a left group's on its right column", function()
-    local up = group(36, 7, "centerup")
-    local left = group(30, 2, "middleleft")
+  it("keeps the last tile of a bar growing up on its bottom row and of one growing left on its right column", function()
+    local up = cooldownBar(36, 7, "centerup")
+    local left = cooldownBar(30, 2, "middleleft")
     up.update(readyTiles(3))
     left.update(readyTiles(3))
     assert.are.same({ x = 76, y = 76, w = 112, h = 36 }, up.bounds)
     assert.are.same({ x = 256, y = 0, w = 62, h = 62 }, left.bounds)
   end)
 
-  it("resizes its tiles in place, building more only as the group grows", function()
-    local g = group(36, 7, "down")
+  it("resizes its tiles in place, building more only as the bar grows", function()
+    local g = cooldownBar(36, 7, "down")
     g.update(readyTiles(3))
     local built = #fake.created
-    g.configure(savedgroups.bar({ perRow = 7, size = 44 }))
+    g.configure(savedcooldownbars.bar({ perRow = 7, size = 44 }))
     g.update(readyTiles(3))
     assert.are.equal(built, #fake.created)
     assert.is_not_nil(fake.find(function(_, d)
@@ -883,7 +883,7 @@ describe("cooldowngroup", function()
   end)
 
   it("lights the tile bound to the key pressed, wherever it moves, until the key is let go", function()
-    local g = group(38)
+    local g = cooldownBar(38)
     local tiles = readyTiles(3)
     tiles[2].keybind = "c-E"
     g.update(tiles, 0)
@@ -914,7 +914,7 @@ describe("cooldowngroup", function()
   end)
 
   it("hides in place of an update, keeping its tiles' room or giving it up", function()
-    local g = group()
+    local g = cooldownBar()
     g.update(readyTiles(9))
     local full = { g.bounds.w, g.bounds.h }
     assert.is_false(g.conceal(9))
@@ -931,7 +931,7 @@ describe("cooldowngroup", function()
 
   it("builds a plain tile from 14 components or fewer, and one the client refuses not at all", function()
     local root = fake.component()
-    local g = group(36, 10, "down", root)
+    local g = cooldownBar(36, 10, "down", root)
     local tiles = readyTiles(20)
     for _, tile in ipairs(tiles) do
       tile.icon = 13309
@@ -950,9 +950,9 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
   end)
 
-  it("keeps the first tiles of a group that grows up or left in place as it grows past 20", function()
+  it("keeps the first tiles of a bar that grows up or left in place as it grows past 20", function()
     for grow, axis in pairs({ centerup = "y", middleleft = "x", up = "y", rightup = "y", downleft = "x" }) do
-      local g = group(36, 7, grow)
+      local g = cooldownBar(36, 7, grow)
       local function firstEdge()
         return fake.find(function(c, d)
           return c.parent == g.layer and d.width == 36 and d.rgb == draw.COLOURS.border
@@ -969,8 +969,8 @@ describe("cooldowngroup", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 3.6 }
     local function shownAt(abilities)
-      local g = group()
-      g.configure(savedgroups.bar({ abilities = abilities }))
+      local g = cooldownBar()
+      g.configure(savedcooldownbars.bar({ abilities = abilities }))
       g.update(tiles)
       local count = 0
       for _, c in ipairs(fake.created) do
@@ -984,8 +984,8 @@ describe("cooldowngroup", function()
   end)
 
   it("flashes a tile once as its ability comes off cooldown, and not when its tiles change", function()
-    local g = group()
-    g.configure(savedgroups.bar({ readyFlash = true }))
+    local g = cooldownBar()
+    g.configure(savedcooldownbars.bar({ readyFlash = true }))
     local cooling = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, remaining = 0.6 }
     local ready = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, ready = true }
     local function flash()
@@ -1012,8 +1012,8 @@ describe("cooldowngroup", function()
   end)
 
   it("does not flash Ammo in use for other ammo picked while the last one's cooldown runs", function()
-    local g = group()
-    g.configure(savedgroups.bar({ readyFlash = true }))
+    local g = cooldownBar()
+    g.configure(savedcooldownbars.bar({ readyFlash = true }))
     local function flashes()
       return fake.find(function(c, d)
         return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
@@ -1030,8 +1030,8 @@ describe("cooldowngroup", function()
   end)
 
   it("keeps a recharge bar moving past the flash on its tile", function()
-    local g = group()
-    g.configure(savedgroups.bar({ readyFlash = true }))
+    local g = cooldownBar()
+    g.configure(savedcooldownbars.bar({ readyFlash = true }))
     local surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, remaining = 0.6 }
     g.update({ surge })
     surge = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 13309, ready = true }
@@ -1045,8 +1045,8 @@ describe("cooldowngroup", function()
 
   it("hides a hovered tile's tooltip as its ability leaves a bar of ready ones", function()
     local root = fake.component()
-    local g = group(36, 7, "down", root, view.tooltip(root))
-    g.configure(savedgroups.bar({ abilities = "ready" }))
+    local g = cooldownBar(36, 7, "down", root, view.tooltip(root))
+    g.configure(savedcooldownbars.bar({ abilities = "ready" }))
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     local tile = fake.find(function(c, d)
       return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
@@ -1060,10 +1060,10 @@ describe("cooldowngroup", function()
   it("drops a hovered tile's tooltip as a zoomed icon has the tiles built again", function()
     local art = {}
     local root = fake.component()
-    local g = view.cooldownGroup(root, view.tooltip(root), nil, function(key)
+    local g = view.cooldownBar(root, view.tooltip(root), nil, function(key)
       return art[key]
     end)
-    g.configure(savedgroups.bar({ size = 42, perRow = 7 }))
+    g.configure(savedcooldownbars.bar({ size = 42, perRow = 7 }))
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     fake.hook(
       fake.find(function(c, d)
@@ -1077,7 +1077,7 @@ describe("cooldowngroup", function()
   end)
 
   it("keeps a cooling tile's countdown going once its flash for a lost effect ends", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local function army(upkeep)
       return {
         { key = "ARMY", name = "Army", initials = "A", icon = 30001, remaining = 20.1, cooldown = 60, upkeep = upkeep },
@@ -1092,7 +1092,7 @@ describe("cooldowngroup", function()
 
   it("shows no tooltip on Shift for a tile under the mouse while the HUD is held hidden", function()
     local tooltip = view.tooltip(fake.component(), true)
-    local g = group(36, 7, "down", fake.component(), tooltip)
+    local g = cooldownBar(36, 7, "down", fake.component(), tooltip)
     view.holdable({ g })
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     fake.hook(
@@ -1108,8 +1108,8 @@ describe("cooldowngroup", function()
   end)
 
   it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()
-    local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, readyBorder = true }))
     local tiles = readyTiles(2)
     tiles[2].queued = true
     tiles[2].keybind = "Q"
@@ -1141,8 +1141,8 @@ describe("cooldowngroup", function()
   end)
 
   it("dims an empty tile, such as Ammo in use with none, and draws no ready border round it", function()
-    local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, readyBorder = true }))
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, readyBorder = true }))
     g.update({ { key = "AMMO_IN_USE", name = "Ammo in use", initials = "", ready = true, empty = true } }, 0)
     local function shown(test)
       return fake.find(function(c, d)
@@ -1157,7 +1157,7 @@ describe("cooldowngroup", function()
     end))
   end)
 
-  -- What runs on the tiles of group g in a highlight colour that is not gold, as { border, light, drain }: whether a
+  -- What runs on the tiles of bar g in a highlight colour that is not gold, as { border, light, drain }: whether a
   -- border's canvas shows, the light's shown pieces, and the drain's width.
   local BLUE = 0x5fd3ff
   local function running(g)
@@ -1194,7 +1194,7 @@ describe("cooldowngroup", function()
   local SUN = { sprite = 20184, text = "22", left = 22, full = 30, fill = 0.5 }
 
   it("shows a running buff's time large in place of the cooldown, in a border with a light round it", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     g.setLook(samples.look({ runColour = BLUE }))
     g.update(sunshine(SUN), 0)
     local time = fake.find(function(_, d)
@@ -1221,9 +1221,9 @@ describe("cooldowngroup", function()
   it("draws a running buff over a draining bar with no border in the bar style, and for a staged ability", function()
     for _, case in ipairs({ { "bar", false }, { "large", true } }) do
       fake.reset()
-      local g = group(36)
+      local g = cooldownBar(36)
       g.setLook(samples.look({ runColour = BLUE }))
-      g.configure(savedgroups.bar({ size = 36, buffStyle = case[1] }))
+      g.configure(savedcooldownbars.bar({ size = 36, buffStyle = case[1] }))
       g.update(sunshine(SUN, case[2]), 0)
       assert.are.same({ border = false, light = {}, drain = 16 }, running(g))
       assert.is_not_nil(label("22"))
@@ -1237,7 +1237,7 @@ describe("cooldowngroup", function()
   end)
 
   it("keeps a running buff's border still with another border picked", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     g.setLook(samples.look({ runColour = BLUE, runBorder = "solid" }))
     g.update({ { key = "A", name = "A", initials = "A", icon = 1, ready = true, buff = SUN } }, 0)
     assert.are.same({ true, 0 }, { running(g).border, #running(g).light })
@@ -1255,7 +1255,7 @@ describe("cooldowngroup", function()
     return canvas and #canvas.rects or 0
   end
 
-  -- The conjures' tile with buff running, in upkeep, a src/track/auras upkeep state.
+  -- The conjures' tile with buff running, in upkeep, a src/track/bufftimes upkeep state.
   local function army(upkeep, text, stacks)
     local buff = text and { sprite = 30001, text = text, left = 9, full = 60, fill = 0.2, stacks = stacks }
     if buff then
@@ -1267,7 +1267,7 @@ describe("cooldowngroup", function()
   it(
     "shows an effect kept up plainly while on, in a solid border while ending and a dashed one while missing",
     function()
-      local g = group(36)
+      local g = cooldownBar(36)
       g.setLook(samples.look({ alertBorder = tileborder.new(BLUE, 1, false) }))
       local function shows(text, rgb)
         return fake.find(function(_, d)
@@ -1291,7 +1291,7 @@ describe("cooldowngroup", function()
       -- With none up the bar still stands in for the tracker in the buff rows.
       g.update(army("missing"), 0)
       assert.are.same({ true, true }, { borderOf(g) > 4, g.shownBuffs[30001] })
-      g.configure(savedgroups.bar({ size = 36, buffStyle = "off" }))
+      g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "off" }))
       g.update(army("missing"), 0)
       assert.are.same({ 0, nil }, { borderOf(g), g.shownBuffs[30001] })
     end
@@ -1301,8 +1301,8 @@ describe("cooldowngroup", function()
     local none = { alertBorder = alerts.OFF.alertBorder }
     for _, off in ipairs({ { bar = { size = 36, timers = none } }, { look = none } }) do
       fake.reset()
-      local g = group(36)
-      g.configure(savedgroups.bar(off.bar or { size = 36 }))
+      local g = cooldownBar(36)
+      g.configure(savedcooldownbars.bar(off.bar or { size = 36 }))
       g.setLook(samples.look(off.look or {}))
       for _, case in ipairs({ { "ending", "8", "4/4" }, { "missing", "52", "3/4" }, { "missing" } }) do
         g.update(army(table.unpack(case)), 0)
@@ -1318,7 +1318,7 @@ describe("cooldowngroup", function()
   end)
 
   it("flashes a tile as its effect nears its end and as it then goes, and at no other change", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local function flashes()
       local flash = fake.find(function(c, d)
         return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
@@ -1359,7 +1359,7 @@ describe("cooldowngroup", function()
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))
     g.setLook(samples.look())
-    g.configure(savedgroups.bar({ size = 36, timers = { alertFlash = "none" } }))
+    g.configure(savedcooldownbars.bar({ size = 36, timers = { alertFlash = "none" } }))
     assert.is_false(shown("on", "60", "4/4"))
     assert.is_false(shown("ending", "10", "4/4"))
   end)
@@ -1367,8 +1367,8 @@ describe("cooldowngroup", function()
   -- A bar of two abilities whose labels take settings, over the defaults, by id. Returns the bar and a function giving
   -- the shown label reading content and whether it draws over the HUD, outside its tile.
   local function outsideBar(settings)
-    local g = group(36)
-    local bar = savedgroups.bar({ size = 36, perRow = 7, labels = settings })
+    local g = cooldownBar(36)
+    local bar = savedcooldownbars.bar({ size = 36, perRow = 7, labels = settings })
     g.configure(bar)
     local float = draw.float(g.layer)
     return g,
@@ -1428,7 +1428,7 @@ describe("cooldowngroup", function()
   end)
 
   it("hides an item's name while a time shows over its icon", function()
-    local g = group(30)
+    local g = cooldownBar(30)
     local bomb = { key = "ITEM_VULNERABILITY_BOMB", name = "Vulnerability bomb", initials = "V", icon = -48951 }
     bomb.short, bomb.item, bomb.ready = "Vuln", true, true
     bomb.debuff, bomb.upkeep = { sprite = 30098, text = "47", kind = "target" }, "on"
@@ -1438,14 +1438,14 @@ describe("cooldowngroup", function()
     g.update({ bomb }, 0)
     assert.is_not_nil(label("Vuln"))
     -- With the time's label off nothing needs the room.
-    g.configure(savedgroups.bar({ size = 30, labels = { buff = { on = false } } }))
+    g.configure(savedcooldownbars.bar({ size = 30, labels = { buff = { on = false } } }))
     bomb.upkeep, bomb.buff = nil, { sprite = 1, text = "9" }
     g.update({ bomb }, 0)
     assert.are.same({ false, true }, { label("9") ~= nil, label("Vuln") ~= nil })
   end)
 
   it("shows a debuff's time on the target in place of the cooldown, until its bar says not to", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     local bloat = {
       key = "NECROMANCY_BLOAT",
       name = "Bloat",
@@ -1466,13 +1466,13 @@ describe("cooldowngroup", function()
     g.update({ bloat }, 0)
     assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
     bloat.debuff, bloat.upkeep = debuff, "ending"
-    g.configure(savedgroups.bar({ size = 36, targetTime = false }))
+    g.configure(savedcooldownbars.bar({ size = 36, targetTime = false }))
     g.update({ bloat }, 0)
     assert.are.same({ false, false, true }, { label("4") ~= nil, running(g).border, label("17") ~= nil })
   end)
 
   it("shows a running buff's own icon on its tile in place of its ability's, and the ability's once it ends", function()
-    local g = group(38)
+    local g = cooldownBar(38)
     local function shows(sprite)
       return fake.find(function(c, d)
         return c.parent == g.layer and d.sprite == sprite
@@ -1502,9 +1502,9 @@ describe("cooldowngroup", function()
   end
 
   it("shows a running buff's count with no drain over a bar, writing nothing when unchanged", function()
-    local g = group(36)
+    local g = cooldownBar(36)
     g.setLook(samples.look({ runColour = 0x5fd3ff }))
-    g.configure(savedgroups.bar({ size = 36, buffStyle = "bar" }))
+    g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "bar" }))
     g.update(galeshot(), 0)
     assert.is_not_nil(label("5"))
     assert.is_nil(fake.find(function(_, d)
@@ -1517,8 +1517,8 @@ describe("cooldowngroup", function()
   end)
 
   it("leaves a running buff to the buff rows while its time label is off", function()
-    local g = group(36)
-    g.configure(savedgroups.bar({ size = 36, labels = { buff = { on = false } } }))
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, labels = { buff = { on = false } } }))
     g.update(galeshot(), 0)
     assert.is_nil(label("5"))
     assert.is_nil(g.shownBuffs[23877])
@@ -1526,8 +1526,8 @@ describe("cooldowngroup", function()
 
   it("frames ready tiles in gold when asked to, and frees every component on destroy", function()
     local root = fake.component()
-    local g = group(36, 7, "down", root)
-    g.configure(savedgroups.bar({ readyBorder = true }))
+    local g = cooldownBar(36, 7, "down", root)
+    g.configure(savedcooldownbars.bar({ readyBorder = true }))
     g.update(readyTiles(2))
     local frames = 0
     for _, c in ipairs(fake.created) do
@@ -1541,8 +1541,8 @@ describe("cooldowngroup", function()
   end)
 
   it("lists only its cooling abilities as bars, soonest ready on top, filling, steady unchanged and idle", function()
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-    g.configure(savedgroups.bar({ size = 36, timers = { show = "bars" } }))
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedcooldownbars.bar({ size = 36, timers = { show = "bars" } }))
     local tiles = readyTiles(4)
     tiles[2] = { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 }
     tiles[4] = { key = "ASPHYX", name = "Asphyxiate", icon = 14237, remaining = 6, cooldown = 20 }
@@ -1576,11 +1576,11 @@ describe("cooldowngroup", function()
   end)
 
   it("goes back to its icons when shown as icons again", function()
-    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-    g.configure(savedgroups.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
+    local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7, timers = { show = "bars" } }))
     local tiles = readyTiles(2)
     g.update(tiles, 0)
-    g.configure(savedgroups.bar({ size = 36, perRow = 7 }))
+    g.configure(savedcooldownbars.bar({ size = 36, perRow = 7 }))
     assert.is_true(g.update(tiles, 0))
     assert.are.same({ x = 95, y = 0, w = 74, h = 36 }, g.bounds)
     assert.are.same({ x = 0, y = 0 }, g.origin)
@@ -1589,8 +1589,8 @@ describe("cooldowngroup", function()
   it(
     "hides its bars with no room while concealed, as with its module off, moving nothing when concealed again",
     function()
-      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedcooldownbars.bar({ timers = { show = "bars" } }))
       g.update({ { key = "SUN", name = "Sunshine", icon = 20183, remaining = 48, cooldown = 60 } }, 0)
       assert.is_true(g.conceal(nil))
       assert.is_nil(label("Sunshine"))
@@ -1606,8 +1606,8 @@ describe("cooldowngroup", function()
     local tiles = { { key = "SUN", name = "Sunshine", icon = 20183, remaining = 4.2, cooldown = 60 } }
     local function shown(since)
       fake.reset()
-      local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
-      g.configure(savedgroups.bar({ timers = { show = "bars" } }))
+      local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
+      g.configure(savedcooldownbars.bar({ timers = { show = "bars" } }))
       g.update(tiles, since)
       if since == 0 then
         g.step(0.3, 0.02)

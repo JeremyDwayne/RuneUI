@@ -1,18 +1,18 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
-local savedgroups = require("src/settings/savedgroups")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local view = require("src/elements/view")
 
 local readyTiles = samples.readyTiles
-local group = samples.group
+local cooldownBar = samples.cooldownBar
 local look = samples.look
 local label = samples.label
 local setLook = view.setLook
 
--- Every HUD element on one root, with the built-in groups at their default display settings.
+-- Every HUD element on one root, with the built-in cooldown bars at their default display settings.
 local function hud()
   local root = fake.component()
   local tooltip = view.tooltip(root)
@@ -23,8 +23,8 @@ local function hud()
   for name, bar in pairs(view.resourceBars(root)) do
     elements[name] = bar
   end
-  for _, default in ipairs(savedgroups.GROUPS) do
-    elements[default.name] = group(default.size, default.perRow, default.grow, root, tooltip)
+  for _, default in ipairs(savedcooldownbars.BUILT_IN) do
+    elements[default.name] = cooldownBar(default.size, default.perRow, default.grow, root, tooltip)
   end
   return elements
 end
@@ -33,7 +33,7 @@ end
 -- a tick that redraws each from the same models.
 local function shownHud()
   local elements = hud()
-  elements.combatBuffs = samples.auraRow()
+  elements.combatBuffs = samples.buffRow()
   setLook(elements, look())
   local tiles = readyTiles(3)
   tiles[1].keybind = "V"
@@ -73,7 +73,7 @@ end
 describe("view", function()
   before_each(fake.reset)
 
-  it("moves anchored frames on the tick the rotation group gains a tile, and makes no writes when steady", function()
+  it("moves anchored frames on the tick the Rotation bar gains a tile, and makes no writes when steady", function()
     local elements = hud()
     local saved = settings.load(fakeStore())
     local function tick(count)

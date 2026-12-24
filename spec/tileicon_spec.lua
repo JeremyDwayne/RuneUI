@@ -44,7 +44,7 @@ describe("tileicon", function()
   end)
 
   it("keeps a buff's own labels, reading back what one changes of its default", function()
-    local name = tileicon.AURA_LABELS[3].default
+    local name = tileicon.BUFF_LABELS[3].default
     local art = tileicon.withLabel(tileicon.read({ text = "Vuln" }), "Name", labels.with(name, "on", true))
     local saved = tileicon.saving(art)
     assert.are.same({ text = "Vuln", labels = { Name = { on = true } } }, saved)

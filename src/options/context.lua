@@ -17,11 +17,11 @@ local context = {}
 -- windows()                src/game/windowskin's list of the game's windows, split by which are open
 -- barAway(name)            whether the resource bar called name has nothing to show
 -- room(n)                  whether the client has room for n more icons
--- auraInfo(sprite)         a buff's or debuff's { name, info } by its icon, either of which may be nil
+-- buffInfo(sprite)         a buff's or debuff's { name, info } by its icon, either of which may be nil
 -- describe(struct)         what the game says the ability with that struct does, or nil
 -- cooldown(struct)         its cooldown in seconds, or nil
 --
--- unlocks                  missing(key), what the player still needs for an ability, or nil
+-- unlocks                  needsFor(key), what the player still needs for an ability, or nil
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
 -- history()                opens the fight history
 --
@@ -70,7 +70,7 @@ function context.create(saved, shared, changed)
 
   -- The src/settings/style look the HUD draws in for combat, a combat style, or for the weapon worn when nil.
   function ctx.hudLook(combat)
-    return style.look(saved.appearance(), combat or ctx.style(), saved.bars(), saved.partyTiers())
+    return style.look(saved.appearance(), combat or ctx.style(), saved.resourceBars(), saved.partyTiers())
   end
 
   -- Makers of rows for the appearance settings, which the whole HUD shares.

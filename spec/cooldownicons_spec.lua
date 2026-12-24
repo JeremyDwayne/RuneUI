@@ -13,7 +13,7 @@ describe("cooldown icons", function()
     needs, room = {}, true
     r = rig.create({
       unlocks = {
-        missing = function(key)
+        needsFor = function(key)
           return needs[key]
         end,
         version = function()
@@ -39,7 +39,7 @@ describe("cooldown icons", function()
   it(
     "shows the list of the style in hand, and keeps one for each style and for a weapon type once it has one",
     function()
-      local any = #saved.keys("major", "magic")
+      local any = #saved.barAbilities("major", "magic")
       assert.are.equal(any, #rig.icons())
       samples.pick("Dual wield")
       rig.frame()
@@ -50,26 +50,26 @@ describe("cooldown icons", function()
       find("wild magic")
       rig.press("Add")
       rig.escape()
-      assert.are.same({ "MAGIC_WILD_MAGIC" }, saved.keys("major", "magic.dual"))
-      assert.are.equal(any, #saved.keys("major", "magic"))
+      assert.are.same({ "MAGIC_WILD_MAGIC" }, saved.barAbilities("major", "magic.dual"))
+      assert.are.equal(any, #saved.barAbilities("major", "magic"))
       samples.pick("Every style")
       rig.frame()
-      assert.is_true(saved.group("major").shared)
+      assert.is_true(saved.cooldownBar("major").shared)
       samples.pick("Melee")
       rig.frame()
-      assert.is_false(saved.group("major").shared)
+      assert.is_false(saved.cooldownBar("major").shared)
     end
   )
 
   it("clears the list that shows once that is confirmed", function()
     rig.press("Clear")
     fake.press("Cancel")
-    assert.is_true(#saved.keys("major", "magic") > 0)
+    assert.is_true(#saved.barAbilities("major", "magic") > 0)
     rig.press("Clear")
     fake.press("Clear", 2)
     rig.frame()
-    assert.are.same({ 0, 0 }, { #saved.keys("major", "magic"), #rig.icons() })
-    assert.is_true(#saved.keys("major", "ranged") > 0)
+    assert.are.same({ 0, 0 }, { #saved.barAbilities("major", "magic"), #rig.icons() })
+    assert.is_true(#saved.barAbilities("major", "ranged") > 0)
   end)
 
   it("says which bars have an ability it finds, and what the player still needs for it", function()
@@ -90,7 +90,7 @@ describe("cooldown icons", function()
     find("wild magic")
     rig.press("Add")
     assert.is_true(rig.shows("The game has no room for more icons"))
-    assert.is_nil(table.concat(saved.keys("major", "magic"), " "):find("WILD_MAGIC"))
+    assert.is_nil(table.concat(saved.barAbilities("major", "magic"), " "):find("WILD_MAGIC"))
   end)
 
   it("keeps the name and picture of an ability RuneUI does not name itself", function()
@@ -108,7 +108,7 @@ describe("cooldown icons", function()
 
   it("sets up each ability of an icon that shows either of two by the weapon held", function()
     local two = presets.BY_HANDS[ids.FLURRY_HURRICANE_KEY]
-    saved.add("major", "magic", ids.FLURRY_HURRICANE_KEY)
+    saved.addAbility("major", "magic", ids.FLURRY_HURRICANE_KEY)
     r.window.open("cooldowns")
     rig.drag(rig.icons()[#rig.icons()], 0, 0)
     rig.type(presets.INFO[two.two].name, "Spin")
@@ -118,7 +118,7 @@ describe("cooldown icons", function()
   end)
 
   it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()
-    local key = saved.keys("major", "magic")[2]
+    local key = saved.barAbilities("major", "magic")[2]
     rig.drag(rig.icons()[2], 0, 0)
     rig.type(presets.INFO[key].name, "Sun")
     assert.are.same({ "Sun", true }, { saved.tileIcon(key).text, saved.tileIcon(key).labels.name.on })

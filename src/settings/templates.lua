@@ -3,19 +3,19 @@
 -- Profiles page adds a profile from any of them. A new install starts on Leveling until the setup is saved.
 -- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
 local alerts = require("src/settings/alerts")
-local aurarows = require("src/data/aurarows")
 local buffmatch = require("src/track/buffmatch")
+local buffrows = require("src/data/buffrows")
 local ids = require("src/data/ids")
 local modules = require("src/data/modules")
 local presets = require("src/data/presets")
 local profiles = require("src/settings/profiles")
 local savedammo = require("src/settings/savedammo")
 local savedappearance = require("src/settings/savedappearance")
-local savedauras = require("src/settings/savedauras")
-local savedbars = require("src/settings/savedbars")
-local savedgroups = require("src/settings/savedgroups")
+local savedbuffs = require("src/settings/savedbuffs")
+local savedcooldownbars = require("src/settings/savedcooldownbars")
 local savedlayout = require("src/settings/savedlayout")
 local savedparty = require("src/settings/savedparty")
+local savedresourcebars = require("src/settings/savedresourcebars")
 local savedupgrade = require("src/settings/savedupgrade")
 local spirits = require("src/data/spirits")
 local tileborder = require("src/settings/tileborder")
@@ -30,7 +30,7 @@ local SKILLING_KEPT = { "familiar" }
 local SKILLING_OFF = { "unitFrames", "cooldownBars", "resourceBars", "playerDebuffs", "targetDebuffs" }
 
 -- The Buffs and debuffs page's lists a template starts with, each { sprite, row }: buffs on you as sprites, or minus
--- item ids for buffs the buff bar shows as an item, by the row src/settings/savedauras files them in, in the order the
+-- item ids for buffs the buff bar shows as an item, by the row src/settings/savedbuffs files them in, in the order the
 -- rows show them. A buff not listed still joins a row by its time when first seen. A name the client lacks resolves to
 -- nil and is left out.
 local LISTED = {}
@@ -89,7 +89,7 @@ entry(id.Sprite.BUFF_ICON_EGW_GUTHIX_RUNE_H_GREY, "hidden")
 entry(item(id.Obj.EGWD_BIK_CRITICAL_ARROW), "hidden")
 entry(item(id.Obj.DINARROW_FUL), "hidden")
 -- The abilities on the templates' cooldown bars whose buff the buff bar shows, which their icons show in its place,
--- and the defensive abilities, which the Defensives buff group shows, by cooldown key: hidden from the rows.
+-- and the defensive abilities, which the Defensives buff row shows, by cooldown key: hidden from the rows.
 local SHOWN_ELSEWHERE = {
   "MAGIC_SUNSHINE",
   "MAGIC_SONIC_BOOM",
@@ -117,9 +117,9 @@ end
 local SKILLING_ROWS = { [tostring(id.Sprite.COMBAT_ICON_BUFF_2)] = "upkeep" }
 
 -- Files each listed buff in its row, or with rows in the row it names, else hidden.
-local function fillAuras(s, rows)
+local function fillBuffs(s, rows)
   for _, listed in ipairs(LISTED) do
-    s.setAuraCategory(listed.sprite, rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row)
+    s.setBuffCategory(listed.sprite, rows and (rows[tostring(listed.sprite)] or "hidden") or listed.row)
   end
 end
 
@@ -129,8 +129,8 @@ local function skilling(s)
   for _, id in ipairs(SKILLING_OFF) do
     modules.set(s, id, false)
   end
-  s.setMissingBuffs(SKILLING_KEPT)
-  fillAuras(s, SKILLING_ROWS)
+  s.setKeptFamilies(SKILLING_KEPT)
+  fillBuffs(s, SKILLING_ROWS)
 end
 
 -- The icon backgrounds a template gives buffs and debuffs, and the cooldown icons in ON_DARK, whose art is light.
@@ -147,7 +147,7 @@ local BLACK_LINE = tileborder.HUD.square
 -- What every template for combat has: every buff filed and in order, and prayer on the player frame.
 local function combat(s)
   s.trackArmy()
-  fillAuras(s)
+  fillBuffs(s)
   local order = {}
   for _, listed in ipairs(LISTED) do
     if listed.row ~= "hidden" then
@@ -155,14 +155,14 @@ local function combat(s)
     end
   end
   s.setOrder("buffs", order)
-  for _, row in ipairs(aurarows) do
-    s.setAuraTimer(row.name, "background", GREY)
+  for _, row in ipairs(buffrows) do
+    s.setBuffTimer(row.name, "background", GREY)
   end
-  s.setAuraTimer("upkeepBuffs", "border", BLACK_LINE)
+  s.setBuffTimer("upkeepBuffs", "border", BLACK_LINE)
   if ELDER_OVERLOAD ~= nil then
-    s.setAuraIcon(ELDER_OVERLOAD, "background", GREY)
-    s.setAuraIcon(ELDER_OVERLOAD, "text", "OVL")
-    s.setAuraIconLabel(ELDER_OVERLOAD, "Name", { on = true })
+    s.setBuffIcon(ELDER_OVERLOAD, "background", GREY)
+    s.setBuffIcon(ELDER_OVERLOAD, "text", "OVL")
+    s.setBuffIconLabel(ELDER_OVERLOAD, "Name", { on = true })
   end
   s.setElementLabel("playerPrayer", "on", true)
 end
@@ -170,7 +170,7 @@ end
 -- Endgame: everything, with the damage meter and a tile while no overload runs.
 local function endgame(s)
   combat(s)
-  s.setMissingBuffs(COMBAT_KEPT)
+  s.setKeptFamilies(COMBAT_KEPT)
   s.setAppearance("meter", true)
 end
 
@@ -184,22 +184,22 @@ end
 -- Essentials: Leveling with only the unit frames, the main resource bars, the Major and Rotation bars and the target's
 -- debuffs, which leaves the game its own buff bars and group window.
 local ESSENTIALS_OFF = { "party", "combatBuffs", "upkeepBuffs", "playerDebuffs" }
-local ESSENTIALS_BARS_OFF = { "familiarLife", "familiarPoints" }
+local ESSENTIALS_RESOURCE_BARS_OFF = { "familiarLife", "familiarPoints" }
 -- The Utility, Defensives and Conjures cooldown bars.
-local ESSENTIALS_GROUPS_OFF = { "utility", "custom1", "custom2" }
+local ESSENTIALS_COOLDOWN_BARS_OFF = { "utility", "custom1", "custom2" }
 local function essentials(s)
   leveling(s)
   for _, id in ipairs(ESSENTIALS_OFF) do
     modules.set(s, id, false)
   end
-  for _, name in ipairs(ESSENTIALS_BARS_OFF) do
-    s.setBar(name, "on", false)
+  for _, name in ipairs(ESSENTIALS_RESOURCE_BARS_OFF) do
+    s.setResourceBar(name, "on", false)
   end
-  for _, name in ipairs(ESSENTIALS_GROUPS_OFF) do
-    s.setGroup(name, "on", false)
+  for _, name in ipairs(ESSENTIALS_COOLDOWN_BARS_OFF) do
+    s.setCooldownBar(name, "on", false)
   end
-  for _, name in ipairs(s.buffGroupNames()) do
-    s.setBuffGroup(name, "on", false)
+  for _, name in ipairs(s.addedBuffRowNames()) do
+    s.setBuffRow(name, "on", false)
   end
 end
 
@@ -210,15 +210,15 @@ local LOOK = { font = "verdana", combatBuffsIcon = 32 }
 LOOK.targetPlateFont, LOOK.playerPlateFont, LOOK.enemyPlateFont = "verdana", "verdana", "verdana"
 LOOK.playerWidth, LOOK.playerHeight, LOOK.targetWidth, LOOK.targetHeight = FRAME.w, FRAME.h, FRAME.w, FRAME.h
 
--- The Defensives buff group's icon size.
+-- The Defensives buff row's icon size.
 local DEFENSIVES_SIZE = 36
 
 -- The cooldown bars and ammo icon of every template: a black line round each icon, ON_DARK's backgrounds, and a flash
 -- with no border as what an icon shows runs out.
 local function cooldownBars(s)
-  for _, name in ipairs(s.groupNames()) do
-    s.setGroup(name, "border", BLACK_LINE)
-    s.setGroupTimer(name, "alertBorder", alerts.OFF.alertBorder)
+  for _, name in ipairs(s.cooldownBarNames()) do
+    s.setCooldownBar(name, "border", BLACK_LINE)
+    s.setCooldownBarTimer(name, "alertBorder", alerts.OFF.alertBorder)
   end
   s.setAmmo("icon", "border", BLACK_LINE)
   for _, key in ipairs(ON_DARK) do
@@ -246,28 +246,28 @@ end
 
 -- What every template starts from before its own changes: LOOK, the cooldown bars, the familiar's bars shaded as the
 -- HUD's with its special move points green, the debuffs on the player and the target as timer bars as wide as their
--- frames, every party size showing the player's own cell, and a Defensives buff group of the defensive abilities'
--- buffs. The first buff group's place in src/settings/savedlayout is over the combat buffs.
+-- frames, every party size showing the player's own cell, and a Defensives buff row of the defensive abilities'
+-- buffs. The first added row's place in src/settings/savedlayout is over the combat buffs.
 local function base(s)
   for field, value in pairs(LOOK) do
     s.setAppearance(field, value)
   end
   cooldownBars(s)
-  s.setBar("familiarLife", "texture", "hud")
-  s.setBar("familiarPoints", "texture", "hud")
-  s.setBar("familiarPoints", "colour", "green")
+  s.setResourceBar("familiarLife", "texture", "hud")
+  s.setResourceBar("familiarPoints", "texture", "hud")
+  s.setResourceBar("familiarPoints", "colour", "green")
   for _, row in ipairs({ "playerDebuffs", "targetDebuffs" }) do
-    s.setAuraTimer(row, "show", "bars")
-    s.setAuraTimer(row, "width", FRAME.w)
+    s.setBuffTimer(row, "show", "bars")
+    s.setBuffTimer(row, "width", FRAME.w)
   end
   for id in pairs(s.partyTiers()) do
     s.setPartyTier(id, "showSelf", true)
   end
-  local name = s.addBuffGroup()
-  s.setBuffGroup(name, "title", "Defensives")
-  s.setBuffGroup(name, "size", DEFENSIVES_SIZE)
+  local name = s.addBuffRow()
+  s.setBuffRow(name, "title", "Defensives")
+  s.setBuffRow(name, "size", DEFENSIVES_SIZE)
   for _, key in ipairs(presets.DAMAGE_REDUCTION) do
-    s.setInBuffGroup(name, key, true)
+    s.setInBuffRow(name, key, true)
   end
 end
 
@@ -313,7 +313,8 @@ templates.START = templates.named("Leveling")
 function templates.made(template, windowWidth)
   local memory, data = profiles.memory()
   local s = {}
-  local parts = { savedgroups, savedbars, savedappearance, savedauras, savedparty, savedlayout, savedammo }
+  local parts =
+    { savedcooldownbars, savedresourcebars, savedappearance, savedbuffs, savedparty, savedlayout, savedammo }
   for _, part in ipairs(parts) do
     for name, fn in pairs(part.load(memory)) do
       s[name] = fn

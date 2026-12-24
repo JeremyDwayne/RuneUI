@@ -4,7 +4,7 @@ local layout = require("src/lib/layout")
 local savedlayout = require("src/settings/savedlayout")
 
 -- Shown bounds inside each element's layer in a template with full first rows: 9 major, 9 rotation, 4 utility, 10
--- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 aura tiles, the party
+-- Defensives and 3 Conjures tiles, 8 on each bar added after them, no stacks or familiar, 10 buff tiles, the party
 -- grid's row of five and the damage meter before a fight.
 local function fullBounds()
   local function row(size, count, gap)
