@@ -170,6 +170,8 @@ function optionswindow.create(root, deps)
     dialogs = {
       search = searchbox.create(over(content), content, W - grid.PAD, groups, function(...)
         page.show(...)
+      end, function()
+        page.cancel()
       end),
     }
     popups = rowpopups.create(over(content), W, H, saved, function()

@@ -12,14 +12,16 @@ function partlists.parts(tab, parts, actions)
       actions[name](part)
     end or nil
   end
-  for _, part in ipairs(parts) do
-    if part.heading ~= heading then
-      heading = part.heading
-      entries[#entries + 1] = { heading = true, label = heading }
+  for i, part in ipairs(parts) do
+    if part.heading ~= heading and part.heading ~= nil then
+      entries[#entries + 1] = { heading = true, label = part.heading }
     end
+    heading = part.heading
     entries[#entries + 1] = {
       id = part.id,
       label = part.label,
+      inner = heading ~= nil,
+      moves = tab.move ~= nil and i > (tab.fixed or 0),
       note = part.enable ~= nil and not part.enable.get() and "Off" or nil,
       rename = on(part, part.rename, "rename"),
       copy = on(part, part.duplicate, "copy"),

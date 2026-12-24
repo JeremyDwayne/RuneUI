@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local mouse = require("spec/support/mouse")
 local samples = require("spec/support/samples")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local settings = require("src/settings/settings")
@@ -198,6 +199,8 @@ local function meterHits(meter, root, hook)
 end
 
 describe("view.meter", function()
+  before_each(fake.reset)
+
   it("stays hidden and out of edit mode while it is off", function()
     local meter = view.meter(fake.component())
     meter.update(meterSettings({ meter = false }), fightModel(), true)
@@ -373,7 +376,6 @@ describe("view.meter", function()
   end)
 
   it("drags wider and taller by whole rows from its grip, saving on release and going back on Esc", function()
-    fake.global = true
     local root = fake.component()
     root.width, root.height = 1710, 1041
     local saved = {}
@@ -386,33 +388,27 @@ describe("view.meter", function()
         moves = moves + 1
       end,
     })
+    meter.layer:SetPos(500, 300)
     meter.update(meterSettings(), fightModel(), true)
-    local corner = meterHits(meter, root, "ONMOUSEOVER")[2]
-    local far = meterHits(meter, root, "ONRELEASE")[1]
-    local function dragBy(dx, dy)
-      fake.hook(corner, "ONMOUSEOVER")
-      -- The press lands 2 px into far, which sits on the corner at 260.
-      fake.mouse.x, fake.mouse.y = 262, 500
-      fake.hook(far, "ONCLICK", 2, 2)
-      fake.mouse.x, fake.mouse.y = 262 + dx, 500 + dy
-      meter.follow()
+    -- Pulls the corner of the panel, 272 by 171, and holds it there.
+    local function pull(dx, dy)
+      mouse.pull(500 + 262, 300 + 161, 500 + 262 + dx, 300 + 161 + dy, meter.follow)
     end
-    dragBy(48, 45)
+    pull(48, 45)
     assert.are.same({ 320, 211, 1 }, { meter.bounds.w, meter.bounds.h, moves })
     fake.writes = 0
     meter.follow()
     assert.are.equal(0, fake.writes)
-    fake.hook(far, "ONRELEASE")
+    mouse.up()
     assert.are.same({ 320, 7 }, saved)
-    assert.is_false(fake.shown(far))
 
     saved = {}
-    dragBy(-400, 2000)
+    meter.update(meterSettings(), fightModel(), true)
+    pull(-400, 550)
     assert.are.same({ 240, 311 }, { meter.bounds.w, meter.bounds.h })
     assert.is_true(meter.cancel())
     assert.are.same({ 272, 171, {} }, { meter.bounds.w, meter.bounds.h, saved })
     assert.is_false(meter.cancel())
-    fake.global = false
   end)
 
   it(

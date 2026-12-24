@@ -1,25 +1,26 @@
--- A list of rows, all of one height, which reuses a fixed set of them and scrolls by whole rows.
+-- A list of rows, all of one height, which reuses a fixed set of them. It can scroll by whole rows, and its entries can
+-- be dragged into another order.
 local draw = require("src/ui/draw")
+local listdrag = require("src/ui/listdrag")
 local scrollbar = require("src/ui/scrollbar")
 
 local rowlist = {}
 
 local BAR_SPACE = scrollbar.WIDTH + 4
 
-local function nothing()
-  return false
-end
-
 -- A list on parent at box, { x, y, w, rows }, of rows rowH tall, with a src/ui/scrollbar at its right when scrolls.
--- build(row, w) adds a row's parts on row.layer, w wide, with row.bg the hit area that fills it, and fill(row, item)
--- shows an item on it. Returns { layer, first, rows, show(items), refill(), follow(), cancel(), destroy() }: first is
--- how many items are scrolled above the first row, show lists items, scrolled where the list was, refill draws them
--- again, and destroy, run before the layer goes, frees what the scrollbar holds outside it. The owner can set filled(),
--- which runs each time the rows were drawn, as after a scroll.
-function rowlist.create(parent, box, rowH, scrolls, build, fill)
+-- build(row, w, i) adds the ith row's parts on row.layer, w wide, with row.bg the hit area that fills it, which one
+-- that scrolls needs, and fill(row, item) shows an item on it. drag, optional, is as src/ui/listdrag takes it.
+--
+-- Returns { layer, first, rows, show(items), refill(), follow(), cancel(), destroy() }: first is how many items are
+-- scrolled above the first row, show lists items, scrolled where the list was, refill draws them again, follow runs
+-- every frame, cancel lets go of the thumb or the entry held and returns whether one was, and destroy, run before the
+-- layer goes, frees what the list has outside it.
+function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   local h, rowW = box.rows * rowH, box.w - (scrolls and BAR_SPACE or 0)
   local list = { layer = draw.new(ui.Layer, parent), first = 0, rows = {} }
-  local items, bar = {}, nil
+  -- What it lists, and its scrollbar and its src/ui/listdrag, each nil without one.
+  local items, bar, grips = {}, nil, nil
   draw.pos(list.layer, box.x, box.y)
   draw.size(list.layer, box.w, h)
 
@@ -28,15 +29,16 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill)
     if bar ~= nil then
       bar.set(list.first * rowH, #items * rowH)
     end
+    local shown = grips ~= nil and grips.order(items) or items
     for i, row in ipairs(list.rows) do
-      row.item = items[list.first + i]
+      row.item = shown[list.first + i]
       draw.set(row.layer, "hidden", row.item == nil)
       if row.item ~= nil then
         fill(row, row.item)
       end
     end
-    if list.filled ~= nil then
-      list.filled()
+    if grips ~= nil then
+      grips.show()
     end
   end
 
@@ -49,25 +51,52 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill)
     local row = { layer = draw.new(ui.Layer, list.layer) }
     draw.pos(row.layer, 0, (i - 1) * rowH)
     draw.size(row.layer, rowW, rowH)
-    build(row, rowW)
+    build(row, rowW, i)
     list.rows[i] = row
   end
-  if not scrolls then
-    list.follow, list.cancel, list.destroy = nothing, nothing, nothing
-    return list
+
+  -- What the player can hold.
+  local parts = {}
+  if drag ~= nil then
+    grips = listdrag.create(list, rowW, rowH, drag)
+    parts[#parts + 1] = grips
   end
-  local barX = box.w - scrollbar.WIDTH
-  bar = scrollbar.create(list.layer, barX, 0, h, function(to)
-    list.first = math.floor(scrollbar.snap(to, list.first * rowH, rowH) / rowH)
-    list.refill()
-  end)
-  for _, row in ipairs(list.rows) do
-    bar.wheel(row.bg)
+  if scrolls then
+    local barX = box.w - scrollbar.WIDTH
+    bar = scrollbar.create(list.layer, barX, 0, h, function(to)
+      list.first = math.floor(scrollbar.snap(to, list.first * rowH, rowH) / rowH)
+      list.refill()
+    end)
+    for _, row in ipairs(list.rows) do
+      bar.wheel(row.bg)
+    end
+    for _, hit in ipairs(grips ~= nil and grips.hits or {}) do
+      bar.wheel(hit)
+    end
+    bar.grip(list.layer, barX, 0)
+    parts[#parts + 1] = bar
   end
-  bar.grip(list.layer, barX, 0)
-  -- Takes the wheel over c too, which draws over the rows.
-  list.wheel = bar.wheel
-  list.follow, list.cancel, list.destroy = bar.follow, bar.cancel, bar.destroy
+
+  function list.follow()
+    for _, part in ipairs(parts) do
+      part.follow()
+    end
+  end
+
+  function list.cancel()
+    local held = false
+    for _, part in ipairs(parts) do
+      held = part.cancel() or held
+    end
+    return held
+  end
+
+  function list.destroy()
+    for _, part in ipairs(parts) do
+      part.destroy()
+    end
+  end
+
   return list
 end
 

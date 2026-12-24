@@ -142,7 +142,7 @@ describe("options", function()
       r.saved.profiles().groups.add("Bossing")
       panel()
       r.window.open("profiles")
-      rig.drag(rig.grips()[1], 0, 80)
+      rig.dragRow("Default", 70)
       local dropdown = fake.find(function(_, d)
         return d.entries ~= nil and d.entries[1].label == "Default copy"
       end)

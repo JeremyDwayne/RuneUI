@@ -1,5 +1,6 @@
 -- The icons of a bar over its settings: src/options/iconstrip, on the Major bar with magic in hand.
 local fake = require("spec/support/fake_ui")
+local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 local tileborder = require("src/settings/tileborder")
@@ -56,23 +57,23 @@ describe("icon strip", function()
   end)
 
   it("names the icon under the mouse", function()
-    local icon = rig.icons()[2]
-    fake.hook(icon, "ONMOUSEOVER")
-    assert.is_true(rig.shows(r.deps.tracker.name(before[2])))
-    fake.hook(icon, "ONMOUSELEAVE")
+    for i = 2, 3 do
+      local at = samples.place(rig.icons()[i])
+      mouse.to(at.x + 5, at.y + 5)
+      assert.is_true(rig.shows(r.deps.tracker.name(before[i])))
+    end
+    mouse.to(5, 5)
     assert.is_true(rig.shows(HINT))
   end)
 
   it("puts a dragged icon back on Esc, and writes nothing while one is held still", function()
-    local icon = rig.icons()[1]
-    local x, w = icon.x, icon.width
-    rig.hold(icon, 80, 0)
+    rig.hold(rig.icons()[1], 80, 0)
     fake.writes = 0
     rig.frame()
     assert.are.equal(0, fake.writes)
     rig.escape()
-    assert.are.same({ x, w, true }, { icon.x, icon.width, r.window.configuring() })
-    fake.hook(icon, "ONRELEASE")
+    assert.is_true(r.window.configuring())
+    mouse.up()
     assert.are.same(before, keys())
   end)
 

@@ -1,6 +1,6 @@
 -- Drags that go on with the cursor anywhere in the game window. The client lets go of a press as the cursor leaves
 -- the pressed component, or the layer it is in, so a hit area straight on a root layer covers that layer while it is
--- held. grab.hold makes a hit area do that, and grab.over does it for a handle inside another layer.
+-- held. grab.hold makes a hit area do that, and grab.over does it for handles inside other layers.
 local draw = require("src/ui/draw")
 
 local grab = {}
@@ -74,6 +74,8 @@ function grab.hold(area, handlers)
   end)
   -- The client also sends a release to an area under the pressed one as the cursor leaves it.
   draw.on(area, "ONRELEASE", function()
+    -- The cursor can have gone on since the last frame.
+    hold.follow()
     if press ~= nil then
       press = nil
       place()
@@ -84,87 +86,146 @@ function grab.hold(area, handlers)
   return hold
 end
 
--- Holds a press on handle, a w by h hit area inside another layer. area, a rect straight on the screen layer, turns
--- clear and goes over handle as the mouse reaches it, to take the press in its place. handlers are grab.hold's with
--- hover(over), optional, run as the mouse reaches handle and as it leaves. Returns the hold, with the functions
--- below.
-function grab.over(handle, area, w, h, handlers)
-  local over = nil
-  local shown = false
+-- Holds a press on any of some handles on layer, one inside another: each { edge, box }, a hit area and where it is, {
+-- x, y, w, h }, or nil while it is away. The area returned, straight on the screen layer, is clear and goes over the
+-- handle the mouse reaches, to take the press in its place. A press that comes sooner is held by the edge, as far as
+-- layer goes.
+--
+-- handlers are grab.hold's with three changes: it is press(handle, x, y), release and cancel are optional, and so is
+-- hover(handle), run as the mouse reaches a handle, and with nil as it leaves. Returns { area, add(handle),
+-- place(handle), follow(), cancel(), destroy() }.
+function grab.over(layer, handlers)
+  local over = { area = draw.hitArea(draw.rect(draw.screen(layer), 0, 0, 0, 0, 0)) }
+  -- The hold of each handle's edge, and that of area.
+  local near, far = {}, nil
+  -- The handle area is over, or nil, and the press held: its hold and its handle, or nil for both.
+  local last, held, pressed = nil, nil, nil
 
-  local function show(on)
-    shown = on
-    set(area, "hidden", not on)
-    -- A window raised since area was built sits over it, so each show raises it again.
-    if on then
-      area:MoveToFront()
+  -- Puts area over handle, or away for nil.
+  local function cover(handle)
+    local at = handle and layer.xyGlobal
+    last = handle
+    if at then
+      far.rest(at.x + handle.box.x, at.y + handle.box.y, handle.box.w, handle.box.h)
     end
-  end
-
-  local function hover(on)
-    show(on)
+    set(over.area, "hidden", not at)
+    if at then
+      -- A window raised since area was built sits over it.
+      over.area:MoveToFront()
+    end
     if handlers.hover ~= nil then
-      handlers.hover(on)
+      handlers.hover(handle)
     end
   end
 
-  -- Runs handler as a press ends. Unless that dropped area, it goes back over handle while the cursor is still on it,
-  -- and away otherwise.
+  local function isUnderCursor(handle)
+    local at, box, x, y = layer.xyGlobal, handle.box, draw.cursor()
+    if at == nil or box == nil or x == nil then
+      return false
+    end
+    x, y = x - at.x - box.x, y - at.y - box.y
+    return x >= 0 and x < box.w and y >= 0 and y < box.h
+  end
+
+  -- What ends a press with handler. Area grew for the press, so it may no longer be over the handle the mouse is on.
   local function ending(handler)
     return function()
-      handler()
-      if not shown then
-        return
+      held, pressed = nil, nil
+      if handler ~= nil then
+        handler()
       end
-      local at = handle.xyGlobal
-      local mx, my = draw.cursor()
-      if at ~= nil and mx ~= nil and mx >= at.x and mx < at.x + w and my >= at.y and my < at.y + h then
-        over.rest(at.x, at.y, w, h)
+      if last ~= nil then
+        cover(isUnderCursor(last) and last or nil)
+      end
+    end
+  end
+
+  -- Has hitArea hold a press on what handle() returns.
+  local function holdOf(hitArea, handle)
+    local hold
+    hold = grab.hold(hitArea, {
+      press = function(x, y)
+        -- The client sends no release for a press whose component hid.
+        if held ~= nil then
+          held.cancel()
+        end
+        local on = handle()
+        if on == nil then
+          return false
+        end
+        held, pressed = hold, on
+        handlers.press(on, x, y)
+      end,
+      move = handlers.move,
+      release = ending(handlers.release),
+      cancel = ending(handlers.cancel),
+      lost = handlers.lost,
+    })
+    return hold
+  end
+
+  -- Moves a held press with the cursor. Run every frame, it returns before reading the mouse unless one is held.
+  function over.follow()
+    if held ~= nil then
+      held.follow()
+    end
+  end
+
+  -- Ends a press and puts area away, as when the window of the handles closes. Returns whether one was held.
+  function over.cancel()
+    local was = held ~= nil and held.cancel()
+    if last ~= nil then
+      cover(nil)
+    end
+    return was
+  end
+
+  -- Puts handle where its box now is, once a press on it ends. One without a box goes away, ending a press on it.
+  function over.place(handle)
+    local box = handle.box
+    if box == nil and handle == pressed then
+      held.cancel()
+    end
+    set(handle.edge, "hidden", box == nil)
+    if box ~= nil then
+      near[handle].rest(box.x, box.y, box.w, box.h)
+    end
+    if handle == last and held == nil then
+      cover(box and handle)
+    end
+  end
+
+  -- Has presses on handle held too.
+  function over.add(handle)
+    near[handle] = holdOf(handle.edge, function()
+      return handle
+    end)
+    over.place(handle)
+    draw.on(handle.edge, "ONMOUSEOVER", function()
+      -- A held edge has grown over the others, and meets the mouse again.
+      if held == nil then
+        cover(handle)
       else
-        hover(false)
+        last = handle
       end
-    end
-  end
-
-  draw.hitArea(area)
-  set(area, "alpha", 0)
-  show(false)
-  over = grab.hold(area, {
-    press = handlers.press,
-    move = handlers.move,
-    release = ending(handlers.release),
-    cancel = ending(handlers.cancel),
-    lost = handlers.lost,
-  })
-
-  draw.on(handle, "ONMOUSEOVER", function()
-    local at = handle.xyGlobal
-    if over.held() or at == nil then
-      return
-    end
-    over.rest(at.x, at.y, w, h)
-    hover(true)
-  end)
-  draw.on(area, "ONMOUSELEAVE", function()
-    if not over.held() then
-      hover(false)
-    end
-  end)
-
-  -- Takes handle's new size.
-  function over.size(width, height)
-    w, h = width, height
-  end
-
-  -- Puts area away without running a handler, as when handle hides or moves.
-  function over.drop()
-    show(false)
+    end)
   end
 
   function over.destroy()
-    area:Destroy()
+    over.area:Destroy()
   end
 
+  set(over.area, "alpha", 0)
+  set(over.area, "hidden", true)
+  far = holdOf(over.area, function()
+    return last
+  end)
+  draw.on(over.area, "ONMOUSELEAVE", function()
+    -- It may have gone over the next handle already.
+    if held == nil and last ~= nil and not isUnderCursor(last) then
+      cover(nil)
+    end
+  end)
   return over
 end
 

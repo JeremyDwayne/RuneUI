@@ -201,8 +201,8 @@ function fake.reset()
   fake.handlers = {}
   fake.limit = nil
   fake.global = false
-  fake.mouse.x = 0
-  fake.mouse.y = 0
+  fake.mouse.x, fake.mouse.y = 0, 0
+  fake.mouse.held, fake.mouse.over = nil, nil
 end
 
 -- Whether c and every parent it has are shown and not destroyed, with every layer among them given a size.

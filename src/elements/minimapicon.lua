@@ -125,7 +125,7 @@ function minimapicon.create(root, deps)
     end
     if not shown then
       icon.hovered = false
-      hold.drop()
+      hold.cancel()
       return
     end
     if settings.minimapLock then
@@ -141,9 +141,9 @@ function minimapicon.create(root, deps)
     moveTo(x, y)
   end
 
-  hold = grab.over(handle, draw.rect(root, 0, 0, 0, SIZE, SIZE), SIZE, SIZE, {
+  hold = grab.over(layer, {
     hover = function(over)
-      icon.hovered = over
+      icon.hovered = over ~= nil
     end,
     press = function()
       drag = { x = x, y = y, dragging = false }
@@ -183,6 +183,7 @@ function minimapicon.create(root, deps)
     end,
     lost = deps.menuOpen,
   })
+  hold.add({ edge = handle, box = { x = 0, y = 0, w = SIZE, h = SIZE } })
 
   -- Shows the button for the appearance's minimapButton, minimapLock, minimapSpot, minimapX and minimapY: on the
   -- border of newBox while locked, and hidden while locked without one.

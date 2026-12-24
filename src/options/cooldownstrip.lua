@@ -188,6 +188,7 @@ function cooldownstrip.create(layer, stage)
     end,
     follow = strip.follow,
     cancel = strip.cancel,
+    close = strip.close,
   }
 end
 

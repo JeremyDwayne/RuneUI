@@ -1,5 +1,5 @@
--- Saved profiles: named sets of settings, the one in use, the groups they are sorted into and the profile each
--- character last used, all in the "profiles" key, in the order the player lists them. store(id) maps the saved parts'
+-- Saved profiles: named sets of settings in the order the player lists them, among the groups they are sorted into, the
+-- one in use and the profile each character last used, all in the "profiles" key. store(id) maps the saved parts'
 -- keys onto a profile's own, and profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by
 -- a hash of its display name, so no name is saved, and is new until it has a profile here. Pure: the store has
 -- get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
@@ -138,20 +138,24 @@ function profiles.characterKey(name)
   return string.format("c%08x", hash)
 end
 
--- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them.
+-- Reads the index in its saved order, dropping malformed entries and putting Default first when it is not among them. A
+-- profile whose group is not over it brings that back.
 local function readIndex(saved)
   saved = util.tableOr(saved)
   local list, known, taken = {}, {}, {}
   local nextId = 2
-  local groups, isGroup = profilegroups.read(saved.groups, cleanName), {}
-  for _, group in ipairs(groups) do
-    isGroup[group.name] = true
-  end
   for _, entry in ipairs(util.tableOr(saved.list)) do
     entry = util.tableOr(entry)
-    local id, name = math.tointeger(entry.id), cleanName(entry.name)
-    if id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
-      list[#list + 1] = { id = id, name = name, group = isGroup[entry.group] and entry.group or nil }
+    local id, name, group = math.tointeger(entry.id), cleanName(entry.name), cleanName(entry.group)
+    if entry.id == nil and name then
+      profilegroups.add(list, name, entry.closed)
+    elseif id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
+      local profile = { id = id, name = name }
+      if group then
+        profilegroups.put(list, profile, profilegroups.add(list, group).name)
+      else
+        list[#list + 1] = profile
+      end
       known[id] = true
       taken[name:lower()] = true
       nextId = math.max(nextId, id + 1)
@@ -169,9 +173,8 @@ local function readIndex(saved)
       characters[key] = known[id] and id or profiles.DEFAULT
     end
   end
-  local index = {
+  return {
     list = list,
-    groups = groups,
     known = known,
     active = known[active] and active or profiles.DEFAULT,
     nextId = math.max(nextId, math.tointeger(saved.nextId) or 0),
@@ -179,8 +182,6 @@ local function readIndex(saved)
     -- Whether characters holds every one seen, and not only those off Default as it once did.
     counted = saved.counted == true,
   }
-  profilegroups.arrange(index)
-  return index
 end
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -240,7 +241,6 @@ function profiles.load(store)
     version = version + 1
     store.set(INDEX, {
       list = index.list,
-      groups = index.groups,
       active = index.active,
       nextId = index.nextId,
       characters = index.characters,
@@ -248,16 +248,25 @@ function profiles.load(store)
     })
   end
 
+  -- Every profile, without the groups.
+  local function all()
+    local list = {}
+    for _, e in ipairs(index.list) do
+      list[#list + 1] = e.id ~= nil and e or nil
+    end
+    return list
+  end
+
   local function entry(id)
-    for i, e in ipairs(index.list) do
+    for _, e in ipairs(all()) do
       if e.id == id then
-        return e, i
+        return e
       end
     end
   end
 
   local function taken(name, except)
-    for _, e in ipairs(index.list) do
+    for _, e in ipairs(all()) do
       if e.id ~= except and e.name:lower() == name:lower() then
         return true
       end
@@ -279,12 +288,9 @@ function profiles.load(store)
 
   local p = { groups = profilegroups.create(index, cleanName, save) }
 
-  -- Every profile as { id, name, group }, in the player's order, group being the name of the one it is in or nil.
-  -- Read-only, as is what entry gives, the one with that id.
-  function p.list()
-    return index.list
-  end
-  p.entry = entry
+  -- Every profile as { id, name, group }, in the player's order, group being the name of the one it is in or nil, and
+  -- the one with an id. Both are read-only.
+  p.list, p.entry = all, entry
 
   -- A number that changes with every change to the list, the profile in use or a character's profile.
   function p.version()
@@ -328,9 +334,8 @@ function profiles.load(store)
   function p.add(name, group)
     local id = index.nextId
     index.nextId = id + 1
-    index.list[#index.list + 1] = { id = id, name = unique(cleanName(name)), group = group }
+    profilegroups.put(index.list, { id = id, name = unique(cleanName(name)) }, group)
     index.known[id] = true
-    profilegroups.arrange(index)
     save()
     return id
   end
@@ -378,7 +383,7 @@ function profiles.load(store)
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
   -- Returns whether it was deleted.
   function p.delete(id)
-    local e, at = entry(id)
+    local e = entry(id)
     if e == nil or id == profiles.DEFAULT then
       return false
     end
@@ -386,7 +391,7 @@ function profiles.load(store)
     for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
       from.delete(key)
     end
-    table.remove(index.list, at)
+    table.remove(index.list, util.indexOf(index.list, e))
     index.known[id] = nil
     for key, used in pairs(index.characters) do
       if used == id then

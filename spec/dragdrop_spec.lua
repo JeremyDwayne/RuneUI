@@ -1,126 +1,111 @@
+-- Drags of handles inside another layer: src/ui/dragdrop over src/ui/grab, by a mouse that lets go as the game's does.
 local fake = require("spec/support/fake_ui")
 local dragdrop = require("src/ui/dragdrop")
 local draw = require("src/ui/draw")
+local mouse = require("spec/support/mouse")
 
--- A clear hit area 30px square at x, 50 on layer, as a src/ui/dragdrop item with the icon 13309.
-local function item(layer, x)
-  local it = { edge = draw.rect(layer, 0, x, 50, 30, 30), box = { x = x, y = 50, w = 30, h = 30 }, icon = 13309 }
-  it.edge.alpha = 0
-  return it
-end
-
--- Drags for one item at 100, 50, pressed at 105, 55. seen records what they report. Returns the drags, the item, seen
--- and the layer.
-local function setup()
-  local layer = fake.component()
-  local seen = { finished = 0 }
-  local drag = dragdrop.create(layer, 15, {
-    ghost = function(held)
-      return { icon = held.icon, initials = "" }
-    end,
-    start = function()
-      seen.started = true
-    end,
-    move = function(_, x, y)
-      seen.at = { x, y }
-    end,
-    drop = function(_, x, y)
-      seen.dropped = { x, y }
-    end,
-    click = function()
-      seen.clicked = true
-    end,
-    finish = function()
-      seen.finished = seen.finished + 1
-    end,
-  })
-  local it = item(layer, 100)
-  drag.attach(it)
-  fake.mouse.x, fake.mouse.y = 105, 55
-  fake.hook(it.edge, "ONCLICK", 5, 5)
-  return drag, it, seen, layer
-end
+-- Where the layer of the handles is in the game window.
+local X, Y = 200, 100
 
 describe("dragdrop", function()
-  before_each(fake.reset)
+  local drag, seen, handles
 
-  it("reports a click when released without moving", function()
-    local _, it, seen = setup()
-    fake.hook(it.edge, "ONRELEASE")
-    assert.are.same({ true, nil, nil, 1 }, { seen.clicked, seen.dropped, seen.started, seen.finished })
-  end)
-
-  it("keeps a grab area far larger than the icon centred under the cursor while dragging", function()
-    local drag, it, seen = setup()
-    fake.mouse.x = 145
-    drag.follow()
-    assert.is_true(seen.started)
-    assert.are.same({ 145, 55 }, seen.at)
-    local e = it.edge
-    assert.is_true(e.x <= 145 - 60 and e.x + e.width >= 145 + 60)
-    assert.is_true(e.y <= 55 - 60 and e.y + e.height >= 55 + 60)
-    assert.is_not_nil(fake.find(function(_, d)
-      return d.sprite == 13309
-    end))
-  end)
-
-  it("drops at the cursor and puts the icon's hit area back", function()
-    local drag, it, seen = setup()
-    fake.mouse.x, fake.mouse.y = 145, 90
-    drag.follow()
-    fake.hook(it.edge, "ONRELEASE")
-    assert.are.same({ 145, 90 }, seen.dropped)
-    assert.are.same({ 100, 50, 30, 30 }, { it.edge.x, it.edge.y, it.edge.width, it.edge.height })
-    assert.are.equal(1, seen.finished)
-    assert.is_nil(fake.find(function(_, d)
-      return d.sprite == 13309
-    end))
-  end)
-
-  it("draws an outline round a swap target, a line before an insert slot, and nothing for no target", function()
-    local layer = fake.component()
-    local show = dragdrop.feedback(layer)
-    local box = { x = 100, y = 50, w = 30, h = 20 }
-    -- What shows in the accent colour, each { x, y, w, h }.
-    local function marks()
-      local out = {}
-      for _, c in ipairs(fake.created) do
-        if fake.parentOf(c) == layer and c.rgb == draw.WINDOW.accent and fake.shown(c) then
-          out[#out + 1] = { c.x, c.y, c.width, c.height }
-        end
-      end
-      return out
+  -- Two handles 30 px square beside each other, from 10, 5 on a layer 80 by 40. seen is what the drags told.
+  before_each(function()
+    fake.reset()
+    local root = fake.component()
+    root:SetSize(1000, 600)
+    local layer = draw.new(ui.Layer, root)
+    draw.pos(layer, X, Y)
+    draw.size(layer, 80, 40)
+    seen = { finished = 0 }
+    drag = dragdrop.create(layer, {
+      move = function(handle, x, y)
+        seen.moved = { handle.name, x, y }
+      end,
+      drop = function(handle)
+        seen.dropped = handle.name
+      end,
+      click = function(handle)
+        seen.clicked = handle.name
+      end,
+      finish = function()
+        seen.finished = seen.finished + 1
+      end,
+      hover = function(handle)
+        seen.on = handle and handle.name
+      end,
+    })
+    handles = {}
+    for i, name in ipairs({ "first", "second" }) do
+      local box = { x = 30 * i - 20, y = 5, w = 30, h = 30 }
+      handles[i] = { name = name, edge = draw.hitArea(draw.rect(layer, 0, 0, 0, 0, 0)), box = box }
+      drag.add(handles[i])
     end
-    assert.are.same({}, marks())
-    show({ kind = "swap", index = 2 }, box)
-    assert.are.equal(4, #marks())
-    show({ kind = "insert", index = 2 }, box)
-    assert.are.same({ { 98, 46, 2, 28 } }, marks())
-    show(nil)
-    assert.are.same({}, marks())
   end)
 
-  it("puts back an icon whose release never came as the next one is pressed", function()
-    local drag, it, seen, layer = setup()
-    fake.mouse.x = 145
-    drag.follow()
-    local other = item(layer, 0)
-    drag.attach(other)
-    fake.hook(other.edge, "ONCLICK", 5, 5)
-    assert.are.same({ 100, 30, 1 }, { it.edge.x, it.edge.width, seen.finished })
+  it("drags a handle pressed anywhere on it, however far the cursor goes at once", function()
+    for _, x in ipairs({ 10, 25, 39 }) do
+      for _, y in ipairs({ 5, 20, 34 }) do
+        seen = { finished = 0 }
+        mouse.drag(X + x, Y + y, 900, 500, drag.follow)
+        assert.are.same({ moved = { "first", 700, 400 }, dropped = "first", finished = 1 }, seen)
+      end
+    end
   end)
 
-  it("cancels without dropping and makes no writes while idle or held still", function()
-    local drag, it, seen = setup()
-    fake.mouse.x = 145
+  it("drops where the cursor is as the button goes up, and reports a click when it has not moved", function()
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    mouse.to(X + 75, Y + 25)
+    mouse.up()
+    assert.are.same({ { "first", 75, 25 }, "first" }, { seen.moved, seen.dropped })
+    seen = { finished = 0 }
+    mouse.drag(X + 20, Y + 20, X + 21, Y + 21, drag.follow)
+    assert.are.same({ clicked = "first", on = "first", finished = 1 }, seen)
+  end)
+
+  it("holds a press made before the game says the mouse is there, as far as the layer goes", function()
+    fake.global, fake.mouse.x, fake.mouse.y = true, X + 20, Y + 20
+    mouse.down()
+    mouse.to(X + 79, Y + 39)
     drag.follow()
+    assert.are.same({ "first", 79, 39 }, seen.moved)
+    mouse.to(X + 300, Y + 39)
+    assert.are.equal("first", seen.dropped)
+  end)
+
+  it("tells which handle the mouse is on, and puts nothing over the game once it leaves them", function()
+    local told = {}
+    for i, x in ipairs({ 20, 50, 20, 75 }) do
+      mouse.to(X + x, Y + 20)
+      told[i] = seen.on or "none"
+    end
+    assert.are.same({ "first", "second", "first", "none" }, told)
+    assert.is_false(fake.shown(drag.area))
+  end)
+
+  it("cancels without dropping, and writes nothing while idle or held still", function()
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
     fake.writes = 0
     drag.follow()
     assert.are.equal(0, fake.writes)
-    assert.is_true(drag.cancel())
-    assert.are.same({ nil, 1, 100 }, { seen.dropped, seen.finished, it.edge.x })
+    assert.are.same({ true, true, false }, { drag.dragging(), drag.cancel(), fake.shown(drag.area) })
+    mouse.up()
+    assert.are.same({ nil, 1 }, { seen.dropped, seen.finished })
     fake.writes = 0
     drag.follow()
     assert.are.same({ 0, false }, { fake.writes, drag.cancel() })
+  end)
+
+  it("ends the press of a handle that goes away, or whose release never came as another is pressed", function()
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    handles[1].box = nil
+    drag.place(handles[1])
+    assert.are.same({ false, 1, nil }, { drag.dragging(), seen.finished, seen.dropped })
+    mouse.pull(X + 50, Y + 20, X + 60, Y + 20, drag.follow)
+    -- As when the game hides all of it for a moment.
+    fake.mouse.held = nil
+    mouse.down()
+    assert.are.same({ false, 2 }, { drag.dragging(), seen.finished })
   end)
 end)

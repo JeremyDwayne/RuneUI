@@ -26,8 +26,10 @@ local LARGEST, SMALLEST = 46, 20
 local BAR_LINES, BAR_W, BAR_LEAST, BAR_H = 2, 176, 130, 25
 -- How far over or under the icons a drop still counts.
 local REACH = 10
--- How dark the place an icon was dragged from gets.
-local LIFTED = 0.7
+-- How dark the place an icon was dragged from gets, and how far from the cursor its small picture is.
+local LIFTED, GHOST_OFFSET = 0.7, 8
+-- How far the line where an icon would go reaches past the icon's top and bottom, and its width.
+local LINE_REACH, LINE_W = 4, 2
 local EMPTY = "Nothing on this bar yet. Click the + to add to it."
 local PICKED = "Changes show on every bar with this icon."
 
@@ -63,6 +65,48 @@ local function addSlot(layer, onClick)
   end
 end
 
+-- The small picture on layer that follows the cursor as an icon is dragged. Returns show(picture, x, y), which puts
+-- picture, { icon, initials }, by the cursor at x, y, and hides it for nil.
+local function addGhost(layer)
+  local ghost = draw.group()
+  local icon = ghost.add(draw.new(ui.Sprite, layer), 0, 0)
+  local initials = draw.text(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, SMALLEST, SMALLEST)
+  ghost.add(initials, 0, 0)
+  draw.size(icon, SMALLEST, SMALLEST)
+  draw.set(icon, "alpha", 0.7)
+  ghost.set("hidden", true)
+  return function(picture, x, y)
+    if picture == nil then
+      ghost.set("hidden", true)
+      return
+    end
+    draw.iconOrInitials(icon, initials, picture)
+    ghost.place(x + GHOST_OFFSET, y + GHOST_OFFSET)
+  end
+end
+
+-- What marks where a drop on layer would land. Returns show(target, box): an outline round box, the icon a src/lib/
+-- editor drop target would swap with, or a line before it for one that inserts there. A nil target hides both.
+local function addFeedback(layer)
+  local swapBox = draw.outline(layer, W.accent, LINE_W)
+  local line = draw.rect(layer, W.accent, 0, 0, 0, 0)
+
+  local function show(target, box)
+    local swap = target ~= nil and target.kind == "swap"
+    draw.hideAll(swapBox, not swap)
+    draw.set(line, "hidden", target == nil or swap)
+    if swap then
+      draw.placeOutline(swapBox, box.x, box.y, box.w, box.h)
+    elseif target ~= nil then
+      draw.pos(line, box.x - LINE_W, box.y - LINE_REACH)
+      draw.size(line, LINE_W, box.h + 2 * LINE_REACH)
+    end
+  end
+
+  show(nil)
+  return show
+end
+
 -- Draws the strip on layer for the part on stage, as src/options/previewstage gives them. bar draws the icons:
 --
 -- element                        the src/elements/view element, whose box(i) is where the ith icon was drawn
@@ -76,7 +120,8 @@ end
 function iconstrip.create(layer, stage, bar)
   local ctx, icons = stage.ctx, stage.part.icons
   local boxW = stage.w - 2 * SIDE
-  -- The hit area over each icon, { edge, box, key }, of which the first count are in use, and the box of each of those.
+  -- The src/ui/grab handle over each icon, with its key, of which the first count are in use, and the box of each of
+  -- those.
   local tiles, count, boxes = {}, 0, {}
   -- How many of the bar's icons come before the first one drawn, and how many are not drawn at all.
   local skipped, left = 0, 0
@@ -107,18 +152,14 @@ function iconstrip.create(layer, stage, bar)
   local lifted = draw.rect(layer, W.panel, 0, 0, 0, 0)
   draw.set(lifted, "alpha", LIFTED)
   draw.set(lifted, "hidden", true)
-  local ring, feedback = previewstage.ring(layer), dragdrop.feedback(layer)
+  local ring, feedback, ghost = previewstage.ring(layer), addFeedback(layer), addGhost(layer)
 
-  local drag = dragdrop.create(layer, SMALLEST, {
-    ghost = function(tile)
-      return icons.picture(tile.key)
-    end,
-    start = function(tile)
+  local drag = dragdrop.create(layer, {
+    move = function(tile, x, y)
       draw.pos(lifted, tile.box.x, tile.box.y)
       draw.size(lifted, tile.box.w, tile.box.h)
       draw.set(lifted, "hidden", false)
-    end,
-    move = function(_, x, y)
+      ghost(icons.picture(tile.key), x, y)
       local last = boxes[count]
       local on = y > boxes[1].y - REACH and y < last.y + last.h + REACH
       target = on and editor.dropTarget(boxes, x, y) or nil
@@ -136,9 +177,17 @@ function iconstrip.create(layer, stage, bar)
       draw.set(lifted, "hidden", true)
       target = nil
       feedback(nil)
+      ghost(nil)
       if late then
         late = false
         ctx.changed()
+      end
+    end,
+    hover = function(tile)
+      if tile == nil then
+        sayHint()
+      else
+        stage.say(icons.name(tile.key))
       end
     end,
   })
@@ -150,16 +199,10 @@ function iconstrip.create(layer, stage, bar)
       tile = { edge = draw.hitArea(draw.rect(layer, W.panel, 0, 0, 0, 0)) }
       tiles[i] = tile
       draw.set(tile.edge, "alpha", 0)
-      drag.attach(tile)
-      draw.on(tile.edge, "ONMOUSEOVER", function()
-        stage.say(icons.name(tile.key))
-      end)
-      draw.on(tile.edge, "ONMOUSELEAVE", sayHint)
+      drag.add(tile)
     end
     tile.key, tile.box = key, box
-    draw.pos(tile.edge, box.x, box.y)
-    draw.size(tile.edge, box.w, box.h)
-    draw.set(tile.edge, "hidden", false)
+    drag.place(tile)
   end
 
   -- Draws the icons in all, the keys of the bar's, in the middle of the strip, or as timer bars those with room.
@@ -226,7 +269,8 @@ function iconstrip.create(layer, stage, bar)
     picked = icon
     lay(icons.list(), icon)
     for i = count + 1, #tiles do
-      draw.set(tiles[i].edge, "hidden", true)
+      tiles[i].box = nil
+      drag.place(tiles[i])
     end
     draw.hideAll(ring, true)
     for i = 1, count do
@@ -238,7 +282,7 @@ function iconstrip.create(layer, stage, bar)
     sayHint()
   end
 
-  strip.follow, strip.cancel = drag.follow, drag.cancel
+  strip.follow, strip.cancel, strip.close = drag.follow, drag.cancel, drag.destroy
   return strip
 end
 

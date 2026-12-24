@@ -165,9 +165,10 @@ function meter.create(root, deps)
     grip:AddRectangle(dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
   end
   set(grip, "hidden", true)
-  -- The corner under the grip, which a src/ui/grab drags.
-  local corner = draw.hitArea(draw.rect(layer, draw.COLOURS.hudPanel, 0, 0, GRIP, GRIP))
-  set(corner, "alpha", 0)
+  -- The corner under the grip, which a src/ui/grab drags, and the hold of that.
+  local corner = { edge = draw.hitArea(draw.rect(layer, 0, 0, 0, 0, 0)), box = { x = 0, y = 0, w = GRIP, h = GRIP } }
+  local hold
+  set(corner.edge, "alpha", 0)
   set(layer, "hidden", true)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
@@ -254,7 +255,8 @@ function meter.create(root, deps)
     set(line, "hidden", not listed)
     size(line, inner, 1)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
-    pos(corner, w - GRIP, h - GRIP)
+    corner.box.x, corner.box.y = w - GRIP, h - GRIP
+    hold.place(corner)
     drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
     rows.show(w, h, rowsY, abilities, fit)
     return moved
@@ -333,9 +335,9 @@ function meter.create(root, deps)
       deps.moved()
     end
   end
-  local hold = grab.over(corner, draw.rect(draw.screen(corner), 0, 0, 0, GRIP, GRIP), GRIP, GRIP, {
+  hold = grab.over(layer, {
     hover = function(over)
-      onCorner = over
+      onCorner = over ~= nil
       showGrip()
     end,
     press = element.resize.start,
@@ -352,6 +354,7 @@ function meter.create(root, deps)
     end,
     lost = deps.menuOpen,
   })
+  hold.add(corner)
 
   on(edge, "ONSCROLLWHEEL", function(_, delta)
     rows.turn(delta)

@@ -13,8 +13,8 @@ end
 
 describe("profiles", function()
   it("starts with Default on the bare keys, and reads a malformed index as Default alone", function()
-    local groups = { { name = "Bossing" }, { name = "bossing" }, { name = " " }, 7 }
-    local store = fakeStore({ profiles = { list = { { id = "x" }, 5 }, groups = groups, active = 9 } })
+    local list = { { id = "x" }, 5, { name = "Bossing" }, { name = "bossing", closed = true }, { name = " " } }
+    local store = fakeStore({ profiles = { list = list, active = 9 } })
     local p = profiles.load(store)
     assert.are.same({ "Default" }, names(p))
     assert.are.same({ { name = "Bossing", closed = false } }, p.groups.list())
@@ -66,7 +66,7 @@ describe("profiles", function()
     p.add("Bossing")
     p.use(second)
     local before = p.version()
-    p.groups.move(1, 3)
+    p.groups.move(p.entry(profiles.DEFAULT), nil)
     assert.are.equal(before + 1, p.version())
     p = profiles.load(store)
     assert.are.same({ "Zuk", "Bossing", "Main" }, names(p))

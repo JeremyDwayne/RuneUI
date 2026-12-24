@@ -1,6 +1,8 @@
 -- The Profiles page of the options window: the list of profiles in their groups, and what is under and beside it.
 local fake = require("spec/support/fake_ui")
+local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
+local samples = require("spec/support/samples")
 
 describe("profiles page", function()
   local r, list
@@ -19,10 +21,7 @@ describe("profiles page", function()
 
   -- What takes the clicks on the row of the list reading name: the row, then the Edit button of a group.
   local function hits(name)
-    local labels = rig.all(function(c)
-      return c.content == name
-    end)
-    local row = fake.parentOf(labels[#labels])
+    local row = rig.row(name)
     return rig.all(function(c)
       return fake.parentOf(c) == row and fake.hasHook(c, "ONCLICK")
     end)
@@ -33,13 +32,8 @@ describe("profiles page", function()
     rig.frame()
   end
 
-  -- What the list shows, in order, each group in brackets.
   local function rows()
-    local out = {}
-    for i, row in ipairs(list.groups.rows()) do
-      out[i] = row.id and row.name or "[" .. row.name .. "]"
-    end
-    return table.concat(out, " ")
+    return samples.profiles(list.groups)
   end
 
   local function inUse()
@@ -51,7 +45,7 @@ describe("profiles page", function()
     assert.are.same({ "Endgame", true }, { inUse(), r.saved.appearance().meter })
     rig.press("Duplicate")
     assert.are.same({ "Endgame copy", true }, { inUse(), r.saved.appearance().meter })
-    assert.are.equal("Default Endgame Endgame copy [Bossing] Zuk Raksha [Skills]", rows())
+    assert.are.equal("Default Endgame Endgame copy [Bossing Zuk Raksha] [Skills]", rows())
   end)
 
   it("uses a profile that is clicked, and closes a group that is, saying what is in it", function()
@@ -76,29 +70,53 @@ describe("profiles page", function()
     assert.is_true(rig.shows("Pick a name no other group has."))
     rig.type("Skills", "Zamorak")
     rig.press("Save")
-    assert.are.equal("Default [Zamorak] Zuk Raksha [Skills] [Slayer]", rows())
+    assert.are.equal("Default [Zamorak Zuk Raksha] [Skills] [Slayer]", rows())
     click("Zamorak", 2)
     rig.press("Delete group")
     assert.are.equal("Default Zuk Raksha [Skills] [Slayer]", rows())
   end)
 
-  it("moves a profile into a group and a group over another by their dots, or with the list beside it", function()
-    rig.drag(rig.grips()[1], 0, 40)
-    assert.are.equal("[Bossing] Default Zuk Raksha [Skills]", rows())
-    -- The line that shows where a group lands keeps out of the other's profiles.
-    local grip = rig.grips()[5]
-    rig.hold(grip, 0, -50)
-    local line = rig.all(function(c)
-      return c.height == 3 and c.width > 600
-    end)[1]
-    assert.are.equal(4 * 28 - 2, line.y)
-    fake.hook(grip, "ONRELEASE")
-    rig.drag(grip, 0, -5 * 28)
-    assert.are.equal("[Skills] [Bossing] Default Zuk Raksha", rows())
+  -- What the page shows of the row reading name: how many rows down it is, whether its name is indented and whether it
+  -- is lit as a chosen one is.
+  local function look(name)
+    local label = samples.label(name)
+    local row = fake.parentOf(label)
+    return { row.y // 28 + 1, label.x > 30, samples.chosen(label) }
+  end
+
+  it("moves a profile through the list as its dots are dragged, indented in a group whose row is lit", function()
+    click("Zuk")
+    rig.holdRow("Default", 28)
+    assert.are.same({ { 2, true, false }, { 1, true, true } }, { look("Default"), look("Bossing") })
+    -- Past the last profile of the group.
+    mouse.to(fake.mouse.x, fake.mouse.y + 3 * 28 - 10)
+    rig.frame()
+    assert.are.same({ { 4, false, false }, { 1, true, false } }, { look("Default"), look("Bossing") })
+    assert.are.equal("Default [Bossing Zuk Raksha] [Skills]", rows())
+    mouse.up()
+    assert.are.same({ 4, false, false }, look("Default"))
+    assert.are.equal("[Bossing Zuk Raksha] Default [Skills]", rows())
+  end)
+
+  it("moves a group past another with its profiles, and puts one back on Esc", function()
+    rig.holdRow("Bossing", 28)
+    -- It is dragged without its profiles.
+    assert.are.same({ { 3, true, false }, false }, { look("Bossing"), rig.shows("Zuk") })
+    rig.escape()
+    assert.are.same({ { 2, true, false }, true }, { look("Bossing"), rig.shows("Zuk") })
+    mouse.up()
+    assert.are.equal("Default [Bossing Zuk Raksha] [Skills]", rows())
+    rig.dragRow("Skills", -28)
+    assert.are.equal("Default [Skills] [Bossing Zuk Raksha]", rows())
+    rig.dragRow("Raksha", 200)
+    assert.are.equal("Default [Skills] [Bossing Zuk] Raksha", rows())
+  end)
+
+  it("puts the profile in use in the group picked beside the list", function()
     rig.pick("Group", "Skills")
-    assert.are.equal("[Skills] Default [Bossing] Zuk Raksha", rows())
+    assert.are.equal("[Bossing Zuk Raksha] [Skills Default]", rows())
     rig.pick("Group", "None")
-    assert.are.equal("Default [Skills] [Bossing] Zuk Raksha", rows())
+    assert.are.equal("Default [Bossing Zuk Raksha] [Skills]", rows())
   end)
 
   it("stays scrolled as it was once a profile further down is used", function()
@@ -137,7 +155,7 @@ describe("profiles page", function()
     rig.press("Delete profile")
     assert.is_true(rig.shows("This profile and its settings are deleted, and Main is used in its place."))
     rig.press("Delete")
-    assert.are.same({ "Main", "Main [Bossing] Raksha [Skills]" }, { inUse(), rows() })
+    assert.are.same({ "Main", "Main [Bossing Raksha] [Skills]" }, { inUse(), rows() })
   end)
 
   it("gives the profile as text, and adds one from it, or says what is wrong with the text", function()

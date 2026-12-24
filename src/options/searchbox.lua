@@ -14,8 +14,9 @@ local MOST_TYPED = 30
 local LIST_W = 3 * grid.STEP - grid.GAP
 
 -- The box on parent, its right edge at right, over under, a layer that spans the window for the list. groups and show
--- are as settingsearch.finder takes them. Returns the src/options/finder that lists what is found.
-function searchbox.create(under, parent, right, groups, show)
+-- are as settingsearch.finder takes them. opening() runs before the list opens, to let go of what the mouse is on, as
+-- no click on something else came first. Returns the src/options/finder that lists what is found.
+function searchbox.create(under, parent, right, groups, show, opening)
   local field = nil
   local results = finder.create(under, function()
     draw.set(field, "content", "")
@@ -32,6 +33,7 @@ function searchbox.create(under, parent, right, groups, show)
     elseif results.isOpen() then
       results.type(typed)
     else
+      opening()
       results.open(settingsearch.finder(groups, show), box, typed)
     end
   end)

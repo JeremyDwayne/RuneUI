@@ -1,5 +1,5 @@
 -- The list that opens under one of the options window's select boxes: names under headings, the one in use marked, with
--- what the player can do to each: drag it to another place by its grip, rename it, copy it or delete it.
+-- what the player can do to each: drag it to another place by its dots, rename it, copy it or delete it.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
@@ -14,6 +14,8 @@ local W = draw.WINDOW
 local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
 local ROW, MARK, ICON, PAD = 28, 24, 22, 10
 local NOTE_W = 34
+-- How much further in an entry under a heading starts.
+local INNER = 12
 -- What an entry can have done to it, in the order the marks show, by the key of the entry that does it.
 local ACTIONS = { "rename", "copy", "remove" }
 
@@ -46,17 +48,17 @@ end
 -- lists others in the open one.
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
--- options.pick for one that is no choice, and rename(), copy() and remove(). One with heading has a label alone.
+-- options.pick for one that is no choice, rename(), copy() and remove(), moves, whether it can be dragged, and inner,
+-- whether it is under a heading. One with heading has a label alone.
 --
 -- options: { chosen, the id in use; most, the most rows that show at once; pick(id); move(id, to), optional, which puts
--- a grip on each entry that can move; fixed, optional, how many at the top cannot }.
+-- an entry at another place as it is dragged there }.
 function picklist.create(parent, closed)
-  -- What the open list shows, the src/ui/rowlist and the src/ui/listdrag that show it, or nil while it is closed.
-  local entries, options = nil, nil
-  local list, grips = nil, nil
+  -- What the open list shows, and the src/ui/rowlist that shows it, or nil while it is closed.
+  local entries, options, list = nil, nil, nil
   local box = panel.create(parent, function()
     list.destroy()
-    list, grips = nil, nil
+    list = nil
     if closed ~= nil then
       closed()
     end
@@ -69,6 +71,7 @@ function picklist.create(parent, closed)
   end
 
   local function build(row, w)
+    row.w = w
     row.bg = draw.hitArea(draw.rect(row.layer, W.panel, 0, 0, w, ROW))
     row.face = draw.rect(row.layer, W.panel, 1, 1, w - 2, ROW - 2)
     row.tile = draw.rect(row.layer, W.panel, PAD, (ROW - ICON) // 2, ICON, ICON)
@@ -100,6 +103,16 @@ function picklist.create(parent, closed)
     end)
   end
 
+  -- Where an entry's label starts.
+  local function labelX(item)
+    if item.picture ~= nil then
+      return PAD + ICON + 8
+    elseif item.inner then
+      return PAD + INNER
+    end
+    return options.move ~= nil and item.press == nil and listdrag.TEXT_X or PAD
+  end
+
   local function fill(row, item)
     local chosen = not item.heading and item.press == nil and item.id == options.chosen
     controls.paintChosen(row.bg, row.face, chosen, W.panel)
@@ -109,7 +122,7 @@ function picklist.create(parent, closed)
       draw.set(row.tile, "rgb", picture.background)
       draw.iconOrInitials(row.icon, row.initials, picture)
     end
-    draw.pos(row.label, picture and PAD + ICON + 8 or options.move and not item.press and listdrag.TEXT_X or PAD, 0)
+    draw.pos(row.label, labelX(item), 0)
     draw.set(row.label, "content", item.label)
     draw.set(row.label, "rgb", (item.heading or item.press) and W.accent or W.text)
     for _, action in ipairs(ACTIONS) do
@@ -123,9 +136,8 @@ function picklist.create(parent, closed)
   local function width()
     local w = 0
     for _, item in ipairs(entries) do
-      local before = item.picture and ICON + 8 or options.move and listdrag.TEXT_X - PAD or 0
       local after = (item.note and NOTE_W or 0) + marksWidth(item)
-      w = math.max(w, labels.windowWidth(item.label, draw.POINTS.body) + before + after + 3 * PAD)
+      w = math.max(w, labelX(item) + labels.windowWidth(item.label, draw.POINTS.body) + after + 2 * PAD)
     end
     return w
   end
@@ -142,53 +154,32 @@ function picklist.create(parent, closed)
     local scrolls = #entries > rows
     local w = math.max(at.w, width() + (scrolls and MARK or 0))
     local layer = box.open(nil, w, rows * ROW + 4, at)
-    list = rowlist.create(layer, { x = 2, y = 2, w = w - 4, rows = rows }, ROW, scrolls, function(row, rowW)
-      row.w = rowW
-      build(row, rowW)
-    end, fill)
+    list = rowlist.create(layer, { x = 2, y = 2, w = w - 4, rows = rows }, ROW, scrolls, build, fill, options.move and {
+      can = function(item)
+        return item.moves == true
+      end,
+      move = function(item, to)
+        options.move(item.id, to)
+      end,
+    })
     for i, entry in ipairs(entries) do
       if entry.id == options.chosen and entry.press == nil then
         list.first = i - rows // 2 - 1
       end
     end
-    if options.move ~= nil then
-      grips = listdrag.onRows(list, w - 4, ROW, {
-        fixed = options.fixed,
-        -- Those with a press, such as "+ New bar", are at the end and stay there.
-        last = function()
-          local index = #entries
-          while index > 0 and entries[index].press ~= nil do
-            index = index - 1
-          end
-          return index
-        end,
-        title = function(index)
-          return entries[index].label
-        end,
-        dim = function(row, dimmed)
-          draw.set(list.rows[row].label, "alpha", dimmed and 0.4 or 1)
-        end,
-        move = function(from, to)
-          options.move(entries[from].id, to)
-        end,
-      })
-    end
     p.show(entries)
   end
 
-  -- Runs every frame, and reads nothing unless a grip or the scrollbar is held.
+  -- Runs every frame, and reads nothing unless an entry or the scrollbar is held.
   function p.follow()
     if list ~= nil then
       list.follow()
-      if grips ~= nil then
-        grips.follow()
-      end
     end
   end
 
-  -- Lets go of a held grip or scrollbar. Returns whether one was.
+  -- Lets go of a held entry or scrollbar. Returns whether one was.
   function p.cancel()
-    return list ~= nil and (list.cancel() or grips ~= nil and grips.cancel())
+    return list ~= nil and list.cancel()
   end
 
   return p

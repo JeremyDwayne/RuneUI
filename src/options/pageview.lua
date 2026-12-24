@@ -210,7 +210,6 @@ function pageview.create(content, x, w, h, shell)
     shell.dropList.open(box, entries(), {
       chosen = part.id,
       most = MOST_PARTS,
-      fixed = ofTab.fixed,
       move = ofTab.move and function(id, to)
         ofTab.move(id, to)
         shell.dropList.show(entries())

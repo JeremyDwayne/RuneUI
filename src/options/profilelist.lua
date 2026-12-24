@@ -1,6 +1,6 @@
--- The list on the Profiles page: the profiles in no group, then each group over its own, its name between two lines. A
--- click on a profile puts it in use, and one on a group closes it or opens it again. A drag by the dots moves either,
--- and Edit renames a group or takes it away.
+-- The list on the Profiles page: the profiles, and the groups they are sorted into, the name of each between two lines.
+-- A click on a profile puts it in use, and one on a group closes it or opens it again. A drag by the dots moves either,
+-- with the group a profile would go in lit, and Edit renames a group or takes it away.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -38,6 +38,8 @@ function profilelist.create(parent, ctx)
   -- What shows, as src/settings/profilegroups gives it, and whether that takes a scrollbar.
   local shown = groups.rows()
   local scrolls = #shown > ROWS
+  -- The profile or group being dragged, or nil, with what it would go in front of and the group a profile would go in.
+  local dragged, before, into = nil, nil, nil
 
   local function edit(group)
     ctx.name("Edit " .. group.name, group.name, profiles.NAME_MAX, function(name)
@@ -47,7 +49,7 @@ function profilelist.create(parent, ctx)
       ctx.changed()
     end, {
       label = "Delete group",
-      about = "Its profiles stay, above the groups.",
+      about = "Its profiles stay in the list.",
       press = function()
         groups.delete(group)
         ctx.changed()
@@ -119,8 +121,11 @@ function profilelist.create(parent, ctx)
   end
 
   local function fill(row, item)
-    local isGroup = item.id == nil
-    controls.paintChosen(row.bg, row.face, item.id == active, W.border)
+    local isGroup, group = item.id == nil, item.group
+    if item == dragged then
+      group = into
+    end
+    controls.paintChosen(row.bg, row.face, item.id == active or isGroup and item.name == into, W.border)
     draw.hideAll({ row.title, row.before, row.after }, not isGroup)
     row.edit.group.set("hidden", not isGroup)
     draw.set(row.opened, "hidden", not isGroup or item.closed)
@@ -131,7 +136,7 @@ function profilelist.create(parent, ctx)
       return
     end
     draw.set(row.name, "content", item.name)
-    draw.pos(row.name, item.group ~= nil and INNER_X or TEXT_X, 0)
+    draw.pos(row.name, group ~= nil and INNER_X or TEXT_X, 0)
     draw.set(row.note, "content", item.id == active and "In use" or "")
     draw.pos(row.note, row.w - PAD - NOTE_W, 0)
   end
@@ -153,28 +158,20 @@ function profilelist.create(parent, ctx)
 
   draw.rect(parent, W.bronze, 0, y, WIDTH, LIST_H)
   draw.rect(parent, W.border, 1, y + 1, WIDTH - 2, LIST_H - 2)
-  local rows = rowlist.create(parent, { x = 2, y = y + 2, w = WIDTH - 4, rows = ROWS }, ROW, scrolls, build, fill)
-  local grips = listdrag.onRows(rows, WIDTH - 4, ROW, {
-    last = function()
-      return #shown
+  local box = { x = 2, y = y + 2, w = WIDTH - 4, rows = ROWS }
+  local rows
+  rows = rowlist.create(parent, box, ROW, scrolls, build, fill, {
+    order = function(item, at)
+      dragged, before, into = item, groups.landing(item, at)
+      return groups.rows(item, before)
     end,
-    title = function(index)
-      return shown[index].name
-    end,
-    dim = function(row, dimmed)
-      draw.set(rows.rows[row].name, "alpha", dimmed and 0.4 or 1)
-      draw.set(rows.rows[row].title, "alpha", dimmed and 0.4 or 1)
-    end,
-    -- A group goes over the next one or last, never among the profiles of another.
-    gap = function(from, before)
-      while shown[from].id == nil and shown[before] ~= nil and shown[before].id ~= nil do
-        before = before + 1
-      end
-      return before
-    end,
-    move = function(from, to)
-      groups.move(from, to)
+    move = function(item)
+      groups.move(item, before, into)
       ctx.changed()
+    end,
+    finish = function()
+      dragged, before, into = nil, nil, nil
+      rows.show(groups.rows())
     end,
   })
 
@@ -197,15 +194,8 @@ function profilelist.create(parent, ctx)
     rows.show(shown)
   end
 
-  -- Runs every frame, and reads nothing unless the dots or the scrollbar are held.
-  function l.follow()
-    rows.follow()
-    grips.follow()
-  end
-
-  function l.cancel()
-    return rows.cancel() or grips.cancel()
-  end
+  -- follow runs every frame, and reads nothing unless the dots or the scrollbar are held.
+  l.follow, l.cancel = rows.follow, rows.cancel
 
   function l.close()
     l.cancel()

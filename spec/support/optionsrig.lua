@@ -2,6 +2,8 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
 local cooldowns = require("src/track/cooldowns")
+local listdrag = require("src/ui/listdrag")
+local mouse = require("spec/support/mouse")
 local options = require("src/options/options")
 local pages = require("src/options/pages")
 local presets = require("src/data/presets")
@@ -205,34 +207,46 @@ function rig.all(matches)
   return found
 end
 
--- Presses hit in its middle and moves the cursor by dx, dy, as over a drawn frame.
-function rig.hold(hit, dx, dy)
-  fake.mouse.x, fake.mouse.y = 500, 500
-  fake.hook(hit, "ONCLICK", hit.width // 2, hit.height // 2)
-  fake.mouse.x, fake.mouse.y = 500 + dx, 500 + dy
-  rig.frame()
+-- Presses the middle of c with the mouse and moves that by dx, dy between two drawn frames.
+function rig.hold(c, dx, dy)
+  local at = samples.place(c)
+  local x, y = at.x + c.width // 2, at.y + c.height // 2
+  mouse.pull(x, y, x + dx, y + dy, rig.frame)
 end
 
 -- The same, and lets go.
-function rig.drag(hit, dx, dy)
-  rig.hold(hit, dx, dy)
-  fake.hook(hit, "ONRELEASE")
+function rig.drag(c, dx, dy)
+  rig.hold(c, dx, dy)
+  mouse.up()
   rig.frame()
 end
 
--- The grips of the open list, from the top.
-function rig.grips()
-  return rig.all(function(c)
-    return c.width == 20 and fake.hasHook(c, "ONRELEASE")
+-- The layer of the row reading name in the top list that has one.
+function rig.row(name)
+  local named = rig.all(function(c)
+    return c.content == name
   end)
+  return fake.parentOf(named[#named])
+end
+
+-- Presses the dots of the row reading name with the mouse and moves that down by dy between two drawn frames.
+function rig.holdRow(name, dy)
+  local row = rig.row(name)
+  local at = samples.place(row)
+  local x, y = at.x + listdrag.TEXT_X // 2, at.y + row.height // 2
+  mouse.pull(x, y, x, y + dy, rig.frame)
+end
+
+-- The same, and lets go.
+function rig.dragRow(name, dy)
+  rig.holdRow(name, dy)
+  mouse.up()
+  rig.frame()
 end
 
 -- Clicks the nth mark of the entry reading name in the open list, of those to rename, copy and delete it that it has.
 function rig.mark(name, nth)
-  local named = rig.all(function(c)
-    return c.content == name
-  end)
-  local row = fake.parentOf(named[#named])
+  local row = rig.row(name)
   local marks = rig.all(function(c)
     return fake.parentOf(c) == row and c.width == 24 and fake.hasHook(c, "ONCLICK")
   end)
@@ -240,10 +254,14 @@ function rig.mark(name, nth)
   rig.frame()
 end
 
--- What takes the clicks on the icons over a page, in order.
+-- What takes the clicks on the icons over a page, in order: each src/ui/grab handle but those of a list and a
+-- scrollbar.
 function rig.icons()
   return rig.all(function(c)
-    return fake.hasHook(c, "ONRELEASE") and fake.hasHook(c, "ONMOUSELEAVE")
+    return fake.hasHook(c, "ONRELEASE")
+      and fake.hasHook(c, "ONMOUSEOVER")
+      and not fake.hasHook(c, "ONSCROLLWHEEL")
+      and c.x > 0
   end)
 end
 

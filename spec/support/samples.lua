@@ -281,6 +281,23 @@ function samples.chosen(c)
   return edge.rgb == draw.WINDOW.accent and table.concat(sides, " ") == "1 1 2 2"
 end
 
+-- What the list of profiles shows from the top, given their src/settings/profilegroups, as one line with each group and
+-- the profiles in it in brackets.
+function samples.profiles(groups)
+  local out = {}
+  for _, row in ipairs(groups.rows()) do
+    local last = out[#out]
+    if row.id == nil then
+      out[#out + 1] = "[" .. row.name .. "]"
+    elseif row.group ~= nil then
+      out[#out] = last:sub(1, -2) .. " " .. row.name .. "]"
+    else
+      out[#out + 1] = row.name
+    end
+  end
+  return table.concat(out, " ")
+end
+
 -- The contrast ratio of two opaque colours, as WCAG works it out.
 function samples.contrast(a, b)
   local function light(rgb)

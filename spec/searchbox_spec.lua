@@ -1,12 +1,16 @@
 -- The box over the pages of the options window that searches their settings as the player types.
 local fake = require("spec/support/fake_ui")
+local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
 
 describe("search box", function()
+  local r
+
   before_each(function()
     fake.reset()
-    rig.create().window.open("global")
+    r = rig.create()
+    r.window.open("global")
     rig.frame()
   end)
 
@@ -52,6 +56,17 @@ describe("search box", function()
       fake.hook(box(), "ONCONTENTCHANGED", ui.InputFieldActionResult.SUBMIT_ON_FOCUS_LOSS, "prayer bar")
       assert.are.equal("", box().content)
     end
+  end)
+
+  it("opens the setting clicked in its list though the mouse was on an icon under that as it was typed", function()
+    r.window.open("cooldowns")
+    rig.frame()
+    local icon = samples.place(rig.icons()[#rig.icons()])
+    mouse.to(icon.x + 5, icon.y + 5)
+    rig.type("Search settings", "bar")
+    mouse.down()
+    mouse.up()
+    assert.is_false(rig.shows("Open"))
   end)
 
   it("takes a click while its list is open, and is under every other popup", function()
