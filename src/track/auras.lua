@@ -100,8 +100,8 @@ end
 local ROWS = { combat = "combatBuffs", upkeep = "upkeepBuffs" }
 
 -- Returns a tracker. onTick takes { buffs, debuffs }, each a list of { sprite, label } in bar order, once
--- per server tick, and returns the buffs it saw appear as { sprite, category }. rows builds the display
--- models.
+-- per server tick, and returns the buffs it saw appear as { sprite, category }. refill takes and returns the same
+-- between ticks. rows builds the display models.
 function auras.tracker()
   -- Per bar, { [sprite] = state } for every aura on it last tick, and the sprites in bar order.
   local bars = { buffs = { states = {}, order = {} }, debuffs = { states = {}, order = {} } }
@@ -140,7 +140,9 @@ function auras.tracker()
     state.left = left
   end
 
-  local function update(bar, reads, appeared)
+  -- Moves bar to reads, adding each aura it lacked to appeared. ticked says whether a tick has passed since the last
+  -- reads, which an unchanged label counts down by.
+  local function update(bar, reads, ticked, appeared)
     local states = {}
     local order = {}
     for _, read in ipairs(reads) do
@@ -155,7 +157,7 @@ function auras.tracker()
           if appeared ~= nil then
             appeared[#appeared + 1] = { sprite = sprite, category = state.category }
           end
-        else
+        elseif ticked or read.label ~= state.label then
           follow(state, read.label)
         end
         state.icon = sprite ~= read.sprite and read.sprite or nil
@@ -169,11 +171,19 @@ function auras.tracker()
 
   local tracker = {}
 
-  function tracker.onTick(reads)
+  local function take(reads, ticked)
     local appeared = {}
-    update(bars.buffs, reads.buffs, appeared)
-    update(bars.debuffs, reads.debuffs)
+    update(bars.buffs, reads.buffs, ticked, appeared)
+    update(bars.debuffs, reads.debuffs, ticked)
     return appeared
+  end
+
+  function tracker.onTick(reads)
+    return take(reads, true)
+  end
+
+  function tracker.refill(reads)
+    return take(reads, false)
   end
 
   -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the

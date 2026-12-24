@@ -5,7 +5,8 @@
 --   run the countdowns.
 -- - ServerLogic, every 0.6 s, starts a server tick: cooldowns, fights and the names over heads move on.
 -- - The first Draw frame after it reads the game's buff bars and redraws the whole HUD. Other frames only follow a
---   drag, move the names over heads and the target's nameplate, and keep hidden game interfaces hidden.
+--   drag, move the names over heads and the target's nameplate, and keep hidden game interfaces hidden. A buff that
+--   fills a slot of a hidden game buff bar later in the tick shows on the next Logic tick.
 -- - PluginShutdown puts every game interface back.
 --
 -- src holds one folder per layer, each requiring only itself and those before it:
@@ -412,7 +413,7 @@ menus.subscribe({
 
 Event.VarTransmit.Subscribe("vars", function(e)
   local name, old, new = adapter.varChange(e)
-  gameui.varChanged()
+  gameui.watch()
   -- It holds -1 while the world map is closed and a component id while it is open.
   if name == "WORLDMAP_FOCUS" then
     state.mapOpen = new ~= -1
@@ -422,6 +423,9 @@ Event.VarTransmit.Subscribe("vars", function(e)
   skills.onVar(name, old, new)
   damageMeter.onVar(name)
 end)
+
+Event.KeyDown.Subscribe("gameui", gameui.watch)
+Event.MiniMenuEntrySelected.Subscribe("gameui", gameui.watch)
 
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
@@ -449,6 +453,19 @@ local pressed = keys.follow(function(held)
 end)
 
 -- Each part that runs every frame or logic tick has its own subscription, so one that raises leaves the others.
+
+-- Shows a buff that filled a slot of a hidden game buff bar after this server tick's read, before the parts below move
+-- the timers on.
+Event.Logic.Subscribe("fills", function()
+  if not gameui.filled() then
+    return
+  end
+  buffRows.refill()
+  local moved = combat.buffsChanged()
+  if buffRows.update() or moved then
+    placeAll()
+  end
+end)
 Event.Logic.Subscribe("hud", function()
   local since, moved = combat.step()
   if moved then
@@ -475,6 +492,7 @@ Event.Draw.Subscribe("minimap", minimapIcon.follow)
 local redrawn = true
 
 Event.ServerLogic.Subscribe("tick", function()
+  gameui.watch()
   if character == nil then
     local switched = readCharacter()
     if character ~= nil then
@@ -514,6 +532,8 @@ Event.Draw.Subscribe("tick", function()
     return
   end
   redrawn = true
+  -- This read covers any slot filled by now.
+  gameui.filled()
   buffRows.read()
   refresh()
 end)

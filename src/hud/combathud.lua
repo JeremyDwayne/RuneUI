@@ -309,6 +309,16 @@ function combathud.create(hud, deps)
     return since, moved
   end
 
+  -- Redraws what here shows the game's buffs once they are read between server ticks: the cooldown bars, or with the
+  -- ammo or its stacks shown, everything redrawChanged does. Returns whether an element's bounds changed.
+  function s.buffsChanged()
+    if s.readsBuffs() then
+      barsChanged, iconsChanged = true, true
+      return false
+    end
+    return s.updateCooldowns()
+  end
+
   -- Redraws the bars on the logic tick after a var they show changes. A server tick's changes arrive right after its
   -- ServerLogic, so the redraw there alone would show them a tick late. The debuff rows keep to the server tick.
   -- Returns whether an element's bounds changed.

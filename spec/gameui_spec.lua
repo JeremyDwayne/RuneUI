@@ -8,6 +8,13 @@ local windowskin = require("src/game/windowskin")
 -- Appearance settings that leave the game's windows and action bars alone.
 local LOOK = { restyleWindows = false }
 
+-- Runs n rendered frames, 1 when nil, at fps a second, 30 when nil.
+local function frames(n, fps)
+  for _ = 1, n or 1 do
+    gameui.onFrame({ timeDeltaSecs = 1 / (fps or 30) })
+  end
+end
+
 -- Interface 1490 as the client builds it: static components, :26 holding a dynamic border sprite and :25 a
 -- dynamic background sprite. rebuild() replaces both sprites with new opaque ones, as the client does.
 local function loadTargetPanel()
@@ -73,7 +80,7 @@ describe("gameui.apply holding the target panel", function()
     local panel, _, rebuild = loadTargetPanel()
     gameui.apply(LOOK, nil, { targetPanel = true })
     local border, background = rebuild()
-    gameui.onFrame()
+    frames()
     assert.are.same({ 0, 0, 0 }, { panel[21].alpha, border.alpha, background.alpha })
     gameui.apply(LOOK, nil, { targetPanel = false })
   end)
@@ -92,7 +99,7 @@ describe("gameui.apply holding the target panel", function()
 
   it("makes no client reads on a frame while the panel is shown", function()
     loadTargetPanel()
-    gameui.onFrame()
+    frames()
     assert.are.equal(0, ui.Interfaces.lookups)
   end)
 
@@ -154,7 +161,7 @@ describe("gameui.apply holding the cast bar", function()
     local bar = loadCastBar()
     gameui.apply(LOOK, nil, { castBar = true })
     bar[19].alpha = 1
-    gameui.onFrame()
+    frames()
     assert.are.same({ 0, true }, { bar[0].alpha, bar[19].hidden })
     gameui.apply(LOOK, nil, { castBar = false })
     assert.are.same({ 1, false }, { bar[0].alpha, bar[19].hidden })
@@ -165,7 +172,7 @@ describe("gameui.apply holding the cast bar", function()
     bar[19].hidden = true
     gameui.apply(LOOK, nil, { castBar = true })
     bar[0].alpha, bar[5].alpha, bar[19].hidden = 1, 1, false
-    gameui.onFrame()
+    frames()
     assert.is_true(bar[19].hidden)
     gameui.apply(LOOK, nil, { castBar = false })
     assert.is_false(bar[19].hidden)
@@ -248,27 +255,29 @@ describe("gameui.apply holding the buff bars", function()
     assert.are.same({ true, true, false }, { slot[0].hidden, slot[2].hidden, bar.slots[19][0].hidden })
   end)
 
-  it("hides a slot again in the frames after a tick once the client fills it", function()
-    local bar = loadBuffBar()
-    gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
-    gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
-    local slot = bar.fill(19)
-    gameui.onFrame()
-    assert.are.same({ true, 0, true, 0 }, { slot[0].hidden, slot[1].alpha, slot[2].hidden, slot[3].alpha })
-    gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
+  it("hides a slot again once the client fills it up to 0.2 s after a tick, at any frame rate", function()
+    for _, fps in ipairs({ 30, 60, 144 }) do
+      local bar = loadBuffBar()
+      gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
+      frames(fps, fps)
+      gameui.watch()
+      frames(fps // 5, fps)
+      local slot = bar.fill(19)
+      frames(1, fps)
+      assert.are.same({ true, 0, true, 0 }, { slot[0].hidden, slot[1].alpha, slot[2].hidden, slot[3].alpha })
+      gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
+    end
   end)
 
-  it("hides a slot the client fills long after a tick, on the frame after a var changes", function()
+  it("says once that a held bar filled a slot, and not for one it left as it was", function()
     local bar = loadBuffBar()
     gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
-    gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
-    for _ = 1, 20 do
-      gameui.onFrame()
-    end
-    local slot = bar.fill(19)
-    gameui.varChanged()
-    gameui.onFrame()
-    assert.is_true(slot[0].hidden)
+    gameui.watch()
+    frames()
+    assert.is_false(gameui.filled())
+    bar.fill(20)
+    frames()
+    assert.are.same({ true, false }, { gameui.filled(), gameui.filled() })
     gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
   end)
 
@@ -276,23 +285,22 @@ describe("gameui.apply holding the buff bars", function()
     local bar = loadBuffBar()
     gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
     adapter.auraReads()
-    gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
+    gameui.watch()
     local slot = bar.fill(26)
-    gameui.onFrame()
+    frames()
     assert.is_true(slot[0].hidden)
     gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
   end)
 
   it("makes no client reads on a frame while the bars are shown or long after a tick", function()
     local bar = loadBuffBar()
-    gameui.onFrame()
+    gameui.watch()
+    frames()
     assert.are.equal(0, bar.interfaces.lookups)
     gameui.apply(LOOK, nil, { buffs = true, debuffs = true })
-    for _ = 1, 20 do
-      gameui.onFrame()
-    end
+    frames(20)
     bar.interfaces.lookups = 0
-    gameui.onFrame()
+    frames()
     assert.are.equal(0, bar.interfaces.lookups)
     gameui.apply(LOOK, nil, { buffs = false, debuffs = false })
   end)
