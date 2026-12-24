@@ -203,17 +203,21 @@ function nameplates.create(root, deps)
   end
 
   -- Takes src/game/adapter's relationNames and chatColours. A relation missing from names keeps those it had, as the
-  -- colours do when they are nil.
+  -- colours do when they are nil. Lists that read as they did change nothing.
   function n.setRelations(names, chatColours)
-    if next(names) == nil and chatColours == nil then
+    local changed = chatColours ~= nil
+    for kind, list in pairs(names) do
+      changed = changed or table.concat(list, "\n") ~= table.concat(related[kind] or {}, "\n")
+      related[kind] = list
+    end
+    if not changed then
       return
     end
     colours = chatColours or colours
     kinds = {}
     for i = #nameplates.KINDS, 1, -1 do
       local kind = nameplates.KINDS[i]
-      related[kind] = names[kind] or related[kind] or {}
-      for _, name in ipairs(related[kind]) do
+      for _, name in ipairs(related[kind] or {}) do
         kinds[party.key(name)] = kind
       end
     end

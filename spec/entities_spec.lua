@@ -21,7 +21,7 @@ describe("entities", function()
     end
   end)
 
-  it("colours a friend within six ticks of their list opening, until the character leaves the game", function()
+  it("colours a friend from the tick their list opens, until the character leaves the game", function()
     local root = fake.component()
     root.width, root.height = 1000, 800
     local oakhelm = { entity = { isValid = true }, name = "Oakhelm", uid = 1 }
@@ -61,12 +61,12 @@ describe("entities", function()
     local plain = colourAfter(20)
     assert.are_not.equal(nameplates.COLOURS.friend, plain)
     friends = { "Oakhelm" }
-    assert.are.equal(nameplates.COLOURS.friend, colourAfter(6))
+    assert.are.equal(nameplates.COLOURS.friend, colourAfter(1))
     friends = nil
     assert.are.equal(nameplates.COLOURS.friend, colourAfter(120))
     nearby.changeCharacter()
     assert.are.equal(plain, colourAfter(1))
     friends = { "Oakhelm" }
-    assert.are.equal(nameplates.COLOURS.friend, colourAfter(6))
+    assert.are.equal(nameplates.COLOURS.friend, colourAfter(1))
   end)
 end)

@@ -960,7 +960,7 @@ describe("adapter.chatColours", function()
 end)
 
 describe("adapter.relationNames", function()
-  it("reads a list as it opens and not again until it closes, and with all every list that has names", function()
+  it("reads a list as it opens, each open one again when asked, and with all every list that has names", function()
     -- A list whose window shows or not, holding a row for each name after that.
     local function list(shows, ...)
       local children = {}
@@ -992,14 +992,15 @@ describe("adapter.relationNames", function()
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
     -- One that opened with no names is read again, for a client that has yet to fill it.
     assert.are.same({ guest = {} }, adapter.relationNames())
-    assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(true))
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
+    assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(false, true))
     lists["550:7"].visibleGlobal = false
     assert.are.same({ guest = {} }, adapter.relationNames())
     lists["550:7"].visibleGlobal = true
     assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
     -- A closed window with no names says nothing of who is on its list.
     lists["1110:83"] = list(false)
-    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(false, true))
   end)
 end)
 
@@ -1021,10 +1022,11 @@ describe("adapter.typedLength", function()
 end)
 
 describe("adapter.ignoredNames", function()
-  it("reads as many names as the ignore list counts, since a removed name stays in its row", function()
+  it("reads as many names as the ignore list counts, or nil while the client has not filled its rows", function()
+    local rows = { "Grudge", "Forgiven" }
     local box = {
       IterateDynamicComponents = function(_, fn)
-        for _, name in ipairs({ "Grudge", "Forgiven" }) do
+        for _, name in ipairs(rows) do
           fn({ content = name })
         end
       end,
@@ -1037,11 +1039,16 @@ describe("adapter.ignoredNames", function()
         end,
       },
     }
+    -- A name taken off the list stays in its row.
     assert.are.same({ "Grudge" }, adapter.ignoredNames())
     parts["550:88"].content = "0/400"
     assert.are.same({}, adapter.ignoredNames())
     parts["550:88"], parts["550:89"] = nil, { content = "Ignore List<br><col=ffffff>2/400</col>" }
     assert.are.same({ "Grudge", "Forgiven" }, adapter.ignoredNames())
+    rows = {}
+    assert.is_nil(adapter.ignoredNames())
+    parts["550:89"].content = ""
+    assert.is_nil(adapter.ignoredNames())
     parts = {}
     assert.is_nil(adapter.ignoredNames())
   end)

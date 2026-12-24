@@ -981,16 +981,16 @@ end
 -- Whether the list of each relation showed with names on it when adapter.relationNames last looked.
 local listOpen = {}
 
--- The names on each of the game's lists that has opened since the last call, or on every list with all, as { friend,
--- friendsChat, clan, guest }, each a list of names. The client fills a list only while its window shows, so one that
--- is empty in a closed window is left out.
-function adapter.relationNames(all)
+-- The names on each of the game's lists that has opened since the last call, with again on every open one, or with all
+-- on every one, as { friend, friendsChat, clan, guest }, each a list of names. The client fills a list only while its
+-- window shows, so one that is empty in a closed window is left out.
+function adapter.relationNames(again, all)
   local out = {}
   for _, list in ipairs(interfaces.RELATION_LISTS) do
     local kind = list.kind
     local c = component(list.id, list.static)
     local shows = c ~= nil and read(c, "visibleGlobal") == true
-    if c ~= nil and (all or shows and not listOpen[kind]) then
+    if c ~= nil and (all or shows and (again or not listOpen[kind])) then
       local names = {}
       pcall(addNames, c, names)
       out[kind] = (shows or #names > 0) and names or nil
@@ -1002,8 +1002,9 @@ function adapter.relationNames(all)
   return out
 end
 
--- The names on the game's ignore list, or nil while its window is not loaded. A name taken off the list stays in
--- its row, so only as many rows as the list counts are kept, or all of them when the count does not read.
+-- The names on the game's ignore list, or nil while its window is not loaded or its rows hold fewer names than it
+-- counts, as those of a closed window can. A name taken off the list stays in its row, so only as many as it counts are
+-- kept, or all of them when the count does not read.
 function adapter.ignoredNames()
   local list = interfaces.IGNORE_LIST
   local rows = component(list.id, list.rows)
@@ -1017,10 +1018,10 @@ function adapter.ignoredNames()
     local text = counter and read(counter, "content")
     local count = type(text) == "string" and tonumber(text:match("(%d+)%s*/%s*%d+"))
     if count then
-      return table.move(names, 1, math.min(count, #names), 1, {})
+      return count <= #names and table.move(names, 1, count, 1, {}) or nil
     end
   end
-  return names
+  return #names > 0 and names or nil
 end
 
 -- Buff bars -------------------------------------------------------------------------------------------------

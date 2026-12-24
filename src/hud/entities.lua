@@ -6,10 +6,11 @@ local nameplates = require("src/hud/nameplates")
 
 local entities = {}
 
--- Server ticks between reads of the friends, clan and chat lists and the chats' colours, which send no change: 30 s.
+-- Server ticks between reads of the chats' colours, which send no change, and of every friends, clan and chat list,
+-- closed ones too: 30 s.
 local RELATION_TICKS = 50
 -- Server ticks between catching up with the entities in view, since the client's events can miss some on a teleport,
--- with the ignore list, which sends no change, and with a friends, clan or chat list that has opened.
+-- and with the ignore list and the open friends, clan and chat lists, which send no change.
 local SYNC_TICKS = 5
 
 local NONE = {}
@@ -97,20 +98,18 @@ function entities.create(root, deps)
     local named = on.nameplates
     -- Turning the names on reads the lists on the next tick.
     relationTicks = named and relationTicks + 1 or RELATION_TICKS
-    if relationTicks > RELATION_TICKS then
-      relationTicks = 0
-      names.setRelations(adapter.relationNames(true), adapter.chatColours())
-    end
     syncTicks = syncTicks + 1
-    if syncTicks > SYNC_TICKS then
-      syncTicks = 0
+    local all, syncs = relationTicks > RELATION_TICKS, syncTicks > SYNC_TICKS
+    relationTicks, syncTicks = all and 0 or relationTicks, syncs and 0 or syncTicks
+    if syncs then
       sync()
-      if named then
-        names.setRelations(adapter.relationNames())
-        local ignored = adapter.ignoredNames()
-        if ignored ~= nil then
-          names.setIgnored(ignored)
-        end
+    end
+    if named then
+      -- Each tick looks for a list that has opened, as the player can close it again before the next sync.
+      names.setRelations(adapter.relationNames(syncs, all), all and adapter.chatColours() or nil)
+      local ignored = syncs and adapter.ignoredNames()
+      if ignored then
+        names.setIgnored(ignored)
       end
     end
     inPvp = (named or on.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
