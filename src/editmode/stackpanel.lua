@@ -157,7 +157,7 @@ function stackpanel.create(root, deps)
   local before = nil
   local box = { x = 1, y = LIST_Y, w = WIDTH - 2, rows = #bardefs.STACKS }
   local list = rowlist.create(layer, box, ROW_H, false, build, fill, {
-    palette = { accent = COLOURS.accent, mutedText = COLOURS.text },
+    palette = { ring = COLOURS.accent, mutedText = COLOURS.text },
     over = function(names)
       before = before or saved.stackOrder()
       saved.setStackOrder(sorted(before, names), true)

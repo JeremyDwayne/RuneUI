@@ -1,6 +1,6 @@
 -- The list on the Profiles page: the profiles, and the groups they are sorted into, the name of each between two lines.
 -- A click on a profile puts it in use, and one on a group closes it or opens it again. A drag by the dots moves either,
--- with the group a profile would go in lit, and Edit renames a group or takes it away.
+-- with the lines of the group a profile would go in thick and white, and Edit renames a group or takes it away.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
@@ -78,9 +78,8 @@ function profilelist.create(parent, ctx)
     -- What only a group shows.
     row.lineEnd = w - PAD - EDIT_W - GAP
     row.title = draw.windowText(row.layer, draw.FONTS.body, CENTRE, INNER_X, 0, row.lineEnd - INNER_X, ROW)
-    draw.set(row.title, "rgb", W.accent)
-    row.before = draw.rect(row.layer, W.bronze, INNER_X, ROW // 2, 0, 1)
-    row.after = draw.rect(row.layer, W.bronze, 0, ROW // 2, 0, 1)
+    row.before = draw.rect(row.layer, W.bronze, 0, 0, 0, 0)
+    row.after = draw.rect(row.layer, W.bronze, 0, 0, 0, 0)
     local markY = (ROW - marks.SIZE) // 2
     row.opened = marks.draw(row.layer, "down", TEXT_X, markY, W.accent)
     row.closed = marks.draw(row.layer, "right", TEXT_X, markY, W.accent)
@@ -107,17 +106,25 @@ function profilelist.create(parent, ctx)
   end
 
   local function fillGroup(row, group)
+    -- Whether the profile being dragged would go in it.
+    local takes = group.name == into
+    local rgb, thick = takes and W.ring or W.bronze, takes and 3 or 1
+    local lineY = ROW // 2 - thick // 2
     -- The name is in the middle whatever the note, which is over the end of the second line.
     local nameW = labels.windowWidth(group.name, draw.POINTS.body)
     local side = (row.lineEnd - INNER_X - nameW) // 2 - GAP
     local note = group.closed and labels.windowCut(inside(group), side - GAP, draw.POINTS.small) or ""
     local noteW = group.closed and labels.windowWidth(note, draw.POINTS.small) + GAP or 0
     draw.set(row.title, "content", group.name)
+    draw.set(row.title, "rgb", takes and W.ring or W.accent)
     draw.set(row.note, "content", note)
     draw.pos(row.note, row.lineEnd - NOTE_W, 0)
-    draw.size(row.before, side, 1)
-    draw.pos(row.after, row.lineEnd - side, ROW // 2)
-    draw.size(row.after, side - noteW, 1)
+    draw.set(row.before, "rgb", rgb)
+    draw.pos(row.before, INNER_X, lineY)
+    draw.size(row.before, side, thick)
+    draw.set(row.after, "rgb", rgb)
+    draw.pos(row.after, row.lineEnd - side, lineY)
+    draw.size(row.after, side - noteW, thick)
   end
 
   local function fill(row, item)
@@ -125,7 +132,7 @@ function profilelist.create(parent, ctx)
     if item == dragged then
       group = into
     end
-    controls.paintChosen(row.bg, row.face, item.id == active or isGroup and item.name == into, W.border)
+    controls.paintChosen(row.bg, row.face, item.id == active, W.border)
     draw.hideAll({ row.title, row.before, row.after }, not isGroup)
     row.edit.group.set("hidden", not isGroup)
     draw.set(row.opened, "hidden", not isGroup or item.closed)

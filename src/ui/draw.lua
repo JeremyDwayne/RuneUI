@@ -45,7 +45,8 @@ draw.COLOURS = {
 }
 
 -- Options window palette: black panels and parchment text. What is chosen is filled with pick, a dark gold, inside a
--- thin accent edge, and accentText is dark text on a white mark. A key it shares with draw.COLOURS names the same role.
+-- thin accent edge. What is being changed or dragged is marked with ring, white, and accentText is dark text on a white
+-- mark. A key it shares with draw.COLOURS names the same role.
 draw.WINDOW = {
   border = 0x000000,
   edge = 0x5a4b33,

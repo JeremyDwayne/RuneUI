@@ -1,5 +1,6 @@
 -- The Profiles page of the options window: the list of profiles in their groups, and what is under and beside it.
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local mouse = require("spec/support/mouse")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
@@ -77,17 +78,22 @@ describe("profiles page", function()
   end)
 
   -- What the page shows of the row reading name: how many rows down it is, whether its name is indented and whether it
-  -- is lit as a chosen one is.
+  -- is marked as the group a dragged profile would go in, its name white between two thick white lines.
   local function look(name)
-    local label = samples.label(name)
+    local label, white = samples.label(name), draw.WINDOW.ring
     local row = fake.parentOf(label)
-    return { row.y // 28 + 1, label.x > 30, samples.chosen(label) }
+    local lines = rig.all(function(c)
+      return fake.parentOf(c) == row and c.fill and c.rgb == white and c.height == 3
+    end)
+    return { row.y // 28 + 1, label.x > 30, label.rgb == white and #lines == 2 }
   end
 
-  it("moves a profile through the list as its dots are dragged, indented in a group whose row is lit", function()
+  it("moves a profile through the list as its dots are dragged, indented in a group that is marked", function()
     click("Zuk")
     rig.holdRow("Default", 28)
     assert.are.same({ { 2, true, false }, { 1, true, true } }, { look("Default"), look("Bossing") })
+    -- Only the profile in use is dark gold.
+    assert.is_false(samples.chosen(samples.label("Bossing")))
     -- Past the last profile of the group.
     mouse.to(fake.mouse.x, fake.mouse.y + 3 * 28 - 10)
     rig.frame()

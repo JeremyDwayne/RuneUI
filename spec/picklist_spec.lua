@@ -1,5 +1,6 @@
 -- The list that opens under a select box: src/ui/picklist, over src/ui/rowlist, whose entries src/ui/listdrag moves.
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local mouse = require("spec/support/mouse")
 local picklist = require("src/ui/picklist")
 local samples = require("spec/support/samples")
@@ -52,6 +53,14 @@ local function shown()
   return labels
 end
 
+-- How many rows down the white outline of the entry being dragged is, or nil.
+local function outlined()
+  local top = fake.find(function(c)
+    return fake.shown(c) and c.rgb == draw.WINDOW.ring and c.height == 2
+  end)
+  return top and top.y // 28 + 1
+end
+
 -- Presses the dots of the entry reading label and moves the mouse down by rows, two pixels under where it was in one.
 local function hold(list, label, rows)
   local at = samples.place(fake.parentOf(samples.label(label)))
@@ -85,8 +94,9 @@ describe("picklist", function()
       local list, seen = open(4, { most = 8, fixed = 1 })
       hold(list, "Bar 2", 2)
       assert.are.same({ "Bar 1", "Bar 3", "Bar 4", "Bar 2", "+ New bar" }, shown())
-      assert.are.same({}, seen.moved)
+      assert.are.same({ {}, 4 }, { seen.moved, outlined() })
       mouse.up()
+      assert.is_nil(outlined())
       assert.are.same({ "Bar 1", "Bar 3", "Bar 4", "Bar 2", "+ New bar" }, shown())
       -- No higher than the fixed one, and no lower than the one that adds.
       hold(list, "Bar 4", -9)

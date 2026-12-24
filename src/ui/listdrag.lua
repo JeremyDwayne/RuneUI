@@ -24,7 +24,7 @@ end
 -- order(item, at)    optional, for a list with rules of its own on where one goes: every entry in its new order, for
 --                    the cursor at rows down the list
 -- finish()           optional, runs once an entry was let go or put back
--- palette            optional, { accent, mutedText } in place of the window's
+-- palette            optional, { ring, mutedText } in place of the window's
 --
 -- Returns { hits, order(items), show(), follow(), cancel(), destroy() }: hits are the hit areas over the dots, order
 -- gives what the rows should show for the list's items, and show, run once they do, draws the dots and the outline.
@@ -43,7 +43,7 @@ function listdrag.create(list, w, rowH, drag)
       dots[i]:AddRectangle(dot % 2 * DOT_STEP, dot // 2 * DOT_STEP, DOT, DOT, draw.opaque(W.mutedText))
     end
   end
-  local outline = draw.outline(list.layer, W.accent, OUTLINE)
+  local outline = draw.outline(list.layer, W.ring, OUTLINE)
   -- The src/ui/grab handle over the dots of every row that has them.
   local column = { edge = draw.hitArea(draw.rect(list.layer, 0, 0, 0, 0, 0)) }
   draw.set(column.edge, "alpha", 0)
