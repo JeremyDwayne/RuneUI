@@ -109,7 +109,7 @@ end
 -- whose time or count a tile shows.
 function cooldownbar.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
-  local tiles = {}
+  local layers, tiles = cooldowntile.layers(layer), {}
   -- What the tiles draw by; see cooldowntile.show.
   local shown = { display = savedcooldownbars.bar(), look = DEFAULT_LOOK, since = 0, clock = 0 }
   local current = NO_MODELS
@@ -214,7 +214,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       refusedFor = nil
     end
     while #tiles < n and refusedFor == nil do
-      local parts = cooldowntile.create(layer, edged, clipped, shown.display.swipe)
+      local parts = cooldowntile.create(layers, edged, clipped, shown.display.swipe)
       if parts == nil then
         refusedFor = n
       else
@@ -286,7 +286,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     -- The ability last marked queued.
     local queued = false
     local g = layout.widen(grid(count), looks.reach(models, count))
-    draw.size(layer, g.layerW, g.layerH)
+    for _, each in pairs(layers) do
+      draw.size(each, g.layerW, g.layerH)
+    end
     local b = g.bounds
     local moved = hudparts.setBounds(bar, b.x, b.y, b.w, b.h)
     moved = hudparts.setOrigin(bar, g.originX, g.originY) or moved

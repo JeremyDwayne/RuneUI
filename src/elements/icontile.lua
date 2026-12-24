@@ -20,10 +20,12 @@ local COLOURS = draw.COLOURS
 -- Builds a tile's components on layer, unplaced: { layer, edge, band, background, icon, clip, frame }, band nil
 -- unless debuffs says the tile can show one, and clip, a src/elements/zoomicon layer the icon can zoom in, nil without
 -- clipped. edge and band fill the tile under the background, which leaves only their edges in sight, and frame is the
--- canvas the border is painted on where they cannot show it.
-function icontile.create(layer, debuffs, clipped)
+-- canvas the border is painted on where they cannot show it. element is the element's own layer, where layer is one on
+-- it.
+function icontile.create(layer, debuffs, clipped, element)
   local tile = {
     layer = layer,
+    element = element or layer,
     edge = rect(layer, COLOURS.border, 0, 0, 0, 0),
     band = debuffs and rect(layer, COLOURS.border, 0, 0, 0, 0) or nil,
     background = rect(layer, tileicon.BACKGROUND, 0, 0, 0, 0),
@@ -41,8 +43,9 @@ function icontile.create(layer, debuffs, clipped)
   tile.all = { tile.frame, tile.edge, tile.background, tile.icon }
   tile.all[#tile.all + 1] = tile.band
   tile.all[#tile.all + 1] = tile.clip
-  -- The labels built so far, by key: those on the tile's layer, and those outside it.
-  tile.inside, tile.outside = {}, {}
+  -- The labels built so far, by key: those on the icon, and those outside it. Then the layer of each on the icon that
+  -- goes on another than the tile's.
+  tile.inside, tile.outside, tile.labelLayers = {}, {}, {}
   return tile
 end
 
@@ -157,15 +160,16 @@ local function buildLabel(tile, layer, key)
   return icontile.add(tile, new(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0))
 end
 
--- The component that shows tile's label key, which tile[key] then is: on the tile's own layer, or while outside is true
--- on its draw.float, as that layer clips. Each is built on its first use, and the other one hides.
+-- The component that shows tile's label key, which tile[key] then is: on its layer in tile.labelLayers or else the
+-- tile's own, or while outside is true on its element's draw.float, as those clip. Each is built on its first use, and
+-- the other one hides.
 function icontile.label(tile, key, outside)
   local here, there = tile.inside, tile.outside
   if outside then
     here, there = there, here
   end
   if here[key] == nil then
-    here[key] = buildLabel(tile, outside and draw.float(tile.layer) or tile.layer, key)
+    here[key] = buildLabel(tile, outside and draw.float(tile.element) or tile.labelLayers[key] or tile.layer, key)
   end
   if there[key] ~= nil then
     set(there[key], "hidden", true)
@@ -174,9 +178,9 @@ function icontile.label(tile, key, outside)
   return here[key]
 end
 
--- Places tile's label key by r, its src/elements/hudparts resolve with the spot, and any grow, labels.place takes. It
--- goes down pixels lower, and lift further in from edge, both nil for none. Returns the label.
-function icontile.placeLabel(tile, key, r, down, lift, edge)
+-- Places tile's label key by r, its src/elements/hudparts resolve with the spot, and any grow, labels.place takes, and
+-- down pixels lower, nil for none. Returns the label.
+function icontile.placeLabel(tile, key, r, down)
   local label = icontile.label(tile, key, r.outside)
   local left, top, side = icontile.labelBox(tile, r.outside)
   local grow = r.grow or 0
@@ -185,9 +189,9 @@ function icontile.placeLabel(tile, key, r, down, lift, edge)
     local tall = r.spot.h + math.max(0, grow)
     x, y, w, h, column = labels.outside(r.setting, tall, left + draw.FLOAT.x, top + draw.FLOAT.y, side, side)
   else
-    x, y, w, h, column = labels.place(r.setting, r.spot, left, top, side, side, lift or 0, grow, edge)
+    x, y, w, h, column = labels.place(r.setting, r.spot, left, top, side, side, grow)
   end
-  pos(label, x, y + down)
+  pos(label, x, y + (down or 0))
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])
   return label

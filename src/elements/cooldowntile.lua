@@ -1,6 +1,8 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
 -- seconds left, count and name. Bars along one edge show its charges or stacks. Borders mark it ready, queued or
 -- its effect running, whose time then shows large in the icon, and the global cooldown runs over it as a clock wipe.
+-- Each label stays where its setting puts it whatever else shows there: the seconds or time over the icon and its bars,
+-- and the others over both.
 local cooldowntile = {}
 
 local alerts = require("src/settings/alerts")
@@ -35,9 +37,6 @@ local UNTINTED = 0xffffff
 local BLOCKED_ICON = 0x333333
 local BLOCKED_TEXT = 0xa5a5a5
 local BLOCKED_ALPHA = 0.6
--- How far past a bar a label along its edge sits, over the label's own distance from the edge. One under a bar at the
--- top sits closer, so a small icon's count stays clear of a long keybind at the bottom.
-local PAST_BAR = { top = -2, bottom = 1, left = 1, right = 1 }
 local COUNT_HEIGHT = 14
 -- A queued tile's border: a steady band, BAND wide, and a light segment that runs once around it each server tick.
 local BAND = 2
@@ -138,25 +137,35 @@ function cooldowntile.ownStyles(styles, art, display, look)
   return out, edged
 end
 
--- Builds one cooldown tile, a src/elements/icontile, or returns nil when the client refuses a component. What few tiles
--- show, such as initials, a count and a bar, is built when first needed. edged builds labels that can take an outline,
--- clipped an icon that can zoom, and swiped the global cooldown's wipe.
+-- The layers of a cooldown bar on layer, all to be given its size: layer itself as bar, and those on it its tiles build
+-- on, from the lowest up: icons, for those and their bars, times, and texts. What is built on one of them later still
+-- draws under those over it.
+function cooldowntile.layers(layer)
+  local icons, times, texts = draw.new(ui.Layer, layer), draw.new(ui.Layer, layer), draw.new(ui.Layer, layer)
+  return { bar = layer, icons = icons, times = times, texts = texts }
+end
+
+-- Builds one cooldown tile, a src/elements/icontile, on layers, the cooldowntile.layers of its bar, or returns nil when
+-- the client refuses a component. What few tiles show, such as initials, a count and a bar, is built when first needed.
+-- edged builds labels that can take an outline, clipped an icon that can zoom, and swiped the global cooldown's wipe.
 --
 -- Beside its components and what icontile.place sets, a tile holds, as last shown:
 --   x, y, visible            where its bar puts it, and whether it shows
 --   remaining, secondsShown  its cooldown's seconds left at the server tick, nil for none, and those its label says
 --   cooling                  what it shows while it cools, which its bar flashes once ready
---   barEdge, lift            the edge its bars are along, and how far in a label there sits
---   keyed, counted, named    the styles of a keybind and count on the icon, and how far down a name at its top goes
+--   barEdge, keyed           the edge its bars are along, and the style of a keybind it shows
 --   queued, lightOn          whether its queued border shows, and the light on a running buff's
 --   swipeStart, swipeLength  the global cooldown its wipe last ran for
-function cooldowntile.create(layer, edged, clipped, swiped)
+function cooldowntile.create(layers, edged, clipped, swiped)
+  local icons, times, texts = layers.icons, layers.times, layers.texts
   local parts
   local whole = draw.whole(function()
-    parts = icontile.create(layer, false, clipped)
+    parts = icontile.create(icons, false, clipped, layers.bar)
     parts.edged = edged
-    parts.dim = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
-    parts.swipe = swiped and addPart(parts, swipe.create(layer)) or nil
+    parts.labelLayers =
+      { seconds = times, buffTime = times, keybind = texts, count = texts, name = texts, initials = texts }
+    parts.dim = addPart(parts, rect(icons, COLOURS.border, 0, 0, 0, 0))
+    parts.swipe = swiped and addPart(parts, swipe.create(icons)) or nil
     icontile.label(parts, "keybind", false)
     icontile.label(parts, "seconds", false)
   end)
@@ -340,11 +349,6 @@ function cooldowntile.destroy(parts)
   end
 end
 
--- How far in from its edge a label along the edge of a tile's bars sits over its own distance, past one deep deep.
-local function pastBar(parts, deep)
-  return deep > 0 and deep + PAST_BAR[parts.barEdge] or 0
-end
-
 -- Lights a tile in rgb while the key its keybind names is pressed, or puts it out with keybind nil. The box over the
 -- keybind is where its label is, or at the top right with no label on the icon. The canvas is built on the tile's
 -- first press, and redrawn only for another size, keybind, colour or label style.
@@ -357,7 +361,7 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     return
   end
   if canvas == nil then
-    canvas = addPart(parts, draw.new(ui.Canvas, parts.layer))
+    canvas = addPart(parts, draw.new(ui.Canvas, parts.labelLayers.keybind))
     parts.pressed = canvas
   end
   pos(canvas, parts.left, parts.top)
@@ -370,8 +374,7 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     highlight.frame(canvas, 0, 0, size, size, 1, solid)
     local w = math.min(size, #keybind * KEY_CHAR + KEY_PAD)
     local place = keyed ~= nil and not keyed.outside and keyed.place or 3
-    local dx, dy = labels.inward(place, parts.barEdge, pastBar(parts, tilebars.LIT))
-    local x, y = (size - w) * ((place - 1) % 3) // 2 + dx, (size - KEY_H) * ((place - 1) // 3) // 2 + dy
+    local x, y = (size - w) * ((place - 1) % 3) // 2, (size - KEY_H) * ((place - 1) // 3) // 2
     canvas:AddRectangle(x, y, w, KEY_H, solid)
     local dark = style.dark(rgb)
     local textRgb = dark and COLOURS.border or COLOURS.highlight
@@ -392,28 +395,9 @@ local function showSeconds(parts, since)
   return true
 end
 
--- How far a time in the middle of a size pixel tile moves for other, a label's style, to clear it with the bars near
--- pixels deep on its edge or far pixels deep on the one across from it, and with a name in the top named pixels, nil
--- for none.
-local function clearOf(parts, time, other, size, near, far, named)
-  if parts.barEdge == "left" or parts.barEdge == "right" then
-    near, far = 0, 0
-  elseif labels.onEdge(other.place, parts.barEdge) then
-    far = 0
-  else
-    near = 0
-  end
-  if named ~= nil and other.place > 6 then
-    far = math.max(far, named)
-  end
-  return labels.clearance(time, other, size, near, far)
-end
-
 -- Shows a tile's label key with content, built when first needed, or hides it for nil content or while it is off. r is
 -- the label's resolved style, whose colour is rgb unless it has its own. A time drawn large on the icon, whose style
--- has fonts, takes the one its text fits the tile in, always outlined, and moves clear of the tile's count. The
--- seconds move clear of the keybind instead, unless there is a count. A label along the edge of the tile's bars clears
--- them, by parts.lift, but the keybind as if every tile had the deepest, so it sits at one spot on all of them.
+-- has fonts, takes the one its text fits the tile in, always outlined.
 local function showLabel(parts, key, r, content, look, rgb)
   if content == nil or not r.on then
     if parts[key] ~= nil then
@@ -421,24 +405,10 @@ local function showLabel(parts, key, r, content, look, rgb)
     end
     return
   end
-  local _, _, size = icontile.labelBox(parts, r.outside)
-  local font, shift = r.font, 0
-  if r.fonts ~= nil then
-    local counted = not r.outside and parts.counted or nil
-    local share = labels.timeShare(content, counted ~= nil)
-    font = r.fonts[share]
-    if counted ~= nil then
-      local at = { place = r.place, points = r.shares[share] }
-      shift = clearOf(parts, at, counted, size, parts.lift, parts.lift)
-    end
-  elseif key == "seconds" and parts.keyed ~= nil and parts.counted == nil then
-    -- Over the room a bar takes even with none, so the seconds of icons side by side line up.
-    shift = clearOf(parts, r, parts.keyed, size, pastBar(parts, tilebars.LIT), tilebars.DEPTH + 1, parts.named)
-  end
-  local lift = key == "keybind" and pastBar(parts, tilebars.LIT) or parts.lift
-  local label = icontile.placeLabel(parts, key, r, shift, lift, parts.barEdge)
+  local label = icontile.placeLabel(parts, key, r)
   set(label, "hidden", false)
   set(label, "content", content)
+  local font = r.fonts and r.fonts[labels.timeShare(content)] or r.font
   styleFont(label, font, look, false, r.rgb or rgb, r.fonts ~= nil)
 end
 
@@ -461,15 +431,6 @@ local function showRunning(parts, shown, running, barred, upkeep, alert)
   end
   highlight.show(parts, "run", rgb, edge, width)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
-end
-
--- Shows text, what is left of the effect on a tile or nil, large in the icon in rgb, by r as showLabel takes it. The
--- bar tilebars.drain shows is built on the tile's first, under it.
-local function showTime(parts, r, text, look, rgb)
-  if text ~= nil then
-    tilebars.buildDrain(parts)
-  end
-  showLabel(parts, "buffTime", r, text, look, rgb)
 end
 
 -- Shows a tile's icon, or its initials while it has none, on its background in its border. A running buff, or nil,
@@ -549,9 +510,8 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if model.remaining ~= nil then
     showSeconds(parts, shown.since)
   end
-  local deep = math.max(tilebars.charges(parts, model.charges, shown.since), tilebars.stacks(parts, model.stacks, look))
-  local drain = barred and buff ~= nil and buff.fill or nil
-  parts.lift = pastBar(parts, drain ~= nil and math.max(deep, tilebars.DRAIN) or deep)
+  tilebars.charges(parts, model.charges, shown.since)
+  tilebars.stacks(parts, model.stacks, look)
   local labelColour = COLOURS.dimText
   if not usable then
     labelColour = BLOCKED_TEXT
@@ -563,17 +523,14 @@ function cooldowntile.show(parts, model, shown, styles, art)
     styleFont(parts.initials, look.fonts.small, look, false, labelColour)
     set(parts.initials, "alpha", labelAlpha)
   end
-  -- The spirits' tile counts those up while one is missing.
-  local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
-  parts.counted = count ~= nil and styles.count.on and not styles.count.outside and styles.count or nil
-  local name = model.item and styles.itemName or styles.name
-  parts.named = name.on and not name.outside and name.place <= 3 and name.spot.padY + name.spot.h or nil
   showLabel(parts, "keybind", styles.keybind, model.keybind, look, labelColour)
   set(parts.keybind, "alpha", labelAlpha)
   -- The time of a buff, or of a debuff on the target, takes the cooldown's place.
   local timed = buff ~= nil or debuff ~= nil and debuff.text ~= nil and styles.buff.on
   local seconds = not model.ready and not timed and parts.secondsShown and tostring(parts.secondsShown) or nil
   showLabel(parts, "seconds", styles.seconds, seconds, look)
+  -- The spirits' tile counts those up while one is missing.
+  local count = model.count or buff ~= nil and buff.partial and buff.stacks or nil
   showLabel(parts, "count", styles.count, count, look)
   showName(parts, model, styles, art and art.text, timed, look, labelColour)
   if parts.name ~= nil then
@@ -592,8 +549,8 @@ function cooldowntile.show(parts, model, shown, styles, art)
   elseif upkeep == "ending" and alert ~= nil then
     timeColour = colour.plain(alert.colour)
   end
-  showTime(parts, styles.buff, buff and buff.text or debuff and debuff.text, look, timeColour)
-  tilebars.drain(parts, drain, run)
+  showLabel(parts, "buffTime", styles.buff, buff and buff.text or debuff and debuff.text, look, timeColour)
+  tilebars.drain(parts, barred and buff ~= nil and buff.fill or nil, run)
   showLock(parts, model.locked)
 end
 

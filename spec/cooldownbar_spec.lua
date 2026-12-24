@@ -262,7 +262,7 @@ describe("cooldownbar", function()
     assert.are.equal(0, fake.writes)
     local faded = 0
     for c, alpha in pairs(alphas) do
-      if c.parent == g.layer then
+      if fake.under(c, g.layer) then
         assert.is_near(alpha * 0.3, c.alpha, 1e-9)
         faded = faded + 1
       end
@@ -270,7 +270,7 @@ describe("cooldownbar", function()
     assert.is_true(faded > 10)
     draw.fade(1)
     for c, alpha in pairs(alphas) do
-      if c.parent == g.layer then
+      if fake.under(c, g.layer) then
         assert.is_near(alpha, c.alpha, 1e-9)
       end
     end
@@ -423,33 +423,60 @@ describe("cooldownbar", function()
     }, drawn)
   end)
 
-  it("keeps the keybind at one spot on every icon, past the bars where they share its edge", function()
-    local spots = {}
+  it("keeps each text where its setting puts it and at one size, whatever else its icon shows", function()
+    local stacks = { key = "necrosis", count = 6, max = 12, gold = 6 }
+    local buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 }
+    local cooling = { remaining = 6, keybind = "s-F8", count = "2/3", charges = { FULL, FULL }, stacks = stacks }
+    local running = { ready = true, keybind = "s-F8", count = "2/3", buff = buff, stacks = stacks }
     for _, edge in ipairs(savedcooldownbars.INDICATORS) do
-      fake.reset()
       local g = view.cooldownBar(fake.component(), view.tooltip(fake.component()))
-      g.configure(savedcooldownbars.bar({ size = 36, indicators = edge.id }))
-      local tiles = readyTiles(3)
-      tiles[1].keybind, tiles[2].keybind, tiles[3].keybind = "Q", "W", "E"
-      tiles[2].charges = { FULL, FULL }
-      tiles[3].stacks = { key = "necrosis", count = 6, max = 12, gold = 6 }
-      g.update(tiles, 0)
-      local out = {}
-      for i, key in ipairs({ "Q", "W", "E" }) do
-        local tileX = g.bounds.x + (i - 1) * (36 + savedcooldownbars.bar().gap)
-        out[i] = { label(key).x - tileX, label(key).y - g.bounds.y }
+      g.configure(savedcooldownbars.bar({ size = 30, buffStyle = "bar", indicators = edge.id }))
+      -- Where the text reading content is, and its font, on an icon that shows what shows holds.
+      local function drawn(content, shows)
+        local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233 }
+        for field, value in pairs(shows) do
+          tile[field] = value
+        end
+        g.update({ tile }, 0)
+        local text = label(content)
+        return { text.x, text.y, text.width, text.height, text.font }
       end
-      assert.are.same({ out[1], out[1], out[1] }, out, edge.id)
-      spots[edge.id] = out[1]
-      -- The pressed key's box, placed from inside the icon's border, covers the label.
-      g.press("Q")
-      local lit = fake.find(function(_, d)
-        return d.texts ~= nil and d.texts[1].text == "Q"
-      end)
-      local box, x, y = lit.texts[#lit.texts], out[1][1], out[1][2]
-      assert.is_true(box.x < x and box.y < y and box.y + 1 + box.h >= y + 12, edge.id)
+      assert.are.same(drawn("6", { remaining = 6 }), drawn("6", cooling), edge.id)
+      assert.are.same(drawn("20", { ready = true, buff = buff }), drawn("20", running), edge.id)
+      for _, field in ipairs({ "keybind", "count" }) do
+        local alone = drawn(cooling[field], { ready = true, [field] = cooling[field] })
+        assert.are.same(alone, drawn(cooling[field], cooling), edge.id)
+        assert.are.same(alone, drawn(cooling[field], running), edge.id)
+      end
+      g.conceal(nil)
     end
-    assert.are.same({ top = { 3, 22 }, bottom = { 3, 16 }, left = { 9, 22 }, right = { 3, 22 } }, spots)
+  end)
+
+  it("draws a keybind and count over the icon's time, and all of them over its bars, whichever shows first", function()
+    local later = {
+      { buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 } },
+      { charges = { FULL, FULL } },
+      { stacks = { key = "necrosis", count = 6, max = 12, gold = 6 } },
+    }
+    local g = cooldownBar(36)
+    g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "bar" }))
+    local tile = { key = "MELEE_REND", name = "Rend", icon = 14233, ready = true, keybind = "Q", count = "2/3" }
+    g.update({ tile }, 0)
+    for _, shows in ipairs(later) do
+      for field, value in pairs(shows) do
+        tile[field] = value
+      end
+      g.update({ tile }, 0)
+    end
+    local time, bars = label("20"), 0
+    assert.are.same({ true, true }, { fake.above(label("Q"), time), fake.above(label("2/3"), time) })
+    for _, c in ipairs(fake.created) do
+      if fake.shown(c) and c.rgb ~= nil and (c.height == 3 or c.height == 5) then
+        bars = bars + 1
+        assert.is_true(fake.above(time, c))
+      end
+    end
+    assert.is_true(bars > 6)
   end)
 
   it("draws the bars along a tile's edge over its borders, whichever shows first", function()
@@ -476,33 +503,6 @@ describe("cooldownbar", function()
       end
       assert.is_true(border > 0 and border < bar, name)
     end
-  end)
-
-  it("moves the seconds of a small tile up clear of its keybind and under its bar, but not beside a count", function()
-    local g = cooldownBar(30)
-    local tile = { key = "RANGED_ESCAPE", name = "Escape", initials = "E", icon = 14233, remaining = 6 }
-    tile.charges = { { remaining = 6, length = 10.2 }, { remaining = 9, length = 10.2 } }
-    g.update({ tile }, 0)
-    local function top()
-      return label("6").y - g.bounds.y
-    end
-    assert.are.equal(0, top())
-    tile.keybind = "s-F8"
-    g.update({ tile }, 0)
-    -- A capital is three quarters of its text's size, in the middle of its label.
-    local half, middle = 15 * 0.75 / 2, top() + label("6").height / 2
-    local key = label("s-F8")
-    assert.is_true(middle + half < key.y - g.bounds.y + key.height / 2 - 10 * 0.75 / 2)
-    assert.is_true(middle - half >= 1 + 3)
-    -- With its keybind at the top right and its bars along the bottom, they go down as far as the bars.
-    local other = savedcooldownbars.bar({ size = 30, indicators = "bottom" })
-    other.labels.keybind.place = 3
-    g.configure(other)
-    g.update({ tile }, 0)
-    assert.are.equal(4, top())
-    tile.count = "2/3"
-    g.update({ tile }, 0)
-    assert.are.equal(0, top())
   end)
 
   it("borders the queued tile in gold with a light segment once round each tick, and drops it once fired", function()
@@ -575,7 +575,7 @@ describe("cooldownbar", function()
   local function wipes(g)
     local out = {}
     for _, c in ipairs(fake.created) do
-      if fake.parentOf(c) == g.layer and c.runs ~= nil and fake.shown(c) then
+      if fake.under(c, g.layer) and c.runs ~= nil and fake.shown(c) then
         out[#out + 1] = c
       end
     end
@@ -917,6 +917,10 @@ describe("cooldownbar", function()
     assert.is_nil(lit())
     g.press("c-E")
     assert.are.same({ 41, 36 }, { lit().x - firstX, lit().width })
+    -- Its box covers the keybind.
+    local box, key = lit().texts[#lit().texts], label("c-E")
+    local x, y = key.x - lit().x, key.y - lit().y
+    assert.is_true(box.x < x and box.y < y and box.y + 1 + box.h >= y + key.height)
     fake.writes = 0
     g.press("c-E")
     g.update(tiles, 0)
@@ -973,7 +977,7 @@ describe("cooldownbar", function()
       local g = cooldownBar(36, 7, grow)
       local function firstEdge()
         return fake.find(function(c, d)
-          return c.parent == g.layer and d.width == 36 and d.rgb == draw.COLOURS.border
+          return fake.under(c, g.layer) and d.width == 36 and d.rgb == draw.COLOURS.border
         end)[axis] - g.origin[axis]
       end
       g.update(readyTiles(20))
@@ -992,7 +996,7 @@ describe("cooldownbar", function()
       g.update(tiles)
       local count = 0
       for _, c in ipairs(fake.created) do
-        if c.parent == g.layer and fake.shown(c) and c.rgb == draw.COLOURS.border and c.width == 36 then
+        if fake.under(c, g.layer) and fake.shown(c) and c.rgb == draw.COLOURS.border and c.width == 36 then
           count = count + 1
         end
       end
@@ -1008,7 +1012,7 @@ describe("cooldownbar", function()
     local ready = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, ready = true }
     local function flash()
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+        return fake.under(c, g.layer) and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end)
     end
     g.update({ cooling })
@@ -1034,7 +1038,7 @@ describe("cooldownbar", function()
     g.configure(savedcooldownbars.bar({ readyFlash = true }))
     local function flashes()
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+        return fake.under(c, g.layer) and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end) ~= nil
     end
     local function show(name, cooldown)
@@ -1066,8 +1070,8 @@ describe("cooldownbar", function()
     local g = cooldownBar(36, 7, "down", root, view.tooltip(root))
     g.configure(savedcooldownbars.bar({ abilities = "ready" }))
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
-    local tile = fake.find(function(c, d)
-      return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+    local tile = fake.find(function(c)
+      return fake.under(c, g.layer) and fake.hasHook(c, "ONMOUSEOVER")
     end)
     fake.hook(tile, "ONMOUSEOVER")
     assert.is_not_nil(samples.label("Blast"))
@@ -1084,8 +1088,8 @@ describe("cooldownbar", function()
     g.configure(savedcooldownbars.bar({ size = 42, perRow = 7 }))
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     fake.hook(
-      fake.find(function(c, d)
-        return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+      fake.find(function(c)
+        return fake.under(c, g.layer) and fake.hasHook(c, "ONMOUSEOVER")
       end),
       "ONMOUSEOVER"
     )
@@ -1114,8 +1118,8 @@ describe("cooldownbar", function()
     view.hudLayers({ g })
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     fake.hook(
-      fake.find(function(c, d)
-        return d.parent == g.layer and fake.hasHook(c, "ONMOUSEOVER")
+      fake.find(function(c)
+        return fake.under(c, g.layer) and fake.hasHook(c, "ONMOUSEOVER")
       end),
       "ONMOUSEOVER"
     )
@@ -1139,7 +1143,7 @@ describe("cooldownbar", function()
     g.setLook(samples.look(custom))
     local frames = {}
     for _, c in ipairs(fake.created) do
-      if c.parent == g.layer and c.rects ~= nil and fake.shown(c) then
+      if fake.under(c, g.layer) and c.rects ~= nil and fake.shown(c) then
         frames[#frames + 1] = c
       end
     end
@@ -1164,7 +1168,7 @@ describe("cooldownbar", function()
     g.update({ { key = "AMMO_IN_USE", name = "Ammo in use", initials = "", ready = true, empty = true } }, 0)
     local function shown(test)
       return fake.find(function(c, d)
-        return c.parent == g.layer and fake.shown(c) and test(d)
+        return fake.under(c, g.layer) and fake.shown(c) and test(d)
       end)
     end
     assert.is_not_nil(shown(function(d)
@@ -1181,7 +1185,7 @@ describe("cooldownbar", function()
   local function running(g)
     local out = { border = false, light = {}, drain = nil }
     for _, c in ipairs(fake.created) do
-      if c.parent == g.layer and fake.shown(c) then
+      if fake.under(c, g.layer) and fake.shown(c) then
         if c.rects ~= nil and c.width == 34 and c.height == 34 then
           out.border = true
         elseif c.rgb == style.mix(BLUE, 0xffffff, 0.75) then
@@ -1245,7 +1249,7 @@ describe("cooldownbar", function()
       g.update(sunshine(SUN, case[2]), 0)
       assert.are.same({ border = false, light = {}, drain = 16 }, running(g))
       assert.is_not_nil(label("22"))
-      -- The time moves up over the stages, which stay in sight.
+      -- The stages stay in sight.
       assert.are.equal(case[2], label("2/3") ~= nil)
       fake.writes = 0
       g.update(sunshine(SUN, case[2]), 0)
@@ -1268,7 +1272,7 @@ describe("cooldownbar", function()
   -- one, and its colour, or 0 with none.
   local function borderOf(g)
     local canvas = fake.find(function(c, d)
-      return c.parent == g.layer and d.rects ~= nil and d.width == 34 and d.height == 34
+      return fake.under(c, g.layer) and d.rects ~= nil and d.width == 34 and d.height == 34
     end)
     return canvas and #canvas.rects or 0
   end
@@ -1339,7 +1343,7 @@ describe("cooldownbar", function()
     local g = cooldownBar(36)
     local function flashes()
       local flash = fake.find(function(c, d)
-        return c.parent == g.layer and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
+        return fake.under(c, g.layer) and d.fill and d.rgb == draw.COLOURS.highlight and d.width == 34
       end)
       g.step(1, 1)
       return flash ~= nil
@@ -1433,7 +1437,7 @@ describe("cooldownbar", function()
     assert.is_nil(find("7"))
   end)
 
-  it("counts a cooldown down in an outside label, clear of nothing on the icon", function()
+  it("counts a cooldown down in an outside label", function()
     local g, find = outsideBar({ seconds = { place = 2, outside = true, align = "left" } })
     local tiles = { { key = "A", name = "Blast", initials = "B", icon = 5, count = "3", remaining = 9.6 } }
     g.update(tiles, 0)
@@ -1493,7 +1497,7 @@ describe("cooldownbar", function()
     local g = cooldownBar(38)
     local function shows(sprite)
       return fake.find(function(c, d)
-        return c.parent == g.layer and d.sprite == sprite
+        return fake.under(c, g.layer) and d.sprite == sprite
       end) ~= nil
     end
     local model = { key = "MAGIC_SUNSHINE", name = "Sunshine", initials = "S", icon = 20183, ready = true }
@@ -1549,7 +1553,7 @@ describe("cooldownbar", function()
     g.update(readyTiles(2))
     local frames = 0
     for _, c in ipairs(fake.created) do
-      if c.parent == g.layer and c.rects ~= nil and fake.shown(c) then
+      if fake.under(c, g.layer) and c.rects ~= nil and fake.shown(c) then
         frames = frames + 1
       end
     end

@@ -170,13 +170,13 @@ describe("partyframe", function()
     assert.are.same({ "NOTOSANS_BOLD_13", 0xffea00, false }, text("Brunt"))
   end)
 
-  it("places, aligns and colours each label as its group size says beside a tag, and hides one turned off", function()
+  it("places, aligns and colours each label as its group size says, and hides one turned off", function()
     local element, tracker = grid()
     local moved = labelsWith({ place = 7, x = 2, colour = "yellow" }, { on = false })
     element.setLook(samples.look({}, nil, partyTiers({ labels = moved })))
     draws(element, tracker, reads(PARTY))
     local name = label("Oakhelm")
-    assert.are.same({ 25, 19, 59, 19, ui.AlignMode.TOPLEFT, 0xffea00 }, {
+    assert.are.same({ 4, 19, 80, 19, ui.AlignMode.TOPLEFT, 0xffea00 }, {
       name.x,
       name.y,
       name.width,
@@ -276,23 +276,41 @@ describe("partyframe", function()
     assert.is_truthy(label("Chinner"))
   end)
 
-  it("draws each of a member's tags, moving the name beside a stack of them, and writes nothing on a tick", function()
-    local element, tracker = grid()
-    draws(element, tracker, reads(PARTY))
-    local name = label("Oakhelm")
-    local x, w = name.x, name.width
-    tracker.toggleTag("Oakhelm", "NT")
-    element.update(tracker.model(ME, TIERS))
-    assert.are.same({ 1, 26, 1, 12 }, { label("BT").x, label("BT").y, label("NT").x, label("NT").y })
-    assert.are.same({ x + 21, w - 21 }, { name.x, name.width })
-    fake.writes = 0
-    element.update(tracker.model(ME, TIERS))
-    assert.are.equal(0, fake.writes)
-    tracker.toggleTag("Oakhelm", "NT")
-    element.update(tracker.model(ME, TIERS))
-    assert.is_nil(label("NT"))
-    assert.are.same({ x, w }, { name.x, name.width })
-  end)
+  it(
+    "draws each of a member's tags over the name, number and icon, which stay put, with no writes on a tick",
+    function()
+      for _, place in ipairs({ "in1", "in5", "in7", "in9" }) do
+        fake.reset()
+        local element, tracker = grid()
+        local tiers = partyTiers({ tagPlace = place, tagGrow = "column" })
+        -- Where the name, the number and the leader's icon of the first cell are.
+        local function drawn()
+          element.update(tracker.model(ME, tiers))
+          local icon = fake.find(function(_, d)
+            return d.sprite == 25847
+          end)
+          local out = {}
+          for i, part in ipairs({ label("Oakhelm"), label("9,400"), icon }) do
+            out[i] = { part.x, part.y, part.width, part.height }
+          end
+          return out
+        end
+        tracker.read(reads({ "Oakhelm", "Mirelle" }))
+        local alone = drawn()
+        for _, tag in ipairs({ "BT", "Bomb", "CPR" }) do
+          tracker.toggleTag("Oakhelm", tag)
+        end
+        assert.are.same(alone, drawn(), place)
+        assert.is_truthy(label("CPR"))
+        fake.writes = 0
+        drawn()
+        assert.are.equal(0, fake.writes)
+        tracker.toggleTag("Oakhelm", "CPR")
+        drawn()
+        assert.is_nil(label("CPR"))
+      end
+    end
+  )
 
   it("draws tags outside the cell in their own text size over every cell, leaving the bounds alone", function()
     local tiers = partyTiers({ tagPlace = "right1", tagSize = 12 })
@@ -318,23 +336,13 @@ describe("partyframe", function()
     assert.are.same({ 25, 0, 256 }, { element.origin.x, element.bounds.x, element.bounds.w })
   end)
 
-  it("cuts a name to the room its tags leave, and each label keeps clear of tags in the middle", function()
-    local tiers = partyTiers({ w = 60 })
+  it("cuts a name to its cell's width", function()
     local element, tracker = grid()
-    tracker.near("Bo", true)
-    tracker.read(reads({ "Wilhelmina", "Mirelle", "Bo" }, { Bo = 5000 }))
-    element.update(tracker.model(ME, tiers))
+    tracker.read(reads({ "Wilhelmina", "Mirelle", "Bo" }))
+    element.update(tracker.model(ME, partyTiers({ w = 60 })))
     assert.is_nil(label("Wilhelmina"))
     assert.is_truthy(label("Wilhelmi"))
     assert.is_truthy(label("Bo"))
-    tiers = partyTiers({ w = 112, h = 45, tagPlace = "in5", tagGrow = "column" })
-    for _, tag in ipairs({ "BT", "NT", "PT" }) do
-      tracker.toggleTag("Bo", tag)
-    end
-    element.update(tracker.model(ME, tiers))
-    local name, number, tag = label("Bo"), label("5,000"), label("BT")
-    assert.is_true(name.y + name.height <= tag.y)
-    assert.is_true(number.y >= tag.y + tag.height)
   end)
 
   it(

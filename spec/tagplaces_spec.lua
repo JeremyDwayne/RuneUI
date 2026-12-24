@@ -63,7 +63,7 @@ describe("tagplaces", function()
     local set = arrange({ "BT", "Bomb", "PT" }, "right1", { tagGrow = "column", tagLine = 2 })
     assert.are.same({ "BT 122,0", "Bomb 122,14", "PT 157,0" }, spots(set))
     assert.are.same({ 34, 34, 20 }, { set[1].w, set[2].w, set[3].w })
-    assert.are.same({ 122, 0, 55, 27, 2 }, { set.x, set.y, set.w, set.h, set.tall })
+    assert.are.same({ 122, 0, 55, 27 }, { set.x, set.y, set.w, set.h })
     assert.are.same({ "BT 122,47", "NT 122,33" }, spots(arrange({ "BT", "NT" }, "right3", { tagGrow = "column" })))
   end)
 
@@ -81,7 +81,7 @@ describe("tagplaces", function()
     for _, grow in ipairs({ "row", "column" }) do
       local set = arrange(four, "in7", { tagGrow = grow }, 92, 32, "name")
       assert.are.same({ "NT 1,18", "CPR 22,18", "+2 50,18" }, spots(set))
-      assert.is_true(set.tall == 1 and set.x + set.w <= 92 - 15)
+      assert.is_true(set.x + set.w <= 92 - 15)
     end
   end)
 

@@ -107,19 +107,19 @@ function hudparts.resolve(setting, look, role, family)
   }
 end
 
--- resolve for a time drawn large on a size pixel icon, with its fonts and shares as labels.timeFonts gives them.
+-- resolve for a time drawn large on a size pixel icon, with its fonts as labels.timeFonts gives them.
 function hudparts.resolveTime(setting, look, size)
   local text = hudparts.resolve(setting, look, "small")
   text.points = labels.timePoints(setting, look, size)
-  text.fonts, text.shares = labels.timeFonts(setting, look, size)
+  text.fonts = labels.timeFonts(setting, look, size)
   return text
 end
 
 -- Moves, sizes and aligns label where its src/settings/labels setting puts it in the box bx, by, bw, bh, as
--- labels.place does with spot and no lift or growth: its text aligns to its place's column. Every write skips an
--- unchanged value. Returns the label's x, width and column.
+-- labels.place does with spot and no growth: its text aligns to its place's column. Every write skips an unchanged
+-- value. Returns the label's x, width and column.
 function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
-  local x, y, w, h, column = labels.place(setting, spot, bx, by, bw, bh, 0, 0)
+  local x, y, w, h, column = labels.place(setting, spot, bx, by, bw, bh, 0)
   draw.pos(label, x, y)
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])

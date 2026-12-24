@@ -78,7 +78,7 @@ end
 local function shownTiles(h, name)
   local count = 0
   for _, c in ipairs(fake.created) do
-    if c.parent == h.elements[name].layer and fake.shown(c) and c.content ~= nil and #c.content == 1 then
+    if fake.under(c, h.elements[name].layer) and fake.shown(c) and c.content ~= nil and #c.content == 1 then
       count = count + 1
     end
   end
@@ -150,7 +150,7 @@ describe("cooldownbars", function()
     local function marked()
       h.update(nil, nil, function() end)
       return fake.find(function(c, d)
-        return c.parent == h.elements[name].layer and d.rects ~= nil
+        return fake.under(c, h.elements[name].layer) and d.rects ~= nil
       end) ~= nil
     end
     assert.is_false(marked())
@@ -225,7 +225,7 @@ describe("cooldownbars", function()
     assert.are.same({ true, false }, { h.bars.holdsAmmo("magic"), h.bars.holdsAmmo("ranged") })
     h.update(nil, { icon = -52299, name = "Deathspore arrows", short = "Spore", count = 7, max = 12 })
     local count = fake.find(function(c, d)
-      return c.parent == h.elements[name].layer and fake.shown(c) and d.content == "7"
+      return fake.under(c, h.elements[name].layer) and fake.shown(c) and d.content == "7"
     end)
     assert.is_not_nil(count)
     h.update(nil, nil)
@@ -242,7 +242,7 @@ describe("cooldownbars", function()
     h.elements[name].setLook(samples.look({ runColour = 0x5fd3ff }))
     local function drawn(match)
       return fake.find(function(c, d)
-        return c.parent == h.elements[name].layer and fake.shown(c) and match(d)
+        return fake.under(c, h.elements[name].layer) and fake.shown(c) and match(d)
       end)
     end
     assert.is_not_nil(drawn(function(d)
@@ -288,7 +288,7 @@ describe("cooldownbars", function()
       h.update()
       local out = {}
       for _, c in ipairs(fake.created) do
-        if c.parent == h.elements[name].layer and fake.shown(c) then
+        if fake.under(c, h.elements[name].layer) and fake.shown(c) then
           out[#out + 1] = c.sprite or c.content
         end
       end
@@ -316,7 +316,7 @@ describe("cooldownbars", function()
     h.update()
     assert.is_true(fake.live(h.root) > empty)
     local tile = fake.find(function(c)
-      return c.parent == h.elements[name].layer and fake.hasHook(c, "ONMOUSEOVER")
+      return fake.under(c, h.elements[name].layer) and fake.hasHook(c, "ONMOUSEOVER")
     end)
     fake.hook(tile, "ONMOUSEOVER")
     draw.fade(0.3)
@@ -481,8 +481,8 @@ describe("cooldownbars", function()
     h.state.style = "ranged"
     h.tiles = { { key = "MAGIC_A", name = "A", initials = "A", ready = true } }
     h.update()
-    assert.is_nil(fake.find(function(_, d)
-      return d.parent == h.elements.major.layer and d.rgb == draw.COLOURS.highlight and d.width == d.height
+    assert.is_nil(fake.find(function(c, d)
+      return fake.under(c, h.elements.major.layer) and d.rgb == draw.COLOURS.highlight and d.width == d.height
     end))
   end)
 

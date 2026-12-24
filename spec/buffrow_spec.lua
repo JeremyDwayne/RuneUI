@@ -583,8 +583,8 @@ describe("buffrow", function()
     end
     assert.are.same({ true, false }, { yellow("12"), yellow("13") })
     assert.are.same({ true, false, true }, { shown("1") ~= nil, shown("2") ~= nil, shown("3") ~= nil })
-    -- The time sits higher over the name, as it does over stacks at the bottom.
-    assert.is_true(shown("11").y < shown("13").y)
+    -- The time stays level with those beside it over a name.
+    assert.are.equal(shown("13").y, shown("11").y)
     fake.writes = 0
     row.update(models)
     assert.are.equal(0, fake.writes)

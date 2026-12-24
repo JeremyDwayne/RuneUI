@@ -89,9 +89,9 @@ local function buffTile(layer, debuffs)
   return parts
 end
 
--- Places an icon's label key by its resolved style r, moved down by down and clear of a bar under the icon.
-local function placeLabel(parts, key, r, down, barred)
-  icontile.placeLabel(parts, key, r, down + (barred and r.barred or 0))
+-- Places an icon's label key by its resolved style r, barred while its row has a bar under each icon.
+local function placeLabel(parts, key, r, barred)
+  icontile.placeLabel(parts, key, r, barred and r.barred or 0)
 end
 
 -- Sizes the bar under an icon size pixels square.
@@ -122,7 +122,7 @@ local function showName(parts, name, typed, r, look, barred)
     end
     return
   end
-  placeLabel(parts, "name", r, 0, barred)
+  placeLabel(parts, "name", r, barred)
   local _, _, side = icontile.labelBox(parts, false)
   if draw.stale(parts, name, side, r.points) then
     parts.fitted = (typed and labels.cut or labels.fit)(name, side, r.points)
@@ -135,7 +135,8 @@ end
 -- Shows a src/track/bufftimes model on parts, already placed, in shown, { look, size, bars }, bars drawing a bar under
 -- the icon, striped near a buff's end. text holds each label's style, and name is what its name label reads, nil for
 -- none, typed when the player gave it. The icon dims under its time, which always has an outline. edge is the border
--- that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil.
+-- that marks it missing, with no time then, or near its end, in the colour its time takes too, or nil. Each label stays
+-- where its setting puts it, over whatever else shows there.
 local function showBuff(parts, model, shown, text, name, typed, edge)
   local look, size, bars, x, y = shown.look, shown.size, shown.bars, parts.x, parts.y
   local mark, marked, width = highlight.alert(bufftimes.upkeep(model), edge)
@@ -149,20 +150,14 @@ local function showBuff(parts, model, shown, text, name, typed, edge)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)
   set(parts.icon, "alpha", time and TIMED_ALPHA or 1)
-  local counted = model.stacks ~= nil and text.stacks.on
-  local share = labels.timeShare(model.text or "", false)
-  -- The time keeps clear of stacks and a name shown with it, and a label under the icon of the bar there.
-  local at = { place = text.time.place, outside = text.time.outside, points = text.time.shares[share] }
-  local down = counted and labels.clearance(at, text.stacks, size, 0, 0) or 0
-  down = down + (name ~= nil and labels.clearance(at, text.name, size, 0, 0) or 0)
-  placeLabel(parts, "time", text.time, down, bars)
-  placeLabel(parts, "stacks", text.stacks, 0, bars)
+  placeLabel(parts, "time", text.time, bars)
+  placeLabel(parts, "stacks", text.stacks, bars)
   showName(parts, name, typed, text.name, look, bars)
-  styleFont(parts.time, text.time.fonts[share], look, false, ending or text.time.rgb, true)
+  styleFont(parts.time, text.time.fonts[labels.timeShare(model.text or "")], look, false, ending or text.time.rgb, true)
   styleFont(parts.stacks, text.stacks.font, look, false, text.stacks.rgb)
   set(parts.time, "hidden", not time)
   set(parts.time, "content", model.text or "")
-  set(parts.stacks, "hidden", not counted)
+  set(parts.stacks, "hidden", model.stacks == nil or not text.stacks.on)
   set(parts.stacks, "content", model.stacks or "")
 
   local barShown = bars and timed

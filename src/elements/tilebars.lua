@@ -14,9 +14,7 @@ local addPart = icontile.add
 local COLOURS = draw.COLOURS
 
 -- How deep a bar is, a stacks bar while any of it holds a whole cast, and a buff's, whose fill is inset 1 px.
-tilebars.DEPTH = 3
-tilebars.LIT = 5
-tilebars.DRAIN = 5
+local DEPTH, LIT, DRAIN = 3, 5, 5
 -- The pixels between the bars of two charges, and what shows of a bar where it is not full.
 local CHARGE_GAP = 2
 local CHARGE_TRACK = 0x5a5a5a
@@ -51,6 +49,16 @@ local function buildBar(parts)
   parts.bar = { parts.track, parts.fill, parts.gold, parts.notchEdge, parts.notch }
 end
 
+-- Builds the bar of a running buff along a tile's edge.
+local function buildDrain(parts)
+  buildBorders(parts)
+  local layer = parts.layer
+  parts.drain = {
+    addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0)),
+    addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0)),
+  }
+end
+
 -- Puts part, a piece of a bar deep pixels deep, along the edge parts' bars are on, from pixels along it and long long,
 -- off pixels in from it. A bar on the left or right runs up from the bottom.
 local function along(parts, part, from, long, deep, off)
@@ -78,15 +86,15 @@ end
 local function fillCharge(parts, charges, i, since)
   local from, full = chargeSpan(parts, i, #charges)
   local done = 1 - (charges[i].remaining - since) / charges[i].length
-  along(parts, parts.charges[i].fill, from, math.floor(full * clamp(done, 0, 1)), tilebars.DEPTH, 0)
+  along(parts, parts.charges[i].fill, from, math.floor(full * clamp(done, 0, 1)), DEPTH, 0)
 end
 
 -- Draws a white bar for each charge of a tile's ability one after another along its edge, full for one ready to use
--- and filling for one on its way back, or hides them for nil. Returns their depth, 0 with none.
+-- and filling for one on its way back, or hides them for nil.
 function tilebars.charges(parts, charges, since)
   parts.charging = nil
   if charges == nil and parts.charges == nil then
-    return 0
+    return
   end
   if parts.charges == nil then
     buildCharges(parts)
@@ -98,34 +106,33 @@ function tilebars.charges(parts, charges, since)
     set(bar.fill, "hidden", i > count)
   end
   if count == 0 then
-    return 0
+    return
   end
-  along(parts, parts.chargeStrip, 0, parts.side, tilebars.DEPTH, 0)
+  along(parts, parts.chargeStrip, 0, parts.side, DEPTH, 0)
   for i, charge in ipairs(charges) do
     local from, full = chargeSpan(parts, i, count)
-    along(parts, parts.charges[i].track, from, full, tilebars.DEPTH, 0)
+    along(parts, parts.charges[i].track, from, full, DEPTH, 0)
     fillCharge(parts, charges, i, since)
     if charge.remaining > 0 then
       parts.charging = charges
     end
   end
-  return tilebars.DEPTH
 end
 
 -- Draws the bar of a spender's stacks along its tile's edge, in its row colour with whole casts in the next hit
--- highlight's colour and a notch at one cast. Returns the bar's depth, 0 with none.
+-- highlight's colour and a notch at one cast, or hides it for nil.
 function tilebars.stacks(parts, stacks, look)
   if stacks == nil then
     if parts.bar ~= nil then
       draw.hideAll(parts.bar, true)
     end
-    return 0
+    return
   end
   if parts.bar == nil then
     buildBar(parts)
   end
   local w, notch = parts.side, stacks.notch
-  local h = stacks.gold > 0 and tilebars.LIT or tilebars.DEPTH
+  local h = stacks.gold > 0 and LIT or DEPTH
   set(parts.track, "hidden", false)
   set(parts.fill, "hidden", false)
   set(parts.gold, "hidden", stacks.gold == 0)
@@ -143,30 +150,24 @@ function tilebars.stacks(parts, stacks, look)
     along(parts, parts.notchEdge, at - 1, 4, h, 0)
     along(parts, parts.notch, at, 2, h, 0)
   end
-  return h
 end
 
 -- Shows the bar along a tile's edge that empties as its buff runs, share of it full in rgb, or hides it for nil.
 function tilebars.drain(parts, share, rgb)
-  if parts.drainFill == nil then
+  if share == nil then
+    if parts.drain ~= nil then
+      draw.hideAll(parts.drain, true)
+    end
     return
   end
-  set(parts.drainTrack, "hidden", share == nil)
-  set(parts.drainFill, "hidden", share == nil)
-  if share ~= nil then
-    along(parts, parts.drainTrack, 0, parts.side, tilebars.DRAIN, 0)
-    set(parts.drainFill, "rgb", rgb)
-    along(parts, parts.drainFill, 1, math.floor((parts.side - 2) * clamp(share, 0, 1)), tilebars.DRAIN - 2, 1)
+  if parts.drain == nil then
+    buildDrain(parts)
   end
-end
-
--- Builds the bar tilebars.drain shows, before the time that draws over it.
-function tilebars.buildDrain(parts)
-  if parts.drainFill == nil then
-    buildBorders(parts)
-    parts.drainTrack = addPart(parts, rect(parts.layer, COLOURS.border, 0, 0, 0, 0))
-    parts.drainFill = addPart(parts, rect(parts.layer, COLOURS.highlight, 0, 0, 0, 0))
-  end
+  local track, fill = parts.drain[1], parts.drain[2]
+  draw.hideAll(parts.drain, false)
+  along(parts, track, 0, parts.side, DRAIN, 0)
+  set(fill, "rgb", rgb)
+  along(parts, fill, 1, math.floor((parts.side - 2) * clamp(share, 0, 1)), DRAIN - 2, 1)
 end
 
 -- Moves the bars of charges on their way back on to since seconds after the server tick.

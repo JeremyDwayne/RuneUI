@@ -1,9 +1,9 @@
 -- The party grid: one cell per group member from a src/track/party model, each a lifepoints fill in its group size's
--- colour and the HUD's bar texture, with the member's name and their lifepoints as a number where its group size's
--- labels put them, their tags in or round it and the leader's icon. A low Raid cell is one line of tags, name and
--- icon. Cells take no clicks, and hovering one shows the member's name, every tag and their lifepoints, or what the
--- game's group window says of one who is offline or on another world. Tags draw over every cell, as those outside
--- their own can reach the next.
+-- colour and the HUD's bar texture, with the leader's icon, and the member's name and their lifepoints as a number
+-- where its group size's labels put them. A low Raid cell is one line. Tags draw over every cell, as those outside
+-- their own can reach the next, and cover what is under them, which never moves for them. Cells take no clicks, and
+-- hovering one shows the member's name, every tag and their lifepoints, or what the game's group window says of one who
+-- is offline or on another world.
 local partyframe = {}
 
 local boxborder = require("src/elements/boxborder")
@@ -30,10 +30,8 @@ local GOLD = COLOURS.adrenaline
 local DEAD_EDGE = draw.opaque(COLOURS.dimText)
 local LOW_EDGE = draw.opaque(COLOURS.highlight)
 local DARK_EDGE = draw.opaque(style.DARK_TEXT)
--- The width kept each side of a number for a tag and the leader's icon, so it sits in the middle beside a narrow tag,
--- the space between a cell's tags and its labels, and the leader icon's size.
-local SLOT_W = 20
-local BESIDE = 2
+-- The space at the sides of a cell's labels, and the leader icon's size.
+local PAD = 2
 local LEADER = 12
 -- The opacity of a cell whose member is out of view.
 local FAR_ALPHA = 0.45
@@ -71,7 +69,8 @@ local function resolve(look, tier, overRows)
   return out
 end
 
--- One cell's components on layer, hidden, in stacking order. edge is a transparent cover that takes the hover.
+-- One cell's components on layer, hidden, in stacking order, the leader's icon under the labels, which stay readable
+-- over it. edge is a transparent cover that takes the hover.
 local function buildCell(layer)
   local p = {}
   p.border = boxborder.create(layer)
@@ -79,10 +78,10 @@ local function buildCell(layer)
   p.fill = fillbar.create(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
   p.border.cover()
   p.mark = draw.new(ui.Canvas, layer)
-  p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-  p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.leader = draw.new(ui.Sprite, layer)
   size(p.leader, LEADER, LEADER)
+  p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)
+  p.number = draw.text(layer, FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
   p.edge = rect(layer, COLOURS.border, 0, 0, 0, 0)
   set(p.edge, "alpha", 0)
   -- Each tag's parts, built the first time the cell has that many.
@@ -117,14 +116,12 @@ local function showMark(p, state, w, h)
   end
 end
 
--- Places a label of the cell at p as its resolved style r says in box, { x, y, w, h } from the cell's top left, its
--- spot as tall as spotH and padY in from the box's top and bottom. Returns { x, w, column } from the cell's left
--- edge.
-local function placeLabel(p, label, r, box, spotH, padY)
-  -- The smallest cell with the largest tags leaves its labels no room.
-  local w, h = math.max(0, box.w), math.max(0, box.h)
-  local spot = { w = w, h = math.max(0, spotH), padX = 0, padY = padY }
-  local x, labelW, column = hudparts.placeLabel(label, r.setting, spot, p.x + box.x, p.y + box.y, w, h)
+-- Places a label of the cell at p as its resolved style r says inside the cell's border, its spot as tall as spotH and
+-- padY in from the top and bottom. Returns { x, w, column } from the cell's left edge.
+local function placeLabel(p, label, r, spotH, padY)
+  local w = p.w - 2 * PAD
+  local spot = { w = w, h = spotH, padX = 0, padY = padY }
+  local x, labelW, column = hudparts.placeLabel(label, r.setting, spot, p.x + PAD, p.y + 1, w, p.h - 2)
   return { x = x - p.x, w = labelW, column = column }
 end
 
@@ -171,48 +168,11 @@ local function fitTags(p, layer, tags, font)
   end
 end
 
--- Whether tags, a set or nil, sits in the middle column inside its cell.
-local function inMiddle(tags)
-  return tags ~= nil and tags.place.side == nil and tags.place.col == 1
-end
-
--- How far tags, a set inside a w wide cell or nil, reaches in from the cell's left and right edges beside a label in
--- row, 0 to 2, of the cell, or nil for a cell of one line. A single line of tags at the top or bottom clears the
--- labels in the other rows, and tags in the middle column reach in from neither edge.
-local function reach(tags, w, row)
-  local place = tags and tags.place
-  if place == nil or place.side ~= nil or place.col == 1 then
-    return 0, 0
-  end
-  if row ~= nil and tags.tall == 1 and place.row ~= 1 and place.row ~= row then
-    return 0, 0
-  end
-  return place.col == 0 and tags.x + tags.w or 0, place.col == 2 and w - tags.x or 0
-end
-
--- The row, 0 to 2, a label's setting places it in.
-local function rowOf(r)
-  return (r.setting.place - 1) // 3
-end
-
--- The top and bottom of the part of an h tall cell that tags in its middle column leave a label in row, the cell's
--- whole height with none there.
-local function clearOf(tags, h, row)
-  if not inMiddle(tags) then
-    return 1, h - 1
-  end
-  if tags.place.row == 0 or tags.place.row == 1 and row == 2 then
-    return tags.y + tags.h, h - 1
-  end
-  return 1, tags.y
-end
-
--- Fits the parts of the cell at p to its box and tags, in a border of shape, with its labels' resolved styles name and
--- number, and notes where they sit: the name in the top half and the number in the bottom half, beside the tags and the
--- leader icon bottom right, both clear of tags in the middle column. With oneLine the tags, name and icon share one
--- line. The icon moves to the left when the tags have its corner.
+-- Fits the parts of the cell at p to its box, in a border of shape, with its labels' resolved styles name and number,
+-- and notes where they sit: the name in the top half and the number in the bottom half, or in a cell of one line the
+-- name alone, and the leader's icon at the right of the last line.
 local function fit(p, name, number, shape)
-  local x, y, w, h, tags = p.x, p.y, p.w, p.h, p.tagSet
+  local x, y, w, h = p.x, p.y, p.w, p.h
   local inset = p.border.place(x, y, w, h, shape)
   p.innerW, p.innerH = w - 2 * inset, h - 2 * inset
   for _, part in ipairs({ p.track, p.mark }) do
@@ -222,37 +182,14 @@ local function fit(p, name, number, shape)
   p.fill.setBox(x + inset, y + inset, p.innerW, p.innerH)
   pos(p.edge, x, y)
   size(p.edge, w, h)
-  local _, cornerR = reach(tags, w, not p.oneLine and 2 or nil)
-  local leaderX = cornerR > 0 and x + 3 or x + w - 3 - LEADER
+  local leaderX, tall = x + w - 3 - LEADER, h - 2
   if p.oneLine then
-    local left, right = reach(tags, w)
-    left, right = left > 0 and left + BESIDE or 3, right > 0 and right + BESIDE or 3
-    if inMiddle(tags) then
-      right = w - tags.x + BESIDE
-    elseif p.hasLeader then
-      left, right = cornerR > 0 and left + LEADER + 2 or left, cornerR > 0 and right or right + LEADER + 2
-    end
-    p.nameBox = placeLabel(p, p.name, name, { x = left, y = 1, w = w - left - right, h = h - 2 }, h - 2, 0)
+    p.nameBox = placeLabel(p, p.name, name, tall, 0)
     pos(p.leader, leaderX, y + (h - LEADER) // 2)
     return
   end
-  -- The labels share the height clear of the tags, or have one each with the tags between them.
-  local apart = inMiddle(tags) and tags.place.row == 1
-  local top, bottom = clearOf(tags, h, rowOf(name))
-  local tall = bottom - top
-  local nameL, nameR = reach(tags, w, rowOf(name))
-  nameL, nameR = nameL > 0 and nameL + BESIDE or 2, nameR > 0 and nameR + BESIDE or 2
-  local box = { x = nameL, y = top, w = w - nameL - nameR, h = tall }
-  p.nameBox = placeLabel(p, p.name, name, box, apart and tall - 1 or tall // 2, 1)
-  top, bottom = clearOf(tags, h, rowOf(number))
-  tall = bottom - top
-  -- The number sits between the tags and the icon, whose sides match unless the tags are wide.
-  local left, right = reach(tags, w, rowOf(number))
-  local wide = math.max(left, right) > SLOT_W + 1
-  left = (left > SLOT_W + 1 and left - 1 or wide and LEADER + 4 or SLOT_W) + BESIDE
-  right = (right > SLOT_W + 1 and right - 1 or wide and LEADER + 4 or SLOT_W) + BESIDE
-  box = { x = left, y = top, w = w - left - right, h = tall }
-  p.numberBox = placeLabel(p, p.number, number, box, apart and tall - 1 or (tall - 1) // 2, 1)
+  p.nameBox = placeLabel(p, p.name, name, tall // 2, 1)
+  p.numberBox = placeLabel(p, p.number, number, (tall - 1) // 2, 1)
   pos(p.leader, leaderX, y + h - 3 - LEADER)
 end
 
@@ -298,9 +235,9 @@ function partyframe.create(root, tooltip)
     local key = model.overRows and model.tier .. "Rows" or model.tier
     resolved[key] = resolved[key] or resolve(look, model.tier, model.overRows)
     local name, number = resolved[key].name, resolved[key].number
-    local refit = draw.stale(p, c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, look)
+    local refit = draw.stale(p, c.x, c.y, w, h, oneLine, c.tags, model.tier, model.overRows, look)
     if refit then
-      p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader = c.x, c.y, w, h, oneLine, c.tags, leader
+      p.x, p.y, p.w, p.h, p.oneLine = c.x, c.y, w, h, oneLine
       fit(p, name, number, own.border)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setTexture(look.texture)

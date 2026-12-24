@@ -116,49 +116,28 @@ function labels.font(setting, look, role, family)
   return labels.fontAt(family, setting.size)
 end
 
--- The share of an icon's size a time drawn large on it takes: alone, over a count along the bottom, and at three
--- characters or more, such as "12m".
-local TIME_SHARES = { alone = 0.5, counted = 0.41, long = 0.36 }
+-- The share of an icon's size a time drawn large on it takes: one that reads short, and a long one, of three characters
+-- or more, such as "12m".
+local TIME_SHARES = { short = 0.5, long = 0.36 }
 
--- The points a time drawn large on a size pixel icon takes in look, by its TIME_SHARES id, "alone" when nil. They
+-- The points a time drawn large on a size pixel icon takes in look, by its TIME_SHARES id, "short" when nil. They
 -- follow the icon until the time's setting gives a size.
 function labels.timePoints(setting, look, size, share)
-  return setting.size == "hud" and math.floor(size * TIME_SHARES[share or "alone"]) + look.step or setting.size
+  return setting.size == "hud" and math.floor(size * TIME_SHARES[share or "short"]) + look.step or setting.size
 end
 
--- The font name, then the points, of a time on a size pixel icon under each TIME_SHARES id.
+-- The font name of a time on a size pixel icon under each TIME_SHARES id.
 function labels.timeFonts(setting, look, size)
-  local fonts, points = {}, {}
+  local fonts = {}
   for share in pairs(TIME_SHARES) do
-    local own = labels.timePoints(setting, look, size, share)
-    points[share] = own
-    fonts[share] = labels.fontAt(look.family, own)
+    fonts[share] = labels.fontAt(look.family, labels.timePoints(setting, look, size, share))
   end
-  return fonts, points
+  return fonts
 end
 
--- The TIME_SHARES id of a time reading text, over a count when counted.
-function labels.timeShare(text, counted)
-  return #text > 2 and "long" or counted and "counted" or "alone"
-end
-
--- A capital's height as a share of its text size, and the pixels an icon's edge and two outlines take between texts.
-local CAP_H = 0.75
-local TEXT_GAP = 6
-
--- How far down a time in a size pixel icon's middle row moves, up when below 0, so that it clears another label in
--- the top or bottom row, which sits near pixels in from its edge, and leaves far pixels at the edge across from it.
--- time and other are each { place, points, outside }, and one outside the icon is clear of the other already.
-function labels.clearance(time, other, size, near, far)
-  local row = (other.place - 1) // 3
-  if time.outside or other.outside or (time.place - 1) // 3 ~= 1 or row == 1 then
-    return 0
-  end
-  local half = time.points * CAP_H / 2
-  local band = other.points * CAP_H + TEXT_GAP + near
-  local room = math.floor(size / 2 - half - 1) - far
-  local shift = math.max(0, math.min(math.ceil(band + half - size / 2), room))
-  return row == 0 and shift or -shift
+-- The TIME_SHARES id of a time reading text.
+function labels.timeShare(text)
+  return #text > 2 and "long" or "short"
 end
 
 -- The rgb of a label's colour setting, or nil for "hud", which follows its element's text colour.
@@ -261,29 +240,12 @@ function labels.fit(text, w, points)
   return short and short:sub(1, fits) or labels.cut(text, w, points)
 end
 
--- Whether a label at place, 1 to 9, sits along edge, "top", "bottom", "left" or "right".
-function labels.onEdge(place, edge)
-  if edge == "top" or edge == "bottom" then
-    return (place - 1) // 3 == (edge == "top" and 0 or 2)
-  end
-  return (place - 1) % 3 == (edge == "left" and 0 or 2)
-end
-
--- How far across and down a label at place moves to sit lift further in from edge, 0 and 0 for one not along it.
-function labels.inward(place, edge, lift)
-  if lift == 0 or not labels.onEdge(place, edge) then
-    return 0, 0
-  end
-  return edge == "left" and lift or edge == "right" and -lift or 0,
-    edge == "top" and lift or edge == "bottom" and -lift or 0
-end
-
 -- Where a label draws in the box bx, by, bw, bh, as x, y, w, h and the column it aligns to, 0 left, 1 centre and 2
--- right. spot, the label's { w, h, padX, padY }, is its box at Global settings' text size and how far it sits in from
--- the sides, though one in the middle column spans the width and one in the middle row the height. lift moves one
--- along edge further in, as labels.inward does. grow, the points the label is above that text size, widens it to the
--- element and makes it as much taller.
-function labels.place(setting, spot, bx, by, bw, bh, lift, grow, edge)
+-- right. Nothing else in the box moves it. spot, the label's { w, h, padX, padY }, is its box at Global settings' text
+-- size and how far it sits in from the sides, though one in the middle column spans the width and one in the middle
+-- row the height. grow, the points the label is above that text size, widens it to the element and makes it as much
+-- taller.
+function labels.place(setting, spot, bx, by, bw, bh, grow)
   local column = (setting.place - 1) % 3
   local row = (setting.place - 1) // 3
   local w, h = spot.w, spot.h
@@ -301,8 +263,7 @@ function labels.place(setting, spot, bx, by, bw, bh, lift, grow, edge)
   elseif row == 2 then
     y = by + bh - spot.padY - h
   end
-  local dx, dy = labels.inward(setting.place, edge, lift)
-  return x + dx + setting.x, y + dy + setting.y, w, h, column
+  return x + setting.x, y + setting.y, w, h, column
 end
 
 -- The place a label shows at: its own, or for one outside its icon whose place is the middle, below the icon.

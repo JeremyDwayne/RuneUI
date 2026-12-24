@@ -41,7 +41,8 @@ function ammoicon.create(root)
     parts.dim = rect(layer, COLOURS.border, 0, 0, 0, 0)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
-    for _, key in ipairs({ "name", "stacks", "earned" }) do
+    -- The time first, for the smaller labels to draw over it.
+    for _, key in ipairs({ "earned", "name", "stacks" }) do
       icontile.label(parts, key, false)
     end
   end
@@ -52,7 +53,7 @@ function ammoicon.create(root)
     local shown = content ~= nil and r.on
     if shown then
       r.spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
-      local label = icontile.placeLabel(parts, key, r, 0)
+      local label = icontile.placeLabel(parts, key, r)
       set(label, "content", content)
       hudparts.styleFont(label, r.font, look, false, r.rgb)
     end

@@ -124,8 +124,8 @@ local function destroyed(c)
   return false
 end
 
--- Whether root is c or a parent of c.
-local function under(c, root)
+-- Whether root is c or a layer c is on, however deep.
+function fake.under(c, root)
   while c ~= nil do
     if c == root then
       return true
@@ -138,7 +138,7 @@ end
 function fake.live(root)
   local n = 0
   for _, c in ipairs(fake.created) do
-    if c ~= root and under(c, root) and not destroyed(c) then
+    if c ~= root and fake.under(c, root) and not destroyed(c) then
       n = n + 1
     end
   end
@@ -386,6 +386,29 @@ end
 -- The parent c was built on, or nil for a root.
 function fake.parentOf(c)
   return dataOf[c].parent
+end
+
+-- Whether the client draws a over b, two components of one root: what is built later draws over what is beside it, with
+-- all it holds.
+function fake.above(a, b)
+  local function path(c)
+    local out = {}
+    while c ~= nil do
+      table.insert(out, 1, c)
+      c = dataOf[c].parent
+    end
+    return out
+  end
+  local one, other = path(a), path(b)
+  local at = 1
+  while one[at] == other[at] do
+    at = at + 1
+  end
+  local later = nil
+  for _, c in ipairs(fake.created) do
+    later = (c == one[at] or c == other[at]) and c or later
+  end
+  return later == one[at]
 end
 
 function fake.hasHook(c, name)

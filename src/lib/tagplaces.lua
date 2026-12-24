@@ -107,9 +107,8 @@ end
 -- Lays tags, a member's list in order, on a w by h cell from the place with id. settings holds tagGrow, "row" or
 -- "column", tagLine, the tags in a line, tagMost, how many show, and tagSize, their text size. labels says what else
 -- the cell shows: "both" a name and a number, "name" a name, "beside" a name on the tags' own line. Tags inside a
--- cell leave room for them. Returns { x, y, w, h, place, tall, <each tag> }: the set's box from the cell's top left,
--- how many tags tall it is, and each tag as { text, tag, x, y, w, h }, where one without tag counts those left out,
--- such as "+2".
+-- cell leave room for them. Returns { x, y, w, h, <each tag> }: the set's box from the cell's top left, and each tag as
+-- { text, tag, x, y, w, h }, where one without tag counts those left out, such as "+2".
 function tagplaces.arrange(tags, settings, id, w, h, labels)
   local place = byID[id]
   local inside = place.side == nil
@@ -164,7 +163,7 @@ function tagplaces.arrange(tags, settings, id, w, h, labels)
     x = 1 + (w - 2 - setW) * place.col // 2
     y = 1 + (h - 2 - setH) * place.row // 2
   end
-  local laid = { x = x, y = y, w = setW, h = setH, place = place, tall = asRow and #lines or lines[1].to }
+  local laid = { x = x, y = y, w = setW, h = setH }
   local past = 0
   for _, line in ipairs(lines) do
     local before = 0
