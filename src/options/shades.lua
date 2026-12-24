@@ -6,8 +6,9 @@ local style = require("src/settings/style")
 
 local shades = {}
 
--- The square's size, the hue strip's width and the opacity strip's height.
-shades.W, shades.H, shades.HUE_W, shades.OPACITY_H = 200, 100, 14, 14
+-- The square's size, the hue strip's width and the opacity strip's height. The two are as wide as the popup's first two
+-- columns of colours, which leaves the fields beside them the third.
+shades.W, shades.H, shades.HUE_W, shades.OPACITY_H = 194, 100, 14, 14
 local W, H, HUE_W, OPACITY_H = shades.W, shades.H, shades.HUE_W, shades.OPACITY_H
 -- The hue strip's colours from top to bottom, at hues 360 down to 0.
 local HUE_STOPS = { 0xFF0000FF, 0xFF00FFFF, 0x0000FFFF, 0x00FFFFFF, 0x00FF00FF, 0xFFFF00FF, 0xFF0000FF }

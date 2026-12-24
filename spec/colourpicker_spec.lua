@@ -5,6 +5,7 @@ local colour = require("src/lib/colour")
 local colourpicker = require("src/options/colourpicker")
 local grid = require("src/options/grid")
 local settings = require("src/settings/settings")
+local shades = require("src/options/shades")
 local style = require("src/settings/style")
 
 -- The size of the page the popup opens on, and the box it opens from unless a spec gives another.
@@ -69,8 +70,8 @@ local function type_(at, contents)
   fake.hook(at, "ONCONTENTCHANGED", results.SUBMIT, contents)
 end
 
--- The hit area of a part of the popup that holds a press: the shades by width 200, the hues by 14 and the opacity by
--- height 14.
+-- The hit area of a part of the popup that holds a press: the shades by width shades.W, the hues by 14 and the opacity
+-- by height 14.
 local function strip(side, size)
   return fake.find(function(c, d)
     return d[side] == size and fake.hasHook(c, "ONRELEASE")
@@ -128,9 +129,9 @@ describe("colourpicker", function()
 
   it("shows a dragged colour as the cursor moves and saves it once on release", function()
     local h = open(0x3a8dde)
-    local square = strip("width", 200)
+    local square = strip("width", shades.W)
     fake.mouse.x, fake.mouse.y = 500, 300
-    fake.hook(square, "ONCLICK", 200, 0)
+    fake.hook(square, "ONCLICK", shades.W, 0)
     fake.mouse.x, fake.mouse.y = 400, 350
     h.popup.follow()
     local dragged = h.value
@@ -144,7 +145,7 @@ describe("colourpicker", function()
 
   it("puts back the colour from before a drag it closes on", function()
     local h = open("default")
-    fake.hook(strip("width", 200), "ONCLICK", 200, 0)
+    fake.hook(strip("width", shades.W), "ONCLICK", shades.W, 0)
     h.popup.close()
     assert.are.same({ "default", 0, false }, { h.value, h.saves, h.popup.isOpen() })
   end)
@@ -159,7 +160,7 @@ describe("colourpicker", function()
     local low = mark.y
     press(hues, 0, 0)
     assert.are.same({ 100, 0xffffff }, { low - mark.y, h.value })
-    press(strip("width", 200), 200, 0)
+    press(strip("width", shades.W), shades.W, 0)
     assert.are.equal(0xff0000, h.value)
   end)
 
@@ -193,7 +194,7 @@ describe("colourpicker", function()
         )
       end,
       function()
-        press(strip("width", 200), 100, 10)
+        press(strip("width", shades.W), 100, 10)
       end,
     }
     for _, pick in ipairs(picks) do
@@ -307,7 +308,7 @@ describe("colourpicker", function()
     it("keeps Before at the colour the chosen mark had", function()
       local h, left = turnedOn()
       local before = fake.find(function(c, d)
-        return d.width == 98 and d.height == 16 and fake.hasHook(c, "ONCLICK")
+        return d.width == 104 and d.height == 16 and fake.hasHook(c, "ONCLICK")
       end)
       fake.hook(chip("Blue"), "ONCLICK")
       press(left, across(100), 5)

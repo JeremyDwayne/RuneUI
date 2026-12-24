@@ -61,8 +61,8 @@ The plugin runs inside the game's frame, so its cost is the player's frame rate.
 
 - Redraw on the server tick or on the event that changed the data, not every frame.
 - Build a component once and hide it when unused: the HUD at load, a cooldown bar as it is added, and a bar or row's tiles and their rarer parts as they are first needed.
-- Every plugin on a root layer shares its 4096 component ids, so the options window, the guided setup and edit mode build as they open and are destroyed as they close. The options window builds only the page that shows, and builds again only the rows whose kind changes.
-- Use the game's own button, radio group and check box, one component each, where they fit. Draw a row of similar parts that they cannot, such as colour swatches, on one canvas rather than a component each.
+- Every plugin on a root layer shares its 4096 component ids, so the options window, the guided setup and edit mode build as they open and are destroyed as they close. The options window builds only the page that shows, and builds its settings again only as one comes, goes or changes kind.
+- Use the game's own button, select list and check box, one component each, where they fit. Draw a row of similar parts that they cannot, such as colour swatches, on one canvas rather than a component each.
 - Write through the primitives that skip unchanged values. A tick where nothing changed makes no writes, and the view specs assert it.
 - Animate only a game state with an end, such as the global cooldown, a queued ability or the light round a running buff, and stop when it ends. Nothing moves at rest.
 

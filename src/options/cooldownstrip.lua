@@ -114,11 +114,16 @@ local function drawer(layer, stage)
     end),
   }
 
-  function bar.asBars()
-    return saved.cooldownBar(name).timers.show == "bars"
+  function bar.timers()
+    return saved.cooldownBar(name).timers
   end
 
-  function bar.sizes()
+  function bar.gaps()
+    local gap = saved.cooldownBar(name).gap
+    return gap, gap
+  end
+
+  function bar.icons()
     local record, look, texts = saved.cooldownBar(name), ctx.hudLook(icons.style()), {}
     for _, model in ipairs(icons.models(icons.list())) do
       local art = saved.tileIcon(model.key)
@@ -131,16 +136,15 @@ local function drawer(layer, stage)
         end
       end
     end
-    return record.size, record.gap, texts
+    return record.size, texts
   end
 
-  function bar.show(keys, key, size, per)
+  function bar.show(keys, key, w, h, per)
     -- A new record of the bar's settings, so that nothing the preview sets here is saved.
-    local record, asBars = savedcooldownbars.bar(saved.cooldownBar(name)), bar.asBars()
-    local timers = record.timers
-    timers.grow, timers.barsPer = "rightdown", per
-    timers.width, timers.height = math.min(timers.width, size), math.min(timers.height, iconstrip.BAR_H)
-    record.size, record.perRow, record.grow = asBars and record.size or size, per, "rightdown"
+    local record = savedcooldownbars.bar(saved.cooldownBar(name))
+    local timers, asBars = record.timers, record.timers.show == "bars"
+    timers.grow, timers.barsPer, timers.width, timers.height = "rightdown", per, w, h
+    record.size, record.perRow, record.grow = asBars and record.size or w, per, "rightdown"
     record.abilities, record.readyFlash = "all", false
     bar.element.setLook(ctx.hudLook(icons.style()))
     bar.element.configure(record)

@@ -105,9 +105,9 @@ local function frames(ctx, tier)
         end, function(format)
           set("lifepoints", format)
         end),
+        { kind = "gear", label = "Role tags", gear = tagRows },
         tier.id == "raid"
           and { kind = "help", label = "Over the game's group window. Raid frames show no lifepoints." },
-        { kind = "gear", label = "Role tags", gear = tagRows },
       },
       visibility = { own.tick("Show self", "showSelf") },
     }

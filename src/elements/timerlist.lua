@@ -24,9 +24,10 @@ local rect = draw.rect
 local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
 
-local GAP = 2
--- The space between two bars side by side, which keeps one's time apart from the next one's name.
-local BESIDE = 8
+-- The space between a bar and the one under it, and between two side by side, which keeps one's time apart from the
+-- next one's name.
+timerlist.GAP, timerlist.BESIDE = 2, 8
+local GAP, BESIDE = timerlist.GAP, timerlist.BESIDE
 -- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
 local TIME_W = 34
 local PAD = 4

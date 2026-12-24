@@ -47,7 +47,7 @@ style.EDGES = {
   { id = "none", label = "None", outline = false, shadow = false },
   { id = "shadow", label = "Shadow", outline = false, shadow = true },
   { id = "outline", label = "Outline", outline = true, shadow = false },
-  { id = "outlineShadow", label = "Outline and shadow", outline = true, shadow = true },
+  { id = "outlineShadow", label = "Outline, shadow", outline = true, shadow = true },
 }
 
 -- Auto draws white, and dark text over a fill style.dark picks.
@@ -59,8 +59,8 @@ style.TEXT_COLOURS = {
 -- A bar's shading: one flat colour, or a gradient from top to bottom or across the bar.
 style.TEXTURES = {
   { id = "flat", label = "Flat" },
-  { id = "vertical", label = "Vertical gradient" },
-  { id = "horizontal", label = "Horizontal gradient" },
+  { id = "vertical", label = "Vertical" },
+  { id = "horizontal", label = "Horizontal" },
 }
 -- The fonts, edges, text colours and shading of an element that can take its own or follow the HUD's.
 local HUD = { id = "hud", label = "Inherit (Global)" }

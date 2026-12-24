@@ -5,7 +5,7 @@ local popup = {}
 
 -- Where the top left of a w by h box goes, x then y, for it to open from anchor inside a screenW by screenH screen.
 -- anchor is a point, { x, y }, or a box, { x, y, h }, which it opens under, or over when there is only room there. One
--- larger than the screen can go past the top left of it, as far as shows its other end.
+-- larger than the screen can go past its top or left, no further than shows the other end.
 function popup.place(anchor, w, h, screenW, screenH)
   local y = anchor.y + (anchor.h or 0)
   if anchor.h ~= nil and y + h > screenH and anchor.y >= h then

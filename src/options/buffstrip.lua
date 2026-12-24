@@ -1,16 +1,19 @@
 -- The preview of a bar of buffs or debuffs: its src/options/iconstrip, each icon with a sample time and stacks.
 local bufficons = require("src/options/bufficons")
+local buffrow = require("src/elements/buffrow")
 local iconstrip = require("src/options/iconstrip")
+local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local savedbuffrows = require("src/settings/savedbuffrows")
 local tileicon = require("src/settings/tileicon")
+local timerbars = require("src/settings/timerbars")
 local tooltip = require("src/ui/tooltip")
 local util = require("src/lib/util")
 
 local buffstrip = {}
 
--- The most icons a strip draws, and the space between two.
-local MOST, GAP = 200, 2
+-- The most icons a strip draws.
+local MOST = 200
 -- The seconds left of every sample, so that timer bars stay in order, and how long each lasts, in turn.
 local LEFT, LASTS = 12, { 30, 15, 60, 20 }
 -- The picture of an effect the game no longer has.
@@ -41,11 +44,16 @@ local function drawer(layer, stage)
     end),
   }
 
-  function bar.asBars()
-    return saved.buffTimers(name).show == "bars"
+  function bar.timers()
+    return saved.buffTimers(name)
   end
 
-  function bar.sizes()
+  function bar.gaps(size)
+    local timers, debuff = bar.timers(), def ~= nil and def.debuff
+    return buffrow.gaps(icontile.reach(timerbars.tile(timers, "border", debuff), size, debuff), timers.iconBar)
+  end
+
+  function bar.icons()
     local look, size, texts = ctx.hudLook(), bufficons.size(saved, name), {}
     for _, entry in ipairs(stage.part.icons.list()) do
       local art = saved.buffIcon(entry)
@@ -56,7 +64,7 @@ local function drawer(layer, stage)
         texts[#texts + 1] = { setting = setting, points = points }
       end
     end
-    return size, GAP, texts
+    return size, texts
   end
 
   -- What entry, the ith on the strip, shows. The second is near its end, and so is the one being set while it has a
@@ -76,15 +84,14 @@ local function drawer(layer, stage)
     }
   end
 
-  function bar.show(entries, picked, size, per)
-    local timers, models = util.copy(saved.buffTimers(name)), {}
+  function bar.show(entries, picked, w, h, per)
+    local timers, models = util.copy(bar.timers()), {}
     timers.iconGrow, timers.iconsPer, timers.grow, timers.barsPer = "rightdown", per, "rightdown", per
-    timers.width, timers.height = math.min(timers.width, size), math.min(timers.height, iconstrip.BAR_H)
-    timers.match = false
+    timers.width, timers.height, timers.match = w, h, false
     for i, entry in ipairs(entries) do
       models[i] = sample(entry, i, picked)
     end
-    drawBy(bar.asBars() and bufficons.size(saved, name) or size)
+    drawBy(timers.show == "bars" and bufficons.size(saved, name) or w)
     if def == nil then
       borders.player, borders.target = saved.rowTile(name, "border", "player"), saved.rowTile(name, "border", "target")
     end

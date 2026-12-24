@@ -12,7 +12,9 @@ local hiddenlists = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local PAD, HEAD_H, ROW_H, ICON, BUTTON_W, BUTTON_GAP = controls.ROW_PAD, controls.HEAD_H, 34, 24, 64, 6
+local PAD, HEAD_H, ROW_H, ICON = controls.ROW_PAD, controls.HEAD_H, 34, 24
+-- With the space between them, a row's two buttons fill it from the start of a list's third control.
+local BUTTON_W = 66
 
 -- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome.
 local function hidden(saved)
@@ -44,7 +46,7 @@ function hiddenlists.create(parent, w, h, ctx)
       return controls.button(row.layer, label, x, (ROW_H - controls.H) // 2, BUTTON_W, controls.H, "dark", press)
     end
     local x, showX = PAD + ICON + 10, rowW - BUTTON_W
-    local removeX = showX - BUTTON_GAP - BUTTON_W
+    local removeX = showX - grid.GAP - BUTTON_W
     row.nameW = removeX - PAD - x
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, x, 0, row.nameW, ROW_H)
     button("Show", showX, function()

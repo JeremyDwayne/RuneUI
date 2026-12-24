@@ -13,9 +13,9 @@ local finder = {}
 
 local W = draw.WINDOW
 local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
-local WIDTH, PAD, ROW_PAD, LIST_H = 540, panel.PAD, controls.ROW_PAD, 304
+local WIDTH, PAD, ROW_PAD, LIST_H = 576, panel.PAD, controls.ROW_PAD, 304
 local LIST_Y = controls.H + 2 * PAD
-local GROUPS_W, GROUP_H, COUNT_W = 170, 28, 34
+local GROUPS_W, GROUP_H, COUNT_W = 206, 28, 34
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
 local MOST_TYPED = 30
 
@@ -112,7 +112,8 @@ function finder.create(parent, closed)
   local function buildGroup(row, w)
     row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
     row.face = draw.rect(row.layer, W.sidebar, 1, 1, w - 2, GROUP_H - 2)
-    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, w - COUNT_W - 8, GROUP_H)
+    row.nameW = w - COUNT_W - 8
+    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, row.nameW, GROUP_H)
     row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
     draw.on(row.bg, "ONCLICK", function()
       group, results.first = row.item.name, 0
@@ -122,7 +123,7 @@ function finder.create(parent, closed)
 
   local function fillGroup(row, item)
     controls.paintChosen(row.bg, row.face, item.name == group, W.sidebar)
-    draw.set(row.name, "content", item.name)
+    draw.set(row.name, "content", labels.windowCut(item.name, row.nameW, draw.POINTS.row))
     draw.set(row.count, "content", tostring(item.count))
   end
 

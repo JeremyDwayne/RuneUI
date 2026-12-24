@@ -1,6 +1,7 @@
 -- Controls for the options window and edit mode, built on src/ui/draw: buttons, text and number fields, steppers,
 -- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local util = require("src/lib/util")
 
 local styled = draw.styled
@@ -19,6 +20,8 @@ controls.HEAD_H = 26
 
 -- What a list shows before its first show. nil is the id of a choice, so it cannot stand for none.
 local NOTHING = {}
+-- What a list keeps at its right for its arrow.
+local ARROW_W = 30
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
 -- plain, edged and accent suit edit mode; dark suits the options window.
@@ -144,7 +147,7 @@ end
 
 -- The game's select list, w by h at x, y on parent: the chosen entry beside a gold down arrow, opening a list under it,
 -- which scrolls past 8 entries. onPick(id) runs when the player picks another entry. Returns { list, show(entries,
--- chosen) }: show lists entries, each { id, name }, in order with id chosen picked.
+-- chosen) }: show lists entries, each { id, name }, in order with id chosen picked, a name too long for w cut short.
 function controls.dropdown(parent, x, y, w, h, onPick)
   local list = draw.new(ui.List, parent)
   draw.pos(list, x, y)
@@ -169,7 +172,7 @@ function controls.dropdown(parent, x, y, w, h, onPick)
       local at = 0
       ids = {}
       for i, entry in ipairs(entries) do
-        names[i] = entry.name
+        names[i] = labels.windowCut(entry.name, w - ARROW_W, draw.POINTS.body)
         ids[i] = entry.id
         if entry.id == chosen then
           at = i - 1

@@ -28,7 +28,8 @@ local PAD = panel.PAD
 local SEEN = 40
 local CHIP_COLUMNS = 3
 local CHIP_H = 24
-local CHIP_SWATCH = 12
+-- A chip's swatch, and how far in from its edge that and its label start, which leaves the longest label room.
+local CHIP_SWATCH, SWATCH_IN, LABEL_IN = 10, 4, 16
 local FIELD_H = 22
 local SMALL = 16
 local LABEL_H = 14
@@ -122,9 +123,8 @@ local function addChips(canvas, boxes, choices, chosen, rgbOf)
     local on = choice.id == chosen
     canvas:AddRectangle(b.x, b.y, b.w, b.h, draw.opaque(on and COLOURS.ring or COLOURS.border))
     canvas:AddRectangle(b.x + 1, b.y + 1, b.w - 2, b.h - 2, draw.opaque(on and COLOURS.buttonHover or COLOURS.button))
-    addSwatch(canvas, b.x + 5, b.y + (b.h - CHIP_SWATCH) // 2, CHIP_SWATCH, CHIP_SWATCH, rgbOf(choice.id))
-    local inset = CHIP_SWATCH + 7
-    local x, w = b.x + inset, b.w - inset
+    addSwatch(canvas, b.x + SWATCH_IN, b.y + (b.h - CHIP_SWATCH) // 2, CHIP_SWATCH, CHIP_SWATCH, rgbOf(choice.id))
+    local x, w = b.x + LABEL_IN, b.w - LABEL_IN - 1
     draw.addEdgedText(canvas, x, b.y, w, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
   end
 end

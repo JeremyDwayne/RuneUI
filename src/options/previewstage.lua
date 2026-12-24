@@ -17,10 +17,11 @@ local W = draw.WINDOW
 local BACKDROPS = { [false] = { rgb = 0x3c4a40, text = W.text }, [true] = { rgb = 0xa9b8ac, text = 0x14110d } }
 -- The alpha of a part that is turned off.
 local OFF = 0.4
-local LINE_H, PAD = 16, 8
+local LINE_H, PAD = 16, controls.ROW_PAD
 -- How far in from the strip's edges the buttons and lists over the picture are, and their height.
-previewstage.EDGE, previewstage.CONTROL_H = 6, 22
-local BUTTON_W = 46
+previewstage.EDGE, previewstage.CONTROL_H = 8, 22
+-- The width of Dark and of Light, which start where the button over them does.
+local BUTTON_W = 48
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 

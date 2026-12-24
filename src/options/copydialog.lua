@@ -2,6 +2,7 @@
 -- ticked beside them, and Reset, which puts them back as a new profile has them.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local labels = require("src/settings/labels")
 local panel = require("src/ui/panel")
 local rowlist = require("src/ui/rowlist")
 
@@ -63,7 +64,8 @@ function copydialog.create(parent)
     list.rows = rowlist.create(layer, area, ROW_H, #list.items > rows, function(row, rowW)
       row.bg = draw.hitArea(draw.rect(row.layer, shaded and W.rowAlt or W.row, 0, 0, rowW, ROW_H))
       shaded = not shaded
-      row.label = draw.windowText(row.layer, draw.FONTS.body, LEFT, ROW_PAD, 0, rowW - 2 * ROW_PAD - CHECK, ROW_H)
+      row.nameW = rowW - 2 * ROW_PAD - CHECK
+      row.label = draw.windowText(row.layer, draw.FONTS.body, LEFT, ROW_PAD, 0, row.nameW, ROW_H)
       row.check = controls.check(row.layer, rowW - CHECK, (ROW_H - CHECK) // 2, function(on)
         for _, item in ipairs(row.item == ALL and list.items or { row.item }) do
           if item ~= ALL then
@@ -73,7 +75,7 @@ function copydialog.create(parent)
         ticked()
       end)
     end, function(row, item)
-      draw.set(row.label, "content", item.label)
+      draw.set(row.label, "content", labels.windowCut(item.label, row.nameW, draw.POINTS.body))
       if item == ALL then
         row.check.show(hasAll(list))
       else
@@ -134,7 +136,7 @@ function copydialog.create(parent)
     local listed = #targets > 1 and { ALL, table.unpack(targets) } or targets
     open(
       "Apply " .. name .. " to",
-      440,
+      500,
       {
         { heading = "Settings", items = sections, chosen = sectionIDs },
         { heading = "To", items = listed, chosen = targetIDs },

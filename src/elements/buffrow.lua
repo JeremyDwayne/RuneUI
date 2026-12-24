@@ -46,6 +46,13 @@ local TIMED_ALPHA = 0.65
 -- How bright the brightest part of a colour is that shows on the bar's black.
 local DARKEST = 0x50
 
+-- The space between two icons beside each other, and between one and the one under it, which has the first's bar in it
+-- when hasBars is true. Borders that reach out pixels outside the icons move them apart.
+function buffrow.gaps(out, hasBars)
+  local beside = math.max(GAP, 2 * out)
+  return beside, beside + (hasBars and BAR_SPACE + out or 0)
+end
+
 -- Each label's box at points on a size pixel tile, and how far in it sits; see labels.place. The time sits in the
 -- middle, the stacks at the top right and the name along the bottom by default, each as tall as the text needs.
 local SPOTS = {
@@ -389,16 +396,15 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       barHover.clear()
     end
     local count = math.min(#models, most)
-    -- Borders outside the icons move those apart, and the bars under them down.
     local out = icontile.reach(shown.border, shown.size, def.debuff)
     local reach = out
     for i = 1, count do
       reach = math.max(reach, icontile.reach(borderOf(i, artOf(i)), shown.size, isDebuff(models[i])))
     end
-    local foot, grow = bars and BAR_SPACE + out or 0, timers ~= nil and timers.iconGrow or "default"
-    local spread = math.max(0, 2 * out - GAP)
+    local beside, under = buffrow.gaps(out, bars)
+    local foot, grow = under - beside, timers ~= nil and timers.iconGrow or "default"
     local per = timers ~= nil and timers.iconsPer or most
-    local line = layout.line(count, most, shown.size, foot, GAP, MARGIN, def.align, grow, spread, per)
+    local line = layout.line(count, most, shown.size, foot, GAP, MARGIN, def.align, grow, beside - GAP, per)
     layout.widen(line, math.max(0, reach - MARGIN))
     row.lineH = shown.size + foot
     local b = line.bounds

@@ -3,6 +3,7 @@
 -- ticked modules can go back to.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local popupwindow = require("src/ui/popupwindow")
 local resetmodules = require("src/settings/resetmodules")
 local templates = require("src/settings/templates")
@@ -13,8 +14,7 @@ local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
 local W = 600
-local PAD = 12
-local GAP = 8
+local PAD, GAP = grid.PAD, grid.GAP
 -- Where a row says what its module covers, and the space its tick takes at the right.
 local COVERS_X = 160
 local TICK_W = 32

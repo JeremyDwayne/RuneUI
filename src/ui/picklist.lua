@@ -33,7 +33,7 @@ function picklist.box(parent, x, y, w, h, onClick)
   local edge = draw.hitArea(draw.rect(parent, W.bronze, x, y, w, h))
   draw.rect(parent, W.border, x + 1, y + 1, w - 2, h - 2)
   local labelW = w - marks.SIZE - 20
-  local label = draw.windowText(parent, draw.FONTS.body, LEFT, x + 8, y, labelW, h)
+  local label = draw.windowText(parent, draw.FONTS.body, LEFT, x + controls.ROW_PAD, y, labelW, h)
   marks.draw(parent, "down", x + w - marks.SIZE - 6, y + (h - marks.SIZE) // 2, W.accent)
   draw.on(edge, "ONCLICK", onClick)
   return function(name)

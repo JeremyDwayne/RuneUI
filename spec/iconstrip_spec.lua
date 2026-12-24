@@ -2,9 +2,23 @@
 local fake = require("spec/support/fake_ui")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local tileborder = require("src/settings/tileborder")
 
 local ONE = "Changes show on every bar with this icon."
 local HINT = "Drag to reorder. Click an icon to change it."
+
+-- Whether c is inside the strip, clear of the buttons over the icons and the words under them.
+local function isInside(c)
+  return c.x >= 10 and c.x + c.width <= 988 and c.y >= 30 and c.y + c.height <= 82
+end
+
+-- How far the "+" is from where the next icon would go, and how much wider and taller it is than the others, by how
+-- those are drawn.
+local function addIsOff()
+  local icons, add = rig.icons(), samples.label("+")
+  local last, step = icons[#icons], icons[2].x - icons[1].x
+  return { add.x - last.x - step, add.y - last.y, add.width - last.width, add.height - last.height }
+end
 
 describe("icon strip", function()
   local r, saved, before
@@ -86,15 +100,35 @@ describe("icon strip", function()
     assert.are.equal(60 + #before, #icons)
     for _, icon in ipairs(icons) do
       lines[icon.y] = true
-      assert.is_true(icon.width >= 20 and icon.x >= 10 and icon.x + icon.width <= 988)
-      assert.is_true(icon.y >= 30 and icon.y + icon.height <= 82)
+      assert.is_true(icon.width >= 20 and isInside(icon))
     end
     local count = 0
     for _ in pairs(lines) do
       count = count + 1
     end
     assert.are.equal(2, count)
-    assert.is_true(samples.label("+").y == icons[#icons].y)
+  end)
+
+  it("puts the + where the next icon or timer bar would go, as big as the others", function()
+    assert.are.same({ 0, 0, 0, 0 }, addIsOff())
+    saved.setCooldownBarTimer("major", "show", "bars")
+    r.window.open("cooldowns")
+    rig.frame()
+    assert.are.same({ 0, 0, 0, 0 }, addIsOff())
+  end)
+
+  it("keeps every buff inside the strip with borders outside them", function()
+    for i = 1, 30 do
+      saved.setBuffCategory(300 + i, "combat")
+    end
+    saved.setBuffTimer("combatBuffs", "border", tileborder.new(0xffffff, 4, true, false))
+    r.window.open("buffs")
+    rig.frame()
+    assert.are.equal(30, #rig.icons())
+    for _, icon in ipairs(rig.icons()) do
+      assert.is_true(isInside(icon))
+    end
+    assert.are.same({ 0, 0, 0, 0 }, addIsOff())
   end)
 
   it("draws the timer bars it has room to name, the one being set among them, and says how many it leaves", function()
@@ -107,7 +141,7 @@ describe("icon strip", function()
     local bars, all = rig.icons(), keys()
     assert.are.equal(13, #bars)
     for _, bar in ipairs(bars) do
-      assert.is_true(bar.width >= 130 and bar.x >= 10 and bar.x + bar.width <= 988)
+      assert.is_true(bar.width >= 130 and isInside(bar))
     end
     local hint = "Drag to reorder. Click a bar to change it. The list above has %d more."
     assert.is_true(rig.shows(hint:format(#all - 13)))
