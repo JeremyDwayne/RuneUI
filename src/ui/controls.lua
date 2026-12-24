@@ -9,13 +9,12 @@ local styled = draw.styled
 local controls = {}
 
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
--- plain, edged and accent suit edit mode; dark and gold suit the options window.
+-- plain, edged and accent suit edit mode; dark suits the options window.
 local FILLS = {
   plain = { draw.COLOURS.button, draw.COLOURS.buttonHover },
   edged = { draw.COLOURS.button, draw.COLOURS.buttonHover, edge = draw.COLOURS.spotEdge },
   accent = { draw.COLOURS.accent, draw.COLOURS.accentHover, dark = draw.COLOURS.accentText },
   dark = { draw.WINDOW.button, draw.WINDOW.buttonHover, edge = draw.WINDOW.bronze, text = draw.WINDOW.text },
-  gold = { draw.WINDOW.accent, draw.WINDOW.accentHover, dark = draw.WINDOW.accentText },
 }
 
 local STAGE_FILL = 0x3c4a40
@@ -380,18 +379,40 @@ controls.FADED = 0.45
 -- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n, text),
 -- fade(faded), clip(clipped), limit(low, high), close(), field, fieldY, fieldH, buttons }: show puts n, or text when
 -- given, in the field, fade dims it all while its setting has no effect, clip, limit and close are the numberField's,
--- and fieldY is the field's top on parent.
-function controls.stepper(parent, x, y, low, high, step, save, w)
+-- and fieldY is the field's top on parent. drawn(n), optional, says what n draws as: the buttons pass over the numbers
+-- that draw as the one shown does, and one with no other left its way is dimmed and does nothing.
+function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   w = w or controls.STEPPER_W
   local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
-  local shown = low
+  local shown, dimmed = low, false
+  -- The number a button that steps by delta moves to, the one shown when it has none.
+  local function toward(delta)
+    local to = util.whole(clamp(shown + delta, low, high))
+    while drawn ~= nil and drawn(to) == drawn(shown) do
+      if to + delta < low or to + delta > high then
+        return shown
+      end
+      to = to + delta
+    end
+    return to
+  end
   local function move(delta)
     return function()
-      save(util.whole(clamp(shown + delta, low, high)))
+      local to = toward(delta)
+      if drawn == nil or to ~= shown then
+        save(to)
+      end
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
   local plus = controls.gameButton(parent, "+", x + w - STEPPER_H, y, STEPPER_H, STEPPER_H, move(step))
+  local function paint()
+    for button, delta in pairs({ [minus] = -step, [plus] = step }) do
+      local stuck = drawn ~= nil and toward(delta) == shown
+      draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
+    end
+    draw.set(field.field, "alpha", dimmed and controls.FADED or 1)
+  end
   return {
     field = field.field,
     clip = field.clip,
@@ -406,12 +427,11 @@ function controls.stepper(parent, x, y, low, high, step, save, w)
     show = function(n, text)
       shown = n
       field.show(n, text)
+      paint()
     end,
     fade = function(faded)
-      local alpha = faded and controls.FADED or 1
-      draw.set(minus, "alpha", alpha)
-      draw.set(plus, "alpha", alpha)
-      draw.set(field.field, "alpha", alpha)
+      dimmed = faded
+      paint()
     end,
   }
 end
@@ -424,11 +444,11 @@ controls.PLACES_W = 3 * PLACE_CELL + 2 * PLACE_GAP
 local ICON_FACE = 0x8f8674
 
 -- A picker of nine places on an element at x, y on parent, controls.PLACES_W square, or smaller with cells cell
--- pixels wide: three rows of three cells drawn on one canvas, the chosen one filled gold and the rest hollow.
--- onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
--- outside), hit }: show redraws the canvas only for another place, hides the picker for nil, and still shows a place
--- that cannot be picked, filled plain. With outside the middle stands for the icon, stone and never picked, and the
--- rest for the places round it. hit is the area that takes the click.
+-- pixels wide: three rows of three cells on one canvas, hollow but for the chosen one, dark gold with a gold edge and
+-- dot. onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
+-- outside), hit }: show hides the picker for nil, and with still shows a place that cannot be picked, filled plain.
+-- With outside the middle stands for the icon, stone and never picked, and the rest for the places round it. hit is the
+-- area that takes the click.
 function controls.places(parent, x, y, onPick, cell)
   cell = cell or PLACE_CELL
   local W, step = draw.WINDOW, cell + PLACE_GAP
@@ -456,14 +476,20 @@ function controls.places(parent, x, y, onPick, cell)
         return
       end
       shown, stillShown, outsideShown = place, still, outside
-      local fill = still and W.mutedText or W.accent
+      local edge = still and W.mutedText or W.accent
       canvas:Clear()
       for i = 1, 9 do
         local cx, cy = (i - 1) % 3 * step, (i - 1) // 3 * step
         local icon = outside and i == 5
-        canvas:AddRectangle(cx, cy, cell, cell, draw.opaque(i == place and fill or icon and ICON_FACE or W.bronze))
+        local function square(inset, rgb)
+          canvas:AddRectangle(cx + inset, cy + inset, cell - 2 * inset, cell - 2 * inset, draw.opaque(rgb))
+        end
+        square(0, i == place and edge or icon and ICON_FACE or W.bronze)
         if i ~= place and not icon then
-          canvas:AddRectangle(cx + 1, cy + 1, cell - 2, cell - 2, draw.opaque(W.border))
+          square(1, W.border)
+        elseif i == place and not still then
+          square(1, W.pick)
+          square(3, W.accent)
         end
       end
     end,
@@ -478,14 +504,11 @@ function controls.optionGroup(parent)
   return { canvas = canvas, options = {}, w = 0, h = 0 }
 end
 
--- Adds o's frame to canvas: a 2px white ring when chosen, then its edge and face.
+-- Adds o's frame to canvas: its edge, then its face 1px inside.
 local function addFrame(canvas, o)
   local W = draw.WINDOW
-  if o.chosen then
-    canvas:AddRectangle(o.x - 2, o.y - 2, o.w + 4, o.h + 4, draw.opaque(W.ring))
-  end
   canvas:AddRectangle(o.x, o.y, o.w, o.h, draw.opaque(o.chosen and W.accent or W.bronze))
-  local face = o.chosen and W.accent or o.hovered and W.buttonHover or W.button
+  local face = o.chosen and W.pick or o.hovered and W.buttonHover or W.button
   canvas:AddRectangle(o.x + 1, o.y + 1, o.w - 2, o.h - 2, draw.opaque(face))
 end
 
@@ -497,16 +520,15 @@ local function redrawFrames(group)
 end
 
 -- An options window choice button at x, y sized w by h: dark with a bronze edge and lighter while hovered, or once
--- controls.showOption marks it chosen, gold with dark text and a 2px white ring outside its box. Its frame draws
--- on group, a controls.optionGroup, or on a group of its own. onClick takes the click's x and y inside the button.
--- Returns { bg, label, canvas }: bg is the transparent hit area, which onClick and hover hang from, and canvas
--- the group's.
+-- controls.showOption marks it chosen, dark gold with a gold edge. Its frame draws on group, a controls.optionGroup, or
+-- on a group of its own. onClick takes the click's x and y inside the button. Returns { bg, label, canvas }: bg is the
+-- transparent hit area, which onClick and hover hang from, and canvas the group's.
 function controls.option(parent, label, x, y, w, h, onClick, group)
   group = group or controls.optionGroup(parent)
   local o = { x = x, y = y, w = w, h = h, chosen = false, hovered = false, canvas = group.canvas }
   group.options[#group.options + 1] = o
-  group.w = math.max(group.w, x + w + 2)
-  group.h = math.max(group.h, y + h + 2)
+  group.w = math.max(group.w, x + w)
+  group.h = math.max(group.h, y + h)
   draw.size(group.canvas, group.w, group.h)
   addFrame(group.canvas, o)
   o.bg = draw.hitArea(draw.rect(parent, draw.WINDOW.bronze, x, y, w, h))
@@ -532,21 +554,15 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
   return o
 end
 
--- Paints a row's hit area bg gold with dark labels while chosen, and plain with light ones otherwise.
-function controls.paintChosen(bg, labels, chosen, plain)
-  local W = draw.WINDOW
-  draw.set(bg, "rgb", chosen and W.accent or plain)
-  for _, label in ipairs(labels) do
-    draw.set(label, "rgb", chosen and W.accentText or W.text)
-    draw.set(label, "isShadowed", not chosen)
-  end
+-- Paints a row dark gold in a gold edge while chosen, and in the colour plain otherwise, with an edge of line when
+-- given. edge is a rectangle of the row's whole box, under face, one 1px smaller on each side.
+function controls.paintChosen(edge, face, chosen, plain, line)
+  draw.set(edge, "rgb", chosen and draw.WINDOW.accent or line or plain)
+  draw.set(face, "rgb", chosen and draw.WINDOW.pick or plain)
 end
 
 -- Marks a controls.option chosen or not, redrawing its group's frames when that changes.
 function controls.showOption(o, chosen)
-  local W = draw.WINDOW
-  draw.set(o.label, "rgb", chosen and W.accentText or W.text)
-  draw.set(o.label, "isShadowed", not chosen)
   if o.chosen ~= chosen then
     o.chosen = chosen
     o.hovered = false

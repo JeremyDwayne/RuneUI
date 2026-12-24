@@ -135,10 +135,10 @@ function KINDS.check(parent, at, row, view)
   return check.show, check.fade
 end
 
--- limits: { min, max }, and step, 1 when nil.
+-- limits: { min, max }, step, 1 when nil, and drawn(n), as controls.stepper takes it.
 function KINDS.stepper(parent, at, row, view)
   local limits, left = row.limits, at.right - controls.STEPPER_W
-  local stepper = controls.stepper(parent, left, at.top, limits.min, limits.max, row.step or 1, row.set)
+  local stepper = controls.stepper(parent, left, at.top, limits.min, limits.max, row.step or 1, row.set, nil, row.drawn)
   for _, c in ipairs({ stepper.field, stepper.buttons[1], stepper.buttons[2] }) do
     view.wheel(c)
   end

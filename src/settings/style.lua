@@ -202,6 +202,15 @@ function style.font(family, role, step)
   return available[best]
 end
 
+-- The fonts of every text role in family at a text size of size points, as one string that differs where they do.
+function style.fontsAt(family, size)
+  local step, fonts = size - style.ROLES.body, {}
+  for i, role in ipairs({ "body", "small", "seconds", "smallSeconds" }) do
+    fonts[i] = style.font(family, role, step)
+  end
+  return table.concat(fonts, " ")
+end
+
 -- The font of a name at scale times the text size of plates, a look's plates.
 function style.plateFont(plates, scale)
   return style.font(plates.family, "body", math.floor(plates.size * scale + 0.5) - style.ROLES.body)

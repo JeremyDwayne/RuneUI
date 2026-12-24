@@ -1,7 +1,7 @@
 -- Everything RuneUI saves, loaded as one table with every saved part's functions, each part read from the
--- src/settings/profiles profile in use. Switching profile reloads them into the same table, so its holders see the
--- new profile at once. Pure: reads and writes go through a store with get(key), set(key, table) and delete(key), so
--- specs use a fake.
+-- src/settings/profiles profile in use, or the one the guided setup tries. Switching profile reloads them into the same
+-- table, so its holders see the new profile at once. Pure: reads and writes go through a store with get(key),
+-- set(key, table) and delete(key), so specs use a fake.
 local bardefs = require("src/settings/bardefs")
 local grows = require("src/lib/grows")
 local profiles = require("src/settings/profiles")
@@ -31,10 +31,12 @@ function settings.load(store, windowHeight, windowWidth)
   local list = profiles.load(store)
   local s = {}
   local loads = 0
+  -- The store of the settings tried in place of the profile in use, or nil.
+  local trial = nil
 
-  -- Loads every part from the profile in use into s, upgrading the profile first.
+  -- Loads every part from the profile in use, or the one tried, into s, upgrading it first.
   local function loadParts()
-    local scoped = list.store(list.active())
+    local scoped = trial or list.store(list.active())
     savedupgrade.run(scoped, windowHeight, windowWidth)
     local parts = {
       savedlayout.load(scoped, windowHeight, windowWidth),
@@ -222,10 +224,47 @@ function settings.load(store, windowHeight, windowWidth)
   end
 
   -- Puts profile id in use and loads its settings. Every holder of a part's table, such as the HUD's Keep up
-  -- list, takes the new one after this.
-  function s.useProfile(id)
-    list.use(id)
+  -- list, takes the new one after this. A new character stays new with staysNew.
+  function s.useProfile(id, staysNew)
+    trial = nil
+    list.use(id, staysNew)
     reload()
+  end
+
+  -- Loads a profile started from template, a src/settings/templates entry, without saving it: it and every change to it
+  -- are kept in memory until keepTrial, or dropped by endTrial. Every holder of a part's table takes the new one after
+  -- this, as after useProfile.
+  function s.tryTemplate(template)
+    trial = list.trial()
+    templates.write(trial, template, windowWidth)
+    reload()
+  end
+
+  -- Loads a copy of profile id's settings without putting it in use, until endTrial or useProfile. Changes to it are
+  -- not saved.
+  function s.tryProfile(id)
+    trial = list.trial(id)
+    reload()
+  end
+
+  -- Whether the settings loaded are only being tried.
+  function s.trying()
+    return trial ~= nil
+  end
+
+  -- Goes back to the profile in use. Returns whether another was being tried.
+  function s.endTrial()
+    if trial == nil then
+      return false
+    end
+    trial = nil
+    reload()
+    return true
+  end
+
+  -- Saves the template being tried, with the changes made to it, as a profile named name, and puts it in use.
+  function s.keepTrial(name)
+    s.useProfile(list.keep(trial, name))
   end
 
   -- Adds a profile and puts it in use: one starting from template, a src/settings/templates entry, named after it, or
@@ -261,13 +300,13 @@ function settings.load(store, windowHeight, windowWidth)
   end
 
   -- Sets the character playing by its display name and puts the profile it last used in use. Returns whether
-  -- that changed the profile.
+  -- that changed the settings loaded.
   function s.setCharacter(name)
     local id = list.setCharacter(name)
     if id == list.active() then
-      return false
+      return s.endTrial()
     end
-    s.useProfile(id)
+    s.useProfile(id, list.isNew())
     return true
   end
 

@@ -121,8 +121,7 @@ function rolepicker.create(root, deps)
           draw.pos(chip.hit, model.x, top)
           draw.size(chip.hit, model.w, CHIP_H)
           draw.set(chip.edge, "rgb", gold and W.accent or W.text)
-          draw.set(chip.face, "rgb", gold and W.accent or W.border)
-          draw.set(chip.text, "rgb", gold and W.accentText or W.text)
+          draw.set(chip.face, "rgb", gold and W.pick or W.border)
           draw.set(chip.text, "content", model.text)
         end
       end
@@ -144,7 +143,6 @@ function rolepicker.create(root, deps)
         x = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, 0, 0, X_W, CHIP_H),
         hit = draw.hitArea(draw.rect(layer, W.border, 0, 0, 0, 0)),
       }
-      draw.set(chip.text, "isShadowed", false)
       draw.set(chip.x, "content", "x")
       draw.set(chip.hit, "alpha", 0)
       draw.on(chip.hit, "ONCLICK", function()

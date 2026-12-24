@@ -25,7 +25,7 @@ describe("settings", function()
   it("hangs the upkeep buffs under the middle bars while there is no player frame or cooldown bar", function()
     local s = settings.load(fakeStore())
     local default = savedlayout.DEFAULT_ANCHORS.upkeepBuffs
-    s.resetDefaults(templates.LIST[#templates.LIST])
+    s.resetDefaults(templates.named("Skilling"))
     local alone = s.anchors().upkeepBuffs
     assert.are.same({ "familiarPoints", "bottom", "center" }, { alone.target, alone.side, alone.align })
     for _, part in ipairs({ "playerFrame", "cooldownBars" }) do
@@ -150,7 +150,7 @@ describe("settings", function()
     local s = settings.load(store)
     s.newProfile()
     store.data = {}
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     s.learn("A", "Alpha", 1)
     s.addRecentColour(0x123456)
     for key in pairs(store.data) do
@@ -331,7 +331,7 @@ describe("settings", function()
       return out
     end
     local s = settings.load(groupsStore())
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     local before = read(s)
     for _, module in ipairs(resetmodules.LIST) do
       for _, change in pairs(CHANGES) do
@@ -340,9 +340,9 @@ describe("settings", function()
       local expected = read(s)
       assert.are_not.equal(before[module.id], expected[module.id], module.id)
       expected[module.id] = before[module.id]
-      s.resetDefaults(templates.LIST[1], { [module.id] = true })
+      s.resetDefaults(templates.named("Endgame"), { [module.id] = true })
       assert.are.same(expected, read(s), module.id)
-      s.resetDefaults(templates.LIST[1])
+      s.resetDefaults(templates.named("Endgame"))
       assert.are.same(before, read(s), module.id)
     end
   end)
@@ -357,20 +357,76 @@ describe("settings", function()
     s.setAnchor("stacks", { target = "resource", side = "bottom", align = "center", gap = 2, offset = 0 })
     s.deleteGroup("custom1")
     assert.are.equal("utility", s.anchors().familiarLife.target)
-    s.resetDefaults(templates.LIST[1], { cooldowns = true })
+    s.resetDefaults(templates.named("Endgame"), { cooldowns = true })
     assert.is_nil(s.group(added))
     assert.are.equal("custom1", s.anchors().familiarLife.target)
     s.useStackStyle("melee")
     assert.are.equal("resource", s.anchors().stacks.target)
   end)
 
+  it("tries a template without saving it, and puts every setting back when it ends", function()
+    local store = fakeStore()
+    templates.install(store)
+    local s = settings.load(store)
+    s.setAppearance("playerWidth", 180)
+    local function read()
+      return { s.appearance(), s.bars(), s.positions(), s.anchors(), s.missingBuffs(), s.group("major") }
+    end
+    local before, writes = read(), store.writes
+    s.tryTemplate(templates.named("Endgame"))
+    s.setAppearance("playerWidth", 300)
+    s.setGroup("major", "size", 50)
+    assert.are.same({ 300, true, writes }, { s.appearance().playerWidth, s.appearance().meter, store.writes })
+    assert.are.same({ true, false }, { s.endTrial(), s.endTrial() })
+    assert.are.same(before, read())
+  end)
+
+  it("changes nothing of a saved profile that is only being tried", function()
+    local store = fakeStore()
+    local s = settings.load(store)
+    s.newProfile(templates.named("Skilling"))
+    local id = s.profiles().active()
+    s.useProfile(profiles.DEFAULT)
+    local writes = store.writes
+    s.tryProfile(id)
+    s.setAppearance("fadeBars", not s.appearance().fadeBars)
+    s.setGroup("major", "size", 50)
+    assert.are.equal(writes, store.writes)
+    s.useProfile(id)
+    assert.are.same({ true, false }, { s.group("major").size ~= 50, s.appearance().targetFrame })
+  end)
+
+  it("saves what was tried over a new install's profile, and as another once a character has one", function()
+    local store = fakeStore()
+    templates.install(store)
+    local s = settings.load(store)
+    -- Saves width as a profile named name, and gives the names of every profile and the widths of those named.
+    local function keep(name, width)
+      s.tryTemplate(templates.named("Leveling"))
+      s.setAppearance("playerWidth", width)
+      s.keepTrial(name)
+      local names, widths = {}, {}
+      for i, entry in ipairs(s.profiles().list()) do
+        names[i], widths[i] = entry.name, s.profiles().store(entry.id).get("appearance").playerWidth
+      end
+      return { names, widths, s.appearance().playerWidth }
+    end
+    s.setCharacter("Main")
+    assert.are.same({ { "First" }, { 300 }, 300 }, keep("First", 300))
+    assert.are.same({ { "First", "Second" }, { 300, 180 }, 180 }, keep("Second", 180))
+    assert.is_false(s.profiles().isNew())
+    -- A new character starts on the first profile, and stays new.
+    assert.is_true(s.setCharacter("Alt"))
+    assert.are.same({ 300, true }, { s.appearance().playerWidth, s.profiles().isNew() })
+  end)
+
   it("places the damage meter by its own width as only the positions are reset", function()
     local s = settings.load(fakeStore(), 1041, 2100)
     s.setAppearance("meterWidth", 480)
-    s.resetDefaults(templates.LIST[1], { positions = true })
+    s.resetDefaults(templates.named("Endgame"), { positions = true })
     assert.are.equal(414, s.positions().meter.x)
     s.setAppearance("meterWidth", 272)
-    s.resetDefaults(templates.LIST[1], { positions = true })
+    s.resetDefaults(templates.named("Endgame"), { positions = true })
     assert.are.equal(729, s.positions().meter.x)
   end)
 
@@ -381,7 +437,7 @@ describe("settings", function()
     for _, name in ipairs(names) do
       seen[name] = { [s[name]()] = true }
     end
-    s.resetDefaults(templates.LIST[1])
+    s.resetDefaults(templates.named("Endgame"))
     s.newProfile()
     for _, name in ipairs(names) do
       assert.is_nil(seen[name][s[name]()], name)
@@ -390,7 +446,7 @@ describe("settings", function()
 
   it("exports a profile reset to Leveling with a bar added within a text field's length", function()
     local s = settings.load(fakeStore({}))
-    s.resetDefaults(templates.LIST[2])
+    s.resetDefaults(templates.named("Leveling"))
     s.addGroup()
     s.setLabel("major", "keybind", "on", false)
     local text = s.profiles().export(profiles.DEFAULT)

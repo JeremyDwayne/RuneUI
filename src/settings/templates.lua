@@ -1,7 +1,7 @@
--- The profiles a player can start from: Endgame and Leveling, which start alike and keep an overload up, and Skilling,
--- which hides the combat HUD and reminds of a familiar. A new install gets all three with Endgame in use, and the
--- Manage profiles page adds a profile from any of them. Pure: reads and writes go through a store with get(key),
--- set(key, table) and delete(key).
+-- The profiles a player can start from: Essentials, Leveling and Endgame, each showing more of the HUD than the one
+-- before, and Skilling, which hides the combat HUD and reminds of a familiar. The guided setup starts from one, and the
+-- Manage profiles page adds a profile from any of them. A new install starts on Leveling until the setup is saved.
+-- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
 local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local buffmatch = require("src/track/buffmatch")
@@ -16,6 +16,7 @@ local savedgroups = require("src/settings/savedgroups")
 local savedlayout = require("src/settings/savedlayout")
 local savedparty = require("src/settings/savedparty")
 local savedupgrade = require("src/settings/savedupgrade")
+local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local tileborder = require("src/settings/tileborder")
 
@@ -143,10 +144,8 @@ local ON_DARK = {
 }
 local BLACK_LINE = tileborder.HUD.square
 
--- Endgame and Leveling: an overload kept up, every buff filed and in order, prayer on the player frame, and the
--- damage meter.
+-- What every template for combat has: every buff filed and in order, and prayer on the player frame.
 local function combat(s)
-  s.setMissingBuffs(COMBAT_KEPT)
   s.trackArmy()
   fillAuras(s)
   local order = {}
@@ -164,7 +163,39 @@ local function combat(s)
     s.setAuraIconLabel(ELDER_OVERLOAD, "Name", { on = true })
   end
   s.setElementLabel("playerPrayer", "on", true)
+end
+
+-- Endgame: everything, with the damage meter and a tile while no overload runs.
+local function endgame(s)
+  combat(s)
+  s.setMissingBuffs(COMBAT_KEPT)
   s.setAppearance("meter", true)
+end
+
+-- Leveling: Endgame without what a new character has no use for yet.
+local function leveling(s)
+  combat(s)
+  modules.set(s, "nameplates", false)
+  modules.set(s, "enemyNames", false)
+end
+
+-- Essentials: Leveling with only the unit frames, the main resource bars, the Major and Rotation bars and the target's
+-- debuffs, which leaves the game its own buff bars and group window.
+local ESSENTIALS_OFF = { "party", "buffRows", "playerDebuffs", "missingBuffs" }
+local ESSENTIALS_BARS_OFF = { "familiarLife", "familiarPoints" }
+-- The Utility, Defensives and Conjures cooldown bars.
+local ESSENTIALS_GROUPS_OFF = { "utility", "custom1", "custom2" }
+local function essentials(s)
+  leveling(s)
+  for _, id in ipairs(ESSENTIALS_OFF) do
+    modules.set(s, id, false)
+  end
+  for _, name in ipairs(ESSENTIALS_BARS_OFF) do
+    s.setBar(name, "on", false)
+  end
+  for _, name in ipairs(ESSENTIALS_GROUPS_OFF) do
+    s.setGroup(name, "rule", showrules.with(s.group(name).rule, "show", "never"))
+  end
 end
 
 -- The look every template starts with: Verdana for the HUD, which its bars, party frames and labels follow, and for
@@ -236,13 +267,42 @@ local function base(s)
   end
 end
 
--- Each template as { name, build(s) }, where build makes its changes from the base through the saved
--- parts' setters.
+-- Each template as { name, about, build(s) }: about is what the guided setup says of it, and build makes its changes
+-- from the base through the saved parts' setters.
 templates.LIST = {
-  { name = "Endgame", build = combat },
-  { name = "Leveling", build = combat },
-  { name = "Skilling", build = skilling },
+  {
+    name = "Essentials",
+    about = "Your frame, your target, adrenaline and your main abilities",
+    build = essentials,
+  },
+  {
+    name = "Leveling",
+    about = "Adds buffs, debuffs, defensives, movement and party frames",
+    build = leveling,
+  },
+  {
+    name = "Endgame",
+    about = "Adds a damage meter, names over heads and an overload reminder",
+    build = endgame,
+  },
+  {
+    name = "Skilling",
+    about = "Names over heads and a familiar reminder, with no combat parts",
+    build = skilling,
+  },
 }
+
+-- The template called name.
+function templates.named(name)
+  for _, template in ipairs(templates.LIST) do
+    if template.name == name then
+      return template
+    end
+  end
+end
+
+-- The template a new character starts from.
+templates.START = templates.named("Leveling")
 
 -- What a profile started from template saves in a game window windowWidth wide, or nil when unknown: a store holding
 -- it, and its table of values by key.
@@ -295,20 +355,16 @@ local function fresh(store)
   return true
 end
 
--- On a new install, names the first profile after the first template and writes it there, adds a profile for each
--- other template, and leaves the first in use, for a game window windowWidth wide. Returns whether it did. An install
--- that has run before keeps its profiles as they are.
+-- On a new install, names the first profile after templates.START and writes it there, for a game window windowWidth
+-- wide. Returns whether it did. An install that has run before keeps its profiles as they are.
 function templates.install(store, windowWidth)
   if not fresh(store) then
     return false
   end
   local list = profiles.load(store)
-  list.rename(profiles.DEFAULT, templates.LIST[1].name)
-  templates.write(list.store(profiles.DEFAULT), templates.LIST[1], windowWidth)
-  for i = 2, #templates.LIST do
-    local template = templates.LIST[i]
-    templates.write(list.store(list.add(template.name)), template, windowWidth)
-  end
+  list.countCharacters()
+  list.rename(profiles.DEFAULT, templates.START.name)
+  templates.write(list.store(profiles.DEFAULT), templates.START, windowWidth)
   return true
 end
 

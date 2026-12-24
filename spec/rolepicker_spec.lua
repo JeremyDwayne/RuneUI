@@ -84,9 +84,9 @@ describe("rolepicker", function()
 
   -- Whether the tile reading tag is marked as chosen.
   local function marked(tag)
-    return fake.find(function(c, d)
-      return d.content == tag and d.rgb == draw.WINDOW.accentText and d.font == draw.FONTS.body and fake.shown(c)
-    end) ~= nil
+    return samples.chosen(fake.find(function(_, d)
+      return d.content == tag and d.font == draw.FONTS.body
+    end))
   end
 
   it("opens at the place given, kept on the screen, names the member and marks each of their tags", function()
@@ -139,6 +139,13 @@ describe("rolepicker", function()
     end
     assert.are.same({ "BT", "TL5", "Vit", "NT", "CPR", "PT" }, tracker.tags("Oakhelm"))
     assert.are.same({ 80, 232 }, { layer.y, layer.height })
+    -- Of the chosen tags, the base tank's alone is on dark gold.
+    local function gold(tag)
+      return samples.chosen(fake.find(function(_, d)
+        return d.content == tag and d.parent == layer
+      end))
+    end
+    assert.are.same({ true, false }, { gold("BT"), gold("TL5") })
     -- With no room over it, it grows down instead.
     picker.open("Oakhelm", 100, 0)
     assert.are.equal(0, label("Oakhelm").parent.y)

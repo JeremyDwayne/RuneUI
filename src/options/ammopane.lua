@@ -121,7 +121,12 @@ function ammopane.create(layer, width, height, box, deps, state)
   -- Both elements on and off, their stacks and short names on the left, and the text's align, size and colour on
   -- the right.
   function BUILD.ammo(parent)
-    local size = textLabel("stepper", "Text size", "size", { limits = labels.SIZE })
+    local size = textLabel("stepper", "Text size", "size", {
+      limits = labels.SIZE,
+      drawn = function(n)
+        return labels.fontAt(saved.appearance().font, n)
+      end,
+    })
     local sizeOf, setSize = size.get, size.set
     function size.get()
       return sizeOf() == "hud" and hudPoints() or sizeOf()

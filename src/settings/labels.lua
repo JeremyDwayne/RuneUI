@@ -108,16 +108,18 @@ function labels.points(setting, look, role)
   return setting.size
 end
 
+-- The font name a label with a size of its own draws in at size points, from family.
+function labels.fontAt(family, size)
+  return size <= SMALLEST.size and SMALLEST.font or style.font(family, "body", size - style.ROLES.body)
+end
+
 -- The font name a label in role draws in, from family, the look's when nil.
 function labels.font(setting, look, role, family)
   family = family or look.family
   if setting.size == "hud" then
     return family == look.family and look.fonts[role] or style.font(family, role, look.step)
   end
-  if setting.size <= SMALLEST.size then
-    return SMALLEST.font
-  end
-  return style.font(family, "body", setting.size - style.ROLES.body)
+  return labels.fontAt(family, setting.size)
 end
 
 -- The share of an icon's size a time drawn large on it takes: alone, over a count along the bottom, and at three
@@ -136,7 +138,7 @@ function labels.timeFonts(setting, look, size)
   for share in pairs(TIME_SHARES) do
     local own = labels.timePoints(setting, look, size, share)
     points[share] = own
-    fonts[share] = own <= SMALLEST.size and SMALLEST.font or style.font(look.family, "body", own - style.ROLES.body)
+    fonts[share] = labels.fontAt(look.family, own)
   end
   return fonts, points
 end

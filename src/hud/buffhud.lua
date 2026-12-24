@@ -1,11 +1,13 @@
 -- The buffs and debuffs on the HUD: the rows for combat buffs, upkeep buffs and the debuffs on the player and the
--- target, and the custom buff groups.
+-- target, and the custom buff groups. While the guided setup shows its sample fight, both draw src/track/samplefight in
+-- place of what the game's bars hold, which are read and saved as ever.
 local adapter = require("src/game/adapter")
 local auralists = require("src/track/auralists")
 local auras = require("src/track/auras")
 local aurarows = require("src/data/aurarows")
 local buffgroups = require("src/hud/buffgroups")
 local buffstyle = require("src/track/buffstyle")
+local samplefight = require("src/track/samplefight")
 local savedauras = require("src/settings/savedauras")
 local showrules = require("src/track/showrules")
 local view = require("src/elements/view")
@@ -30,13 +32,17 @@ end
 -- Adds a row to elements for each of src/data/aurarows, on hud. deps: { saved = src/settings/settings, on and wants =
 -- the src/data/modules tables main.lua refills, elements = the HUD's elements by name, tooltip = src/ui/tooltip,
 -- info(sprite) naming an icon, abilities = src/hud/abilities, combat = src/hud/combathud, buffs = a src/track/auras
--- tracker, effects = a src/track/targeteffects tracker, plate = src/hud/targetplate, rules() = what
--- src/track/showrules checks against, adopt(element) readying one made after load }. Returns the functions below, with
--- groups = src/hud/buffgroups.
+-- tracker, effects = a src/track/targeteffects tracker, plate = src/hud/targetplate, state = main.lua's { sample },
+-- rules() = what src/track/showrules checks against, adopt(element) readying one made after load }. Returns the
+-- functions below, with groups = src/hud/buffgroups.
 function buffhud.create(hud, deps)
   local saved, on, wants, elements = deps.saved, deps.on, deps.wants, deps.elements
   local buffs, effects, combat, unlocked = deps.buffs, deps.effects, deps.combat, deps.abilities.unlocks
   local rules = nil
+  -- What holds the sample fight's buffs and debuffs, and the tracker the rows and groups draw: it or the player's own.
+  local sampled = auras.tracker()
+  sampled.onTick(samplefight.AURAS)
+  local drawn = buffs
 
   local function row(style)
     return view.auraRow(hud, style, deps.tooltip, deps.info, function(...)
@@ -102,14 +108,23 @@ function buffhud.create(hud, deps)
         local sprite = deps.abilities.tracker.buffSprites(entry)[1]
         return sprite and auras.missing(sprite)
       end
-      return buffs.down(entry) and auras.missing(entry) or nil
+      return drawn.down(entry) and auras.missing(entry) or nil
     end,
-    buff = buffs.buff,
+    buff = function(sprite)
+      return drawn.buff(sprite)
+    end,
     ability = function(key)
-      return deps.abilities.tracker.buff(key, buffs.buff)
+      return deps.abilities.tracker.buff(key, drawn.buff)
     end,
-    player = buffs.debuff,
-    target = combat.targetDebuff,
+    player = function(sprite)
+      return drawn.debuff(sprite)
+    end,
+    target = function(sprite)
+      if drawn == sampled then
+        return sampled.targetDebuff(sprite, samplefight.DEBUFFS, samplefight.DEBUFF_TIMERS)
+      end
+      return combat.targetDebuff(sprite)
+    end,
   }
 
   local s = { groups = groups }
@@ -132,7 +147,8 @@ function buffhud.create(hud, deps)
   function s.update()
     local asBars = saved.appearance().auraBars
     local onTarget = combat.onTarget()
-    buffs.setConjures(unlocked.spirits())
+    drawn = deps.state.sample and sampled or buffs
+    drawn.setConjures(unlocked.spirits())
     filters.buffs = on.buffRows
     filters.keepUp = on.missingBuffs and saved.keepUp() or NONE
     filters.missing = on.missingBuffs and saved.missingBuffs() or nil
@@ -143,7 +159,11 @@ function buffhud.create(hud, deps)
     end
     local moved = false
     local timers, counts = effects.timers(), effects.debuffs().stacks
-    local rows = buffs.rows(saved.auras(), onTarget, filters, timers, counts)
+    if deps.state.sample then
+      onTarget, timers, counts = samplefight.DEBUFFS, samplefight.DEBUFF_TIMERS, nil
+      filters.seen = samplefight.FAMILIES
+    end
+    local rows = drawn.rows(saved.auras(), onTarget, filters, timers, counts)
     for _, entry in ipairs(aurarows) do
       local name = entry.name
       -- The upkeep row also shows for the missing buffs alone.
@@ -151,7 +171,8 @@ function buffhud.create(hud, deps)
       elements[name].inUse = shown
       moved = elements[name].update(shown and rows[name] or NONE, asBars, saved.auraTimers(name)) or moved
     end
-    deps.plate.debuffs(rows.targetDebuffs, asBars, saved.auraTimers("targetDebuffs"))
+    -- The nameplate is over a real target.
+    deps.plate.debuffs(deps.state.sample and NONE or rows.targetDebuffs, asBars, saved.auraTimers("targetDebuffs"))
     return groups.update(sources, asBars, on.buffRows) or moved
   end
 

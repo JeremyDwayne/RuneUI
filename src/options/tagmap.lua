@@ -49,7 +49,7 @@ function tagmap.create(parent, x, y, w, get, set)
     end)
     squares[i] = square
   end
-  local dot = draw.rect(parent, COLOURS.accentText, 0, 0, DOT, DOT)
+  local dot = draw.rect(parent, COLOURS.accent, 0, 0, DOT, DOT)
   local wordsX = x + MAP + PAD
   local where =
     draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, wordsX, mapY + STEP, w - MAP - PAD, 2 * HEAD_H)
@@ -62,7 +62,7 @@ function tagmap.create(parent, x, y, w, get, set)
       local chosen = square.place.id == get()
       local inside = square.place.side == nil
       draw.set(square.edge, "rgb", chosen and COLOURS.accent or inside and COLOURS.text or COLOURS.bronze)
-      draw.set(square.face, "rgb", chosen and COLOURS.accent or inside and COLOURS.border or COLOURS.popup)
+      draw.set(square.face, "rgb", chosen and COLOURS.pick or inside and COLOURS.border or COLOURS.popup)
       if chosen then
         draw.pos(dot, square.x + (SQUARE - DOT) // 2, square.y + (SQUARE - DOT) // 2)
         draw.set(where, "content", square.place.label)

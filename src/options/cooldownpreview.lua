@@ -5,16 +5,12 @@ local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
-local previewstrip = require("src/options/previewstrip")
+local samplefight = require("src/track/samplefight")
 local savedgroups = require("src/settings/savedgroups")
 local style = require("src/settings/style")
 
 local cooldownpreview = {}
 
--- The cooling tiles, every third from the first, by the seconds each has left, and how many each has come back, which
--- its bar shows filled.
-local SAMPLE_SECONDS = { 24, 8, 71 }
-local SAMPLE_BACK = 20
 local SAMPLE_KEYS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 local SAMPLE_COUNT = "2"
 -- 22 s of 30 left.
@@ -22,34 +18,21 @@ local SAMPLE_BUFF = { sprite = 0, text = "22", left = 22, full = 30, fill = 22 /
 
 local NONE = {}
 
--- The tile model of the ith ability shown, on cooldown for a sample time or ready, every third ready one under the
--- global cooldown's swipe. chosen has a count and a running buff, or its cooldown alone for the label "seconds". A time
--- hides an item's name, so an item shows none until its "buff" label is changed.
+-- The tile model of the ith ability shown, a src/track/samplefight one. chosen has a count and a running buff, or its
+-- cooldown alone for the label "seconds". A time hides an item's name, so an item shows none until its "buff" label is
+-- changed.
 local function sample(model, i, chosen, label)
-  if model.key == ammo.KEY then
-    return model
-  end
-  local running = chosen and label ~= "seconds" and (label == "buff" or not model.item)
   local cools = i % 3 == 1
   if chosen then
     cools = label == "seconds"
   end
-  local cooling = cools and SAMPLE_SECONDS[i // 3 % #SAMPLE_SECONDS + 1] or nil
-  return {
-    key = model.key,
-    name = model.name,
-    initials = model.initials,
-    icon = model.icon,
-    item = model.item,
-    short = model.short,
-    keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1],
-    count = chosen and not cooling and SAMPLE_COUNT or nil,
-    ready = cooling == nil,
-    passive = i % 3 ~= 2,
-    remaining = cooling,
-    cooldown = cooling and cooling + SAMPLE_BACK,
-    buff = running and SAMPLE_BUFF or nil,
-  }
+  local tile = samplefight.tile(model, i, cools)
+  if tile ~= model then
+    tile.keybind = SAMPLE_KEYS[(i - 1) % #SAMPLE_KEYS + 1]
+    tile.count = chosen and not cools and SAMPLE_COUNT or nil
+    tile.buff = chosen and not cools and (label == "buff" or not model.item) and SAMPLE_BUFF or nil
+  end
+  return tile
 end
 
 -- The first max of tiles that are cooling.
@@ -132,7 +115,7 @@ function cooldownpreview.create(parent, x, y, w, h, deps)
     end
     preview.setLook(look)
     preview.configure(shown, saved.tileColours())
-    preview.update(tiles, 0, previewstrip.GLOBAL)
+    preview.update(tiles, 0, samplefight.GLOBAL)
     local b, o = preview.bounds, preview.origin
     draw.pos(preview.layer, (w - 2 - b.w) // 2 - b.x - o.x, above + (h - 2 - above - below - b.h) // 2 - b.y - o.y)
   end

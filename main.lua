@@ -47,6 +47,7 @@ local options = require("src/options/options")
 local party = require("src/track/party")
 local profiles = require("src/settings/profiles")
 local ribbon = require("src/options/ribbon")
+local samplefight = require("src/track/samplefight")
 local settings = require("src/settings/settings")
 local styling = require("src/settings/style")
 local targeteffects = require("src/track/targeteffects")
@@ -199,21 +200,35 @@ local minimapIcon = minimapicon.create(hud, {
   end,
 })
 
--- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, and whether the player
--- has a target.
-local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false }
+-- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, whether the player has a
+-- target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
+local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
 local skills = abilities.create(saved)
+-- The combat style in hand, or while unknown the sample fight's.
+local function handStyle()
+  return skills.tracker.style() or state.sample and samplefight.STYLE or nil
+end
 
--- What the show rules of bars and buffs are checked against, refilled on each use.
+-- 1 while the player is in a fight. It sends no changes, so what uses it reads it each server tick.
+local IN_COMBAT = "COMBATV2_PLAYER_IS_IN_COMBAT"
+-- Whether the player is in a fight. Unread counts as one, so that the sample never covers a real fight.
+local function inCombat()
+  return adapter.playerVar(IN_COMBAT) ~= 0
+end
+
+-- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
 local ruleState = {}
 local function rules()
-  ruleState.style = skills.tracker.style()
+  ruleState.style = handStyle()
   ruleState.hands = adapter.hands()
   ruleState.inCombat = nil
   if state.inCombat ~= nil then
     ruleState.inCombat = state.inCombat == 1
   end
   ruleState.hasTarget = state.hasTarget
+  if state.sample then
+    ruleState.inCombat, ruleState.hasTarget = true, true
+  end
   ruleState.configuring = configuring()
   ruleState.stackStyle = optionsWindow.stackStyle()
   return ruleState
@@ -269,10 +284,11 @@ view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon, p
 -- changes.
 local function showHud()
   local appearance = saved.appearance()
-  local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, configuring())
+  local inUse = state.sample or configuring()
+  local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, inUse)
   view.hold(state.mapOpen or hidden, state.mapOpen)
   view.fade(alpha)
-  local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, configuring())
+  local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
   elements.meter.setAway(meterAway)
   view.fadeLayer(elements.meter.layer, meterLevel)
   nearby.show(state.mapOpen)
@@ -282,7 +298,7 @@ end
 -- weapon swap. Returns whether an element's bounds changed.
 local builtFrom = {}
 local function restyle()
-  local style = skills.tracker.style()
+  local style = handStyle()
   local version, bars, tiers = saved.appearanceVersion(), saved.barsVersion(), saved.partyVersion()
   local from = builtFrom
   if look ~= nil and from.version == version and from.bars == bars and from.tiers == tiers and from.style == style then
@@ -298,6 +314,7 @@ end
 
 -- Redraws the whole HUD from the client, each server tick and after a settings change.
 function refresh()
+  state.sample = optionsWindow.sampling()
   readModules()
   local appearance = saved.appearance()
   gameui.apply(appearance, saved.windowOpacities(), hides, skills.tracker.style())
@@ -345,6 +362,8 @@ optionsWindow = options.create(top, {
   windows = windowskin.windows,
   targetDocked = adapter.targetDocked,
   refresh = refresh,
+  inCombat = inCombat,
+  markMinimap = minimapIcon.mark,
   configured = showHud,
   profileChanged = profileChanged,
   -- What Esc closes or cancels before the options window takes it.
@@ -407,9 +426,18 @@ end)
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
 
+-- Whether the character has left the game for the lobby or the login screen, so that another may enter it. A reconnect
+-- or a change of world keeps the character, and a guided setup that is open.
+local away = false
 Event.GameStateChanged.Subscribe("login", function(e)
-  if e.newState == GameState.GAME then
+  local entered = e.newState == GameState.GAME
+  local left = e.newState == GameState.LOBBY or e.newState == GameState.LOGINSCREEN
+  if left or away and entered then
     character = nil
+    optionsWindow.changeCharacter()
+  end
+  away = left or away and not entered
+  if entered then
     damageMeter.onLogin()
     skills.onLogin()
   end
@@ -456,16 +484,19 @@ Event.ServerLogic.Subscribe("tick", function()
       profileChanged()
     end
   end
+  if character ~= nil then
+    optionsWindow.setupTick()
+  end
+  state.sample = optionsWindow.sampling()
   readModules()
   combat.tick()
-  -- The var sends no changes, so it is read each tick, and only while the Out of combat setting, a bar's show rule
-  -- or the damage meter uses it.
+  -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
-  local metered = saved.appearance().meter
-  local inCombat = (needed or metered) and adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT") or nil
-  state.inCombat = needed and inCombat or nil
+  local metered = damageMeter.follows()
+  local fighting = (needed or metered) and adapter.playerVar(IN_COMBAT) or nil
+  state.inCombat = needed and fighting or nil
   if metered then
-    damageMeter.tick(inCombat == 1)
+    damageMeter.tick(fighting == 1)
   end
   nearby.tick()
   skills.tick(character ~= nil)

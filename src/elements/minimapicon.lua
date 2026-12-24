@@ -23,6 +23,8 @@ local DRAG_START = 3
 -- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
 local BOX_WAIT = 5
 local SIZE = minimapicon.SIZE
+-- The ring round the button while icon.mark points it out: how far out it sits, its lines' thickness and how many.
+local RING, RING_LINE, RING_SIDES = 5, 3, 32
 
 -- The point t of the way round box's border, { x, y, w, h }, clockwise from its top left corner.
 function minimapicon.point(box, t)
@@ -98,6 +100,17 @@ function minimapicon.create(root, deps)
   local drag = nil
   local hold
 
+  -- The white ring round the button while it is pointed out, or nil.
+  local ring = nil
+
+  -- Puts the button's top left, and the ring round it, at toX, toY.
+  local function moveTo(toX, toY)
+    draw.pos(layer, toX, toY)
+    if ring ~= nil then
+      draw.pos(ring, toX - RING, toY - RING)
+    end
+  end
+
   -- The button's top left for a spot on box's border.
   local function onBorder(spot)
     local px, py = minimapicon.point(box, spot / minimapicon.ROUND)
@@ -107,6 +120,9 @@ function minimapicon.create(root, deps)
   local function place()
     local shown = settings ~= nil and settings.minimapButton and (box ~= nil or not settings.minimapLock)
     set(layer, "hidden", not shown)
+    if ring ~= nil then
+      set(ring, "hidden", not shown)
+    end
     if not shown then
       icon.hovered = false
       hold.drop()
@@ -122,7 +138,7 @@ function minimapicon.create(root, deps)
         x, y = clamp(x, 0, screenW - SIZE), clamp(y, 0, screenH - SIZE)
       end
     end
-    draw.pos(layer, x, y)
+    moveTo(x, y)
   end
 
   hold = grab.over(handle, draw.rect(root, 0, 0, 0, SIZE, SIZE), SIZE, SIZE, {
@@ -150,7 +166,7 @@ function minimapicon.create(root, deps)
         end
       end
       drag.toX, drag.toY = toX, toY
-      draw.pos(layer, toX, toY)
+      moveTo(toX, toY)
     end,
     release = function()
       local d = drag
@@ -190,11 +206,41 @@ function minimapicon.create(root, deps)
     end
   end
 
+  -- Draws a white ring round the button while on is true, so the player can find it. It hides with the button, as the
+  -- world map opens too.
+  function icon.mark(on)
+    if ring ~= nil then
+      draw.destroy(ring)
+      ring = nil
+    end
+    if not on then
+      return
+    end
+    ring = draw.new(ui.Canvas, root)
+    draw.holdable(ring, true)
+    local side = SIZE + 2 * RING
+    draw.size(ring, side, side)
+    local middle, radius = side / 2, side / 2 - RING_LINE
+    local function point(i)
+      local angle = i / RING_SIDES * 2 * math.pi
+      return math.floor(middle + radius * math.cos(angle) + 0.5), math.floor(middle + radius * math.sin(angle) + 0.5)
+    end
+    for i = 1, RING_SIDES do
+      local fromX, fromY = point(i - 1)
+      local toX, toY = point(i)
+      ring:AddLine(fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
+    end
+    if drag == nil then
+      place()
+    end
+  end
+
   -- follow moves a held button, run every frame, and cancel puts one back, returning whether one was held.
   icon.follow = hold.follow
   icon.cancel = hold.cancel
 
   function icon.destroy()
+    icon.mark(false)
     hold.destroy()
     layer:Destroy()
   end

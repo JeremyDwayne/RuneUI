@@ -12,7 +12,7 @@ local resetwindow = {}
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
-local W = 540
+local W = 600
 local PAD = 12
 local GAP = 8
 local TOP_H = 26

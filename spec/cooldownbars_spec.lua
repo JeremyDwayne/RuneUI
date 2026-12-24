@@ -65,7 +65,9 @@ local function setup()
   })
   h.state = { style = "magic", hands = "two", inCombat = false, hasTarget = false }
   function h.update(buffs, inUse, debuffs)
-    return h.bars.update(h.state, { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs })
+    local reads = { since = 0, slots = h.slots or {}, buffs = buffs, ammo = inUse, debuffs = debuffs }
+    reads.sample = h.sample
+    return h.bars.update(h.state, reads)
   end
   return h
 end
@@ -181,6 +183,35 @@ describe("cooldownbars", function()
     h.saved.setGroup(name, "rule", showrules.with(group.rule, "show", "combat"))
     h.update()
     assert.are.equal(1, shown())
+  end)
+
+  it("shows a sample with a padlock on each locked ability, and frees what only it needed as it ends", function()
+    local h = setup()
+    h.locked = { MAGIC_B = true, MAGIC_C = true }
+    for _, key in ipairs({ "MAGIC_A", "MAGIC_B", "MAGIC_C", "ITEM_VULNERABILITY_BOMB" }) do
+      h.saved.add("major", "magic", key)
+    end
+    h.update()
+    local before = fake.live(h.root)
+    local function padlocks()
+      local count = 0
+      for _, c in ipairs(fake.created) do
+        count = count + (fake.shown(c) and c.rects ~= nil and 1 or 0)
+      end
+      return count
+    end
+    function h.sample(key)
+      return h.locked[key] and "level 50 Magic" or nil
+    end
+    h.update()
+    assert.are.same({ 3, 2 }, { shownTiles(h, "major"), padlocks() })
+    fake.writes = 0
+    h.update()
+    h.bars.step(0, 0.02)
+    assert.are.equal(0, fake.writes)
+    h.sample = nil
+    h.update()
+    assert.are.same({ 1, 0, before }, { shownTiles(h, "major"), padlocks(), fake.live(h.root) })
   end)
 
   it("shows the ammo in use on a bar that holds its tile, and says a bar holds it for the style", function()

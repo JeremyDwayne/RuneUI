@@ -6,7 +6,9 @@ local adapter = require("src/game/adapter")
 local auras = require("src/track/auras")
 local combathud = require("src/hud/combathud")
 local cooldowns = require("src/track/cooldowns")
+local samples = require("spec/support/samples")
 local settings = require("src/settings/settings")
+local styling = require("src/settings/style")
 local targeteffects = require("src/track/targeteffects")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
@@ -35,7 +37,8 @@ describe("combathud", function()
       elements[name] = bar
     end
     elements.stacks = view.stackGroup(root, saved.groupedStacks)
-    local wants = { slots = unlocked ~= nil }
+    local wants = { slots = unlocked ~= nil, resources = on.resourceBars, channel = on.castBar }
+    local state = {}
     unlocked = unlocked or unlocks.create({})
     local tracker = cooldowns.tracker(none, unlocked)
     local combat = combathud.create(root, {
@@ -52,16 +55,18 @@ describe("combathud", function()
       buffs = auras.tracker(),
       effects = targeteffects.tracker(function() end),
       plate = { update = none, step = none },
-      state = {},
+      state = state,
       rules = function()
         return { style = tracker.style() }
       end,
       adopt = function(element)
         return element
       end,
-      look = none,
+      look = function()
+        return styling.look(saved.appearance(), nil, saved.bars())
+      end,
     })
-    return combat, tracker
+    return combat, tracker, state
   end
 
   it("says what a locked ability needs until an action bar holds it", function()
@@ -88,6 +93,51 @@ describe("combathud", function()
     combat.tick()
     combat.update()
     assert.are.same({}, needs())
+  end)
+
+  it("draws a sample fight that stands still and saves nothing, and the client's own once it ends", function()
+    local store = fakeStore()
+    local saved = settings.load(store)
+    local on = { playerFrame = true, targetFrame = true, resourceBars = true, castBar = true }
+    local combat, _, state = hud(saved, on)
+    -- Which of the sample's names, adrenaline and channel show.
+    local function shown()
+      local out = {}
+      for _, text in ipairs({ "Player", "Rasial", "82%", "Assault", "1.2s" }) do
+        out[#out + 1] = samples.label(text) and text
+      end
+      return out
+    end
+    combat.update()
+    assert.are.same({}, shown())
+    local writes = store.writes
+    state.sample = true
+    combat.update()
+    for _ = 1, 40 do
+      combat.step()
+    end
+    assert.are.same({ "Player", "Rasial", "82%", "Assault", "1.2s" }, shown())
+    fake.writes = 0
+    combat.tick()
+    combat.updateCooldowns()
+    combat.update()
+    combat.step()
+    assert.are.same({ 0, writes, false }, { fake.writes, store.writes, state.hasTarget })
+    -- Hovering the cast bar names the sample's channel, as every other part's tooltip does.
+    local name = samples.label("Assault")
+    local cover = fake.find(function(c)
+      return fake.parentOf(c) == fake.parentOf(name) and fake.hasHook(c, "ONMOUSEOVER")
+    end)
+    fake.hook(cover, "ONMOUSEOVER")
+    assert.is_truthy(samples.label("1.2s left"))
+    fake.hook(cover, "ONMOUSELEAVE")
+    state.sample = false
+    combat.update()
+    assert.are.same({}, shown())
+    -- A fight between two samples leaves nothing out of the second.
+    state.sample = true
+    combat.update()
+    assert.are.same({ "Player", "Rasial", "82%", "Assault", "1.2s" }, shown())
   end)
 
   -- What the upkeep buffs hang from depends on the player frame, which keeps its bounds while hidden.

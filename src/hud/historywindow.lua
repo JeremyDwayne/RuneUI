@@ -30,8 +30,8 @@ local ROW_W = CONTENT_W - scrollbar.WIDTH - 4
 local ROW = 26
 local LINE = 22
 local PAD = 12
--- The accent bar down the left of the open fight.
-local BAR = 4
+-- Where a fight row's arrow starts.
+local ARROW_X = 12
 -- A fight row's columns, right to left: rate, damage and length.
 local RATE_W = 96
 local DAMAGE_W = 56
@@ -39,7 +39,7 @@ local TIME_W = 50
 local BOSS_X = 30
 local BOSS_W = 170
 -- The open fight's tables: the label column, this kill's, the best kill's and the difference.
-local TABLE_X = BAR + PAD
+local TABLE_X = 16
 local TABLE_W = ROW_W - TABLE_X - PAD
 local LABEL_W = TABLE_W * 30 // 100
 local THIS_W = TABLE_W * 16 // 100
@@ -240,10 +240,10 @@ function historywindow.create(parent, deps)
       local open = fight.id == openId
       bests[fight.boss] = bests[fight.boss] or fights.best(list, fight.boss)
       local best = bests[fight.boss].id == fight.id
-      local top = y
       if open then
         openY = y
-        canvas:AddRectangle(0, y, ROW_W, ROW, opaque(COLOURS.rowAlt))
+        canvas:AddRectangle(0, y, ROW_W, ROW, opaque(COLOURS.accent))
+        canvas:AddRectangle(1, y + 1, ROW_W - 2, ROW - 2, opaque(COLOURS.pick))
       end
       local rate = fights.short(fights[per](fight.damage, fight.ticks))
       local x = ROW_W - PAD - RATE_W
@@ -252,7 +252,7 @@ function historywindow.create(parent, deps)
       canvas:AddText(x, y, DAMAGE_W, ROW, fights.short(fight.damage), configs.right)
       x = x - TIME_W
       canvas:AddText(x, y, TIME_W, ROW, fights.clock(fight.ticks), configs.right)
-      canvas:AddText(BAR + 8, y, 14, ROW, open and "v" or ">", configs.left)
+      canvas:AddText(ARROW_X, y, 14, ROW, open and "v" or ">", configs.left)
       canvas:AddText(BOSS_X, y, BOSS_W, ROW, fight.boss, configs.left)
       canvas:AddText(BOSS_X + BOSS_W + 4, y, x - BOSS_X - BOSS_W - 8, ROW, fight.time or "", configs.left)
       regions[#regions + 1] = {
@@ -269,7 +269,6 @@ function historywindow.create(parent, deps)
       y = y + ROW
       if open then
         y = drawOpen(fight, list, y, per)
-        canvas:AddRectangle(0, top, BAR, y - top, opaque(COLOURS.accent))
       end
       canvas:AddRectangle(0, y - 1, ROW_W, 1, opaque(COLOURS.line))
     end

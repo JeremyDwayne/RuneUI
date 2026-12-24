@@ -159,17 +159,18 @@ function profilepage.create(layer, w, h, deps, state)
   end)
 
   local templatesY = actionsY + ROW + GAP
-  local templateW = (LIST_W - GAP * (#templates.LIST - 1)) // #templates.LIST
+  local templateW = (LIST_W - GAP) // 2
   for i, template in ipairs(templates.LIST) do
-    local x = MARGIN + (i - 1) * (templateW + GAP)
-    controls.gameButton(layer, "New " .. template.name, x, templatesY, templateW, ROW, function()
+    local x, y = MARGIN + (i - 1) % 2 * (templateW + GAP), templatesY + (i - 1) // 2 * (ROW + GAP)
+    controls.gameButton(layer, "New " .. template.name, x, y, templateW, ROW, function()
       saved.newProfile(template)
       deps.profileSwitched()
     end)
   end
 
   -- Right: Export and Import.
-  rect(layer, COLOURS.line, rightX - SPLIT // 2, TOP, 1, templatesY + ROW - TOP)
+  local templatesH = (#templates.LIST + 1) // 2 * (ROW + GAP) - GAP
+  rect(layer, COLOURS.line, rightX - SPLIT // 2, TOP, 1, templatesY + templatesH - TOP)
   local fieldW = rightW - GAP - BUTTON_W
   local buttonX = rightX + fieldW + GAP
   label("Share Profile", rightX, TOP, rightW)

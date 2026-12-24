@@ -1,7 +1,8 @@
 -- Saved profiles: named sets of settings, the one in use, and the profile each character last used, all in the
 -- "profiles" key, in the order the player lists them. store(id) maps the saved parts' keys onto a profile's own, and
 -- profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by a hash of its display name, so
--- no name is saved. Pure: the store has get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
+-- no name is saved, and is new until it has a profile here. Pure: the store has get(key), set(key, table) and, to drop
+-- a deleted profile's keys, delete(key).
 local bardefs = require("src/settings/bardefs")
 local profilestring = require("src/settings/profilestring")
 local resetmodules = require("src/settings/resetmodules")
@@ -126,8 +127,8 @@ local function readIndex(saved)
   local characters = {}
   for key, id in pairs(util.tableOr(saved.characters)) do
     id = math.tointeger(id)
-    if type(key) == "string" and known[id] then
-      characters[key] = id
+    if type(key) == "string" and id then
+      characters[key] = known[id] and id or profiles.DEFAULT
     end
   end
   return {
@@ -136,11 +137,26 @@ local function readIndex(saved)
     active = known[active] and active or profiles.DEFAULT,
     nextId = math.max(nextId, math.tointeger(saved.nextId) or 0),
     characters = characters,
+    -- Whether characters holds every one seen, and not only those off Default as it once did.
+    counted = saved.counted == true,
   }
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, add, copy, rename, move, delete,
--- use, setCharacter, export, import }.
+-- Makes the profile settings store to holds the same as from's.
+local function copyKeys(from, to)
+  for _, key in ipairs(keysIn(to)) do
+    to.delete(key)
+  end
+  for _, key in ipairs(keysIn(from)) do
+    local value = from.get(key)
+    if value ~= nil then
+      to.set(key, value)
+    end
+  end
+end
+
+-- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
+-- rename, move, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
@@ -153,6 +169,7 @@ function profiles.load(store)
       active = index.active,
       nextId = index.nextId,
       characters = index.characters,
+      counted = index.counted,
     })
   end
 
@@ -231,6 +248,44 @@ function profiles.load(store)
     }
   end
 
+  -- A store like a profile's that keeps its own settings in memory, a copy of profile id's or empty with no id, and
+  -- saves only what every profile shares. keep saves it.
+  function p.trial(id)
+    local data = {}
+    local function at(key)
+      return (PER_PROFILE[key] or isBar(key)) and data or nil
+    end
+    local trial = {
+      get = function(key)
+        local own = at(key)
+        if own == nil then
+          return store.get(key)
+        end
+        return own[key]
+      end,
+      set = function(key, value)
+        local own = at(key)
+        if own == nil then
+          store.set(key, value)
+        else
+          own[key] = value
+        end
+      end,
+      delete = function(key)
+        local own = at(key)
+        if own == nil then
+          store.delete(key)
+        else
+          own[key] = nil
+        end
+      end,
+    }
+    if id ~= nil then
+      copyKeys(p.store(id), trial)
+    end
+    return trial
+  end
+
   -- Adds an empty profile, which loads as the defaults, named name or the next free Profile n. Returns its id.
   function p.add(name)
     name = cleanName(name)
@@ -252,14 +307,26 @@ function profiles.load(store)
   -- Adds a profile named the next free Profile n holding a copy of profile id's settings. Returns its id.
   function p.copy(id)
     local copy = p.add()
-    local from, to = p.store(id), p.store(copy)
-    for _, key in ipairs(keysIn(from)) do
-      local value = from.get(key)
-      if value ~= nil then
-        to.set(key, value)
-      end
-    end
+    copyKeys(p.store(id), p.store(copy))
     return copy
+  end
+
+  -- Whether the only profile is the one a new install starts with, which no character has yet.
+  function p.untouched()
+    return index.counted and #index.list == 1 and next(index.characters) == nil
+  end
+
+  -- Saves the settings trial, a p.trial, holds as a profile named name: the one a new install starts with while that is
+  -- untouched, else one added. Returns its id.
+  function p.keep(trial, name)
+    local id = profiles.DEFAULT
+    if p.untouched() then
+      p.rename(id, name)
+    else
+      id = p.add(name)
+    end
+    copyKeys(trial, p.store(id))
+    return id
   end
 
   -- Renames profile id. Returns whether it took the name: an empty one or one another profile has is refused.
@@ -303,7 +370,7 @@ function profiles.load(store)
     index.known[id] = nil
     for key, used in pairs(index.characters) do
       if used == id then
-        index.characters[key] = nil
+        index.characters[key] = profiles.DEFAULT
       end
     end
     if index.active == id then
@@ -313,28 +380,49 @@ function profiles.load(store)
     return true
   end
 
-  -- Puts profile id in use, and remembers it for the character playing, once one is known.
-  function p.use(id)
+  -- Puts profile id in use, and remembers it for the character playing, once one is known, unless it stays new.
+  function p.use(id, staysNew)
     if not index.known[id] then
       return
     end
     local changed = index.active ~= id
     index.active = id
-    if character ~= nil then
-      local kept = id ~= profiles.DEFAULT and id or nil
-      changed = changed or index.characters[character] ~= kept
-      index.characters[character] = kept
+    if character ~= nil and not staysNew then
+      changed = changed or index.characters[character] ~= id
+      index.characters[character] = id
     end
     if changed then
       save()
     end
   end
 
+  -- Has every character without a profile here count as new, as on a new install.
+  function p.countCharacters()
+    index.counted = true
+    save()
+  end
+
   -- Sets the character playing by its display name. Returns the id of the profile it last used, Default when
-  -- it has none.
+  -- it has none. The first on an install from before characters were counted is not new, as RuneUI was set up on one.
   function p.setCharacter(name)
     character = profiles.characterKey(name)
+    if not index.counted then
+      index.characters[character] = index.characters[character] or profiles.DEFAULT
+      p.countCharacters()
+    end
     return index.characters[character] or profiles.DEFAULT
+  end
+
+  -- Whether the character playing is known and has no profile yet.
+  function p.isNew()
+    return character ~= nil and index.characters[character] == nil
+  end
+
+  -- Gives a new character the profile in use.
+  function p.markSeen()
+    if p.isNew() then
+      p.use(index.active)
+    end
   end
 
   -- Profile id as a src/settings/profilestring string, leaving out debuffs only seen with no choice made, the bars as

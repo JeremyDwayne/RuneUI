@@ -84,7 +84,7 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
       left = model.cooldown and ("Cooldown " .. model.cooldown .. "s") or nil,
       right = model.keybind and ("Key " .. model.keybind) or nil,
       info = describe and describe(model),
-      foot = model.ready and "Ready" or ("Ready in " .. tiles[i].shown .. "s"),
+      foot = model.locked and "Not unlocked" or model.ready and "Ready" or ("Ready in " .. tiles[i].shown .. "s"),
     }, x, y, shown.display.size)
   end
 
@@ -376,6 +376,13 @@ function cooldowngroup.create(root, tooltip, describe, artOf)
     for _, parts in ipairs(tiles) do
       parts.cooling = nil
     end
+  end
+
+  -- Destroys the tiles, for the next update to build only those it shows, as after one that showed more than the bar
+  -- does in play.
+  function group.release()
+    dropTiles()
+    current, count, moving = {}, 0, false
   end
 
   -- Lets the next update ask again for tiles the client refused, as once another bar has made room.

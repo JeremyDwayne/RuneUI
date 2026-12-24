@@ -246,6 +246,9 @@ function partypage.create(page, width, height, deps, state)
       points = function(labelID, step)
         return style.ROLES[style.partyRole(state.tier, labelID)] + step
       end,
+      family = function()
+        return chosen().font
+      end,
       hudRgb = function()
         local own = chosen().textColour
         return own == "hud" and labeltable.hudRgb(saved) or style.find(style.TEXT_COLOURS, own).rgb

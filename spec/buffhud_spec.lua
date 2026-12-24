@@ -10,6 +10,7 @@ local presets = require("src/data/presets")
 local settings = require("src/settings/settings")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
+local templates = require("src/settings/templates")
 local unlocks = require("src/track/unlocks")
 local view = require("src/elements/view")
 
@@ -17,8 +18,8 @@ local function none()
   return {}
 end
 
--- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }.
-local function build(saved, on, tracker, elements, worn)
+-- The rows on a HUD of their own with saved, on and tracker, showing for worn, { style, hands }, and main.lua's state.
+local function build(saved, on, tracker, elements, worn, state)
   local root = fake.component()
   local abilities = cooldowns.tracker()
   abilities.seed(presets.INFO)
@@ -34,6 +35,7 @@ local function build(saved, on, tracker, elements, worn)
     buffs = tracker,
     effects = { timers = none, debuffs = none },
     plate = { debuffs = none },
+    state = state or {},
     rules = function()
       return worn
     end,
@@ -41,6 +43,19 @@ local function build(saved, on, tracker, elements, worn)
       return element
     end,
   })
+end
+
+-- Has element keep how many icons it was last given as element.count, and how many are missing tiles as
+-- element.missing.
+local function counting(element)
+  local update = element.update
+  function element.update(models, ...)
+    element.count, element.missing = #models, 0
+    for _, model in ipairs(models) do
+      element.missing = element.missing + (model.missing and 1 or 0)
+    end
+    return update(models, ...)
+  end
 end
 
 describe("buffhud", function()
@@ -75,6 +90,53 @@ describe("buffhud", function()
     assert.are.equal(#spirits.LIST, out)
   end)
 
+  it("shows a sample's buffs and debuffs with the missing tile a profile keeps, and saves none of them", function()
+    local store = fakeStore()
+    local saved = settings.load(store)
+    saved.setMissingBuffs({ "overload" })
+    local elements, state = {}, { sample = true }
+    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, {}, state)
+    local names = { "targetDebuffs", "playerDebuffs", "upkeepBuffs", "combatBuffs" }
+    for _, name in ipairs(names) do
+      counting(elements[name])
+    end
+    local function read()
+      local shown = {}
+      for _, name in ipairs(names) do
+        shown[name] = elements[name].count
+      end
+      return shown
+    end
+    local writes = store.writes
+    rows.update()
+    assert.are.same({ targetDebuffs = 2, playerDebuffs = 2, upkeepBuffs = 3, combatBuffs = 3 }, read())
+    fake.writes = 0
+    rows.update()
+    rows.step(0, 0.02)
+    assert.are.same({ 0, writes }, { fake.writes, store.writes })
+    state.sample = false
+    rows.update()
+    assert.are.same({ targetDebuffs = 0, playerDebuffs = 0, upkeepBuffs = 0, combatBuffs = 0 }, read())
+  end)
+
+  it("fills a new character's combat row and Defensives with the sample's buffs, until it ends", function()
+    local saved = settings.load(fakeStore())
+    saved.tryTemplate(templates.START)
+    local elements, state = {}, { sample = true }
+    local rows = build(saved, modules.state(saved, {}), auras.tracker(), elements, { style = "melee" }, state)
+    rows.update()
+    local combat, defensives = elements.combatBuffs, elements[saved.buffGroupNames()[1]]
+    counting(combat)
+    counting(defensives)
+    local function counts()
+      rows.update()
+      return { combat.count, defensives.count }
+    end
+    assert.are.same({ 1, 2 }, counts())
+    state.sample = false
+    assert.are.same({ 0, 0 }, counts())
+  end)
+
   it("shows a custom group's icons by the weapons and Keep up set for each, as the rows show theirs", function()
     local saved = settings.load(fakeStore())
     local elements, on, worn = {}, modules.state(saved, {}), { style = "magic", hands = "two" }
@@ -99,16 +161,8 @@ describe("buffhud", function()
     run(overload, presets.INFO.DEFENCE_BARRICADE.icon)
     rows.update()
     local group, upkeep = elements[name], elements.upkeepBuffs
-    for _, element in ipairs({ group, upkeep }) do
-      local update = element.update
-      element.update = function(models, ...)
-        element.count, element.missing = #models, 0
-        for _, model in ipairs(models) do
-          element.missing = element.missing + (model.missing and 1 or 0)
-        end
-        return update(models, ...)
-      end
-    end
+    counting(group)
+    counting(upkeep)
     assert.are.same({ 2, 0 }, { shown(group) })
 
     saved.setAuraRule("buffs", "DEFENCE_BARRICADE", showrules.read({ styles = { melee = true } }))

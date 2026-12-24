@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local minimapicon = require("src/elements/minimapicon")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
@@ -167,5 +168,38 @@ describe("minimapicon", function()
     assert.is_true(icon.cancel())
     assert.are.same({ 1384, 104, nil }, { icon.layer.x, icon.layer.y, calls.moved })
     assert.is_false(icon.cancel())
+  end)
+
+  it("draws a ring round the button that moves with it, until it is no longer pointed out", function()
+    local icon, _, press, dragBy = shown({ minimapLock = false, minimapX = 500, minimapY = 300 })
+    local root = fake.parentOf(icon.layer)
+    local before = fake.live(root)
+    icon.mark(true)
+    local ring = fake.created[#fake.created]
+    local function round()
+      local side = ring.width
+      return { ring.x + side // 2 - icon.layer.x, ring.y + side // 2 - icon.layer.y, side > minimapicon.SIZE }
+    end
+    assert.are.same({ 16, 16, true }, round())
+    press()
+    dragBy(-200, 60)
+    assert.are.same({ 16, 16, true }, round())
+    icon.mark(false)
+    assert.are.equal(before, fake.live(root))
+    icon.cancel()
+    -- It hides with the button, as the world map opens or the player turns the button off.
+    icon.mark(true)
+    ring = fake.created[#fake.created]
+    draw.holdable(icon.layer, true)
+    local hidden = {}
+    draw.hold(true, true)
+    hidden[1] = ring.hidden == true
+    draw.hold(false)
+    hidden[2] = ring.hidden == true
+    icon.update(settings({ minimapButton = false }), BOX)
+    hidden[3] = ring.hidden == true
+    icon.update(settings(), BOX)
+    hidden[4] = ring.hidden == true
+    assert.are.same({ true, false, true, false }, hidden)
   end)
 end)

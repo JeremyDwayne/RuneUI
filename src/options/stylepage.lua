@@ -6,6 +6,7 @@ local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local previewstrip = require("src/options/previewstrip")
+local samplefight = require("src/track/samplefight")
 local savedappearance = require("src/settings/savedappearance")
 local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
@@ -102,7 +103,7 @@ local function preview(layer, deps)
   local tilesW = #SAMPLE_TILES * (TILE_SIZE + 2) - 2
   return function(look, appearance)
     view.setLook(icons, look)
-    tiles.update(SAMPLE_TILES, 0, previewstrip.GLOBAL)
+    tiles.update(SAMPLE_TILES, 0, samplefight.GLOBAL)
     aura.update(SAMPLE_AURAS, false)
     draw.pos(tiles.layer, PREVIEW_X, PREVIEW_Y)
     draw.pos(aura.layer, PREVIEW_X + tilesW + 2 * PREVIEW_GAP - aura.bounds.x, PREVIEW_Y - aura.bounds.y)
@@ -152,6 +153,9 @@ function stylepage.create(page, width, height, deps)
         set = function(n)
           saved.setAppearance("textStep", n - style.ROLES.body)
           b.changed()
+        end,
+        drawn = function(n)
+          return style.fontsAt(saved.appearance().font, n)
         end,
       }),
       field("dropdown", "Text edge", "edge", { choices = style.EDGES }),

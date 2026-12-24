@@ -6,6 +6,7 @@ local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
 local frames = require("src/track/frames")
+local samplefight = require("src/track/samplefight")
 local style = require("src/settings/style")
 
 local previewstrip = {}
@@ -15,23 +16,11 @@ local BACKDROPS = {
   { id = "dark", label = "Dark", rgb = 0x15120f },
   { id = "light", label = "Light", rgb = 0xd8c6da },
 }
--- A global cooldown partway through, held still, for the swipe over a preview's icons.
-previewstrip.GLOBAL = { start = 0, remaining = 1.2, length = 1.8, still = true }
 -- The backdrop's two buttons at the strip's top right.
 local PICK = { w = 78, h = 52, edge = 8 }
 -- How far in from the strip's right end they start, and the lowest they reach down it.
 previewstrip.PICK_W = PICK.w + PICK.edge
 previewstrip.PICK_H = PICK.h + PICK.edge
-
-local SAMPLE_PLAYER = {
-  available = true,
-  name = "Player",
-  lifepoints = 12242,
-  lifepointsLabel = "12,242/15,695",
-  prayerValue = 640,
-  prayerLabel = "64/99",
-}
-local SAMPLE_TARGET = { target = 1, name = "Rasial", lifepointsLabel = "58,000", healthPercent = 58, bossMax = 100000 }
 
 -- A strip w by h at page's top left. Returns { layer, show() }: the layer the page's elements go on, and the redraw of
 -- the backdrop.
@@ -61,8 +50,8 @@ function previewstrip.frames(layer, view)
   return function(look, appearance, x, y, gap)
     view.setLook(both, look)
     local format = appearance.lifepoints
-    player.update(frames.player(SAMPLE_PLAYER, format, appearance.prayerText, appearance.playerPercentFirst))
-    target.update(frames.target(SAMPLE_TARGET, format, nil, appearance.targetPercentFirst))
+    player.update(frames.player(samplefight.PLAYER, format, appearance.prayerText, appearance.playerPercentFirst))
+    target.update(frames.target(samplefight.TARGET, format, nil, appearance.targetPercentFirst))
     draw.pos(player.layer, x, y)
     draw.pos(target.layer, x + player.bounds.w + gap, y)
   end

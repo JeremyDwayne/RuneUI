@@ -89,6 +89,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
   local sourceCol
   sourceCol = rowlist.create(layer, 2, top, SOURCE_W, bodyH, SOURCE_ROW, COLOURS.panel, function(row)
     row.bg = hitArea(rect(row.layer, COLOURS.panel, 0, 0, SOURCE_W - BAR_SPACE, SOURCE_ROW))
+    row.face = rect(row.layer, COLOURS.panel, 1, 1, SOURCE_W - BAR_SPACE - 2, SOURCE_ROW - 2)
     row.name = text(row.layer, FONTS.body, ui.AlignMode.TOPLEFT, 12, 0, SOURCE_W - BAR_SPACE - 52, SOURCE_ROW)
     row.count = text(row.layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, SOURCE_W - BAR_SPACE - 8, SOURCE_ROW)
     on(row.bg, "ONCLICK", function(_, _, cy)
@@ -103,7 +104,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
   end, function(row, item)
     set(row.name, "content", item.name)
     set(row.count, "content", tostring(item.count))
-    controls.paintChosen(row.bg, { row.name, row.count }, item.name == source, COLOURS.panel)
+    controls.paintChosen(row.bg, row.face, item.name == source, COLOURS.panel)
   end)
 
   -- Effect list -----------------------------------------------------------------------------------------
@@ -142,11 +143,11 @@ function aurasearch.create(parent, x, y, w, h, deps)
   end
 
   local effectCol
-  local function chooseFrom(row, track, cy)
+  local function chooseFrom(row, cy)
     if row.item == nil or not effectCol.shows(row, (EFFECT_ROW - BUTTON_H) // 2 + cy) then
       return
     end
-    refusal = deps.choose(row.item, track)
+    refusal = deps.choose(row.item, not row.item.tracked)
     fillEffects(true)
   end
 
@@ -184,30 +185,9 @@ function aurasearch.create(parent, x, y, w, h, deps)
       row.columns[i] = text(row.layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, col.x, 0, col.w, EFFECT_ROW)
       set(row.columns[i], "rgb", COLOURS.mutedText)
     end
-    row.track = controls.button(
-      row.layer,
-      deps.words.pick,
-      buttonX,
-      buttonY,
-      BUTTON_W,
-      BUTTON_H,
-      "gold",
-      function(_, cy)
-        chooseFrom(row, true, cy)
-      end
-    )
-    row.tracked = controls.button(
-      row.layer,
-      deps.words.picked,
-      buttonX,
-      buttonY,
-      BUTTON_W,
-      BUTTON_H,
-      "dark",
-      function(_, cy)
-        chooseFrom(row, false, cy)
-      end
-    )
+    row.button = controls.button(row.layer, "", buttonX, buttonY, BUTTON_W, BUTTON_H, "dark", function(_, cy)
+      chooseFrom(row, cy)
+    end)
   end, function(row, item)
     draw.icon(row.icon, item.sprite)
     set(row.name, "content", item.name)
@@ -222,8 +202,7 @@ function aurasearch.create(parent, x, y, w, h, deps)
       set(row.columns[i], "content", col.text(item) or "")
       draw.size(row.columns[i], col.w, needs and col.text == deps.where and WHERE_H or EFFECT_ROW)
     end
-    row.track.group.set("hidden", item.tracked)
-    row.tracked.group.set("hidden", not item.tracked)
+    set(row.button.label, "content", item.tracked and deps.words.picked or deps.words.pick)
   end)
   local empty = text(layer, FONTS.body, ui.AlignMode.CENTRE, listX, listY, listW, 60)
   set(empty, "rgb", COLOURS.mutedText)
