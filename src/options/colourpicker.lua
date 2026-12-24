@@ -1,17 +1,18 @@
--- The colour popup the options window opens beside a colour setting's bar: a chip per named colour, a shade
--- square, white to the hue across and clear to black down, beside a hue strip, a hex field, the colour the
--- setting had as it opened, an opacity strip and the recent custom colours. A colour that can change with health has a
--- src/options/healthstrip over them, whose chosen mark's colour it picks, and a border the rest of its look under them.
--- A press in the square or a strip picks there and keeps picking as the cursor moves until release, which
--- commits. Built on open and destroyed on close, so it holds none of the plugin layer's ids while closed.
+-- The colour popup the options window opens beside a colour setting's bar: a chip per named colour, the shades to pick
+-- one by eye, a hex field, the colour the setting had as it opened, an opacity field and the recent custom colours. A
+-- colour that can change with health has a src/options/healthstrip over them, whose chosen mark's colour it picks, and
+-- a border the rest of its look under them. A press in the shades picks there and keeps picking as the cursor moves
+-- until release, which saves. Built on open and destroyed on close, so it holds none of the plugin layer's ids while
+-- closed.
+local borderrows = require("src/options/borderrows")
 local colour = require("src/lib/colour")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local healthcolour = require("src/lib/healthcolour")
+local grab = require("src/ui/grab")
 local healthstrip = require("src/options/healthstrip")
 local savedappearance = require("src/settings/savedappearance")
+local shades = require("src/options/shades")
 local style = require("src/settings/style")
-local tileborder = require("src/settings/tileborder")
 
 local colourpicker = {}
 
@@ -27,33 +28,21 @@ local OPEN_GAP = 4
 local CHIP_COLUMNS = 3
 local CHIP_H = 24
 local CHIP_SWATCH = 12
-local SQUARE_W = 200
-local SQUARE_H = 100
-local HUE_W = 14
 local HUE_GAP = 8
 local SIDE_W = 92
 local FIELD_H = 22
 local SMALL = 16
 local LABEL_H = 14
--- The opacity strip's height and its field's width.
-local FADE_H = 14
-local PERCENT_W = 42
--- A border's controls: their height, their labels' width, and a side's and a shape's button's width.
-local CONTROL_H = 28
-local LABEL_W, OPTION_W, SHAPE_W = 46, 68, 122
--- Side of the transparent grab area that follows the cursor while a press is held, so a fast move between
--- frames cannot leave the pressed component, which the client would take as a release.
-local GRAB = 160
--- The hue strip's colours from top to bottom, at hues 360 down to 0.
-local HUE_STOPS = { 0xFF0000FF, 0xFF00FFFF, 0x0000FFFF, 0x00FFFFFF, 0x00FF00FF, 0xFFFF00FF, 0xFF0000FF }
+-- The width of the opacity's field, and of the Before and Now swatches.
+local PERCENT_W, HELD_W = 42, 24
 
-colourpicker.W = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP + SIDE_W + PAD
+colourpicker.W = PAD + shades.W + HUE_GAP + shades.HUE_W + GAP + SIDE_W + PAD
 
--- The popup's height h for count chips and its parts' boxes, relative to its top left: chips in rows of
--- CHIP_COLUMNS, the square, the strip, the hex field, Before and Now, the opacity strip and field, and the Recent
--- row's label and swatches, all under a healthstrip healthH tall, 0 with none, whose parts' strips are left and
--- missing. edge is a border's controls, in edgeRows rows under the rest, 0 for a colour that is not a border's.
-function colourpicker.layout(count, healthH, edgeRows)
+-- The popup's height h for count chips and its parts' boxes, from its top left: chips in rows of CHIP_COLUMNS, the
+-- shades with the hex field, Before and Now beside them, the opacity strip and field, and the Recent row's label and
+-- swatches, all under a healthstrip healthH tall, 0 with none. edge is src/options/borderrows' box under the rest,
+-- edgeH tall, 0 for a colour that is not a border's.
+local function layout(count, healthH, edgeH)
   local first = PAD + healthH
   local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
   local chips = {}
@@ -64,33 +53,54 @@ function colourpicker.layout(count, healthH, edgeRows)
   end
   local rows = (count + CHIP_COLUMNS - 1) // CHIP_COLUMNS
   local top = first + rows * CHIP_H + (rows - 1) * GAP + PAD
-  local sideX = PAD + SQUARE_W + HUE_GAP + HUE_W + GAP
-  local fadeY = top + SQUARE_H + PAD
+  local hueX = PAD + shades.W + HUE_GAP
+  local sideX = hueX + shades.HUE_W + GAP
+  local fadeY = top + shades.H + PAD
   local recentY = fadeY + FIELD_H + GAP
   local edgeY = recentY + SMALL + PAD
-  local edgeH = PAD + edgeRows * (CONTROL_H + GAP) - GAP
-  local function hitBox(part)
-    local hit = healthstrip.HITS[part]
-    return { x = PAD + hit.x, y = PAD + hit.y, w = hit.w, h = hit.h }
-  end
   return {
-    h = edgeRows > 0 and edgeY + edgeH + PAD or edgeY,
-    left = hitBox("left"),
-    missing = hitBox("missing"),
+    h = edgeH > 0 and edgeY + edgeH + PAD or edgeY,
     chips = chips,
-    square = { x = PAD, y = top, w = SQUARE_W, h = SQUARE_H },
-    hue = { x = PAD + SQUARE_W + HUE_GAP, y = top, w = HUE_W, h = SQUARE_H },
+    square = { x = PAD, y = top, w = shades.W, h = shades.H },
+    hue = { x = hueX, y = top, w = shades.HUE_W, h = shades.H },
     hexLabel = { x = sideX, y = top, w = SIDE_W, h = LABEL_H },
     hex = { x = sideX, y = top + LABEL_H + 2, w = SIDE_W, h = FIELD_H },
     before = { x = sideX, y = top + LABEL_H + FIELD_H + GAP + 2, w = SIDE_W, h = SMALL },
     now = { x = sideX, y = top + LABEL_H + FIELD_H + 2 * GAP + SMALL + 2, w = SIDE_W, h = SMALL },
-    opacity = { x = PAD, y = fadeY + (FIELD_H - FADE_H) // 2, w = SQUARE_W + HUE_GAP + HUE_W, h = FADE_H },
+    opacity = {
+      x = PAD,
+      y = fadeY + (FIELD_H - shades.OPACITY_H) // 2,
+      w = shades.W + HUE_GAP + shades.HUE_W,
+      h = shades.OPACITY_H,
+    },
     opacityLabel = { x = sideX, y = fadeY, w = SIDE_W - PERCENT_W, h = FIELD_H },
     percent = { x = sideX + SIDE_W - PERCENT_W, y = fadeY, w = PERCENT_W, h = FIELD_H },
-    edge = { x = PAD, y = edgeY, w = colourpicker.W - 2 * PAD, h = edgeH },
     recentLabel = { x = PAD, y = recentY, w = 50, h = SMALL },
     recent = { x = PAD + 50, y = recentY, size = SMALL, gap = 4 },
+    edge = { x = PAD, y = edgeY, w = colourpicker.W - 2 * PAD, h = edgeH },
   }
+end
+
+-- The layout of the popup for setting, byHealth while its colour changes with health, with x and y on a page pageW by
+-- pageH: under its control, at place as openBeside takes it. One too low for that has it beside it, clear of the page's
+-- preview, or over it where left is not known. A colour that can change with health always has it beside, where it
+-- stays as that turns on and off. Beside is to the left where that fits, since the previews draw in the middle of
+-- their page.
+local function boxAt(setting, byHealth, place, pageW, pageH)
+  local count, health, border = #setting.choices, setting.health, setting.border
+  local healthH = health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0
+  local box = layout(count, healthH, border and borderrows.height(border.plain) or 0)
+  local low = place.bottom + OPEN_GAP + box.h > pageH
+  if health ~= nil or low and place.left ~= nil then
+    local x = place.left - OPEN_GAP - colourpicker.W
+    local tallest = health and layout(count, healthstrip.ON_H, 0).h or box.h
+    box.x = x >= 0 and x or math.min(place.right + OPEN_GAP, pageW - colourpicker.W)
+    box.y = math.max(0, math.min(place.top, pageH - tallest))
+  else
+    box.x = math.max(0, math.min(place.right, pageW) - colourpicker.W)
+    box.y = low and math.max(0, place.top - OPEN_GAP - box.h) or place.bottom + OPEN_GAP
+  end
+  return box
 end
 
 -- Draws rgb on canvas as a w by h swatch at x, y with a dark edge.
@@ -117,33 +127,10 @@ end
 -- Draws the Before and Now swatches and the recent colours on canvas, in the boxes of colourpicker.layout.
 local function addSwatches(canvas, box, before, now, recent)
   canvas:Clear()
-  addSwatch(canvas, box.before.x, box.before.y, 24, SMALL, before)
-  addSwatch(canvas, box.now.x, box.now.y, 24, SMALL, now)
+  addSwatch(canvas, box.before.x, box.before.y, HELD_W, SMALL, before)
+  addSwatch(canvas, box.now.x, box.now.y, HELD_W, SMALL, now)
   for i, rgb in ipairs(recent) do
     addSwatch(canvas, box.recent.x + (i - 1) * (SMALL + box.recent.gap), box.recent.y, SMALL, SMALL, rgb)
-  end
-end
-
--- Paints canvas with the shade square of hue.
-local function paintSquare(canvas, hue)
-  canvas:Clear()
-  canvas:AddRectangle(0, 0, SQUARE_W, SQUARE_H, draw.opaque(style.rgb(hue, 1, 1)))
-  canvas:AddGradientH(0, 0, SQUARE_W, SQUARE_H, 0xFFFFFFFF, 0xFFFFFF00)
-  canvas:AddGradientV(0, 0, SQUARE_W, SQUARE_H, 0x00000000, 0x000000FF)
-end
-
--- Paints canvas, w wide, with the opacity strip of rgb, from clear to solid.
-local function paintOpacity(canvas, w, rgb)
-  canvas:Clear()
-  draw.checks(canvas, 0, 0, w, FADE_H)
-  canvas:AddGradientH(0, 0, w, FADE_H, draw.rgba(colour.with(rgb, 0)), draw.opaque(rgb))
-end
-
-local function paintHues(canvas)
-  local segment = SQUARE_H / (#HUE_STOPS - 1)
-  for i = 1, #HUE_STOPS - 1 do
-    local top = math.floor((i - 1) * segment)
-    canvas:AddGradientV(0, top, HUE_W, math.floor(i * segment) - top, HUE_STOPS[i], HUE_STOPS[i + 1])
   end
 end
 
@@ -162,501 +149,236 @@ local function atOpacity(value, rgb, opacity)
   return colour.with(colour.split(value) == colour.STYLE and colour.STYLE or rgb, opacity)
 end
 
--- The popup's names for its parts, on layer. Returns them.
-local function addLabels(layer, box)
-  local function label(b, content)
-    local t = draw.windowText(layer, FONTS.small, ui.AlignMode.TOPLEFT, box.x + b.x, box.y + b.y, b.w, b.h)
+-- The names of the popup's parts, on parent in box, its layout.
+local function addLabels(parent, box)
+  local function label(b, x, content)
+    local t = draw.windowText(parent, FONTS.small, ui.AlignMode.TOPLEFT, b.x + x, b.y, b.w - x, b.h)
     set(t, "content", content)
-    return t
   end
-  return {
-    label(box.hexLabel, "Hex"),
-    label({ x = box.before.x + 30, y = box.before.y, w = SIDE_W - 30, h = SMALL }, "Before"),
-    label({ x = box.now.x + 30, y = box.now.y, w = SIDE_W - 30, h = SMALL }, "Now"),
-    label(box.opacityLabel, "Opacity"),
-    label(box.recentLabel, "Recent"),
-  }
+  label(box.hexLabel, 0, "Hex")
+  label(box.before, HELD_W + GAP, "Before")
+  label(box.now, HELD_W + GAP, "Now")
+  label(box.opacityLabel, 0, "Opacity")
+  label(box.recentLabel, 0, "Recent")
 end
 
--- A border's shape, width and side at box on a layer of their own over parent, for border, { get() giving the
--- src/settings/tileborder record it draws by, set(record), plain }, a plain one having a width alone. Returns { layer,
--- show(), close() }, close coming before the layer is destroyed.
-local function edgeRow(parent, box, border)
-  local layer = draw.new(ui.Layer, parent)
-  draw.pos(layer, box.x, box.y)
-  draw.size(layer, box.w, box.h + 2)
-  rect(layer, COLOURS.line, 0, 0, box.w, 1)
-  local widthY = border.plain and PAD or PAD + CONTROL_H + GAP
-  for label, y in pairs({ Shape = not border.plain and PAD or nil, Width = widthY }) do
-    set(draw.windowText(layer, FONTS.body, ui.AlignMode.TOPLEFT, 0, y, LABEL_W, CONTROL_H), "content", label)
-  end
-  local limits = tileborder.WIDTH
-  local stepper = controls.stepper(layer, LABEL_W, widthY, limits.min, limits.max, 1, function(width)
-    local held = border.get()
-    border.set(tileborder.new(held.colour, width, held.outside, held.rounded))
-  end, 100)
-  local row = { layer = layer, close = stepper.close }
-  if border.plain then
-    function row.show()
-      stepper.show(border.get().width)
-    end
-    return row
-  end
-  -- Two options side by side up to the right edge at y, each w wide, running choose(i) as one is picked.
-  local function pair(names, y, w, choose)
-    local options, group = {}, controls.optionGroup(layer)
-    for i, label in ipairs(names) do
-      options[i] = controls.option(layer, label, box.w - (3 - i) * (w + 4) + 2, y, w, CONTROL_H, function()
-        choose(i)
-      end, group)
-    end
-    return options
-  end
-  local shapes = pair({ "Rounded", "Square" }, PAD, SHAPE_W, function(i)
-    border.set(tileborder.shaped(border.get(), i == 1))
-  end)
-  local sides = pair({ "Inside", "Outside" }, widthY, OPTION_W, function(i)
-    local held = border.get()
-    border.set(tileborder.new(held.colour, held.width, i == 2, held.rounded))
-  end)
-  function row.show()
-    local shown = border.get()
-    stepper.show(shown.width)
-    controls.showOption(shapes[1], shown.rounded)
-    controls.showOption(shapes[2], not shown.rounded)
-    controls.showOption(sides[1], not shown.outside)
-    controls.showOption(sides[2], shown.outside)
-  end
-  return row
+-- A transparent hit area over b, { x, y, w, h } on parent.
+local function clearArea(parent, b)
+  local area = draw.hitArea(rect(parent, COLOURS.border, b.x, b.y, b.w, b.h))
+  set(area, "alpha", 0)
+  return area
 end
 
--- The colourpicker.layout of the popup for setting, byHealth while its colour changes with health, with x and y on a
--- page pageW by pageH: under its control, at place as openBeside takes it. One too low for that has it beside it, clear
--- of the page's preview, or over it where left is not known. A colour that can change with health always has it beside,
--- where it stays as that turns on and off. Beside is to the left where that fits, since the previews draw in the middle
--- of their page.
-local function boxAt(setting, byHealth, place, pageW, pageH)
-  local count, health = #setting.choices, setting.health
-  local healthH = health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0
-  local border = setting.border
-  local box = colourpicker.layout(count, healthH, not border and 0 or border.plain and 1 or 2)
-  local low = place.bottom + OPEN_GAP + box.h > pageH
-  if health ~= nil or low and place.left ~= nil then
-    local x = place.left - OPEN_GAP - colourpicker.W
-    local tallest = health and colourpicker.layout(count, healthstrip.ON_H, 0).h or box.h
-    box.x = x >= 0 and x or math.min(place.right + OPEN_GAP, pageW - colourpicker.W)
-    box.y = math.max(0, math.min(place.top, pageH - tallest))
-  else
-    box.x = math.max(0, math.min(place.right, pageW) - colourpicker.W)
-    box.y = low and math.max(0, place.top - OPEN_GAP - box.h) or place.bottom + OPEN_GAP
-  end
-  return box
+-- Whether setting's colour changes with health.
+local function onHealth(setting)
+  local value = setting.health and setting.health.get()
+  return value and value.on or false
 end
 
--- A popup on layer, an options page pageW by pageH, closed by a click outside it. saved is src/settings/settings, for
--- the recent custom colours, and closed runs as it closes. A colour setting is { choices, get(), rgbOf(value),
--- set(value, unsaved), health, border }: choices lists { id, label }, get gives its value, an id or a src/lib/colour
--- number, rgbOf the colour a value stands for, set saves a value, or with unsaved only shows it on the HUD, health is
--- src/ui/form blend's, for a colour that can change with health, and border is edgeRow's, for a border's colour.
-function colourpicker.create(layer, pageW, pageH, saved, closed)
-  local parts = nil
-  local setting = nil
-  local box = nil
-  -- The healthstrip of a setting with health, whether the popup is laid out for one turned on, and where the popup
-  -- opened, as openBeside takes it.
-  local strip, byHealth, place = nil, false, nil
-  -- The shape, width and side of a border's setting, and the number field beside the opacity strip.
-  local edge, percent = nil, nil
-  local before = nil
-  -- The value last saved, so a click that changes nothing saves nothing.
-  local committed = nil
-  -- The hue the square is painted in, kept across greys, which have none of their own.
-  local hue = 0
-  local painted = nil
-  -- The colour the opacity strip is painted in.
-  local faded = nil
-  -- The colour last written to the hex field, which a redraw leaves alone while it is typed in.
-  local hexShown = nil
-  -- A held press: { part, onStrip, from, origin, hit, last, hue }: part names its box, onStrip says whether that is one
-  -- of the healthstrip's, from is the value before it, origin the cursor's offset from layer, hit the hit area
-  -- pressed, and last and hue the value and hue it last showed.
-  local press = nil
-  local lastX = nil
-  local lastY = nil
-  -- The chips and swatches last drawn, so a redraw that changes neither writes nothing.
-  local chipsDrawn = nil
-  local swatchesDrawn = nil
-  local p = {}
+-- Builds the popup for setting, as colourpicker.create takes one, at place, as openBeside takes it. page: { layer, w,
+-- h, saved, shade, the src/options/shades it uses, close() }. Returns { redraw(), follow(), cancel(), destroy(),
+-- stale() }, stale saying whether the colour began or stopped changing with health since, which lays it out anew.
+local function build(page, setting, place)
+  local byHealth = onHealth(setting)
+  local box = boxAt(setting, byHealth, place, page.w, page.h)
+  local shade, saved = page.shade, page.saved
+  local view = {}
+  -- What a pick changes: the setting, or the healthstrip's chosen mark while the colour changes with health.
+  local target = setting
+  -- The value picked as the popup opened or another mark was chosen, and the one last saved, so a click that changes
+  -- nothing saves nothing.
+  local before, committed
+  -- The value from before a press in the shades, while it is held.
+  local from = nil
+  -- What the chips, the swatches and the hex field last drew. A redraw leaves the field alone while it is typed in.
+  local chipsDrawn, swatchesDrawn, hexShown
 
-  -- Whether the setting's colour changes with health.
-  local function onHealth()
-    local value = setting.health and setting.health.get()
-    return value and value.on or false
-  end
+  -- A layer over the whole page, where a click outside the popup closes it, and the popup's own on it.
+  local root = draw.new(ui.Layer, page.layer)
+  draw.size(root, page.w, page.h)
+  draw.on(clearArea(root, { x = 0, y = 0, w = page.w, h = page.h }), "ONCLICK", page.close)
+  local panel = draw.new(ui.Layer, root)
+  draw.pos(panel, box.x, box.y)
+  draw.size(panel, colourpicker.W, box.h)
+  draw.hitArea(rect(panel, COLOURS.border, 0, 0, colourpicker.W, box.h))
+  rect(panel, COLOURS.popup, 1, 1, colourpicker.W - 2, box.h - 2)
 
-  -- The value picked, the chosen mark's while the colour changes with health and else the setting's, what gives one as
-  -- rgb, and what sets it.
-  local function picked()
-    if byHealth then
-      return setting.health.get()[strip.part][strip.chosen].colour
-    end
-    return setting.get()
-  end
-  local function rgbOf(value)
-    if byHealth then
-      return strip.rgbOf(value)
-    end
-    return setting.rgbOf(value)
-  end
-  local function pick(value, unsaved)
-    if byHealth then
-      setting.health.set(healthcolour.paint(setting.health.get(), strip.part, strip.chosen, value), unsaved)
-    else
-      setting.set(value, unsaved)
+  -- Saves value unless it is the value last saved, and keeps a new custom colour among the recent ones.
+  local function commit(value)
+    if value ~= committed then
+      if type(value) == "number" and colour.plain(value) ~= colour.plain(target.rgbOf(committed)) then
+        saved.addRecentColour(colour.plain(value))
+      end
+      committed = value
+      target.set(value)
     end
   end
 
+  -- Saves rgb at the opacity shown.
+  local function commitColour(rgb)
+    commit(replacing(target.rgbOf(target.get()), rgb))
+  end
+
+  -- The value picked, at opacity, percent.
   local function fadedTo(opacity)
-    local value = picked()
-    return atOpacity(value, rgbOf(value), opacity)
+    local value = target.get()
+    return atOpacity(value, target.rgbOf(value), opacity)
   end
 
-  -- A transparent hit area at x, y on layer, w by h, that runs onClick on a click. Returns it.
-  local function clickArea(x, y, w, h, onClick)
-    local hit = draw.hitArea(rect(layer, COLOURS.border, x, y, w, h))
-    set(hit, "alpha", 0)
-    draw.on(hit, "ONCLICK", onClick)
-    return hit
+  local function clickArea(b, onClick)
+    draw.on(clearArea(panel, b), "ONCLICK", onClick)
   end
+
+  -- A press on b, a box of the popup, which goes on with the cursor anywhere on the page, for src/ui/grab's handlers.
+  local holds = {}
+  local function hold(b, handlers)
+    local area = clearArea(root, b)
+    holds[#holds + 1] = grab.hold(area, handlers)
+    holds[#holds].rest(box.x + b.x, box.y + b.y, b.w, b.h)
+  end
+
+  -- A canvas over the popup's top h.
+  local function canvasDown(h)
+    local canvas = draw.new(ui.Canvas, panel)
+    draw.size(canvas, colourpicker.W, h)
+    return canvas
+  end
+
+  local chips = canvasDown(box.square.y)
+  for i, choice in ipairs(setting.choices) do
+    clickArea(box.chips[i], function()
+      commit(choice.id)
+    end)
+  end
+  shade.build(panel, box)
 
   -- Starts over from the value picked, as the popup opens or another mark is chosen.
   local function restart()
-    before = picked()
+    before = target.get()
     committed = before
-    p.redraw()
+    view.redraw()
   end
 
-  local function at(b)
-    return box.x + b.x, box.y + b.y
+  local strip, edge
+  if setting.health ~= nil then
+    strip = healthstrip.create(panel, PAD, PAD, setting, byHealth, hold, restart)
+    target = strip.mark or setting
+  end
+  if setting.border ~= nil then
+    edge = borderrows.create(panel, box.edge, {
+      plain = setting.border.plain,
+      get = setting.border.get,
+      set = function(border)
+        setting.border.set(border)
+        committed = target.get()
+      end,
+    })
+  end
+
+  addLabels(panel, box)
+  local hex = controls.inputField(panel, box.hex.x, box.hex.y, box.hex.w, box.hex.h, 7)
+  -- A typed colour saves on Enter. The field may report after the popup has closed.
+  controls.onEdit(hex, function(_, reason, contents)
+    local rgb = style.parseHex(contents)
+    if root ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
+      commitColour(rgb)
+    end
+  end)
+  local at = box.percent
+  local percent = controls.numberField(panel, at.x, at.y, at.w, at.h, 0, 100, function(n)
+    commit(fadedTo(n))
+  end, 1)
+  local swatches = canvasDown(box.h)
+  clickArea(box.before, function()
+    commit(before)
+  end)
+  local recent = box.recent
+  for i = 1, savedappearance.RECENT_COLOURS do
+    local x = recent.x + (i - 1) * (recent.size + recent.gap)
+    clickArea({ x = x, y = recent.y, w = recent.size, h = recent.size }, function()
+      local rgb = saved.recentColours()[i]
+      if rgb ~= nil then
+        commitColour(rgb)
+      end
+    end)
   end
 
   -- Draws the chips with a ring round chosen, an id or nil.
   local function drawChips(chosen)
     local key = tostring(chosen)
     for _, choice in ipairs(setting.choices) do
-      key = key .. ":" .. rgbOf(choice.id)
+      key = key .. ":" .. target.rgbOf(choice.id)
     end
-    if key == chipsDrawn then
-      return
+    if key ~= chipsDrawn then
+      chipsDrawn = key
+      addChips(chips, box.chips, setting.choices, chosen, target.rgbOf)
     end
-    chipsDrawn = key
-    addChips(parts.chips, box.chips, setting.choices, chosen, rgbOf)
   end
 
   -- Draws the Before and Now swatches and the recent colours.
   local function drawSwatches(rgb)
-    local recent = saved.recentColours()
-    local key = rgb .. ":" .. rgbOf(before) .. ":" .. table.concat(recent, ":")
-    if key == swatchesDrawn then
-      return
+    local colours, old = saved.recentColours(), target.rgbOf(before)
+    local key = rgb .. ":" .. old .. ":" .. table.concat(colours, ":")
+    if key ~= swatchesDrawn then
+      swatchesDrawn = key
+      addSwatches(swatches, box, old, rgb, colours)
     end
-    swatchesDrawn = key
-    addSwatches(parts.swatches, box, rgbOf(before), rgb, recent)
   end
 
-  -- Marks rgb on the square and the strips, repainting the square for a new hue and the opacity strip for a new colour,
-  -- and shows it in the hex and percent fields.
+  -- Shows rgb in the shades, the fields and the swatches.
   local function mark(rgb)
-    local h, sat, v = style.hsv(rgb)
-    -- A press keeps the hue it picked, which the colour's rounding to whole channels would drift, and a hue
-    -- within a degree of the one shown, 360 beside 0 among them, keeps the mark where it is.
-    local apart = math.abs((h - hue + 180) % 360 - 180)
-    local held = press ~= nil and not press.onStrip
-    if sat > 0 and v > 0 and not held and apart > 1 then
-      hue = h
-    end
-    if hue ~= painted then
-      painted = hue
-      paintSquare(parts.square, hue)
-    end
-    local sx, sy = at(box.square)
-    draw.pos(parts.mark, sx + math.floor(sat * SQUARE_W) - 3, sy + math.floor((1 - v) * SQUARE_H) - 3)
-    local hx, hy = at(box.hue)
-    draw.pos(parts.hueMark, hx - 2, hy + math.floor((1 - hue / 360) * SQUARE_H) - 2)
-    local plain, shown = colour.plain(rgb), colour.opacity(rgb)
+    shade.show(rgb, from ~= nil)
+    local plain = colour.plain(rgb)
     if plain ~= hexShown then
       hexShown = plain
-      draw.set(parts.hex, "content", style.formatHex(plain))
+      set(hex, "content", style.formatHex(plain))
     end
-    if plain ~= faded then
-      faded = plain
-      paintOpacity(parts.opacity, box.opacity.w, plain)
-    end
-    local ox, oy = at(box.opacity)
-    draw.pos(parts.opacityMark, ox + box.opacity.w * shown // 100 - 2, oy - 2)
-    percent.show(shown)
+    percent.show(colour.opacity(rgb))
     drawSwatches(rgb)
   end
 
-  -- The value at px, py on part: on the square, down the hue strip or across the opacity strip. A hue picked for a grey
-  -- keeps the colour, and only the square repaints in that hue.
-  local function valueAt(px, py, part)
-    if part == "opacity" then
-      return fadedTo(math.floor(clamp(px / box.opacity.w, 0, 1) * 100 + 0.5))
+  -- Shows what a press at x, y on part of the shades picks, on the HUD and, through the page's redraw, in the popup,
+  -- unsaved.
+  local function pickAt(part, x, y)
+    local held = target.get()
+    local rgb = target.rgbOf(held)
+    local value = part == "opacity" and fadedTo(shade.opacityAt(x))
+      or replacing(rgb, shade.pick(x, y, rgb, part == "hue"))
+    if value ~= held then
+      target.set(value, true)
     end
-    local held = rgbOf(picked())
-    local _, sat, v = style.hsv(held)
-    local down = clamp(py / SQUARE_H, 0, 1)
-    if part == "hue" then
-      hue = (1 - down) * 360
-    else
-      sat, v = clamp(px / SQUARE_W, 0, 1), 1 - down
-    end
-    return replacing(held, style.rgb(hue, sat, v))
-  end
-
-  -- Saves value unless it is the value last saved, and keeps a new custom colour among the recent ones.
-  local function commit(value)
-    if value ~= committed then
-      if type(value) == "number" and colour.plain(value) ~= colour.plain(rgbOf(committed)) then
-        saved.addRecentColour(colour.plain(value))
-      end
-      committed = value
-      pick(value)
-    end
-  end
-
-  -- Shows the value at px, py on the part pressed on the HUD and, through the page's redraw, in the popup,
-  -- unsaved, or drags the mark pressed. A cursor past the part's edge that changes neither colour nor hue shows
-  -- nothing new.
-  local function pickAt(px, py)
-    if press.onStrip then
-      strip.drag(px)
-      return
-    end
-    local value = valueAt(px, py, press.part)
-    if value == press.last and hue == press.hue then
-      return
-    end
-    press.last, press.hue = value, hue
-    pick(value, true)
     -- The page redraws the popup only for a new colour, and a hue picked for a grey keeps the one it had.
-    mark(rgbOf(value))
+    mark(target.rgbOf(value))
   end
 
-  -- Ends a held press: the grab area shrinks back over the part pressed.
-  local function release()
-    local held = press
-    press = nil
-    local b = box[held.part]
-    local x, y = at(b)
-    draw.pos(held.hit, x, y)
-    draw.size(held.hit, b.w, b.h)
-    return held
+  for _, part in ipairs({ "square", "hue", "opacity" }) do
+    local startX, startY
+    hold(box[part], {
+      press = function(x, y)
+        from, startX, startY = target.get(), x, y
+        pickAt(part, x, y)
+      end,
+      move = function(dx, dy)
+        pickAt(part, startX + dx, startY + dy)
+      end,
+      release = function()
+        from = nil
+        commit(target.get())
+      end,
+      cancel = function()
+        local value = from
+        from = nil
+        target.set(value, true)
+      end,
+    })
   end
 
-  -- A canvas for the part at b, a box of colourpicker.layout.
-  local function canvasAt(b)
-    local canvas = draw.new(ui.Canvas, layer)
-    draw.pos(canvas, at(b))
-    draw.size(canvas, b.w, b.h)
-    return canvas
+  function view.stale()
+    return byHealth ~= onHealth(setting)
   end
 
-  local function build()
-    parts = {}
-    local x, y = box.x, box.y
-    -- A transparent catcher over the whole page under the popup: a click anywhere else on the page only closes it.
-    parts.catcher = clickArea(0, 0, pageW, pageH, function()
-      p.close()
-    end)
-    parts.bg = rect(layer, COLOURS.border, x, y, colourpicker.W, box.h)
-    draw.hitArea(parts.bg)
-    parts.panel = rect(layer, COLOURS.popup, x + 1, y + 1, colourpicker.W - 2, box.h - 2)
-    parts.chips = canvasAt({ x = 0, y = 0, w = colourpicker.W, h = box.square.y })
-    parts.chipHits = {}
-    for i, choice in ipairs(setting.choices) do
-      local cx, cy = at(box.chips[i])
-      parts.chipHits[i] = clickArea(cx, cy, box.chips[i].w, CHIP_H, function()
-        commit(choice.id)
-      end)
-    end
-    parts.square, parts.hue, parts.opacity = canvasAt(box.square), canvasAt(box.hue), canvasAt(box.opacity)
-    paintHues(parts.hue)
-    parts.mark = rect(layer, COLOURS.ring, 0, 0, 6, 6)
-    parts.hueMark = rect(layer, COLOURS.ring, 0, 0, HUE_W + 4, 4)
-    parts.opacityMark = rect(layer, COLOURS.ring, 0, 0, 4, FADE_H + 4)
-    if setting.health ~= nil then
-      strip = healthstrip.create(layer, x + PAD, y + PAD, setting, byHealth, restart)
-      parts.strip = strip.layer
-    end
-    if setting.border ~= nil then
-      local ex, ey = at(box.edge)
-      edge = edgeRow(layer, { x = ex, y = ey, w = box.edge.w, h = box.edge.h }, {
-        plain = setting.border.plain,
-        get = setting.border.get,
-        set = function(...)
-          setting.border.set(...)
-          committed = picked()
-        end,
-      })
-      parts.edge = edge.layer
-    end
-    -- One transparent hit area over each of the square and the strips takes their presses; the one pressed becomes the
-    -- grab area while the press is held.
-    parts.hits = {}
-    local pressed = { "square", "hue", "opacity", byHealth and "left" or nil, byHealth and "missing" or nil }
-    for i, part in ipairs(pressed) do
-      local b, onStrip = box[part], i > 3
-      local bx, by = at(b)
-      local hit
-      hit = clickArea(bx, by, b.w, b.h, function(_, px, py)
-        draw.pressAt(hit, px)
-        local mx, my = draw.cursor()
-        press = { part = part, onStrip = onStrip, from = picked(), hit = hit }
-        if mx ~= nil then
-          press.origin = { x = mx - (bx + px), y = my - (by + py) }
-        end
-        lastX, lastY = mx, my
-        if onStrip then
-          if strip.press(part, px) then
-            restart()
-          end
-        else
-          pickAt(px, py)
-        end
-      end)
-      draw.on(hit, "ONRELEASE", function()
-        if press == nil or press.hit ~= hit then
-          return
-        end
-        local last = release().last
-        if onStrip then
-          strip.drop()
-        else
-          commit(last)
-        end
-      end)
-      parts.hits[i] = hit
-    end
-    parts.labels = addLabels(layer, box)
-    local fx, fy = at(box.hex)
-    parts.hex = controls.inputField(layer, fx, fy, box.hex.w, box.hex.h, 7)
-    -- A typed colour saves on Enter at the opacity shown. The field may report after the popup has closed.
-    controls.onEdit(parts.hex, function(_, reason, contents)
-      local rgb = style.parseHex(contents)
-      if setting ~= nil and reason == ui.InputFieldActionResult.SUBMIT and rgb ~= nil then
-        commit(replacing(rgbOf(picked()), rgb))
-      end
-    end)
-    local tx, ty = at(box.percent)
-    percent = controls.numberField(layer, tx, ty, box.percent.w, box.percent.h, 0, 100, function(n)
-      commit(fadedTo(n))
-    end, 1)
-    parts.percent = percent.field
-    parts.swatches = canvasAt({ x = 0, y = 0, w = colourpicker.W, h = box.h })
-    local bx, by = at(box.before)
-    parts.beforeHit = clickArea(bx, by, SIDE_W, SMALL, function()
-      commit(before)
-    end)
-    parts.recentHits = {}
-    local r = box.recent
-    for i = 1, savedappearance.RECENT_COLOURS do
-      local rx = x + r.x + (i - 1) * (r.size + r.gap)
-      parts.recentHits[i] = clickArea(rx, y + r.y, r.size, r.size, function()
-        local rgb = saved.recentColours()[i]
-        if rgb ~= nil then
-          commit(replacing(rgbOf(picked()), rgb))
-        end
-      end)
-    end
-  end
-
-  local function destroyParts()
-    if parts == nil then
-      return
-    end
-    percent.close()
-    if strip ~= nil then
-      strip.close()
-    end
-    if edge ~= nil then
-      edge.close()
-    end
-    for _, c in pairs(parts) do
-      if type(c) == "table" and c.Destroy == nil then
-        for _, inner in pairs(c) do
-          inner:Destroy()
-        end
-      else
-        c:Destroy()
-      end
-    end
-    parts = nil
-    painted, faded, chipsDrawn, swatchesDrawn, strip, edge = nil, nil, nil, nil, nil, nil
-  end
-
-  -- Ends a held press, putting back the colour from before it.
-  function p.cancel()
-    if press == nil then
-      return
-    end
-    local held = release()
-    if held.onStrip then
-      strip.cancel()
-      restart()
-    else
-      pick(held.from, true)
-    end
-  end
-
-  function p.close()
-    if parts == nil then
-      return
-    end
-    p.cancel()
-    destroyParts()
-    setting = nil
-    closed()
-  end
-
-  -- Whether the popup is open for setting s.
-  function p.shows(s)
-    return parts ~= nil and setting == s
-  end
-
-  function p.isOpen()
-    return parts ~= nil
-  end
-
-  -- Frees the popup without showing or saving anything, as the options window is destroyed.
-  function p.destroy()
-    press = nil
-    destroyParts()
-    setting = nil
-  end
-
-  -- Lays the popup out for the setting and builds it at its place.
-  local function open()
-    byHealth = onHealth()
-    box = boxAt(setting, byHealth, place, pageW, pageH)
-    hexShown = nil
-    build()
-    restart()
-  end
-
-  -- Opens the popup for setting s, whose control ends at right from top to bottom. left is where the control starts,
-  -- which a setting with health needs.
-  function p.openBeside(right, top, bottom, s, left)
-    p.close()
-    setting = s
-    place = { right = right, top = top, bottom = bottom, left = left }
-    open()
-  end
-
-  -- Redraws the open popup from the setting's value, previewed or saved.
-  function p.redraw()
-    if parts == nil or byHealth ~= onHealth() then
+  function view.redraw()
+    if view.stale() then
       return
     end
     if strip ~= nil then
@@ -665,33 +387,111 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     if edge ~= nil then
       edge.show()
     end
-    local value = picked()
+    local value = target.get()
     drawChips(type(value) == "string" and colour.split(value) or nil)
-    mark(rgbOf(value))
+    mark(target.rgbOf(value))
   end
 
-  -- Moves a held press with the cursor on every rendered frame. It returns before reading the mouse unless a
-  -- press is held, and before drawing unless the cursor moved. A colour that began or stopped changing with health has
-  -- the popup built again here, as the check box pressed goes with it.
+  function view.follow()
+    for _, held in ipairs(holds) do
+      held.follow()
+    end
+  end
+
+  function view.cancel()
+    for _, held in ipairs(holds) do
+      held.cancel()
+    end
+  end
+
+  -- Frees the popup, saving nothing.
+  function view.destroy()
+    percent.close()
+    if strip ~= nil then
+      strip.close()
+    end
+    if edge ~= nil then
+      edge.close()
+    end
+    root:Destroy()
+    root = nil
+  end
+
+  restart()
+  return view
+end
+
+-- A popup on layer, an options page pageW by pageH, closed by a click outside it. saved is src/settings/settings, for
+-- the recent custom colours, and closed runs as it closes. A colour setting is { choices, get(), rgbOf(value),
+-- set(value, unsaved), health, border }: choices lists { id, label }, get gives its value, an id or a src/lib/colour
+-- number, rgbOf the colour a value stands for, set saves a value, or with unsaved only shows it on the HUD, health is
+-- src/ui/form blend's, for a colour that can change with health, and border is src/options/borderrows', for a border's
+-- colour.
+function colourpicker.create(layer, pageW, pageH, saved, closed)
+  local p = {}
+  local page = { layer = layer, w = pageW, h = pageH, saved = saved, shade = shades.create() }
+  -- The setting the popup is open for, where it opened, as openBeside takes it, and what build returned.
+  local setting, place, view = nil, nil, nil
+
+  -- Ends a held press, putting back the colour from before it.
+  function p.cancel()
+    if view ~= nil then
+      view.cancel()
+    end
+  end
+
+  -- Frees the popup without showing or saving anything, as the options window is destroyed.
+  function p.destroy()
+    if view ~= nil then
+      view.destroy()
+    end
+    view, setting = nil, nil
+  end
+
+  function p.close()
+    if view ~= nil then
+      p.cancel()
+      p.destroy()
+      closed()
+    end
+  end
+  page.close = p.close
+
+  -- Whether the popup is open for setting s.
+  function p.shows(s)
+    return view ~= nil and setting == s
+  end
+
+  function p.isOpen()
+    return view ~= nil
+  end
+
+  -- Opens the popup for setting s, whose control ends at right from top to bottom. left is where the control starts,
+  -- which a setting with health needs.
+  function p.openBeside(right, top, bottom, s, left)
+    p.close()
+    setting, place = s, { right = right, top = top, bottom = bottom, left = left }
+    view = build(page, setting, place)
+  end
+
+  -- Redraws the open popup from the setting's value, previewed or saved.
+  function p.redraw()
+    if view ~= nil then
+      view.redraw()
+    end
+  end
+
+  -- Moves a held press with the cursor, run every frame. A colour that began or stopped changing with health has the
+  -- popup built again here, as the check box pressed goes with it.
   function p.follow()
-    if parts ~= nil and byHealth ~= onHealth() then
-      destroyParts()
-      open()
-    end
-    if press == nil or press.origin == nil then
+    if view == nil then
       return
     end
-    local mx, my = draw.cursor()
-    if mx == nil or (mx == lastX and my == lastY) then
-      return
+    if view.stale() then
+      view.destroy()
+      view = build(page, setting, place)
     end
-    lastX, lastY = mx, my
-    local bx, by = at(box[press.part])
-    local px = mx - press.origin.x - bx
-    local py = my - press.origin.y - by
-    draw.pos(press.hit, bx + px - GRAB // 2, by + py - GRAB // 2)
-    draw.size(press.hit, GRAB, GRAB)
-    pickAt(px, py)
+    view.follow()
   end
 
   return p

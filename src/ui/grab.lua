@@ -7,9 +7,9 @@ local grab = {}
 
 local set = draw.set
 
--- Makes area, a hit area, hold a press. handlers: press() as one begins, returning false to refuse it; move(dx, dy),
--- how far the cursor is from where it began; release() as it ends; cancel() as hold.cancel ends it; and lost(),
--- optional, whether to cancel it, as when a right click opened the game's menu and no release will come.
+-- Makes area, a hit area, hold a press. handlers: press(x, y) as one begins there on area, returning false to refuse
+-- it; move(dx, dy), how far the cursor is from where it began; release() as it ends; cancel() as hold.cancel ends it;
+-- and lost(), optional, whether to cancel it, as when a right click opened the game's menu and no release will come.
 function grab.hold(area, handlers)
   local hold = {}
   local at = {}
@@ -61,10 +61,10 @@ function grab.hold(area, handlers)
     return true
   end
 
-  draw.on(area, "ONCLICK", function(_, x)
+  draw.on(area, "ONCLICK", function(_, x, y)
     draw.pressAt(area, x)
     local mx, my = draw.cursor()
-    if mx == nil or handlers.press() == false then
+    if mx == nil or handlers.press(x, y) == false then
       return
     end
     press = { x = mx, y = my }

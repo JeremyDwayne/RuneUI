@@ -191,15 +191,22 @@ describe("framespage", function()
     local mark = fake.find(function(_, d)
       return d.width == 18 and d.height == 4
     end)
+    -- How far down the strip the mark's top is.
+    local function down()
+      fake.global = true
+      local y = mark.xyGlobal.y - strip.xyGlobal.y
+      fake.global = false
+      return y
+    end
     fake.hook(square, "ONCLICK", 0, 0)
     fake.hook(square, "ONRELEASE")
     assert.are.equal(0xffffff, saved.appearance().playerColour)
     fake.hook(strip, "ONCLICK", 0, 100)
     fake.hook(strip, "ONRELEASE")
-    assert.are.equal(strip.y + 98, mark.y)
+    assert.are.equal(98, down())
     fake.hook(strip, "ONCLICK", 0, 0)
     fake.hook(strip, "ONRELEASE")
-    assert.are.equal(strip.y - 2, mark.y)
+    assert.are.equal(-2, down())
     fake.hook(square, "ONCLICK", 200, 0)
     fake.hook(square, "ONRELEASE")
     assert.are.equal(0xff0000, saved.appearance().playerColour)
