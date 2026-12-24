@@ -110,8 +110,8 @@ end
 -- text on each side for its outline.
 function cooldowntile.styles(display, look)
   local out = {
-    background = tileicon.held(display, "background", look.hudBorder),
-    border = tileicon.held(display, "border", look.hudBorder),
+    background = tileicon.forRecord(display, "background", look.hudBorder),
+    border = tileicon.forRecord(display, "border", look.hudBorder),
   }
   local edged = look.outline and style.outlineFont(look.fonts.small) == nil
   for id, setting in pairs(display.labels) do

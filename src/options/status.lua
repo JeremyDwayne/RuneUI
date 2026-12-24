@@ -27,7 +27,7 @@ function status.of(ctx, page, part, icon)
   end
   if part.fades then
     local fade = part.fades == true and autohide.state or part.fades
-    local hidden, level = fade(ctx.saved.appearance(), state.inCombat and 1 or 0, state.hasTarget, false)
+    local hidden, level = fade(ctx.saved.appearance(), state.inCombat, state.hasTarget, false)
     if hidden then
       return "Hidden: out of combat"
     elseif level < 1 then

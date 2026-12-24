@@ -119,9 +119,8 @@ local function leaderOf(title)
   return name and party.key(name)
 end
 
--- Takes each cell of model, a tracker's of tier, that does not fit whole with its tags in w by h beside those before
--- it out of the model, but never the first. Returns the box of those left with their tags, { x, y, w, h } in the
--- model's box.
+-- Drops from model, a tracker's of tier, each cell that does not fit in w by h, with its tags, beside the cells kept
+-- before it. The first always stays. Returns the box of those kept with their tags, { x, y, w, h } in the model's box.
 function party.fitCells(model, tier, w, h)
   local cells = {}
   local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
@@ -262,15 +261,15 @@ function party.tracker()
     if not inRoster(key) or #tag < 1 or #tag > party.MAX_TAG then
       return
     end
-    local list, held = {}, false
+    local list, had = {}, false
     for _, each in ipairs(tags[key] or NO_TAGS) do
       if each == tag then
-        held = true
+        had = true
       else
         list[#list + 1] = each
       end
     end
-    if not held then
+    if not had then
       list[#list + 1] = tag
     end
     tags[key] = #list > 0 and list or nil
@@ -287,9 +286,8 @@ function party.tracker()
   end
 
   -- The tags of the member with key arranged on tier's w by h cell, kept in arranged until they or the settings
-  -- change, or nil with none. The ones over the group window's rows sit inside, as tags outside would cover the next
-  -- row.
-  local function arrange(arranged, key, tier, w, h, labels)
+  -- change, or nil with none. With inside true they sit inside the cell whatever the tier's place for them.
+  local function arrange(arranged, key, tier, w, h, labels, inside)
     local list = tags[key]
     if list == nil then
       arranged[key] = nil
@@ -305,7 +303,7 @@ function party.tracker()
       for field in pairs(party.TAG_DEFAULTS) do
         last[field] = tier[field]
       end
-      local place = arranged == rowTags and tagplaces.inside(tier.tagPlace) or tier.tagPlace
+      local place = inside and tagplaces.inside(tier.tagPlace) or tier.tagPlace
       last.set = tagplaces.arrange(list, tier, place, w, h, labels)
       arranged[key] = last
     end
@@ -350,9 +348,9 @@ function party.tracker()
   -- tier id. Returns { hidden = true } with nothing to show, else the model below. A full row or column starts the
   -- next.
   function t.model(own, tiers)
-    local id = party.tier(#rows)
-    local tier = tiers[id]
-    local raid = id == "raid"
+    local tierID = party.tier(#rows)
+    local tier = tiers[tierID]
+    local raid = tierID == "raid"
     local oneLine = raid and tier.h < TWO_LINES
     local cellLabels = oneLine and "beside" or raid and "name" or "both"
     local cells = {}
@@ -372,7 +370,7 @@ function party.tracker()
       local upTo = each.upTo or MAX_CELLS
       local _, _, _, w, h = roomOf(tiers[each.id], upTo)
       boxW, boxH = math.max(boxW, w), math.max(boxH, h)
-      most = each.id == id and upTo or most
+      most = each.id == tierID and upTo or most
     end
     local overL, overT, overR, overB = overhang(cells, tier.w, tier.h)
     local along, lines, way, roomW, roomH = roomOf(tier, most)
@@ -386,7 +384,7 @@ function party.tracker()
     end
     return {
       hidden = false,
-      tier = id,
+      tier = tierID,
       -- Whether a cell holds its tags, name and icon on a single line.
       oneLine = oneLine,
       closed = not open,
@@ -411,8 +409,8 @@ function party.tracker()
   -- src/game/adapter's groupRowBoxes, less left and top, the layer's place on the screen. The player's own row and a
   -- large group's numbers stay, and every tag sits inside its cell.
   function t.rowModel(own, tiers, boxes, left, top)
-    local id = party.tier(#rows)
-    local tier = tiers[id]
+    local tierID = party.tier(#rows)
+    local tier = tiers[tierID]
     local cells, first = {}, nil
     for index, row in ipairs(rows) do
       local box = boxes[index]
@@ -420,7 +418,8 @@ function party.tracker()
         first = first or box
         local c = cell(row, own, tier.lifepoints)
         c.row, c.x, c.y = index, box.x - left, box.y - top
-        c.tags = arrange(rowTags, c.key, tier, first.w, first.h, "both")
+        -- Tags outside a row would cover the next.
+        c.tags = arrange(rowTags, c.key, tier, first.w, first.h, "both", true)
         cells[#cells + 1] = c
       end
     end
@@ -433,7 +432,7 @@ function party.tracker()
     end
     return {
       hidden = false,
-      tier = id,
+      tier = tierID,
       overRows = true,
       oneLine = false,
       closed = false,

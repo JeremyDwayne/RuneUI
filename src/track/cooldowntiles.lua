@@ -94,8 +94,12 @@ local function barSlot(a, icon, slots, greater)
       return slots[form.icon], form
     end
   end
-  if greater ~= nil and a.forms ~= nil and a.forms[greater and 1 or 2].icon == icon then
-    return nil, a.forms[greater and 2 or 1]
+  if greater ~= nil and a.forms ~= nil then
+    local base, better = a.forms[1], a.forms[2]
+    local has, other = greater and better or base, greater and base or better
+    if other.icon == icon then
+      return nil, has
+    end
   end
 end
 

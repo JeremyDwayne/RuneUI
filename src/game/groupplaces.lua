@@ -79,20 +79,27 @@ local function sendHome(staticID)
   tiled[staticID] = nil
 end
 
--- The box round the first rows of boxes, each a { x, y, w, h } or false, as x, y, w, h. It takes column in
--- too when wide is true or there is no box. boxes and column may each be nil. nil when there is nothing to go
--- round.
+-- The left, top, right and bottom sides given, nil for none yet, moved out to take in box, a { x, y, w, h } or false.
+local function takeIn(box, x1, y1, x2, y2)
+  if not box then
+    return x1, y1, x2, y2
+  end
+  local right, bottom = box.x + box.w, box.y + box.h
+  return math.min(x1 or box.x, box.x),
+    math.min(y1 or box.y, box.y),
+    math.max(x2 or right, right),
+    math.max(y2 or bottom, bottom)
+end
+
+-- The box round the first rows of boxes, each one or false, as x, y, w, h. It takes column in too when wide is true
+-- or there is no box. boxes and column may each be nil. nil when there is nothing to go round.
 local function around(boxes, rows, column, wide)
   local x1, y1, x2, y2
-  for row = boxes and rows or 0, 0, -1 do
-    local box = boxes and boxes[row]
-    if row == 0 then
-      box = (wide or x1 == nil) and column
-    end
-    if box then
-      x1, y1 = math.min(x1 or box.x, box.x), math.min(y1 or box.y, box.y)
-      x2, y2 = math.max(x2 or box.x, box.x + box.w), math.max(y2 or box.y, box.y + box.h)
-    end
+  for row = 1, boxes and rows or 0 do
+    x1, y1, x2, y2 = takeIn(boxes[row], x1, y1, x2, y2)
+  end
+  if wide or x1 == nil then
+    x1, y1, x2, y2 = takeIn(column, x1, y1, x2, y2)
   end
   if x1 ~= nil then
     return x1, y1, x2 - x1, y2 - y1
@@ -179,7 +186,7 @@ local function placeIcons(column)
     if c then
       local x = tile.x - band.x - left
       pcall(setBox, c, x, tile.y - band.y, tile.w, tile.h)
-      -- The one under the cursor stays put through a layout, so another tells of it where there is one.
+      -- The client's layout leaves the button under the cursor where it is, so another tells when that has run.
       if wanted.hovered and (watchedButton == nil or watchedButton.static == pointed) then
         watchedButton = { static = tile.static, x = x }
       end

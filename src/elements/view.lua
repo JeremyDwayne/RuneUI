@@ -121,11 +121,11 @@ function view.arrange(elements, positions, anchors, homes)
   return resolved, against
 end
 
--- Makes elements, by name, hold those of wanted, a list of names, in place of held, the last such list: destroys each
+-- Makes elements, by name, hold those of wanted, a list of names, in place of last, the list before it: destroys each
 -- one left out and adds each new one as create(name) returns it. Returns whether one went or came.
-function view.match(elements, held, wanted, create)
+function view.match(elements, last, wanted, create)
   local changed = false
-  for _, name in ipairs(held) do
+  for _, name in ipairs(last) do
     if util.indexOf(wanted, name) == nil then
       elements[name].destroy()
       elements[name] = nil
@@ -141,11 +141,11 @@ function view.match(elements, held, wanted, create)
   return changed
 end
 
--- Lets draw.hold hide and draw.fade fade every element, by name: the world map hides the HUD, and the Out of combat
+-- Lets draw.hideHud hide and draw.fade fade every element, by name: the world map hides the HUD, and the Out of combat
 -- setting fades or hides it. Elements given as steady only the world map hides.
-function view.holdable(elements, steady)
+function view.hudLayers(elements, steady)
   for _, element in pairs(elements) do
-    draw.holdable(element.layer, steady)
+    draw.hudLayer(element.layer, steady)
   end
 end
 

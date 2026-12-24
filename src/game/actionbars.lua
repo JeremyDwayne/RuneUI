@@ -20,12 +20,10 @@ local WINDOWS = interfaces.WINDOWS
 local STAT_BARS = interfaces.STAT_BARS
 local MAIN_LOCK = interfaces.MAIN_LOCK
 
--- The rendered frames after each server tick in which keepFaded checks every prayer glow, the name RuneUI's hooks on
--- game components go by, and how far an alpha may drift from the one written before it counts as the client's own
--- change: the client holds an alpha in a byte, so a read differs from the write by under 1/255.
+-- The rendered frames after each server tick in which keepFaded checks every prayer glow, and the name RuneUI's hooks
+-- on game components go by.
 local KEEP_FRAMES = 2
 local FADE_HOOK = "runeuiFade"
-local EPSILON = 0.005
 -- Server ticks a bar stays shown after a press on one of its slots, so a drag off the bar finishes before it
 -- fades: the client gives no sign of a drag ending.
 local HOLD_TICKS = 3
@@ -141,7 +139,7 @@ local function fadeComponent(fade, key, c, part, check)
     fade.base[key] = read(c, "alpha") or 1
   elseif check then
     local current = read(c, "alpha")
-    if current ~= nil and math.abs(current - written) > EPSILON then
+    if current ~= nil and not interfaces.sameAlpha(current, written) then
       fade.base[key] = current
       reset = true
     end
@@ -208,7 +206,7 @@ end
 -- Whether the client rebuilt bar since RuneUI faded it, which shows its root again.
 local function rebuilt(bar, fade, root)
   local written = fade.written[bar.rootKey]
-  return written ~= nil and math.abs((read(root, "alpha") or 1) - written) > EPSILON
+  return written ~= nil and not interfaces.sameAlpha(read(root, "alpha") or 1, written)
 end
 
 -- Whether the client set the alpha of a component the fade watches since RuneUI wrote it, as locking or
@@ -217,7 +215,7 @@ local function shellsChanged(fade)
   for _, w in ipairs(fade.watch) do
     local written = fade.written[w[5]]
     local alpha = written and read(component(w[1], w[2], w[3], w[4]), "alpha")
-    if alpha and math.abs(alpha - written) > EPSILON then
+    if alpha and not interfaces.sameAlpha(alpha, written) then
       return true
     end
   end

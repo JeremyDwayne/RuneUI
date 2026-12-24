@@ -107,7 +107,12 @@ function cooldowns.tracker(fromEssence, unlocked)
   local queuedBar = 0
   local queuedSlot = 0
 
-  -- What is known of the ability with key, made on the first ask.
+  -- What is known of the ability with key, made on the first ask. Each field is nil until known:
+  -- start, finish           the ticks its last cooldown started and ends on
+  -- chargedStart, charged   the same for its second charge
+  -- stage, lockout          the recast it is ready for, and the tick the player can no longer use that from
+  -- item                    for a weapon's special, the item last worn that has it
+  -- name, icon, forms, struct, weapon   as tracker.seed takes them
   local function ability(key)
     abilities[key] = abilities[key] or {}
     return abilities[key]

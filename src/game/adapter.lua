@@ -425,10 +425,10 @@ end
 -- The most lifepoints of the boss the boss bar names.
 local BOSS_MAX = "ACTIVITY_PROGRESS_BAR_ACTIVE_MAX_PROGRESS"
 
--- What src/track/frames builds the target frame from. With no target, returns { target } alone and skips the panel's
--- components, and with bare true for whether there is one alone, { target, lifepointsLabel }, the label telling a
--- target that has none. effects is the src/track/targeteffects debuffs() result, which the debuffs come from,
--- followed while it is not complete by those in the panel's debuff slots that it does not know.
+-- What src/track/frames builds the target frame from, or { target } alone, its id, with no target. The debuffs come
+-- from effects, the src/track/targeteffects debuffs() result, followed while it is not complete by those in the panel's
+-- debuff slots that it does not know. With bare true, reads only what tells whether there is a target: its id, and the
+-- lifepoints label, which says N/A for one that has none.
 function adapter.targetReads(effects, bare)
   local target = varValue("VarPlayer", "NPCTARGET")
   if target == nil or target == -1 then

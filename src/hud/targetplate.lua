@@ -36,7 +36,7 @@ local NONE = {}
 
 -- The nameplate on root, hidden until there is a target. deps: { saved = src/settings/settings, on and hides = the
 -- src/data/modules tables main.lua refills, info(sprite) naming an icon, place = src/game/adapter's targetPlace,
--- cover = src/hud/nameplates' cover }.
+-- leaveOutName = src/hud/nameplates' leaveOut }.
 function targetplate.create(root, deps)
   local saved, on, hides = deps.saved, deps.on, deps.hides
   local layer = draw.span(root)
@@ -47,8 +47,8 @@ function targetplate.create(root, deps)
     return saved.buffIcon(sprite)
   end)
   local p = { layer = layer }
-  -- Whether there is a target to show, the name of a target that this names, or that the game's own panel does while
-  -- the names over heads would too, and what the bar and the icons draw by.
+  -- live is whether this shows, and name the target's name while this or the game's own panel shows it, which the names
+  -- over heads then leave out. model and shape are what the bar and the icons draw by.
   local live, name = false, nil
   local model = { hidden = true }
   local shape = { show = "icons" }
@@ -80,7 +80,7 @@ function targetplate.create(root, deps)
     else
       set(layer, "hidden", true)
       if name == nil then
-        deps.cover(nil)
+        deps.leaveOutName(nil)
       end
     end
     bar.update(model)
@@ -154,16 +154,16 @@ function targetplate.create(root, deps)
     local x, y, w, h, docked = deps.place()
     set(layer, "hidden", x == nil or not live)
     if x == nil then
-      deps.cover(nil)
+      deps.leaveOutName(nil)
       return
     end
     local left, top = math.floor(x) + targetplate.LOCK + LOCK_GAP, math.floor(y) + (targetplate.LOCK - height) // 2
     if docked then
       local foot = math.floor(y + h + 0.5)
       left, top = math.floor(x + (w - targetplate.W) / 2 + 0.5), foot - height
-      deps.cover(name, left + targetplate.W // 2, foot)
+      deps.leaveOutName(name, left + targetplate.W // 2, foot)
     else
-      deps.cover(nil)
+      deps.leaveOutName(nil)
     end
     if not live then
       return

@@ -21,7 +21,7 @@ local function hud()
       local row = view.buffRow(root, def, tooltip, function()
         return { name = "Barricade" }
       end)
-      view.holdable({ row })
+      view.hudLayers({ row })
       return row
     end,
   })
@@ -61,8 +61,8 @@ describe("addedbuffrows", function()
     assert.are.equal(before, fake.live(root))
     -- The world map's hold and the out of combat fade leave the freed row alone.
     fake.writes = 0
-    draw.hold(true, false)
-    draw.hold(false, false)
+    draw.hideHud(true, false)
+    draw.hideHud(false, false)
     draw.fade(0.5)
     draw.fade(1)
     assert.are.equal(0, fake.writes)

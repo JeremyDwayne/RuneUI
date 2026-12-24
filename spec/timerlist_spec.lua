@@ -180,7 +180,7 @@ describe("timerlist", function()
       { layout.at(g, 5) },
     })
     assert.are.same({ x = 0, y = 0, w = 766, h = 42 }, g.bounds)
-    assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, g.hold)
+    assert.are.same({ x = 0, y = 0, w = 250, h = 20 }, g.first)
     local row = timerlist.layout(3, 10, 250, 20, "left", 0, 0, 2)
     assert.are.same({ x = -516, y = 0, w = 766, h = 20 }, row.bounds)
     -- Down and up keep the whole list clear of what it is anchored to.
@@ -262,7 +262,7 @@ describe("timerlist", function()
 
   it("fills a cooling ability's bar as it comes back and counts its seconds down", function()
     local list = timerlist.create(host())
-    local cooling = { { icon = 1, name = "Sunshine", left = 48, full = 60, count = true, rank = 1 } }
+    local cooling = { { icon = 1, name = "Sunshine", left = 48, full = 60, cooling = true, rank = 1 } }
     list.update(cooling, 1, settings())
     local fill = fake.find(function(_, d)
       return d.rgb == 0x2a5fa8

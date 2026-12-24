@@ -888,8 +888,9 @@ local function gateParts(store)
   store.set("appearance", look)
 end
 
--- Every upgrade in the order they run, each on a profile whose saved version is below its to. The sizes and lists a
--- profile drew with are saved before src/settings/barupgrade, which places bars by them.
+-- Every upgrade in the order they run, each on a profile whose saved version is below its to. The first eight save
+-- what a profile drew at, by which src/settings/barupgrade then places its bars, so they run ahead of their numbers.
+-- The rest run in the order of theirs.
 local STEPS = {
   { to = 6, run = keepSizes },
   { to = 7, run = keepAdrenalineText },

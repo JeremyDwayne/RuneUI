@@ -139,9 +139,9 @@ local function addSwatches(canvas, box, before, now, recent)
   end
 end
 
--- rgb at the opacity of held, the colour it is picked over, or solid over one that does not show at all.
-local function replacing(held, rgb)
-  local opacity = colour.opacity(held)
+-- rgb at the opacity of last, the colour it takes the place of, or solid over one that does not show at all.
+local function replacing(last, rgb)
+  local opacity = colour.opacity(last)
   return colour.with(rgb, opacity > 0 and opacity or 100)
 end
 
@@ -210,10 +210,10 @@ local function build(page, setting, opener)
   local over = draw.new(ui.Layer, page.layer)
   draw.size(over, page.w, page.h)
 
-  -- Saves value in place of held, unless it is the same, and keeps a new custom colour among the recent ones.
-  local function commit(value, held)
-    if value ~= held then
-      if type(value) == "number" and colour.plain(value) ~= colour.plain(target.rgbOf(held)) then
+  -- Saves value in place of last, unless it is the same, and keeps a new custom colour among the recent ones.
+  local function commit(value, last)
+    if value ~= last then
+      if type(value) == "number" and colour.plain(value) ~= colour.plain(target.rgbOf(last)) then
         saved.addRecentColour(colour.plain(value))
       end
       target.set(value)
@@ -222,8 +222,8 @@ local function build(page, setting, opener)
 
   -- Saves rgb at the opacity shown.
   local function commitColour(rgb)
-    local held = target.get()
-    commit(replacing(target.rgbOf(held), rgb), held)
+    local last = target.get()
+    commit(replacing(target.rgbOf(last), rgb), last)
   end
 
   -- The value picked, at opacity, percent.
@@ -336,11 +336,11 @@ local function build(page, setting, opener)
   -- Shows what a press at x, y on strips, "square", "hue" or "opacity", picks, on the HUD and, through the page's
   -- redraw, in the popup, unsaved.
   local function pickAt(strips, x, y)
-    local held = target.get()
-    local rgb = target.rgbOf(held)
+    local last = target.get()
+    local rgb = target.rgbOf(last)
     local value = strips == "opacity" and fadedTo(shade.opacityAt(x))
       or replacing(rgb, shade.pick(x, y, rgb, strips == "hue"))
-    if value ~= held then
+    if value ~= last then
       target.set(value, true)
     end
     -- The page redraws the popup only for a new colour, and a hue picked for a grey keeps the one it had.
@@ -358,9 +358,9 @@ local function build(page, setting, opener)
         pickAt(strips, startX + dx, startY + dy)
       end,
       release = function()
-        local held = from
+        local last = from
         from = nil
-        commit(target.get(), held)
+        commit(target.get(), last)
       end,
       cancel = function()
         local value = from

@@ -69,10 +69,10 @@ function cooldownbars.create(deps)
       keys = {}
     end
     if keys[name] == nil then
-      local list, held = {}, saved.shownAbilities(name, style, hands)
+      local list, all = {}, saved.shownAbilities(name, style, hands)
       local least, grow, shared = LEAST[name] or 0, saved.cooldownBar(name).grow, saved.cooldownBar(name).shared
-      elements[name].least = grows.BY_ID[grow].column and math.min(least, #held) or least
-      for _, tileKey in ipairs(held) do
+      elements[name].least = grows.BY_ID[grow].column and math.min(least, #all) or least
+      for _, tileKey in ipairs(all) do
         local key = cooldowns.forHands(tileKey, hands)
         local needs = shared and presets.NEEDS_STYLE[key] or style
         if needs == style and book.available(key) and util.indexOf(list, key) == nil then

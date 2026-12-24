@@ -90,7 +90,7 @@ local function showList(list, settings, models, shown, looks, x)
       e.icon = by.art and by.art.icon or model.icon
       e.name = not by.unnamed and (by.art and by.art.text or model.name) or nil
       e.stacks, e.rank = model.count, i
-      e.left, e.full, e.count = model.remaining, model.cooldown, true
+      e.left, e.full, e.cooling = model.remaining, model.cooldown, true
     end
   end
   local s, t, styles = settings, shown.display.timers, looks.bar.styles

@@ -170,8 +170,7 @@ function labels.rgb(colour)
   return choice and choice.rgb
 end
 
--- A character's width as a share of its text size, as the party grid estimates it, since the client does not
--- measure text.
+-- A character's width as a share of its text size, since the client does not measure text.
 local CHAR_W = 0.7
 
 -- The width text takes at points, as the client does not measure it, erring wide.

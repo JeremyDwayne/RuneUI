@@ -7,8 +7,6 @@ local windowsprites = {}
 
 -- Dynamic children of a component number fewer than this, so its combined id * KEY + dynamic keys a sprite.
 local KEY = 4096
--- How far an alpha may read from the one written: the client holds an alpha in a byte.
-local EPSILON = 0.005
 
 local read = interfaces.read
 local write = interfaces.write
@@ -20,7 +18,7 @@ local written = {}
 
 -- Whether an alpha reads as wanted, or does not read.
 local function near(alpha, wanted)
-  return alpha == nil or math.abs(alpha - wanted) <= EPSILON
+  return alpha == nil or interfaces.sameAlpha(alpha, wanted)
 end
 
 -- Writes look, as paint takes it, to child when it is a sprite, which reads a number spriteID, -1 while a lock blanks
@@ -94,7 +92,7 @@ local function shows(child, alpha)
   local layout = interfaces.layoutOf(child)
   local flat = layout ~= nil
     and (layout.width == 0 and layout.widthParentPc == 0 or layout.height == 0 and layout.heightParentPc == 0)
-  return not flat and read(child, "visible") ~= false and alpha > EPSILON
+  return not flat and read(child, "visible") ~= false and not interfaces.sameAlpha(alpha, 0)
 end
 
 -- The first sprite of combinedID on screen that shows one of sprites, { [sprite] = true }, or nil. held says its alpha

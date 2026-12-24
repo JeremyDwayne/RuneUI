@@ -173,7 +173,7 @@ function cooldownicons.create(ctx, name, listShown)
   -- What a small picture of the icon draws.
   function icons.picture(key)
     local art, shows = saved.tileIcon(shown(key)) or tileicon.DEFAULT, model(key)
-    local background = art.background or tileicon.held(bar(), "background", saved.appearance().hudBorder)
+    local background = art.background or tileicon.forRecord(bar(), "background", saved.appearance().hudBorder)
     return { icon = art.icon or shows.icon, initials = shows.initials, background = background }
   end
 
@@ -270,7 +270,7 @@ function cooldownicons.create(ctx, name, listShown)
       follow = { background = INHERIT, border = INHERIT },
       get = own,
       above = function(field)
-        return tileicon.held(bar(), field, saved.appearance().hudBorder)
+        return tileicon.forRecord(bar(), field, saved.appearance().hudBorder)
       end,
       set = set,
     }))

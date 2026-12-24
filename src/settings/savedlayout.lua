@@ -473,8 +473,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.removeElement(name)
     local anchor = anchors[name]
     local position = s.positions()[name]
-    for child, held in pairs(anchors) do
-      if held.target == name then
+    for child, childAnchor in pairs(anchors) do
+      if childAnchor.target == name then
         if anchor == nil then
           positions[child] = copyPosition(position)
           anchors[child] = nil
@@ -493,8 +493,8 @@ function savedlayout.load(store, windowHeight, windowWidth)
   function s.returnElement(name)
     local anchor = anchors[name]
     for child, default in pairs(savedlayout.DEFAULT_ANCHORS) do
-      local held = anchors[child]
-      if default.target == name and held and anchor and held.target == anchor.target and held.side == anchor.side then
+      local now = anchors[child]
+      if default.target == name and now and anchor and now.target == anchor.target and now.side == anchor.side then
         anchors[child] = copyAnchor(default)
       end
     end

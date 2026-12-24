@@ -133,9 +133,9 @@ function targetbits.tracker(varbit)
       local stacks = result.stacks
       for _, stack in ipairs(counts) do
         -- A mask's lowest bit is where its count starts.
-        local held = (current(stack.base) & stack.mask) // (stack.mask & -stack.mask)
-        if held > 0 then
-          stacks[stack.sprite] = stacks[stack.sprite] == nil and held or nil
+        local count = (current(stack.base) & stack.mask) // (stack.mask & -stack.mask)
+        if count > 0 then
+          stacks[stack.sprite] = stacks[stack.sprite] == nil and count or nil
         end
         if hasBit[stack.sprite] and rest[stack.base] ~= nil then
           rest[stack.base] = rest[stack.base] & ~stack.mask

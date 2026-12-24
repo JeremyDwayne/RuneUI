@@ -62,7 +62,7 @@ function ammoicon.create(root)
   -- Shows the model's icon size pixels square with its top left at x, y, in border, zoomed as settings say but for an
   -- earned buff's, and dimmed while its cooldown runs.
   local function showIcon(model, settings, x, y, size, border, look)
-    local tint, background, shade = UNTINTED, tileicon.held(settings, "background", look.hudBorder), nil
+    local tint, background, shade = UNTINTED, tileicon.forRecord(settings, "background", look.hudBorder), nil
     if model.cooldown ~= nil then
       tint, background, shade = icontile.dimmed(tint, background, 1 - settings.cooling / 100)
     end
@@ -92,7 +92,7 @@ function ammoicon.create(root)
     local blocked = settings.stacks == "blocks" and own.stacks.on and model.max ~= nil and not earned
 
     -- Everything sits this far into the layer, which a border outside the icon draws in.
-    local border = tileicon.held(settings, "border", look.hudBorder)
+    local border = tileicon.forRecord(settings, "border", look.hudBorder)
     local out = icontile.reach(border, size)
     -- The icon's place and the end of what is under it so far, from there.
     local w, h, iconX, foot = size, size, 0, size + out

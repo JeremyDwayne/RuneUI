@@ -151,7 +151,7 @@ function anchorpick.create(edit)
       return
     end
     edit.menu.show(edit.label(name), edit.label(anchor.target), anchor)
-    local r = layout.rect(edit.resolved[name], layout.held(edit.elements[name].bounds))
+    local r = layout.rect(edit.resolved[name], layout.placedPart(edit.elements[name].bounds))
     measure(gauge, r, edit.against[name] or edit.rectOf(anchor.target), anchor.side, anchor.gap)
   end
 
@@ -211,12 +211,12 @@ function anchorpick.create(edit)
     set(landing, "hidden", spot == nil)
     if spot ~= nil then
       local name = subject()
-      local b, held = edit.elements[name].bounds, saved.anchors()[name]
-      local anchor = { side = spot.side, align = spot.align, gap = held and held.gap or 0, offset = 0 }
-      local target = held and edit.against[name] or edit.rectOf(pick.target or held.target)
-      local hold = layout.held(b)
-      local x, y = layout.place(anchor, target, hold.w, hold.h)
-      dashedAt(landing, x + b.x - hold.x, y + b.y - hold.y, b.w, b.h)
+      local b, current = edit.elements[name].bounds, saved.anchors()[name]
+      local anchor = { side = spot.side, align = spot.align, gap = current and current.gap or 0, offset = 0 }
+      local target = current and edit.against[name] or edit.rectOf(pick.target or current.target)
+      local placed = layout.placedPart(b)
+      local x, y = layout.place(anchor, target, placed.w, placed.h)
+      dashedAt(landing, x + b.x - placed.x, y + b.y - placed.y, b.w, b.h)
     end
   end
 

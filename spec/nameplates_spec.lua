@@ -92,9 +92,9 @@ describe("nameplates", function()
         return count
       end
       assert.are.equal(2, named("Aviansie"))
-      n.cover("Aviansie", 402, 288)
+      n.leaveOut("Aviansie", 402, 288)
       assert.are.same({ 1, 1 }, { named("Aviansie"), named("Kree'arra") })
-      n.cover(nil)
+      n.leaveOut(nil)
       assert.are.equal(2, named("Aviansie"))
     end
   )
@@ -107,7 +107,7 @@ describe("nameplates", function()
       n.addNpc(npc("Training dummy", 1, 2, 400, 276))
       n.addNpc(npc("Training dummy", 2, 3, 430, 377))
       n.tick(0, 0)
-      n.cover("Training dummy", 400, 300)
+      n.leaveOut("Training dummy", 400, 300)
       local shown = {}
       n.frame()
       fake.find(function(_, d)

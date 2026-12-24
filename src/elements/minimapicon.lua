@@ -217,7 +217,7 @@ function minimapicon.create(root, deps)
       return
     end
     ring = draw.new(ui.Canvas, root)
-    draw.holdable(ring, true)
+    draw.hudLayer(ring, true)
     local side = SIZE + 2 * RING
     draw.size(ring, side, side)
     local middle, radius = side / 2, side / 2 - RING_LINE

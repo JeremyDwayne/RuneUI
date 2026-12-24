@@ -29,9 +29,9 @@ function tileicon.default(field, shape)
 end
 
 -- The background or border, by field, that record, a cooldown bar's or the ammo icon's settings, gives its icons.
-function tileicon.held(record, field, shape)
-  local held = record[field]
-  return held == "default" and tileicon.default(field, shape) or held
+function tileicon.forRecord(record, field, shape)
+  local value = record[field]
+  return value == "default" and tileicon.default(field, shape) or value
 end
 
 -- The labels a cooldown bar's tiles draw, in the order its page lists them.

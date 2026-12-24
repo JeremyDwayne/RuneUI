@@ -79,7 +79,8 @@ function specials.tracker(abilities)
     if takenOff ~= nil then
       local before = (stored[takenOff] or NO_COOLDOWN)[style]
       local after = (stored[amulet] or NO_COOLDOWN)[style]
-      if after ~= special and (before == special or before == nil and after ~= nil) then
+      local oldHoldsIt, onlyNewIsKnown = before == special, before == nil and after ~= nil
+      if after ~= special and (oldHoldsIt or onlyNewIsKnown) then
         return takenOff
       end
     end

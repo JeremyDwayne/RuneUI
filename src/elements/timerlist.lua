@@ -58,14 +58,14 @@ function timerlist.order(entries, n, longest, grow, sorted)
 end
 
 -- The src/lib/layout cells of a list of count of at most capacity bars, h tall and w wide, that grows the way of grow
--- in lines of up to per from its first bar's top left at x, y from its place. hold is the first bar's box, for a list
+-- in lines of up to per from its first bar's top left at x, y from its place. first is that bar's box, for a list
 -- that grows sideways.
 function timerlist.layout(count, capacity, w, h, grow, x, y, per)
   local g = { count = count, max = capacity, per = per, grow = grow, room = 1, lines = 1, x = x, y = y, w = w, h = h }
   g.stepX, g.stepY, g.margin = w + BESIDE, h + GAP, 0
   layout.cells(g)
   if g.way.x ~= nil then
-    g.hold = { x = x, y = y, w = w, h = h }
+    g.first = { x = x, y = y, w = w, h = h }
   end
   return g
 end
@@ -113,7 +113,7 @@ local function fillWidth(s, since)
     return 0
   end
   local share
-  if s.count then
+  if s.cooling then
     share = 1 - math.max(0, s.remaining - since) / s.full
   else
     share = math.max(s.remaining - math.min(since, util.TICK), s.floor) / s.full
@@ -160,18 +160,18 @@ function timerlist.create(element, hover, debuffs)
   local slots = {}
   local count = 0
   local moving, flashing = 0, false
-  local held, sorted = {}, {}
+  local unsorted, sorted = {}, {}
   local list = {}
 
   -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the
   -- src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill colour,
   -- edge its own icon border, debuff whether that is a debuff's, mark, border and width a src/elements/highlight round
   -- the icon, and flash the colour it flashes in now or nil. left and full are seconds at the server tick, floor the
-  -- least left can be before the next. count marks a cooling ability, which fills and counts down, and missing a Keep
-  -- up buff that is not running.
+  -- least left can be before the next. cooling marks an ability on cooldown, which fills and counts down, and missing
+  -- a Keep up buff that is not running.
   function list.entry(i)
-    held[i] = held[i] or {}
-    return held[i]
+    unsorted[i] = unsorted[i] or {}
+    return unsorted[i]
   end
 
   -- Shows the first n entries, sorted by time left, and returns whether the element's bounds or origin changed.
@@ -180,7 +180,7 @@ function timerlist.create(element, hover, debuffs)
   -- its own, x and y, the first bar's place, width, that of a bar in place of t's, capacity, the most bars, and since,
   -- the seconds from the server tick the entries were read at.
   function list.show(n, settings)
-    timerlist.order(held, n, settings.t.longest, settings.t.grow, sorted)
+    timerlist.order(unsorted, n, settings.t.longest, settings.t.grow, sorted)
     return list.update(sorted, n, settings)
   end
 
@@ -190,7 +190,7 @@ function timerlist.create(element, hover, debuffs)
     local w, h = settings.width or t.width, t.height
     local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y, t.barsPer)
     local b = g.bounds
-    local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h, g.hold)
+    local moved = hudparts.setBounds(element, b.x, b.y, b.w, b.h, g.first)
     moved = hudparts.setOrigin(element, g.originX, g.originY) or moved
     draw.size(layer, g.layerW, g.layerH)
 
@@ -246,8 +246,8 @@ function timerlist.create(element, hover, debuffs)
       set(s.fill, "rgb", e.rgb or settings.rgb)
       pos(s.fill, sx + barX + lead, sy + trackY + edge)
       s.fillH = trackH - 2 * edge
-      s.inner, s.remaining, s.full, s.floor, s.count, s.missing =
-        w - barX - lead - edge, e.left, e.full, e.floor or 0, e.count, e.missing
+      s.inner, s.remaining, s.full, s.floor, s.cooling, s.missing =
+        w - barX - lead - edge, e.left, e.full, e.floor or 0, e.cooling, e.missing
       if s.remaining ~= nil and s.full ~= nil then
         moving = moving + 1
       end
@@ -261,9 +261,9 @@ function timerlist.create(element, hover, debuffs)
       pos(s.name, sx + textX, sy)
       draw.size(s.name, nameW, textH)
       styleFont(s.name, text.name.font, look, false, text.name.rgb)
-      local timeShown = text.time.on and (e.count or e.text ~= nil)
+      local timeShown = text.time.on and (e.cooling or e.text ~= nil)
       set(s.time, "hidden", not timeShown)
-      if e.count then
+      if e.cooling then
         s.second = nil
         showSeconds(s, since)
       elseif timeShown then
@@ -307,7 +307,7 @@ function timerlist.create(element, hover, debuffs)
       local s = slots[i]
       if s.remaining ~= nil and s.full ~= nil then
         showFill(s, since)
-        if s.count then
+        if s.cooling then
           showSeconds(s, since)
         end
       end

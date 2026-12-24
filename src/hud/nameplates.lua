@@ -78,7 +78,7 @@ function nameplates.create(root, deps)
   local selfKey = nil
   local showPlayers, showNpcs = false, false
   -- The target's name and where its nameplate stands, or nil with none.
-  local covered, coverX, coverY = nil, 0, 0
+  local targetName, targetX, targetY = nil, 0, 0
 
   local n = {}
 
@@ -275,8 +275,8 @@ function nameplates.create(root, deps)
 
   -- Leaves out the target's own name, that of the NPC called name nearest x, y, where its nameplate stands. nil for no
   -- target.
-  function n.cover(name, x, y)
-    covered, coverX, coverY = name, x, y
+  function n.leaveOut(name, x, y)
+    targetName, targetX, targetY = name, x, y
   end
 
   -- Finds where entry's name goes, over its head when wanted.
@@ -303,9 +303,9 @@ function nameplates.create(root, deps)
       for _, entry in ipairs(npcs.list) do
         locate(entry, (entry.near or entry.tier == "boss") and not deps.npcHidden(entry.name))
       end
-      local own = covered ~= nil and nearestNamed(npcs.list, covered, coverX, coverY)
-      if own then
-        own.x = nil
+      local target = targetName ~= nil and nearestNamed(npcs.list, targetName, targetX, targetY)
+      if target then
+        target.x = nil
       end
       for _, entry in ipairs(npcs.list) do
         plates.draw(entry, look[entry.tier])

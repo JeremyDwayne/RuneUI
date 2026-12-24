@@ -200,8 +200,8 @@ end
 local function targetModel(sprite, timers, stacks)
   local timer = timers and timers[sprite]
   local m = timer and timedModel(sprite, timer) or { sprite = sprite }
-  local held = stacks and stacks[sprite]
-  m.stacks = held and tostring(held)
+  local count = stacks and stacks[sprite]
+  m.stacks = count and tostring(count)
   return m
 end
 

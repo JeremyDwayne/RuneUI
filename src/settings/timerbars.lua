@@ -84,9 +84,9 @@ end
 -- src/settings/tileicon's, with a square border whatever Global settings picks, or as a debuff's border when debuff is
 -- true.
 function timerbars.tile(record, field, debuff)
-  local held = record and record[field] or "default"
-  if held ~= "default" then
-    return held
+  local value = record and record[field] or "default"
+  if value ~= "default" then
+    return value
   end
   return debuff and field == "border" and tileborder.DEBUFF or tileicon.default(field, "square")
 end

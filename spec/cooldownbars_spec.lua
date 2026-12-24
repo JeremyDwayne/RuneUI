@@ -61,7 +61,7 @@ local function setup()
     },
     create = function()
       local bar = view.cooldownBar(h.root, tooltip)
-      view.holdable({ bar })
+      view.hudLayers({ bar })
       return bar
     end,
   })

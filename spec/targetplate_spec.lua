@@ -36,7 +36,7 @@ local function create()
         return client.at[1] - 100, client.at[2] - 67, 200, 67, client.docked
       end
     end,
-    cover = function(name)
+    leaveOutName = function(name)
       client.covered = name
     end,
   })

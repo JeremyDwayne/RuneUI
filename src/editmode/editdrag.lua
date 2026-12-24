@@ -116,7 +116,8 @@ function editdrag.create(edit, typed)
     local anchor = saved.anchors()[o.name]
     if anchor ~= nil then
       local target = edit.against[o.name] or edit.rectOf(anchor.target)
-      local captured = layout.capture(layout.rect(to, layout.held(o.element.bounds)), target, anchor.side, anchor.align)
+      local captured =
+        layout.capture(layout.rect(to, layout.placedPart(o.element.bounds)), target, anchor.side, anchor.align)
       captured.target, captured.follow = anchor.target, anchor.follow
       saved.setAnchor(o.name, captured)
     else

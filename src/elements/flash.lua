@@ -68,11 +68,11 @@ end
 -- comes back counts as first seen.
 function flash.forget(states, models, count, field)
   for key in pairs(states) do
-    local held = false
+    local shown = false
     for i = 1, count do
-      held = held or models[i][field] == key
+      shown = shown or models[i][field] == key
     end
-    if not held then
+    if not shown then
       states[key] = nil
     end
   end

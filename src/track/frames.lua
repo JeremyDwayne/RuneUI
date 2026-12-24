@@ -315,18 +315,18 @@ function frames.resources(reads, markers)
     models.familiarPoints = familiarBar(reads.familiar.points, frames.FAMILIAR_POINTS)
   end
   for _, spender in ipairs(frames.SPENDERS) do
-    local held = reads.spenders[spender.var] or 0
+    local stacks = reads.spenders[spender.var] or 0
     local worn = spender.weapons == nil or reads.wearing ~= nil and reads.wearing[spender.key] == true
-    if worn or held > 0 then
+    if worn or stacks > 0 then
       local max = reads.lantern and spender.lanternMax or spender.max
-      if spender.berserkMax ~= nil and (reads.berserk or held > max) then
+      if spender.berserkMax ~= nil and (reads.berserk or stacks > max) then
         max = spender.berserkMax
       end
       if spender.balanceMax ~= nil and reads.balance then
         max = spender.balanceMax
       end
       local perCast = spender.perCast or max
-      local count = math.min(held, max)
+      local count = math.min(stacks, max)
       local row = {
         key = spender.key,
         count = count,

@@ -204,7 +204,7 @@ function meter.create(root, deps)
     local inner = w - 2 * PAD
     local fight = model ~= nil
     local measured = fight and model.damage ~= nil
-    local open = fight and not measured
+    local unmeasured = fight and not measured
 
     set(name, "content", fight and model.name ~= "" and model.name or TITLE)
     button.place(w - PAD - BUTTON_W)
@@ -225,7 +225,7 @@ function meter.create(root, deps)
     set(name, "hidden", not shows.meterName.on)
     set(time, "hidden", not shows.meterTime.on)
     set(rate, "hidden", not measured or not shows.meterRate.on)
-    set(total, "hidden", open or not shows.meterTotal.on)
+    set(total, "hidden", unmeasured or not shows.meterTotal.on)
     if measured then
       local per = settings.meterRate
       set(rate, "content", fights.short(model[per]) .. " " .. per)
@@ -245,7 +245,7 @@ function meter.create(root, deps)
     size(line, inner, 1)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
     pos(corner, w - GRIP, h - GRIP)
-    drawWarnings(w, h, open and MISSING[model.missing] or nil, preciseY, preciseH)
+    drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
     rows.show(w, h, rowsY, abilities, fit)
     return moved
   end

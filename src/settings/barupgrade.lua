@@ -201,19 +201,19 @@ local function reanchor(anchors, order, strip)
   end
 
   -- The bar that takes the old element's own anchor, which the rest hang from in both directions.
-  local held = anchors.resource
+  local anchor = anchors.resource
   local start, align = "resource", "center"
-  if held ~= nil then
-    if held.side == "bottom" then
-      start, align, held.gap = first, held.align, held.gap + topRoom
-    elseif held.side == "top" then
-      start, align, held.gap = last, held.align, held.gap + bottomRoom
+  if anchor ~= nil then
+    if anchor.side == "bottom" then
+      start, align, anchor.gap = first, anchor.align, anchor.gap + topRoom
+    elseif anchor.side == "top" then
+      start, align, anchor.gap = last, anchor.align, anchor.gap + bottomRoom
     else
-      held.offset = held.offset + shifts[held.align]
+      anchor.offset = anchor.offset + shifts[anchor.align]
     end
   end
   anchors.resource = nil
-  anchors[start] = held
+  anchors[start] = anchor
   local at = 1
   while order[at] ~= start do
     at = at + 1

@@ -407,7 +407,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
     layout.widen(line, math.max(0, reach - MARGIN))
     row.lineH = shown.size + foot
     local b = line.bounds
-    local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.hold)
+    local moved = hudparts.setBounds(row, b.x, b.y, b.w, b.h, line.first)
     moved = hudparts.setOrigin(row, line.originX, line.originY) or moved
     -- A label moved under its icon has the bar's room whether or not the bar shows.
     draw.size(layer, line.layerW, line.layerH + math.max(0, BAR_SPACE - foot))

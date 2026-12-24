@@ -230,7 +230,7 @@ describe("cooldownbar", function()
     local tiles = readyTiles(3)
     tiles[2] = { key = "MAGIC_BLAST", name = "Blast", initials = "BLA", icon = 13309, keybind = "Q", remaining = 3.6 }
     local g = cooldownBar()
-    view.holdable({ g })
+    view.hudLayers({ g })
     g.update(tiles)
     local alphas = {}
     for _, c in ipairs(fake.created) do
@@ -1093,7 +1093,7 @@ describe("cooldownbar", function()
   it("shows no tooltip on Shift for a tile under the mouse while the HUD is held hidden", function()
     local tooltip = view.tooltip(fake.component(), true)
     local g = cooldownBar(36, 7, "down", fake.component(), tooltip)
-    view.holdable({ g })
+    view.hudLayers({ g })
     g.update({ { key = "A", name = "Blast", initials = "B", ready = true } })
     fake.hook(
       fake.find(function(c, d)
@@ -1101,10 +1101,10 @@ describe("cooldownbar", function()
       end),
       "ONMOUSEOVER"
     )
-    draw.hold(true)
+    draw.hideHud(true)
     tooltip.shift(true)
     assert.is_nil(samples.label("Blast"))
-    draw.hold(false)
+    draw.hideHud(false)
   end)
 
   it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()

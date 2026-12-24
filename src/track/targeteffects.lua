@@ -118,11 +118,11 @@ function targeteffects.tracker(varbit)
     end
   end
 
-  -- Runs each server tick after onTick, with held(item) giving how many of an item the backpack holds, or nil while it
-  -- does not read. One fewer is one thrown at the target, as the game names no just-used ability for a throw.
-  function tracker.onPack(held)
+  -- Runs each server tick after onTick, with packCount(item) giving how many of an item the backpack holds, or nil
+  -- while it does not read. One fewer is one thrown at the target, as the game names no just-used ability for a throw.
+  function tracker.onPack(packCount)
     for _, debuff in ipairs(THROWN) do
-      local now = held(debuff.item)
+      local now = packCount(debuff.item)
       if now ~= nil then
         if packed[debuff.item] == now + 1 then
           used(debuff.cause, tick + debuff.cloud)
@@ -210,10 +210,10 @@ function targeteffects.tracker(varbit)
     if stacks == counted then
       return
     end
-    for sprite, held in pairs(stacks) do
+    for sprite, now in pairs(stacks) do
       local entry, def = shown[sprite], TIMED[sprite]
-      if primed and entry ~= nil and def ~= nil and def.cap ~= nil and held > (counted[sprite] or 0) then
-        entry.start, entry.ticks = tick, held < def.cap and def.ticks or nil
+      if primed and entry ~= nil and def ~= nil and def.cap ~= nil and now > (counted[sprite] or 0) then
+        entry.start, entry.ticks = tick, now < def.cap and def.ticks or nil
         timers = nil
       end
     end
@@ -222,12 +222,12 @@ function targeteffects.tracker(varbit)
 
   -- Runs each server tick after onTick, with the NPCTARGET read and the debuffs the target frame shows. Only debuffs
   -- seen on a target are known: one applied or renewed while the player looks at another keeps its old timer.
-  function tracker.observe(uid, sprites)
-    if uid ~= target then
+  function tracker.observe(targetID, sprites)
+    if targetID ~= target then
       leave()
-      target = uid
-      recalled = remembered[uid]
-      remembered[uid] = nil
+      target = targetID
+      recalled = remembered[targetID]
+      remembered[targetID] = nil
       recalledAt = tick
       shown = {}
       count = 0

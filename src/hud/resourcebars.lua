@@ -74,7 +74,7 @@ function resourcebars.create(deps)
     local grouped = false
     for _, def in ipairs(bardefs.BARS) do
       local bar, element, model = saved.resourceBars()[def.name], elements[def.name], models[def.name]
-      local shows = state
+      local ruleState = state
       local alone = def.kind ~= "stacks" or saved.stackAlone(def.name)
       away[def.name] = model == nil or model.kept == true
       if def.kind == "stacks" then
@@ -83,22 +83,21 @@ function resourcebars.create(deps)
           saved.seeBar(def.name)
         end
         if other then
-          shows, model = edited, standIn(def)
+          ruleState, model = edited, standIn(def)
         end
       end
       if state.configuring and alone and def.kind ~= "cast" and (model == nil or model.kept) then
         model = standIn(def)
       end
-      local here = on.resourceBars and bar.on and present(def, bar, model, shows)
+      local here = on.resourceBars and bar.on and present(def, bar, model, ruleState)
       element.inUse = here and alone
       grouped = grouped or here and not alone
+      local passes = (model ~= nil or def.kind ~= "fill") and showrules.passes(bar.rule, ruleState)
       local changed
-      if not here then
-        changed = element.conceal(false)
-      elseif model == nil and def.kind == "fill" or not showrules.passes(bar.rule, shows) then
-        changed = element.conceal(true)
-      else
+      if here and passes then
         changed = element.show(model)
+      else
+        changed = element.conceal(here)
       end
       moved = changed or moved
     end

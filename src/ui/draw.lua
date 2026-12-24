@@ -100,17 +100,16 @@ local function assign(obj, field, value)
   obj[field] = value
 end
 
--- Layers draw.hold covers, each with the hidden state its element last set, and whether they are held hidden.
--- A steady layer is held only when every layer is, and never fades.
-local holdable = setmetatable({}, { __mode = "k" })
+-- The HUD elements' root layers, given to draw.hudLayer, each with the hidden state its element last set, and which of
+-- them are steady. draw.hideHud hides the others while hudHidden, and the steady ones only while allHidden.
+local hudLayers = setmetatable({}, { __mode = "k" })
 local steady = setmetatable({}, { __mode = "k" })
-local holding = false
-local holdingAll = false
+local hudHidden = false
+local allHidden = false
 -- draw.conceal layers, hidden whatever their element sets.
 local concealed = setmetatable({}, { __mode = "k" })
--- Each component built through draw.new and its parent, so draw.fade finds the components under a holdable
--- layer. Each component's root, the holdable layer it sits under or false, is cached until the next
--- draw.holdable.
+-- Each component built through draw.new and its parent, so draw.fade finds the components under a HUD layer. Each
+-- component's root, the HUD layer it sits under or false, is cached until the next draw.hudLayer.
 local parents = setmetatable({}, { __mode = "k" })
 local roots = setmetatable({}, { __mode = "k" })
 -- The alpha each component was last given through draw.set, before draw.fade scales it, and the fade level.
@@ -129,14 +128,14 @@ function draw.screen(c)
   return c
 end
 
--- The holdable layer obj sits under, or false when it sits under none or under a steady one.
+-- The HUD layer obj sits under, or false when it sits under none or under a steady one.
 local function rootOf(obj)
   local root = roots[obj]
   if root == nil then
     root = false
     local c = obj
     while c ~= nil do
-      if holdable[c] ~= nil then
+      if hudLayers[c] ~= nil then
         root = not steady[c] and c
         break
       end
@@ -165,8 +164,8 @@ local function write(obj, field, value, raw)
   if fields[field] == value then
     return
   end
-  -- Held first, as the client can report the write to a hook, such as a text field's, before it returns.
-  local held = fields[field]
+  -- Kept first, as the client can report the write to a hook, such as a text field's, before it returns.
+  local last = fields[field]
   fields[field] = value
   local ok, err = pcall(assign, obj, field, value)
   if ok then
@@ -183,7 +182,7 @@ local function write(obj, field, value, raw)
       write(floats[obj], field, value)
     end
   else
-    fields[field] = held
+    fields[field] = last
     if not warned[field] then
       warned[field] = true
       log("cannot set " .. field .. ":", err)
@@ -198,18 +197,17 @@ end
 
 -- Writes a component property unless it already holds value, logging the first failure per property. An "rgb" can be a
 -- see-through src/lib/colour, which scales the component's alpha. A draw.edgedText label's edge copies take the same
--- write while its edge is on. A layer given to draw.holdable
--- stays hidden while draw.hold holds it, and takes the hidden state set meanwhile once released. A component
--- under a holdable layer takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
+-- write while its edge is on. A HUD layer stays hidden while draw.hideHud hides it, and then takes the hidden state set
+-- meanwhile. A component under one takes its alpha scaled by the draw.fade level. Runs on every redraw, so it passes
 -- assign to pcall rather than building a closure per write.
 function draw.set(obj, field, value)
   local raw = value
-  if field == "hidden" and holdable[obj] ~= nil then
-    holdable[obj] = value
+  if field == "hidden" and hudLayers[obj] ~= nil then
+    hudLayers[obj] = value
     if steady[obj] then
-      value = value or holdingAll
+      value = value or allHidden
     else
-      value = value or holding
+      value = value or hudHidden
     end
     value = value or concealed[obj] == true
   elseif field == "rgb" then
@@ -346,14 +344,14 @@ function draw.room(root, n)
   return built >= n
 end
 
--- Lets draw.hold hide layer, an element's root layer, whose hidden state the element sets through draw.set,
--- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and is
--- hidden only when draw.hold holds every layer. A layer added during a hold hides at once.
-function draw.holdable(layer, isSteady)
-  holdable[layer] = writtenFor(layer).hidden == true
+-- Lets draw.hideHud hide layer, an element's root layer, whose hidden state the element sets through draw.set,
+-- and draw.fade fade every component built on it through draw.new. A layer given as steady never fades and hides only
+-- when every layer does. One added while the HUD is hidden hides at once.
+function draw.hudLayer(layer, isSteady)
+  hudLayers[layer] = writtenFor(layer).hidden == true
   steady[layer] = isSteady or nil
   roots = setmetatable({}, { __mode = "k" })
-  draw.set(layer, "hidden", holdable[layer])
+  draw.set(layer, "hidden", hudLayers[layer])
 end
 
 -- Whether c is layer or sits under it.
@@ -380,7 +378,7 @@ function draw.drop(c)
   c:Destroy()
 end
 
--- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hold and draw.fade.
+-- Destroys layer, an element's root layer, with everything on it, and drops them from draw.hideHud and draw.fade.
 function draw.destroy(layer)
   local gone = {}
   for c in pairs(parents) do
@@ -391,7 +389,7 @@ function draw.destroy(layer)
   for _, c in ipairs(gone) do
     parents[c] = nil
   end
-  holdable[layer], steady[layer] = nil, nil
+  hudLayers[layer], steady[layer] = nil, nil
   roots = setmetatable({}, { __mode = "k" })
   if floats[layer] ~= nil then
     floats[layer]:Destroy()
@@ -419,32 +417,32 @@ function draw.fadeLayer(layer, level)
   end
 end
 
--- Hides every draw.holdable layer but the steady ones while held is true, and those too while all is true, and
--- gives each back its own hidden state once false. Writes nothing when neither changed.
-function draw.hold(held, all)
+-- Hides every HUD layer but the steady ones while hides is true, and those too while all is true, and gives each back
+-- its own hidden state once false. Writes nothing when neither changed.
+function draw.hideHud(hides, all)
   all = all == true
-  if held == holding and all == holdingAll then
+  if hides == hudHidden and all == allHidden then
     return
   end
-  holding, holdingAll = held, all
-  for layer, hidden in pairs(holdable) do
+  hudHidden, allHidden = hides, all
+  for layer, hidden in pairs(hudLayers) do
     if steady[layer] then
       write(layer, "hidden", hidden or all or concealed[layer] == true)
     else
-      write(layer, "hidden", hidden or held or concealed[layer] == true)
+      write(layer, "hidden", hidden or hides or concealed[layer] == true)
     end
   end
 end
 
--- Hides layer, a draw.holdable one, whatever its element sets while on is true, and gives it back the state
--- draw.hold and its element give it once false.
+-- Hides layer, a HUD layer, whatever its element sets while on is true, and gives it back the state draw.hideHud and
+-- its element give it once false.
 function draw.conceal(layer, on)
   concealed[layer] = on or nil
-  local held = steady[layer] and holdingAll or not steady[layer] and holding
-  write(layer, "hidden", holdable[layer] == true or held or on == true)
+  local hides = steady[layer] and allHidden or not steady[layer] and hudHidden
+  write(layer, "hidden", hudLayers[layer] == true or hides or on == true)
 end
 
--- Draws every component under a draw.holdable layer at level, from 0 to 1, times the alpha its element gave
+-- Draws every component under a HUD layer at level, from 0 to 1, times the alpha its element gave
 -- it, and at that alpha again once level is 1. A layer's alpha does not fade its children, so each component
 -- takes its own. Writes nothing when level is unchanged.
 function draw.fade(level)
@@ -806,11 +804,11 @@ end
 -- Whether these values differ from those last given for owner, a component or the table of an icon's or a cell's parts.
 -- What paints or measures from them returns at once for false, so a redraw with nothing changed does neither.
 function draw.stale(owner, ...)
-  local held, stale = writtenFor(owner), false
+  local last, stale = writtenFor(owner), false
   for i = 1, select("#", ...) do
     local value = select(i, ...)
-    if held[i] ~= value then
-      held[i], stale = value, true
+    if last[i] ~= value then
+      last[i], stale = value, true
     end
   end
   return stale

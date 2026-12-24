@@ -190,11 +190,11 @@ describe("minimapicon", function()
     -- It hides with the button, as the world map opens or the player turns the button off.
     icon.mark(true)
     ring = fake.created[#fake.created]
-    draw.holdable(icon.layer, true)
+    draw.hudLayer(icon.layer, true)
     local hidden = {}
-    draw.hold(true, true)
+    draw.hideHud(true, true)
     hidden[1] = ring.hidden == true
-    draw.hold(false)
+    draw.hideHud(false)
     hidden[2] = ring.hidden == true
     icon.update(settings({ minimapButton = false }), BOX)
     hidden[3] = ring.hidden == true

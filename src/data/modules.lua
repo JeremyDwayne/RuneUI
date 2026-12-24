@@ -90,16 +90,16 @@ end
 -- Fills into with what the client is read for, from on, a modules.state result, and returns it. rowTarget is whether a
 -- buff row the player added holds a debuff on the target, and barTarget whether a cooldown bar shows one's time.
 function modules.reads(on, into, rowTarget, barTarget)
-  local held = on.buffRows and rowTarget or on.cooldownBars and barTarget
+  local iconShowsIt = on.buffRows and rowTarget or on.cooldownBars and barTarget
   -- The target's nameplate shows only while the target frame has the game's panel hidden.
   local plate = on.targetPlate and on.targetFrame
   -- Lifepoints, prayer and name, which the party grid's own cell and the names over heads use too.
   into.player = on.playerFrame or on.party or on.nameplates
   -- The target's name, which the names over heads leave out while its panel shows it, lifepoints and panel. Whether
   -- there is a target is always read.
-  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or held
+  into.target = on.targetFrame or on.targetDebuffs or on.meter or on.enemyNames or iconShowsIt
   -- The target's debuffs and their timers.
-  into.effects = on.targetDebuffs or plate or held
+  into.effects = on.targetDebuffs or plate or iconShowsIt
   -- Adrenaline, stacks and the familiar. Cooldown icons count stacks too.
   into.resources = on.resourceBars or on.cooldownBars
   -- The action bars' slots, and the ability being channelled.

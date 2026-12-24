@@ -32,12 +32,12 @@ function fights.parseTotal(text)
   if number == nil then
     return nil
   end
-  local form = suffix ~= "" and "rounded" or commas > 0 and "precise" or nil
-  return math.floor(number * (MULTIPLIERS[suffix] or 1) + 0.5), form
+  local format = suffix ~= "" and "rounded" or commas > 0 and "precise" or nil
+  return math.floor(number * (MULTIPLIERS[suffix] or 1) + 0.5), format
 end
 
 -- A whole number as the meter shows it: as it is below a thousand, then to three figures at most with K or M,
--- rounded down so it never overstates.
+-- rounded down so it never overstates. src/track/frames formatAmount is the longer one of lifepoints.
 function fights.short(number)
   if number < 1000 then
     return string.format("%d", number)
@@ -144,7 +144,7 @@ function fights.tracker()
   local total = nil
   local fresh = false
   -- Whether the total last read as "rounded" or "precise", nil until one says.
-  local form = nil
+  local format = nil
   -- The fight in progress, or the last one.
   local fight = nil
   local idle = 0
@@ -187,11 +187,11 @@ function fights.tracker()
     return fight.counted + math.max(total - fight.baseline, 0)
   end
 
-  -- Takes a total read while shown, with how it reads. A total that changed between rounded and precise is the
-  -- Metrics setting changing, not damage: the fight keeps what it had and counts on from the new reading. A drop
-  -- is a reset of Metrics, which keeps what the fight had and counts on from the new total.
-  local function measure(value, read)
-    local reformed = read ~= nil and form ~= nil and read ~= form
+  -- Takes a total read while shown, with the format it reads in. A total that changed between rounded and precise is
+  -- the Metrics setting changing, not damage: the fight keeps what it had and counts on from the new reading. A drop is
+  -- a reset of Metrics, which keeps what the fight had and counts on from the new total.
+  local function measure(value, readFormat)
+    local reformed = readFormat ~= nil and format ~= nil and readFormat ~= format
     if fight.baseline == nil then
       if fight.active then
         fight.baseline = value
@@ -209,7 +209,7 @@ function fights.tracker()
       fight.lastActive = now
     end
     total = value
-    form = read or form
+    format = readFormat or format
     fresh = true
   end
 
@@ -251,7 +251,7 @@ function fights.tracker()
 
   -- Why the fight shows no damage: "closed" for Metrics closed, "column" for open with no damage column, and "missed"
   -- for a fight that ended and can no longer be measured.
-  local function missing(reads)
+  local function whyNoDamage(reads)
     if reads.open then
       return "column"
     end
@@ -308,8 +308,8 @@ function fights.tracker()
 
     local ended = nil
     if fight.active and idle >= fights.GRACE then
-      local held = fight.bossName ~= nil and reads.boss == fight.bossName and idle < fights.BOSS_HOLD
-      if not held then
+      local bossStays = fight.bossName ~= nil and reads.boss == fight.bossName and idle < fights.BOSS_HOLD
+      if not bossStays then
         fight.active = false
         sinceEnd = 0
         ended = finished()
@@ -321,7 +321,7 @@ function fights.tracker()
     local ticks = last - fight.start + 1
     local counted = last - fight.from + 1
     local dealt = damage()
-    local why = dealt == nil and missing(reads) or nil
+    local why = dealt == nil and whyNoDamage(reads) or nil
     if model.ticks ~= ticks or model.damage ~= dealt or model.missing ~= why then
       changed = true
     end

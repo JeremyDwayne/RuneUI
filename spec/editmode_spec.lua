@@ -362,7 +362,7 @@ describe("edit mode", function()
     local elements = enterEditMode()
     removeAnchor("Rotation, left, 0")
     local player = elements.player
-    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    player.bounds.first = { x = 100, y = 0, w = 30, h = 30 }
     fake.press("Anchor")
     fake.hook(overlayOf(elements.rotation), "ONCLICK")
     fake.hook(spotAt("top", "left"), "ONMOUSEOVER")
@@ -589,7 +589,7 @@ describe("edit mode", function()
   it("measures the gap of a row that grows over its target from the icon it grows from", function()
     local elements = enterEditMode()
     local player = elements.player
-    player.bounds.hold = { x = 0, y = 0, w = 30, h = 30 }
+    player.bounds.first = { x = 0, y = 0, w = 30, h = 30 }
     click(player)
     fake.hook(field("Spacing"), "ONCONTENTCHANGED", ui.InputFieldActionResult.CONTENT_CHANGE, "60")
     local gauge = fake.find(function(_, d)
@@ -781,7 +781,7 @@ describe("edit mode", function()
   it("drops a row that grows from one icon where the cursor leaves it, anchored by that icon", function()
     local elements, saved = enterEditMode()
     local player = elements.player
-    player.bounds.hold = { x = 100, y = 0, w = 30, h = 30 }
+    player.bounds.first = { x = 100, y = 0, w = 30, h = 30 }
     local x, y = player.layer.x, player.layer.y
     local tint = grab(player)
     fake.mouse.x, fake.mouse.y = 280, 310

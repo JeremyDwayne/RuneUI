@@ -55,6 +55,7 @@ interfaces.FRAME_CONTENTS = pieces(
   id.Sprite.RS3_LEGACY_CHILD_CONTENT_TILE
 )
 
+-- The client's ids, for the rest of this file, which note in interfaces.missing each name the client lacks.
 local id = {
   Component = recorded("Component"),
   Interface = recorded("Interface"),
@@ -347,6 +348,12 @@ end
 -- building a closure per write.
 function interfaces.write(obj, field, value)
   pcall(assign, obj, field, value)
+end
+
+-- Whether two alphas are one to the client: it holds an alpha in a byte, so one reads back up to 1/255 from what was
+-- written.
+function interfaces.sameAlpha(alpha, other)
+  return math.abs(alpha - other) <= 0.005
 end
 
 -- The fields of a game component's position and size: offsets, and shares of its parent's size and of its own.

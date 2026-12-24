@@ -35,8 +35,6 @@ local DARK_EDGE = draw.opaque(style.DARK_TEXT)
 local SLOT_W = 20
 local BESIDE = 2
 local LEADER = 12
--- A character's width in a name or number, as a share of its text size.
-local CHAR_W = 0.7
 -- The opacity of a cell whose member is out of view.
 local FAR_ALPHA = 0.45
 -- The "Group window closed" line under the grid.
@@ -56,7 +54,7 @@ end
 -- Whether Auto draws content dark over the cell at p, w wide and filled to fill, in text of points size in a label's
 -- box, { x, w, column } from the cell's left edge, aligned to its column.
 local function darkOver(p, fill, w, box, content, points)
-  local textW = #content * points * CHAR_W
+  local textW = labels.width(content, points)
   local left = box.x + (box.w - textW) * box.column / 2
   return hudparts.darkText(p, fill, math.max(0, left / w), math.min(1, (left + textW) / w))
 end

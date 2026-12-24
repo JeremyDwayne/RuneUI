@@ -20,20 +20,20 @@ alerts.FIELDS = {
   alertFlash = fields.colour({ "default", "none" }, "default"),
 }
 
--- Whether held, a value of field, draws nothing.
-local function isOff(field, held)
-  return field == "alertBorder" and held.width == 0 or held == "none"
+-- Whether value, one of field's, draws nothing.
+local function isOff(field, value)
+  return field == "alertBorder" and value.width == 0 or value == "none"
 end
 
 -- What an icon draws for field, "alertBorder" or "alertFlash", nil for nothing. art is its src/settings/tileicon record
 -- and row its row's or bar's src/settings/timerbars one, either nil, shared what alerts.shared gives, and kept whether
 -- the player keeps the buff up, without which shared does not count.
 function alerts.of(field, kept, art, row, shared)
-  local held = art and art[field] or row and row[field] or "default"
-  if held == "default" then
-    held = kept and shared[field] or alerts.OFF[field]
+  local value = art and art[field] or row and row[field] or "default"
+  if value == "default" then
+    value = kept and shared[field] or alerts.OFF[field]
   end
-  return not isOff(field, held) and held or nil
+  return not isOff(field, value) and value or nil
 end
 
 -- Both fields as Global settings sets them, from the saved appearance.
@@ -45,12 +45,12 @@ function alerts.shared(appearance)
   return shared
 end
 
--- held, a value of field, as a colour, see-through when it draws nothing.
-function alerts.rgb(field, held)
-  if isOff(field, held) then
+-- value, one of field's, as a colour, see-through when it draws nothing.
+function alerts.rgb(field, value)
+  if isOff(field, value) then
     return colour.with(0, 0)
   end
-  return field == "alertBorder" and held.colour or held
+  return field == "alertBorder" and value.colour or value
 end
 
 return alerts

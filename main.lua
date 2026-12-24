@@ -12,7 +12,7 @@
 -- src holds one folder per layer, each requiring only itself and those before it:
 --   lib       helpers on plain values
 --   data      game facts, such as the combat buffs
---   track     turns var changes and tick reads into what the HUD shows
+--   track     turns var changes and tick reads into what the HUD shows, with the facts that only that needs
 --   settings  everything saved, with its defaults and checks
 --   game      the only code that reads the game or writes to its interfaces
 --   ui        drawing and controls
@@ -135,7 +135,7 @@ local plate = targetplate.create(bottom, {
   hides = hides,
   info = iconNames.info,
   place = adapter.targetPlace,
-  cover = names.cover,
+  leaveOutName = names.leaveOut,
 })
 
 -- Every element edit mode places, by name.
@@ -202,8 +202,8 @@ local minimapIcon = minimapicon.create(hud, {
   end,
 })
 
--- Whether the world map is open, COMBATV2_PLAYER_IS_IN_COMBAT as last read, nil while unread, whether the player has a
--- target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
+-- Whether the world map is open, whether the player is in a fight, nil while nothing needs that read, whether the
+-- player has a target, and whether the HUD draws src/track/samplefight in place of the player's own fight.
 local state = { mapOpen = adapter.mapOpen(), inCombat = nil, hasTarget = false, sample = false }
 local skills = abilities.create(saved)
 -- The combat style in hand, or while unknown the sample fight's.
@@ -211,11 +211,17 @@ local function handStyle()
   return skills.tracker.style() or state.sample and samplefight.STYLE or nil
 end
 
--- 1 while the player is in a fight. It sends no changes, so what uses it reads it each server tick.
-local IN_COMBAT = "COMBATV2_PLAYER_IS_IN_COMBAT"
--- Whether the player is in a fight. Unread counts as one, so that the sample never covers a real fight.
+-- Whether the player is in a fight, or nil while the client does not say. No event tells of it, so what uses it reads
+-- it on each server tick.
 local function inCombat()
-  return adapter.playerVar(IN_COMBAT) ~= 0
+  local value = adapter.playerVar("COMBATV2_PLAYER_IS_IN_COMBAT")
+  if value ~= nil then
+    return value ~= 0
+  end
+end
+-- The same, with nil counting as a fight, so that the sample never covers a real one.
+local function mayBeInCombat()
+  return inCombat() ~= false
 end
 
 -- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
@@ -223,11 +229,7 @@ local ruleState = {}
 local function rules()
   ruleState.style = handStyle()
   ruleState.hands = adapter.hands()
-  ruleState.inCombat = nil
-  if state.inCombat ~= nil then
-    ruleState.inCombat = state.inCombat == 1
-  end
-  ruleState.hasTarget = state.hasTarget
+  ruleState.inCombat, ruleState.hasTarget = state.inCombat, state.hasTarget
   if state.sample then
     ruleState.inCombat, ruleState.hasTarget = true, true
   end
@@ -240,14 +242,15 @@ end
 local look = nil
 -- Readies an element made after load as the rest are: hidden with the HUD and in the current look.
 local function adopt(element)
-  view.holdable({ element })
+  view.hudLayers({ element })
   if look ~= nil then
     element.setLook(look)
   end
   return element
 end
 
-local fight = {
+-- What both parts of the HUD below share: src/hud/combathud, which joins it as combat, and src/hud/buffhud.
+local shared = {
   saved = saved,
   on = on,
   wants = wants,
@@ -270,15 +273,15 @@ local fight = {
 local barLayer = draw.span(hud)
 local outside = draw.span(hud)
 draw.setFront(hud, outside)
-local combat = combathud.create(barLayer, fight)
-fight.combat = combat
-local buffRows = buffhud.create(barLayer, fight)
+local combat = combathud.create(barLayer, shared)
+shared.combat = combat
+local buffRows = buffhud.create(barLayer, shared)
 
 -- The world map draws under the HUD's layer, so the HUD hides while it is open. The Out of combat setting fades or
 -- hides it too, but for these: only the world map hides the party grid, the group sidebar, the minimap button and the
 -- target's nameplate, and the damage meter has an out of combat setting of its own.
-view.holdable(elements)
-view.holdable({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
+view.hudLayers(elements)
+view.hudLayers({ elements.party, elements.sidebar, elements.meter, minimapIcon, plate }, true)
 
 -- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -288,7 +291,7 @@ local function showHud()
   local appearance = saved.appearance()
   local inUse = state.sample or configuring()
   local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, inUse)
-  draw.hold(state.mapOpen or hidden, state.mapOpen)
+  draw.hideHud(state.mapOpen or hidden, state.mapOpen)
   draw.fade(alpha)
   local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
   elements.meter.setAway(meterAway)
@@ -361,7 +364,7 @@ optionsWindow = options.create(top, {
   unlocks = { needsFor = combat.needsFor, version = skills.unlocks.version },
   state = function()
     local now = rules()
-    return { style = now.style, hands = now.hands, inCombat = inCombat(), hasTarget = now.hasTarget }
+    return { style = now.style, hands = now.hands, inCombat = mayBeInCombat(), hasTarget = now.hasTarget }
   end,
   groupSize = roster.size,
   room = function(tiles)
@@ -370,7 +373,7 @@ optionsWindow = options.create(top, {
   windows = windowskin.windows,
   targetDocked = adapter.targetDocked,
   refresh = refresh,
-  inCombat = inCombat,
+  inCombat = mayBeInCombat,
   markMinimap = minimapIcon.mark,
   configured = showHud,
   reloadHud = reloadHud,
@@ -512,10 +515,12 @@ Event.ServerLogic.Subscribe("tick", function()
   -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
   local metered = damageMeter.follows()
-  local fighting = (needed or metered) and adapter.playerVar(IN_COMBAT) or nil
-  state.inCombat = needed and fighting or nil
+  state.inCombat = nil
+  if needed or metered then
+    state.inCombat = inCombat()
+  end
   if metered then
-    damageMeter.tick(fighting == 1)
+    damageMeter.tick(state.inCombat == true)
   end
   nearby.tick()
   skills.tick(character ~= nil)

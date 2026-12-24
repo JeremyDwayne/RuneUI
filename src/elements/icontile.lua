@@ -34,7 +34,7 @@ function icontile.create(layer, debuffs, clipped)
     tile.icon = draw.new(ui.Sprite, layer)
   end
   -- What is placed over the background, and whether the frame shows the border.
-  tile.held, tile.framed = tile.clip or tile.icon, false
+  tile.picture, tile.framed = tile.clip or tile.icon, false
   tile.frame = draw.new(ui.Canvas, layer)
   -- Every component, for hiding the tile: these, and each built on it later. The icon comes before the layer that holds
   -- it, as a tile destroyed goes in this order.
@@ -129,8 +129,8 @@ function icontile.place(tile, x, y, size, background, border, debuff)
   set(tile.background, "rgb", background)
   pos(tile.background, x + inset, y + inset)
   draw.size(tile.background, side, side)
-  pos(tile.held, x + inset, y + inset)
-  draw.size(tile.held, side, side)
+  pos(tile.picture, x + inset, y + inset)
+  draw.size(tile.picture, side, side)
 end
 
 -- How an icon in tint on background dims by shade, 0 to 1: the tint and the background it draws in, and how dark the
