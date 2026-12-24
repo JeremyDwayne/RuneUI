@@ -12,11 +12,14 @@ for n = 2, 12 do
   VARS[n] = "COMBATV2_TARGET_EFFECTS_" .. n
 end
 
--- The src/data/debuffs row of each debuff with a length, by sprite.
-local TIMED = {}
+-- The src/data/debuffs row of each debuff with a length, by sprite, and those rows an item's throw applies.
+local TIMED, THROWN = {}, {}
 for _, debuff in ipairs(debuffs) do
   if debuff.ticks ~= nil or debuff.causes ~= nil then
     TIMED[debuff.sprite] = debuff
+  end
+  if debuff.item ~= nil then
+    THROWN[#THROWN + 1] = debuff
   end
 end
 
@@ -25,9 +28,13 @@ local function lengthFrom(def, name)
   return def.causes and def.causes[name] or def.cause == name and def.ticks or nil
 end
 
--- Ticks after a debuff shows within which the ability named as just used is the one that applied it. A spell's
--- name arrives a tick after its debuff.
+-- Ticks between a debuff showing and a use, either first, within which that use is what applied it. A spell's name
+-- arrives a tick after its debuff, and a thrown item takes a tick or more to land.
 local CAUSE_WINDOW = 2
+
+-- Ticks past its length that a debuff still on holds its last tick for, as one cast from range outlasts it. One on for
+-- longer was renewed unseen, and shows no time.
+local HOLD = 4
 
 -- Ticks after a target change within which a debuff the tracker remembers on that target takes its remembered
 -- timer when it shows, so a debuff var arriving after the target changes still finds it.
@@ -78,8 +85,9 @@ function targeteffects.tracker(varbit)
   end
   local result = nil
   local tick = 0
-  -- Shown debuffs by sprite as { start, ticks, timed }: the tick each showed or was renewed, its length, nil while
-  -- untimed, and whether start is when it was applied rather than first seen.
+  -- Shown debuffs by sprite as { start, ticks, timed }: the tick each showed or was renewed, ahead of this one while a
+  -- bomb's cloud renews it, its length, nil while untimed, and whether start is when it was applied rather than first
+  -- seen.
   local shown = {}
   local count = 0
   -- The length learned for each debuff with a most, by sprite, how long each last ran, and the counts last observed.
@@ -88,10 +96,12 @@ function targeteffects.tracker(varbit)
   local counted = nil
   -- Whether the next observe sees newly applied debuffs, rather than ones already on.
   local primed = false
-  -- The struct of a just-used ability not yet named with the tick it was used on, and the last name read with its
-  -- tick.
+  -- The struct of a just-used ability not yet named with the tick it was used on, and the causes used within the last
+  -- CAUSE_WINDOW ticks as { name, tick, at }, latest first, with at as used takes it.
   local pending, pendingTick = nil, 0
-  local lastName, lastTick = nil, nil
+  local recent = {}
+  -- How many of each THROWN row's item the backpack last held, by item.
+  local packed = {}
   local timers = nil
   local running = false
   -- The target the shown debuffs are on, the running timers of the targets left by target as { [sprite] = entry },
@@ -134,19 +144,21 @@ function targeteffects.tracker(varbit)
     result = nil
   end
 
-  -- Applies a use of the ability called name to the debuffs shown: it sets the length of one it just applied,
-  -- and restarts one already on, unless it keeps it.
-  local function used(name)
+  -- Applies a use of the ability or spell called name, or of an item that does as it does, to the debuffs shown: it
+  -- sets the length of one it just applied, and restarts one already on, unless it keeps it. at is the last tick the
+  -- use applies a debuff on, which a bomb's cloud puts ahead of this one.
+  local function used(name, at)
+    table.insert(recent, 1, { name = name, tick = tick, at = at })
     for sprite, entry in pairs(shown) do
       local def = TIMED[sprite]
       local ticks = def and lengthFrom(def, name)
       if ticks ~= nil then
         ticks = learned[sprite] or ticks
         entry.timed = true
-        if tick - entry.start <= CAUSE_WINDOW then
+        if at <= tick and tick - entry.start <= CAUSE_WINDOW then
           entry.ticks = ticks
         elseif not (def.keep and def.keep[name]) then
-          entry.start = pendingTick
+          entry.start = at
           entry.ticks = ticks
         end
         timers = nil
@@ -175,12 +187,28 @@ function targeteffects.tracker(varbit)
     if running then
       timers = nil
     end
+    while #recent > 0 and tick - recent[#recent].tick > CAUSE_WINDOW do
+      recent[#recent] = nil
+    end
     if pending ~= nil then
       local found = nameOf(pending)
       pending = nil
       if found ~= nil and found.name ~= nil then
-        lastName, lastTick = found.name, tick
-        used(found.name)
+        used(found.name, pendingTick)
+      end
+    end
+  end
+
+  -- Runs each server tick after onTick, with held(item) giving how many of an item the backpack holds, or nil while it
+  -- does not read. One fewer is one thrown at the target, as the game names no just-used ability for a throw.
+  function tracker.onPack(held)
+    for _, debuff in ipairs(THROWN) do
+      local now = held(debuff.item)
+      if now ~= nil then
+        if packed[debuff.item] == now + 1 then
+          used(debuff.cause, tick + debuff.cloud)
+        end
+        packed[debuff.item] = now
       end
     end
   end
@@ -222,14 +250,17 @@ function targeteffects.tracker(varbit)
     end
   end
 
-  -- A newly shown debuff's entry. Its length comes from the ability just used when that applies it, or else its
+  -- A newly shown debuff's entry. Its length comes from the latest use just made that applies it, or else its
   -- remembered timer on this target, or else its own, except right after load or a target change, when it may
   -- have been on already.
   local function applied(sprite)
     local def = TIMED[sprite]
-    local ticks = nil
-    if def ~= nil and lastName ~= nil and tick - lastTick <= CAUSE_WINDOW then
-      ticks = lengthFrom(def, lastName)
+    local ticks, start = nil, tick
+    for _, use in ipairs(recent) do
+      if ticks == nil and def ~= nil then
+        ticks = lengthFrom(def, use.name)
+        start = ticks and math.max(tick, use.at) or tick
+      end
     end
     -- It stays recalled, since a debuff both targets have shows, hides for a tick and shows again on a swap.
     local entry = recalled ~= nil and recalled[sprite] or nil
@@ -242,7 +273,7 @@ function targeteffects.tracker(varbit)
     if ticks ~= nil then
       ticks = learned[sprite] or ticks
     end
-    return { start = tick, ticks = ticks, timed = ticks ~= nil }
+    return { start = start, ticks = ticks, timed = ticks ~= nil }
   end
 
   -- Learns the length of a debuff that just cleared from how long it was on, when that is one gear can give it: less
@@ -335,8 +366,8 @@ function targeteffects.tracker(varbit)
       running = false
       for sprite, entry in pairs(shown) do
         if entry.ticks ~= nil then
-          local left = entry.ticks - (tick - entry.start)
-          if left > -(TIMED[sprite].over or 0) then
+          local left = entry.ticks - math.max(tick - entry.start, 0)
+          if left > -HOLD then
             timers[sprite] = { left = math.max(left, 1), full = entry.ticks }
             running = true
           else

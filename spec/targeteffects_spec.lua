@@ -13,6 +13,7 @@ local TOXIN = id.Sprite.DEBUFF_ICON_BIK_EVOLVING_TOXIN
 local SHATTERING_BONES = id.Sprite.DEBUFF_ICON_NECROMANCY_SHATTERING_BONES
 local PARASITE = -52931
 local DISMEMBER = id.Sprite.COMBAT_ABILITY_ICON_MELEE_DISMEMBER
+local BOMB = id.Obj.HERB_VULNERABILITY_BOMB
 
 local function nameOf(struct)
   return NAMES[struct] and { name = NAMES[struct] }
@@ -32,6 +33,15 @@ local function steps(tracker, n, sprites, target)
   for _ = 1, n do
     step(tracker, sprites, target)
   end
+end
+
+-- A step with the given count of vulnerability bombs in the backpack, nil while it does not read.
+local function packStep(tracker, bombs, sprites, target)
+  tracker.onTick(nameOf)
+  tracker.onPack(function(item)
+    return item == BOMB and bombs or nil
+  end)
+  tracker.observe(target or TARGET, sprites)
 end
 
 -- A tracker past its first tick, so the debuffs it sees next are newly applied.
@@ -225,8 +235,8 @@ describe("targeteffects.tracker", function()
 
   it("drops the time of a debuff that only a renewal keeps on past its length", function()
     local tracker = timed()
-    steps(tracker, 100, { VULNERABILITY })
-    assert.are.same({ [VULNERABILITY] = { left = 1, full = 100 } }, tracker.timers())
+    steps(tracker, 106, { VULNERABILITY })
+    assert.are.same({ [VULNERABILITY] = { left = 1, full = 102 } }, tracker.timers())
     step(tracker, { VULNERABILITY })
     assert.are.same({}, tracker.timers())
   end)
@@ -249,7 +259,7 @@ describe("targeteffects.tracker", function()
     step(tracker, { VULNERABILITY, BLOATED }, OTHER)
     assert.are.same({}, tracker.timers())
     step(tracker, { VULNERABILITY, BLOATED, SMOKE_CLOUD }, OTHER)
-    assert.are.same({ [SMOKE_CLOUD] = { left = 200, full = 200 } }, tracker.timers())
+    assert.are.same({ [SMOKE_CLOUD] = { left = 201, full = 201 } }, tracker.timers())
   end)
 
   it("times the debuff that opens a fight on a new target", function()
@@ -257,7 +267,7 @@ describe("targeteffects.tracker", function()
     step(tracker, {}, -1)
     tracker.onVar("COMBATV2_JUST_USED_ABILITY", 0, CAST_ENFEEBLE)
     step(tracker, { ENFEEBLE })
-    assert.are.same({ [ENFEEBLE] = { left = 100, full = 100 } }, tracker.timers())
+    assert.are.same({ [ENFEEBLE] = { left = 102, full = 102 } }, tracker.timers())
   end)
 
   it("gives a debuff the length of the ability that applied it, named up to 2 ticks late", function()
@@ -284,8 +294,46 @@ describe("targeteffects.tracker", function()
     tracker.onVar("COMBATV2_JUST_USED_ABILITY", CAST_ENFEEBLE, SNARE)
     step(tracker, { ENFEEBLE, BOUND })
     assert.are.same({
-      [ENFEEBLE] = { left = 98, full = 100 },
+      [ENFEEBLE] = { left = 100, full = 102 },
       [BOUND] = { left = 18, full = 30 },
+    }, tracker.timers())
+  end)
+
+  it("restarts Vulnerability with each bomb, full until its cloud clears, also once its time has run out", function()
+    local tracker = timed()
+    -- The time left n ticks on, or nil with none.
+    local function leftAfter(n)
+      steps(tracker, n, { VULNERABILITY })
+      local timer = tracker.timers()[VULNERABILITY]
+      return timer and timer.left
+    end
+    packStep(tracker, 9, { VULNERABILITY })
+    assert.are.equal(62, leftAfter(40))
+    packStep(tracker, 8, { VULNERABILITY })
+    assert.are.same({ 102, 101, 1 }, { leftAfter(3), leftAfter(1), leftAfter(100) })
+    assert.is_nil(leftAfter(20))
+    packStep(tracker, 7, { VULNERABILITY })
+    assert.are.equal(102, leftAfter(0))
+  end)
+
+  it("restarts nothing as bombs are picked up, put away together or do not read", function()
+    local tracker = timed()
+    packStep(tracker, 1, { VULNERABILITY })
+    for _, bombs in ipairs({ 9, 9, 2, false, 2 }) do
+      packStep(tracker, bombs, { VULNERABILITY })
+    end
+    assert.are.same({ [VULNERABILITY] = { left = 97, full = 102 } }, tracker.timers())
+  end)
+
+  it("times a bomb that opens a fight on a new target from its cloud, and an ability used with it", function()
+    local tracker = timed()
+    packStep(tracker, 9, {}, -1)
+    tracker.onVar("COMBATV2_JUST_USED_ABILITY", 0, SNARE)
+    packStep(tracker, 8, { VULNERABILITY, BOUND })
+    steps(tracker, 4, { VULNERABILITY, BOUND })
+    assert.are.same({
+      [VULNERABILITY] = { left = 101, full = 102 },
+      [BOUND] = { left = 26, full = 30 },
     }, tracker.timers())
   end)
 
@@ -308,7 +356,7 @@ describe("targeteffects.tracker", function()
     steps(tracker, 2, { BLOATED })
     assert.are.same({ [BLOATED] = { left = 31, full = 35 } }, tracker.timers())
     step(tracker, { ENFEEBLE }, OTHER)
-    assert.are.same({ [ENFEEBLE] = { left = 97, full = 100 } }, tracker.timers())
+    assert.are.same({ [ENFEEBLE] = { left = 99, full = 102 } }, tracker.timers())
   end)
 
   it("keeps a target's timers through a tick with no target", function()
@@ -387,8 +435,8 @@ describe("targeteffects.tracker", function()
     step(tracker, { BLOATED, VULNERABILITY, ENFEEBLE })
     assert.are.same({
       [BLOATED] = { left = 29, full = 35 },
-      [VULNERABILITY] = { left = 94, full = 100 },
-      [ENFEEBLE] = { left = 100, full = 100 },
+      [VULNERABILITY] = { left = 96, full = 102 },
+      [ENFEEBLE] = { left = 102, full = 102 },
     }, tracker.timers())
   end)
 

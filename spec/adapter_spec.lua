@@ -1250,6 +1250,30 @@ describe("adapter.hands", function()
   end)
 end)
 
+describe("adapter.packCount", function()
+  it("counts an item in the backpack again only after the backpack changes", function()
+    local BOMB = 3
+    local held, reads = 9, 0
+    _G.Inventory = {
+      Find = function(invID)
+        return {
+          GetTotal = function(_, item)
+            reads = reads + 1
+            return invID == 93 and item == BOMB and held or 0
+          end,
+        }
+      end,
+    }
+    adapter.inventoryChanged({ inv = { id = 93 } })
+    assert.are.same({ 9, 9, 1 }, { adapter.packCount(BOMB), adapter.packCount(BOMB), reads })
+    held = 8
+    adapter.inventoryChanged({ inv = { id = 94 } })
+    assert.are.equal(9, adapter.packCount(BOMB))
+    adapter.inventoryChanged({ inv = { id = 93 } })
+    assert.are.equal(8, adapter.packCount(BOMB))
+  end)
+end)
+
 describe("adapter.amuletChange", function()
   local PLAIN, BOW, SOULS, BOMB = 50467, 1, 2, 3
   local names = { [PLAIN] = "Essence of Finality amulet", [SOULS] = "Amulet of souls" }

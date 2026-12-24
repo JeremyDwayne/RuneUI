@@ -132,6 +132,9 @@ local hands = nil
 local updated = { worn = true, pack = true }
 local held = { worn = { ids = {}, marks = {} }, pack = { ids = {}, marks = {} } }
 
+-- What adapter.packCount read, by item id, until the backpack changes.
+local packCounts = {}
+
 -- Takes InventoryAdded and InventoryUpdated payloads; a worn gear change makes the next read rescan. An
 -- inventory without a readable id also rescans, so a misread never leaves the cache stale.
 function adapter.inventoryChanged(e)
@@ -141,7 +144,21 @@ function adapter.inventoryChanged(e)
     adapter.gearChanged()
   elseif id == interfaces.BACKPACK_INV then
     updated.pack = true
+    packCounts = {}
   end
+end
+
+local countInPack = guarded(function(item)
+  return Inventory.Find(interfaces.BACKPACK_INV):GetTotal(item)
+end)
+
+-- How many of the item with the given id the backpack holds, or nil while it does not read. Reads the client once
+-- after each change to the backpack.
+function adapter.packCount(item)
+  if packCounts[item] == nil then
+    packCounts[item] = countInPack(item)
+  end
+  return packCounts[item]
 end
 
 -- Makes the next read of the worn gear read the client again.
