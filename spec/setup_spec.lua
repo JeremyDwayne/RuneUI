@@ -96,6 +96,20 @@ local function opened(...)
   return h
 end
 
+-- The name beside each radio button that is on.
+local function picked()
+  local out = {}
+  for _, dot in ipairs(fake.created) do
+    if dot.sprite == id.Sprite.RS3_BTN_RADIO_ON and fake.shown(dot) then
+      local name = fake.find(function(c, d)
+        return c.parent == dot.parent and d.content ~= nil and d.x > dot.x and math.abs(d.y - dot.y) < 20
+      end)
+      out[#out + 1] = name.content
+    end
+  end
+  return out
+end
+
 local function names(saved)
   local out = {}
   for i, entry in ipairs(saved.profiles().list()) do
@@ -178,6 +192,24 @@ describe("setup", function()
     assert.are.same({ true, "gold", "noto", 1 }, { drawn.meter, drawn.colour, drawn.font, drawn.step })
   end)
 
+  it("lists the fullest preset first, and turns on the radio button of the one choice picked", function()
+    local h = opened()
+    local listed = {}
+    for i, template in ipairs(templates.LIST) do
+      listed[i] = template.name
+    end
+    assert.are.same({ "Endgame", "Leveling", "Essentials", "Skilling" }, listed)
+    assert.are.same({ "Leveling" }, picked())
+    fake.press("Endgame")
+    assert.are.same({ "Endgame" }, picked())
+    fake.press("Next")
+    assert.are.same({ "Game" }, picked())
+    fake.press("Combat style")
+    assert.are.same({ "Combat style" }, picked())
+    fake.press("Not now")
+    assert.are.equal(h.idle, fake.live(h.root))
+  end)
+
   it("colours the party with the look, and only the player's frame with a colour of their own", function()
     local h = opened()
     fake.press("Next")
@@ -187,6 +219,9 @@ describe("setup", function()
     end
     fake.press("Blue and orange")
     assert.are.same({ "blue", 0xc56a1a, 0xc8ccd2, "blue" }, colours())
+    -- A party in a combat style's colour would read as the player's own frame.
+    fake.press("Combat style")
+    assert.are.same({ "style", "default", 0xc8ccd2, "default" }, colours())
     fake.press("Custom")
     assert.are.same({ setuplooks.OWN, "default", "default", "default" }, colours())
     esc()

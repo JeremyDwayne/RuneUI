@@ -1,6 +1,5 @@
 -- Controls for the options window and edit mode, built on src/ui/draw: buttons, text and number fields, steppers,
--- choice buttons and the close X, and the game's own button, radio group, check box and select list, which cost
--- one component each.
+-- choice buttons and the close X, and the game's own button, check box and select list, which cost one component each.
 local draw = require("src/ui/draw")
 local util = require("src/lib/util")
 
@@ -222,52 +221,6 @@ function controls.gameButton(parent, label, x, y, w, h, onPress)
     onPress()
   end)
   return button
-end
-
--- The space between a radio group's choices, the side of its dots and the space between a dot and its label.
-local RADIO_GAP, RADIO_SIZE, RADIO_LABEL_GAP = 4, 16, 6
-
--- The game's radio group, w by h at x, y on parent: a round button left of each choice's label, { id, label },
--- in columns columns, one choice at a time. onChoose(id) runs on the player's choice. Returns { group,
--- show(id) }: show marks id chosen, or none when no choice has it, writing only when that changes.
-function controls.radio(parent, x, y, w, h, choices, columns, onChoose)
-  local group = styled(draw.new(ui.RadioGroup, parent), "RADIO_DEFAULT")
-  draw.pos(group, x, y)
-  draw.size(group, w, h)
-  group:SetVisualParams(columns, RADIO_GAP, RADIO_SIZE, RADIO_LABEL_GAP)
-  local entryOf = {}
-  for i, choice in ipairs(choices) do
-    group:Add(i, choice.label)
-    entryOf[choice.id] = i
-  end
-  local shownEntry = nil
-  draw.on(group, "ONSELECTIONCHANGED", function(_, entry, selected)
-    if selected ~= 1 or entry == shownEntry or choices[entry] == nil then
-      return
-    end
-    shownEntry = entry
-    onChoose(choices[entry].id)
-  end)
-  return {
-    group = group,
-    -- With one choice at a time the client refuses to clear or move the choice itself, so the limits open
-    -- while it moves.
-    show = function(value)
-      local entry = entryOf[value]
-      if entry == shownEntry then
-        return
-      end
-      group:SetSelectionLimits(0, 1)
-      if shownEntry ~= nil then
-        group:SetOptionSelected(shownEntry, false, false)
-      end
-      if entry ~= nil then
-        group:SetOptionSelected(entry, true, false)
-        group:SetSelectionLimits(1, 1)
-      end
-      shownEntry = entry
-    end,
-  }
 end
 
 -- The game's check box, size by size at x, y on parent. onToggle(ticked) runs when the player ticks or unticks

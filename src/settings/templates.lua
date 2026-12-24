@@ -1,4 +1,4 @@
--- The profiles a player can start from: Essentials, Leveling and Endgame, each showing more of the HUD than the one
+-- The profiles a player can start from: Endgame, Leveling and Essentials, each showing less of the HUD than the one
 -- before, and Skilling, which hides the combat HUD and reminds of a familiar. The guided setup starts from one, and the
 -- Profiles page adds a profile from any of them. A new install starts on Leveling until the setup is saved.
 -- Pure: reads and writes go through a store with get(key), set(key, table) and delete(key).
@@ -275,23 +275,23 @@ end
 -- from the base through the saved parts' setters.
 templates.LIST = {
   {
+    name = "Endgame",
+    about = "Leveling plus damage meter, nameplates and overload reminder",
+    build = endgame,
+  },
+  {
+    name = "Leveling",
+    about = "Essentials plus buffs, debuffs, defensives, movement and party",
+    build = leveling,
+  },
+  {
     name = "Essentials",
     about = "Your frame, your target, adrenaline and your main abilities",
     build = essentials,
   },
   {
-    name = "Leveling",
-    about = "Adds buffs, debuffs, defensives, movement and party frames",
-    build = leveling,
-  },
-  {
-    name = "Endgame",
-    about = "Adds a damage meter, names over heads and an overload reminder",
-    build = endgame,
-  },
-  {
     name = "Skilling",
-    about = "Names over heads and a familiar reminder, with no combat parts",
+    about = "Nameplates and a familiar reminder, with no combat parts",
     build = skilling,
   },
 }

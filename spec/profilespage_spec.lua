@@ -30,7 +30,7 @@ describe("profiles page", function()
   end
 
   it("adds a profile from a preset or the list, and puts it in use", function()
-    rig.press("Add", 3)
+    rig.press("Add", 1)
     assert.are.same({ "Endgame", 2 }, { list.name(list.active()), #names() })
     assert.is_true(r.saved.appearance().meter)
     rig.press("Endgame", 2)
@@ -56,7 +56,7 @@ describe("profiles page", function()
   end)
 
   it("deletes a profile once that is confirmed, using Default in its place, and never Default", function()
-    rig.press("Add", 3)
+    rig.press("Add", 1)
     mark("Endgame", 3)
     rig.press("Delete")
     assert.are.same({ "Default" }, names())

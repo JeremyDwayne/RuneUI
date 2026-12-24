@@ -28,8 +28,9 @@ local LEFT = ui.AlignMode.TOPLEFT
 -- A choice's height, the space from one to the next, and where its name and its note start in it.
 local CHOICE_H, CHOICE_STEP = 36, 42
 local NAME_X, NOTE_X = 42, 138
+-- The side of a radio button, and the game's sprites for one that is on and one that is off.
 local DOT = 16
-local ONE_DOT = { { id = true, label = "" } }
+local ON, OFF = id.Sprite.RS3_BTN_RADIO_ON, id.Sprite.RS3_BTN_RADIO_OFF
 -- The side of a look's swatch, with its edges, the gap between two, and the side of the one that is picked.
 local SWATCH, SWATCH_GAP, OWN_SWATCH = 18, 2, 26
 local BUTTON_H, BUTTON_Y = 28, 332
@@ -60,22 +61,21 @@ local function row(parent, x, y, w, h)
   return draw.rect(parent, COLOURS.line, x, y, w, h), draw.rect(parent, COLOURS.row, x + 1, y + 1, w - 2, h - 2)
 end
 
--- A choice w wide at x, y: the game's radio dot, its name, and a note or nil. onPick runs on a click anywhere on it.
--- Returns show(chosen).
+-- A choice w wide at x, y: a radio button, its name, and a note or nil. onPick runs on a click anywhere on it. Returns
+-- show(chosen).
 local function choice(parent, x, y, w, name, note, onPick)
   local edge, face = row(parent, x, y, w, CHOICE_H)
-  local dot = controls.radio(parent, x + 13, y + (CHOICE_H - DOT) // 2, DOT, DOT, ONE_DOT, 1, onPick)
+  local dot = draw.new(ui.Sprite, parent)
+  draw.pos(dot, x + 13, y + (CHOICE_H - DOT) // 2)
+  draw.size(dot, DOT, DOT)
   text(parent, name, x + NAME_X, y, w - NAME_X, CHOICE_H)
   if note ~= nil then
     text(parent, note, x + NOTE_X, y, w - NOTE_X - 6, CHOICE_H, COLOURS.mutedText)
   end
-  -- Over the dot, which the client would let a second click clear.
-  local hit = draw.hitArea(draw.rect(parent, COLOURS.row, x, y, w, CHOICE_H))
-  draw.set(hit, "alpha", 0)
-  draw.on(hit, "ONCLICK", onPick)
+  draw.on(draw.hitArea(edge), "ONCLICK", onPick)
   return function(chosen)
     controls.paintChosen(edge, face, chosen, COLOURS.row, COLOURS.line)
-    dot.show(chosen)
+    draw.set(dot, "sprite", chosen and ON or OFF)
   end
 end
 

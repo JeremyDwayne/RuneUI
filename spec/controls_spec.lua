@@ -110,35 +110,6 @@ describe("controls", function()
     assert.are.same({ "qw", 2 }, { got, controls.edits() - before })
   end)
 
-  it("reports a radio choice the player makes and moves the shown choice only when it changes", function()
-    fake.reset()
-    local chosen = {}
-    local radio = controls.radio(
-      fake.component(),
-      0,
-      0,
-      300,
-      28,
-      {
-        { id = "up", label = "Up" },
-        { id = "down", label = "Down" },
-      },
-      2,
-      function(value)
-        chosen[#chosen + 1] = value
-      end
-    )
-    radio.show("up")
-    assert.are.equal("Up", fake.chosen(radio.group))
-    fake.press("Down")
-    radio.show("down")
-    fake.writes = 0
-    radio.show("down")
-    assert.are.same({ { "down" }, 0 }, { chosen, fake.writes })
-    radio.show("up")
-    assert.are.equal("Up", fake.chosen(radio.group))
-  end)
-
   it("reports a check box the player ticks, and not a tick the plugin shows", function()
     fake.reset()
     local toggled = {}

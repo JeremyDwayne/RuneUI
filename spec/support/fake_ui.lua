@@ -4,8 +4,8 @@
 -- root; fire(name, payload) runs Event handlers, and Event.<name>.Unsubscribe(ref) drops one; hook(c, name) runs a
 -- component's hook; find(predicate) returns the first created component that is shown and matches; press(label)
 -- clicks the hit area under a shown label, presses a game Button or ticks a game Check reading label, picks a game
--- RadioGroup's or List's entry reading it, or ticks the Check on a label's row; pressText(text) clicks the hit area
--- under a canvas's text, which textHit(text) returns; reset() forgets every component and handler, for a before_each.
+-- List's entry reading it, or ticks the Check on a label's row; pressText(text) clicks the hit area under a canvas's
+-- text, which textHit(text) returns; reset() forgets every component and handler, for a before_each.
 -- MoveToFront marks a shown component fronted and a hidden one undrawn, along with each hidden direct child, as the
 -- client stops drawing those for good. Destroy marks a component destroyed, and with it everything under it;
 -- live(root) counts the components under root not destroyed. Setting limit makes a create raise, as the client's
@@ -79,10 +79,6 @@ local function call(method)
     if method == "SetAssociatedObject" then
       data.object = a
     end
-    if method == "Add" and type(b) == "string" then
-      data.entries = data.entries or {}
-      data.entries[#data.entries + 1] = { id = a, label = b }
-    end
     -- A List's SetEntries numbers its labels from 0 and chooses the first.
     if method == "SetEntries" then
       data.entries = {}
@@ -97,21 +93,6 @@ local function call(method)
     -- An InputField's Setup(visibility, filter, maxLength) makes maxLength readable, as on the client.
     if method == "Setup" then
       data.maxLength = select(1, ...)
-    end
-    if method == "SetSelectionLimits" then
-      data.limits = { a, b }
-    end
-    if method == "SetOptionSelected" then
-      data.selected = data.selected or {}
-      local count = 0
-      for _, on in pairs(data.selected) do
-        count = count + (on and 1 or 0)
-      end
-      -- The client refuses a change that leaves the selection outside its limits.
-      local after = count + (b and not data.selected[a] and 1 or 0) - (not b and data.selected[a] and 1 or 0)
-      if data.limits == nil or (after >= data.limits[1] and after <= data.limits[2]) then
-        data.selected[a] = b or nil
-      end
     end
     if method == "MoveToFront" then
       if fake.shown(c) then
@@ -315,24 +296,21 @@ function fake.tickBeside(text)
   end)
 end
 
--- Picks a game RadioGroup's entry id, as a click on it does: the old entry reports (id, 0), then the new
--- (id, 1), each once the selection has moved. A click on the chosen entry reports nothing.
+-- Picks a game List's entry id, as a click on it does: the old entry reports (id, 0), then the new (id, 1), each once
+-- the selection has moved. A click on the chosen entry reports nothing.
 local function pick(c, entryID)
   local d = dataOf[c]
-  d.selected = d.selected or {}
   if d.selected[entryID] then
     return
   end
   local old = next(d.selected)
   d.selected = { [entryID] = true }
-  if old ~= nil then
-    d.hooks.ONSELECTIONCHANGED(c, old, 0)
-  end
+  d.hooks.ONSELECTIONCHANGED(c, old, 0)
   d.hooks.ONSELECTIONCHANGED(c, entryID, 1)
 end
 
 -- Presses the nth shown control reading label, default the first, counting in the order each was made: a label
--- over a hit area or on a Check's row, a game Button or Check, or a game RadioGroup entry.
+-- over a hit area or on a Check's row, a game Button or Check, or a game List's entry.
 function fake.press(label, nth)
   local seen = 0
   for _, c in ipairs(fake.created) do
@@ -352,7 +330,7 @@ function fake.press(label, nth)
         end
       else
         for _, entry in ipairs(d.entries or {}) do
-          if entry.label == label and d.hooks.ONSELECTIONCHANGED then
+          if entry.label == label then
             found = true
             action = function()
               pick(c, entry.id)
@@ -372,7 +350,7 @@ function fake.press(label, nth)
   error("no shown control reading " .. label)
 end
 
--- The label of the entry chosen on game RadioGroup c, or nil when none is.
+-- The label of the entry chosen on game List c, or nil when none is.
 function fake.chosen(c)
   local d = dataOf[c]
   for _, entry in ipairs(d.entries or {}) do
@@ -448,7 +426,6 @@ _G.ui = {
   InputField = constructor,
   Button = constructor,
   Check = check,
-  RadioGroup = constructor,
   List = constructor,
   Model = constructor,
   ModelType = { PLAYER_MODEL = 5, NPC_MODEL = 6 },
