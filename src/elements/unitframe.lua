@@ -75,10 +75,11 @@ local LABEL_PAD = 6
 local NO_MODEL = {}
 
 -- A unit frame for kind, "player" or "target", at its size in look.frames: a src/elements/boxborder, the game's window
--- border or none as look.border picks, and a health bar with the name and value on it, with power over a prayer bar
+-- border or none as look.border picks, and a health bar with the name and value on it, the player's over a prayer bar
 -- with a label of its own. That size's value is the value label's least width, VALUE_WIDTH when nil, and reversed
 -- empties its bars from the left.
-local function unitFrame(root, kind, power)
+local function unitFrame(root, kind)
+  local power = kind == "player"
   local layer = draw.new(ui.Layer, root)
   local border = boxborder.create(layer)
   local track = rect(layer, COLOURS.healthTrack, 1, 1, 0, 0)
@@ -167,7 +168,7 @@ local function unitFrame(root, kind, power)
       part.spot.h = text.points + 4
       local h = math.max(part.bar.h, part.spot.h)
       local y = math.min(part.bar.y, bounds.h - 1 - h)
-      local x, _, w, _, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
+      local x, w, column = hudparts.placeLabel(part.label, text.setting, part.spot, 0, y, bounds.w, h)
       part.w, part.right = w, x + w
       part.centre = column == 1 and x + w / 2 or nil
       part.left = column == 0 and x or nil
@@ -315,12 +316,12 @@ end
 
 -- The player's frame: health with name and "13.1K | 78%", prayer below with a label that starts off.
 function unitframe.player(root)
-  return unitFrame(root, "player", true)
+  return unitFrame(root, "player")
 end
 
 -- The target's frame: health with name and "6,800 | 58%".
 function unitframe.target(root)
-  return unitFrame(root, "target", false)
+  return unitFrame(root, "target")
 end
 
 return unitframe

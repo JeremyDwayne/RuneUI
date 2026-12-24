@@ -686,9 +686,11 @@ describe("aurarow", function()
     two[2] = { sprite = 30093, text = "6m", left = 360, full = 360 }
     -- Moves the mouse onto the edge round sprite's icon.
     local function hover(sprite)
-      local icon = fake.find(function(_, d)
-        return d.sprite == sprite
+      local icon = fake.find(function(c, d)
+        return d.sprite == sprite and fake.shown(c)
       end)
+      -- A bar's icon sits in a layer that clips it.
+      icon = icon.x == 0 and icon.parent or icon
       fake.hook(
         fake.find(function(c, d)
           return fake.hasHook(c, "ONMOUSEOVER") and d.x == icon.x - 1 and d.y == icon.y - 1
@@ -710,9 +712,9 @@ describe("aurarow", function()
     assert.is_nil(row.hovered())
     -- The world map hides the row under a mouse that never left it.
     view.holdable({ row })
-    view.hold(true)
+    draw.hold(true)
     tooltip.shift(true)
     assert.is_nil(samples.label("Incite Fear"))
-    view.hold(false)
+    draw.hold(false)
   end)
 end)

@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local fakeStore = require("spec/support/fake_store")
 local buffgroups = require("src/hud/buffgroups")
 local savedbuffgroups = require("src/settings/savedbuffgroups")
@@ -60,10 +61,10 @@ describe("buffgroups", function()
     assert.are.equal(before, fake.live(root))
     -- The world map's hold and the out of combat fade leave the freed row alone.
     fake.writes = 0
-    view.hold(true, false)
-    view.hold(false, false)
-    view.fade(0.5)
-    view.fade(1)
+    draw.hold(true, false)
+    draw.hold(false, false)
+    draw.fade(0.5)
+    draw.fade(1)
     assert.are.equal(0, fake.writes)
   end)
 

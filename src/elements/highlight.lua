@@ -75,6 +75,7 @@ end
 function highlight.canvas(tile, key)
   if tile[key] == nil then
     tile[key] = draw.new(ui.Canvas, tile.layer)
+    tile.all[#tile.all + 1] = tile[key]
     draw.set(tile[key], "hidden", true)
   end
   draw.pos(tile[key], tile.left, tile.top)
@@ -92,9 +93,7 @@ function highlight.show(tile, key, rgb, border, width)
   local canvas = highlight.canvas(tile, key)
   local side = tile.side
   local band = math.min(width or BAND, side // 4)
-  local painted = side .. ":" .. rgb .. ":" .. border .. band
-  if tile[key .. "Painted"] ~= painted then
-    tile[key .. "Painted"] = painted
+  if draw.stale(canvas, side, rgb, border, band) then
     draw.size(canvas, side, side)
     paint(canvas, side, rgb, border, band)
   end

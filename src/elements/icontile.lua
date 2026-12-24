@@ -4,6 +4,7 @@ local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
 local highlight = require("src/elements/highlight")
+local labels = require("src/settings/labels")
 local style = require("src/settings/style")
 local tileborder = require("src/settings/tileborder")
 local tileicon = require("src/settings/tileicon")
@@ -16,19 +17,10 @@ local pos = draw.pos
 local rect = draw.rect
 local COLOURS = draw.COLOURS
 
--- Builds the canvas tile's border is painted on where a rectangle under the background cannot show it, over every part
--- built so far.
-function icontile.addFrame(tile)
-  if tile.frame ~= nil then
-    draw.drop(tile.frame)
-  end
-  tile.frame, tile.painted = draw.new(ui.Canvas, tile.layer), {}
-  tile.all[1] = tile.frame
-end
-
 -- Builds a tile's components on layer, unplaced: { layer, edge, band, background, icon, clip, frame }, band nil
 -- unless debuffs says the tile can show one, and clip, a src/elements/zoomicon layer the icon can zoom in, nil without
--- clipped. edge and band fill the tile under the background, which leaves only their edges in sight.
+-- clipped. edge and band fill the tile under the background, which leaves only their edges in sight, and frame is the
+-- canvas the border is painted on where they cannot show it.
 function icontile.create(layer, debuffs, clipped)
   local tile = {
     layer = layer,
@@ -41,17 +33,29 @@ function icontile.create(layer, debuffs, clipped)
   else
     tile.icon = draw.new(ui.Sprite, layer)
   end
-  -- What is placed over the background, whether the frame shows the border, and every component, for hiding the tile.
+  -- What is placed over the background, and whether the frame shows the border.
   tile.held, tile.framed = tile.clip or tile.icon, false
-  tile.all = {}
-  icontile.addFrame(tile)
-  for _, part in ipairs({ tile.edge, tile.background, tile.icon }) do
-    tile.all[#tile.all + 1] = part
-  end
+  tile.frame = draw.new(ui.Canvas, layer)
+  -- Every component, for hiding the tile: these, and each built on it later. The icon comes before the layer that holds
+  -- it, as a tile destroyed goes in this order.
+  tile.all = { tile.frame, tile.edge, tile.background, tile.icon }
   tile.all[#tile.all + 1] = tile.band
-  -- The icon comes before the layer that holds it, as a tile destroyed goes in this order.
   tile.all[#tile.all + 1] = tile.clip
+  -- The labels built so far, by key: those on the tile's layer, and those outside it.
+  tile.inside, tile.outside = {}, {}
   return tile
+end
+
+-- Adds part, built on tile's layer, to those that hide with it, and returns it.
+function icontile.add(tile, part)
+  tile.all[#tile.all + 1] = part
+  return part
+end
+
+-- Hides tile with all that draws on it, and ends its flash.
+function icontile.hide(tile)
+  draw.hideAll(tile.all, true)
+  tile.flashLeft = nil
 end
 
 -- How far border reaches out of an icon size pixels square, a debuff's when debuff is true, 0 for one inside it.
@@ -64,11 +68,10 @@ end
 local function paintFrame(tile, border, width, out, lined)
   local frame = tile.frame
   pos(frame, tile.x - out, tile.y - out)
-  local side, painted = tile.size + 2 * out, tile.painted
-  if painted.border == border and painted.side == side and painted.lined == lined then
+  local side = tile.size + 2 * out
+  if not draw.stale(frame, border, side, lined) then
     return
   end
-  painted.border, painted.side, painted.lined = border, side, lined
   draw.size(frame, side, side)
   frame:Clear()
   if border.rounded and width > 0 then
@@ -145,6 +148,49 @@ end
 function icontile.labelBox(tile, outside)
   local by = outside and -tile.out or math.max(0, tile.left - tile.x - 1)
   return tile.x + by, tile.y + by, tile.size - 2 * by
+end
+
+-- A label of tile's on layer. It takes an outline, unless edged is false on a tile whose icons need none.
+local function buildLabel(tile, layer, key)
+  local plain = tile.edged == false and key ~= "buffTime"
+  local new = plain and draw.text or draw.edgedText
+  return icontile.add(tile, new(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0))
+end
+
+-- The component that shows tile's label key, which tile[key] then is: on the tile's own layer, or while outside is true
+-- on its draw.float, as that layer clips. Each is built on its first use, and the other one hides.
+function icontile.label(tile, key, outside)
+  local here, there = tile.inside, tile.outside
+  if outside then
+    here, there = there, here
+  end
+  if here[key] == nil then
+    here[key] = buildLabel(tile, outside and draw.float(tile.layer) or tile.layer, key)
+  end
+  if there[key] ~= nil then
+    set(there[key], "hidden", true)
+  end
+  tile[key] = here[key]
+  return here[key]
+end
+
+-- Places tile's label key by r, its src/elements/hudparts resolve with the spot, and any grow, labels.place takes. It
+-- goes down pixels lower, and lift further in from edge, both nil for none. Returns the label.
+function icontile.placeLabel(tile, key, r, down, lift, edge)
+  local label = icontile.label(tile, key, r.outside)
+  local left, top, side = icontile.labelBox(tile, r.outside)
+  local grow = r.grow or 0
+  local x, y, w, h, column
+  if r.outside then
+    local tall = r.spot.h + math.max(0, grow)
+    x, y, w, h, column = labels.outside(r.setting, tall, left + draw.FLOAT.x, top + draw.FLOAT.y, side, side)
+  else
+    x, y, w, h, column = labels.place(r.setting, r.spot, left, top, side, side, lift or 0, grow, edge)
+  end
+  pos(label, x, y + down)
+  draw.size(label, w, h)
+  draw.align(label, draw.COLUMNS[column])
+  return label
 end
 
 return icontile

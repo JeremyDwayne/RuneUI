@@ -107,10 +107,9 @@ local function showMark(p, state, w, h)
     return
   end
   local edge = style.dark(p.missingRgb) and DARK_EDGE or state == "dead" and DEAD_EDGE or LOW_EDGE
-  if p.marked == state and p.markW == w and p.markH == h and p.markEdge == edge then
+  if not draw.stale(p.mark, state, w, h, edge) then
     return
   end
-  p.marked, p.markW, p.markH, p.markEdge = state, w, h, edge
   if state == "dead" then
     draw.dashedBox(p.mark, w, h, 1, edge)
   else
@@ -126,7 +125,7 @@ local function placeLabel(p, label, r, box, spotH, padY)
   -- The smallest cell with the largest tags leaves its labels no room.
   local w, h = math.max(0, box.w), math.max(0, box.h)
   local spot = { w = w, h = math.max(0, spotH), padX = 0, padY = padY }
-  local x, _, labelW, _, column = hudparts.placeLabel(label, r.setting, spot, p.x + box.x, p.y + box.y, w, h)
+  local x, labelW, column = hudparts.placeLabel(label, r.setting, spot, p.x + box.x, p.y + box.y, w, h)
   return { x = x - p.x, w = labelW, column = column }
 end
 
@@ -275,9 +274,8 @@ function partyframe.create(root, tooltip)
   local cells = {}
   local current = NO_CELLS
   local look = DEFAULT_LOOK
-  -- Counts looks, so a cell refits and restyles on its next draw after one, and each tier's resolved labels in the
-  -- look, by tier id with "Rows" after it over the game's group window, as first drawn.
-  local lookVersion = 0
+  -- Each tier's resolved labels in the look, by tier id with "Rows" after it over the game's group window, as first
+  -- drawn.
   local resolved = {}
 
   local function showTooltip(i)
@@ -301,19 +299,9 @@ function partyframe.create(root, tooltip)
     local key = model.overRows and model.tier .. "Rows" or model.tier
     resolved[key] = resolved[key] or resolve(look, model.tier, model.overRows)
     local name, number = resolved[key].name, resolved[key].number
-    local refit = p.x ~= c.x
-      or p.y ~= c.y
-      or p.w ~= w
-      or p.h ~= h
-      or p.oneLine ~= oneLine
-      or p.tagSet ~= c.tags
-      or p.hasLeader ~= leader
-      or p.tier ~= model.tier
-      or p.overRows ~= model.overRows
-      or p.look ~= lookVersion
+    local refit = draw.stale(p, c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, look)
     if refit then
-      p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader, p.tier, p.overRows, p.look =
-        c.x, c.y, w, h, oneLine, c.tags, leader, model.tier, model.overRows, lookVersion
+      p.x, p.y, p.w, p.h, p.oneLine, p.tagSet, p.hasLeader = c.x, c.y, w, h, oneLine, c.tags, leader
       fit(p, name, number, own.border)
       fitTags(p, over, c.tags, id.Font[own.tagFont])
       p.fill.setTexture(look.texture)
@@ -443,7 +431,6 @@ function partyframe.create(root, tooltip)
   function grid.setLook(newLook)
     if newLook ~= look then
       look = newLook
-      lookVersion = lookVersion + 1
       resolved = {}
     end
     return false

@@ -4,22 +4,17 @@
 -- game's Metrics window is not supplying the damage, and another when its precise values setting is off.
 local meter = {}
 
-local cooldowns = require("src/track/cooldowns")
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
 local grab = require("src/ui/grab")
 local hudparts = require("src/elements/hudparts")
-
+local meterrows = require("src/elements/meterrows")
 local savedappearance = require("src/settings/savedappearance")
-local scrollbar = require("src/ui/scrollbar")
-local style = require("src/settings/style")
-local tileicon = require("src/settings/tileicon")
 local set = draw.set
 local pos = draw.pos
 local size = draw.size
 local on = draw.on
 local opaque = draw.opaque
-local textConfig = draw.textConfig
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 
 local WIDTHS = savedappearance.METER_WIDTH
@@ -33,9 +28,7 @@ local MISSING_Y = TOTALS_Y + 2
 local TOTALS_END = TOTALS_Y + TOTALS_H
 local VIEW_Y = TOTALS_END + 7
 local WARNING_H = 24
-local ROW_H = 20
-local ICON = 18
-local COUNT_W = 26
+local ROW_H = meterrows.H
 local GAP = 6
 -- The widths of the time beside the name and of the total beside the rate.
 local TIME_W = 110
@@ -45,14 +38,9 @@ local BUTTON_W = 24
 local BUTTON_H = 20
 -- The side of the grip in the panel's corner, and of the area round it that takes its press.
 local GRIP = 12
--- The fewest rows the abilities show for a scrollbar to fit beside them.
-local BAR_ROWS = 3
-
 local EDGE = 0x5c6570
 local TRACK = 0x2a3238
--- The bar of an ability of no combat style, such as a defensive one.
-local FILL = 0x5c6670
--- The edge of an ability's tile.
+-- The edge of the fights button.
 local TILE_EDGE = 0x8a94a0
 -- The rate of a fight in progress, against white for the last fight's.
 local WARN = 0xffb347
@@ -60,20 +48,63 @@ local WARN = 0xffb347
 local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 
 -- What stands in for a fight's numbers, by why its src/track/fights model is missing them.
-meter.MISSING = {
+local MISSING = {
   closed = "Open Metrics to measure",
   column = "Add a damage column in Metrics",
   missed = "Metrics was closed for this fight",
 }
-meter.PRECISE_VALUES = "Turn on precise values in Metrics"
-meter.TITLE = "Damage meter"
-meter.NO_FIGHT = "No fight yet"
+local PRECISE_VALUES = "Turn on precise values in Metrics"
+local TITLE = "Damage meter"
+local NO_FIGHT = "No fight yet"
 
 local NO_ABILITIES = {}
 
--- An ability's first two letters, drawn on its tile while it has no icon.
-local function initials(name)
-  return (name or ""):sub(1, 2)
+-- The fights button on layer: three lines on a tile, over a clear hit area. onClick runs on a click. Returns
+-- { place(x), setOpen(open) }, setOpen edging it in gold while its list is open.
+local function fightsButton(layer, onClick)
+  local hit = draw.hitArea(draw.rect(layer, draw.COLOURS.hudPanel, 0, PAD - 1, BUTTON_W, BUTTON_H))
+  set(hit, "alpha", 0)
+  on(hit, "ONCLICK", onClick)
+  local face = draw.new(ui.Canvas, layer)
+  size(face, BUTTON_W, BUTTON_H)
+  local button = {}
+
+  function button.place(x)
+    pos(hit, x, PAD - 1)
+    pos(face, x, PAD - 1)
+  end
+
+  function button.setOpen(open)
+    if not draw.stale(face, open) then
+      return
+    end
+    local edged = open and 2 or 1
+    face:Clear()
+    face:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and draw.COLOURS.gold or TILE_EDGE))
+    face:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
+    for i = 0, 2 do
+      face:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
+    end
+  end
+
+  button.setOpen(false)
+  return button
+end
+
+-- How tall the panel is with rowCount rows of abilities, or none unless listed, then the top and height of the precise
+-- values warning, nil while the values are precise, and the abilities' top and how many fit. The warning takes the
+-- first row, so the panel keeps its height, and with no abilities it adds a line under the numbers.
+local function under(listed, rowCount, precise)
+  if listed then
+    local h = VIEW_Y + rowCount * ROW_H + PAD
+    if precise then
+      return h, nil, nil, VIEW_Y, rowCount
+    end
+    return h, VIEW_Y, ROW_H, VIEW_Y + ROW_H, rowCount - 1
+  elseif precise then
+    return TOTALS_END + PAD, nil, nil, nil, 0
+  end
+  return TOTALS_END + 2 + WARNING_H + PAD, TOTALS_END + 2, WARNING_H, nil, 0
 end
 
 -- A meter on root. deps may give resized(width, rows), which saves a size the grip was dragged to and updates the
@@ -88,13 +119,10 @@ function meter.create(root, deps)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   local line = draw.rect(layer, EDGE, PAD, TOTALS_END + 3, 0, 1)
   local warnings = draw.new(ui.Canvas, layer)
-  local rows = draw.new(ui.Canvas, layer)
-  local icons = {}
-  for i = 1, ROWS.max do
-    icons[i] = draw.new(ui.Sprite, layer)
-    size(icons[i], ICON - 2, ICON - 2)
-    set(icons[i], "hidden", true)
-  end
+  local render
+  local rows = meterrows.create(layer, function()
+    render()
+  end)
   local name = draw.text(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
   local time = draw.text(layer, draw.FONTS.body, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
   local rate = draw.text(layer, draw.FONTS.seconds, ui.AlignMode.TOPLEFT, 0, 0, 0, 0)
@@ -117,12 +145,11 @@ function meter.create(root, deps)
       spot = { w = TOTAL_W, h = TOTALS_H, padX = 0, padY = 0 },
     },
   }
-  -- The fights button: three lines on a tile, over a clear hit area.
-  local buttonHit = draw.hitArea(draw.rect(layer, draw.COLOURS.hudPanel, 0, PAD - 1, BUTTON_W, BUTTON_H))
-  set(buttonHit, "alpha", 0)
-  local button = draw.new(ui.Canvas, layer)
-  size(button, BUTTON_W, BUTTON_H)
-  local listOpen = nil
+  local button = fightsButton(layer, function()
+    if deps.fights ~= nil then
+      deps.fights()
+    end
+  end)
   local grip = draw.new(ui.Canvas, layer)
   size(grip, GRIP, GRIP)
   for _, dot in ipairs(GRIP_DOTS) do
@@ -135,9 +162,9 @@ function meter.create(root, deps)
   set(layer, "hidden", true)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
-  local element = { layer = layer, bounds = bounds, inUse = false, resize = {} }
+  local element = { layer = layer, bounds = bounds, inUse = false, resize = {}, setListOpen = button.setOpen }
   local look = nil
-  local configs = nil
+  local warning = nil
   local settings = nil
   local model = nil
   local precise = true
@@ -145,149 +172,23 @@ function meter.create(root, deps)
   local away = false
   -- A drag of the corner: { w, rows } as it began and { toW, toRows } as it stands.
   local drag = nil
-  -- How far the abilities are scrolled, in pixels, and the scrollbar with its layer, how many rows it spans,
-  -- whether it shows, and the scroll and content height it was last set to.
-  local scroll = 0
-  local bar, barLayer, barRows = nil, nil, nil
-  local barShown = false
-  local barScroll, barContent = nil, nil
-  -- What the canvases show. A canvas is redrawn only when one of these changes.
-  local missingAt, preciseAt, warnW, warnH = nil, nil, nil, nil
-  local rowsAt, rowsFirst, rowsW, rowsRight, rowsTop = nil, nil, nil, nil, nil
-  local shownKeys = {}
-  local shownCasts = {}
-  local render
 
   -- missing is the line in place of the numbers, nil for none.
   local function drawWarnings(w, h, missing, preciseY, preciseH)
-    if missing == missingAt and preciseY == preciseAt and w == warnW and preciseH == warnH then
+    if not draw.stale(warnings, missing, preciseY, w, preciseH, warning) then
       return
     end
-    missingAt, preciseAt, warnW, warnH = missing, preciseY, w, preciseH
     local inner = w - 2 * PAD
     size(warnings, w, h)
     warnings:Clear()
     if missing ~= nil then
       draw.dashedBoxAt(warnings, PAD, MISSING_Y, inner, WARNING_H, 1, opaque(WARN))
-      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, configs.warning)
+      warnings:AddText(PAD, MISSING_Y, inner, WARNING_H, missing, warning)
     end
     if preciseY ~= nil then
       draw.dashedBoxAt(warnings, PAD, preciseY, inner, preciseH, 1, opaque(WARN))
-      warnings:AddText(PAD, preciseY, inner, preciseH, meter.PRECISE_VALUES, configs.warning)
+      warnings:AddText(PAD, preciseY, inner, preciseH, PRECISE_VALUES, warning)
     end
-  end
-
-  -- Draws fit abilities from the one after first at y, nil for none, clear of the scrollbar while it shows.
-  local function drawRows(w, h, y, abilities, first, fit)
-    local right = barShown and scrollbar.WIDTH + 2 or 0
-    local top = abilities[1] and abilities[1].casts or 1
-    local same = y == rowsAt and first == rowsFirst and w == rowsW and right == rowsRight and top == rowsTop
-    for i = 1, ROWS.max do
-      local ability = i <= fit and abilities[first + i] or nil
-      if shownKeys[i] ~= (ability and ability.key) or shownCasts[i] ~= (ability and ability.casts) then
-        same = false
-      end
-    end
-    if same then
-      return
-    end
-    rowsAt, rowsFirst, rowsW, rowsRight, rowsTop = y, first, w, right, top
-    size(rows, w, h)
-    rows:Clear()
-    local barX = PAD + ICON + GAP
-    local barW = w - PAD - right - barX
-    -- The count sits in the bar's right end, and the name in the rest.
-    local countX = barX + barW - GAP - COUNT_W
-    for i = 1, ROWS.max do
-      local ability = i <= fit and abilities[first + i] or nil
-      shownKeys[i] = ability and ability.key
-      shownCasts[i] = ability and ability.casts
-      set(icons[i], "hidden", ability == nil or ability.icon == nil)
-      if ability ~= nil then
-        local rowY = y + (i - 1) * ROW_H
-        rows:AddRectangle(PAD, rowY + 1, ICON, ICON, opaque(TILE_EDGE))
-        rows:AddRectangle(PAD + 1, rowY + 2, ICON - 2, ICON - 2, opaque(ability.icon and tileicon.BACKGROUND or TRACK))
-        if ability.icon ~= nil then
-          draw.icon(icons[i], ability.icon)
-          pos(icons[i], PAD + 1, rowY + 2)
-        else
-          rows:AddText(PAD, rowY + 1, ICON, ICON, initials(ability.name), configs.initials)
-        end
-        rows:AddRectangle(barX, rowY + 1, barW, ICON, opaque(TRACK))
-        local rgb = style.STYLE_COLOURS[cooldowns.styleOf(ability.key)] or FILL
-        rows:AddRectangle(barX, rowY + 1, math.max(1, math.floor(barW * ability.casts / top + 0.5)), ICON, opaque(rgb))
-        rows:AddText(barX + GAP, rowY + 1, countX - barX - GAP, ICON, ability.name or ability.key, configs.name)
-        rows:AddText(countX, rowY + 1, COUNT_W, ICON, tostring(ability.casts), configs.count)
-      end
-    end
-  end
-
-  -- Edges the fights button in gold while its list is open.
-  function element.setListOpen(open)
-    if open == listOpen then
-      return
-    end
-    listOpen = open
-    local edged = open and 2 or 1
-    button:Clear()
-    button:AddRectangle(0, 0, BUTTON_W, BUTTON_H, opaque(open and draw.COLOURS.gold or TILE_EDGE))
-    button:AddRectangle(edged, edged, BUTTON_W - 2 * edged, BUTTON_H - 2 * edged, opaque(TRACK))
-    for i = 0, 2 do
-      button:AddRectangle(6, 5 + 4 * i, BUTTON_W - 12, 2, opaque(draw.COLOURS.text))
-    end
-  end
-  element.setListOpen(false)
-  on(buttonHit, "ONCLICK", function()
-    if deps.fights ~= nil then
-      deps.fights()
-    end
-  end)
-
-  local function scrollTo(y)
-    if y ~= scroll then
-      scroll = y
-      render()
-    end
-  end
-
-  local function dropBar()
-    if bar ~= nil then
-      bar.destroy()
-      draw.destroy(barLayer)
-      bar, barLayer, barRows = nil, nil, nil
-      barScroll, barContent = nil, nil
-    end
-  end
-
-  -- Shows a scrollbar fit rows tall at x, y while shown is true, building one for a new height, and returns the
-  -- scroll kept within content px of abilities. The scrollbar is set only for a new scroll or height, since each
-  -- set puts its thumb's grab away from under the cursor.
-  local function showBar(shown, x, y, fit, content)
-    local limit = math.max(0, content - fit * ROW_H)
-    if not shown then
-      if barLayer ~= nil and barShown then
-        bar.cancel()
-        set(barLayer, "hidden", true)
-      end
-      barShown = false
-      return clamp(scroll, 0, limit)
-    end
-    if barRows ~= fit then
-      dropBar()
-      barLayer = draw.new(ui.Layer, layer)
-      size(barLayer, scrollbar.WIDTH, fit * ROW_H)
-      bar = scrollbar.create(barLayer, 0, 0, fit * ROW_H, scrollTo)
-      bar.grip(barLayer, 0, 0)
-      barRows = fit
-    end
-    barShown = true
-    pos(barLayer, x, y)
-    set(barLayer, "hidden", false)
-    if scroll ~= barScroll or content ~= barContent then
-      barScroll = bar.set(scroll, content)
-      barContent = content
-    end
-    return barScroll
   end
 
   function render()
@@ -305,10 +206,8 @@ function meter.create(root, deps)
     local measured = fight and model.damage ~= nil
     local open = fight and not measured
 
-    set(name, "content", fight and model.name ~= "" and model.name or meter.TITLE)
-    local buttonX = w - PAD - BUTTON_W
-    pos(buttonHit, buttonX, PAD - 1)
-    pos(button, buttonX, PAD - 1)
+    set(name, "content", fight and model.name ~= "" and model.name or TITLE)
+    button.place(w - PAD - BUTTON_W)
     heads[1].spot.w = inner - TIME_W - BUTTON_W - GAP
     heads[3].spot.w = inner - TOTAL_W
     for _, head in ipairs(heads) do
@@ -333,33 +232,11 @@ function meter.create(root, deps)
       set(rate, "rgb", heads[3].style.rgb or model.active and draw.COLOURS.gold or draw.COLOURS.text)
       set(total, "content", fights.short(model.damage) .. " total")
     elseif not fight then
-      set(total, "content", meter.NO_FIGHT)
+      set(total, "content", NO_FIGHT)
     end
 
-    -- With abilities off the precise values warning adds a line under the numbers. With them on it takes the
-    -- first row, so the panel keeps its height.
-    local h = TOTALS_END + PAD
-    local preciseY, preciseH = nil, WARNING_H
-    local rowsY = nil
-    local fit = 0
-    if listed then
-      h = VIEW_Y + rowCount * ROW_H + PAD
-      fit = rowCount
-      rowsY = VIEW_Y
-      if not precise then
-        preciseY, preciseH = VIEW_Y, ROW_H
-        fit = fit - 1
-        rowsY = VIEW_Y + ROW_H
-      end
-    elseif not precise then
-      preciseY = TOTALS_END + 2
-      h = preciseY + WARNING_H + PAD
-    end
+    local h, preciseY, preciseH, rowsY, fit = under(listed, rowCount, precise)
     local abilities = listed and fight and model.abilities or NO_ABILITIES
-    local scrolls = #abilities > fit and fit >= BAR_ROWS
-    scroll = showBar(scrolls, w - PAD - scrollbar.WIDTH, rowsY or 0, fit, #abilities * ROW_H)
-    local first = math.floor(scroll / ROW_H + 0.5)
-
     local moved = hudparts.setBounds(element, 0, 0, w, h)
     size(layer, w, h)
     size(edge, w, h)
@@ -368,8 +245,8 @@ function meter.create(root, deps)
     size(line, inner, 1)
     pos(grip, w - GRIP - 2, h - GRIP - 2)
     pos(corner, w - GRIP, h - GRIP)
-    drawWarnings(w, h, open and meter.MISSING[model.missing] or nil, preciseY, preciseH)
-    drawRows(w, h, rowsY, abilities, first, fit)
+    drawWarnings(w, h, open and MISSING[model.missing] or nil, preciseY, preciseH)
+    rows.show(w, h, rowsY, abilities, fit)
     return moved
   end
 
@@ -467,7 +344,7 @@ function meter.create(root, deps)
   })
 
   on(edge, "ONSCROLLWHEEL", function(_, delta)
-    scrollTo(scroll + scrollbar.turned(delta))
+    rows.turn(delta)
   end)
   on(edge, "ONMOUSEOVER", function()
     onPanel = true
@@ -480,23 +357,19 @@ function meter.create(root, deps)
 
   -- Runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless one is held.
   function element.follow()
-    if bar ~= nil then
-      bar.follow()
-    end
+    rows.follow()
     hold.follow()
   end
 
   -- Lets go of a held grip or thumb, for Esc. Returns whether the grip was held.
   function element.cancel()
-    if bar ~= nil then
-      bar.cancel()
-    end
+    rows.cancel()
     return hold.cancel()
   end
 
   -- Frees what the grip and the scrollbar built on root's screen layer.
   function element.destroy()
-    dropBar()
+    rows.destroy()
     hold.destroy()
   end
 
@@ -515,14 +388,8 @@ function meter.create(root, deps)
         set(head.label, "rgb", head.style.rgb or draw.COLOURS.text)
       end
     end
-    configs = {
-      warning = textConfig(small, ui.AlignMode.CENTRE, WARN),
-      initials = textConfig(small, ui.AlignMode.CENTRE, draw.COLOURS.text),
-      name = textConfig(small, ui.AlignMode.TOPLEFT, draw.COLOURS.text),
-      count = textConfig(small, ui.AlignMode.BOTTOMRIGHT, draw.COLOURS.text),
-    }
-    -- The canvases hold the old fonts, so each is drawn again.
-    warnW, rowsW = nil, nil
+    warning = draw.textConfig(small, ui.AlignMode.CENTRE, WARN)
+    rows.setFont(small)
     return render()
   end
 

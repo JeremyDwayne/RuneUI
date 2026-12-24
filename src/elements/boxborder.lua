@@ -49,8 +49,6 @@ function boxborder.create(layer)
   local border = { parts = { back } }
   local over = nil
   local shown, rounded = true, false
-  -- The size the rounded border was painted at.
-  local paintedW, paintedH = nil, nil
 
   function border.cover()
     over = draw.new(ui.Canvas, layer)
@@ -77,8 +75,7 @@ function boxborder.create(layer)
       end
       draw.pos(over, x, y)
       draw.size(over, w, h)
-      if w ~= paintedW or h ~= paintedH then
-        paintedW, paintedH = w, h
+      if draw.stale(over, w, h) then
         over:Clear()
         boxborder.paint(over, 0, 0, w, h)
       end

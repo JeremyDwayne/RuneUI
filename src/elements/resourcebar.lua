@@ -79,8 +79,7 @@ function resourcebar.create(root, name)
     fill.setTexture(own.texture)
     text = hudparts.resolve(own.labels.value, look, role, own.family)
     local spot = { w = w - 2 * LABEL_PAD, h = text.points + 4, padX = LABEL_PAD, padY = 0 }
-    local x, _, labelW, _, column = hudparts.placeLabel(label, text.setting, spot, 0, 0, w, h)
-    text.x, text.w, text.column = x, labelW, column
+    text.x, text.w, text.column = hudparts.placeLabel(label, text.setting, spot, 0, 0, w, h)
     set(label, "hidden", not text.on)
     placeMarkers()
     styleFill()

@@ -59,7 +59,6 @@ end
 -- bar's colour, or hides the row for no model. It paints again only for another count, width or colour.
 function ammoelement.blocks(layer)
   local canvas = draw.new(ui.Canvas, layer)
-  local painted = {}
   return function(model, x, y, w, look)
     draw.set(canvas, "hidden", model == nil)
     if model == nil then
@@ -68,10 +67,9 @@ function ammoelement.blocks(layer)
     draw.pos(canvas, x, y)
     draw.size(canvas, w, BLOCKS_H)
     local rgb = look.bars[model.bar].rgb
-    if painted.count == model.count and painted.max == model.max and painted.w == w and painted.rgb == rgb then
+    if not draw.stale(canvas, model.count, model.max, w, rgb) then
       return
     end
-    painted.count, painted.max, painted.w, painted.rgb = model.count, model.max, w, rgb
     canvas:Clear()
     for i, span in ipairs(hudparts.blockSpans(model.max, w)) do
       local inner = i <= model.count and rgb or draw.COLOURS.emptyBlock

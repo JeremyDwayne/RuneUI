@@ -18,6 +18,18 @@ local label = samples.label
 -- A charge ready to use, as src/track/cooldowns gives it.
 local FULL = { remaining = 0, length = 10.2 }
 
+-- The canvases shown with a border painted 2 px wide in rgb, such as a queued tile's.
+local function bandsOf(rgb)
+  local out = {}
+  for _, c in ipairs(fake.created) do
+    local first = c.rects ~= nil and c.rects[1]
+    if first and fake.shown(c) and first.h == 2 and first.rgba == draw.opaque(rgb) then
+      out[#out + 1] = c
+    end
+  end
+  return out
+end
+
 describe("cooldowngroup", function()
   before_each(fake.reset)
 
@@ -224,11 +236,11 @@ describe("cooldowngroup", function()
     for _, c in ipairs(fake.created) do
       alphas[c] = c.alpha or 1
     end
-    view.fade(0.3)
+    draw.fade(0.3)
     g.update(tiles)
     fake.writes = 0
     g.update(tiles)
-    view.fade(0.3)
+    draw.fade(0.3)
     assert.are.equal(0, fake.writes)
     local faded = 0
     for c, alpha in pairs(alphas) do
@@ -238,7 +250,7 @@ describe("cooldowngroup", function()
       end
     end
     assert.is_true(faded > 10)
-    view.fade(1)
+    draw.fade(1)
     for c, alpha in pairs(alphas) do
       if c.parent == g.layer then
         assert.is_near(alpha, c.alpha, 1e-9)
@@ -482,7 +494,7 @@ describe("cooldowngroup", function()
     local built = #fake.created
     tiles[2].queued = true
     g.update(tiles, 0)
-    assert.are.equal(built + 7, #fake.created)
+    assert.are.equal(built + 4, #fake.created)
     local function shownOf(rgb)
       local list = {}
       for _, c in ipairs(fake.created) do
@@ -492,13 +504,13 @@ describe("cooldowngroup", function()
       end
       return list
     end
-    local band = shownOf(draw.WINDOW.accent)
+    local band = bandsOf(draw.WINDOW.accent)
     local x = band[1].x
     local firstEdge = fake.find(function(_, d)
       return d.width == 38 and d.rgb == draw.COLOURS.border
     end)
     -- The band is inside the tile's black edge.
-    assert.are.same({ 4, 41 }, { #band, x - firstEdge.x })
+    assert.are.same({ 1, 41 }, { #band, x - firstEdge.x })
     -- At the tick the segment, 30% of the way round, covers the top and the first 6 px of the right side.
     local chase = shownOf(0xfff1c4)
     assert.are.same({ x, 1, 36, 2 }, { chase[1].x, chase[1].y, chase[1].width, chase[1].height })
@@ -513,14 +525,14 @@ describe("cooldowngroup", function()
     assert.are.equal(0, fake.writes)
     tiles[2].queued = false
     g.update(tiles, 0)
-    assert.are.same({ 0, 0 }, { #shownOf(draw.WINDOW.accent), #shownOf(0xfff1c4) })
+    assert.are.same({ 0, 0 }, { #bandsOf(draw.WINDOW.accent), #shownOf(0xfff1c4) })
     fake.writes = 0
     g.step(0.3)
     assert.are.equal(0, fake.writes)
     tiles[2].queued = true
     built = #fake.created
     g.update(tiles, 0)
-    assert.are.same({ built, 4 }, { #fake.created, #shownOf(draw.WINDOW.accent) })
+    assert.are.same({ built, 1 }, { #fake.created, #bandsOf(draw.WINDOW.accent) })
   end)
 
   it("borders every ability its queued slot stands for, and one that has two tiles once", function()
@@ -530,12 +542,7 @@ describe("cooldowngroup", function()
       tiles[i].acting, tiles[i].queued = acting, true
     end
     g.update(tiles, 0)
-    local sides = 0
-    for _, c in ipairs(fake.created) do
-      sides = sides + (fake.shown(c) and c.rgb == draw.WINDOW.accent and 1 or 0)
-    end
-    -- Four sides on each of two tiles.
-    assert.are.equal(8, sides)
+    assert.are.equal(2, #bandsOf(draw.WINDOW.accent))
   end)
 
   it("makes no writes stepping a group with no cooling tile", function()
@@ -1096,10 +1103,10 @@ describe("cooldowngroup", function()
       end),
       "ONMOUSEOVER"
     )
-    view.hold(true)
+    draw.hold(true)
     tooltip.shift(true)
     assert.is_nil(samples.label("Blast"))
-    view.hold(false)
+    draw.hold(false)
   end)
 
   it("draws the ready, queued, pressed and whole cast highlights in the look's colours and borders", function()
@@ -1120,16 +1127,13 @@ describe("cooldowngroup", function()
         frames[#frames + 1] = c
       end
     end
-    -- Two ready frames of four corners each, and the pressed tile's frame, wash and key box, all inside the black
-    -- edge.
-    assert.are.equal(3, #frames)
+    -- Two ready frames of four corners each, the queued tile's band, and the pressed tile's frame, wash and key box,
+    -- all inside the black edge.
+    assert.are.equal(4, #frames)
     for _, frame in ipairs(frames) do
       assert.are.same({ 1, 34, 34 }, { frame.y, frame.width, frame.height })
     end
-    local band = fake.find(function(_, d)
-      return d.rgb == 0xffffff and d.width == 34 and d.height == 2
-    end)
-    assert.is_not_nil(band)
+    assert.are.equal(1, #bandsOf(0xffffff))
     assert.is_not_nil(fake.find(function(_, d)
       return d.rgb == 0xc8281c and d.height == 5
     end))

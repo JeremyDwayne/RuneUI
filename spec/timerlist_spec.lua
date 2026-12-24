@@ -39,6 +39,12 @@ local function label(content)
   end)
 end
 
+local function iconOf(sprite)
+  return fake.find(function(_, d)
+    return d.sprite == sprite
+  end)
+end
+
 describe("timerlist", function()
   before_each(fake.reset)
 
@@ -106,7 +112,7 @@ describe("timerlist", function()
     -- The second bar's part that match picks, as its box, or false.
     local function box(match)
       local c = fake.find(function(c, d)
-        return match(d) and c.y >= 22 and c.y < 26 and fake.shown(c)
+        return match(d, c) and c.y >= 22 and c.y < 26 and fake.shown(c)
       end)
       return c ~= nil and { c.x, c.y, c.width, c.height }
     end
@@ -121,8 +127,8 @@ describe("timerlist", function()
         box(function(d)
           return d.rgb == tileicon.BACKGROUND
         end),
-        box(function(d)
-          return d.sprite == 2
+        box(function(_, c)
+          return c == iconOf(2).parent
         end),
       }
     end

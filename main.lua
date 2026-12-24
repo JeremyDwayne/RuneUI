@@ -36,6 +36,7 @@ local buffhud = require("src/hud/buffhud")
 local catalog = require("src/data/catalog")
 local combathud = require("src/hud/combathud")
 local damagemeter = require("src/hud/damagemeter")
+local draw = require("src/ui/draw")
 local entities = require("src/hud/entities")
 local gameui = require("src/game/gameui")
 local grouphud = require("src/hud/grouphud")
@@ -266,9 +267,9 @@ local fight = {
 }
 -- The cooldown bars and buff rows go on a layer of their own, as the player adds more in play. Over it is one for the
 -- labels that icons show outside themselves, which no part of the HUD covers.
-local barLayer = view.span(hud)
-local outside = view.span(hud)
-view.setFront(hud, outside)
+local barLayer = draw.span(hud)
+local outside = draw.span(hud)
+draw.setFront(hud, outside)
 local combat = combathud.create(barLayer, fight)
 fight.combat = combat
 local buffRows = buffhud.create(barLayer, fight)
@@ -287,11 +288,11 @@ local function showHud()
   local appearance = saved.appearance()
   local inUse = state.sample or configuring()
   local hidden, alpha = autohide.state(appearance, state.inCombat, state.hasTarget, inUse)
-  view.hold(state.mapOpen or hidden, state.mapOpen)
-  view.fade(alpha)
+  draw.hold(state.mapOpen or hidden, state.mapOpen)
+  draw.fade(alpha)
   local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
   elements.meter.setAway(meterAway)
-  view.fadeLayer(elements.meter.layer, meterLevel)
+  draw.fadeLayer(elements.meter.layer, meterLevel)
   nearby.show(state.mapOpen)
 end
 

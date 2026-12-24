@@ -28,11 +28,6 @@ local GAP = 6
 local PAD = 2
 local UNTINTED = 0xffffff
 
--- Builds a label of the icon's on layer, as hudparts.iconLabel asks.
-local function buildLabel(_, layer)
-  return draw.edgedText(layer, draw.FONTS.small, ui.AlignMode.CENTRE, 0, 0, 0, 0)
-end
-
 -- The ammo icon on root, the HUD layer: a src/elements/ammoelement taking the src/settings/savedammo icon's settings.
 -- Its name, stacks and plate build on the first model.
 function ammoicon.create(root)
@@ -47,26 +42,21 @@ function ammoicon.create(root)
     parts.plate = rect(layer, COLOURS.highlight, 0, 0, 0, 0)
     blocks = ammoelement.blocks(layer)
     for _, key in ipairs({ "name", "stacks", "earned" }) do
-      hudparts.iconLabel(parts, key, false, buildLabel)
+      icontile.label(parts, key, false)
     end
   end
 
   -- Shows label key on the icon, or outside it, in its resolved style r, its box on it w wide, or hides it for no
   -- content or while it is off.
   local function onIcon(key, r, content, w, look)
-    local label = hudparts.iconLabel(parts, key, r.outside, buildLabel)
     local shown = content ~= nil and r.on
-    set(label, "hidden", not shown)
     if shown then
-      local spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
-      local left, top, side = icontile.labelBox(parts, r.outside)
-      local x, y, boxW, h, column = hudparts.iconBox(r, spot, left, top, side, 0, 0)
+      r.spot = { w = w, h = r.points + 4, padX = PAD, padY = PAD }
+      local label = icontile.placeLabel(parts, key, r, 0)
       set(label, "content", content)
-      pos(label, x, y)
-      draw.size(label, boxW, h)
-      draw.align(label, draw.COLUMNS[column])
       hudparts.styleFont(label, r.font, look, false, r.rgb)
     end
+    set(icontile.label(parts, key, r.outside), "hidden", not shown)
   end
 
   -- Shows the model's icon size pixels square with its top left at x, y, in border, zoomed as settings say but for an
@@ -79,13 +69,12 @@ function ammoicon.create(root)
     icontile.place(parts, x, y, size, background, border)
     draw.icon(parts.icon, model.icon)
     set(parts.icon, "rgb", tint)
-    local side = size - 2 * parts.inset
-    zoomicon.place(parts.icon, side, model.earned == nil and settings or nil)
+    zoomicon.place(parts.icon, parts.side, model.earned == nil and settings or nil)
     set(parts.dim, "hidden", shade == nil)
     if shade ~= nil then
       set(parts.dim, "alpha", shade)
-      pos(parts.dim, x + parts.inset, y + parts.inset)
-      draw.size(parts.dim, side, side)
+      pos(parts.dim, parts.left, parts.top)
+      draw.size(parts.dim, parts.side, parts.side)
     end
   end
 
@@ -144,7 +133,7 @@ function ammoicon.create(root)
       local _, _, side = icontile.labelBox(parts, false)
       onIcon("name", text, text.outside and name or labels.fit(name, side - 2 * PAD, text.points), side - 4, look)
     else
-      set(hudparts.iconLabel(parts, "name", false, buildLabel), "hidden", mode == "none")
+      set(icontile.label(parts, "name", false), "hidden", mode == "none")
     end
     if mode == "under" or mode == "beside" then
       set(parts.name, "content", name)

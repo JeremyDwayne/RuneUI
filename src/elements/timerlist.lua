@@ -12,7 +12,6 @@ local hudparts = require("src/elements/hudparts")
 local icontile = require("src/elements/icontile")
 local labels = require("src/settings/labels")
 local layout = require("src/lib/layout")
-local tileicon = require("src/settings/tileicon")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
 local zoomicon = require("src/elements/zoomicon")
@@ -25,23 +24,17 @@ local rect = draw.rect
 local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
 
-timerlist.GAP = 2
+local GAP = 2
 -- The space between two bars side by side, which keeps one's time apart from the next one's name.
 local BESIDE = 8
 -- The room a bar's time takes at its right end, and the gap between a thin bar's icon and its text.
 local TIME_W = 34
 local PAD = 4
 
--- Sorts by time left, untimed last, keeping the given order among equals.
-local function sooner(a, b)
+-- Sorts by value, keeping the given order among equals.
+local function first(a, b)
   if a.value ~= b.value then
     return a.value < b.value
-  end
-  return a.rank < b.rank
-end
-local function later(a, b)
-  if a.value ~= b.value then
-    return a.value > b.value
   end
   return a.rank < b.rank
 end
@@ -51,15 +44,16 @@ end
 -- from its first bar. One line that runs sideways counts its last bar as the bottom. An entry with no time sorts as
 -- the longest. Returns sorted.
 function timerlist.order(entries, n, longest, grow, sorted)
+  local sign = longest == (grows.BY_ID[grow].y ~= "up") and 1 or -1
   for i = 1, n do
     local e = entries[i]
-    e.value = e.left or math.huge
+    e.value = sign * (e.left or math.huge)
     sorted[i] = e
   end
   for i = #sorted, n + 1, -1 do
     sorted[i] = nil
   end
-  table.sort(sorted, (longest == (grows.BY_ID[grow].y ~= "up")) and sooner or later)
+  table.sort(sorted, first)
   return sorted
 end
 
@@ -68,7 +62,7 @@ end
 -- that grows sideways.
 function timerlist.layout(count, capacity, w, h, grow, x, y, per)
   local g = { count = count, max = capacity, per = per, grow = grow, room = 1, lines = 1, x = x, y = y, w = w, h = h }
-  g.stepX, g.stepY, g.margin = w + BESIDE, h + timerlist.GAP, 0
+  g.stepX, g.stepY, g.margin = w + BESIDE, h + GAP, 0
   layout.cells(g)
   if g.way.x ~= nil then
     g.hold = { x = x, y = y, w = w, h = h }
@@ -90,9 +84,9 @@ function timerlist.each(t, across)
   return math.max(timerbars.WIDTH.min, (across + BESIDE) // abreast(t) - BESIDE)
 end
 
--- A bar's parts, with the list of all but its icon's and its stacks, which hide together.
+-- A bar's parts, with the list of all but its icon's and its stacks, which hide with that.
 local function slot(layer, debuffs)
-  local s = icontile.create(layer, debuffs)
+  local s = icontile.create(layer, debuffs, true)
   -- The bar meets the icon, so a border never goes round it.
   s.snug = true
   s.border = boxborder.create(layer)
@@ -105,41 +99,9 @@ local function slot(layer, debuffs)
 end
 
 local function hideSlot(s)
-  draw.hideAll(s.all, true)
+  icontile.hide(s)
   draw.hideAll(s.parts, true)
-  if s.stacks ~= nil then
-    set(s.stacks, "hidden", true)
-  end
-  highlight.hide(s, "outline")
-  flash.stop(s)
   s.remaining = nil
-end
-
--- Builds what shows slot s's icon zoomed, and again what draws over it: the icon's border and the stacks.
-local function buildZoom(s)
-  s.clip, s.zoom = zoomicon.create(s.layer)
-  s.all[#s.all + 1] = s.clip
-  icontile.addFrame(s)
-  if s.stacks ~= nil then
-    draw.drop(s.stacks)
-    s.stacks = nil
-  end
-end
-
--- Shows entry e's icon zoomed on slot s in place of its own, or hides it.
-local function showZoom(s, zoomed, e)
-  if not zoomed then
-    if s.clip ~= nil then
-      set(s.clip, "hidden", true)
-    end
-    return
-  end
-  set(s.clip, "hidden", false)
-  local side = s.size - 2 * s.inset
-  pos(s.clip, s.x + s.inset, s.y + s.inset)
-  draw.size(s.clip, side, side)
-  draw.icon(s.zoom, e.icon)
-  zoomicon.place(s.zoom, side, e.art)
 end
 
 -- The fill width of slot s, since seconds after the server tick its entry was read at.
@@ -179,8 +141,7 @@ end
 
 -- name with stacks after it, as a bar with no icon shows them, cut to w pixels at points; kept until one changes.
 local function nameText(s, name, stacks, w, points)
-  if s.rawName ~= name or s.rawStacks ~= stacks or s.nameW ~= w or s.namePoints ~= points then
-    s.rawName, s.rawStacks, s.nameW, s.namePoints = name, stacks, w, points
+  if draw.stale(s, name, stacks, w, points) then
     local line = name ~= nil and labels.fit(name, w, points) or ""
     if stacks ~= nil then
       line = line == "" and ("(" .. stacks .. ")") or (line .. " (" .. stacks .. ")")
@@ -225,7 +186,6 @@ function timerlist.create(element, hover, debuffs)
   -- show for the first n of entries in the order given.
   function list.update(entries, n, settings)
     local t, look, since = settings.t, settings.look, settings.since
-    n = math.min(n, settings.capacity)
     local w, h = settings.width or t.width, t.height
     local g = timerlist.layout(n, settings.capacity, w, h, t.grow, settings.x, settings.y, t.barsPer)
     local b = g.bounds
@@ -243,7 +203,6 @@ function timerlist.create(element, hover, debuffs)
     local textX = thick and barX + PAD or barX
     local timeX = w - (thick and PAD or 0) - TIME_W
     local nameW = timeX - textX
-    local stacksOnIcon = t.icon
     -- The bars take the shape of their row's icon borders.
     local shape = settings.border.rounded and "rounded" or "square"
     moving = 0
@@ -260,24 +219,21 @@ function timerlist.create(element, hover, debuffs)
         end
       end
       local sx, sy = layout.at(g, i)
-      local zoomed = t.icon and e.icon ~= nil and tileicon.clips(e.art)
-      if zoomed and s.clip == nil then
-        buildZoom(s)
-      end
       if t.icon then
         local art = e.art
         local background = art and art.background or settings.background
         icontile.place(s, sx, sy, h, background, e.edge or art and art.border or settings.border, e.debuff)
-        set(s.icon, "hidden", zoomed or e.icon == nil)
+        set(s.icon, "hidden", e.icon == nil)
+        set(s.clip, "hidden", e.icon == nil)
         if e.icon ~= nil then
           draw.icon(s.icon, e.icon)
+          zoomicon.place(s.icon, h - 2 * s.inset, art)
         end
       else
         s.x, s.y, s.size = sx, sy, h
         draw.hideAll(s.all, true)
       end
-      showZoom(s, zoomed, e)
-      highlight.show(s, "outline", e.mark, t.icon and e.mark ~= nil and e.border or "none", e.width)
+      highlight.show(s, "outline", e.mark, t.icon and e.border or "none", e.width)
       if t.icon and e.flash ~= nil then
         flash.start(s, e.flash)
         flashing = true
@@ -297,7 +253,7 @@ function timerlist.create(element, hover, debuffs)
 
       local stacks = text.stacks.on and e.stacks or nil
       local name = t.name and e.name or nil
-      local line = nameText(s, name, not stacksOnIcon and stacks or nil, nameW, text.name.points)
+      local line = nameText(s, name, not t.icon and stacks or nil, nameW, text.name.points)
       set(s.name, "hidden", line == "")
       set(s.name, "content", line)
       pos(s.name, sx + textX, sy)
@@ -315,11 +271,11 @@ function timerlist.create(element, hover, debuffs)
       draw.size(s.time, TIME_W, textH)
       styleFont(s.time, text.time.font, look, false, e.border == "solid" and colour.plain(e.mark) or text.time.rgb)
 
-      local onIcon = stacksOnIcon and stacks ~= nil
+      local onIcon = t.icon and stacks ~= nil
       if onIcon and s.stacks == nil then
         -- The border that marks the icon goes under them.
         highlight.canvas(s, "outline")
-        s.stacks = draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0)
+        s.stacks = icontile.add(s, draw.text(layer, draw.FONTS.small, ui.AlignMode.BOTTOMRIGHT, 0, 0, 0, 0))
       end
       if s.stacks ~= nil then
         set(s.stacks, "hidden", not onIcon)

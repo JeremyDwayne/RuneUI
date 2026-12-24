@@ -15,7 +15,7 @@ local GROUP = bardefs.GROUP
 --
 -- What hangs from the group takes the width of what the group's home hangs from, so it stays put as the group moves
 -- away or its bars go, unless its anchor follows the group.
-function barfit.widths(bars, anchors, homes, grouped, roomOf)
+local function widthsOf(bars, anchors, homes, grouped, roomOf)
   local inGroup, visiting = {}, {}
   for _, name in ipairs(grouped) do
     inGroup[name] = true
@@ -85,7 +85,7 @@ function barfit.fit(elements, anchors, homes)
     end
   end
   local group = elements[GROUP]
-  local widths = barfit.widths(bars, anchors, homes, group ~= nil and group.names() or {}, function(name)
+  local widths = widthsOf(bars, anchors, homes, group ~= nil and group.names() or {}, function(name)
     return elements[name] ~= nil and elements[name].bounds.w or 0
   end)
   for name, width in pairs(widths) do

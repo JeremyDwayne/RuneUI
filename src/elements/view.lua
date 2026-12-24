@@ -62,10 +62,6 @@ function view.roomFor(root, tiles)
   return draw.room(root, tiles * TILE_PARTS + SPARE)
 end
 
--- The layer the bars made after load go on, and the one over it for the labels icons show outside; see draw.span.
-view.span = draw.span
-view.setFront = draw.setFront
-
 local NO_ORIGIN = { x = 0, y = 0 }
 
 -- Places an element by its origin, the point inside its layer its bounds are measured from, when it has one.
@@ -141,22 +137,13 @@ function view.match(elements, held, wanted, create)
   return changed
 end
 
--- Lets view.hold hide and view.fade fade every element, by name: the world map hides the HUD, and the Out of
--- combat setting fades or hides it. Elements given as steady only the world map hides.
+-- Lets draw.hold hide and draw.fade fade every element, by name: the world map hides the HUD, and the Out of combat
+-- setting fades or hides it. Elements given as steady only the world map hides.
 function view.holdable(elements, steady)
   for _, element in pairs(elements) do
     draw.holdable(element.layer, steady)
   end
 end
-
--- Hides every view.holdable element but the steady ones while held is true, and those too while all is true,
--- and shows each as it was once false.
-view.hold = draw.hold
--- Fades one element's layer on its own, as draw.fadeLayer does.
-view.fadeLayer = draw.fadeLayer
-
--- Draws every view.holdable element at level, from 0 to 1, of its own opacity.
-view.fade = draw.fade
 
 -- Gives each element its look; returns whether any element's bounds changed.
 function view.setLook(elements, look)

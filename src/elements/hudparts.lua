@@ -3,7 +3,6 @@
 -- cast bar draw.
 local hudparts = {}
 
-local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
 local savedappearance = require("src/settings/savedappearance")
@@ -116,53 +115,13 @@ end
 
 -- Moves, sizes and aligns label where its src/settings/labels setting puts it in the box bx, by, bw, bh, as
 -- labels.place does with spot and no lift or growth: its text aligns to its place's column. Every write skips an
--- unchanged value. Returns the label's x, y, w, h and column.
+-- unchanged value. Returns the label's x, width and column.
 function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
   local x, y, w, h, column = labels.place(setting, spot, bx, by, bw, bh, 0, 0)
   draw.pos(label, x, y)
   draw.size(label, w, h)
   draw.align(label, draw.COLUMNS[column])
-  return x, y, w, h, column
-end
-
--- The component that shows an icon's label key, where parts keeps it: on the icon's own layer, parts.layer, or while
--- outside is true on its draw.float. build(parts, layer, key) makes each on its first use, and the other one hides.
-function hudparts.iconLabel(parts, key, outside, build)
-  local sides = parts.sides and parts.sides[key]
-  if sides == nil then
-    if not outside then
-      parts[key] = parts[key] or build(parts, parts.layer, key)
-      return parts[key]
-    end
-    sides = { [false] = parts[key] }
-    parts.sides = parts.sides or {}
-    parts.sides[key] = sides
-  end
-  if sides[outside] == nil then
-    sides[outside] = build(parts, outside and draw.float(parts.layer) or parts.layer, key)
-  end
-  if parts[key] ~= sides[outside] then
-    if parts[key] ~= nil then
-      set(parts[key], "hidden", true)
-    end
-    parts[key] = sides[outside]
-  end
-  return parts[key]
-end
-
--- Where a label resolved as r draws on the hudparts.iconLabel layer of an icon whose src/elements/icontile labelBox is
--- side pixels square at x, y, as labels.place returns it and takes spot, lift, grow and edge.
-function hudparts.iconBox(r, spot, x, y, side, lift, grow, edge)
-  if r.outside then
-    return labels.outside(r.setting, spot.h + math.max(0, grow), x + draw.FLOAT.x, y + draw.FLOAT.y, side, side)
-  end
-  return labels.place(r.setting, spot, x, y, side, side, lift, grow, edge)
-end
-
--- Each stack's colour on the bar of a cooldown tile.
-hudparts.STACK_COLOURS = {}
-for _, def in ipairs(bardefs.BARS) do
-  hudparts.STACK_COLOURS[def.name] = def.kind == "stacks" and def.rgb or nil
+  return x, w, column
 end
 
 -- Colours bar, a draw.bar of health over track, as src/settings/style healthRgb does at fill, and keeps on parts

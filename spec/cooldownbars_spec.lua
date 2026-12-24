@@ -317,7 +317,7 @@ describe("cooldownbars", function()
       return c.parent == h.elements[name].layer and fake.hasHook(c, "ONMOUSEOVER")
     end)
     fake.hook(tile, "ONMOUSEOVER")
-    view.fade(0.3)
+    draw.fade(0.3)
     local mode = editmode.create(fake.component(), {
       saved = h.saved,
       elements = h.elements,
@@ -329,7 +329,7 @@ describe("cooldownbars", function()
     mode.destroy()
     h.saved.deleteGroup(name)
     h.update()
-    view.fade(1)
+    draw.fade(1)
     h.bars.press(nil)
     h.bars.step(0.02, 0.02)
     assert.are.same({ empty, nil }, { fake.live(h.root), h.elements[name] })

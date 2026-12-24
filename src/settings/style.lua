@@ -1,7 +1,7 @@
 -- Resolves the saved appearance settings into the look every HUD element draws with: font names per text role, text
 -- edge and colour, unit frame colours, border and each frame's size, and each resource bar's size, colours and text.
 -- Also parses and formats hex colours and converts them to and from hue, saturation and value for the colour picker.
--- Pure: fonts are client font names, which src/elements/view turns into ids.
+-- Pure: fonts are client font names, which src/elements/hudparts turns into ids.
 local alerts = require("src/settings/alerts")
 local aurarows = require("src/data/aurarows")
 local bardefs = require("src/settings/bardefs")

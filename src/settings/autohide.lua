@@ -1,7 +1,7 @@
 -- Out of combat hiding: how the HUD, and the damage meter by its own setting, show from the Style page's Out of
 -- combat settings, whether the player is in combat or has a target, and whether the options window or edit mode
 -- is open. main.lua reads COMBATV2_PLAYER_IS_IN_COMBAT each server tick, since the var sends no changes, and
--- applies the result through view.hold and view.fade. Pure.
+-- applies the result through draw.hold and draw.fade. Pure.
 local autohide = {}
 
 -- The HUD out of combat: at full, faded to the saved opacity, or hidden.

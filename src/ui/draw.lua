@@ -797,6 +797,19 @@ function draw.iconOrInitials(sprite, label, tile)
   draw.set(label, "content", tile.initials)
 end
 
+-- Whether these values differ from those last given for owner, a component or the table of an icon's or a cell's parts.
+-- What paints or measures from them returns at once for false, so a redraw with nothing changed does neither.
+function draw.stale(owner, ...)
+  local held, stale = writtenFor(owner), false
+  for i = 1, select("#", ...) do
+    local value = select(i, ...)
+    if held[i] ~= value then
+      held[i], stale = value, true
+    end
+  end
+  return stale
+end
+
 -- Four thin rects forming a box outline; returns them for moving and hiding.
 function draw.outline(parent, rgb, thickness)
   return {

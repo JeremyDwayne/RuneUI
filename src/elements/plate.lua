@@ -2,13 +2,14 @@
 local plate = {}
 
 local draw = require("src/ui/draw")
+local hudparts = require("src/elements/hudparts")
 local style = require("src/settings/style")
 
 local set = draw.set
 
 -- The name's box, wide and tall enough for a long name in the largest text size, its text on the bottom edge.
 plate.W = 480
-plate.H = 60
+local H = 60
 
 -- A hidden plate on parent. Returns { setLook(plates), show(name, rgb, scale), place(x, y), hide() }: setLook
 -- takes a src/settings/style look's plates, show a name in rgb, or the look's name colour for nil, at scale times the
@@ -20,18 +21,14 @@ function plate.create(parent)
   local scale = 1
   local label = draw.new(ui.Text, parent)
   label:AlignTo(ui.AlignMode.CENTRE, ui.AlignMode.BOTTOMRIGHT)
-  draw.size(label, plate.W, plate.H)
+  draw.size(label, plate.W, H)
   set(label, "hidden", true)
 
   local function restyle()
     if look == nil then
       return
     end
-    local font = style.plateFont(look, scale)
-    local native = look.outline and style.outlineFont(font)
-    set(label, "font", id.Font[native or font])
-    set(label, "isShadowed", look.shadow or (look.outline and not native))
-    set(label, "rgb", rgb or look.name)
+    hudparts.styleFont(label, style.plateFont(look, scale), look, false, rgb or look.name)
   end
 
   function p.setLook(plates)
@@ -47,7 +44,7 @@ function plate.create(parent)
   end
 
   function p.place(x, y)
-    draw.pos(label, x - plate.W // 2, y - plate.H)
+    draw.pos(label, x - plate.W // 2, y - H)
   end
 
   function p.hide()

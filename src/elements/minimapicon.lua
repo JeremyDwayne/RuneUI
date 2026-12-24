@@ -15,9 +15,9 @@ minimapicon.SIZE = 32
 -- The icon's side inside the round backing.
 local ICON = 20
 -- A dropped button within this many pixels of the minimap's border locks to it.
-minimapicon.SNAP = 18
+local SNAP = 18
 -- A minimapSpot of this is once round the border.
-minimapicon.ROUND = 1000
+local ROUND = 1000
 -- Pixels the cursor travels before a press counts as a drag and not a click.
 local DRAG_START = 3
 -- Redraws, one each server tick, between reads of the minimap's box while the button rides its border.
@@ -113,7 +113,7 @@ function minimapicon.create(root, deps)
 
   -- The button's top left for a spot on box's border.
   local function onBorder(spot)
-    local px, py = minimapicon.point(box, spot / minimapicon.ROUND)
+    local px, py = minimapicon.point(box, spot / ROUND)
     return math.floor(px - SIZE / 2 + 0.5), math.floor(py - SIZE / 2 + 0.5)
   end
 
@@ -159,9 +159,9 @@ function minimapicon.create(root, deps)
       drag.lock = false
       if box ~= nil then
         local t, distance = minimapicon.nearest(box, toX + SIZE / 2, toY + SIZE / 2)
-        if distance <= minimapicon.SNAP then
+        if distance <= SNAP then
           drag.lock = true
-          drag.spot = math.floor(t * minimapicon.ROUND + 0.5) % minimapicon.ROUND
+          drag.spot = math.floor(t * ROUND + 0.5) % ROUND
           toX, toY = onBorder(drag.spot)
         end
       end

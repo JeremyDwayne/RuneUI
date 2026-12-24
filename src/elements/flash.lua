@@ -1,6 +1,6 @@
 -- A flash over an icon: a colour over all of it inside its border, stepping down to nothing.
--- Cooldown bars and buff rows start one on a tile's parts, which hold its rectangle and the seconds it has left, and
--- step it on the Logic tick.
+-- Cooldown bars, buff rows and timer bars start one on an icon's parts, which hold its rectangle and the seconds it has
+-- left, and step it on the Logic tick.
 local draw = require("src/ui/draw")
 
 local flash = {}
@@ -24,6 +24,7 @@ end
 function flash.start(parts, rgb)
   if parts.flash == nil then
     parts.flash = draw.rect(parts.layer, rgb, 0, 0, 0, 0)
+    parts.all[#parts.all + 1] = parts.flash
   end
   set(parts.flash, "rgb", rgb)
   draw.pos(parts.flash, parts.left, parts.top)
