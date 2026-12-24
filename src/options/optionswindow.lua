@@ -41,8 +41,9 @@ function optionswindow.create(root, deps)
   local items = itemindex.create(deps.readItem, ITEM_LAST)
   -- The popup window, what src/options/modulelist returned, the page and the popups over them, nil while closed.
   local window, showList, view, popups, list, dialogs = nil, nil, nil, nil, nil, nil
-  -- Whether a setting changed since the last frame, and what the game said as the page was last drawn.
-  local changed, drawnFrom = false, nil
+  -- Whether a setting changed since the last frame, whether the page is out of date, and what the game said as it was
+  -- last drawn.
+  local changed, stale, drawnFrom = false, false, nil
   local w = {}
 
   -- What every page is given, whichever profile it is made over.
@@ -85,7 +86,7 @@ function optionswindow.create(root, deps)
   end
 
   local function redraw()
-    drawnFrom = gameState()
+    stale, drawnFrom = false, gameState()
     showPages()
     view.redraw()
     popups.redraw()
@@ -213,13 +214,13 @@ function optionswindow.create(root, deps)
 
   -- Draws the page again on the next frame, after a change from outside the window.
   function w.redraw()
-    changed = true
+    stale = true
   end
 
-  -- Draws the page again once what the game says for it changed. Runs each server tick.
+  -- Draws the page again once what the game says for it changed. Runs each time the HUD is redrawn.
   function w.tick()
     if window ~= nil and gameState() ~= drawnFrom then
-      changed = true
+      stale = true
     end
   end
 
@@ -240,8 +241,10 @@ function optionswindow.create(root, deps)
       end
     end
     if changed then
-      changed = false
+      changed, stale = false, true
       deps.refresh()
+    end
+    if stale then
       redraw()
     end
     if not items.done() then

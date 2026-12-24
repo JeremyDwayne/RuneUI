@@ -271,7 +271,7 @@ describe("options", function()
   end)
 
   it("draws the page again once as the game's state changes, and writes nothing on a steady tick", function()
-    local r = rig.create()
+    local r, seen = told()
     r.saved.setAppearance("playerColour", "style")
     local function tick()
       fake.writes = 0
@@ -286,6 +286,8 @@ describe("options", function()
     r.deps.tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 1)
     assert.is_true(tick() > 0)
     assert.are.equal(0, tick())
+    -- The HUD draws a change in the game by itself, just before it tells the window.
+    assert.are.equal(0, seen.refreshed)
     -- The pages with no settings, which spec/pages_spec leaves out.
     for _, press in ipairs({ "Profiles", "Buffs and debuffs", "Hidden" }) do
       rig.press(press)
