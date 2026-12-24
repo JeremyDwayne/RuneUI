@@ -21,6 +21,7 @@ listdrag.TEXT_X = listdrag.PAD + listdrag.GRIP + 6
 -- title(index)      an entry's name, for the ghost
 -- dim(row, dimmed)  dims the entry in a row while it is dragged
 -- move(from, to)    moves an entry from an index to another
+-- gap(from, before) optional, the index it drops in front of in place of before, where the cursor is
 -- over(from, to)    optional, run as the index it would drop at changes
 -- finish()          optional, run after a drop or a cancel
 -- palette           optional, { accent, border, mutedText } in place of the window's
@@ -33,13 +34,17 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local items = {}
   -- The index the dragged entry would drop in front of, or nil.
   local target = nil
+  -- The index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another entry in its
+  -- row, and that row.
+  local held, heldRow = nil, nil
 
   -- The index an entry dropped at layer y goes in front of, from 1 to one past the last, and the row that is in.
   local function slotAt(y)
-    local highest = math.max(0, fixed - deps.first())
-    local lowest = math.min(rows, deps.last() - deps.first())
-    local slot = math.floor(clamp((y - top) / rowH + 0.5, highest, lowest))
-    return deps.first() + slot + 1, slot
+    local above = deps.first()
+    local highest, lowest = math.max(0, fixed - above), math.min(rows, deps.last() - above)
+    local before = above + math.floor(clamp((y - top) / rowH + 0.5, highest, lowest)) + 1
+    before = deps.gap ~= nil and deps.gap(held, before) or before
+    return before, math.min(rows, before - above - 1)
   end
 
   -- The index the entry at from has once it is dropped in front of the one at before. From above, that is one less, as
@@ -47,10 +52,6 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local function landing(from, before)
     return before > from and before - 1 or before
   end
-
-  -- The index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another entry in its
-  -- row, and that row.
-  local held, heldRow = nil, nil
 
   -- Shows item's grip while its row holds a movable entry. A held one stays, as hiding it would end the press.
   local function showGrip(item)
@@ -126,6 +127,20 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
     follow = drag.follow,
     cancel = drag.cancel,
   }
+end
+
+-- The same for list, a src/ui/rowlist of rows w wide and rowH tall, which its wheel still scrolls over the grips. deps
+-- is as create takes it but for first.
+function listdrag.onRows(list, w, rowH, deps)
+  function deps.first()
+    return list.first
+  end
+  local grips = listdrag.create(list.layer, 0, 0, w, rowH, #list.rows, deps)
+  for _, grip in ipairs(list.wheel and grips.grips or {}) do
+    list.wheel(grip)
+  end
+  list.filled = grips.show
+  return grips
 end
 
 return listdrag

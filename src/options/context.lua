@@ -42,6 +42,7 @@ local context = {}
 -- readingItems()           whether that is still being read
 -- open(page, tab, part)    shows another page
 -- find(what)               opens src/options/finder
+-- name(title, ...)         opens src/options/namedialog
 -- pick(icon)               shows the settings of one icon of the part shown, or of the part for nil
 function context.create(saved, shared, changed)
   local ctx = setmetatable({ saved = saved, changed = changed }, { __index = shared })

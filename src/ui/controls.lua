@@ -14,6 +14,8 @@ controls.W, controls.H, controls.GAP = 160, 26, 4
 controls.ROW_PAD = 6
 -- The side of a check box, as the client draws its frame.
 controls.CHECK = 16
+-- The height of a heading with the space under it.
+controls.HEAD_H = 26
 
 -- What a list shows before its first show. nil is the id of a choice, so it cannot stand for none.
 local NOTHING = {}
@@ -51,6 +53,13 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
     onClick()
   end)
   return { bg = bg, label = t, group = group }
+end
+
+-- A gold heading over a group of controls, w wide at x, y on parent.
+function controls.heading(parent, words, x, y, w)
+  local text = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, x, y, w, controls.HEAD_H - 2)
+  draw.set(text, "content", words)
+  draw.set(text, "rgb", draw.WINDOW.accent)
 end
 
 -- Three buttons and the space between them are as wide as a column of settings.

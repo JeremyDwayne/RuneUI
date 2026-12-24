@@ -57,9 +57,7 @@ function copydialog.create(parent)
   -- Builds list's ticks at x, y on layer, rows of them w wide in all. ticked() runs after each change.
   local function addList(layer, list, x, y, w, rows, ticked)
     if list.heading ~= nil then
-      local heading = draw.windowText(layer, draw.FONTS.body, LEFT, x + ROW_PAD, y - HEAD_H, w - ROW_PAD, HEAD_H)
-      draw.set(heading, "content", list.heading)
-      draw.set(heading, "rgb", W.accent)
+      controls.heading(layer, list.heading, x + ROW_PAD, y - HEAD_H, w - ROW_PAD)
     end
     local area, shaded = { x = x, y = y, w = w, rows = math.min(rows, #list.items) }, false
     list.rows = rowlist.create(layer, area, ROW_H, #list.items > rows, function(row, rowW)

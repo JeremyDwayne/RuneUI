@@ -1,16 +1,19 @@
--- The dialog that names a bar or a profile.
+-- The dialog that names a bar or a group of profiles.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local panel = require("src/ui/panel")
 
 local namedialog = {}
 
-local WIDTH, PAD, REASON_H = 300, panel.PAD, 20
+local PAD, REASON_H = panel.PAD, 20
+local WIDTH = grid.COLUMN_W + 2 * PAD
 local BUTTON_Y = PAD + controls.H + REASON_H
 local HEIGHT = BUTTON_Y + controls.H + PAD
 
--- The dialog, on parent, which spans the window. Returns { open(title, name, max, save), isOpen(), close(), follow() }:
--- open shows name in a field of up to max characters, and save(typed) keeps what is typed, or returns why it cannot.
+-- The dialog, on parent, which spans the window. Returns { open(title, name, max, save, other), isOpen(), close(),
+-- follow() }: open shows name in a field of up to max characters, and save(typed) keeps what is typed, or returns why
+-- it cannot. other, optional, is { label, about, press } for one more button, about being a line on what it does.
 function namedialog.create(parent)
   -- What is typed, nil while closed, and whether Enter was pressed on it.
   local typed, entered = nil, false
@@ -29,7 +32,7 @@ function namedialog.create(parent)
     end
   end
 
-  function dialog.open(title, name, max, saving)
+  function dialog.open(title, name, max, saving, other)
     box.close()
     local layer = box.open(title, WIDTH, HEIGHT)
     typed, save = name, saving
@@ -45,6 +48,16 @@ function namedialog.create(parent)
     reason = draw.windowText(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, PAD, PAD + controls.H, WIDTH, REASON_H)
     draw.set(reason, "rgb", draw.WINDOW.accent)
     local buttons = { { label = "Save", press = keep }, { label = "Cancel", press = box.close } }
+    if other ~= nil then
+      draw.set(reason, "content", other.about)
+      buttons[3] = {
+        label = other.label,
+        press = function()
+          box.close()
+          other.press()
+        end,
+      }
+    end
     controls.buttonLine(layer, WIDTH - PAD, BUTTON_Y, buttons)
   end
 

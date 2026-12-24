@@ -82,6 +82,9 @@ function optionswindow.create(root, deps)
     find = function(what)
       dialogs.finder.open(what)
     end,
+    name = function(...)
+      dialogs.naming.open(...)
+    end,
   }, { __index = deps })
 
   -- What the game says that a page can show, as one string.
@@ -190,7 +193,6 @@ function optionswindow.create(root, deps)
       dropList = dropList,
       finder = dialogs.finder,
       copying = dialogs.copying,
-      naming = dialogs.naming,
       shown = showSidebar,
     })
     page.show(byID[showing.page] and showing.page or "global")

@@ -1,9 +1,10 @@
--- Saved profiles: named sets of settings, the one in use, and the profile each character last used, all in the
--- "profiles" key, in the order the player lists them. store(id) maps the saved parts' keys onto a profile's own, and
--- profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by a hash of its display name, so
--- no name is saved, and is new until it has a profile here. Pure: the store has get(key), set(key, table) and, to drop
--- a deleted profile's keys, delete(key).
+-- Saved profiles: named sets of settings, the one in use, the groups they are sorted into and the profile each
+-- character last used, all in the "profiles" key, in the order the player lists them. store(id) maps the saved parts'
+-- keys onto a profile's own, and profile 1, Default, keeps the bare keys and cannot be deleted. A character is known by
+-- a hash of its display name, so no name is saved, and is new until it has a profile here. Pure: the store has
+-- get(key), set(key, table) and, to drop a deleted profile's keys, delete(key).
 local bardefs = require("src/settings/bardefs")
+local profilegroups = require("src/settings/profilegroups")
 local profilestring = require("src/settings/profilestring")
 local resetmodules = require("src/settings/resetmodules")
 local savedappearance = require("src/settings/savedappearance")
@@ -142,11 +143,15 @@ local function readIndex(saved)
   saved = util.tableOr(saved)
   local list, known, taken = {}, {}, {}
   local nextId = 2
+  local groups, isGroup = profilegroups.read(saved.groups, cleanName), {}
+  for _, group in ipairs(groups) do
+    isGroup[group.name] = true
+  end
   for _, entry in ipairs(util.tableOr(saved.list)) do
     entry = util.tableOr(entry)
     local id, name = math.tointeger(entry.id), cleanName(entry.name)
     if id and id >= profiles.DEFAULT and not known[id] and name and not taken[name:lower()] then
-      list[#list + 1] = { id = id, name = name }
+      list[#list + 1] = { id = id, name = name, group = isGroup[entry.group] and entry.group or nil }
       known[id] = true
       taken[name:lower()] = true
       nextId = math.max(nextId, id + 1)
@@ -164,8 +169,9 @@ local function readIndex(saved)
       characters[key] = known[id] and id or profiles.DEFAULT
     end
   end
-  return {
+  local index = {
     list = list,
+    groups = groups,
     known = known,
     active = known[active] and active or profiles.DEFAULT,
     nextId = math.max(nextId, math.tointeger(saved.nextId) or 0),
@@ -173,6 +179,8 @@ local function readIndex(saved)
     -- Whether characters holds every one seen, and not only those off Default as it once did.
     counted = saved.counted == true,
   }
+  profilegroups.arrange(index)
+  return index
 end
 
 -- Whether store holds a profile's setting, which a profile new to RuneUI does not.
@@ -220,8 +228,9 @@ local function routed(to)
   }
 end
 
--- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
--- rename, move, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
+-- Loads the profiles from store. Returns { groups, list, entry, version, active, name, store, trial, add, copy,
+-- untouched, keep, rename, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }, groups being
+-- src/settings/profilegroups over them.
 function profiles.load(store)
   local index = readIndex(store.get(INDEX))
   local character = nil
@@ -231,6 +240,7 @@ function profiles.load(store)
     version = version + 1
     store.set(INDEX, {
       list = index.list,
+      groups = index.groups,
       active = index.active,
       nextId = index.nextId,
       characters = index.characters,
@@ -267,12 +277,14 @@ function profiles.load(store)
     return candidate
   end
 
-  local p = {}
+  local p = { groups = profilegroups.create(index, cleanName, save) }
 
-  -- Every profile as { id, name }, in the player's order. Read-only.
+  -- Every profile as { id, name, group }, in the player's order, group being the name of the one it is in or nil.
+  -- Read-only, as is what entry gives, the one with that id.
   function p.list()
     return index.list
   end
+  p.entry = entry
 
   -- A number that changes with every change to the list, the profile in use or a character's profile.
   function p.version()
@@ -311,27 +323,22 @@ function profiles.load(store)
     return trial
   end
 
-  -- Adds an empty profile, which loads as the defaults, named name or the next free Profile n. Returns its id.
-  function p.add(name)
-    name = cleanName(name)
-    if name == nil then
-      local n = #index.list + 1
-      while taken("Profile " .. n) do
-        n = n + 1
-      end
-      name = "Profile " .. n
-    end
+  -- Adds an empty profile, which loads as the defaults, named name, in the group called group or in none for nil.
+  -- Returns its id.
+  function p.add(name, group)
     local id = index.nextId
     index.nextId = id + 1
-    index.list[#index.list + 1] = { id = id, name = unique(name) }
+    index.list[#index.list + 1] = { id = id, name = unique(cleanName(name)), group = group }
     index.known[id] = true
+    profilegroups.arrange(index)
     save()
     return id
   end
 
-  -- Adds a profile named the next free Profile n holding a copy of profile id's settings. Returns its id.
+  -- Adds a profile holding a copy of profile id's settings, in the group that is in. Returns its id.
   function p.copy(id)
-    local copy = p.add()
+    local from = entry(id)
+    local copy = p.add(util.copyTitle(from.name, profiles.NAME_MAX), from.group)
     resetmodules.copyKeys(WHOLE, p.store(id), p.store(copy))
     return copy
   end
@@ -366,16 +373,6 @@ function profiles.load(store)
       save()
     end
     return true
-  end
-
-  -- Moves profile id to place to in the list, from 1. Returns whether it moved.
-  function p.move(id, to)
-    local _, from = entry(id)
-    local moved = util.move(index.list, from, to)
-    if moved then
-      save()
-    end
-    return moved
   end
 
   -- Deletes profile id and its settings, and Default takes over where it was in use. Default cannot be deleted.
@@ -457,15 +454,14 @@ function profiles.load(store)
     return text
   end
 
-  -- Adds the profile a src/settings/profilestring string holds, keeping only the tables under KEYS and its bars',
-  -- named name or, when name is empty, the name in the string. Returns its id, or nil and
-  -- src/settings/profilestring's reason.
-  function p.import(text, name)
+  -- Adds the profile a src/settings/profilestring string holds under the name it has there, keeping only the tables
+  -- under KEYS and its bars'. Returns its id, or nil and src/settings/profilestring's reason.
+  function p.import(text)
     local named, data = profilestring.read(text)
     if named == nil then
       return nil, data
     end
-    local id = p.add(cleanName(name) or cleanName(named) or "Imported")
+    local id = p.add(cleanName(named) or "Imported")
     local to = p.store(id)
     for key, value in pairs(data) do
       if type(value) == "table" and isOwn(key) then

@@ -12,7 +12,7 @@ local hiddenlists = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local PAD, HEAD_H, ROW_H, ICON, BUTTON_W, BUTTON_GAP = controls.ROW_PAD, 24, 34, 24, 64, 6
+local PAD, HEAD_H, ROW_H, ICON, BUTTON_W, BUTTON_GAP = controls.ROW_PAD, controls.HEAD_H, 34, 24, 64, 6
 
 -- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome.
 local function hidden(saved)
@@ -63,9 +63,7 @@ function hiddenlists.create(parent, w, h, ctx)
 
   for i, name in ipairs({ "Hidden buffs", "Hidden debuffs" }) do
     local x = (i - 1) * (listW + grid.GAP)
-    local heading = draw.windowText(parent, draw.FONTS.body, LEFT, x + PAD, 0, listW, HEAD_H)
-    draw.set(heading, "content", name)
-    draw.set(heading, "rgb", W.accent)
+    controls.heading(parent, name, x + PAD, 0, listW)
     local none = draw.windowText(parent, draw.FONTS.body, LEFT, x + PAD, HEAD_H, listW, ROW_H)
     draw.set(none, "content", "None")
     local list = rowlist.create(parent, { x = x, y = HEAD_H, w = listW, rows = rows }, ROW_H, true, build, fill)

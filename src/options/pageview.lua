@@ -1,5 +1,6 @@
 -- The page the options window shows, right of its sidebar: a src/options/tabstrip over the src/options/partheader,
--- src/options/previewstage and src/options/sections of the part picked, with what their lists and buttons do.
+-- src/options/previewstage and src/options/sections of the part picked, with what their lists and buttons do. A part
+-- with a body has that in their place.
 local draw = require("src/ui/draw")
 local grid = require("src/options/grid")
 local pages = require("src/options/pages")
@@ -18,7 +19,7 @@ local PAD, INNER_W = grid.PAD, grid.W
 local HEADER_Y = tabstrip.H
 local STAGE_Y = HEADER_Y + partheader.H
 -- Where the settings start under a preview, and what fills a page with none.
-local SECTIONS_Y, BODY_Y = STAGE_Y + previewstage.H + 6, STAGE_Y + 2
+local SECTIONS_Y, BODY_Y = STAGE_Y + previewstage.H + 6, tabstrip.H + 6
 -- The most entries the lists over the preview show at once.
 local MOST_PARTS, MOST_ICONS = 17, 12
 
@@ -73,9 +74,6 @@ local function buttons(at, shell, say)
   local function add(label, press)
     list[#list + 1] = { label = label, press = press }
   end
-  if part.sections == nil then
-    return list
-  end
   if icon ~= nil then
     add("Remove", function()
       part.icons.remove(icon)
@@ -114,7 +112,7 @@ end
 -- ctx, shared      the src/options/context, and what it was made with
 -- popups           the src/options/rowpopups over the window
 -- dropList         the src/ui/picklist over it
--- finder, copying, naming    the src/options/finder, copydialog and namedialog over it
+-- finder, copying  the src/options/finder and copydialog over it
 -- shown()          run as another page shows
 --
 -- Returns the functions below.
@@ -158,11 +156,11 @@ function pageview.create(content, x, w, h, shell)
 
   -- What the buttons in the list of a tab's parts run, as src/options/partlists takes it.
   local function partActions(ofPage, ofTab)
-    -- Shows a part just made, or says why it was not. Making a profile puts it in use, so its tab says which is chosen.
+    -- Shows a part just made, or says why it was not.
     local function made(id, why)
       if id == nil then
         stage.say(why or "")
-      elseif ofTab.chosen == nil then
+      else
         v.show(ofPage.id, ofTab.id, id)
       end
     end
@@ -178,7 +176,7 @@ function pageview.create(content, x, w, h, shell)
         made(one.duplicate())
       end,
       rename = function(one)
-        shell.naming.open("Rename " .. one.label, one.label, one.rename.max, function(name)
+        ctx.name("Rename " .. one.label, one.label, one.rename.max, function(name)
           rebuild = "page"
           return one.rename.save(name)
         end)
@@ -202,30 +200,35 @@ function pageview.create(content, x, w, h, shell)
     }
   end
 
-  -- Opens the list of a tab's parts under box, { x, y, w, h } on the window, with the part whose id is chosen marked.
-  local function listParts(ofPage, ofTab, chosen, box)
+  -- Opens the list of the parts of the tab shown under box, { x, y, w, h } on the window.
+  local function listParts(box)
+    local ofPage, ofTab = page, tab
     local actions = partActions(ofPage, ofTab)
     local function entries()
       return partlists.parts(ofTab, pages.parts(ofTab), actions)
     end
     shell.dropList.open(box, entries(), {
-      chosen = chosen,
+      chosen = part.id,
       most = MOST_PARTS,
       fixed = ofTab.fixed,
       move = ofTab.move and function(id, to)
         ofTab.move(id, to)
         shell.dropList.show(entries())
       end,
-      pick = ofTab.pick or function(id)
+      pick = function(id)
         v.show(ofPage.id, ofTab.id, id)
       end,
     })
   end
 
-  -- Opens the list of profiles under box, on the window.
+  -- Opens the list of profiles under box, on the window, for putting another in use.
   function v.listProfiles(box)
-    local profiles = shell.byID.profiles
-    listParts(profiles, profiles.tabs[1], profiles.tabs[1].chosen(), box)
+    local profiles, listed = ctx.saved.profiles(), {}
+    for i, profile in ipairs(profiles.list()) do
+      listed[i] = { id = profile.id, label = profile.name, heading = profile.group }
+    end
+    local options = { chosen = profiles.active(), most = MOST_PARTS, pick = ctx.pickProfile }
+    shell.dropList.open(box, partlists.parts({}, listed), options)
   end
 
   local function onWindow(box)
@@ -233,14 +236,19 @@ function pageview.create(content, x, w, h, shell)
   end
 
   local function buildHeader()
-    showHeader = partheader.create(headerBox(), {
+    local layer = headerBox()
+    if part.body ~= nil then
+      showHeader = nothing
+      return
+    end
+    showHeader = partheader.create(layer, {
       part = part,
       icon = icon,
       listed = #pages.parts(tab) > 1 or tab.add ~= nil,
       note = tab.note,
       buttons = buttons({ page = page, tab = tab, part = part, icon = icon }, shell, stage.say),
       parts = function(box)
-        listParts(page, tab, part.id, onWindow(box))
+        listParts(onWindow(box))
       end,
       icons = function(box)
         shell.dropList.open(onWindow(box), partlists.icons(part.icons), {
@@ -256,7 +264,7 @@ function pageview.create(content, x, w, h, shell)
   local function buildBody()
     body.close()
     local settingsLayer, bodyLayer = settingsBox(), bodyBox()
-    if part.sections == nil then
+    if part.body ~= nil then
       body = part.body(bodyLayer, INNER_W, h - BODY_Y, ctx)
       body.show()
       return
@@ -274,7 +282,7 @@ function pageview.create(content, x, w, h, shell)
     page = shell.byID[showing.page]
     tab = pages.find(page.tabs, showing.tabs[page.id]) or page.tabs[1]
     local parts = pages.parts(tab)
-    part = pages.find(parts, tab.chosen and tab.chosen() or showing.parts[page.id .. "/" .. tab.id]) or parts[1]
+    part = pages.find(parts, showing.parts[page.id .. "/" .. tab.id]) or parts[1]
     tabstrip.create(tabsBox(), w, page.tabs, tab.id, function(id)
       v.show(page.id, id)
     end)

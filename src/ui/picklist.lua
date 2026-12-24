@@ -152,7 +152,7 @@ function picklist.create(parent, closed)
       end
     end
     if options.move ~= nil then
-      grips = listdrag.create(list.layer, 0, 0, w - 4, ROW, rows, {
+      grips = listdrag.onRows(list, w - 4, ROW, {
         fixed = options.fixed,
         -- Those with a press, such as "+ New bar", are at the end and stay there.
         last = function()
@@ -161,9 +161,6 @@ function picklist.create(parent, closed)
             index = index - 1
           end
           return index
-        end,
-        first = function()
-          return list.first
         end,
         title = function(index)
           return entries[index].label
@@ -175,10 +172,6 @@ function picklist.create(parent, closed)
           options.move(entries[from].id, to)
         end,
       })
-      for _, grip in ipairs(list.wheel and grips.grips or {}) do
-        list.wheel(grip)
-      end
-      list.filled = grips.show
     end
     p.show(entries)
   end

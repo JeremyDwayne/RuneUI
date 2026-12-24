@@ -198,10 +198,10 @@ describe("settings", function()
     local name = s.addCooldownBar()
     s.setCooldownBar(name, "title", "Shared")
     s.addAbility(name, nil, "MAGIC_SURGE")
-    s.importProfile(s.profiles().export(profiles.DEFAULT), "Copy")
+    s.importProfile(s.profiles().export(profiles.DEFAULT))
     assert.are.same({ "Shared", { "MAGIC_SURGE" } }, { s.cooldownBar(name).title, s.barAbilities(name, nil) })
     local old = { cooldownGroups = { groups = { custom2 = { title = "Old", keys = { "MAGIC_SURGE" } } } } }
-    s.importProfile(profilestring.write("Old", old), "")
+    s.importProfile(profilestring.write("Old", old))
     assert.are.same({ "Old", { "MAGIC_SURGE" } }, { s.cooldownBar("custom2").title, s.barAbilities("custom2", nil) })
   end)
 

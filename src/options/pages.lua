@@ -7,10 +7,9 @@
 -- { id, label, parts, note,              parts, a list or a function that gives one; note, optional, words in place of
 --                                        the list over the preview
 --   fixed, move(id, to),                 optional: move puts a part at another place, but for the fixed first ones
---   add = { label, run(id), find() },    optional: run makes a part and returns its id, or nil and why not. Reset
+--   add = { label, run(id), find() } }   optional: run makes a part and returns its id, or nil and why not. Reset
 --                                        gives the id of the part it puts back, so that a window is the same one. find,
 --                                        for one the player looks up first, gives what src/options/finder looks in
---   chosen(), pick(id) }                 optional: which part is shown, and picking one, when that is saved
 --
 -- and a part, one thing on the HUD:
 --
@@ -28,7 +27,7 @@
 --   rename = { max, save(name) },        save returns why not when it cannot
 --   duplicate(),                         returns the id of the copy, or nil and why not
 --   remove = { body, run() },            asks body first when it has one
---   body(parent, w, h, ctx) }            draws all under the header in place of preview and sections, and returns
+--   body(parent, w, h, ctx) }            draws all under the tabs in place of preview and sections, and returns
 --                                        { show(), follow(), cancel(), close() }, as src/options/pageview runs them
 --
 -- Every page is made from a src/options/context.
