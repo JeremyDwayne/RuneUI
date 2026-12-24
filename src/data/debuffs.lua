@@ -4,9 +4,9 @@ local ids = require("src/data/ids")
 
 -- In order of importance, as the target debuffs row shows them. varbit is a debuff's bit on the game's target panel,
 -- and count the varbit, or countVar the var, holding its stacks. ticks is its length from cause, the ability or spell
--- that applies it, or causes gives a length for each, in ticks of 0.6 s: how long the game leaves it on where
--- docs/client-notes.md says, and else what its description states. A debuff with no length lasts until it is spent or
--- the target dies. untracked marks one the row leaves out until the player adds it.
+-- that applies it, or causes gives a length for each, in ticks of 0.6 s: what its description states, or how
+-- long the game was seen to leave it on where that is a tick or two more. A debuff with no length lasts until it is
+-- spent or the target dies. untracked marks one the row leaves out until the player adds it.
 local debuffs = {
   -- ability is the cooldown key of an ability that can keep a debuff up, as it is no shorter than the cooldown. item is
   -- one whose throw applies a debuff as its cause does, again and again until its cloud clears cloud ticks later.
