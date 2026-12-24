@@ -65,7 +65,6 @@ function damagemeter.create(hud, top, deps)
   end
 
   element = view.meter(hud, {
-    menuOpen = adapter.menuOpen,
     fights = toggleList,
     move = move,
     moved = deps.placeAll,

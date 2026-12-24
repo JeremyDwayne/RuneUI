@@ -68,9 +68,7 @@ end
 
 -- A button on root. deps: { image = the plugin's icon resource, or nil for a letter, ring = that of the round
 -- backing, or nil for a gold edged tile, open = function run by a click, box = function returning the minimap's { x,
--- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button, menuOpen = function
--- saying whether the game's right click menu is open, since a right click presses the button too and its press is
--- then let go }.
+-- y, w, h }, or nil, moved = function(lock, spot, x, y) saving where a drag left the button }.
 function minimapicon.create(root, deps)
   local layer = draw.new(ui.Layer, root)
   draw.size(layer, SIZE, SIZE)
@@ -173,7 +171,7 @@ function minimapicon.create(root, deps)
       drag = nil
       if d.dragging then
         deps.moved(d.lock, d.spot, d.toX, d.toY)
-      elseif not deps.menuOpen() then
+      else
         deps.open()
       end
     end,
@@ -181,7 +179,6 @@ function minimapicon.create(root, deps)
       drag = nil
       place()
     end,
-    lost = deps.menuOpen,
   })
   hold.add({ edge = handle, box = { x = 0, y = 0, w = SIZE, h = SIZE } })
 

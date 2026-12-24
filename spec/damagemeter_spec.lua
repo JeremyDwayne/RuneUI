@@ -14,7 +14,7 @@ describe("damagemeter", function()
   local reads = {}
   before_each(function()
     fake.reset()
-    for _, name in ipairs({ "metricsDamage", "bossName", "preciseValues", "menuOpen" }) do
+    for _, name in ipairs({ "metricsDamage", "bossName", "preciseValues" }) do
       reads[name] = adapter[name]
     end
   end)
@@ -71,9 +71,6 @@ describe("damagemeter", function()
   end)
 
   it("moves by a drag once its padlock is open, saving its place as it is let go and not on Esc", function()
-    function adapter.menuOpen()
-      return false
-    end
     local place = { x = 500, y = 300, anchorX = 0, anchorY = 0 }
     local store = fakeStore({ appearance = { meter = true }, layout = { meter = place, player = place } })
     local saved = settings.load(store)
@@ -122,6 +119,11 @@ describe("damagemeter", function()
     assert.is_true(meter.escape())
     assert.are.same({ 580, 300 }, { layer.x, layer.y })
     mouse.up()
+    -- Another mouse button puts it back too.
+    pull(-300, 90)
+    mouse.down()
+    mouse.up()
+    assert.are.same({ 580, 300, 580 }, { layer.x, layer.y, savedPlace().x })
 
     -- One anchored keeps its anchor, by a new gap and offset.
     saved.setAnchor("meter", { target = "player", side = "right", align = "top", gap = 10, offset = 5 })

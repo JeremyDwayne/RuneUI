@@ -98,10 +98,11 @@ local function meterOn(root, deps, changes)
   return meter
 end
 
--- The overlay hit area over element.
+-- The overlay hit area over element. The damage meter has one of its own there, which takes the wheel.
 local function overlayOf(element)
   return fake.find(function(c, d)
     return fake.hasHook(c, "ONRELEASE")
+      and not fake.hasHook(c, "ONSCROLLWHEEL")
       and d.width == element.bounds.w
       and d.height == element.bounds.h
       and d.x == element.layer.x + element.bounds.x
@@ -316,6 +317,7 @@ describe("edit mode", function()
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.are.same({ 272, 171 }, { bounds.w, bounds.h })
     assert.is_nil(saved)
+    assert.is_truthy(overlayOf(elements.meter))
   end)
 
   it("moves the damage meter whether it is locked or not", function()
@@ -332,6 +334,34 @@ describe("edit mode", function()
       fake.reset()
     end
   end)
+
+  it(
+    "puts an element back as another mouse button is pressed, on it or on one it is over, and moves neither",
+    function()
+      -- The meter's overlay is over the bar's.
+      for _, ends in ipairs({ { 320, 320, 1000, 650 }, { 1000, 650, 320, 320 } }) do
+        fake.reset()
+        local elements, saved = openOptions(function(root)
+          return { meter = meterOn(root, {}) }
+        end)
+        local major, meter = elements.major.layer, elements.meter.layer
+        saved.setPosition("major", { x = 300, y = 300, anchorX = 0, anchorY = 0 })
+        saved.setPosition("meter", { x = 900, y = 600, anchorX = 0, anchorY = 0 })
+        fake.press("Edit mode")
+        shift(true)
+        mouse.pull(ends[1], ends[2], ends[3], ends[4], frame)
+        assert.are_not.same({ 300, 300, 900, 600 }, { major.x, major.y, meter.x, meter.y })
+        mouse.down()
+        assert.are.same({ 300, 300, 900, 600 }, { major.x, major.y, meter.x, meter.y })
+        mouse.to(ends[3] + 30, ends[4] + 30)
+        frame()
+        mouse.up()
+        local at = saved.positions()
+        assert.are.same({ 300, 300, 900, 600 }, { major.x, major.y, meter.x, meter.y })
+        assert.are.same({ 300, 300, 900, 600 }, { at.major.x, at.major.y, at.meter.x, at.meter.y })
+      end
+    end
+  )
 
   it("moves an element by the cursor's UI distance when the mouse reports physical pixels", function()
     local elements = enterEditMode()

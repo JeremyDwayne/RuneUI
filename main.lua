@@ -185,7 +185,6 @@ end
 local minimapIcon = minimapicon.create(hud, {
   image = adapter.image("ribbon"),
   ring = adapter.image("ring"),
-  menuOpen = adapter.menuOpen,
   box = readMinimap,
   open = function()
     optionsWindow.open()

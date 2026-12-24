@@ -75,12 +75,12 @@ describe("dragdrop", function()
   end)
 
   it("tells which handle the mouse is on, and puts nothing over the game once it leaves them", function()
-    local told = {}
-    for i, x in ipairs({ 20, 50, 20, 75 }) do
+    local told = { seen.on or "none" }
+    for _, x in ipairs({ 20, 50, 20, 75 }) do
       mouse.to(X + x, Y + 20)
-      told[i] = seen.on or "none"
+      told[#told + 1] = seen.on or "none"
     end
-    assert.are.same({ "first", "second", "first", "none" }, told)
+    assert.are.same({ "none", "first", "second", "first", "none" }, told)
     assert.is_false(fake.shown(drag.area))
   end)
 
@@ -96,6 +96,36 @@ describe("dragdrop", function()
     drag.follow()
     assert.are.same({ 0, false }, { fake.writes, drag.cancel() })
   end)
+
+  it(
+    "puts back what is held, and starts nothing, as another mouse button is pressed or the game's menu opens",
+    function()
+      local function endsWith(act)
+        seen = { finished = 0 }
+        act()
+        drag.follow()
+        mouse.up()
+        assert.are.same({ false, 1, nil, nil }, { drag.dragging(), seen.finished, seen.dropped, seen.clicked })
+      end
+      endsWith(function()
+        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+        mouse.down()
+      end)
+      endsWith(function()
+        mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+        fake.mouse.menu = true
+      end)
+      fake.mouse.menu = nil
+      -- Held by its own edge, with the other handle over that.
+      endsWith(function()
+        fake.mouse.over, fake.mouse.x, fake.mouse.y = {}, X + 20, Y + 20
+        mouse.down()
+        mouse.to(X + 60, Y + 20)
+        drag.follow()
+        mouse.down()
+      end)
+    end
+  )
 
   it("ends the press of a handle that goes away, or whose release never came as another is pressed", function()
     mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)

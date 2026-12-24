@@ -892,12 +892,6 @@ adapter.image = guarded(function(name)
   return image ~= nil and image.loaded and image or nil
 end)
 
--- Whether the game's right click menu is open.
-function adapter.menuOpen()
-  local ok, open = pcall(MiniMenu.IsOpen)
-  return ok and open == true
-end
-
 -- The time on the game's clock, such as "22:43", or nil while its label holds none.
 function adapter.clockText()
   local text = label(interfaces.MINIMAP, interfaces.CLOCK_TEXT)

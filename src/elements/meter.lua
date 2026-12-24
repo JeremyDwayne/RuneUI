@@ -118,7 +118,7 @@ end
 --
 -- fights()                           run by a click on the fights button
 -- resized(width, rows)               saves the size its corner was dragged to, and updates the meter with it
--- move, moved, setLocked, menuOpen   as src/elements/meterhandles takes them
+-- move, moved, setLocked             as src/elements/meterhandles takes them
 function meter.create(root, deps)
   deps = deps or {}
   local panelArea = meterhandles.area(root)
@@ -318,7 +318,6 @@ function meter.create(root, deps)
     moved = deps.moved,
     turn = rows.turn,
     setLocked = deps.setLocked,
-    menuOpen = deps.menuOpen,
   })
   element.placed = handles.place
 

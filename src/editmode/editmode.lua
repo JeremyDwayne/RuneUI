@@ -251,9 +251,6 @@ function editmode.create(root, deps)
   -- Leaves edit mode, which puts back a drag under way and destroys everything built here.
   local function leave()
     edit.pick.cancel()
-    if edit.drag.cancel() then
-      mode.placeAll()
-    end
     mode.destroy()
     deps.changed()
   end
@@ -331,9 +328,8 @@ function editmode.create(root, deps)
   -- Esc puts back a dragged element, or a row held in the stack bars panel, or cancels a pick or closes the anchor
   -- popup, or closes the overlap panel, or unlocks a locked element, or else leaves edit mode.
   function mode.escape()
-    if edit.drag.cancel() then
-      mode.placeAll()
-    elseif (stackPanel ~= nil and stackPanel.cancel()) or edit.pick.cancel() or edit.panel.close() then
+    local held = edit.drag.cancel() or stackPanel ~= nil and stackPanel.cancel()
+    if held or edit.pick.cancel() or edit.panel.close() then
       return
     elseif edit.locked ~= nil then
       edit.lock(nil)

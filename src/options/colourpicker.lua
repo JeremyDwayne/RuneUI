@@ -237,10 +237,9 @@ local function build(page, setting, opener)
   end
 
   -- A press on b, a box of the popup, which goes on with the cursor anywhere on the page, for src/ui/grab's handlers.
-  local holds = {}
+  local holds = grab.group()
   local function hold(b, handlers)
-    holds[#holds + 1] = grab.hold(clearArea(over, b), handlers)
-    holds[#holds].rest(layerX + b.x, layerY + b.y, b.w, b.h)
+    grab.hold(clearArea(over, b), handlers, holds).rest(layerX + b.x, layerY + b.y, b.w, b.h)
   end
 
   -- A canvas over the popup's top h.
@@ -387,19 +386,7 @@ local function build(page, setting, opener)
     mark(target.rgbOf(value))
   end
 
-  function view.follow()
-    for _, area in ipairs(holds) do
-      area.follow()
-    end
-  end
-
-  function view.cancel()
-    local held = false
-    for _, area in ipairs(holds) do
-      held = area.cancel() or held
-    end
-    return held
-  end
+  view.follow, view.cancel = holds.follow, holds.cancel
 
   -- Frees what the popup holds outside its own layer, and has its fields save nothing more.
   function view.destroy()

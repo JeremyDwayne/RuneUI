@@ -95,6 +95,10 @@ describe("colourpicker", function()
         return d.width == colourpicker.W and d.x > 0
       end)
       assert.is_true(popup.y >= 0 and popup.y + popup.height <= H)
+      for _, area in ipairs({ strip("width", shades.W), strip("width", 14), strip("height", 14) }) do
+        assert.is_true(area.x > popup.x and area.x + area.width < popup.x + popup.width)
+        assert.is_true(area.y > popup.y and area.y + area.height < popup.y + popup.height)
+      end
       return { popup.x, popup.y }
     end
     assert.are.same({ 300 + 128 + 8 - colourpicker.W, 126 }, at(BOX))
@@ -148,6 +152,22 @@ describe("colourpicker", function()
     fake.hook(strip("width", shades.W), "ONCLICK", shades.W, 0)
     h.popup.close()
     assert.are.same({ "default", 0, false }, { h.value, h.saves, h.popup.isOpen() })
+  end)
+
+  it("puts back the colour as another mouse button is pressed, on the strip held or on another", function()
+    for _, width in ipairs({ shades.W, 14 }) do
+      fake.reset()
+      local h = open(0x3a8dde)
+      local square, other = strip("width", shades.W), strip("width", width)
+      fake.hook(square, "ONCLICK", shades.W, 0)
+      assert.are_not.equal(0x3a8dde, h.value)
+      fake.hook(other, "ONCLICK", 5, 5)
+      fake.mouse.x = 40
+      h.popup.follow()
+      fake.hook(square, "ONRELEASE")
+      fake.hook(other, "ONRELEASE")
+      assert.are.same({ 0x3a8dde, 0 }, { h.value, h.saves })
+    end
   end)
 
   it("moves the hue mark when a hue is picked for a grey, whose colour the hue does not change", function()

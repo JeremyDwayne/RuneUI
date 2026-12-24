@@ -35,7 +35,6 @@ end
 -- moved()               run as one did
 -- turn(delta)           scrolls by a turn of the wheel
 -- setLocked(locked)     locks or unlocks the panel
--- menuOpen()            whether the game's right click menu is open, which lets go of the panel
 --
 -- Returns the functions below.
 function meterhandles.create(root, layer, panelArea, deps)
@@ -68,6 +67,7 @@ function meterhandles.create(root, layer, panelArea, deps)
     set(open, "hidden", not shown or locked)
   end
 
+  local holds = grab.group()
   -- The src/ui/grab hold of area for drag, one of the two in deps, begun by press.
   local function holdOf(area, drag, press)
     return grab.hold(area, {
@@ -85,8 +85,7 @@ function meterhandles.create(root, layer, panelArea, deps)
           deps.moved()
         end
       end,
-      lost = deps.menuOpen,
-    })
+    }, holds)
   end
   local sizing = holdOf(cornerArea, deps.resize, deps.resize.start)
   local moving = holdOf(panelArea, deps.move, function()
@@ -144,16 +143,9 @@ function meterhandles.create(root, layer, panelArea, deps)
     deps.setLocked(not locked)
   end)
 
-  -- Runs every frame to move a held panel, and returns before reading the mouse unless one is held.
-  function handles.follow()
-    moving.follow()
-    sizing.follow()
-  end
-
-  -- Puts back a held panel, and returns whether one was held.
-  function handles.cancel()
-    return moving.cancel() or sizing.cancel()
-  end
+  -- follow runs every frame to move a held panel, and returns before reading the mouse unless one is held. cancel puts
+  -- one back, and returns whether it was held.
+  handles.follow, handles.cancel = holds.follow, holds.cancel
 
   -- Frees what is not on the panel's layer.
   function handles.destroy()

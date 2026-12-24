@@ -28,7 +28,7 @@ describe("minimapicon", function()
   local function shown(changes)
     local root = fake.component()
     root:SetSize(1710, 1041)
-    local calls = { opened = 0, menu = false }
+    local calls = { opened = 0 }
     local icon = minimapicon.create(root, {
       open = function()
         calls.opened = calls.opened + 1
@@ -38,9 +38,6 @@ describe("minimapicon", function()
       end,
       moved = function(lock, spot, x, y)
         calls.moved = { lock, spot, x, y }
-      end,
-      menuOpen = function()
-        return calls.menu
       end,
     })
     icon.update(settings(changes), BOX)
@@ -100,7 +97,7 @@ describe("minimapicon", function()
     fake.hook(far, "ONRELEASE")
     -- The cursor is off the button by then, so it no longer counts as hovered.
     assert.are.same({ 1, false }, { calls.opened, icon.hovered })
-    calls.menu = true
+    fake.mouse.menu = true
     press()
     fake.hook(far, "ONRELEASE")
     assert.are.same({ 1, nil }, { calls.opened, calls.moved })
@@ -125,7 +122,7 @@ describe("minimapicon", function()
     press()
     assert.are.equal(1710, far.width)
     fake.mouse.y = icon.layer.y + 2
-    calls.menu = true
+    fake.mouse.menu = true
     icon.follow()
     assert.are.same({ 32, true, 0 }, { far.width, icon.hovered, calls.opened })
   end)
