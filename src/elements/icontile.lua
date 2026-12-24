@@ -49,7 +49,7 @@ function icontile.create(layer, debuffs, clipped, element)
   return tile
 end
 
--- Adds part, built on tile's layer, to those that hide with it, and returns it.
+-- Adds part to those that hide with tile, and returns it.
 function icontile.add(tile, part)
   tile.all[#tile.all + 1] = part
   return part

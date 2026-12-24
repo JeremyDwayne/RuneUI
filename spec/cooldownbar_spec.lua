@@ -452,56 +452,91 @@ describe("cooldownbar", function()
     end
   end)
 
-  it("draws a keybind and count over the icon's time, and all of them over its bars, whichever shows first", function()
-    local later = {
-      { buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 } },
+  it("stacks what a tile draws the same way, whichever shows first", function()
+    local shows = {
+      { ready = true },
+      { queued = true },
       { charges = { FULL, FULL } },
       { stacks = { key = "necrosis", count = 6, max = 12, gold = 6 } },
+      { buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 } },
+      { name = "Rend" },
+      { count = "2/3" },
     }
-    local g = cooldownBar(36)
-    g.configure(savedcooldownbars.bar({ size = 36, buffStyle = "bar" }))
-    local tile = { key = "MELEE_REND", name = "Rend", icon = 14233, ready = true, keybind = "Q", count = "2/3" }
-    g.update({ tile }, 0)
-    for _, shows in ipairs(later) do
-      for field, value in pairs(shows) do
-        tile[field] = value
-      end
-      g.update({ tile }, 0)
-    end
-    local time, bars = label("20"), 0
-    assert.are.same({ true, true }, { fake.above(label("Q"), time), fake.above(label("2/3"), time) })
-    for _, c in ipairs(fake.created) do
-      if fake.shown(c) and c.rgb ~= nil and (c.height == 3 or c.height == 5) then
-        bars = bars + 1
-        assert.is_true(fake.above(time, c))
-      end
-    end
-    assert.is_true(bars > 6)
-  end)
-
-  it("draws the bars along a tile's edge over its borders, whichever shows first", function()
     local look = samples.appearance()
     look.readyBorder = "double"
-    local stacks = { key = "necrosis", count = 5, max = 12, gold = 0, notch = 6 }
-    local buff = { sprite = 1, text = "20", left = 20, full = 30, fill = 0.5 }
-    for name, shows in pairs({ charges = { FULL, FULL }, stacks = stacks, buff = buff }) do
+    local record = { size = 36, readyBorder = true, buffStyle = "bar", labels = { name = setting({ on = true }) } }
+    for _, order in ipairs({ { 1, #shows, 1 }, { #shows, 1, -1 } }) do
       fake.reset()
-      local g = cooldownBar(30)
+      local g = cooldownBar(36)
       g.setLook(style.look(look, nil))
-      local tile = { key = "MAGIC_SURGE", name = "Surge", initials = "S", icon = 14233, remaining = 6, [name] = shows }
-      g.configure(savedcooldownbars.bar({ size = 30, readyBorder = true, buffStyle = "bar" }))
-      g.update({ tile }, 0)
-      tile.ready, tile.remaining = true, nil
-      g.update({ tile }, 0)
-      local border, bar = 0, math.huge
-      for i, c in ipairs(fake.created) do
-        if fake.shown(c) and c.rects ~= nil and c.width == 28 then
-          border = i
-        elseif fake.shown(c) and c.rgb ~= nil and (c.width or 0) > 0 and (c.height == 3 or c.height == 5) then
-          bar = math.min(bar, i)
+      g.configure(savedcooldownbars.bar(record))
+      local tile = { key = "MELEE_REND", icon = 14233, keybind = "Q" }
+      for i = order[1], order[2], order[3] do
+        for field, value in pairs(shows[i]) do
+          tile[field] = value
+        end
+        g.update({ tile }, 0)
+        g.press("Q")
+      end
+      -- From the lowest up: the border, the bars along an edge, the time, the name, the keybind and count, and the
+      -- lit key.
+      local levels = { {}, {}, { label("20") }, { label("Rend") }, { label("Q"), label("2/3") }, {} }
+      for _, c in ipairs(fake.created) do
+        local level = c.texts and 6
+          or c.rects and c.width == 34 and 1
+          or c.rgb and (c.height == 3 or c.height == 5) and 2
+        if level and fake.shown(c) then
+          table.insert(levels[level], c)
         end
       end
-      assert.is_true(border > 0 and border < bar, name)
+      assert.are.same({ 1, true, 1 }, { #levels[1], #levels[2] > 6, #levels[6] })
+      for i = 2, #levels do
+        for _, over in ipairs(levels[i]) do
+          for _, under in ipairs(levels[i - 1]) do
+            assert.is_true(fake.above(over, under), "level " .. i .. ", from " .. order[1])
+          end
+        end
+      end
+    end
+  end)
+
+  it("gives a tile one border: queued, or else its running buff's, or else ready's, whichever showed first", function()
+    local look = { queuedColour = 0x111111, runColour = 0x222222, readyColour = 0x333333 }
+    look.runBorder, look.readyBorder = "solid", "solid"
+    local shows = { queued = true, buff = { sprite = 1, text = "20", left = 20, full = 40, fill = 0.5 }, ready = true }
+    local function bands()
+      return { #bandsOf(0x111111), #bandsOf(0x222222), #bandsOf(0x333333) }
+    end
+    for first in pairs(shows) do
+      fake.reset()
+      local g = cooldownBar(36)
+      g.setLook(samples.look(look))
+      g.configure(savedcooldownbars.bar({ size = 36, readyBorder = true }))
+      local tile = { key = "MELEE_REND", name = "Rend", icon = 14233, [first] = shows[first] }
+      g.update({ tile }, 0)
+      tile.queued, tile.buff, tile.ready = true, shows.buff, true
+      g.update({ tile }, 0)
+      assert.are.same({ 1, 0, 0 }, bands(), first)
+      tile.queued = false
+      g.update({ tile }, 0)
+      assert.are.same({ 0, 1, 0 }, bands(), first)
+      tile.buff = nil
+      g.update({ tile }, 0)
+      assert.are.same({ 0, 0, 1 }, bands(), first)
+    end
+  end)
+
+  it("shows its tiles once there is room, built with room for only some of its layers", function()
+    for left = 1, 7 do
+      fake.reset()
+      local root = fake.component()
+      fake.limit = left
+      local g = cooldownBar(36, 10, "down", root)
+      g.update(readyTiles(1))
+      fake.limit = nil
+      g.retry()
+      g.update(readyTiles(1))
+      assert.is_not_nil(label("T1"), left .. " left")
     end
   end)
 
@@ -1147,9 +1182,9 @@ describe("cooldownbar", function()
         frames[#frames + 1] = c
       end
     end
-    -- Two ready frames of four corners each, the queued tile's band, and the pressed tile's frame, wash and key box,
-    -- all inside the black edge.
-    assert.are.equal(4, #frames)
+    -- The ready tile's four corners, the queued one's band in place of its own, and the pressed one's frame, wash and
+    -- key box, all inside the black edge.
+    assert.are.equal(3, #frames)
     for _, frame in ipairs(frames) do
       assert.are.same({ 1, 34, 34 }, { frame.y, frame.width, frame.height })
     end

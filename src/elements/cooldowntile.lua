@@ -1,8 +1,7 @@
 -- One ability's tile on a cooldown bar: its icon or initials, dim while it cools, with labels for its keybind,
--- seconds left, count and name. Bars along one edge show its charges or stacks. Borders mark it ready, queued or
--- its effect running, whose time then shows large in the icon, and the global cooldown runs over it as a clock wipe.
--- Each label stays where its setting puts it whatever else shows there: the seconds or time over the icon and its bars,
--- and the others over both.
+-- seconds left, count and name. Bars along one edge show its charges or stacks. A border marks it queued, its effect
+-- running, whose time then shows large in the icon, or it ready, and the global cooldown runs over it as a clock wipe.
+-- Each label stays where its setting puts it, whatever else shows there.
 local cooldowntile = {}
 
 local alerts = require("src/settings/alerts")
@@ -29,6 +28,10 @@ local COLOURS = draw.COLOURS
 local styleFont = hudparts.styleFont
 
 local NONE = {}
+-- What each kind of thing a tile draws goes on, from the lowest up: icons for the icon and its border, edges for the
+-- bars along an edge, times for the seconds left or an effect's time, names for the name or initials, texts for the
+-- keybind and count, and lit for a pressed key.
+local LAYERS = { "icons", "edges", "times", "names", "texts", "lit" }
 -- Tiles at least this big show their seconds in the larger font.
 local LARGE_TILE = 40
 -- A tile whose ability can't be cast takes the native action bar's look: a dark icon tint and a faded grey
@@ -137,12 +140,22 @@ function cooldowntile.ownStyles(styles, art, display, look)
   return out, edged
 end
 
--- The layers of a cooldown bar on layer, all to be given its size: layer itself as bar, and those on it its tiles build
--- on, from the lowest up: icons, for those and their bars, times, and texts. What is built on one of them later still
--- draws under those over it.
+-- The LAYERS of a cooldown bar on layer by name, with that as bar, all to be given its size, or nil when the client
+-- refuses one. What is built on one of them later still draws under those over it.
 function cooldowntile.layers(layer)
-  local icons, times, texts = draw.new(ui.Layer, layer), draw.new(ui.Layer, layer), draw.new(ui.Layer, layer)
-  return { bar = layer, icons = icons, times = times, texts = texts }
+  local layers = { bar = layer }
+  local whole = draw.whole(function()
+    for _, name in ipairs(LAYERS) do
+      layers[name] = draw.new(ui.Layer, layer)
+    end
+  end)
+  if not whole then
+    for _, name in ipairs(LAYERS) do
+      draw.drop(layers[name])
+    end
+    return nil
+  end
+  return layers
 end
 
 -- Builds one cooldown tile, a src/elements/icontile, on layers, the cooldowntile.layers of its bar, or returns nil when
@@ -154,16 +167,18 @@ end
 --   remaining, secondsShown  its cooldown's seconds left at the server tick, nil for none, and those its label says
 --   cooling                  what it shows while it cools, which its bar flashes once ready
 --   barEdge, keyed           the edge its bars are along, and the style of a keybind it shows
---   queued, lightOn          whether its queued border shows, and the light on a running buff's
+--   queued, lightOn          whether it is marked queued, as its bar sets, and whether the light on a running buff's
+--                            border shows
 --   swipeStart, swipeLength  the global cooldown its wipe last ran for
+--   edges, lit               the LAYERS its bars and its pressed key go on
 function cooldowntile.create(layers, edged, clipped, swiped)
-  local icons, times, texts = layers.icons, layers.times, layers.texts
+  local icons, times, names, texts = layers.icons, layers.times, layers.names, layers.texts
   local parts
   local whole = draw.whole(function()
     parts = icontile.create(icons, false, clipped, layers.bar)
-    parts.edged = edged
+    parts.edged, parts.edges, parts.lit = edged, layers.edges, layers.lit
     parts.labelLayers =
-      { seconds = times, buffTime = times, keybind = texts, count = texts, name = texts, initials = texts }
+      { seconds = times, buffTime = times, name = names, initials = names, keybind = texts, count = texts }
     parts.dim = addPart(parts, rect(icons, COLOURS.border, 0, 0, 0, 0))
     parts.swipe = swiped and addPart(parts, swipe.create(icons)) or nil
     icontile.label(parts, "keybind", false)
@@ -186,7 +201,7 @@ local function placeInitials(parts)
   draw.size(parts.initials, side - 8, 12)
 end
 
--- Builds count pieces of a light that runs round a tile's border, over all built on it so far.
+-- Builds count pieces of a light that runs round a tile's border.
 local function buildLight(parts, count)
   local pieces = {}
   for i = 1, count do
@@ -254,20 +269,13 @@ local function runSegment(parts, pieces, phase, share)
   end
 end
 
--- Moves a queued tile's running segment to where it is since seconds after the server tick: once around the
--- band each tick.
+-- Shows a queued tile's running segment where it is since seconds after the server tick, once round the band each tick,
+-- or hides it for a tile not queued. Built on the tile's first queue.
 local function showChase(parts, since)
-  runSegment(parts, parts.chase, (since % util.TICK) / util.TICK, CHASE_SHARE)
-end
-
--- Shows a tile's queued border as shown says, or hides it for nil, building it on the tile's first queue.
-function cooldowntile.showQueued(parts, shown)
-  parts.queued = shown ~= nil
-  highlight.show(parts, "queue", shown and shown.look.highlights.queued.rgb, shown and "solid" or "none", BAND)
-  if shown ~= nil then
+  if parts.queued then
     -- Of three pieces, as the segment can span as many sides.
     parts.chase = parts.chase or buildLight(parts, 3)
-    showChase(parts, shown.since)
+    runSegment(parts, parts.chase, (since % util.TICK) / util.TICK, CHASE_SHARE)
   elseif parts.chase ~= nil then
     draw.hideAll(parts.chase, true)
   end
@@ -361,7 +369,7 @@ function cooldowntile.showPressed(parts, keybind, rgb)
     return
   end
   if canvas == nil then
-    canvas = addPart(parts, draw.new(ui.Canvas, parts.labelLayers.keybind))
+    canvas = addPart(parts, draw.new(ui.Canvas, parts.lit))
     parts.pressed = canvas
   end
   pos(canvas, parts.left, parts.top)
@@ -421,16 +429,25 @@ function cooldowntile.upkeep(model, display)
   return display.buffStyle ~= "off" and model.upkeep or nil
 end
 
--- Marks a tile whose ability's buff is running with the running buff highlight, but not when barred, as a bar shows
--- it. One whose effect is kept up has alert in its place, its bar's border, by upkeep, its state or nil.
-local function showRunning(parts, shown, running, barred, upkeep, alert)
-  local run = shown.look.highlights.run
-  local rgb, edge, width = run.rgb, running and not barred and run.border or "none", nil
-  if upkeep ~= nil then
+-- Draws the one border that marks a tile of model, the first it has of these: the queued highlight, alert, which is its
+-- bar's border for an effect kept up, by upkeep, that effect's state or nil, the running buff highlight while running,
+-- and the ready highlight.
+local function showMark(parts, model, shown, running, upkeep, alert)
+  local kinds = shown.look.highlights
+  local rgb, edge, width = nil, "none", nil
+  if parts.queued then
+    rgb, edge, width = kinds.queued.rgb, "solid", BAND
+  elseif upkeep ~= nil then
     rgb, edge, width = highlight.alert(upkeep, alert)
+  elseif running then
+    rgb, edge = kinds.run.rgb, kinds.run.border
   end
-  highlight.show(parts, "run", rgb, edge, width)
+  if edge == "none" and shown.display.readyBorder and model.ready == true and not (model.empty or model.locked) then
+    rgb, edge = kinds.ready.rgb, kinds.ready.border
+  end
+  highlight.show(parts, "mark", rgb, edge, width)
   showLight(parts, edge == "light" and rgb or nil, shown.clock)
+  showChase(parts, shown.since)
 end
 
 -- Shows a tile's icon, or its initials while it has none, on its background in its border. A running buff, or nil,
@@ -536,12 +553,10 @@ function cooldowntile.show(parts, model, shown, styles, art)
   if parts.name ~= nil then
     set(parts.name, "alpha", labelAlpha)
   end
-  local readied = display.readyBorder and model.ready == true and not (model.empty or model.locked)
-  local ready = look.highlights.ready
-  highlight.show(parts, "ready", ready.rgb, readied and ready.border or "none")
   local upkeep = cooldowntile.upkeep(model, display)
   local alert = alerts.of("alertBorder", true, nil, display.timers, look.alerts)
-  showRunning(parts, shown, buff ~= nil, barred, upkeep, alert)
+  -- A buff a bar shows has no border as well.
+  showMark(parts, model, shown, buff ~= nil and not barred, upkeep, alert)
   -- A running buff's time takes the highlight's colour, and one kept up its alert's near its end.
   local run, timeColour = look.highlights.run.rgb, look.text
   if upkeep == nil and buff ~= nil then

@@ -19,8 +19,8 @@ local screenPos = hudparts.screenPos
 local DEFAULT_LOOK = hudparts.DEFAULT_LOOK
 -- How often, in seconds, the light on running buffs' borders moves.
 local LIGHT_STEP = 0.04
--- The models of a bar that shows none.
-local NO_MODELS = {}
+-- The models of a bar that shows none, and its layers while the client has no room for them.
+local NONE = {}
 
 -- Whether a bar set to show abilities, "all", "ready" or "cooling", shows model.
 local function wanted(abilities, model)
@@ -109,10 +109,11 @@ end
 -- whose time or count a tile shows.
 function cooldownbar.create(root, tooltip, describe, artOf)
   local layer = draw.new(ui.Layer, root)
-  local layers, tiles = cooldowntile.layers(layer), {}
+  -- The cooldowntile.layers its tiles build on, nil until the client has room for them, and the tiles built so far.
+  local layers, tiles = nil, {}
   -- What the tiles draw by; see cooldowntile.show.
   local shown = { display = savedcooldownbars.bar(), look = DEFAULT_LOOK, since = 0, clock = 0 }
-  local current = NO_MODELS
+  local current = NONE
   -- The tiles in use, whether step has any to move, and the keybind pressed.
   local count, moving = 0, false
   local pressed = nil
@@ -194,7 +195,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       list.hide()
     end
     hideTiles()
-    current = NO_MODELS
+    current = NONE
     flash.forget(upkeeps, current, 0, "key")
     empty(bar.shownBuffs)
     showPressed()
@@ -214,7 +215,8 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       refusedFor = nil
     end
     while #tiles < n and refusedFor == nil do
-      local parts = cooldowntile.create(layers, edged, clipped, shown.display.swipe)
+      layers = layers or cooldowntile.layers(layer)
+      local parts = layers and cooldowntile.create(layers, edged, clipped, shown.display.swipe)
       if parts == nil then
         refusedFor = n
       else
@@ -286,7 +288,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     -- The ability last marked queued.
     local queued = false
     local g = layout.widen(grid(count), looks.reach(models, count))
-    for _, each in pairs(layers) do
+    for _, each in pairs(layers or NONE) do
       draw.size(each, g.layerW, g.layerH)
     end
     local b = g.bounds
@@ -301,6 +303,9 @@ function cooldownbar.create(root, tooltip, describe, artOf)
       else
         parts.visible = true
         parts.x, parts.y = layout.at(g, i)
+        -- An ability with two tiles, as a conjure and its command are, is marked queued once.
+        parts.queued = model.queued == true and model.acting ~= queued
+        queued = parts.queued and model.acting or queued
         showTile(parts, model)
         local upkeep = cooldowntile.upkeep(model, display)
         flashTile(parts, model, upkeep, shown, upkeeps)
@@ -308,10 +313,6 @@ function cooldownbar.create(root, tooltip, describe, artOf)
         if sprite ~= nil then
           shownBuffs[sprite] = true
         end
-        -- An ability with two tiles, as a conjure and its command are, is marked queued once.
-        local marked = model.queued and model.acting ~= queued
-        cooldowntile.showQueued(parts, marked and shown or nil)
-        queued = marked and model.acting or queued
         moving = moving or cooldowntile.moves(parts)
       end
     end
@@ -346,7 +347,7 @@ function cooldownbar.create(root, tooltip, describe, artOf)
   -- does in play.
   function bar.release()
     dropTiles()
-    current, count, moving = NO_MODELS, 0, false
+    current, count, moving = NONE, 0, false
   end
 
   -- Lets the next update ask again for tiles the client refused, as once another bar has made room.
@@ -368,7 +369,6 @@ function cooldownbar.create(root, tooltip, describe, artOf)
     for i = 1, count do
       if tiles[i].visible then
         showTile(tiles[i], current[i])
-        cooldowntile.showQueued(tiles[i], tiles[i].queued and shown or nil)
       end
     end
     showPressed()

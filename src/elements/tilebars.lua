@@ -1,11 +1,10 @@
 -- The bars along one edge of a cooldown tile: one for each charge of its ability, one for its spender's stacks, and one
--- that empties as its buff runs. parts is the src/elements/cooldowntile, and parts.barEdge the edge, "top", "bottom",
--- "left" or "right". Each bar is built the first time its tile shows one.
+-- that empties as its buff runs. parts is the src/elements/cooldowntile, parts.barEdge the edge, "top", "bottom",
+-- "left" or "right", and parts.edges the layer the bars go on. Each is built the first time its tile shows one.
 local tilebars = {}
 
 local bardefs = require("src/settings/bardefs")
 local draw = require("src/ui/draw")
-local highlight = require("src/elements/highlight")
 local icontile = require("src/elements/icontile")
 local set = draw.set
 local pos = draw.pos
@@ -19,16 +18,9 @@ local DEPTH, LIT, DRAIN = 3, 5, 5
 local CHARGE_GAP = 2
 local CHARGE_TRACK = 0x5a5a5a
 
--- Builds a tile's borders, before the first of the bars along its edge, which draw over them.
-local function buildBorders(parts)
-  highlight.canvas(parts, "ready")
-  highlight.canvas(parts, "run")
-end
-
 -- Builds the bar of each charge an ability can have, over one dark strip along a tile's edge.
 local function buildCharges(parts)
-  buildBorders(parts)
-  local layer = parts.layer
+  local layer = parts.edges
   parts.chargeStrip = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.charges = {}
   for i = 1, 2 do
@@ -39,8 +31,7 @@ end
 
 -- Builds the bar of a spender's stacks along a tile's edge.
 local function buildBar(parts)
-  buildBorders(parts)
-  local layer = parts.layer
+  local layer = parts.edges
   parts.track = addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0))
   parts.fill = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
   parts.gold = addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0))
@@ -51,8 +42,7 @@ end
 
 -- Builds the bar of a running buff along a tile's edge.
 local function buildDrain(parts)
-  buildBorders(parts)
-  local layer = parts.layer
+  local layer = parts.edges
   parts.drain = {
     addPart(parts, rect(layer, COLOURS.border, 0, 0, 0, 0)),
     addPart(parts, rect(layer, COLOURS.highlight, 0, 0, 0, 0)),

@@ -1,4 +1,5 @@
--- A flash over an icon: a colour over all of it inside its border, stepping down to nothing.
+-- A flash over an icon: a colour over all of it inside its border, stepping down to nothing. A cooldown icon's bars and
+-- labels, on layers over its picture, draw over it.
 -- Cooldown bars, buff rows and timer bars start one on an icon's parts, which hold its rectangle and the seconds it has
 -- left, and step it on the Logic tick.
 local draw = require("src/ui/draw")

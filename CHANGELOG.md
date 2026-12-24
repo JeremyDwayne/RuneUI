@@ -50,7 +50,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 
 - The target frame names your target as the game's own target panel does. It could show the name of another enemy nearby, such as War for a training dummy.
 - Surge and Escape show a bar for each charge along the edge of their icon, filling as that charge comes back. There is one bar until you have read the Double Surge or Double Escape codex, and two after. With no charges left the icon shows only the time until the next.
-- The bar along the edge of a cooldown icon draws over the icon's border, which could hide it.
+- A cooldown icon has one border at a time, queued before a running effect's and that before ready's, and the bar along its edge draws over it. Which of them covered the other depended on which showed first.
 - Surge and Escape time each charge by how long it takes you, 20.4 seconds or 10.2 with the Mobile perk or Shadow's Grace.
 - Spectral Scythe and Dismember count only the casts you have unlocked, such as 2/2.
 - Sunshine, Death's Swiftness, Concentrated Blast, Chain, Sonic Wave and Ricochet show their greater form's name and icon once you have it, and a tooltip describes the form shown.

@@ -151,8 +151,12 @@ local function showBuff(parts, model, shown, text, name, typed, edge)
   local time = model.text ~= nil and text.time.on
   local timed = model.left ~= nil
   local striped = ending and bars
-  -- Built with the first of the labels, which draw over it.
-  highlight.canvas(parts, "outline")
+  if parts.outline == nil then
+    -- From the lowest up, as each draws over those built before it.
+    highlight.canvas(parts, "outline")
+    icontile.label(parts, "time", false)
+    icontile.label(parts, "stacks", false)
+  end
   highlight.show(parts, "outline", mark, marked, width)
   set(parts.icon, "hidden", false)
   draw.icon(parts.icon, model.icon or model.sprite)

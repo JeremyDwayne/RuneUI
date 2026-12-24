@@ -277,6 +277,17 @@ describe("buffrow", function()
     assert.is_nil(mark(wide))
   end)
 
+  it("draws an icon's stacks over its time, whichever was outside the icon first", function()
+    local row, look = buffRow(), samples.look()
+    look.labels.combatBuffsTime.outside = true
+    row.setLook(look)
+    local models = { { sprite = 1, text = "31", left = 31, stacks = "3" } }
+    row.update(models)
+    row.setLook(samples.look())
+    row.update(models)
+    assert.is_true(fake.above(samples.label("3"), samples.label("31")))
+  end)
+
   it("draws an icon's labels over its running out border, whatever it first showed", function()
     for _, show in ipairs({ "icons", "bars" }) do
       fake.reset()
