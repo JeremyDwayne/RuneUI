@@ -17,43 +17,34 @@ local opaque = transparency.opaque
 -- updating, which hidden would stop. The client sets a member's row opaque again as their lifepoints change, so the
 -- watch is the window's base and each row's last label, which hold keeps in step with the group.
 local groupWatched = { { interfaces.GROUP_BASE } }
-local groupWindow = transparency.hold(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
--- Whether each of the window's icon strips, of its other parts and of its frame's was hidden before hold hid it, by
--- static id. nil while they are as the client has them.
-local iconStripsWere = nil
-local partsWere = nil
-local chromeWere = nil
+local groupWindow = transparency.hold({
+  id = interfaces.GROUP_WINDOW,
+  last = interfaces.GROUP_LAST_STATIC,
+  watched = groupWatched,
+})
+-- The window's icon strips, its other parts and its frame's that hold hid, as { [static] = true }.
+local hidStrips, hidParts, hidChrome = {}, {}, {}
 
--- Hides statics of interfaceID while on, and puts each back as the client last had it once off. were is what an
--- earlier call returned, nil for none. Returns each one's hidden as the client had it, by static id, or nil once off.
-local function hideStatics(interfaceID, statics, were, on)
-  if on then
-    were = were or {}
-    for _, staticID in ipairs(statics) do
-      local c = component(interfaceID, staticID)
-      if c ~= nil then
-        transparency.conceal(c, were, staticID)
-      end
-    end
-    return were
-  end
-  for staticID, was in pairs(were or {}) do
-    local c = component(interfaceID, staticID)
-    if c ~= nil then
-      write(c, "hidden", was)
+-- Hides statics of interfaceID while on, and shows those it hid once off. hid notes which.
+local function hideStatics(interfaceID, statics, hid, on)
+  for _, staticID in ipairs(statics) do
+    if on then
+      transparency.conceal(component(interfaceID, staticID), hid, staticID)
+    elseif hid[staticID] then
+      write(component(interfaceID, staticID), "hidden", false)
+      hid[staticID] = nil
     end
   end
-  return nil
 end
+
 -- The window frame the group window sits in, whose background and border show a rebuild.
 local GROUP_FRAME = interfaces.GROUP_FRAME
-local groupFrame = transparency.hold(
-  interfaces.WINDOWS,
-  GROUP_FRAME.last,
-  { { GROUP_FRAME.background }, { GROUP_FRAME.border } },
-  nil,
-  GROUP_FRAME.window
-)
+local groupFrame = transparency.hold({
+  id = interfaces.WINDOWS,
+  first = GROUP_FRAME.window,
+  last = GROUP_FRAME.last,
+  watched = { { GROUP_FRAME.background }, { GROUP_FRAME.border } },
+})
 
 -- The parts whose clickthrough the click pass wrote, as true by key: "frame", "icons" for the icon strip, or a member
 -- row. nil while clicks do not pass the window. passedRows is the most rows it has covered.
@@ -131,15 +122,15 @@ function groupwindow.hold(held, rows, open, tiles)
   -- icon buttons wherever strip 10 is put, and the scrollbar and the frame's border, close button and edit block
   -- over the edge of whatever the frame is sized round.
   local window = interfaces.GROUP_WINDOW
-  iconStripsWere = hideStatics(window, interfaces.GROUP_ICON_STRIPS, iconStripsWere, held and not tiles)
-  partsWere = hideStatics(window, interfaces.GROUP_HIDDEN, partsWere, held)
-  chromeWere = hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, chromeWere, held and open == true)
+  hideStatics(window, interfaces.GROUP_ICON_STRIPS, hidStrips, held and not tiles)
+  hideStatics(window, interfaces.GROUP_HIDDEN, hidParts, held)
+  hideStatics(interfaces.WINDOWS, interfaces.GROUP_FRAME_CHROME, hidChrome, held and open == true)
   passGroupClicks(held, held and #rows or 0)
 end
 
 -- Whether the window is held transparent.
 function groupwindow.isHeld()
-  return partsWere ~= nil
+  return groupWindow.isHeld()
 end
 
 -- Puts game component c at x, y in its parent, sized w by h, unless it is there already.

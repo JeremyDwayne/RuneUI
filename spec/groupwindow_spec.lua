@@ -481,6 +481,19 @@ describe("groupwindow.hold", function()
     assert.is_false(window[0].hidden)
   end)
 
+  it("forgets a strip it hid once let go while the window is unloaded", function()
+    local window = loadGroupWindow()
+    window[0] = { hidden = false }
+    groupwindow.hold(true, {}, true, true)
+    window[0] = nil
+    groupwindow.hold(false)
+    -- The window loads again with the strip hidden by the client.
+    window[0] = { hidden = true }
+    groupwindow.hold(true, {}, true, true)
+    groupwindow.hold(false)
+    assert.is_true(window[0].hidden)
+  end)
+
   it("fades what the client builds in the list of a window that lists no one, on the next tick", function()
     local _, _, labels = loadGroupWindow()
     groupwindow.hold(true, {}, true, true)
