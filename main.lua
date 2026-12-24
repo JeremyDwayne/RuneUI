@@ -452,12 +452,15 @@ local pressed = keys.follow(function(held)
   group.shift(held)
 end)
 
+-- Whether the first Draw frame since the last server tick has redrawn the HUD.
+local redrawn = true
+
 -- Each part that runs every frame or logic tick has its own subscription, so one that raises leaves the others.
 
--- Shows a buff that filled a slot of a hidden game buff bar after this server tick's read, before the parts below move
--- the timers on.
+-- Shows a buff that filled a slot of a hidden game buff bar after this server tick's redraw, before the parts below
+-- move the timers on.
 Event.Logic.Subscribe("fills", function()
-  if not gameui.filled() then
+  if not redrawn or not gameui.filled() then
     return
   end
   buffRows.refill()
@@ -487,9 +490,6 @@ Event.Draw.Subscribe("targetplate", plate.follow)
 Event.Draw.Subscribe("gameui", gameui.onFrame)
 Event.Draw.Subscribe("meter", damageMeter.follow)
 Event.Draw.Subscribe("minimap", minimapIcon.follow)
-
--- Whether the first Draw frame since the last server tick has redrawn the HUD.
-local redrawn = true
 
 Event.ServerLogic.Subscribe("tick", function()
   gameui.watch()
