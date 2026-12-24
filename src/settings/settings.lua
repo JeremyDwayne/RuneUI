@@ -12,6 +12,7 @@ local savedauras = require("src/settings/savedauras")
 local savedbuffgroups = require("src/settings/savedbuffgroups")
 local savedbars = require("src/settings/savedbars")
 local savedgroups = require("src/settings/savedgroups")
+local savedknown = require("src/settings/savedknown")
 local savedlayout = require("src/settings/savedlayout")
 local savednpcs = require("src/settings/savednpcs")
 local savedparty = require("src/settings/savedparty")
@@ -47,6 +48,7 @@ function settings.load(store, windowHeight, windowWidth)
       stacks,
       groups,
       auras,
+      savedknown.load(scoped),
       savedappearance.load(scoped),
       savedbars.load(scoped),
       savedparty.load(scoped),

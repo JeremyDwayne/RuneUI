@@ -14,7 +14,7 @@ labels.SIZE = { min = 9, max = 27 }
 labels.ALIGNS =
   { { id = "left", label = "Left" }, { id = "center", label = "Centre" }, { id = "right", label = "Right" } }
 -- The width of an outside label's box, which holds any name, and its gap from the icon.
-labels.OUTSIDE_W = 400
+local OUTSIDE_W = 400
 local OUTSIDE_GAP = 2
 -- The client's one font below 10 pt, which every family takes at size 9.
 local SMALLEST = { size = 9, font = "NOTOSANS_9" }
@@ -298,7 +298,7 @@ end
 -- Where a label h tall draws outside the box bx, by, bw, bh, as labels.place returns it: above or below it, lined up
 -- by its align, or else beside it, level with its top, middle or bottom.
 function labels.outside(setting, h, bx, by, bw, bh)
-  local place, w = labels.shownPlace(setting), labels.OUTSIDE_W
+  local place, w = labels.shownPlace(setting), OUTSIDE_W
   local side, row = (place - 1) % 3, (place - 1) // 3
   local x, y, column
   if side == 1 then

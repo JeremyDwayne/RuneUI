@@ -82,6 +82,42 @@ end
 local KEEP_LOOK = { restyleWindows = true }
 local KEEP_NONE = {}
 
+-- What a profile's store holds, by key, as a src/settings/profilestring string carries it: without debuffs only seen
+-- with no choice made, the bars as an earlier version saved them and the look and resource bar fields at their
+-- defaults.
+local function toShare(from)
+  local data = {}
+  for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
+    data[key] = from.get(key)
+  end
+  if data[savedgroups.INDEX] ~= nil then
+    data.cooldownGroups = nil
+  end
+  if type(data.appearance) == "table" then
+    data.appearance = differences(data.appearance, savedappearance.defaults(), KEEP_LOOK)
+  end
+  if type(data.resourceBars) == "table" then
+    local bars = {}
+    for name, bar in pairs(data.resourceBars) do
+      local known = type(bar) == "table" and bardefs.BY_NAME[name] ~= nil
+      bars[name] = known and differences(bar, bardefs.defaults(name), KEEP_NONE) or bar
+    end
+    data.resourceBars = bars
+  end
+  for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
+    if type(data[key]) == "table" then
+      local chosen = {}
+      for sprite, choice in pairs(data[key]) do
+        if choice ~= "seen" then
+          chosen[sprite] = choice
+        end
+      end
+      data[key] = chosen
+    end
+  end
+  return data
+end
+
 profiles.DEFAULT = 1
 profiles.NAME_MAX = 24
 local INDEX = "profiles"
@@ -166,6 +202,24 @@ function profiles.memory()
     data
 end
 
+-- A store that passes each call on: to(key) returns the store that holds key and the key it has there.
+local function routed(to)
+  return {
+    get = function(key)
+      local store, at = to(key)
+      return store.get(at)
+    end,
+    set = function(key, value)
+      local store, at = to(key)
+      store.set(at, value)
+    end,
+    delete = function(key)
+      local store, at = to(key)
+      store.delete(at)
+    end,
+  }
+end
+
 -- Loads the profiles from store. Returns { list, version, active, name, store, trial, add, copy, untouched, keep,
 -- rename, move, delete, use, countCharacters, setCharacter, isNew, markSeen, export, import }.
 function profiles.load(store)
@@ -182,10 +236,6 @@ function profiles.load(store)
       characters = index.characters,
       counted = index.counted,
     })
-  end
-
-  local function prefix(id)
-    return id == profiles.DEFAULT and "" or ("p" .. id .. "/")
   end
 
   local function entry(id)
@@ -242,41 +292,19 @@ function profiles.load(store)
 
   -- A store of profile id's settings: its own keys for those in KEYS, the shared ones for the rest.
   function p.store(id)
-    local at = prefix(id)
-    local function keyOf(key)
-      return isOwn(key) and at .. key or key
-    end
-    return {
-      get = function(key)
-        return store.get(keyOf(key))
-      end,
-      set = function(key, value)
-        store.set(keyOf(key), value)
-      end,
-      delete = function(key)
-        store.delete(keyOf(key))
-      end,
-    }
+    local prefix = id == profiles.DEFAULT and "" or "p" .. id .. "/"
+    return routed(function(key)
+      return store, isOwn(key) and prefix .. key or key
+    end)
   end
 
   -- A store like a profile's that keeps its own settings in memory, a copy of profile id's or empty with no id, and
   -- saves only what every profile shares. keep saves it.
   function p.trial(id)
     local own = profiles.memory()
-    local function at(key)
-      return isOwn(key) and own or store
-    end
-    local trial = {
-      get = function(key)
-        return at(key).get(key)
-      end,
-      set = function(key, value)
-        at(key).set(key, value)
-      end,
-      delete = function(key)
-        at(key).delete(key)
-      end,
-    }
+    local trial = routed(function(key)
+      return isOwn(key) and own or store, key
+    end)
     if id ~= nil then
       resetmodules.copyKeys(WHOLE, p.store(id), trial)
     end
@@ -420,42 +448,9 @@ function profiles.load(store)
     end
   end
 
-  -- Profile id as a src/settings/profilestring string, leaving out debuffs only seen with no choice made, the bars as
-  -- an earlier version saved them and the look and resource bar fields at their defaults, or nil and "long" when it
-  -- is longer than a text field holds.
+  -- Profile id as a src/settings/profilestring string, or nil and "long" when it is longer than a text field holds.
   function p.export(id)
-    local data = {}
-    local from = p.store(id)
-    for _, key in ipairs(resetmodules.keysIn(WHOLE, from)) do
-      data[key] = from.get(key)
-    end
-    if data[savedgroups.INDEX] ~= nil then
-      data.cooldownGroups = nil
-    end
-    if type(data.appearance) == "table" then
-      data.appearance = differences(data.appearance, savedappearance.defaults(), KEEP_LOOK)
-    end
-    if type(data.resourceBars) == "table" then
-      local bars = {}
-      for name, bar in pairs(data.resourceBars) do
-        local known = type(bar) == "table" and bardefs.BY_NAME[name] ~= nil
-        bars[name] = known and differences(bar, bardefs.defaults(name), KEEP_NONE) or bar
-      end
-      data.resourceBars = bars
-    end
-    for _, key in ipairs({ "trackedTarget", "trackedPlayer" }) do
-      local tracked = data[key]
-      if type(tracked) == "table" then
-        local chosen = {}
-        for sprite, choice in pairs(tracked) do
-          if choice ~= "seen" then
-            chosen[sprite] = choice
-          end
-        end
-        data[key] = chosen
-      end
-    end
-    local text = profilestring.write(p.name(id) or "Profile", data)
+    local text = profilestring.write(p.name(id) or "Profile", toShare(p.store(id)))
     if #text > profilestring.MAX then
       return nil, "long"
     end

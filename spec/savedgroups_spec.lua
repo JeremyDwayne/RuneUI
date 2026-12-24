@@ -147,9 +147,9 @@ describe("savedgroups", function()
 
   it("moves and swaps abilities within a group's list", function()
     local s = edited()
-    s.move("C", "rotation", "magic", 1)
+    s.move("rotation", "magic", "C", 1)
     assert.are.same({ "C", "A", "B" }, s.keys("rotation", "magic"))
-    s.swap("C", "B", "rotation", "magic")
+    s.swap("rotation", "magic", "C", "B")
     assert.are.same({ "B", "A", "C" }, s.keys("rotation", "magic"))
   end)
 
@@ -373,15 +373,6 @@ describe("savedgroups", function()
     assert.is_nil(savedgroups.load(store).tileIcon("MAGIC_IMPACT"))
   end)
 
-  it("saves a learned ability only when its name or icon changed", function()
-    local store = fakeStore()
-    local s = savedgroups.load(store)
-    s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
-    local writes = store.writes
-    s.learn("MAGIC_DRAGON_BREATH", "Dragon Breath", 14730)
-    assert.are.equal(writes, store.writes)
-  end)
-
   it(
     "starts the keybind at the bottom left, with the ability and item names along the top and the count at its right",
     function()
@@ -393,18 +384,6 @@ describe("savedgroups", function()
       assert.are.equal("top", savedgroups.bar().indicators)
     end
   )
-
-  it("reads a learned ability's name saved with the game's markup without it", function()
-    local s =
-      savedgroups.load(fakeStore({ known = { MELEE_BASIC_ATTACK = { name = "Basic<nbsp>Attack", icon = 21235 } } }))
-    assert.are.same({ name = "Basic Attack", icon = 21235 }, s.known().MELEE_BASIC_ATTACK)
-  end)
-
-  it("drops a basic attack's name saved for another ability", function()
-    local basic = { name = "Basic Attack", icon = 21235 }
-    local s = savedgroups.load(fakeStore({ known = { MELEE_DISMEMBER = basic, MELEE_BASIC_ATTACK = basic } }))
-    assert.are.same({ MELEE_BASIC_ATTACK = basic }, s.known())
-  end)
 
   it(
     "starts the ammo icon's name along the top, clear of its count, until the player changes it or puts it back",

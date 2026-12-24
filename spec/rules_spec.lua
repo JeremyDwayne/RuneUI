@@ -3,7 +3,7 @@
 
 -- The longest function in lines, the longest paragraph of a comment in words, and how many lines in a row two places
 -- may have in common.
-local FUNCTION_LINES = 450
+local FUNCTION_LINES = 300
 local COMMENT_WORDS = 120
 local SHARED_LINES = 9
 -- Words in the client's names for purchases, banking and account security.

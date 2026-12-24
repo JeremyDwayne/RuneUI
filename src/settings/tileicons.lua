@@ -2,14 +2,19 @@
 -- cooldown bars and the buffs and debuffs. Pure.
 local labels = require("src/settings/labels")
 local tileicon = require("src/settings/tileicon")
+local util = require("src/lib/util")
 
 local tileicons = {}
 
--- records is { [key] = record }, which the functions below change, and changed(preview) runs after each change, preview
--- saying it is only shown, as a colour drag is before its release. start, { [key] = record } or nil, is what a key has
--- until changed.
-function tileicons.new(records, start, changed)
-  start = start or {}
+-- Reads saved, a stored table by key or nil. start, { [key] = record }, is what a key has until changed. changed(
+-- preview) runs after each change, preview saying it is only shown, as a colour drag is before its release.
+function tileicons.load(saved, start, changed)
+  local records = util.copy(start)
+  for key, art in pairs(util.tableOr(saved)) do
+    if type(key) == "string" then
+      records[key] = tileicon.read(art)
+    end
+  end
   -- Whether the last change was only shown.
   local previewed = false
   local icons = {}
@@ -52,6 +57,24 @@ function tileicons.new(records, start, changed)
   -- Puts key's icon back as it started, for most their own, whole and in place, drawn as those beside it are.
   function icons.reset(key)
     put(key, start[key], records[key] == start[key])
+  end
+
+  -- Whether any icon is changed.
+  function icons.any()
+    return next(records) ~= nil
+  end
+
+  -- The table to store: only what was changed. An icon that starts changed and has nothing changed now is stored as
+  -- unchanged, so that it does not start again.
+  function icons.saving()
+    local out = {}
+    for key in pairs(start) do
+      out[key] = tileicon.UNCHANGED
+    end
+    for key, art in pairs(records) do
+      out[key] = art ~= start[key] and tileicon.saving(art) or nil
+    end
+    return out
   end
 
   return icons

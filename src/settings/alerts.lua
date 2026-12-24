@@ -21,7 +21,7 @@ alerts.FIELDS = {
 }
 
 -- Whether held, a value of field, draws nothing.
-function alerts.isOff(field, held)
+local function isOff(field, held)
   return field == "alertBorder" and held.width == 0 or held == "none"
 end
 
@@ -33,7 +33,7 @@ function alerts.of(field, kept, art, row, shared)
   if held == "default" then
     held = kept and shared[field] or alerts.OFF[field]
   end
-  return not alerts.isOff(field, held) and held or nil
+  return not isOff(field, held) and held or nil
 end
 
 -- Both fields as the Style page sets them, from the saved appearance.
@@ -47,7 +47,7 @@ end
 
 -- held, a value of field, as a colour, see-through when it draws nothing.
 function alerts.rgb(field, held)
-  if alerts.isOff(field, held) then
+  if isOff(field, held) then
     return colour.with(0, 0)
   end
   return field == "alertBorder" and held.colour or held

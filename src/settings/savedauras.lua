@@ -9,7 +9,6 @@ local savedbuffgroups = require("src/settings/savedbuffgroups")
 local showrules = require("src/track/showrules")
 local spirits = require("src/data/spirits")
 local style = require("src/settings/style")
-local tileicon = require("src/settings/tileicon")
 local tileicons = require("src/settings/tileicons")
 local timerbars = require("src/settings/timerbars")
 local util = require("src/lib/util")
@@ -167,23 +166,15 @@ local function readColours(store)
     end
 end
 
--- The src/settings/tileicons of the buffs and debuffs, each a record by the key of its bar colour, saved in store, and
--- those records by key.
+-- The src/settings/tileicons of the buffs and debuffs, each by the key of its bar colour, saved in store.
 local function readIcons(store)
-  local icons = {}
-  for key, art in pairs(readMap(store.get("auraIcons"), isTable, true)) do
-    icons[key] = tileicon.read(art)
-  end
-  return tileicons.new(icons, nil, function(preview)
+  local icons
+  icons = tileicons.load(readMap(store.get("auraIcons"), isTable, true), {}, function(preview)
     if not preview then
-      local out = {}
-      for key, art in pairs(icons) do
-        out[key] = tileicon.saving(art)
-      end
-      store.set("auraIcons", out)
+      store.set("auraIcons", icons.saving())
     end
-  end),
-    icons
+  end)
+  return icons
 end
 
 -- Loads the aura choices from store, dropping malformed entries.
@@ -393,11 +384,11 @@ function savedauras.load(store)
     return setColour(colourKey(sprite), rgb, preview)
   end
 
-  local changedIcons, icons = readIcons(store)
+  local changedIcons = readIcons(store)
 
   -- How the player changed the icon of an entry, or nil. The HUD asks for each icon on each tick. Read only.
   function s.auraIcon(entry)
-    return next(icons) ~= nil and changedIcons.get(colourKey(entry)) or nil
+    return changedIcons.any() and changedIcons.get(colourKey(entry)) or nil
   end
 
   -- Saves the "background", "border", "text" or "labels" of an entry's icon, or setting as its own for label id, a

@@ -1,12 +1,10 @@
 -- Saved cooldown bars: each one's settings and ability lists under a key of its own, "bar/" and its name, and what
--- they share, the added bars, the tile colours and the icons changed, under "bars". The name and icon learned for
--- each ability are kept too. Pure: reads and writes go through a store with get(key), set(key, table) and
--- delete(key), so specs use a fake.
+-- they share, the added bars, the tile colours and the icons changed, under "bars". Pure: reads and writes go through a
+-- store with get(key), set(key, table) and delete(key), so specs use a fake.
 local buffmatch = require("src/track/buffmatch")
 local edits = require("src/settings/edits")
 local fields = require("src/settings/fields")
 local grows = require("src/lib/grows")
-local ids = require("src/data/ids")
 local labeldefs = require("src/lib/labeldefs")
 local labels = require("src/settings/labels")
 local presets = require("src/data/presets")
@@ -19,7 +17,6 @@ local util = require("src/lib/util")
 
 local savedgroups = {}
 
-local whole = util.whole
 local indexOf = util.indexOf
 
 -- Combat styles a cooldown bar keeps a separate ability list for.
@@ -37,7 +34,7 @@ savedgroups.ABILITIES = {
   { id = "ready", label = "Ready" },
   { id = "cooling", label = "On cooldown" },
 }
--- The ranges of a bar's icon size, icons per row, spacing and cooling opacity in percent, and its title length.
+-- The ranges of a bar's icon size, icons per row and spacing, and its title's length.
 savedgroups.SIZE_MIN = 24
 savedgroups.SIZE_MAX = 56
 savedgroups.PER_ROW_MAX = 40
@@ -246,65 +243,35 @@ local function readGroups(store)
   return groups, added, true, readOrder(index.order, savedgroups.saved(store))
 end
 
-local ESSENCE = presets.INFO[ids.ESSENCE_KEY]
--- The icons of the four combat styles' basic attacks.
-local BASIC_ICONS = {}
-for key, info in pairs(presets.INFO) do
-  if ids.isBasicAttack(key) and info.icon ~= nil then
-    BASIC_ICONS[info.icon] = true
-  end
+-- Gives group the label settings, buff style and edge of the indicators source has.
+local function matchLabels(group, source)
+  group.labels = labels.read(source.labels, LABEL_DEFAULTS)
+  group.buffStyle, group.indicators = source.buffStyle, source.indicators
 end
 
--- Saved names and icons by ability key. A stored special saved under the Essence of Finality's name is left
--- out, as the amulet has its own key, and so are a weapon special's, which took the shared special attack icon, and a
--- basic attack's saved for another ability, whose tile would show the basic attack's icon and keybind.
-local function readKnown(saved)
-  local known = {}
-  for key, info in pairs(util.tableOr(saved)) do
-    local stale = type(info) == "table" and info.name == ESSENCE.name and key ~= ids.ESSENCE_KEY
-      or type(key) == "string" and ids.isWeapon(key)
-      or type(info) == "table" and BASIC_ICONS[info.icon] and not ids.isBasicAttack(tostring(key))
-    if type(key) == "string" and type(info) == "table" and not stale then
-      local icon = type(info.icon) == "number" and whole(info.icon) or nil
-      known[key] = { name = type(info.name) == "string" and util.plain(info.name) or nil, icon = icon }
-    end
-  end
-  return known
-end
-
--- Loads the bars and known abilities from store, dropping malformed values.
+-- Loads the bars from store, dropping malformed values.
 function savedgroups.load(store)
   local groups, added, stored, order = readGroups(store)
-  local known = readKnown(store.get("known"))
   local savedIndex = util.tableOr(store.get(savedgroups.INDEX))
   local all = fields.read(EVERY_BAR, savedIndex)
   -- The weapon specials used from an Essence of Finality.
   local essence = stringsOnly(savedIndex.essence)
-  -- How the player changed abilities' icons, src/settings/tileicon records by key.
-  local icons = util.copy(tileicon.START)
-  for key, art in pairs(util.tableOr(savedIndex.icons)) do
-    if type(key) == "string" then
-      icons[key] = tileicon.read(art)
-    end
-  end
+  local edit
+  -- The icons the player changed, by ability key, on every bar.
+  local changedIcons = tileicons.load(savedIndex.icons, tileicon.START, function(preview)
+    edit.changed("icons", preview)
+  end)
 
   -- Saves the added bars' names, the background and border for every bar, the specials used from an Essence of Finality
   -- and the changed icons.
   local function saveIndex()
-    local art = {}
-    for key in pairs(tileicon.START) do
-      art[key] = tileicon.UNCHANGED
-    end
-    for key, record in pairs(icons) do
-      art[key] = record ~= tileicon.START[key] and tileicon.saving(record) or nil
-    end
     store.set(savedgroups.INDEX, {
       names = added,
       order = order,
       background = all.background,
       border = all.border,
       essence = essence,
-      icons = art,
+      icons = changedIcons.saving(),
     })
   end
 
@@ -322,7 +289,7 @@ function savedgroups.load(store)
   end
 
   -- Saves the bar an id names, or for any other id the index, and all of them the first time anything is saved.
-  local edit = edits.new(function(id)
+  edit = edits.new(function(id)
     if stored and groups[id] then
       saveBar(id)
       return
@@ -418,12 +385,6 @@ function savedgroups.load(store)
   function s.setGroupTimer(name, field, value, preview)
     local group = groups[name]
     return edit.put(name, group and group.timers, field, timerbars.check(field, value), preview)
-  end
-
-  -- Gives group the label settings, buff style and edge of the indicators source has.
-  local function matchLabels(group, source)
-    group.labels = labels.read(source.labels, LABEL_DEFAULTS)
-    group.buffStyle, group.indicators = source.buffStyle, source.indicators
   end
 
   -- Gives every other bar what matchLabels does of name's, saving the bars that change.
@@ -536,7 +497,7 @@ function savedgroups.load(store)
   end
 
   -- Moves key to index within name's list for style.
-  function s.move(key, name, style, index)
+  function s.move(name, style, key, index)
     local list = listFor(name, style)
     if util.move(list, indexOf(list, key), index) then
       edit.changed(name)
@@ -544,7 +505,7 @@ function savedgroups.load(store)
   end
 
   -- Swaps keys a and b within name's list for style.
-  function s.swap(a, b, name, style)
+  function s.swap(name, style, a, b)
     local list = listFor(name, style)
     local i = indexOf(list, a)
     local j = indexOf(list, b)
@@ -574,27 +535,8 @@ function savedgroups.load(store)
     edit.changed("essence")
   end
 
-  -- The icons the player changed, by ability key, on every bar; see src/settings/tileicons.
-  local changedIcons = tileicons.new(icons, tileicon.START, function(preview)
-    edit.changed("icons", preview)
-  end)
   s.tileIcon, s.setTileIcon = changedIcons.get, changedIcons.set
   s.setTileLabel, s.resetTileIcon = changedIcons.setLabel, changedIcons.reset
-
-  -- { [key] = { name, icon } } for every ability whose struct has been seen.
-  function s.known()
-    return known
-  end
-
-  -- Saves an ability's name and icon when either changed.
-  function s.learn(key, name, icon)
-    local info = known[key]
-    if info ~= nil and info.name == name and info.icon == icon then
-      return
-    end
-    known[key] = { name = name, icon = icon }
-    store.set("known", known)
-  end
 
   return s
 end

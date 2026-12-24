@@ -157,9 +157,9 @@ function abilitygrid.create(layer, page, x, y, bar, onAdd)
       return
     end
     if action.op == "swap" then
-      saved.swap(key, action.other, state.bar, bar.listId())
+      saved.swap(state.bar, bar.listId(), key, action.other)
     else
-      saved.move(key, state.bar, bar.listId(), action.index)
+      saved.move(state.bar, bar.listId(), key, action.index)
     end
     bar.changed()
   end
