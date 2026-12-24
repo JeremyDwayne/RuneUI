@@ -122,6 +122,19 @@ describe("profiles page", function()
     assert.are.equal("Default [Skills] [Bossing Zuk] Raksha", rows())
   end)
 
+  it("scrolls no further than the list goes while a long group is dragged without its profiles", function()
+    for i = 1, 20 do
+      list.add("Boss " .. i, "Bossing")
+    end
+    r.window.open("profiles")
+    rig.holdRow("Bossing", -28)
+    mouse.wheel(10)
+    assert.is_true(rig.shows("Bossing", "Default", "Skills"))
+    rig.escape()
+    mouse.wheel(10)
+    assert.is_true(rig.shows("Boss 20", "Skills"))
+  end)
+
   it("puts the profile in use in the group picked beside the list", function()
     rig.pick("Group", "Skills")
     assert.are.equal("[Bossing Zuk Raksha] [Skills Default]", rows())

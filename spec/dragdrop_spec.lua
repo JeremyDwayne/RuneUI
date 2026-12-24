@@ -31,6 +31,9 @@ describe("dragdrop", function()
       end,
       finish = function()
         seen.finished = seen.finished + 1
+        if seen.back ~= nil then
+          seen.back()
+        end
       end,
       hover = function(handle)
         seen.on = handle and handle.name
@@ -126,6 +129,18 @@ describe("dragdrop", function()
       end)
     end
   )
+
+  it("shows a handle that is given its place back as its press ends", function()
+    local box = handles[1].box
+    function seen.back()
+      handles[1].box = box
+      drag.place(handles[1])
+    end
+    mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)
+    handles[1].box = nil
+    drag.place(handles[1])
+    assert.are.same({ 1, true }, { seen.finished, fake.shown(handles[1].edge) })
+  end)
 
   it("ends the press of a handle that goes away, or whose release never came as another is pressed", function()
     mouse.pull(X + 20, Y + 20, X + 60, Y + 20, drag.follow)

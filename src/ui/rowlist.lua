@@ -19,8 +19,10 @@ local BAR_SPACE = scrollbar.WIDTH + 4
 function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   local h, rowW = box.rows * rowH, box.w - (scrolls and BAR_SPACE or 0)
   local list = { layer = draw.new(ui.Layer, parent), first = 0, rows = {} }
-  -- What it lists, and its scrollbar and its src/ui/listdrag, each nil without one.
-  local items, bar, grips = {}, nil, nil
+  -- What it lists, and how many of those it goes through, fewer while a group is dragged without what is in it.
+  local items, length = {}, 0
+  -- Its scrollbar and its src/ui/listdrag, each nil without one.
+  local bar, grips = nil, nil
   draw.pos(list.layer, box.x, box.y)
   draw.size(list.layer, box.w, h)
 
@@ -30,6 +32,7 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
       bar.set(list.first * rowH, #items * rowH)
     end
     local shown = grips ~= nil and grips.order(items) or items
+    length = #shown
     for i, row in ipairs(list.rows) do
       row.item = shown[list.first + i]
       draw.set(row.layer, "hidden", row.item == nil)
@@ -64,7 +67,9 @@ function rowlist.create(parent, box, rowH, scrolls, build, fill, drag)
   if scrolls then
     local barX = box.w - scrollbar.WIDTH
     bar = scrollbar.create(list.layer, barX, 0, h, function(to)
-      list.first = math.floor(scrollbar.snap(to, list.first * rowH, rowH) / rowH)
+      local first = math.floor(scrollbar.snap(to, list.first * rowH, rowH) / rowH)
+      -- No further than its end, or than it already is.
+      list.first = math.min(first, math.max(list.first, length - box.rows))
       list.refill()
     end)
     for _, row in ipairs(list.rows) do

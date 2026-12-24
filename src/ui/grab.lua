@@ -193,10 +193,11 @@ function grab.over(layer, handlers)
 
   -- Puts handle where its box now is, once a press on it ends. One without a box goes away, ending a press on it.
   function over.place(handle)
-    local box = handle.box
-    if box == nil and handle == pressed then
+    if handle.box == nil and handle == pressed then
       group.cancel()
     end
+    -- What a press runs as it ends can give the handle a box again.
+    local box = handle.box
     set(handle.edge, "hidden", box == nil)
     if box ~= nil then
       near[handle].rest(box.x, box.y, box.w, box.h)
