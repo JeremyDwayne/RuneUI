@@ -978,17 +978,26 @@ local function addNames(c, names)
   end)
 end
 
--- The names the game's own lists hold, as { friend, friendsChat, clan, guest }, each a list. A list the client
--- has not loaded reads empty.
-function adapter.relationNames()
+-- Whether the list of each relation showed with names on it when adapter.relationNames last looked.
+local listOpen = {}
+
+-- The names on each of the game's lists that has opened since the last call, or on every list with all, as { friend,
+-- friendsChat, clan, guest }, each a list of names. The client fills a list only while its window shows, so one that
+-- is empty in a closed window is left out.
+function adapter.relationNames(all)
   local out = {}
   for _, list in ipairs(interfaces.RELATION_LISTS) do
-    local names = {}
+    local kind = list.kind
     local c = component(list.id, list.static)
-    if c ~= nil then
+    local shows = c ~= nil and read(c, "visibleGlobal") == true
+    if c ~= nil and (all or shows and not listOpen[kind]) then
+      local names = {}
       pcall(addNames, c, names)
+      out[kind] = (shows or #names > 0) and names or nil
+      listOpen[kind] = shows and #names > 0
+    else
+      listOpen[kind] = listOpen[kind] and shows
     end
-    out[list.kind] = names
   end
   return out
 end

@@ -960,13 +960,15 @@ describe("adapter.chatColours", function()
 end)
 
 describe("adapter.relationNames", function()
-  it("reads each game list's names without their tags, and an unloaded list as empty", function()
-    local function list(...)
+  it("reads a list as it opens and not again until it closes, and with all every list that has names", function()
+    -- A list whose window shows or not, holding a row for each name after that.
+    local function list(shows, ...)
       local children = {}
       for i, content in ipairs({ ... }) do
         children[i] = { content = content }
       end
       return {
+        visibleGlobal = shows,
         IterateDynamicComponents = function(_, fn)
           for _, child in ipairs(children) do
             fn(child)
@@ -975,10 +977,11 @@ describe("adapter.relationNames", function()
       }
     end
     local lists = {
-      ["550:7"] = list("Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
-      ["1110:83"] = list("Brunt"),
-      ["1110:38"] = list("Ysolde"),
+      ["550:7"] = list(true, "Oakhelm", "<img=3><col=ffffff>Iron Oak", ""),
+      ["1110:83"] = list(false, "Brunt"),
+      ["1110:38"] = list(true),
     }
+    local friends = { "Oakhelm", "Iron Oak" }
     _G.ui = {
       Interfaces = {
         GetComponent = function(_, interfaceID, staticID)
@@ -986,12 +989,17 @@ describe("adapter.relationNames", function()
         end,
       },
     }
-    assert.are.same({
-      friend = { "Oakhelm", "Iron Oak" },
-      friendsChat = {},
-      clan = { "Brunt" },
-      guest = { "Ysolde" },
-    }, adapter.relationNames())
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
+    -- One that opened with no names is read again, for a client that has yet to fill it.
+    assert.are.same({ guest = {} }, adapter.relationNames())
+    assert.are.same({ friend = friends, clan = { "Brunt" }, guest = {} }, adapter.relationNames(true))
+    lists["550:7"].visibleGlobal = false
+    assert.are.same({ guest = {} }, adapter.relationNames())
+    lists["550:7"].visibleGlobal = true
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames())
+    -- A closed window with no names says nothing of who is on its list.
+    lists["1110:83"] = list(false)
+    assert.are.same({ friend = friends, guest = {} }, adapter.relationNames(true))
   end)
 end)
 

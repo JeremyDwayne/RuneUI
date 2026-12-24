@@ -443,6 +443,7 @@ Event.GameStateChanged.Subscribe("login", function(e)
   if left or away and entered then
     character = nil
     optionsWindow.changeCharacter()
+    nearby.changeCharacter()
   end
   away = left or away and not entered
   if entered then

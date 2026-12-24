@@ -27,6 +27,8 @@ end
 -- How the player docks the game's target panel to the target, and undocks it.
 local DOCK = "To put it over your target, right click its padlock and pick Dock Combat Target."
 local UNDOCK = "To move it off your target, untick Hide game target panel and right click its padlock."
+-- The game fills its friends and clan lists only while their windows show.
+local OPEN_LISTS = "Friends and clan mates take their chat's colour. Open each list once after logging in."
 
 -- The rows for the text of one kind of nameplate. whose is "target", "player" or "enemy", which starts the names of its
 -- fields.
@@ -131,7 +133,7 @@ end
 local function players(ctx)
   return names(ctx, "players", "Players", "nameplates", function()
     return {
-      style = { nameColour(ctx, "Name colour", "plateNameColour") },
+      style = { nameColour(ctx, "Name colour", "plateNameColour"), { kind = "help", label = OPEN_LISTS } },
       text = textRows(ctx, "player"),
     }
   end)

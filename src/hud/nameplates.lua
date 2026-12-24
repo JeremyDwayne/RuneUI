@@ -69,8 +69,8 @@ function nameplates.create(root, deps)
   local players = plateroster.new(nameplates.MAX, deps.valid, plates.free)
   local npcs = plateroster.new(nameplates.MAX_NPCS, deps.valid, plates.free)
   local rosters = { player = players, npc = npcs }
-  -- The relation of each listed name, by party.key.
-  local kinds = {}
+  -- The names last read for each relation, and the relation of each of them, by party.key.
+  local related, kinds = {}, {}
   -- The players with no plate, by party.key: those on the game's ignore list, and those hidden this session.
   local ignored = {}
   local hiddenPlayers = {}
@@ -202,13 +202,18 @@ function nameplates.create(root, deps)
     end
   end
 
-  -- Takes src/game/adapter's relationNames and chatColours.
+  -- Takes src/game/adapter's relationNames and chatColours. A relation missing from names keeps those it had, as the
+  -- colours do when they are nil.
   function n.setRelations(names, chatColours)
-    colours = chatColours or nameplates.COLOURS
+    if next(names) == nil and chatColours == nil then
+      return
+    end
+    colours = chatColours or colours
     kinds = {}
     for i = #nameplates.KINDS, 1, -1 do
       local kind = nameplates.KINDS[i]
-      for _, name in ipairs(names[kind] or {}) do
+      related[kind] = names[kind] or related[kind] or {}
+      for _, name in ipairs(related[kind]) do
         kinds[party.key(name)] = kind
       end
     end
@@ -221,6 +226,12 @@ function nameplates.create(root, deps)
     for _, name in ipairs(names) do
       ignored[party.key(name)] = true
     end
+  end
+
+  -- Forgets the names taken from the game's lists.
+  function n.forgetLists()
+    related, kinds, ignored = {}, {}, {}
+    restyle(players)
   end
 
   -- The name of the "npc" or "player" with uid and whether its plate is hidden, or nil for one with no plate to hide.

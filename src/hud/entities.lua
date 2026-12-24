@@ -6,17 +6,18 @@ local nameplates = require("src/hud/nameplates")
 
 local entities = {}
 
--- Server ticks between reads of the friends, clan and chat lists, which send no change: 30 s.
+-- Server ticks between reads of the friends, clan and chat lists and the chats' colours, which send no change: 30 s.
 local RELATION_TICKS = 50
 -- Server ticks between catching up with the entities in view, since the client's events can miss some on a teleport,
--- and with the ignore list, which sends no change.
+-- with the ignore list, which sends no change, and with a friends, clan or chat list that has opened.
 local SYNC_TICKS = 5
 
 local NONE = {}
 
 -- root is the layer the names draw on. deps: { saved = src/settings/settings, on and wants = the src/data/modules
 -- tables main.lua refills, near(name, inView) = called as a player enters or leaves view }. Returns { names = the
--- src/hud/nameplates list, tick() run each server tick, show(mapOpen) showing or hiding the names }.
+-- src/hud/nameplates list, tick() run each server tick, show(mapOpen) showing or hiding the names, changeCharacter()
+-- forgetting the friends, clan and ignored players of the character who left the game }.
 function entities.create(root, deps)
   local saved, on, wants, near = deps.saved, deps.on, deps.wants, deps.near
   local relationTicks = RELATION_TICKS
@@ -98,15 +99,18 @@ function entities.create(root, deps)
     relationTicks = named and relationTicks + 1 or RELATION_TICKS
     if relationTicks > RELATION_TICKS then
       relationTicks = 0
-      names.setRelations(adapter.relationNames(), adapter.chatColours())
+      names.setRelations(adapter.relationNames(true), adapter.chatColours())
     end
     syncTicks = syncTicks + 1
     if syncTicks > SYNC_TICKS then
       syncTicks = 0
       sync()
-      local ignored = named and adapter.ignoredNames()
-      if ignored then
-        names.setIgnored(ignored)
+      if named then
+        names.setRelations(adapter.relationNames())
+        local ignored = adapter.ignoredNames()
+        if ignored ~= nil then
+          names.setIgnored(ignored)
+        end
       end
     end
     inPvp = (named or on.enemyNames) and adapter.playerVar("WILDY_PVP_OPTED_IN") == 1
@@ -116,6 +120,11 @@ function entities.create(root, deps)
     else
       names.tick(nil)
     end
+  end
+
+  function s.changeCharacter()
+    names.forgetLists()
+    relationTicks = RELATION_TICKS
   end
 
   function s.show(mapOpen)
