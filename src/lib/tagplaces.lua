@@ -40,11 +40,6 @@ for i = 0, 2 do
   add("right" .. i + 1, "right", 2, i, "Right of the cell, " .. DOWN[i + 1])
 end
 
--- The place with id, or nil.
-function tagplaces.find(id)
-  return byID[id]
-end
-
 -- The id of the place inside a cell nearest to the one with id.
 function tagplaces.inside(id)
   local place = byID[id]
@@ -116,7 +111,7 @@ end
 -- Lays tags, a member's list in order, on a w by h cell from the place with id. settings holds tagGrow, "row" or
 -- "column", tagLine, the tags in a line, tagMost, how many show, and tagSize, their text size. labels says what else
 -- the cell shows: "both" a name and a number, "name" a name, "beside" a name on the tags' own line. Tags inside a
--- cell leave room for them. Returns { x, y, w, h, place, lines, <each tag> }: the set's box from the cell's top left,
+-- cell leave room for them. Returns { x, y, w, h, place, tall, <each tag> }: the set's box from the cell's top left,
 -- how many tags tall it is, and each tag as { text, tag, x, y, w, h }, where one without tag counts those left out,
 -- such as "+2".
 function tagplaces.arrange(tags, settings, id, w, h, labels)

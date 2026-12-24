@@ -5,7 +5,6 @@ local util = require("src/lib/util")
 
 local fights = {}
 
--- Seconds in a server tick.
 -- Server ticks out of combat that end a fight.
 fights.GRACE = 10
 -- The most ticks out of combat a boss bar that still names the fight's boss holds it open, enough for a phase
@@ -172,14 +171,12 @@ function fights.tracker()
       from = now,
       whole = fresh and total ~= nil,
       counted = 0,
-      bossName = nil,
-      name = nil,
       casts = {},
       abilities = {},
       ranked = {},
     }
     idle = 0
-    model = { abilities = {} }
+    model = { abilities = fight.ranked }
     changed = true
   end
 
@@ -230,14 +227,6 @@ function fights.tracker()
     fight.casts[#fight.casts + 1] = { math.max(now - 1 - fight.start, 0), info.key }
     fight.lastActive = math.max(now - 1, fight.start)
     table.sort(fight.ranked, byCasts)
-    for i, top in ipairs(fight.ranked) do
-      local shown = model.abilities[i]
-      if shown == nil then
-        model.abilities[i] = { key = top.key, name = top.name, icon = top.icon, casts = top.casts }
-      else
-        shown.key, shown.name, shown.icon, shown.casts = top.key, top.name, top.icon, top.casts
-      end
-    end
     changed = true
   end
 
@@ -286,11 +275,6 @@ function fights.tracker()
       value, read = fights.parseTotal(reads.total)
     end
     if fight == nil then
-      if value ~= nil then
-        total = value
-        form = read or form
-        fresh = true
-      end
       return nil
     end
 

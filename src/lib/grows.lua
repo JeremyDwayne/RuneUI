@@ -23,8 +23,8 @@ local function add(line, over)
   local way = {
     id = line.id .. (over or ""),
     label = line.label .. (over and " then " .. over or ""),
-    x = column and over or line.x,
-    y = column and line.y or not column and over or nil,
+    x = line.x or over,
+    y = line.y or over,
     column = column,
     stacks = over ~= nil,
   }

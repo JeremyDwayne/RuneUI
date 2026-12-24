@@ -4,10 +4,11 @@ local ids = {}
 -- What COMBATV2_MAINHAND_STYLE holds with no main-hand weapon.
 ids.BARE_HANDED = 7
 
--- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the Essence of
--- Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and the one cooldown every combat
--- spell shares.
+-- The keys of cooldown tiles that are no ability of a book: what a weapon special's starts with, the special
+-- attack's, the Essence of Finality's, the ammo in use's, that of the one tile for Flurry and Hurricane, and the one
+-- cooldown every combat spell shares.
 ids.WEAPON_KEY = "WEAPON_"
+ids.SPECIAL_KEY = "CONSTITUTION_SPECIAL_ATTACK"
 ids.ESSENCE_KEY = "CONSTITUTION_ALCHEMICAL_HYDRIX_AMULET"
 ids.AMMO_KEY = "AMMO_IN_USE"
 ids.FLURRY_HURRICANE_KEY = "MELEE_FLURRY_OR_HURRICANE"
@@ -23,6 +24,14 @@ ids.COOLDOWN_KEYS = {
 
 -- The abilities cast in stages, by cooldown key, and how many casts the last unlock gives them.
 ids.STAGES = { NECROMANCY_SPECTRAL_SCYTHE = 3, MELEE_DISMEMBER = 3 }
+
+-- The abilities with a second charge, by cooldown key, and the unlock var that reads 1 once the player has read its
+-- Double codex. Each charge recharges on its own timer: the base var pair ends when the first returns and the _CHARGE2
+-- pair when the second does.
+ids.CHARGES = {
+  MAGIC_SURGE = "DINO_AGILITY_DOUBLE_SURGE_UNLOCKED",
+  RANGED_ESCAPE = "DINO_AGILITY_DOUBLE_ESCAPE_UNLOCKED",
+}
 
 -- Whether key is that of a combat style's basic attack or a cosmetic override of one, which have no cooldown.
 function ids.isBasicAttack(key)

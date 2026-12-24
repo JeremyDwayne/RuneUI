@@ -28,19 +28,19 @@ local SPELL = "MAGIC_"
 local COOLDOWN_KEYS = ids.COOLDOWN_KEYS
 local STRUCT = "COMBATV2_ABILITY_"
 local ESSENCE = ids.ESSENCE_KEY
--- Abilities that no book read here holds, by source: { key, struct, source, subtitle }. The basic attacks have no
+-- Abilities that no book read here holds, by source: { key, source, subtitle }. The basic attacks have no
 -- cooldown, so their tiles show their keybind and stay ready.
 local NAMED = {
-  { "NECROMANCY_BASIC_ATTACK", STRUCT .. "NECROMANCY_BASIC_ATTACK", "Necromancy", "Necromancy basic attack" },
-  { "MAGIC_BASIC_ATTACK", STRUCT .. "MAGIC_BASIC_ATTACK", "Magic", "Magic basic attack" },
-  { "RANGED_BASIC_ATTACK", STRUCT .. "RANGED_BASIC_ATTACK", "Ranged", "Ranged basic attack" },
-  { "MELEE_BASIC_ATTACK", STRUCT .. "MELEE_BASIC_ATTACK", "Melee", "Melee basic attack" },
-  { "NECROMANCY_COMMAND_SKELETON_WARRIOR", STRUCT .. "NECROMANCY_COMMAND_SKELETON_WARRIOR", "Necromancy" },
-  { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", STRUCT .. "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
-  { "NECROMANCY_COMMAND_VENGEFUL_GHOST", STRUCT .. "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
-  { "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", STRUCT .. "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", "Necromancy" },
-  { "CONSTITUTION_SPECIAL_ATTACK", STRUCT .. "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
-  { ESSENCE, STRUCT .. ESSENCE, "Constitution" },
+  { "NECROMANCY_BASIC_ATTACK", "Necromancy", "Necromancy basic attack" },
+  { "MAGIC_BASIC_ATTACK", "Magic", "Magic basic attack" },
+  { "RANGED_BASIC_ATTACK", "Ranged", "Ranged basic attack" },
+  { "MELEE_BASIC_ATTACK", "Melee", "Melee basic attack" },
+  { "NECROMANCY_COMMAND_SKELETON_WARRIOR", "Necromancy" },
+  { "NECROMANCY_COMMAND_PUTRID_ZOMBIE", "Necromancy" },
+  { "NECROMANCY_COMMAND_VENGEFUL_GHOST", "Necromancy" },
+  { "NECROMANCY_COMMAND_PHANTOM_GUARDIAN", "Necromancy" },
+  { "CONSTITUTION_SPECIAL_ATTACK", "Constitution" },
+  { ESSENCE, "Constitution" },
 }
 -- Each weapon special with a cooldown or a buff of its own, by key, the struct naming it and its weapon, and the row
 -- it takes when that struct does not read. Their rows are listed under Weapons by the weapon's name, as players know
@@ -163,6 +163,51 @@ local STAND_IN = {
     ICE_ASYLUM INGENUITY_OF_THE_HUMANS DEMON_SLAYER DRAGON_SLAYER UNDEAD_SLAYER LIMITLESS SLAYING FEROCIOUS]],
 }
 
+-- A struct's name without its start.
+local function bare(struct)
+  return (struct:gsub("^" .. STRUCT, ""))
+end
+
+-- Notes that the form of row's ability added last, named by struct, without its start, needs level, for
+-- src/track/unlocks.
+local function gate(row, struct, level)
+  local form = row.forms and row.forms[#row.forms] or row
+  row.structs = row.structs or {}
+  row.structs[#row.structs + 1] = { struct = struct, level = level, name = form.name }
+end
+
+-- Adds an ability to list, or its name and icon to the forms of the one already there with its key.
+local function add(list, keys, key, source, entry)
+  -- Without the casting mode the game's books put in brackets.
+  local name = entry.name:gsub(" %(Targeted%)$", "")
+  local known = keys[key]
+  if known ~= nil then
+    known.forms = known.forms or { { name = known.name, icon = known.sprite, struct = bare(known.struct) } }
+    known.forms[#known.forms + 1] = { name = name, icon = entry.icon, struct = bare(entry.struct) }
+    return
+  end
+  local row = {
+    key = key,
+    struct = entry.struct,
+    name = name,
+    sprite = entry.icon,
+    source = source,
+    kind = "ability",
+    weapon = entry.weapon,
+    subtitle = entry.subtitle,
+    untimed = entry.untimed,
+  }
+  keys[key] = row
+  list[#list + 1] = row
+end
+
+local function byName(a, b)
+  if a.name ~= b.name then
+    return a.name < b.name
+  end
+  return a.key < b.key
+end
+
 -- client is the src/game/adapter reads the book needs, each giving nil for what the client lacks. book(enum) gives a
 -- book's { struct, name, icon, level } entries, struct(name) one such entry, and weapon(struct) a weapon special's,
 -- with its weapon's name. hasCooldown(key) says whether a key has a cooldown var.
@@ -179,53 +224,16 @@ function abilitybook.create(client)
   local version = 0
   local book = {}
 
-  -- Notes that the form of row's ability added last, named by struct, without its start, needs level, for
-  -- src/track/unlocks.
-  local function gate(row, struct, level)
-    local form = row.forms and row.forms[#row.forms] or row
-    row.structs = row.structs or {}
-    row.structs[#row.structs + 1] = { struct = struct, level = level, name = form.name }
-  end
-
-  -- A struct's name without its start.
-  local function bare(struct)
-    return (struct:gsub("^" .. STRUCT, ""))
-  end
-
-  -- Adds an ability to list, or its name and icon to the forms of the one already there with its key.
-  local function add(list, keys, key, source, entry)
-    -- Without the casting mode the game's books put in brackets.
-    local name = entry.name:gsub(" %(Targeted%)$", "")
-    local known = keys[key]
-    if known ~= nil then
-      known.forms = known.forms or { { name = known.name, icon = known.sprite, struct = bare(known.struct) } }
-      known.forms[#known.forms + 1] = { name = name, icon = entry.icon, struct = bare(entry.struct) }
-      return
-    end
-    local row = {
-      key = key,
-      struct = entry.struct,
-      name = name,
-      sprite = entry.icon,
-      source = source,
-      kind = "ability",
-      weapon = entry.weapon,
-      subtitle = entry.subtitle,
-      untimed = entry.untimed,
-    }
-    keys[key] = row
-    list[#list + 1] = row
-  end
-
   local function addNamed(list, keys)
     for _, named in ipairs(NAMED) do
-      local key, struct, source = named[1], named[2], named[3]
+      local key, source = named[1], named[2]
       local preset = presets.INFO[key]
-      local entry = preset and { struct = struct, name = preset.name, icon = preset.icon } or client.struct(struct)
+      local entry = preset and { struct = STRUCT .. key, name = preset.name, icon = preset.icon }
+        or client.struct(STRUCT .. key)
       if keys[key] == nil and entry ~= nil then
         add(list, keys, key, source, entry)
-        keys[key].subtitle = named[4]
-        gate(keys[key], bare(struct), entry.level)
+        keys[key].subtitle = named[3]
+        gate(keys[key], key, entry.level)
       end
     end
     for _, weapon in ipairs(WEAPONS) do
@@ -270,13 +278,6 @@ function abilitybook.create(client)
         add(list, keys, key, "Items", { name = preset.name, icon = preset.icon, untimed = true })
       end
     end
-  end
-
-  local function byName(a, b)
-    if a.name ~= b.name then
-      return a.name < b.name
-    end
-    return a.key < b.key
   end
 
   -- Adds the abilities with a cooldown of one of the game's own books. Returns whether it read and held any.

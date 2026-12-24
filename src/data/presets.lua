@@ -33,7 +33,7 @@ end
 -- The special attacks, which end every style's Major list. Weapon specials depend on the weapon, so one tile stands
 -- for them all.
 local SPECIALS = list({
-  { "CONSTITUTION_SPECIAL_ATTACK", "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
+  { ids.SPECIAL_KEY, "Weapon Special Attack", id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7 },
   { ids.ESSENCE_KEY, "Essence of Finality", id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX },
 })
 

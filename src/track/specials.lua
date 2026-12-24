@@ -6,9 +6,21 @@ local ids = require("src/data/ids")
 local specials = {}
 
 local NO_AMULET = {}
+local NONE_WORN = {}
 local NO_COOLDOWN = {}
 -- What a use before the weapon's style is known is filed under, which a style with no use of its own falls back to.
 local ANY_STYLE = "any"
+
+-- The weapon special in started, the keys of the cooldowns that started this tick, or false for a special that
+-- starts none. Another ability's cooldown, such as Surge's, can start on the same tick.
+local function specialIn(started)
+  for _, key in ipairs(started) do
+    if ids.isWeapon(key) then
+      return key
+    end
+  end
+  return false
+end
 
 -- abilities is what src/track/cooldowns knows of each ability by key, its weapon the lower case name of the weapon a
 -- special is of. Returns the functions below.
@@ -20,10 +32,9 @@ function specials.tracker(abilities)
   local amulet = NO_AMULET
   -- The one worn before it, when it was put on this tick, or nil.
   local takenOff = nil
-  -- The worn weapons as { id, name } with the name in lower case, the list wear last took them from, and by weapon id
-  -- the cooldown key its last special started, or false for a special that started none.
-  local worn = {}
-  local wornFrom = nil
+  -- The worn weapons as src/game/adapter weapons gives them, and by weapon id the cooldown key its last special
+  -- started, or false for a special that started none.
+  local worn = NONE_WORN
   local specialOf = {}
   -- The keys of the worn weapons' specials, or nil until next asked for.
   local wornKeys = nil
@@ -37,16 +48,12 @@ function specials.tracker(abilities)
       takenOff, amulet = amulet, essence
       changed = true
     end
-    if weapons == wornFrom then
-      return changed
+    weapons = weapons or NONE_WORN
+    if weapons ~= worn then
+      worn, wornKeys = weapons, nil
+      changed = true
     end
-    wornFrom = weapons
-    worn = {}
-    for i, weapon in ipairs(weapons or {}) do
-      worn[i] = { id = weapon.id, name = weapon.name:lower() }
-    end
-    wornKeys = nil
-    return true
+    return changed
   end
 
   -- Looks the worn weapons' specials up again, as after abilities gained a weapon's name.
@@ -57,17 +64,6 @@ function specials.tracker(abilities)
   -- Ends the server tick.
   function s.tick()
     takenOff = nil
-  end
-
-  -- The weapon special in started, the keys of the cooldowns that started this tick, or false for a special that
-  -- starts none. Another ability's cooldown, such as Surge's, can start on the same tick.
-  local function specialIn(started)
-    for _, key in ipairs(started) do
-      if ids.isWeapon(key) then
-        return key
-      end
-    end
-    return false
   end
 
   -- Files the special in started as the main-hand weapon's.
@@ -116,7 +112,7 @@ function specials.tracker(abilities)
       wornKeys = {}
       for _, weapon in ipairs(worn) do
         for key, a in pairs(abilities) do
-          if a.weapon ~= nil and ids.isWeapon(key) and weapon.name:find(a.weapon, 1, true) then
+          if a.weapon ~= nil and ids.isWeapon(key) and weapon.lower:find(a.weapon, 1, true) then
             wornKeys[#wornKeys + 1] = key
           end
         end
@@ -128,7 +124,7 @@ function specials.tracker(abilities)
   -- The item id of the worn weapon whose name holds name, in lower case, or nil with none worn.
   function s.wearing(name)
     for _, weapon in ipairs(worn) do
-      if weapon.name:find(name, 1, true) then
+      if weapon.lower:find(name, 1, true) then
         return weapon.id
       end
     end

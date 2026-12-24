@@ -463,7 +463,7 @@ Event.Logic.Subscribe("fills", function()
   if not redrawn or not gameui.filled() then
     return
   end
-  buffRows.refill()
+  buffRows.read(true)
   local moved = combat.buffsChanged()
   if buffRows.update() or moved then
     placeAll()

@@ -99,107 +99,149 @@ end
 -- The aura row each buff category shows in; hidden buffs show in none.
 local ROWS = { combat = "combatBuffs", upkeep = "upkeepBuffs" }
 
--- Returns a tracker. onTick takes { buffs, debuffs }, each a list of { sprite, label } in bar order, once
--- per server tick, and returns the buffs it saw appear as { sprite, category }. refill takes and returns the same
--- between ticks. rows builds the display models.
+-- Moves state to what label shows: a new time replaces the count, raising full when it is the longest seen,
+-- and an unchanged label counts down a tick, no further than the least time the label can mean. A seconds
+-- label that holds for COUNT_REPEATS ticks marks the aura a count for good, and fell marks a time that dropped.
+local function follow(state, label)
+  if label == state.label then
+    state.still = state.still + 1
+    if state.still >= COUNT_REPEATS and state.seconds ~= nil and state.low == state.seconds - 1 then
+      state.count = true
+    end
+    if state.left ~= nil then
+      state.left = math.max(state.left - TICK, state.low * 10)
+    end
+    return
+  end
+  local parsed = auras.parse(label)
+  if parsed.seconds ~= nil and state.seconds ~= nil and parsed.seconds < state.seconds then
+    state.fell = true
+  end
+  state.label = label
+  state.text = parsed.text
+  state.stacks = parsed.stacks
+  state.still = 0
+  if parsed.seconds == nil then
+    state.seconds = nil
+    state.left = nil
+    return
+  end
+  local left = parsed.seconds * 10
+  state.full = math.max(state.full or 0, left)
+  state.seconds = parsed.seconds
+  state.low = parsed.low
+  state.left = left
+end
+
+-- Moves bar to reads, adding each aura it lacked to appeared. between is as tracker.onTick takes it.
+local function update(bar, reads, between, appeared)
+  local states = {}
+  local order = {}
+  for _, read in ipairs(reads) do
+    local sprite = STACKING[read.sprite] or read.sprite
+    local state = states[sprite]
+    if state == nil then
+      state = bar.states[sprite]
+      if state == nil then
+        state = { sprite = sprite, still = 0 }
+        follow(state, read.label)
+        state.category = category(state.sprite, state.seconds)
+        if appeared ~= nil then
+          appeared[#appeared + 1] = { sprite = sprite, category = state.category }
+        end
+      elseif not between or read.label ~= state.label then
+        follow(state, read.label)
+      end
+      state.icon = sprite ~= read.sprite and read.sprite or nil
+      states[sprite] = state
+      order[#order + 1] = sprite
+    end
+  end
+  bar.states = states
+  bar.order = order
+end
+
+-- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
+-- longest time left seen since the aura appeared, and floor the least the label can mean, which left stops at until
+-- the label changes. A buff with no timer, or a count, has only sprite, text and stacks. Only a time seen falling
+-- is highlighted. icon is the sprite to draw when the game shows another than the one that names the buff.
+local function model(state)
+  local m = { sprite = state.sprite, icon = state.icon, text = state.text, stacks = state.stacks, highlight = false }
+  if state.left ~= nil and not state.count then
+    m.left = state.left / 10
+    m.full = state.full / 10
+    m.floor = state.low
+    m.fill = state.full > 0 and state.left / state.full or 0
+    m.highlight = state.fell == true and nearEnd(state.left, state.full, LATEST)
+  end
+  return m
+end
+
+-- A target debuff's model from its timer, { left, full } in ticks, labelled as the game's bars label a time:
+-- whole seconds rounded up to 60, whole minutes above.
+local function timedModel(sprite, timer)
+  local left = timer.left * TICK
+  local full = timer.full * TICK
+  local seconds = (left + 9) // 10
+  return {
+    sprite = sprite,
+    text = seconds <= 60 and tostring(seconds) or (seconds // 60 .. "m"),
+    left = left / 10,
+    full = full / 10,
+    fill = left / full,
+    highlight = nearEnd(left, full, TARGET_LATEST),
+  }
+end
+
+-- The model of target debuff sprite, with its time and count when timers and stacks, as tracker.rows takes them,
+-- have one.
+local function targetModel(sprite, timers, stacks)
+  local timer = timers and timers[sprite]
+  local m = timer and timedModel(sprite, timer) or { sprite = sprite }
+  local held = stacks and stacks[sprite]
+  m.stacks = held and tostring(held)
+  return m
+end
+
+-- Sorts row's models by rank, a { [sprite] = position } map, keeping the row's order among unranked ones,
+-- then drops all but the first MAX_ICONS.
+local function finish(row, rank)
+  if #row < 2 then
+    return
+  end
+  local at = {}
+  for i, m in ipairs(row) do
+    at[m] = i
+  end
+  local huge = math.huge
+  table.sort(row, function(a, b)
+    local ra = rank[a.sprite] or huge
+    local rb = rank[b.sprite] or huge
+    if ra ~= rb then
+      return ra < rb
+    end
+    return at[a] < at[b]
+  end)
+  for i = #row, MAX_ICONS + 1, -1 do
+    row[i] = nil
+  end
+end
+
+-- Returns a tracker, which onTick feeds and rows builds the display models from.
 function auras.tracker()
   -- Per bar, { [sprite] = state } for every aura on it last tick, and the sprites in bar order.
   local bars = { buffs = { states = {}, order = {} }, debuffs = { states = {}, order = {} } }
 
-  -- Moves state to what label shows: a new time replaces the count, raising full when it is the longest seen,
-  -- and an unchanged label counts down a tick, no further than the least time the label can mean. A seconds
-  -- label that holds for COUNT_REPEATS ticks marks the aura a count for good, and fell marks a time that dropped.
-  local function follow(state, label)
-    if label == state.label then
-      state.still = state.still + 1
-      if state.still >= COUNT_REPEATS and state.seconds ~= nil and state.low == state.seconds - 1 then
-        state.count = true
-      end
-      if state.left ~= nil then
-        state.left = math.max(state.left - TICK, state.low * 10)
-      end
-      return
-    end
-    local parsed = auras.parse(label)
-    if parsed.seconds ~= nil and state.seconds ~= nil and parsed.seconds < state.seconds then
-      state.fell = true
-    end
-    state.label = label
-    state.text = parsed.text
-    state.stacks = parsed.stacks
-    state.still = 0
-    if parsed.seconds == nil then
-      state.seconds = nil
-      state.left = nil
-      return
-    end
-    local left = parsed.seconds * 10
-    state.full = math.max(state.full or 0, left)
-    state.seconds = parsed.seconds
-    state.low = parsed.low
-    state.left = left
-  end
-
-  -- Moves bar to reads, adding each aura it lacked to appeared. ticked says whether a tick has passed since the last
-  -- reads, which an unchanged label counts down by.
-  local function update(bar, reads, ticked, appeared)
-    local states = {}
-    local order = {}
-    for _, read in ipairs(reads) do
-      local sprite = STACKING[read.sprite] or read.sprite
-      local state = states[sprite]
-      if state == nil then
-        state = bar.states[sprite]
-        if state == nil then
-          state = { sprite = sprite, still = 0 }
-          follow(state, read.label)
-          state.category = category(state.sprite, state.seconds)
-          if appeared ~= nil then
-            appeared[#appeared + 1] = { sprite = sprite, category = state.category }
-          end
-        elseif ticked or read.label ~= state.label then
-          follow(state, read.label)
-        end
-        state.icon = sprite ~= read.sprite and read.sprite or nil
-        states[sprite] = state
-        order[#order + 1] = sprite
-      end
-    end
-    bar.states = states
-    bar.order = order
-  end
-
   local tracker = {}
 
-  local function take(reads, ticked)
+  -- Takes { buffs, debuffs }, each a list of { sprite, label } in bar order, once a server tick, and returns the buffs
+  -- it saw appear as { sprite, category }. between marks reads after that tick's, for a slot the game fills late, in
+  -- which an unchanged label does not count down.
+  function tracker.onTick(reads, between)
     local appeared = {}
-    update(bars.buffs, reads.buffs, ticked, appeared)
-    update(bars.debuffs, reads.debuffs, ticked)
+    update(bars.buffs, reads.buffs, between, appeared)
+    update(bars.debuffs, reads.debuffs, between)
     return appeared
-  end
-
-  function tracker.onTick(reads)
-    return take(reads, true)
-  end
-
-  function tracker.refill(reads)
-    return take(reads, false)
-  end
-
-  -- { sprite, text, stacks, left, full, floor, fill, highlight } for state. left and full are seconds, full the
-  -- longest time left seen since the aura appeared, and floor the least the label can mean, which left stops at until
-  -- the label changes. A buff with no timer, or a count, has only sprite, text and stacks. Only a time seen falling
-  -- is highlighted. icon is the sprite to draw when the game shows another than the one that names the buff.
-  local function model(state)
-    local m = { sprite = state.sprite, icon = state.icon, text = state.text, stacks = state.stacks, highlight = false }
-    if state.left ~= nil and not state.count then
-      m.left = state.left / 10
-      m.full = state.full / 10
-      m.floor = state.low
-      m.fill = state.full > 0 and state.left / state.full or 0
-      m.highlight = state.fell == true and nearEnd(state.left, state.full, LATEST)
-    end
-    return m
   end
 
   -- How many spirits the player can have out at once.
@@ -265,32 +307,6 @@ function auras.tracker()
     return m
   end
 
-  -- A target debuff's model from its timer, { left, full } in ticks, labelled as the game's bars label a time:
-  -- whole seconds rounded up to 60, whole minutes above.
-  local function timedModel(sprite, timer)
-    local left = timer.left * TICK
-    local full = timer.full * TICK
-    local seconds = (left + 9) // 10
-    return {
-      sprite = sprite,
-      text = seconds <= 60 and tostring(seconds) or (seconds // 60 .. "m"),
-      left = left / 10,
-      full = full / 10,
-      fill = left / full,
-      highlight = nearEnd(left, full, TARGET_LATEST),
-    }
-  end
-
-  -- The model of target debuff sprite, with its time and count when timers and stacks, as tracker.rows takes them,
-  -- have one.
-  local function targetModel(sprite, timers, stacks)
-    local timer = timers and timers[sprite]
-    local m = timer and timedModel(sprite, timer) or { sprite = sprite }
-    local held = stacks and stacks[sprite]
-    m.stacks = held and tostring(held)
-    return m
-  end
-
   -- The model of the debuff under sprite on the target, with kind "target", or nil while targetDebuffs, the debuffs
   -- on it, lacks it.
   function tracker.targetDebuff(sprite, targetDebuffs, timers, stacks)
@@ -300,30 +316,6 @@ function auras.tracker()
     local m = targetModel(sprite, timers, stacks)
     m.kind = "target"
     return m
-  end
-
-  -- Sorts row's models by rank, a { [sprite] = position } map, keeping the row's order among unranked ones,
-  -- then drops all but the first MAX_ICONS.
-  local function finish(row, rank)
-    if #row < 2 then
-      return
-    end
-    local at = {}
-    for i, m in ipairs(row) do
-      at[m] = i
-    end
-    local huge = math.huge
-    table.sort(row, function(a, b)
-      local ra = rank[a.sprite] or huge
-      local rb = rank[b.sprite] or huge
-      if ra ~= rb then
-        return ra < rb
-      end
-      return at[a] < at[b]
-    end)
-    for i = #row, MAX_ICONS + 1, -1 do
-      row[i] = nil
-    end
   end
 
   -- The sprites the upkeep row shows as missing: each in filters.keepUp, settings' { [tostring(sprite)] = true },

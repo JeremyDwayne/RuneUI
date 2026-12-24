@@ -216,9 +216,9 @@ describe("cooldowns.tracker", function()
 
   describe("the special attack tile", function()
     local SPECIAL = "CONSTITUTION_SPECIAL_ATTACK"
-    local EZK = { id = 1, name = "Augmented Ek-ZekKil" }
-    local STAFF = { id = 2, name = "Augmented fractured Staff of Armadyl" }
-    local BOW = { id = 3, name = "Augmented Bow of the Last Guardian" }
+    local EZK = { id = 1, name = "Augmented Ek-ZekKil", lower = "augmented ek-zekkil" }
+    local STAFF = { id = 2, lower = "augmented fractured staff of armadyl" }
+    local BOW = { id = 3, lower = "augmented bow of the last guardian" }
     local function special()
       return { key = SPECIAL, name = "Weapon Special Attack", icon = 26105 }
     end
@@ -544,7 +544,7 @@ describe("cooldowns.tracker", function()
         WEAPON_INSTABILITY = { name = "Instability", weapon = "Fractured Staff of Armadyl" },
         WEAPON_POWER_OF_DARKNESS = { name = "Power of Darkness", weapon = "Roar of Awakening" },
       })
-      tracker.wear({ { id = 51856, name = "Augmented fractured Staff of Armadyl" } })
+      tracker.wear({ { id = 51856, lower = "augmented fractured staff of armadyl" } })
       local slots = {
         [id.Sprite.AIF_ATTRIB_CONSTITUTION_ICONS_1_7] = { keybind = "3", usable = true },
         [id.Sprite.COMBAT_ABILITY_ICON_CONSTITUTION_HYDRIX] = { keybind = "4", usable = true },
@@ -597,7 +597,7 @@ describe("cooldowns.tracker", function()
       return tracker.tiles({ "WEAPON_SANGUINE_VOLLEY" }, {})[1].icon
     end
     assert.are.equal(SPECIAL_ICON, icon())
-    tracker.wear({ { id = 64191, name = "Malachi's tooth" } })
+    tracker.wear({ { id = 64191, lower = "malachi's tooth" } })
     assert.are.equal(-64191, icon())
     tracker.wear({})
     assert.are.equal(-64191, icon())

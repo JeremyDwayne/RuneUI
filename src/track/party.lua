@@ -139,6 +139,60 @@ function party.fitCells(model, tier, w, h)
   return { x = left, y = top, w = right - left, h = bottom - top }
 end
 
+-- A member's tags as the hover lists them, or nil with none.
+local function roleText(list)
+  if list == nil then
+    return nil
+  end
+  local names = {}
+  for i, tag in ipairs(list) do
+    names[i] = tag == party.BASE_TANK and "Base tank" or tag
+  end
+  return table.concat(names, ", ")
+end
+
+-- What a cell has room for of away: "Offline" of "Offline. Last world: 205", and "W204" of "On world: 204".
+local function awayText(away)
+  local first = away:match("^[^.]+")
+  local world = first and first:match("%d+")
+  return world and "W" .. world or first
+end
+
+-- The text of a member's number in a party.LIFEPOINTS format.
+local function numberText(c, current, max, format)
+  if c.far then
+    return c.away and awayText(c.away) or "Far"
+  elseif c.state == "dead" then
+    return "Dead"
+  elseif current == nil or max == nil or format == "none" then
+    return ""
+  end
+  return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
+end
+
+-- The cells along a line and the lines of the room tier's grid of at most most cells starts in, the way it grows and
+-- the room's width and height. A grid of one line runs on past its room.
+local function roomOf(tier, most)
+  local way = grows.BY_ID[tier.grow]
+  local per = way.column and tier.rows or tier.columns
+  local along, lines = math.min(per, most), way.stacks and math.ceil(most / per) or 1
+  local across, down = way.column and lines or along, way.column and along or lines
+  return along, lines, way, across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP
+end
+
+-- How far the tags of cells reach past their w by h cells: left, over, right and under.
+local function overhang(cells, w, h)
+  local left, top, right, bottom = 0, 0, 0, 0
+  for _, c in ipairs(cells) do
+    local set = c.tags
+    if set ~= nil then
+      left, top = math.max(left, -set.x), math.max(top, -set.y)
+      right, bottom = math.max(right, set.x + set.w - w), math.max(bottom, set.y + set.h - h)
+    end
+  end
+  return left, top, right, bottom
+end
+
 -- Tracks the group between server ticks, and gives the party grid's model and one for cells over the group window's
 -- rows.
 function party.tracker()
@@ -253,37 +307,6 @@ function party.tracker()
     return last.set
   end
 
-  -- A member's tags as the hover lists them, or nil with none.
-  local function roleText(list)
-    if list == nil then
-      return nil
-    end
-    local names = {}
-    for i, tag in ipairs(list) do
-      names[i] = tag == party.BASE_TANK and "Base tank" or tag
-    end
-    return table.concat(names, ", ")
-  end
-
-  -- What a cell has room for of away: "Offline" of "Offline. Last world: 205", and "W204" of "On world: 204".
-  local function awayText(away)
-    local first = away:match("^[^.]+")
-    local world = first and first:match("%d+")
-    return world and "W" .. world or first
-  end
-
-  -- The text of a member's number in a party.LIFEPOINTS format.
-  local function numberText(c, current, max, format)
-    if c.far then
-      return c.away and awayText(c.away) or "Far"
-    elseif c.state == "dead" then
-      return "Dead"
-    elseif current == nil or max == nil or format == "none" then
-      return ""
-    end
-    return format == "percent" and frames.percentText(current, max) or frames.formatAmount(current)
-  end
-
   -- The cell of row, a member in the group window's list, with its number in format, or none for nil, and whether it
   -- is the player's own. away is what the group window says of a member who is offline or on another world, and far
   -- whether the member is away or out of view. fill, lifepoints and state are nil while the member's lifepoints are
@@ -316,29 +339,6 @@ function party.tracker()
       c.text = numberText(c, current, max, format)
     end
     return c, isSelf
-  end
-
-  -- The cells along a line and the lines of the room tier's grid of at most most cells starts in, the way it grows and
-  -- the room's width and height. A grid of one line runs on past its room.
-  local function roomOf(tier, most)
-    local way = grows.BY_ID[tier.grow]
-    local per = way.column and tier.rows or tier.columns
-    local along, lines = math.min(per, most), way.stacks and math.ceil(most / per) or 1
-    local across, down = way.column and lines or along, way.column and along or lines
-    return along, lines, way, across * (tier.w + party.GAP) - party.GAP, down * (tier.h + party.GAP) - party.GAP
-  end
-
-  -- How far the tags of cells reach past their w by h cells: left, over, right and under.
-  local function overhang(cells, w, h)
-    local left, top, right, bottom = 0, 0, 0, 0
-    for _, c in ipairs(cells) do
-      local set = c.tags
-      if set ~= nil then
-        left, top = math.max(left, -set.x), math.max(top, -set.y)
-        right, bottom = math.max(right, set.x + set.w - w), math.max(bottom, set.y + set.h - h)
-      end
-    end
-    return left, top, right, bottom
   end
 
   -- The party grid. own is { name, lifepoints, max } for the player, and tiers holds settings as TIER_DEFAULTS by

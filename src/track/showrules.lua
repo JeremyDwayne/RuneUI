@@ -19,10 +19,11 @@ showrules.HANDS = {
   { id = "dual", label = "Dual wield" },
 }
 
-local function idIn(list, value)
+-- field of the entry of list whose id is value, or nil.
+local function fieldOf(list, value, field)
   for _, entry in ipairs(list) do
     if entry.id == value then
-      return value
+      return entry[field]
     end
   end
 end
@@ -46,9 +47,9 @@ end
 function showrules.read(saved)
   saved = util.tableOr(saved)
   return {
-    show = idIn(showrules.SHOWS, saved.show) or "always",
+    show = fieldOf(showrules.SHOWS, saved.show, "id") or "always",
     styles = readStyles(saved.styles),
-    hands = idIn(showrules.HANDS, saved.hands) or "any",
+    hands = fieldOf(showrules.HANDS, saved.hands, "id") or "any",
   }
 end
 
@@ -79,14 +80,6 @@ function showrules.with(rule, field, value)
   return showrules.read(changed)
 end
 
-local function labelOf(list, value)
-  for _, entry in ipairs(list) do
-    if entry.id == value then
-      return entry.label
-    end
-  end
-end
-
 -- The styles rule ticks by name, such as "Magic, Melee", or nil with every style ticked.
 local function styleNames(rule)
   if rule.styles == nil then
@@ -104,9 +97,9 @@ end
 -- A few words on when rule shows, such as "In combat" or "Magic only", or nil when it always does.
 function showrules.summary(rule)
   if rule.show ~= "always" then
-    return labelOf(showrules.SHOWS, rule.show)
+    return fieldOf(showrules.SHOWS, rule.show, "label")
   end
-  return styleNames(rule) or rule.hands ~= "any" and labelOf(showrules.HANDS, rule.hands) or nil
+  return styleNames(rule) or rule.hands ~= "any" and fieldOf(showrules.HANDS, rule.hands, "label") or nil
 end
 
 -- Whether two rules show at the same times.

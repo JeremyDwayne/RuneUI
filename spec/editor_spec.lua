@@ -1,22 +1,22 @@
 local editor = require("src/lib/editor")
 
 -- Three 42px tiles 44px apart starting at x = 0: centres at 21, 65 and 109.
-local ROW = { count = 3, step = 44, size = 42, offset = 0 }
+local ROW = { count = 3, step = 44, size = 42, perRow = 3 }
 
-describe("editor.dropTarget", function()
+describe("editor.gridDropTarget in one row", function()
   it("swaps when dropped on the middle of a tile", function()
-    assert.are.same({ kind = "swap", index = 2 }, editor.dropTarget(ROW, 66))
+    assert.are.same({ kind = "swap", index = 2 }, editor.gridDropTarget(ROW, 66, 0))
   end)
 
   it("inserts before or after a tile outside its middle, and at the end past the last tile", function()
-    assert.are.same({ kind = "insert", index = 2 }, editor.dropTarget(ROW, 50))
-    assert.are.same({ kind = "insert", index = 3 }, editor.dropTarget(ROW, 80))
-    assert.are.same({ kind = "insert", index = 4 }, editor.dropTarget(ROW, 200))
+    assert.are.same({ kind = "insert", index = 2 }, editor.gridDropTarget(ROW, 50, 0))
+    assert.are.same({ kind = "insert", index = 3 }, editor.gridDropTarget(ROW, 80, 0))
+    assert.are.same({ kind = "insert", index = 4 }, editor.gridDropTarget(ROW, 200, 0))
   end)
 
   it("inserts first into an empty row", function()
-    local empty = { count = 0, step = 44, size = 42, offset = 0 }
-    assert.are.same({ kind = "insert", index = 1 }, editor.dropTarget(empty, 30))
+    local empty = { count = 0, step = 44, size = 42, perRow = 3 }
+    assert.are.same({ kind = "insert", index = 1 }, editor.gridDropTarget(empty, 30, 0))
   end)
 end)
 

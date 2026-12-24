@@ -29,7 +29,6 @@ describe("tagplaces", function()
       outside = outside + (place.side ~= nil and 1 or 0)
     end
     assert.are.same({ 9, 12 }, { inside, outside })
-    assert.are.equal("Right of the cell, at the top", tagplaces.find("right1").label)
     assert.are.same({ "in3", "in4", "in8" }, {
       tagplaces.inside("right1"),
       tagplaces.inside("left2"),

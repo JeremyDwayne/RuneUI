@@ -155,7 +155,7 @@ describe("buffhud", function()
     counting(elements.playerDebuffs)
     local cease, burn = id.Sprite.COMBAT_ABILITY_ICON_DEFENCE_STOP_ATTACK, id.Sprite.DEBUFF_ICON_DRAGONFIRE
     reads = { buffs = { { sprite = cease, label = "6" } }, debuffs = { { sprite = burn, label = "4" } } }
-    rows.refill()
+    rows.read(true)
     rows.update()
     assert.are.same({ 1, 1 }, { elements.combatBuffs.count, elements.playerDebuffs.count })
     assert.are.equal("combat", saved.auras()[tostring(cease)])

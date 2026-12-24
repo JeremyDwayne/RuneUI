@@ -137,30 +137,25 @@ local function oneDecimal(x)
   return string.format("%.1f", x)
 end
 
-local function withCommas(n)
+-- 6,800: n with its commas.
+function frames.withCommas(n)
   local reversed = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,")
   return (reversed:reverse():gsub("^,", ""))
 end
 
-frames.withCommas = withCommas
-
 -- Multiplies before dividing so 290 of 1000 reads 29%, not the 28% that 0.29 * 100 floors to.
-local function percentText(part, whole)
+function frames.percentText(part, whole)
   return math.floor(clamp(part, 0, whole) * 100 / whole) .. "%"
 end
-
-frames.percentText = percentText
 
 -- Adrenaline's base maximum in tenths of a percent.
 local ADRENALINE_BASE = 1000
 
 -- The max from a native "current/max" label such as "13,362/16,845", or nil.
-local function labelMax(label)
+function frames.labelMax(label)
   local max = label and label:match("/%s*([%d,]+)")
   return max and tonumber((max:gsub(",", "")))
 end
-
-frames.labelMax = labelMax
 
 -- 6,800 below ten thousand, 13.1K and 1.2M above, rounded down so it never overstates.
 function frames.formatAmount(n)
@@ -170,7 +165,7 @@ function frames.formatAmount(n)
   if n >= 10000 then
     return oneDecimal(math.floor(n / 100) / 10) .. "K"
   end
-  return withCommas(n)
+  return frames.withCommas(n)
 end
 
 -- amount and percent, either of which may be nil, with a bar between, and the percent first with percentFirst.
@@ -188,9 +183,9 @@ end
 function frames.lifepointsText(format, lifepoints, percent, max, percentFirst)
   if format == "full" and lifepoints ~= nil then
     if max ~= nil then
-      return withCommas(lifepoints) .. " / " .. withCommas(max)
+      return frames.withCommas(lifepoints) .. " / " .. frames.withCommas(max)
     end
-    return beside(withCommas(lifepoints), percent, percentFirst)
+    return beside(frames.withCommas(lifepoints), percent, percentFirst)
   elseif format == "max" and lifepoints ~= nil and max ~= nil then
     return frames.formatAmount(lifepoints) .. " / " .. frames.formatAmount(max)
   elseif format == "amount" and lifepoints ~= nil then
@@ -210,11 +205,11 @@ function frames.player(reads, format, prayerFormat, percentFirst)
     return { hidden = true }
   end
   local model = { hidden = false, name = reads.name or "" }
-  local max = labelMax(reads.lifepointsLabel)
+  local max = frames.labelMax(reads.lifepointsLabel)
   local percent
   if max ~= nil and max > 0 then
     model.fill = clamp(reads.lifepoints / max, 0, 1)
-    percent = percentText(reads.lifepoints, max)
+    percent = frames.percentText(reads.lifepoints, max)
   else
     max = nil
   end
@@ -223,13 +218,13 @@ function frames.player(reads, format, prayerFormat, percentFirst)
   if reads.prayerValue ~= nil then
     -- The client counts prayer in tenths of a point.
     local points = math.floor(reads.prayerValue / 10)
-    local prayerMax = labelMax(reads.prayerLabel)
+    local prayerMax = frames.labelMax(reads.prayerLabel)
     model.prayerText = tostring(points)
     model.prayer, model.prayerMax = points, prayerMax
     if prayerMax ~= nil and prayerMax > 0 then
       model.prayerFill = clamp(points / prayerMax, 0, 1)
       if prayerFormat == "percent" then
-        model.prayerText = percentText(points, prayerMax)
+        model.prayerText = frames.percentText(points, prayerMax)
       end
     end
   end
@@ -272,7 +267,7 @@ function frames.target(reads, format, seen, percentFirst)
   local percent
   if reads.healthPercent ~= nil then
     model.fill = clamp(reads.healthPercent / 100, 0, 1)
-    percent = percentText(reads.healthPercent, 100)
+    percent = frames.percentText(reads.healthPercent, 100)
   end
   local max = targetMax(reads, lifepoints, seen)
   model.valueText = frames.lifepointsText(format, lifepoints, percent, max, percentFirst)
