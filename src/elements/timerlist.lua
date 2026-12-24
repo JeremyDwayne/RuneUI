@@ -163,8 +163,8 @@ function timerlist.create(element, hover, debuffs)
   local unsorted, sorted = {}, {}
   local list = {}
 
-  -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, with art the
-  -- src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill colour,
+  -- Entry i to fill in for show, reused between calls: { icon, name, text, stacks, rank }, name nil to show none, with
+  -- art the src/settings/tileicon record its icon is drawn by, labels its own text as show takes it, rgb its own fill,
   -- edge its own icon border, debuff whether that is a debuff's, mark, border and width a src/elements/highlight round
   -- the icon, and flash the colour it flashes in now or nil. left and full are seconds at the server tick, floor the
   -- least left can be before the next. cooling marks an ability on cooldown, which fills and counts down, and missing
@@ -254,8 +254,7 @@ function timerlist.create(element, hover, debuffs)
       showFill(s, since)
 
       local stacks = text.stacks.on and e.stacks or nil
-      local name = t.name and e.name or nil
-      local line = nameText(s, name, not t.icon and stacks or nil, nameW, text.name.points)
+      local line = nameText(s, e.name, not t.icon and stacks or nil, nameW, text.name.points)
       set(s.name, "hidden", line == "")
       set(s.name, "content", line)
       pos(s.name, sx + textX, sy)

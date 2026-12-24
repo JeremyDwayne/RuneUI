@@ -53,6 +53,18 @@ describe("buff icons", function()
     assert.is_true(rig.shows("None"))
   end)
 
+  it("takes a hidden buff off the Hidden list, which keeps it off its bar", function()
+    saved.setBuffCategory(101, "hidden")
+    saved.setTracked("player", 201, false)
+    rig.press("Hidden")
+    rig.press("Remove")
+    assert.are.same({ false, true }, { rig.shows("Buff 101"), rig.shows("Buff 201") })
+    -- A debuff can only be shown again.
+    assert.is_false(rig.shows("Remove"))
+    rig.press("Buffs")
+    assert.are.equal(2, #rig.icons())
+  end)
+
   it("saves the order a buff is dropped in", function()
     local step = rig.icons()[2].x - rig.icons()[1].x
     rig.drag(rig.icons()[1], step + step // 2, 0)

@@ -595,6 +595,8 @@ describe("buffrow", function()
       shown("Vulnerability") ~= nil,
       shown("2") ~= nil,
     })
+    row.update(models, timerbars.read({ show = "bars", name = false }))
+    assert.is_nil(shown("Vuln"))
     arts[1] = nil
     row.update(models)
     assert.is_nil(shown("Vuln"))

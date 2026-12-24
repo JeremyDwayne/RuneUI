@@ -9,9 +9,9 @@ local rowpopups = {}
 
 local GEAR_W, ROW_H = 290, 32
 
--- The popups of a window w by h, on parent, which spans it. saved is src/settings/settings, and closed runs as the
--- colour popup closes. Returns the functions below.
-function rowpopups.create(parent, w, h, saved, closed)
+-- The popups of a window w by h, on parent, which spans it. saved is src/settings/settings, and toggled runs as the
+-- colour popup opens or closes. Returns the functions below.
+function rowpopups.create(parent, w, h, saved, toggled)
   local popups = {}
   local function layerOver()
     local layer = draw.new(ui.Layer, parent)
@@ -28,7 +28,7 @@ function rowpopups.create(parent, w, h, saved, closed)
     gearForm.close()
     gearForm = nil
   end)
-  local colour = colourpicker.create(layerOver(), w, h, saved, closed)
+  local colour = colourpicker.create(layerOver(), w, h, saved, toggled)
 
   local function build()
     local list = form.live(cell.row.gear())

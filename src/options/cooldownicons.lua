@@ -6,6 +6,7 @@ local cooldowns = require("src/track/cooldowns")
 local cooldowntile = require("src/elements/cooldowntile")
 local editor = require("src/lib/editor")
 local ids = require("src/data/ids")
+local labels = require("src/settings/labels")
 local pictures = require("src/options/pictures")
 local presets = require("src/data/presets")
 local rows = require("src/options/rows")
@@ -21,6 +22,8 @@ local cooldownicons = {}
 
 local INHERIT = { id = "bar", label = "Inherit (Bar)" }
 local ESSENCE = { { id = false, label = "Equipped weapon" }, { id = true, label = "Essence of Finality" } }
+-- What Ammo in use shows in the preview once the player sets one of its texts, by the text's id.
+local AMMO_SAMPLES = { buff = ammo.SAMPLE_EARNED, seconds = ammo.SAMPLE_COOLING, count = ammo.SAMPLE }
 -- Said of an empty list for some weapons, in place of which a bar shows the one for any.
 local SHOWS_ANY = "Empty, so the bar shows the list for any weapon. Click the + to start one for this weapon type."
 -- The longest list of bars a found ability names before it counts them.
@@ -45,6 +48,10 @@ function cooldownicons.texts(ctx, name)
     set = ctx.saves("setCooldownBarLabel", name),
     points = function(id, step)
       return cooldowntile.points(id, saved.cooldownBar(name).size, { step = step })
+    end,
+    -- The time of a running effect takes its highlight's colour.
+    colourOf = function(id)
+      return id == "buff" and ctx.hudLook().highlights.run.rgb or nil
     end,
     onIcon = true,
   }
@@ -120,6 +127,8 @@ end
 function cooldownicons.create(ctx, name, listShown)
   local saved = ctx.saved
   local icons = {}
+  -- The icon whose text was set last, by its key, and the id of that text.
+  local lastKey, lastText = nil, nil
 
   local function bar()
     return saved.cooldownBar(name)
@@ -144,13 +153,19 @@ function cooldownicons.create(ctx, name, listShown)
     return not anyHands() and SHOWS_ANY or nil
   end
 
+  -- The id of the text of the icon under key that the player set last, or nil. The preview shows an icon in a state
+  -- that has that text, as one with its effect running has no cooldown on it.
+  function icons.textSet(key)
+    return lastKey == key and lastText or nil
+  end
+
   -- The src/track/cooldowns tile models of the abilities under keys, the Ammo in use one showing a sample.
   function icons.models(keys)
-    local abilities = {}
+    local abilities, sample = {}, AMMO_SAMPLES[icons.textSet(ammo.KEY)] or ammo.sample(listShown.style)
     for i, key in ipairs(keys) do
       abilities[i] = shown(key)
     end
-    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(listShown.style)) })
+    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(sample) })
   end
   local function model(key)
     return icons.models({ key })[1]
@@ -263,25 +278,38 @@ function cooldownicons.create(ctx, name, listShown)
     local function own(field)
       return (saved.tileIcon(ability) or tileicon.DEFAULT)[field]
     end
-    local text = textrows.icon(cooldownicons.texts(ctx, name), function(id)
+    -- The text the icon's name draws in.
+    local named = item and "itemName" or "name"
+    local texts = cooldownicons.texts(ctx, name)
+    if not asIcons then
+      -- Timer bars draw every name in the one text, shown or not by a setting of theirs.
+      local get = texts.get
+      function texts.get(id)
+        return id == named and labels.with(get("name"), "on", timers.name) or get(id)
+      end
+    end
+    local saveLabel = ctx.saves("setTileLabel", ability)
+    local text = textrows.icon(texts, function(id)
       return (own("labels") or {})[id]
-    end, ctx.saves("setTileLabel", ability))
+    end, function(id, ...)
+      lastKey, lastText = key, id
+      saveLabel(id, ...)
+    end)
     local background, border = table.unpack(tilelook.rows({
       follow = { background = INHERIT, border = INHERIT },
+      onBar = not asIcons,
       get = own,
       above = function(field)
         return tileicon.forRecord(bar(), field, saved.appearance().hudBorder)
       end,
       set = set,
     }))
-    -- The text the icon's name draws in.
-    local named = item and "itemName" or "name"
     return {
       style = { rows.when(pictured, { pictures.row(ctx, own, set), background }), border },
       text = {
         rows.when(asIcons, { text.pick("Duration text", "buff") }),
         text.pick("Cooldown text", "seconds", textOptions),
-        rows.when(asIcons, { text.pick("Keybind text", "keybind") }),
+        rows.when(asIcons, { key ~= ammo.KEY and text.pick("Keybind text", "keybind") }),
         text.pick("Stacks text", "count", stacksOptions),
         text.pick(item and "Item name" or "Ability name", named, textOptions),
         text.name(named, icons.name(ability), function()

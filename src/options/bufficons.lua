@@ -347,6 +347,7 @@ function bufficons.create(ctx, name, def)
     end, ctx.saves("setBuffIconLabel", entry))
     local background, border = table.unpack(tilelook.rows({
       follow = { background = INHERIT, border = INHERIT },
+      onBar = not asIcons,
       get = own,
       above = function(field)
         return saved.rowTile(name, field, effectKind)

@@ -417,11 +417,12 @@ local function build(page, setting, opener)
 end
 
 -- A popup on layer, which spans a page pageW by pageH. saved is src/settings/settings, for the recent custom colours,
--- and closed runs as it closes. A colour setting is { label, choices, get(), rgbOf(value), set(value, unsaved), health,
--- gear }: choices lists { id, label }, get gives its value, an id or a src/lib/colour number, rgbOf the colour a value
--- stands for, set saves a value, or with unsaved only shows it on the HUD, health is src/ui/swatch blend's, for a
--- colour that can change with health, and gear() gives the src/options/rows rows under the rest.
-function colourpicker.create(layer, pageW, pageH, saved, closed)
+-- and toggled runs as it opens or closes, for the box it opened from to be drawn again. A colour setting is { label,
+-- choices, get(), rgbOf(value), set(value, unsaved), health, gear }: choices lists { id, label }, get gives its value,
+-- an id or a src/lib/colour number, rgbOf the colour a value stands for, set saves a value, or with unsaved only shows
+-- it on the HUD, health is src/ui/swatch blend's, for a colour that can change with health, and gear() gives the
+-- src/options/rows rows under the rest.
+function colourpicker.create(layer, pageW, pageH, saved, toggled)
   local p = {}
   -- The src/ui/form cell whose row is the setting picked, the box it opened from, and what build returned.
   local cell, opener, view = nil, nil, nil
@@ -429,7 +430,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   page.panel = panel.create(layer, function()
     view.destroy()
     view = nil
-    closed()
+    toggled()
   end)
   p.isOpen = page.panel.isOpen
 
@@ -453,6 +454,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
     p.close()
     cell, opener = opened, box
     view = build(page, cell.row, opener)
+    toggled()
   end
 
   -- Redraws the open popup from the setting's value, previewed or saved.

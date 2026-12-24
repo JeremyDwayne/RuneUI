@@ -96,4 +96,28 @@ describe("icon strip", function()
     assert.are.equal(2, count)
     assert.is_true(samples.label("+").y == icons[#icons].y)
   end)
+
+  it("draws the timer bars it has room to name, the one being set among them, and says how many it leaves", function()
+    for i = 1, 20 do
+      saved.addAbility("major", "magic", "MAGIC_K" .. i)
+    end
+    saved.setCooldownBarTimer("major", "show", "bars")
+    local _, ctx = rig.open(r, "cooldowns")
+    rig.frame()
+    local bars, all = rig.icons(), keys()
+    assert.are.equal(11, #bars)
+    for _, bar in ipairs(bars) do
+      assert.is_true(bar.width >= 130 and bar.x >= 10 and bar.x + bar.width <= 856)
+    end
+    local hint = "Drag to reorder. Click a bar to change it. The list above has %d more."
+    assert.is_true(rig.shows(hint:format(#all - 11)))
+    -- The last is picked from the list, and shows after the ten before it.
+    ctx.pick(all[#all])
+    rig.frame()
+    assert.is_true(rig.shows(ONE))
+    bars = rig.icons()
+    assert.are.equal(11, #bars)
+    rig.drag(bars[1], bars[2].x - bars[1].x, 0)
+    assert.are.same({ all[#all - 9], all[#all - 10] }, { table.unpack(keys(), #all - 10, #all - 9) })
+  end)
 end)

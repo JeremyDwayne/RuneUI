@@ -85,10 +85,8 @@ function optionswindow.create(root, deps)
 
   -- What the game says that a page can show, as one string.
   local function gameState()
-    local state, docked, size = deps.state(), deps.targetDocked(), deps.groupSize()
     local versions = ("%d %d %d"):format(deps.unlocks.version(), saved.buffsVersion(), saved.hiddenNpcCount())
-    local now = ("%s %s %s %s"):format(state.style, state.hands, state.inCombat, state.hasTarget)
-    return ("%s %s %s %s"):format(now, docked, size, versions)
+    return ("%s %s %s %s"):format(shared.style(), deps.targetDocked(), deps.groupSize(), versions)
   end
 
   -- Marks the page shown in the sidebar, with the modules that are on and the profile in use.
@@ -231,7 +229,7 @@ function optionswindow.create(root, deps)
 
   -- Runs each time the HUD is redrawn. Draws the page again when what the game says for it changed.
   function w.checkPage()
-    if window ~= nil and gameState() ~= drawnFrom then
+    if window ~= nil and (gameState() ~= drawnFrom or page.outdated()) then
       stale = true
     end
   end

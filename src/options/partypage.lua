@@ -34,7 +34,10 @@ local function frames(ctx, tier)
     return textrows.over({
       appearance = saved.appearance(),
       font = settings().font,
-      colour = settings().textColour,
+      colourOf = function()
+        local colour = settings().textColour
+        return colour ~= "hud" and style.textRgb(colour) or nil
+      end,
       get = function(id)
         return settings().labels[id]
       end,

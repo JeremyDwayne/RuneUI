@@ -59,6 +59,15 @@ local NO_FIGHT = "No fight yet"
 
 local NO_ABILITIES = {}
 
+-- The colour of each of its texts, by src/settings/labels id, until the player picks one. The rate has the others' once
+-- the fight is over.
+meter.TEXT_RGB = {
+  meterName = draw.COLOURS.text,
+  meterTime = draw.COLOURS.text,
+  meterRate = draw.COLOURS.gold,
+  meterTotal = draw.COLOURS.text,
+}
+
 -- The fights button on layer: three lines on a tile, over a clear hit area. onClick runs on a click. Returns
 -- { place(x), setOpen(open) }, setOpen edging it in gold while its list is open.
 local function fightsButton(layer, onClick)
@@ -229,7 +238,8 @@ function meter.create(root, deps)
     if measured then
       local per = settings.meterRate
       set(rate, "content", fights.short(model[per]) .. " " .. per)
-      set(rate, "rgb", heads[3].style.rgb or model.active and draw.COLOURS.gold or draw.COLOURS.text)
+      local rgb = model.active and meter.TEXT_RGB.meterRate or draw.COLOURS.text
+      set(rate, "rgb", heads[3].style.rgb or rgb)
       set(total, "content", fights.short(model.damage) .. " total")
     elseif not fight then
       set(total, "content", NO_FIGHT)
@@ -385,7 +395,7 @@ function meter.create(root, deps)
       head.style = hudparts.resolve(look.labels[head.id], look, head.role)
       set(head.label, "font", id.Font[head.style.font])
       if head.label ~= rate then
-        set(head.label, "rgb", head.style.rgb or draw.COLOURS.text)
+        set(head.label, "rgb", head.style.rgb or meter.TEXT_RGB[head.id])
       end
     end
     warning = draw.textConfig(small, ui.AlignMode.CENTRE, WARN)

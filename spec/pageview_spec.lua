@@ -32,7 +32,12 @@ describe("options page", function()
 
   it("opens the page of a setting the search found, with the setting marked", function()
     r.window.open("global")
-    for typed, found in pairs({ ["prayer bar"] = "Prayer bar height", ["swipe op"] = "Global cooldown swipe" }) do
+    for typed, found in pairs({
+      ["prayer bar"] = "Prayer bar height",
+      ["swipe op"] = "Global cooldown swipe",
+      ["of combat op"] = "Out of combat",
+      ["custom name"] = "Custom name",
+    }) do
       rig.press("Search settings")
       rig.type("Type a setting, such as keybind", typed)
       rig.press("Open")
@@ -96,6 +101,14 @@ describe("options page", function()
     rig.press("Enable frame")
     rig.press("Move")
     assert.is_true(r.window.editing())
+  end)
+
+  it("says what a new bar of buffs needs before it can be moved", function()
+    r.window.open("buffs")
+    rig.press("Combat buffs")
+    rig.press("+ New bar")
+    rig.press("Move")
+    assert.are.same({ true, false }, { rig.shows("Add an icon to move it."), r.window.editing() })
   end)
 
   it("shows the settings of an icon picked from the list, and the bar's again once it is taken off", function()

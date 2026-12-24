@@ -224,13 +224,6 @@ describe("timerlist", function()
     end))
   end)
 
-  it("shows the time alone with the name off", function()
-    local list = timerlist.create(host())
-    list.update(entries(), 1, settings({ name = false }))
-    assert.is_nil(label("Vulnerability"))
-    assert.is_not_nil(label("54"))
-  end)
-
   it("makes no writes on an unchanged update or an idle step, and drains a timed bar on the Logic tick", function()
     local list = timerlist.create(host())
     local untimed = { { icon = 5, name = "Prayer", text = "", rank = 1 } }

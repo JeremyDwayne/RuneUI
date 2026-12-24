@@ -4,6 +4,7 @@ local ids = require("src/data/ids")
 local presets = require("src/data/presets")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local util = require("src/lib/util")
 
 describe("cooldown icons", function()
   local r, saved, needs, room
@@ -61,6 +62,26 @@ describe("cooldown icons", function()
     end
   )
 
+  it("opens the lists over its icons in front of what the preview says under them", function()
+    local made = {}
+    for i, c in ipairs(fake.created) do
+      made[c] = i
+    end
+    -- When each layer that c is on was made, from the outermost in: of two, the later draws in front.
+    local function layers(c)
+      local at = {}
+      while c ~= nil do
+        table.insert(at, 1, ("%06d"):format(made[c]))
+        c = fake.parentOf(c)
+      end
+      return table.concat(at, " ")
+    end
+    local list = fake.find(function(c)
+      return c.entries ~= nil
+    end)
+    assert.is_true(layers(list) > layers(samples.label("Showing")))
+  end)
+
   it("clears the list that shows once that is confirmed", function()
     rig.press("Clear")
     fake.press("Cancel")
@@ -115,6 +136,39 @@ describe("cooldown icons", function()
     rig.pick("Settings for", "Dual wield")
     rig.type(presets.INFO[two.dual].name, "Cut")
     assert.are.same({ "Spin", "Cut" }, { saved.tileIcon(two.two).text, saved.tileIcon(two.dual).text })
+  end)
+
+  it("shows an icon's name or not as its timer bars do, whatever else of the text is its own", function()
+    saved.setCooldownBarTimer("major", "show", "bars")
+    local key, major = saved.barAbilities("major", "magic")[2], nil
+    for _, at in ipairs(rig.open(r)) do
+      major = at.part.id == "major" and at.part or major
+    end
+    for _, shown in ipairs({ true, false }) do
+      saved.setCooldownBarTimer("major", "name", shown)
+      saved.setTileLabel(key, "name", nil)
+      for _, row in ipairs(util.flat(major.sections(key).text)) do
+        if row.label == "Ability name" then
+          row.gear()[2][1].set(20)
+        end
+      end
+      local own = saved.tileIcon(key).labels.name
+      assert.are.same({ 20, shown }, { own.size, own.on })
+    end
+  end)
+
+  it("shows the icon being set in a state that has the text the player set last", function()
+    saved.addAbility("major", "magic", "WEAPON_ENERGY_DRAIN")
+    saved.addAbility("major", "magic", ids.AMMO_KEY)
+    local listed = saved.barAbilities("major", "magic")
+    for key, time in pairs({ [listed[2]] = "22", WEAPON_ENERGY_DRAIN = "22", [ids.AMMO_KEY] = "7" }) do
+      r.window.open("cooldowns")
+      rig.drag(rig.icons()[util.indexOf(listed, key)], 0, 0)
+      for _, text in ipairs({ "Cooldown text", "Duration text" }) do
+        rig.pick(text, "On")
+        assert.are.equal(text == "Duration text", rig.shows(time), key .. " " .. text)
+      end
+    end
   end)
 
   it("turns an icon's name on as one is typed, and has it follow the bar again once that is cleared", function()

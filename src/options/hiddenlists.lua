@@ -1,5 +1,6 @@
 -- The Hidden tab of the Buffs and debuffs page: the buffs and debuffs taken off their bars, each with a button that
--- puts it back, a buff on Combat buffs, where a new one starts.
+-- puts it back, a buff on Combat buffs, where a new one starts. A buff has another that takes it off the list and
+-- leaves it hidden.
 local bufficons = require("src/options/bufficons")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -10,7 +11,7 @@ local hiddenlists = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local GAP, HEAD_H, ROW_H, ICON, PAD, BUTTON_W = 24, 24, 34, 24, 10, 64
+local GAP, HEAD_H, ROW_H, ICON, PAD, BUTTON_W, BUTTON_GAP = 24, 24, 34, 24, 10, 64, 6
 
 -- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome.
 local function hidden(saved)
@@ -38,17 +39,25 @@ function hiddenlists.create(parent, w, h, ctx)
     row.icon = draw.new(ui.Sprite, row.layer)
     draw.pos(row.icon, PAD, (ROW_H - ICON) // 2)
     draw.size(row.icon, ICON, ICON)
-    local x = PAD + ICON + 10
-    row.nameW = rowW - x - BUTTON_W - 2 * PAD
+    local function button(label, x, press)
+      return controls.button(row.layer, label, x, 4, BUTTON_W, ROW_H - 8, "dark", press)
+    end
+    local x, showX = PAD + ICON + 10, rowW - PAD - BUTTON_W
+    local removeX = showX - BUTTON_GAP - BUTTON_W
+    row.nameW = removeX - PAD - x
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, x, 0, row.nameW, ROW_H)
-    controls.button(row.layer, "Show", rowW - PAD - BUTTON_W, 4, BUTTON_W, ROW_H - 8, "dark", function()
+    button("Show", showX, function()
       local item = row.item
       bufficons.setHome(ctx, item.kind, item.sprite, item.kind == "buffs" and "combat" or true)
+    end)
+    row.remove = button("Remove", removeX, function()
+      bufficons.setHome(ctx, row.item.kind, row.item.sprite, "removed")
     end)
   end
   local function fill(row, item)
     draw.icon(row.icon, item.sprite)
     draw.set(row.name, "content", labels.windowCut(bufficons.name(ctx, item.sprite), row.nameW, draw.POINTS.body))
+    row.remove.group.set("hidden", item.kind ~= "buffs")
   end
 
   for i, name in ipairs({ "Hidden buffs", "Hidden debuffs" }) do

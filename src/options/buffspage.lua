@@ -53,7 +53,8 @@ local function sections(ctx, name, def)
   -- The buffs to keep up can show while missing, and take the marks Global settings gives those.
   local keeps = def == nil or def.kept
   local background, border = table.unpack(tilelook.rows({
-    follow = { background = DEFAULT, border = debuffs and DEFAULT or GLOBAL },
+    follow = { background = DEFAULT, border = DEFAULT },
+    onBar = not asIcons,
     get = get,
     above = function(field)
       return timerbars.tile(nil, field, debuffs)

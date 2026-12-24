@@ -7,10 +7,10 @@ local tileicon = require("src/settings/tileicon")
 local tilelooks = {}
 
 -- The looks of a bar's icons. artOf(key) gives the src/settings/tileicon record of how the player changed an ability's
--- icon, or nil, and may be left out. Each look is { art, styles, edged, text, unnamed }: that record, the
+-- icon, or nil, and may be left out. Each look is { art, styles, edged, text, named }: that record, the
 -- cooldowntile.styles or ownStyles it draws in and whether they need edge copies, and as a timer bar its
--- src/elements/timerlist labels, nil for the bar's, and whether it hides its name. bar is that of an icon with no
--- changes.
+-- src/elements/timerlist labels and whether it shows its name, both nil for as its bar does. bar is that of an icon
+-- with no changes.
 function tilelooks.create(artOf)
   local looks = { bar = nil }
   -- What the bar draws by, as restyle takes it, and the looks of the changed icons by their records.
@@ -36,7 +36,7 @@ function tilelooks.create(artOf)
       local id = model.item and "itemName" or "name"
       local name = art.labels and art.labels[id]
       local text = { name = name and own[id] or bar.name, time = own.seconds, stacks = own.count }
-      changed[art] = { art = art, styles = own, edged = edged, text = text, unnamed = name ~= nil and not name.on }
+      changed[art] = { art = art, styles = own, edged = edged, text = text, named = name and name.on }
     end
     return changed[art]
   end

@@ -103,8 +103,12 @@ local function target(ctx)
         },
         visibility = {
           hudRows.tick("Hide game target panel", "hideTargetPanel"),
-          { kind = "note", label = "Game target panel", text = docked and "Docked" or "Undocked" },
-          { kind = "help", label = docked and UNDOCK or DOCK },
+          -- The panel's padlock hides with it while there is no nameplate to put over the target.
+          saved.appearance().targetPlate
+            and {
+              { kind = "note", label = "Game target panel", text = docked and "Docked" or "Undocked" },
+              { kind = "help", label = docked and UNDOCK or DOCK },
+            },
         },
       }
     end,

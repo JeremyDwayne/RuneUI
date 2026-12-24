@@ -16,8 +16,8 @@ local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Out
 local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
 -- A border's size and, unless plain, which side of its icon's edge it is on and its corners, over the
--- src/settings/tileborder that read() gives and save(border) keeps.
-local function borderRows(read, save, plain)
+-- src/settings/tileborder that read() gives and save(border) keeps. onBar is as tilelook.rows' source has it.
+local function borderRows(read, save, onBar, plain)
   local over = rows.over(function(field)
     return read()[field]
   end, function(field, value)
@@ -32,7 +32,10 @@ local function borderRows(read, save, plain)
   end)
   return {
     over.number("Border size", "width", tileborder.WIDTH),
-    not plain and { over.pick("Placement", "outside", PLACEMENTS), over.pick("Corners", "rounded", CORNERS) },
+    not plain and {
+      rows.when(not onBar, { over.pick("Placement", "outside", PLACEMENTS) }),
+      over.pick("Corners", "rounded", CORNERS),
+    },
   }
 end
 
@@ -50,8 +53,8 @@ local function borderIn(rgb, border)
 end
 
 -- How the row of each field reads and changes its value: rgbOf(value) gives the value's colour, with(rgb, value) the
--- same value in another colour, none is the value that draws nothing, and gear(read, save) gives the rows for the rest
--- of the value, over what read() gives.
+-- same value in another colour, none is the value that draws nothing, and gear gives the rows for the rest of the
+-- value, as borderRows does.
 local FIELDS = {
   background = { rgbOf = same, with = same },
   border = { rgbOf = borderRgb, with = borderIn, none = tileborder.new(0, 0, false), gear = borderRows },
@@ -60,7 +63,7 @@ local FIELDS = {
     with = borderIn,
     none = alerts.OFF.alertBorder,
     gear = function(read, save)
-      return borderRows(read, save, true)
+      return borderRows(read, save, false, true)
     end,
   },
   alertFlash = {
@@ -133,7 +136,7 @@ local function colourRow(source, label, field)
       end,
     },
     gear = def.gear and function()
-      return def.gear(read, save)
+      return def.gear(read, save, source.onBar)
     end,
   }
 end
@@ -146,6 +149,7 @@ end
 -- set(field, value, unsaved)    saves their own
 -- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
 -- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
+-- onBar                         true for the icons of timer bars, whose borders are always inside
 function tilelook.rows(source)
   return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
 end

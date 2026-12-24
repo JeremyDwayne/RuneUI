@@ -1,11 +1,11 @@
 -- The strip under a page's header that shows its part as the HUD draws it, on a dark or a light backdrop, with whether
 -- the part is on the screen now in its corner.
 --
--- A part's preview draws the picture: a function called with the layer to draw on and stage, { w, h, ctx, part, say },
--- its size, the src/options/context, the part and say(words), which writes a line along the bottom. It returns
--- { show(icon), follow(), cancel(), close() }, all but the first optional: show draws the part's settings as they are,
--- with the icon called icon marked, follow runs every frame, cancel lets go of what is held and returns whether
--- something was, and close frees what is not on the layer.
+-- A part's preview draws the picture: a function called with the layer to draw on and stage, { w, h, ctx, part, say,
+-- over }, its size, the src/options/context, the part, say(words), which writes a line along the bottom, and a layer
+-- over that line, for lists that open. It returns { show(icon), follow(), cancel(), close() }, all but the first
+-- optional: show draws the part's settings as they are, with the icon called icon marked, follow runs every frame,
+-- cancel lets go of what is held and returns whether something was, and close frees what is not on the layers.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local status = require("src/options/status")
@@ -68,27 +68,40 @@ end
 
 -- Draws the strip on parent, w wide, for shown: { ctx, page, part, lit, light(lit) }, the context, the page and part
 -- shown, whether the backdrop is the light one and what keeps that. Returns the functions of the part's preview, all of
--- them there, and say.
+-- them there, say, and outdated(), whether the corner would now say something else.
 function previewstage.create(parent, w, shown)
   local h, part = previewstage.H, shown.part
   draw.rect(parent, W.line, 0, 0, w, h)
   local backdrop = draw.rect(parent, W.panel, 1, 1, w - 2, h - 2)
-  local layer = draw.new(ui.Layer, parent)
-  draw.pos(layer, 1, 1)
-  draw.size(layer, w - 2, h - 2)
+  local function inside()
+    local layer = draw.new(ui.Layer, parent)
+    draw.pos(layer, 1, 1)
+    draw.size(layer, w - 2, h - 2)
+    return layer
+  end
+  local layer = inside()
   local function line(align)
     local words = draw.windowText(parent, draw.FONTS.small, align, PAD, h - LINE_H - 4, w - 2 * PAD, LINE_H)
     draw.set(words, "isShadowed", false)
     return words
   end
   local corner, middle = line(ui.AlignMode.TOPLEFT), line(ui.AlignMode.CENTRE)
+  -- The icon marked, and what the corner says.
+  local marked, said = nil, nil
   local stage = {}
 
   function stage.say(words)
     draw.set(middle, "content", words)
   end
 
-  local picture = part.preview(layer, { w = w - 2, h = h - 2, ctx = shown.ctx, part = part, say = stage.say })
+  local picture = part.preview(layer, {
+    w = w - 2,
+    h = h - 2,
+    ctx = shown.ctx,
+    part = part,
+    say = stage.say,
+    over = inside(),
+  })
   for _, name in ipairs({ "follow", "cancel", "close" }) do
     stage[name] = picture[name] or nothing
   end
@@ -113,11 +126,21 @@ function previewstage.create(parent, w, shown)
   buttons.light = option("Light", w - 6 - BUTTON_W, true)
   paint()
 
+  local function wordsNow()
+    return status.of(shown.ctx, shown.page, part, marked)
+  end
+
   function stage.show(icon)
-    draw.set(corner, "content", status.of(shown.ctx, shown.page, part, icon))
+    marked = icon
+    said = wordsNow()
+    draw.set(corner, "content", said)
     stage.say("")
     picture.show(icon)
     draw.fadeLayer(layer, status.off(shown.page, part) and OFF or 1)
+  end
+
+  function stage.outdated()
+    return said ~= wordsNow()
   end
 
   return stage

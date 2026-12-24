@@ -24,7 +24,7 @@ local MOST_PARTS, MOST_ICONS = 17, 12
 
 local function nothing() end
 -- In place of a preview or settings that are not there.
-local NONE = { show = nothing, follow = nothing, cancel = nothing, close = nothing, say = nothing }
+local NONE = { show = nothing, follow = nothing, cancel = nothing, close = nothing, say = nothing, outdated = nothing }
 
 -- Reserves the box w by h at x, y on parent. Each call of what this returns clears the box and gives an empty layer
 -- for it.
@@ -40,6 +40,70 @@ local function reserve(parent, x, y, w, h)
     draw.size(layer, w, h)
     return layer
   end
+end
+
+-- Opens the dialog that copies sections of the part shown to others like it. at is what is shown, { page, tab, part,
+-- icon }, as src/options/pages describes it, icon being the key of the one whose settings show, or nil. shell is as
+-- pageview.create takes it.
+local function apply(at, shell)
+  local part, targets = at.part, partcopy.siblings(at.page, at.part)
+  shell.copying.apply(part.label, partcopy.sections(part), targets, function(sectionIDs, partIDs)
+    local ticked = {}
+    for _, target in ipairs(targets) do
+      if partIDs[target.id] then
+        ticked[#ticked + 1] = target
+      end
+    end
+    partcopy.apply(part, ticked, sectionIDs)
+  end)
+end
+
+-- Opens the dialog that puts sections of the part or icon shown back to what a new profile has.
+local function reset(at, shell)
+  local part, icon = at.part, at.icon
+  local name = icon ~= nil and part.icons.name(icon) or part.label
+  shell.copying.reset(name, partcopy.sections(part, icon), function(sectionIDs)
+    partcopy.reset(at.page, at.tab, part, icon, shell.shared, sectionIDs)
+  end)
+end
+
+-- The buttons at the right of the header, from the right, each { label, press }. say(words) writes on the preview.
+local function buttons(at, shell, say)
+  local part, icon, list = at.part, at.icon, {}
+  local function add(label, press)
+    list[#list + 1] = { label = label, press = press }
+  end
+  if part.sections == nil then
+    return list
+  end
+  if icon ~= nil then
+    add("Remove", function()
+      part.icons.remove(icon)
+    end)
+  elseif part.element ~= nil then
+    add("Move", function()
+      -- Edit mode outlines only what is on and drawn, as a bar of the player's own is from its first icon.
+      if status.off(at.page, part) then
+        say("Turn it on to move it.")
+      elseif shell.ctx.elements[part.element] == nil then
+        say("Add an icon to move it.")
+      else
+        shell.ctx.edit(part.element)
+      end
+    end)
+  end
+  add("Reset", function()
+    reset(at, shell)
+  end)
+  if icon == nil and #partcopy.siblings(at.page, part) > 0 then
+    add("Apply to", function()
+      apply(at, shell)
+    end)
+  end
+  if icon == nil and part.extra ~= nil then
+    list[#list + 1] = part.extra
+  end
+  return list
 end
 
 -- Draws the page on content from x, w wide and h tall. shell:
@@ -77,13 +141,14 @@ function pageview.create(content, x, w, h, shell)
   local tabsBox = reserve(content, x, 0, w, tabstrip.H)
 
   -- Shows the page with that id, on the tab and part with those ids when given, marking the row whose id or label is
-  -- toMark. The next frame builds it, as what was clicked goes with the page shown now.
-  function v.show(pageID, tabID, partID, toMark)
+  -- toMark, and with the settings of the part's icon called key in place of its own when that is given. The next frame
+  -- builds it, as what was clicked goes with the page shown now.
+  function v.show(pageID, tabID, partID, toMark, key)
     showing.page, showing.tabs[pageID] = pageID, tabID or showing.tabs[pageID]
     if partID ~= nil then
       showing.parts[pageID .. "/" .. tabID] = partID
     end
-    icon, marked, rebuild = nil, toMark, "page"
+    icon, marked, rebuild = key, toMark, "page"
   end
 
   -- Shows the settings of the icon called key of the part shown, or of the part for nil.
@@ -167,72 +232,13 @@ function pageview.create(content, x, w, h, shell)
     return { x = x + PAD + box.x, y = HEADER_Y + box.y, w = box.w, h = box.h }
   end
 
-  local function apply()
-    local targets = partcopy.siblings(page, part)
-    shell.copying.apply(part.label, partcopy.sections(part), targets, function(sectionIDs, partIDs)
-      local ticked = {}
-      for _, target in ipairs(targets) do
-        if partIDs[target.id] then
-          ticked[#ticked + 1] = target
-        end
-      end
-      partcopy.apply(part, ticked, sectionIDs)
-    end)
-  end
-
-  local function reset()
-    local name = icon ~= nil and part.icons.name(icon) or part.label
-    shell.copying.reset(name, partcopy.sections(part, icon), function(sectionIDs)
-      partcopy.reset(page, tab, part, icon, shell.shared, sectionIDs)
-    end)
-  end
-
-  -- The buttons at the right of the header, from the right.
-  local function buttons()
-    if part.sections == nil then
-      return {}
-    end
-    local list = {}
-    if icon ~= nil then
-      local shown = icon
-      list[#list + 1] = {
-        label = "Remove",
-        press = function()
-          part.icons.remove(shown)
-        end,
-      }
-    elseif part.element ~= nil then
-      list[#list + 1] = {
-        label = "Move",
-        press = function()
-          -- Edit mode outlines only what is on.
-          if status.off(page, part) then
-            stage.say("Turn it on to move it.")
-          else
-            ctx.edit(part.element)
-          end
-        end,
-      }
-    end
-    list[#list + 1] = { label = "Reset", press = reset }
-    if icon == nil then
-      if #partcopy.siblings(page, part) > 0 then
-        list[#list + 1] = { label = "Apply to", press = apply }
-      end
-      if part.extra ~= nil then
-        list[#list + 1] = part.extra
-      end
-    end
-    return list
-  end
-
   local function buildHeader()
     showHeader = partheader.create(headerBox(), innerW, {
       part = part,
       icon = icon,
       listed = #pages.parts(tab) > 1 or tab.add ~= nil,
       note = tab.note,
-      buttons = buttons(),
+      buttons = buttons({ page = page, tab = tab, part = part, icon = icon }, shell, stage.say),
       parts = function(box)
         listParts(page, tab, part.id, onWindow(box))
       end,
@@ -322,6 +328,11 @@ function pageview.create(content, x, w, h, shell)
     if body.show() == false then
       buildBody()
     end
+  end
+
+  -- Whether the preview would now say something else of why its part is hidden.
+  function v.outdated()
+    return stage.outdated()
   end
 
   -- Runs every frame.

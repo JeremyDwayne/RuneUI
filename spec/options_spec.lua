@@ -99,6 +99,23 @@ describe("options", function()
     assert.is_false(r.window.configuring())
   end)
 
+  it("marks the box of a colour while its popup is open", function()
+    local r = rig.create()
+    r.window.open("frames")
+    local function marked()
+      return #rig.all(function(c)
+        return c.rgb == draw.WINDOW.ring and fake.hasHook(c, "ONCLICK")
+      end)
+    end
+    local out = { marked() }
+    rig.click("Lifepoints colour")
+    out[2] = marked()
+    rig.escape()
+    rig.frame()
+    out[3] = marked()
+    assert.are.same({ 0, 1, 0 }, out)
+  end)
+
   it("puts another profile in use from the ribbon and the sidebar, staying on the page", function()
     local r, seen = told()
     local list = r.saved.profiles()
@@ -293,6 +310,22 @@ describe("options", function()
       rig.press(press)
       assert.are.equal(0, tick())
     end
+  end)
+
+  it("keeps saying why a part is hidden, or that it shows, as the game changes", function()
+    local away = true
+    local r = rig.create({
+      barAway = function()
+        return away
+      end,
+    })
+    r.window.open("bars")
+    rig.press("Cast bar")
+    assert.is_true(rig.shows("Hidden: not casting"))
+    away = false
+    r.window.checkPage()
+    rig.frame()
+    assert.is_true(rig.shows("Showing"))
   end)
 
   it("stays closed, with nothing left on the root, while the plugin layer is full", function()

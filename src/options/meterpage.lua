@@ -1,5 +1,6 @@
 -- The Damage meter page.
 local autohide = require("src/settings/autohide")
+local meter = require("src/elements/meter")
 local meterpreview = require("src/options/meterpreview")
 local rows = require("src/options/rows")
 local savedappearance = require("src/settings/savedappearance")
@@ -12,7 +13,7 @@ function meterpage.create(ctx)
   local saved, hudRows = ctx.saved, ctx.hudRows
 
   local function sections()
-    local text = textrows.element(ctx, { meterRate = "seconds", meterTotal = "smallSeconds" })
+    local text = textrows.element(ctx, { meterRate = "seconds", meterTotal = "smallSeconds" }, meter.TEXT_RGB)
     return {
       layout = {
         hudRows.number("Width", "meterWidth", savedappearance.METER_WIDTH),

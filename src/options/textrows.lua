@@ -4,7 +4,8 @@
 -- The makers here take a source, which says what the texts are:
 --
 -- appearance                        the saved appearance, whose font, text size and text colour the texts follow
--- font, colour                      optional, the part's own, or "hud" to follow those
+-- font                              optional, the part's own, or "hud" to follow that one
+-- colourOf(id)                      optional, the rgb text id draws in with none of its own, nil for the text colour
 -- get(id)                           the setting of the text called id
 -- set(id, field, value, unsaved)    saves one field of it
 -- points(id, step)                  its size while it follows the text size, step points from what it was made for
@@ -17,6 +18,8 @@ local tileicon = require("src/settings/tileicon")
 local textrows = {}
 
 local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Outside" } }
+-- The colours of a text that draws in one of its part's until it has its own.
+local DEFAULT_COLOURS = { { id = labels.COLOURS[1].id, label = "Default" }, table.unpack(labels.COLOURS, 2) }
 local OFF = { id = "off", label = "Off" }
 local BAR = { id = "bar", label = "Inherit (Bar)" }
 local OWN = { BAR, { id = "on", label = "On" }, OFF }
@@ -26,7 +29,7 @@ local OWN = { BAR, { id = "on", label = "On" }, OFF }
 function textrows.over(source)
   local appearance = source.appearance
   local family = style.ownOr(source.font or "hud", appearance.font)
-  local rgb = (style.textRgb(style.ownOr(source.colour or "hud", appearance.textColour)))
+  local textRgb = (style.textRgb(appearance.textColour))
 
   -- How big text id draws now.
   local function points(id)
@@ -36,7 +39,7 @@ function textrows.over(source)
 
   -- The rows for where text id sits, how big it is and its colour.
   local function settingRows(id, options)
-    local setting = source.get(id)
+    local setting, partRgb = source.get(id), source.colourOf and source.colourOf(id)
     options = options or {}
     local over = rows.over(function(field)
       return source.get(id)[field]
@@ -79,8 +82,8 @@ function textrows.over(source)
             end,
           },
         }),
-        over.colour("Text colour", "colour", labels.COLOURS, function(value)
-          return labels.rgb(value) or rgb
+        over.colour("Text colour", "colour", partRgb and DEFAULT_COLOURS or labels.COLOURS, function(value)
+          return labels.rgb(value) or partRgb or textRgb
         end),
         over.tick("Inherit size from Global", "size", {
           get = function()
@@ -141,8 +144,8 @@ function textrows.over(source)
 end
 
 -- textrows.over for the texts saved with the appearance. roles names the src/settings/style role each draws in by id,
--- body for one it leaves out.
-function textrows.element(ctx, roles)
+-- body for one it leaves out, and colours, optional, has the rgb of each that draws in one of its own.
+function textrows.element(ctx, roles, colours)
   local saved = ctx.saved
   return textrows.over({
     appearance = saved.appearance(),
@@ -152,6 +155,9 @@ function textrows.element(ctx, roles)
     set = ctx.saves("setElementLabel"),
     points = function(id, step)
       return style.ROLES[roles[id] or "body"] + step
+    end,
+    colourOf = function(id)
+      return colours and colours[id]
     end,
   })
 end

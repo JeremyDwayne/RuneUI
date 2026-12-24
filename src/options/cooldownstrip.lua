@@ -23,6 +23,9 @@ local MAIN = {
   buff = { text = "22", left = 22, full = 30, fill = 22 / 30 },
   stacks = { key = "necrosis", count = 8, max = 12, gold = 6, notch = 6 },
 }
+-- What the icon being set shows once its Cooldown text is what the player set last.
+local COOLING =
+  { ready = false, passive = true, remaining = 24, cooldown = 44, count = MAIN.count, stacks = MAIN.stacks }
 -- What the others show in turn: cooling, ready under the global cooldown's wipe, an effect running out and ready.
 local TURNS = {
   { ready = false, passive = true, remaining = 24, cooldown = 44 },
@@ -49,17 +52,24 @@ local function mainOf(models, keys, key)
   return first
 end
 
--- What the ith model of a strip shows as an icon, isMain being whether it is the one that shows MAIN, and locked
--- whether the player cannot use its ability.
-local function asIcon(model, i, isMain, locked)
+-- What the ith model of a strip shows as an icon, isMain being whether it is the one that shows MAIN, setting the id of
+-- the text the player set for it last, or nil, and locked whether the player cannot use its ability.
+local function asIcon(model, i, isMain, setting, locked)
   -- The first icon mostly shows MAIN, so the turns start at the second.
-  local state = locked and samplefight.LOCKED or isMain and MAIN or TURNS[(i - 2) % #TURNS + 1]
+  local state = TURNS[(i - 2) % #TURNS + 1]
+  if locked then
+    state = samplefight.LOCKED
+  elseif isMain then
+    state = setting == "seconds" and COOLING or MAIN
+  end
   local tile = samplefight.tile(model, state)
   if tile ~= model then
     tile.keybind = KEYBINDS[(i - 1) % #KEYBINDS + 1]
     tile.debuff = buffmatch.DEBUFFS[model.key] and DEBUFF or nil
     -- A time takes the place of an item's name.
-    tile.buff = not model.item and state.buff or nil
+    if model.item and setting ~= "buff" then
+      tile.buff = nil
+    end
   end
   return tile
 end
@@ -82,7 +92,8 @@ local function sample(stage, keys, key, asBars)
     if asBars then
       tiles[i] = asBar(model, i, i == main)
     else
-      tiles[i] = asIcon(model, i, i == main, icons.locked(keys[i]) or icons.gone(keys[i]))
+      local setting = keys[i] == key and icons.textSet(key) or nil
+      tiles[i] = asIcon(model, i, i == main, setting, icons.locked(keys[i]) or icons.gone(keys[i]))
     end
   end
   return tiles
@@ -136,14 +147,13 @@ end
 
 function cooldownstrip.create(layer, stage)
   local ctx, part = stage.ctx, stage.part
-  local under = draw.new(ui.Layer, layer)
-  draw.size(under, stage.w, stage.h)
-  local strip = iconstrip.create(under, stage, drawer(under, stage))
+  local strip = iconstrip.create(layer, stage, drawer(layer, stage))
   local lists = {}
   for i, picker in ipairs(part.icons.pickers) do
-    lists[i] = controls.choices(layer, X + (i - 1) * (LIST_W + GAP), Y, LIST_W, LIST_H, picker.choices, picker.set)
+    local x = X + (i - 1) * (LIST_W + GAP)
+    lists[i] = controls.choices(stage.over, x, Y, LIST_W, LIST_H, picker.choices, picker.set)
   end
-  local clear = controls.button(layer, "Clear", 0, Y, CLEAR_W, LIST_H, "dark", function()
+  local clear = controls.button(stage.over, "Clear", 0, Y, CLEAR_W, LIST_H, "dark", function()
     ctx.confirm({
       title = "Clear " .. part.label .. "?",
       body = part.icons.clear.body,

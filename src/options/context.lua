@@ -23,6 +23,7 @@ local context = {}
 --
 -- unlocks                  needsFor(key), what the player still needs for an ability, or nil
 -- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
+-- elements                 that view's elements by name, but for one not made yet
 -- history()                opens the fight history
 --
 -- From src/options/options:

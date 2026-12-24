@@ -1,14 +1,18 @@
 -- Every setting of src/options/pages, found by walking the rows its parts give.
 local fake = require("spec/support/fake_ui")
 local form = require("src/ui/form")
+local pages = require("src/options/pages")
 local rig = require("spec/support/optionsrig")
 local samples = require("spec/support/samples")
+local search = require("src/options/search")
 local sections = require("src/options/sections")
+local settingsearch = require("src/options/settingsearch")
 local util = require("src/lib/util")
 
--- Runs check(row, value, section, icon) for each setting of part, with those that would change nothing, and each of its
--- others, putting it back after each. Those behind a gear come after the one that has it, turned on. A part with icons
--- goes twice, the second time as timer bars, and both times with the settings of its first icon after its own.
+-- Runs check(row, value, path, at) for each setting of part and each of its others, putting it back after each. Those
+-- behind a gear come after the one that has it, turned on, and their path starts with its own. at is { mode, icon,
+-- section, shown }: a part with icons goes twice, in mode "icons" and then "bars", both times with the settings of its
+-- first icon after its own, and shown is false for what the page leaves out, as it would change nothing.
 local function try(part, check)
   local function visit(row, ...)
     local by = row.raw or row
@@ -18,64 +22,66 @@ local function try(part, check)
       by.set(was)
     end
   end
-  local function all(list, ...)
+  local function all(list, under, at)
     for _, row in ipairs(util.flat(list)) do
-      local was = row.get and row.get()
+      local was, path = row.get and row.get(), under .. row.label
+      local here = setmetatable({ shown = at.shown and not row.idle }, { __index = at })
       if row.get ~= nil then
-        visit(row, ...)
+        visit(row, path, here)
       end
       if row.health ~= nil then
-        visit({ kind = "health", label = row.label, get = row.health.get, set = row.health.set }, ...)
+        visit({ kind = "health", label = row.label, get = row.health.get, set = row.health.set }, path, here)
       end
       if row.gear ~= nil then
-        if was == false or was == "off" then
+        if was == false or was == "off" or row.kind == "pick" and was == "bar" then
           row.set(row.kind == "tick" or row.choices[2].id)
         end
-        all(row.gear(), ...)
+        all(row.gear(), path .. ": ", here)
         if row.get ~= nil and row.get() ~= was then
           row.set(was)
         end
       end
     end
   end
-  for _, mode in ipairs(part.icons and { "icons", "bars" } or { false }) do
-    if mode then
+  for _, mode in ipairs(part.icons and { "icons", "bars" } or { "" }) do
+    if part.icons then
       part.sections().layout[1].set(mode)
     end
     for _, icon in ipairs({ false, part.icons and part.icons.list()[1] }) do
       for _, section in ipairs(sections.LIST) do
-        all(part.sections(icon or nil)[section.id] or {}, section.id, icon or nil)
+        local at = { mode = mode, icon = icon or nil, section = section.id, shown = true }
+        all(part.sections(at.icon)[section.id] or {}, "", at)
       end
     end
   end
 end
 
--- The settings whose change a preview does not show, on every part or on the one named, besides those for when a part
--- shows: flashes, where things go on the HUD, and what the samples have no case of.
+-- The paths of the settings whose change a preview does not show, besides those for when a part shows: flashes, where
+-- things go on the HUD, and what the samples have no case of.
 local UNSEEN = {}
-for _, name in ipairs({
+for _, path in ipairs({
   "Expiring flash",
   "Ready flash",
   "Frames per column",
-  "combatBuffs Grow direction",
-  "major Grow direction",
+  "Grow direction",
   "Group with stack bars",
   "Icons per row",
+  "Bars per column",
   "Match width",
   "Rows",
   "Sort by time",
   "Wrap",
-  "ammoText Text align",
-  "Colour",
+  "Text align",
   "Colour by",
+  "Colour by value: Colour",
   "Target debuff duration",
-  "Necromancy",
-  "Ranged",
-  "Magic",
-  "Melee",
-  "Defensive",
+  "Combat style colours: Necromancy",
+  "Combat style colours: Ranged",
+  "Combat style colours: Magic",
+  "Combat style colours: Melee",
+  "Combat style colours: Defensive",
 }) do
-  UNSEEN[name] = true
+  UNSEEN[path] = true
 end
 
 describe("options pages", function()
@@ -223,6 +229,30 @@ describe("options pages", function()
     assert.are.same({}, names("glows"))
   end)
 
+  it("finds every setting by its name, those that wait on a choice or are for one icon too", function()
+    local rows, names, lost = settingsearch.finder(pages.create(ctx), function() end).rows, {}, {}
+    local function look(list)
+      for _, row in ipairs(util.flat(list)) do
+        if (row.get or row.gear or row.press) and not row.link then
+          names[row.label] = true
+          look(row.gear and row.gear() or {})
+        end
+      end
+    end
+    for _, at in ipairs(parts) do
+      for _, icon in ipairs({ false, table.unpack(at.part.icons and at.part.icons.list() or {}) }) do
+        for _, list in pairs(at.part.sections(icon or nil)) do
+          look(list)
+        end
+      end
+    end
+    for name in pairs(names) do
+      lost[name] = #search.find(rows, name) == 0 or nil
+    end
+    -- What puts back an enemy hidden or a picture changed is not there until the player has done that.
+    assert.are.same({ ["Hidden enemies"] = true, ["Original icon"] = true }, lost)
+  end)
+
   it("follows what it inherits until it has its own, and again once Inherit is picked", function()
     local function border(icon)
       return (listed(part("combatBuffs").sections(icon).style)).Border
@@ -238,6 +268,22 @@ describe("options pages", function()
     assert.are.equal(border().rgbOf("gold"), border(101).rgbOf(border(101).get()))
   end)
 
+  it("says a text's colour comes from Global settings only where it does", function()
+    -- The first choice of a text's colour, and the colour it stands for.
+    local function follows(id, label)
+      local colour = listed(listed(part(id).sections().text)[label].gear())["Text colour"]
+      return { colour.choices[1].label, colour.rgbOf(colour.choices[1].id) }
+    end
+    saved.setAppearance("textColour", "yellow")
+    assert.are.same({ "Inherit (Global)", 0xffea00 }, follows("major", "Cooldown text"))
+    assert.are.same({ "Default", ctx.hudLook().highlights.run.rgb }, follows("major", "Duration text"))
+    assert.are.same({ "Default", 0xffffff }, follows("meter", "Name text"))
+    assert.are.same({ "Default", 0xffd24a }, follows("meter", "Rate text"))
+    assert.are.same({ "Inherit (Global)", 0xffea00 }, follows("duo", "Name text"))
+    saved.setPartyTier("duo", "textColour", "white")
+    assert.are.same({ "Default", 0xffffff }, follows("duo", "Name text"))
+  end)
+
   it("shows each change in the preview, or is one of the few it cannot", function()
     local wrong, seen, groups = {}, {}, {}
     for _, at in ipairs(parts) do
@@ -250,22 +296,23 @@ describe("options pages", function()
           ctx = ctx,
           part = at.part,
           say = function() end,
+          over = fake.component(),
         })
         local function writes(icon)
           fake.writes = 0
           picture.show(icon)
           return fake.writes
         end
-        try(at.part, function(row, value, section, icon)
-          local name = id .. (icon and " icon " or " ") .. row.label
+        try(at.part, function(row, value, path, where)
+          local name = table.concat({ id, where.mode, where.icon and "icon" or "bar", path }, " ")
           -- Trying Text size before it left the text with Global's size as its own.
-          local same = row.idle or row.label == "Inherit size from Global"
-          if section ~= "visibility" and not same and not seen[name] then
-            writes(icon)
-            local steady = writes(icon)
+          local tried = seen[name] or row.label == "Inherit size from Global"
+          if where.section ~= "visibility" and where.shown and not tried then
+            writes(where.icon)
+            local steady = writes(where.icon)
             row.set(value)
-            seen[name] = writes(icon) ~= steady
-            wrong[name] = seen[name] == (UNSEEN[row.label] or UNSEEN[name] or false) or nil
+            seen[name] = writes(where.icon) ~= steady
+            wrong[name] = seen[name] == (UNSEEN[path] or false) or nil
           end
         end)
       end

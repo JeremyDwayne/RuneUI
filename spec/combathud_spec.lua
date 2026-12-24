@@ -140,6 +140,17 @@ describe("combathud", function()
     assert.are.same({ "Player", "Rasial", "82%", "Assault", "1.2s" }, shown())
   end)
 
+  it("says the cast bar has nothing to show between casts alone", function()
+    local combat, _, state = hud(settings.load(fakeStore()), { resourceBars = true, castBar = true })
+    local out = {}
+    for i, casting in ipairs({ false, true, false }) do
+      state.sample = casting
+      combat.update()
+      out[i] = combat.barAway("castbar")
+    end
+    assert.are.same({ true, false, true }, out)
+  end)
+
   -- What the upkeep buffs hang from depends on the player frame, which keeps its bounds while hidden.
   it("asks for the HUD to be placed again as the player frame goes off or on, and not on a steady tick", function()
     local on = { playerFrame = true }

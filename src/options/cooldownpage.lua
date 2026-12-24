@@ -37,6 +37,7 @@ local function sections(ctx, name)
   local textOptions, stacksOptions = timerrows.textOptions(record.timers)
   local background, border = table.unpack(tilelook.rows({
     follow = { background = { id = "default", label = "Default" }, border = GLOBAL },
+    onBar = not asIcons,
     get = function(field)
       return saved.cooldownBar(name)[field]
     end,

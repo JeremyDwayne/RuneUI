@@ -355,7 +355,7 @@ function buffrow.create(root, def, tooltip, info, colour, art)
       e.rgb = t.colourBy ~= "row" and colour ~= nil and colour(m.sprite, t.colourBy, entries and entries[i]) or nil
       e.left, e.full, e.floor, e.missing, e.rank = m.left, m.full, m.floor, m.missing, i
       e.art = artOf(i)
-      e.name, e.labels = e.art and e.art.text or info(m.sprite).name, textOf(e.art).bars
+      e.name, e.labels = t.name and (e.art and e.art.text or info(m.sprite).name) or nil, textOf(e.art).bars
       e.edge, e.debuff = borderOf(i, e.art), isDebuff(m)
       e.mark, e.border, e.width = highlight.alert(bufftimes.upkeep(m), alertOf("alertBorder", i, e.art))
       e.flash = flashOf(i, e.art)

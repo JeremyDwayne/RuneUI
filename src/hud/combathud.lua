@@ -107,7 +107,15 @@ function combathud.create(hud, deps)
   end
 
   -- readsBuffs is whether something here shows what the game's buff and debuff bars hold.
-  local s = { barAway = resources.away, hidden = bars.hidden, readsBuffs = ammo.shown }
+  local s = { hidden = bars.hidden, readsBuffs = ammo.shown }
+
+  -- Whether the resource bar called name had nothing to show at the last redraw, as the cast bar has between casts.
+  function s.barAway(name)
+    if name == "castbar" then
+      return drawn.castbar == nil
+    end
+    return resources.away(name)
+  end
 
   -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
   -- while an action bar holds it. The action bars are read only while the cooldown bars are on.

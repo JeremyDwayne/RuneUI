@@ -52,6 +52,26 @@ describe("one page of the options", function()
     assert.are.same({ true, true }, { rig.shows("Docked"), says("To move it off your target") })
   end)
 
+  it("says nothing of docking the panel while the nameplate is off, as its padlock hides with it", function()
+    local _, saved = open("plates")
+    assert.is_true(rig.shows("Undocked"))
+    saved.setAppearance("targetPlate", false)
+    rig.press("Enemies")
+    rig.press("Target")
+    assert.are.same({ true, false }, { rig.shows("Hide game target panel"), rig.shows("Undocked") })
+  end)
+
+  it("opens the fight history on its list, not on a fight", function()
+    local given = nil
+    open("meter", {
+      history = function(...)
+        given = select("#", ...)
+      end,
+    })
+    rig.press("Fight history")
+    assert.are.equal(0, given)
+  end)
+
   it("counts the enemies hidden by a right click, and shows them all again", function()
     local r, saved = open("plates")
     saved.setNpcHidden("Goblin", true)

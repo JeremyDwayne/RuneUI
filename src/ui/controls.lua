@@ -21,8 +21,8 @@ local FILLS = {
 }
 
 -- A flat button with a centred label that lightens on hover. fill names a FILLS entry, plain when nil. An edged
--- fill draws a 1px edge inside the button's box. onClick takes the click's x and y inside the button. Returns
--- { bg, label, group }: bg is the hit area, and group, a draw.group of every part, moves and hides the button.
+-- fill draws a 1px edge inside the button's box. onClick() runs on a click. Returns { bg, label, group }: bg is the
+-- hit area, and group, a draw.group of every part, moves and hides the button.
 function controls.button(parent, label, x, y, w, h, fill, onClick)
   local colours = FILLS[fill or "plain"]
   local normal = colours[1]
@@ -40,8 +40,8 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
   draw.on(bg, "ONMOUSELEAVE", function()
     draw.set(face, "rgb", normal)
   end)
-  draw.on(bg, "ONCLICK", function(_, cx, cy)
-    onClick(cx, cy)
+  draw.on(bg, "ONCLICK", function()
+    onClick()
   end)
   return { bg = bg, label = t, group = group }
 end
@@ -401,8 +401,8 @@ end
 
 -- An options window choice button at x, y sized w by h: dark with a bronze edge and lighter while hovered, or once
 -- controls.showOption marks it chosen, dark gold with a gold edge. Its frame draws on group, a controls.optionGroup, or
--- on a group of its own. onClick takes the click's x and y inside the button. Returns { bg, label, canvas }: bg is the
--- transparent hit area, which onClick and hover hang from, and canvas the group's.
+-- on a group of its own. onClick() runs on a click. Returns { bg, label, canvas }: bg is the transparent hit area,
+-- which onClick and hover hang from, and canvas the group's.
 function controls.option(parent, label, x, y, w, h, onClick, group)
   group = group or controls.optionGroup(parent)
   local o = { x = x, y = y, w = w, h = h, chosen = false, hovered = false, canvas = group.canvas }
@@ -427,8 +427,8 @@ function controls.option(parent, label, x, y, w, h, onClick, group)
       redrawFrames(group)
     end
   end)
-  draw.on(o.bg, "ONCLICK", function(_, cx, cy)
-    onClick(cx, cy)
+  draw.on(o.bg, "ONCLICK", function()
+    onClick()
   end)
   o.group = group
   return o

@@ -113,7 +113,7 @@ function rig.open(r, pageID)
   return parts, context
 end
 
--- What row could be set to: each entry of a list, both ends of a number, and another value or two for the rest.
+-- What row could be set to: each entry of a list, both ends of a number, and another value or more for the rest.
 function rig.others(row)
   if row.kind == "tick" then
     return { not row.get() }
@@ -126,7 +126,8 @@ function rig.others(row)
     end
     return offered
   elseif row.kind == "colour" then
-    return { row.choices[#row.choices].id, row.choices[1].id }
+    -- The last draws as the first does where it is Auto.
+    return { row.choices[#row.choices - 1].id, row.choices[#row.choices].id, row.choices[1].id }
   elseif row.kind == "health" then
     return { samples.byHealth({ { 100, "green" }, { 50, "red" } }) }
   elseif row.kind == "places" then
