@@ -173,6 +173,8 @@ function minimapicon.create(root, deps)
         deps.moved(d.lock, d.spot, d.toX, d.toY)
       else
         deps.open()
+        -- The options can open over the button, which the mouse is then no longer on though it has not moved.
+        hold.cancel()
       end
     end,
     cancel = function()

@@ -32,6 +32,9 @@ describe("minimapicon", function()
     local icon = minimapicon.create(root, {
       open = function()
         calls.opened = calls.opened + 1
+        if calls.window then
+          draw.hitArea(draw.rect(root, 0, 0, 0, 1710, 1041))
+        end
       end,
       box = function()
         return BOX
@@ -101,6 +104,18 @@ describe("minimapicon", function()
     press()
     fake.hook(far, "ONRELEASE")
     assert.are.same({ 1, nil }, { calls.opened, calls.moved })
+  end)
+
+  it("stays hovered after a click with the mouse still on it, unless the options opened over it", function()
+    for _, covered in ipairs({ false, true }) do
+      fake.reset()
+      local icon, calls = shown()
+      calls.window = covered
+      mouse.to(icon.layer.x + 16, icon.layer.y + 16)
+      mouse.down()
+      mouse.up()
+      assert.are.same({ 1, not covered }, { calls.opened, icon.hovered })
+    end
   end)
 
   it("locks to the border when dropped near it and stays where it is dropped away from it", function()
