@@ -34,21 +34,15 @@ function entities.create(root, deps)
     end,
   })
 
-  local function playerEntered(player)
-    if names.add(player) then
-      near(player.name, true)
-    end
-  end
-
   -- A player who has left may no longer give a name, so the one they entered with is used. One who gives no uid
   -- either is found as an entity that has gone.
   local function playerLeft(player)
-    local name = names.remove(player.uid)
+    local name = names.remove("player", player.uid)
     if name ~= nil then
       near(name, false)
       return
     end
-    local gone = names.prune()
+    local gone = names.prune("player")
     for _, left in ipairs(gone) do
       near(left, false)
     end
@@ -59,23 +53,15 @@ function entities.create(root, deps)
 
   local function npcLeft(npc)
     if npc.uid ~= nil then
-      names.removeNpc(npc.uid)
+      names.remove("npc", npc.uid)
     else
-      names.pruneNpcs()
+      names.prune("npc")
     end
   end
 
-  local function holdsPlayer(uid)
-    return names.holds("player", uid)
-  end
-
-  local function holdsNpc(uid)
-    return names.holds("npc", uid)
-  end
-
   local function sync()
-    local players = wants.players and adapter.nearbyPlayers(holdsPlayer) or NONE
-    local npcs = saved.appearance().enemyNames and adapter.nearbyNpcs(holdsNpc) or NONE
+    local players = wants.players and adapter.nearbyPlayers(names.holds) or NONE
+    local npcs = on.enemyNames and adapter.nearbyNpcs(names.holds) or NONE
     local entered, left = names.sync(players, npcs)
     for _, name in ipairs(entered) do
       near(name, true)
@@ -85,19 +71,11 @@ function entities.create(root, deps)
     end
   end
 
-  if wants.players then
-    for _, player in ipairs(adapter.nearbyPlayers()) do
-      playerEntered(player)
-    end
-  end
-  if on.enemyNames then
-    for _, npc in ipairs(adapter.nearbyNpcs()) do
-      names.addNpc(npc)
-    end
-  end
+  sync()
   Event.PlayerEntityAdded.Subscribe("party", function(e)
-    if wants.players then
-      playerEntered(adapter.entityPlayer(e))
+    local player = wants.players and adapter.entityPlayer(e)
+    if player and names.add(player) then
+      near(player.name, true)
     end
   end)
   Event.PlayerEntityRemoved.Subscribe("party", function(e)

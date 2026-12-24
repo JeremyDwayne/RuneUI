@@ -517,10 +517,9 @@ end
 -- Each member row's cell box on the screen, reused between calls, for groupRowBoxes.
 local rowBoxes, rowBoxPool = {}, {}
 
--- The screen box a cell covering each of rows, the group window's member rows as groupReads lists them, takes, as
--- { x, y, w, h }:
--- from the row's portrait's right edge to its click area's, 2 px inside the click area's height, so the status
--- icon and portrait stay in view. A row that does not read, or does not sit wholly in the list's visible area,
+-- The screen box, { x, y, w, h }, of a cell over each of rows, the group window's member rows as groupReads lists
+-- them. It runs from the right of the row's portrait to the right of its click area, 2 px inside that area's height, so
+-- the status icon and portrait stay in view. A row that does not read, or is not wholly in the list's visible area,
 -- gets false. The list and its boxes are reused between calls.
 function adapter.groupRowBoxes(rows)
   local count = #rows
@@ -552,8 +551,7 @@ end
 -- Counts a window tab among a frame's tab strip children, for groupFrame.
 local tabCount = 0
 local function countTab(child)
-  local sprite = read(child, "spriteID")
-  if sprite ~= nil and (sprite == interfaces.TAB_SELECTED or sprite == interfaces.TAB_UNSELECTED) then
+  if interfaces.TAB_SPRITES[read(child, "spriteID")] then
     tabCount = tabCount + 1
   end
   return false
@@ -618,6 +616,8 @@ function adapter.groupButtons()
   return buttons
 end
 
+-- The right click menu --------------------------------------------------------------------------------------
+
 -- The member row whose Set team entry an Event.MiniMenuEntryAdded payload carries, or nil for any other entry.
 function adapter.groupRowEntry(e)
   local data = read(read(e, "entry"), "componentData")
@@ -661,6 +661,8 @@ function adapter.addMenuEntry(e, text, action, arg)
   end
 end
 
+-- Players and NPCs in view ----------------------------------------------------------------------------------
+
 local function allPlayers()
   return PlayerList.All()
 end
@@ -670,13 +672,13 @@ local function playerOf(entity)
   return { entity = entity, name = read(entity, "displayName"), uid = read(entity, "uid") }
 end
 
--- Each entity all lists as describe gives it, but for those whose uid known(uid) holds, which cost one read.
-local function nearby(all, describe, known)
+-- Each entity all lists as describe gives it, but for those known(kind, uid) holds, which cost one read.
+local function nearby(all, describe, kind, known)
   local out = {}
   local ok, entities = pcall(all)
   if ok and type(entities) == "table" then
     for _, entity in ipairs(entities) do
-      if known == nil or not known(read(entity, "uid")) then
+      if not known(kind, read(entity, "uid")) then
         out[#out + 1] = describe(entity)
       end
     end
@@ -684,10 +686,10 @@ local function nearby(all, describe, known)
   return out
 end
 
--- Every player in view as { entity, name, uid }, but for those known(uid) holds when given. Read at load, then
--- every few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
+-- Every player in view as { entity, name, uid }, but for those known("player", uid) holds. Read at load, then every
+-- few ticks for what Event.PlayerEntityAdded and PlayerEntityRemoved missed, as a teleport can.
 function adapter.nearbyPlayers(known)
-  return nearby(allPlayers, playerOf, known)
+  return nearby(allPlayers, playerOf, "player", known)
 end
 
 -- The player in an Event.PlayerEntityAdded or PlayerEntityRemoved payload, as { entity, name, uid }.
@@ -714,9 +716,9 @@ local function npcOf(entity)
   }
 end
 
--- Every NPC in view as npcOf gives it, but for those known(uid) holds when given, read as nearbyPlayers is.
+-- Every NPC in view as npcOf gives it, but for those known("npc", uid) holds, read as nearbyPlayers is.
 function adapter.nearbyNpcs(known)
-  return nearby(allNpcs, npcOf, known)
+  return nearby(allNpcs, npcOf, "npc", known)
 end
 
 -- The NPC in an Event.NPCEntityAdded or NPCEntityRemoved payload, as npcOf gives it.
@@ -724,7 +726,7 @@ function adapter.entityNpc(e)
   return npcOf(e.npcEntity)
 end
 
--- Nameplates ------------------------------------------------------------------------------------------------
+-- Nameplates, the target's panel and the rest of the screen -------------------------------------------------
 
 -- The x and z of the tile a player or NPC entity stands on, or nil once it is gone. Runs for every tracked NPC each
 -- server tick while NPC names are shown.

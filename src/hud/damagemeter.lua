@@ -150,7 +150,7 @@ function damagemeter.create(hud, top, deps)
 
   function s.destroy()
     list.close()
-    history.destroy()
+    history.close()
     element.destroy()
   end
 

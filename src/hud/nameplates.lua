@@ -87,6 +87,7 @@ function nameplates.create(root, deps)
   local n = {}
   local players = roster()
   local npcs = roster()
+  local rosters = { player = players, npc = npcs }
   local spare = {}
   -- The relation of each listed name, by party.key.
   local kinds = {}
@@ -136,9 +137,9 @@ function nameplates.create(root, deps)
     return new and entry ~= nil
   end
 
-  -- Drops the player with uid. Returns their name, or nil when none has it.
-  function n.remove(uid)
-    local entry = retire(removeFrom(players, uid))
+  -- Drops the "player" or "npc" with uid. Returns its name, or nil when none has it.
+  function n.remove(kind, uid)
+    local entry = retire(removeFrom(rosters[kind], uid))
     return entry and entry.name
   end
 
@@ -154,26 +155,12 @@ function nameplates.create(root, deps)
     end
   end
 
-  function n.removeNpc(uid)
-    retire(removeFrom(npcs, uid))
-  end
-
-  function n.pruneNpcs()
-    for i = #npcs.list, 1, -1 do
-      local entry = npcs.list[i]
-      if not deps.valid(entry.entity) then
-        n.removeNpc(entry.uid)
-      end
-    end
-  end
-
-  -- Drops every player whose entity has gone, for one leaving whose uid did not read. Returns their names.
-  function n.prune()
-    local gone = {}
-    for i = #players.list, 1, -1 do
-      local entry = players.list[i]
-      if not deps.valid(entry.entity) then
-        gone[#gone + 1] = n.remove(entry.uid)
+  -- Drops every "player" or "npc" whose entity has gone, for one leaving whose uid did not read. Returns their names.
+  function n.prune(kind)
+    local gone, list = {}, rosters[kind].list
+    for i = #list, 1, -1 do
+      if not deps.valid(list[i].entity) then
+        gone[#gone + 1] = n.remove(kind, list[i].uid)
       end
     end
     return gone
@@ -181,7 +168,7 @@ function nameplates.create(root, deps)
 
   -- Whether the "player" or "npc" with uid is tracked by an entity still in the world.
   function n.holds(kind, uid)
-    local entry = uid ~= nil and (kind == "npc" and npcs or players).byUID[uid]
+    local entry = uid ~= nil and rosters[kind].byUID[uid]
     return entry ~= nil and entry ~= false and deps.valid(entry.entity)
   end
 
@@ -197,8 +184,8 @@ function nameplates.create(root, deps)
     for _, npc in ipairs(seenNpcs) do
       n.addNpc(npc)
     end
-    n.pruneNpcs()
-    return entered, n.prune()
+    n.prune("npc")
+    return entered, n.prune("player")
   end
 
   local bossName = nil

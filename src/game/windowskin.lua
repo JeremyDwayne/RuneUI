@@ -16,12 +16,6 @@ local windowskin = {}
 
 -- Dynamic children of a component number fewer than this, so its combined id * KEY + dynamic keys a sprite.
 local KEY = 4096
--- A tab's background sprites, selected and not, the only sprites under a window's tabs static that fade.
-local TAB_SPRITES = {}
-for _, sprite in ipairs({ interfaces.TAB_SELECTED, interfaces.TAB_UNSELECTED }) do
-  TAB_SPRITES[sprite] = true
-end
-
 -- The windows that draw their own frame.
 local OWN = {}
 for _, frame in ipairs(windowframes) do
@@ -49,10 +43,9 @@ local trim = nil
 -- The rgb of the lines wanted round every window, the rgb wanted over its background and that one's alpha. Each rgb is
 -- nil for the game's own look.
 local lineRgb, washRgb, washAlpha = nil, nil, nil
--- Every window's opacity in percent, each window's own by name, and whether any window is below 100.
+-- Every window's opacity in percent, and each window's own by name.
 local globalOpacity = 100
 local opacities = {}
-local fading = false
 -- Whether every window is in the game's look, so there is nothing to keep restyled.
 local idle = true
 -- Frames restyled since every window was last in the game's look, by name, so closed ones are put back too.
@@ -82,26 +75,22 @@ local function component(part, category, dynamic)
   return interfaces.component(part >> 16, part & 0xFFFF, category, dynamic)
 end
 
--- What paintChild writes to one static's sprites: its rgb, nil to leave the game's, and for a static that fades
--- the static, the sprites that fade, nil for every one, and the share of each one's own alpha to draw at, nil to
--- put each original back. Reused, so painting allocates nothing per sprite.
-local target = {}
-
--- Writes target's look to child when it is a sprite, which reads a number spriteID, -1 while a lock blanks it.
-local function paintChild(_, child, _, dynamic)
+-- Writes look, as paintStatic takes it, to child when it is a sprite, which reads a number spriteID, -1 while a lock
+-- blanks it.
+local function paintChild(_, child, _, dynamic, look)
   local sprite = read(child, "spriteID")
   if type(sprite) ~= "number" then
     return
   end
-  if target.rgb ~= nil and read(child, "rgb") ~= target.rgb then
-    write(child, "rgb", target.rgb)
+  if look.rgb ~= nil and read(child, "rgb") ~= look.rgb then
+    write(child, "rgb", look.rgb)
   end
-  if not target.fades or math.type(dynamic) ~= "integer" then
+  if not look.fades or math.type(dynamic) ~= "integer" then
     return
   end
   -- Only the listed sprites fade, but a restore puts back every one faded, whatever sprite it shows now.
-  local key = target.id * KEY + dynamic
-  if target.sprites and not target.sprites[sprite] and (target.alpha ~= nil or originals[key] == nil) then
+  local key = look.id * KEY + dynamic
+  if look.sprites and not look.sprites[sprite] and (look.alpha ~= nil or originals[key] == nil) then
     return
   end
   local alpha = read(child, "alpha")
@@ -111,10 +100,10 @@ local function paintChild(_, child, _, dynamic)
     original = alpha or 1
   end
   local want = original
-  if target.alpha == nil then
+  if look.alpha == nil then
     originals[key], written[key] = nil, nil
   else
-    want = original * target.alpha
+    want = original * look.alpha
     originals[key], written[key] = original, want
   end
   if alpha == nil or math.abs(alpha - want) > EPSILON then
@@ -141,14 +130,10 @@ local function opacityOf(frame)
   return percent and percent < 100 and percent or nil
 end
 
--- Paints the sprites of combinedID, one of frame's statics, in rgb, fading those in sprites, or all when nil, to
--- share.
-local function paintStatic(combinedID, rgb, fades, sprites, share)
-  local c = component(combinedID)
-  if c ~= nil then
-    target.rgb, target.id, target.fades, target.sprites, target.alpha = rgb, combinedID, fades, sprites, share
-    interfaces.eachChild(c, "", paintChild)
-  end
+-- Paints the sprites of look.id, one of a frame's statics, in look.rgb, nil to leave the game's. With look.fades each
+-- draws at look.alpha of its own alpha, nil to put that back, or only those in look.sprites where it is given.
+local function paintStatic(look)
+  interfaces.eachChild(component(look.id), "", paintChild, look)
 end
 
 -- Whether child, a sprite of one of frame's statics whose own alpha is given, is on screen. A window the game shows
@@ -244,12 +229,14 @@ local function paint(frame)
   local frameTint = lineRgb and DARK_FRAME or NO_TINT
   local coloured = washRgb ~= nil and not frame.covered
   local backgroundTint = coloured and DARK_BACKGROUND or alpha and FADED or NO_TINT
-  paintStatic(frame.background, backgroundTint, true, nil, alpha)
-  paintStatic(frame.border, frameTint, false)
+  paintStatic({ id = frame.background, rgb = backgroundTint, fades = true, alpha = alpha })
+  paintStatic({ id = frame.border, rgb = frameTint })
   if frame.tabs ~= nil then
-    paintStatic(frame.tabs, frameTint, true, nil, alpha)
-    -- The game's own curve: a tab fades half again as fast as the background, and no lower than half.
-    paintStatic(frame.tabs + 1, nil, true, TAB_SPRITES, percent and math.max(50, (3 * percent - 100) / 2) / 100)
+    paintStatic({ id = frame.tabs, rgb = frameTint, fades = true, alpha = alpha })
+    -- Under the static after, only a tab's background fades. The game's own curve: half again as fast as the window's
+    -- background, and no lower than half.
+    local tabAlpha = percent and math.max(50, (3 * percent - 100) / 2) / 100
+    paintStatic({ id = frame.tabs + 1, fades = true, sprites = interfaces.TAB_SPRITES, alpha = tabAlpha })
   end
   drawFrame(frame, true)
   painted[frame.name] = frame
@@ -360,7 +347,7 @@ function windowskin.apply(appearance, saved, equippedStyle, held)
   if parts or global ~= globalOpacity or opacitiesChanged(saved) then
     globalOpacity = global
     opacities = {}
-    fading = global < 100
+    local fading = global < 100
     for name, percent in pairs(saved) do
       opacities[name] = percent
       fading = fading or percent < 100

@@ -65,10 +65,9 @@ local function difference(now, best, format, over, under)
 end
 
 -- deps: { fights = function returning the character's src/settings/savedfights, rate = function returning "dps" or
--- "dpm" }. Returns { open(id), close(), isOpen(), follow(), cancel(), destroy() }: open shows the window with fight
--- id open, or as it was left for nil; follow runs every frame to move a held window or scrollbar thumb and returns
--- before reading the mouse unless one is held; cancel puts a held window back, for Esc, and returns whether one was
--- held.
+-- "dpm" }. Returns { open(id), close(), isOpen(), follow(), cancel() }: open shows the window with fight id open, or as
+-- it was left for nil; follow runs every frame to move a held window or scrollbar thumb and returns before reading the
+-- mouse unless one is held; cancel puts a held window back, for Esc, and returns whether one was held.
 function historywindow.create(parent, deps)
   local window = nil
   local parts = nil
@@ -388,15 +387,6 @@ function historywindow.create(parent, deps)
     end
     parts.bar.cancel()
     return window.cancel()
-  end
-
-  function history.destroy()
-    if window ~= nil then
-      parts.bar.destroy()
-      window.destroy()
-      window = nil
-      parts = nil
-    end
   end
 
   return history

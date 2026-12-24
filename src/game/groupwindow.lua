@@ -1,8 +1,8 @@
 -- Holds the game's group window while the party grid and the sidebar stand in for it. The window stays open and
 -- transparent, its buttons sit under the sidebar's tiles and its member rows under the party cells, so every click
 -- there is the player's own on the game's own button or row. Clicks anywhere else pass it to the world.
--- src/hud/grouphud calls each function every server tick, and each writes only a part that is out of place and puts
--- back what it moved once told to.
+-- src/hud/grouphud calls hold and place every server tick. Each writes only a part that is out of place, and puts back
+-- what it changed once told to.
 local interfaces = require("src/game/interfaces")
 local transparency = require("src/game/transparency")
 
@@ -13,10 +13,9 @@ local write = interfaces.write
 local component = interfaces.component
 local opaque = transparency.opaque
 
--- The group window, held transparent while the party grid and the sidebar stand in for it, so its member rows
--- keep updating, which hidden would stop. The client sets a member's row opaque again as their
--- lifepoints change, so the watch is the window's base and each row's last label, which hold keeps in step with the
--- group.
+-- The group window, held transparent while the party grid and the sidebar stand in for it, so its member rows keep
+-- updating, which hidden would stop. The client sets a member's row opaque again as their lifepoints change, so the
+-- watch is the window's base and each row's last label, which hold keeps in step with the group.
 local groupWatched = { { interfaces.GROUP_BASE } }
 local groupWindow = transparency.hold(interfaces.GROUP_WINDOW, interfaces.GROUP_LAST_STATIC, groupWatched)
 -- Whether each of the window's icon strips, of its other parts and of its frame's was hidden before hold hid it, by
@@ -107,9 +106,9 @@ end
 
 -- Runs each server tick. held is whether the window and its frame are held transparent, with clicks passing the frame
 -- to the world; false restores everything. rows lists its member rows, as src/game/adapter's groupReads does, or none
--- while they are not to be moved, open is whether it is open, and tiles
--- whether the sidebar has tiles over its icon buttons, whose strips are hidden while it has none. The frame's parts
--- beside the content are held only while it is open, as the client insets the content by those it shows on opening.
+-- while they are not to be moved. open is whether it is open, and tiles whether the sidebar has tiles over its icon
+-- buttons, whose strips are hidden while it has none. The frame's parts beside the content are held only while it is
+-- open, as the client insets the content by those it shows on opening.
 function groupwindow.hold(held, rows, open, tiles)
   if held then
     for i, row in ipairs(rows) do
@@ -166,10 +165,9 @@ end
 -- GROUP_SPREAD layer's by its place in that list, and buttons each strip's and button's by static id. nil while the
 -- window is not spread.
 local groupHomes = nil
--- The last spread and placeButtons calls' arguments, for keepPlaces and point to repeat.
-local lastSpread = nil
-local lastColumn = nil
--- A button placeButtons put on a tile and the x it was put at, which keepPlaces watches for the client's layout
+-- Where the parts are wanted, as groupwindow.place was last told: boxes, rows, column and hovered.
+local wanted = {}
+-- A button placeButtons put on a tile and the x it was put at, which keep watches for the client's layout
 -- putting it back. nil while the cursor is off the buttons, when none is wanted in place.
 local watchedButton = nil
 -- The static id of the button under the cursor, nil for none.
@@ -178,10 +176,8 @@ local pointed = nil
 -- its top is above the strip's bottom. Read each time that layout is found.
 local rowPlaces = {}
 
--- The statics placeButtons has on a tile, each with the pass that last placed it, and that pass, which
--- flips each call so a static the column has dropped its tile for is told apart.
+-- The statics placeButtons has on a tile, as { [static] = true }.
 local tiled = {}
-local placePass = false
 
 -- Reads how the client lays out every loaded layer, strip and button, or nil when one does not read.
 local function readGroupHomes()
@@ -195,7 +191,7 @@ local function readGroupHomes()
       return nil
     end
   end
-  local buttons = { interfaces.GROUP_ICON_STRIP.holder, interfaces.GROUP_ICON_STRIP.strip }
+  local buttons = { table.unpack(interfaces.GROUP_ICON_STRIPS) }
   for _, ids in ipairs(interfaces.GROUP_ICON_BUTTONS) do
     buttons[#buttons + 1] = ids[1]
   end
@@ -205,6 +201,15 @@ local function readGroupHomes()
     end
   end
   return homes
+end
+
+-- Puts a button or strip back in the client's own layout.
+local function sendHome(staticID)
+  local c, home = component(interfaces.GROUP_WINDOW, staticID), groupHomes.buttons[staticID]
+  if c ~= nil and home then
+    pcall(interfaces.setLayout, c, home)
+  end
+  tiled[staticID] = nil
 end
 
 -- The box round the first rows of boxes, each a { x, y, w, h } or false, as x, y, w, h. It takes column in
@@ -228,16 +233,11 @@ local function around(boxes, rows, column, wide)
 end
 
 -- Sizes every layer above the group window's click areas and button strips round the party cells, so each row takes
--- clicks where it is put and the window covers no more of the screen than that. boxes is each member row's cell as a
--- { x, y, w, h } screen box or false, for the first rows rows. column is the sidebar's box, taken in only while
--- hovered or while there is no cell. With neither, every part goes back to the layout the client gave it, and nothing
--- is sized while a part's layout does not read, as it could not be put back. Runs each server tick and as the hover
--- changes.
-function groupwindow.spread(boxes, rows, column, hovered)
-  lastSpread = { boxes, rows, column, hovered }
-  if column == nil then
-    lastColumn = nil
-  end
+-- clicks where it is put and the window covers no more of the screen than that. The sidebar's column is taken in only
+-- while hovered or while there is no cell. With neither, every part goes back to the layout the client gave it, and
+-- nothing is sized while a part's layout does not read, as it could not be put back.
+local function spread()
+  local boxes, rows, column, hovered = wanted.boxes, wanted.rows, wanted.column, wanted.hovered
   if column == nil or not hovered then
     watchedButton, pointed = nil, nil
   end
@@ -258,12 +258,8 @@ function groupwindow.spread(boxes, rows, column, hovered)
     end
   end
   if width == nil then
-    for staticID, home in pairs(groupHomes.buttons) do
-      local c = component(interfaces.GROUP_WINDOW, staticID)
-      if c ~= nil and home then
-        pcall(interfaces.setLayout, c, home)
-      end
-      tiled[staticID] = nil
+    for staticID in pairs(groupHomes.buttons) do
+      sendHome(staticID)
     end
     groupHomes = nil
   end
@@ -276,6 +272,15 @@ local function placeable(staticID)
   return c ~= nil and groupHomes.buttons[staticID] and read(c, "visibleGlobal") ~= false and c or nil
 end
 
+-- The tile of column over the button with static, or nil.
+local function tileOf(column, static)
+  for _, tile in ipairs(column.tiles) do
+    if tile.static == static then
+      return tile
+    end
+  end
+end
+
 -- The icon strip's x and height in its holder, which has the box of column's band. The client puts every icon button
 -- back in a row along the strip's bottom as it lays the window out, and shows its tooltip there for a frame. So the
 -- strip sits where that row has the button under the cursor on its own tile, and the layout leaves it be. With no such
@@ -283,12 +288,9 @@ end
 local function iconStripBox(column)
   local band = column.band
   local row = pointed ~= nil and rowPlaces[pointed]
-  if row then
-    for _, tile in ipairs(column.tiles) do
-      if tile.static == pointed then
-        return tile.x - band.x - row.x, tile.y - band.y + row.up
-      end
-    end
+  local tile = row and tileOf(column, pointed)
+  if tile then
+    return tile.x - band.x - row.x, tile.y - band.y + row.up
   end
   return band.w - interfaces.GROUP_ICON_STRIP.width, band.h
 end
@@ -311,7 +313,7 @@ local function placeIcons(column)
       local x = tile.x - band.x - left
       pcall(setBox, c, x, tile.y - band.y, tile.w, tile.h)
       -- The one under the cursor stays put through a layout, so another tells of it where there is one.
-      if lastSpread[4] and (watchedButton == nil or watchedButton.static == pointed) then
+      if wanted.hovered and (watchedButton == nil or watchedButton.static == pointed) then
         watchedButton = { static = tile.static, x = x }
       end
     end
@@ -320,31 +322,23 @@ end
 
 -- Moves the group window's icon strip and buttons onto a src/elements/sidebar column while the window is spread,
 -- so a click on a tile lands on the game's own button. A button whose tile has gone returns to the row the client puts
--- them in, as it would otherwise move with its strip under another button's tile. Runs each server tick and as the
--- cursor moves to another button. spread puts them back.
-function groupwindow.placeButtons(column)
-  lastColumn = column
+-- them in, as it would otherwise move with its strip under another button's tile. spread puts them back.
+local function placeButtons(column)
   if groupHomes == nil then
     return
   end
-  placePass = not placePass
   watchedButton = nil
   if column.band ~= nil then
     placeIcons(column)
   end
-  for _, tile in ipairs(column.tiles) do
-    if tile.static ~= nil then
-      tiled[tile.static] = placePass
+  for staticID in pairs(tiled) do
+    if tileOf(column, staticID) == nil then
+      sendHome(staticID)
     end
   end
-  for staticID, pass in pairs(tiled) do
-    if pass ~= placePass then
-      local c = component(interfaces.GROUP_WINDOW, staticID)
-      local home = groupHomes.buttons[staticID]
-      if c ~= nil and home then
-        pcall(interfaces.setLayout, c, home)
-      end
-      tiled[staticID] = nil
+  for _, tile in ipairs(column.tiles) do
+    if tile.static ~= nil then
+      tiled[tile.static] = true
     end
   end
 end
@@ -353,8 +347,8 @@ end
 function groupwindow.point(static)
   if static ~= pointed then
     pointed = static
-    if lastColumn ~= nil then
-      groupwindow.placeButtons(lastColumn)
+    if wanted.column ~= nil then
+      placeButtons(wanted.column)
     end
   end
 end
@@ -376,17 +370,14 @@ end
 -- for a row left alone, and the highest row moved.
 local rowHomes = {}
 local rowsMoved = 0
--- The last placeRows call's arguments, and the first moved row with the x it was put at, which keepPlaces
--- watches for the client's layout putting it back.
-local lastRows = nil
+-- The first moved row with the x it was put at, which keep watches for the client's layout putting it back.
 local watchedRow = nil
 
--- Moves the click area of each of the group window's first rows member rows onto boxes[row], a { x, y, w, h }
--- screen box, so a click, right click or hover there lands on the game's own row. A row with no box, and every
--- row when boxes is nil, goes back where the client had it. Runs each server tick: it reads nothing while no
--- row is moved or wanted, and writes only a click area that is out of place.
-function groupwindow.placeRows(boxes, rows)
-  lastRows = boxes and { boxes, rows } or nil
+-- Moves the click area of each member row onto its box, so a click, right click or hover there lands on the game's own
+-- row. A row with no box, and every row when there are no boxes, goes back where the client had it. Reads nothing while
+-- no row is moved or wanted.
+local function placeRows()
+  local boxes, rows = wanted.boxes, wanted.rows
   watchedRow = nil
   if boxes == nil and rowsMoved == 0 then
     return
@@ -416,6 +407,28 @@ function groupwindow.placeRows(boxes, rows)
   end
 end
 
+-- Puts every part where it is wanted. laidOut is whether the client has just laid the window out, which is when the
+-- places it gives the buttons can be read.
+local function placeAll(laidOut)
+  spread()
+  if wanted.column ~= nil then
+    if laidOut then
+      readRowPlaces(wanted.column)
+    end
+    placeButtons(wanted.column)
+  end
+  placeRows()
+end
+
+-- Runs each server tick. boxes is each member row's party cell as a { x, y, w, h } screen box or false, for the first
+-- rows rows, column the sidebar's box with its tiles, as src/elements/sidebar gives it, and hovered whether the cursor
+-- is on it. The window is sized round them, its rows' click areas go under the cells and its buttons under the tiles.
+-- With no boxes and no column every part goes back where the client had it.
+function groupwindow.place(boxes, rows, column, hovered)
+  wanted.boxes, wanted.rows, wanted.column, wanted.hovered = boxes, rows, column, hovered
+  placeAll(false)
+end
+
 -- Whether c, a game component RuneUI put at x in its parent, is somewhere else.
 local function strayed(c, x)
   return c ~= nil and read(c, "x") ~= x
@@ -431,24 +444,13 @@ end
 
 -- Runs on every rendered frame while member rows are moved or the cursor is on the buttons. The client lays the group
 -- window out again between server ticks, putting each row's click area back in the window, where a right click on a
--- party cell would reach another member, and each button back in its own row. The window is then spread, and its rows
--- and buttons moved, again at once.
+-- party cell would reach another member, and each button back in its own row. Every part is then put back at once.
 local function keepPlaces()
-  if not laidOutAgain() then
-    return
-  end
-  if lastSpread ~= nil then
-    groupwindow.spread(table.unpack(lastSpread, 1, 4))
-  end
-  if lastColumn ~= nil then
-    readRowPlaces(lastColumn)
-    groupwindow.placeButtons(lastColumn)
-  end
-  if passed ~= nil then
-    passGroupClicks(true, passedRows)
-  end
-  if lastRows ~= nil then
-    groupwindow.placeRows(lastRows[1], lastRows[2])
+  if laidOutAgain() then
+    placeAll(true)
+    if passed ~= nil then
+      passGroupClicks(true, passedRows)
+    end
   end
 end
 
@@ -462,8 +464,7 @@ end
 -- Puts the whole window back as the client drew it.
 function groupwindow.restore()
   groupwindow.hold(false)
-  groupwindow.spread(nil)
-  groupwindow.placeRows(nil)
+  groupwindow.place(nil, 0)
 end
 
 return groupwindow

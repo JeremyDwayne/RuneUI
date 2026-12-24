@@ -50,20 +50,15 @@ end
 
 -- Each action bar RuneUI fades, by its number, with components keyed "interface:static" or
 -- "interface:static:category:dynamic":
--- - level is its opacity, away whether its interface could not be read on the last tick, and window its window's
---   statics, which stay while the bar is closed.
+-- - level is its opacity, away whether its interface could not be read last tick, and window its window's statics.
 -- - base holds each component's alpha as the client last set it, written the alpha RuneUI wrote, and hidden whether
 --   each one RuneUI hid was hidden before.
 -- - watch lists the components read each frame, as { interface, static, category, dynamic, key }.
--- - items lists the icon statics that hold an item, counts each one's count mode as the client set it, and noCount is
---   the hidden mode as it reads back.
+-- - items lists the icons that hold an item, counts each one's count mode, and noCount the hidden mode as it reads.
+-- - hovered holds the hover statics the mouse is over, and hold the ticks left after a press on a slot.
 local fades = {}
--- The hover statics of each faded bar the mouse is over, as { [static] = true }, the appearance actionbars.fade
--- last ran with, rendered frames since the last server tick, whether the window resized since the last frame, and
--- the plugin layer while its resize hook is on.
-local hovered = {}
--- Ticks left in each bar's hold after a press on one of its slots, by bar number.
-local held = {}
+-- The appearance actionbars.fade last ran with, rendered frames since the last server tick, whether the window resized
+-- since the last frame, and the plugin layer while its resize hook is on.
 local fadeLook = nil
 local fadeFrames = KEEP_FRAMES
 local resized = false
@@ -162,16 +157,25 @@ local function fadeComponent(fade, key, c, part, check)
   end
 end
 
--- Takes c's alpha as its new base when the client changed it since RuneUI wrote it, and writes base x scale.
-local function refade(fade, key, c, scale)
-  local alpha = read(c, "alpha")
-  local written = fade.written[key]
-  if alpha == nil or (written ~= nil and math.abs(alpha - written) <= EPSILON) then
+-- Fades a static of interfaceID as part and, under one of no slot part, its dynamic children. watched has keepFaded
+-- watch the first of those. check passes to fadeComponent, and is always set for the parts the client resets.
+local function fadeStatic(fade, interfaceID, staticID, part, check, watched)
+  local c = component(interfaceID, staticID)
+  if c == nil then
     return
   end
-  fade.base[key] = alpha
-  fade.written[key] = alpha * scale
-  write(c, "alpha", alpha * scale)
+  local key = interfaceID .. ":" .. staticID
+  fadeComponent(fade, key, c, part, check or barfade.RESET[part])
+  if part ~= "other" then
+    return
+  end
+  interfaces.eachChild(c, key, function(childKey, child, category, dynamic)
+    fadeComponent(fade, childKey, child, part, check)
+    if watched then
+      fade.watch[#fade.watch + 1] = { interfaceID, staticID, category, dynamic, childKey }
+      watched = false
+    end
+  end)
 end
 
 -- The background, border and settings button statics of the window in 1477 holding the bar whose root is root,
@@ -182,38 +186,17 @@ local function windowStatics(root)
   return contentID and { contentID - 2, contentID - 1, contentID + 1 }
 end
 
--- Fades every component of bar at its fade's level: each static and, under a static of no slot part, its
--- dynamic children, then the background, border and settings button of the window holding it. Watches the
--- first child of the window's background and of the main bar's first stat bar. check passes to fadeComponent, and
--- is always set for the parts the client resets.
+-- Fades every component of bar at its fade's level, then the background, border and settings button of the window
+-- holding it. Watches the first child of the window's background and of the main bar's first stat bar.
 local function fadeBar(bar, fade, root, check)
   fade.watch = {}
-  local function fadeChildren(interfaceID, staticID, c, watched)
-    interfaces.eachChild(c, interfaceID .. ":" .. staticID, function(key, child, category, dynamic)
-      fadeComponent(fade, key, child, "other", check)
-      if watched then
-        fade.watch[#fade.watch + 1] = { interfaceID, staticID, category, dynamic, key }
-        watched = false
-      end
-    end)
-  end
   for staticID = 0, bar.last do
-    local c = component(bar.id, staticID)
-    if c ~= nil then
-      local part = barPart(bar, staticID)
-      fadeComponent(fade, bar.id .. ":" .. staticID, c, part, check or barfade.RESET[part])
-      if part == "other" then
-        fadeChildren(bar.id, staticID, c, bar.id == MAIN_BAR and staticID == STAT_BARS[1])
-      end
-    end
+    local watched = bar.id == MAIN_BAR and staticID == STAT_BARS[1]
+    fadeStatic(fade, bar.id, staticID, barPart(bar, staticID), check, watched)
   end
   fade.window = windowStatics(root) or fade.window
   for i, staticID in ipairs(fade.window or {}) do
-    local c = component(WINDOWS, staticID)
-    if c ~= nil then
-      fadeComponent(fade, WINDOWS .. ":" .. staticID, c, "other", check)
-      fadeChildren(WINDOWS, staticID, c, i == 1)
-    end
+    fadeStatic(fade, WINDOWS, staticID, "other", check, i == 1)
   end
   if fade.level < 100 then
     hideCounts(bar, fade)
@@ -241,43 +224,37 @@ local function shellsChanged(fade)
   return false
 end
 
--- Fades the window frame of a faded bar again, and the main bar's stat bars, from the alpha the client gave
--- each component it changed.
-local function refadeShells(bar, fade, root)
-  local _, scale = barfade.state("other", fade.level)
-  local function refadeStatic(interfaceID, staticID)
-    local c = component(interfaceID, staticID)
-    if c ~= nil then
-      refade(fade, interfaceID .. ":" .. staticID, c, scale)
-      interfaces.eachChild(c, interfaceID .. ":" .. staticID, function(key, child)
-        refade(fade, key, child, scale)
-      end)
-    end
+-- Fades the window frame of bar number i again, and the main bar's stat bars, from the alpha the client gave each
+-- component it changed. Does nothing for a bar that is closed or shows in full.
+local function refadeShells(i, fade)
+  local bar = ACTION_BARS[i]
+  local root = fade.level < 100 and component(bar.id, 0)
+  if not root then
+    return
   end
   if bar.id == MAIN_BAR then
     for _, staticID in ipairs(STAT_BARS) do
-      refadeStatic(MAIN_BAR, staticID)
+      fadeStatic(fade, MAIN_BAR, staticID, "other", true)
     end
   end
   for _, staticID in ipairs(windowStatics(root) or {}) do
-    refadeStatic(WINDOWS, staticID)
+    fadeStatic(fade, WINDOWS, staticID, "other", true)
   end
 end
 
 -- Drops each static of bar number i that the mouse left without RuneUI seeing its ONMOUSELEAVE, or that closed.
-local function dropLeft(i)
-  local bar = ACTION_BARS[i]
-  for staticID in pairs(hovered[i]) do
-    if read(component(bar.id, staticID), "isMouseOver") ~= true then
-      hovered[i][staticID] = nil
+local function dropLeft(i, fade)
+  for staticID in pairs(fade.hovered) do
+    if read(component(ACTION_BARS[i].id, staticID), "isMouseOver") ~= true then
+      fade.hovered[staticID] = nil
     end
   end
 end
 
 -- Whether the mouse is over any faded bar.
 local function anyHovered()
-  for _, statics in pairs(hovered) do
-    if next(statics) ~= nil then
+  for _, fade in pairs(fades) do
+    if next(fade.hovered) ~= nil then
       return true
     end
   end
@@ -288,17 +265,18 @@ end
 -- once the mouse is over any of bar i's hover statics or none. A leave during the bar's hold is left for the
 -- tick the hold ends on.
 local function hover(i, staticID, over)
-  if fades[i] == nil or (not over and (held[i] or 0) > 0) then
+  local bar = fades[i]
+  if bar == nil or (not over and bar.hold > 0) then
     return
   end
-  local was = next(hovered[i]) ~= nil
-  hovered[i][staticID] = over or nil
-  if (next(hovered[i]) ~= nil) == was then
+  local was = next(bar.hovered) ~= nil
+  bar.hovered[staticID] = over or nil
+  if (next(bar.hovered) ~= nil) == was then
     return
   end
   local any = anyHovered()
   for j, fade in pairs(fades) do
-    local level = barfade.level(fadeLook, j, next(hovered[j]) ~= nil, any)
+    local level = barfade.level(fadeLook, j, next(fade.hovered) ~= nil, any)
     if level ~= fade.level then
       fade.level = level
       local root = component(ACTION_BARS[j].id, 0)
@@ -327,9 +305,8 @@ end
 -- Subscribes or unsubscribes the mouse over, leave and press hooks on bar number i's hover statics. A press
 -- starts the bar's hold.
 local function hoverHooks(i, on)
-  local bar = ACTION_BARS[i]
-  hovered[i] = {}
-  held[i] = nil
+  local bar, fade = ACTION_BARS[i], fades[i]
+  fade.hovered, fade.hold = {}, 0
   for _, staticID in ipairs(bar.hoverStatics) do
     local c = component(bar.id, staticID)
     for hook, over in pairs(HOVER_HOOKS) do
@@ -338,7 +315,7 @@ local function hoverHooks(i, on)
       end)
     end
     hookGame(c, "ONCLICK", on and function()
-      held[i] = HOLD_TICKS
+      fade.hold = HOLD_TICKS
     end)
   end
 end
@@ -347,15 +324,11 @@ end
 local function resizeHook()
   if next(fades) ~= nil and resizeLayer == nil then
     resizeLayer = component(interfaces.PLUGIN_LAYER)
-    pcall(function()
-      resizeLayer:Subscribe(ui.Hook.ONRESIZE, FADE_HOOK, function()
-        resized = true
-      end)
+    hookGame(resizeLayer, "ONRESIZE", function()
+      resized = true
     end)
   elseif next(fades) == nil and resizeLayer ~= nil then
-    pcall(function()
-      resizeLayer:Unsubscribe(ui.Hook.ONRESIZE, FADE_HOOK)
-    end)
+    hookGame(resizeLayer, "ONRESIZE")
     resizeLayer = nil
   end
 end
@@ -366,11 +339,11 @@ end
 function actionbars.fade(appearance)
   fadeLook = appearance
   fadeFrames = 0
-  for i in pairs(fades) do
-    if (held[i] or 0) > 0 then
-      held[i] = held[i] - 1
+  for i, fade in pairs(fades) do
+    if fade.hold > 0 then
+      fade.hold = fade.hold - 1
     else
-      dropLeft(i)
+      dropLeft(i, fade)
     end
   end
   local any = anyHovered()
@@ -384,15 +357,13 @@ function actionbars.fade(appearance)
       end
     else
       local again = fade ~= nil and (fade.away or rebuilt(bar, fade, root))
-      if fade == nil then
-        fade = { level = 100, base = {}, written = {}, hidden = {}, watch = {}, items = {}, counts = {} }
+      if fade == nil or again then
+        fade = fade or { level = 100, base = {}, written = {}, hidden = {}, watch = {}, items = {}, counts = {} }
         fades[i] = fade
-        hoverHooks(i, true)
-      elseif again then
         hoverHooks(i, true)
       end
       findItems(bar, fade)
-      local level = barfade.level(appearance, i, next(hovered[i]) ~= nil, any)
+      local level = barfade.level(appearance, i, next(fade.hovered) ~= nil, any)
       if fade.level ~= level or again then
         fade.level = level
         fade.away = nil
@@ -414,10 +385,7 @@ function actionbars.refadeWindows(drew)
     for _, key in ipairs(drew) do
       fade.base[key], fade.written[key] = nil, nil
     end
-    local root = fade.level < 100 and component(ACTION_BARS[i].id, 0)
-    if root then
-      refadeShells(ACTION_BARS[i], fade, root)
-    end
+    refadeShells(i, fade)
   end
 end
 
@@ -429,19 +397,14 @@ function actionbars.keepFaded()
     if fade.level < 100 then
       hideCounts(ACTION_BARS[i], fade)
       if shellsChanged(fade) then
-        local root = component(ACTION_BARS[i].id, 0)
-        if root ~= nil then
-          refadeShells(ACTION_BARS[i], fade, root)
-        end
+        refadeShells(i, fade)
       end
     end
   end
   if resized then
     resized = false
-    local main = fades[1]
-    local root = main ~= nil and main.level < 100 and component(MAIN_BAR, 0)
-    if root then
-      refadeShells(ACTION_BARS[1], main, root)
+    if fades[1] ~= nil then
+      refadeShells(1, fades[1])
     end
   end
   if fadeFrames == KEEP_FRAMES then
@@ -454,7 +417,7 @@ function actionbars.keepFaded()
       for _, part in ipairs(bar.glows) do
         local c = component(bar.id, part[1])
         if c ~= nil then
-          refade(fade, part[2], c, fade.level / 100)
+          fadeComponent(fade, part[2], c, "prayer", true)
         end
       end
     end
@@ -469,8 +432,6 @@ function actionbars.restore()
     hoverHooks(i, false)
   end
   fades = {}
-  hovered = {}
-  held = {}
   resizeHook()
 end
 

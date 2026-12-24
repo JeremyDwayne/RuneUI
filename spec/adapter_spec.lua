@@ -769,6 +769,11 @@ describe("adapter.groupRowBoxes", function()
   end)
 end)
 
+-- Holds no entity, as at load.
+local function none()
+  return false
+end
+
 describe("adapter.nearbyPlayers", function()
   it("lists every player in view with its name and uid, and gives a player entity event's player", function()
     local oakhelm, unnamed = { displayName = "Oakhelm", uid = 7 }, { uid = 8 }
@@ -779,12 +784,12 @@ describe("adapter.nearbyPlayers", function()
     }
     assert.are.same(
       { { entity = oakhelm, name = "Oakhelm", uid = 7 }, { entity = unnamed, uid = 8 } },
-      adapter.nearbyPlayers()
+      adapter.nearbyPlayers(none)
     )
     local brunt = { displayName = "Brunt", uid = 9 }
     assert.are.same({ entity = brunt, name = "Brunt", uid = 9 }, adapter.entityPlayer({ playerEntity = brunt }))
     _G.PlayerList = nil
-    assert.are.same({}, adapter.nearbyPlayers())
+    assert.are.same({}, adapter.nearbyPlayers(none))
   end)
 end)
 
@@ -800,17 +805,17 @@ describe("adapter.nearbyNpcs", function()
     assert.are.same({
       { entity = spider, name = "Mirrorback spider", uid = 3, attackable = true, overlay = 640 },
       { entity = banker, name = "Banker", uid = 4, attackable = false, overlay = -1 },
-    }, adapter.nearbyNpcs())
+    }, adapter.nearbyNpcs(none))
     assert.is_false(adapter.entityNpc({ npcEntity = { uid = 5 } }).attackable)
     spider.coordGrid = { x = 3200, z = 3100 }
     assert.are.same({ 3200, 3100 }, { adapter.place(spider) })
     assert.is_nil(adapter.place(banker))
-    local unknown = adapter.nearbyNpcs(function(uid)
-      return uid == 3
+    local unknown = adapter.nearbyNpcs(function(kind, uid)
+      return kind == "npc" and uid == 3
     end)
     assert.are.same({ "Banker" }, { unknown[1].name, unknown[2] })
     _G.NPCList = nil
-    assert.are.same({}, adapter.nearbyNpcs())
+    assert.are.same({}, adapter.nearbyNpcs(none))
   end)
 end)
 

@@ -143,8 +143,7 @@ interfaces.QUEUED_SLOT_OFFSET = -1
 -- the background two statics before it, the border one before and the settings button one after.
 interfaces.WINDOWS = id.Interface.TOPLEVEL_V2
 -- A window tab's background sprites, selected and not.
-interfaces.TAB_SELECTED = id.Sprite.RS3_CHILD_TAB_SELECTED
-interfaces.TAB_UNSELECTED = id.Sprite.RS3_CHILD_TAB_UNSELECTED
+interfaces.TAB_SPRITES = pieces(id.Sprite.RS3_CHILD_TAB_SELECTED, id.Sprite.RS3_CHILD_TAB_UNSELECTED)
 
 -- The target panel: its highest static ID, which the client gives no name, its name and lifepoints labels, its
 -- background sprite, dynamic child :25:0:0, which the client rebuilds opaque on its own, and its debuff icon
@@ -173,12 +172,11 @@ interfaces.CAST_BAR_LAST_STATIC = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_
 interfaces.CAST_BAR_DURATION = static(id.Component.COMBATV2_CHANNEL_BAR__DURATION_TEXT)
 interfaces.CAST_BAR_GLOW = static(id.Component.COMBATV2_CHANNEL_BAR__BAR_RIGHT_END_INDICATOR_GLOW_GRAPHIC)
 
--- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label,
--- :<n>:0:2 and :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff
--- settings hide reads its label not visibleGlobal. lastStatic is each bar's highest static ID, past the last
--- one the client names. watchLast is
--- the last slot a buff can fill next: src/game/adapter sets it from the last filled slot each tick, and
--- src/game/buffbars watches up to it after each tick while the bars are hidden.
+-- The buff bar and debuff bar share a layout: slot :<n>:0:0 holds the icon sprite, :<n>:0:1 the label, :<n>:0:2 and
+-- :<n>:0:3 its frame. An icon showing an item reads sprite -1, and a slot the player's buff settings hide reads its
+-- label not visibleGlobal. lastStatic is each bar's highest static ID, past the last one the client names. watchLast,
+-- which src/game/adapter adds on each read, is the last slot a buff can fill next, and src/game/buffbars watches up to
+-- it while the bar is hidden.
 interfaces.BUFF_BARS = {
   buffs = {
     id = id.Interface.BUFF_BAR,

@@ -90,18 +90,18 @@ describe("groupwindow.placeRows", function()
   it("puts each row's click area on its box, writes nothing once there, and puts it back", function()
     local rows, moves = loadRows()
     local boxes = { { x = 300, y = 500, w = 84, h = 40 }, false }
-    groupwindow.placeRows(boxes, 2)
+    groupwindow.place(boxes, 2)
     assert.are.same({ 196, 250, 84, 40 }, { rows[0].x, rows[0].y, rows[0].width, rows[0].height })
     assert.are.same({ 5, 55 }, { rows[1].x, rows[1].y })
-    groupwindow.placeRows(boxes, 2)
+    groupwindow.place(boxes, 2)
     assert.are.equal(1, moves())
     -- The client puts the row back, as on a rebuild.
     rows[0].x = 5
-    groupwindow.placeRows(boxes, 2)
+    groupwindow.place(boxes, 2)
     assert.are.equal(196, rows[0].x)
-    groupwindow.placeRows(nil, 0)
+    groupwindow.place(nil, 0)
     assert.are.same({ 5, 17, 247, 38 }, { rows[0].x, rows[0].y, rows[0].width, rows[0].height })
-    groupwindow.placeRows(nil, 0)
+    groupwindow.place(nil, 0)
     assert.are.equal(3, moves())
   end)
 
@@ -109,14 +109,14 @@ describe("groupwindow.placeRows", function()
     "puts a row the client lays out again back on its box on the next frame, reading one value while it holds",
     function()
       local rows = loadRows()
-      groupwindow.placeRows({ { x = 300, y = 500, w = 84, h = 40 }, false }, 2)
+      groupwindow.place({ { x = 300, y = 500, w = 84, h = 40 }, false }, 2)
       groupwindow.keep()
       assert.are.equal(196, rows[0].x)
       -- The client lays the window out again between server ticks.
       rows[0].x, rows[0].y = 5, 17
       groupwindow.keep()
       assert.are.same({ 196, 250 }, { rows[0].x, rows[0].y })
-      groupwindow.placeRows(nil, 0)
+      groupwindow.place(nil, 0)
     end
   )
 end)
@@ -125,8 +125,9 @@ end)
 local function serve(frame, window)
   _G.ui = {
     Interfaces = {
-      GetComponent = function(_, interfaceID, staticID)
-        return (interfaceID == 1477 and frame or interfaceID == 1519 and window or {})[staticID]
+      GetComponent = function(_, interfaceID, staticID, categoryID)
+        return categoryID == nil and (interfaceID == 1477 and frame or interfaceID == 1519 and window or {})[staticID]
+          or nil
       end,
     },
   }
@@ -207,30 +208,30 @@ describe("groupwindow.spread", function()
     local moves = { n = 0 }
     local frame, window = loadLayers(moves)
     local boxes = { { x = 300, y = 500, w = 84, h = 40 }, false, { x = 386, y = 500, w = 84, h = 40 } }
-    local column = { x = 0, y = 316, w = 64, h = 120 }
-    groupwindow.spread(boxes, 3, column, true)
+    local column = { x = 0, y = 316, w = 64, h = 120, tiles = {} }
+    groupwindow.place(boxes, 3, column, true)
     assert.are.same({ -24, 292, 518, 272 }, boxOf(frame[523]))
     for _, c in ipairs({ frame[525], window[11], window[9], window[5], window[1] }) do
       assert.are.same({ 0, 0, 518, 272 }, boxOf(c))
     end
     -- A layer that fills its parent is there once the parent is, and keeps its own layout.
     assert.are.equal(3, moves.n)
-    groupwindow.spread(boxes, 3, column, true)
+    groupwindow.place(boxes, 3, column, true)
     assert.are.equal(3, moves.n)
     -- The client lays the window out again.
     frame[523]:SetSize(262, 175)
-    groupwindow.spread(boxes, 3, column, true)
+    groupwindow.place(boxes, 3, column, true)
     assert.are.equal(518, frame[523].width)
     -- A cell moves, then the cursor leaves the column.
     boxes[1].x = 600
-    groupwindow.spread(boxes, 3, column, true)
+    groupwindow.place(boxes, 3, column, true)
     assert.are.same({ -24, 292, 732, 272 }, boxOf(frame[523]))
-    groupwindow.spread(boxes, 3, column, false)
+    groupwindow.place(boxes, 3, column, false)
     assert.are.same({ 362, 476, 346, 88 }, boxOf(frame[523]))
     -- With no cell to go round it stays round the column.
-    groupwindow.spread({ false }, 1, column, false)
+    groupwindow.place({ false }, 1, column, false)
     assert.are.same({ -24, 292, 112, 168 }, boxOf(frame[523]))
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
     assert.are.same({ 0, 511, 262, 175 }, boxOf(frame[523]))
   end)
 
@@ -238,7 +239,7 @@ describe("groupwindow.spread", function()
     local moves = { n = 0 }
     local frame, window = loadLayers(moves)
     window[10].size = nil
-    groupwindow.spread(nil, 0, { x = 0, y = 0, w = 64, h = 64 })
+    groupwindow.place(nil, 0, { x = 0, y = 0, w = 64, h = 64, tiles = {} })
     assert.are.equal(0, moves.n)
     assert.are.equal(262, frame[523].width)
   end)
@@ -258,17 +259,13 @@ describe("groupwindow.spread", function()
         { static = 23, x = 34, y = 316, w = 24, h = 24 },
       },
     }
-    -- Nothing moves until the window is spread, when each part's place has been read.
-    groupwindow.placeButtons(column)
-    assert.are.equal(0, moves.n)
-    groupwindow.spread(nil, 0, column)
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column)
     local function screen(c)
       return { c.xyGlobal.x, c.xyGlobal.y, c.width, c.height }
     end
     assert.are.same({ 6, 316, 24, 24 }, screen(window[20]))
     assert.are.same({ 34, 316, 24, 24 }, screen(window[23]))
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
     assert.are.same({ 0, 511, 262, 175 }, boxOf(frame[523]))
     assert.are.same({ 4, 16, 254, 155 }, boxOf(frame[525]))
     assert.are.same({ 0, 125, 254, 30 }, boxOf(window[10]))
@@ -276,7 +273,7 @@ describe("groupwindow.spread", function()
     assert.are.same({ 3, 3, 24, 24 }, boxOf(window[20]))
     assert.are.same({ 161, 3, 24, 24 }, boxOf(window[23]))
     local restored = moves.n
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
     assert.are.equal(restored, moves.n)
     -- The player resizes the window.
     frame[523]:SetSize(400, 300)
@@ -307,19 +304,17 @@ describe("groupwindow.spread", function()
       band = { x = 0, y = 306, w = 36, h = 28 },
       tiles = { { static = 23, x = 6, y = 306, w = 24, h = 24 } },
     }
-    groupwindow.spread(nil, 0, unfolded)
-    groupwindow.placeButtons(unfolded)
+    groupwindow.place(nil, 0, unfolded)
     assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
-    groupwindow.spread(nil, 0, folded)
-    groupwindow.placeButtons(folded)
+    groupwindow.place(nil, 0, folded)
     assert.are.same({ 6, 306, 24, 24 }, screen(window[23]))
     assert.is_true(window[20].xyGlobal.x + window[20].width <= window[10].xyGlobal.x)
     local placed = moves.n
-    groupwindow.placeButtons(folded)
+    groupwindow.place(nil, 0, folded)
     assert.are.equal(placed, moves.n)
-    groupwindow.placeButtons(unfolded)
+    groupwindow.place(nil, 0, unfolded)
     assert.are.same({ 34, 316, 24, 24 }, screen(window[20]))
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
   end)
 
   it("keeps the icon strip at the game's width with only the band inside strip 10, leaving its row outside", function()
@@ -336,8 +331,7 @@ describe("groupwindow.spread", function()
         { static = 23, x = 334, y = 316, w = 24, h = 24 },
       },
     }
-    groupwindow.spread(nil, 0, column)
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column)
     assert.are.same(
       { 300, 316, 64, 52 },
       { window[10].xyGlobal.x, window[10].xyGlobal.y, window[10].width, window[10].height }
@@ -350,9 +344,9 @@ describe("groupwindow.spread", function()
     for _, button in ipairs({ window[20], window[23] }) do
       assert.is_true(button.xyGlobal.x + button.width <= window[10].xyGlobal.x)
     end
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column)
     assert.are.same({ 334, 316 }, { window[23].xyGlobal.x, window[23].xyGlobal.y })
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
   end)
 
   -- A column of two buttons' tiles one above the other, at 306, 316 and 306, 344.
@@ -383,8 +377,7 @@ describe("groupwindow.spread", function()
       window[20]:SetPos(3, -3, 0, 1, 0, 1)
       window[23]:SetPos(161, -3, 0, 1, 0, 1)
     end
-    groupwindow.spread(nil, 0, column, true)
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column, true)
     layOut()
     groupwindow.keep()
     assert.are.same({ { 306, 316 }, { 306, 344 } }, { place(window[20]), place(window[23]) })
@@ -398,29 +391,28 @@ describe("groupwindow.spread", function()
     end
     local placed = moves.n
     groupwindow.keep()
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column, true)
     assert.are.equal(placed, moves.n)
     -- With the cursor gone the client's row lies outside the column again.
-    groupwindow.spread(nil, 0, column, false)
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column, false)
     layOut()
     assert.is_true(place(window[23])[1] + 24 <= 300)
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
   end)
 
   it("moves no button the game is not showing, whose place on the screen reads as it last was", function()
     local moves = { n = 0 }
     local _, window = loadLayers(moves)
     local column = pair()
-    groupwindow.spread(nil, 0, column)
+    groupwindow.place(nil, 0, column)
     window[20].visibleGlobal = false
     local x = window[20].x
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column)
     assert.are.equal(x, window[20].x)
     window[20].visibleGlobal = true
-    groupwindow.placeButtons(column)
+    groupwindow.place(nil, 0, column)
     assert.are.equal(306, window[20].xyGlobal.x)
-    groupwindow.spread(nil)
+    groupwindow.place(nil, 0)
   end)
 end)
 
