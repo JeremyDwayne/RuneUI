@@ -123,27 +123,6 @@ describe("draw", function()
     assert.are.equal(1, fake.writes)
   end)
 
-  it("repaints a gradient bar once when it changes size", function()
-    fake.reset()
-    local parent = fake.component()
-    local bar = draw.bar(parent, 0x2f63a8, 0x111111, 1, 1, 100, 20)
-    bar.setTexture("vertical")
-    bar.setFill(0.5)
-    fake.writes = 0
-    bar.setBox(1, 1, 200, 30)
-    local canvas = fake.find(function(_, d)
-      return d.width == 200 and d.height == 30 and d.hooks
-    end)
-    assert.is_not_nil(canvas)
-    local writes = fake.writes
-    bar.setBox(1, 1, 200, 30)
-    assert.are.equal(writes, fake.writes)
-    local cover = fake.find(function(_, d)
-      return d.x == 101 and d.width == 100 and d.height == 30
-    end)
-    assert.is_not_nil(cover)
-  end)
-
   it("draws a see-through colour at its opacity, over the component's own alpha and until a solid one", function()
     local part = draw.rect(fake.component(), 0xffffff, 0, 0, 10, 10)
     draw.set(part, "alpha", 0.5)
@@ -158,41 +137,6 @@ describe("draw", function()
     draw.set(part, "rgb", 0x112233)
     assert.are.equal(1, part.alpha)
     assert.are.same({ 0x112233ff, 0x11223300 }, { draw.rgba(0x112233), draw.rgba(colour.with(0x112233, 0)) })
-  end)
-
-  it("paints a gradient no further than the fill over a see-through track, which cannot cover the rest", function()
-    local bar = draw.bar(fake.component(), 0x2f63a8, 0x111111, 1, 1, 100, 20)
-    bar.setTexture("vertical")
-    bar.setTrack(colour.with(0x111111, 0))
-    bar.setFill(0.4)
-    local canvas, cover = bar.parts[2], bar.parts[3]
-    assert.are.same({ 40, false }, { canvas.gradients[1].w, fake.shown(cover) })
-    fake.writes = 0
-    bar.setFill(0.4)
-    assert.are.equal(0, fake.writes)
-  end)
-
-  it("eases a bar to a new fill and stops there, jumping when it has none to ease from", function()
-    local bar = draw.bar(fake.component(), 0x2f63a8, 0x111111, 0, 0, 100, 20)
-    local solid = bar.parts[1]
-    bar.easeTo(0.8)
-    assert.are.equal(80, solid.width)
-    bar.easeTo(0.2)
-    assert.are.equal(80, solid.width)
-    local widths = {}
-    for i = 1, 4 do
-      bar.step(draw.EASE / 4)
-      widths[i] = solid.width
-    end
-    assert.are.same({ 53, 35, 23, 20 }, widths)
-    fake.writes = 0
-    bar.easeTo(0.2)
-    assert.is_nil(bar.step(0.02))
-    assert.are.equal(0, fake.writes)
-    bar.easeTo(1)
-    bar.setFill(0.5)
-    assert.is_nil(bar.step(0.02))
-    assert.are.equal(50, solid.width)
   end)
 
   it("holds holdable layers hidden and gives each its own state back on release", function()

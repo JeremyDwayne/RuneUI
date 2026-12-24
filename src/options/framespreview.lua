@@ -20,13 +20,13 @@ function framespreview.pair(layer, view)
   return both, show
 end
 
-function framespreview.create(layer, view)
-  local both, showBoth = framespreview.pair(layer, view.ctx.view)
+function framespreview.create(layer, stage)
+  local both, showBoth = framespreview.pair(layer, stage.ctx.view)
   local ring = previewstage.ring(layer)
   return {
     show = function()
-      showBoth(view.ctx)
-      previewstage.line(both, view, GAP, true, ring, view.part.id == "player" and 1 or 2)
+      showBoth(stage.ctx)
+      previewstage.line(both, stage, GAP, true, ring, stage.part.id == "player" and 1 or 2)
     end,
   }
 end

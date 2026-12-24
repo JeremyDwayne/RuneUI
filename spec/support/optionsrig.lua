@@ -72,7 +72,7 @@ function rig.deps(root, saved, changes)
     end,
     markMinimap = function() end,
     configured = function() end,
-    profileChanged = function() end,
+    reloadHud = function() end,
   }
   for name, value in pairs(changes) do
     deps[name] = value

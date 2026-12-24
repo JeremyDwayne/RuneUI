@@ -8,6 +8,7 @@ local partyframe = {}
 
 local boxborder = require("src/elements/boxborder")
 local draw = require("src/ui/draw")
+local fillbar = require("src/ui/fillbar")
 local highlight = require("src/elements/highlight")
 local hudparts = require("src/elements/hudparts")
 local labels = require("src/settings/labels")
@@ -77,7 +78,7 @@ local function buildCell(layer)
   local p = {}
   p.border = boxborder.create(layer)
   p.track = rect(layer, COLOURS.healthTrack, 0, 0, 0, 0)
-  p.fill = draw.bar(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
+  p.fill = fillbar.create(layer, style.FRAME_COLOURS.party, COLOURS.healthTrack, 0, 0, 0, 0)
   p.border.cover()
   p.mark = draw.new(ui.Canvas, layer)
   p.name = draw.text(layer, FONTS.body, ui.AlignMode.CENTRE, 0, 0, 0, 0)

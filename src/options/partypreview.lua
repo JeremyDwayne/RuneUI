@@ -43,19 +43,19 @@ local function group(count)
   return tracker
 end
 
-function partypreview.create(layer, view)
-  local ctx, size = view.ctx, view.part.id
+function partypreview.create(layer, stage)
+  local ctx, size = stage.ctx, stage.part.id
   local grid, members = ctx.view.partyGrid(layer, tooltip.NONE), group(SIZES[size])
   return {
     show = function()
-      local tiers, w, h = ctx.saved.partyTiers(), view.w - 2 * EDGE, view.h - 2 * EDGE
+      local tiers, w, h = ctx.saved.partyTiers(), stage.w - 2 * EDGE, stage.h - 2 * EDGE
       local rows = math.max(1, (h + party.GAP) // (tiers[size].h + party.GAP))
       local wrapped = setmetatable({ grow = "downright", rows = rows }, { __index = tiers[size] })
       local model = members.model(OWN, setmetatable({ [size] = wrapped }, { __index = tiers }))
       local box = party.fitCells(model, wrapped, w, h)
       grid.setLook(ctx.hudLook())
       grid.update(model)
-      draw.pos(grid.layer, (view.w - box.w) // 2 - box.x, (view.h - box.h) // 2 - box.y)
+      draw.pos(grid.layer, (stage.w - box.w) // 2 - box.x, (stage.h - box.h) // 2 - box.y)
     end,
   }
 end

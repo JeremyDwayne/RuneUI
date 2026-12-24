@@ -10,17 +10,20 @@ local barspreview = {}
 -- The space between bars, and between those side by side.
 local GAP, ACROSS_GAP = 5, 8
 
--- The names of the bars that show with the one called name, in the order the HUD stacks them: the familiar's two, or
--- adrenaline and the stack bars of its combat style, else of combat, that are on.
+-- The names of the bars that show with the one called name, in the order the HUD stacks them, and whether they are the
+-- familiar's: its two, or adrenaline and the stack bars that are on of name's combat style, or of combat for a bar of
+-- no style.
 local function beside(saved, name, combat)
-  local chosen, names, stacks = bardefs.BY_NAME[name], {}, 0
+  local style, names, stacks = bardefs.BY_NAME[name].style or combat, {}, 0
   local familiar = name:match("^familiar") ~= nil
-  for _, def in ipairs(bardefs.BARS) do
-    if def.kind == "stacks" then
+  for _, each in ipairs(bardefs.BARS) do
+    local def = each
+    if each.kind == "stacks" then
+      -- The nth stack bar on the HUD is the nth in the player's own order.
       stacks = stacks + 1
       def = bardefs.BY_NAME[saved.stackOrder()[stacks]]
     end
-    local with = def.name == "resource" or def.style == (chosen.style or combat) and def.kind == "stacks"
+    local with = def.name == "resource" or def.kind == "stacks" and def.style == style
     if familiar then
       with = def.name:match("^familiar") ~= nil
     end
@@ -32,12 +35,12 @@ local function beside(saved, name, combat)
 end
 
 -- The preview of an ammo's bar, whose samples are states, side by side.
-local function ammoBar(layer, view, states)
-  local ctx, name, bars = view.ctx, view.part.id, {}
+local function ammoBar(layer, stage, states)
+  local ctx, name, bars = stage.ctx, stage.part.id, {}
   for i in ipairs(states) do
     bars[i] = ctx.view.resourceBar(layer, name)
   end
-  local widest = view.w // #states - ACROSS_GAP
+  local widest = stage.w // #states - ACROSS_GAP
   return {
     show = function()
       ctx.view.setLook(bars, ctx.hudLook())
@@ -46,15 +49,15 @@ local function ammoBar(layer, view, states)
         bar.fit(math.min(widest, ctx.widthOf(name) or bar.width()))
         bar.show(states[i])
       end
-      previewstage.line(bars, view, ACROSS_GAP, true)
+      previewstage.line(bars, stage, ACROSS_GAP, true)
     end,
   }
 end
 
-function barspreview.create(layer, view)
-  local ctx, name = view.ctx, view.part.id
+function barspreview.create(layer, stage)
+  local ctx, name = stage.ctx, stage.part.id
   if samplefight.AMMO[name] ~= nil then
-    return ammoBar(layer, view, samplefight.AMMO[name])
+    return ammoBar(layer, stage, samplefight.AMMO[name])
   end
   local bars, ring = ctx.view.resourceBars(layer), previewstage.ring(layer)
   local global = samplefight.GLOBAL
@@ -76,7 +79,7 @@ function barspreview.create(layer, view)
         shown[i].show(models[each])
       end
       bars.globalbar.step(0)
-      previewstage.line(shown, view, across and ACROSS_GAP or GAP, across, ring, chosen)
+      previewstage.line(shown, stage, across and ACROSS_GAP or GAP, across, ring, chosen)
     end,
   }
 end

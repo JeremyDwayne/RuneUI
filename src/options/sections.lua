@@ -20,22 +20,24 @@ end
 local COLUMNS = { { "layout", "visibility" }, { "style", "glows" }, { "text" } }
 local COLUMN_GAP, ROW_H = 12, 28
 
--- The sections of rows, lists of rows by section id, that have any, in sections.LIST order.
-function sections.with(rows)
-  local held = {}
+-- The sections that have rows, in sections.LIST order. bySection is what a part's sections gives, rows by section id.
+function sections.with(bySection)
+  local list = {}
   for _, section in ipairs(sections.LIST) do
-    held[#held + 1] = #form.live(rows[section.id] or {}) > 0 and section or nil
+    if #form.live(bySection[section.id] or {}) > 0 then
+      list[#list + 1] = section
+    end
   end
-  return held
+  return list
 end
 
 -- The rows of each column, a heading over those of each section.
-local function columns(rows)
+local function columns(bySection)
   local out = {}
   for i, ids in ipairs(COLUMNS) do
     local list = {}
     for _, id in ipairs(ids) do
-      local live = form.live(rows[id] or {})
+      local live = form.live(bySection[id] or {})
       if #live > 0 then
         list[#list + 1] = { kind = "heading", label = BY_ID[id].label }
         table.move(live, 1, #live, #list + 1, list)
@@ -46,13 +48,13 @@ local function columns(rows)
   return out
 end
 
--- Draws rows on parent, w wide, from its top. popups and found are as src/ui/form takes them. Returns { show(rows),
--- close() }: show draws others, returning false when they are not of the kinds and number of those built, and close is
--- run before parent is destroyed.
-function sections.create(parent, w, rows, popups, found)
+-- Draws a part's rows on parent, w wide, from its top. popups and marked are as src/ui/form takes them. Returns
+-- { show(bySection), close() }: show draws others, returning false when they are not of the kinds and number of those
+-- built, and close is run before parent is destroyed.
+function sections.create(parent, w, bySection, popups, marked)
   local columnW, forms = (w - (#COLUMNS - 1) * COLUMN_GAP) // #COLUMNS, {}
-  for i, list in ipairs(columns(rows)) do
-    forms[i] = form.create(parent, (i - 1) * (columnW + COLUMN_GAP), 0, columnW, ROW_H, list, popups, found)
+  for i, list in ipairs(columns(bySection)) do
+    forms[i] = form.create(parent, (i - 1) * (columnW + COLUMN_GAP), 0, columnW, ROW_H, list, popups, marked)
   end
   local built = {}
 

@@ -14,6 +14,7 @@ local showrules = require("src/track/showrules")
 local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
+local timerrows = require("src/options/timerrows")
 local util = require("src/lib/util")
 
 local cooldownicons = {}
@@ -36,17 +37,17 @@ local WEAPONS = { { id = "any", label = "Any weapon" }, table.unpack(showrules.H
 -- The src/options/textrows source for the texts on the icons of the bar called name.
 function cooldownicons.texts(ctx, name)
   local saved = ctx.saved
-  return textrows.source(
-    saved.appearance(),
-    function(id)
+  return {
+    appearance = saved.appearance(),
+    get = function(id)
       return saved.group(name).labels[id]
     end,
-    ctx.saves("setLabel", name),
-    function(id, step)
+    set = ctx.saves("setLabel", name),
+    points = function(id, step)
       return cooldowntile.points(id, saved.group(name).size, { step = step })
     end,
-    true
-  )
+    onIcon = true,
+  }
 end
 
 -- What src/options/finder lists to add to the bar called name. listId() names the list it adds to.
@@ -95,7 +96,9 @@ local function finder(ctx, name, listId, start)
     about = function(row)
       local seconds, facts = row.struct and ctx.cooldown(row.struct), {}
       facts[1] = row.subtitle
-      facts[#facts + 1] = seconds and string.format("%gs", seconds) or nil
+      if seconds then
+        facts[#facts + 1] = string.format("%gs", seconds)
+      end
       facts[#facts + 1] = where(row.key)
       return table.concat(facts, ", ")
     end,
@@ -110,10 +113,11 @@ local function finder(ctx, name, listId, start)
   }
 end
 
--- The src/options/iconstrip icons of the bar called name. editing, shared by every bar, says which list of a bar shows:
--- { style, hands, wield }, its combat style, its src/track/showrules hands, and the hands whose ability an icon that
--- can be either of two is set up for.
-function cooldownicons.create(ctx, name, editing)
+-- The src/options/iconstrip icons of the bar called name. listShown, shared by every bar, says which of a bar's lists
+-- shows, { style, hands, variantHands }: its combat style and its src/track/showrules hands. An icon can stand for two
+-- abilities, such as Hurricane with two hands and Flurry with a weapon in each. variantHands says which of them its
+-- settings are for.
+function cooldownicons.create(ctx, name, listShown)
   local saved = ctx.saved
   local icons = {}
 
@@ -121,14 +125,14 @@ function cooldownicons.create(ctx, name, editing)
     return saved.group(name)
   end
   local function listId()
-    return savedgroups.listId(editing.style, editing.hands)
+    return savedgroups.listId(listShown.style, listShown.hands)
   end
   local function anyHands()
-    return group().shared or editing.hands == "any"
+    return group().shared or listShown.hands == "any"
   end
   -- The ability the icon under key shows.
   local function shown(key)
-    return cooldowns.forHands(key, anyHands() and editing.wield or editing.hands)
+    return cooldowns.forHands(key, anyHands() and listShown.variantHands or listShown.hands)
   end
 
   -- The abilities in the list that shows, by key.
@@ -146,7 +150,7 @@ function cooldownicons.create(ctx, name, editing)
     for i, key in ipairs(keys) do
       abilities[i] = shown(key)
     end
-    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(editing.style)) })
+    return ctx.tracker.tiles(abilities, {}, nil, nil, { [ammo.KEY] = ammo.tile(ammo.sample(listShown.style)) })
   end
   local function model(key)
     return icons.models({ key })[1]
@@ -154,7 +158,7 @@ function cooldownicons.create(ctx, name, editing)
 
   -- The combat style the bar draws in.
   function icons.style()
-    return editing.style
+    return listShown.style
   end
 
   function icons.name(key)
@@ -191,7 +195,7 @@ function cooldownicons.create(ctx, name, editing)
   end
 
   function icons.find()
-    return finder(ctx, name, listId, not group().shared and showrules.STYLE_LABELS[editing.style] or nil)
+    return finder(ctx, name, listId, not group().shared and showrules.STYLE_LABELS[listShown.style] or nil)
   end
 
   function icons.remove(key)
@@ -217,15 +221,16 @@ function cooldownicons.create(ctx, name, editing)
     end,
   }
 
-  -- What picks the list that shows: the combat style, then the weapon, with shows() for whether there is one to pick.
-  icons.lists = {
+  -- The select lists that pick which list shows, by combat style, then by weapon. shows() is whether there is one to
+  -- pick.
+  icons.pickers = {
     {
       choices = STYLES,
       get = function()
-        return group().shared and EVERY or editing.style
+        return group().shared and EVERY or listShown.style
       end,
       set = function(style)
-        editing.style = style ~= EVERY and style or editing.style
+        listShown.style = style ~= EVERY and style or listShown.style
         saved.setGroup(name, "shared", style == EVERY)
         ctx.changed()
       end,
@@ -236,10 +241,10 @@ function cooldownicons.create(ctx, name, editing)
     {
       choices = WEAPONS,
       get = function()
-        return editing.hands
+        return listShown.hands
       end,
       set = function(hands)
-        editing.hands = hands
+        listShown.hands = hands
         ctx.changed()
       end,
       shows = function()
@@ -250,8 +255,10 @@ function cooldownicons.create(ctx, name, editing)
 
   -- The rows for what one ability has of its own. A bar's settings go for the rest.
   function icons.sections(key)
-    local ability, item = shown(key), model(key).item
-    local bars, pictured = group().timers.show == "bars", group().timers.show ~= "bars" or group().timers.icon
+    local ability, item, timers = shown(key), model(key).item, group().timers
+    local asIcons = timers.show ~= "bars"
+    local pictured = asIcons or timers.icon
+    local textOptions, stacksOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setTileIcon", ability)
     local function own(field)
       return (saved.tileIcon(ability) or tileicon.DEFAULT)[field]
@@ -267,16 +274,16 @@ function cooldownicons.create(ctx, name, editing)
       end,
       set = set,
     }))
-    -- A timer bar has a place for each of its texts, and with no icon writes its stacks after its name, as that draws.
-    local placed, named = { placed = not bars }, item and "itemName" or "name"
+    -- The text the icon's name draws in.
+    local named = item and "itemName" or "name"
     return {
       style = { rows.when(pictured, { pictures.row(ctx, own, set), background }), border },
       text = {
-        rows.when(not bars, { text.pick("Duration text", "buff") }),
-        text.pick("Cooldown text", "seconds", placed),
-        rows.when(not bars, { text.pick("Keybind text", "keybind") }),
-        text.pick("Stacks text", "count", { placed = not bars, styled = pictured }),
-        text.pick(item and "Item name" or "Ability name", named, placed),
+        rows.when(asIcons, { text.pick("Duration text", "buff") }),
+        text.pick("Cooldown text", "seconds", textOptions),
+        rows.when(asIcons, { text.pick("Keybind text", "keybind") }),
+        text.pick("Stacks text", "count", stacksOptions),
+        text.pick(item and "Item name" or "Ability name", named, textOptions),
         text.name(named, icons.name(ability), function()
           return own("text")
         end, function(typed)
@@ -284,18 +291,18 @@ function cooldownicons.create(ctx, name, editing)
         end),
       },
       visibility = {
+        -- It picks which of the two abilities these rows set, and saves nothing.
         presets.BY_HANDS[key] ~= nil and anyHands() and {
           kind = "pick",
           label = "Weapon type",
           choices = { table.unpack(showrules.HANDS, 2) },
           get = function()
-            return editing.wield
+            return listShown.variantHands
           end,
           set = function(hands)
-            editing.wield = hands
+            listShown.variantHands = hands
             ctx.changed()
           end,
-          -- It picks which of the two abilities these rows set, and saves nothing.
           raw = { get = function() end, set = function() end },
         },
         ids.isWeapon(key) and {

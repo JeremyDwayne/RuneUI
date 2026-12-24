@@ -1,5 +1,6 @@
--- The one popup everything is looked up in: abilities, buffs and debuffs, pictures, windows and settings. A field over
--- the groups what was found is in and the rows of one, each with a button that picks it.
+-- The one popup everything is looked up in: abilities, buffs and debuffs, pictures, windows and settings. It has a
+-- search field over two lists, the groups that hold what was found, and the rows of the group chosen, each with a
+-- button that picks it.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local labels = require("src/settings/labels")
@@ -34,9 +35,14 @@ local MOST_TYPED = 30
 --                             still being read
 --   about(row), needs(row) }  a second line, and one for a row the player has yet to unlock
 function finder.create(parent)
-  local what, query, group, wasReading = nil, "", nil, false
-  -- The popup's lists, the text for no match, and the row last refused with why.
-  local groups, results, nothing, refused = nil, nil, nil, nil
+  -- What open was given.
+  local what = nil
+  -- What is typed, the name of the group chosen, and whether the game's items were still being read at the last look.
+  local query, group, wasReading = "", nil, false
+  -- The src/ui/rowlist of the groups and that of what was found, and the text for no match.
+  local groups, results, nothing = nil, nil, nil
+  -- The row that could not be picked, with why, { row, why }.
+  local refused = nil
   local box = panel.create(parent, function()
     if groups ~= nil then
       groups.destroy()

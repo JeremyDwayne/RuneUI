@@ -12,33 +12,50 @@ listdrag.PAD = 4
 -- Where an entry's text starts once a grip sits before it.
 listdrag.TEXT_X = listdrag.PAD + listdrag.GRIP + 6
 
--- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps: { count(), how many
--- entries come before the first after them that cannot move; fixed, optional, how many of those that open the list
--- cannot; first(), how many are scrolled above the first row; title(index), an entry's name for the ghost; dim(row,
--- dimmed); move(from, to), list indexes; and, optional, over(from, to) as the place it would drop at changes, finish()
--- after a drop or a cancel, and palette, { accent, border, mutedText } in place of the window's }.
+-- Grips for rows entries rowH tall from top on layer, x their left and w their width. deps, where an index is a place
+-- in the list, scrolled or not:
+--
+-- fixed             optional, how many entries at the top of the list cannot move
+-- last()            the index of the last that can, as "+ New bar" after it cannot
+-- first()           how many are scrolled above the first row
+-- title(index)      an entry's name, for the ghost
+-- dim(row, dimmed)  dims the entry in a row while it is dragged
+-- move(from, to)    moves an entry from an index to another
+-- over(from, to)    optional, run as the index it would drop at changes
+-- finish()          optional, run after a drop or a cancel
+-- palette           optional, { accent, border, mutedText } in place of the window's
+--
+-- Returns { grips, show(), follow(), cancel() }.
 function listdrag.create(layer, x, top, w, rowH, rows, deps)
   local W, fixed = deps.palette or draw.WINDOW, deps.fixed or 0
   local line = draw.rect(layer, W.accent, x, 0, w, 3)
   draw.set(line, "hidden", true)
   local items = {}
+  -- The index the dragged entry would drop in front of, or nil.
   local target = nil
 
-  -- The list index an entry dropped at layer y goes in front of, from 1 to one past the last.
+  -- The index an entry dropped at layer y goes in front of, from 1 to one past the last, and the row that is in.
   local function slotAt(y)
-    local last = math.min(rows, deps.count() - deps.first())
-    local slot = math.floor(clamp((y - top) / rowH + 0.5, math.max(0, fixed - deps.first()), last))
+    local highest = math.max(0, fixed - deps.first())
+    local lowest = math.min(rows, deps.last() - deps.first())
+    local slot = math.floor(clamp((y - top) / rowH + 0.5, highest, lowest))
     return deps.first() + slot + 1, slot
   end
 
-  -- The list index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another
-  -- entry in its row, and that row.
+  -- The index the entry at from has once it is dropped in front of the one at before. From above, that is one less, as
+  -- those between them move up.
+  local function landing(from, before)
+    return before > from and before - 1 or before
+  end
+
+  -- The index of the entry whose grip is pressed, kept from the press, as a scroll mid drag shows another entry in its
+  -- row, and that row.
   local held, heldRow = nil, nil
 
   -- Shows item's grip while its row holds a movable entry. A held one stays, as hiding it would end the press.
   local function showGrip(item)
     local index = deps.first() + item.row
-    item.index = index > fixed and index <= deps.count() and index or nil
+    item.index = index > fixed and index <= deps.last() and index or nil
     if item.row ~= heldRow then
       draw.hideAll({ item.edge, item.dots }, item.index == nil)
     end
@@ -55,18 +72,17 @@ function listdrag.create(layer, x, top, w, rowH, rows, deps)
       deps.dim(item.row, true)
     end,
     move = function(_, _, y)
-      local was, slot = target
-      target, slot = slotAt(y)
-      if target ~= was and deps.over ~= nil then
-        deps.over(held, target > held and target - 1 or target)
+      local before, slot = slotAt(y)
+      if before ~= target and deps.over ~= nil then
+        deps.over(held, landing(held, before))
       end
+      target = before
       draw.pos(line, x, top + slot * rowH - 2)
       draw.set(line, "hidden", false)
     end,
     drop = function()
       if target ~= nil and held ~= nil then
-        local to = target > held and target - 1 or target
-        deps.move(held, to)
+        deps.move(held, landing(held, target))
       end
     end,
     finish = function(item)

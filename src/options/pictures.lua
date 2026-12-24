@@ -75,15 +75,15 @@ function pictures.row(ctx, own, set)
     end,
     raw = {
       get = function()
-        local held = {}
+        local values = {}
         for _, field in ipairs(FIELDS) do
-          held[field] = own(field)
+          values[field] = own(field)
         end
-        return held
+        return values
       end,
-      set = function(held)
+      set = function(values)
         for _, field in ipairs(FIELDS) do
-          set(field, held[field])
+          set(field, values[field])
         end
       end,
     },

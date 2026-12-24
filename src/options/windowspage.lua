@@ -13,13 +13,13 @@ local GAME = { windowFrameColour = 0x8a7448, windowBackgroundColour = 0x3a2f1f }
 local OPEN, CLOSED = "Open now", "Closed"
 
 function windowspage.create(ctx)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
 
   local function part(id, label, styleRows)
     return {
       id = id,
       label = label,
-      enable = look.tick("Enable skins", "restyleWindows"),
+      enable = hudRows.tick("Enable skins", "restyleWindows"),
       preview = windowspreview.create,
       sections = function()
         return { style = styleRows() }
@@ -31,11 +31,11 @@ function windowspage.create(ctx)
   local function painted(label, piece)
     local field = piece .. "Colour"
     return {
-      look.colour(label .. " colour", field, style.WINDOW_COLOURS, function(value)
+      hudRows.colour(label .. " colour", field, style.WINDOW_COLOURS, function(value)
         return style.windowRgb(field, value, ctx.style()) or GAME[field]
       end),
       rows.when(saved.appearance()[field] ~= "game", {
-        look.number(label .. " brightness", piece .. "Brightness", savedappearance.OPACITY),
+        hudRows.number(label .. " brightness", piece .. "Brightness", savedappearance.OPACITY),
       }),
     }
   end
@@ -69,7 +69,7 @@ function windowspage.create(ctx)
         return {
           painted("Frame", "windowFrame"),
           painted("Background", "windowBackground"),
-          look.number("Background opacity", "windowOpacity", savedappearance.OPACITY),
+          hudRows.number("Background opacity", "windowOpacity", savedappearance.OPACITY),
         }
       end),
     }
@@ -116,7 +116,7 @@ function windowspage.create(ctx)
   return {
     id = "windows",
     label = "Window skins",
-    switch = look.tick("Window skins", "restyleWindows"),
+    switch = hudRows.tick("Window skins", "restyleWindows"),
     tabs = {
       { id = "windows", label = "Windows", parts = parts, add = { label = "Add window", run = add, find = find } },
     },

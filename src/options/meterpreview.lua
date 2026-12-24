@@ -26,18 +26,18 @@ local FIGHT = {
   },
 }
 
-function meterpreview.create(layer, view)
-  local ctx = view.ctx
+function meterpreview.create(layer, stage)
+  local ctx = stage.ctx
   local meter = ctx.view.meter(layer)
   -- Over the meter, whose own grip and scrolling are for the HUD.
-  local cover = draw.hitArea(draw.rect(layer, draw.WINDOW.panel, 0, 0, view.w, view.h))
+  local cover = draw.hitArea(draw.rect(layer, draw.WINDOW.panel, 0, 0, stage.w, stage.h))
   draw.set(cover, "alpha", 0)
   return {
     show = function()
       local appearance = ctx.saved.appearance()
       meter.setLook(ctx.hudLook())
       meter.update(setmetatable({ meter = true, meterRows = ROWS }, { __index = appearance }), FIGHT, true)
-      previewstage.line({ meter }, view, 0, true)
+      previewstage.line({ meter }, stage, 0, true)
     end,
     close = meter.destroy,
   }

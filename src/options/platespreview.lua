@@ -21,25 +21,25 @@ local DEBUFFS = {
   { sprite = id.Sprite.BUFF_ICON_NECROMANCY_BLOATED, text = "6", left = 6, full = 20, fill = 0.3 },
 }
 
-local function names(layer, view, shown)
+local function names(layer, stage, shown)
   local plates = {}
   for i in ipairs(shown) do
     plates[i] = plate.create(layer)
   end
   return function()
-    local look = view.ctx.hudLook().plates
+    local look = stage.ctx.hudLook().plates
     for i, each in ipairs(shown) do
       local name = each.kind == "boss" and look.shortNames and bossnames.short(each.name) or each.name
       plates[i].show(name, look[each.kind], nil, 1)
       -- Each side of the middle by half the space, and by about half of the longest name.
       local side = (i == 1 and -1 or 1) * (SPREAD + look[each.kind].size * 4)
-      plates[i].place(view.w // 2 + side, (view.h + look[each.kind].size) // 2)
+      plates[i].place(stage.w // 2 + side, (stage.h + look[each.kind].size) // 2)
     end
   end
 end
 
-local function target(layer, view)
-  local ctx = view.ctx
+local function target(layer, stage)
+  local ctx = stage.ctx
   local side = nil
   local shown = targetplate.create(layer, {
     saved = ctx.saved,
@@ -47,8 +47,8 @@ local function target(layer, view)
     hides = { targetPanel = true },
     info = ctx.auraInfo,
     place = function()
-      local foot = side == "top" and view.h - EDGE or side == "bottom" and 2 * EDGE or view.h // 2 + EDGE // 2
-      return (view.w - targetplate.W) // 2, 0, targetplate.W, foot, true
+      local foot = side == "top" and stage.h - EDGE or side == "bottom" and 2 * EDGE or stage.h // 2 + EDGE // 2
+      return (stage.w - targetplate.W) // 2, 0, targetplate.W, foot, true
     end,
     cover = function() end,
   })
@@ -61,9 +61,9 @@ local function target(layer, view)
   end
 end
 
-function platespreview.create(layer, view)
-  local shown = NAMES[view.part.id]
-  return { show = shown and names(layer, view, shown) or target(layer, view) }
+function platespreview.create(layer, stage)
+  local shown = NAMES[stage.part.id]
+  return { show = shown and names(layer, stage, shown) or target(layer, stage) }
 end
 
 return platespreview

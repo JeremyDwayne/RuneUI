@@ -29,21 +29,33 @@ local ITEM_LAST, ITEM_BATCH = 100000, 300
 local NO_SLOTS = {}
 
 -- The window on root, built as it opens and destroyed as it closes, as every plugin on root's layer shares its 4096
--- dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/options passes on from
--- main.lua, with refresh(), redrawing the HUD and the ribbon; edit(name), opening edit mode, with the element called
--- name picked when given; guidedSetup(), pickProfile(id), profileSwitched() and resetDefaults(); confirm(opts), as
--- src/options/optionsdialogs has it; and closing(), run first as it closes.
+-- dynamic ids. One whose build is refused logs and stays closed. deps: what src/options/context says main.lua and
+-- src/options/options give a page, and
+--
+-- saved, elements     src/settings/settings, and src/elements/view's elements by name
+-- readItem            as src/options/itemindex takes it
+-- refresh()           redraws the HUD and the ribbon
+-- configured()        run as the window opens or closes
+-- closing()           run first as it closes
+-- guidedSetup(), resetDefaults()    open the guided setup, and the dialog of Reset HUD
 function optionswindow.create(root, deps)
   local saved = deps.saved
-  -- What the window shows, as src/options/pageview takes it, and where it last sat, kept while the plugin runs so that
-  -- it opens as it closed.
-  local at, spot = { page = "global", tabs = {}, parts = {}, lit = false }, nil
+  -- What the window shows, as src/options/pageview takes it, and where it was as it closed. Both are kept while the
+  -- plugin runs, so that it opens as it closed.
+  local showing = { page = "global", tabs = {}, parts = {}, lit = false }
+  local position = nil
   local items = itemindex.create(deps.readItem, ITEM_LAST)
-  -- The popup window, what src/options/modulelist returned, the page and the popups over them, nil while closed.
-  local window, showList, view, popups, list, dialogs = nil, nil, nil, nil, nil, nil
-  -- Whether a setting changed since the last frame, whether the page is out of date, and what the game said as it was
-  -- last drawn.
-  local changed, stale, drawnFrom = false, false, nil
+  -- The window and what is on it, all nil while it is closed.
+  local window = nil -- the src/ui/popupwindow
+  local markSidebar = nil -- marks the page shown in the src/options/modulelist
+  local page = nil -- the src/options/pageview
+  local popups = nil -- the src/options/rowpopups
+  local dropList = nil -- the src/ui/picklist
+  local dialogs = nil -- the src/options/finder, copydialog and namedialog, as finder, copying and naming
+  -- Whether a setting changed since the last frame.
+  local changed = false
+  -- Whether what is drawn is out of date, and what the game said as it was drawn.
+  local stale, drawnFrom = false, nil
   local w = {}
 
   -- What every page is given, whichever profile it is made over.
@@ -61,10 +73,10 @@ function optionswindow.create(root, deps)
       return deps.tracker.tiles({ key }, NO_SLOTS)[1]
     end,
     open = function(...)
-      view.show(...)
+      page.show(...)
     end,
     pick = function(icon)
-      view.pick(icon)
+      page.pick(icon)
     end,
     find = function(what)
       dialogs.finder.open(what)
@@ -80,35 +92,35 @@ function optionswindow.create(root, deps)
   end
 
   -- Marks the page shown in the sidebar, with the modules that are on and the profile in use.
-  local function showPages()
+  local function showSidebar()
     local profiles = saved.profiles()
-    showList(at.page, profiles.name(profiles.active()))
+    markSidebar(showing.page, profiles.name(profiles.active()))
   end
 
   local function redraw()
     stale, drawnFrom = false, gameState()
-    showPages()
-    view.redraw()
+    showSidebar()
+    page.redraw()
     popups.redraw()
   end
 
   -- Forgets the window and all on it. A list's scrollbar and a held colour reach past it, so those are closed first.
   local function forget()
-    if view ~= nil then
-      view.close()
+    if page ~= nil then
+      page.close()
       popups.close()
-      list.close()
+      dropList.close()
       for _, dialog in pairs(dialogs) do
         dialog.close()
       end
     end
-    window, showList, view, popups, list, dialogs = nil, nil, nil, nil, nil, nil
+    window, markSidebar, page, popups, dropList, dialogs = nil, nil, nil, nil, nil, nil
   end
 
   -- Runs as the window closes, before it is destroyed.
   local function closing()
     deps.closing()
-    spot = window.at()
+    position = window.position()
     forget()
     if changed then
       changed = false
@@ -140,7 +152,7 @@ function optionswindow.create(root, deps)
   end
 
   local function build()
-    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, spot)
+    window = popupwindow.create(root, "RuneUI", WIDTH, HEIGHT, closing, position)
     local content = window.content
     -- A list that opens over what is under it is built after that, so the footer comes before the page.
     footer(content)
@@ -154,35 +166,35 @@ function optionswindow.create(root, deps)
     popups = rowpopups.create(over(content), W, H, saved, function()
       changed = true
     end)
-    list = picklist.create(over(content))
+    dropList = picklist.create(over(content))
     dialogs = { finder = finder.create(over(content)), copying = copydialog.create(over(content)) }
     dialogs.naming = namedialog.create(over(content))
-    showList = modulelist.create(sidebar, LIST_W, BODY_H, groups, function(box)
-      view.listProfiles(box)
+    markSidebar = modulelist.create(sidebar, LIST_W, BODY_H, groups, function(box)
+      page.listProfiles(box)
     end, function(id)
-      view.show(id)
+      page.show(id)
     end)
-    view = pageview.create(pageLayer, LIST_W, W - LIST_W, BODY_H, {
-      at = at,
+    page = pageview.create(pageLayer, LIST_W, W - LIST_W, BODY_H, {
+      showing = showing,
       groups = groups,
       byID = byID,
       ctx = ctx,
       shared = shared,
       popups = popups,
-      list = list,
+      dropList = dropList,
       finder = dialogs.finder,
       copying = dialogs.copying,
       naming = dialogs.naming,
-      shown = showPages,
+      shown = showSidebar,
     })
-    view.show(byID[at.page] and at.page or "global")
+    page.show(byID[showing.page] and showing.page or "global")
     redraw()
   end
 
   -- Opens the window on the page called pageID, or on the one it last showed. An open one is built again, so it comes
   -- to the front with its popups over it.
   function w.open(pageID)
-    at.page = pageID or at.page
+    showing.page = pageID or showing.page
     w.close()
     local ok, whole = pcall(draw.whole, build)
     if not ok or not whole then
@@ -201,10 +213,10 @@ function optionswindow.create(root, deps)
 
   -- Frees the window without saving where it sat or running anything.
   function w.destroy()
-    local held = window
+    local open = window
     forget()
-    if held ~= nil then
-      held.destroy()
+    if open ~= nil then
+      open.destroy()
     end
   end
 
@@ -217,8 +229,8 @@ function optionswindow.create(root, deps)
     stale = true
   end
 
-  -- Draws the page again once what the game says for it changed. Runs each time the HUD is redrawn.
-  function w.tick()
+  -- Runs each time the HUD is redrawn. Draws the page again when what the game says for it changed.
+  function w.checkPage()
     if window ~= nil and gameState() ~= drawnFrom then
       stale = true
     end
@@ -231,9 +243,9 @@ function optionswindow.create(root, deps)
       return
     end
     window.follow()
-    view.follow()
+    page.follow()
     popups.follow()
-    list.follow()
+    dropList.follow()
     for _, dialog in pairs(dialogs) do
       dialog.follow()
       if window == nil then
@@ -254,13 +266,13 @@ function optionswindow.create(root, deps)
 
   -- Puts back what is being dragged: the window, or an icon, a list's entry or a colour. Returns whether something was.
   function w.cancel()
-    return window ~= nil and (window.cancel() or list.cancel() or popups.cancel() or view.cancel())
+    return window ~= nil and (window.cancel() or dropList.cancel() or popups.cancel() or page.cancel())
   end
 
   function w.closePopups()
     if window ~= nil then
       popups.close()
-      list.close()
+      dropList.close()
     end
   end
 
@@ -269,7 +281,7 @@ function optionswindow.create(root, deps)
     if window == nil then
       return
     end
-    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, list }) do
+    for _, open in ipairs({ dialogs.naming, dialogs.copying, dialogs.finder, dropList }) do
       if open.isOpen() then
         open.close()
         return

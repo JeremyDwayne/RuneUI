@@ -155,7 +155,9 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     draw.addBlend(canvas, REACH, 1, W, STRIP_H - 2, stops)
     local order, taken = { top }, {}
     for i = 1, #marks do
-      order[#order + 1] = i ~= top and i or nil
+      if i ~= top then
+        order[#order + 1] = i
+      end
     end
     for n = #order, 1, -1 do
       local i = order[n]

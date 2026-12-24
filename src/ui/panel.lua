@@ -11,18 +11,18 @@ panel.TITLE_H = 32
 local SHADE = 0.6
 
 -- A popup on parent, a layer that spans the window. closed, optional, runs as it closes. Returns src/ui/popup's
--- isOpen() and close() with open(title, w, h, at), which shows it anew, w wide and h tall under its title, or with no
--- title for nil, and returns the layer its contents go on and where that sits on parent. at is where it opens, as
--- popup.place takes it, or nil for the middle of the window.
+-- isOpen() and close() with open(title, w, h, anchor), which shows it anew, w wide and h tall under its title, or with
+-- no title for nil, and returns the layer its contents go on and where that sits on parent. anchor is what it opens
+-- from, as popup.place takes it, or nil for the middle of the window.
 function panel.create(parent, closed)
   local box = popup.create(parent, W.panel, W.accent, closed)
   local p = { isOpen = box.isOpen, close = box.close }
 
-  function p.open(title, w, h, at)
-    local layer = box.open(at == nil and SHADE or 0)
+  function p.open(title, w, h, anchor)
+    local layer = box.open(anchor == nil and SHADE or 0)
     local titleH = title and panel.TITLE_H or 0
-    at = at or { x = ((parent.width or w) - w) // 2, y = ((parent.height or h) - h - titleH) // 2 }
-    local x, y = box.place(at, w, h + titleH)
+    local middle = { x = ((parent.width or w) - w) // 2, y = ((parent.height or h) - h - titleH) // 2 }
+    local x, y = box.place(anchor or middle, w, h + titleH)
     if title ~= nil then
       draw.rect(layer, W.popup, 1, 1, w - 2, titleH - 1)
       local text = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, 10, 1, w - 40, titleH - 1)

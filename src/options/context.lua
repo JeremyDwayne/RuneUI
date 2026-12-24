@@ -1,30 +1,54 @@
--- What a page of the options window is made from: a profile's settings with the ways to save them, over what every page
--- shares. A page made over the settings of a new profile gives the rows that one starts with.
+-- What the pages of the options window are made from: the settings of a profile with the ways to save them, and what
+-- every page shares. Pages made over the settings of a new profile give the rows that one starts with.
 local modules = require("src/data/modules")
 local rows = require("src/options/rows")
 local style = require("src/settings/style")
 
 local context = {}
 
--- The context of the pages over saved, a src/settings/settings. changed() runs after each change. shared is what
--- src/options/optionswindow gives them all: src/options/options' deps, and
+-- The context of the pages over saved, a src/settings/settings: the functions below with saved, changed(), run after
+-- each change, and what shared holds for every page.
 --
--- style()                  the worn weapon's combat style, or nil
+-- From main.lua, about the game:
+--
 -- state()                  what src/track/showrules checks a rule against, as with the window closed
 -- groupSize()              how many players are in the group, or nil
--- widthOf(name)            how wide the element called name draws, or nil for one not made yet
+-- targetDocked()           whether the game's target panel is docked to the target, or nil
+-- windows()                src/game/windowskin's list of the game's windows, split by which are open
 -- barAway(name)            whether the resource bar called name has nothing to show
 -- room(n)                  whether the client has room for n more icons
+-- auraInfo(sprite)         a buff's or debuff's { name, info } by its icon, either of which may be nil
+-- describe(struct)         what the game says the ability with that struct does, or nil
+-- cooldown(struct)         its cooldown in seconds, or nil
+--
+-- unlocks                  missing(key), what the player still needs for an ability, or nil
+-- tracker, book, view      a src/track/cooldowns, a src/track/abilitybook and src/elements/view
+-- history()                opens the fight history
+--
+-- From src/options/options:
+--
+-- edit(name)               opens edit mode with the element called name picked
+-- confirm(question)        asks before something is deleted, as src/options/optionsdialogs takes it
+-- pickProfile(id)          puts a profile in use on the next frame
+-- reloadAll()              draws the HUD, the ribbon and the window again, after another profile was put in use
+--
+-- From src/options/optionswindow:
+--
+-- style()                  the worn weapon's combat style, or nil
+-- widthOf(name)            how wide the element called name draws, or nil for one not made yet
 -- ability(key)             an ability's { name, icon }
 -- catalog, items           src/data/catalog's rows, and a src/options/itemindex
+-- readingItems()           whether that is still being read
 -- open(page, tab, part)    shows another page
 -- find(what)               opens src/options/finder
 -- pick(icon)               shows the settings of one icon of the part shown, or of the part for nil
 function context.create(saved, shared, changed)
   local ctx = setmetatable({ saved = saved, changed = changed }, { __index = shared })
 
-  -- What saves by the settings function called name, with first, when given, before what it is called with. Putting
-  -- another profile in use replaces those functions, so it is found on each call.
+  -- Returns a function that calls saved[name], with first before its own arguments when given, then changed() unless
+  -- nothing was saved. It makes the set of a row that saves one thing, and a row that saves more has a set of its own,
+  -- which runs changed() last. Putting another profile in use replaces the functions of saved, so each is looked up as
+  -- it is called.
   function ctx.saves(name, first)
     return function(...)
       local kept
@@ -44,13 +68,13 @@ function context.create(saved, shared, changed)
     return not ctx.room(n) and "The game has no room for more icons" or nil
   end
 
-  -- The src/settings/style look the HUD draws in, or that it has with a weapon of combat, a combat style, in hand.
+  -- The src/settings/style look the HUD draws in for combat, a combat style, or for the weapon worn when nil.
   function ctx.hudLook(combat)
     return style.look(saved.appearance(), combat or ctx.style(), saved.bars(), saved.partyTiers())
   end
 
-  -- Makers of rows for the settings the whole HUD shares.
-  ctx.look = rows.over(function(field)
+  -- Makers of rows for the appearance settings, which the whole HUD shares.
+  ctx.hudRows = rows.over(function(field)
     return saved.appearance()[field]
   end, ctx.saves("setAppearance"))
 

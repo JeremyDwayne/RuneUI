@@ -334,10 +334,11 @@ function refresh()
   end
   combat.updateTips()
   group.updateSidebar(state.mapOpen)
-  optionsWindow.redrawPage()
+  optionsWindow.checkPage()
 end
 
-local function profileChanged()
+-- Draws and places the whole HUD again, as after another profile is put in use.
+local function reloadHud()
   refresh()
   placeAll()
 end
@@ -351,7 +352,7 @@ optionsWindow = options.create(top, {
   tracker = skills.tracker,
   elements = elements,
   view = view,
-  barAway = combat.stackAway,
+  barAway = combat.barAway,
   auraInfo = iconNames.info,
   readItem = adapter.readItem,
   describe = adapter.structInfo,
@@ -372,7 +373,7 @@ optionsWindow = options.create(top, {
   inCombat = inCombat,
   markMinimap = minimapIcon.mark,
   configured = showHud,
-  profileChanged = profileChanged,
+  reloadHud = reloadHud,
   -- What Esc closes or cancels before the options window takes it.
   escape = function()
     return group.closePicker() or minimapIcon.cancel() or damageMeter.escape()
@@ -499,7 +500,7 @@ Event.ServerLogic.Subscribe("tick", function()
       damageMeter.setCharacter(character)
     end
     if switched then
-      profileChanged()
+      reloadHud()
     end
   end
   if character ~= nil then

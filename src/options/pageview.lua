@@ -26,73 +26,87 @@ local function nothing() end
 -- In place of a preview or settings that are not there.
 local NONE = { show = nothing, follow = nothing, cancel = nothing, close = nothing, say = nothing }
 
--- Draws the page on content from x, w wide and h tall. shell: { at, what is shown, { page, tabs, parts, lit }: a page's
--- id, each page's tab and each tab's part by theirs, and whether previews are lit; groups and byID, src/options/pages'
--- list; ctx and shared, the src/options/context and what it was made with; popups, list, finder, copying and naming,
--- the src/options/rowpopups, src/ui/picklist, src/options/finder, copydialog and namedialog over the window; shown(),
--- run as another page shows }. Returns the functions below.
+-- Reserves the box w by h at x, y on parent. Each call of what this returns clears the box and gives an empty layer
+-- for it.
+local function reserve(parent, x, y, w, h)
+  local box, layer = draw.new(ui.Layer, parent), nil
+  draw.pos(box, x, y)
+  draw.size(box, w, h)
+  return function()
+    if layer ~= nil then
+      layer:Destroy()
+    end
+    layer = draw.new(ui.Layer, box)
+    draw.size(layer, w, h)
+    return layer
+  end
+end
+
+-- Draws the page on content from x, w wide and h tall. shell:
+--
+-- showing          what is shown, { page, tabs, parts, lit }: the page's id, the id of the tab shown by page, that of
+--                  the part shown by tab, and whether previews are lit
+-- groups, byID     the pages, as src/options/pages gives them
+-- ctx, shared      the src/options/context, and what it was made with
+-- popups           the src/options/rowpopups over the window
+-- dropList         the src/ui/picklist over it
+-- finder, copying, naming    the src/options/finder, copydialog and namedialog over it
+-- shown()          run as another page shows
+--
+-- Returns the functions below.
 function pageview.create(content, x, w, h, shell)
-  local at, ctx, innerW = shell.at, shell.ctx, w - 2 * PAD
-  -- The page shown, its tab, that one's part, the icon of it shown, or nil for the part itself, and the id or name of
-  -- the setting marked.
-  local page, tab, part, icon, marked = nil, nil, nil, nil, nil
+  local showing, ctx, innerW = shell.showing, shell.ctx, w - 2 * PAD
+  -- What is shown, as src/options/pages describes it.
+  local page, tab, part = nil, nil, nil
+  -- The key of the part's icon whose settings show, or nil for those of the part.
+  local icon = nil
+  -- The id or label of the row to mark, or nil.
+  local marked = nil
+  -- What is drawn: the header's redraw, the src/options/previewstage, and the settings or what a part has in place.
   local showHeader, stage, body = nothing, NONE, NONE
   -- What the next frame builds again: "page" for all of it, "icon" for all but the preview, or nil.
-  local stale = nil
+  local rebuild = nil
   local v = {}
 
-  -- A place on the page, which gives an empty layer in place of the last each time it is run. What is drawn on one goes
-  -- under what is drawn on those made after it, however often it is drawn again.
-  local function slot(sx, sy, sw, sh)
-    local place, held = draw.new(ui.Layer, content), nil
-    draw.pos(place, sx, sy)
-    draw.size(place, sw, sh)
-    return function()
-      if held ~= nil then
-        held:Destroy()
-      end
-      held = draw.new(ui.Layer, place)
-      draw.size(held, sw, sh)
-      return held
-    end
-  end
-  local settingsSlot = slot(x + PAD, SECTIONS_Y, innerW, h - SECTIONS_Y)
-  local bodySlot = slot(x + PAD, BODY_Y, innerW, h - BODY_Y)
-  local stageSlot = slot(x + PAD, STAGE_Y, innerW, previewstage.H)
-  local headerSlot = slot(x + PAD, HEADER_Y, innerW, partheader.H)
-  local tabsSlot = slot(x, 0, w, tabstrip.H)
+  -- Later boxes draw in front, so they are made from the bottom of the page up, for a list to open over what is under
+  -- it.
+  local settingsBox = reserve(content, x + PAD, SECTIONS_Y, innerW, h - SECTIONS_Y)
+  local bodyBox = reserve(content, x + PAD, BODY_Y, innerW, h - BODY_Y)
+  local stageBox = reserve(content, x + PAD, STAGE_Y, innerW, previewstage.H)
+  local headerBox = reserve(content, x + PAD, HEADER_Y, innerW, partheader.H)
+  local tabsBox = reserve(content, x, 0, w, tabstrip.H)
 
-  -- Shows the page called pageID, on the tab and part with those ids when given, with the setting called row marked.
-  -- The next frame builds it, as what was clicked goes with the page shown now.
-  function v.show(pageID, tabID, partID, row)
-    at.page, at.tabs[pageID] = pageID, tabID or at.tabs[pageID]
+  -- Shows the page with that id, on the tab and part with those ids when given, marking the row whose id or label is
+  -- toMark. The next frame builds it, as what was clicked goes with the page shown now.
+  function v.show(pageID, tabID, partID, toMark)
+    showing.page, showing.tabs[pageID] = pageID, tabID or showing.tabs[pageID]
     if partID ~= nil then
-      at.parts[pageID .. "/" .. tabID] = partID
+      showing.parts[pageID .. "/" .. tabID] = partID
     end
-    icon, marked, stale = nil, row, "page"
+    icon, marked, rebuild = nil, toMark, "page"
   end
 
   -- Shows the settings of the icon called key of the part shown, or of the part for nil.
   function v.pick(key)
-    icon, marked, stale = key, nil, stale or "icon"
+    icon, marked, rebuild = key, nil, rebuild or "icon"
   end
 
-  -- What the entries of the list of parts on tab in, of page on, run.
-  local function acts(on, of)
-    -- Shows a part just made, or says why it was not. Where picking a part does more than show it, that is done.
+  -- What the buttons in the list of a tab's parts run, as src/options/partlists takes it.
+  local function partActions(ofPage, ofTab)
+    -- Shows a part just made, or says why it was not. Making a profile puts it in use, so its tab says which is chosen.
     local function made(id, why)
       if id == nil then
         stage.say(why or "")
-      elseif of.chosen == nil then
-        v.show(on.id, of.id, id)
+      elseif ofTab.chosen == nil then
+        v.show(ofPage.id, ofTab.id, id)
       end
     end
     return {
       add = function()
-        if of.add.find ~= nil then
-          shell.finder.open(of.add.find())
+        if ofTab.add.find ~= nil then
+          shell.finder.open(ofTab.add.find())
         else
-          made(of.add.run())
+          made(ofTab.add.run())
         end
       end,
       copy = function(one)
@@ -100,13 +114,13 @@ function pageview.create(content, x, w, h, shell)
       end,
       rename = function(one)
         shell.naming.open("Rename " .. one.label, one.label, one.rename.max, function(name)
-          stale = "page"
+          rebuild = "page"
           return one.rename.save(name)
         end)
       end,
       remove = function(one)
         local function run()
-          stale = "page"
+          rebuild = "page"
           one.remove.run()
         end
         if one.remove.body == nil then
@@ -123,31 +137,30 @@ function pageview.create(content, x, w, h, shell)
     }
   end
 
-  -- Opens the list of the parts of tab of, on page on, under box, { x, y, w, h } on the window, with the one called
-  -- chosen marked.
-  local function listParts(on, of, chosen, box)
-    local act = acts(on, of)
+  -- Opens the list of a tab's parts under box, { x, y, w, h } on the window, with the part whose id is chosen marked.
+  local function listParts(ofPage, ofTab, chosen, box)
+    local actions = partActions(ofPage, ofTab)
     local function entries()
-      return partlists.parts(of, pages.parts(of), act)
+      return partlists.parts(ofTab, pages.parts(ofTab), actions)
     end
-    shell.list.open(box, entries(), {
+    shell.dropList.open(box, entries(), {
       chosen = chosen,
       most = MOST_PARTS,
-      fixed = of.fixed,
-      move = of.move and function(id, to)
-        of.move(id, to)
-        shell.list.show(entries())
+      fixed = ofTab.fixed,
+      move = ofTab.move and function(id, to)
+        ofTab.move(id, to)
+        shell.dropList.show(entries())
       end,
-      pick = of.pick or function(id)
-        v.show(on.id, of.id, id)
+      pick = ofTab.pick or function(id)
+        v.show(ofPage.id, ofTab.id, id)
       end,
     })
   end
 
   -- Opens the list of profiles under box, on the window.
   function v.listProfiles(box)
-    local on = shell.byID.profiles
-    listParts(on, on.tabs[1], on.tabs[1].chosen(), box)
+    local profiles = shell.byID.profiles
+    listParts(profiles, profiles.tabs[1], profiles.tabs[1].chosen(), box)
   end
 
   local function onWindow(box)
@@ -156,19 +169,21 @@ function pageview.create(content, x, w, h, shell)
 
   local function apply()
     local targets = partcopy.siblings(page, part)
-    shell.copying.apply(part.label, sections.with(part.sections()), targets, function(from, to)
+    shell.copying.apply(part.label, sections.with(part.sections()), targets, function(sectionIDs, partIDs)
       local ticked = {}
       for _, target in ipairs(targets) do
-        ticked[#ticked + 1] = to[target.id] and target or nil
+        if partIDs[target.id] then
+          ticked[#ticked + 1] = target
+        end
       end
-      partcopy.apply(part, ticked, from)
+      partcopy.apply(part, ticked, sectionIDs)
     end)
   end
 
   local function reset()
     local name = icon ~= nil and part.icons.name(icon) or part.label
-    shell.copying.reset(name, sections.with(part.sections(icon)), function(chosen)
-      partcopy.reset(page, tab, part, icon, shell.shared, chosen)
+    shell.copying.reset(name, sections.with(part.sections(icon)), function(sectionIDs)
+      partcopy.reset(page, tab, part, icon, shell.shared, sectionIDs)
     end)
   end
 
@@ -177,16 +192,17 @@ function pageview.create(content, x, w, h, shell)
     if part.sections == nil then
       return {}
     end
-    local of, list = icon, {}
-    if of ~= nil then
-      list[1] = {
+    local list = {}
+    if icon ~= nil then
+      local shown = icon
+      list[#list + 1] = {
         label = "Remove",
         press = function()
-          part.icons.remove(of)
+          part.icons.remove(shown)
         end,
       }
     elseif part.element ~= nil then
-      list[1] = {
+      list[#list + 1] = {
         label = "Move",
         press = function()
           -- Edit mode outlines only what is on.
@@ -199,15 +215,19 @@ function pageview.create(content, x, w, h, shell)
       }
     end
     list[#list + 1] = { label = "Reset", press = reset }
-    if of == nil then
-      list[#list + 1] = #partcopy.siblings(page, part) > 0 and { label = "Apply to", press = apply } or nil
-      list[#list + 1] = part.extra
+    if icon == nil then
+      if #partcopy.siblings(page, part) > 0 then
+        list[#list + 1] = { label = "Apply to", press = apply }
+      end
+      if part.extra ~= nil then
+        list[#list + 1] = part.extra
+      end
     end
     return list
   end
 
   local function buildHeader()
-    showHeader = partheader.create(headerSlot(), innerW, {
+    showHeader = partheader.create(headerBox(), innerW, {
       part = part,
       icon = icon,
       listed = #pages.parts(tab) > 1 or tab.add ~= nil,
@@ -217,7 +237,7 @@ function pageview.create(content, x, w, h, shell)
         listParts(page, tab, part.id, onWindow(box))
       end,
       icons = function(box)
-        shell.list.open(onWindow(box), partlists.icons(part.icons), {
+        shell.dropList.open(onWindow(box), partlists.icons(part.icons), {
           chosen = icon,
           most = MOST_ICONS,
           pick = v.pick,
@@ -229,13 +249,13 @@ function pageview.create(content, x, w, h, shell)
   -- Builds the settings, or what a part has in place of them. What a part of the other kind left goes too.
   local function buildBody()
     body.close()
-    local settingsLayer, bodyLayer = settingsSlot(), bodySlot()
+    local settingsLayer, bodyLayer = settingsBox(), bodyBox()
     if part.sections == nil then
       body = part.body(bodyLayer, innerW, h - BODY_Y, ctx)
       body.show()
       return
     end
-    local popups = shell.popups.at(x + PAD, SECTIONS_Y)
+    local popups = shell.popups.forFormAt(x + PAD, SECTIONS_Y)
     local built = sections.create(settingsLayer, innerW, part.sections(icon), popups, marked)
     body = { follow = nothing, cancel = nothing, close = built.close }
     function body.show()
@@ -243,36 +263,42 @@ function pageview.create(content, x, w, h, shell)
     end
   end
 
-  local function build()
-    if stale == "page" then
-      page = shell.byID[at.page]
-      tab = pages.find(page.tabs, at.tabs[page.id]) or page.tabs[1]
-      local parts = pages.parts(tab)
-      part = pages.find(parts, tab.chosen and tab.chosen() or at.parts[page.id .. "/" .. tab.id]) or parts[1]
-      tabstrip.create(tabsSlot(), w, page.tabs, tab.id, function(id)
-        v.show(page.id, id)
-      end, function()
-        shell.finder.open(settingsearch.finder(shell.groups, v.show))
-      end)
-      stage.cancel()
-      stage.close()
-      local layer = stageSlot()
-      stage = part.sections
-          and previewstage.create(layer, innerW, {
-            ctx = ctx,
-            page = page,
-            part = part,
-            lit = at.lit,
-            light = function(lit)
-              at.lit = lit
-            end,
-          })
-        or NONE
-      shell.shown()
+  -- Finds the page, tab and part to show, then draws the tabs and the preview.
+  local function buildPage()
+    page = shell.byID[showing.page]
+    tab = pages.find(page.tabs, showing.tabs[page.id]) or page.tabs[1]
+    local parts = pages.parts(tab)
+    part = pages.find(parts, tab.chosen and tab.chosen() or showing.parts[page.id .. "/" .. tab.id]) or parts[1]
+    tabstrip.create(tabsBox(), w, page.tabs, tab.id, function(id)
+      v.show(page.id, id)
+    end, function()
+      shell.finder.open(settingsearch.finder(shell.groups, v.show))
+    end)
+    stage.cancel()
+    stage.close()
+    stage = NONE
+    local layer = stageBox()
+    if part.sections ~= nil then
+      stage = previewstage.create(layer, innerW, {
+        ctx = ctx,
+        page = page,
+        part = part,
+        lit = showing.lit,
+        light = function(lit)
+          showing.lit = lit
+        end,
+      })
     end
-    stale = nil
+    shell.shown()
+  end
+
+  local function build()
+    if rebuild == "page" then
+      buildPage()
+    end
+    rebuild = nil
     shell.popups.close()
-    shell.list.close()
+    shell.dropList.close()
     buildHeader()
     buildBody()
     showHeader()
@@ -282,12 +308,12 @@ function pageview.create(content, x, w, h, shell)
   -- Shows the settings as they are now. A part that has gone gives way to the first of its tab, and an icon to its
   -- part.
   function v.redraw()
-    if stale == nil and pages.find(pages.parts(tab), part.id) == nil then
-      stale = "page"
-    elseif stale == nil and icon ~= nil and util.indexOf(part.icons.list(), icon) == nil then
+    if rebuild == nil and pages.find(pages.parts(tab), part.id) == nil then
+      rebuild = "page"
+    elseif rebuild == nil and icon ~= nil and util.indexOf(part.icons.list(), icon) == nil then
       v.pick(nil)
     end
-    if stale ~= nil then
+    if rebuild ~= nil then
       build()
       return
     end
@@ -300,7 +326,7 @@ function pageview.create(content, x, w, h, shell)
 
   -- Runs every frame.
   function v.follow()
-    if stale ~= nil then
+    if rebuild ~= nil then
       build()
     end
     stage.follow()

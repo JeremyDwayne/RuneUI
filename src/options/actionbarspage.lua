@@ -15,7 +15,7 @@ local MODES = {
 
 -- The part for action bar n, 1 being the main bar.
 local function actionBar(ctx, n)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
   local fade, hover = "fadeBar" .. n, "hoverBar" .. n
 
   local function mode()
@@ -27,7 +27,7 @@ local function actionBar(ctx, n)
     id = "bar" .. n,
     label = n == 1 and "Main bar" or "Action bar " .. n,
     group = "action bars",
-    enable = look.tick("Enable fading", "fadeBars"),
+    enable = hudRows.tick("Enable fading", "fadeBars"),
     preview = actionbarspreview.create,
     sections = function()
       return {
@@ -44,9 +44,9 @@ local function actionBar(ctx, n)
             end,
           },
           rows.when(mode() ~= "always", {
-            look.number("Faded opacity", "barOpacity" .. n, savedappearance.OPACITY),
+            hudRows.number("Faded opacity", "barOpacity" .. n, savedappearance.OPACITY),
           }),
-          rows.when(mode() == "mouseover", { look.tick("Show all bars on mouseover", "hoverAllBars") }),
+          rows.when(mode() == "mouseover", { hudRows.tick("Show all bars on mouseover", "hoverAllBars") }),
         },
       }
     end,
@@ -61,7 +61,7 @@ function actionbarspage.create(ctx)
   return {
     id = "actionbars",
     label = "Action bars",
-    switch = ctx.look.tick("Action bars", "fadeBars"),
+    switch = ctx.hudRows.tick("Action bars", "fadeBars"),
     tabs = { { id = "actionbars", label = "Action bars", parts = parts } },
   }
 end

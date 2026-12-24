@@ -7,6 +7,7 @@ local barshell = require("src/elements/barshell")
 local boxborder = require("src/elements/boxborder")
 local colour = require("src/lib/colour")
 local draw = require("src/ui/draw")
+local fillbar = require("src/ui/fillbar")
 local hudparts = require("src/elements/hudparts")
 
 local style = require("src/settings/style")
@@ -69,7 +70,7 @@ function castbar.create(root)
   -- How far in from the bar's edges what it holds goes, and the fill's left edge and width, right of the icon, set by
   -- resize.
   local edge, barX, barWidth = 1, 0, 0
-  local fill = draw.bar(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
+  local fill = fillbar.create(layer, CAST_COLOUR, COLOURS.track, 0, 1, 0, 0)
   local marks = {}
   for i = 1, MAX_HITS do
     marks[i] = barMark(layer, 0, 1, 0)

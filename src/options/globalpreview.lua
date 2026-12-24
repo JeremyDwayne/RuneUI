@@ -36,8 +36,8 @@ for _, tile in ipairs(TILES) do
   tile.key, tile.initials, tile.ready, tile.passive = tile.name, tile.name:sub(1, 2), true, true
 end
 
-function globalpreview.create(layer, view)
-  local ctx = view.ctx
+function globalpreview.create(layer, stage)
+  local ctx = stage.ctx
   local icons, proc = ctx.view.cooldownGroup(layer, tooltip.NONE), ctx.view.ammoIcon(layer)
   icons.configure(savedgroups.bar({ size = SIZE, perRow = #TILES, readyBorder = true }))
   local bar = ctx.view.resourceBar(layer, "resource")
@@ -55,13 +55,13 @@ function globalpreview.create(layer, view)
       bar.show(frames.resources(samplefight.RESOURCES, ctx.saved.markers()).resource)
       showBoth(ctx)
       local tall = SIZE + GAP + bar.bounds.h
-      local x, y = (view.w - left - 2 * SPREAD - both[1].bounds.w - both[2].bounds.w) // 2, (view.h - tall) // 2
+      local x, y = (stage.w - left - 2 * SPREAD - both[1].bounds.w - both[2].bounds.w) // 2, (stage.h - tall) // 2
       previewstage.put(icons, x, y)
       previewstage.put(proc, x + left - SIZE, y)
       previewstage.put(bar, x, y + SIZE + GAP)
       x = x + left + SPREAD
       for _, frame in ipairs(both) do
-        previewstage.put(frame, x, (view.h - frame.bounds.h) // 2)
+        previewstage.put(frame, x, (stage.h - frame.bounds.h) // 2)
         x = x + frame.bounds.w + SPREAD
       end
     end,

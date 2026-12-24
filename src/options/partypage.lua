@@ -11,19 +11,19 @@ local textrows = require("src/options/textrows")
 local partypage = {}
 
 local LIMITS = savedparty.TIER_RANGES
--- The group sizes each src/track/party tier covers.
-local SIZES = { duo = "2 players", party = "3 to 5 players", large = "6 to 7 players", raid = "8 or more players" }
+-- How many players the group of each src/track/party tier has.
+local PLAYERS = { duo = "2 players", party = "3 to 5 players", large = "6 to 7 players", raid = "8 or more players" }
 
--- The part for one size of group, a src/track/party tier.
-local function frames(ctx, size)
+-- The part for the groups of tier, a src/track/party one.
+local function frames(ctx, tier)
   local saved = ctx.saved
 
-  local function tier()
-    return saved.partyTiers()[size.id]
+  local function settings()
+    return saved.partyTiers()[tier.id]
   end
-  local set = ctx.saves("setPartyTier", size.id)
+  local set = ctx.saves("setPartyTier", tier.id)
   local own = rows.over(function(field)
-    return tier()[field]
+    return settings()[field]
   end, set)
 
   local function rgbOf(value)
@@ -31,20 +31,18 @@ local function frames(ctx, size)
   end
 
   local function texts()
-    local appearance = saved.appearance()
-    local source = textrows.source(
-      appearance,
-      function(id)
-        return tier().labels[id]
+    return textrows.over({
+      appearance = saved.appearance(),
+      font = settings().font,
+      colour = settings().textColour,
+      get = function(id)
+        return settings().labels[id]
       end,
-      ctx.saves("setPartyLabel", size.id),
-      function(id, step)
-        return style.ROLES[style.partyRole(size.id, id)] + step
-      end
-    )
-    source.family = style.ownOr(tier().font, appearance.font)
-    source.rgb = style.textRgb(style.ownOr(tier().textColour, appearance.textColour))
-    return textrows.over(source)
+      set = ctx.saves("setPartyLabel", tier.id),
+      points = function(id, step)
+        return style.ROLES[style.partyRole(tier.id, id)] + step
+      end,
+    })
   end
 
   local function tagRows()
@@ -54,13 +52,13 @@ local function frames(ctx, size)
         label = "Position",
         picker = "tags",
         get = function()
-          return tier().tagPlace
+          return settings().tagPlace
         end,
         set = function(place)
           set("tagPlace", place)
         end,
       },
-      own.pick("Grow direction", "tagGrow", tagplaces.grows(tier().tagPlace)),
+      own.pick("Grow direction", "tagGrow", tagplaces.grows(settings().tagPlace)),
       own.number("Tags per line", "tagLine", LIMITS.tagLine),
       own.number("Most tags", "tagMost", LIMITS.tagMost),
       own.number("Text size", "tagSize", LIMITS.tagSize),
@@ -77,7 +75,7 @@ local function frames(ctx, size)
           noun = "Frames",
           lines = grows.LINES,
           get = function()
-            return tier().grow
+            return settings().grow
           end,
           set = function(way)
             set("grow", way)
@@ -100,30 +98,31 @@ local function frames(ctx, size)
         end),
         text.tick("Name text", "name"),
         text.pick("Lifepoints text", "number", party.LIFEPOINTS, function()
-          return tier().lifepoints
+          return settings().lifepoints
         end, function(format)
           set("lifepoints", format)
         end),
-        size.id == "raid"
+        tier.id == "raid"
           and { kind = "help", label = "Over the game's group window. Raid frames show no lifepoints." },
-        { kind = "more", label = "Role tags", gear = tagRows },
+        { kind = "gear", label = "Role tags", gear = tagRows },
       },
       visibility = { own.tick("Show self", "showSelf") },
     }
   end
 
   return {
-    id = size.id,
-    label = size.label,
+    id = tier.id,
+    label = tier.label,
     group = "group sizes",
     element = "party",
+    -- The one switch for groups of every size.
     enable = ctx.switch("Enable frames", "party"),
     waits = function()
       local players = ctx.groupSize()
       if players == nil then
         return "not in a group"
       end
-      return party.tier(players) ~= size.id and "group of " .. players or nil
+      return party.tier(players) ~= tier.id and "group of " .. players or nil
     end,
     preview = partypreview.create,
     sections = sections,
@@ -132,8 +131,8 @@ end
 
 function partypage.create(ctx)
   local tabs = {}
-  for i, size in ipairs(party.TIERS) do
-    tabs[i] = { id = size.id, label = size.label, note = SIZES[size.id], parts = { frames(ctx, size) } }
+  for i, tier in ipairs(party.TIERS) do
+    tabs[i] = { id = tier.id, label = tier.label, note = PLAYERS[tier.id], parts = { frames(ctx, tier) } }
   end
   return { id = "party", label = "Party frames", switch = ctx.switch("Party frames", "party"), tabs = tabs }
 end

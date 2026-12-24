@@ -1,7 +1,9 @@
 -- The icons of a bar of buffs or debuffs in the options window: which it holds, adding, moving and removing them, and
--- the settings a buff or debuff has of its own, which it keeps on every bar. A bar is one of src/data/aurarows, or an
--- added one, which holds buffs, debuffs and abilities, whose buffs it shows, all as src/settings/savedbuffgroups
--- entries.
+-- the settings a buff or debuff has of its own, which it keeps on every bar.
+--
+-- A bar is one of src/data/aurarows, or an added one, which holds buffs, debuffs and abilities, whose buffs it shows.
+-- An entry is what a bar holds one as: its icon, an ability's key, or on an added bar a src/settings/savedbuffgroups
+-- debuff. Its effectKind is "buffs", or "player" or "target" for a debuff on the player or on the target.
 local alerts = require("src/settings/alerts")
 local auralists = require("src/track/auralists")
 local editor = require("src/lib/editor")
@@ -17,13 +19,14 @@ local textrows = require("src/options/textrows")
 local tileicon = require("src/settings/tileicon")
 local tilelook = require("src/options/tilelook")
 local timerbars = require("src/settings/timerbars")
+local timerrows = require("src/options/timerrows")
 local util = require("src/lib/util")
 
 local bufficons = {}
 
 local INHERIT = { id = "bar", label = "Inherit (Bar)" }
--- The built-in bars each kind can be on, by what src/settings/savedauras saves for it, a buff's category or whether a
--- debuff is tracked, with the bar's name.
+-- The built-in bars each effectKind can be on, by what src/settings/savedauras saves for it, a buff's category or
+-- whether a debuff is tracked, with the bar's name.
 local HOMES = {
   buffs = {
     { id = "combat", label = "Combat buffs", name = "combatBuffs" },
@@ -33,7 +36,7 @@ local HOMES = {
   player = { { id = true, label = "Player debuffs", name = "playerDebuffs" }, { id = false, label = "Hidden" } },
   target = { { id = true, label = "Target debuffs", name = "targetDebuffs" }, { id = false, label = "Hidden" } },
 }
--- What src/data/catalog calls each kind, and what a found debuff says it is.
+-- What src/data/catalog calls each effectKind, and what a found debuff says it is.
 local CATALOG = { buffs = "buff", player = "debuff", target = "target" }
 local TAGS = { player = "Debuff on you", target = "Debuff you inflict" }
 
@@ -43,13 +46,12 @@ function bufficons.lists(saved)
   return auralists.groups(saved.auras(), tracked, saved.orders())
 end
 
--- The home of the buff or debuff of kind saved under key, its icon or an ability's key, or nil before its first
--- showing.
-local function homeOf(ctx, kind, key)
+-- The home of the buff or debuff saved under key, its icon or an ability's key, or nil before its first showing.
+local function homeOf(ctx, effectKind, key)
   local saved = ctx.saved
   for _, sprite in ipairs(type(key) == "string" and ctx.tracker.buffSprites(key) or { key }) do
-    if kind ~= "buffs" then
-      return auralists.tracked(kind, saved.tracked(kind), sprite)
+    if effectKind ~= "buffs" then
+      return auralists.tracked(effectKind, saved.tracked(effectKind), sprite)
     end
     local category = saved.auras()[tostring(sprite)]
     if category ~= nil then
@@ -58,14 +60,14 @@ local function homeOf(ctx, kind, key)
   end
 end
 
--- Puts a buff or debuff in home, under every icon the game can show it as.
-function bufficons.setHome(ctx, kind, key, home)
+-- Puts the buff or debuff saved under key in home, under every icon the game can show it as.
+function bufficons.setHome(ctx, effectKind, key, home)
   local saved = ctx.saved
   for _, sprite in ipairs(type(key) == "string" and ctx.tracker.buffSprites(key) or { key }) do
-    if kind == "buffs" then
+    if effectKind == "buffs" then
       saved.setAuraCategory(sprite, home)
     else
-      saved.setTracked(kind, sprite, home)
+      saved.setTracked(effectKind, sprite, home)
     end
   end
   ctx.changed()
@@ -73,50 +75,75 @@ end
 
 function bufficons.name(ctx, entry)
   local _, key = savedauras.kindOf(entry)
-  return type(key) == "string" and ctx.ability(key).name or ctx.auraInfo(key).name or "Unknown effect"
+  local known = type(key) == "string" and ctx.ability(key) or ctx.auraInfo(key)
+  return known.name or "Unknown effect"
 end
 
 -- The picture of entry, an ability's for one that shows its buff, or nil.
 function bufficons.sprite(ctx, entry)
   local _, key = savedauras.kindOf(entry)
-  return type(key) == "string" and ctx.ability(key).icon or type(key) == "number" and key or nil
+  if type(key) == "string" then
+    return ctx.ability(key).icon
+  end
+  return key
+end
+
+-- How big the icons of the bar called name are.
+function bufficons.size(saved, name)
+  local added = saved.buffGroup(name)
+  if added ~= nil then
+    return added.size
+  end
+  return saved.appearance()[name .. "Icon"]
+end
+
+-- The src/settings/labels setting the bar called name has for its text called id.
+function bufficons.textSetting(saved, name, id)
+  local added = saved.buffGroup(name)
+  if added ~= nil then
+    return added.labels[id]
+  end
+  return saved.appearance().labels[name .. id]
 end
 
 -- The src/options/textrows source for the texts on the icons of the bar called name.
 function bufficons.texts(ctx, name)
   local saved = ctx.saved
-  local added = saved.buffGroup(name) ~= nil
-  local put = added and ctx.saves("setBuffGroupLabel", name)
-    or function(id, ...)
+  local set = ctx.saves("setBuffGroupLabel", name)
+  if saved.buffGroup(name) == nil then
+    function set(id, ...)
       ctx.saves("setElementLabel")(name .. id, ...)
     end
-  return textrows.source(
-    saved.appearance(),
-    function(id)
-      return added and saved.buffGroup(name).labels[id] or saved.appearance().labels[name .. id]
+  end
+  return {
+    appearance = saved.appearance(),
+    get = function(id)
+      return bufficons.textSetting(saved, name, id)
     end,
-    put,
-    function(id, step)
-      local size = added and saved.buffGroup(name).size or saved.appearance()[name .. "Icon"]
-      return id == "Time" and labels.timePoints({ size = "hud" }, { step = step }, size) or style.ROLES.small + step
+    set = set,
+    points = function(id, step)
+      if id == "Time" then
+        return labels.timePoints({ size = "hud" }, { step = step }, bufficons.size(saved, name))
+      end
+      return style.ROLES.small + step
     end,
-    true
-  )
+    onIcon = true,
+  }
 end
 
--- Every effect of kind to add: those the game lists, those the player has met, and for buffs what can be worn, as a
--- pocket item shows on the buff bar as itself.
-local function effects(ctx, kind)
+-- Every buff or debuff of effectKind: what the game lists, what the player has met, and for buffs what can be worn, as
+-- a pocket item shows on the buff bar as itself.
+local function everyOf(ctx, effectKind)
   local saved, seen, listed = ctx.saved, {}, {}
-  for key in pairs(kind == "buffs" and saved.auras() or saved.tracked(kind)) do
+  for key in pairs(effectKind == "buffs" and saved.auras() or saved.tracked(effectKind)) do
     seen[#seen + 1] = tonumber(key)
   end
   table.sort(seen)
-  local found = search.withSeen(ctx.catalog, CATALOG[kind], seen, ctx.auraInfo)
+  local found = search.withSeen(ctx.catalog, CATALOG[effectKind], seen, ctx.auraInfo)
   for _, row in ipairs(found) do
     listed[row.sprite] = true
   end
-  for _, row in ipairs(kind == "buffs" and ctx.items.rows() or {}) do
+  for _, row in ipairs(effectKind == "buffs" and ctx.items.rows() or {}) do
     if not listed[row.sprite] then
       found[#found + 1] = row
     end
@@ -124,9 +151,9 @@ local function effects(ctx, kind)
   return found
 end
 
--- What an added bar can hold: abilities by key, whose buff shows under whatever icon the game gives it, then every
--- other buff, and every debuff by its entry.
-local function everyEffect(ctx, entries)
+-- What an added bar that holds entries can also hold: abilities by key, whose buff shows under whatever icon the game
+-- gives it, then every other buff, and every debuff by its entry.
+local function everything(ctx, entries)
   local keys, out, byIcon = { table.unpack(presets.DAMAGE_REDUCTION) }, {}, {}
   for _, entry in ipairs(entries) do
     local _, key = savedauras.kindOf(entry)
@@ -141,42 +168,47 @@ local function everyEffect(ctx, entries)
       out[#out + 1] = { key = key, sprite = found.icon, name = found.name, source = "Abilities" }
     end
   end
-  for _, row in ipairs(effects(ctx, "buffs")) do
-    out[#out + 1] = not byIcon[row.sprite] and row or nil
+  for _, row in ipairs(everyOf(ctx, "buffs")) do
+    if not byIcon[row.sprite] then
+      out[#out + 1] = row
+    end
   end
-  for kind, tag in pairs(TAGS) do
-    for _, row in ipairs(effects(ctx, kind)) do
+  for effectKind, tag in pairs(TAGS) do
+    for _, row in ipairs(everyOf(ctx, effectKind)) do
       local copy = util.copy(row)
-      copy.key, copy.tag = savedbuffgroups.debuffEntry(kind, row.sprite), tag
+      copy.key, copy.tag = savedbuffgroups.debuffEntry(effectKind, row.sprite), tag
       out[#out + 1] = copy
     end
   end
   return out
 end
 
--- The src/options/iconstrip icons of the bar called name. row is its src/data/aurarows entry, or nil for an added one.
-function bufficons.create(ctx, name, row)
+-- The src/options/iconstrip icons of the bar called name. def is its src/data/aurarows entry, or nil for an added one.
+function bufficons.create(ctx, name, def)
   local saved = ctx.saved
   local icons = {}
-  local kind, home = row and row.tracks, nil
-  for _, each in ipairs(kind and HOMES[kind] or {}) do
-    home = each.name == name and each.id or home
+  -- The effectKind a built-in bar holds, and the home that puts one on it. An added bar holds any, and has neither.
+  local holds, home = def and def.tracks, nil
+  for _, each in ipairs(holds and HOMES[holds] or {}) do
+    if each.name == name then
+      home = each.id
+    end
   end
 
-  -- The kind entry's settings save under, and its icon or ability's key, which they save by.
+  -- The effectKind and the key entry's settings are saved under.
   local function savedAs(entry)
-    if kind ~= nil then
-      return kind, entry
+    if holds ~= nil then
+      return holds, entry
     end
     return savedauras.kindOf(entry)
   end
 
   function icons.list()
-    if kind == nil then
+    if holds == nil then
       return saved.buffGroup(name).sprites
     end
     local lists = bufficons.lists(saved)
-    return kind == "buffs" and lists[home] or lists[kind].tracked
+    return holds == "buffs" and lists[home] or lists[holds].tracked
   end
 
   function icons.name(entry)
@@ -198,13 +230,13 @@ function bufficons.create(ctx, name, row)
 
   -- Puts entry on the bar, or takes it off, which hides one of a built-in bar.
   local function put(entry, on)
-    if kind == nil then
+    if holds == nil then
       saved.setInBuffGroup(name, entry, on)
       ctx.changed()
-    elseif kind == "buffs" then
-      bufficons.setHome(ctx, kind, entry, on and home or "hidden")
+    elseif holds == "buffs" then
+      bufficons.setHome(ctx, holds, entry, on and home or "hidden")
     else
-      bufficons.setHome(ctx, kind, entry, on)
+      bufficons.setHome(ctx, holds, entry, on)
     end
   end
 
@@ -214,10 +246,10 @@ function bufficons.create(ctx, name, row)
 
   function icons.drop(entry, target)
     local list = icons.list()
-    if kind ~= nil then
-      local moved = auralists.drop(bufficons.lists(saved).order[kind], list, entry, target)
+    if holds ~= nil then
+      local moved = auralists.drop(bufficons.lists(saved).order[holds], list, entry, target)
       if moved ~= nil then
-        saved.setOrder(kind, moved.order)
+        saved.setOrder(holds, moved.order)
       end
     else
       local order, action = { table.unpack(list) }, editor.dropAction(list, entry, target)
@@ -236,60 +268,63 @@ function bufficons.create(ctx, name, row)
   end
 
   function icons.find()
-    local function held(found)
+    local function entryOf(found)
       return found.key or found.sprite
     end
+    -- The other built-in bar one that was found is on, in words, or nil.
     local function where(found)
-      if kind ~= nil then
-        local at = homeOf(ctx, kind, found.sprite)
-        for _, each in ipairs(HOMES[kind]) do
-          if each.id == at and each.name ~= nil and at ~= home then
+      if holds ~= nil then
+        local now = homeOf(ctx, holds, found.sprite)
+        for _, each in ipairs(HOMES[holds]) do
+          if each.id == now and each.name ~= nil and now ~= home then
             return "In " .. each.label
           end
         end
       end
     end
     return {
-      title = kind == nil and "Add a buff or debuff" or kind == "buffs" and "Add a buff" or "Add a debuff",
+      title = holds == nil and "Add a buff or debuff" or holds == "buffs" and "Add a buff" or "Add a debuff",
       empty = "Find by name",
       groups = search.GROUPS,
-      rows = kind and effects(ctx, kind) or everyEffect(ctx, icons.list()),
+      rows = holds and everyOf(ctx, holds) or everything(ctx, icons.list()),
       about = function(found)
         local cause = found.cause and "From " .. found.cause
           or found.info
           or found.struct and ctx.describe(found.struct)
         local parts = { where(found) or found.tag }
-        parts[#parts + 1] = cause and util.firstLine(cause)
+        if cause then
+          parts[#parts + 1] = util.firstLine(cause)
+        end
         return table.concat(parts, ". ")
       end,
       picked = function(found)
-        return util.indexOf(icons.list(), held(found)) ~= nil
+        return util.indexOf(icons.list(), entryOf(found)) ~= nil
       end,
       pick = function(found, on)
         -- A built-in bar has room for as many icons as it shows. The HUD builds an added bar's as it gets them.
-        local why = on and kind == nil and ctx.noRoom(1)
+        local why = on and holds == nil and ctx.noRoom(1)
         if why then
           return why
         end
-        put(held(found), on)
+        put(entryOf(found), on)
       end,
     }
   end
 
   -- The row that moves entry's buff or debuff to another built-in bar.
   local function barRow(entry)
-    local of, key = savedAs(entry)
-    local function at()
-      return homeOf(ctx, of, key)
+    local effectKind, key = savedAs(entry)
+    local function homeNow()
+      return homeOf(ctx, effectKind, key)
     end
     return {
       kind = "pick",
       label = "Bar",
-      choices = util.flat({ at() == nil and { label = "Not seen yet" }, HOMES[of] }),
-      get = at,
+      choices = util.flat({ homeNow() == nil and { label = "Not seen yet" }, HOMES[effectKind] }),
+      get = homeNow,
       set = function(to)
         if to ~= nil then
-          bufficons.setHome(ctx, of, key, to)
+          bufficons.setHome(ctx, effectKind, key, to)
         end
       end,
     }
@@ -297,9 +332,11 @@ function bufficons.create(ctx, name, row)
 
   -- The rows for what one buff or debuff has of its own. A bar's settings go for the rest.
   function icons.sections(entry)
-    local of, key = savedAs(entry)
+    local effectKind, key = savedAs(entry)
     local timers = saved.auraTimers(name)
-    local bars, pictured = timers.show == "bars", timers.show ~= "bars" or timers.icon
+    local asIcons = timers.show ~= "bars"
+    local pictured = asIcons or timers.icon
+    local textOptions, stacksOptions = timerrows.textOptions(timers)
     local set = ctx.saves("setAuraIcon", entry)
     local function own(field)
       return (saved.auraIcon(entry) or tileicon.DEFAULT)[field]
@@ -311,7 +348,7 @@ function bufficons.create(ctx, name, row)
       follow = { background = INHERIT, border = INHERIT },
       get = own,
       above = function(field)
-        return saved.rowTile(name, field, of)
+        return saved.rowTile(name, field, effectKind)
       end,
       set = set,
     }))
@@ -319,7 +356,7 @@ function bufficons.create(ctx, name, row)
       follow = { alertBorder = INHERIT, alertFlash = INHERIT },
       get = own,
       above = function(field)
-        local kept = row and row.kept or kind == nil and saved.keepsUp(entry)
+        local kept = def and def.kept or holds == nil and saved.keepsUp(entry)
         return alerts.of(field, kept, nil, saved.auraTimers(name), alerts.shared(saved.appearance()))
           or alerts.OFF[field]
       end,
@@ -330,12 +367,10 @@ function bufficons.create(ctx, name, row)
     end, function(_, value, unsaved)
       ctx.saves("setAuraColour", entry)(style.colourRgb(value), unsaved)
     end)
-    -- A timer bar has a place for each of its texts, its name draws as its time does, and with no icon its stacks do.
-    local placed = { placed = not bars }
     return {
       layout = { barRow(entry) },
       style = {
-        rows.when(bars and timers.colourBy ~= "row", {
+        rows.when(not asIcons and timers.colourBy ~= "row", {
           fill.colour("Fill colour", nil, { INHERIT, table.unpack(style.COLOURS) }, function(value)
             return timerbars.rgb(value ~= INHERIT.id and value or timers.colour, "aura")
           end),
@@ -344,9 +379,9 @@ function bufficons.create(ctx, name, row)
         border,
       },
       text = {
-        text.pick("Duration text", "Time", placed),
-        text.pick("Stacks text", "Stacks", { placed = not bars, styled = pictured }),
-        rows.when(not bars, { text.pick("Name text", "Name") }),
+        text.pick("Duration text", "Time", textOptions),
+        text.pick("Stacks text", "Stacks", stacksOptions),
+        rows.when(asIcons, { text.pick("Name text", "Name") }),
         text.name("Name", icons.name(entry), function()
           return own("text")
         end, function(typed)
@@ -356,12 +391,12 @@ function bufficons.create(ctx, name, row)
       glows = { expiring, rows.when(pictured, { flash }) },
       visibility = {
         rows.weapon(function()
-          return saved.auraRule(of, key)
+          return saved.auraRule(effectKind, key)
         end, function(rule)
-          saved.setAuraRule(of, key, rule)
+          saved.setAuraRule(effectKind, key, rule)
           ctx.changed()
         end),
-        of == "buffs" and (kind == nil or row.kept) and {
+        effectKind == "buffs" and (holds == nil or def.kept) and {
           kind = "tick",
           label = "Show when missing",
           get = function()

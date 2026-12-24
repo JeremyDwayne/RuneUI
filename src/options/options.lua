@@ -9,31 +9,35 @@ local setup = require("src/options/setup")
 
 local options = {}
 
--- deps is what src/options/context shares with the options window's pages and { elements = src/elements/view elements
--- by name, refresh(), redrawing the HUD, configured(), run as the window or edit mode opens or closes,
--- profileChanged(), run after another profile is put in use, inCombat() and markMinimap(on) for src/options/setup,
--- readItem for src/options/itemindex, and optionally escape(), run first on Esc and true when it took the key, and
--- typed(), how many characters wait in chat }.
+-- deps: what src/options/context says main.lua gives the options window's pages, and
+--
+-- saved, elements     src/settings/settings, and src/elements/view's elements by name
+-- refresh()           redraws the HUD, after a setting changed
+-- reloadHud()         redraws and places it, after another profile was put in use
+-- configured()        run as the window or edit mode opens or closes
+-- inCombat()          whether the player is in a fight
+-- markMinimap(on)     rings the minimap button for the guided setup
+-- readItem            as src/options/itemindex takes it
+-- escape()            optional, run first on Esc and true when it took the key
+-- typed()             optional, how many characters wait in chat
 function options.create(root, deps)
   local saved = deps.saved
   local window, dialogs, guided
   -- Redraws the ribbon panel's switches, once the client has built it.
   local showRibbon = function() end
-  -- Edit mode while it is open, nil otherwise, and whether its Done returns to the window.
+  -- Edit mode, nil while it is closed, and whether the window opened it, which its Done then opens again.
   local editMode = nil
-  local returns = false
+  local fromWindow = false
 
   local function editing()
     return editMode ~= nil and editMode.editing()
   end
 
-  -- Enters edit mode, in place of one already open, with the element called name picked when given. Its Done returns to
-  -- the window when back is true, and only leaves it otherwise.
-  local function openEditMode(back, name)
+  -- Enters edit mode, in place of one already open, with the element called name picked when given.
+  local function openEditMode(name)
     if editMode ~= nil then
       editMode.destroy()
     end
-    returns = back
     editMode = editmode.create(root, {
       saved = saved,
       elements = deps.elements,
@@ -49,7 +53,7 @@ function options.create(root, deps)
       reset = dialogs.resetPositions,
       done = function()
         dialogs.close()
-        if back then
+        if fromWindow then
           window.open()
         end
       end,
@@ -61,7 +65,7 @@ function options.create(root, deps)
         deps.refresh()
       end,
       style = deps.tracker.style,
-      stackAway = deps.barAway,
+      barAway = deps.barAway,
       refresh = deps.refresh,
     })
     editMode.open(name)
@@ -71,7 +75,7 @@ function options.create(root, deps)
   -- follow.
   local function placeAll()
     if editing() and editMode.stale() then
-      openEditMode(returns)
+      openEditMode()
     elseif editing() then
       editMode.placeAll()
     else
@@ -79,10 +83,15 @@ function options.create(root, deps)
     end
   end
 
-  -- Redraws the HUD from the profile now in use, and builds the window again from it when it is open.
-  local function profileSwitched()
-    deps.profileChanged()
+  -- Redraws the HUD and the ribbon from the profile now in use.
+  local function reloadHudAndRibbon()
+    deps.reloadHud()
     showRibbon()
+  end
+
+  -- The same, building the window again when it is open.
+  local function reloadAll()
+    reloadHudAndRibbon()
     if window.isOpen() then
       window.open()
     end
@@ -93,15 +102,15 @@ function options.create(root, deps)
     if id ~= saved.profiles().active() then
       guided.close()
       saved.useProfile(id)
-      profileSwitched()
+      reloadAll()
     end
   end
-  -- The profile picked in the window, put in use on the next frame.
+  -- The profile picked in the window, put in use on the next frame, as that destroys the list being clicked.
   local pickedProfile = nil
 
   dialogs = optionsdialogs.create(root, saved, function()
     window.closePopups()
-  end, placeAll, profileSwitched)
+  end, placeAll, reloadAll)
 
   window = optionswindow.create(
     root,
@@ -114,13 +123,14 @@ function options.create(root, deps)
       pickProfile = function(id)
         pickedProfile = id
       end,
-      profileSwitched = profileSwitched,
+      reloadAll = reloadAll,
       confirm = dialogs.confirm,
       resetDefaults = dialogs.resetDefaults,
       -- The window covers the HUD, so it closes for edit mode, whose Done opens it again.
       edit = function(name)
         window.close()
-        openEditMode(true, name)
+        fromWindow = true
+        openEditMode(name)
       end,
       guidedSetup = function()
         window.close()
@@ -143,7 +153,8 @@ function options.create(root, deps)
     if not editing() then
       guided.close()
       window.close()
-      openEditMode(false)
+      fromWindow = false
+      openEditMode()
     end
   end
 
@@ -160,12 +171,9 @@ function options.create(root, deps)
     inCombat = deps.inCombat,
     busy = configuring,
     refresh = deps.refresh,
-    profileChanged = function()
-      deps.profileChanged()
-      showRibbon()
-    end,
+    reload = reloadHudAndRibbon,
     saveDone = function(move)
-      profileSwitched()
+      reloadAll()
       if move then
         edit()
       end
@@ -237,8 +245,8 @@ function options.create(root, deps)
       switched()
       showRibbon()
     end,
-    -- Runs each server tick.
-    redrawPage = window.tick,
+    -- Runs each time the HUD is redrawn. Draws the page again when what the game says for it changed.
+    checkPage = window.checkPage,
     -- Whether the window or edit mode is open.
     configuring = configuring,
     -- The combat style whose stack bars edit mode is showing, or nil for the one in hand.

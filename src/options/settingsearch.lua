@@ -15,8 +15,8 @@ local function behind(row)
   return table.concat(names, " ")
 end
 
--- groups is src/options/pages' list. show(page, tab, part, row) opens the page with that id on a part of a tab, row
--- being the id or name of the setting to mark.
+-- groups is src/options/pages' list. show(page, tab, part, toMark) opens the page with that id on a part of a tab,
+-- toMark being the id or name of the setting to mark.
 function settingsearch.finder(groups, show)
   local listed = {}
 
@@ -26,15 +26,15 @@ function settingsearch.finder(groups, show)
       for _, row in ipairs(form.live(all[section.id])) do
         -- What only informs, or leads to another page, is no setting.
         if (row.get ~= nil or row.gear ~= nil or row.press ~= nil) and not row.link then
-          local where, name = place .. ", " .. section.label, row.id or row.label
+          local where, toMark = place .. ", " .. section.label, row.id or row.label
           listed[#listed + 1] = {
-            key = table.concat({ page.id, tab.id, part.id, section.id, name }, "/"),
+            key = table.concat({ page.id, tab.id, part.id, section.id, toMark }, "/"),
             name = row.label,
             source = page.label,
             info = where .. " " .. behind(row),
             where = where,
             open = function()
-              show(page.id, tab.id, part.id, name)
+              show(page.id, tab.id, part.id, toMark)
             end,
           }
         end

@@ -22,10 +22,11 @@ function partcopy.siblings(page, part)
   return others
 end
 
--- Sets the sections of to that are in chosen, a set of section ids, as from has them. Each gives its rows by section.
-local function copy(from, to, chosen)
+-- Copies the sections in sectionIDs, a set. from() gives the rows of the part to copy by section, as its sections does,
+-- and to() those of the part to set.
+local function copy(from, to, sectionIDs)
   for _, section in ipairs(sections.LIST) do
-    if chosen[section.id] then
+    if sectionIDs[section.id] then
       rows.copy(from()[section.id] or {}, function()
         return to()[section.id] or {}
       end)
@@ -33,10 +34,10 @@ local function copy(from, to, chosen)
   end
 end
 
--- Sets the chosen sections of each of targets as part has them.
-function partcopy.apply(part, targets, chosen)
+-- Copies the sections of part in sectionIDs, a set, to each of targets.
+function partcopy.apply(part, targets, sectionIDs)
   for _, target in ipairs(targets) do
-    copy(part.sections, target.sections, chosen)
+    copy(part.sections, target.sections, sectionIDs)
   end
 end
 
@@ -52,14 +53,14 @@ local function fresh(page, tab, part, shared)
   return pages.find(pages.parts(new), id)
 end
 
--- Puts the chosen sections of part, or of its icon called icon, back as a new profile has them.
-function partcopy.reset(page, tab, part, icon, shared, chosen)
+-- Puts the sections in sectionIDs, a set, back as a new profile has them: those of part, or of its icon with that key.
+function partcopy.reset(page, tab, part, icon, shared, sectionIDs)
   local new = fresh(page, tab, part, shared)
   copy(function()
     return new.sections(icon)
   end, function()
     return part.sections(icon)
-  end, chosen)
+  end, sectionIDs)
 end
 
 return partcopy

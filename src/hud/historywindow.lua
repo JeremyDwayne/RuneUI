@@ -115,7 +115,7 @@ end
 function historywindow.create(parent, deps)
   local window = nil
   local parts = nil
-  local lastAt = nil
+  local lastPosition = nil
   -- The open fight's id, whether all its abilities or its cast order show, and the button waiting for a second
   -- click: "clear" or "delete".
   local openId = nil
@@ -296,11 +296,11 @@ function historywindow.create(parent, deps)
 
   local function build()
     window = popupwindow.create(parent, "Fight history", W, H, function()
-      lastAt = window.at()
+      lastPosition = window.position()
       parts.bar.destroy()
       window = nil
       parts = nil
-    end, lastAt)
+    end, lastPosition)
     local content = window.content
     parts = { height = 0 }
     parts.count = draw.windowText(content, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 0, 300, HEAD)

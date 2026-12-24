@@ -9,16 +9,16 @@ local textrows = require("src/options/textrows")
 local meterpage = {}
 
 function meterpage.create(ctx)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
 
   local function sections()
     local text = textrows.element(ctx, { meterRate = "seconds", meterTotal = "smallSeconds" })
     return {
       layout = {
-        look.number("Width", "meterWidth", savedappearance.METER_WIDTH),
-        look.number("Rows", "meterRows", savedappearance.METER_ROWS),
+        hudRows.number("Width", "meterWidth", savedappearance.METER_WIDTH),
+        hudRows.number("Rows", "meterRows", savedappearance.METER_ROWS),
       },
-      style = { look.tick("Ability breakdown", "meterAbilities") },
+      style = { hudRows.tick("Ability breakdown", "meterAbilities") },
       text = {
         text.tick("Name text", "meterName"),
         text.tick("Duration text", "meterTime"),
@@ -30,9 +30,9 @@ function meterpage.create(ctx)
         text.tick("Total text", "meterTotal"),
       },
       visibility = {
-        look.pick("Out of combat", "meterOutOfCombat", autohide.MODES),
+        hudRows.pick("Out of combat", "meterOutOfCombat", autohide.MODES),
         rows.when(saved.appearance().meterOutOfCombat == "fade", {
-          look.number("Out of combat opacity", "meterOpacity", savedappearance.HUD_OPACITY),
+          hudRows.number("Out of combat opacity", "meterOpacity", savedappearance.HUD_OPACITY),
         }),
       },
     }
@@ -43,6 +43,7 @@ function meterpage.create(ctx)
     label = "Damage meter",
     element = "meter",
     enable = ctx.switch("Enable meter", "meter"),
+    -- Nothing but fading keeps it hidden. Without this the preview would not say Showing.
     waits = function() end,
     fades = autohide.meter,
     extra = { label = "Fight history", press = ctx.history },

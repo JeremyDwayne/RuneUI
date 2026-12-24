@@ -11,7 +11,7 @@ local textrows = require("src/options/textrows")
 
 local barspage = {}
 
--- What a bar's width can come from, by its match setting. Adrenaline has no width of its own to match.
+-- What a bar's width can come from, by its match setting. Adrenaline's own list leaves out Adrenaline.
 local MATCHES = {
   { id = false, label = "Off" },
   { id = true, label = "Adrenaline" },
@@ -26,7 +26,7 @@ local FULL_COLOURS, VALUE_COLOURS = coloursFrom("Inherit (Global)"), coloursFrom
 
 -- The part for the bar called name.
 local function bar(ctx, name)
-  local saved, look, def = ctx.saved, ctx.look, bardefs.BY_NAME[name]
+  local saved, hudRows, def = ctx.saved, ctx.hudRows, bardefs.BY_NAME[name]
   local stacks, fill, cast = def.kind == "stacks", def.kind == "fill", def.kind == "cast"
 
   local function record()
@@ -64,19 +64,17 @@ local function bar(ctx, name)
     if bardefs.LABELS[def.kind][1] == nil then
       return {}
     end
-    local appearance = saved.appearance()
-    local source = textrows.source(
-      appearance,
-      function(id)
+    local text = textrows.over({
+      appearance = saved.appearance(),
+      font = record().font,
+      get = function(id)
         return record().labels[id]
       end,
-      ctx.saves("setBarLabel", name),
-      function(_, step)
+      set = ctx.saves("setBarLabel", name),
+      points = function(_, step)
         return style.ROLES[def.role] + step
-      end
-    )
-    source.family = style.ownOr(record().font or "hud", appearance.font)
-    local text = textrows.over(source)
+      end,
+    })
     if not cast then
       return { text.tick(stacks and "Stacks text" or "Percent text", "value") }
     end
@@ -133,7 +131,7 @@ local function bar(ctx, name)
         end, function(rule)
           set("rule", rule)
         end),
-        cast and look.tick("Hide game cast bar", "hideCastBar"),
+        cast and hudRows.tick("Hide game cast bar", "hideCastBar"),
         stacks and own.tick("Hide when empty", "hideEmpty"),
         record().keep ~= nil and own.tick("Keep after weapon swap", "keep"),
       },

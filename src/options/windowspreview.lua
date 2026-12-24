@@ -12,9 +12,9 @@ local EDGE, BACK, TITLE = 0x8a7448, 0x1f1a12, 0xe8c67c
 -- What shows through a see-through window, in place of the game world.
 local BEHIND = 0x5d7a62
 
-function windowspreview.create(layer, view)
-  local ctx, part = view.ctx, view.part
-  local x, y = (view.w - WINDOW_W) // 2, (view.h - WINDOW_H) // 2
+function windowspreview.create(layer, stage)
+  local ctx, part = stage.ctx, stage.part
+  local x, y = (stage.w - WINDOW_W) // 2, (stage.h - WINDOW_H) // 2
   draw.rect(layer, BEHIND, x, y, WINDOW_W, WINDOW_H)
   local back = draw.rect(layer, BACK, x, y, WINDOW_W, WINDOW_H)
   local wash = draw.rect(layer, BACK, x, y, WINDOW_W, WINDOW_H)

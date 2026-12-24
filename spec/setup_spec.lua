@@ -72,7 +72,7 @@ local function start(data, size)
         h.marked = on
       end,
       refresh = draw,
-      profileChanged = draw,
+      reloadHud = draw,
     })
   )
   h.root, h.saved, h.window, h.elements = root, saved, window, elements

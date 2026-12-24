@@ -35,7 +35,7 @@ local COOLS, LEFT = { 30, 44, 90 }, 24
 local DEBUFF = { text = "18" }
 
 -- The place among models of the one that shows MAIN: the one under key, or the first that is not Ammo in use, whose
--- tile is a sample already.
+-- icon is a sample already.
 local function mainOf(models, keys, key)
   local first = nil
   for i, model in ipairs(models) do
@@ -52,6 +52,7 @@ end
 -- What the ith model of a strip shows as an icon, isMain being whether it is the one that shows MAIN, and locked
 -- whether the player cannot use its ability.
 local function asIcon(model, i, isMain, locked)
+  -- The first icon mostly shows MAIN, so the turns start at the second.
   local state = locked and samplefight.LOCKED or isMain and MAIN or TURNS[(i - 2) % #TURNS + 1]
   local tile = samplefight.tile(model, state)
   if tile ~= model then
@@ -71,9 +72,10 @@ local function asBar(model, i, isMain)
   return cooling
 end
 
--- What shows on the bar of view, a src/options/previewstage one, with the ability kept under key the one being set.
-local function sample(view, keys, key, asBars)
-  local icons = view.part.icons
+-- What shows on the bar of the part on stage, a src/options/previewstage one, with the ability kept under key the one
+-- being set.
+local function sample(stage, keys, key, asBars)
+  local icons = stage.part.icons
   local models = icons.models(keys)
   local main, tiles = mainOf(models, keys, key), {}
   for i, model in ipairs(models) do
@@ -86,10 +88,10 @@ local function sample(view, keys, key, asBars)
   return tiles
 end
 
--- The bar of view as src/options/iconstrip draws it, on layer.
-local function drawer(layer, view)
-  local ctx, name = view.ctx, view.part.id
-  local saved, icons = ctx.saved, view.part.icons
+-- That bar as src/options/iconstrip draws it, on layer.
+local function drawer(layer, stage)
+  local ctx, name = stage.ctx, stage.part.id
+  local saved, icons = ctx.saved, stage.part.icons
   local bar = {
     element = ctx.view.cooldownGroup(layer, tooltip.NONE, nil, function(key)
       return saved.tileIcon(key)
@@ -117,6 +119,7 @@ local function drawer(layer, view)
   end
 
   function bar.show(keys, key, size, per)
+    -- A new record of the bar's settings, so that nothing the preview sets here is saved.
     local record, asBars = savedgroups.bar(saved.group(name)), bar.asBars()
     local timers = record.timers
     timers.grow, timers.barsPer = "rightdown", per
@@ -125,20 +128,20 @@ local function drawer(layer, view)
     record.abilities, record.readyFlash = "all", false
     bar.element.setLook(ctx.hudLook(icons.style()))
     bar.element.configure(record)
-    bar.element.update(sample(view, keys, key, asBars), 0, samplefight.GLOBAL)
+    bar.element.update(sample(stage, keys, key, asBars), 0, samplefight.GLOBAL)
   end
 
   return bar
 end
 
-function cooldownstrip.create(layer, view)
-  local ctx, part = view.ctx, view.part
+function cooldownstrip.create(layer, stage)
+  local ctx, part = stage.ctx, stage.part
   local under = draw.new(ui.Layer, layer)
-  draw.size(under, view.w, view.h)
-  local strip = iconstrip.create(under, view, drawer(under, view))
+  draw.size(under, stage.w, stage.h)
+  local strip = iconstrip.create(under, stage, drawer(under, stage))
   local lists = {}
-  for i, list in ipairs(part.icons.lists) do
-    lists[i] = controls.choices(layer, X + (i - 1) * (LIST_W + GAP), Y, LIST_W, LIST_H, list.choices, list.set)
+  for i, picker in ipairs(part.icons.pickers) do
+    lists[i] = controls.choices(layer, X + (i - 1) * (LIST_W + GAP), Y, LIST_W, LIST_H, picker.choices, picker.set)
   end
   local clear = controls.button(layer, "Clear", 0, Y, CLEAR_W, LIST_H, "dark", function()
     ctx.confirm({
@@ -152,10 +155,10 @@ function cooldownstrip.create(layer, view)
     show = function(icon)
       strip.show(icon)
       local x = X
-      for i, list in ipairs(part.icons.lists) do
-        lists[i].show(list.get())
-        draw.set(lists[i].list, "hidden", not list.shows())
-        x = list.shows() and x + LIST_W + GAP or x
+      for i, picker in ipairs(part.icons.pickers) do
+        lists[i].show(picker.get())
+        draw.set(lists[i].list, "hidden", not picker.shows())
+        x = picker.shows() and x + LIST_W + GAP or x
       end
       clear.group.place(x, Y)
     end,

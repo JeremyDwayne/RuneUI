@@ -85,22 +85,26 @@ local function layout(count, healthH, footH)
 end
 
 -- The layout of the popup for setting, byHealth while its colour changes with health, with x and y its top left on a
--- page pageW by pageH: under at, the box { x, y, w, h } that opens it. One too low for that has it beside it, to the
--- right unless that hides the box, as does a colour that can change with health, which stays where it is as that turns
--- on and off.
-local function boxAt(setting, byHealth, foot, at, pageW, pageH)
+-- page pageW by pageH. opener is the box { x, y, w, h } of the control that opens it.
+--
+-- It opens under the opener. With no room there it opens beside it, to the right, or to the left when the right would
+-- leave less than SEEN of the opener showing. A colour that can change with health always has it beside, at the height
+-- the taller of its two layouts needs, so that it stays put as Colour by health is ticked.
+local function placedLayout(setting, byHealth, foot, opener, pageW, pageH)
   local count, health = #setting.choices, setting.health
   local healthH = health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0
   local box = layout(count, healthH, #foot * FOOT_ROW)
-  local below = at.y + at.h + OPEN_GAP
-  if health ~= nil or below + panel.TITLE_H + box.h > pageH then
-    local right = math.min(at.x + at.w + OPEN_GAP, pageW - colourpicker.W)
-    local tallest = panel.TITLE_H + (health and layout(count, healthstrip.ON_H, 0).h or box.h)
-    box.x = right >= at.x + SEEN and right or math.max(0, at.x - OPEN_GAP - colourpicker.W)
-    box.y = math.max(0, math.min(at.y, pageH - tallest))
-  else
-    box.x, box.y = math.max(0, math.min(at.x + at.w, pageW) - colourpicker.W), below
+  local below = opener.y + opener.h + OPEN_GAP
+  if health == nil and below + panel.TITLE_H + box.h <= pageH then
+    box.x = math.max(0, math.min(opener.x + opener.w, pageW) - colourpicker.W)
+    box.y = below
+    return box
   end
+  local right = math.min(opener.x + opener.w + OPEN_GAP, pageW - colourpicker.W)
+  local left = math.max(0, opener.x - OPEN_GAP - colourpicker.W)
+  box.x = right >= opener.x + SEEN and right or left
+  local tallest = panel.TITLE_H + (health and layout(count, healthstrip.ON_H, 0).h or box.h)
+  box.y = math.max(0, math.min(opener.y, pageH - tallest))
   return box
 end
 
@@ -125,7 +129,7 @@ local function addChips(canvas, boxes, choices, chosen, rgbOf)
   end
 end
 
--- Draws the Before and Now swatches and the recent colours on canvas, in the boxes of colourpicker.layout.
+-- Draws the Before and Now swatches and the recent colours on canvas, in the boxes of layout.
 local function addSwatches(canvas, box, before, now, recent)
   canvas:Clear()
   addSwatch(canvas, box.before.x, box.before.y, HELD_W, SMALL, before)
@@ -181,22 +185,24 @@ local function footOf(setting)
   return form.live(setting.gear and setting.gear() or {})
 end
 
--- Builds the popup for setting, as colourpicker.create takes one, opened from at. page: { layer, w, h, saved, shade,
--- the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), follow(), cancel(),
--- destroy(), stale() }, stale saying whether the colour began or stopped changing with health since, which lays it out
--- anew.
-local function build(page, setting, at)
+-- Builds the popup for setting, as colourpicker.create takes one, opened from opener, a box. page: { layer, w, h,
+-- saved, shade, the src/options/shades it uses, panel, the src/ui/panel it opens }. Returns { redraw(), follow(),
+-- cancel(), destroy(), stale() }, stale saying whether the colour began or stopped changing with health since, which
+-- lays it out anew.
+local function build(page, setting, opener)
   local byHealth = onHealth(setting)
   local foot = footOf(setting)
-  local box = boxAt(setting, byHealth, foot, at, page.w, page.h)
+  local box = placedLayout(setting, byHealth, foot, opener, page.w, page.h)
   local shade, saved = page.shade, page.saved
   local view = {}
   -- What a pick changes: the setting, or the healthstrip's chosen mark while the colour changes with health.
   local target = setting
-  -- The value picked as the popup opened or another mark was chosen, and the one from before a press in the shades,
-  -- while it is held.
-  local before, from
-  -- What the chips, the swatches and the hex field last drew. A redraw leaves the field alone while it is typed in.
+  -- The value picked as the popup opened or another mark was chosen, which Before shows.
+  local before
+  -- The value from before a press in the shades, while it is held.
+  local from
+  -- What the chips and the swatches last drew, and the hex field last showed, so that a redraw leaves the field alone
+  -- while it is typed in.
   local chipsDrawn, swatchesDrawn, hexShown
 
   -- The popup's own layer, and one over the whole page for the areas that hold a press.
@@ -418,7 +424,7 @@ end
 function colourpicker.create(layer, pageW, pageH, saved, closed)
   local p = {}
   -- The src/ui/form cell whose row is the setting picked, the box it opened from, and what build returned.
-  local cell, at, view = nil, nil, nil
+  local cell, opener, view = nil, nil, nil
   local page = { layer = layer, w = pageW, h = pageH, saved = saved, shade = shades.create() }
   page.panel = panel.create(layer, function()
     view.destroy()
@@ -445,8 +451,8 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
   -- Opens the popup for the setting that is the row of opened, from the box { x, y, w, h } on layer.
   function p.open(opened, box)
     p.close()
-    cell, at = opened, box
-    view = build(page, cell.row, at)
+    cell, opener = opened, box
+    view = build(page, cell.row, opener)
   end
 
   -- Redraws the open popup from the setting's value, previewed or saved.
@@ -463,7 +469,7 @@ function colourpicker.create(layer, pageW, pageH, saved, closed)
       return
     end
     if view.stale() then
-      p.open(cell, at)
+      p.open(cell, opener)
     end
     view.follow()
   end

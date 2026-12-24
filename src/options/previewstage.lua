@@ -1,7 +1,7 @@
 -- The strip under a page's header that shows its part as the HUD draws it, on a dark or a light backdrop, with whether
 -- the part is on the screen now in its corner.
 --
--- A part's preview draws the picture: a function called with the layer to draw on and view, { w, h, ctx, part, say },
+-- A part's preview draws the picture: a function called with the layer to draw on and stage, { w, h, ctx, part, say },
 -- its size, the src/options/context, the part and say(words), which writes a line along the bottom. It returns
 -- { show(icon), follow(), cancel(), close() }, all but the first optional: show draws the part's settings as they are,
 -- with the icon called icon marked, follow runs every frame, cancel lets go of what is held and returns whether
@@ -37,10 +37,10 @@ function previewstage.put(element, x, y)
   draw.pos(element.layer, x - b.x - o.x, y - b.y - o.y)
 end
 
--- Puts elements in a line gap apart in the middle of view, side by side when across is true or else one under another,
--- with ring, a previewstage.ring, round the one at chosen. A line too long for view has that one in its middle.
-function previewstage.line(elements, view, gap, across, ring, chosen)
-  local room, long, middle = across and view.w or view.h, -gap, 0
+-- Puts elements in a line gap apart in the middle of stage, side by side when across is true or else one under another,
+-- with ring, a previewstage.ring, round the one at chosen. A line too long for stage has that one in its middle.
+function previewstage.line(elements, stage, gap, across, ring, chosen)
+  local room, long, middle = across and stage.w or stage.h, -gap, 0
   for i, element in ipairs(elements) do
     local size = across and element.bounds.w or element.bounds.h
     if i == chosen then
@@ -48,15 +48,21 @@ function previewstage.line(elements, view, gap, across, ring, chosen)
     end
     long = long + gap + size
   end
-  local at = room // 2 - (long > room and middle or long // 2)
+  -- How far along the line the next element goes.
+  local along = room // 2 - (long > room and middle or long // 2)
   for i, element in ipairs(elements) do
     local b = element.bounds
-    local x, y = across and at or (view.w - b.w) // 2, across and (view.h - b.h) // 2 or at
+    local x, y = (stage.w - b.w) // 2, (stage.h - b.h) // 2
+    if across then
+      x = along
+    else
+      y = along
+    end
     previewstage.put(element, x, y)
     if i == chosen then
       draw.placeOutline(ring, x - RING_GAP, y - RING_GAP, b.w + 2 * RING_GAP, b.h + 2 * RING_GAP)
     end
-    at = at + gap + (across and b.w or b.h)
+    along = along + gap + (across and b.w or b.h)
   end
 end
 

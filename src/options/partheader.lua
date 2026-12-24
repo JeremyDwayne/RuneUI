@@ -17,13 +17,18 @@ local Y = (partheader.H - CONTROL_H) // 2
 local LIST_W, HALF_W = 230, 188
 local BUTTON_GAP, BUTTON_PAD = 6, 20
 
--- Draws the line on parent, w wide. view: { part, the part shown; icon, the one of its icons shown or nil; listed,
--- whether it has a list to pick the part from; note, optional, words in place of one; parts(box) and icons(box), which
--- open the lists under box, { x, y, w, h } on parent; buttons, { label, press } each, from the right }. Returns show(),
--- which draws the switch as it is now.
-function partheader.create(parent, w, view)
-  local part, switch = view.part, nil
-  if part.enable ~= nil and view.icon == nil then
+-- Draws the line on parent, w wide, for shown:
+--
+-- part, icon               the part shown, and the key of the icon of it whose settings show, or nil
+-- listed                   whether there is a list to pick the part from
+-- note                     optional, words in place of that list
+-- parts(box), icons(box)   open the lists under box, { x, y, w, h } on parent
+-- buttons                  { label, press } each, from the right
+--
+-- Returns a function that draws the switch as it is now.
+function partheader.create(parent, w, shown)
+  local part, switch = shown.part, nil
+  if part.enable ~= nil and shown.icon == nil then
     switch = controls.check(parent, 0, (partheader.H - CHECK) // 2, CHECK, part.enable.set)
     local label = draw.windowText(parent, draw.FONTS.body, LEFT, CHECK + GAP, 0, 200, partheader.H)
     draw.set(label, "content", part.enable.label)
@@ -34,20 +39,20 @@ function partheader.create(parent, w, view)
       open({ x = x, y = Y, w = listW, h = CONTROL_H })
     end)(name)
   end
-  if view.listed and part.icons ~= nil then
+  if shown.listed and part.icons ~= nil then
     local x = (w - marks.SIZE) // 2
-    list(x - GAP - HALF_W, HALF_W, part.label, view.parts)
+    list(x - GAP - HALF_W, HALF_W, part.label, shown.parts)
     marks.draw(parent, "right", x, (partheader.H - marks.SIZE) // 2, W.accent)
-    local name = view.icon ~= nil and part.icons.name(view.icon) or "All icons"
-    list(x + marks.SIZE + GAP, HALF_W, name, view.icons)
-  elseif view.listed then
-    list((w - LIST_W) // 2, LIST_W, part.label, view.parts)
-  elseif view.note ~= nil then
-    draw.set(draw.windowText(parent, draw.FONTS.body, CENTRE, 0, 0, w, partheader.H), "content", view.note)
+    local name = shown.icon ~= nil and part.icons.name(shown.icon) or "All icons"
+    list(x + marks.SIZE + GAP, HALF_W, name, shown.icons)
+  elseif shown.listed then
+    list((w - LIST_W) // 2, LIST_W, part.label, shown.parts)
+  elseif shown.note ~= nil then
+    draw.set(draw.windowText(parent, draw.FONTS.body, CENTRE, 0, 0, w, partheader.H), "content", shown.note)
   end
 
   local x = w
-  for _, button in ipairs(view.buttons) do
+  for _, button in ipairs(shown.buttons) do
     local buttonW = labels.windowWidth(button.label, draw.POINTS.body) + BUTTON_PAD
     x = x - buttonW
     controls.button(parent, button.label, x, Y, buttonW, CONTROL_H, "dark", button.press)

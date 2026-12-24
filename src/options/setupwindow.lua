@@ -105,18 +105,18 @@ local function buttons(parent, list)
 end
 
 -- What fills the window at each step, on content. Each returns the redraw from picks, and if it has them popup, a
--- src/options/colourpicker, and size, the controls.stepper of the text size. ctx is setupwindow.open's deps.
+-- src/options/colourpicker, and size, the controls.stepper of the text size. deps is setupwindow.open's.
 local STEPS = {}
 
 -- What the HUD shows: a template, or a profile the player already has.
-STEPS[1] = function(content, ctx)
-  local picks, list = ctx.picks, ctx.saved.profiles()
+STEPS[1] = function(content, deps)
+  local picks, list = deps.picks, deps.saved.profiles()
   text(content, "Choose a preset", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   local shows = {}
   local y = 46
   for _, template in ipairs(templates.LIST) do
     local show = choice(content, PAD, y, WIDTH, template.name, template.about, function()
-      ctx.pickTemplate(template)
+      deps.pickTemplate(template)
     end)
     shows[#shows + 1] = function()
       show(picks.profile == nil and picks.template == template)
@@ -128,7 +128,7 @@ STEPS[1] = function(content, ctx)
   local named = picks.profile or list.active()
   if own then
     local show = choice(content, PAD, y, WIDTH, "Existing profile", nil, function()
-      ctx.pickProfile(named)
+      deps.pickProfile(named)
     end)
     shows[#shows + 1] = function()
       show(picks.profile ~= nil)
@@ -138,15 +138,15 @@ STEPS[1] = function(content, ctx)
   local tooBig = text(content, TOO_BIG, PAD, 300, WIDTH, 24, COLOURS.accent)
   local forward = controls.gameButton(content, "Next", RIGHT - 120, BUTTON_Y, 120, BUTTON_H, function()
     if picks.profile ~= nil then
-      ctx.useProfile()
+      deps.useProfile()
     else
-      ctx.go(2)
+      deps.go(2)
     end
   end)
   if own then
     local dropdown = controls.dropdown(content, RIGHT - 220, y + 4, 216, CHOICE_H - 8, function(id)
       named = id
-      ctx.pickProfile(id)
+      deps.pickProfile(id)
     end)
     dropdown.show(list.list(), named)
   end
@@ -154,15 +154,15 @@ STEPS[1] = function(content, ctx)
     for _, show in ipairs(shows) do
       show()
     end
-    draw.set(about, "content", ctx.sampling() and SAMPLE or FIGHTING)
-    draw.set(tooBig, "hidden", ctx.fits())
+    draw.set(about, "content", deps.sampling() and SAMPLE or FIGHTING)
+    draw.set(tooBig, "hidden", deps.fits())
     draw.set(forward, "label", picks.profile ~= nil and "Use profile" or "Next")
   end
 end
 
 -- How it looks: its colours, font and text size.
-STEPS[2] = function(content, ctx)
-  local picks, saved = ctx.picks, ctx.saved
+STEPS[2] = function(content, deps)
+  local picks, saved = deps.picks, deps.saved
   text(content, "Choose a style", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   text(content, "Colours", PAD, 48, WIDTH, 20, COLOURS.accent)
   local redraw
@@ -180,7 +180,7 @@ STEPS[2] = function(content, ctx)
       return style.barRgb("playerColour", value)
     end,
     set = function(value)
-      ctx.pickLook("own", value)
+      deps.pickLook("own", value)
     end,
   }
   local w = (WIDTH - 10) // 2
@@ -192,7 +192,7 @@ STEPS[2] = function(content, ctx)
       popup.open({ row = own }, { x = left, y = top, w = OWN_SWATCH, h = OWN_SWATCH })
     end
     local show = choice(content, x, y, w, look.label, nil, function()
-      ctx.pickLook(look.id, picks.own)
+      deps.pickLook(look.id, picks.own)
       if look.id == "own" then
         openOwn()
       end
@@ -219,7 +219,7 @@ STEPS[2] = function(content, ctx)
     size.max,
     1,
     function(n)
-      ctx.pickText("textStep", n - style.ROLES.body)
+      deps.pickText("textStep", n - style.ROLES.body)
     end,
     nil,
     function(n)
@@ -231,19 +231,19 @@ STEPS[2] = function(content, ctx)
       "Back",
       120,
       function()
-        ctx.go(1)
+        deps.go(1)
       end,
     },
     {
       "Next",
       120,
       function()
-        ctx.go(3)
+        deps.go(3)
       end,
     },
   })
   local fonts = controls.choices(content, PAD + 60, lineY, 170, BUTTON_H, style.FAMILIES, function(id)
-    ctx.pickText("font", id)
+    deps.pickText("font", id)
   end)
   function redraw()
     for _, show in ipairs(shows) do
@@ -258,8 +258,8 @@ STEPS[2] = function(content, ctx)
 end
 
 -- Saving it under a name, and where to find things later.
-STEPS[3] = function(content, ctx)
-  local picks = ctx.picks
+STEPS[3] = function(content, deps)
+  local picks = deps.picks
   text(content, "Save the profile", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
   text(content, "Name", PAD, 48, 60, 30, COLOURS.accent)
   local name = controls.inputField(content, PAD + 60, 48, 260, 30, profiles.NAME_MAX)
@@ -281,34 +281,40 @@ STEPS[3] = function(content, ctx)
       "Back",
       100,
       function()
-        ctx.go(2)
+        deps.go(2)
       end,
     },
     {
       "Save and move parts",
       170,
       function()
-        ctx.save(true)
+        deps.save(true)
       end,
     },
     {
       "Save",
       110,
       function()
-        ctx.save(false)
+        deps.save(false)
       end,
     },
   })
   return function() end
 end
 
--- Opens the window on parent at step, at at, { x, y }. deps: { saved = src/settings/settings; picks, what
--- src/options/setup holds as picked; fits(), whether the whole HUD is on the screen; sampling(), whether it shows the
--- sample fight; closed(), run as Not now or the X
--- closes the window; and what the controls run: pickTemplate(template), pickProfile(id), pickLook(id, own),
--- pickText(field, value), go(step), useProfile() and save(move) }. Returns the functions below with the popupwindow's
--- at, follow and cancel.
-function setupwindow.open(parent, step, at, deps)
+-- Opens the window on parent, showing the step with that number, its top left at position, { x, y }. deps:
+--
+-- saved                          src/settings/settings
+-- picks                          what src/options/setup holds as picked
+-- fits()                         whether the whole HUD is on the screen
+-- sampling()                     whether the HUD shows the sample fight
+-- closed()                       run as Not now or the X closes the window
+-- go(step)                       opens another step
+-- pickTemplate(template), pickProfile(id), pickLook(id, own), pickText(field, value), useProfile(), save(move)
+--                                run by the controls
+--
+-- Returns the functions below with the popupwindow's position, follow and cancel.
+function setupwindow.open(parent, step, position, deps)
   local popup, size
   -- Lets go of what a click outside it still reports to, before the window goes.
   local function release()
@@ -321,7 +327,7 @@ function setupwindow.open(parent, step, at, deps)
   local win = popupwindow.create(parent, title, setupwindow.W, setupwindow.H, function()
     release()
     deps.closed()
-  end, at)
+  end, position)
   controls.gameButton(win.content, "Not now", PAD, BUTTON_Y, 120, BUTTON_H, win.close)
   local show
   show, popup, size = STEPS[step](win.content, deps)
@@ -329,7 +335,7 @@ function setupwindow.open(parent, step, at, deps)
 
   return {
     show = show,
-    at = win.at,
+    position = win.position,
     cancel = win.cancel,
     follow = function()
       win.follow()

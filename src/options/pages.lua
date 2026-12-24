@@ -7,23 +7,29 @@
 -- { id, label, parts, note,              parts, a list or a function that gives one; note, optional, words in place of
 --                                        the list over the preview
 --   fixed, move(id, to),                 optional: move puts a part at another place, but for the fixed first ones
---   add = { label, run(id), find() },    optional: run makes a part and returns its id, or nil and why not; find, for
---                                        one the player looks up first, gives what src/options/finder looks in
+--   add = { label, run(id), find() },    optional: run makes a part and returns its id, or nil and why not. Reset
+--                                        gives the id of the part it puts back, so that a window is the same one. find,
+--                                        for one the player looks up first, gives what src/options/finder looks in
 --   chosen(), pick(id) }                 optional: which part is shown, and picking one, when that is saved
 --
 -- and a part, one thing on the HUD:
 --
--- { id, label, heading, group,           heading is over it in the list; group names the parts Apply to offers
+-- { id, label, preview,                  preview draws the strip over its settings, as src/options/previewstage says
+--   sections(icon),                      its rows by section, { layout, visibility, style, glows, text }, each a list
+--                                        as src/lib/util's flat takes, of src/options/rows rows. With icon, one of its
+--                                        icons, those of that icon alone
+--
+-- It may also have:
+--
+--   heading, group,                      heading is over it in the list; group names the parts Apply to offers
 --   element, extra = { label, press },   what edit mode calls it, and one more button for the header
 --   enable, waits(state), fades,         see src/options/status
---   preview, sections(icon), icons,      see src/options/previewstage, src/options/sections and src/options/iconstrip
---
--- all but id, label, sections and preview optional, as these are:
---
+--   icons,                               see src/options/iconstrip
 --   rename = { max, save(name) },        save returns why not when it cannot
 --   duplicate(),                         returns the id of the copy, or nil and why not
 --   remove = { body, run() },            asks body first when it has one
---   body }                               what fills the page in place of its sections and preview
+--   body(parent, w, h, ctx) }            draws all under the header in place of preview and sections, and returns
+--                                        { show(), follow(), cancel(), close() }, as src/options/pageview runs them
 --
 -- Every page is made from a src/options/context.
 local actionbarspage = require("src/options/actionbarspage")

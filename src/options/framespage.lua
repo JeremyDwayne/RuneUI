@@ -10,7 +10,7 @@ local framespage = {}
 
 -- A frame's part. name, "player" or "target", starts the names of its fields.
 local function unit(ctx, name, label)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
   local isPlayer = name == "player"
 
   local function rgbOf(field)
@@ -21,7 +21,8 @@ local function unit(ctx, name, label)
 
   local function sections()
     local texts = textrows.element(ctx, { playerPrayer = "small" })
-    -- A row for the text called id, whose formats, choices, are kept in field.
+    -- The row of a text that has formats. choices lists them, and the appearance setting called field keeps the one
+    -- picked.
     local function format(title, id, field, choices)
       return texts.pick(title, id, choices, function()
         return saved.appearance()[field]
@@ -32,15 +33,15 @@ local function unit(ctx, name, label)
     local colour, health = name .. "Colour", name .. "HealthColour"
     return {
       layout = {
-        look.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
-        look.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
-        isPlayer and look.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
+        hudRows.number("Width", name .. "Width", savedappearance.FRAME_WIDTH),
+        hudRows.number("Height", name .. "Height", savedappearance.FRAME_HEIGHT),
+        isPlayer and hudRows.number("Prayer bar height", "prayerHeight", savedappearance.PRAYER_HEIGHT),
       },
       style = {
-        look.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
-        isPlayer and look.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
-        look.pick("Border style", name .. "Border", style.FRAME_BORDERS),
-        look.tick("Reverse fill", name .. "Reversed"),
+        hudRows.healthColour("Lifepoints colour", colour, health, style.BAR_COLOURS, rgbOf(colour)),
+        isPlayer and hudRows.colour("Prayer colour", "prayerColour", style.BAR_COLOURS, rgbOf("prayerColour")),
+        hudRows.pick("Border style", name .. "Border", style.FRAME_BORDERS),
+        hudRows.tick("Reverse fill", name .. "Reversed"),
       },
       text = {
         texts.tick("Name text", name .. "Name"),

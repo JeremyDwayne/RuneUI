@@ -16,30 +16,23 @@ local LEFT, LASTS = 12, { 30, 15, 60, 20 }
 -- The picture of an effect the game no longer has.
 local UNKNOWN = id.Sprite.AIF_SEARCH_ICON_0
 
--- The bar of view, a src/options/previewstage one, as src/options/iconstrip draws it, on layer.
-local function drawer(layer, view)
-  local ctx, name = view.ctx, view.part.id
-  local saved, row = ctx.saved, ctx.view.AURA_STYLES[name]
+-- The bar of the part on stage, a src/options/previewstage one, as src/options/iconstrip draws it, on layer.
+local function drawer(layer, stage)
+  local ctx, name = stage.ctx, stage.part.id
+  -- def is how src/elements/view draws a built-in bar, nil for an added one.
+  local saved, def = ctx.saved, ctx.view.AURA_STYLES[name]
 
-  -- The bar's own setting for the text called id, and its own icon size.
-  local function textOf(id)
-    return row and saved.appearance().labels[name .. id] or not row and saved.buffGroup(name).labels[id]
-  end
-  local function ownSize()
-    return row and saved.appearance()[name .. "Icon"] or not row and saved.buffGroup(name).size
-  end
-
-  -- What the element draws by in place of its look's size and labels, and what each kind of debuff has round it.
-  local record, edges = { labels = {} }, {}
+  -- What the element draws by in place of its look's size and labels, and the border of each kind of debuff.
+  local record, borders = { labels = {} }, {}
   local function drawBy(size)
     record.size = size
-    for _, def in ipairs(tileicon.AURA_LABELS) do
-      record.labels[def.id] = textOf(def.id)
+    for _, label in ipairs(tileicon.AURA_LABELS) do
+      record.labels[label.id] = bufficons.textSetting(saved, name, label.id)
     end
   end
-  drawBy(ownSize())
+  drawBy(bufficons.size(saved, name))
 
-  local aura = setmetatable({ name = name, align = "left", own = record, most = MOST }, { __index = row })
+  local aura = setmetatable({ name = name, align = "left", own = record, most = MOST }, { __index = def })
   local bar = {
     element = ctx.view.auraRow(layer, aura, tooltip.NONE, ctx.auraInfo, function(...)
       return saved.auraBarColour(...)
@@ -53,12 +46,12 @@ local function drawer(layer, view)
   end
 
   function bar.sizes()
-    local look, size, texts = ctx.hudLook(), ownSize(), {}
-    for _, entry in ipairs(view.part.icons.list()) do
+    local look, size, texts = ctx.hudLook(), bufficons.size(saved, name), {}
+    for _, entry in ipairs(stage.part.icons.list()) do
       local art = saved.auraIcon(entry)
-      for _, def in ipairs(tileicon.AURA_LABELS) do
-        local setting = art and art.labels and art.labels[def.id] or textOf(def.id)
-        local points = def.id == "Time" and labels.timePoints(setting, look, size)
+      for _, label in ipairs(tileicon.AURA_LABELS) do
+        local setting = art and art.labels and art.labels[label.id] or bufficons.textSetting(saved, name, label.id)
+        local points = label.id == "Time" and labels.timePoints(setting, look, size)
           or labels.points(setting, look, "small")
         texts[#texts + 1] = { setting = setting, points = points }
       end
@@ -73,7 +66,7 @@ local function drawer(layer, view)
     return {
       sprite = bufficons.sprite(ctx, entry) or UNKNOWN,
       kind = savedbuffgroups.debuffOf(entry),
-      kept = row == nil and saved.keepsUp(entry),
+      kept = def == nil and saved.keepsUp(entry),
       text = tostring(LEFT),
       left = LEFT,
       full = full,
@@ -91,19 +84,19 @@ local function drawer(layer, view)
     for i, entry in ipairs(entries) do
       models[i] = sample(entry, i, picked)
     end
-    drawBy(bar.asBars() and ownSize() or size)
-    if row == nil then
-      edges.player, edges.target = saved.rowTile(name, "border", "player"), saved.rowTile(name, "border", "target")
+    drawBy(bar.asBars() and bufficons.size(saved, name) or size)
+    if def == nil then
+      borders.player, borders.target = saved.rowTile(name, "border", "player"), saved.rowTile(name, "border", "target")
     end
     bar.element.setLook(ctx.hudLook())
-    bar.element.update(models, timers, entries, row == nil and edges or nil)
+    bar.element.update(models, timers, entries, def == nil and borders or nil)
   end
 
   return bar
 end
 
-function buffstrip.create(layer, view)
-  return iconstrip.create(layer, view, drawer(layer, view))
+function buffstrip.create(layer, stage)
+  return iconstrip.create(layer, stage, drawer(layer, stage))
 end
 
 return buffstrip

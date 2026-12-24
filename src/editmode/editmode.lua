@@ -105,7 +105,7 @@ end
 -- deps: { saved = src/settings/settings, elements = src/elements/view elements by name, view = src/elements/view,
 -- label = function returning a cooldown group's title by element name, reset = function asking to reset positions,
 -- done = function run by the toolbar's Done, changed = function run as edit mode opens or closes, typed = as
--- src/editmode/editdrag takes it, style = the combat style in hand, stackAway = src/hud/resourcebars' away, refresh =
+-- src/editmode/editdrag takes it, style = the combat style in hand, barAway = src/hud/resourcebars' away, refresh =
 -- function redrawing the HUD }. src/options/options builds edit mode as it opens, since every plugin shares the
 -- plugin layer's dynamic ids, and leaving destroys it.
 function editmode.create(root, deps)
@@ -160,7 +160,7 @@ function editmode.create(root, deps)
       or stackpanel.create(root, {
         saved = saved,
         style = deps.style,
-        away = deps.stackAway,
+        away = deps.barAway,
         changed = function()
           deps.refresh()
           mode.placeAll()

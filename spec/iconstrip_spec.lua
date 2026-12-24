@@ -68,7 +68,7 @@ describe("icon strip", function()
     saved.remove("major", "magic", before[3])
     -- The page draws again as the worn weapon changes style.
     r.deps.tracker.onVar("COMBATV2_MAINHAND_STYLE", nil, 8)
-    r.window.redrawPage()
+    r.window.checkPage()
     rig.frame()
     assert.are.equal(#before, #rig.icons())
     rig.escape()

@@ -28,22 +28,23 @@ end
 local DOCK = "To put it over your target, right click its padlock and pick Dock Combat Target."
 local UNDOCK = "To move it off your target, untick Hide game target panel and right click its padlock."
 
--- The rows for the text of a kind of nameplate, "target", "player" or "enemy", whose fields that word starts.
-local function textRows(ctx, kind)
-  local look, family = ctx.look, kind .. "PlateFont"
+-- The rows for the text of one kind of nameplate. whose is "target", "player" or "enemy", which starts the names of its
+-- fields.
+local function textRows(ctx, whose)
+  local hudRows, family = ctx.hudRows, whose .. "PlateFont"
   return {
-    look.pick("Font", family, style.FAMILIES),
-    look.number("Text size", kind .. "PlateTextSize", savedappearance.TEXT_SIZE, {
-      drawn = function(size)
+    hudRows.pick("Font", family, style.FAMILIES),
+    hudRows.number("Text size", whose .. "PlateTextSize", savedappearance.TEXT_SIZE, {
+      fontOf = function(size)
         return style.plateFont({ family = ctx.saved.appearance()[family], size = size }, 1)
       end,
     }),
-    look.pick("Font outline", kind .. "PlateEdge", style.EDGES),
+    hudRows.pick("Font outline", whose .. "PlateEdge", style.EDGES),
   }
 end
 
 local function nameColour(ctx, label, field)
-  return ctx.look.colour(label, field, style.PLATE_COLOURS, function(value)
+  return ctx.hudRows.colour(label, field, style.PLATE_COLOURS, function(value)
     return style.colourRgb(value, style.DEFAULT_COLOURS[field])
   end)
 end
@@ -55,11 +56,10 @@ local function debuffPosition(ctx)
     label = "Debuff position",
     choices = POSITIONS,
     get = function()
-      local look = ctx.saved.appearance()
+      local appearance = ctx.saved.appearance()
+      local side, align = appearance.targetPlateSide, appearance.targetPlateAlign
       for _, position in ipairs(POSITIONS) do
-        if
-          position.side == look.targetPlateSide and (position.align or look.targetPlateAlign) == look.targetPlateAlign
-        then
+        if position.side == side and (position.align or align) == align then
           return position.id
         end
       end
@@ -73,7 +73,7 @@ local function debuffPosition(ctx)
 end
 
 local function target(ctx)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
   return {
     id = "target",
     label = "Target",
@@ -94,15 +94,15 @@ local function target(ctx)
       return {
         layout = {
           debuffPosition(ctx),
-          look.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
-          look.number("Debuff icon size", "targetPlateIcon", savedappearance.AURA_ICON),
+          hudRows.number("Debuffs per row", "targetPlatePer", savedappearance.PLATE_PER),
+          hudRows.number("Debuff icon size", "targetPlateIcon", savedappearance.AURA_ICON),
         },
         text = {
           textRows(ctx, "target"),
-          look.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
+          hudRows.pick("Lifepoints text", "targetPlateHealth", frames.PLATE_LIFEPOINTS),
         },
         visibility = {
-          look.tick("Hide game target panel", "hideTargetPanel"),
+          hudRows.tick("Hide game target panel", "hideTargetPanel"),
           { kind = "note", label = "Game target panel", text = docked and "Docked" or "Undocked" },
           { kind = "help", label = docked and UNDOCK or DOCK },
         },
@@ -117,6 +117,7 @@ local function names(ctx, id, label, switch, sections)
     label = label,
     group = "nameplates",
     enable = ctx.switch("Enable names", switch),
+    -- Nothing keeps them hidden. Without this the preview would not say Showing.
     waits = function() end,
     preview = platespreview.create,
     sections = sections,
@@ -141,7 +142,7 @@ local function enemies(ctx)
         nameColour(ctx, "Name colour", "plateEnemyColour"),
         nameColour(ctx, "Boss name colour", "plateBossColour"),
       },
-      text = { textRows(ctx, "enemy"), ctx.look.tick("Abbreviate boss names", "shortBossNames") },
+      text = { textRows(ctx, "enemy"), ctx.hudRows.tick("Abbreviate boss names", "shortBossNames") },
       -- Those hidden from the right click menu.
       visibility = rows.when(count > 0, {
         {

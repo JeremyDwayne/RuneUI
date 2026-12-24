@@ -14,42 +14,43 @@ local ammoparts = {}
 
 local STACKS = { { id = "off", label = "Off" }, table.unpack(savedammo.STACKS) }
 
--- What the rows of display id, "icon" or "text", read and save by: its fields, and the texts it draws in role(id).
+-- One display's settings, id being "icon" or "text": get(field) and set(field, value), with makers of rows for its
+-- fields, own, and for its texts, text. role(id) is the src/settings/style role a text draws in.
 local function access(ctx, id, role)
   local saved = ctx.saved
   local function get(field)
     return saved.ammo()[id][field]
   end
-  local source = textrows.source(
-    saved.appearance(),
-    function(text)
-      return get("labels")[text]
-    end,
-    ctx.saves("setAmmoLabel", id),
-    function(text, step)
-      return style.ROLES[role(text)] + step
-    end,
-    id == "icon"
-  )
   local set = ctx.saves("setAmmo", id)
-  return { get = get, set = set, own = rows.over(get, set), text = textrows.over(source) }
+  local text = textrows.over({
+    appearance = saved.appearance(),
+    get = function(label)
+      return get("labels")[label]
+    end,
+    set = ctx.saves("setAmmoLabel", id),
+    points = function(label, step)
+      return style.ROLES[role(label)] + step
+    end,
+    onIcon = id == "icon",
+  })
+  return { get = get, set = set, own = rows.over(get, set), text = text }
 end
 
 local function iconSections(ctx)
-  local at = access(ctx, "icon", function(text)
+  local display = access(ctx, "icon", function(text)
     return ammoicon.ROLES[text]
   end)
-  local own, text = at.own, at.text
+  local own, text = display.own, display.text
   -- A row for a text with formats, which field holds. A text drawn beside its icon, or as blocks, has no place, and
   -- blocks no size either.
-  local function format(label, id, field, choices, more)
+  local function format(label, id, field, choices, options)
     return text.pick(label, id, choices, function()
-      return at.get(field)
+      return display.get(field)
     end, function(value)
-      at.set(field, value)
-    end, more)
+      display.set(field, value)
+    end, options)
   end
-  local counts = at.get("stacks") == "number"
+  local counts = display.get("stacks") == "number"
   return {
     layout = { own.number("Icon size", "size", savedammo.ICON_SIZE) },
     style = {
@@ -63,18 +64,17 @@ local function iconSections(ctx)
           background = { id = "default", label = "Default" },
           border = { id = "default", label = "Inherit (Global)" },
         },
-        get = at.get,
+        get = display.get,
         above = function(field)
           return tileicon.default(field, ctx.saved.appearance().hudBorder)
         end,
-        set = function(field, value, unsaved)
-          at.set(field, value or "default", unsaved)
-        end,
+        set = display.set,
+        unset = "default",
       }),
       own.number("Opacity on cooldown", "cooling", savedammo.COOLING),
     },
     text = {
-      format("Name text", "name", "name", savedammo.NAMES, { placed = at.get("name") == "on" }),
+      format("Name text", "name", "name", savedammo.NAMES, { placed = display.get("name") == "on" }),
       own.tick("Abbreviate name", "short"),
       format("Stacks text", "stacks", "stacks", savedammo.STACKS, { placed = counts, styled = counts }),
       text.tick("Duration text", "earned"),
@@ -83,32 +83,33 @@ local function iconSections(ctx)
 end
 
 local function textSections(ctx)
-  local at = access(ctx, "text", function()
+  local display = access(ctx, "text", function()
     return "body"
   end)
   return {
-    layout = { at.own.pick("Text align", "align", savedammo.ALIGNS) },
+    layout = { display.own.pick("Text align", "align", savedammo.ALIGNS) },
     text = {
-      at.text.more("Name text", "name", { placed = false }),
-      at.own.tick("Abbreviate name", "short"),
-      at.own.pick("Stacks text", "stacks", STACKS),
+      display.text.alwaysShown("Name text", "name", { placed = false }),
+      display.own.tick("Abbreviate name", "short"),
+      display.own.pick("Stacks text", "stacks", STACKS),
     },
   }
 end
 
--- The part for display id, whose sections but for Visibility rowsOf(ctx) gives.
-local function part(ctx, id, label, rowsOf)
-  local saved = ctx.saved
-  local element = "ammo" .. label
-  local own = access(ctx, id).own
+-- What gives the sections of each display but Visibility, by its id.
+local SECTIONS = { icon = iconSections, text = textSections }
+
+-- The part for a src/settings/savedammo ELEMENTS display.
+local function part(ctx, def)
+  local display, name = access(ctx, def.id), def.label:lower()
   local function rule()
-    return saved.ammo()[id].rule
+    return display.get("rule")
   end
   return {
-    id = element,
-    label = "Ammo " .. label:lower(),
-    element = element,
-    enable = own.tick("Enable " .. label:lower(), "on"),
+    id = def.element,
+    label = "Ammo " .. name,
+    element = def.element,
+    enable = display.own.tick("Enable " .. name, "on"),
     fades = true,
     waits = function(state)
       if state.style ~= "ranged" and state.style ~= "magic" then
@@ -118,9 +119,9 @@ local function part(ctx, id, label, rowsOf)
     end,
     preview = ammopreview.create,
     sections = function()
-      local sections = rowsOf(ctx)
+      local sections = SECTIONS[def.id](ctx)
       sections.visibility = rows.rule(rule, function(value)
-        ctx.saves("setAmmo", id)("rule", value)
+        display.set("rule", value)
       end)
       return sections
     end,
@@ -128,7 +129,11 @@ local function part(ctx, id, label, rowsOf)
 end
 
 function ammoparts.create(ctx)
-  return { part(ctx, "icon", "Icon", iconSections), part(ctx, "text", "Text", textSections) }
+  local parts = {}
+  for i, def in ipairs(savedammo.ELEMENTS) do
+    parts[i] = part(ctx, def)
+  end
+  return parts
 end
 
 return ammoparts

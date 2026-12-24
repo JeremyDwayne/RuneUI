@@ -8,6 +8,9 @@ local styled = draw.styled
 
 local controls = {}
 
+-- What a list shows before its first show. nil is the id of a choice, so it cannot stand for none.
+local NOTHING = {}
+
 -- Button fills: normal and hover colours, dark text for the bright ones, and an edge colour for the edged ones.
 -- plain, edged and accent suit edit mode; dark suits the options window.
 local FILLS = {
@@ -92,8 +95,8 @@ function controls.choices(parent, x, y, w, h, choices, onPick)
   for i, choice in ipairs(choices) do
     entries[i] = { id = choice.id, name = choice.label }
   end
-  -- The id the list shows. Until its first show that is none, not even nil, which a choice can have.
-  local shown = entries
+  -- The id the list shows.
+  local shown = NOTHING
   local dropdown = controls.dropdown(parent, x, y, w, h, function(id)
     shown = id
     onPick(id)
@@ -156,10 +159,15 @@ end
 function controls.numberField(parent, x, y, w, h, low, high, onChoose, step)
   local field = controls.inputField(parent, x, y, w, h, math.max(#tostring(low), #tostring(high)))
   local number = { field = field }
-  local shown
-  -- Whether the field holds typing not yet entered, a number it reported is being saved, and its next report is of
-  -- typing it has dropped, as the client reports the focus loss after the click that caused it.
-  local typing, choosing, dropped = false, false, false
+  -- The number last shown, as text.
+  local shown = nil
+  -- Whether the field holds typing not yet entered.
+  local typing = false
+  -- Whether onChoose is running for a number typed, which must not have show drop what is typed.
+  local choosing = false
+  -- Whether show dropped what was typed, which the client still reports, as the focus loss comes after the click that
+  -- caused it.
+  local dropped = false
   local closed = false
 
   function number.show(n)
@@ -216,6 +224,9 @@ function controls.gameButton(parent, label, x, y, w, h, onPress)
   return button
 end
 
+-- The space between a radio group's choices, the side of its dots and the space between a dot and its label.
+local RADIO_GAP, RADIO_SIZE, RADIO_LABEL_GAP = 4, 16, 6
+
 -- The game's radio group, w by h at x, y on parent: a round button left of each choice's label, { id, label },
 -- in columns columns, one choice at a time. onChoose(id) runs on the player's choice. Returns { group,
 -- show(id) }: show marks id chosen, or none when no choice has it, writing only when that changes.
@@ -223,7 +234,7 @@ function controls.radio(parent, x, y, w, h, choices, columns, onChoose)
   local group = styled(draw.new(ui.RadioGroup, parent), "RADIO_DEFAULT")
   draw.pos(group, x, y)
   draw.size(group, w, h)
-  group:SetVisualParams(columns, 4, 16, 6)
+  group:SetVisualParams(columns, RADIO_GAP, RADIO_SIZE, RADIO_LABEL_GAP)
   local entryOf = {}
   for i, choice in ipairs(choices) do
     group:Add(i, choice.label)
@@ -312,9 +323,9 @@ controls.FADED = 0.45
 -- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
 -- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded),
 -- limit(low, high), close() }: show puts n in the field, fade dims it all while its setting has no effect, and limit
--- and close are the numberField's. drawn(n), optional, says what n draws as: the buttons pass over the numbers that
--- draw as the one shown does, and one with no other left its way is dimmed and does nothing.
-function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
+-- and close are the numberField's. fontOf(n), optional, is the font the client has for text of size n. Several sizes
+-- share one, so the buttons skip to the next size that looks different, and one with none left is dimmed.
+function controls.stepper(parent, x, y, low, high, step, save, w, fontOf)
   w = w or controls.STEPPER_W
   local fieldX, fieldW = x + STEP_W + STEP_GAP, w - 2 * (STEP_W + STEP_GAP)
   local field = controls.numberField(parent, fieldX, y + 1, fieldW, STEPPER_H - 2, low, high, save, step)
@@ -322,7 +333,7 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   -- The number a button that steps by delta moves to, the one shown when it has none.
   local function toward(delta)
     local to = util.whole(clamp(shown + delta, low, high))
-    while drawn ~= nil and drawn(to) == drawn(shown) do
+    while fontOf ~= nil and fontOf(to) == fontOf(shown) do
       if to + delta < low or to + delta > high then
         return shown
       end
@@ -333,7 +344,7 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   local function move(delta)
     return function()
       local to = toward(delta)
-      if drawn == nil or to ~= shown then
+      if fontOf == nil or to ~= shown then
         save(to)
       end
     end
@@ -342,7 +353,7 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, STEPPER_H, move(step))
   local function paint()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
-      local stuck = drawn ~= nil and toward(delta) == shown
+      local stuck = fontOf ~= nil and toward(delta) == shown
       draw.set(button, "alpha", (dimmed or stuck) and controls.FADED or 1)
     end
     draw.set(field.field, "alpha", dimmed and controls.FADED or 1)

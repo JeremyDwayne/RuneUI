@@ -2,14 +2,14 @@
 -- each, and the icons of a bar.
 local partlists = {}
 
--- parts, those of tab, with the one that adds another last. act is what the entries run: { add(), rename(part),
+-- parts, those of tab, with the one that adds another last. actions is what the entries run: { add(), rename(part),
 -- copy(part), remove(part) }.
-function partlists.parts(tab, parts, act)
+function partlists.parts(tab, parts, actions)
   local entries, heading = {}, nil
-  -- An entry's key for running act's of that name on part, when part has what it needs.
-  local function on(part, able, name)
-    return able ~= nil and function()
-      act[name](part)
+  -- What runs the action called name on part, or nil when part has nothing for it, which leaves its mark off the entry.
+  local function on(part, needed, name)
+    return needed ~= nil and function()
+      actions[name](part)
     end or nil
   end
   for _, part in ipairs(parts) do
@@ -27,7 +27,7 @@ function partlists.parts(tab, parts, act)
     }
   end
   if tab.add ~= nil then
-    entries[#entries + 1] = { label = "+ " .. tab.add.label, press = act.add }
+    entries[#entries + 1] = { label = "+ " .. tab.add.label, press = actions.add }
   end
   return entries
 end

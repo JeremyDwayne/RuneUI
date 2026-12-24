@@ -152,7 +152,7 @@ function stackpanel.create(root, deps)
   local before = nil
   local drag = listdrag.create(layer, 1, LIST_Y, WIDTH - 2, ROW_H, #bardefs.STACKS, {
     palette = { accent = COLOURS.accent, border = COLOURS.border, mutedText = COLOURS.text },
-    count = function()
+    last = function()
       return #names
     end,
     first = function()

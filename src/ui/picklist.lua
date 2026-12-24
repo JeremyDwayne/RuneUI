@@ -47,10 +47,13 @@ end
 --
 -- An entry is { id, label, note } and, each optional, picture { icon, initials, background }, press() in place of
 -- options.pick for one that is no choice, and rename(), copy() and remove(). One with heading has a label alone.
--- options: { chosen, the id in use; most, the most rows that show at once; pick(id); move(id, to), optional, which has
--- a grip on the entries after the first fixed of the first movable }.
+--
+-- options: { chosen, the id in use; most, the most rows that show at once; pick(id); move(id, to), optional, which puts
+-- a grip on each entry that can move; fixed, optional, how many at the top cannot }.
 function picklist.create(parent, closed)
-  local list, grips, entries, options = nil, nil, nil, nil
+  -- What the open list shows, the src/ui/rowlist and the src/ui/listdrag that show it, or nil while it is closed.
+  local entries, options = nil, nil
+  local list, grips = nil, nil
   local box = panel.create(parent, function()
     list.destroy()
     list, grips = nil, nil
@@ -151,12 +154,13 @@ function picklist.create(parent, closed)
     if options.move ~= nil then
       grips = listdrag.create(list.layer, 0, 0, w - 4, ROW, rows, {
         fixed = options.fixed,
-        count = function()
-          local movable = 0
-          for i, entry in ipairs(entries) do
-            movable = entry.press == nil and i or movable
+        -- Those with a press, such as "+ New bar", are at the end and stay there.
+        last = function()
+          local index = #entries
+          while index > 0 and entries[index].press ~= nil do
+            index = index - 1
           end
-          return movable
+          return index
         end,
         first = function()
           return list.first

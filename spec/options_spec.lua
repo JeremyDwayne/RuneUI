@@ -12,7 +12,7 @@ local function told(changes)
     refresh = function()
       seen.refreshed = seen.refreshed + 1
     end,
-    profileChanged = function()
+    reloadHud = function()
       seen.profiles = seen.profiles + 1
     end,
     configured = function()
@@ -275,7 +275,7 @@ describe("options", function()
     r.saved.setAppearance("playerColour", "style")
     local function tick()
       fake.writes = 0
-      r.window.redrawPage()
+      r.window.checkPage()
       rig.frame()
       return fake.writes
     end

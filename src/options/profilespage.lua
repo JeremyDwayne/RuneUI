@@ -1,5 +1,5 @@
 -- The Profiles page: the profiles in the list over it, the one shown being the one in use, and under it the presets one
--- can start from and a profile as text, to share it or take another player's.
+-- can start from, which are src/settings/templates, and a profile as text, to share it or take another player's.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local profiles = require("src/settings/profiles")
@@ -25,7 +25,7 @@ local function heading(parent, words, x, y, w)
   draw.set(text, "rgb", W.accent)
 end
 
--- A row for each of src/settings/templates' profiles, which adds a profile started from it.
+-- A row for each preset, which adds a profile started from it.
 local function presets(parent, w, ctx)
   heading(parent, "Presets", 0, 0, w)
   for i, template in ipairs(templates.LIST) do
@@ -39,7 +39,7 @@ local function presets(parent, w, ctx)
     local x = w - PAD - BUTTON_W
     controls.button(parent, "Add", x, y + (PRESET_H - BUTTON_H) // 2, BUTTON_W, BUTTON_H, "dark", function()
       ctx.saved.newProfile(template)
-      ctx.profileSwitched()
+      ctx.reloadAll()
     end)
   end
 end
@@ -63,7 +63,7 @@ end
 
 local function nothing() end
 
--- Draws the page under its header on parent, w wide. Returns what src/options/pages says a body does.
+-- Draws the page under its header on parent, w wide, as the body of a src/options/pages part.
 local function body(parent, w, _, ctx)
   local saved, columnW = ctx.saved, (w - GAP) // 2
   local list, x = saved.profiles(), columnW + GAP
@@ -79,7 +79,7 @@ local function body(parent, w, _, ctx)
     if id == nil then
       say(REASONS[reason])
     else
-      ctx.profileSwitched()
+      ctx.reloadAll()
     end
   end
   shared(parent, "Export", x, 0, columnW, name .. " as one line of text", "Export", export)
@@ -101,19 +101,19 @@ function profilespage.create(ctx)
           if not saved.profiles().rename(id, name) then
             return "Pick a name no other profile has."
           end
-          ctx.profileSwitched()
+          ctx.reloadAll()
         end,
       },
       duplicate = function()
         saved.useProfile(saved.profiles().copy(id))
-        ctx.profileSwitched()
+        ctx.reloadAll()
         return saved.profiles().active()
       end,
       remove = id ~= profiles.DEFAULT and {
         body = "This profile and its settings are deleted, and Default is used in its place.",
         run = function()
           saved.deleteProfile(id)
-          ctx.profileSwitched()
+          ctx.reloadAll()
         end,
       } or nil,
       body = body,
@@ -146,7 +146,7 @@ function profilespage.create(ctx)
           label = "New profile",
           run = function()
             saved.newProfile()
-            ctx.profileSwitched()
+            ctx.reloadAll()
             return saved.profiles().active()
           end,
         },

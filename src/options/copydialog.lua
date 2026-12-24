@@ -26,8 +26,8 @@ local function hasAll(list)
 end
 
 -- The dialogs, on parent, which spans the window. Returns { apply(name, sections, targets, run), reset(name, sections,
--- run), isOpen(), close(), follow(), cancel() }. name is the part's. sections and targets are { id, label } each, and
--- run gets the ids ticked of each, as sets.
+-- run), isOpen(), close(), follow(), cancel() }. name is the part's, and sections and targets are { id, label } each.
+-- run gets the ids of the ticked sections, and for apply those of the ticked targets, as sets.
 function copydialog.create(parent)
   local lists = {}
   local box = panel.create(parent, function()
@@ -62,8 +62,8 @@ function copydialog.create(parent)
       draw.set(heading, "content", list.heading)
       draw.set(heading, "rgb", W.accent)
     end
-    local at, shaded = { x = x, y = y, w = w, rows = math.min(rows, #list.items) }, false
-    list.rows = rowlist.create(layer, at, ROW_H, #list.items > rows, function(row, rowW)
+    local area, shaded = { x = x, y = y, w = w, rows = math.min(rows, #list.items) }, false
+    list.rows = rowlist.create(layer, area, ROW_H, #list.items > rows, function(row, rowW)
       row.bg = draw.hitArea(draw.rect(row.layer, shaded and W.rowAlt or W.row, 0, 0, rowW, ROW_H))
       shaded = not shaded
       row.label = draw.windowText(row.layer, draw.FONTS.body, LEFT, PAD, 0, rowW - 2 * PAD - CHECK, ROW_H)
@@ -130,32 +130,32 @@ function copydialog.create(parent)
 
   -- Starts with every section ticked but Visibility, and no target, so a hasty click changes nothing.
   function dialog.apply(name, sections, targets, run)
-    local from, to = {}, {}
+    local sectionIDs, targetIDs = {}, {}
     for _, section in ipairs(sections) do
-      from[section.id] = section.id ~= "visibility" or nil
+      sectionIDs[section.id] = section.id ~= "visibility" or nil
     end
     local listed = #targets > 1 and { ALL, table.unpack(targets) } or targets
     open(
       "Apply " .. name .. " to",
       440,
       {
-        { heading = "Settings", items = sections, chosen = from },
-        { heading = "To", items = listed, chosen = to },
+        { heading = "Settings", items = sections, chosen = sectionIDs },
+        { heading = "To", items = listed, chosen = targetIDs },
       },
       "Apply",
       function()
-        run(from, to)
+        run(sectionIDs, targetIDs)
       end
     )
   end
 
   function dialog.reset(name, sections, run)
-    local chosen = {}
+    local sectionIDs = {}
     for _, section in ipairs(sections) do
-      chosen[section.id] = true
+      sectionIDs[section.id] = true
     end
-    open("Reset " .. name, 300, { { items = sections, chosen = chosen } }, "Reset", function()
-      run(chosen)
+    open("Reset " .. name, 300, { { items = sections, chosen = sectionIDs } }, "Reset", function()
+      run(sectionIDs)
     end)
   end
 

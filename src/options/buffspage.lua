@@ -19,16 +19,23 @@ local buffspage = {}
 local GLOBAL = { id = "default", label = "Inherit (Global)" }
 local DEFAULT = { id = "default", label = "Default" }
 local ICON_LINES = { DEFAULT, table.unpack(grows.ALL_LINES) }
--- The src/data/aurarows bars by name, and the buff bars that are built in, in the order the page lists them.
-local ROWS = {}
-for _, row in ipairs(aurarows) do
-  ROWS[row.name] = row
+-- The bars that are built in, by name, and those of them that hold buffs, in the order the page lists them.
+local BUILT_IN = {}
+for _, def in ipairs(aurarows) do
+  BUILT_IN[def.name] = def
 end
 local BUFFS = { "combatBuffs", "upkeepBuffs" }
 
--- The rows of the bar called name, row being its src/data/aurarows entry or nil for an added one.
-local function sections(ctx, name, row)
-  local saved, look = ctx.saved, ctx.look
+-- Makers of rows for the src/settings/savedbuffgroups record of an added bar.
+local function addedRows(ctx, name)
+  return rows.over(function(field)
+    return ctx.saved.buffGroup(name)[field]
+  end, ctx.saves("setBuffGroup", name))
+end
+
+-- The rows of the bar called name, by section. def is its src/data/aurarows entry, or nil for an added one.
+local function sections(ctx, name, def)
+  local saved, hudRows = ctx.saved, ctx.hudRows
   local function get(field)
     return saved.auraTimers(name)[field]
   end
@@ -42,19 +49,17 @@ local function sections(ctx, name, row)
     end,
   }
   local own = rows.over(get, set)
-  local bars, debuffs = get("show") == "bars", row ~= nil and row.debuff
+  local asIcons, debuffs = get("show") ~= "bars", def ~= nil and def.debuff
   -- The buffs to keep up can show while missing, and take the marks Global settings gives those.
-  local keeps = row == nil or row.kept
-  local function save(field, value, unsaved)
-    set(field, value or "default", unsaved)
-  end
+  local keeps = def == nil or def.kept
   local background, border = table.unpack(tilelook.rows({
     follow = { background = DEFAULT, border = debuffs and DEFAULT or GLOBAL },
     get = get,
     above = function(field)
       return timerbars.tile(nil, field, debuffs)
     end,
-    set = save,
+    set = set,
+    unset = "default",
   }))
   local expiring, flash = table.unpack(tilelook.alerts({
     follow = keeps and { alertBorder = GLOBAL, alertFlash = GLOBAL } or {},
@@ -62,26 +67,18 @@ local function sections(ctx, name, row)
     above = function(field)
       return keeps and alerts.shared(saved.appearance())[field] or alerts.OFF[field]
     end,
-    set = save,
+    set = set,
+    unset = "default",
   }))
-  -- A timer bar has a place for each of its texts, its name draws as its time does, and with no icon its stacks do.
-  local text, placed = textrows.over(bufficons.texts(ctx, name)), { placed = not bars }
+  local text = textrows.over(bufficons.texts(ctx, name))
+  local textOptions, stacksOptions = timerrows.textOptions(saved.auraTimers(name))
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when(bars, timerrows.layout(timer)),
-      rows.when(not bars, {
-        row and look.number("Icon size", name .. "Icon", savedappearance.AURA_ICON) or {
-          kind = "number",
-          label = "Icon size",
-          limits = savedappearance.AURA_ICON,
-          get = function()
-            return saved.buffGroup(name).size
-          end,
-          set = function(size)
-            ctx.saves("setBuffGroup", name)("size", size)
-          end,
-        },
+      rows.when(not asIcons, timerrows.layout(timer)),
+      rows.when(asIcons, {
+        def and hudRows.number("Icon size", name .. "Icon", savedappearance.AURA_ICON)
+          or addedRows(ctx, name).number("Icon size", "size", savedappearance.AURA_ICON),
         rows.grow({
           noun = "Icons",
           lines = ICON_LINES,
@@ -98,37 +95,37 @@ local function sections(ctx, name, row)
       }),
     },
     style = {
-      rows.when(bars, timerrows.style(ctx, timer)),
-      rows.when(not bars or get("icon"), { background }),
+      rows.when(not asIcons, timerrows.style(ctx, timer)),
+      rows.when(asIcons or get("icon"), { background }),
       border,
-      rows.when(not bars, { own.tick("Duration bar", "iconBar") }),
+      rows.when(asIcons, { own.tick("Duration bar", "iconBar") }),
     },
     text = {
-      text.tick("Duration text", "Time", placed),
-      text.tick("Stacks text", "Stacks", { placed = not bars, styled = not bars or get("icon") }),
-      bars and own.tick("Name text", "name") or text.tick("Name text", "Name"),
+      text.tick("Duration text", "Time", textOptions),
+      text.tick("Stacks text", "Stacks", stacksOptions),
+      asIcons and text.tick("Name text", "Name") or own.tick("Name text", "name"),
     },
-    glows = { expiring, rows.when(not bars or get("icon"), { flash }) },
+    glows = { expiring, rows.when(asIcons or get("icon"), { flash }) },
     visibility = {
       keeps and own.pick("Buffs", "shown", timerbars.SHOWN),
-      not debuffs and look.tick("Hide game buff bars", "hideBuffBars"),
-      name == "playerDebuffs" and look.tick("Hide game debuff bars", "hideDebuffBars"),
+      not debuffs and hudRows.tick("Hide game buff bars", "hideBuffBars"),
+      name == "playerDebuffs" and hudRows.tick("Hide game debuff bars", "hideDebuffBars"),
       rows.onGlobal(ctx, "Out of combat"),
     },
   }
 end
 
--- The part for the bar called name, a src/data/aurarows or an added one.
+-- The part for the bar called name, a built-in or an added one.
 local function bar(ctx, name)
-  local saved, row = ctx.saved, ROWS[name]
-  local icons = bufficons.create(ctx, name, row)
+  local saved, def = ctx.saved, BUILT_IN[name]
+  local icons = bufficons.create(ctx, name, def)
   local part = {
     id = name,
     group = "buff and debuff bars",
     element = name,
     fades = true,
     waits = function(state)
-      if row ~= nil and row.tracks == "target" and not state.hasTarget then
+      if def ~= nil and def.tracks == "target" and not state.hasTarget then
         return "no target"
       end
       return #icons.list() == 0 and "nothing on it yet" or nil
@@ -136,24 +133,18 @@ local function bar(ctx, name)
     preview = buffstrip.create,
     icons = icons,
     sections = function(icon)
-      return icon and icons.sections(icon) or sections(ctx, name, row)
+      return icon and icons.sections(icon) or sections(ctx, name, def)
     end,
   }
-  if row ~= nil then
-    part.label, part.enable = row.label, ctx.switch("Enable bar", name)
+  if def ~= nil then
+    part.label, part.enable = def.label, ctx.switch("Enable bar", name)
     return part
   end
-  local set = ctx.saves("setBuffGroup", name)
-  part.label = saved.buffGroup(name).title
-  part.enable = rows
-    .over(function(field)
-      return saved.buffGroup(name)[field]
-    end, set)
-    .tick("Enable bar", "on")
+  part.label, part.enable = saved.buffGroup(name).title, addedRows(ctx, name).tick("Enable bar", "on")
   part.rename = {
     max = savedbuffgroups.TITLE_MAX,
     save = function(title)
-      set("title", title)
+      ctx.saves("setBuffGroup", name)("title", title)
     end,
   }
   function part.duplicate()

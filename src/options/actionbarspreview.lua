@@ -29,21 +29,21 @@ local function copy(parent)
   return bar
 end
 
-function actionbarspreview.create(layer, view)
+function actionbarspreview.create(layer, stage)
   local bars, ring = {}, previewstage.ring(layer)
   for n = 1, savedappearance.ACTION_BARS do
     bars[n] = copy(layer)
   end
   return {
     show = function()
-      local appearance, chosen = view.ctx.saved.appearance(), nil
+      local appearance, chosen = stage.ctx.saved.appearance(), nil
       for n, bar in ipairs(bars) do
-        chosen = view.part.id == "bar" .. n and n or chosen
+        chosen = stage.part.id == "bar" .. n and n or chosen
         for _, icon in ipairs(bar.icons) do
           draw.set(icon, "alpha", appearance["fadeBar" .. n] and appearance["barOpacity" .. n] / 100 or 1)
         end
       end
-      previewstage.line(bars, view, GAP, false, ring, chosen)
+      previewstage.line(bars, stage, GAP, false, ring, chosen)
     end,
   }
 end

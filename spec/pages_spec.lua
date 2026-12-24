@@ -297,7 +297,7 @@ describe("options pages", function()
       assert.is_true(fake.live(r.root) - hud <= 1200, at.part.id)
       fake.writes = 0
       rig.frame()
-      r.window.redrawPage()
+      r.window.checkPage()
       rig.frame()
       assert.are.equal(0, fake.writes, at.part.id)
     end

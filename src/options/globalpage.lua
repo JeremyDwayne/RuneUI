@@ -20,18 +20,19 @@ local STYLES = {
 }
 
 function globalpage.create(ctx)
-  local saved, look = ctx.saved, ctx.look
+  local saved, hudRows = ctx.saved, ctx.hudRows
 
-  -- The row for what lights an icon: its colour, with its shape, of shapes, in the colour's popup.
+  -- The row for one way an icon lights up: its colour and, in the colour's popup, its shape, picked from shapes. name
+  -- starts the names of its fields.
   local function glow(label, name, shapes)
     local shape = shapes and style.find(shapes, saved.appearance()[name .. "Border"])
-    return look.colour(label, name .. "Colour", style.HIGHLIGHT_COLOURS, function(value)
+    return hudRows.colour(label, name .. "Colour", style.HIGHLIGHT_COLOURS, function(value)
       return style.colourRgb(value, style.HIGHLIGHT_GOLD)
     end, {
       summary = shape and shape.label,
       summaries = shapes,
       gear = shapes and function()
-        return { look.pick("Glow style", name .. "Border", shapes) }
+        return { hudRows.pick("Glow style", name .. "Border", shapes) }
       end,
     })
   end
@@ -61,16 +62,16 @@ function globalpage.create(ctx)
     local mode = appearance.outOfCombat
     return {
       visibility = {
-        look.pick("Out of combat", "outOfCombat", autohide.MODES),
+        hudRows.pick("Out of combat", "outOfCombat", autohide.MODES),
         rows.when(mode == "fade", {
-          look.number("Out of combat opacity", "outOfCombatOpacity", savedappearance.HUD_OPACITY),
+          hudRows.number("Out of combat opacity", "outOfCombatOpacity", savedappearance.HUD_OPACITY),
         }),
-        rows.when(mode ~= "show", { look.tick("Show with a target", "showWithTarget") }),
-        look.tick("Minimap button", "minimapButton"),
+        rows.when(mode ~= "show", { hudRows.tick("Show with a target", "showWithTarget") }),
+        hudRows.tick("Minimap button", "minimapButton"),
       },
       style = {
-        look.pick("Bar texture", "texture", style.TEXTURES),
-        look.pick("Border style", "hudBorder", style.HUD_BORDERS),
+        hudRows.pick("Bar texture", "texture", style.TEXTURES),
+        hudRows.pick("Border style", "hudBorder", style.HUD_BORDERS),
         { kind = "swatches", label = "Combat style colours", gear = styleColours },
       },
       glows = {
@@ -86,26 +87,25 @@ function globalpage.create(ctx)
           above = function(field)
             return alerts.DEFAULTS[field]
           end,
-          set = function(field, value, unsaved)
-            ctx.saves("setAppearance")(field, value or "default", unsaved)
-          end,
+          set = ctx.saves("setAppearance"),
+          unset = "default",
         }),
       },
       text = {
-        look.pick("Font", "font", style.FAMILIES),
-        look.number("Text size", "textStep", savedappearance.TEXT_SIZE, {
+        hudRows.pick("Font", "font", style.FAMILIES),
+        hudRows.number("Text size", "textStep", savedappearance.TEXT_SIZE, {
           get = function()
             return style.ROLES.body + saved.appearance().textStep
           end,
           set = function(size)
             ctx.saves("setAppearance")("textStep", size - style.ROLES.body)
           end,
-          drawn = function(size)
+          fontOf = function(size)
             return style.fontsAt(saved.appearance().font, size)
           end,
         }),
-        look.pick("Font outline", "edge", style.EDGES),
-        look.colour("Text colour", "textColour", style.TEXT_COLOURS, style.textRgb),
+        hudRows.pick("Font outline", "edge", style.EDGES),
+        hudRows.colour("Text colour", "textColour", style.TEXT_COLOURS, style.textRgb),
       },
     }
   end

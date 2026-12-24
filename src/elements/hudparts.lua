@@ -124,7 +124,7 @@ function hudparts.placeLabel(label, setting, spot, bx, by, bw, bh)
   return x, w, column
 end
 
--- Colours bar, a draw.bar of health over track, as src/settings/style healthRgb does at fill, and keeps on parts
+-- Colours bar, a src/ui/fillbar of health over track, as src/settings/style healthRgb does at fill, and keeps on parts
 -- whether Auto wants dark text over the health left, bright, over the missing health, open, and across the two, across.
 -- auto says whether the text is Auto's. Nothing is written for the colours it shows.
 function hudparts.colourHealth(parts, bar, track, rgb, health, fill, auto)

@@ -1,5 +1,5 @@
 -- The Hidden tab of the Buffs and debuffs page: the buffs and debuffs taken off their bars, each with a button that
--- puts it back.
+-- puts it back, a buff on Combat buffs, where a new one starts.
 local bufficons = require("src/options/bufficons")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
@@ -27,7 +27,7 @@ local function hidden(saved)
   return { buffs, debuffs }
 end
 
--- Draws both lists on parent, w by h. Returns what src/options/pages says a body does.
+-- Draws both lists on parent, w by h, as the body of a src/options/pages part.
 function hiddenlists.create(parent, w, h, ctx)
   local listW, rows = (w - GAP) // 2, (h - HEAD_H) // ROW_H
   local columns = {}
@@ -78,8 +78,8 @@ function hiddenlists.create(parent, w, h, ctx)
   end
 
   function body.cancel()
-    local held = columns[1].list.cancel()
-    return columns[2].list.cancel() or held
+    local first, second = columns[1].list.cancel(), columns[2].list.cancel()
+    return first or second
   end
 
   function body.close()

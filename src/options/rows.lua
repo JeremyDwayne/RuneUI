@@ -1,20 +1,40 @@
--- The settings of the options pages as rows: each { kind, label, get(), set(value, unsaved) } with what its kind takes,
--- which src/ui/form draws. unsaved only shows a value, as while it is dragged. Any row may also have:
+-- The settings of the options pages as rows, which src/ui/form draws. A page builds its rows with the makers here, so
+-- one setting has the same name and control wherever it is. A row is { kind, label, get(), set(value, unsaved) }, where
+-- unsaved only shows a value, as while it is dragged, with what its kind takes:
 --
--- gear()  the rows behind its gear, or for a colour at the foot of its popup
--- idle    true while it would change nothing, when its page leaves it out
--- id      what Apply to and Reset match it by, when another row of its part has its label
--- raw     { get(), set(value) }, all that it and its gear save, when get and set do not hold it
--- link    true when it only opens another page
+-- kind       control                       takes
+-- tick       a check box
+-- number     - field +                     limits { min, max, step }; fontOf(n), optional, as src/ui/controls' stepper
+-- pick       a select list                 choices, { id, label } each
+-- colour     a colour's box and popup      choices, rgbOf(value) and optionally summary, summaries and health, as
+--                                          src/ui/swatch and src/options/colourpicker take them
+-- swatches   a small box for each colour   gear(), colour rows that each have a combat style
 --
--- A page builds its rows with the makers here, so one setting has the same name and control wherever it is.
+-- styles     a toggle per combat style     its value is a src/track/showrules rule
+-- places     a grid of squares             picker, a src/ui/placepicker one
+-- field      a text field                  max, the most characters, and empty, what it reads while empty
+-- button     a button                      text and press(), in place of get and set
+-- gear       its gear alone                gear(), in place of get and set
+-- note       words at the right            text, in place of get and set
+-- heading    a heading over rows           its label alone
+-- help       two lines of small text       its label alone
+--
+-- Any row may also have:
+--
+-- gear()     the rows behind its gear, or for a colour at the foot of its popup
+-- idle       true while it would change nothing, as rows.when says
+-- id         what Apply to and Reset match it by, when another row of its part has its label
+-- raw        { get(), set(value) }, all that it and its gear save, when get and set do not hold it
+-- link       true when it only opens another page
 local grows = require("src/lib/grows")
 local showrules = require("src/track/showrules")
 local util = require("src/lib/util")
 
 local rows = {}
 
--- list, rows with false and lists of rows among them as util.flat takes, each row marked idle unless shown.
+-- Marks the rows of list idle unless they apply, such as those for icons while a bar shows as timer bars: the page
+-- leaves them out, but Apply to and Reset still copy them. For a row its part never has, write `has and row` in the
+-- list instead. list may hold false and further lists, as util.flat takes, and is returned.
 function rows.when(shown, list)
   for _, row in ipairs(util.flat(list)) do
     row.idle = row.idle or not shown
@@ -95,10 +115,11 @@ end
 -- number row for how many go in a line. source.id tells apart two such sets of one part.
 function rows.grow(source)
   local prefix = source.id or ""
-  local function held()
+  -- The direction saved. A buff bar's can be Default, which is not one of src/lib/grows.
+  local function saved()
     return grows.BY_ID[source.get()] or { line = source.get(), wrap = "off" }
   end
-  local way = held()
+  local way = saved()
   local per = source.per(way.column)
   per.id, per.label = prefix .. "per line", source.noun .. (way.column and " per column" or " per row")
   local choices = grows.wraps(way.line)
@@ -109,10 +130,10 @@ function rows.grow(source)
       label = "Grow direction",
       choices = source.lines,
       get = function()
-        return held().line
+        return saved().line
       end,
       set = function(line)
-        source.set(grows.with(line, held().wrap))
+        source.set(grows.with(line, saved().wrap))
       end,
     },
     rows.when(#choices > 1, {
@@ -122,10 +143,10 @@ function rows.grow(source)
         label = "Wrap",
         choices = choices,
         get = function()
-          return held().wrap
+          return saved().wrap
         end,
         set = function(wrap)
-          source.set(grows.with(held().line, wrap))
+          source.set(grows.with(saved().line, wrap))
         end,
       },
       rows.when(way.wrap ~= "off", { per }),
@@ -133,14 +154,14 @@ function rows.grow(source)
   }
 end
 
--- The Width row of a part that can match the width of another. It shows drawn(), how wide the part is now, and a width
--- typed there becomes its own. get(field) reads and set(field, value) saves its width and match.
-function rows.width(limits, get, set, drawn)
+-- The Width row of a part that can match the width of another. It shows widthNow(), how wide the part draws, and a
+-- width typed there becomes its own. get(field) reads and set(field, value) saves its width and match.
+function rows.width(limits, get, set, widthNow)
   return {
     kind = "number",
     label = "Width",
     limits = limits,
-    get = drawn,
+    get = widthNow,
     set = function(width)
       set("match", false)
       set("width", width)
@@ -198,8 +219,9 @@ function rows.onGlobal(ctx, label)
   }
 end
 
--- Sets the rows that to() gives as from, another part's or profile's list of them, has them, each by the row of its id
--- or label, with what their gears hold. to() runs for each, as one row can change which others there are.
+-- Copies the values of from to the matching rows of another part or profile, with what is behind their gears. Rows
+-- match by id, or by label with no id. to() lists the other's rows and is asked again for each, since setting one, such
+-- as Display mode, changes which others there are.
 function rows.copy(from, to)
   for _, row in ipairs(util.flat(from)) do
     local key, other = row.id or row.label, nil

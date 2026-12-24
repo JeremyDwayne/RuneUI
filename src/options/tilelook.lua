@@ -16,12 +16,12 @@ local PLACEMENTS = { { id = false, label = "Inside" }, { id = true, label = "Out
 local CORNERS = { { id = true, label = "Rounded" }, { id = false, label = "Square" } }
 
 -- A border's size and, unless plain, which side of its icon's edge it is on and its corners, over the
--- src/settings/tileborder that held() gives and save(border) keeps.
-local function borderRows(held, save, plain)
+-- src/settings/tileborder that read() gives and save(border) keeps.
+local function borderRows(read, save, plain)
   local over = rows.over(function(field)
-    return held()[field]
+    return read()[field]
   end, function(field, value)
-    local border = held()
+    local border = read()
     if field == "width" then
       save(tileborder.new(border.colour, value, border.outside, border.rounded))
     elseif field == "outside" then
@@ -49,22 +49,23 @@ local function borderIn(rgb, border)
   return tileborder.new(rgb, math.max(1, border.width), border.outside, border.rounded)
 end
 
--- What each field holds: rgbOf(held) is its colour, with(rgb, held) what holds that colour in place of held, none what
--- draws nothing, and gear(held, save) the rows for the rest of it.
-local HOLDS = {
+-- How the row of each field reads and changes its value: rgbOf(value) gives the value's colour, with(rgb, value) the
+-- same value in another colour, none is the value that draws nothing, and gear(read, save) gives the rows for the rest
+-- of the value, over what read() gives.
+local FIELDS = {
   background = { rgbOf = same, with = same },
   border = { rgbOf = borderRgb, with = borderIn, none = tileborder.new(0, 0, false), gear = borderRows },
   alertBorder = {
     rgbOf = borderRgb,
     with = borderIn,
     none = alerts.OFF.alertBorder,
-    gear = function(held, save)
-      return borderRows(held, save, true)
+    gear = function(read, save)
+      return borderRows(read, save, true)
     end,
   },
   alertFlash = {
-    rgbOf = function(held)
-      return alerts.rgb("alertFlash", held)
+    rgbOf = function(value)
+      return alerts.rgb("alertFlash", value)
     end,
     with = same,
     none = alerts.OFF.alertFlash,
@@ -73,22 +74,25 @@ local HOLDS = {
 
 -- A colour row for field of source, as tilelook.rows takes it.
 local function colourRow(source, label, field)
-  local holds, follow = HOLDS[field], source.follow[field]
-  local choices = util.flat({ follow or false, holds.none and NONE or false, WHITE, style.COLOURS })
+  local def, follow = FIELDS[field], source.follow[field]
+  local choices = util.flat({ follow or false, def.none and NONE or false, WHITE, style.COLOURS })
   -- What the icons have of their own, or nil while they follow what is above them.
   local function own()
     local value = source.get(field)
     return value ~= "default" and value or nil
   end
-  local function held()
+  local function read()
     return own() or source.above(field)
   end
   local function save(value, unsaved)
+    if value == nil then
+      value = source.unset
+    end
     source.set(field, value, unsaved)
   end
   local function rgbOf(value)
     if follow and value == follow.id then
-      return holds.rgbOf(source.above(field))
+      return def.rgbOf(source.above(field))
     end
     local choice = style.find(choices, value)
     return choice and choice.rgb or value
@@ -102,7 +106,7 @@ local function colourRow(source, label, field)
       if follow and own() == nil then
         return follow.id
       end
-      local rgb = holds.rgbOf(held())
+      local rgb = def.rgbOf(read())
       for _, choice in ipairs(choices) do
         if choice.rgb == rgb then
           return choice.id
@@ -114,22 +118,26 @@ local function colourRow(source, label, field)
       if follow and value == follow.id then
         save(nil, unsaved)
       elseif value == NONE.id then
-        save(holds.none, unsaved)
+        save(def.none, unsaved)
       else
-        save(holds.with(rgbOf(value), held()), unsaved)
+        save(def.with(rgbOf(value), read()), unsaved)
       end
     end,
     raw = { get = own, set = save },
-    gear = holds.gear and function()
-      return holds.gear(held, save)
+    gear = def.gear and function()
+      return def.gear(read, save)
     end,
   }
 end
 
--- The rows { background, border } for the icons source describes. get(field) gives their own background, border,
--- alertBorder or alertFlash, "default" or nil while they follow what is above them, which above(field) gives.
--- set(field, value, unsaved) saves their own, nil to follow again. follow has the choice of following for each field,
--- { id, label }, or nil for a field that starts with None.
+-- The rows { background, border } for the icons source describes. A field is background, border, alertBorder or
+-- alertFlash, and source is
+--
+-- get(field)                    the icons' own, or "default" or nil while they follow what is above them
+-- above(field)                  what they follow
+-- set(field, value, unsaved)    saves their own
+-- unset                         what is saved for them to follow again, "default" for a bar and nil for an icon
+-- follow                        by field, the choice that has them follow, { id, label }, nil with nothing to follow
 function tilelook.rows(source)
   return { colourRow(source, "Background", "background"), colourRow(source, "Border", "border") }
 end

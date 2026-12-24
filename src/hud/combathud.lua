@@ -107,7 +107,7 @@ function combathud.create(hud, deps)
   end
 
   -- readsBuffs is whether something here shows what the game's buff and debuff bars hold.
-  local s = { stackAway = resources.away, hidden = bars.hidden, readsBuffs = ammo.shown }
+  local s = { barAway = resources.away, hidden = bars.hidden, readsBuffs = ammo.shown }
 
   -- What the player still needs for the ability with key, as src/track/unlocks says it, or nil once it is unlocked or
   -- while an action bar holds it. The action bars are read only while the cooldown bars are on.

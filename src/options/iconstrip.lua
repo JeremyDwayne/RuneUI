@@ -59,28 +59,35 @@ local function addSlot(layer, onClick)
   end
 end
 
--- Draws the strip on layer for view, as src/options/previewstage gives them. bar draws the icons: element is the
--- src/elements/view element, asBars() whether it shows timer bars, sizes() gives the bar's own icon size, the space
--- between icons and the texts on them, as src/settings/labels' strip takes those, and show(keys, icon, size, per)
--- draws keys with the one called icon as the one being set, size pixels square or for timer bars wide, in lines of per
--- that run right and then down, after which element.box(i) is where the ith is.
-function iconstrip.create(layer, view, bar)
-  local ctx, icons = view.ctx, view.part.icons
-  local boxW = view.w - 2 * SIDE
-  -- The hit area over each icon, { edge, box, key }, those of them in use and the box of each, and the one picked.
-  local tiles, count, boxes, picked = {}, 0, {}, nil
+-- Draws the strip on layer for the part on stage, as src/options/previewstage gives them. bar draws the icons:
+--
+-- element                        the src/elements/view element, whose box(i) is where the ith icon was drawn
+-- asBars()                       whether it shows timer bars
+-- sizes()                        the bar's own icon size, the space between two icons, and the texts on them, as
+--                                src/settings/labels' strip takes those
+-- show(keys, icon, size, per)    draws keys, the one called icon as the one being set, each size pixels square, or wide
+--                                for timer bars, per to a line, the lines running right and then down
+function iconstrip.create(layer, stage, bar)
+  local ctx, icons = stage.ctx, stage.part.icons
+  local boxW = stage.w - 2 * SIDE
+  -- The hit area over each icon, { edge, box, key }, of which the first count are in use, and the box of each of those.
+  local tiles, count, boxes = {}, 0, {}
+  -- The key of the icon being set, or nil.
+  local picked = nil
   -- The box of the "+", where a drop past the last icon goes too.
   local slot = nil
-  -- Where a drop now would put the dragged icon, or nil, and whether the strip changed during the drag.
-  local target, late = nil, false
+  -- Where a drop now would put the dragged icon, or nil.
+  local target = nil
+  -- Whether the strip changed during a drag, and so is yet to be drawn again.
+  local late = false
 
   local function sayHint()
     if count == 0 then
-      view.say(icons.empty and icons.empty() or EMPTY)
+      stage.say(icons.empty and icons.empty() or EMPTY)
     elseif picked ~= nil then
-      view.say(PICKED)
+      stage.say(PICKED)
     else
-      view.say("Drag to reorder. Click " .. (bar.asBars() and "a bar" or "an icon") .. " to change it.")
+      stage.say("Drag to reorder. Click " .. (bar.asBars() and "a bar" or "an icon") .. " to change it.")
     end
   end
 
@@ -135,7 +142,7 @@ function iconstrip.create(layer, view, bar)
       draw.set(tile.edge, "alpha", 0)
       drag.attach(tile)
       draw.on(tile.edge, "ONMOUSEOVER", function()
-        view.say(icons.name(tile.key))
+        stage.say(icons.name(tile.key))
       end)
       draw.on(tile.edge, "ONMOUSELEAVE", sayHint)
     end
@@ -145,7 +152,7 @@ function iconstrip.create(layer, view, bar)
     draw.set(tile.edge, "hidden", false)
   end
 
-  -- Draws keys in the middle of the strip. Returns the size of one, { w, h }.
+  -- Draws keys in the middle of the strip.
   local function lay(keys, icon)
     local size, per, above, below, h
     if bar.asBars() then
@@ -159,7 +166,13 @@ function iconstrip.create(layer, view, bar)
     end
     bar.show(keys, icon, size, per)
     local b, o = bar.element.bounds, bar.element.origin
-    local w = #keys > 0 and (#keys < per and b.w + GAP + size or b.w) or size
+    -- The "+" goes on the end of the only line, or starts another under a full one.
+    local w = b.w
+    if #keys == 0 then
+      w = size
+    elseif #keys < per then
+      w = b.w + GAP + size
+    end
     local x, y = SIDE + (boxW - w) // 2, TOP + above + (BOX_H - above - below - math.max(b.h, h)) // 2
     previewstage.put(bar.element, x, y)
     count, boxes = 0, {}

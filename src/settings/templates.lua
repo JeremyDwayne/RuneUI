@@ -150,7 +150,9 @@ local function combat(s)
   fillAuras(s)
   local order = {}
   for _, listed in ipairs(LISTED) do
-    order[#order + 1] = listed.row ~= "hidden" and listed.sprite or nil
+    if listed.row ~= "hidden" then
+      order[#order + 1] = listed.sprite
+    end
   end
   s.setOrder("buffs", order)
   for _, row in ipairs(aurarows) do

@@ -17,7 +17,7 @@ local cooldownpage = {}
 
 local GLOBAL = { id = "default", label = "Inherit (Global)" }
 
--- The rows of the bar called name, over its settings, own, and those of its timer bars, timer.
+-- The rows of the bar called name, by section.
 local function sections(ctx, name)
   local saved = ctx.saved
   local group = saved.group(name)
@@ -32,11 +32,9 @@ local function sections(ctx, name)
     end,
     set = setTimer,
   }
-  local bars = group.timers.show == "bars"
-  -- A list of timer bars has only the bars that are cooling, and a place for each of their texts. A bar with no icon
-  -- writes its stacks after its name, as that draws.
-  local text, placed = textrows.over(cooldownicons.texts(ctx, name)), { placed = not bars }
-  local stacks = { placed = not bars, styled = not bars or group.timers.icon }
+  local asIcons = group.timers.show ~= "bars"
+  local text = textrows.over(cooldownicons.texts(ctx, name))
+  local textOptions, stacksOptions = timerrows.textOptions(group.timers)
   local background, border = table.unpack(tilelook.rows({
     follow = { background = { id = "default", label = "Default" }, border = GLOBAL },
     get = function(field)
@@ -45,9 +43,8 @@ local function sections(ctx, name)
     above = function(field)
       return tileicon.default(field, saved.appearance().hudBorder)
     end,
-    set = function(field, value, unsaved)
-      set(field, value or "default", unsaved)
-    end,
+    set = set,
+    unset = "default",
   }))
   local expiring = tilelook.alerts({
     follow = { alertBorder = GLOBAL, alertFlash = GLOBAL },
@@ -55,21 +52,20 @@ local function sections(ctx, name)
     above = function(field)
       return alerts.shared(saved.appearance())[field]
     end,
-    set = function(field, value, unsaved)
-      setTimer(field, value or "default", unsaved)
-    end,
+    set = setTimer,
+    unset = "default",
   })
-  local nameText = text.tick("Ability name", "name", placed)
-  if bars then
-    -- Whether the bars show names is a setting of theirs.
+  local nameText = text.tick("Ability name", "name", textOptions)
+  if not asIcons then
+    -- The tick is then the timer bars' own setting for names, and the gear is still the text's.
     local shown = rows.over(timer.get, setTimer).tick("Ability name", "name")
     nameText.get, nameText.set = shown.get, shown.set
   end
   return {
     layout = {
       timerrows.mode(timer),
-      rows.when(bars, timerrows.layout(timer)),
-      rows.when(not bars, {
+      rows.when(not asIcons, timerrows.layout(timer)),
+      rows.when(asIcons, {
         own.number("Icon size", "size", savedgroups.SIZE),
         own.number("Icon spacing", "gap", savedgroups.GAP),
         rows.grow({
@@ -88,10 +84,10 @@ local function sections(ctx, name)
       }),
     },
     style = {
-      rows.when(bars, timerrows.style(ctx, timer)),
-      rows.when(not bars or group.timers.icon, { background }),
+      rows.when(not asIcons, timerrows.style(ctx, timer)),
+      rows.when(asIcons or group.timers.icon, { background }),
       border,
-      rows.when(not bars, {
+      rows.when(asIcons, {
         own.number("Opacity on cooldown", "cooling", savedgroups.COOLING),
         own.pick("Charge bars", "indicators", savedgroups.INDICATORS),
         own.tick("Global cooldown swipe", "swipe", {
@@ -102,17 +98,17 @@ local function sections(ctx, name)
       }),
     },
     text = {
-      rows.when(not bars, { text.tick("Duration text", "buff") }),
-      text.tick("Cooldown text", "seconds", placed),
-      rows.when(not bars, { text.tick("Keybind text", "keybind") }),
-      text.tick("Stacks text", "count", stacks),
+      rows.when(asIcons, { text.tick("Duration text", "buff") }),
+      text.tick("Cooldown text", "seconds", textOptions),
+      rows.when(asIcons, { text.tick("Keybind text", "keybind") }),
+      text.tick("Stacks text", "count", stacksOptions),
       nameText,
-      rows.when(not bars, {
+      rows.when(asIcons, {
         text.tick("Item name", "itemName"),
         own.tick("Target debuff duration", "targetTime"),
       }),
     },
-    glows = rows.when(not bars, {
+    glows = rows.when(asIcons, {
       own.pick("Active buff", "buffStyle", savedgroups.BUFF_STYLES),
       own.tick("Ready border", "readyBorder"),
       own.tick("Ready flash", "readyFlash"),
@@ -124,7 +120,7 @@ local function sections(ctx, name)
       end, function(rule)
         set("rule", rule)
       end),
-      rows.when(not bars, {
+      rows.when(asIcons, {
         own.pick("Abilities", "abilities", savedgroups.ABILITIES),
         own.tick("Also show on buff bar", "buffRow"),
       }),
@@ -132,10 +128,10 @@ local function sections(ctx, name)
   }
 end
 
--- The part for the bar called name. editing is as src/options/cooldownicons takes it.
-local function bar(ctx, name, editing)
+-- The part for the bar called name. listShown is as src/options/cooldownicons takes it.
+local function bar(ctx, name, listShown)
   local saved = ctx.saved
-  local icons = cooldownicons.create(ctx, name, editing)
+  local icons = cooldownicons.create(ctx, name, listShown)
   local own = rows.over(function(field)
     return saved.group(name)[field]
   end, ctx.saves("setGroup", name))
@@ -181,7 +177,7 @@ end
 
 function cooldownpage.create(ctx)
   local saved = ctx.saved
-  local editing = { style = ctx.state().style or "magic", hands = "any", wield = "two" }
+  local listShown = { style = ctx.state().style or "magic", hands = "any", variantHands = "two" }
   return {
     id = "cooldowns",
     label = "Cooldown manager",
@@ -193,7 +189,7 @@ function cooldownpage.create(ctx)
         parts = function()
           local parts = {}
           for i, name in ipairs(saved.groupNames()) do
-            parts[i] = bar(ctx, name, editing)
+            parts[i] = bar(ctx, name, listShown)
           end
           return parts
         end,

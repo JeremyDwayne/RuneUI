@@ -100,8 +100,8 @@ KINDS.number = {
     local limits = cell.row.limits
     local stepper = controls.stepper(parent, x, y, limits.min, limits.max, limits.step or 1, function(n)
       cell.row.set(n)
-    end, w, cell.row.drawn and function(n)
-      return cell.row.drawn(n)
+    end, w, cell.row.fontOf and function(n)
+      return cell.row.fontOf(n)
     end)
     return function(n)
       stepper.limit(cell.row.limits.min, cell.row.limits.max)
@@ -275,12 +275,11 @@ local function hasGear(row, value)
   return value ~= false and value ~= "off" and #form.live(row.gear()) > 0
 end
 
--- Draws rows, a form.live list, down parent from x, y, w wide, each rowH tall. A row of kind "heading" is a heading,
--- "help" its label alone in small text, and "more" a gear alone. popups, as src/options/rowpopups at gives it, opens
--- what is behind a gear or a colour, and found, optional, is the id or label of a row to mark. Returns { fits(rows),
--- show(rows), close() }: fits says whether rows look as those built do but for their values, show draws such rows, and
--- close is run before the form is destroyed.
-function form.create(parent, x, y, w, rowH, rows, popups, found)
+-- Draws rows, a form.live list, down parent from x, y, w wide, each rowH tall. popups, as src/options/rowpopups'
+-- forFormAt gives it, opens what is behind a gear or a colour, and marked, optional, is the id or label of a row to
+-- mark. Returns { fits(rows), show(rows), close() }: fits says whether rows look as those built do but for their
+-- values, show draws such rows, and close is run before the form is destroyed.
+function form.create(parent, x, y, w, rowH, rows, popups, marked)
   local cells, opening, closes = {}, {}, {}
   local top, shaded = y, false
 
@@ -324,8 +323,8 @@ function form.create(parent, x, y, w, rowH, rows, popups, found)
       draw.set(text(row.label, draw.FONTS.body, top, form.HEAD_H), "rgb", W.accent)
       top = top + form.HEAD_H
     else
-      local h, marked = TALL[row.kind] or rowH, found ~= nil and (row.id or row.label) == found
-      if marked then
+      local h = TALL[row.kind] or rowH
+      if marked ~= nil and (row.id or row.label) == marked then
         draw.rect(parent, W.accent, x, top, w, h)
         draw.rect(parent, W.pick, x + 1, top + 1, w - 2, h - 2)
       else
