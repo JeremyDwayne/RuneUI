@@ -238,6 +238,10 @@ function castbar.create(root)
     set(layer, "hidden", bar.hidden or current == nil)
     if current == nil then
       left = nil
+      -- A channel shown before counts as another once nothing shows, as the sample fight's does on its return.
+      if model == nil then
+        shownStart = nil
+      end
       return
     end
     set(iconBack, "hidden", model.icon == nil)

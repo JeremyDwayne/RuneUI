@@ -23,7 +23,7 @@ function damagemeter.create(hud, top, deps)
   -- Whether the game's Metrics window shows precise values, read again on the tick after its settings change.
   local precise = false
   local preciseStale = true
-  -- Whether the meter was on, and the appearance version and precise setting it was last drawn from.
+  -- Whether the meter followed fights when last drawn, and the appearance version and precise setting it drew from.
   local wasOn = false
   local drawnVersion = nil
   local drawnPrecise = nil
@@ -79,6 +79,11 @@ function damagemeter.create(hud, top, deps)
     tracker.onVar(name)
   end
 
+  -- Whether the meter follows fights: while it is on, and on through a profile without it that is only being tried.
+  function s.follows()
+    return saved.appearance().meter or wasOn and saved.trying()
+  end
+
   -- Feeds the fight one server tick, saving a boss fight on the tick it ends. The Metrics total and the boss bar are
   -- read only while a fight runs or still waits for its total.
   function s.tick(inCombat)
@@ -108,7 +113,7 @@ function damagemeter.create(hud, top, deps)
     if appearance.meter and not wasOn then
       tracker = fights.tracker()
     end
-    wasOn = appearance.meter
+    wasOn = s.follows()
     local changed = tracker.changed()
     local version = saved.appearanceVersion()
     if not changed and version == drawnVersion and precise == drawnPrecise then

@@ -240,10 +240,16 @@ function settings.load(store, windowHeight, windowWidth)
     reload()
   end
 
-  -- Loads profile id's settings without putting it in use, until endTrial or useProfile.
+  -- Loads a copy of profile id's settings without putting it in use, until endTrial or useProfile. Changes to it are
+  -- not saved.
   function s.tryProfile(id)
-    trial = list.store(id)
+    trial = list.trial(id)
     reload()
+  end
+
+  -- Whether the settings loaded are only being tried.
+  function s.trying()
+    return trial ~= nil
   end
 
   -- Goes back to the profile in use. Returns whether another was being tried.

@@ -89,9 +89,7 @@ function combathud.create(hud, deps)
     elements = elements,
     tooltip = deps.tooltip,
     model = function(name)
-      if name == "castbar" then
-        return cast.model()
-      elseif name == "ammoIcon" or name == "ammoText" then
+      if name == "ammoIcon" or name == "ammoText" then
         return ammoInUse
       end
       return drawn[name] or drawn.bars[name]
@@ -122,6 +120,16 @@ function combathud.create(hud, deps)
     end
     local reads = style == "ranged" and adapter.ammo() or style == "magic" and adapter.spell() or nil
     return ammo.model(reads, buffs.buff, buffs.debuff)
+  end
+
+  -- Draws the sample fight's channel, or the player's own, on the cast bar.
+  local function showCast()
+    if state.sample then
+      drawn.castbar = samplefight.CASTS[tracker.style() or samplefight.STYLE]
+    else
+      drawn.castbar = cast.model()
+    end
+    elements.castbar.update(drawn.castbar)
   end
 
   local s = { stackAway = resources.away, hidden = bars.hidden }
@@ -269,8 +277,7 @@ function combathud.create(hud, deps)
     cast.changed()
     tracker.changed()
     if wants.channel then
-      local style = tracker.style() or samplefight.STYLE
-      elements.castbar.update(state.sample and samplefight.CASTS[style] or not state.sample and cast.model() or nil)
+      showCast()
     end
     slots = wants.slots and adapter.barSlots() or NONE
     moved = s.updateCooldowns() or moved
@@ -287,7 +294,7 @@ function combathud.create(hud, deps)
     logicTicks = state.sample and 0 or logicTicks + 1
     if not state.sample then
       if wants.channel and cast.changed() then
-        elements.castbar.update(cast.model())
+        showCast()
       end
       elements.castbar.step(seconds)
     end

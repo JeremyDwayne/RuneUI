@@ -248,14 +248,14 @@ function profiles.load(store)
     }
   end
 
-  -- A store like a profile's that keeps its own settings in memory, empty to start, and saves only what every profile
-  -- shares. keep saves it.
-  function p.trial()
+  -- A store like a profile's that keeps its own settings in memory, a copy of profile id's or empty with no id, and
+  -- saves only what every profile shares. keep saves it.
+  function p.trial(id)
     local data = {}
     local function at(key)
       return (PER_PROFILE[key] or isBar(key)) and data or nil
     end
-    return {
+    local trial = {
       get = function(key)
         local own = at(key)
         if own == nil then
@@ -280,6 +280,10 @@ function profiles.load(store)
         end
       end,
     }
+    if id ~= nil then
+      copyKeys(p.store(id), trial)
+    end
+    return trial
   end
 
   -- Adds an empty profile, which loads as the defaults, named name or the next free Profile n. Returns its id.

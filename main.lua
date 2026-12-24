@@ -211,8 +211,9 @@ end
 
 -- 1 while the player is in a fight. It sends no changes, so what uses it reads it each server tick.
 local IN_COMBAT = "COMBATV2_PLAYER_IS_IN_COMBAT"
+-- Whether the player is in a fight. Unread counts as one, so that the sample never covers a real fight.
 local function inCombat()
-  return adapter.playerVar(IN_COMBAT) == 1
+  return adapter.playerVar(IN_COMBAT) ~= 0
 end
 
 -- What the show rules of bars and buffs are checked against, refilled on each use. The sample is a fight with a target.
@@ -425,10 +426,18 @@ end)
 Event.InventoryAdded.Subscribe("gear", adapter.inventoryChanged)
 Event.InventoryUpdated.Subscribe("gear", adapter.inventoryChanged)
 
+-- Whether the character has left the game for the lobby or the login screen, so that another may enter it. A reconnect
+-- or a change of world keeps the character, and a guided setup that is open.
+local away = false
 Event.GameStateChanged.Subscribe("login", function(e)
-  character = nil
-  optionsWindow.changeCharacter()
-  if e.newState == GameState.GAME then
+  local entered = e.newState == GameState.GAME
+  local left = e.newState == GameState.LOBBY or e.newState == GameState.LOGINSCREEN
+  if left or away and entered then
+    character = nil
+    optionsWindow.changeCharacter()
+  end
+  away = left or away and not entered
+  if entered then
     damageMeter.onLogin()
     skills.onLogin()
   end
@@ -483,7 +492,7 @@ Event.ServerLogic.Subscribe("tick", function()
   combat.tick()
   -- Read only while the Out of combat setting, a bar's show rule or the damage meter uses it.
   local needed = autohide.reads(saved.appearance()) or combat.usesCombat()
-  local metered = saved.appearance().meter
+  local metered = damageMeter.follows()
   local fighting = (needed or metered) and adapter.playerVar(IN_COMBAT) or nil
   state.inCombat = needed and fighting or nil
   if metered then

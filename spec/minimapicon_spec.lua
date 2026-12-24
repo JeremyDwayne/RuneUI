@@ -1,4 +1,5 @@
 local fake = require("spec/support/fake_ui")
+local draw = require("src/ui/draw")
 local minimapicon = require("src/elements/minimapicon")
 
 local BOX = { x = 1400, y = 20, w = 200, h = 200 }
@@ -186,8 +187,19 @@ describe("minimapicon", function()
     icon.mark(false)
     assert.are.equal(before, fake.live(root))
     icon.cancel()
-    icon.update(settings({ minimapButton = false }), BOX)
+    -- It hides with the button, as the world map opens or the player turns the button off.
     icon.mark(true)
-    assert.are.equal(before, fake.live(root))
+    ring = fake.created[#fake.created]
+    draw.holdable(icon.layer, true)
+    local hidden = {}
+    draw.hold(true, true)
+    hidden[1] = ring.hidden == true
+    draw.hold(false)
+    hidden[2] = ring.hidden == true
+    icon.update(settings({ minimapButton = false }), BOX)
+    hidden[3] = ring.hidden == true
+    icon.update(settings(), BOX)
+    hidden[4] = ring.hidden == true
+    assert.are.same({ true, false, true, false }, hidden)
   end)
 end)

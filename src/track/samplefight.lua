@@ -82,12 +82,13 @@ local function known(rows)
   end
   return out
 end
--- What a src/track/auras tracker reads: Devotion, Anticipation, Prayer renewal and an antifire on the player, who is
--- bound and poisoned.
+-- What a src/track/auras tracker reads: Devotion, Anticipation, critical adrenaline, Prayer renewal and an antifire on
+-- the player, who is bound and poisoned.
 samplefight.AURAS = {
   buffs = known({
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_14, label = "8" },
     { sprite = id.Sprite.AIF_ATTRIB_DEFENCE_ICONS_1_0, label = "5" },
+    { sprite = id.Sprite.BUFF_ICON_COMBAT_ADRENALINE_CRIT, label = "21" },
     { sprite = id.Sprite.COMBATV2_PRAYER_RESTORE_ICON, label = "4m" },
     { sprite = id.Sprite.BUFF_ICON_ANTI_DRAGONFIRE, label = "9m" },
   }),

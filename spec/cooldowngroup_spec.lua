@@ -827,6 +827,21 @@ describe("cooldowngroup", function()
     assert.is_true(label("Ready").y > info.y)
   end)
 
+  it("says a locked ability's tile is not unlocked, in place of Ready", function()
+    local g = view.cooldownGroup(fake.component(), view.tooltip(fake.component()))
+    g.configure(savedgroups.bar())
+    local tiles = readyTiles(1)
+    tiles[1].locked = true
+    g.update(tiles)
+    fake.hook(
+      fake.find(function(c)
+        return fake.hasHook(c, "ONMOUSEOVER")
+      end),
+      "ONMOUSEOVER"
+    )
+    assert.are.same({ true, false }, { label("Not unlocked") ~= nil, label("Ready") ~= nil })
+  end)
+
   it("bounds a cooldown group by its shown tiles, meeting at its axis when empty", function()
     local g = group(36, 7, "centerdown")
     assert.is_true(g.update(readyTiles(9)))

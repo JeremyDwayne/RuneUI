@@ -120,6 +120,9 @@ function minimapicon.create(root, deps)
   local function place()
     local shown = settings ~= nil and settings.minimapButton and (box ~= nil or not settings.minimapLock)
     set(layer, "hidden", not shown)
+    if ring ~= nil then
+      set(ring, "hidden", not shown)
+    end
     if not shown then
       icon.hovered = false
       hold.drop()
@@ -203,16 +206,18 @@ function minimapicon.create(root, deps)
     end
   end
 
-  -- Draws a white ring round the button while on is true, so the player can find it.
+  -- Draws a white ring round the button while on is true, so the player can find it. It hides with the button, as the
+  -- world map opens too.
   function icon.mark(on)
     if ring ~= nil then
-      ring:Destroy()
+      draw.destroy(ring)
       ring = nil
     end
-    if not on or layer.hidden then
+    if not on then
       return
     end
     ring = draw.new(ui.Canvas, root)
+    draw.holdable(ring, true)
     local side = SIZE + 2 * RING
     draw.size(ring, side, side)
     local middle, radius = side / 2, side / 2 - RING_LINE
@@ -225,7 +230,9 @@ function minimapicon.create(root, deps)
       local toX, toY = point(i)
       ring:AddLine(fromX, fromY, toX, toY, RING_LINE, draw.opaque(draw.COLOURS.text))
     end
-    moveTo(x, y)
+    if drag == nil then
+      place()
+    end
   end
 
   -- follow moves a held button, run every frame, and cancel puts one back, returning whether one was held.
