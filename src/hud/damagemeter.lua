@@ -1,6 +1,6 @@
 -- The damage meter: follows the player's fights through src/track/fights, draws the one running or last ended in
--- src/elements/meter's element, saves each boss fight, and opens the quick list and the history window that show
--- them.
+-- src/elements/meter's element, saves each boss fight and what a drag of the meter changes, and opens the quick list
+-- and the history window that show the fights.
 local adapter = require("src/game/adapter")
 local fightlist = require("src/hud/fightlist")
 local fights = require("src/track/fights")
@@ -12,7 +12,7 @@ local damagemeter = {}
 
 -- hud is the layer the meter draws on and top the one its windows open on. deps: { saved = src/settings/settings,
 -- store = the store fights are saved in, character = whose fights to list, a src/settings/profiles characterKey or
--- nil, placeAll() placing what is anchored to the meter, refresh() redrawing the HUD }. Returns the functions below,
+-- nil, placeAll() placing the HUD's elements, refresh() redrawing the HUD }. Returns the functions below,
 -- element = the src/elements/meter element and openHistory(id) = src/hud/historywindow's open.
 function damagemeter.create(hud, top, deps)
   local saved = deps.saved
@@ -40,13 +40,42 @@ function damagemeter.create(hud, top, deps)
     list.open({ x = at.x, y = at.y, w = bounds.w, h = bounds.h }, log.list(), saved.appearance().meterRate)
   end
 
+  -- A drag of the meter's place, as src/elements/meter takes one: how far it has gone, in whole pixels. It moves the
+  -- place in the settings as it goes, for all that draws from there, and saves that at its end.
+  local move, goneX, goneY = {}, 0, 0
+  function move.start()
+    goneX, goneY = 0, 0
+  end
+  function move.by(dx, dy)
+    dx, dy = math.floor(dx + 0.5), math.floor(dy + 0.5)
+    if dx == goneX and dy == goneY then
+      return false
+    end
+    saved.moveElement("meter", dx - goneX, dy - goneY)
+    goneX, goneY = dx, dy
+    return true
+  end
+  function move.finish()
+    if goneX ~= 0 or goneY ~= 0 then
+      saved.saveLayout()
+    end
+  end
+  function move.cancel()
+    return move.by(0, 0)
+  end
+
   element = view.meter(hud, {
     menuOpen = adapter.menuOpen,
     fights = toggleList,
+    move = move,
     moved = deps.placeAll,
     resized = function(width, rows)
       saved.setAppearance("meterWidth", width)
       saved.setAppearance("meterRows", rows)
+      deps.refresh()
+    end,
+    setLocked = function(locked)
+      saved.setAppearance("meterLocked", locked)
       deps.refresh()
     end,
   })
@@ -123,13 +152,13 @@ function damagemeter.create(hud, top, deps)
     return element.update(appearance, tracker.model(), precise)
   end
 
-  -- Moves a held grip, window or scrollbar thumb, each frame. Reads nothing while none is held.
+  -- Moves a held meter, window or scrollbar thumb, each frame. Reads nothing while none is held.
   function s.follow()
     element.follow()
     history.follow()
   end
 
-  -- Takes Esc: lets go of the meter's grip, else closes the quick list, else puts back a dragged history window, else
+  -- Takes Esc: lets go of a held meter, else closes the quick list, else puts back a dragged history window, else
   -- closes it. Returns whether there was one to take it.
   function s.escape()
     if element.cancel() then

@@ -1,5 +1,6 @@
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local mouse = require("spec/support/mouse")
 local draw = require("src/ui/draw")
 local layout = require("src/lib/layout")
 local options = require("src/options/options")
@@ -84,6 +85,17 @@ end
 -- A rendered frame, which moves a held drag with the cursor.
 local function frame()
   fake.fire("Draw", {})
+end
+
+-- A damage meter on root with deps, as saved by default but on, with changes to its settings.
+local function meterOn(root, deps, changes)
+  local meter = view.meter(root, deps)
+  local shown = { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 }
+  for key, value in pairs(changes or {}) do
+    shown[key] = value
+  end
+  meter.update(shown, nil, true)
+  return meter
 end
 
 -- The overlay hit area over element.
@@ -274,17 +286,13 @@ describe("edit mode", function()
   it("resizes an element from the handle in its overlay's corner, saving on release and not on Esc", function()
     local saved = nil
     local elements = enterEditMode(function(root)
-      local meter = view.meter(root, {
-        resized = function(width, rows)
-          saved = { width, rows }
-        end,
-      })
-      meter.update(
-        { meter = true, meterRate = "dps", meterAbilities = true, meterWidth = 272, meterRows = 5 },
-        nil,
-        true
-      )
-      return { meter = meter }
+      return {
+        meter = meterOn(root, {
+          resized = function(width, rows)
+            saved = { width, rows }
+          end,
+        }),
+      }
     end)
     local bounds = elements.meter.bounds
     local handle = fake.find(function(c, d)
@@ -308,6 +316,21 @@ describe("edit mode", function()
     fake.fire("KeyDown", { gameKey = GameKey.ESCAPE })
     assert.are.same({ 272, 171 }, { bounds.w, bounds.h })
     assert.is_nil(saved)
+  end)
+
+  it("moves the damage meter whether it is locked or not", function()
+    for _, locked in ipairs({ true, false }) do
+      local elements, saved = openOptions(function(root)
+        return { meter = meterOn(root, {}, { meterLocked = locked }) }
+      end)
+      saved.setPosition("meter", { x = 500, y = 300, anchorX = 0, anchorY = 0 })
+      fake.press("Edit mode")
+      shift(true)
+      mouse.drag(620, 380, 720, 430, frame, 40)
+      assert.are.same({ 600, 350 }, { elements.meter.layer.x, elements.meter.layer.y })
+      assert.are.equal(600, saved.positions().meter.x)
+      fake.reset()
+    end
   end)
 
   it("moves an element by the cursor's UI distance when the mouse reports physical pixels", function()

@@ -2,17 +2,19 @@
 require("src/game/interfaces")
 local fake = require("spec/support/fake_ui")
 local fakeStore = require("spec/support/fake_store")
+local mouse = require("spec/support/mouse")
 local adapter = require("src/game/adapter")
 local damagemeter = require("src/hud/damagemeter")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 local templates = require("src/settings/templates")
+local view = require("src/elements/view")
 
 describe("damagemeter", function()
   local reads = {}
   before_each(function()
     fake.reset()
-    for _, name in ipairs({ "metricsDamage", "bossName", "preciseValues" }) do
+    for _, name in ipairs({ "metricsDamage", "bossName", "preciseValues", "menuOpen" }) do
       reads[name] = adapter[name]
     end
   end)
@@ -66,5 +68,67 @@ describe("damagemeter", function()
     saved.setAppearance("meter", true)
     ticks(1, false)
     assert.is_nil(drawn)
+  end)
+
+  it("moves by a drag once its padlock is open, saving its place as it is let go and not on Esc", function()
+    function adapter.menuOpen()
+      return false
+    end
+    local place = { x = 500, y = 300, anchorX = 0, anchorY = 0 }
+    local store = fakeStore({ appearance = { meter = true }, layout = { meter = place, player = place } })
+    local saved = settings.load(store)
+    local root = fake.component()
+    root.width, root.height = 1710, 1041
+    local player = { layer = fake.component(root), bounds = { x = 0, y = 0, w = 100, h = 40 } }
+    local elements = { player = player }
+    local meter
+    local function placeAll()
+      view.arrange(elements, saved.positions(), saved.anchors(), saved.homes())
+    end
+    meter = damagemeter.create(root, root, {
+      saved = saved,
+      store = fakeStore(),
+      placeAll = placeAll,
+      refresh = function()
+        meter.update(saved.appearance())
+      end,
+    })
+    elements.meter = meter.element
+    meter.update(saved.appearance())
+    placeAll()
+    local layer = meter.element.layer
+    local function pull(dx, dy)
+      mouse.pull(layer.x + 60, layer.y + 60, layer.x + 60 + dx, layer.y + 60 + dy, meter.follow)
+    end
+    local function savedPlace()
+      local s = settings.load(store)
+      return s.anchors().meter or s.positions().meter
+    end
+
+    pull(80, 25)
+    mouse.up()
+    assert.are.same({ 500, 300, place }, { layer.x, layer.y, savedPlace() })
+    mouse.to(500 + 272 - 32, 300 + 171 - 8)
+    mouse.down()
+    mouse.up()
+    assert.is_false(saved.appearance().meterLocked)
+    pull(80.4, 25)
+    -- A tick that places the HUD meanwhile keeps it under the cursor, and nothing is saved yet.
+    placeAll()
+    assert.are.same({ 580, 325, place }, { layer.x, layer.y, savedPlace() })
+    mouse.up()
+    assert.are.same({ x = 580, y = 325, anchorX = 0, anchorY = 0 }, savedPlace())
+    pull(-300, 90)
+    assert.is_true(meter.escape())
+    assert.are.same({ 580, 325 }, { layer.x, layer.y })
+    mouse.up()
+
+    -- One anchored keeps its anchor, by a new gap and offset.
+    saved.setAnchor("meter", { target = "player", side = "right", align = "top", gap = 10, offset = 5 })
+    placeAll()
+    pull(-3, 40)
+    mouse.up()
+    assert.are.same({ 607, 345 }, { layer.x, layer.y })
+    assert.are.same({ target = "player", side = "right", align = "top", gap = 7, offset = 45 }, savedPlace())
   end)
 end)

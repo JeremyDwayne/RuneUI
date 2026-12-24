@@ -176,7 +176,15 @@ describe("options pages", function()
       end
     end
     local expected = {
-      setAppearance = { "labels", "minimapLock", "minimapSpot", "minimapX", "minimapY", "outOfCombatPick" },
+      setAppearance = {
+        "labels",
+        "meterLocked",
+        "minimapLock",
+        "minimapSpot",
+        "minimapX",
+        "minimapY",
+        "outOfCombatPick",
+      },
       setCooldownBar = { "keys", "labels", "shared", "styles", "timers", "title" },
       -- What only the timer bars of buffs and debuffs have.
       setCooldownBarTimer = {

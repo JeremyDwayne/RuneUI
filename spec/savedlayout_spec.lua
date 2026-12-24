@@ -49,6 +49,26 @@ describe("savedlayout", function()
     assert.is_not_nil(savedlayout.load(store).anchors().target)
   end)
 
+  it("moves an element from its place or on its anchor, saving none of it until told", function()
+    local store = fakeStore()
+    local s = savedlayout.load(store)
+    local start = savedlayout.DEFAULT_POSITIONS.meter
+    s.moveElement("meter", 30, -7)
+    s.moveElement("meter", -10, 2)
+    local moved = { x = start.x + 20, y = start.y - 5, anchorX = 0.5, anchorY = 1 }
+    assert.are.same({ moved, start }, { s.positions().meter, savedlayout.load(store).positions().meter })
+    s.saveLayout()
+    assert.are.same(moved, savedlayout.load(store).positions().meter)
+    -- The gap grows away from the side it hangs from, and the offset along it.
+    for side, to in pairs({ left = { -24, -5 }, right = { 16, -5 }, top = { 1, 20 }, bottom = { -9, 20 } }) do
+      local align = layout.ALIGNS[side][1]
+      s.setAnchor("meter", { target = "player", side = side, align = align, gap = -4, offset = 0 })
+      s.moveElement("meter", 20, -5)
+      local anchor = s.anchors().meter
+      assert.are.same({ to[1], to[2], "player", align }, { anchor.gap, anchor.offset, anchor.target, anchor.align })
+    end
+  end)
+
   it("drops saved anchors with unknown elements, sides or alignments, and cycles", function()
     local s = savedlayout.load(fakeStore({
       anchors = {

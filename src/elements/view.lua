@@ -1,7 +1,8 @@
 -- The HUD's elements and what is done to all of them: made to match a saved list, placed, hidden, faded and given a
 -- look. An element is { layer, bounds, setLook(look) } and what draws it, usually update(model). bounds is the box
 -- its shown parts take up, { x, y, w, h } from its origin in the layer, or from the layer's corner with none, and
--- setLook takes a src/settings/style look and returns whether the bounds changed.
+-- setLook takes a src/settings/style look and returns whether the bounds changed. One with parts beside its layer has
+-- placed(at) too, run as view.place places that.
 local ammoicon = require("src/elements/ammoicon")
 local ammotext = require("src/elements/ammotext")
 local bardefs = require("src/settings/bardefs")
@@ -73,6 +74,9 @@ local NO_ORIGIN = { x = 0, y = 0 }
 function view.place(element, at)
   local origin = element.origin or NO_ORIGIN
   draw.place(element.layer, at.x - origin.x, at.y - origin.y, at.anchorX, at.anchorY)
+  if element.placed ~= nil then
+    element.placed(at)
+  end
 end
 
 -- src/lib/layout's resolve for elements, by name, with each bar in the stack bars group where the group puts it.

@@ -38,7 +38,8 @@ function grab.hold(area, handlers)
     if press == nil then
       return
     end
-    if handlers.lost ~= nil and handlers.lost() then
+    -- The client sends no release for a press whose component hid.
+    if area.hidden or (handlers.lost ~= nil and handlers.lost()) then
       hold.cancel()
       return
     end
@@ -86,10 +87,10 @@ function grab.hold(area, handlers)
   return hold
 end
 
--- Holds a press on any of some handles on layer, one inside another: each { edge, box }, a hit area and where it is, {
--- x, y, w, h }, or nil while it is away. The area returned, straight on the screen layer, is clear and goes over the
--- handle the mouse reaches, to take the press in its place. A press that comes sooner is held by the edge, as far as
--- layer goes.
+-- Holds a press on any of some handles on layer, itself inside another layer. Each handle is { edge, box }, a hit area
+-- and where on layer it is, { x, y, w, h }, or nil while it is away. The area returned, straight on the screen layer,
+-- is clear and goes over the handle the mouse reaches, to take the press in its place. A press that comes sooner is
+-- held by the edge, as far as layer goes.
 --
 -- handlers are grab.hold's with three changes: it is press(handle, x, y), release and cancel are optional, and so is
 -- hover(handle), run as the mouse reaches a handle, and with nil as it leaves. Returns { area, add(handle),

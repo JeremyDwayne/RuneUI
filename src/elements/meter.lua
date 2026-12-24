@@ -1,13 +1,14 @@
 -- The damage meter: a panel with the fight's name and time, its damage a second or a minute and its total, and the
--- abilities cast in it, most cast first on bars in their combat style's colour, which scroll past what fits. A grip in
--- its corner, shown with the mouse on the panel, drags it wider and taller by whole rows. A dashed box says when the
--- game's Metrics window is not supplying the damage, and another when its precise values setting is off.
+-- abilities cast in it, most cast first on bars in their combat style's colour, which scroll past what fits. A drag of
+-- its corner makes it wider and taller by whole rows, and one of the rest moves it while it is unlocked, by
+-- src/elements/meterhandles. A dashed box says when the game's Metrics window is not supplying the damage, and another
+-- when its precise values setting is off.
 local meter = {}
 
 local draw = require("src/ui/draw")
 local fights = require("src/track/fights")
-local grab = require("src/ui/grab")
 local hudparts = require("src/elements/hudparts")
+local meterhandles = require("src/elements/meterhandles")
 local meterrows = require("src/elements/meterrows")
 local savedappearance = require("src/settings/savedappearance")
 local set = draw.set
@@ -36,16 +37,12 @@ local TOTAL_W = 100
 -- The fights button beside the time.
 local BUTTON_W = 24
 local BUTTON_H = 20
--- The side of the grip in the panel's corner, and of the area round it that takes its press.
-local GRIP = 12
 local EDGE = 0x5c6570
 local TRACK = 0x2a3238
 -- The edge of the fights button.
 local TILE_EDGE = 0x8a94a0
 -- The words and dashed edge of a warning.
 local WARN = 0xffb347
--- The grip's squares, each { x, y } of a 2 px square, as steps up to its corner.
-local GRIP_DOTS = { { 8, 0 }, { 4, 4 }, { 8, 4 }, { 0, 8 }, { 4, 8 }, { 8, 8 } }
 
 -- What stands in for a fight's numbers, by why its src/track/fights model is missing them.
 local MISSING = {
@@ -116,15 +113,17 @@ local function under(listed, rowCount, precise)
   return TOTALS_END + 2 + WARNING_H + PAD, TOTALS_END + 2, WARNING_H, nil, 0
 end
 
--- A meter on root. deps may give resized(width, rows), which saves a size the grip was dragged to and updates the
--- meter with it, moved(), run as a drag of the grip changes the panel's bounds, fights(), run by a click on the
--- fights button, and menuOpen(), whether the game's right click menu is open, which lets go of the grip. inUse is
--- false while the meter is off, which keeps edit mode off it.
+-- A meter on root. inUse is false while it is off, which keeps edit mode off it. deps, which one that takes no clicks
+-- can leave out:
+--
+-- fights()                           run by a click on the fights button
+-- resized(width, rows)               saves the size its corner was dragged to, and updates the meter with it
+-- move, moved, setLocked, menuOpen   as src/elements/meterhandles takes them
 function meter.create(root, deps)
   deps = deps or {}
+  local panelArea = meterhandles.area(root)
   local layer = draw.new(ui.Layer, root)
-  -- The panel's edge takes the wheel and the hover, and stops clicks reaching the game under the panel.
-  local edge = draw.hitArea(draw.rect(layer, EDGE, 0, 0, 0, 0))
+  local edge = draw.rect(layer, EDGE, 0, 0, 0, 0)
   local fill = draw.rect(layer, draw.COLOURS.hudPanel, 1, 1, 0, 0)
   local line = draw.rect(layer, EDGE, PAD, TOTALS_END + 3, 0, 1)
   local warnings = draw.new(ui.Canvas, layer)
@@ -155,21 +154,8 @@ function meter.create(root, deps)
     },
   }
   local button = fightsButton(layer, function()
-    if deps.fights ~= nil then
-      deps.fights()
-    end
+    deps.fights()
   end)
-  local grip = draw.new(ui.Canvas, layer)
-  size(grip, GRIP, GRIP)
-  for _, dot in ipairs(GRIP_DOTS) do
-    grip:AddRectangle(dot[1], dot[2], 2, 2, opaque(draw.COLOURS.text))
-  end
-  set(grip, "hidden", true)
-  -- The corner under the grip, which a src/ui/grab drags, and the hold of that.
-  local corner = { edge = draw.hitArea(draw.rect(layer, 0, 0, 0, 0, 0)), box = { x = 0, y = 0, w = GRIP, h = GRIP } }
-  local hold
-  set(corner.edge, "alpha", 0)
-  set(layer, "hidden", true)
 
   local bounds = { x = 0, y = 0, w = 0, h = 0 }
   local element = { layer = layer, bounds = bounds, inUse = false, resize = {}, setListOpen = button.setOpen }
@@ -182,6 +168,14 @@ function meter.create(root, deps)
   local away = false
   -- A drag of the corner: { w, rows } as it began and { toW, toRows } as it stands.
   local drag = nil
+  local handles
+
+  -- Shows the panel with its handles while it is on and not put away.
+  local function showPanel()
+    local shown = element.inUse and not away
+    set(layer, "hidden", not shown)
+    handles.show(shown, not shown or settings.meterLocked)
+  end
 
   -- missing is the line in place of the numbers, nil for none.
   local function drawWarnings(w, h, missing, preciseY, preciseH)
@@ -202,10 +196,9 @@ function meter.create(root, deps)
   end
 
   function render()
-    local shown = settings ~= nil and settings.meter == true
-    set(layer, "hidden", not shown or away)
-    element.inUse = shown
-    if not shown then
+    element.inUse = settings ~= nil and settings.meter == true
+    showPanel()
+    if not element.inUse then
       return false
     end
     local w = drag and drag.toW or settings.meterWidth
@@ -254,9 +247,7 @@ function meter.create(root, deps)
     size(fill, w - 2, h - 2)
     set(line, "hidden", not listed)
     size(line, inner, 1)
-    pos(grip, w - GRIP - 2, h - GRIP - 2)
-    corner.box.x, corner.box.y = w - GRIP, h - GRIP
-    hold.place(corner)
+    handles.fit(w, h)
     drawWarnings(w, h, unmeasured and MISSING[model.missing] or nil, preciseY, preciseH)
     rows.show(w, h, rowsY, abilities, fit)
     return moved
@@ -272,24 +263,15 @@ function meter.create(root, deps)
     return render()
   end
 
-  -- Whether the mouse is on the panel or on its corner, either of which shows the grip.
-  local onPanel, onCorner = false, false
-  local function showGrip()
-    set(grip, "hidden", not (onPanel or onCorner))
-  end
-
   -- Hides the panel while isAway is true, whatever its setting, and leaves inUse alone.
   function element.setAway(isAway)
     if isAway ~= away then
       away = isAway
-      set(layer, "hidden", away or not element.inUse)
-      -- The client sends no leave to a panel that hides under the mouse.
-      onPanel, onCorner = false, false
-      showGrip()
+      showPanel()
     end
   end
 
-  -- A drag of the panel's bottom right corner from where start found it, driven by the grip and by edit mode. by
+  -- A drag of the panel's bottom right corner from where start found it, driven by its handles and by edit mode. by
   -- returns whether the bounds changed, finish saves the size through deps.resized, and cancel puts it back,
   -- returning whether a drag was under way.
   function element.resize.start()
@@ -315,7 +297,7 @@ function meter.create(root, deps)
       return
     end
     drag = nil
-    if (d.toW ~= d.w or d.toRows ~= d.rows) and deps.resized ~= nil then
+    if d.toW ~= d.w or d.toRows ~= d.rows then
       deps.resized(d.toW, d.toRows)
     end
     render()
@@ -330,60 +312,32 @@ function meter.create(root, deps)
     return true
   end
 
-  local function moved()
-    if deps.moved ~= nil then
-      deps.moved()
-    end
-  end
-  hold = grab.over(layer, {
-    hover = function(over)
-      onCorner = over ~= nil
-      showGrip()
-    end,
-    press = element.resize.start,
-    move = function(dx, dy)
-      if element.resize.by(dx, dy) then
-        moved()
-      end
-    end,
-    release = element.resize.finish,
-    cancel = function()
-      if element.resize.cancel() then
-        moved()
-      end
-    end,
-    lost = deps.menuOpen,
+  handles = meterhandles.create(root, layer, panelArea, {
+    resize = element.resize,
+    move = deps.move,
+    moved = deps.moved,
+    turn = rows.turn,
+    setLocked = deps.setLocked,
+    menuOpen = deps.menuOpen,
   })
-  hold.add(corner)
+  element.placed = handles.place
 
-  on(edge, "ONSCROLLWHEEL", function(_, delta)
-    rows.turn(delta)
-  end)
-  on(edge, "ONMOUSEOVER", function()
-    onPanel = true
-    showGrip()
-  end)
-  on(edge, "ONMOUSELEAVE", function()
-    onPanel = false
-    showGrip()
-  end)
-
-  -- Runs every frame to move a held grip or scrollbar thumb, and returns before reading the mouse unless one is held.
+  -- Runs every frame to move a held panel or scrollbar thumb, and returns before reading the mouse unless one is held.
   function element.follow()
     rows.follow()
-    hold.follow()
+    handles.follow()
   end
 
-  -- Lets go of a held grip or thumb, for Esc. Returns whether the grip was held.
+  -- Lets go of a held panel or thumb, for Esc. Returns whether the panel was held.
   function element.cancel()
     rows.cancel()
-    return hold.cancel()
+    return handles.cancel()
   end
 
-  -- Frees what the grip and the scrollbar built on root's screen layer.
+  -- Frees what is not on its layer.
   function element.destroy()
     rows.destroy()
-    hold.destroy()
+    handles.destroy()
   end
 
   -- Takes a src/settings/style look's fonts, returning at once for the look it shows. Returns whether its bounds

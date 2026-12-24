@@ -96,6 +96,8 @@ local PARTY_HALF = 104
 -- How far its top sits above the Conjures bar's at least: a column of seven party cells and a gap.
 local PARTY_COLUMN = 296
 local POSITION_FIELDS = { "x", "y", "anchorX", "anchorY" }
+-- A src/lib/layout rect with no size.
+local POINT = { x = 0, y = 0, w = 0, h = 0 }
 
 -- An added bar's or buff row's starting position in a window windowHeight high, or nil when name is not one.
 local function addedPosition(name, windowHeight)
@@ -286,7 +288,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
   local s = {}
 
   -- Saves every element's place and anchor.
-  local function save()
+  function s.saveLayout()
     store.set("layout", positions)
     store.set("anchors", anchors)
   end
@@ -347,6 +349,21 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
   end
 
+  -- Moves name, any but the stack bars group, by dx, dy: its position, or while it is anchored its gap and offset. A
+  -- drag shows each step with this, and saves the last with s.saveLayout.
+  function s.moveElement(name, dx, dy)
+    local anchor = anchors[name]
+    if anchor == nil then
+      local from = s.positions()[name]
+      positions[name] = { x = from.x + dx, y = from.y + dy, anchorX = from.anchorX, anchorY = from.anchorY }
+      return
+    end
+    -- The two change alike whatever the sizes, so a point is moved from a point.
+    local x, y = layout.place(anchor, POINT, 0, 0)
+    local to = layout.capture({ x = x + dx, y = y + dy, w = 0, h = 0 }, POINT, anchor.side, anchor.align)
+    anchor.gap, anchor.offset = to.gap, to.offset
+  end
+
   -- Places a bar or buff row just added at its starting position, free of the default anchor its name may have.
   function s.placeAdded(name)
     anchors[name] = nil
@@ -359,7 +376,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     positions = {}
     anchors = copyAnchors(savedlayout.DEFAULT_ANCHORS)
     places = { perStyle = false, styles = {}, home = copyAnchor(anchors[STACKS]) }
-    save()
+    s.saveLayout()
     savePlace()
   end
 
@@ -425,7 +442,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
         places.styles[style] = placeNow()
       end
     end
-    save()
+    s.saveLayout()
     savePlace()
   end
 
@@ -465,7 +482,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
       end
     end
     anchors[name], positions[name] = nil, nil
-    save()
+    s.saveLayout()
     leaveTarget(name)
   end
 
@@ -485,7 +502,7 @@ function savedlayout.load(store, windowHeight, windowWidth)
     end
     anchors[name] = nil
     positions[name] = nil
-    save()
+    s.saveLayout()
     leaveTarget(name)
   end
 

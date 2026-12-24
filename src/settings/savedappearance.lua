@@ -148,7 +148,9 @@ savedappearance.FIELDS = {
     -- How it shows while the HUD is in its out of combat state, and the opacity it fades to, in percent.
     meterOutOfCombat = fields.option(autohide.MODES, "show"),
     meterOpacity = fields.strict(savedappearance.HUD_OPACITY, 50),
-    -- Its rate, per second or per minute, whether it lists the abilities cast, and its size.
+    -- Whether a drag moves it only in edit mode, its rate, per second or per minute, whether it lists the abilities
+    -- cast, and its size.
+    meterLocked = fields.bool(true),
     meterRate = fields.option(styling.METER_RATES, "dpm"),
     meterAbilities = fields.bool(true),
     meterWidth = fields.strict(savedappearance.METER_WIDTH, 272),

@@ -72,6 +72,7 @@ describe("savedappearance", function()
       minimapY = 0,
       meterOutOfCombat = "show",
       meterOpacity = 50,
+      meterLocked = true,
       meterRate = "dpm",
       meterAbilities = true,
       meterWidth = 272,

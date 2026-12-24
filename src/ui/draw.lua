@@ -671,33 +671,36 @@ end
 -- The opacity of an icon with a draw.padlock.
 draw.LOCKED_ALPHA = 0.45
 
--- A white padlock with a black edge, which marks an ability the player has not unlocked, on parent in the bottom right
--- corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
-function draw.padlock(parent, x, y, size)
+-- A white padlock with a black edge, or while open a gold one with its shackle swung out to the left, on parent in the
+-- bottom right corner of the icon size px wide at x, y. Returns its canvas, and its offset from the icon's corner.
+function draw.padlock(parent, x, y, size, open)
   local w = (size + 2) // 6 * 2 + 1
   local inner = w - 2
   local thick, inset, bar, body = 2, inner // 5, inner * 4 // 9, inner * 6 // 9
   local h = bar + body + 2
-  local offset, down = size - w - 1, size - h - 1
+  -- How far left of the body an open one's shackle goes, which leaves its right side in the body's left hole.
+  local swing = open and inner // 2 + 1 or 0
+  local offset, down = size - w - swing - 1, size - h - 1
   local canvas = draw.new(ui.Canvas, parent)
   draw.pos(canvas, x + offset, y + down)
-  draw.size(canvas, w, h)
+  draw.size(canvas, w + swing, h)
   -- The shackle's top and sides, then the body, each as { x, y, w, h } inside the edge.
   local parts = {
     { inset, 0, inner - 2 * inset, thick },
     { inset, 0, thick, bar },
     { inner - inset - thick, 0, thick, bar },
-    { 0, bar, inner, body },
+    { swing, bar, inner, body },
   }
+  local rgba = draw.opaque(open and draw.COLOURS.gold or draw.COLOURS.text)
   for _, part in ipairs(parts) do
     canvas:AddRectangle(part[1], part[2], part[3] + 2, part[4] + 2, draw.opaque(draw.COLOURS.border))
   end
   for _, part in ipairs(parts) do
-    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], draw.opaque(draw.COLOURS.text))
+    canvas:AddRectangle(part[1] + 1, part[2] + 1, part[3], part[4], rgba)
   end
   local keyW, keyH = inner // 12 * 2 + 1, body // 2
   canvas:AddRectangle(
-    1 + (inner - keyW) // 2,
+    1 + swing + (inner - keyW) // 2,
     1 + bar + (body - keyH) // 2,
     keyW,
     keyH,

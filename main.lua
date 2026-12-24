@@ -294,7 +294,7 @@ local function showHud()
   draw.hideHud(state.mapOpen or hidden, state.mapOpen)
   draw.fade(alpha)
   local meterAway, meterLevel = autohide.meter(appearance, state.inCombat, state.hasTarget, inUse)
-  elements.meter.setAway(meterAway)
+  elements.meter.setAway(state.mapOpen or meterAway)
   draw.fadeLayer(elements.meter.layer, meterLevel)
   nearby.show(state.mapOpen)
 end
