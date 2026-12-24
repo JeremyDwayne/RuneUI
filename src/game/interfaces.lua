@@ -417,6 +417,11 @@ function interfaces.component(interfaceID, staticID, categoryID, dynamicID)
   return ui.Interfaces:GetComponent(interfaceID, staticID, categoryID, dynamicID)
 end
 
+-- As component, for a combined id, an interface's id over its component's static id.
+function interfaces.combined(combinedID, categoryID, dynamicID)
+  return interfaces.component(combinedID >> 16, combinedID & 0xFFFF, categoryID, dynamicID)
+end
+
 -- Text of a label component, or nil when it is missing or empty.
 function interfaces.label(interfaceID, staticID, categoryID, dynamicID)
   local c = interfaces.component(interfaceID, staticID, categoryID, dynamicID)

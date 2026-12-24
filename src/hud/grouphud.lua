@@ -2,6 +2,7 @@
 -- window, and the picker that sets a member's roles.
 local adapter = require("src/game/adapter")
 local frames = require("src/track/frames")
+local groupplaces = require("src/game/groupplaces")
 local groupwindow = require("src/game/groupwindow")
 local hudparts = require("src/elements/hudparts")
 local rolepicker = require("src/hud/rolepicker")
@@ -29,7 +30,7 @@ function grouphud.create(hud, top, tooltip, deps)
     saved = saved,
     blocked = deps.configuring,
     changed = deps.refresh,
-    pointed = groupwindow.point,
+    pointed = groupplaces.point,
     image = adapter.image("ribbon"),
     open = deps.openParty,
   })
@@ -102,7 +103,7 @@ function grouphud.create(hud, top, tooltip, deps)
     if moved then
       deps.placeAll()
     end
-    groupwindow.place(placed and grid.rowBoxes() or nil, #listed, held and column or nil, bar.hovered)
+    groupplaces.place(placed and grid.rowBoxes() or nil, #listed, held and column or nil, bar.hovered)
     updateCells(mode)
   end
 
