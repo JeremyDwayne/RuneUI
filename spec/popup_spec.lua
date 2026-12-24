@@ -11,6 +11,14 @@ describe("popup", function()
     assert.are.same({ 300, 440 }, placed({ x = 300, y = 400, h = 40 }))
     assert.are.same({ 0, 650 }, placed({ x = -20, y = 750, h = 40 }))
     assert.are.same({ 300, 700 }, placed({ x = 300, y = 90, h = 700 }))
-    assert.are.same({ 0, 0 }, { popup.place({ x = 50, y = 50 }, 200, 100, 150, 80) })
+  end)
+
+  it("keeps the top left of one larger than the screen on it, until it is dragged to show the other end", function()
+    local function placed(at)
+      return { popup.place(at, 200, 100, 150, 80) }
+    end
+    assert.are.same({ 0, 0 }, placed({ x = 50, y = 50 }))
+    assert.are.same({ -30, -10 }, placed({ x = -30, y = -10 }))
+    assert.are.same({ -50, -20 }, placed({ x = -900, y = -900 }))
   end)
 end)

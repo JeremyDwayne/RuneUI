@@ -157,7 +157,8 @@ function overlappanel.create(edit)
     local y = LIST_Y + (i - 1) * ROW_H
     local r = { hit = hitArea(rect(parts.layer, COLOURS.panel, 1, y, W - 2, ROW_H)) }
     r.label = text(parts.layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, y + 5, W - 50, ROW_H - 6)
-    r.check = controls.check(parts.layer, W - 30, y + 3, 20, function(ticked)
+    local checkY = y + (ROW_H - controls.CHECK) // 2
+    r.check = controls.check(parts.layer, W - 10 - controls.CHECK, checkY, function(ticked)
       setShown(r.name, ticked)
       panel.outline()
       show()

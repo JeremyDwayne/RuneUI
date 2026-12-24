@@ -4,6 +4,7 @@
 -- one elsewhere on a strip adds a mark there. src/options/colourpicker picks the chosen mark's colour.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local healthcolour = require("src/lib/healthcolour")
 local style = require("src/settings/style")
 local swatch = require("src/ui/swatch")
@@ -14,10 +15,9 @@ local set = draw.set
 local COLOURS = draw.WINDOW
 local FONTS = draw.FONTS
 
-local CHECK = 20
 local CHECK_H = 24
--- The strips, the marks under them, and how far a mark reaches past a strip's ends.
-local W, STRIP_H = 320, 20
+-- The strips' width and height, the height of the marks under them, and how far a mark reaches past a strip's ends.
+local W, STRIP_H = grid.COLUMN_W, 20
 local POINTER_H = 11
 local REACH = 7
 -- Each part's name over its strip, and the strip's top.
@@ -30,7 +30,6 @@ local LABEL_H = 16
 local PERCENT_W, PERCENT_H = 40, 12
 local PERCENT_GAP = 32
 local STEPPER_Y = 156
-local REMOVE_W = 92
 -- The height it takes with the space under it, turned off and on.
 healthstrip.OFF_H = 32
 healthstrip.ON_H = STEPPER_Y + 36
@@ -78,7 +77,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     set(draw.windowText(layer, FONTS.body, ui.AlignMode.TOPLEFT, tx, ty, w, h), "content", content)
   end
 
-  local check = controls.check(layer, REACH, (CHECK_H - CHECK) // 2, CHECK, function(ticked)
+  local check = controls.check(layer, REACH, (CHECK_H - controls.CHECK) // 2, function(ticked)
     local value, own = health.get(), setting.get()
     if value then
       health.set(healthcolour.turn(value, ticked))
@@ -86,7 +85,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
       health.set(healthcolour.new(own, lowColour(setting.rgbOf(own))))
     end
   end)
-  text("Colour by health", REACH + CHECK + 8, 0, W - CHECK - 8, CHECK_H)
+  text("Colour by health", REACH + controls.CHECK + 8, 0, W - controls.CHECK - 8, CHECK_H)
 
   if not open then
     function strip.show()
@@ -123,7 +122,7 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     draw.size(canvas, W + 2 * REACH, STRIP_H + POINTER_H + PERCENT_H)
     canvases[part.id] = canvas
   end
-  text("At %", REACH, STEPPER_Y, 40, 28)
+  text("At %", REACH, STEPPER_Y, 40, controls.H)
   local stepper = controls.stepper(layer, REACH + 44, STEPPER_Y, 0, 100, 1, function(n)
     -- A press on a strip takes the field's focus, which reports what was typed for the mark chosen before it.
     if held == nil then
@@ -131,12 +130,13 @@ function healthstrip.create(parent, x, y, setting, open, hold, rechoose)
     end
   end)
   strip.close = stepper.close
-  local remove = controls.button(layer, "Remove", REACH + W - REMOVE_W, STEPPER_Y, REMOVE_W, 28, "dark", function()
+  local function removeChosen()
     local value = healthcolour.remove(health.get(), chosenPart, chosen)
     chosen = math.min(chosen, #value[chosenPart])
     health.set(value)
     rechoose()
-  end)
+  end
+  local remove = controls.buttonLine(layer, REACH + W, STEPPER_Y, { { label = "Remove", press = removeChosen } })[1]
 
   -- A percent's place across the canvas, and the nearest percent to a place.
   local function xOf(percent)

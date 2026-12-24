@@ -23,7 +23,6 @@ local TABS_Y, TABS_H = 60, 22
 local LIST_Y = 88
 local ROW_H = 26
 local CHIP = 12
-local TICK = 20
 local BUTTON_H = 28
 -- A choice at least this wide shows a tick beside its label while it is chosen.
 local TICK_W = 100
@@ -86,7 +85,7 @@ function stackpanel.create(root, deps)
   set(layer, "hidden", true)
   local edge = rect(layer, COLOURS.border, 0, 0, WIDTH, 0)
   local bg = draw.hitArea(rect(layer, COLOURS.panel, 1, 1, WIDTH - 2, 0))
-  set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, 10, 4, WIDTH - 20, 22), "content", "Stack bars")
+  set(text(layer, FONTS.body, ui.AlignMode.TOPLEFT, PAD, 4, WIDTH - 2 * PAD, 22), "content", "Stack bars")
   local shown, picked = false, nil
   -- The names listed, top to bottom.
   local names = {}
@@ -121,16 +120,16 @@ function stackpanel.create(root, deps)
 
   -- Rows ------------------------------------------------------------------------------------------------
 
-  local rows = {}
+  local rows, checkX = {}, WIDTH - PAD - controls.CHECK
   for i = 1, #bardefs.STACKS do
     local top = LIST_Y + (i - 1) * ROW_H
     local r = { bg = rect(layer, i % 2 == 0 and COLOURS.popup or COLOURS.panel, 1, top, WIDTH - 2, ROW_H) }
     r.chipEdge = rect(layer, COLOURS.border, listdrag.TEXT_X, top + 7, CHIP, CHIP)
     r.chip = rect(layer, COLOURS.panel, listdrag.TEXT_X + 1, top + 8, CHIP - 2, CHIP - 2)
     r.title = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, listdrag.TEXT_X + 20, top + 6, WIDTH - 60, ROW_H - 6)
-    r.note = text(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, WIDTH - 120, top, 120 - PAD - TICK - 8, ROW_H - 6)
+    r.note = text(layer, FONTS.small, ui.AlignMode.BOTTOMRIGHT, checkX - 8 - 80, top, 80, ROW_H - 6)
     set(r.note, "rgb", COLOURS.dimText)
-    r.check = controls.check(layer, WIDTH - PAD - TICK, top + 3, TICK, function(ticked)
+    r.check = controls.check(layer, checkX, top + (ROW_H - controls.CHECK) // 2, function(ticked)
       saved.setStackAlone(names[i], not ticked)
       deps.changed()
     end)
@@ -182,7 +181,7 @@ function stackpanel.create(root, deps)
     end,
   })
 
-  local hint = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, 10, 0, WIDTH - 20, 16)
+  local hint = text(layer, FONTS.small, ui.AlignMode.TOPLEFT, PAD, 0, WIDTH - 2 * PAD, 16)
   set(hint, "rgb", COLOURS.dimText)
   local allBack = controls.button(layer, "Put all back", PAD, 0, WIDTH - 2 * PAD, BUTTON_H, "plain", function()
     saved.regroupStacks()
@@ -222,7 +221,7 @@ function stackpanel.create(root, deps)
       "content",
       #names > 0 and "Drag to reorder. Untick to move a bar alone." or "No bar here until you wear its weapon."
     )
-    draw.pos(hint, 10, bottom)
+    draw.pos(hint, PAD, bottom)
     bottom = bottom + 20
     allBack.group.set("hidden", not anyAlone())
     if anyAlone() then

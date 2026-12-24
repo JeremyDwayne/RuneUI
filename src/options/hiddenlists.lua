@@ -4,6 +4,7 @@
 local bufficons = require("src/options/bufficons")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local labels = require("src/settings/labels")
 local rowlist = require("src/ui/rowlist")
 
@@ -11,7 +12,7 @@ local hiddenlists = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local GAP, HEAD_H, ROW_H, ICON, PAD, BUTTON_W, BUTTON_GAP = 24, 24, 34, 24, 10, 64, 6
+local PAD, HEAD_H, ROW_H, ICON, BUTTON_W, BUTTON_GAP = controls.ROW_PAD, 24, 34, 24, 64, 6
 
 -- The hidden buffs and the hidden debuffs, each as { kind, sprite } for src/options/bufficons setHome.
 local function hidden(saved)
@@ -30,7 +31,7 @@ end
 
 -- Draws both lists on parent, w by h, as the body of a src/options/pages part.
 function hiddenlists.create(parent, w, h, ctx)
-  local listW, rows = (w - GAP) // 2, (h - HEAD_H) // ROW_H
+  local listW, rows = (w - grid.GAP) // 2, (h - HEAD_H) // ROW_H
   local columns = {}
 
   local function build(row, rowW)
@@ -40,9 +41,9 @@ function hiddenlists.create(parent, w, h, ctx)
     draw.pos(row.icon, PAD, (ROW_H - ICON) // 2)
     draw.size(row.icon, ICON, ICON)
     local function button(label, x, press)
-      return controls.button(row.layer, label, x, 4, BUTTON_W, ROW_H - 8, "dark", press)
+      return controls.button(row.layer, label, x, (ROW_H - controls.H) // 2, BUTTON_W, controls.H, "dark", press)
     end
-    local x, showX = PAD + ICON + 10, rowW - PAD - BUTTON_W
+    local x, showX = PAD + ICON + 10, rowW - BUTTON_W
     local removeX = showX - BUTTON_GAP - BUTTON_W
     row.nameW = removeX - PAD - x
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, x, 0, row.nameW, ROW_H)
@@ -61,7 +62,7 @@ function hiddenlists.create(parent, w, h, ctx)
   end
 
   for i, name in ipairs({ "Hidden buffs", "Hidden debuffs" }) do
-    local x = (i - 1) * (listW + GAP)
+    local x = (i - 1) * (listW + grid.GAP)
     local heading = draw.windowText(parent, draw.FONTS.body, LEFT, x + PAD, 0, listW, HEAD_H)
     draw.set(heading, "content", name)
     draw.set(heading, "rgb", W.accent)

@@ -28,7 +28,6 @@ local SPOT_W, SPOT_H, SPOT_GAP = 28, 18, 6
 local DOT = 6
 -- The rows of the anchor's distances from its target, by the field each changes, and how far they go.
 local ROWS = { { field = "gap", label = "Spacing", y = 158 }, { field = "offset", label = "Slide", y = 190 } }
-local ROW_H = 28
 local FAR = 2000
 local BUTTON_Y, BUTTON_W, BUTTON_H = 228, 118, 26
 
@@ -125,11 +124,10 @@ function anchormenu.create(root, deps)
   draw.pos(own, 0, 0)
   local steppers = {}
   for _, row in ipairs(ROWS) do
-    set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, PAD, row.y, 70, ROW_H), "content", row.label)
-    steppers[row.field] = controls.stepper(own, 88, row.y, -FAR, FAR, 1, function(value)
+    set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, PAD, row.y, 70, controls.H), "content", row.label)
+    steppers[row.field] = controls.stepper(own, W - PAD - controls.W, row.y, -FAR, FAR, 1, function(value)
       deps.change(row.field, value)
-    end, 130)
-    set(text(own, FONTS.small, ui.AlignMode.TOPLEFT, 224, row.y, 24, ROW_H), "content", "px")
+    end)
   end
   controls.button(own, "Change target", PAD, BUTTON_Y, BUTTON_W, BUTTON_H, "edged", deps.retarget)
   controls.button(own, "Remove anchor", W - PAD - BUTTON_W, BUTTON_Y, BUTTON_W, BUTTON_H, "edged", deps.remove)

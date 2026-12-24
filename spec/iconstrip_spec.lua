@@ -86,7 +86,7 @@ describe("icon strip", function()
     assert.are.equal(60 + #before, #icons)
     for _, icon in ipairs(icons) do
       lines[icon.y] = true
-      assert.is_true(icon.width >= 20 and icon.x >= 10 and icon.x + icon.width <= 856)
+      assert.is_true(icon.width >= 20 and icon.x >= 10 and icon.x + icon.width <= 988)
       assert.is_true(icon.y >= 30 and icon.y + icon.height <= 82)
     end
     local count = 0
@@ -105,19 +105,19 @@ describe("icon strip", function()
     local _, ctx = rig.open(r, "cooldowns")
     rig.frame()
     local bars, all = rig.icons(), keys()
-    assert.are.equal(11, #bars)
+    assert.are.equal(13, #bars)
     for _, bar in ipairs(bars) do
-      assert.is_true(bar.width >= 130 and bar.x >= 10 and bar.x + bar.width <= 856)
+      assert.is_true(bar.width >= 130 and bar.x >= 10 and bar.x + bar.width <= 988)
     end
     local hint = "Drag to reorder. Click a bar to change it. The list above has %d more."
-    assert.is_true(rig.shows(hint:format(#all - 11)))
-    -- The last is picked from the list, and shows after the ten before it.
+    assert.is_true(rig.shows(hint:format(#all - 13)))
+    -- The last is picked from the list, and shows after the twelve before it.
     ctx.pick(all[#all])
     rig.frame()
     assert.is_true(rig.shows(ONE))
     bars = rig.icons()
-    assert.are.equal(11, #bars)
+    assert.are.equal(13, #bars)
     rig.drag(bars[1], bars[2].x - bars[1].x, 0)
-    assert.are.same({ all[#all - 9], all[#all - 10] }, { table.unpack(keys(), #all - 10, #all - 9) })
+    assert.are.same({ all[#all - 11], all[#all - 12] }, { table.unpack(keys(), #all - 12, #all - 11) })
   end)
 end)

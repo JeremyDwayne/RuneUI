@@ -2,7 +2,7 @@
 -- icons in the middle, and buttons for what can be done to it at its right.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
-local labels = require("src/settings/labels")
+local grid = require("src/options/grid")
 local marks = require("src/ui/marks")
 local picklist = require("src/ui/picklist")
 
@@ -11,13 +11,14 @@ local partheader = {}
 partheader.H = 36
 local W = draw.WINDOW
 local LEFT, CENTRE = ui.AlignMode.TOPLEFT, ui.AlignMode.CENTRE
-local CONTROL_H, CHECK, GAP = 26, 18, 8
-local Y = (partheader.H - CONTROL_H) // 2
--- The width of the part list alone, and of each of two.
-local LIST_W, HALF_W = 230, 188
-local BUTTON_GAP, BUTTON_PAD = 6, 20
+local H, CHECK, GAP = controls.H, controls.CHECK, 8
+local Y = (partheader.H - H) // 2
+-- Where the part list starts, a control in from the left, and how wide it and the icon list are, which take up three
+-- controls with the arrow between them.
+local LIST_X = grid.STEP
+local LIST_W = (3 * grid.STEP - grid.GAP - marks.SIZE - 2 * GAP) // 2
 
--- Draws the line on parent, w wide, for shown:
+-- Draws the line on parent, a page wide, for shown:
 --
 -- part, icon               the part shown, and the key of the icon of it whose settings show, or nil
 -- listed                   whether there is a list to pick the part from
@@ -26,38 +27,31 @@ local BUTTON_GAP, BUTTON_PAD = 6, 20
 -- buttons                  { label, press } each, from the right
 --
 -- Returns a function that draws the switch as it is now.
-function partheader.create(parent, w, shown)
+function partheader.create(parent, shown)
   local part, switch = shown.part, nil
   if part.enable ~= nil and shown.icon == nil then
-    switch = controls.check(parent, 0, (partheader.H - CHECK) // 2, CHECK, part.enable.set)
+    switch = controls.check(parent, 0, (partheader.H - CHECK) // 2, part.enable.set)
     local label = draw.windowText(parent, draw.FONTS.body, LEFT, CHECK + GAP, 0, 200, partheader.H)
     draw.set(label, "content", part.enable.label)
   end
 
-  local function list(x, listW, name, open)
-    picklist.box(parent, x, Y, listW, CONTROL_H, function()
-      open({ x = x, y = Y, w = listW, h = CONTROL_H })
+  local function list(x, name, open)
+    picklist.box(parent, x, Y, LIST_W, H, function()
+      open({ x = x, y = Y, w = LIST_W, h = H })
     end)(name)
   end
-  if shown.listed and part.icons ~= nil then
-    local x = (w - marks.SIZE) // 2
-    list(x - GAP - HALF_W, HALF_W, part.label, shown.parts)
-    marks.draw(parent, "right", x, (partheader.H - marks.SIZE) // 2, W.accent)
-    local name = shown.icon ~= nil and part.icons.name(shown.icon) or "All icons"
-    list(x + marks.SIZE + GAP, HALF_W, name, shown.icons)
-  elseif shown.listed then
-    list((w - LIST_W) // 2, LIST_W, part.label, shown.parts)
+  if shown.listed then
+    list(LIST_X, part.label, shown.parts)
+    if part.icons ~= nil then
+      local x = LIST_X + LIST_W + GAP
+      marks.draw(parent, "right", x, (partheader.H - marks.SIZE) // 2, W.accent)
+      local name = shown.icon ~= nil and part.icons.name(shown.icon) or "All icons"
+      list(x + marks.SIZE + GAP, name, shown.icons)
+    end
   elseif shown.note ~= nil then
-    draw.set(draw.windowText(parent, draw.FONTS.body, CENTRE, 0, 0, w, partheader.H), "content", shown.note)
+    draw.set(draw.windowText(parent, draw.FONTS.body, CENTRE, 0, 0, grid.W, partheader.H), "content", shown.note)
   end
-
-  local x = w
-  for _, button in ipairs(shown.buttons) do
-    local buttonW = labels.windowWidth(button.label, draw.POINTS.body) + BUTTON_PAD
-    x = x - buttonW
-    controls.button(parent, button.label, x, Y, buttonW, CONTROL_H, "dark", button.press)
-    x = x - BUTTON_GAP
-  end
+  controls.buttonLine(parent, grid.W, Y, shown.buttons)
 
   return function()
     if switch ~= nil then

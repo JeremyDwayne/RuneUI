@@ -17,7 +17,7 @@ local OPTIONS_H = 28
 local PROFILE_Y = 48
 local DROPDOWN_W = 200
 local SWITCHES_Y = 104
-local CHECK = 18
+local LINE_H = 18
 local LABEL_GAP = 8
 local LABEL_W = 160
 local SWITCH_GAP = 8
@@ -75,7 +75,7 @@ end
 -- Returns show(), which shows the profile in use and ticks each check box from the settings.
 function ribbon.create(layer, deps)
   controls.gameButton(layer, "Options", OPTIONS_X, OPTIONS_Y, OPTIONS_W, OPTIONS_H, deps.open)
-  local heading = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, PROFILE_Y, LABEL_W, CHECK)
+  local heading = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X, PROFILE_Y, LABEL_W, LINE_H)
   draw.set(heading, "content", "Profile")
   draw.set(heading, "rgb", draw.WINDOW.accent)
   -- The profiles' version when the dropdown last listed them, and whether a pick on it is being put in use. The
@@ -106,13 +106,12 @@ function ribbon.create(layer, deps)
   end
 
   for i, switch in ipairs(SWITCHES) do
-    local y = SWITCHES_Y + (i - 1) * (CHECK + SWITCH_GAP)
-    boxes[i] = controls.check(layer, OPTIONS_X, y, CHECK, function(ticked)
+    local y, labelX = SWITCHES_Y + (i - 1) * (LINE_H + SWITCH_GAP), OPTIONS_X + controls.CHECK + LABEL_GAP
+    boxes[i] = controls.check(layer, OPTIONS_X, y + (LINE_H - controls.CHECK) // 2, function(ticked)
       switch.set(deps.saved, ticked)
       deps.changed()
     end)
-    local label =
-      draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, OPTIONS_X + CHECK + LABEL_GAP, y, LABEL_W, CHECK)
+    local label = draw.text(layer, draw.FONTS.small, ui.AlignMode.TOPLEFT, labelX, y, LABEL_W, LINE_H)
     draw.set(label, "content", switch.label)
   end
   show()

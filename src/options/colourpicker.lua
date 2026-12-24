@@ -7,6 +7,7 @@ local colour = require("src/lib/colour")
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grid = require("src/options/grid")
 local grab = require("src/ui/grab")
 local healthstrip = require("src/options/healthstrip")
 local panel = require("src/ui/panel")
@@ -21,25 +22,23 @@ local rect = draw.rect
 local FONTS = draw.FONTS
 local COLOURS = draw.WINDOW
 
-local PAD = 10
-local GAP = 6
--- The space between the popup and the control it opens beside, and how much of that shows when the popup has to go over
--- its end: its colour.
-local OPEN_GAP, SEEN = 4, 40
+-- The space round its parts and between them.
+local PAD = panel.PAD
+-- How much of the control it opens beside shows when the popup has to go over its end: its colour.
+local SEEN = 40
 local CHIP_COLUMNS = 3
 local CHIP_H = 24
 local CHIP_SWATCH = 12
-local HUE_GAP = 8
-local SIDE_W = 108
 local FIELD_H = 22
 local SMALL = 16
 local LABEL_H = 14
 -- The width of the opacity's field, and of the Before and Now swatches.
 local PERCENT_W, HELD_W = 42, 24
--- The height of a row under the rest.
-local FOOT_ROW = 32
 
-colourpicker.W = PAD + shades.W + HUE_GAP + shades.HUE_W + GAP + SIDE_W + PAD
+local INNER_W = grid.COLUMN_W
+colourpicker.W = INNER_W + 2 * PAD
+-- What the shades leave for the fields beside them.
+local SIDE_W = INNER_W - shades.W - shades.HUE_W - 2 * PAD
 
 -- The popup's height h for count chips and its parts' boxes, from its top left: chips in rows of CHIP_COLUMNS, the
 -- shades with the hex field, Before and Now beside them, the opacity strip and field, and the Recent row's label and
@@ -47,34 +46,34 @@ colourpicker.W = PAD + shades.W + HUE_GAP + shades.HUE_W + GAP + SIDE_W + PAD
 -- where those start.
 local function layout(count, healthH, footH)
   local first = PAD + healthH
-  local chipW = (colourpicker.W - 2 * PAD - (CHIP_COLUMNS - 1) * GAP) // CHIP_COLUMNS
+  local chipW = (INNER_W + PAD) // CHIP_COLUMNS - PAD
   local chips = {}
   for i = 1, count do
     local column = (i - 1) % CHIP_COLUMNS
     local line = (i - 1) // CHIP_COLUMNS
-    chips[i] = { x = PAD + column * (chipW + GAP), y = first + line * (CHIP_H + GAP), w = chipW, h = CHIP_H }
+    chips[i] = { x = PAD + column * (chipW + PAD), y = first + line * (CHIP_H + PAD), w = chipW, h = CHIP_H }
   end
   local rows = (count + CHIP_COLUMNS - 1) // CHIP_COLUMNS
-  local top = first + rows * CHIP_H + (rows - 1) * GAP + PAD
-  local hueX = PAD + shades.W + HUE_GAP
-  local sideX = hueX + shades.HUE_W + GAP
+  local top = first + rows * CHIP_H + (rows - 1) * PAD + PAD
+  local hueX = PAD + shades.W + PAD
+  local sideX = hueX + shades.HUE_W + PAD
   local fadeY = top + shades.H + PAD
-  local recentY = fadeY + FIELD_H + GAP
+  local recentY = fadeY + FIELD_H + PAD
   local footY = recentY + SMALL + PAD
   return {
-    h = footY + footH + (footH > 0 and 1 or 0),
+    h = footY + footH + (footH > 0 and PAD or 0),
     foot = footY,
     chips = chips,
     square = { x = PAD, y = top, w = shades.W, h = shades.H },
     hue = { x = hueX, y = top, w = shades.HUE_W, h = shades.H },
     hexLabel = { x = sideX, y = top, w = SIDE_W, h = LABEL_H },
     hex = { x = sideX, y = top + LABEL_H + 2, w = SIDE_W, h = FIELD_H },
-    before = { x = sideX, y = top + LABEL_H + FIELD_H + GAP + 2, w = SIDE_W, h = SMALL },
-    now = { x = sideX, y = top + LABEL_H + FIELD_H + 2 * GAP + SMALL + 2, w = SIDE_W, h = SMALL },
+    before = { x = sideX, y = top + LABEL_H + FIELD_H + PAD + 2, w = SIDE_W, h = SMALL },
+    now = { x = sideX, y = top + LABEL_H + FIELD_H + 2 * PAD + SMALL + 2, w = SIDE_W, h = SMALL },
     opacity = {
       x = PAD,
       y = fadeY + (FIELD_H - shades.OPACITY_H) // 2,
-      w = shades.W + HUE_GAP + shades.HUE_W,
+      w = shades.W + PAD + shades.HUE_W,
       h = shades.OPACITY_H,
     },
     opacityLabel = { x = sideX, y = fadeY, w = SIDE_W - PERCENT_W, h = FIELD_H },
@@ -87,21 +86,21 @@ end
 -- The layout of the popup for setting, byHealth while its colour changes with health, with x and y its top left on a
 -- page pageW by pageH. opener is the box { x, y, w, h } of the control that opens it.
 --
--- It opens under the opener. With no room there it opens beside it, to the right, or to the left when the right would
--- leave less than SEEN of the opener showing. A colour that can change with health always has it beside, at the height
--- the taller of its two layouts needs, so that it stays put as Colour by health is ticked.
+-- It opens under the opener, with its parts in line with the row that is in. With no room there it opens beside it, to
+-- the right, or to the left when the right would leave less than SEEN of the opener showing. A colour that can change
+-- with health always has it beside, at the height the taller of its two layouts needs, so that it stays put as Colour
+-- by health is ticked.
 local function placedLayout(setting, byHealth, foot, opener, pageW, pageH)
   local count, health = #setting.choices, setting.health
   local healthH = health and (byHealth and healthstrip.ON_H or healthstrip.OFF_H) or 0
-  local box = layout(count, healthH, #foot * FOOT_ROW)
-  local below = opener.y + opener.h + OPEN_GAP
+  local box = layout(count, healthH, form.height(foot))
+  local below, openerRight = opener.y + opener.h, opener.x + opener.w
   if health == nil and below + panel.TITLE_H + box.h <= pageH then
-    box.x = clamp(opener.x + opener.w, colourpicker.W, pageW) - colourpicker.W
+    box.x = clamp(openerRight + PAD, colourpicker.W, pageW) - colourpicker.W
     box.y = below
     return box
   end
-  local right = math.min(opener.x + opener.w + OPEN_GAP, pageW - colourpicker.W)
-  local left = math.max(0, opener.x - OPEN_GAP - colourpicker.W)
+  local right, left = math.min(openerRight, pageW - colourpicker.W), math.max(0, opener.x - colourpicker.W)
   box.x = right >= opener.x + SEEN and right or left
   local tallest = panel.TITLE_H + (health and layout(count, healthstrip.ON_H, 0).h or box.h)
   box.y = clamp(opener.y, 0, math.max(0, pageH - tallest))
@@ -123,9 +122,10 @@ local function addChips(canvas, boxes, choices, chosen, rgbOf)
     local on = choice.id == chosen
     canvas:AddRectangle(b.x, b.y, b.w, b.h, draw.opaque(on and COLOURS.ring or COLOURS.border))
     canvas:AddRectangle(b.x + 1, b.y + 1, b.w - 2, b.h - 2, draw.opaque(on and COLOURS.buttonHover or COLOURS.button))
-    addSwatch(canvas, b.x + 6, b.y + (b.h - CHIP_SWATCH) // 2, CHIP_SWATCH, CHIP_SWATCH, rgbOf(choice.id))
-    local tx = b.x + CHIP_SWATCH + 8
-    draw.addEdgedText(canvas, tx, b.y, b.w - (tx - b.x) - 2, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
+    addSwatch(canvas, b.x + 5, b.y + (b.h - CHIP_SWATCH) // 2, CHIP_SWATCH, CHIP_SWATCH, rgbOf(choice.id))
+    local inset = CHIP_SWATCH + 7
+    local x, w = b.x + inset, b.w - inset
+    draw.addEdgedText(canvas, x, b.y, w, b.h, choice.label, FONTS.small, 0xffffff, COLOURS.border)
   end
 end
 
@@ -161,8 +161,8 @@ local function addLabels(parent, box)
     set(t, "content", content)
   end
   label(box.hexLabel, 0, "Hex")
-  label(box.before, HELD_W + GAP, "Before")
-  label(box.now, HELD_W + GAP, "Now")
+  label(box.before, HELD_W + PAD, "Before")
+  label(box.now, HELD_W + PAD, "Now")
   label(box.opacityLabel, 0, "Opacity")
   label(box.recentLabel, 0, "Recent")
 end
@@ -269,7 +269,7 @@ local function build(page, setting, opener)
     strip = healthstrip.create(layer, PAD, PAD, setting, byHealth, hold, restart)
     target = strip.mark or setting
   end
-  local footRows = form.create(layer, 1, box.foot, colourpicker.W - 2, FOOT_ROW, foot)
+  local footRows = form.create(layer, PAD, box.foot, INNER_W, foot)
 
   addLabels(layer, box)
   local hex = controls.inputField(layer, box.hex.x, box.hex.y, box.hex.w, box.hex.h, 7)

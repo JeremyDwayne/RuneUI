@@ -7,6 +7,14 @@ local styled = draw.styled
 
 local controls = {}
 
+-- The size of a setting's control, the same whatever its kind, so that they line up down a column and along a line, and
+-- the space between the parts of one.
+controls.W, controls.H, controls.GAP = 160, 26, 4
+-- How far in from the end of its shaded row a name starts. What is clicked goes right to the end.
+controls.ROW_PAD = 6
+-- The side of a check box, as the client draws its frame.
+controls.CHECK = 16
+
 -- What a list shows before its first show. nil is the id of a choice, so it cannot stand for none.
 local NOTHING = {}
 
@@ -43,6 +51,20 @@ function controls.button(parent, label, x, y, w, h, fill, onClick)
     onClick()
   end)
   return { bg = bg, label = t, group = group }
+end
+
+-- Three buttons and the space between them are as wide as a column of settings.
+local BUTTON_W, BUTTON_GAP = 104, 8
+
+-- A line of buttons at y on parent, { label, press } each, from the last, which ends at right. Returns what
+-- controls.button does for each.
+function controls.buttonLine(parent, right, y, buttons)
+  local made = {}
+  for i, button in ipairs(buttons) do
+    local x = right - i * BUTTON_W - (i - 1) * BUTTON_GAP
+    made[i] = controls.button(parent, button.label, x, y, BUTTON_W, controls.H, "dark", button.press)
+  end
+  return made
 end
 
 -- A w by h text field at x, y taking up to maxLength characters, drawn with the plain input style, or the search
@@ -223,13 +245,14 @@ function controls.gameButton(parent, label, x, y, w, h, onPress)
   return button
 end
 
--- The game's check box, size by size at x, y on parent. onToggle(ticked) runs when the player ticks or unticks
--- it, with the state the press reports: the box's value can still read its old state inside the hook. Returns
--- { check, show(ticked) }: show ticks it or not, writing only when that changes.
-function controls.check(parent, x, y, size, onToggle)
+-- The game's check box, its frame at x, y on parent. onToggle(ticked) runs when the player ticks or unticks it, with
+-- the state the press reports: the box's value can still read its old state inside the hook. Returns { check,
+-- show(ticked) }: show ticks it or not, writing only when that changes.
+function controls.check(parent, x, y, onToggle)
   local check = styled(draw.new(ui.Check, parent), "CHECKBOX_DEFAULT")
-  draw.pos(check, x, y)
-  draw.size(check, size, size)
+  -- The client draws the frame a pixel inside the component.
+  draw.pos(check, x - 1, y - 1)
+  draw.size(check, controls.CHECK + 2, controls.CHECK + 2)
   local shown = false
   draw.on(check, "ONBUTTONPRESSED", function(_, now)
     local ticked = now == 1 or now == true
@@ -251,37 +274,32 @@ function controls.check(parent, x, y, size, onToggle)
   }
 end
 
--- The height of a controls.tickRow, its tick box's side and the inset of its name and tick.
 controls.TICK_ROW_H = 26
-local TICK_SIDE = 17
-local TICK_PAD = 10
 
 -- A row w wide at y down parent, which its rows fill from the top, shaded by turns: label at its left and a check box
 -- at its right. onToggle(ticked) runs as the player ticks it. Returns the controls.check.
 function controls.tickRow(parent, label, y, w, onToggle)
-  local rowH = controls.TICK_ROW_H
+  local rowH, pad = controls.TICK_ROW_H, controls.ROW_PAD
   draw.rect(parent, (y // rowH) % 2 == 0 and draw.WINDOW.row or draw.WINDOW.rowAlt, 0, y, w, rowH)
-  local labelW = w - 2 * TICK_PAD - TICK_SIDE
-  local title = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, TICK_PAD, y, labelW, rowH)
+  local x = w - controls.CHECK
+  local title = draw.windowText(parent, draw.FONTS.body, ui.AlignMode.TOPLEFT, pad, y, x - 2 * pad, rowH)
   draw.set(title, "content", label)
-  return controls.check(parent, w - TICK_PAD - TICK_SIDE, y + (rowH - TICK_SIDE) // 2, TICK_SIDE, onToggle)
+  return controls.check(parent, x, y + (rowH - controls.CHECK) // 2, onToggle)
 end
 
--- The width of a controls.stepper, a button's width, their height and the gap beside its field.
-controls.STEPPER_W = 98
-local STEP_W, STEPPER_H, STEP_GAP = 24, 26, 3
+-- The width of a controls.stepper's buttons.
+local STEP_W = 24
 -- Alpha of a control whose setting has no effect at the moment.
 controls.FADED = 0.45
 
--- A "- number +" stepper at x, y on parent, w wide, controls.STEPPER_W when nil: a numberField between two game
--- buttons that move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded),
--- limit(low, high), close() }: show puts n in the field, fade dims it all while its setting has no effect, and limit
--- and close are the numberField's. fontOf(n), optional, is the font the client has for text of size n. Several sizes
--- share one, so the buttons skip to the next size that looks different, and one with none left is dimmed.
-function controls.stepper(parent, x, y, low, high, step, save, w, fontOf)
-  w = w or controls.STEPPER_W
-  local fieldX, fieldW = x + STEP_W + STEP_GAP, w - 2 * (STEP_W + STEP_GAP)
-  local field = controls.numberField(parent, fieldX, y + 1, fieldW, STEPPER_H - 2, low, high, save, step)
+-- A "- number +" stepper at x, y on parent, of the size every control has: a numberField between two game buttons that
+-- move the number by step from low to high. save(n) takes each new one. Returns { show(n), fade(faded), limit(low,
+-- high), close() }: show puts n in the field, fade dims it all while its setting has no effect, and limit and close are
+-- the numberField's. fontOf(n), optional, is the font the client has for text of size n. Several sizes share one, so
+-- the buttons skip to the next size that looks different, and one with none left is dimmed.
+function controls.stepper(parent, x, y, low, high, step, save, fontOf)
+  local w, h, inset = controls.W, controls.H, STEP_W + controls.GAP
+  local field = controls.numberField(parent, x + inset, y, w - 2 * inset, h, low, high, save, step)
   local shown, dimmed = low, false
   -- The number a button that steps by delta moves to, the one shown when it has none.
   local function toward(delta)
@@ -302,8 +320,8 @@ function controls.stepper(parent, x, y, low, high, step, save, w, fontOf)
       end
     end
   end
-  local minus = controls.gameButton(parent, "-", x, y, STEP_W, STEPPER_H, move(-step))
-  local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, STEPPER_H, move(step))
+  local minus = controls.gameButton(parent, "-", x, y, STEP_W, h, move(-step))
+  local plus = controls.gameButton(parent, "+", x + w - STEP_W, y, STEP_W, h, move(step))
   local function paint()
     for button, delta in pairs({ [minus] = -step, [plus] = step }) do
       local stuck = fontOf ~= nil and toward(delta) == shown

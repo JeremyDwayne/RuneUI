@@ -18,7 +18,9 @@ local BACKDROPS = { [false] = { rgb = 0x3c4a40, text = W.text }, [true] = { rgb 
 -- The alpha of a part that is turned off.
 local OFF = 0.4
 local LINE_H, PAD = 16, 8
-local BUTTON_W, BUTTON_H = 46, 22
+-- How far in from the strip's edges the buttons and lists over the picture are, and their height.
+previewstage.EDGE, previewstage.CONTROL_H = 6, 22
+local BUTTON_W = 46
 -- The ring round the element a page sets, and the space between them.
 local RING, RING_GAP = 2, 2
 
@@ -114,16 +116,16 @@ function previewstage.create(parent, w, shown)
     controls.showOption(buttons.dark, not lit)
     controls.showOption(buttons.light, lit)
   end
-  local group = controls.optionGroup(parent)
+  local group, edge = controls.optionGroup(parent), previewstage.EDGE
   local function option(label, x, light)
-    return controls.option(parent, label, x, 5, BUTTON_W, BUTTON_H, function()
+    return controls.option(parent, label, x, edge, BUTTON_W, previewstage.CONTROL_H, function()
       lit = light
       shown.light(light)
       paint()
     end, group)
   end
-  buttons.dark = option("Dark", w - 6 - 2 * BUTTON_W, false)
-  buttons.light = option("Light", w - 6 - BUTTON_W, true)
+  buttons.dark = option("Dark", w - edge - 2 * BUTTON_W, false)
+  buttons.light = option("Light", w - edge - BUTTON_W, true)
   paint()
 
   local function wordsNow()

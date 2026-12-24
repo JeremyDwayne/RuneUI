@@ -5,7 +5,9 @@ local buffmatch = require("src/track/buffmatch")
 local controls = require("src/ui/controls")
 local cooldowntile = require("src/elements/cooldowntile")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local iconstrip = require("src/options/iconstrip")
+local previewstage = require("src/options/previewstage")
 local samplefight = require("src/track/samplefight")
 local savedcooldownbars = require("src/settings/savedcooldownbars")
 local tileicon = require("src/settings/tileicon")
@@ -14,7 +16,9 @@ local util = require("src/lib/util")
 
 local cooldownstrip = {}
 
-local X, Y, LIST_W, LIST_H, CLEAR_W, GAP = 6, 5, 132, 22, 52, 6
+-- How far in the lists are on their layer, which starts inside the strip's edge line, and their height.
+local INSET, LIST_H = previewstage.EDGE - 1, previewstage.CONTROL_H
+local CLEAR_W = 52
 local KEYBINDS = { "Q", "W", "E", "R", "T", "F5", "F6" }
 -- What the icon being set shows, or the first when none is: its effect running, a count and stacks.
 local MAIN = {
@@ -146,15 +150,20 @@ local function drawer(layer, stage)
   return bar
 end
 
+-- Where the ith list starts, in line with the controls of the page.
+local function left(i)
+  return math.max(INSET, (i - 1) * grid.STEP - 1)
+end
+
 function cooldownstrip.create(layer, stage)
   local ctx, part = stage.ctx, stage.part
   local strip = iconstrip.create(layer, stage, drawer(layer, stage))
   local lists = {}
   for i, picker in ipairs(part.icons.pickers) do
-    local x = X + (i - 1) * (LIST_W + GAP)
-    lists[i] = controls.choices(stage.over, x, Y, LIST_W, LIST_H, picker.choices, picker.set)
+    local x, w = left(i), left(i + 1) - grid.GAP - left(i)
+    lists[i] = controls.choices(stage.over, x, INSET, w, LIST_H, picker.choices, picker.set)
   end
-  local clear = controls.button(stage.over, "Clear", 0, Y, CLEAR_W, LIST_H, "dark", function()
+  local clear = controls.button(stage.over, "Clear", 0, INSET, CLEAR_W, LIST_H, "dark", function()
     ctx.confirm({
       title = "Clear " .. part.label .. "?",
       body = part.icons.clear.body,
@@ -165,13 +174,13 @@ function cooldownstrip.create(layer, stage)
   return {
     show = function(icon)
       strip.show(icon)
-      local x = X
+      local shown = 0
       for i, picker in ipairs(part.icons.pickers) do
         lists[i].show(picker.get())
         draw.set(lists[i].list, "hidden", not picker.shows())
-        x = picker.shows() and x + LIST_W + GAP or x
+        shown = picker.shows() and shown + 1 or shown
       end
-      clear.group.place(x, Y)
+      clear.group.place(left(shown + 1), INSET)
     end,
     follow = strip.follow,
     cancel = strip.cancel,

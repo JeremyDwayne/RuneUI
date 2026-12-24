@@ -9,10 +9,9 @@ local copydialog = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local PAD, GAP, HEAD_H, ROW_H, CHECK = 10, 6, 24, 28, 18
+local PAD, ROW_PAD, CHECK, HEAD_H, ROW_H = panel.PAD, controls.ROW_PAD, controls.CHECK, 24, 28
 -- The most rows a list shows at once.
 local MOST = 10
-local BUTTON_W, BUTTON_H = 84, 26
 local ALL = { label = "All" }
 
 -- Whether every item of list is ticked.
@@ -58,7 +57,7 @@ function copydialog.create(parent)
   -- Builds list's ticks at x, y on layer, rows of them w wide in all. ticked() runs after each change.
   local function addList(layer, list, x, y, w, rows, ticked)
     if list.heading ~= nil then
-      local heading = draw.windowText(layer, draw.FONTS.body, LEFT, x + PAD, y - HEAD_H, w - PAD, HEAD_H)
+      local heading = draw.windowText(layer, draw.FONTS.body, LEFT, x + ROW_PAD, y - HEAD_H, w - ROW_PAD, HEAD_H)
       draw.set(heading, "content", list.heading)
       draw.set(heading, "rgb", W.accent)
     end
@@ -66,8 +65,8 @@ function copydialog.create(parent)
     list.rows = rowlist.create(layer, area, ROW_H, #list.items > rows, function(row, rowW)
       row.bg = draw.hitArea(draw.rect(row.layer, shaded and W.rowAlt or W.row, 0, 0, rowW, ROW_H))
       shaded = not shaded
-      row.label = draw.windowText(row.layer, draw.FONTS.body, LEFT, PAD, 0, rowW - 2 * PAD - CHECK, ROW_H)
-      row.check = controls.check(row.layer, rowW - PAD - CHECK, (ROW_H - CHECK) // 2, CHECK, function(on)
+      row.label = draw.windowText(row.layer, draw.FONTS.body, LEFT, ROW_PAD, 0, rowW - 2 * ROW_PAD - CHECK, ROW_H)
+      row.check = controls.check(row.layer, rowW - CHECK, (ROW_H - CHECK) // 2, function(on)
         for _, item in ipairs(row.item == ALL and list.items or { row.item }) do
           if item ~= ALL then
             list.chosen[item.id] = on or nil
@@ -91,14 +90,14 @@ function copydialog.create(parent)
   -- has a tick.
   local function open(title, w, opened, action, run)
     dialog.close()
-    local rows, columnW = 0, (w - 2 * PAD - (#opened - 1) * PAD) // #opened
+    local rows, columnW = 0, (w - PAD) // #opened - PAD
     for _, list in ipairs(opened) do
       rows = math.min(MOST, math.max(rows, #list.items))
     end
-    local listY = opened[1].heading and PAD + HEAD_H or PAD
+    local listY = PAD + (opened[1].heading and HEAD_H or 0)
     local buttonY = listY + rows * ROW_H + PAD
-    local layer = box.open(title, w, buttonY + BUTTON_H + PAD)
-    local button
+    local layer = box.open(title, w, buttonY + controls.H + PAD)
+    local buttons
     local function ready()
       for _, list in ipairs(lists) do
         if next(list.chosen) == nil then
@@ -111,20 +110,20 @@ function copydialog.create(parent)
       for _, list in ipairs(lists) do
         list.rows.refill()
       end
-      button.group.set("alpha", ready() and 1 or controls.FADED)
+      buttons[1].group.set("alpha", ready() and 1 or controls.FADED)
     end
     lists = opened
     for i, list in ipairs(lists) do
       addList(layer, list, PAD + (i - 1) * (columnW + PAD), listY, columnW, rows, ticked)
     end
-    local x = w - PAD - BUTTON_W
-    button = controls.button(layer, action, x, buttonY, BUTTON_W, BUTTON_H, "dark", function()
+    local function finish()
       if ready() then
         dialog.close()
         run()
       end
-    end)
-    controls.button(layer, "Cancel", x - GAP - BUTTON_W, buttonY, BUTTON_W, BUTTON_H, "dark", dialog.close)
+    end
+    local line = { { label = action, press = finish }, { label = "Cancel", press = dialog.close } }
+    buttons = controls.buttonLine(layer, w - PAD, buttonY, line)
     ticked()
   end
 

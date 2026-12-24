@@ -1,6 +1,7 @@
 -- The settings of a part of the HUD on its page: its sections side by side, each always in the same place, so a kind of
 -- setting is found in one spot on every page.
 local form = require("src/ui/form")
+local grid = require("src/options/grid")
 
 local sections = {}
 
@@ -18,7 +19,6 @@ for _, section in ipairs(sections.LIST) do
 end
 -- The sections in each column of the page.
 local COLUMNS = { { "layout", "visibility" }, { "style", "glows" }, { "text" } }
-local COLUMN_GAP, ROW_H = 12, 28
 
 -- The rows of each column, a heading over those of each section with any. bySection is what a part's sections gives,
 -- rows by section id.
@@ -38,13 +38,14 @@ local function columns(bySection)
   return out
 end
 
--- Draws a part's rows on parent, w wide, from its top. popups and marked are as src/ui/form takes them. Returns
--- { show(bySection), close() }: show draws others, returning false when they are not of the kinds and number of those
--- built, and close is run before parent is destroyed.
-function sections.create(parent, w, bySection, popups, marked)
-  local columnW, forms = (w - (#COLUMNS - 1) * COLUMN_GAP) // #COLUMNS, {}
+-- Draws a part's rows on parent, in the columns of the page whose left is x, from its top. popups and marked are as
+-- src/ui/form takes them. Returns { show(bySection), close() }: show draws others, returning false when they are not of
+-- the kinds and number of those built, and close is run before parent is destroyed.
+function sections.create(parent, x, bySection, popups, marked)
+  local forms = {}
   for i, list in ipairs(columns(bySection)) do
-    forms[i] = form.create(parent, (i - 1) * (columnW + COLUMN_GAP), 0, columnW, ROW_H, list, popups, marked)
+    local left = x + (i - 1) * (grid.COLUMN_W + grid.GAP)
+    forms[i] = form.create(parent, left, 0, grid.COLUMN_W, list, popups, marked)
   end
   local built = {}
 

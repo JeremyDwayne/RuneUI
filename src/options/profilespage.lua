@@ -2,6 +2,7 @@
 -- can start from, which are src/settings/templates, and a profile as text, to share it or take another player's.
 local controls = require("src/ui/controls")
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local profiles = require("src/settings/profiles")
 local profilestring = require("src/settings/profilestring")
 local templates = require("src/settings/templates")
@@ -10,8 +11,8 @@ local profilespage = {}
 
 local W = draw.WINDOW
 local LEFT = ui.AlignMode.TOPLEFT
-local GAP, PAD, HEAD_H, PRESET_H, SHARE_H, LINE_H = 24, 10, 24, 58, 40, 18
-local BUTTON_W, BUTTON_H, FIELD_H = 72, 26, 28
+local PAD, HEAD_H, PRESET_H, SHARE_H, LINE_H = controls.ROW_PAD, 24, 58, 40, 18
+local BUTTON_W, H = 72, controls.H
 -- What stopped a string from being read or written, by the reason src/settings/profiles gives.
 local REASONS = {
   unreadable = "That is not a RuneUI profile.",
@@ -31,13 +32,12 @@ local function presets(parent, w, ctx)
   for i, template in ipairs(templates.LIST) do
     local y = HEAD_H + (i - 1) * PRESET_H
     draw.rect(parent, i % 2 == 1 and W.row or W.rowAlt, 0, y, w, PRESET_H)
-    local textW = w - 3 * PAD - BUTTON_W
+    local textW = w - 2 * PAD - BUTTON_W
     draw.set(draw.windowText(parent, draw.FONTS.body, LEFT, PAD, y + 5, textW, 18), "content", template.name)
     local about = draw.windowText(parent, draw.FONTS.small, LEFT, PAD, y + 23, textW, 30)
     draw.set(about, "content", template.about)
     draw.set(about, "rgb", W.mutedText)
-    local x = w - PAD - BUTTON_W
-    controls.button(parent, "Add", x, y + (PRESET_H - BUTTON_H) // 2, BUTTON_W, BUTTON_H, "dark", function()
+    controls.button(parent, "Add", w - BUTTON_W, y + (PRESET_H - H) // 2, BUTTON_W, H, "dark", function()
       ctx.saved.newProfile(template)
       ctx.reloadAll()
     end)
@@ -49,12 +49,12 @@ end
 local function shared(parent, words, x, y, w, empty, label, press)
   heading(parent, words, x, y, w)
   draw.rect(parent, W.row, x, y + HEAD_H, w, SHARE_H + LINE_H)
-  local fieldY, fieldW = y + HEAD_H + (SHARE_H - FIELD_H) // 2, w - 3 * PAD - BUTTON_W
-  local field = controls.inputField(parent, x + PAD, fieldY, fieldW, FIELD_H, profilestring.MAX)
+  local fieldY = y + HEAD_H + (SHARE_H - H) // 2
+  local field = controls.inputField(parent, x, fieldY, w - PAD - BUTTON_W, H, profilestring.MAX)
   draw.set(field, "emptyText", empty)
   controls.onEdit(field)
   local line = draw.windowText(parent, draw.FONTS.small, LEFT, x + PAD, y + HEAD_H + SHARE_H, w - 2 * PAD, LINE_H - 4)
-  controls.button(parent, label, x + w - PAD - BUTTON_W, fieldY + 1, BUTTON_W, BUTTON_H, "dark", function()
+  controls.button(parent, label, x + w - BUTTON_W, fieldY, BUTTON_W, H, "dark", function()
     press(field, function(said)
       draw.set(line, "content", said)
     end)
@@ -65,8 +65,8 @@ local function nothing() end
 
 -- Draws the page under its header on parent, w wide, as the body of a src/options/pages part.
 local function body(parent, w, _, ctx)
-  local saved, columnW = ctx.saved, (w - GAP) // 2
-  local list, x = saved.profiles(), columnW + GAP
+  local saved, columnW = ctx.saved, (w - grid.GAP) // 2
+  local list, x = saved.profiles(), columnW + grid.GAP
   presets(parent, columnW, ctx)
   local name = list.name(list.active())
   local function export(field, say)

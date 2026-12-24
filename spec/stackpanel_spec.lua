@@ -46,7 +46,7 @@ local function rows()
   for i, tick in ipairs(ticks) do
     local words = {}
     for _, c in ipairs(fake.created) do
-      if fake.shown(c) and c.content ~= nil and c.content ~= "" and math.abs(c.y - tick.y) == 3 then
+      if fake.shown(c) and c.content ~= nil and c.content ~= "" and math.abs(c.y - tick.y) < 6 then
         words[#words + 1] = c.content
       end
     end

@@ -13,9 +13,9 @@ local finder = {}
 
 local W = draw.WINDOW
 local LEFT, RIGHT = ui.AlignMode.TOPLEFT, ui.AlignMode.BOTTOMRIGHT
-local WIDTH, PAD, FIELD_H, LIST_H = 540, 10, 28, 304
-local LIST_Y = FIELD_H + 2 * PAD
-local HEIGHT = LIST_Y + LIST_H + 1
+local WIDTH, PAD, ROW_PAD, LIST_H = 540, panel.PAD, controls.ROW_PAD, 304
+local LIST_Y = controls.H + 2 * PAD
+local HEIGHT = LIST_Y + LIST_H + PAD
 local GROUPS_W, GROUP_H, COUNT_W = 170, 28, 34
 local ROW_H, ICON, BUTTON_W = 38, 26, 58
 local MOST_TYPED = 30
@@ -102,7 +102,7 @@ function finder.create(parent)
   local function buildGroup(row, w)
     row.bg = draw.hitArea(draw.rect(row.layer, W.sidebar, 0, 0, w, GROUP_H))
     row.face = draw.rect(row.layer, W.sidebar, 1, 1, w - 2, GROUP_H - 2)
-    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, 8, 0, w - COUNT_W - 8, GROUP_H)
+    row.name = draw.windowText(row.layer, draw.FONTS.row, LEFT, ROW_PAD, 0, w - COUNT_W - 8, GROUP_H)
     row.count = draw.windowText(row.layer, draw.FONTS.small, RIGHT, w - COUNT_W - 6, 0, COUNT_W, GROUP_H)
     draw.on(row.bg, "ONCLICK", function()
       group, results.first = row.item.name, 0
@@ -119,20 +119,21 @@ function finder.create(parent)
   local function buildResult(row, w)
     row.bg = draw.hitArea(draw.rect(row.layer, W.row, 0, 0, w, ROW_H))
     row.icon = draw.new(ui.Sprite, row.layer)
-    draw.pos(row.icon, PAD, (ROW_H - ICON) // 2)
+    draw.pos(row.icon, ROW_PAD, (ROW_H - ICON) // 2)
     draw.size(row.icon, ICON, ICON)
-    row.lock = draw.padlock(row.layer, PAD, (ROW_H - ICON) // 2, ICON)
+    row.lock = draw.padlock(row.layer, ROW_PAD, (ROW_H - ICON) // 2, ICON)
     row.name = draw.windowText(row.layer, draw.FONTS.body, LEFT, 0, 0, 0, 0)
     row.about = draw.windowText(row.layer, draw.FONTS.small, LEFT, 0, 0, 0, 0)
-    row.right = w - PAD - BUTTON_W
-    row.button = controls.button(row.layer, "", row.right, (ROW_H - 24) // 2, BUTTON_W, 24, "dark", function()
+    row.right = w - BUTTON_W
+    local top = (ROW_H - controls.H) // 2
+    row.button = controls.button(row.layer, "", row.right, top, BUTTON_W, controls.H, "dark", function()
       press(row)
     end)
   end
 
   local function fillResult(row, item)
     local needs, picked = what.needs and what.needs(item), what.picked(item)
-    local x = item.sprite and PAD + ICON + 8 or PAD
+    local x = ROW_PAD + (item.sprite and ICON + 8 or 0)
     local w = row.right - 8 - x
     draw.set(row.icon, "hidden", item.sprite == nil)
     draw.set(row.lock, "hidden", needs == nil)
@@ -158,7 +159,7 @@ function finder.create(parent)
     f.close()
     what, query, group, refused = opened, "", opened.groups and (opened.start or search.ALL), nil
     local layer = box.open(what.title, WIDTH, HEIGHT)
-    local field = controls.inputField(layer, PAD, PAD, WIDTH - 2 * PAD, FIELD_H, MOST_TYPED, true)
+    local field = controls.inputField(layer, PAD, PAD, WIDTH - 2 * PAD, controls.H, MOST_TYPED, true)
     draw.set(field, "emptyText", what.empty)
     -- The field can report once more after the popup has closed.
     controls.onEdit(field, function(_, reason, typed)
@@ -167,16 +168,16 @@ function finder.create(parent)
         find()
       end
     end)
-    local x = 1
+    local x, right = PAD, WIDTH - PAD
     if what.groups ~= nil then
       draw.rect(layer, W.sidebar, x, LIST_Y, GROUPS_W, LIST_H)
       local area = { x = x, y = LIST_Y, w = GROUPS_W, rows = LIST_H // GROUP_H }
       groups = rowlist.create(layer, area, GROUP_H, true, buildGroup, fillGroup)
       x = x + GROUPS_W
     end
-    local area = { x = x, y = LIST_Y, w = WIDTH - 1 - x, rows = LIST_H // ROW_H }
+    local area = { x = x, y = LIST_Y, w = right - x, rows = LIST_H // ROW_H }
     results = rowlist.create(layer, area, ROW_H, true, buildResult, fillResult)
-    nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, LIST_Y, WIDTH - 1 - x, LIST_H)
+    nothing = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.CENTRE, x, LIST_Y, right - x, LIST_H)
     find()
   end
 

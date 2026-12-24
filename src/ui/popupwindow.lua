@@ -59,7 +59,7 @@ end
 -- content, the layer inside the frame, follow, run every frame to move a held window, and cancel, which puts a held one
 -- back where the drag began and returns whether one was held.
 function popupwindow.create(parent, title, w, h, onClose, position)
-  -- The parent's size, which a window never leaves.
+  -- The parent's size, which a window never leaves unless it is larger.
   local function bounds()
     return parent.width or w, parent.height or h
   end
@@ -100,7 +100,7 @@ function popupwindow.create(parent, title, w, h, onClose, position)
       moveTo(from)
     end,
   })
-  moveTo(position or { x = (pw - w) // 2, y = (ph - h) // 2 })
+  moveTo(position or { x = math.max(0, pw - w) // 2, y = math.max(0, ph - h) // 2 })
 
   local win = { root = root, content = content, follow = hold.follow, cancel = hold.cancel }
 

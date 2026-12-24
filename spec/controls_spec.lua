@@ -20,22 +20,12 @@ describe("controls", function()
     fake.reset()
     local savedValues = {}
     local stepper
-    stepper = controls.stepper(
-      fake.component(),
-      0,
-      0,
-      10,
-      19,
-      1,
-      function(n)
-        savedValues[#savedValues + 1] = n
-        stepper.show(n)
-      end,
-      nil,
-      function(n)
-        return n < 15 and "small" or "large"
-      end
-    )
+    stepper = controls.stepper(fake.component(), 0, 0, 10, 19, 1, function(n)
+      savedValues[#savedValues + 1] = n
+      stepper.show(n)
+    end, function(n)
+      return n < 15 and "small" or "large"
+    end)
     local function button(label)
       return fake.find(function(_, d)
         return d.label == label
@@ -113,7 +103,7 @@ describe("controls", function()
   it("reports a check box the player ticks, and not a tick the plugin shows", function()
     fake.reset()
     local toggled = {}
-    local box = controls.check(fake.component(), 0, 0, 24, function(ticked)
+    local box = controls.check(fake.component(), 0, 0, function(ticked)
       toggled[#toggled + 1] = ticked
     end)
     box.show(true)
@@ -128,7 +118,7 @@ describe("controls", function()
   it("takes a check box's state from its press, whatever its value reads in the hook", function()
     fake.reset()
     local reported = {}
-    local box = controls.check(fake.component(), 0, 0, 24, function(ticked)
+    local box = controls.check(fake.component(), 0, 0, function(ticked)
       reported[#reported + 1] = ticked
     end)
     -- The press reports ticked while value still reads unticked, then unticked while it reads ticked.

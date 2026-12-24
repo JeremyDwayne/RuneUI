@@ -3,11 +3,12 @@ local fakeStore = require("spec/support/fake_store")
 local samples = require("spec/support/samples")
 local colour = require("src/lib/colour")
 local colourpicker = require("src/options/colourpicker")
+local grid = require("src/options/grid")
 local settings = require("src/settings/settings")
 local style = require("src/settings/style")
 
 -- The size of the page the popup opens on, and the box it opens from unless a spec gives another.
-local W, H = 1068, 640
+local W, H = 1200, 584
 local BOX = { x = 300, y = 100, w = 128, h = 26 }
 local STYLE_RGB, DEFAULT_RGB = 0x5fd3ff, 0xb01e1e
 local CHOICES = {
@@ -95,9 +96,9 @@ describe("colourpicker", function()
       assert.is_true(popup.y >= 0 and popup.y + popup.height <= H)
       return { popup.x, popup.y }
     end
-    assert.are.same({ 300 + 128 - colourpicker.W, 130 }, at(BOX))
-    assert.are.equal(432, at({ x = 300, y = 560, w = 128, h = 26 })[1])
-    assert.are.equal(900 - 4 - colourpicker.W, at({ x = 900, y = 560, w = 128, h = 26 })[1])
+    assert.are.same({ 300 + 128 + 8 - colourpicker.W, 126 }, at(BOX))
+    assert.are.equal(428, at({ x = 300, y = 540, w = 128, h = 26 })[1])
+    assert.are.equal(900 - colourpicker.W, at({ x = 900, y = 540, w = 128, h = 26 })[1])
   end)
 
   it("picks a chip's colour and shows its hex, and closes on a click anywhere else", function()
@@ -215,7 +216,7 @@ describe("colourpicker", function()
       h.popup.follow()
       local strips = {}
       fake.find(function(c, d)
-        strips[#strips + 1] = d.width == 334 and fake.hasHook(c, "ONRELEASE") and c or nil
+        strips[#strips + 1] = d.width == grid.COLUMN_W + 14 and fake.hasHook(c, "ONRELEASE") and c or nil
         return false
       end)
       h.saves, h.shown = 0, 0
@@ -233,7 +234,7 @@ describe("colourpicker", function()
 
     -- Where a percent sits across a strip's hit area.
     local function across(percent)
-      return 7 + 320 * percent // 100
+      return 7 + grid.COLUMN_W * percent // 100
     end
 
     it("turns on, keeping the colour at full health, and off again to it", function()
@@ -306,7 +307,7 @@ describe("colourpicker", function()
     it("keeps Before at the colour the chosen mark had", function()
       local h, left = turnedOn()
       local before = fake.find(function(c, d)
-        return d.width == 108 and d.height == 16 and fake.hasHook(c, "ONCLICK")
+        return d.width == 98 and d.height == 16 and fake.hasHook(c, "ONCLICK")
       end)
       fake.hook(chip("Blue"), "ONCLICK")
       press(left, across(100), 5)

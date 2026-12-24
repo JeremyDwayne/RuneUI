@@ -8,6 +8,8 @@ local panel = {}
 
 local W = draw.WINDOW
 panel.TITLE_H = 32
+-- The space round what is on a popup.
+panel.PAD = 8
 local SHADE = 0.6
 
 -- A popup on parent, a layer that spans the window. closed, optional, runs as it closes. Returns src/ui/popup's
@@ -25,9 +27,10 @@ function panel.create(parent, closed)
     local x, y = box.place(anchor or middle, w, h + titleH)
     if title ~= nil then
       draw.rect(layer, W.popup, 1, 1, w - 2, titleH - 1)
-      local text = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, 10, 1, w - 40, titleH - 1)
+      local textX, closeX = panel.PAD + controls.ROW_PAD, w - panel.PAD - controls.CLOSE_SIZE
+      local text = draw.windowText(layer, draw.FONTS.body, ui.AlignMode.TOPLEFT, textX, 1, closeX - textX, titleH - 1)
       draw.set(text, "content", title)
-      controls.closeButton(layer, w - controls.CLOSE_SIZE - 6, (titleH - controls.CLOSE_SIZE) // 2, p.close)
+      controls.closeButton(layer, closeX, (titleH - controls.CLOSE_SIZE) // 2, p.close)
     end
     local content = draw.new(ui.Layer, layer)
     draw.pos(content, 0, titleH)

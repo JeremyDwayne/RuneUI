@@ -1,6 +1,7 @@
 -- The page the options window shows, right of its sidebar: a src/options/tabstrip over the src/options/partheader,
 -- src/options/previewstage and src/options/sections of the part picked, with what their lists and buttons do.
 local draw = require("src/ui/draw")
+local grid = require("src/options/grid")
 local pages = require("src/options/pages")
 local partcopy = require("src/options/partcopy")
 local partheader = require("src/options/partheader")
@@ -14,7 +15,7 @@ local util = require("src/lib/util")
 
 local pageview = {}
 
-local PAD = 12
+local PAD, INNER_W = grid.PAD, grid.W
 local HEADER_Y = tabstrip.H
 local STAGE_Y = HEADER_Y + partheader.H
 -- Where the settings start under a preview, and what fills a page with none.
@@ -119,7 +120,7 @@ end
 --
 -- Returns the functions below.
 function pageview.create(content, x, w, h, shell)
-  local showing, ctx, innerW = shell.showing, shell.ctx, w - 2 * PAD
+  local showing, ctx = shell.showing, shell.ctx
   -- What is shown, as src/options/pages describes it.
   local page, tab, part = nil, nil, nil
   -- The key of the part's icon whose settings show, or nil for those of the part.
@@ -133,11 +134,11 @@ function pageview.create(content, x, w, h, shell)
   local v = {}
 
   -- Later boxes draw in front, so they are made from the bottom of the page up, for a list to open over what is under
-  -- it.
-  local settingsBox = reserve(content, x + PAD, SECTIONS_Y, innerW, h - SECTIONS_Y)
-  local bodyBox = reserve(content, x + PAD, BODY_Y, innerW, h - BODY_Y)
-  local stageBox = reserve(content, x + PAD, STAGE_Y, innerW, previewstage.H)
-  local headerBox = reserve(content, x + PAD, HEADER_Y, innerW, partheader.H)
+  -- it. That of the settings is a pixel wider at each side, for the edge of a marked row.
+  local settingsBox = reserve(content, x + PAD - 1, SECTIONS_Y, INNER_W + 2, h - SECTIONS_Y)
+  local bodyBox = reserve(content, x + PAD, BODY_Y, INNER_W, h - BODY_Y)
+  local stageBox = reserve(content, x + PAD, STAGE_Y, INNER_W, previewstage.H)
+  local headerBox = reserve(content, x + PAD, HEADER_Y, INNER_W, partheader.H)
   local tabsBox = reserve(content, x, 0, w, tabstrip.H)
 
   -- Shows the page with that id, on the tab and part with those ids when given, marking the row whose id or label is
@@ -233,7 +234,7 @@ function pageview.create(content, x, w, h, shell)
   end
 
   local function buildHeader()
-    showHeader = partheader.create(headerBox(), innerW, {
+    showHeader = partheader.create(headerBox(), {
       part = part,
       icon = icon,
       listed = #pages.parts(tab) > 1 or tab.add ~= nil,
@@ -257,12 +258,12 @@ function pageview.create(content, x, w, h, shell)
     body.close()
     local settingsLayer, bodyLayer = settingsBox(), bodyBox()
     if part.sections == nil then
-      body = part.body(bodyLayer, innerW, h - BODY_Y, ctx)
+      body = part.body(bodyLayer, INNER_W, h - BODY_Y, ctx)
       body.show()
       return
     end
-    local popups = shell.popups.forFormAt(x + PAD, SECTIONS_Y)
-    local built = sections.create(settingsLayer, innerW, part.sections(icon), popups, marked)
+    local popups = shell.popups.forFormAt(x + PAD - 1, SECTIONS_Y)
+    local built = sections.create(settingsLayer, 1, part.sections(icon), popups, marked)
     body = { follow = nothing, cancel = nothing, close = built.close }
     function body.show()
       return built.show(part.sections(icon))
@@ -285,7 +286,7 @@ function pageview.create(content, x, w, h, shell)
     stage = NONE
     local layer = stageBox()
     if part.sections ~= nil then
-      stage = previewstage.create(layer, innerW, {
+      stage = previewstage.create(layer, INNER_W, {
         ctx = ctx,
         page = page,
         part = part,

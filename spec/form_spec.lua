@@ -43,7 +43,7 @@ end
 -- A form of rows 340 wide on a new root, with the popups it asks.
 local function build(rows, found)
   local asked = popups()
-  return form.create(fake.component(), 0, 0, 340, 28, rows, asked, found), asked
+  return form.create(fake.component(), 0, 0, 340, rows, asked, found), asked
 end
 
 -- The shown field reading text.
@@ -103,7 +103,7 @@ describe("form", function()
     assert.is_truthy(samples.label("Yes"))
   end)
 
-  it("lights the combat styles a rule shows in, and flips one with a click", function()
+  it("lights the combat styles a rule shows in inside their frames, and flips one with a click", function()
     local held = { ["Combat styles"] = showrules.withStyle(showrules.read(nil), "magic", false) }
     local rows = over(held, { { "styles", "Combat styles" } })
     local built = build(rows)
@@ -120,8 +120,9 @@ describe("form", function()
       end
     end
     assert.is_true(showrules.hasStyle(held["Combat styles"], "magic"))
+    local frame = toggles[2].rgb
     built.show(rows)
-    assert.are.equal(1, icons[2].alpha)
+    assert.are.same({ 1, frame }, { icons[2].alpha, toggles[2].rgb })
   end)
 
   it("shows a gear only while there is something behind it and its text is not off", function()

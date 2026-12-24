@@ -6,6 +6,7 @@ local controls = require("src/ui/controls")
 local copydialog = require("src/options/copydialog")
 local draw = require("src/ui/draw")
 local finder = require("src/options/finder")
+local grid = require("src/options/grid")
 local itemindex = require("src/options/itemindex")
 local modulelist = require("src/options/modulelist")
 local namedialog = require("src/options/namedialog")
@@ -17,12 +18,11 @@ local rowpopups = require("src/options/rowpopups")
 
 local optionswindow = {}
 
-local WIDTH, HEIGHT = 1084, 680
-local W, H = WIDTH - 2 * popupwindow.BORDER, HEIGHT - popupwindow.TITLE_H - popupwindow.BORDER
-local LIST_W, FOOTER_H, BUTTON_H = 176, 36, 26
+-- The size inside the frame: the sidebar beside a page, over the footer.
+local LIST_W, FOOTER_H = modulelist.W, 36
+local W, H = LIST_W + grid.W + 2 * grid.PAD, 584
 local BODY_H = H - FOOTER_H
--- The space at the footer's ends, and between its buttons.
-local FOOTER_PAD, FOOTER_GAP = 10, 8
+local WIDTH, HEIGHT = W + 2 * popupwindow.BORDER, H + popupwindow.TITLE_H + popupwindow.BORDER
 -- The highest item id the searches read, and how many they read a frame while the window is open.
 local ITEM_LAST, ITEM_BATCH = 100000, 300
 -- The action bar slots an ability is drawn with where only its name and icon show.
@@ -127,19 +127,20 @@ function optionswindow.create(root, deps)
     deps.configured()
   end
 
+  -- Under the sidebar's rows a button for the setup, and under the page's last column the rest.
   local function footer(content)
-    local y = BODY_H + (FOOTER_H - BUTTON_H) // 2
-    local function button(label, x, width, press)
-      controls.button(content, label, x, y, width, BUTTON_H, "dark", press)
-    end
-    button("Guided setup", FOOTER_PAD, 120, deps.guidedSetup)
-    local doneX = W - FOOTER_PAD - 84
-    local resetX = doneX - FOOTER_GAP - 98
-    button("Edit mode", resetX - FOOTER_GAP - 104, 104, function()
-      deps.edit()
-    end)
-    button("Reset HUD", resetX, 98, deps.resetDefaults)
-    button("Done", doneX, 84, w.close)
+    local y, setupW = BODY_H + (FOOTER_H - controls.H) // 2, modulelist.ROW_W
+    controls.button(content, "Guided setup", modulelist.PAD, y, setupW, controls.H, "dark", deps.guidedSetup)
+    controls.buttonLine(content, W - grid.PAD, y, {
+      { label = "Done", press = w.close },
+      { label = "Reset HUD", press = deps.resetDefaults },
+      {
+        label = "Edit mode",
+        press = function()
+          deps.edit()
+        end,
+      },
+    })
   end
 
   -- A layer over all of the window's content, for popups, over those made before it.
@@ -167,7 +168,7 @@ function optionswindow.create(root, deps)
     dropList = picklist.create(over(content))
     dialogs = { finder = finder.create(over(content)), copying = copydialog.create(over(content)) }
     dialogs.naming = namedialog.create(over(content))
-    markSidebar = modulelist.create(sidebar, LIST_W, BODY_H, groups, function(box)
+    markSidebar = modulelist.create(sidebar, BODY_H, groups, function(box)
       page.listProfiles(box)
     end, function(id)
       page.show(id)

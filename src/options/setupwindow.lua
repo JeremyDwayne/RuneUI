@@ -31,8 +31,9 @@ local NAME_X, NOTE_X = 42, 138
 -- The side of a radio button, and the game's sprites for one that is on and one that is off.
 local DOT = 16
 local ON, OFF = id.Sprite.RS3_BTN_RADIO_ON, id.Sprite.RS3_BTN_RADIO_OFF
--- The side of a look's swatch, with its edges, the gap between two, and the side of the one that is picked.
-local SWATCH, SWATCH_GAP, OWN_SWATCH = 18, 2, 26
+-- The side of a look's swatch, with its edges, the gap between two, the side of the one that is picked, and how far
+-- from the end of their choice they end.
+local SWATCH, SWATCH_GAP, OWN_SWATCH, SWATCH_INSET = 18, 2, 26, 9
 local BUTTON_H, BUTTON_Y = 28, 332
 local TIP_H, TIP_STEP = 30, 32
 
@@ -144,7 +145,8 @@ STEPS[1] = function(content, deps)
     end
   end)
   if own then
-    local dropdown = controls.dropdown(content, RIGHT - 220, y + 4, 216, CHOICE_H - 8, function(id)
+    local inset = (CHOICE_H - controls.H) // 2
+    local dropdown = controls.dropdown(content, RIGHT - inset - 216, y + inset, 216, controls.H, function(id)
       named = id
       deps.pickProfile(id)
     end)
@@ -183,11 +185,13 @@ STEPS[2] = function(content, deps)
       deps.pickLook("own", value)
     end,
   }
+  -- The choices are in two columns, and the font and the text size under them end where those do.
   local w = (WIDTH - 10) // 2
+  local second = PAD + w + 10
   local shows, showOwn = {}, nil
   for i, look in ipairs(setuplooks.LIST) do
-    local x, y = PAD + (i - 1) % 2 * (w + 10), 74 + (i - 1) // 2 * CHOICE_STEP
-    local left, top = x + w - OWN_SWATCH - 9, y + (CHOICE_H - OWN_SWATCH) // 2
+    local x, y = i % 2 == 1 and PAD or second, 74 + (i - 1) // 2 * CHOICE_STEP
+    local left, top = x + w - SWATCH_INSET - OWN_SWATCH, y + (CHOICE_H - OWN_SWATCH) // 2
     local function openOwn()
       popup.open({ row = own }, { x = left, y = top, w = OWN_SWATCH, h = OWN_SWATCH })
     end
@@ -203,29 +207,19 @@ STEPS[2] = function(content, deps)
     if look.id == "own" then
       showOwn = swatch.create(content, left, top, OWN_SWATCH, OWN_SWATCH, true, openOwn)
     else
-      swatches(content, x + w - 13, y, look.swatches)
+      swatches(content, x + w - SWATCH_INSET, y, look.swatches)
     end
   end
   text(content, EASIEST, PAD, 158, WIDTH, 20, COLOURS.mutedText)
   local lineY = 194
-  text(content, "Font", PAD, lineY, 60, BUTTON_H, COLOURS.accent)
-  text(content, "Text size", PAD + 256, lineY, 80, BUTTON_H, COLOURS.accent)
+  text(content, "Font", PAD, lineY, 80, controls.H, COLOURS.accent)
+  text(content, "Text size", second, lineY, 80, controls.H, COLOURS.accent)
   local size = savedappearance.TEXT_SIZE
-  local stepper = controls.stepper(
-    content,
-    PAD + 340,
-    lineY,
-    size.min,
-    size.max,
-    1,
-    function(n)
-      deps.pickText("textStep", n - style.ROLES.body)
-    end,
-    nil,
-    function(n)
-      return style.fontsAt(saved.appearance().font, n)
-    end
-  )
+  local stepper = controls.stepper(content, RIGHT - controls.W, lineY, size.min, size.max, 1, function(n)
+    deps.pickText("textStep", n - style.ROLES.body)
+  end, function(n)
+    return style.fontsAt(saved.appearance().font, n)
+  end)
   buttons(content, {
     {
       "Back",
@@ -242,7 +236,8 @@ STEPS[2] = function(content, deps)
       end,
     },
   })
-  local fonts = controls.choices(content, PAD + 60, lineY, 170, BUTTON_H, style.FAMILIES, function(id)
+  local fontX = PAD + w - controls.W
+  local fonts = controls.choices(content, fontX, lineY, controls.W, controls.H, style.FAMILIES, function(id)
     deps.pickText("font", id)
   end)
   function redraw()
@@ -261,8 +256,8 @@ end
 STEPS[3] = function(content, deps)
   local picks = deps.picks
   text(content, "Save the profile", PAD, 10, WIDTH, 26, nil, FONTS.seconds)
-  text(content, "Name", PAD, 48, 60, 30, COLOURS.accent)
-  local name = controls.inputField(content, PAD + 60, 48, 260, 30, profiles.NAME_MAX)
+  text(content, "Name", PAD, 50, 60, controls.H, COLOURS.accent)
+  local name = controls.inputField(content, PAD + 60, 50, 260, controls.H, profiles.NAME_MAX)
   draw.set(name, "content", picks.name or picks.template.name)
   controls.onEdit(name, function(_, reason, contents)
     if reason == ui.InputFieldActionResult.CONTENT_CHANGE then

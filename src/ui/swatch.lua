@@ -6,9 +6,7 @@ local style = require("src/settings/style")
 local swatch = {}
 
 -- The side of the square of colour in a box with a name, and its gap from the name.
-local SQUARE, NAME_GAP = 16, 8
--- What a named box takes across for all but its name.
-swatch.PAD = 2 * 5 + SQUARE + NAME_GAP
+local SQUARE, NAME_GAP = 16, 6
 
 -- setting's src/settings/style healthLook while its colour changes with health, and a key that changes with it, or
 -- nil and "". setting.health is { get(), set(value, unsaved) } for a src/lib/healthcolour value, or nil for a colour

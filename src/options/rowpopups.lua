@@ -3,11 +3,10 @@
 local colourpicker = require("src/options/colourpicker")
 local draw = require("src/ui/draw")
 local form = require("src/ui/form")
+local grid = require("src/options/grid")
 local panel = require("src/ui/panel")
 
 local rowpopups = {}
-
-local GEAR_W, ROW_H = 290, 32
 
 -- The popups of a window w by h, on parent, which spans it. saved is src/settings/settings, and toggled runs as the
 -- colour popup opens or closes. Returns the functions below.
@@ -31,22 +30,23 @@ function rowpopups.create(parent, w, h, saved, toggled)
   local colour = colourpicker.create(layerOver(), w, h, saved, toggled)
 
   local function build()
-    local list = form.live(cell.row.gear())
-    local layer, x, y = gear.open(cell.row.label, GEAR_W, form.height(list, ROW_H) + 1, anchor)
-    gearForm = form.create(layer, 1, 0, GEAR_W - 2, ROW_H, list, popups.forFormAt(x, y))
+    local list, rowW, pad = form.live(cell.row.gear()), grid.COLUMN_W, panel.PAD
+    local layer, x, y = gear.open(cell.row.label, rowW + 2 * pad, form.height(list) + 2 * pad, anchor)
+    gearForm = form.create(layer, pad, pad, rowW, list, popups.forFormAt(x, y))
     stale = false
   end
 
-  -- What a src/ui/form is given whose parent's top left is at x, y on the window. gear and colour open what is behind
-  -- a cell of the form from a box { x, y, w, h } on its parent, and shows says whether a cell's colour is open.
+  -- What a src/ui/form is given whose parent's top left is at x, y on the window. gear opens what is behind a cell of
+  -- the form under its row, whose box starts at cx, cy on the parent and is ch tall, with rows in line with the form's.
+  -- colour opens a cell's colour beside its box, and shows says whether that is open.
   function popups.forFormAt(x, y)
     return {
       shows = colour.shows,
       colour = function(opened, cx, cy, cw, ch)
         colour.open(opened, { x = x + cx, y = y + cy, w = cw, h = ch })
       end,
-      gear = function(opened, cx, cy, cw, ch)
-        cell, anchor = opened, { x = x + cx + cw - GEAR_W, y = y + cy, h = ch }
+      gear = function(opened, cx, cy, ch)
+        cell, anchor = opened, { x = x + cx - panel.PAD, y = y + cy, h = ch }
         build()
       end,
     }

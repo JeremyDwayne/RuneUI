@@ -4,13 +4,15 @@ local draw = require("src/ui/draw")
 local popup = {}
 
 -- Where the top left of a w by h box goes, x then y, for it to open from anchor inside a screenW by screenH screen.
--- anchor is a point, { x, y }, or a box, { x, y, h }, which it opens under, or over when there is only room there.
+-- anchor is a point, { x, y }, or a box, { x, y, h }, which it opens under, or over when there is only room there. One
+-- larger than the screen can go past the top left of it, as far as shows its other end.
 function popup.place(anchor, w, h, screenW, screenH)
   local y = anchor.y + (anchor.h or 0)
   if anchor.h ~= nil and y + h > screenH and anchor.y >= h then
     y = anchor.y - h
   end
-  return clamp(anchor.x, 0, math.max(0, screenW - w)), clamp(y, 0, math.max(0, screenH - h))
+  local right, bottom = screenW - w, screenH - h
+  return clamp(anchor.x, math.min(0, right), math.max(0, right)), clamp(y, math.min(0, bottom), math.max(0, bottom))
 end
 
 -- A popup on parent, a layer that spans the window, in face with an edge of edge. It is built as it opens and
