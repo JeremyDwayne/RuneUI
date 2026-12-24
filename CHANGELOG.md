@@ -54,7 +54,7 @@ Everything since 1.0.0, the last version Jagex approved. The next release is 1.1
 - An ability on a cooldown bar keeps its own icon and keybind when its cooldown starts on the same tick as a basic attack. Dismember could turn into Basic Attack until you next used it, and one saved that way is put right as RuneUI loads.
 - The game's Metrics window takes your frame colour and opacity, and its graph your window colours and opacity, like every other window. The rows of Metrics cover its background, which keeps the game's colour.
 - The Slayer counter, the escape menu, the instance and boss timers, the gravestone timer and group invites take your window colours and opacity, like every other window.
-- A buff that starts between two server ticks, such as Cease's as you press it again and again, shows in your buff rows at once while the game's buff bar is hidden. It could come up to 0.6 seconds late, and its icon could flash on the hidden bar.
+- A buff, or a debuff on you, that starts between two server ticks shows at once while the game's bar for it is hidden, such as Cease's as you press it again and again. It could come up to 0.6 seconds late, and its icon could flash on the hidden bar.
 - An action bar closed while it was faded has its window frame put back when RuneUI stops.
 - The group sidebar keeps its size as the cursor comes and goes, and the game's tooltips over its buttons stay in one place.
 
