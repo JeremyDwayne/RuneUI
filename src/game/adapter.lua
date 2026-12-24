@@ -191,7 +191,7 @@ local function readAmmo()
     return false
   end
   local name = adapter.itemName(item)
-  if type(name) ~= "string" or name == "" or name:lower():find("quiver", 1, true) then
+  if name == nil or name:lower():find("quiver", 1, true) then
     return false
   end
   return { item = item, name = name }
@@ -1266,8 +1266,14 @@ function adapter.abilityInfo(key)
   return abilityInfo[key] or nil
 end
 
+-- The name of obj, an item's config, or nil for an item with none, which the game can call "null".
+local function nameOf(obj)
+  local name = obj.name
+  return name ~= "" and name ~= "null" and name or nil
+end
+
 local function readItemName(objID)
-  return config.Obj.FromID(objID).name
+  return nameOf(config.Obj.FromID(objID))
 end
 
 -- An item's options that mean it can be worn or wielded.
@@ -1277,8 +1283,8 @@ local WEAR_OPS = { Wear = true, Wield = true }
 -- that is neither worn nor sold on the Grand Exchange, which leaves out items the game holds and players cannot get.
 adapter.readItem = guarded(function(objID)
   local obj = config.Obj.FromID(objID)
-  local name = obj.name
-  if type(name) ~= "string" or name == "" or name == "null" then
+  local name = nameOf(obj)
+  if name == nil then
     return nil
   end
   for _, op in pairs(obj.interfaceOpNames) do

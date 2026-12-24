@@ -565,15 +565,19 @@ describe("adapter.quest", function()
 end)
 
 describe("adapter.itemName", function()
-  it("names an item by id", function()
-    local salve = { name = "Elder overload salve (6)" }
-    _G.config =
-      { Obj = {
+  it("names an item by id, and gives nil for one the game has no name for", function()
+    local items = { [49039] = { name = "Elder overload salve (6)" }, [2] = { name = "null" }, [3] = { name = "" } }
+    _G.config = {
+      Obj = {
         FromID = function(objID)
-          return objID == 49039 and salve or nil
+          return items[objID]
         end,
-      } }
-    assert.are.same({ "Elder overload salve (6)", nil }, { adapter.itemName(49039), adapter.itemName(1) })
+      },
+    }
+    assert.are.equal("Elder overload salve (6)", adapter.itemName(49039))
+    for _, unnamed in ipairs({ 1, 2, 3 }) do
+      assert.is_nil(adapter.itemName(unnamed))
+    end
   end)
 end)
 
