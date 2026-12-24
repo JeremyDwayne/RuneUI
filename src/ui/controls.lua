@@ -380,7 +380,7 @@ controls.FADED = 0.45
 -- fade(faded), clip(clipped), limit(low, high), close(), field, fieldY, fieldH, buttons }: show puts n, or text when
 -- given, in the field, fade dims it all while its setting has no effect, clip, limit and close are the numberField's,
 -- and fieldY is the field's top on parent. drawn(n), optional, says what n draws as: the buttons pass over the numbers
--- that draw as the one shown does, and one with no other left its way is dimmed.
+-- that draw as the one shown does, and one with no other left its way is dimmed and does nothing.
 function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   w = w or controls.STEPPER_W
   local field = controls.numberField(parent, x + 32, y + 2, w - 68, STEPPER_FIELD_H, low, high, save, step)
@@ -398,7 +398,10 @@ function controls.stepper(parent, x, y, low, high, step, save, w, drawn)
   end
   local function move(delta)
     return function()
-      save(toward(delta))
+      local to = toward(delta)
+      if drawn == nil or to ~= shown then
+        save(to)
+      end
     end
   end
   local minus = controls.gameButton(parent, "-", x, y, STEPPER_H, STEPPER_H, move(-step))
@@ -441,11 +444,11 @@ controls.PLACES_W = 3 * PLACE_CELL + 2 * PLACE_GAP
 local ICON_FACE = 0x8f8674
 
 -- A picker of nine places on an element at x, y on parent, controls.PLACES_W square, or smaller with cells cell
--- pixels wide: three rows of three cells drawn on one canvas, the chosen one filled gold and the rest hollow.
--- onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
--- outside), hit }: show redraws the canvas only for another place, hides the picker for nil, and still shows a place
--- that cannot be picked, filled plain. With outside the middle stands for the icon, stone and never picked, and the
--- rest for the places round it. hit is the area that takes the click.
+-- pixels wide: three rows of three cells on one canvas, hollow but for the chosen one, dark gold with a gold edge and
+-- dot. onPick(place) takes the place clicked, 1 to 9 across then down from the top left. Returns { show(place, still,
+-- outside), hit }: show hides the picker for nil, and with still shows a place that cannot be picked, filled plain.
+-- With outside the middle stands for the icon, stone and never picked, and the rest for the places round it. hit is the
+-- area that takes the click.
 function controls.places(parent, x, y, onPick, cell)
   cell = cell or PLACE_CELL
   local W, step = draw.WINDOW, cell + PLACE_GAP
@@ -473,14 +476,20 @@ function controls.places(parent, x, y, onPick, cell)
         return
       end
       shown, stillShown, outsideShown = place, still, outside
-      local fill = still and W.mutedText or W.accent
+      local edge = still and W.mutedText or W.accent
       canvas:Clear()
       for i = 1, 9 do
         local cx, cy = (i - 1) % 3 * step, (i - 1) // 3 * step
         local icon = outside and i == 5
-        canvas:AddRectangle(cx, cy, cell, cell, draw.opaque(i == place and fill or icon and ICON_FACE or W.bronze))
+        local function square(inset, rgb)
+          canvas:AddRectangle(cx + inset, cy + inset, cell - 2 * inset, cell - 2 * inset, draw.opaque(rgb))
+        end
+        square(0, i == place and edge or icon and ICON_FACE or W.bronze)
         if i ~= place and not icon then
-          canvas:AddRectangle(cx + 1, cy + 1, cell - 2, cell - 2, draw.opaque(W.border))
+          square(1, W.border)
+        elseif i == place and not still then
+          square(1, W.pick)
+          square(3, W.accent)
         end
       end
     end,

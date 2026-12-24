@@ -49,7 +49,7 @@ A bug fix starts with a spec that fails without it. `spec/rules_spec.lua` checks
 - `elements`: what the HUD is made of, such as a unit frame, a cooldown bar or a row of buffs, each drawing what it is given.
 - `hud`: joins the elements to what they show, and moves them on with the game's events.
 - `editmode`: moving, resizing and anchoring the elements.
-- `options`: the options window and its pages.
+- `options`: the options window and its pages, and the guided setup a new character gets.
 
 Each module's first comment says what it does and how it is used.
 
@@ -59,7 +59,7 @@ The plugin runs inside the game's frame, so its cost is the player's frame rate.
 
 - Redraw on the server tick or on the event that changed the data, not every frame.
 - Build a component once and hide it when unused: the HUD at load, a cooldown bar as it is added, and a bar or row's tiles and their rarer parts as they are first needed.
-- Every plugin on a root layer shares its 4096 component ids, so the options window and edit mode build as they open and are destroyed as they close. Each options page builds on the first visit to it, and only the last three visited stay built.
+- Every plugin on a root layer shares its 4096 component ids, so the options window, the guided setup and edit mode build as they open and are destroyed as they close. Each options page builds on the first visit to it, and only the last three visited stay built.
 - Use the game's own button, radio group and check box, one component each, where they fit. Draw a row of similar parts that they cannot, such as colour swatches, on one canvas rather than a component each.
 - Write through the primitives that skip unchanged values. A tick where nothing changed makes no writes, and the view specs assert it.
 - Animate only a game state with an end, such as the global cooldown, a queued ability or the light round a running buff, and stop when it ends. Nothing moves at rest.
