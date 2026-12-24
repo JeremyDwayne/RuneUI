@@ -48,14 +48,14 @@ Always:
 
 ## Writing code here
 
-- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `sidelist` and `rowlist`, `src/settings/fields` for reading saved values, `src/data/aurarows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
+- A change is made in one place. Before writing a helper, control, list or settings row, look for the one that exists: `src/ui` for drawing, `form`, `popup`, `picklist` and `rowlist`, `src/options/rows` for the options' settings, `src/settings/fields` for reading saved values, `src/data/aurarows` for the buff rows, `src/settings/bardefs` for the resource bars, `src/game/menus` for right click entries, and `src/lib/util`.
 - The second use of a block moves it to a shared module in the same pull request, in the lowest layer both can require.
 - A module does one job, which its first comment says along with how to use it. Split a function before it passes about 300 lines.
 - Write for a moderator who has never seen the plugin: plain names, short functions, and a comment where the client forces something odd, in game terms.
 - `spec/rules_spec.lua` and `spec/layers_spec.lua` fail on off-limits names, bare ids, components built outside `src/ui/draw`, unused functions, copied blocks, long functions and comments, and a folder that requires one above it. Fix the code, and never raise a limit or add an exception to pass. When a review finds a mistake a spec could catch, add it there.
 - A bug fix starts with a spec that fails without it, and fixes the same mistake wherever else it is.
 - Agree on the look of a visible change with a mockup before building it.
-- Build what sits under a dropdown before the dropdown, in its form's `foot` row where it has one. Later components draw on top, so anything built after it covers its open list.
+- Build what sits under a dropdown before the dropdown, as `src/ui/form` does for a page's rows. Later components draw on top, so anything built after it covers its open list.
 - Comments say what code does and how it is used, never history. Commits are imperative with no AI attribution. No em dashes anywhere.
 
 ## How it runs
